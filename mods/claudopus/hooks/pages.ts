@@ -74,3 +74,15 @@ export const readAnyway = (refusal: string, url: string, text: string) => {
     isCut ? text.slice(0, PAGE_MOST) : text,
   ].join('\n')
 }
+
+// How Claudopus asks for the page: as a browser would, saying who it is
+export const PAGE_ASK = { headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh) Claudopus', Accept: 'text/html, text/plain, */*;q=0.5' } }
+export const PAGE_WAIT = 30_000
+
+// The tool's own record for the page Claudopus read, or none where the site gave no page of text (an error, a PDF, no answer)
+export const pageAnswer = (refusal: string, url: string, page?: { status: number; ok: boolean; headers: Record<string, string>; text: string }) => {
+  const kind = String(page?.headers['content-type'] ?? '').toLowerCase()
+  if (!page?.ok || !/^$|text|json|xml/.test(kind)) return undefined
+  const text = /html/.test(kind) || (!kind && /^\s*<(!doctype html|html)/i.test(page.text)) ? pageText(page.text, url) : page.text
+  return { bytes: page.text.length, code: page.status, codeText: 'OK', result: readAnyway(refusal, url, text), durationMs: 0, url }
+}

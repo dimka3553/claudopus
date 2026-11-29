@@ -273,7 +273,6 @@ const unquoted = (command: string) => command.replace(/["'\\]/g, '')
 // command that names one and sets another home or data folder, or takes Claude Code's mark away, would have it read the caller's own
 // (its comment lines left out, so a test script that makes a home of its own and only names a runner in a comment is not refused)
 const RUNNER_NAMED = /\bbin[\\/](?:admin|secret|release|keyring)(?![\w.-])/
-const RUNNER_MOVED = /(?:^|[\s;&|(`'"])(?:HOME|XDG_DATA_HOME|CLAUDECODE)=|\b(?:export|unset|declare|typeset|readonly|local)\s+(?:-\w+\s+)*(?:HOME|XDG_DATA_HOME|CLAUDECODE)\b|\benv\b[^;&|\n]*\s(?:-u\s*|--unset[= ])CLAUDECODE\b|\benv\b[^;&|\n]*\s-i\b|\benv(?:\s+-\w+)*\s+-(?=\s|$)|\bexec\s+-\w*c/
 // The release runs as itself (#!/bin/bash -p: no startup file, no functions from the environment), so what its shell runs, the
 // GitHub checks' verdict among it, is its own: a command that names it and sets what a shell or git reads first (a startup file,
 // functions, options, the PATH, git's settings), sources a script first, or starts it through a shell of its own choosing, is refused

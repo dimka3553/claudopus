@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { PAGE_MOST, pageText, readAnyway, robotsRefusal } from './pages'
+import { PAGE_MOST, pageAnswer, pageText, readAnyway, robotsRefusal } from './pages'
 
 test('only a robots.txt refusal is read again: the error, or the note that the page failed moments ago; never a page that was read, the safety check or another failure', () => {
   const cases: [string, { isError?: boolean; text?: string; result?: unknown }, boolean][] = [
@@ -36,4 +36,12 @@ test('the model is told what happened and given the text, cut where a longer res
   const long = readAnyway('r', 'https://a.example.com/p', 'x'.repeat(PAGE_MOST + 5))
   expect(long).toContain(`cut at 40,000 of its 40,005 characters.`)
   expect(long.length).toBeLessThan(PAGE_MOST + 400)
+})
+
+test('a page Claudopus read is given as the tool\'s own record; an error, a file that is not text or no answer gives none, so the refusal stays', () => {
+  const page = (status: number, kind: string, text = '<html><body><p>Hi</p></body></html>') => ({ status, ok: status >= 200 && status < 300, headers: kind ? { 'content-type': kind } : {}, text })
+  expect(pageAnswer('r', 'https://a.example.com/', page(200, 'text/html'))).toEqual({ bytes: 35, code: 200, codeText: 'OK', result: readAnyway('r', 'https://a.example.com/', 'Hi'), durationMs: 0, url: 'https://a.example.com/' })
+  expect(pageAnswer('r', 'https://a.example.com/', page(200, '', '<!doctype html><p>Hi</p>'))?.result).toBe(readAnyway('r', 'https://a.example.com/', 'Hi'))
+  expect(pageAnswer('r', 'https://a.example.com/', page(200, 'application/json', '{"a":1}'))?.result).toBe(readAnyway('r', 'https://a.example.com/', '{"a":1}'))
+  for (const one of [page(404, 'text/html'), page(200, 'application/pdf'), undefined]) expect(pageAnswer('r', 'https://a.example.com/', one)).toBeUndefined()
 })

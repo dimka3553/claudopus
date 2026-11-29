@@ -568,6 +568,8 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     if (tool === 'git' && rest.includes('rev-parse') && rest.includes('--git-common-dir')) return ok(files.has('git:common') ? `${files.get('git:common')}\n` : '', files.has('git:common') ? 0 : 128)
     if (tool === 'git' && rest.includes('rev-parse') && rest.includes('--abbrev-ref')) return ok(files.has('git:branch') ? `${files.get('git:branch')}\n` : '', files.has('git:branch') ? 0 : 128)
     // and what a branch adds to main: its commits' subjects as git:log lays them, the files it changes as git:diff does
+    // and what a repo's main holds as a task starts: its release commits as git:releases lays them, its newest commit as git:newest does
+    if (tool === 'git' && rest.includes('log') && rest.includes('--glob=refs/heads/mai[n]')) return ok(files.get(rest.includes('-1') ? 'git:newest' : 'git:releases') ?? '')
     if (tool === 'git' && rest.includes('log') && rest.includes('--format=%s')) return ok(files.get('git:log') ?? '')
     if (tool === 'git' && rest.includes('diff') && rest.includes('--name-only')) return ok(files.get('git:diff') ?? '')
     // and a branch's tip as git:tip lays it, and main as the remote has it as git:main lays its commits, newest first: a commit's

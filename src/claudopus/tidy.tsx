@@ -24,8 +24,6 @@ let tidyPressedAt = 0
 type BigFile = { path: string; bytes: number }
 let tidyLast: { at: number; freed: number; big: BigFile[] } | undefined
 
-// In a session of its own, at a low priority, as the catch-up: it outlives the chat, and its log is set aside past a megabyte
-const TIDY_START = `d=$1; shift; l="$d/tidy/log.txt"; mkdir -p "$d/tidy" || exit 1; [ -f "$l" ] && [ "$(wc -c < "$l")" -gt 1000000 ] && mv -f "$l" "$l.old"; nohup /usr/bin/perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' nice -n 10 "$@" >> "$l" 2>&1 < /dev/null &`
 // On Windows nothing lists the commands that run with the folders they run in, which bin/tidy needs to know what is safe to
 // remove, so it is not started there, and the disk's block has no Free up space
 const startTidy = async ($: EngineInterface, flags: string[] = []) => {
@@ -142,7 +140,6 @@ const diskNeeds = ($: EngineInterface): Need[] => {
 
 // Whether a task's command may run: refused at once with why, else '' (the disk running out, or Chrome copied for nothing)
 const CHROME_APP = /\/Google Chrome\.app\/Contents\/MacOS\/Google Chrome(?![\w ]*(?:Helper|for Testing))/
-const CHROME_IN_SCRIPT = /executablePath\s*[:=]\s*[^\n]*\/Google Chrome\.app\b|\bchannel\s*[:=]\s*['"]chrome(?:-beta|-dev|-canary)?['"]/
 const DISK_FULL = (what: string, d: DiskKept) =>
   named(`Not run: the ${machineWord()} has ${gbText(d.free)} GB of disk space left, and "${what}" can fill it. Remove what you made that is no longer needed (your scratch folder, temporary files), run heavy work in the cloud, and send the same command again once more than ${gbText(DISK_STOP)} GB is free.${isWindows ? '' : ' {Name} can free up space from the Claudopus panel.'}`)
 const turnLeftovers = async ($: EngineInterface, e: ToolCallInput) => {
