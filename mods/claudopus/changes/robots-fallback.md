@@ -1,0 +1,1 @@
+- When Claude's page reader refuses a page because the site's robots.txt could not be read or turns automated readers away, Claudopus now reads the page itself and gives Claude its text, so chats and tasks no longer stop at that error. A site that Claude Code's own safety check blocks stays blocked.
