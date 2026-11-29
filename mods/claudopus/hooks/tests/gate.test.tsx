@@ -2026,7 +2026,8 @@ test("a short answer the person types in the chat is their press on the newest b
     expect(await until(async () => list.find({ type: 'Text', text }))).toBeDefined()
     return text
   }
-  const gone = async (text: string) => until(async () => ((await list.find({ type: 'Text', text })) ? undefined : true))
+  // (answered, a question stays on its card in a grey row over the answer, asking nothing)
+  const gone = async (text: string) => until(async () => ((await list.findAll({ type: 'Text' })).some(one => one.text === text && !one.props.dimColor) ? undefined : true))
   const asked = await goAhead()
   for (const typed of ['is now all pushed?', "don't push yet"]) {
     const told = await say(typed)
