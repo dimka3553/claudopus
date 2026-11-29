@@ -82,10 +82,6 @@ const codeOf = async ($: EngineInterface, byTop: Map<string, string[]>, since: n
   files.sort((a, b) => b.plus + b.minus - (a.plus + a.minus))
   return { count: files.length, plus: files.reduce((sum, one) => sum + one.plus, 0), minus: files.reduce((sum, one) => sum + one.minus, 0), files, since: Math.floor(since / 1000) }
 }
-// Links a result names on a line that says it made or put them up, and those whose shape says something was put up (a pull request,
-// an issue, a release, a published page) wherever they stand. A page it only cites is no thing it made
-const MADE_LINK_LINE = /\b(made|added|created|published|deployed|live|online|posted|uploaded|opened|pushed|report|pull request|PR|release[sd]?)\b/i
-const MADE_LINK = /^https?:\/\/(www\.)?(github\.com\/[^/\s]+\/[^/\s]+\/(pull|issues|releases)\/|gitlab\.com\/\S+\/-\/(merge_requests|issues)\/|claude\.ai\/(public\/)?artifacts?\/)/i
 const LINK = /https?:\/\/[^\s`'"()<>[\]{}|,;*\\]+/g
 const LINKS_MOST = 30
 const linksOf = (text: string) => (text.match(LINK) ?? []).map(link => link.replace(/[.:!?]+$/, ''))

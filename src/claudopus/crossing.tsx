@@ -11,10 +11,6 @@
 const CROSS_RECENT = 10 * 60_000
 // How long an error naming a file another task changed may be put down to that change
 const CROSS_BROKE = 30 * 60_000
-// What an error says, on a line at or beside the file it names
-const ERROR_WORDS = /\berror\b|\bfailed\b|\bcannot\b|can't resolve|\bnot found\b|\bunexpected\b|\bis not pure\b|\bENOENT\b|\bexception\b/i
-// Commands that only read or search: what they print names files, never a failure of the folder's build
-const READ_ONLY = /^(?:grep|rg|ag|ack|cat|head|tail|less|more|sed|awk|jq|ls|find|fd|wc|echo|printf|diff|stat|file|tree|git\s+(?:log|diff|show|status|grep|blame|ls-files|ls-tree|cat-file|rev-parse|branch))\b/
 
 // Each repo file a task changed, by path: which task (its top), when, and its checkout
 const crossWrites = new Map<string, { top: string; at: number; root: string }>()

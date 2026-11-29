@@ -575,6 +575,8 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     if (tool === 'git' && rest.includes('rev-parse') && rest.includes('--git-common-dir')) return ok(files.has('git:common') ? `${files.get('git:common')}\n` : '', files.has('git:common') ? 0 : 128)
     if (tool === 'git' && rest.includes('rev-parse') && rest.includes('--abbrev-ref')) return ok(files.has('git:branch') ? `${files.get('git:branch')}\n` : '', files.has('git:branch') ? 0 : 128)
     // and what a branch adds to main: its commits' subjects as git:log lays them, the files it changes as git:diff does
+    // and what a repo's main holds as a task starts: its release commits as git:releases lays them, its newest commit as git:newest does
+    if (tool === 'git' && rest.includes('log') && rest.includes('--glob=refs/heads/mai[n]')) return ok(files.get(rest.includes('-1') ? 'git:newest' : 'git:releases') ?? '')
     if (tool === 'git' && rest.includes('log') && rest.includes('--format=%s')) return ok(files.get('git:log') ?? '')
     if (tool === 'git' && rest.includes('diff') && rest.includes('--name-only')) return ok(files.get('git:diff') ?? '')
     // and a branch's tip as git:tip lays it, and main as the remote has it as git:main lays its commits, newest first: a commit's
@@ -1683,8 +1685,7 @@ test("a chat's own thread may only read, run a single command in the background,
   expect([paused.drop, paused.isAsked, paused.said]).toEqual([undefined, false, 'No response requested.'])
   // A task that paused on a question of its own has it said in the chat, still with no model asked: a line Claudopus draws as that
   // card's question with its buttons, the very block its card has, under what else the reply says, and a press answers it from
-  // the chat (28 Nov: "can we have the buttons also show up in the main chat not just the panel"). It is said once, and drawn as
-  // one grey line once answered
+  // the chat (28 Nov: "can we have the buttons also show up in the main chat not just the panel"). It is said once
   await $.tool.call({ tool: 'mcp__claudopus__ask', tool_use_id: 'kw1', agentId: 'a1', text: 'Push the nose fix?', choices: ['Push it', 'Keep it'] } as never)
   const waits = await quietly(withResult('a1', 'Agent "Fix the nose" finished', ENDED))
   expect([waits.drop, waits.isAsked, waits.said]).toEqual([undefined, false, '“Fix the nose” is waiting for you.'])
@@ -1698,10 +1699,16 @@ test("a chat's own thread may only read, run a single command in the background,
   await block.press({ key: (await block.findAll({ type: 'Button' })).find(b => b.props.label === 'Push it')?.key ?? '' })
   expect(await until(async () => appended.find(line => line.includes('The person answered "Fix the nose" on its card: “Push it”')))).toBeDefined()
   await block.unmount()
-  const answered = await $.ui.mount({ ...WAITS, requestId: 'waits-2', props: { text: waits.said, isFirstOfReply: true } } as never)
-  expect([Boolean(await answered.find({ type: 'Text', text: '✓ Answered' })), await drawnOwn(answered as never)]).toEqual([true, false])
-  expect((await answered.findAll({ type: 'Button' })).some(b => b.props.label === 'Push it')).toBe(false)
-  await answered.unmount()
+  // Answered, the question stays in both, quiet, with what the person answered in one grey line under it and nothing to press
+  // (29 Nov: "the question should still remain, so I know what I've answered to and what my answer was"): in the reply that
+  // showed it, and in one first drawn after the answer
+  for (const [requestId, text] of [['waits-1', `Two tasks are still building.\n\n${waits.said}`], ['waits-2', waits.said]] as const) {
+    const answered = await $.ui.mount({ ...WAITS, requestId, props: { text, isFirstOfReply: true } } as never)
+    const question = await until(async () => answered.find({ type: 'Text', text: 'Push the nose fix?' }))
+    expect([question?.props.color, question?.props.bold, (await answered.find({ type: 'Text', text: '✓ You answered “Push it”' }))?.props.dimColor, Boolean(await answered.find({ type: 'Text', text: '✓ Answered' }))]).toEqual([undefined, undefined, true, false])
+    expect((await answered.findAll({ type: 'Button' })).some(b => b.props.label === 'Push it')).toBe(false)
+    await answered.unmount()
+  }
   // (a line that names no card of the chat's is drawn as a reply like any other)
   const unnamed = await $.ui.mount({ ...WAITS, requestId: 'waits-3', props: { text: '“Paint the fence” is waiting for you.', isFirstOfReply: true } } as never)
   expect([Boolean(await unnamed.find({ type: 'Text', text: '✓ Answered' })), await drawnOwn(unnamed as never)]).toEqual([false, true])
@@ -1995,7 +2002,7 @@ test('the update tool records a topic, adds to its history with nothing read, re
   expect(told).not.toContain('- Revenue by country')
 })
 
-test('a topic page grown past its limit is set aside whole into its history and a short page made from it takes its place; with no answer it stays', async ($, on) => {
+test('a topic page grown past its limit is set aside whole into its history and a short page made from it takes its place; with no answer it stays; a page within it is brought up to date with what a task adds', async ($, on) => {
   const grown = `# 3D heads\n${'Old detail line. '.repeat(600)}\nNewest: the nose is fixed.\n`
   const asked: string[] = []
   let answer: string | null = null
@@ -2015,6 +2022,26 @@ test('a topic page grown past its limit is set aside whole into its history and 
   expect(history).toContain('Nose checked.')
   expect(history).toContain(grown.trim())
   expect(history.split('The page as it was').length).toBe(2)
+  // A page within its limit is brought up to date with what a task adds, nothing set aside; an answer that is no page, or one that
+  // lost most of the page, leaves it as it is, and a page the task wrote itself is not asked about
+  const kept = `# Nose\n\n## Now\n- Main is at 1.4.2.\n\n## Decided\n- ${'Noses stay narrow. '.repeat(30).trim()}\n`
+  files.set(`${MEMORY}/streams/nose.md`, kept)
+  for (const lost of ['title: Old title', '# Nose\nGone.']) {
+    answer = lost
+    const before = asked.length
+    await $.tool.call({ tool: 'mcp__claudopus__update', tool_use_id: `t3${lost.length}`, name: 'Nose', add: 'Main moved on; the nose is released.' } as never)
+    await until(async () => asked.length > before || undefined)
+    expect(asked.at(-1)).toContain('What the task that just finished recorded:\n"""\nMain moved on; the nose is released.')
+    expect(files.get(`${MEMORY}/streams/nose.md`)).toBe(kept)
+  }
+  answer = kept.replace('- Main is at 1.4.2.', '- The nose is released.')
+  await $.tool.call({ tool: 'mcp__claudopus__update', tool_use_id: 't5', name: 'Nose', add: 'Main moved on; the nose is released.' } as never)
+  expect(await until(async () => (files.get(`${MEMORY}/streams/nose.md`) === answer ? true : undefined))).toBe(true)
+  expect(files.get(`${MEMORY}/streams/nose.log.md`) ?? '').not.toContain('The page as it was')
+  const before = asked.length
+  await $.tool.call({ tool: 'mcp__claudopus__update', tool_use_id: 't6', name: 'Nose', add: 'Rewritten by hand.', brief: '# Nose\nMine.' } as never)
+  expect(files.get(`${MEMORY}/streams/nose.md`)).toBe('# Nose\nMine.\n')
+  expect(asked.length).toBe(before)
 })
 
 test('recall gives topic pages, then their histories, results newest first, the chats\' words, then what helpers found; a line once, a few from any one file, and each word of a phrase found nowhere whole', async ($, on) => {

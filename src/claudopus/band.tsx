@@ -264,7 +264,7 @@ const bandHooks = (on: On) => {
     if (recent && !isBarHeld && isPressHeld(at)) return ((isPressMissed = true), recent)
     // Given again, the figures still move past the places they had, so the app shows again no card the pointer left (barAgain)
     const together = freshUnderWay.has(key) && (await madeTogether($, line, key))
-    if (together) return together as typeof recent
+    if (together) return together as Awaited<ReturnType<typeof next>>
     if (recent && !isBarHeld && isFreshTooSoon($, key, at, isPanelSlow(at))) return barAgain(line, recent) as typeof recent
     freshBegins(key, at)
     const madeFrom = Date.now()

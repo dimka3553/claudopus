@@ -99,6 +99,10 @@ export type Todo = {
   // The questions asked before `ask` that are not answered yet, oldest first: every one stays on the card with its own buttons, box
   // or command until it is answered, and `ask` is always the newest of them (common.tsx, withAsks)
   asksBefore?: NonNullable<Todo['ask']>[]
+  // The questions the person answered on this card, oldest first, the newest few of them: what was asked (`at`: when) and what they
+  // pressed or wrote, so the card, its Details and the chat keep saying both once the question is gone (asking.tsx, withAnswered).
+  // What it was about is kept for the newest alone
+  answered?: { at: number; text: string; details?: string; said: string; isPermission?: true; isPress?: true; answeredAt: number }[]
   // Admin commands it, or a helper of it, wants to run, each held until the person presses Allow or Deny on this card: the Mac
   // (`here` or an ssh host), the exact command, the agent that runs it, and whether Allow covers the whole piece of work
   // What waits for the person's press: an admin command, a release to main ('release'), or a change to a file of theirs ('file')
@@ -331,6 +335,6 @@ export type Flow = {
 
 declare module 'claude-code' {
   interface PluginState {
-    claudopus: { me: Shaped<Me>; todos: Shaped<Todo[]>; view: Shaped<View>; servers: Shaped<Server[]>; tick: Shaped<number>; figures: Shaped<number>; drawn: Shaped<number>; shown: Shaped<boolean>; reports: Shaped<Report[]>; reportsMark: Shaped<number>; todosMark: Shaped<number>; flows: Shaped<Flow[]>; others: Shaped<Shared[]>; ran: Shaped<string>; drafts: Shaped<Record<string, string>>; runs: Shaped<PressRun[]>; progress: Shaped<number>; listSeen: Shaped<string[]>; load: string }
+    claudopus: { me: Shaped<Me>; todos: Shaped<Todo[]>; view: Shaped<View>; servers: Shaped<Server[]>; tick: Shaped<number>; figures: Shaped<number>; drawn: Shaped<number>; shown: Shaped<boolean>; reports: Shaped<Report[]>; reportsMark: Shaped<number>; todosMark: Shaped<number>; flows: Shaped<Flow[]>; others: Shaped<Shared[]>; ran: Shaped<string>; drafts: Shaped<Record<string, string>>; waitsShown: Shaped<Record<string, { at: number; kind: 'permission' | 'question' | 'password' | 'key' | 'disk'; text: string; isAsk?: true; said?: string }[]>>; runs: Shaped<PressRun[]>; progress: Shaped<number>; listSeen: Shaped<string[]>; load: string }
   }
 }
