@@ -188,9 +188,11 @@ let isRedrawOwed = false
 // as the app may say nothing when the cursor leaves; a letter typed after that holds it again at once
 const isBoxHeld = (at: number) => (Boolean(barOpen) && barBoxAt > 0 && at - barBoxAt < TYPING) || (paneBoxAt > 0 && at - paneBoxAt < TYPING)
 const drawFresh = async ($: EngineInterface, isThroughTyping = false) => {
+  // (what called for it, read before anything is waited for: after a wait the stack names nothing)
+  const from = recording ? callerOf() : ''
   if (!isThroughTyping && isBoxHeld(await $.clock.now())) return void ((isRedrawOwed = true), recordEvent($, 'redraw-owed'))
   isRedrawOwed = false
-  recordEvent($, 'redraw-all')
+  recordEvent($, 'redraw-all', { from })
   $.ui.invalidate('ui.render')
 }
 // What newly waits on the person and is drawn from the mod's own memory: the app's prompts, gates without a card, key and admin
@@ -283,8 +285,32 @@ const freshDue = new Set<string>()
 // pane is drawn afresh once with all of it the moment that one is made. A new one begun for each change, as each second's write
 // from work moved freshness, ran side by side with those before, each slowing the rest, on 19 Nov up to nine at once taking 7-12 s
 // each while every click waited behind them. (A drawing the engine never finishes holds none for longer than UNDER_WAY_MOST)
-const freshUnderWay = new Map<string, { fresh: number; isOvertaken: boolean; since: number }>()
+const freshUnderWay = new Map<string, { fresh: number; isOvertaken: boolean; since: number; wait?: Promise<void>; end?: () => void }>()
 const UNDER_WAY_MOST = 15_000
+// An ask that comes while a drawing of its pane is under way waits for that one, WAIT_MOST at most, and is then answered as the
+// ask that followed it would be: given it as made, or as the pane last was when nothing in it moved. Given the drawing before at
+// once, it made the engine drop the one under way, which was then asked for again with every other pane and both bars; under load
+// each of those overtook the next (29 Nov, four tasks at work: two of three calls for a drawing came the moment one ended, the
+// panel and the bars drawn five times a second, the app's own drawing at half a core)
+const WAIT_MOST = 2000
+const freshWaited = async ($: EngineInterface, key: string) => {
+  // (not in the test kit, but for a test that asks for drawings to be timed: there a slow drawing is one that moves the test's
+  // clock itself, and the asks its timers bring would wait for the drawing that waits for them)
+  if (!isDrawTimed) return false
+  let isWaited = false
+  for (let going = freshUnderWay.get(key); going; going = freshUnderWay.get(key)) {
+    const one = going
+    await (one.wait ??= new Promise<void>(done => ((one.end = done), $.clock.after(WAIT_MOST, done))))
+    // (still under way once the wait is over: answered as before, with the drawing on screen)
+    if (freshUnderWay.get(key) === one) return false
+    isWaited = true
+  }
+  return isWaited
+}
+// Two asks that came together: the second finds the first's drawing begun only now, after its own reads. It waits too, and is
+// given that drawing, which was begun after both came. (Asked only with one under way: an ask that waits a moment here with none
+// lets the one beside it begin in that moment)
+const madeTogether = async ($: EngineInterface, line: string, key: string) => ((await freshWaited($, key)) ? (madeAgain.delete(key), newestFor(line, key)) : undefined)
 let pressedAt = 0
 // (isLoaded: the bar above the prompt is drawn in 50-200 ms under the same load, under SLOW_DRAW, so it is given again
 // whenever the panel's own drawings are slow (isPanelSlow))
@@ -336,6 +362,8 @@ const freshEnds = ($: EngineInterface, key: string, made?: { at: number; ms: num
   // ask that follows draws the pane afresh with it)
   const fresh = going?.fresh ?? made?.fresh ?? freshness
   if (made) freshDrawn.set(key, { ...made, fresh })
+  // The asks that waited for it are answered now, the first given it as made (madeAgain): nothing is asked for again
+  if (going?.end) (made && fresh === freshness && madeAgain.set(key, { fresh, at: made.at }), going.end())
   if (!going?.isOvertaken) return
   if (fresh !== freshness) return void drawFresh($)
   if (made) (madeAgain.set(key, { fresh, at: made.at }), void drawFresh($))

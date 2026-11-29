@@ -256,12 +256,15 @@ const bandHooks = (on: On) => {
     const drawBar = () => drawBarNow()
     if (e.surface !== 'desktop' || e.props.hasSurvey) return drawBar()
     const key = `bar|${e.requestId ?? ''}|${e.surface}|${e.props.bodyColumns}|${e.props.isCollapsed ? 1 : 0}`
+    await freshWaited($, key)
     const at = await $.clock.now()
     const line = `bar|${e.requestId ?? ''}|${e.surface}`
     const recent = newestFor(line, key) as Awaited<ReturnType<typeof next>> | undefined
     const isBarHeld = isTyping || (barBoxAt > 0 && at - barBoxAt < BAR_BOX_HELD)
     if (recent && !isBarHeld && isPressHeld(at)) return ((isPressMissed = true), recent)
     // Given again, the figures still move past the places they had, so the app shows again no card the pointer left (barAgain)
+    const together = freshUnderWay.has(key) && (await madeTogether($, line, key))
+    if (together) return together as Awaited<ReturnType<typeof next>>
     if (recent && !isBarHeld && isFreshTooSoon($, key, at, isPanelSlow(at))) return barAgain(line, recent) as typeof recent
     freshBegins(key, at)
     const madeFrom = Date.now()

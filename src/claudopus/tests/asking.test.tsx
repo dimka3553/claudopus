@@ -366,8 +366,9 @@ test('while drawings of the panel are slow, as under seven tasks and their comma
   await pane.unmount()
 })
 
-test('two asks for the panel or the bar that come together, as from two windows of a chat or the engine\'s push beside the mod\'s, ask for it again only for a drawing made afresh that the engine dropped, and that ask is given it as made: they never overtake each other without end, each drawing a new pane under the pointer whose hover goes out', async ($, on) => {
-  const { clock, files } = world(on)
+test('two asks for the panel or the bar that come together, as from two windows of a chat or the engine\'s push beside the mod\'s, ask for nothing again: the ask that comes while a drawing is made waits for it and is given it as made, so they never overtake each other without end, each drawing a new pane under the pointer whose hover goes out', async ($, on) => {
+  // (with drawings timed, as in the app: only then does an ask wait for a drawing under way)
+  const { clock, files } = world(on, { env: { CLAUDOPUS_TIMING: 'test draws' } })
   await $.session.start(start)
   await $.agent.spawn({ ...spawn, description: 'Fix the nose', prompt: 'fix' } as never)
   files.set(`${MEMORY}/record-panel.on`, '')
@@ -388,7 +389,7 @@ test('two asks for the panel or the bar that come together, as from two windows 
   await Promise.all([list.redraw(), list.redraw()])
   await new Promise<void>(done => setTimeout(() => done(), 300))
   expect(redraws(await recorded())).toBe(before)
-  // The bar, made afresh at each ask: the one made while the other ask overtook it is asked for once, and given as made
+  // The bar, made afresh at each ask: the ask that came while it was made waits for it, and is given it as made
   const from = (await recorded()).length
   await Promise.all([bar.redraw(), bar.redraw()])
   await new Promise<void>(done => setTimeout(() => done(), 300))
@@ -397,7 +398,7 @@ test('two asks for the panel or the bar that come together, as from two windows 
   const bars = after.filter(one => one.ev === 'render' && one.component === 'AbovePrompt')
   expect(bars.filter(one => !one.held).length).toBe(1)
   expect(bars.at(-1)?.held).toBe(true)
-  expect(redraws(after)).toBe(1)
+  expect(redraws(after)).toBe(0)
 })
 
 test('the bar above the prompt on the desktop, drawn as often as the panel under load, is given again as it was for a second after each drawing made afresh, and a tab of the mod\'s through a click on its buttons, so a click names one still there; both are then drawn afresh by themselves', async ($, on) => {

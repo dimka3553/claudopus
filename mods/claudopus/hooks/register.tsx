@@ -15,6 +15,7 @@ import { copyOf, download, windowsAppData, windowsEngine as windowsEngineOf, FAI
 import { changelogOf, fitted, isScreenDue, missedOf, previousOf, seenIn, TAB_BUDGET } from './changelog'
 import type { Version } from './changelog'
 import { tabMoveQueue } from './tabmoves'
+import { callerOf, drawingShape, keyShown } from './record'
 import { DOWNLOAD_CMD, describedOf, endOf as runEndOf, expiresIn, leftSeconds, foldJobs, isKindSaid, labelOf, JOB_COLOR, JOB_GLYPH, JOB_HEAD, JOB_NOW, JOB_SHAPE, whyOf, logLines, endedName, JOB_LOOK, JOB_NEWS, JOB_TAIL, JOB_UNREAD, JOB_WORD, jobKindOf, JOBS_SHOWN, latestOf, tailOf, OUTPUT_LINES, portOf, SERVER_CMD } from './jobs'
 import { isOwnLongScript, plainOf, SILENT_AFTER, SILENT_WARN } from './jobs'
 import { doingOf, heavyOf, waitingOf, watcherOf } from './jobs'
@@ -671,7 +672,6 @@ const RECORD_FRESH = 60_000
 let recording: { path: string; until: number; lines: string[]; written: number; started: number } | undefined
 let recordLooked = 0
 let typedCount = new Map<string, number>()
-const keyShown = (key: unknown) => (typeof key === 'string' && /^[\w\-:.|]{1,96}$/.test(key) ? key : typeof key === 'string' ? `<${key.length}>` : undefined)
 const isRecording = async ($: EngineInterface) => {
 const at = await $.clock.now()
 if (recording) {
@@ -710,34 +710,8 @@ await $.fs.write(recording.path, `${recording.lines.join('\n')}\n`).catch(() => 
 }
 const recordEvent = ($: EngineInterface, ev: string, extra: Record<string, unknown> = {}) => {
 if (!recording) return
-void $.clock.now().then(at => void (recording && at < recording.until && recordLine($, { ev, ...extra, from: callerOf() })))
-}
-const callerOf = () =>
-(new Error().stack ?? '')
-.split('\n')
-.slice(3, 7)
-.map(line => line.trim().replace(/^at /, '').replace(/\(.*[/\\]([^/\\]+)\)$/, '($1)').replace(/ \(.*\)$/, m => (m.length > 40 ? '' : m)))
-.filter(line => line && !line.startsWith('async') && !line.includes('node:'))
-.join(' < ')
-.slice(0, 200)
-const drawingShape = (drawing: unknown) => {
-const keys: string[] = []
-let nodes = 0
-const inputs: { key: string | undefined; before: number }[] = []
-const walk = (node: unknown, depth: number) => {
-if (!node || typeof node !== 'object' || nodes > 5000) return
-if (Array.isArray(node)) return void node.forEach(child => walk(child, depth))
-const el = node as { type?: unknown; key?: unknown; props?: Record<string, unknown>; children?: unknown }
-if (!el.props && el.key === undefined) return
-nodes += 1
-const type = typeof el.type === 'string' ? el.type : typeof el.type === 'function' ? (el.type as { name?: string }).name ?? '' : ''
-const key = keyShown(el.key ?? el.props?.key)
-if (/Input/i.test(type) || /-reply-|-field/.test(key ?? '')) inputs.push({ key, before: nodes })
-if (key && depth <= 6) keys.push(key)
-walk(el.children ?? el.props?.children, depth + 1)
-}
-walk(drawing, 0)
-return { nodes, inputs, keys: keys.slice(0, 120), sign: [...keys.join(',')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36) }
+const from = extra.from ?? callerOf()
+void $.clock.now().then(at => void (recording && at < recording.until && recordLine($, { ev, ...extra, from })))
 }
 const recordDrawn = new Map<string, unknown>()
 const lastSign = new Map<string, string>()
@@ -7757,9 +7731,10 @@ if (wasHeld) drawAgain($)
 let isRedrawOwed = false
 const isBoxHeld = (at: number) => (Boolean(barOpen) && barBoxAt > 0 && at - barBoxAt < TYPING) || (paneBoxAt > 0 && at - paneBoxAt < TYPING)
 const drawFresh = async ($: EngineInterface, isThroughTyping = false) => {
+const from = recording ? callerOf() : ''
 if (!isThroughTyping && isBoxHeld(await $.clock.now())) return void ((isRedrawOwed = true), recordEvent($, 'redraw-owed'))
 isRedrawOwed = false
-recordEvent($, 'redraw-all')
+recordEvent($, 'redraw-all', { from })
 $.ui.invalidate('ui.render')
 }
 let urgentDrawn = ''
@@ -7808,8 +7783,21 @@ const FRESH_GAP = 1000
 const SLOW_DRAW = 250
 const freshDrawn = new Map<string, { at: number; ms: number; fresh: number }>()
 const freshDue = new Set<string>()
-const freshUnderWay = new Map<string, { fresh: number; isOvertaken: boolean; since: number }>()
+const freshUnderWay = new Map<string, { fresh: number; isOvertaken: boolean; since: number; wait?: Promise<void>; end?: () => void }>()
 const UNDER_WAY_MOST = 15_000
+const WAIT_MOST = 2000
+const freshWaited = async ($: EngineInterface, key: string) => {
+if (!isDrawTimed) return false
+let isWaited = false
+for (let going = freshUnderWay.get(key); going; going = freshUnderWay.get(key)) {
+const one = going
+await (one.wait ??= new Promise<void>(done => ((one.end = done), $.clock.after(WAIT_MOST, done))))
+if (freshUnderWay.get(key) === one) return false
+isWaited = true
+}
+return isWaited
+}
+const madeTogether = async ($: EngineInterface, line: string, key: string) => ((await freshWaited($, key)) ? (madeAgain.delete(key), newestFor(line, key)) : undefined)
 let pressedAt = 0
 const isFreshTooSoon = ($: EngineInterface, key: string, at: number, isLoaded = false, canGiveMade = true) => {
 const going = freshUnderWay.get(key)
@@ -7842,6 +7830,7 @@ const going = freshUnderWay.get(key)
 freshUnderWay.delete(key)
 const fresh = going?.fresh ?? made?.fresh ?? freshness
 if (made) freshDrawn.set(key, { ...made, fresh })
+if (going?.end) (made && fresh === freshness && madeAgain.set(key, { fresh, at: made.at }), going.end())
 if (!going?.isOvertaken) return
 if (fresh !== freshness) return void drawFresh($)
 if (made) (madeAgain.set(key, { fresh, at: made.at }), void drawFresh($))
@@ -9096,7 +9085,7 @@ const from = await knowLocalName($)
 for (const mac of macs) {
 const now = await $.clock.now()
 const was = JSON.parse((await readOr($, macPath(mac))) || '{}') as Partial<Fetched>
-if (now - Math.max(was.fetchedAt ?? 0, was.triedAt ?? 0) < FETCH_EVERY) continue
+if (now - Math.max(was.fetchedAt ?? 0, was.triedAt ?? 0) < FETCH_EVERY * ((was.triedAt ?? 0) > (was.fetchedAt ?? 0) ? 6 : isOnBattery ? 3 : 1)) continue
 const kept = { mac, text: was.text ?? '', fetchedAt: was.fetchedAt ?? 0, acks: was.acks ?? [], seen: was.seen ?? [] }
 await $.fs.write(macPath(mac), JSON.stringify({ ...kept, triedAt: now }))
 const push = pushOf(from, keyOf(macName(mac)), now, await ownFiles($, now))
@@ -15379,11 +15368,14 @@ if (heldSends.length) await sendHeld($).catch(err => log($, `message not sent: $
 const drawBar = () => drawBarNow()
 if (e.surface !== 'desktop' || e.props.hasSurvey) return drawBar()
 const key = `bar|${e.requestId ?? ''}|${e.surface}|${e.props.bodyColumns}|${e.props.isCollapsed ? 1 : 0}`
+await freshWaited($, key)
 const at = await $.clock.now()
 const line = `bar|${e.requestId ?? ''}|${e.surface}`
 const recent = newestFor(line, key) as Awaited<ReturnType<typeof next>> | undefined
 const isBarHeld = isTyping || (barBoxAt > 0 && at - barBoxAt < BAR_BOX_HELD)
 if (recent && !isBarHeld && isPressHeld(at)) return ((isPressMissed = true), recent)
+const together = freshUnderWay.has(key) && (await madeTogether($, line, key))
+if (together) return together as Awaited<ReturnType<typeof next>>
 if (recent && !isBarHeld && isFreshTooSoon($, key, at, isPanelSlow(at))) return barAgain(line, recent) as typeof recent
 freshBegins(key, at)
 const madeFrom = Date.now()
@@ -15734,11 +15726,14 @@ const isTab = [REPORTS_PANE, PROGRESS_PANE, STATS_PANE, BOARD_PANE, CONFIG_PANE,
 if (e.surface === 'desktop' && isTab && !id.startsWith(WORK_PANE) && !id.startsWith(FLOW_PANE)) {
 heldTabs.add(id)
 const key = `${id}|${e.surface}|${e.props.scroll.bodyRows}|${(e.props as { bodyColumns?: number }).bodyColumns ?? ''}|${e.props.scroll.offset > 0 ? 1 : 0}`
+await freshWaited($, withoutScroll(key))
 const at = await $.clock.now()
 const line = `${id}|${e.surface}`
 const place = withoutScroll(key)
 const recent = newestFor(line, place)
 if (recent && isPressHeld(at)) return ((isPressMissed = true), recent as Awaited<ReturnType<typeof next>>)
+const together = freshUnderWay.has(place) && (await madeTogether($, line, place))
+if (together) return together as Awaited<ReturnType<typeof next>>
 if (recent && !isTyping && isFreshTooSoon($, place, at, isPanelSlow(at))) return recent as Awaited<ReturnType<typeof next>>
 freshBegins(place, at)
 const askedNo = (shownAsked.get(line) ?? 0) + 1
@@ -15778,6 +15773,7 @@ if (paneId === LIST) ((listDrawing += 1), (listSurface = e.surface))
 if (paneId === LIST) await holdTest($)
 try {
 const heldKey = `${paneId}|${e.surface}|${e.props.placement ?? ''}|${e.props.scroll.bodyRows}|${(e.props as { bodyColumns?: number }).bodyColumns ?? ''}|${e.props.isFocused ? 1 : 0}|${e.props.scroll.offset > 0 ? 1 : 0}`
+await freshWaited($, withoutScroll(heldKey.replace(/\|[01]\|([01])$/, '|$1')))
 const heldAt = await $.clock.now()
 if (paneId === LIST) drawnNow = heldAt
 const boxHeld = paneId.startsWith(WORK_PANE) ? paneBoxHeld.get(`${paneId}|${e.surface}`) : undefined
@@ -15793,7 +15789,10 @@ const until = engagedAt + ENGAGED
 if (usedUntil !== until) ((usedUntil = until), $.clock.after(until - heldAt + 20, () => void (usedUntil === until && drawFresh($))))
 return ((listHeldAt = heldAt), recent as Awaited<ReturnType<typeof next>>)
 }
-if (recent && !isTyping && isFreshTooSoon($, place, heldAt, false, false)) return ((paneId === LIST && (listHeldAt = heldAt)), recent as Awaited<ReturnType<typeof next>>)
+const together = freshUnderWay.has(place) && (await madeTogether($, paneLine, place))
+if (together) return ((paneId === LIST && (listHeldAt = heldAt)), together as Awaited<ReturnType<typeof next>>)
+const shown = newestFor(paneLine, place)
+if (shown && !isTyping && isFreshTooSoon($, place, heldAt, false, false)) return ((paneId === LIST && (listHeldAt = heldAt)), shown as Awaited<ReturnType<typeof next>>)
 freshBegins(place, heldAt)
 const askedNo = (shownAsked.get(paneLine) ?? 0) + 1
 shownAsked.set(paneLine, askedNo)
