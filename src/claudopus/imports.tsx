@@ -28,6 +28,7 @@ import { ASKS_SYSTEM, LOG_SENT, NAMING_MODEL, NAMING_SYSTEM, namedHead, namingKe
 import type { Naming, NamingAsk } from './naming'
 import { batteryShown, FOOTPRINT_BATTERY_EVERY, FOOTPRINT_EVERY, gbText, isOnBatteryLook, isMemoryHigh, keptOf, meterOf, nextKept, pctText, rateText, USAGE_BATTERY_EVERY, USAGE_EVERY, USAGE_LINUX, USAGE_WINDOWS, usageMac } from './usage'
 import type { UsageFigures, UsageKept } from './usage'
+import { clipText, FIELD_MOST, fileKind, filesNote, PASTE_MAC, PATHS_SAID, pasteIn, pasteWhole, PICK_LINUX, PICK_MAC, withoutTaken } from './pasting'
 import { PASTE_WINDOWS, PATHS_SAID_WINDOWS, PICK_WINDOWS, SEAL_FOR_WINDOWS, slashed, WINDOWS_OPENS, WINDOWS_PROCS, windowsFolderOf, windowsOpenArgs, windowsPortsOf, windowsProcsOf } from './windows'
 import { USAGE_CELLS, usageDrawn, usageSpacersDrawn, usageText } from './usage-bar'
 import { PACE_EVERY, PACE_LOOK, PACE_SET, PACE_THREADS, paceLookOf, paceNeedsThreads, paceOf } from './pace'
