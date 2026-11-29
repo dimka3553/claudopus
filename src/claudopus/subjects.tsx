@@ -77,50 +77,51 @@ const writePage = ($: EngineInterface, name: string, text: string) =>
     const page = `${withoutLatest(text).trim()}\n`
     await $.fs.write(pageOf(name), was ? withLatest(page, was) : page)
   })
-const PAGE_SYSTEM = `You keep the notes page of one topic of a person's work, which a fresh AI agent reads before it starts work on that topic. The page has grown too long; the whole of it is kept in the topic's history file, which agents search when they need the past. Write the new short page from it: plain markdown, at most 6000 characters, in this order:
-1. "# <topic name>" and one line on what the topic is for.
-2. Where things are: repos, branches that matter now, key folders and files, by full path or name.
-3. Now: the current state of each line of work, newest facts winning over older ones.
-4. Decided: standing decisions and the person's preferences an agent must not undo, with short quotes of their own words where they set a rule.
-5. Open: what is waiting, on whom, and the next step for each.
-6. Last line: "History: everything before <date> is in <history file>; search it with recall or grep."
-Keep only what a fresh agent needs to start correctly. Never invent anything; where the page contradicts itself, the newest entry wins. Reply with the page and nothing else.`
 // Pages being made short by this chat, so one is not asked for twice at once
 const shortening = new Set<string>()
 // Makes a grown page short. The whole page goes into the history first, once (its mark in the heading tells a second chat that set
 // it aside too), then the short page takes its place, only if the page is still what was read. With no answer from the model the
 // page stays as it is, for the next look
-const shortenPage = async ($: EngineInterface, name: string) => {
+// A page is also brought up to date with what a task has just recorded (`added`), so its state never waits for a task to rewrite
+// it (29 Nov: a page named 0.2.321 as main's newest eleven releases on, as no task since had passed a page). What comes while
+// one is being written waits for it, and is put in next
+const pageWaits = new Map<string, string>()
+const shortenPage = async ($: EngineInterface, name: string, added = ''): Promise<boolean> => {
   const path = pageOf(name)
   const whole = await readOr($, path)
   const text = withoutLatest(whole)
-  if (text.length <= PAGE_CHARS || shortening.has(path)) return false
+  const isGrown = text.length > PAGE_CHARS
+  if (!isGrown && !added) return false
+  if (shortening.has(path)) return (added && pageWaits.set(path, `${pageWaits.get(path) ?? ''}\n\n${added}`.trim()), false)
   shortening.add(path)
   try {
     const at = await $.clock.now()
     const day = new Date(at).toISOString().slice(0, 10)
     const r = await $.model.complete({
       model: 'sonnet',
-      system: PAGE_SYSTEM,
-      prompt: `Topic: ${name}\nToday: ${day}\nHistory file: streams/${slug(name)}.log.md\n\nThe page${text.length > PAGE_READ ? ' (its newest part)' : ''}:\n"""\n${text.slice(-PAGE_READ)}\n"""`,
+      system: isGrown ? PAGE_SYSTEM : PAGE_FRESH,
+      prompt: `Topic: ${name}\nToday: ${day}\nHistory file: streams/${slug(name)}.log.md\n\nThe page${text.length > PAGE_READ ? ' (its newest part)' : ''}:\n"""\n${text.slice(-PAGE_READ)}\n"""${added ? `\n\nWhat the task that just finished recorded:\n"""\n${added.slice(0, 30_000)}\n"""` : ''}`,
       maxTokens: 4000,
       timeoutMs: 180_000,
     })
     const short = r.isAnswered ? r.text.trim().replace(/^```(?:markdown|md)?\n([\s\S]*)\n```$/, '$1').trim() : ''
-    if (!short || short.length > PAGE_CHARS) {
+    // (a page is a page only with its title, and one brought up to date keeps most of what it held)
+    if (!short || short.length > PAGE_CHARS || !short.startsWith('# ') || (!isGrown && short.length < text.length * 0.4)) {
       await log($, `page of ${name} not made short: ${r.isAnswered ? `${short.length} characters back` : 'no answer'}`)
       return false
     }
     if (withoutLatest(await readOr($, path)) !== text) return false
     const marked = mark(text)
-    if (!(await readOr($, historyOf(name))).includes(`(${marked})`)) {
+    if (isGrown && !(await readOr($, historyOf(name))).includes(`(${marked})`)) {
       await addHistory($, name, historyEntry(at, `The page as it was, set aside whole when it passed ${PAGE_CHARS} characters (${marked})`, text))
     }
     await writePage($, name, short)
-    await log($, `page of ${name} made short: ${text.length} to ${short.length} characters, the whole page kept in its history`)
+    await log($, `page of ${name} ${isGrown ? 'made short' : 'brought up to date'}: ${text.length} to ${short.length} characters${isGrown ? ', the whole page kept in its history' : ''}`)
     return true
   } finally {
     shortening.delete(path)
+    const more = pageWaits.get(path)
+    if (pageWaits.delete(path) && more) void shortenPage($, name, more).catch(() => undefined)
   }
 }
 // Every topic's page that has grown, looked at as a chat starts, one at a time and one chat at a time (a folder only one can make,

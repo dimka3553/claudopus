@@ -405,6 +405,8 @@ declare global {
   export import wordsIn = M17.wordsIn
   export import HISTORY_MOST = M18.HISTORY_MOST
   export import MAIN_LOG = M18.MAIN_LOG
+  export import PAGE_FRESH = M18.PAGE_FRESH
+  export import PAGE_SYSTEM = M18.PAGE_SYSTEM
   export import RELEASES_ONLY = M18.RELEASES_ONLY
   export import holdsStems = M18.holdsStems
   export import latestBlock = M18.latestBlock

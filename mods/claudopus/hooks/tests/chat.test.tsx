@@ -1997,7 +1997,7 @@ test('the update tool records a topic, adds to its history with nothing read, re
   expect(told).not.toContain('- Revenue by country')
 })
 
-test('a topic page grown past its limit is set aside whole into its history and a short page made from it takes its place; with no answer it stays', async ($, on) => {
+test('a topic page grown past its limit is set aside whole into its history and a short page made from it takes its place; with no answer it stays; a page within it is brought up to date with what a task adds', async ($, on) => {
   const grown = `# 3D heads\n${'Old detail line. '.repeat(600)}\nNewest: the nose is fixed.\n`
   const asked: string[] = []
   let answer: string | null = null
@@ -2017,6 +2017,26 @@ test('a topic page grown past its limit is set aside whole into its history and 
   expect(history).toContain('Nose checked.')
   expect(history).toContain(grown.trim())
   expect(history.split('The page as it was').length).toBe(2)
+  // A page within its limit is brought up to date with what a task adds, nothing set aside; an answer that is no page, or one that
+  // lost most of the page, leaves it as it is, and a page the task wrote itself is not asked about
+  const kept = `# Nose\n\n## Now\n- Main is at 1.4.2.\n\n## Decided\n- ${'Noses stay narrow. '.repeat(30).trim()}\n`
+  files.set(`${MEMORY}/streams/nose.md`, kept)
+  for (const lost of ['title: Old title', '# Nose\nGone.']) {
+    answer = lost
+    const before = asked.length
+    await $.tool.call({ tool: 'mcp__claudopus__update', tool_use_id: `t3${lost.length}`, name: 'Nose', add: 'Main moved on; the nose is released.' } as never)
+    await until(async () => asked.length > before || undefined)
+    expect(asked.at(-1)).toContain('What the task that just finished recorded:\n"""\nMain moved on; the nose is released.')
+    expect(files.get(`${MEMORY}/streams/nose.md`)).toBe(kept)
+  }
+  answer = kept.replace('- Main is at 1.4.2.', '- The nose is released.')
+  await $.tool.call({ tool: 'mcp__claudopus__update', tool_use_id: 't5', name: 'Nose', add: 'Main moved on; the nose is released.' } as never)
+  expect(await until(async () => (files.get(`${MEMORY}/streams/nose.md`) === answer ? true : undefined))).toBe(true)
+  expect(files.get(`${MEMORY}/streams/nose.log.md`) ?? '').not.toContain('The page as it was')
+  const before = asked.length
+  await $.tool.call({ tool: 'mcp__claudopus__update', tool_use_id: 't6', name: 'Nose', add: 'Rewritten by hand.', brief: '# Nose\nMine.' } as never)
+  expect(files.get(`${MEMORY}/streams/nose.md`)).toBe('# Nose\nMine.\n')
+  expect(asked.length).toBe(before)
 })
 
 test('recall gives topic pages, then their histories, results newest first, the chats\' words, then what helpers found; a line once, a few from any one file, and each word of a phrase found nowhere whole', async ($, on) => {
