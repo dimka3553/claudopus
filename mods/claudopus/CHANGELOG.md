@@ -2,6 +2,11 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.333 · 30 November 2026
+- A task now starts knowing its topic, that topic's notes and what is true of its repo right now: the newest version, how many releases there have been and the newest commit, read from git at that moment. The chat no longer has to pass any of it on, and a task whose instructions name no topic is told which one its words are about.
+- A version or a count in a topic's notes no longer gets repeated once it is out of date: the task is told how many releases behind the notes are, and that what was read now is right. Notes no longer hold such figures.
+- A topic's notes now bring themselves up to date after every result: Claudopus rewrites them from what the task recorded, putting in what is new and taking out what is finished or no longer true. Before, the notes changed only when a task chose to rewrite them, so they fell behind.
+
 ## 0.2.332 · 29 November 2026
 - Every release now checks that its version tag is on GitHub, and stops with a clear error naming the one command that finishes it when it is not. The 61 early versions that had no tag now have one, so all 331 are counted.
 - On Windows, a project whose version file holds only its number now gets a new number with each release, instead of the same one again.

@@ -31,7 +31,7 @@ import { PACE_EVERY, PACE_LOOK, PACE_SET, PACE_THREADS, paceLookOf, paceNeedsThr
 import { daysOf, fewerProgress, goalsOf, monthOf, progressArea, progressOverview, PROGRESS_PICTURES_MOST, PROGRESS_THUMBS_MOST, progressView } from './progress-page'
 import type { ProgressActs, ProgressData, ProgressLook, ProgressPictureRef, ProgressThumb } from './progress-page'
 import { answerJson, applyProgress, areasFrom, chatEventOf, asideLines, entriesFrom, ENTRIES_MOST, EVENT_CHARS, isAreaId, pickUpText, PICK_UP_AGAIN, PICTURE_SYSTEM, pictureFrom, pictureOf, picturePrompt, PROGRESS_SYSTEM, progressLine, progressPrompt, progressThumb, STAR_SYSTEM, starOf, starPrompt, starsDue, monthKey, withStar, topicState, wordsIn } from './progress'
-import { HISTORY_MOST, holdsStems, latestBlock, latestIn, listChanges, listKeys, recallStems, saidEntry, splitHistory, tidyTopics, topicsShown, withLatest, withoutLatest } from './topics'
+import { HISTORY_MOST, MAIN_LOG, PAGE_FRESH, PAGE_SYSTEM, RELEASES_ONLY, holdsStems, latestBlock, latestIn, listChanges, listKeys, liveFacts, pageBehind, recallStems, saidEntry, splitHistory, startTold, tidyTopics, topicsFor, topicsShown, withLatest, withoutLatest } from './topics'
 import { readsOnly } from './reads'
 import { Builder as ColourBuilder, linksIn as replyLinksIn, PALETTE, passedOn, personWords, quoteFor, slotsFor, textHash as colourTextHash } from './colours'
 import type { CardWords, ColourIndex, TaskLink } from './colours'
@@ -1494,46 +1494,43 @@ const was = latestIn(await readOr($, pageOf(name)))
 const page = `${withoutLatest(text).trim()}\n`
 await $.fs.write(pageOf(name), was ? withLatest(page, was) : page)
 })
-const PAGE_SYSTEM = `You keep the notes page of one topic of a person's work, which a fresh AI agent reads before it starts work on that topic. The page has grown too long; the whole of it is kept in the topic's history file, which agents search when they need the past. Write the new short page from it: plain markdown, at most 6000 characters, in this order:
-1. "# <topic name>" and one line on what the topic is for.
-2. Where things are: repos, branches that matter now, key folders and files, by full path or name.
-3. Now: the current state of each line of work, newest facts winning over older ones.
-4. Decided: standing decisions and the person's preferences an agent must not undo, with short quotes of their own words where they set a rule.
-5. Open: what is waiting, on whom, and the next step for each.
-6. Last line: "History: everything before <date> is in <history file>; search it with recall or grep."
-Keep only what a fresh agent needs to start correctly. Never invent anything; where the page contradicts itself, the newest entry wins. Reply with the page and nothing else.`
 const shortening = new Set<string>()
-const shortenPage = async ($: EngineInterface, name: string) => {
+const pageWaits = new Map<string, string>()
+const shortenPage = async ($: EngineInterface, name: string, added = ''): Promise<boolean> => {
 const path = pageOf(name)
 const whole = await readOr($, path)
 const text = withoutLatest(whole)
-if (text.length <= PAGE_CHARS || shortening.has(path)) return false
+const isGrown = text.length > PAGE_CHARS
+if (!isGrown && !added) return false
+if (shortening.has(path)) return (added && pageWaits.set(path, `${pageWaits.get(path) ?? ''}\n\n${added}`.trim()), false)
 shortening.add(path)
 try {
 const at = await $.clock.now()
 const day = new Date(at).toISOString().slice(0, 10)
 const r = await $.model.complete({
 model: 'sonnet',
-system: PAGE_SYSTEM,
-prompt: `Topic: ${name}\nToday: ${day}\nHistory file: streams/${slug(name)}.log.md\n\nThe page${text.length > PAGE_READ ? ' (its newest part)' : ''}:\n"""\n${text.slice(-PAGE_READ)}\n"""`,
+system: isGrown ? PAGE_SYSTEM : PAGE_FRESH,
+prompt: `Topic: ${name}\nToday: ${day}\nHistory file: streams/${slug(name)}.log.md\n\nThe page${text.length > PAGE_READ ? ' (its newest part)' : ''}:\n"""\n${text.slice(-PAGE_READ)}\n"""${added ? `\n\nWhat the task that just finished recorded:\n"""\n${added.slice(0, 30_000)}\n"""` : ''}`,
 maxTokens: 4000,
 timeoutMs: 180_000,
 })
 const short = r.isAnswered ? r.text.trim().replace(/^```(?:markdown|md)?\n([\s\S]*)\n```$/, '$1').trim() : ''
-if (!short || short.length > PAGE_CHARS) {
+if (!short || short.length > PAGE_CHARS || !short.startsWith('# ') || (!isGrown && short.length < text.length * 0.4)) {
 await log($, `page of ${name} not made short: ${r.isAnswered ? `${short.length} characters back` : 'no answer'}`)
 return false
 }
 if (withoutLatest(await readOr($, path)) !== text) return false
 const marked = mark(text)
-if (!(await readOr($, historyOf(name))).includes(`(${marked})`)) {
+if (isGrown && !(await readOr($, historyOf(name))).includes(`(${marked})`)) {
 await addHistory($, name, historyEntry(at, `The page as it was, set aside whole when it passed ${PAGE_CHARS} characters (${marked})`, text))
 }
 await writePage($, name, short)
-await log($, `page of ${name} made short: ${text.length} to ${short.length} characters, the whole page kept in its history`)
+await log($, `page of ${name} ${isGrown ? 'made short' : 'brought up to date'}: ${text.length} to ${short.length} characters${isGrown ? ', the whole page kept in its history' : ''}`)
 return true
 } finally {
 shortening.delete(path)
+const more = pageWaits.get(path)
+if (pageWaits.delete(path) && more) void shortenPage($, name, more).catch(() => undefined)
 }
 }
 const SHORTEN_STALE = 10 * 60_000
@@ -1882,6 +1879,19 @@ const star = prompt ? starOf(r?.isAnswered ? answerJson(r.text) : undefined) : {
 if (star && (star.text || !one.isNow)) picks.push([one.month, star]), (picture = withStar(picture, one.month, star, now))
 }
 if (picks.length) await writeStars($, picks)
+}
+const topicTold = async ($: EngineInterface, title: string, prompt: string) => {
+const { named: own, guessed } = topicsFor(title, prompt, (await readIndex($)).filter(s => !isScratchTopic(s.repo)), person)
+const page = own[0] ? await readOr($, pageOf(own[0].name)) : ''
+const facts: string[] = []
+let behind = ''
+for (const repo of [...new Set([...own, ...guessed].map(s => s.repo).filter(Boolean))].slice(0, 2)) {
+const log = (more: readonly string[]) => runOn($, ['git', '-C', repo, ...MAIN_LOG, ...more], { timeoutMs: 10_000 }).then(r => (r.exitCode ? '' : r.stdout), () => '')
+const releases = await log(RELEASES_ONLY)
+facts.push(liveFacts(repo, releases, await log(['-1'])))
+if (repo === own[0]?.repo) behind = pageBehind(page, releases)
+}
+return startTold(own, guessed, facts, behind, page, dir)
 }
 const asideTold = async ($: EngineInterface, title: string, prompt: string) => {
 const { areas, entries } = await readProgress($)
@@ -11939,7 +11949,7 @@ await readOthers($).catch(() => undefined)
 keysOnStart($)
 await $.tool.register({
 name: 'update',
-description: "Records a topic in the memory index: creates it, or changes the fields given. Each topic has a short page a fresh task reads first, and a history that is only added to: `add` puts what this task found, decided, built and left open at the end of the history, dated, with nothing to read first; `brief` replaces the whole page, so read it first and keep what still holds.",
+description: "Records a topic in the memory index: creates it, or changes the fields given. Each topic has a short page a fresh task reads first, and a history that is only added to: `add` puts what this task found, decided, built and left open at the end of the history, dated, with nothing to read first; Claudopus then brings the page up to date from it; `brief` replaces the whole page instead, so read it first and keep what still holds.",
 inputSchema: {
 type: 'object',
 properties: {
@@ -11947,8 +11957,8 @@ name: { type: 'string' },
 repo: { type: 'string', description: 'The folder the task happens in' },
 state: { type: 'string', description: 'How far it has got, in at most six words; start with "done" once it is pushed or deployed. Put detail in `brief`' },
 summary: { type: 'string', description: 'One line on what the topic is for' },
-add: { type: 'string', description: "What this task found, decided, built and left open, with the paths that matter: added to the end of the topic's history" },
-brief: { type: 'string', description: 'The whole short page a fresh task reads first, at most 8000 characters: where things are, where each line of work stands, what is decided, what is open. Leave it out when none of that changed' },
+add: { type: 'string', description: "What this task found, decided, built and left open, with the paths that matter: added to the end of the topic's history, and used to bring its page up to date, so it also says what on the page no longer holds" },
+brief: { type: 'string', description: 'The whole short page a fresh task reads first, at most 8000 characters: where things are, where each line of work stands, what is decided, what is open, and no version or count that changes by itself. Leave it out unless you rewrite the page yourself' },
 },
 required: ['name'],
 },
@@ -14683,7 +14693,8 @@ const rules = isTold ? await workRules($) : ''
 const scratch = isTold ? scratchName(await ownCards($), e.description ?? '', await $.clock.now()) : ''
 const isBackground = isHelperSpawn(e)
 const aside = isTold ? await asideTold($, e.description ?? '', e.prompt ?? '').catch(err => (void log($, `set-aside work not told: ${String(err)}`), '')) : ''
-const r = await next(isTold ? { ...e, prompt: `${e.prompt}\n\n${rules}\n${SCRATCH_LINE(scratch)}${aside ? `\n\n${aside}` : ''}` } : isBackground ? { ...e, background: true } : e)
+const topic = isTold ? await topicTold($, e.description ?? '', e.prompt ?? '').catch(err => (void log($, `topic not told: ${String(err)}`), '')) : ''
+const r = await next(isTold ? { ...e, prompt: `${e.prompt}\n\n${rules}\n${SCRATCH_LINE(scratch)}${aside ? `\n\n${aside}` : ''}${topic ? `\n\n${topic}` : ''}` } : isBackground ? { ...e, background: true } : e)
 if (isBackground && r.agentId) await log($, `helper ${r.agentId} of ${e.parentAgentId} runs in the background`)
 if (r.model) seeModel(r.model)
 if (r.agentId && r.model && !e.resume) startedOn.set(r.agentId, r.model)
@@ -14805,7 +14816,7 @@ const card = e.agentId === undefined ? undefined : (await read($, todos)).find(o
 await addHistory($, saved.name, historyEntry(await $.clock.now(), card ? titleOf(card) : 'The chat', added))
 }
 if (brief && !isLong) await writePage($, saved.name, hideKeys(brief))
-void shortenPage($, saved.name).catch(err => log($, `page of ${saved.name} not made short: ${String(err)}`))
+void shortenPage($, saved.name, brief && !isLong ? '' : added).catch(err => log($, `page of ${saved.name} not made short: ${String(err)}`))
 const said = [
 added ? `History: ${historyOf(saved.name)} (added to)` : '',
 `Page: ${page}${brief && !isLong ? ' (rewritten)' : ''}`,
