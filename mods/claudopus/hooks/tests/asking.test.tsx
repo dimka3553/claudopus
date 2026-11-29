@@ -384,6 +384,8 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
       if (files.has('clipboard:picture')) return (files.set(to, files.get('clipboard:picture') ?? ''), ok(`${to}\n`))
       return ok(files.get('clipboard:files') ?? '')
     }
+    // The clipboard's text, as the test lays clipboard:text
+    if (tool === 'pbpaste') return ok(files.get('clipboard:text') ?? '')
     // On Windows the same through Windows PowerShell: its Open box, and its clipboard, a picture saved where CLAUDOPUS_PASTE_TO says
     // (each line ends as Windows ends lines)
     if (tool === 'powershell' && e.argv.some(one => String(one).includes('OpenFileDialog'))) return files.has('picker:chosen') ? ok((files.get('picker:chosen') ?? '').replace(/\n/g, '\r\n')) : ok('')
@@ -1360,8 +1362,9 @@ test('while drawings of the panel are slow, as under seven tasks and their comma
   await pane.unmount()
 })
 
-test('two asks for the panel or the bar that come together, as from two windows of a chat or the engine\'s push beside the mod\'s, ask for it again only for a drawing made afresh that the engine dropped, and that ask is given it as made: they never overtake each other without end, each drawing a new pane under the pointer whose hover goes out', async ($, on) => {
-  const { clock, files } = world(on)
+test('two asks for the panel or the bar that come together, as from two windows of a chat or the engine\'s push beside the mod\'s, ask for nothing again: the ask that comes while a drawing is made waits for it and is given it as made, so they never overtake each other without end, each drawing a new pane under the pointer whose hover goes out', async ($, on) => {
+  // (with drawings timed, as in the app: only then does an ask wait for a drawing under way)
+  const { clock, files } = world(on, { env: { CLAUDOPUS_TIMING: 'test draws' } })
   await $.session.start(start)
   await $.agent.spawn({ ...spawn, description: 'Fix the nose', prompt: 'fix' } as never)
   files.set(`${MEMORY}/record-panel.on`, '')
@@ -1382,7 +1385,7 @@ test('two asks for the panel or the bar that come together, as from two windows 
   await Promise.all([list.redraw(), list.redraw()])
   await new Promise<void>(done => setTimeout(() => done(), 300))
   expect(redraws(await recorded())).toBe(before)
-  // The bar, made afresh at each ask: the one made while the other ask overtook it is asked for once, and given as made
+  // The bar, made afresh at each ask: the ask that came while it was made waits for it, and is given it as made
   const from = (await recorded()).length
   await Promise.all([bar.redraw(), bar.redraw()])
   await new Promise<void>(done => setTimeout(() => done(), 300))
@@ -1391,7 +1394,7 @@ test('two asks for the panel or the bar that come together, as from two windows 
   const bars = after.filter(one => one.ev === 'render' && one.component === 'AbovePrompt')
   expect(bars.filter(one => !one.held).length).toBe(1)
   expect(bars.at(-1)?.held).toBe(true)
-  expect(redraws(after)).toBe(1)
+  expect(redraws(after)).toBe(0)
 })
 
 test('the bar above the prompt on the desktop, drawn as often as the panel under load, is given again as it was for a second after each drawing made afresh, and a tab of the mod\'s through a click on its buttons, so a click names one still there; both are then drawn afresh by themselves', async ($, on) => {
@@ -3490,6 +3493,21 @@ test("where the bar above the prompt takes a box, a card's answers end with Answ
     await clock.advance(3000)
   }
   expect(await viewNumber()).toBe(viewNumbered)
+  // A long paste goes under the box as a Markdown file, and the box keeps the words typed around it (29 Nov, the person: "if it's
+  // really long and it's too long for the message itself, it just attaches as a markdown")
+  const notes = `Meeting notes. ${'We agreed the scope and the dates. '.repeat(100)}`
+  await view3.input({ key: (await viewBox())?.key ?? '', text: `Shorter ears${notes}`, kind: 'change' } as never)
+  const pasteTile = async () => (await view3.findAll({ type: 'Svg' } as never)).map(one => String(one.props.alt)).find(alt => /: pasted-\d{1,2}-[A-Z][a-z]{2}-\d{2}\.\d{2}\.\d{2}\.md$/.test(alt))
+  expect(await until(pasteTile)).toBeDefined()
+  expect(await until(async () => ((await viewBox())?.props.value === 'Shorter ears' ? true : undefined))).toBe(true)
+  expect([...files].find(([path]) => /\/attached\/pasted-[\w.-]+\.md$/.test(path))?.[1]).toBe(`${notes.trim()}\n`)
+  // A paste longer than the app's field holds reaches the box cut to its 16,384 characters, and is saved whole from the clipboard
+  const book = 'A long chapter, word after word. '.repeat(600)
+  files.set('clipboard:text', book)
+  await clock.advance(1000)
+  await view3.input({ key: (await viewBox())?.key ?? '', text: `Shorter ears${book}`.slice(0, 16_384), kind: 'change' } as never)
+  expect(await until(async () => [...files].find(([path, text]) => /\/attached\/pasted-[\w.-]+\.md$/.test(path) && text === `${book.trim()}\n`))).toBeDefined()
+  await view3.press({ key: (await view3.findAll({ type: 'Button' })).find(b => /-file-1-remove-/.test(String(b.key ?? '')))?.key ?? '' })
   // Opened above the chat too, the box holds what was typed in the view
   await list.press({ key: (await until(async () => (await key('change-a3')) ?? undefined))?.key ?? '' })
   expect((await until(changeBox))?.props.value).toBe('Shorter ears')
@@ -3499,7 +3517,8 @@ test("where the bar above the prompt takes a box, a card's answers end with Answ
   await view3.press({ key: (await view3.findAll({ type: 'Button' })).find(b => b.props.label === 'Attach')?.key ?? '' })
   const chips = async () => (await view3.findAll({ type: 'Svg' } as never)).map(one => String(one.props.alt)).filter(alt => /^(Picture|Video): ears/.test(alt))
   expect(await until(async () => ((await chips()).length === 2 ? await chips() : undefined))).toEqual(['Picture: ears.png', 'Video: ears.mov'])
-  await view3.press({ key: (await view3.findAll({ type: 'Button' })).find(b => /-file-1-remove-/.test(String(b.key ?? '')))?.key ?? '' })
+  // (the paste's file is the first tile)
+  await view3.press({ key: (await view3.findAll({ type: 'Button' })).find(b => /-file-2-remove-/.test(String(b.key ?? '')))?.key ?? '' })
   expect(await until(async () => ((await chips()).length === 1 ? await chips() : undefined))).toEqual(['Picture: ears.png'])
   // A path dropped or typed into the box, a file on this computer, goes as a file too
   files.set('/Users/me/Desktop/ref shot.mov', 'x')
@@ -3515,6 +3534,8 @@ test("where the bar above the prompt takes a box, a card's answers end with Answ
   expect(now).toContain('- /Users/me/Desktop/ears.png (open it with Read)')
   expect(now).toContain('- /Users/me/Desktop/ref shot.mov (take stills from it')
   expect(now).not.toContain('ears.mov')
+  expect(now).toMatch(/\n- \/\S+\/attached\/pasted-[\w.-]+\.md \(read it as its kind needs\)/)
+  expect(now).not.toContain('We agreed the scope')
   expect(await until(async () => (await list.find({ type: 'Button', key: 'stop-a3' })) ?? undefined)).toBeDefined()
   expect(await until(async () => ((await chips()).length === 0 && !(await viewBox())?.props.value ? true : undefined))).toBe(true)
   // The task's next step holds both: each is read from then, the second said to have stopped its step

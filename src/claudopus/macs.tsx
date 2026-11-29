@@ -89,7 +89,9 @@ const fetchMacs = async ($: EngineInterface) => {
     for (const mac of macs) {
       const now = await $.clock.now()
       const was = JSON.parse((await readOr($, macPath(mac))) || '{}') as Partial<Fetched>
-      if (now - Math.max(was.fetchedAt ?? 0, was.triedAt ?? 0) < FETCH_EVERY) continue
+      // (on battery a third as often, each trip waking the network; a Mac that did not answer the last one, asleep or out of
+      // reach, is tried once a minute, not every ten seconds for as long as it is away)
+      if (now - Math.max(was.fetchedAt ?? 0, was.triedAt ?? 0) < FETCH_EVERY * ((was.triedAt ?? 0) > (was.fetchedAt ?? 0) ? 6 : isOnBattery ? 3 : 1)) continue
       const kept = { mac, text: was.text ?? '', fetchedAt: was.fetchedAt ?? 0, acks: was.acks ?? [], seen: was.seen ?? [] }
       await $.fs.write(macPath(mac), JSON.stringify({ ...kept, triedAt: now }))
       const push = pushOf(from, keyOf(macName(mac)), now, await ownFiles($, now))
