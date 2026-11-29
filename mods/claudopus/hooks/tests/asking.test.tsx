@@ -1151,7 +1151,7 @@ test('work that needs the person\'s hands asks: its card stands out first with t
   expect(await until(async () => resumed.find(line => line.startsWith('a2: ') && line.includes('in their own words: claudopus')))).toContain('Continue the task with this answer')
   expect(submitted.some(line => line.includes('claudopus'))).toBe(false)
   expect(await until(async () => list.find({ type: 'Text', text: '✓ You answered “claudopus”' }))).toBeDefined()
-  expect(await list.find({ type: 'Text', text: 'Tell me the repo name.' })).toBeUndefined()
+  expect((await list.find({ type: 'Text', text: 'Tell me the repo name.' }))?.props.dimColor).toBe(true)
   // Files of any kind go with an answer in words. The box takes only words (the app gives a mod's field no pasted picture), so under
   // it Paste takes what the clipboard holds and Attach picks files; each shows as a tile with its small copy or its kind's icon, its
   // name opens it and its ✕ takes it off, and the task gets each path with how to open it (19 Nov, the person: "answering in words
