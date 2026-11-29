@@ -159,6 +159,11 @@ export const SHOWN_LONG = (kept: string) =>
 // in a turn of the chat's that only a paused task's notice started (work.tsx), and the chat writes it where it is told to
 export const WAITS_LINE = (title: string) => `“${title}” is waiting for you.`
 export const WAITS_TITLE = /^“(.+)” is waiting for you\.$/
+// What Claudopus submits to the chat the moment a task asks the person something with buttons: a turn made of it alone is
+// answered at once with that line, with no model and no wait for a notice or for the chat's next reply (29 Nov, the person: "make
+// these questions appear immediately as soon as they appear inside of the subagent ... It can just be done automatically"). Its
+// own row is drawn as nothing; the chat's model reads it later as what it is
+export const WAITS_NOW = 'From Claudopus: a task has a question, shown under this line with its buttons.'
 export const WAITS_HOW = (title: string) => `a line of its own holding only \`${WAITS_LINE(title)}\`, which Claudopus draws as that card's question with its buttons`
 export const REPORT_FOR_CHAT = (title: string, id: string, report: string, shown: Shown = { isShort: false, kept: '' }) =>
   `From Claudopus: the task "${title}" (${id}) has finished, and its report follows. Claudopus took it from the task's hand-back, so Claude Code's notice that comes with this, saying no report was delivered or that it has not reported yet, is only about that: do not ask the task for its report. {Name} has not seen it: only you show it. ${shown.isShort ? SHOWN_SHORT(shown.kept, shown.files) : SHOWN_LONG(shown.kept)}${shown.isAsking ? ` Its card still asks {name} something: end your reply with ${WAITS_HOW(title)}.` : ''} ${REPORT_FRAMED} The ${shown.isShort ? 'short result' : 'report'}:\n${framed(report.length > REPORT_IN_CHAT ? `${report.slice(0, REPORT_IN_CHAT)}\n[The rest of the report is in ${shown.kept || 'its result in the Results tab'}.]` : report)}`

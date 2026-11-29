@@ -580,7 +580,7 @@ test('a large paste is saved to a file and left out of the chat', async ($, on) 
 })
 
 test("a chat's own thread may only read, run a single command in the background, start agents and talk to them; an agent may do the work", async ($, on) => {
-  const { files, stepped, clock, appended } = world(on)
+  const { files, stepped, clock, appended, submitted, submittedContext } = world(on)
   await $.session.start(start)
   const told = await $.prompt.submit({ text: 'what does this function do', wait: false, origin: composer })
   expect(told.context?.join('\n')).toContain('Answer a question that a few reads settle here')
@@ -698,9 +698,25 @@ test("a chat's own thread may only read, run a single command in the background,
   // the chat (28 Nov: "can we have the buttons also show up in the main chat not just the panel"). It is said once, and drawn as
   // one grey line once answered
   await $.tool.call({ tool: 'mcp__claudopus__ask', tool_use_id: 'kw1', agentId: 'a1', text: 'Push the nose fix?', choices: ['Push it', 'Keep it'] } as never)
-  const waits = await quietly(withResult('a1', 'Agent "Fix the nose" finished', ENDED))
-  expect([waits.drop, waits.isAsked, waits.said]).toEqual([undefined, false, '“Fix the nose” is waiting for you.'])
+  // It is said the moment it is asked, the task still at work: Claudopus submits a line of its own, whose turn it answers itself
+  // with the question's line, and whose own row is drawn as nothing (29 Nov: "make these questions appear immediately as soon as
+  // they appear inside of the subagent"). A notice that the task then paused has nothing left to say
+  const NOW = 'From Claudopus: a task has a question, shown under this line with its buttons.'
+  await clock.advance(100)
+  expect(await until(async () => submitted.includes(NOW) || undefined)).toBe(true)
+  expect(submittedContext[submitted.indexOf(NOW)]).toBe('')
+  const waits = await turnOf(NOW)
+  expect([waits.isAsked, waits.said]).toEqual([false, '“Fix the nose” is waiting for you.'])
   expect((await quietly(withResult('a1', 'Agent "Fix the nose" finished', ENDED))).said).toBe('No response requested.')
+  const ROW = { plugin: 'claudopus', component: 'UserMessage', surface: 'desktop' } as const
+  for (const [i, [text, kind, shown]] of ([[NOW, 'plugin', false], [NOW, 'composer', true], ['Fix the nose', 'plugin', true]] as const).entries()) {
+    const row = await $.ui.mount({ ...ROW, requestId: `waits-row-${i}`, props: { text, origin: { kind, name: 'claudopus' }, isExpanded: true } } as never)
+    expect([text, kind, Boolean(await row.find({ type: 'Text', text: "the engine's own" } as never))]).toEqual([text, kind, shown])
+    await row.unmount()
+  }
+  // (in the engine's frame for a plugin's prompt its turn is still answered with no model; with more than itself, by the model)
+  expect((await turnOf(`The claudopus plugin sent a message:\n${NOW}\n\nThis is how Claude Code surfaces a prompt a plugin submits between turns — it starts this turn in the user's place. Address the message above.`)).isAsked).toBe(false)
+  expect((await turnOf(`${NOW}\nwhat changed?`)).isAsked).toBe(true)
   const WAITS = { plugin: 'claudopus', component: 'AssistantMessage', surface: 'desktop' } as const
   const drawnOwn = async (view: { find: (q: never) => Promise<unknown> }) => Boolean(await view.find({ type: 'Text', text: "the engine's own" } as never))
   const block = await $.ui.mount({ ...WAITS, requestId: 'waits-1', props: { text: `Two tasks are still building.\n\n${waits.said}`, isFirstOfReply: true } } as never)

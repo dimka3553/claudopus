@@ -1295,6 +1295,8 @@ const askInChat = async ($: EngineInterface, one: Todo) => {
     // with how to pass an answer on, which starts no turn and shows nothing in the chat
     await $.session.append({ message: { type: 'user', content: [{ type: 'text', text: named(ASK_RELAY(one.id, titleOf(one), ask, answers, others)) }] } }).catch(err => (inChat.get(key) === askKey(ask) && inChat.delete(key), log($, `chat not told of an ask: ${String(err)}`)))
   }
+  // and the person sees it in the chat at once, with its buttons, said by Claudopus itself (colours.tsx)
+  waitsSoon($)
 }
 // A row only the chat's model reads, with no turn of its own: what a task's card already shows the person, such as an answer they
 // gave there themselves. Nothing of a task's shows in the chat but what the chat itself writes (17 Nov: "✓ You replied to … on its

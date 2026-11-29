@@ -255,17 +255,44 @@ const waitsSaid = new Set<string>()
 const WAITS_FRESH = 15 * 60_000
 // The line for each card of this chat's that asks the person something not yet said in the chat, for a turn only a paused
 // task's notice started (work.tsx); nothing when there is none
+const waitsUnsaid = async ($: EngineInterface, now: number) =>
+  (await read($, todos))
+    .filter(one => !one.parentId && !one.chat)
+    .map(card => ({ card, needs: pressNeeds($, card, '', now) }))
+    .filter(({ needs }) => needs.some(need => !waitsSaid.has(`${need.id}:${need.at}`) && now - need.at < WAITS_FRESH))
 const waitsToSay = async ($: EngineInterface) => {
   const now = await $.clock.now()
   const lines: string[] = []
-  for (const card of (await read($, todos)).filter(one => !one.parentId && !one.chat)) {
-    const needs = pressNeeds($, card, '', now)
-    if (!needs.some(need => !waitsSaid.has(`${need.id}:${need.at}`) && now - need.at < WAITS_FRESH)) continue
+  for (const { card, needs } of await waitsUnsaid($, now)) {
     for (const need of needs) waitsSaid.add(`${need.id}:${need.at}`)
     lines.push(WAITS_LINE(titleOf(card)))
   }
   if (lines.length) await log($, `said in the chat, with no model asked, what waits for ${who()}: ${lines.length === 1 ? 'one card' : `${lines.length} cards`}`)
   return [...new Set(lines)].join('\n\n')
+}
+// A question as it goes on its card is said in the chat at once: Claudopus submits a line of its own (WAITS_NOW), whose turn is
+// answered with no model by the lines above (chat.tsx, work.tsx), so the question stands in the chat with its buttons as soon as
+// the chat is idle, without the task pausing first or the chat's model passing it on. Off the call that asked, as a prompt is
+// refused from inside a tool's hook; one line at a time, and none when a notice's turn said it first
+// (sent to be read bare, as the engine's frame around a plugin's prompt tells the model to address it; a turn of the line in that
+// frame, should the engine add it all the same, is still Claudopus's to answer: isWaitsTurn)
+const WAITS_SOON = 50
+const WAITS_FRAME = /^The \S+ plugin sent a message:\s*This is how Claude Code surfaces a prompt a plugin submits between turns[^\n]*$/
+const isWaitsTurn = (text: string) => {
+  const rest = text.split(WAITS_NOW).join('').trim()
+  return text.includes(WAITS_NOW) && (!rest || WAITS_FRAME.test(rest))
+}
+let waitsDue = false
+const waitsSoon = ($: EngineInterface) => {
+  if (isOff || !dir || waitsDue) return
+  waitsDue = true
+  $.clock.after(WAITS_SOON, () =>
+    void (async () => {
+      if (!(await waitsUnsaid($, await $.clock.now())).length) return void (waitsDue = false)
+      const sent = await $.prompt.submit({ text: WAITS_NOW, asUser: true })
+      if ((sent as { drop?: string }).drop !== undefined) throw new Error(`dropped: ${(sent as { drop?: string }).drop}`)
+    })().catch(err => ((waitsDue = false), log($, `question not said in the chat at once: ${String(err)}`))),
+  )
 }
 // A reply that holds such a line: each is taken out of its words and drawn under them as its card's question with its buttons,
 // the very block its card has, and once that is answered as one grey line (memory.tsx draws the two). Nothing for a reply with

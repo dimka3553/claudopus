@@ -1,0 +1,1 @@
+- A question a task asks you now shows in the chat, with its buttons, the moment the task asks it. Claudopus puts it there itself, so it no longer waits for the task to pause or for the chat to pass it on.
