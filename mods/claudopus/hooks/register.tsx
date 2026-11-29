@@ -25,6 +25,7 @@ import { ASKS_SYSTEM, LOG_SENT, NAMING_MODEL, NAMING_SYSTEM, namedHead, namingKe
 import type { Naming, NamingAsk } from './naming'
 import { batteryShown, FOOTPRINT_BATTERY_EVERY, FOOTPRINT_EVERY, gbText, isOnBatteryLook, isMemoryHigh, keptOf, meterOf, nextKept, pctText, rateText, USAGE_BATTERY_EVERY, USAGE_EVERY, USAGE_LINUX, USAGE_WINDOWS, usageMac } from './usage'
 import type { UsageFigures, UsageKept } from './usage'
+import { clipText, FIELD_MOST, pasteIn, pasteWhole, withoutTaken } from './pasting'
 import { PASTE_WINDOWS, PATHS_SAID_WINDOWS, PICK_WINDOWS, SEAL_FOR_WINDOWS, slashed, WINDOWS_OPENS, WINDOWS_PROCS, windowsFolderOf, windowsOpenArgs, windowsPortsOf, windowsProcsOf } from './windows'
 import { USAGE_CELLS, usageDrawn, usageSpacersDrawn, usageText } from './usage-bar'
 import { PACE_EVERY, PACE_LOOK, PACE_SET, PACE_THREADS, paceLookOf, paceNeedsThreads, paceOf } from './pace'
@@ -7979,6 +7980,7 @@ const takeAttached = (id: string) => {
 const files = attached.get(id) ?? []
 attached.delete(id)
 attachSaid.delete(id)
+pastesTaken.delete(id)
 return files
 }
 const attachSaid = new Map<string, string>()
@@ -8001,6 +8003,36 @@ facesLoading.delete(faceKey(one))
 }
 ;((presses += 1), (boxPresses += 1), drawAgain($, true))
 }
+const pastedPath = async ($: EngineInterface, ending: string) => {
+const at = new Date(await $.clock.now())
+return `${attachedDir()}/pasted-${at.getDate()}-${MONTHS[at.getMonth()]}-${[at.getHours(), at.getMinutes(), at.getSeconds()].map(n => String(n).padStart(2, '0')).join('.')}.${ending}`
+}
+const pastesTaken = new Map<string, { text: string; path?: string }[]>()
+const withoutPastes = (id: string, value: string) => withoutTaken(value, (pastesTaken.get(id) ?? []).map(one => one.text))
+const pasteOut = ($: EngineInterface, id: string, was: string, value: string) => {
+const { kept, text } = pasteIn(was, value, (pastesTaken.get(id) ?? []).map(one => one.text))
+if (!text) return kept
+const taken: { text: string; path?: string } = { text }
+pastesTaken.set(id, [...(pastesTaken.get(id) ?? []), taken].slice(-ATTACH_MOST))
+void (async () => {
+taken.path = await pastedPath($, 'md')
+const clip = value.length >= FIELD_MOST ? ((await runOn($, clipText(isWindows, isLinux)).catch(() => undefined))?.stdout ?? '') : ''
+await $.fs.write(taken.path, `${hideKeys(pasteWhole(text, clip).trim())}\n`)
+await addAttached($, id, [taken.path])
+})().catch(err => log($, `long paste not attached: ${String(err)}`))
+return kept
+}
+const pasteBoxes = new Set<string>()
+const typedInto = ($: EngineInterface, id: string, draft: string, value: string) => {
+const kept = pasteOut($, id, drafts.get(draft) ?? '', value)
+drafts.set(draft, kept)
+keepDraft($, draft, kept || undefined)
+if (kept === value) return
+replies.set(id, (replies.get(id) ?? 0) + 1)
+pasteBoxes.add(paneBoxKey(id))
+drawnDrafts.set(draft, kept)
+;((presses += 1), (boxPresses += 1), drawAgain($, true))
+}
 const PASTE_MAC = `ObjC.import('AppKit')
 function run(argv) {
   const pb = $.NSPasteboard.generalPasteboard
@@ -8019,8 +8051,7 @@ function run(argv) {
 const pastePicture = async ($: EngineInterface, id: string) => {
 if (!canAttach()) return
 await runOn($, ['mkdir', '-p', attachedDir()])
-const at = new Date(await $.clock.now())
-const to = `${attachedDir()}/pasted-${at.getDate()}-${MONTHS[at.getMonth()]}-${[at.getHours(), at.getMinutes(), at.getSeconds()].map(n => String(n).padStart(2, '0')).join('.')}.png`
+const to = await pastedPath($, 'png')
 const r = await runOn(
 $,
 isWindows ? ['powershell', '-NoProfile', '-NonInteractive', '-STA', '-Command', PASTE_WINDOWS] : isLinux ? ['sh', '-c', PASTE_LINUX, 'sh', to] : ['osascript', '-l', 'JavaScript', '-e', PASTE_MAC, to],
@@ -8052,10 +8083,12 @@ const unattach = ($: EngineInterface, id: string, path: string) => {
 const left = (attached.get(id) ?? []).filter(one => one !== path)
 if (left.length) attached.set(id, left)
 else attached.delete(id)
+pastesTaken.set(id, (pastesTaken.get(id) ?? []).filter(one => one.path !== path))
 ;((presses += 1), (boxPresses += 1), drawAgain($, true))
 }
 const messageDraft = (id: string) => `${id}|change`
-const sendMessageFrom = ($: EngineInterface, id: string, value: string, isNow: boolean) => {
+const sendMessageFrom = ($: EngineInterface, id: string, typed: string, isNow: boolean) => {
+const value = withoutPastes(id, typed)
 if (!value.trim() && !attached.get(id)?.length) return
 barBoxAt = 0
 paneBoxAt = 0
@@ -8189,9 +8222,9 @@ key={paneBoxKey(one.id)}
 placeholder="Type your message"
 value={draftDrawn(messageDraft(one.id))}
 rows={BOX_ROWS}
+{...(pasteBoxes.has(paneBoxKey(one.id)) ? { autoFocus: true } : {})}
 onInput={value => {
-drafts.set(messageDraft(one.id), value)
-keepDraft($, messageDraft(one.id), value)
+typedInto($, one.id, messageDraft(one.id), value)
 holdTimes($)
 paneBoxIn = paneId
 void $.clock.now().then(at => (paneBoxAt = at))
@@ -15241,7 +15274,11 @@ send: value => submitBox($, box.id, mode, mode === 'reply' ? value : value.repla
 }
 const barBox = ($: EngineInterface, ui: Ui, box: BarBox) => {
 const typed = () => (box.draft ? (drafts.get(box.draft) ?? '') : box.secret ? (barKeyTyped.get(box.secret) ?? '') : '')
-const send = (value: string) => void ((value.trim() || (box.attachTo && attached.get(box.attachTo)?.length)) && box.send(value))
+const takes = box.attachTo ?? box.message?.id
+const send = (typed: string) => {
+const value = takes ? withoutPastes(takes, typed) : typed
+void ((value.trim() || (box.attachTo && attached.get(box.attachTo)?.length)) && box.send(value))
+}
 return (
 <ui.Box key="band-box" flexDirection="column" flexShrink={0} width="100%">
 <ui.Box flexDirection="row" height={1} overflow="hidden">
@@ -15258,7 +15295,7 @@ rows={BOX_ROWS}
 autoFocus
 onInput={value => {
 const { draft, secret } = box
-if (draft) (drafts.set(draft, value), keepDraft($, draft, value))
+if (draft) typedInto($, takes ?? draft, draft, value)
 else if (secret) ((value ? boxTyped.add(secret) : boxTyped.delete(secret)), barKeyTyped.set(secret, value))
 holdTimes($)
 void $.clock.now().then(at => (barBoxAt = at))

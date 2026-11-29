@@ -1,0 +1,1 @@
+- A long paste (more than about a page) into a message to a task, an answer in words or a message from a result now goes under the box as a Markdown file you can take off with its ✕, and the task reads the whole text from it, instead of it filling the message.
