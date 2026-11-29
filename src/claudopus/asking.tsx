@@ -914,19 +914,9 @@ const interruptStep = async ($: EngineInterface, card: Todo) => {
   $.clock.after(60_000, () => void interrupting.delete(card.id))
   return true
 }
-// What kind of file each is, by its ending, for how the task opens it
-const fileKind = (path: string) => {
-  const end = (path.split('.').pop() ?? '').toLowerCase()
-  if (['png', 'jpg', 'jpeg', 'gif', 'webp'].includes(end)) return 'picture'
-  if (['heic', 'heif', 'tif', 'tiff', 'bmp'].includes(end)) return 'picture-other'
-  if (['mp4', 'mov', 'm4v', 'webm', 'mkv', 'avi'].includes(end)) return 'video'
-  if (end === 'pdf') return 'pdf'
-  return 'file'
-}
 // The paths a message names: picked with Attach, or typed or dropped into the box as text (a terminal types a dropped file's path,
 // its spaces escaped; a file:// address is a path too). Only the ones that are files on this computer. On Windows a path from a drive
 // too, with either slash (C:\x, C:/x, file:///C:/x, quoted where it has spaces), and Git's bash's /c/x, each kept as C:/x
-const PATHS_SAID = /(?:file:\/\/)?(\/(?:\\ |[^\s'"`<>])+)|'(\/[^'\n]+)'|"(\/[^"\n]+)"/g
 const pathsIn = async ($: EngineInterface, said: string) => {
   const found = new Set<string>()
   for (const m of said.matchAll(isWindows ? PATHS_SAID_WINDOWS : PATHS_SAID)) {
@@ -945,24 +935,6 @@ const pathsIn = async ($: EngineInterface, said: string) => {
   }
   return [...found]
 }
-// What the task is told with the files: each path, and how a task opens one of its kind
-const filesNote = (files: string[]) =>
-  files.length
-    ? `\n\nFiles with this message, on this computer: open each one before you act on the message.\n${files
-        .map(path => {
-          const kind = fileKind(path)
-          const how =
-            kind === 'picture' || kind === 'pdf'
-              ? 'open it with Read'
-              : kind === 'picture-other'
-                ? 'turn it into a PNG in your scratch folder (sips -s format png on a Mac, convert on Linux, magick on Windows), then open that with Read'
-                : kind === 'video'
-                  ? 'take stills from it into your scratch folder with ffmpeg (one a second, or more where it moves fast), then open them with Read; ffprobe gives its length'
-                  : 'read it as its kind needs'
-          return `- ${path} (${how})`
-        })
-        .join('\n')}`
-    : ''
 const changeTask = async ($: EngineInterface, id: string, said: string, picked: string[] = [], isNow = false) => {
   const card = (await read($, todos)).find(one => one.id === id)
   if (!card || (!said && !picked.length) || card.chat || card.parentId) return

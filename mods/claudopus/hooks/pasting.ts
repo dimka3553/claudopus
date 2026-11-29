@@ -2,7 +2,9 @@
 // attached as a Markdown file and never put in the words: the box keeps what was typed around it, the file goes under it as a tile,
 // taken off with its ✕ as any other, and the task reads the whole text from its path (29 Nov, the person, pasting a page of meeting
 // notes into a message to a task: "if it's really long ... it just attaches as a markdown"). What counts is the text one input
-// brought at once, so a long message typed by hand stays words. Plain code: src/claudopus/asking.tsx saves and attaches the file
+// brought at once, so a long message typed by hand stays words. Plain code: src/claudopus/asking.tsx saves and attaches the file.
+// Below it, the rest of what attaching needs that touches no engine: the Mac's and Linux's clipboard and picker, and what a task is
+// told of the files that come with a message
 
 /** The most characters one input may bring and stay in the box: about a page. */
 export const PASTE_AS_FILE = 3_000
@@ -56,3 +58,32 @@ function run(argv) {
 }`
 export const PICK_MAC = ['osascript', '-e', 'activate', '-e', 'set picked to choose file with prompt "Attach files" with multiple selections allowed', '-e', 'set out to ""', '-e', 'repeat with f in picked', '-e', 'set out to out & POSIX path of f & linefeed', '-e', 'end repeat', '-e', 'return out']
 export const PICK_LINUX = ['zenity', '--file-selection', '--multiple', '--separator=\n', '--title=Attach files']
+
+// What kind of file each is, by its ending, for how the task opens it
+export const fileKind = (path: string) => {
+  const end = (path.split('.').pop() ?? '').toLowerCase()
+  if (['png', 'jpg', 'jpeg', 'gif', 'webp'].includes(end)) return 'picture'
+  if (['heic', 'heif', 'tif', 'tiff', 'bmp'].includes(end)) return 'picture-other'
+  if (['mp4', 'mov', 'm4v', 'webm', 'mkv', 'avi'].includes(end)) return 'video'
+  if (end === 'pdf') return 'pdf'
+  return 'file'
+}
+export const PATHS_SAID = /(?:file:\/\/)?(\/(?:\\ |[^\s'"`<>])+)|'(\/[^'\n]+)'|"(\/[^"\n]+)"/g
+// What the task is told with the files: each path, and how a task opens one of its kind
+export const filesNote = (files: string[]) =>
+  files.length
+    ? `\n\nFiles with this message, on this computer: open each one before you act on the message.\n${files
+        .map(path => {
+          const kind = fileKind(path)
+          const how =
+            kind === 'picture' || kind === 'pdf'
+              ? 'open it with Read'
+              : kind === 'picture-other'
+                ? 'turn it into a PNG in your scratch folder (sips -s format png on a Mac, convert on Linux, magick on Windows), then open that with Read'
+                : kind === 'video'
+                  ? 'take stills from it into your scratch folder with ffmpeg (one a second, or more where it moves fast), then open them with Read; ffprobe gives its length'
+                  : 'read it as its kind needs'
+          return `- ${path} (${how})`
+        })
+        .join('\n')}`
+    : ''

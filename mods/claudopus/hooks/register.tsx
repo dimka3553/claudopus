@@ -8,8 +8,8 @@ import type { BoardRow, BoardSent, BoardShown, Cache, TokenSums, DayEntry, DayRo
 import { broughtBackBy, isResultId, marksOf, merged, markThere, parsedMeta, PLACE, PULL, pullThere, PUSH, PUSH_THERE, rehome, RESULTS_A_TRIP, RESULTS_EVERY, RESULTS_LOOK, resultsOf } from './results'
 import { ANSWER_KEPT, ANSWERS, answerOf, APP_ID, BEAT, BRIDGE_ID, remoteId, cardsOf, helpersOf, chatName, chatSide, clockOf, FETCH_EVERY, fetchedOf, fetchedOpen, openChatOf, deliveredSaid, interruptedSaid, headLine, headMood, isKey, isMac, keyOf, linkOf, LIVE_DIR, LOOK_EVERY, OPEN_EVERY, openTake, opensOf, MACS, macName, openUrl, ordered, OUTBOX, PUSHED, pushHead, pushOf, shareable, shareableHelpers, sharedOf, signOf, STALE, trip, tripOf, OFF_LOOK, offOf, APP_LOG_LOOK, APP_LOG_LOOK_IN, stuckOf } from './shared'
 import type { Answer, Off } from './shared'
-import { ALERTS, clearModel, configMore, configView, editing, fillModels, heavyModeOf, leanOf, modelsIn, modelsOf, modelsShort, parse, ROLES, SAME, TEXTS } from './config'
-import type { Config, ConfigShown, HeavyMode, Lean, LeanKey, Models, Role } from './config'
+import { accountFolders, accountsOf, ALERTS, clearModel, configMore, configView, editing, fillModels, heavyModeOf, leanOf, modelsIn, modelsOf, modelsShort, parse, ROLES, SAME, TEXTS } from './config'
+import type { AccountFolder, Config, ConfigShown, HeavyMode, Lean, LeanKey, Models, Role } from './config'
 import type { Fail, LookIo, Notice, Published, Source, Steps } from './update'
 import { copyOf, download, windowsAppData, windowsEngine as windowsEngineOf, FAILS, folderMarketplace, folderReady, install, installedFrom, isNewer, isUpdateDue, isVersion, lookEveryOf, LOOK_EVERY_HOURS, missedOn, noticeOf, publishedOf, RELOAD_AGAIN, RELOAD_EVERY, scopeOf, sizeText, stampOf, stepsOf, UPDATE_AFTER, UPDATE_LOOK, updatedArt, updatedFrom, updatedLook, UPDATED_FOR, UPDATED_LATE, UPDATED_SAYS, VERSION_PAGE, VERSION_WAIT, versionOnPage } from './update'
 import { changelogOf, fitted, isScreenDue, missedOf, previousOf, seenIn, TAB_BUDGET } from './changelog'
@@ -25,7 +25,7 @@ import { ASKS_SYSTEM, LOG_SENT, NAMING_MODEL, NAMING_SYSTEM, namedHead, namingKe
 import type { Naming, NamingAsk } from './naming'
 import { batteryShown, FOOTPRINT_BATTERY_EVERY, FOOTPRINT_EVERY, gbText, isOnBatteryLook, isMemoryHigh, keptOf, meterOf, nextKept, pctText, rateText, USAGE_BATTERY_EVERY, USAGE_EVERY, USAGE_LINUX, USAGE_WINDOWS, usageMac } from './usage'
 import type { UsageFigures, UsageKept } from './usage'
-import { clipText, FIELD_MOST, PASTE_MAC, pasteIn, pasteWhole, PICK_LINUX, PICK_MAC, withoutTaken } from './pasting'
+import { clipText, FIELD_MOST, fileKind, filesNote, PASTE_MAC, PATHS_SAID, pasteIn, pasteWhole, PICK_LINUX, PICK_MAC, withoutTaken } from './pasting'
 import { PASTE_WINDOWS, PATHS_SAID_WINDOWS, PICK_WINDOWS, SEAL_FOR_WINDOWS, slashed, WINDOWS_OPENS, WINDOWS_PROCS, windowsFolderOf, windowsOpenArgs, windowsPortsOf, windowsProcsOf } from './windows'
 import { USAGE_CELLS, usageDrawn, usageSpacersDrawn, usageText } from './usage-bar'
 import { PACE_EVERY, PACE_LOOK, PACE_SET, PACE_THREADS, paceLookOf, paceNeedsThreads, paceOf } from './pace'
@@ -1332,6 +1332,13 @@ const configButton = ($: EngineInterface, ui: Ui, isKeyed = false) => (
 </ui.Box>
 )
 const updateCheck = { isChecking: false, said: '', isError: false, isOut: false }
+let accountsKept = { at: -Infinity, found: [] as AccountFolder[] }
+const accountsHere = async ($: EngineInterface) => {
+const [now, home] = [await $.clock.now(), await homeFolder($)]
+if (isWindows || !home) return []
+if (now - accountsKept.at > 30_000) accountsKept = { at: now, found: await accountFolders(path => $.fs.list(path).catch(() => []), `${home}/Library/Application Support`, (await $.env.get('CLAUDE_CODE_EXECPATH').catch(() => undefined)) ?? '') }
+return accountsOf(accountsKept.found, (await $.env.get('CLAUDE_CODE_HOST_SESSION_ID').catch(() => undefined)) ?? '')
+}
 const configShown = async ($: EngineInterface): Promise<ConfigShown> => ({
 version: (await versionsOf($).catch(() => ({ version: '' }))).version,
 check: { ...updateCheck },
@@ -1356,6 +1363,7 @@ gate: await (async () => {
 const [gate, kept] = [await gateOf($), await validAllowed($)]
 return { mode: gate.mode, unsealed: gate.unsealed, allowed: kept.valid.map(({ host, command }) => ({ host, command })), unsealedAllowed: kept.unsealed, isAfar: isRunFromAfar, isLinux }
 })(),
+accounts: await accountsHere($).catch(() => []),
 failed:
 configFailed ||
 (await readOr($, `${dir}/config.json`).then(text => {
@@ -8271,15 +8279,6 @@ await $.clock.sleep(250)
 $.clock.after(60_000, () => void interrupting.delete(card.id))
 return true
 }
-const fileKind = (path: string) => {
-const end = (path.split('.').pop() ?? '').toLowerCase()
-if (['png', 'jpg', 'jpeg', 'gif', 'webp'].includes(end)) return 'picture'
-if (['heic', 'heif', 'tif', 'tiff', 'bmp'].includes(end)) return 'picture-other'
-if (['mp4', 'mov', 'm4v', 'webm', 'mkv', 'avi'].includes(end)) return 'video'
-if (end === 'pdf') return 'pdf'
-return 'file'
-}
-const PATHS_SAID = /(?:file:\/\/)?(\/(?:\\ |[^\s'"`<>])+)|'(\/[^'\n]+)'|"(\/[^"\n]+)"/g
 const pathsIn = async ($: EngineInterface, said: string) => {
 const found = new Set<string>()
 for (const m of said.matchAll(isWindows ? PATHS_SAID_WINDOWS : PATHS_SAID)) {
@@ -8297,23 +8296,6 @@ if ((await $.fs.stat(path).catch(() => undefined))?.kind === 'file') found.add(p
 }
 return [...found]
 }
-const filesNote = (files: string[]) =>
-files.length
-? `\n\nFiles with this message, on this computer: open each one before you act on the message.\n${files
-        .map(path => {
-          const kind = fileKind(path)
-          const how =
-            kind === 'picture' || kind === 'pdf'
-              ? 'open it with Read'
-              : kind === 'picture-other'
-                ? 'turn it into a PNG in your scratch folder (sips -s format png on a Mac, convert on Linux, magick on Windows), then open that with Read'
-                : kind === 'video'
-                  ? 'take stills from it into your scratch folder with ffmpeg (one a second, or more where it moves fast), then open them with Read; ffprobe gives its length'
-                  : 'read it as its kind needs'
-          return `- ${path} (${how})`
-        })
-        .join('\n')}`
-: ''
 const changeTask = async ($: EngineInterface, id: string, said: string, picked: string[] = [], isNow = false) => {
 const card = (await read($, todos)).find(one => one.id === id)
 if (!card || (!said && !picked.length) || card.chat || card.parentId) return
