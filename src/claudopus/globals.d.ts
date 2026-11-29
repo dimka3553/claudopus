@@ -201,6 +201,8 @@ declare global {
   export import stuckOf = M5.stuckOf
   export import Answer = M5.Answer
   export import Off = M5.Off
+  export import accountFolders = M6.accountFolders
+  export import accountsOf = M6.accountsOf
   export import ALERTS = M6.ALERTS
   export import clearModel = M6.clearModel
   export import configMore = M6.configMore
@@ -216,6 +218,7 @@ declare global {
   export import ROLES = M6.ROLES
   export import SAME = M6.SAME
   export import TEXTS = M6.TEXTS
+  export import AccountFolder = M6.AccountFolder
   export import Config = M6.Config
   export import ConfigShown = M6.ConfigShown
   export import HeavyMode = M6.HeavyMode
