@@ -1,0 +1,1 @@
+- A question you answered stays where it was asked, with your answer under it: in the chat, on the task's card, and in its Details, which lists every question you answered there. Before, the chat said only `✓ Answered` and the card dropped the question.

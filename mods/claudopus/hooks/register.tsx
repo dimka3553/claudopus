@@ -33,6 +33,8 @@ import type { ProgressActs, ProgressData, ProgressLook, ProgressPictureRef, Prog
 import { answerJson, applyProgress, areasFrom, chatEventOf, asideLines, entriesFrom, ENTRIES_MOST, EVENT_CHARS, isAreaId, pickUpText, PICK_UP_AGAIN, PICTURE_SYSTEM, pictureFrom, pictureOf, picturePrompt, PROGRESS_SYSTEM, progressLine, progressPrompt, progressThumb, STAR_SYSTEM, starOf, starPrompt, starsDue, monthKey, withStar, topicState, wordsIn } from './progress'
 import { HISTORY_MOST, holdsStems, latestBlock, latestIn, listChanges, listKeys, recallStems, saidEntry, splitHistory, tidyTopics, topicsShown, withLatest, withoutLatest } from './topics'
 import { readsOnly } from './reads'
+import { answeredBlock, answeredInDetails, answeredLine, isAnswerTo, withAnswered, withoutAnswered } from './answered'
+import type { WaitShown } from './answered'
 import { Builder as ColourBuilder, linksIn as replyLinksIn, PALETTE, passedOn, personWords, quoteFor, slotsFor, textHash as colourTextHash } from './colours'
 import type { CardWords, ColourIndex, TaskLink } from './colours'
 import type { ProgressArea, ProgressEntry, ProgressEvent, ProgressPicture } from './progress'
@@ -40,7 +42,7 @@ import { finishedOf, isStarred, rowStar, starButton, starLine, starMoved, starre
 import type { StarSeen, TaskItem, TasksActs } from './tasks'
 import { addedFolders, CHANGE_TOOLS, FOLDER_ANSWERED, FOLDER_ASK, FOLDER_DETAILS, FOLDER_RULE, isInFolder, isOutsideAll, OUTSIDE_COMMAND, refusedAim } from './outside'
 import { chosenBy, GO_AHEAD_MODEL, GO_AHEAD_SYSTEM, GO_AHEAD_WAIT, goAheadPrompt, goAheadRead, TYPED_GO_AHEAD, TYPED_NOT_GIVEN, TYPED_TALK, TYPED_WHICH_RELEASE, TYPED_WIDEST } from './typed-release'
-import { AFAR_RULE, AGAIN_BOX, AGAIN_IN, ANSWERED_IN_CHAT, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHROME_COPIED, CODE_ICON, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, FORGET_KEPT, FROM, GATE_IN_CHAT, HELPERS_STARTED, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LOOKUP_RUN, LOOK_NOW, LOST_FOR_YOU, MAY_NOT_STOP, NOTHING_TO_PASTE, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASTED, PASTE_LINUX, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, REFUSED, RELEASE_PRESSED, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, SEND_BACKGROUND, SERIAL_RUNS, SHORT_CHARS, SHORT_LINES, SHORT_RULE, SHOWN_LONG, SHOWN_SHORT, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_TITLE, drifted, framed, quotedItems, shortOf, withShortRule, wordCountOf } from './texts'
+import { AFAR_RULE, AGAIN_BOX, AGAIN_IN, ANSWERED_IN_CHAT, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, CODE_ICON, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, FROM, GATE_IN_CHAT, HELPERS_STARTED, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOKUP_COMMAND, LOOKUP_RUN, LOOK_NOW, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NOTHING_TO_PASTE, NOTICE_HEADER, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTED, PASTE_LINUX, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUNNER_MOVED, RUN_RESUMED, SEND_BACKGROUND, SERIAL_RUNS, SHORT_CHARS, SHORT_LINES, SHORT_RULE, SHOWN_LONG, SHOWN_SHORT, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_TITLE, drifted, framed, quotedItems, shortOf, withShortRule, wordCountOf } from './texts'
 const LIST = 'claudopus'
 const LIST_TITLE = 'Claudopus'
 const PANEL_ROWS = 24
@@ -440,8 +442,6 @@ return isOlder ? newest : undefined
 }
 const RANK: Record<string, number> = { Haiku: 0, Sonnet: 1, Opus: 2, Fable: 3 }
 const rankOf = (id: string) => (/opusplan/i.test(id) ? RANK.Sonnet! : (RANK[modelName(id).split(' ')[0] ?? ''] ?? -1))
-const CHECKS = /\b(second look|another look|look(s|ing)? (over|for)|(re-?|double[- ]?|spot[- ]?|sanity[- ]?)?check(s|ing|ed|er)?|(code )?review(s|ing|ed|er)?|audit(s|ing|or)?|verif(y|ies|ying|ication|ied)|validat(e|es|ing|ion)|critique|proofread|inspect(s|ing|ion)?|test(s|ing)?|qa|find|hunt(s|ing)?)\b.*\b(page|fix|fixes|fixed|change|changes|build|built|work|diff|pr|code|branch|commit|result|results|report|output|mod|app|feature|design|claims|draft|holes|bugs|faults|what was built)\b/i
-const ONLY_CHECKS = /\b(second look|sanity check|spot[- ]?check|what is wrong|is wrong with)\b|^(checker|reviewer|auditor|code review)\b/i
 const NOT_CHECKS = /\b(status|comments?|balance|quota|usage|logs?)\b/i
 const isChecker = (description: string) => ONLY_CHECKS.test(description) || (CHECKS.test(description) && !NOT_CHECKS.test(description))
 const FLAGGED = (on: string) =>
@@ -2151,8 +2151,6 @@ await log($, `runs that were over ended on their cards: ${endedNow.join(', ')}`)
 await lookEnds($)
 redraw($)
 }
-const PASSING_ERROR = /ENOTFOUND|EAI_AGAIN|ECONNRESET|ECONNREFUSED|ECONNABORTED|ETIMEDOUT|ENETUNREACH|ENETDOWN|EHOSTUNREACH|EPIPE|socket hang up|fetch failed|reach the API server|connection(?: error|_failed| failed| reset| refused| closed| timed out)|host ?name|certificate|\bSSL\b|\bTLS\b|\b(?:408|500|502|503|504|529)\b|timed? ?out|overloaded|bad gateway|service unavailable|went to sleep|computer_slept|network/i
-const NOT_PASSING = /usage.?limit|rate.?limit|\b(?:400|401|403|404|413|429)\b|prompt is too long|credit balance|billing|api.?key/i
 const RETRY_MOST = 3
 const RETRY_SPAN = 30 * 60_000
 const RETRY_AFTER = [20_000, 60_000, 180_000]
@@ -3222,7 +3220,6 @@ await loadReports($)
 queueSoon($, { kind: 'result', task: one.id, report: id, title, topic: one.subject ?? '', files: files.filter(file => PICTURE.test(file)), text })
 }
 const thumbPath = (r: Report, file: string) => `${reportPath(r)}/thumbs/${file.replaceAll('/', '--')}.jpg`
-const INSIDE = 'f=$1; d=$(cd -P "$2" 2>/dev/null && pwd) || exit 1; p=$(cd -P "$(dirname "$f")" 2>/dev/null && pwd) || exit 1; [ ! -L "$f" ] && [ -f "$f" ] || exit 1; case "$p/" in "$d"/*) exit 0 ;; esac; exit 1'
 const makeThumbs = async ($: EngineInterface, r: Report) => {
 for (const file of r.files.filter(one => RASTER.test(one) && isInside(one))) {
 const to = thumbPath(r, file)
@@ -4026,6 +4023,26 @@ lines.push(WAITS_LINE(titleOf(card)))
 if (lines.length) await log($, `said in the chat, with no model asked, what waits for ${who()}: ${lines.length === 1 ? 'one card' : `${lines.length} cards`}`)
 return [...new Set(lines)].join('\n\n')
 }
+const waitsKept = atom({ plugin: 'claudopus', key: 'waitsShown' } as const, {}, { shape: 'waits-shown-1' })
+const WAITS_KEPT = 300
+let waitsShown: Map<string, WaitShown[]> | undefined
+const waitsShownNow = async ($: EngineInterface) =>
+(waitsShown ??= new Map(Object.entries(((await read($, waitsKept).catch(() => ({}))) ?? {}) as Record<string, WaitShown[]>).filter(([, list]) => Array.isArray(list))))
+const keepWaitsShown = ($: EngineInterface, key: string, list: WaitShown[]) => {
+const shown = waitsShown ?? (waitsShown = new Map())
+shown.delete(key)
+shown.set(key, list)
+for (const old of [...shown.keys()].slice(0, Math.max(0, shown.size - WAITS_KEPT))) shown.delete(old)
+void update($, waitsKept, () => Object.fromEntries(shown)).catch(err => log($, `what the chat showed of a question not kept: ${String(err)}`))
+}
+const waitAnswer = (card: Todo, item: WaitShown, now: number): { line: string; isKept: boolean } | undefined => {
+const was = item.isAsk ? card.answered?.find(one => isAnswerTo(one, item)) : undefined
+if (was) return { line: answeredLine(was.said, was.isPress), isKept: true }
+const sent = sentReplies.get(card.id)
+if (!sent || now - sent.at > ANSWER_SHOWN) return undefined
+if (item.isAsk) return sent.ask === item.text && !['pressed', 'failed', 'lost'].includes(sent.to) ? { line: answeredLine(sent.text, sent.isPress), isKept: false } : undefined
+return sent.to === 'pressed' ? { line: `✓ ${sent.whole || `You pressed “${sent.text}”`}`, isKept: true } : undefined
+}
 const waitsIn = async ($: EngineInterface, e: { requestId: string; surface: string; props: { text: string } }, ui: Ui) => {
 const lines = e.props.text.split('\n')
 if (!dir || isOff || !lines.some(line => WAITS_TITLE.test(line.trim()))) return undefined
@@ -4045,6 +4062,20 @@ continue
 const needs = pressNeeds($, card, e.surface, now)
 for (const need of needs) waitsSaid.add(`${need.id}:${need.at}`)
 const n = blocks.length
+const shownKey = `${e.requestId}|${card.id}`
+const last = card.answered?.at(-1)
+const shown = (await waitsShownNow($)).get(shownKey) ?? (needs.length ? needs.map((need): WaitShown => ({ at: need.at, kind: need.kind, text: need.text, ...(need.id.startsWith('ask-') ? { isAsk: true as const } : {}) })) : last ? [{ at: last.at, kind: last.isPermission ? ('permission' as const) : ('question' as const), text: last.text, isAsk: true as const }] : [])
+const drawn = shown.map((item, i) => {
+const open = needs.find(need => isAnswerTo(need, item))
+if (open) return { item, node: needBlock($, ui, open, { surface: e.surface }) }
+const answer = waitAnswer(card, item, now)
+const said = answer?.line ?? item.said ?? '✓ Answered'
+return {
+item: answer?.isKept && item.said !== answer.line ? { ...item, said: answer.line } : item,
+node: answeredBlock(ui, `waits-answered-${n}-${i}`, NEED_LABEL[item.kind], item.text, said),
+}
+})
+if (shown.length && JSON.stringify(drawn.map(one => one.item)) !== JSON.stringify((await waitsShownNow($)).get(shownKey))) keepWaitsShown($, shownKey, drawn.map(one => one.item))
 blocks.push(
 <Box key={`waits-${n}`} flexDirection="column" gap={1}>
 <Box key="waits-head" flexDirection="row">
@@ -4053,7 +4084,7 @@ blocks.push(
 <Text bold>{cut(title, 60)}</Text>
 </Button>
 </Box>
-{needs.length ? needs.map(need => needBlock($, ui, need, { surface: e.surface })) : <Text key={`waits-done-${n}`} dimColor>✓ Answered</Text>}
+{drawn.length ? drawn.map(one => one.node) : <Text key={`waits-done-${n}`} dimColor>✓ Answered</Text>}
 </Box>,
 )
 }
@@ -5818,8 +5849,6 @@ if (!files.length) return undefined
 files.sort((a, b) => b.plus + b.minus - (a.plus + a.minus))
 return { count: files.length, plus: files.reduce((sum, one) => sum + one.plus, 0), minus: files.reduce((sum, one) => sum + one.minus, 0), files, since: Math.floor(since / 1000) }
 }
-const MADE_LINK_LINE = /\b(made|added|created|published|deployed|live|online|posted|uploaded|opened|pushed|report|pull request|PR|release[sd]?)\b/i
-const MADE_LINK = /^https?:\/\/(www\.)?(github\.com\/[^/\s]+\/[^/\s]+\/(pull|issues|releases)\/|gitlab\.com\/\S+\/-\/(merge_requests|issues)\/|claude\.ai\/(public\/)?artifacts?\/)/i
 const LINK = /https?:\/\/[^\s`'"()<>[\]{}|,;*\\]+/g
 const LINKS_MOST = 30
 const linksOf = (text: string) => (text.match(LINK) ?? []).map(link => link.replace(/[.:!?]+$/, ''))
@@ -7860,7 +7889,6 @@ const lineOf = (one: Todo) => { const last = ownNote(one); return last ? `${last
 const ANSWER_SHOWN = 60_000
 const ASK_TEXT = 300
 const ASK_DETAILS = 12_000
-const POINTS_AWAY = /\b(?:as (?:i |we )?(?:explained|described|listed|discussed|mentioned|summari[sz]ed|set out|outlined|noted|agreed|said)|(?:explained|described|listed|discussed|mentioned|summari[sz]ed|set out|outlined|noted|said|wrote) (?:in (?:the|my|this) (?:chat|report|message|result|explanation)|above|below|earlier|before)|(?:see|per) (?:my|the) (?:report|last message|explanation|message above)|in my (?:report|last message)|(?:the )?(?:differences|changes) (?:above|below|i listed)|see (?:above|below)\b)|\(see (?:above|below)\)/i
 const DETAILS_ON_CARD = 1500
 const DETAILS_IN_RELAY = 2000
 const sentReplies = new Map<string, Sent>()
@@ -8309,7 +8337,7 @@ try {
 const at = await $.clock.now()
 steerAt = at
 await changeTodos($, list =>
-((isCleared = false), list).map(card => (card.id === one.id && hasAsk(card, ask) ? ((isCleared = true), { ...dropAsk(card, ask), entries: [...card.entries, { at, kind: 'steer' as const, text: isReply ? said : `${said} — to: ${ask.text}` }].slice(-ENTRIES_KEPT) }) : card)),
+((isCleared = false), list).map(card => (card.id === one.id && hasAsk(card, ask) ? ((isCleared = true), { ...withAnswered(dropAsk(card, ask), ask, said, at, Boolean(ask.refused) && !isReply), entries: [...card.entries, { at, kind: 'steer' as const, text: isReply ? said : `${said} — to: ${ask.text}` }].slice(-ENTRIES_KEPT) }) : card)),
 )
 askPressed.delete(mark)
 if (!isCleared) return void (sentReplies.get(one.id)?.to === 'sending' && sentReplies.delete(one.id), redraw($))
@@ -8320,7 +8348,7 @@ askPressed.delete(mark)
 answeredAsks.delete(asked)
 if (answeredAt.get(one.id) === ask.at) answeredAt.delete(one.id)
 if (pending.get(target) === one.id) pending.delete(target)
-const isBack = !isCleared || (await changeTodos($, list => list.map(card => (card.id === one.id && !hasAsk(card, ask) ? { ...withAsks(card, [...asksOf(card), ask]), entries: card.entries.filter(entry => !(entry.kind === 'steer' && entry.at === steerAt)) } : card))).then(() => true).catch(() => false))
+const isBack = !isCleared || (await changeTodos($, list => list.map(card => (card.id === one.id && !hasAsk(card, ask) ? { ...withoutAnswered(withAsks(card, [...asksOf(card), ask]), ask), entries: card.entries.filter(entry => !(entry.kind === 'steer' && entry.at === steerAt)) } : card))).then(() => true).catch(() => false))
 sentReplies.set(one.id, { text: said, ask: ask.text, to: 'failed', at: await $.clock.now().catch(() => 0), line, isCard: true, askAt: ask.at })
 if (!isBack) $.ui.log(`Your answer “${cut(said, 120)}” to "${titleOf(one)}" didn't reach its task, and the question couldn't be put back on its card. Type your answer in this chat instead. The question: ${ask.text}`)
 redraw($)
@@ -8399,7 +8427,7 @@ if (pending.get(target) === one.id) pending.delete(target)
 for (const key of startedBy) if (key === `${one.id}:${sent.at}`) startedBy.delete(key)
 const at = await $.clock.now()
 let isBack = false
-await changeTodos($, list => ((isBack = false), list).map(card => (card.id === one.id && !hasAsk(card, ask) ? ((isBack = true), { ...withAsks(card, [...asksOf(card), ask]), entries: [...card.entries, { at, kind: 'steer' as const, text: `took back “${sent.text}”` }].slice(-ENTRIES_KEPT) }) : card)))
+await changeTodos($, list => ((isBack = false), list).map(card => (card.id === one.id && !hasAsk(card, ask) ? ((isBack = true), { ...withoutAnswered(withAsks(card, [...asksOf(card), ask]), ask), entries: [...card.entries, { at, kind: 'steer' as const, text: `took back “${sent.text}”` }].slice(-ENTRIES_KEPT) }) : card)))
 redraw($)
 void log($, `answer "${cut(sent.text, 40)}" for ${one.id} taken back`)
 if (isBack) {
@@ -8539,7 +8567,7 @@ if (!isSent) return void answeredAsks.delete(a.key)
 const isHeld = !settles(a.ask, a.words, true)
 if (isHeld) answeredAsks.delete(a.key)
 inChat.delete(chatKey(a.card.id, a.ask))
-await changeTodos($, all => all.map(one => (one.id === a.card.id && hasAsk(one, a.ask) ? (isHeld ? mapAsk(one, a.ask, ask => ({ ...ask, replied: { text: a.words, at: a.at, ...(one.status === 'working' ? {} : { isWaking: true }) } })) : dropAsk(one, a.ask)) : one)))
+await changeTodos($, all => all.map(one => (one.id === a.card.id && hasAsk(one, a.ask) ? (isHeld ? mapAsk(one, a.ask, ask => ({ ...ask, replied: { text: a.words, at: a.at, ...(one.status === 'working' ? {} : { isWaking: true }) } })) : withAnswered(dropAsk(one, a.ask), a.ask, a.words, a.at)) : one)))
 dropDrafts($, a.card.id, a.ask)
 sentReplies.set(a.card.id, { text: a.words, ask: a.ask.text, to: 'work', at: a.at, line: lineOf(a.card) })
 writtenIn($, to, a.card.id)
@@ -8608,6 +8636,21 @@ return `✓ You ${sent.ask === CHANGE_WHAT ? 'wrote' : 'answered'} “${cut(sent
 const isAnswerShown = (one: Todo) => {
 const sent = sentReplies.get(one.id)
 return !one.ask || isActingOnReply(one) || Boolean(sent?.ask && sent.ask !== CHANGE_WHAT && !asksOf(one).some(ask => ask.text === sent.ask))
+}
+const answeredOn = (one: Todo, now: number, isOver = false, most = 60): { ask: string; line: string } | undefined => {
+const line = isAnswerShown(one) ? sentLine(one, now, most) : ''
+if (line) {
+const sent = sentReplies.get(one.id)
+const isOfSent = Boolean(sent && sent.to !== 'pressed' && sent.ask && sent.ask !== CHANGE_WHAT && now - sent.at <= ANSWER_SHOWN)
+return { ask: one.ask?.replied ? one.ask.text : isOfSent ? (sent?.ask ?? '') : '', line }
+}
+const last = one.answered?.at(-1)
+return last && !isOver && !one.chat && !asksOf(one).length ? { ask: last.text, line: answeredLine(cut(last.said, most), last.isPress) } : undefined
+}
+const answeredKept = (one: Todo, now: number) => {
+const sent = sentReplies.get(one.id)
+const isShown = isAnswerShown(one) && !isActingOnReply(one) && Boolean(sentLine(one, now)) && sent?.ask !== CHANGE_WHAT
+return (one.answered ?? []).filter(was => !(isShown && sent?.ask === was.text && (sent.askAt ?? was.at) === was.at))
 }
 let loosePressed: { text: string; at: number }[] = []
 const pressedLine = ($: EngineInterface, card: string, label: string, said = '', whole = '') => {
@@ -9812,7 +9855,6 @@ for (const name of names) await runOn($, ['rm', '-f', `${grantsDir()}/${name}.js
 }
 const unquoted = (command: string) => command.replace(/["'\\]/g, '')
 const RUNNER_NAMED = /\bbin[\\/](?:admin|secret|release|keyring)(?![\w.-])/
-const RUNNER_MOVED = /(?:^|[\s;&|(`'"])(?:HOME|XDG_DATA_HOME|CLAUDECODE)=|\b(?:export|unset|declare|typeset|readonly|local)\s+(?:-\w+\s+)*(?:HOME|XDG_DATA_HOME|CLAUDECODE)\b|\benv\b[^;&|\n]*\s(?:-u\s*|--unset[= ])CLAUDECODE\b|\benv\b[^;&|\n]*\s-i\b|\benv(?:\s+-\w+)*\s+-(?=\s|$)|\bexec\s+-\w*c/
 const RELEASE_NAMED = /\bbin[\\/]release(?![\w.-])/
 const RELEASE_MOVED =
 /(?:^|[\s;&|(`'"])(?:BASH_ENV|ENV|SHELLOPTS|BASHOPTS|PS4|PATH|GIT_\w+|BASH_FUNC_\S+)=|\b(?:export|unset|declare|typeset|readonly|local)\s+(?:-\w+\s+)*(?:BASH_ENV|ENV|SHELLOPTS|BASHOPTS|PS4|PATH|GIT_\w+)\b|\b(?:export|declare|typeset)\s+(?:-\w+\s+)*-\w*f|(?:^|[;&|(]\s*)(?:source|\.)\s|\b(?:ba|z|da|k|c|tc|fi)?sh(?:\.exe)?\s+(?:-\S+\s+)*\S*bin[\\/]release(?![\w.-])/
@@ -10550,8 +10592,6 @@ runTo('lookForStarted', ranFrom)
 const promptWaits = new Map<string, (said: 'yes' | 'no' | undefined) => void>()
 const promptHeld = new Set<string>()
 const HOLD_LONGEST = 10 * 60_000
-const PRESSED_NO = "The person pressed Don't allow on this in the Claudopus panel. It didn't run. Wait for what they say next."
-const PRESSED_NO_WORK = "The person pressed Don't allow on this in the Claudopus panel. It didn't run: don't try it another way; continue without it."
 const markHeld = ($: EngineInterface, id: string, isHeld: boolean) => {
 waiting = waiting.map(one => (one.id !== id ? one : isHeld ? { ...one, isHeld: true } : (({ isHeld: _held, ...rest }) => rest)(one)))
 redraw($)
@@ -10600,7 +10640,6 @@ if (toolUseId && waiting.some(one => one.id === toolUseId)) settle($, toolUseId)
 }
 const BLOCKED_ASK = 'Claude Code blocked this command. Run it anyway?'
 const BLOCKED_RELEASE_ASK = 'Claude Code blocked the release you allowed. Run it anyway?'
-const RELEASE_SECOND_PRESS = "Your press allowed this release, then Claude Code's own safety check stopped it. Claude Code lets a command it blocked run only on a press on that command, so it needs this second press."
 const PRESS_ONLY = "Only your press on Allow runs it. Typing allow in the chat doesn't."
 const CC_REFUSALS: [string, string][] = [
 ['Permission for this action was denied by the Claude Code auto mode classifier', "Claude Code's auto mode blocked it"],
@@ -11101,7 +11140,6 @@ return shellWords(text).length === 1 && !/[;&|<>]/.test(bare)
 const CHAT_GIT = ['push', 'fetch', 'status', 'log', 'diff', 'show', 'branch', 'remote', 'rev-parse', 'ls-remote', 'describe', 'shortlog', 'blame']
 const CHAT_GH = ['view', 'list', 'status', 'checks', 'diff']
 const CHAT_LOOKS = ['ls', 'pwd', 'date', 'uptime', 'whoami', 'hostname', 'df', 'sw_vers', 'uname', 'which']
-const OPEN_VIEWS = /\.(?:png|jpe?g|gif|webp|avif|heic|tiff?|bmp|svg|ico|pdf|html?|txt|md|markdown|csv|tsv|json|log|mp4|mov|m4v|webm)$/i
 const OPEN_FOLDER = /^(?:\.|~|\$HOME|(?:.*\/)?[^/.]+\/)$/
 const OPEN_APPS = ['safari', 'google chrome', 'chrome', 'chromium', 'vivaldi', 'firefox', 'arc', 'brave browser', 'microsoft edge', 'opera', 'orion', 'preview', 'quicktime player', 'photos', 'textedit', 'iina', 'vlc']
 const isChatOpen = (args: string[]) => {
@@ -11259,7 +11297,6 @@ if (summary !== undefined && !/^Agent ".*" (?:finished|is waiting on its own bac
 const left = body.replace(/<(task-id|tool-use-id|output-file|status|summary|note|usage)>[\s\S]*?<\/\1>/g, '').replace(/<result>([\s\S]*?)<\/result>/g, (_, result: string) => ENGINE_FILLER.reduce((one, sentence) => one.replace(sentence, ''), result))
 return ENGINE_FILLER.reduce((one, sentence) => one.replace(sentence, ''), left).trim() === ''
 }
-const NOTICE_HEADER = /\[SYSTEM NOTIFICATION - NOT USER INPUT\][^\n]*\n(?:(?:This is an automated background-task event|Do NOT interpret this|No human input has been received)[^\n]*\n?)*/
 type Quiet = { isQuiet: boolean; isRepeat: boolean }
 const forChat = async ($: EngineInterface, id: string, report: string, isAsking = false) => {
 const short = shortOf(report)
@@ -12621,7 +12658,6 @@ let outputMoved = false
 const LIVE_LOOK = 20_000
 const LIVE_BUSY = 3
 let liveLookedAt = 0
-const LIVE_SCRIPT = `command -v lsof >/dev/null 2>&1 || exit 0; for f; do p=$(lsof -t "$f" 2>/dev/null | tr '\\n' ',' | sed 's/,$//'); [ -n "$p" ] || continue; c=$(ps -o pcpu= -p "$p" 2>/dev/null | awk '{s+=$1} END{printf "%d", s+0.5}'); echo "@@LIVE@@ $c $f"; done`
 const shortAgo = (ms: number) => {
 const all = Math.max(0, Math.floor(ms / 1000))
 return all < 60 ? `${all}s` : all < 3600 ? `${Math.floor(all / 60)}m` : `${Math.floor(all / 3600)}h ${String(Math.floor(all / 60) % 60).padStart(2, '0')}m`
@@ -12947,7 +12983,6 @@ let diskToldAt = -Infinity
 let tidyPressedAt = 0
 type BigFile = { path: string; bytes: number }
 let tidyLast: { at: number; freed: number; big: BigFile[] } | undefined
-const TIDY_START = `d=$1; shift; l="$d/tidy/log.txt"; mkdir -p "$d/tidy" || exit 1; [ -f "$l" ] && [ "$(wc -c < "$l")" -gt 1000000 ] && mv -f "$l" "$l.old"; nohup /usr/bin/perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' nice -n 10 "$@" >> "$l" 2>&1 < /dev/null &`
 const startTidy = async ($: EngineInterface, flags: string[] = []) => {
 if (!dir || isOff || isWindows) return
 const stamp = flags.length ? 0 : ((await $.fs.stat(`${dir}/tidy/stamp`).catch(() => undefined))?.mtimeMs ?? 0)
@@ -13047,7 +13082,6 @@ buttons: isFreeing || isWindows ? [] : [{ key: `disk-free-${tidyPressedAt}-${pre
 ]
 }
 const CHROME_APP = /\/Google Chrome\.app\/Contents\/MacOS\/Google Chrome(?![\w ]*(?:Helper|for Testing))/
-const CHROME_IN_SCRIPT = /executablePath\s*[:=]\s*[^\n]*\/Google Chrome\.app\b|\bchannel\s*[:=]\s*['"]chrome(?:-beta|-dev|-canary)?['"]/
 const DISK_FULL = (what: string, d: DiskKept) =>
 named(`Not run: the ${machineWord()} has ${gbText(d.free)} GB of disk space left, and "${what}" can fill it. Remove what you made that is no longer needed (your scratch folder, temporary files), run heavy work in the cloud, and send the same command again once more than ${gbText(DISK_STOP)} GB is free.${isWindows ? '' : ' {Name} can free up space from the Claudopus panel.'}`)
 const turnLeftovers = async ($: EngineInterface, e: ToolCallInput) => {
@@ -13070,7 +13104,6 @@ return DISK_FULL(cut(oneLine(String(input.description ?? '')) || labelOf('', com
 const BOOK = ['todo', 'note', 'update', 'recall', 'ask']
 const isBook = (tool: string) => BOOK.some(name => isTool(tool, name)) || tool === 'ToolSearch' || tool === 'TodoWrite'
 const LOOKUP_TOOLS = ['Read', 'Grep', 'Glob', 'WebFetch', 'WebSearch']
-const LOOKUP_COMMAND = /^\s*(?:cd \S+ && )?(?:cat|head|tail|less|wc|ls|rg|grep|find|sed -n|jq|git (?:-C \S+ )?(?:log|show|diff|status|blame|grep))\b/
 const isLookup = (tool: string, input: unknown) =>
 LOOKUP_TOOLS.includes(tool) || (tool === 'Bash' && !(input as { run_in_background?: unknown })?.run_in_background && LOOKUP_COMMAND.test(String((input as { command?: unknown })?.command ?? '')))
 const COMMIT = /\bgit (?:-C \S+ )?commit\b/
@@ -13801,8 +13834,6 @@ if ((await $.clock.now()) - kept.at >= KEYS_DAY || !(await readOr($, `${dir}/${K
 )
 const CROSS_RECENT = 10 * 60_000
 const CROSS_BROKE = 30 * 60_000
-const ERROR_WORDS = /\berror\b|\bfailed\b|\bcannot\b|can't resolve|\bnot found\b|\bunexpected\b|\bis not pure\b|\bENOENT\b|\bexception\b/i
-const READ_ONLY = /^(?:grep|rg|ag|ack|cat|head|tail|less|more|sed|awk|jq|ls|find|fd|wc|echo|printf|diff|stat|file|tree|git\s+(?:log|diff|show|status|grep|blame|ls-files|ls-tree|cat-file|rev-parse|branch))\b/
 const crossWrites = new Map<string, { top: string; at: number; root: string }>()
 const scratchHanded = new Map<string, number>()
 const crossWarned = new Map<string, string[]>()
@@ -15935,12 +15966,22 @@ return isWhole ? node : <Box key={`lead-${need.id}`} flexDirection="column" padd
 })
 return blocks
 }
-const answeredRow = (one: Todo) =>
-isAnswerShown(one) && sentLine(one, at) ? (
-<Box key={`pressed-${one.id}`} flexDirection="row" gap={2} height={1} overflow="hidden">
+const answeredRow = (one: Todo) => {
+const said = answeredOn(one, at, looksDelivered(one) || Boolean(one.closedAt))
+if (!said) return null
+return (
+<Box key={`pressed-${one.id}`} flexDirection="column">
+{said.ask ? (
+<Box key={`asked-${one.id}`} height={1} overflow="hidden">
+<Button key={`answered-ask-${one.id}-${presses}`} plain dimColor hover={{ scope: `answered-${one.id}`, underline: true }} onPress={() => openWork($, one.id)}>
+<Text dimColor wrap="truncate-end">{oneLine(said.ask)}</Text>
+</Button>
+</Box>
+) : null}
+<Box flexDirection="row" gap={2} height={1} overflow="hidden">
 <Box flexShrink={1} minWidth={0} height={1} overflow="hidden">
 <Button key={`answered-${one.id}-${presses}`} plain dimColor hover={{ scope: `answered-${one.id}`, underline: true }} onPress={() => openWork($, one.id)}>
-<Text dimColor wrap="truncate-end">{sentLine(one, at)}</Text>
+<Text dimColor wrap="truncate-end">{said.line}</Text>
 </Button>
 </Box>
 {canTakeBack(one, at) ? (
@@ -15949,7 +15990,9 @@ isAnswerShown(one) && sentLine(one, at) ? (
 </Box>
 ) : null}
 </Box>
-) : null
+</Box>
+)
+}
 let cardNo = 0
 let keyed = false
 const stepLine = (one: Todo, kept: Item[], done: number) => {
@@ -17000,6 +17043,7 @@ return (
 </Box>
 </Box>
 ) : null}
+{answeredKept(one, at).length && !one.chat ? answeredInDetails(table, answeredKept(one, at), FILL) : null}
 {resultPart(one)}
 {stage(one) === 'delivered' && one.questions?.length ? part('part-questions', 'Questions', '', questionLines(one, 'asks-whole', 0) ?? <Box />) : null}
 {one.words ? askPart(one) : null}
@@ -17229,7 +17273,7 @@ const cardSign = (one: Todo) =>
 [
 blocksSign(one),
 runsShownOn(one, at).length,
-isAnswerShown(one) && sentLine(one, at) ? 'answered' : '',
+(said => (said ? (said.ask ? 'answered 2' : 'answered') : ''))(answeredOn(one, at, looksDelivered(one) || Boolean(one.closedAt))),
 needsPerson(one) ? 0 : looksDelivered(one) ? 1 : 2,
 treeRows.get(one.id) ?? 0,
 looksDelivered(one) ? `asks ${one.questions?.length ?? 0}` : '',
