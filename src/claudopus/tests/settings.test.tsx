@@ -79,7 +79,7 @@ test("Config's Accounts band says which Claude account this chat is in, what eac
   expect(await config.find({ type: 'Text', text: 'This chat is in Claude' })).toBeDefined()
   expect(await config.find({ type: 'Text', text: 'Claude Second' })).toBeDefined()
   expect((await config.find({ type: 'Text', text: /in its list aren't in this account's yet/ }))?.text).toBe("3 chats in its list aren't in this account's yet. 2 chats of this account aren't in its list.")
-  expect(await config.find({ type: 'Text', text: /Help › Troubleshooting › Import Claude Code CLI Sessions…/ })).toBeDefined()
+  expect(await config.find({ type: 'Text', text: /Import Claude Code CLI Sessions… under Help › Troubleshooting/ })).toBeDefined()
   expect(await config.find({ type: 'Text', text: /^Claude 2$/ })).toBeUndefined()
   await config.unmount()
   await list.unmount()

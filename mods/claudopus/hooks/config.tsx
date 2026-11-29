@@ -247,7 +247,7 @@ export const accountSaid = (one: Account, isHereKnown: boolean) => {
 }
 // How chats move between accounts, as the Claude app itself moves them
 export const ACCOUNT_LINES = [
-  'To bring chats into an account, open the Claude app signed in to it and choose Help › Troubleshooting › Import Claude Code CLI Sessions…. It brings in every chat on this Mac that isn\'t in its list yet, chats started in the terminal too.',
+  'To bring chats into an account, open the Claude app signed in to it and choose Import Claude Code CLI Sessions… under Help › Troubleshooting in the menu bar. It brings in every chat on this Mac that isn\'t in its list yet, chats started in the terminal too.',
   "A chat brought over keeps its whole conversation and permission mode, but not being archived or the commands you always allowed. Archiving or deleting it in one account leaves the other as it is.",
   'Carry a chat on in one account at a time. Carried on in both, it splits into two conversations.',
   'Your tasks, results, memory and stars are the same in every account here. Each account has its own usage limits.',
