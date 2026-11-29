@@ -201,6 +201,8 @@ declare global {
   export import stuckOf = M5.stuckOf
   export import Answer = M5.Answer
   export import Off = M5.Off
+  export import accountFolders = M6.accountFolders
+  export import accountsOf = M6.accountsOf
   export import ALERTS = M6.ALERTS
   export import clearModel = M6.clearModel
   export import configMore = M6.configMore
@@ -216,6 +218,7 @@ declare global {
   export import ROLES = M6.ROLES
   export import SAME = M6.SAME
   export import TEXTS = M6.TEXTS
+  export import AccountFolder = M6.AccountFolder
   export import Config = M6.Config
   export import ConfigShown = M6.ConfigShown
   export import HeavyMode = M6.HeavyMode
@@ -506,6 +509,7 @@ declare global {
   export import CHAT_SEND_BACKGROUND = M25.CHAT_SEND_BACKGROUND
   export import CHECKS = M25.CHECKS
   export import CHROME_COPIED = M25.CHROME_COPIED
+  export import CONNECT_ASKED = M25.CONNECT_ASKED
   export import CHROME_IN_SCRIPT = M25.CHROME_IN_SCRIPT
   export import CODE_ICON = M25.CODE_ICON
   export import DRIVE_LINE = M25.DRIVE_LINE
@@ -561,6 +565,7 @@ declare global {
   export import PASSING_ERROR = M25.PASSING_ERROR
   export import PASTED = M25.PASTED
   export import PASTE_LINUX = M25.PASTE_LINUX
+  export import PASTE_MAC = M25.PASTE_MAC
   export import PATH_LINE = M25.PATH_LINE
   export import PATH_PLAIN = M25.PATH_PLAIN
   export import PATH_SPACED = M25.PATH_SPACED

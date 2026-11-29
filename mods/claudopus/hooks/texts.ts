@@ -294,3 +294,27 @@ export const OPEN_VIEWS = /\.(?:png|jpe?g|gif|webp|avif|heic|tiff?|bmp|svg|ico|p
 
 // ---- steps.tsx ----
 export const LOOKUP_COMMAND = /^\s*(?:cd \S+ && )?(?:cat|head|tail|less|wc|ls|rg|grep|find|sed -n|jq|git (?:-C \S+ )?(?:log|show|diff|status|blame|grep))\b/
+
+// ---- asking.tsx ----
+// Paste: what the computer's clipboard holds goes under the box. Files of any kind copied in the Finder go by their own paths; a picture
+// copied (a screenshot taken to the clipboard, an image copied from a page) is saved as a PNG in the memory folder first. The box
+// itself takes only words: the app gives a mod's field no pasted picture, nor a dropped file (engine 2.1.326)
+export const PASTE_MAC = `ObjC.import('AppKit')
+function run(argv) {
+  const pb = $.NSPasteboard.generalPasteboard
+  const out = []
+  const urls = pb.readObjectsForClassesOptions($([$.NSURL]), $({ NSPasteboardURLReadingFileURLsOnlyKey: true }))
+  if (!urls.isNil()) for (let i = 0; i < urls.count; i++) out.push(urls.objectAtIndex(i).path.js)
+  if (out.length) return out.join('\\n')
+  let data = pb.dataForType($.NSPasteboardTypePNG)
+  if (data.isNil()) {
+    const tiff = pb.dataForType($.NSPasteboardTypeTIFF)
+    if (!tiff.isNil()) data = $.NSBitmapImageRep.imageRepWithData(tiff).representationUsingTypeProperties(4, $({}))
+  }
+  if (data.isNil()) return ''
+  return data.writeToFileAtomically(argv[0], true) ? argv[0] : ''
+}`
+
+// ---- rules.tsx ----
+export const CONNECT_ASKED = (message: string) =>
+  `Nothing is on your card. Have the chat show {name} the app's own Connect button now: call SendMessage (load it with ToolSearch if needed) with to "main" and this message, exactly:\n${message}\nOnly {name}'s press on that button connects it: never give them steps to connect it another way. Carry on with what does not need it, or end your step; the chat tells you once it is connected, and its tools then load with ToolSearch, or a general-purpose helper uses them.`

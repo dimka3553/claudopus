@@ -2,6 +2,9 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.335 · 30 November 2026
+- Config has an Accounts band when this Mac has more than one Claude account: it says which account the chat is in, how many chats each account's list holds that the other's doesn't, and how to bring chats over with the Claude app's own import, and what does and doesn't come with them.
+
 ## 0.2.334 · 30 November 2026
 - A question you answered stays where it was asked, with your answer under it: in the chat, on the task's card, and in its Details, which lists every question you answered there. Before, the chat said only `✓ Answered` and the card dropped the question.
 

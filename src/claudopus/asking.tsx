@@ -647,24 +647,6 @@ const addAttached = async ($: EngineInterface, id: string, picked: string[]) => 
   }
   ;((presses += 1), (boxPresses += 1), drawAgain($, true))
 }
-// Paste: what the computer's clipboard holds goes under the box. Files of any kind copied in the Finder go by their own paths; a picture
-// copied (a screenshot taken to the clipboard, an image copied from a page) is saved as a PNG in the memory folder first. The box
-// itself takes only words: the app gives a mod's field no pasted picture, nor a dropped file (engine 2.1.326)
-const PASTE_MAC = `ObjC.import('AppKit')
-function run(argv) {
-  const pb = $.NSPasteboard.generalPasteboard
-  const out = []
-  const urls = pb.readObjectsForClassesOptions($([$.NSURL]), $({ NSPasteboardURLReadingFileURLsOnlyKey: true }))
-  if (!urls.isNil()) for (let i = 0; i < urls.count; i++) out.push(urls.objectAtIndex(i).path.js)
-  if (out.length) return out.join('\\n')
-  let data = pb.dataForType($.NSPasteboardTypePNG)
-  if (data.isNil()) {
-    const tiff = pb.dataForType($.NSPasteboardTypeTIFF)
-    if (!tiff.isNil()) data = $.NSBitmapImageRep.imageRepWithData(tiff).representationUsingTypeProperties(4, $({}))
-  }
-  if (data.isNil()) return ''
-  return data.writeToFileAtomically(argv[0], true) ? argv[0] : ''
-}`
 const pastePicture = async ($: EngineInterface, id: string) => {
   if (!canAttach()) return
   await runOn($, ['mkdir', '-p', attachedDir()])
