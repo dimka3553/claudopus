@@ -15,6 +15,7 @@ import { copyOf, download, windowsAppData, windowsEngine as windowsEngineOf, FAI
 import { changelogOf, fitted, isScreenDue, missedOf, previousOf, seenIn, TAB_BUDGET } from './changelog'
 import type { Version } from './changelog'
 import { tabMoveQueue } from './tabmoves'
+import { callerOf, drawingShape, keyShown } from './record'
 import { DOWNLOAD_CMD, describedOf, endOf as runEndOf, expiresIn, leftSeconds, foldJobs, isKindSaid, labelOf, JOB_COLOR, JOB_GLYPH, JOB_HEAD, JOB_NOW, JOB_SHAPE, whyOf, logLines, endedName, JOB_LOOK, JOB_NEWS, JOB_TAIL, JOB_UNREAD, JOB_WORD, jobKindOf, JOBS_SHOWN, latestOf, tailOf, OUTPUT_LINES, portOf, SERVER_CMD } from './jobs'
 import { isOwnLongScript, plainOf, SILENT_AFTER, SILENT_WARN } from './jobs'
 import { doingOf, heavyOf, waitingOf, watcherOf } from './jobs'
@@ -25,6 +26,7 @@ import { ASKS_SYSTEM, LOG_SENT, NAMING_MODEL, NAMING_SYSTEM, namedHead, namingKe
 import type { Naming, NamingAsk } from './naming'
 import { batteryShown, FOOTPRINT_BATTERY_EVERY, FOOTPRINT_EVERY, gbText, isOnBatteryLook, isMemoryHigh, keptOf, meterOf, nextKept, pctText, rateText, USAGE_BATTERY_EVERY, USAGE_EVERY, USAGE_LINUX, USAGE_WINDOWS, usageMac } from './usage'
 import type { UsageFigures, UsageKept } from './usage'
+import { clipText, FIELD_MOST, fileKind, filesNote, PASTE_MAC, PATHS_SAID, pasteIn, pasteWhole, PICK_LINUX, PICK_MAC, withoutTaken } from './pasting'
 import { PASTE_WINDOWS, PATHS_SAID_WINDOWS, PICK_WINDOWS, SEAL_FOR_WINDOWS, slashed, WINDOWS_OPENS, WINDOWS_PROCS, windowsFolderOf, windowsOpenArgs, windowsPortsOf, windowsProcsOf } from './windows'
 import { USAGE_CELLS, usageDrawn, usageSpacersDrawn, usageText } from './usage-bar'
 import { PACE_EVERY, PACE_LOOK, PACE_SET, PACE_THREADS, paceLookOf, paceNeedsThreads, paceOf } from './pace'
@@ -42,7 +44,7 @@ import { finishedOf, isStarred, rowStar, starButton, starLine, starMoved, starre
 import type { StarSeen, TaskItem, TasksActs } from './tasks'
 import { addedFolders, CHANGE_TOOLS, FOLDER_ANSWERED, FOLDER_ASK, FOLDER_DETAILS, FOLDER_RULE, isInFolder, isOutsideAll, OUTSIDE_COMMAND, refusedAim } from './outside'
 import { chosenBy, GO_AHEAD_MODEL, GO_AHEAD_SYSTEM, GO_AHEAD_WAIT, goAheadPrompt, goAheadRead, TYPED_GO_AHEAD, TYPED_NOT_GIVEN, TYPED_TALK, TYPED_WHICH_RELEASE, TYPED_WIDEST } from './typed-release'
-import { AFAR_RULE, AGAIN_BOX, AGAIN_IN, ANSWERED_IN_CHAT, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CONNECT_ASKED, CHROME_IN_SCRIPT, CODE_ICON, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, FROM, GATE_IN_CHAT, HELPERS_STARTED, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOKUP_COMMAND, LOOKUP_RUN, LOOK_NOW, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NOTHING_TO_PASTE, NOTICE_HEADER, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTED, PASTE_LINUX, PASTE_MAC, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUNNER_MOVED, RUN_RESUMED, SEND_BACKGROUND, SERIAL_RUNS, SHORT_CHARS, SHORT_LINES, SHORT_RULE, SHOWN_LONG, SHOWN_SHORT, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, drifted, framed, quotedItems, shortOf, withShortRule, wordCountOf } from './texts'
+import { AFAR_RULE, AGAIN_BOX, AGAIN_IN, ANSWERED_IN_CHAT, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CONNECT_ASKED, CHROME_IN_SCRIPT, CODE_ICON, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, FROM, GATE_IN_CHAT, HELPERS_STARTED, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOKUP_COMMAND, LOOKUP_RUN, LOOK_NOW, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NOTHING_TO_PASTE, NOTICE_HEADER, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTED, PASTE_LINUX, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUNNER_MOVED, RUN_RESUMED, SEND_BACKGROUND, SERIAL_RUNS, SHORT_CHARS, SHORT_LINES, SHORT_RULE, SHOWN_LONG, SHOWN_SHORT, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, drifted, framed, quotedItems, shortOf, withShortRule, wordCountOf } from './texts'
 const LIST = 'claudopus'
 const LIST_TITLE = 'Claudopus'
 const PANEL_ROWS = 24
@@ -671,7 +673,6 @@ const RECORD_FRESH = 60_000
 let recording: { path: string; until: number; lines: string[]; written: number; started: number } | undefined
 let recordLooked = 0
 let typedCount = new Map<string, number>()
-const keyShown = (key: unknown) => (typeof key === 'string' && /^[\w\-:.|]{1,96}$/.test(key) ? key : typeof key === 'string' ? `<${key.length}>` : undefined)
 const isRecording = async ($: EngineInterface) => {
 const at = await $.clock.now()
 if (recording) {
@@ -710,34 +711,8 @@ await $.fs.write(recording.path, `${recording.lines.join('\n')}\n`).catch(() => 
 }
 const recordEvent = ($: EngineInterface, ev: string, extra: Record<string, unknown> = {}) => {
 if (!recording) return
-void $.clock.now().then(at => void (recording && at < recording.until && recordLine($, { ev, ...extra, from: callerOf() })))
-}
-const callerOf = () =>
-(new Error().stack ?? '')
-.split('\n')
-.slice(3, 7)
-.map(line => line.trim().replace(/^at /, '').replace(/\(.*[/\\]([^/\\]+)\)$/, '($1)').replace(/ \(.*\)$/, m => (m.length > 40 ? '' : m)))
-.filter(line => line && !line.startsWith('async') && !line.includes('node:'))
-.join(' < ')
-.slice(0, 200)
-const drawingShape = (drawing: unknown) => {
-const keys: string[] = []
-let nodes = 0
-const inputs: { key: string | undefined; before: number }[] = []
-const walk = (node: unknown, depth: number) => {
-if (!node || typeof node !== 'object' || nodes > 5000) return
-if (Array.isArray(node)) return void node.forEach(child => walk(child, depth))
-const el = node as { type?: unknown; key?: unknown; props?: Record<string, unknown>; children?: unknown }
-if (!el.props && el.key === undefined) return
-nodes += 1
-const type = typeof el.type === 'string' ? el.type : typeof el.type === 'function' ? (el.type as { name?: string }).name ?? '' : ''
-const key = keyShown(el.key ?? el.props?.key)
-if (/Input/i.test(type) || /-reply-|-field/.test(key ?? '')) inputs.push({ key, before: nodes })
-if (key && depth <= 6) keys.push(key)
-walk(el.children ?? el.props?.children, depth + 1)
-}
-walk(drawing, 0)
-return { nodes, inputs, keys: keys.slice(0, 120), sign: [...keys.join(',')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36) }
+const from = extra.from ?? callerOf()
+void $.clock.now().then(at => void (recording && at < recording.until && recordLine($, { ev, ...extra, from })))
 }
 const recordDrawn = new Map<string, unknown>()
 const lastSign = new Map<string, string>()
@@ -7774,9 +7749,10 @@ if (wasHeld) drawAgain($)
 let isRedrawOwed = false
 const isBoxHeld = (at: number) => (Boolean(barOpen) && barBoxAt > 0 && at - barBoxAt < TYPING) || (paneBoxAt > 0 && at - paneBoxAt < TYPING)
 const drawFresh = async ($: EngineInterface, isThroughTyping = false) => {
+const from = recording ? callerOf() : ''
 if (!isThroughTyping && isBoxHeld(await $.clock.now())) return void ((isRedrawOwed = true), recordEvent($, 'redraw-owed'))
 isRedrawOwed = false
-recordEvent($, 'redraw-all')
+recordEvent($, 'redraw-all', { from })
 $.ui.invalidate('ui.render')
 }
 let urgentDrawn = ''
@@ -7825,8 +7801,21 @@ const FRESH_GAP = 1000
 const SLOW_DRAW = 250
 const freshDrawn = new Map<string, { at: number; ms: number; fresh: number }>()
 const freshDue = new Set<string>()
-const freshUnderWay = new Map<string, { fresh: number; isOvertaken: boolean; since: number }>()
+const freshUnderWay = new Map<string, { fresh: number; isOvertaken: boolean; since: number; wait?: Promise<void>; end?: () => void }>()
 const UNDER_WAY_MOST = 15_000
+const WAIT_MOST = 2000
+const freshWaited = async ($: EngineInterface, key: string) => {
+if (!isDrawTimed) return false
+let isWaited = false
+for (let going = freshUnderWay.get(key); going; going = freshUnderWay.get(key)) {
+const one = going
+await (one.wait ??= new Promise<void>(done => ((one.end = done), $.clock.after(WAIT_MOST, done))))
+if (freshUnderWay.get(key) === one) return false
+isWaited = true
+}
+return isWaited
+}
+const madeTogether = async ($: EngineInterface, line: string, key: string) => ((await freshWaited($, key)) ? (madeAgain.delete(key), newestFor(line, key)) : undefined)
 let pressedAt = 0
 const isFreshTooSoon = ($: EngineInterface, key: string, at: number, isLoaded = false, canGiveMade = true) => {
 const going = freshUnderWay.get(key)
@@ -7859,6 +7848,7 @@ const going = freshUnderWay.get(key)
 freshUnderWay.delete(key)
 const fresh = going?.fresh ?? made?.fresh ?? freshness
 if (made) freshDrawn.set(key, { ...made, fresh })
+if (going?.end) (made && fresh === freshness && madeAgain.set(key, { fresh, at: made.at }), going.end())
 if (!going?.isOvertaken) return
 if (fresh !== freshness) return void drawFresh($)
 if (made) (madeAgain.set(key, { fresh, at: made.at }), void drawFresh($))
@@ -8042,6 +8032,7 @@ const takeAttached = (id: string) => {
 const files = attached.get(id) ?? []
 attached.delete(id)
 attachSaid.delete(id)
+pastesTaken.delete(id)
 return files
 }
 const attachSaid = new Map<string, string>()
@@ -8064,11 +8055,40 @@ facesLoading.delete(faceKey(one))
 }
 ;((presses += 1), (boxPresses += 1), drawAgain($, true))
 }
+const pastedPath = async ($: EngineInterface, ending: string) => {
+const at = new Date(await $.clock.now())
+return `${attachedDir()}/pasted-${at.getDate()}-${MONTHS[at.getMonth()]}-${[at.getHours(), at.getMinutes(), at.getSeconds()].map(n => String(n).padStart(2, '0')).join('.')}.${ending}`
+}
+const pastesTaken = new Map<string, { text: string; path?: string }[]>()
+const withoutPastes = (id: string, value: string) => withoutTaken(value, (pastesTaken.get(id) ?? []).map(one => one.text))
+const pasteOut = ($: EngineInterface, id: string, was: string, value: string) => {
+const { kept, text } = pasteIn(was, value, (pastesTaken.get(id) ?? []).map(one => one.text))
+if (!text) return kept
+const taken: { text: string; path?: string } = { text }
+pastesTaken.set(id, [...(pastesTaken.get(id) ?? []), taken].slice(-ATTACH_MOST))
+void (async () => {
+taken.path = await pastedPath($, 'md')
+const clip = value.length >= FIELD_MOST ? ((await runOn($, clipText(isWindows, isLinux)).catch(() => undefined))?.stdout ?? '') : ''
+await $.fs.write(taken.path, `${hideKeys(pasteWhole(text, clip).trim())}\n`)
+await addAttached($, id, [taken.path])
+})().catch(err => log($, `long paste not attached: ${String(err)}`))
+return kept
+}
+const pasteBoxes = new Set<string>()
+const typedInto = ($: EngineInterface, id: string, draft: string, value: string) => {
+const kept = pasteOut($, id, drafts.get(draft) ?? '', value)
+drafts.set(draft, kept)
+keepDraft($, draft, kept || undefined)
+if (kept === value) return
+replies.set(id, (replies.get(id) ?? 0) + 1)
+pasteBoxes.add(paneBoxKey(id))
+drawnDrafts.set(draft, kept)
+;((presses += 1), (boxPresses += 1), drawAgain($, true))
+}
 const pastePicture = async ($: EngineInterface, id: string) => {
 if (!canAttach()) return
 await runOn($, ['mkdir', '-p', attachedDir()])
-const at = new Date(await $.clock.now())
-const to = `${attachedDir()}/pasted-${at.getDate()}-${MONTHS[at.getMonth()]}-${[at.getHours(), at.getMinutes(), at.getSeconds()].map(n => String(n).padStart(2, '0')).join('.')}.png`
+const to = await pastedPath($, 'png')
 const r = await runOn(
 $,
 isWindows ? ['powershell', '-NoProfile', '-NonInteractive', '-STA', '-Command', PASTE_WINDOWS] : isLinux ? ['sh', '-c', PASTE_LINUX, 'sh', to] : ['osascript', '-l', 'JavaScript', '-e', PASTE_MAC, to],
@@ -8083,8 +8103,6 @@ attachSaid.set(id, NOTHING_TO_PASTE)
 ;((presses += 1), (boxPresses += 1), drawAgain($, true))
 }
 const canAttach = () => !isRunFromAfar
-const PICK_MAC = ['osascript', '-e', 'activate', '-e', 'set picked to choose file with prompt "Attach files" with multiple selections allowed', '-e', 'set out to ""', '-e', 'repeat with f in picked', '-e', 'set out to out & POSIX path of f & linefeed', '-e', 'end repeat', '-e', 'return out']
-const PICK_LINUX = ['zenity', '--file-selection', '--multiple', '--separator=\n', '--title=Attach files']
 const pickFiles = async ($: EngineInterface, id: string) => {
 if (!canAttach()) return
 const r = await runOn($, isWindows ? PICK_WINDOWS : isLinux ? PICK_LINUX : PICK_MAC, { timeoutMs: 600_000 }).catch(err => (log($, `files not picked: ${String(err)}`), undefined))
@@ -8100,10 +8118,12 @@ const unattach = ($: EngineInterface, id: string, path: string) => {
 const left = (attached.get(id) ?? []).filter(one => one !== path)
 if (left.length) attached.set(id, left)
 else attached.delete(id)
+pastesTaken.set(id, (pastesTaken.get(id) ?? []).filter(one => one.path !== path))
 ;((presses += 1), (boxPresses += 1), drawAgain($, true))
 }
 const messageDraft = (id: string) => `${id}|change`
-const sendMessageFrom = ($: EngineInterface, id: string, value: string, isNow: boolean) => {
+const sendMessageFrom = ($: EngineInterface, id: string, typed: string, isNow: boolean) => {
+const value = withoutPastes(id, typed)
 if (!value.trim() && !attached.get(id)?.length) return
 barBoxAt = 0
 paneBoxAt = 0
@@ -8237,9 +8257,9 @@ key={paneBoxKey(one.id)}
 placeholder="Type your message"
 value={draftDrawn(messageDraft(one.id))}
 rows={BOX_ROWS}
+{...(pasteBoxes.has(paneBoxKey(one.id)) ? { autoFocus: true } : {})}
 onInput={value => {
-drafts.set(messageDraft(one.id), value)
-keepDraft($, messageDraft(one.id), value)
+typedInto($, one.id, messageDraft(one.id), value)
 holdTimes($)
 paneBoxIn = paneId
 void $.clock.now().then(at => (paneBoxAt = at))
@@ -8265,15 +8285,6 @@ await $.clock.sleep(250)
 $.clock.after(60_000, () => void interrupting.delete(card.id))
 return true
 }
-const fileKind = (path: string) => {
-const end = (path.split('.').pop() ?? '').toLowerCase()
-if (['png', 'jpg', 'jpeg', 'gif', 'webp'].includes(end)) return 'picture'
-if (['heic', 'heif', 'tif', 'tiff', 'bmp'].includes(end)) return 'picture-other'
-if (['mp4', 'mov', 'm4v', 'webm', 'mkv', 'avi'].includes(end)) return 'video'
-if (end === 'pdf') return 'pdf'
-return 'file'
-}
-const PATHS_SAID = /(?:file:\/\/)?(\/(?:\\ |[^\s'"`<>])+)|'(\/[^'\n]+)'|"(\/[^"\n]+)"/g
 const pathsIn = async ($: EngineInterface, said: string) => {
 const found = new Set<string>()
 for (const m of said.matchAll(isWindows ? PATHS_SAID_WINDOWS : PATHS_SAID)) {
@@ -8291,23 +8302,6 @@ if ((await $.fs.stat(path).catch(() => undefined))?.kind === 'file') found.add(p
 }
 return [...found]
 }
-const filesNote = (files: string[]) =>
-files.length
-? `\n\nFiles with this message, on this computer: open each one before you act on the message.\n${files
-        .map(path => {
-          const kind = fileKind(path)
-          const how =
-            kind === 'picture' || kind === 'pdf'
-              ? 'open it with Read'
-              : kind === 'picture-other'
-                ? 'turn it into a PNG in your scratch folder (sips -s format png on a Mac, convert on Linux, magick on Windows), then open that with Read'
-                : kind === 'video'
-                  ? 'take stills from it into your scratch folder with ffmpeg (one a second, or more where it moves fast), then open them with Read; ffprobe gives its length'
-                  : 'read it as its kind needs'
-          return `- ${path} (${how})`
-        })
-        .join('\n')}`
-: ''
 const changeTask = async ($: EngineInterface, id: string, said: string, picked: string[] = [], isNow = false) => {
 const card = (await read($, todos)).find(one => one.id === id)
 if (!card || (!said && !picked.length) || card.chat || card.parentId) return
@@ -9099,7 +9093,7 @@ const from = await knowLocalName($)
 for (const mac of macs) {
 const now = await $.clock.now()
 const was = JSON.parse((await readOr($, macPath(mac))) || '{}') as Partial<Fetched>
-if (now - Math.max(was.fetchedAt ?? 0, was.triedAt ?? 0) < FETCH_EVERY) continue
+if (now - Math.max(was.fetchedAt ?? 0, was.triedAt ?? 0) < FETCH_EVERY * ((was.triedAt ?? 0) > (was.fetchedAt ?? 0) ? 6 : isOnBattery ? 3 : 1)) continue
 const kept = { mac, text: was.text ?? '', fetchedAt: was.fetchedAt ?? 0, acks: was.acks ?? [], seen: was.seen ?? [] }
 await $.fs.write(macPath(mac), JSON.stringify({ ...kept, triedAt: now }))
 const push = pushOf(from, keyOf(macName(mac)), now, await ownFiles($, now))
@@ -15299,7 +15293,11 @@ send: value => submitBox($, box.id, mode, mode === 'reply' ? value : value.repla
 }
 const barBox = ($: EngineInterface, ui: Ui, box: BarBox) => {
 const typed = () => (box.draft ? (drafts.get(box.draft) ?? '') : box.secret ? (barKeyTyped.get(box.secret) ?? '') : '')
-const send = (value: string) => void ((value.trim() || (box.attachTo && attached.get(box.attachTo)?.length)) && box.send(value))
+const takes = box.attachTo ?? box.message?.id
+const send = (typed: string) => {
+const value = takes ? withoutPastes(takes, typed) : typed
+void ((value.trim() || (box.attachTo && attached.get(box.attachTo)?.length)) && box.send(value))
+}
 return (
 <ui.Box key="band-box" flexDirection="column" flexShrink={0} width="100%">
 <ui.Box flexDirection="row" height={1} overflow="hidden">
@@ -15316,7 +15314,7 @@ rows={BOX_ROWS}
 autoFocus
 onInput={value => {
 const { draft, secret } = box
-if (draft) (drafts.set(draft, value), keepDraft($, draft, value))
+if (draft) typedInto($, takes ?? draft, draft, value)
 else if (secret) ((value ? boxTyped.add(secret) : boxTyped.delete(secret)), barKeyTyped.set(secret, value))
 holdTimes($)
 void $.clock.now().then(at => (barBoxAt = at))
@@ -15387,11 +15385,14 @@ if (heldSends.length) await sendHeld($).catch(err => log($, `message not sent: $
 const drawBar = () => drawBarNow()
 if (e.surface !== 'desktop' || e.props.hasSurvey) return drawBar()
 const key = `bar|${e.requestId ?? ''}|${e.surface}|${e.props.bodyColumns}|${e.props.isCollapsed ? 1 : 0}`
+await freshWaited($, key)
 const at = await $.clock.now()
 const line = `bar|${e.requestId ?? ''}|${e.surface}`
 const recent = newestFor(line, key) as Awaited<ReturnType<typeof next>> | undefined
 const isBarHeld = isTyping || (barBoxAt > 0 && at - barBoxAt < BAR_BOX_HELD)
 if (recent && !isBarHeld && isPressHeld(at)) return ((isPressMissed = true), recent)
+const together = freshUnderWay.has(key) && (await madeTogether($, line, key))
+if (together) return together as Awaited<ReturnType<typeof next>>
 if (recent && !isBarHeld && isFreshTooSoon($, key, at, isPanelSlow(at))) return barAgain(line, recent) as typeof recent
 freshBegins(key, at)
 const madeFrom = Date.now()
@@ -15742,11 +15743,14 @@ const isTab = [REPORTS_PANE, PROGRESS_PANE, STATS_PANE, BOARD_PANE, CONFIG_PANE,
 if (e.surface === 'desktop' && isTab && !id.startsWith(WORK_PANE) && !id.startsWith(FLOW_PANE)) {
 heldTabs.add(id)
 const key = `${id}|${e.surface}|${e.props.scroll.bodyRows}|${(e.props as { bodyColumns?: number }).bodyColumns ?? ''}|${e.props.scroll.offset > 0 ? 1 : 0}`
+await freshWaited($, withoutScroll(key))
 const at = await $.clock.now()
 const line = `${id}|${e.surface}`
 const place = withoutScroll(key)
 const recent = newestFor(line, place)
 if (recent && isPressHeld(at)) return ((isPressMissed = true), recent as Awaited<ReturnType<typeof next>>)
+const together = freshUnderWay.has(place) && (await madeTogether($, line, place))
+if (together) return together as Awaited<ReturnType<typeof next>>
 if (recent && !isTyping && isFreshTooSoon($, place, at, isPanelSlow(at))) return recent as Awaited<ReturnType<typeof next>>
 freshBegins(place, at)
 const askedNo = (shownAsked.get(line) ?? 0) + 1
@@ -15786,6 +15790,7 @@ if (paneId === LIST) ((listDrawing += 1), (listSurface = e.surface))
 if (paneId === LIST) await holdTest($)
 try {
 const heldKey = `${paneId}|${e.surface}|${e.props.placement ?? ''}|${e.props.scroll.bodyRows}|${(e.props as { bodyColumns?: number }).bodyColumns ?? ''}|${e.props.isFocused ? 1 : 0}|${e.props.scroll.offset > 0 ? 1 : 0}`
+await freshWaited($, withoutScroll(heldKey.replace(/\|[01]\|([01])$/, '|$1')))
 const heldAt = await $.clock.now()
 if (paneId === LIST) drawnNow = heldAt
 const boxHeld = paneId.startsWith(WORK_PANE) ? paneBoxHeld.get(`${paneId}|${e.surface}`) : undefined
@@ -15801,7 +15806,10 @@ const until = engagedAt + ENGAGED
 if (usedUntil !== until) ((usedUntil = until), $.clock.after(until - heldAt + 20, () => void (usedUntil === until && drawFresh($))))
 return ((listHeldAt = heldAt), recent as Awaited<ReturnType<typeof next>>)
 }
-if (recent && !isTyping && isFreshTooSoon($, place, heldAt, false, false)) return ((paneId === LIST && (listHeldAt = heldAt)), recent as Awaited<ReturnType<typeof next>>)
+const together = freshUnderWay.has(place) && (await madeTogether($, paneLine, place))
+if (together) return ((paneId === LIST && (listHeldAt = heldAt)), together as Awaited<ReturnType<typeof next>>)
+const shown = newestFor(paneLine, place)
+if (shown && !isTyping && isFreshTooSoon($, place, heldAt, false, false)) return ((paneId === LIST && (listHeldAt = heldAt)), shown as Awaited<ReturnType<typeof next>>)
 freshBegins(place, heldAt)
 const askedNo = (shownAsked.get(paneLine) ?? 0) + 1
 shownAsked.set(paneLine, askedNo)

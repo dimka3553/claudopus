@@ -384,6 +384,8 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
       if (files.has('clipboard:picture')) return (files.set(to, files.get('clipboard:picture') ?? ''), ok(`${to}\n`))
       return ok(files.get('clipboard:files') ?? '')
     }
+    // The clipboard's text, as the test lays clipboard:text
+    if (tool === 'pbpaste') return ok(files.get('clipboard:text') ?? '')
     // On Windows the same through Windows PowerShell: its Open box, and its clipboard, a picture saved where CLAUDOPUS_PASTE_TO says
     // (each line ends as Windows ends lines)
     if (tool === 'powershell' && e.argv.some(one => String(one).includes('OpenFileDialog'))) return files.has('picker:chosen') ? ok((files.get('picker:chosen') ?? '').replace(/\n/g, '\r\n')) : ok('')

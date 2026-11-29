@@ -140,12 +140,15 @@ const panelHooks = (on: On) => {
     if (e.surface === 'desktop' && isTab && !id.startsWith(WORK_PANE) && !id.startsWith(FLOW_PANE)) {
       heldTabs.add(id)
       const key = `${id}|${e.surface}|${e.props.scroll.bodyRows}|${(e.props as { bodyColumns?: number }).bodyColumns ?? ''}|${e.props.scroll.offset > 0 ? 1 : 0}`
+      await freshWaited($, withoutScroll(key))
       const at = await $.clock.now()
       const line = `${id}|${e.surface}`
       const place = withoutScroll(key)
       const recent = newestFor(line, place)
       if (recent && isPressHeld(at)) return ((isPressMissed = true), recent as Awaited<ReturnType<typeof next>>)
       // (a tab is often quick to draw on its own: slow or not, it is given again while the panel's drawings are slow, as the bar is)
+      const together = freshUnderWay.has(place) && (await madeTogether($, line, place))
+      if (together) return together as Awaited<ReturnType<typeof next>>
       if (recent && !isTyping && isFreshTooSoon($, place, at, isPanelSlow(at))) return recent as Awaited<ReturnType<typeof next>>
       freshBegins(place, at)
       const askedNo = (shownAsked.get(line) ?? 0) + 1
@@ -191,6 +194,8 @@ const panelHooks = (on: On) => {
     // While the person types into a box the pane is drawn as it last was, whole, but for a change in its shape; not typing, as it last
     // was while only its running times moved, for CALM at most (heldDrawings)
     const heldKey = `${paneId}|${e.surface}|${e.props.placement ?? ''}|${e.props.scroll.bodyRows}|${(e.props as { bodyColumns?: number }).bodyColumns ?? ''}|${e.props.isFocused ? 1 : 0}|${e.props.scroll.offset > 0 ? 1 : 0}`
+    // (an ask that comes while this pane is being drawn waits for that drawing first: freshWaited)
+    await freshWaited($, withoutScroll(heldKey.replace(/\|[01]\|([01])$/, '|$1')))
     const heldAt = await $.clock.now()
     if (paneId === LIST) drawnNow = heldAt
     // A Details tab whose message box holds the cursor or is typed in: given again as it was, reading nothing, so neither the work
@@ -215,7 +220,11 @@ const panelHooks = (on: On) => {
       if (usedUntil !== until) ((usedUntil = until), $.clock.after(until - heldAt + 20, () => void (usedUntil === until && drawFresh($))))
       return ((listHeldAt = heldAt), recent as Awaited<ReturnType<typeof next>>)
     }
-    if (recent && !isTyping && isFreshTooSoon($, place, heldAt, false, false)) return ((paneId === LIST && (listHeldAt = heldAt)), recent as Awaited<ReturnType<typeof next>>)
+    const together = freshUnderWay.has(place) && (await madeTogether($, paneLine, place))
+    if (together) return ((paneId === LIST && (listHeldAt = heldAt)), together as Awaited<ReturnType<typeof next>>)
+    // (the drawing on screen as it is now: one made while this ask waited or read is newer than the one it found as it came)
+    const shown = newestFor(paneLine, place)
+    if (shown && !isTyping && isFreshTooSoon($, place, heldAt, false, false)) return ((paneId === LIST && (listHeldAt = heldAt)), shown as Awaited<ReturnType<typeof next>>)
     // (counted from the drawing's end: a call for a drawing it made itself, as its own count of what waits at the top, is in it)
     freshBegins(place, heldAt)
     // (counted by pane, whatever the ask's size or scroll: a drawing begun earlier never takes the place of one begun later)

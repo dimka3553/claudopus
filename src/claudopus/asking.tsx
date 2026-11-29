@@ -188,9 +188,11 @@ let isRedrawOwed = false
 // as the app may say nothing when the cursor leaves; a letter typed after that holds it again at once
 const isBoxHeld = (at: number) => (Boolean(barOpen) && barBoxAt > 0 && at - barBoxAt < TYPING) || (paneBoxAt > 0 && at - paneBoxAt < TYPING)
 const drawFresh = async ($: EngineInterface, isThroughTyping = false) => {
+  // (what called for it, read before anything is waited for: after a wait the stack names nothing)
+  const from = recording ? callerOf() : ''
   if (!isThroughTyping && isBoxHeld(await $.clock.now())) return void ((isRedrawOwed = true), recordEvent($, 'redraw-owed'))
   isRedrawOwed = false
-  recordEvent($, 'redraw-all')
+  recordEvent($, 'redraw-all', { from })
   $.ui.invalidate('ui.render')
 }
 // What newly waits on the person and is drawn from the mod's own memory: the app's prompts, gates without a card, key and admin
@@ -283,8 +285,32 @@ const freshDue = new Set<string>()
 // pane is drawn afresh once with all of it the moment that one is made. A new one begun for each change, as each second's write
 // from work moved freshness, ran side by side with those before, each slowing the rest, on 19 Nov up to nine at once taking 7-12 s
 // each while every click waited behind them. (A drawing the engine never finishes holds none for longer than UNDER_WAY_MOST)
-const freshUnderWay = new Map<string, { fresh: number; isOvertaken: boolean; since: number }>()
+const freshUnderWay = new Map<string, { fresh: number; isOvertaken: boolean; since: number; wait?: Promise<void>; end?: () => void }>()
 const UNDER_WAY_MOST = 15_000
+// An ask that comes while a drawing of its pane is under way waits for that one, WAIT_MOST at most, and is then answered as the
+// ask that followed it would be: given it as made, or as the pane last was when nothing in it moved. Given the drawing before at
+// once, it made the engine drop the one under way, which was then asked for again with every other pane and both bars; under load
+// each of those overtook the next (29 Nov, four tasks at work: two of three calls for a drawing came the moment one ended, the
+// panel and the bars drawn five times a second, the app's own drawing at half a core)
+const WAIT_MOST = 2000
+const freshWaited = async ($: EngineInterface, key: string) => {
+  // (not in the test kit, but for a test that asks for drawings to be timed: there a slow drawing is one that moves the test's
+  // clock itself, and the asks its timers bring would wait for the drawing that waits for them)
+  if (!isDrawTimed) return false
+  let isWaited = false
+  for (let going = freshUnderWay.get(key); going; going = freshUnderWay.get(key)) {
+    const one = going
+    await (one.wait ??= new Promise<void>(done => ((one.end = done), $.clock.after(WAIT_MOST, done))))
+    // (still under way once the wait is over: answered as before, with the drawing on screen)
+    if (freshUnderWay.get(key) === one) return false
+    isWaited = true
+  }
+  return isWaited
+}
+// Two asks that came together: the second finds the first's drawing begun only now, after its own reads. It waits too, and is
+// given that drawing, which was begun after both came. (Asked only with one under way: an ask that waits a moment here with none
+// lets the one beside it begin in that moment)
+const madeTogether = async ($: EngineInterface, line: string, key: string) => ((await freshWaited($, key)) ? (madeAgain.delete(key), newestFor(line, key)) : undefined)
 let pressedAt = 0
 // (isLoaded: the bar above the prompt is drawn in 50-200 ms under the same load, under SLOW_DRAW, so it is given again
 // whenever the panel's own drawings are slow (isPanelSlow))
@@ -336,6 +362,8 @@ const freshEnds = ($: EngineInterface, key: string, made?: { at: number; ms: num
   // ask that follows draws the pane afresh with it)
   const fresh = going?.fresh ?? made?.fresh ?? freshness
   if (made) freshDrawn.set(key, { ...made, fresh })
+  // The asks that waited for it are answered now, the first given it as made (madeAgain): nothing is asked for again
+  if (going?.end) (made && fresh === freshness && madeAgain.set(key, { fresh, at: made.at }), going.end())
   if (!going?.isOvertaken) return
   if (fresh !== freshness) return void drawFresh($)
   if (made) (madeAgain.set(key, { fresh, at: made.at }), void drawFresh($))
@@ -618,6 +646,7 @@ const takeAttached = (id: string) => {
   const files = attached.get(id) ?? []
   attached.delete(id)
   attachSaid.delete(id)
+  pastesTaken.delete(id)
   return files
 }
 // What Paste said, by the box's id, when the clipboard held nothing to attach; it goes with the next file attached or sent
@@ -647,12 +676,47 @@ const addAttached = async ($: EngineInterface, id: string, picked: string[]) => 
   }
   ;((presses += 1), (boxPresses += 1), drawAgain($, true))
 }
+// Where a paste is saved, named by when it was pasted, as a person reads it: pasted-19-Nov-14.05.09.png
+const pastedPath = async ($: EngineInterface, ending: string) => {
+  const at = new Date(await $.clock.now())
+  return `${attachedDir()}/pasted-${at.getDate()}-${MONTHS[at.getMonth()]}-${[at.getHours(), at.getMinutes(), at.getSeconds()].map(n => String(n).padStart(2, '0')).join('.')}.${ending}`
+}
+// The long pastes taken out of each box (pasting.ts), by its id, until sent or taken off
+const pastesTaken = new Map<string, { text: string; path?: string }[]>()
+const withoutPastes = (id: string, value: string) => withoutTaken(value, (pastesTaken.get(id) ?? []).map(one => one.text))
+const pasteOut = ($: EngineInterface, id: string, was: string, value: string) => {
+  const { kept, text } = pasteIn(was, value, (pastesTaken.get(id) ?? []).map(one => one.text))
+  if (!text) return kept
+  const taken: { text: string; path?: string } = { text }
+  pastesTaken.set(id, [...(pastesTaken.get(id) ?? []), taken].slice(-ATTACH_MOST))
+  void (async () => {
+    taken.path = await pastedPath($, 'md')
+    const clip = value.length >= FIELD_MOST ? ((await runOn($, clipText(isWindows, isLinux)).catch(() => undefined))?.stdout ?? '') : ''
+    await $.fs.write(taken.path, `${hideKeys(pasteWhole(text, clip).trim())}\n`)
+    await addAttached($, id, [taken.path])
+  })().catch(err => log($, `long paste not attached: ${String(err)}`))
+  return kept
+}
+// Typed into a box that takes files: kept as its draft; a box a long paste was taken out of is drawn anew, by its key
+const pasteBoxes = new Set<string>()
+const typedInto = ($: EngineInterface, id: string, draft: string, value: string) => {
+  const kept = pasteOut($, id, drafts.get(draft) ?? '', value)
+  drafts.set(draft, kept)
+  keepDraft($, draft, kept || undefined)
+  if (kept === value) return
+  replies.set(id, (replies.get(id) ?? 0) + 1)
+  // (and takes the cursor in Details too: the app gives it to a box with autoFocus when the one that had it goes)
+  pasteBoxes.add(paneBoxKey(id))
+  drawnDrafts.set(draft, kept)
+  ;((presses += 1), (boxPresses += 1), drawAgain($, true))
+}
+// Paste: what the computer's clipboard holds goes under the box. Files of any kind copied in the Finder go by their own paths; a picture
+// copied (a screenshot taken to the clipboard, an image copied from a page) is saved as a PNG in the memory folder first. The box
+// itself takes only words: the app gives a mod's field no pasted picture, nor a dropped file (engine 2.1.326)
 const pastePicture = async ($: EngineInterface, id: string) => {
   if (!canAttach()) return
   await runOn($, ['mkdir', '-p', attachedDir()])
-  // Named by when it was pasted, as a person reads it: pasted-19-Nov-14.05.09.png
-  const at = new Date(await $.clock.now())
-  const to = `${attachedDir()}/pasted-${at.getDate()}-${MONTHS[at.getMonth()]}-${[at.getHours(), at.getMinutes(), at.getSeconds()].map(n => String(n).padStart(2, '0')).join('.')}.png`
+  const to = await pastedPath($, 'png')
   const r = await runOn(
     $,
     isWindows ? ['powershell', '-NoProfile', '-NonInteractive', '-STA', '-Command', PASTE_WINDOWS] : isLinux ? ['sh', '-c', PASTE_LINUX, 'sh', to] : ['osascript', '-l', 'JavaScript', '-e', PASTE_MAC, to],
@@ -670,8 +734,6 @@ const pastePicture = async ($: EngineInterface, id: string) => {
 // would open on that Mac's screen (isRunFromAfar). macOS through osascript, Linux through zenity, Windows through Windows
 // PowerShell's own Open box, kept in front of the app's window
 const canAttach = () => !isRunFromAfar
-const PICK_MAC = ['osascript', '-e', 'activate', '-e', 'set picked to choose file with prompt "Attach files" with multiple selections allowed', '-e', 'set out to ""', '-e', 'repeat with f in picked', '-e', 'set out to out & POSIX path of f & linefeed', '-e', 'end repeat', '-e', 'return out']
-const PICK_LINUX = ['zenity', '--file-selection', '--multiple', '--separator=\n', '--title=Attach files']
 const pickFiles = async ($: EngineInterface, id: string) => {
   if (!canAttach()) return
   // (a picker left open is the person's: it waits for them, the ten minutes a command of the mod's may run at most; cancelled, it
@@ -689,6 +751,7 @@ const unattach = ($: EngineInterface, id: string, path: string) => {
   const left = (attached.get(id) ?? []).filter(one => one !== path)
   if (left.length) attached.set(id, left)
   else attached.delete(id)
+  pastesTaken.set(id, (pastesTaken.get(id) ?? []).filter(one => one.path !== path))
   ;((presses += 1), (boxPresses += 1), drawAgain($, true))
 }
 // What is typed for a message to a task, kept under one name wherever it is typed: the box above the chat and the box in Details
@@ -696,7 +759,8 @@ const unattach = ($: EngineInterface, id: string, path: string) => {
 const messageDraft = (id: string) => `${id}|change`
 // Sent from either box: the words go, the box empties (a new one, by its key), and the box above the chat, open for this task,
 // closes
-const sendMessageFrom = ($: EngineInterface, id: string, value: string, isNow: boolean) => {
+const sendMessageFrom = ($: EngineInterface, id: string, typed: string, isNow: boolean) => {
+  const value = withoutPastes(id, typed)
   if (!value.trim() && !attached.get(id)?.length) return
   barBoxAt = 0
   paneBoxAt = 0
@@ -847,9 +911,9 @@ const messageBox = ($: EngineInterface, ui: Ui, one: Todo, paneId: string, now =
         placeholder="Type your message"
         value={draftDrawn(messageDraft(one.id))}
         rows={BOX_ROWS}
+        {...(pasteBoxes.has(paneBoxKey(one.id)) ? { autoFocus: true } : {})}
         onInput={value => {
-          drafts.set(messageDraft(one.id), value)
-          keepDraft($, messageDraft(one.id), value)
+          typedInto($, one.id, messageDraft(one.id), value)
           holdTimes($)
           paneBoxIn = paneId
           void $.clock.now().then(at => (paneBoxAt = at))
@@ -878,19 +942,9 @@ const interruptStep = async ($: EngineInterface, card: Todo) => {
   $.clock.after(60_000, () => void interrupting.delete(card.id))
   return true
 }
-// What kind of file each is, by its ending, for how the task opens it
-const fileKind = (path: string) => {
-  const end = (path.split('.').pop() ?? '').toLowerCase()
-  if (['png', 'jpg', 'jpeg', 'gif', 'webp'].includes(end)) return 'picture'
-  if (['heic', 'heif', 'tif', 'tiff', 'bmp'].includes(end)) return 'picture-other'
-  if (['mp4', 'mov', 'm4v', 'webm', 'mkv', 'avi'].includes(end)) return 'video'
-  if (end === 'pdf') return 'pdf'
-  return 'file'
-}
 // The paths a message names: picked with Attach, or typed or dropped into the box as text (a terminal types a dropped file's path,
 // its spaces escaped; a file:// address is a path too). Only the ones that are files on this computer. On Windows a path from a drive
 // too, with either slash (C:\x, C:/x, file:///C:/x, quoted where it has spaces), and Git's bash's /c/x, each kept as C:/x
-const PATHS_SAID = /(?:file:\/\/)?(\/(?:\\ |[^\s'"`<>])+)|'(\/[^'\n]+)'|"(\/[^"\n]+)"/g
 const pathsIn = async ($: EngineInterface, said: string) => {
   const found = new Set<string>()
   for (const m of said.matchAll(isWindows ? PATHS_SAID_WINDOWS : PATHS_SAID)) {
@@ -909,24 +963,6 @@ const pathsIn = async ($: EngineInterface, said: string) => {
   }
   return [...found]
 }
-// What the task is told with the files: each path, and how a task opens one of its kind
-const filesNote = (files: string[]) =>
-  files.length
-    ? `\n\nFiles with this message, on this computer: open each one before you act on the message.\n${files
-        .map(path => {
-          const kind = fileKind(path)
-          const how =
-            kind === 'picture' || kind === 'pdf'
-              ? 'open it with Read'
-              : kind === 'picture-other'
-                ? 'turn it into a PNG in your scratch folder (sips -s format png on a Mac, convert on Linux, magick on Windows), then open that with Read'
-                : kind === 'video'
-                  ? 'take stills from it into your scratch folder with ffmpeg (one a second, or more where it moves fast), then open them with Read; ffprobe gives its length'
-                  : 'read it as its kind needs'
-          return `- ${path} (${how})`
-        })
-        .join('\n')}`
-    : ''
 const changeTask = async ($: EngineInterface, id: string, said: string, picked: string[] = [], isNow = false) => {
   const card = (await read($, todos)).find(one => one.id === id)
   if (!card || (!said && !picked.length) || card.chat || card.parentId) return

@@ -135,7 +135,12 @@ const barBoxOf = ($: EngineInterface, ui: Ui, cards: Todo[], kept: Report[]): Ba
 const barBox = ($: EngineInterface, ui: Ui, box: BarBox) => {
   const typed = () => (box.draft ? (drafts.get(box.draft) ?? '') : box.secret ? (barKeyTyped.get(box.secret) ?? '') : '')
   // (pictures or files attached are an answer by themselves, with no words)
-  const send = (value: string) => void ((value.trim() || (box.attachTo && attached.get(box.attachTo)?.length)) && box.send(value))
+  // (a long paste goes as its file: typedInto)
+  const takes = box.attachTo ?? box.message?.id
+  const send = (typed: string) => {
+    const value = takes ? withoutPastes(takes, typed) : typed
+    void ((value.trim() || (box.attachTo && attached.get(box.attachTo)?.length)) && box.send(value))
+  }
   return (
     <ui.Box key="band-box" flexDirection="column" flexShrink={0} width="100%">
       {/* With task colours on, the box takes its task's colour, the colour of its card and of its replies in the chat (colours.tsx) */}
@@ -153,7 +158,7 @@ const barBox = ($: EngineInterface, ui: Ui, box: BarBox) => {
             autoFocus
             onInput={value => {
               const { draft, secret } = box
-              if (draft) (drafts.set(draft, value), keepDraft($, draft, value))
+              if (draft) typedInto($, takes ?? draft, draft, value)
               else if (secret) ((value ? boxTyped.add(secret) : boxTyped.delete(secret)), barKeyTyped.set(secret, value))
               holdTimes($)
               void $.clock.now().then(at => (barBoxAt = at))
@@ -256,12 +261,15 @@ const bandHooks = (on: On) => {
     const drawBar = () => drawBarNow()
     if (e.surface !== 'desktop' || e.props.hasSurvey) return drawBar()
     const key = `bar|${e.requestId ?? ''}|${e.surface}|${e.props.bodyColumns}|${e.props.isCollapsed ? 1 : 0}`
+    await freshWaited($, key)
     const at = await $.clock.now()
     const line = `bar|${e.requestId ?? ''}|${e.surface}`
     const recent = newestFor(line, key) as Awaited<ReturnType<typeof next>> | undefined
     const isBarHeld = isTyping || (barBoxAt > 0 && at - barBoxAt < BAR_BOX_HELD)
     if (recent && !isBarHeld && isPressHeld(at)) return ((isPressMissed = true), recent)
     // Given again, the figures still move past the places they had, so the app shows again no card the pointer left (barAgain)
+    const together = freshUnderWay.has(key) && (await madeTogether($, line, key))
+    if (together) return together as Awaited<ReturnType<typeof next>>
     if (recent && !isBarHeld && isFreshTooSoon($, key, at, isPanelSlow(at))) return barAgain(line, recent) as typeof recent
     freshBegins(key, at)
     const madeFrom = Date.now()
