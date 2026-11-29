@@ -8,8 +8,8 @@ import type { BoardRow, BoardSent, BoardShown, Cache, TokenSums, DayEntry, DayRo
 import { broughtBackBy, isResultId, marksOf, merged, markThere, parsedMeta, PLACE, PULL, pullThere, PUSH, PUSH_THERE, rehome, RESULTS_A_TRIP, RESULTS_EVERY, RESULTS_LOOK, resultsOf } from './results'
 import { ANSWER_KEPT, ANSWERS, answerOf, APP_ID, BEAT, BRIDGE_ID, remoteId, cardsOf, helpersOf, chatName, chatSide, clockOf, FETCH_EVERY, fetchedOf, fetchedOpen, openChatOf, deliveredSaid, interruptedSaid, headLine, headMood, isKey, isMac, keyOf, linkOf, LIVE_DIR, LOOK_EVERY, OPEN_EVERY, openTake, opensOf, MACS, macName, openUrl, ordered, OUTBOX, PUSHED, pushHead, pushOf, shareable, shareableHelpers, sharedOf, signOf, STALE, trip, tripOf, OFF_LOOK, offOf, APP_LOG_LOOK, APP_LOG_LOOK_IN, stuckOf } from './shared'
 import type { Answer, Off } from './shared'
-import { ALERTS, clearModel, configMore, configView, editing, fillModels, heavyModeOf, leanOf, modelsIn, modelsOf, modelsShort, parse, ROLES, SAME, TEXTS } from './config'
-import type { Config, ConfigShown, HeavyMode, Lean, LeanKey, Models, Role } from './config'
+import { accountsOf, ALERTS, clearModel, configMore, configView, editing, fillModels, heavyModeOf, leanOf, modelsIn, modelsOf, modelsShort, parse, ROLES, SAME, TEXTS } from './config'
+import type { AccountFolder, Config, ConfigShown, HeavyMode, Lean, LeanKey, Models, Role } from './config'
 import type { Fail, LookIo, Notice, Published, Source, Steps } from './update'
 import { copyOf, download, windowsAppData, windowsEngine as windowsEngineOf, FAILS, folderMarketplace, folderReady, install, installedFrom, isNewer, isUpdateDue, isVersion, lookEveryOf, LOOK_EVERY_HOURS, missedOn, noticeOf, publishedOf, RELOAD_AGAIN, RELOAD_EVERY, scopeOf, sizeText, stampOf, stepsOf, UPDATE_AFTER, UPDATE_LOOK, updatedArt, updatedFrom, updatedLook, UPDATED_FOR, UPDATED_LATE, UPDATED_SAYS, VERSION_PAGE, VERSION_WAIT, versionOnPage } from './update'
 import { changelogOf, fitted, isScreenDue, missedOf, previousOf, seenIn, TAB_BUDGET } from './changelog'
@@ -1331,6 +1331,24 @@ const configButton = ($: EngineInterface, ui: Ui, isKeyed = false) => (
 </ui.Box>
 )
 const updateCheck = { isChecking: false, said: '', isError: false, isOut: false }
+let accountsKept = { at: -Infinity, found: [] as AccountFolder[] }
+const accountsHere = async ($: EngineInterface) => {
+const [now, home] = [await $.clock.now(), await homeFolder($)]
+if (isWindows || !home) return []
+const support = `${home}/Library/Application Support`
+if (now - accountsKept.at > 30_000) {
+const exec = (await $.env.get('CLAUDE_CODE_EXECPATH').catch(() => undefined)) ?? ''
+const list = async (path: string) => (await $.fs.list(path).catch(() => [])).filter(one => one.kind === 'dir' || one.name.endsWith('.json'))
+const found: AccountFolder[] = []
+for (const app of await list(support))
+if (app.kind === 'dir' && /^Claude(?:[- ]|$)/.test(app.name))
+for (const account of await list(`${support}/${app.name}/claude-code-sessions`))
+for (const org of await list(`${support}/${app.name}/claude-code-sessions/${account.name}`))
+found.push({ app: app.name, chats: (await list(`${support}/${app.name}/claude-code-sessions/${account.name}/${org.name}`)).map(one => one.name).filter(name => /^local_.+\.json$/.test(name)), isApp: exec.startsWith(`${support}/${app.name}/`) })
+accountsKept = { at: now, found }
+}
+return accountsOf(accountsKept.found, (await $.env.get('CLAUDE_CODE_HOST_SESSION_ID').catch(() => undefined)) ?? '')
+}
 const configShown = async ($: EngineInterface): Promise<ConfigShown> => ({
 version: (await versionsOf($).catch(() => ({ version: '' }))).version,
 check: { ...updateCheck },
@@ -1355,6 +1373,7 @@ gate: await (async () => {
 const [gate, kept] = [await gateOf($), await validAllowed($)]
 return { mode: gate.mode, unsealed: gate.unsealed, allowed: kept.valid.map(({ host, command }) => ({ host, command })), unsealedAllowed: kept.unsealed, isAfar: isRunFromAfar, isLinux }
 })(),
+accounts: await accountsHere($).catch(() => []),
 failed:
 configFailed ||
 (await readOr($, `${dir}/config.json`).then(text => {

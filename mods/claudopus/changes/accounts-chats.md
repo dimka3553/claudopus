@@ -1,0 +1,1 @@
+- Config has an Accounts band when this Mac has more than one Claude account: it says which account the chat is in, how many chats each account's list holds that the other's doesn't, and how to bring chats over with the Claude app's own import, and what does and doesn't come with them.
