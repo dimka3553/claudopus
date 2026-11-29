@@ -487,7 +487,7 @@ const chatHooks = (on: On) => {
     let e = given
     await holdTest($)
     // Claudopus's own line for a question a task just asked is no message of anyone's: its turn is answered with no model (below)
-    if (e.origin.kind === 'plugin' && e.text === WAITS_NOW) return next(e)
+    if (e.text === WAITS_NOW) return next(e)
     // The texts a message is answered with are the ones known: a change made since is put back first
     if (dir) await personCheck($).catch(err => log($, `files not compared as a message came: ${String(err)}`))
     // The notice that a workflow ended ends its card
@@ -609,8 +609,7 @@ const chatHooks = (on: On) => {
     // question's line, or with nothing when a notice's turn said it first
     if (e.agentId === undefined && e.text.includes(WAITS_NOW)) {
       waitsDue = false
-      if (isWaitsTurn(e.text)) quietTurns.add(e.turnId)
-      else await log($, 'the line for a question came with more than itself: its turn is the model\'s')
+      if (e.text.trim() === WAITS_NOW) quietTurns.add(e.turnId)
     }
     if (e.agentId === undefined && quietHeld.size) {
       if (isQuietTurn(e.text, quietHeld)) quietTurns.add(e.turnId)

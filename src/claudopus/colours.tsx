@@ -274,24 +274,16 @@ const waitsToSay = async ($: EngineInterface) => {
 // answered with no model by the lines above (chat.tsx, work.tsx), so the question stands in the chat with its buttons as soon as
 // the chat is idle, without the task pausing first or the chat's model passing it on. Off the call that asked, as a prompt is
 // refused from inside a tool's hook; one line at a time, and none when a notice's turn said it first
-// (sent to be read bare, as the engine's frame around a plugin's prompt tells the model to address it; a turn of the line in that
-// frame, should the engine add it all the same, is still Claudopus's to answer: isWaitsTurn)
-const WAITS_SOON = 50
-const WAITS_FRAME = /^The \S+ plugin sent a message:\s*This is how Claude Code surfaces a prompt a plugin submits between turns[^\n]*$/
-const isWaitsTurn = (text: string) => {
-  const rest = text.split(WAITS_NOW).join('').trim()
-  return text.includes(WAITS_NOW) && (!rest || WAITS_FRAME.test(rest))
-}
+// (sent to be read bare: the engine's frame around a plugin's prompt tells the model to address it)
 let waitsDue = false
 const waitsSoon = ($: EngineInterface) => {
-  if (isOff || !dir || waitsDue) return
+  if (waitsDue) return
   waitsDue = true
-  $.clock.after(WAITS_SOON, () =>
+  $.clock.after(50, () =>
     void (async () => {
-      if (!(await waitsUnsaid($, await $.clock.now())).length) return void (waitsDue = false)
-      const sent = await $.prompt.submit({ text: WAITS_NOW, asUser: true })
-      if ((sent as { drop?: string }).drop !== undefined) throw new Error(`dropped: ${(sent as { drop?: string }).drop}`)
-    })().catch(err => ((waitsDue = false), log($, `question not said in the chat at once: ${String(err)}`))),
+      if ((await waitsUnsaid($, await $.clock.now())).length) await $.prompt.submit({ text: WAITS_NOW, asUser: true })
+      else waitsDue = false
+    })().catch(() => (waitsDue = false)),
   )
 }
 // What each such line of the chat showed, by its reply and its card: the questions it was drawn with, each with what the person

@@ -127,9 +127,9 @@ const memoryHooks = (on: On) => {
   // Claudopus's own line that starts the turn a question is said in (colours.tsx, waitsSoon) is drawn as nothing: the person
   // sees the question under it, not what asked for it
   on('ui.render', { component: 'UserMessage' }, async ($, e, next) => {
-    if (isOff || e.props.origin.kind !== 'plugin' || e.props.text.trim() !== WAITS_NOW) return next(e)
+    if (isOff || e.props.origin.kind !== 'plugin' || e.props.text !== WAITS_NOW) return next(e)
     const { Box } = uiOf($, e)
-    return <Box key={`waits-now-${mark(e.requestId)}`} />
+    return <Box />
   })
 
   // A reply as the chat shows it. One that names a memory file: its links to memory open the mod's tab, since the app's file pane refuses ~/.claude. The

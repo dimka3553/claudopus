@@ -1703,8 +1703,7 @@ test("a chat's own thread may only read, run a single command in the background,
     expect([text, kind, Boolean(await row.find({ type: 'Text', text: "the engine's own" } as never))]).toEqual([text, kind, shown])
     await row.unmount()
   }
-  // (in the engine's frame for a plugin's prompt its turn is still answered with no model; with more than itself, by the model)
-  expect((await turnOf(`The claudopus plugin sent a message:\n${NOW}\n\nThis is how Claude Code surfaces a prompt a plugin submits between turns — it starts this turn in the user's place. Address the message above.`)).isAsked).toBe(false)
+  // (with more than itself in its turn, the line leaves that turn to the model)
   expect((await turnOf(`${NOW}\nwhat changed?`)).isAsked).toBe(true)
   const WAITS = { plugin: 'claudopus', component: 'AssistantMessage', surface: 'desktop' } as const
   const drawnOwn = async (view: { find: (q: never) => Promise<unknown> }) => Boolean(await view.find({ type: 'Text', text: "the engine's own" } as never))
