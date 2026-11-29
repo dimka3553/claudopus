@@ -292,8 +292,6 @@ const saveReport = async ($: EngineInterface, card: Todo, text: string, isPart =
 
 // The small copy of a picture the panel draws, kept beside the report
 const thumbPath = (r: Report, file: string) => `${reportPath(r)}/thumbs/${file.replaceAll('/', '--')}.jpg`
-// A picture is read only where it really is inside its report's folder: no link along its path leads anywhere else
-const INSIDE = 'f=$1; d=$(cd -P "$2" 2>/dev/null && pwd) || exit 1; p=$(cd -P "$(dirname "$f")" 2>/dev/null && pwd) || exit 1; [ ! -L "$f" ] && [ -f "$f" ] || exit 1; case "$p/" in "$d"/*) exit 0 ;; esac; exit 1'
 const makeThumbs = async ($: EngineInterface, r: Report) => {
   for (const file of r.files.filter(one => RASTER.test(one) && isInside(one))) {
     const to = thumbPath(r, file)

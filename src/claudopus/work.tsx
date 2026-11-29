@@ -845,7 +845,9 @@ const workHooks = (on: On) => {
     const isBackground = isHelperSpawn(e)
     // and what was set aside before in the area its words are about, with why (progress.tsx)
     const aside = isTold ? await asideTold($, e.description ?? '', e.prompt ?? '').catch(err => (void log($, `set-aside work not told: ${String(err)}`), '')) : ''
-    const r = await next(isTold ? { ...e, prompt: `${e.prompt}\n\n${rules}\n${SCRATCH_LINE(scratch)}${aside ? `\n\n${aside}` : ''}` } : isBackground ? { ...e, background: true } : e)
+    // and its topic, that topic's page and what is true of its repo now, which the chat need not pass on
+    const topic = isTold ? await topicTold($, e.description ?? '', e.prompt ?? '').catch(err => (void log($, `topic not told: ${String(err)}`), '')) : ''
+    const r = await next(isTold ? { ...e, prompt: `${e.prompt}\n\n${rules}\n${SCRATCH_LINE(scratch)}${aside ? `\n\n${aside}` : ''}${topic ? `\n\n${topic}` : ''}` } : isBackground ? { ...e, background: true } : e)
     if (isBackground && r.agentId) await log($, `helper ${r.agentId} of ${e.parentAgentId} runs in the background`)
     if (r.model) seeModel(r.model)
     // A resumed agent keeps the model it first started on, or none: the model it resumes on may be one the app moved it to after a flag. A

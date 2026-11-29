@@ -84,10 +84,6 @@ const isOneCommand = (command: string) => {
 const CHAT_GIT = ['push', 'fetch', 'status', 'log', 'diff', 'show', 'branch', 'remote', 'rev-parse', 'ls-remote', 'describe', 'shortlog', 'blame']
 const CHAT_GH = ['view', 'list', 'status', 'checks', 'diff']
 const CHAT_LOOKS = ['ls', 'pwd', 'date', 'uptime', 'whoami', 'hostname', 'df', 'sw_vers', 'uname', 'which']
-// It shows a file or a page: macOS's open of a page of a local server, a folder, or a file of a kind that is only looked at (a picture,
-// a PDF, a page, a text, a video), in its own app or one named from a short list of browsers and viewers (never a code editor, which may run a folder's own tasks as it opens); -R only shows a
-// file in the Finder. A path may start at the home folder (~ or $HOME)
-const OPEN_VIEWS = /\.(?:png|jpe?g|gif|webp|avif|heic|tiff?|bmp|svg|ico|pdf|html?|txt|md|markdown|csv|tsv|json|log|mp4|mov|m4v|webm)$/i
 // a folder: the current one, the home folder, or a path ending in / whose last name has no dot (Foo.app/ is an app)
 const OPEN_FOLDER = /^(?:\.|~|\$HOME|(?:.*\/)?[^/.]+\/)$/
 const OPEN_APPS = ['safari', 'google chrome', 'chrome', 'chromium', 'vivaldi', 'firefox', 'arc', 'brave browser', 'microsoft edge', 'opera', 'orion', 'preview', 'quicktime player', 'photos', 'textedit', 'iina', 'vlc']
@@ -287,8 +283,6 @@ const isBareNotice = (body: string) => {
   const left = body.replace(/<(task-id|tool-use-id|output-file|status|summary|note|usage)>[\s\S]*?<\/\1>/g, '').replace(/<result>([\s\S]*?)<\/result>/g, (_, result: string) => ENGINE_FILLER.reduce((one, sentence) => one.replace(sentence, ''), result))
   return ENGINE_FILLER.reduce((one, sentence) => one.replace(sentence, ''), left).trim() === ''
 }
-// The header the engine may put before notices, its fixed lines only
-const NOTICE_HEADER = /\[SYSTEM NOTIFICATION - NOT USER INPUT\][^\n]*\n(?:(?:This is an automated background-task event|Do NOT interpret this|No human input has been received)[^\n]*\n?)*/
 type Quiet = { isQuiet: boolean; isRepeat: boolean }
 // What the chat is given of a result: its short result alone where it begins with one (shortOf), else the whole, for the chat to
 // tell in a few lines; each file it names given as a copy in the chat's folder, which the person's click opens (opening.tsx); and

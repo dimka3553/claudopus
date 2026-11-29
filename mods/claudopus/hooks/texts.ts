@@ -225,3 +225,72 @@ export const BOOK_ALONE =
 export const LOOK_NOW =
   'You committed. The second look, the pictures and the docs need nothing more than this: start them now, as helpers in the same step as your next calls, not after the rest is done.'
 export const HELPERS_STARTED = 'Your helpers run in the background: each call came back at once, and each result comes to you as a message when it ends, even after you end your step. Continue now with your own part, and when nothing else is left, end your step: never wait for them with a command.'
+
+// ---- asking.tsx ----
+// Words by which an ask points at an explanation somewhere else (the chat, a report, a message still to come), never at something
+// shown, such as a code on a page or a picture
+export const POINTS_AWAY = /\b(?:as (?:i |we )?(?:explained|described|listed|discussed|mentioned|summari[sz]ed|set out|outlined|noted|agreed|said)|(?:explained|described|listed|discussed|mentioned|summari[sz]ed|set out|outlined|noted|said|wrote) (?:in (?:the|my|this) (?:chat|report|message|result|explanation)|above|below|earlier|before)|(?:see|per) (?:my|the) (?:report|last message|explanation|message above)|in my (?:report|last message)|(?:the )?(?:differences|changes) (?:above|below|i listed)|see (?:above|below)\b)|\(see (?:above|below)\)/i
+
+// ---- common.tsx ----
+// A helper that looks over what was built, by its few words: a checking word, then what was built ("Review my PR", "Test the fix"),
+// or a look that is only ever a check ("Sanity check", "What is wrong with the build"). Legwork that names checking something else
+// ("Check the Stripe balance", "Review the docs", "Check the PR status") is not one
+export const CHECKS = /\b(second look|another look|look(s|ing)? (over|for)|(re-?|double[- ]?|spot[- ]?|sanity[- ]?)?check(s|ing|ed|er)?|(code )?review(s|ing|ed|er)?|audit(s|ing|or)?|verif(y|ies|ying|ication|ied)|validat(e|es|ing|ion)|critique|proofread|inspect(s|ing|ion)?|test(s|ing)?|qa|find|hunt(s|ing)?)\b.*\b(page|fix|fixes|fixed|change|changes|build|built|work|diff|pr|code|branch|commit|result|results|report|output|mod|app|feature|design|claims|draft|holes|bugs|faults|what was built)\b/i
+export const ONLY_CHECKS = /\b(second look|sanity check|spot[- ]?check|what is wrong|is wrong with)\b|^(checker|reviewer|auditor|code review)\b/i
+
+// ---- cards.tsx ----
+// A task's or helper's step that stops on an error of its connection to the model's servers (no address for the server's name, a
+// connection reset or refused, a certificate for another name, a request that timed out, the servers overloaded, the Mac asleep
+// mid-answer) is tried again by itself: its card stays at work with one grey line that says so, and a message from the next hook of
+// the mod's (sendOwn, never the timer's own) starts it again where it stopped. Past RETRY_MOST tries in RETRY_SPAN it fails as any
+// error does; so does an error of the request itself, as a usage limit or a refused key (25 Nov: Dima pressed Start again on tasks
+// that had only stopped on ENOTFOUND, a certificate for another host name and HTTP 408s)
+export const PASSING_ERROR = /ENOTFOUND|EAI_AGAIN|ECONNRESET|ECONNREFUSED|ECONNABORTED|ETIMEDOUT|ENETUNREACH|ENETDOWN|EHOSTUNREACH|EPIPE|socket hang up|fetch failed|reach the API server|connection(?: error|_failed| failed| reset| refused| closed| timed out)|host ?name|certificate|\bSSL\b|\bTLS\b|\b(?:408|500|502|503|504|529)\b|timed? ?out|overloaded|bad gateway|service unavailable|went to sleep|computer_slept|network/i
+export const NOT_PASSING = /usage.?limit|rate.?limit|\b(?:400|401|403|404|413|429)\b|prompt is too long|credit balance|billing|api.?key/i
+
+// ---- gate.tsx ----
+export const RUNNER_MOVED = /(?:^|[\s;&|(`'"])(?:HOME|XDG_DATA_HOME|CLAUDECODE)=|\b(?:export|unset|declare|typeset|readonly|local)\s+(?:-\w+\s+)*(?:HOME|XDG_DATA_HOME|CLAUDECODE)\b|\benv\b[^;&|\n]*\s(?:-u\s*|--unset[= ])CLAUDECODE\b|\benv\b[^;&|\n]*\s-i\b|\benv(?:\s+-\w+)*\s+-(?=\s|$)|\bexec\s+-\w*c/
+
+// ---- files.tsx ----
+// Links a result names on a line that says it made or put them up, and those whose shape says something was put up (a pull request,
+// an issue, a release, a published page) wherever they stand. A page it only cites is no thing it made
+export const MADE_LINK_LINE = /\b(made|added|created|published|deployed|live|online|posted|uploaded|opened|pushed|report|pull request|PR|release[sd]?)\b/i
+export const MADE_LINK = /^https?:\/\/(www\.)?(github\.com\/[^/\s]+\/[^/\s]+\/(pull|issues|releases)\/|gitlab\.com\/\S+\/-\/(merge_requests|issues)\/|claude\.ai\/(public\/)?artifacts?\/)/i
+
+// ---- crossing.tsx ----
+// Commands that only read or search: what they print names files, never a failure of the folder's build
+export const READ_ONLY = /^(?:grep|rg|ag|ack|cat|head|tail|less|more|sed|awk|jq|ls|find|fd|wc|echo|printf|diff|stat|file|tree|git\s+(?:log|diff|show|status|grep|blame|ls-files|ls-tree|cat-file|rev-parse|branch))\b/
+
+// ---- lean.tsx ----
+// The header the engine may put before notices, its fixed lines only
+export const NOTICE_HEADER = /\[SYSTEM NOTIFICATION - NOT USER INPUT\][^\n]*\n(?:(?:This is an automated background-task event|Do NOT interpret this|No human input has been received)[^\n]*\n?)*/
+
+// ---- prompts.tsx ----
+export const PRESSED_NO = "The person pressed Don't allow on this in the Claudopus panel. It didn't run. Wait for what they say next."
+export const PRESSED_NO_WORK = "The person pressed Don't allow on this in the Claudopus panel. It didn't run: don't try it another way; continue without it."
+export const RELEASE_SECOND_PRESS = "Your press allowed this release, then Claude Code's own safety check stopped it. Claude Code lets a command it blocked run only on a press on that command, so it needs this second press."
+
+// ---- reports.tsx ----
+// A picture is read only where it really is inside its report's folder: no link along its path leads anywhere else
+export const INSIDE = 'f=$1; d=$(cd -P "$2" 2>/dev/null && pwd) || exit 1; p=$(cd -P "$(dirname "$f")" 2>/dev/null && pwd) || exit 1; [ ! -L "$f" ] && [ -f "$f" ] || exit 1; case "$p/" in "$d"/*) exit 0 ;; esac; exit 1'
+
+// ---- jobs.tsx ----
+export const LIVE_SCRIPT = `command -v lsof >/dev/null 2>&1 || exit 0; for f; do p=$(lsof -t "$f" 2>/dev/null | tr '\\n' ',' | sed 's/,$//'); [ -n "$p" ] || continue; c=$(ps -o pcpu= -p "$p" 2>/dev/null | awk '{s+=$1} END{printf "%d", s+0.5}'); echo "@@LIVE@@ $c $f"; done`
+
+// ---- tidy.tsx ----
+// In a session of its own, at a low priority, as the catch-up: it outlives the chat, and its log is set aside past a megabyte
+export const TIDY_START = `d=$1; shift; l="$d/tidy/log.txt"; mkdir -p "$d/tidy" || exit 1; [ -f "$l" ] && [ "$(wc -c < "$l")" -gt 1000000 ] && mv -f "$l" "$l.old"; nohup /usr/bin/perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' nice -n 10 "$@" >> "$l" 2>&1 < /dev/null &`
+export const CHROME_IN_SCRIPT = /executablePath\s*[:=]\s*[^\n]*\/Google Chrome\.app\b|\bchannel\s*[:=]\s*['"]chrome(?:-beta|-dev|-canary)?['"]/
+
+// ---- crossing.tsx ----
+// What an error says, on a line at or beside the file it names
+export const ERROR_WORDS = /\berror\b|\bfailed\b|\bcannot\b|can't resolve|\bnot found\b|\bunexpected\b|\bis not pure\b|\bENOENT\b|\bexception\b/i
+
+// ---- lean.tsx ----
+// It shows a file or a page: macOS's open of a page of a local server, a folder, or a file of a kind that is only looked at (a picture,
+// a PDF, a page, a text, a video), in its own app or one named from a short list of browsers and viewers (never a code editor, which may run a folder's own tasks as it opens); -R only shows a
+// file in the Finder. A path may start at the home folder (~ or $HOME)
+export const OPEN_VIEWS = /\.(?:png|jpe?g|gif|webp|avif|heic|tiff?|bmp|svg|ico|pdf|html?|txt|md|markdown|csv|tsv|json|log|mp4|mov|m4v|webm)$/i
+
+// ---- steps.tsx ----
+export const LOOKUP_COMMAND = /^\s*(?:cd \S+ && )?(?:cat|head|tail|less|wc|ls|rg|grep|find|sed -n|jq|git (?:-C \S+ )?(?:log|show|diff|status|blame|grep))\b/
