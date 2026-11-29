@@ -135,3 +135,97 @@ export const holdsStems = (line: string, stems: string[]) => {
   const low = line.toLowerCase()
   return stems.every(stem => low.includes(stem))
 }
+
+// ---- What a task is told of its topic as it starts, with no word of it from the chat: which topic its instructions are about,
+// that topic's page whole, and what is true of its repo now, read from git at that moment. A page says what was true when a task
+// last wrote it (28 Nov: a page named 0.2.321 as the newest of 331 releases, and a post went out with a count from an older
+// source), so a version, a count and a date are read, never remembered ----
+
+// The repo's main, here and online, whichever names it has; and only its release commits, "<name> 1.2.3: what changed"
+export const MAIN_LOG = ['log', '--format=%cs%x09%<(70,trunc)%s', '--glob=refs/heads/mai[n]', '--glob=refs/heads/maste[r]', '--glob=refs/remotes/origin/mai[n]', '--glob=refs/remotes/origin/maste[r]']
+export const RELEASES_ONLY = ['-E', '--grep=^([A-Za-z][A-Za-z0-9 ._-]* )?v?[0-9]+\\.[0-9]+\\.[0-9]+[:,]']
+const RELEASE = /^(?:([A-Za-z][\w .-]*?) )?v?(\d+)\.(\d+)\.(\d+)[:,]/
+const releasesIn = (log: string) =>
+  log.split('\n').flatMap(line => {
+    const [at = '', subject = ''] = line.split('\t')
+    const m = RELEASE.exec(subject)
+    return m ? [{ at, name: m[1] ?? '', parts: [Number(m[2]), Number(m[3]), Number(m[4])] }] : []
+  })
+// The newest version of a repo and how many it has had: each version once, however many commits carry its number
+export const releasesOf = (log: string) => {
+  const all = releasesIn(log)
+  const versions = new Map<string, { at: string; parts: number[] }>()
+  for (const one of all.filter(one => one.name === all[0]?.name)) if (!versions.has(one.parts.join('.'))) versions.set(one.parts.join('.'), one)
+  const list = [...versions.values()].sort((a, b) => b.parts[0]! - a.parts[0]! || b.parts[1]! - a.parts[1]! || b.parts[2]! - a.parts[2]!)
+  const top = list[0]
+  if (!top) return undefined
+  return { name: all[0]?.name ?? '', version: top.parts.join('.'), at: top.at, count: list.length, since: list.map(one => one.at).sort()[0] ?? top.at, thatDay: list.filter(one => one.at === top.at).length }
+}
+// What is true of a repo now, on one line; nothing for a folder git says nothing of
+export const liveFacts = (repo: string, releases: string, newest: string) => {
+  const r = releasesOf(releases)
+  const [at = '', subject = ''] = (newest.split('\n')[0] ?? '').split('\t')
+  const parts = [
+    r ? `${r.name ? `${r.name} ` : ''}${r.version} is the newest release on main, of ${r.at}; ${r.count === 1 ? '1 release' : `${r.count} releases`} since ${r.since}, ${r.thatDay} of them on ${r.at}` : '',
+    // (said only when it is not that release itself)
+    at && subject && !(r && RELEASE.exec(subject)?.slice(2).map(Number).join('.') === r.version) ? `the newest commit on main is of ${at}: "${subject.trim()}"` : '',
+  ].filter(Boolean)
+  return parts.length ? `- ${repo}: ${parts.join('; ')}.` : ''
+}
+// How far behind a page is: the newest version it names in the repo's own numbering, when that is older than the newest release
+export const pageBehind = (page: string, releases: string) => {
+  const r = releasesOf(releases)
+  const [major, minor, patch] = (r?.version ?? '').split('.')
+  if (!r || patch === undefined) return ''
+  const named = [...withoutLatest(page).matchAll(new RegExp(`(?<![\\d.])${major}\\.${minor}\\.(\\d+)(?![\\d])`, 'g'))].map(m => Number(m[1]))
+  const last = Math.max(-1, ...named.filter(n => n <= Number(patch)))
+  const behind = Number(patch) - last
+  return last >= 0 && behind > 0 ? `Its page was last written at ${major}.${minor}.${last}, ${behind === 1 ? '1 release' : `${behind} releases`} ago` : ''
+}
+// The topics a task's title and instructions are about: those they name, by page or by name; else, at most three they share two
+// words or more with (a topic's name counting twice and its folder's name three times), the likeliest first
+const topicWords = (text: string, left: Set<string>) => new Set(slug(text).split('-').filter(word => word.length >= 4 && !left.has(word) && !['with', 'from', 'that', 'this', 'into', 'your', 'what', 'when', 'work', 'task', 'tasks', 'make', 'done'].includes(word)))
+export const topicsFor = (title: string, prompt: string, list: Topic[], person = '') => {
+  const text = `${title}\n${prompt.slice(0, 6000)}`.toLowerCase()
+  const isWhole = (name: string) => {
+    const at = text.indexOf(name.toLowerCase())
+    return name.length >= 4 && at >= 0 && !/[\p{L}\p{N}]/u.test(text[at - 1] ?? ' ') && !/[\p{L}\p{N}]/u.test(text[at + name.length] ?? ' ')
+  }
+  const byPage = list.filter(one => text.includes(`streams/${slug(one.name)}.md`))
+  const named = [...byPage, ...list.filter(one => !byPage.includes(one) && isWhole(one.name))].slice(0, 3)
+  if (named.length) return { named, guessed: [] as Topic[] }
+  const left = new Set(slug(person).split('-'))
+  const words = topicWords(text, left)
+  const guessed = list
+    .map(one => {
+      const folder = topicWords(one.repo.split('/').at(-1) ?? '', left)
+      const strong = [...topicWords(one.name, left)].filter(word => !folder.has(word))
+      const weak = [...topicWords(one.summary, left)].filter(word => !folder.has(word) && !strong.includes(word))
+      const count = (list: Iterable<string>) => [...list].filter(word => words.has(word)).length
+      const shared = (count(folder) || (one.repo.length > 3 && text.includes(one.repo.toLowerCase())) ? 3 : 0) + count(strong) * 2 + count(weak)
+      return { one, shared }
+    })
+    .filter(({ shared }) => shared >= 2)
+    .sort((a, b) => b.shared - a.shared)
+    .slice(0, 3)
+    .map(({ one }) => one)
+  return { named: [] as Topic[], guessed }
+}
+// The most of a page a task is handed whole
+const PAGE_GIVEN = 12_000
+const topicLine = (one: Topic, dir: string) => [one.name, one.repo || 'no folder', one.state || 'no state yet', `${dir}/streams/${slug(one.name)}.md`].join(' | ')
+export const startTold = (named: Topic[], guessed: Topic[], facts: string[], behind: string, page: string, dir: string) => {
+  const own = named[0]
+  const now = facts.filter(Boolean)
+  if (!own && !guessed.length && !now.length) return ''
+  return [
+    'What Claudopus read for you as this task started, without the chat:',
+    own ? `- Your topic: ${topicLine(own, dir)}. Record it under that name with \`update\` at the end.` : '',
+    ...named.slice(1).map(one => `- Also named: ${topicLine(one, dir)}`),
+    guessed.length ? `- Your instructions name no topic. They seem to be about ${guessed.length === 1 ? 'this one' : 'one of these, the likeliest first'}: read its page before you start, and record it under that name with \`update\` at the end.\n${guessed.map(one => `  - ${topicLine(one, dir)}`).join('\n')}` : '',
+    now.length ? `- True now, read from git as you started:\n${now.map(line => `  ${line}`).join('\n')}` : '',
+    behind ? `- ${behind}: where it differs from these lines or from its own Latest block, they are right, and you put the page right with \`brief\` at the end.` : '',
+    now.length ? '- A version, a count or a date in a topic\'s page, its history, a file of notes or an earlier result was true when it was written: these lines win over it. Any other figure that changes, read from its source as you use it, and say in your report where it came from.' : '',
+    own && page.trim() ? `The page of "${own.name}", whole${page.length > PAGE_GIVEN ? ' but for its end' : ''}, so do not read it again:\n"""\n${page.slice(0, PAGE_GIVEN).trim()}\n"""` : '',
+  ].filter(Boolean).join('\n')
+}

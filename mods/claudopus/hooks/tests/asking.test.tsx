@@ -575,6 +575,8 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     if (tool === 'git' && rest.includes('rev-parse') && rest.includes('--git-common-dir')) return ok(files.has('git:common') ? `${files.get('git:common')}\n` : '', files.has('git:common') ? 0 : 128)
     if (tool === 'git' && rest.includes('rev-parse') && rest.includes('--abbrev-ref')) return ok(files.has('git:branch') ? `${files.get('git:branch')}\n` : '', files.has('git:branch') ? 0 : 128)
     // and what a branch adds to main: its commits' subjects as git:log lays them, the files it changes as git:diff does
+    // and what a repo's main holds as a task starts: its release commits as git:releases lays them, its newest commit as git:newest does
+    if (tool === 'git' && rest.includes('log') && rest.includes('--glob=refs/heads/mai[n]')) return ok(files.get(rest.includes('-1') ? 'git:newest' : 'git:releases') ?? '')
     if (tool === 'git' && rest.includes('log') && rest.includes('--format=%s')) return ok(files.get('git:log') ?? '')
     if (tool === 'git' && rest.includes('diff') && rest.includes('--name-only')) return ok(files.get('git:diff') ?? '')
     // and a branch's tip as git:tip lays it, and main as the remote has it as git:main lays its commits, newest first: a commit's
@@ -3580,6 +3582,29 @@ test('a question nobody answers on its card is said again at 15 minutes and an h
   await $.turn.complete({ answer: 'Asked again.', durationMs: 1, isAborted: false, turnId: 'r1', reason: 'answer', agentId: 'a1' } as never)
   await minutes(8)
   expect(notified.filter(line => line.includes('Push to main or to a branch?') && line.includes('still waits'))).toEqual([])
+})
+
+test("a task is told its topic, that topic's page and what git says of its repo now, with no word of them from the chat", async ($, on) => {
+  const { files } = world(on)
+  files.set(`${MEMORY}/index.md`, '# Topics\n\nname | repo | session | state | summary\n\n- Nose work | /repo/nose |  | done: fitted | The nose of every head\n- Billing | /repo/pay |  | live | Invoices and cards\n')
+  files.set(`${MEMORY}/streams/nose-work.md`, '# Nose work\n\nMain is at 1.4.2.\n')
+  files.set('git:releases', '2026-11-29\tHeads 1.4.5: noses fit\n2026-11-29\tHeads 1.4.4: ears\n2026-11-20\tHeads 1.4.3: eyes\n')
+  files.set('git:newest', '2026-11-29\tMerge main\n')
+  await $.session.start(start)
+  await $.prompt.submit({ text: 'how many releases did the heads have', wait: false, origin: composer })
+  // Its instructions name the topic: its line, the repo as it is now, how far behind the page is, and the page whole
+  await $.agent.spawn({ ...spawn, description: 'Count releases', prompt: 'Count the releases of Nose work for a post' } as never)
+  const told = prompts.at(-1) ?? ''
+  expect(told).toContain(`- Your topic: Nose work | /repo/nose | done: fitted | ${MEMORY}/streams/nose-work.md. Record it under that name`)
+  expect(told).toContain('  - /repo/nose: Heads 1.4.5 is the newest release on main, of 2026-11-29; 3 releases since 2026-11-20, 2 of them on 2026-11-29; the newest commit on main is of 2026-11-29: "Merge main".')
+  expect(told).toContain('- Its page was last written at 1.4.2, 3 releases ago: where it differs')
+  expect(told).toContain('The page of "Nose work", whole, so do not read it again:\n"""\n# Nose work\n\nMain is at 1.4.2.\n"""')
+  // They name none: the topic its words are about is named for it to read, with the same lines of its repo
+  await $.agent.spawn({ ...spawn, description: 'Wrong cards', prompt: 'the invoices show the wrong cards' } as never)
+  const guessed = prompts.at(-1) ?? ''
+  expect(guessed).toContain(`- Your instructions name no topic. They seem to be about this one: read its page before you start, and record it under that name with \`update\` at the end.\n  - Billing | /repo/pay | live | ${MEMORY}/streams/billing.md`)
+  expect(guessed).toContain('  - /repo/pay: Heads 1.4.5 is the newest release')
+  expect(guessed).not.toContain('The page of')
 })
 
 test('a task is told what was set aside before in the area its words are about, and why', async ($, on) => {

@@ -31,7 +31,7 @@ import { PACE_EVERY, PACE_LOOK, PACE_SET, PACE_THREADS, paceLookOf, paceNeedsThr
 import { daysOf, fewerProgress, goalsOf, monthOf, progressArea, progressOverview, PROGRESS_PICTURES_MOST, PROGRESS_THUMBS_MOST, progressView } from './progress-page'
 import type { ProgressActs, ProgressData, ProgressLook, ProgressPictureRef, ProgressThumb } from './progress-page'
 import { answerJson, applyProgress, areasFrom, chatEventOf, asideLines, entriesFrom, ENTRIES_MOST, EVENT_CHARS, isAreaId, pickUpText, PICK_UP_AGAIN, PICTURE_SYSTEM, pictureFrom, pictureOf, picturePrompt, PROGRESS_SYSTEM, progressLine, progressPrompt, progressThumb, STAR_SYSTEM, starOf, starPrompt, starsDue, monthKey, withStar, topicState, wordsIn } from './progress'
-import { HISTORY_MOST, holdsStems, latestBlock, latestIn, listChanges, listKeys, recallStems, saidEntry, splitHistory, tidyTopics, topicsShown, withLatest, withoutLatest } from './topics'
+import { HISTORY_MOST, MAIN_LOG, RELEASES_ONLY, holdsStems, latestBlock, latestIn, listChanges, listKeys, liveFacts, pageBehind, recallStems, saidEntry, splitHistory, startTold, tidyTopics, topicsFor, topicsShown, withLatest, withoutLatest } from './topics'
 import { readsOnly } from './reads'
 import { Builder as ColourBuilder, linksIn as replyLinksIn, PALETTE, passedOn, personWords, quoteFor, slotsFor, textHash as colourTextHash } from './colours'
 import type { CardWords, ColourIndex, TaskLink } from './colours'
@@ -1882,6 +1882,19 @@ const star = prompt ? starOf(r?.isAnswered ? answerJson(r.text) : undefined) : {
 if (star && (star.text || !one.isNow)) picks.push([one.month, star]), (picture = withStar(picture, one.month, star, now))
 }
 if (picks.length) await writeStars($, picks)
+}
+const topicTold = async ($: EngineInterface, title: string, prompt: string) => {
+const { named: own, guessed } = topicsFor(title, prompt, (await readIndex($)).filter(s => !isScratchTopic(s.repo)), person)
+const page = own[0] ? await readOr($, pageOf(own[0].name)) : ''
+const facts: string[] = []
+let behind = ''
+for (const repo of [...new Set([...own, ...guessed].map(s => s.repo).filter(Boolean))].slice(0, 2)) {
+const log = (more: readonly string[]) => runOn($, ['git', '-C', repo, ...MAIN_LOG, ...more], { timeoutMs: 10_000 }).then(r => (r.exitCode ? '' : r.stdout), () => '')
+const releases = await log(RELEASES_ONLY)
+facts.push(liveFacts(repo, releases, await log(['-1'])))
+if (repo === own[0]?.repo) behind = pageBehind(page, releases)
+}
+return startTold(own, guessed, facts, behind, page, dir)
 }
 const asideTold = async ($: EngineInterface, title: string, prompt: string) => {
 const { areas, entries } = await readProgress($)
@@ -11948,7 +11961,7 @@ repo: { type: 'string', description: 'The folder the task happens in' },
 state: { type: 'string', description: 'How far it has got, in at most six words; start with "done" once it is pushed or deployed. Put detail in `brief`' },
 summary: { type: 'string', description: 'One line on what the topic is for' },
 add: { type: 'string', description: "What this task found, decided, built and left open, with the paths that matter: added to the end of the topic's history" },
-brief: { type: 'string', description: 'The whole short page a fresh task reads first, at most 8000 characters: where things are, where each line of work stands, what is decided, what is open. Leave it out when none of that changed' },
+brief: { type: 'string', description: 'The whole short page a fresh task reads first, at most 8000 characters: where things are, where each line of work stands, what is decided, what is open, and no version or count that changes by itself. Leave it out when none of that changed' },
 },
 required: ['name'],
 },
@@ -14683,7 +14696,8 @@ const rules = isTold ? await workRules($) : ''
 const scratch = isTold ? scratchName(await ownCards($), e.description ?? '', await $.clock.now()) : ''
 const isBackground = isHelperSpawn(e)
 const aside = isTold ? await asideTold($, e.description ?? '', e.prompt ?? '').catch(err => (void log($, `set-aside work not told: ${String(err)}`), '')) : ''
-const r = await next(isTold ? { ...e, prompt: `${e.prompt}\n\n${rules}\n${SCRATCH_LINE(scratch)}${aside ? `\n\n${aside}` : ''}` } : isBackground ? { ...e, background: true } : e)
+const topic = isTold ? await topicTold($, e.description ?? '', e.prompt ?? '').catch(err => (void log($, `topic not told: ${String(err)}`), '')) : ''
+const r = await next(isTold ? { ...e, prompt: `${e.prompt}\n\n${rules}\n${SCRATCH_LINE(scratch)}${aside ? `\n\n${aside}` : ''}${topic ? `\n\n${topic}` : ''}` } : isBackground ? { ...e, background: true } : e)
 if (isBackground && r.agentId) await log($, `helper ${r.agentId} of ${e.parentAgentId} runs in the background`)
 if (r.model) seeModel(r.model)
 if (r.agentId && r.model && !e.resume) startedOn.set(r.agentId, r.model)
