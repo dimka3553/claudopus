@@ -1962,7 +1962,7 @@ test('a task that asks one question after another keeps every one open on its ca
   expect((await list.findAll({ type: 'Button' })).some(one => one.props.label === 'Paste it')).toBe(true)
   // The chat's model is told each question once, the newest naming the ones still open beside it
   const relays = () => appended.filter(line => line.startsWith('undefined: In the background task'))
-  expect(await until(async () => (relays().length === 3 ? relays().map(line => [SANDBOX, CONSENT, DOMAIN].find(one => line.includes(`nothing of it in this chat: ${one} (`))) : undefined))).toEqual([SANDBOX, CONSENT, DOMAIN])
+  expect(await until(async () => (relays().length === 3 ? relays().map(line => [SANDBOX, CONSENT, DOMAIN].find(one => line.includes(`on the task's card and in this chat: ${one} (`))) : undefined))).toEqual([SANDBOX, CONSENT, DOMAIN])
   expect(relays()[2]).toContain(`Its card also still shows 2 other questions, each answered on its own: "${SANDBOX}", "${CONSENT}".`)
   // The first question's own Release it answers it alone: the task hears which, and the others stay with their buttons
   await clock.advance(2000)
