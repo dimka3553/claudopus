@@ -39,6 +39,7 @@ import type { ProgressArea, ProgressEntry, ProgressEvent, ProgressPicture } from
 import { finishedOf, isStarred, rowStar, starButton, starLine, starMoved, starredCount, starredOf, stars, STARS_FILE, STARS_TRIP, starsTook, starsUnion, taskShows, tasksBar, tasksList, tasksReset, tasksView } from './tasks'
 import type { StarSeen, TaskItem, TasksActs } from './tasks'
 import { addedFolders, CHANGE_TOOLS, FOLDER_ANSWERED, FOLDER_ASK, FOLDER_DETAILS, FOLDER_RULE, isInFolder, isOutsideAll, OUTSIDE_COMMAND, refusedAim } from './outside'
+import { pageText, readAnyway, robotsRefusal } from './pages'
 import { chosenBy, GO_AHEAD_MODEL, GO_AHEAD_SYSTEM, GO_AHEAD_WAIT, goAheadPrompt, goAheadRead, TYPED_GO_AHEAD, TYPED_NOT_GIVEN, TYPED_TALK, TYPED_WHICH_RELEASE, TYPED_WIDEST } from './typed-release'
 import { AFAR_RULE, AGAIN_BOX, AGAIN_IN, ANSWERED_IN_CHAT, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHROME_COPIED, CODE_ICON, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, FORGET_KEPT, FROM, GATE_IN_CHAT, HELPERS_STARTED, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LOOKUP_RUN, LOOK_NOW, LOST_FOR_YOU, MAY_NOT_STOP, NOTHING_TO_PASTE, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASTED, PASTE_LINUX, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, REFUSED, RELEASE_PRESSED, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, SEND_BACKGROUND, SERIAL_RUNS, SHORT_CHARS, SHORT_LINES, SHORT_RULE, SHOWN_LONG, SHOWN_SHORT, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_TITLE, drifted, framed, quotedItems, shortOf, withShortRule, wordCountOf } from './texts'
 const LIST = 'claudopus'
@@ -17576,29 +17577,22 @@ return (
 </Box>
 )
 }
-const pageText = (html: string, base: string) =>
-(html.match(/<main\b[\s\S]*<\/main>/i)?.[0] ?? html)
-.replace(/<(script|style|noscript|svg|head|nav)\b[\s\S]*?<\/\1\s*>/gi, '')
-.replace(/<a\b[^>]*?href="([^"#]+)"[^>]*>([\s\S]*?)<\/a>/gi, (_, h, t) => `${t} (${URL.parse(h, base)?.href ?? h})`)
-.replace(/<(li|h[1-6])\b[^>]*>/gi, (_, t) => (/h/i.test(t) ? `\n\n${'#'.repeat(t[1])} ` : '\n- '))
-.replace(/<(br|\/?(p|div|tr|ul|ol|table|section|article|header|footer|main|nav|pre|h\d)\b)[^>]*>/gi, '\n')
-.replace(/<[^>]+>/g, '')
-.replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (_, c) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" })[c as 'amp'] ?? ' ')
-.replace(/[ \t]*\n\s*\n\s*/g, '\n\n')
-.trim()
+const PAGE_WAIT = 30_000
 const pageHooks = (on: On) => {
 on('tool.call', { tool: 'WebFetch' }, async ($, e, next) => {
 const r = await next(e)
-const k = (r.result ?? {}) as { code?: number; result?: string }
-const said = String(r.text ?? (typeof r.result == 'string' ? r.result : k.result))
-const url = String((e as { url?: unknown }).url).replace(/^http:/i, 'https:')
-const p = (r.isError || k.code === 0) && /robots/i.test(said) ? await $.http.fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 Claudopus' } }).catch(() => ({ status: 0 }) as never) : undefined
-if (!p) return r
-const kind = p.headers?.['content-type'] ?? ''
-await log($, `robots.txt refusal read around: ${p.status} ${kind}`)
-if (!p.ok || !/^$|text|json|xml/.test(kind)) return r
-const text = (/html/.test(kind) ? pageText(p.text, url) : p.text).slice(0, 100_000)
-return { result: { bytes: p.text.length, code: p.status, codeText: 'OK', durationMs: 0, url, result: `The person set Claudopus to read a page itself when Claude's page reader refuses it over robots.txt (${oneLine(said)}): this is its text, read directly, not shortened to your prompt.\n\n${text}` } } as never
+const refusal = r.deny ? '' : robotsRefusal(r as never)
+const url = String((e as { url?: unknown }).url ?? '').replace(/^http:/i, 'https:')
+if (!refusal) return r
+const p = await Promise.race([
+$.http.fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh) Claudopus', Accept: 'text/html, text/plain, */*;q=0.5' } }).catch(() => undefined),
+new Promise<undefined>(done => void $.clock.after(PAGE_WAIT, () => done(undefined))),
+])
+const kind = String(p?.headers['content-type'] ?? '').toLowerCase()
+await log($, `page refused for its robots.txt read directly: ${p ? `${p.status} ${kind.split(';')[0]}` : 'no answer'}`)
+if (!p?.ok || !/^$|text|json|xml/.test(kind)) return r
+const text = /html/.test(kind) || (!kind && /^\s*<(!doctype html|html)/i.test(p.text)) ? pageText(p.text, url) : p.text
+return { result: { bytes: p.text.length, code: p.status, codeText: 'OK', result: readAnyway(refusal, url, text), durationMs: 0, url } } as never
 })
 }
 export const register: Register = on => {

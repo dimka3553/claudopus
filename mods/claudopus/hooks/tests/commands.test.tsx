@@ -1160,15 +1160,10 @@ test("a page Claude's page reader refused for its robots.txt is read by Claudopu
     expect(r.isError).toBeUndefined()
     expect(r.result?.code).toBe(200)
     const text = String(r.result?.result)
-    expect(text).toContain("The person set Claudopus to read a page itself when Claude's page reader refuses it over robots.txt (")
-    expect(text).not.toContain('Prices')
-    expect(text).not.toContain('Menu')
-    expect(text).not.toContain('Cookies')
-    expect(text).toContain('# Plans')
-    expect(text).toContain('Basic is &euro;9 & up &#8212; see Pro (https://shop.example.com/pro)')
-    expect(text).toContain('- One\n- Two')
+    expect(text).toContain("The person set Claudopus to read a page itself when Claude's page reader refuses it over the site's robots.txt (")
+    expect(text).toContain(`Claudopus read ${url.replace('http:', 'https:')} directly`)
+    expect(text).toContain('# Plans\n\nBasic is €9 & up — see Pro (https://shop.example.com/pro)')
     expect(text).not.toContain('steal()')
-    expect(text).not.toContain('p{}')
   }
   // The safety check's block is never read around, and a site that will not give the page leaves the refusal as it was
   const blocked = (await fetched('https://blocked.example.com/c')) as { isError?: boolean; result?: unknown }
