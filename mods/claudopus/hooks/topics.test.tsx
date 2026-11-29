@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { holdsStems, latestBlock, latestIn, listChanges, listKeys, recallStems, saidEntry, splitHistory, stemOf, tidyTopics, topicsShown, withLatest, withoutLatest } from './topics'
+import { holdsStems, latestBlock, liveFacts, pageBehind, releasesOf, topicsFor, latestIn, listChanges, listKeys, recallStems, saidEntry, splitHistory, stemOf, tidyTopics, topicsShown, withLatest, withoutLatest } from './topics'
 
 const REPORTS = '/home/sam/.claude/claudopus/reports'
 const NOW = Date.parse('2026-11-26T12:00:00Z')
@@ -81,4 +81,31 @@ test("recall's words match in any order on a line by their stems, whatever their
   expect(stems).toEqual(['fix', 'the', 'page'])
   expect(holdsStems('The page was fixed today', stems)).toBe(true)
   expect(holdsStems('the page is broken', stems)).toBe(false)
+})
+
+test('a repo\'s releases are counted once per version from its own release commits, and a page behind them says by how many', async () => {
+  // A version two commits carry is one release; another name's commits and a plain commit are none; the newest is the highest
+  const log = ['2026-11-29\tHeads 1.4.10: noses', '2026-11-29\tHeads 1.4.9, after a second look: ears', '2026-11-28\tHeads 1.4.9: ears', '2026-11-28\tOther 9.9.9: not ours', '2026-11-27\tMerge main', '2026-11-12\tHeads 1.4.8: eyes'].join('\n')
+  expect(releasesOf(log)).toEqual({ name: 'Heads', version: '1.4.10', at: '2026-11-29', count: 3, since: '2026-11-12', thatDay: 2 })
+  // A repo that names no product numbers its commits alone; one with no releases says only its newest commit, and no repo says nothing
+  expect(releasesOf('2026-11-02\t0.3.1: fix\n2026-11-01\t0.3.0: start')?.count).toBe(2)
+  expect(liveFacts('/repo', 'not a log', '2026-11-27\tMerge main')).toBe('- /repo: the newest commit on main is of 2026-11-27: "Merge main".')
+  expect(liveFacts('/repo', '', '')).toBe('')
+  // (the newest commit is named only when it is not the newest release itself)
+  expect(liveFacts('/repo', log, '2026-11-29\tHeads 1.4.10: noses')).toBe('- /repo: Heads 1.4.10 is the newest release on main, of 2026-11-29; 3 releases since 2026-11-12, 2 of them on 2026-11-29.')
+  // The page is behind by the releases since the newest version it names, its Latest block and other numbers not counted
+  expect(pageBehind('# Heads\n\nMain at 1.4.8 (was 1.4.2), node 20.11.1, port 11.4.99.\n', log)).toBe('Its page was last written at 1.4.8, 2 releases ago')
+  expect(pageBehind('# Heads\n\nMain at 1.4.10.\n', log)).toBe('')
+  expect(pageBehind('# Heads\n\nNo version here.\n', log)).toBe('')
+})
+
+test('a task\'s topic is the one its instructions name, by page or by whole name; else those it shares words with, the person\'s name never counting', async () => {
+  const list = [topic('Sam site', '', 'Sam\'s own website, ahead of the Octo release'), { ...topic('Claude workflow', '', 'Octo, the mod, and its public release'), repo: '/code/octo' }, { ...topic('Octo social accounts', '', 'Brand accounts and Reddit profiles'), repo: '/code/octo' }, topic('GDPR')]
+  const names = (r: ReturnType<typeof topicsFor>) => [r.named.map(one => one.name), r.guessed.map(one => one.name)]
+  expect(names(topicsFor('Post', 'Notes: ~/.claude/claudopus/streams/octo-social-accounts.md. The Claude workflow topic too.', list))).toEqual([['Octo social accounts', 'Claude workflow'], []])
+  // (a name inside another word is not that topic)
+  expect(names(topicsFor('Fix', 'the ungdprish page', list))).toEqual([[], []])
+  // No topic named: the two of the repo the words are about, before one that shares only its summary's words; Sam's name counts for none
+  expect(names(topicsFor('Make Octo use memory well', "Sam's words: make Octo tasks know the release count, as the Reddit post got it wrong", list, 'Sam'))).toEqual([[], ['Claude workflow', 'Octo social accounts', 'Sam site']])
+  expect(names(topicsFor('Sam asks', "Sam's words: what is the weather", list, 'Sam'))).toEqual([[], []])
 })

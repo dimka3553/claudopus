@@ -214,6 +214,18 @@ export type AccountFolder = { app: string; chats: string[]; isApp: boolean }
 // One account as Config shows it: how many chats its list holds, how many of them the list of the account this chat is in lacks
 // (`toHere`), and how many of that one's it lacks (`fromHere`)
 export type Account = { name: string; chats: number; toHere: number; fromHere: number; isHere: boolean }
+// Every account's list under the data folders in `support` named as the app names its own (Claude, Claude-Second), by listing
+// alone: no file is read. `exec`, this chat's engine, runs from inside its app's data folder
+export const accountFolders = async (list: (path: string) => Promise<{ name: string; kind: string }[]>, support: string, exec: string) => {
+  const dirs = async (path: string) => (await list(path)).filter(one => one.kind === 'dir').map(one => `${path}/${one.name}`)
+  const found: AccountFolder[] = []
+  for (const one of await list(support))
+    if (one.kind === 'dir' && /^Claude(?:[- ]|$)/.test(one.name))
+      for (const account of await dirs(`${support}/${one.name}/claude-code-sessions`))
+        for (const org of await dirs(account))
+          found.push({ app: one.name, chats: (await list(org)).map(file => file.name).filter(name => /^local_.+\.json$/.test(name)), isApp: exec.startsWith(`${support}/${one.name}/`) })
+  return found
+}
 // The app's own name for its data folder: Claude-Second is Claude Second
 export const appName = (folder: string) => folder.split(/[- ]+/).join(' ')
 // The accounts with a chat in their list. This chat is in the one of its own app's data folder that lists its id (`host`, the

@@ -245,18 +245,7 @@ let accountsKept = { at: -Infinity, found: [] as AccountFolder[] }
 const accountsHere = async ($: EngineInterface) => {
   const [now, home] = [await $.clock.now(), await homeFolder($)]
   if (isWindows || !home) return []
-  const support = `${home}/Library/Application Support`
-  if (now - accountsKept.at > 30_000) {
-    const exec = (await $.env.get('CLAUDE_CODE_EXECPATH').catch(() => undefined)) ?? ''
-    const list = async (path: string) => (await $.fs.list(path).catch(() => [])).filter(one => one.kind === 'dir' || one.name.endsWith('.json'))
-    const found: AccountFolder[] = []
-    for (const app of await list(support))
-      if (app.kind === 'dir' && /^Claude(?:[- ]|$)/.test(app.name))
-        for (const account of await list(`${support}/${app.name}/claude-code-sessions`))
-          for (const org of await list(`${support}/${app.name}/claude-code-sessions/${account.name}`))
-            found.push({ app: app.name, chats: (await list(`${support}/${app.name}/claude-code-sessions/${account.name}/${org.name}`)).map(one => one.name).filter(name => /^local_.+\.json$/.test(name)), isApp: exec.startsWith(`${support}/${app.name}/`) })
-    accountsKept = { at: now, found }
-  }
+  if (now - accountsKept.at > 30_000) accountsKept = { at: now, found: await accountFolders(path => $.fs.list(path).catch(() => []), `${home}/Library/Application Support`, (await $.env.get('CLAUDE_CODE_EXECPATH').catch(() => undefined)) ?? '') }
   return accountsOf(accountsKept.found, (await $.env.get('CLAUDE_CODE_HOST_SESSION_ID').catch(() => undefined)) ?? '')
 }
 const configShown = async ($: EngineInterface): Promise<ConfigShown> => ({
