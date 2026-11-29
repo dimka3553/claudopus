@@ -39,7 +39,7 @@ test('the model is told what happened and given the text, cut where a longer res
 })
 
 test('a page Claudopus read is given as the tool\'s own record; an error, a file that is not text or no answer gives none, so the refusal stays', () => {
-  const page = (status: number, kind: string, text = '<html><body><p>Hi</p></body></html>') => ({ status, ok: status >= 200 && status < 300, headers: kind ? { 'content-type': kind } : {}, text })
+  const page = (status: number, kind: string, text = '<html><body><p>Hi</p></body></html>') => ({ status, ok: status >= 200 && status < 300, headers: (kind ? { 'content-type': kind } : {}) as Record<string, string>, text })
   expect(pageAnswer('r', 'https://a.example.com/', page(200, 'text/html'))).toEqual({ bytes: 35, code: 200, codeText: 'OK', result: readAnyway('r', 'https://a.example.com/', 'Hi'), durationMs: 0, url: 'https://a.example.com/' })
   expect(pageAnswer('r', 'https://a.example.com/', page(200, '', '<!doctype html><p>Hi</p>'))?.result).toBe(readAnyway('r', 'https://a.example.com/', 'Hi'))
   expect(pageAnswer('r', 'https://a.example.com/', page(200, 'application/json', '{"a":1}'))?.result).toBe(readAnyway('r', 'https://a.example.com/', '{"a":1}'))

@@ -9,7 +9,7 @@ const pageHooks = (on: On) => {
     const refusal = r.deny ? '' : robotsRefusal(r as never)
     if (!refusal) return r
     const url = String((e as { url?: unknown }).url).replace(/^http:/i, 'https:')
-    const page = await Promise.race([$.http.fetch(url, PAGE_ASK).catch(() => undefined), new Promise<undefined>(done => void $.clock.after(PAGE_WAIT, done))])
+    const page = await Promise.race([$.http.fetch(url, PAGE_ASK).catch(() => undefined), new Promise<undefined>(done => void $.clock.after(PAGE_WAIT, () => done(undefined)))])
     await log($, `page refused for its robots.txt read directly: ${page?.status ?? 'no answer'}`)
     const result = pageAnswer(refusal, url, page)
     return result ? ({ result } as never) : r
