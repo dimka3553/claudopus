@@ -83,14 +83,7 @@ const isAfterTaken = async ($: EngineInterface, id: string, call: string) => {
   const blocks = Array.isArray(last.content) ? (last.content as { type?: unknown; text?: unknown; tool_use_id?: unknown }[]) : [{ type: 'text', text: last.content }]
   return blocks.length > 0 && blocks.every(b => (b?.type === 'tool_result' && b.tool_use_id === call) || (b?.type === 'text' && String(b.text ?? '').includes(HANDBACK_PRESS)))
 }
-// What a command that only waits is told instead, by what it waits for. A wait for something far away (a cloud job, a page, a
-// file) is a watch: the same command in the background, which ends when the thing is there, with a row on the card
-const NO_WAIT = (kind: WaitKind) =>
-  kind === 'helpers'
-    ? 'Not run: this command only waits for your helpers. Each helper\'s result comes to you as a message, even after you end your step: carry on with what needs nothing from them, or end your step now.'
-    : kind === 'time'
-      ? 'Not run: this command only passes time, and nothing you start may wait by the clock. To wait for something far away (a cloud job, a page, a file), run a watch in the background that looks for it and ends when it is there: its end starts your next step. With nothing else to do, end your step.'
-      : 'Not run: this command only waits, and held open it keeps you from everything else. Send the same call again with `run_in_background: true`, its description beginning with Watch: it is a watch on your card that ends when the thing is there, and its end starts your next step. Carry on meanwhile with what needs nothing from it, or end your step.'
+
 
 // The files a command runs, as filesRun finds them, each read (the first megabyte): the mod's own runners (bin/admin, bin/secret,
 // bin/release, bin/keyring) are let through unread

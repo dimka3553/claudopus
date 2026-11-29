@@ -239,6 +239,15 @@ const configButton = ($: EngineInterface, ui: Ui, isKeyed = false) => (
 // Check now as it stands in this chat: under way, and what the last press found, kept until the next press
 // (isOut: it found a newer version, which the update box under it then says with its presses)
 const updateCheck = { isChecking: false, said: '', isError: false, isOut: false }
+// Each Claude account on this Mac and the chats its list holds, by the app's own ids: listed again at most every half minute, as
+// Config draws often, and never read (accountsOf, hooks/config.tsx). None on Windows, whose app keeps them elsewhere
+let accountsKept = { at: -Infinity, found: [] as AccountFolder[] }
+const accountsHere = async ($: EngineInterface) => {
+  const [now, home] = [await $.clock.now(), await homeFolder($)]
+  if (isWindows || !home) return []
+  if (now - accountsKept.at > 30_000) accountsKept = { at: now, found: await accountFolders(path => $.fs.list(path).catch(() => []), `${home}/Library/Application Support`, (await $.env.get('CLAUDE_CODE_EXECPATH').catch(() => undefined)) ?? '') }
+  return accountsOf(accountsKept.found, (await $.env.get('CLAUDE_CODE_HOST_SESSION_ID').catch(() => undefined)) ?? '')
+}
 const configShown = async ($: EngineInterface): Promise<ConfigShown> => ({
   version: (await versionsOf($).catch(() => ({ version: '' }))).version,
   check: { ...updateCheck },
@@ -263,6 +272,7 @@ const configShown = async ($: EngineInterface): Promise<ConfigShown> => ({
     const [gate, kept] = [await gateOf($), await validAllowed($)]
     return { mode: gate.mode, unsealed: gate.unsealed, allowed: kept.valid.map(({ host, command }) => ({ host, command })), unsealedAllowed: kept.unsealed, isAfar: isRunFromAfar, isLinux }
   })(),
+  accounts: await accountsHere($).catch(() => []),
   // A config.json that does not read is said at once: until it is fixed every setting is as shipped
   failed:
     configFailed ||

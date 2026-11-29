@@ -204,6 +204,67 @@ export const shownModels = (config: Config): Models => {
   return lean.fable === 'all' ? { ...m, work: 'fable', heavy: 'fable' } : lean.fable === 'named' && m.heavy === 'fable' ? { ...m, heavy: SAME } : m
 }
 
+// ---- Accounts: each Claude account on this Mac ----
+
+// The Claude app keeps a list of chats for each account it signs in to, one file a chat named by the app's own id
+// (local_<id>.json), under <its data folder>/claude-code-sessions/<account>/<organisation>/; a second copy of the app, such as
+// Claude Second, has a data folder of its own (Claude-Second). Every account reads the same conversations under ~/.claude, and the
+// same memory and results: only those lists differ. `isApp`: this chat's engine runs from that data folder
+export type AccountFolder = { app: string; chats: string[]; isApp: boolean }
+// One account as Config shows it: how many chats its list holds, how many of them the list of the account this chat is in lacks
+// (`toHere`), and how many of that one's it lacks (`fromHere`)
+export type Account = { name: string; chats: number; toHere: number; fromHere: number; isHere: boolean }
+// Every account's list under the data folders in `support` named as the app names its own (Claude, Claude-Second), by listing
+// alone: no file is read. `exec`, this chat's engine, runs from inside its app's data folder
+export const accountFolders = async (list: (path: string) => Promise<{ name: string; kind: string }[]>, support: string, exec: string) => {
+  const dirs = async (path: string) => (await list(path)).filter(one => one.kind === 'dir').map(one => `${path}/${one.name}`)
+  const found: AccountFolder[] = []
+  for (const one of await list(support))
+    if (one.kind === 'dir' && /^Claude(?:[- ]|$)/.test(one.name))
+      for (const account of await dirs(`${support}/${one.name}/claude-code-sessions`))
+        for (const org of await dirs(account))
+          found.push({ app: one.name, chats: (await list(org)).map(file => file.name).filter(name => /^local_.+\.json$/.test(name)), isApp: exec.startsWith(`${support}/${one.name}/`) })
+  return found
+}
+// The app's own name for its data folder: Claude-Second is Claude Second
+export const appName = (folder: string) => folder.split(/[- ]+/).join(' ')
+// The accounts with a chat in their list. This chat is in the one of its own app's data folder that lists its id (`host`, the
+// app's id for it), else that folder's first; a chat started in the terminal is in none
+export const accountsOf = (found: AccountFolder[], host: string): Account[] => {
+  const kept = found.filter(one => one.chats.length)
+  const inApp = kept.filter(one => one.isApp)
+  const here = inApp.find(one => one.chats.includes(`${host}.json`)) ?? inApp[0]
+  const hereChats = new Set(here?.chats ?? [])
+  return kept.map(one => {
+    const same = kept.filter(other => other.app === one.app)
+    const chats = new Set(one.chats)
+    return {
+      name: same.length > 1 ? `${appName(one.app)} · account ${same.indexOf(one) + 1}` : appName(one.app),
+      chats: chats.size,
+      toHere: here ? [...chats].filter(chat => !hereChats.has(chat)).length : 0,
+      fromHere: here ? [...hereChats].filter(chat => !chats.has(chat)).length : 0,
+      isHere: one === here,
+    }
+  })
+}
+// What Config says of another account beside the one this chat is in
+export const accountSaid = (one: Account, isHereKnown: boolean) => {
+  const chats = (n: number) => `${n.toLocaleString('en-GB')} ${n === 1 ? 'chat' : 'chats'}`
+  if (!isHereKnown) return `Its list has ${chats(one.chats)}.`
+  if (!one.toHere && !one.fromHere) return `It lists the same ${chats(one.chats)} as this account.`
+  return [
+    one.toHere ? `${chats(one.toHere)} in its list ${one.toHere === 1 ? "isn't" : "aren't"} in this account's yet.` : '',
+    one.fromHere ? `${chats(one.fromHere)} of this account ${one.fromHere === 1 ? "isn't" : "aren't"} in its list.` : '',
+  ].filter(Boolean).join(' ')
+}
+// How chats move between accounts, as the Claude app itself moves them
+export const ACCOUNT_LINES = [
+  'To bring chats into an account, open the Claude app signed in to it and choose Import Claude Code CLI Sessions… under Help › Troubleshooting in the menu bar. It brings in every chat on this Mac that isn\'t in its list yet, chats started in the terminal too.',
+  "A chat brought over keeps its whole conversation and permission mode, but not being archived or the commands you always allowed. Archiving or deleting it in one account leaves the other as it is.",
+  'Carry a chat on in one account at a time. Carried on in both, it splits into two conversations.',
+  'Your tasks, results, memory and stars are the same in every account here. Each account has its own usage limits.',
+]
+
 // How long ago, in a few words
 export const agoText = (ms: number) => (ms < 90_000 ? 'just now' : ms < 90 * 60_000 ? `${Math.round(ms / 60_000)}m ago` : ms < 36 * 3_600_000 ? `${Math.round(ms / 3_600_000)}h ago` : `${Math.round(ms / 86_400_000)}d ago`)
 
@@ -226,6 +287,8 @@ export type ConfigShown = {
   // Admin commands: what is in force, a "work" or "never" in config.json that no press here sealed, the commands always allowed
   // (and how many in the file carry no seal of this Mac's), and whether this chat is reached from another device
   gate: { mode: AdminMode; unsealed: string; allowed: { host: string; command: string }[]; unsealedAllowed: number; isAfar: boolean; isLinux?: boolean }
+  // Each Claude account on this Mac with a chat in its list (accountsOf): shown once there are two
+  accounts?: Account[]
 }
 export type ConfigActs = {
   edit: (text: Text, body: string) => void
@@ -344,6 +407,8 @@ export function configView(ui: Ui, shown: ConfigShown, acts: ConfigActs, band: B
   const gate = shown.gate
   const notOurs = gate.unsealedAllowed ? ` ${gate.unsealedAllowed} ${gate.allowed.length ? 'more ' : ''}in the file ${gate.unsealedAllowed === 1 ? "wasn't added here, so it allows" : "weren't added here, so they allow"} nothing.` : ''
   const isMore = configMore.isOpen || rules.some(one => editing.key === one.text.key)
+  const accounts = shown.accounts ?? []
+  const here = accounts.find(one => one.isHere)
   return (
     <Box key="config" flexDirection="column" gap={1} flexGrow={1}>
       <Box key="config-head" flexDirection="column" paddingX={2} flexShrink={0}>
@@ -406,6 +471,20 @@ export function configView(ui: Ui, shown: ConfigShown, acts: ConfigActs, band: B
           )}
         </Box>,
       )}
+      {accounts.length > 1
+        ? band(
+            ui,
+            'config-accounts',
+            'Accounts',
+            here ? `This chat is in ${here.name}` : '',
+            <Box flexDirection="column" gap={1}>
+              {accounts.filter(one => !one.isHere).map((one, n) => item(`config-account-${n}`, one.name, accountSaid(one, Boolean(here)), null, false, () => undefined))}
+              {ACCOUNT_LINES.map((line, n) => (
+                <Text key={`config-accounts-line-${n}`} dimColor wrap="wrap">{line}</Text>
+              ))}
+            </Box>,
+          )
+        : null}
       {band(
         ui,
         'config-updates',
