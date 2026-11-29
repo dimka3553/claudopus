@@ -294,6 +294,9 @@ const UNDER_WAY_MOST = 15_000
 // panel and the bars drawn five times a second, the app's own drawing at half a core)
 const WAIT_MOST = 2000
 const freshWaited = async ($: EngineInterface, key: string) => {
+  // (not in the test kit, but for a test that asks for drawings to be timed: there a slow drawing is one that moves the test's
+  // clock itself, and the asks its timers bring would wait for the drawing that waits for them)
+  if (!isDrawTimed) return false
   let isWaited = false
   for (let going = freshUnderWay.get(key); going; going = freshUnderWay.get(key)) {
     const one = going

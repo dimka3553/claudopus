@@ -7740,6 +7740,7 @@ const freshUnderWay = new Map<string, { fresh: number; isOvertaken: boolean; sin
 const UNDER_WAY_MOST = 15_000
 const WAIT_MOST = 2000
 const freshWaited = async ($: EngineInterface, key: string) => {
+if (!isDrawTimed) return false
 let isWaited = false
 for (let going = freshUnderWay.get(key); going; going = freshUnderWay.get(key)) {
 const one = going
@@ -15740,7 +15741,8 @@ return ((listHeldAt = heldAt), recent as Awaited<ReturnType<typeof next>>)
 }
 const together = freshUnderWay.has(place) && (await madeTogether($, paneLine, place))
 if (together) return ((paneId === LIST && (listHeldAt = heldAt)), together as Awaited<ReturnType<typeof next>>)
-if (recent && !isTyping && isFreshTooSoon($, place, heldAt, false, false)) return ((paneId === LIST && (listHeldAt = heldAt)), recent as Awaited<ReturnType<typeof next>>)
+const shown = newestFor(paneLine, place)
+if (shown && !isTyping && isFreshTooSoon($, place, heldAt, false, false)) return ((paneId === LIST && (listHeldAt = heldAt)), shown as Awaited<ReturnType<typeof next>>)
 freshBegins(place, heldAt)
 const askedNo = (shownAsked.get(paneLine) ?? 0) + 1
 shownAsked.set(paneLine, askedNo)

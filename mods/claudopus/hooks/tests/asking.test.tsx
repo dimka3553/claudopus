@@ -1355,7 +1355,8 @@ test('while drawings of the panel are slow, as under seven tasks and their comma
 })
 
 test('two asks for the panel or the bar that come together, as from two windows of a chat or the engine\'s push beside the mod\'s, ask for nothing again: the ask that comes while a drawing is made waits for it and is given it as made, so they never overtake each other without end, each drawing a new pane under the pointer whose hover goes out', async ($, on) => {
-  const { clock, files } = world(on)
+  // (with drawings timed, as in the app: only then does an ask wait for a drawing under way)
+  const { clock, files } = world(on, { env: { CLAUDOPUS_TIMING: 'test draws' } })
   await $.session.start(start)
   await $.agent.spawn({ ...spawn, description: 'Fix the nose', prompt: 'fix' } as never)
   files.set(`${MEMORY}/record-panel.on`, '')

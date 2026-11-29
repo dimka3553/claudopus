@@ -222,7 +222,9 @@ const panelHooks = (on: On) => {
     }
     const together = freshUnderWay.has(place) && (await madeTogether($, paneLine, place))
     if (together) return ((paneId === LIST && (listHeldAt = heldAt)), together as Awaited<ReturnType<typeof next>>)
-    if (recent && !isTyping && isFreshTooSoon($, place, heldAt, false, false)) return ((paneId === LIST && (listHeldAt = heldAt)), recent as Awaited<ReturnType<typeof next>>)
+    // (the drawing on screen as it is now: one made while this ask waited or read is newer than the one it found as it came)
+    const shown = newestFor(paneLine, place)
+    if (shown && !isTyping && isFreshTooSoon($, place, heldAt, false, false)) return ((paneId === LIST && (listHeldAt = heldAt)), shown as Awaited<ReturnType<typeof next>>)
     // (counted from the drawing's end: a call for a drawing it made itself, as its own count of what waits at the top, is in it)
     freshBegins(place, heldAt)
     // (counted by pane, whatever the ask's size or scroll: a drawing begun earlier never takes the place of one begun later)
