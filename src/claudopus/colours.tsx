@@ -267,9 +267,35 @@ const waitsToSay = async ($: EngineInterface) => {
   if (lines.length) await log($, `said in the chat, with no model asked, what waits for ${who()}: ${lines.length === 1 ? 'one card' : `${lines.length} cards`}`)
   return [...new Set(lines)].join('\n\n')
 }
+// What each such line of the chat showed, by its reply and its card: the questions it was drawn with, each with what the person
+// answered once that is known, so the line keeps saying both after the question is gone from its card, through a reload too
+// (WaitShown, hooks/answered.tsx)
+const waitsKept = atom({ plugin: 'claudopus', key: 'waitsShown' } as const, {}, { shape: 'waits-shown-1' })
+const WAITS_KEPT = 300
+let waitsShown: Map<string, WaitShown[]> | undefined
+const waitsShownNow = async ($: EngineInterface) =>
+  (waitsShown ??= new Map(Object.entries(((await read($, waitsKept).catch(() => ({}))) ?? {}) as Record<string, WaitShown[]>).filter(([, list]) => Array.isArray(list))))
+const keepWaitsShown = ($: EngineInterface, key: string, list: WaitShown[]) => {
+  const shown = waitsShown ?? (waitsShown = new Map())
+  shown.delete(key)
+  shown.set(key, list)
+  for (const old of [...shown.keys()].slice(0, Math.max(0, shown.size - WAITS_KEPT))) shown.delete(old)
+  void update($, waitsKept, () => Object.fromEntries(shown)).catch(err => log($, `what the chat showed of a question not kept: ${String(err)}`))
+}
+// What the person answered to a question a line of the chat showed, as its grey line: from the card, which keeps its answered
+// questions, else from the press just made on that card (a permission's, or an answer still on its way); nothing when not known
+const waitAnswer = (card: Todo, item: WaitShown, now: number): { line: string; isKept: boolean } | undefined => {
+  const was = item.isAsk ? card.answered?.find(one => isAnswerTo(one, item)) : undefined
+  if (was) return { line: answeredLine(was.said, was.isPress), isKept: true }
+  const sent = sentReplies.get(card.id)
+  if (!sent || now - sent.at > ANSWER_SHOWN) return undefined
+  if (item.isAsk) return sent.ask === item.text && !['pressed', 'failed', 'lost'].includes(sent.to) ? { line: answeredLine(sent.text, sent.isPress), isKept: false } : undefined
+  return sent.to === 'pressed' ? { line: `✓ ${sent.whole || `You pressed “${sent.text}”`}`, isKept: true } : undefined
+}
 // A reply that holds such a line: each is taken out of its words and drawn under them as its card's question with its buttons,
-// the very block its card has, and once that is answered as one grey line (memory.tsx draws the two). Nothing for a reply with
-// no such line
+// the very block its card has; once that is answered the question stays, quiet, with what the person answered in one grey line
+// under it (memory.tsx draws the two). Each line keeps the questions it was first drawn with: a later question of the same card
+// has a line of its own. Nothing for a reply with no such line
 const waitsIn = async ($: EngineInterface, e: { requestId: string; surface: string; props: { text: string } }, ui: Ui) => {
   const lines = e.props.text.split('\n')
   if (!dir || isOff || !lines.some(line => WAITS_TITLE.test(line.trim()))) return undefined
@@ -290,6 +316,22 @@ const waitsIn = async ($: EngineInterface, e: { requestId: string; surface: stri
     const needs = pressNeeds($, card, e.surface, now)
     for (const need of needs) waitsSaid.add(`${need.id}:${need.at}`)
     const n = blocks.length
+    // What this line showed when it was first drawn: its card's open questions, else (a line first drawn after the answer) the
+    // question last answered there
+    const shownKey = `${e.requestId}|${card.id}`
+    const last = card.answered?.at(-1)
+    const shown = (await waitsShownNow($)).get(shownKey) ?? (needs.length ? needs.map((need): WaitShown => ({ at: need.at, kind: need.kind, text: need.text, ...(need.id.startsWith('ask-') ? { isAsk: true as const } : {}) })) : last ? [{ at: last.at, kind: last.isPermission ? ('permission' as const) : ('question' as const), text: last.text, isAsk: true as const }] : [])
+    const drawn = shown.map((item, i) => {
+      const open = needs.find(need => isAnswerTo(need, item))
+      if (open) return { item, node: needBlock($, ui, open, { surface: e.surface }) }
+      const answer = waitAnswer(card, item, now)
+      const said = answer?.line ?? item.said ?? '✓ Answered'
+      return {
+        item: answer?.isKept && item.said !== answer.line ? { ...item, said: answer.line } : item,
+        node: answeredBlock(ui, `waits-answered-${n}-${i}`, NEED_LABEL[item.kind], item.text, said),
+      }
+    })
+    if (shown.length && JSON.stringify(drawn.map(one => one.item)) !== JSON.stringify((await waitsShownNow($)).get(shownKey))) keepWaitsShown($, shownKey, drawn.map(one => one.item))
     blocks.push(
       <Box key={`waits-${n}`} flexDirection="column" gap={1}>
         <Box key="waits-head" flexDirection="row">
@@ -298,7 +340,7 @@ const waitsIn = async ($: EngineInterface, e: { requestId: string; surface: stri
             <Text bold>{cut(title, 60)}</Text>
           </Button>
         </Box>
-        {needs.length ? needs.map(need => needBlock($, ui, need, { surface: e.surface })) : <Text key={`waits-done-${n}`} dimColor>✓ Answered</Text>}
+        {drawn.length ? drawn.map(one => one.node) : <Text key={`waits-done-${n}`} dimColor>✓ Answered</Text>}
       </Box>,
     )
   }

@@ -1685,8 +1685,7 @@ test("a chat's own thread may only read, run a single command in the background,
   expect([paused.drop, paused.isAsked, paused.said]).toEqual([undefined, false, 'No response requested.'])
   // A task that paused on a question of its own has it said in the chat, still with no model asked: a line Claudopus draws as that
   // card's question with its buttons, the very block its card has, under what else the reply says, and a press answers it from
-  // the chat (28 Nov: "can we have the buttons also show up in the main chat not just the panel"). It is said once, and drawn as
-  // one grey line once answered
+  // the chat (28 Nov: "can we have the buttons also show up in the main chat not just the panel"). It is said once
   await $.tool.call({ tool: 'mcp__claudopus__ask', tool_use_id: 'kw1', agentId: 'a1', text: 'Push the nose fix?', choices: ['Push it', 'Keep it'] } as never)
   const waits = await quietly(withResult('a1', 'Agent "Fix the nose" finished', ENDED))
   expect([waits.drop, waits.isAsked, waits.said]).toEqual([undefined, false, '“Fix the nose” is waiting for you.'])
@@ -1700,10 +1699,16 @@ test("a chat's own thread may only read, run a single command in the background,
   await block.press({ key: (await block.findAll({ type: 'Button' })).find(b => b.props.label === 'Push it')?.key ?? '' })
   expect(await until(async () => appended.find(line => line.includes('The person answered "Fix the nose" on its card: “Push it”')))).toBeDefined()
   await block.unmount()
-  const answered = await $.ui.mount({ ...WAITS, requestId: 'waits-2', props: { text: waits.said, isFirstOfReply: true } } as never)
-  expect([Boolean(await answered.find({ type: 'Text', text: '✓ Answered' })), await drawnOwn(answered as never)]).toEqual([true, false])
-  expect((await answered.findAll({ type: 'Button' })).some(b => b.props.label === 'Push it')).toBe(false)
-  await answered.unmount()
+  // Answered, the question stays in both, quiet, with what the person answered in one grey line under it and nothing to press
+  // (29 Nov: "the question should still remain, so I know what I've answered to and what my answer was"): in the reply that
+  // showed it, and in one first drawn after the answer
+  for (const [requestId, text] of [['waits-1', `Two tasks are still building.\n\n${waits.said}`], ['waits-2', waits.said]] as const) {
+    const answered = await $.ui.mount({ ...WAITS, requestId, props: { text, isFirstOfReply: true } } as never)
+    const question = await until(async () => answered.find({ type: 'Text', text: 'Push the nose fix?' }))
+    expect([question?.props.color, question?.props.bold, (await answered.find({ type: 'Text', text: '✓ You answered “Push it”' }))?.props.dimColor, Boolean(await answered.find({ type: 'Text', text: '✓ Answered' }))]).toEqual([undefined, undefined, true, false])
+    expect((await answered.findAll({ type: 'Button' })).some(b => b.props.label === 'Push it')).toBe(false)
+    await answered.unmount()
+  }
   // (a line that names no card of the chat's is drawn as a reply like any other)
   const unnamed = await $.ui.mount({ ...WAITS, requestId: 'waits-3', props: { text: '“Paint the fence” is waiting for you.', isFirstOfReply: true } } as never)
   expect([Boolean(await unnamed.find({ type: 'Text', text: '✓ Answered' })), await drawnOwn(unnamed as never)]).toEqual([false, true])

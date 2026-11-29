@@ -2,6 +2,9 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.334 · 30 November 2026
+- A question you answered stays where it was asked, with your answer under it: in the chat, on the task's card, and in its Details, which lists every question you answered there. Before, the chat said only `✓ Answered` and the card dropped the question.
+
 ## 0.2.333 · 30 November 2026
 - A task now starts knowing its topic, that topic's notes and what is true of its repo right now: the newest version, how many releases there have been and the newest commit, read from git at that moment. The chat no longer has to pass any of it on, and a task whose instructions name no topic is told which one its words are about.
 - A version or a count in a topic's notes no longer gets repeated once it is out of date: the task is told how many releases behind the notes are, and that what was read now is right. Notes no longer hold such figures.

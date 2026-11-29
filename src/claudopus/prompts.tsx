@@ -208,8 +208,6 @@ const promptWaits = new Map<string, (said: 'yes' | 'no' | undefined) => void>()
 const promptHeld = new Set<string>()
 // The longest a prompt waits for a press: past it the hook hands the prompt back to whatever else answers it
 const HOLD_LONGEST = 10 * 60_000
-const PRESSED_NO = "The person pressed Don't allow on this in the Claudopus panel. It didn't run. Wait for what they say next."
-const PRESSED_NO_WORK = "The person pressed Don't allow on this in the Claudopus panel. It didn't run: don't try it another way; continue without it."
 const markHeld = ($: EngineInterface, id: string, isHeld: boolean) => {
   waiting = waiting.map(one => (one.id !== id ? one : isHeld ? { ...one, isHeld: true } : (({ isHeld: _held, ...rest }) => rest)(one)))
   redraw($)
@@ -278,7 +276,6 @@ const BLOCKED_ASK = 'Claude Code blocked this command. Run it anyway?'
 // the card says plainly why a second press is asked (25 Nov, Dima: "Why doesn't it just ask me to approve?"). The two are not made
 // one: a Release it press that ran the release itself would take every release out of Claude Code's own check
 const BLOCKED_RELEASE_ASK = 'Claude Code blocked the release you allowed. Run it anyway?'
-const RELEASE_SECOND_PRESS = "Your press allowed this release, then Claude Code's own safety check stopped it. Claude Code lets a command it blocked run only on a press on that command, so it needs this second press."
 // Said on its card: a typed allow in the chat answers other blocks, never this one (typed.tsx)
 const PRESS_ONLY = "Only your press on Allow runs it. Typing allow in the chat doesn't."
 // Claude Code's own refusals, as its result or its deny begins (its texts in 2.1.325), and who refused, for the card
