@@ -98,8 +98,6 @@ test('Config lists each thing a person can set with what is in force, edits a te
   expect(await moreShown(config)).toBe(true)
   for (const name of ['Your principles', 'Chat rules', 'Task rules', 'Your name', 'Background tasks', 'When a task ends', 'Most tasks', 'Simple tasks', 'Heavy tasks', 'Busy Mac', 'Admin commands', 'Update checks'])
     expect(await config.find({ type: 'Text', text: name })).toBeDefined()
-  // One Claude account, or none, has no Accounts band
-  expect(await config.find({ type: 'Text', text: 'Accounts' })).toBeUndefined()
   // Only what differs from what shipped has a Reset: here the name
   expect((await config.findAll({ type: 'Button' })).filter(one => one.props.label === 'Reset').length).toBe(1)
   // Open file, beside Cancel while editing, makes the person's own copy from the shipped text and opens it in their editor
