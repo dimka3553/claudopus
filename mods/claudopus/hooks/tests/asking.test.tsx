@@ -577,6 +577,8 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     if (tool === 'git' && rest.includes('rev-parse') && rest.includes('--git-common-dir')) return ok(files.has('git:common') ? `${files.get('git:common')}\n` : '', files.has('git:common') ? 0 : 128)
     if (tool === 'git' && rest.includes('rev-parse') && rest.includes('--abbrev-ref')) return ok(files.has('git:branch') ? `${files.get('git:branch')}\n` : '', files.has('git:branch') ? 0 : 128)
     // and what a branch adds to main: its commits' subjects as git:log lays them, the files it changes as git:diff does
+    // and what a repo's main holds as a task starts: its release commits as git:releases lays them, its newest commit as git:newest does
+    if (tool === 'git' && rest.includes('log') && rest.includes('--glob=refs/heads/mai[n]')) return ok(files.get(rest.includes('-1') ? 'git:newest' : 'git:releases') ?? '')
     if (tool === 'git' && rest.includes('log') && rest.includes('--format=%s')) return ok(files.get('git:log') ?? '')
     if (tool === 'git' && rest.includes('diff') && rest.includes('--name-only')) return ok(files.get('git:diff') ?? '')
     // and a branch's tip as git:tip lays it, and main as the remote has it as git:main lays its commits, newest first: a commit's
@@ -1138,7 +1140,7 @@ test('work that needs the person\'s hands asks: its card stands out first with t
   await Promise.all([list.press({ key: done }), list.press({ key: done }).catch(() => undefined)])
   expect(await until(async () => appended.find(line => line.startsWith('a2: ') && line.includes('"Done"')))).toContain('Submit new. Done?')
   expect(appended.filter(line => line.startsWith('a2: ') && line.includes('"Done"'))).toHaveLength(1)
-  expect(await until(async () => ((await list.find({ type: 'Text', text: 'It is under Manage, then Submit new. Done?' })) ? undefined : true))).toBe(true)
+  expect(await until(async () => ((await list.find({ type: 'Text', text: 'It is under Manage, then Submit new. Done?' }))?.props.dimColor ? true : undefined))).toBe(true)
   expect(await until(async () => list.find({ type: 'Text', text: '✓ You answered “Done”' }))).toBeDefined()
   expect(await until(async () => ((await bar.findAll({ type: 'Input' } as never)).length ? undefined : true))).toBe(true)
   // The work writes a line: it is back under its title
@@ -1153,7 +1155,7 @@ test('work that needs the person\'s hands asks: its card stands out first with t
   expect(await until(async () => resumed.find(line => line.startsWith('a2: ') && line.includes('in their own words: claudopus')))).toContain('Continue the task with this answer')
   expect(submitted.some(line => line.includes('claudopus'))).toBe(false)
   expect(await until(async () => list.find({ type: 'Text', text: '✓ You answered “claudopus”' }))).toBeDefined()
-  expect(await list.find({ type: 'Text', text: 'Tell me the repo name.' })).toBeUndefined()
+  expect((await list.find({ type: 'Text', text: 'Tell me the repo name.' }))?.props.dimColor).toBe(true)
   // Files of any kind go with an answer in words. The box takes only words (the app gives a mod's field no pasted picture), so under
   // it Paste takes what the clipboard holds and Attach picks files; each shows as a tile with its small copy or its kind's icon, its
   // name opens it and its ✕ takes it off, and the task gets each path with how to open it (19 Nov, the person: "answering in words
@@ -1532,7 +1534,7 @@ test('with work running and nobody typing, the panel is drawn again at once for 
   expect(await until(async () => ((await texts()) !== after ? true : undefined))).toBe(true)
   // A press shows what it did at once
   await list.press({ key: (await list.findAll({ type: 'Button' })).find(b => b.props.label === 'Approve')?.key ?? '' })
-  expect(await until(async () => ((await list.find({ type: 'Text', text: 'May I go on?' })) ? undefined : true))).toBe(true)
+  expect(await until(async () => ((await list.find({ type: 'Text', text: 'May I go on?' }))?.props.dimColor ? true : undefined))).toBe(true)
   // and so does one that only opens a part of the panel, Done, with work ended and other work running
   await $.agent.spawn({ ...spawn, description: 'Check the nose', prompt: 'nose' } as never)
   await $.turn.complete({ answer: 'Nose checked.', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer', agentId: 'a3' } as never)
@@ -1593,7 +1595,7 @@ test('an ask outlives the work that made it: amber after the work ends, with the
   await list.press({ key: (await list.findAll({ type: 'Button' })).find(b => b.props.label === 'Done' && /^ask-/.test(b.key ?? ''))?.key ?? '' })
   expect(await until(async () => resumed.find(line => line.startsWith('a1: ') && line.includes('pressed "Done"') && line.includes('Run this to restart that chat yourself.')))).toBeDefined()
   expect(submitted.some(line => line.includes('Run this to restart'))).toBe(false)
-  expect(await until(async () => ((await list.find({ type: 'Text', text: 'Run this to restart that chat yourself.' })) ? undefined : true))).toBe(true)
+  expect(await until(async () => ((await list.find({ type: 'Text', text: 'Run this to restart that chat yourself.' }))?.props.dimColor ? true : undefined))).toBe(true)
   await Promise.all([list.unmount(), bar.unmount()])
 })
 
@@ -1626,7 +1628,7 @@ test('a press on one ended work\'s ask leaves the other asks\' buttons where the
   await clock.advance(2000)
   await list.press({ key: azure }).catch(() => undefined)
   expect(await until(async () => resumed.find(line => line.startsWith('a2: ') && line.includes('pressed "Release it"') && line.includes('Release the Azure route?')))).toBeDefined()
-  expect(await until(async () => ((await list.find({ type: 'Text', text: 'Release the Azure route?' })) ? undefined : true))).toBe(true)
+  expect(await until(async () => ((await list.find({ type: 'Text', text: 'Release the Azure route?' }))?.props.dimColor ? true : undefined))).toBe(true)
   await list.unmount()
 })
 
@@ -1758,7 +1760,7 @@ test('a reply in words that does not settle an ask keeps it, and the card active
   // The card stays among the running cards, at work, its question folded to the reply in one grey line, and nothing to press or
   // type; nothing is under Done
   expect((await until(async () => list.find({ type: 'Text', text: '✓ You answered “Show me images first.”' })))?.props.dimColor).toBe(true)
-  expect(await list.find({ type: 'Text', text: ASK })).toBeUndefined()
+  expect((await list.find({ type: 'Text', text: ASK }))?.props.dimColor).toBe(true)
   expect(await askButtons(list, 'a1')).toEqual([])
   expect(await until(async () => ((await typed()) ? undefined : true))).toBe(true)
   expect((await until(async () => ((await isFinished()) ? undefined : true))) ?? JSON.stringify([...(await labels()), ...(await texts())])).toBe(true)
@@ -1784,7 +1786,7 @@ test('a reply in words that does not settle an ask keeps it, and the card active
   expect(await list.find({ type: 'Text', text: ASK })).toBeDefined()
   await list.press({ key: (await list.findAll({ type: 'Button' })).find(b => b.props.label === 'Release it')?.key ?? '' })
   expect(await until(async () => resumed.find(line => line.startsWith('a1: ') && line.includes('pressed "Release it"')))).toBeDefined()
-  expect(await until(async () => ((await list.find({ type: 'Text', text: ASK })) ? undefined : true))).toBe(true)
+  expect(await until(async () => ((await list.find({ type: 'Text', text: ASK }))?.props.dimColor ? true : undefined))).toBe(true)
   expect((await until(async () => ((await isFinished()) ? undefined : true))) ?? JSON.stringify([...(await labels()), ...(await texts())])).toBe(true)
   await $.turn.complete({ answer: 'Released as 0.2.77.', durationMs: 1, isAborted: false, turnId: 'turn-4', reason: 'answer', agentId: 'a1' } as never)
   await clock.advance(60_000)
@@ -1797,7 +1799,7 @@ test('a reply in words that does not settle an ask keeps it, and the card active
   await Promise.all([list.unmount(), bar.unmount()])
 })
 
-test('once the person has answered, by a button or in their own words, the question is gone from the card at once, one grey line of the answer in its place that opens Details, where both are whole; a press holds the rows the question took for a moment; the same ask asked again comes back fresh, in the panel and the chat: the 14 Nov "I would say maybe stop it" to "Should I stop the depth job?", and the 19 Nov "no need to keep showing the question"', async ($, on) => {
+test('once the person has answered, by a button or in their own words, the question folds at once to one grey row on the card with one grey line of the answer under it, which stay and open Details, where both are whole; a press holds the rows the question took for a moment; the same ask asked again comes back fresh, in the panel and the chat: the 14 Nov "I would say maybe stop it" to "Should I stop the depth job?", the 19 Nov "no need to keep showing the question", and the 29 Nov "the question should still remain, so I know what I\'ve answered to and what my answer was"', async ($, on) => {
   const { appended, logged, clock, opened } = world(on)
   await $.session.start(start)
   await $.prompt.submit({ text: 'why the M4 is stuck', wait: false, origin: composer })
@@ -1814,12 +1816,12 @@ test('once the person has answered, by a button or in their own words, the quest
   const relays = () => appended.filter(line => line.startsWith('undefined: In the background task') && line.includes(ASK)).length
   expect(await until(async () => relays() || undefined)).toBe(1)
   expect(await until(async () => ((await labels()).length === WHOLE.length ? labels() : undefined))).toEqual(WHOLE)
-  // Typed in their own words: the question goes at once, the reply cut to one grey line in its place, and no buttons, box or send.
+  // Typed in their own words: the question folds at once to one grey row, the reply cut to one grey line under it, and no buttons, box or send.
   // The line opens Details, where the question stands whole in the task's purple, with the whole reply under it
   const REPLY = 'I would say maybe stop it and then tell it to release it, once the swap is under 10 GB'
   const box = await inWords(list, bar, 'a1', REPLY)
   expect(await until(async () => appended.find(line => line.startsWith('a1: ') && line.includes('maybe stop it')))).toBeDefined()
-  expect(await until(async () => ((await list.find({ type: 'Text', text: ASK })) ? undefined : true))).toBe(true)
+  expect(await until(async () => ((await list.find({ type: 'Text', text: ASK }))?.props.dimColor ? true : undefined))).toBe(true)
   expect(await list.find({ type: 'Text', text: DETAILS })).toBeUndefined()
   const said = await list.find({ type: 'Text', text: /^✓ You answered “I would say maybe stop it/ })
   expect([said?.text, said?.props.dimColor, said?.props.wrap]).toEqual(['✓ You answered “I would say maybe stop it and then tell it to release it, …”', true, 'truncate-end'])
@@ -1848,11 +1850,11 @@ test('once the person has answered, by a button or in their own words, the quest
   expect(again?.key).not.toBe(box?.key)
   expect(await list.find({ type: 'Text', text: /^✓ You answered/ })).toBeUndefined()
   expect(await until(async () => (relays() === 2 ? true : undefined))).toBe(true)
-  // A button pressed: the ask goes whole, nothing left to press or type. Its grey line stands where the question stood, and the card
+  // A button pressed: nothing left to press or type. The question, grey, and its grey line stand where the block stood, and the card
   // closes up under it at once, with no space held
   await list.press({ key: (await list.findAll({ type: 'Button' })).find(b => b.props.label === 'Stop it')?.key ?? '' })
   expect(await until(async () => appended.find(line => line.startsWith('a1: ') && line.includes('"Stop it"')))).toBeDefined()
-  expect(await until(async () => ((await list.find({ type: 'Text', text: ASK })) ? undefined : true))).toBe(true)
+  expect(await until(async () => ((await list.find({ type: 'Text', text: ASK }))?.props.dimColor ? true : undefined))).toBe(true)
   expect(await labels()).toEqual([])
   expect(await until(async () => ((await inputs()).length ? undefined : true))).toBe(true)
   expect((await until(async () => list.find({ type: 'Text', text: '✓ You answered “Stop it”' })))?.props.dimColor).toBe(true)
@@ -1862,6 +1864,15 @@ test('once the person has answered, by a button or in their own words, the quest
   expect(await until(async () => pressedThere.find({ type: 'Text', text: ASK }))).toBeDefined()
   expect(await pressedThere.find({ type: 'Markdown', text: DETAILS } as never)).toBeDefined()
   await pressedThere.unmount()
+  // Long after the minute the answer was said for, both rows are still on the card, and Details still has the question, what it
+  // was about and the answer whole
+  await clock.advance(10 * 60_000)
+  expect((await until(async () => list.find({ type: 'Text', text: ASK })))?.props).toMatchObject({ dimColor: true, wrap: 'truncate-end' })
+  expect((await list.find({ type: 'Text', text: '✓ You answered “Stop it”' }))?.props.dimColor).toBe(true)
+  const keptThere = await $.ui.mount({ ...LIST, requestId: 'work-a1', surface: 'desktop' } as never)
+  expect((await until(async () => keptThere.find({ type: 'Text', text: ASK })))?.props.bold).toBe(true)
+  expect([Boolean(await keptThere.find({ type: 'Markdown', text: DETAILS } as never)), Boolean(await keptThere.find({ type: 'Text', text: '✓ You answered “Stop it”' }))]).toEqual([true, true])
+  await keptThere.unmount()
   // Typed in the chat and passed on by it, the same: purple, nothing to press or type; asked again, shown in the chat afresh
   await clock.advance(1000)
   await $.tool.call({ tool: 'mcp__claudopus__ask', tool_use_id: 'k3', agentId: 'a1', text: ASK, details: DETAILS, choices: ['Stop it', 'Leave it running'] } as never)
@@ -1869,7 +1880,7 @@ test('once the person has answered, by a button or in their own words, the quest
   await $.prompt.submit({ text: 'Show me the swap first', wait: false, origin: composer })
   await $.tool.call({ tool: 'SendMessage', tool_use_id: 't1', to: 'a1', message: 'Their reply: “Show me the swap first”' } as never)
   expect(await until(async () => list.find({ type: 'Text', text: '✓ You answered “Show me the swap first”' }))).toBeDefined()
-  expect(await list.find({ type: 'Text', text: ASK })).toBeUndefined()
+  expect((await list.find({ type: 'Text', text: ASK }))?.props.dimColor).toBe(true)
   expect(await labels()).toEqual([])
   expect(await inputs()).toEqual([])
   await clock.advance(1000)
@@ -1940,7 +1951,7 @@ test('a task that asks one question after another keeps every one open on its ca
   await clock.advance(1000)
   await ask('q4', { text: DOMAIN })
   // Every question stands on the card, the oldest first, each with its own buttons; the key keeps its box
-  const texts = async () => (await list.findAll({ type: 'Text' })).map(one => String(one.text ?? ''))
+  const texts = async () => (await list.findAll({ type: 'Text' })).filter(one => !one.props.dimColor).map(one => String(one.text ?? ''))
   expect(await until(async () => ((await texts()).includes(DOMAIN) ? (await texts()).filter(one => [SANDBOX, CONSENT, KEY, DOMAIN].includes(one)) : undefined))).toEqual([SANDBOX, CONSENT, KEY, DOMAIN])
   expect(await askButtons(list, 'a1')).toEqual(['Release it', 'Answer in words', 'Release it', "Don't release", 'Answer in words', 'Answer in words'])
   expect((await list.findAll({ type: 'Button' })).some(one => one.props.label === 'Paste it')).toBe(true)
@@ -2065,7 +2076,7 @@ test('work acting on a reply in words to an ask it keeps open is purple, in the 
   // Release it pressed goes back to the work and the ask goes; the card is at work on it, purple, until the work is done
   await desk.press({ key: (await desk.findAll({ type: 'Button' })).find(b => b.props.label === 'Release it')?.key ?? '' })
   expect(await until(async () => resumed.find(line => line.startsWith('a1: ') && line.includes('pressed "Release it"')))).toBeDefined()
-  expect(await until(async () => ((await desk.find({ type: 'Text', text: ASK })) ? undefined : true))).toBe(true)
+  expect(await until(async () => ((await desk.find({ type: 'Text', text: ASK }))?.props.dimColor ? true : undefined))).toBe(true)
   const released = await until(async () => {
     const l = await look()
     return l.deskEdges.some(isPurple) && !l.deskEdges.includes(AMBER) && l.termEdges.some(isPurple) && !l.termEdges.includes(AMBER) ? l : undefined
@@ -2123,7 +2134,7 @@ test('every ask also shows in the chat as the mod\'s notice, never as the person
   // The person answers in the chat, which passes their words on: the card stops asking, the work is told it is the answer
   await $.prompt.submit({ text: 'B, but make it bluer', wait: false, origin: composer })
   await $.tool.call({ tool: 'SendMessage', tool_use_id: 't1', to: 'a1', message: 'Their answer: “B, but make it bluer”' } as never)
-  expect(await until(async () => ((await list.find({ type: 'Text', text: 'Which logo do you want?' })) ? undefined : true))).toBe(true)
+  expect(await until(async () => ((await list.find({ type: 'Text', text: 'Which logo do you want?' }))?.props.dimColor ? true : undefined))).toBe(true)
   expect(await until(async () => appended.find(line => line.startsWith('a1: ') && line.includes("the person's own reply, typed by them in the chat, to your question: \"Which logo do you want?\"")))).toBeDefined()
   expect(appended.some(line => line.includes('Decide which of three it is'))).toBe(false)
   // A press on the card no longer counts for that ask
@@ -2737,7 +2748,7 @@ test("a press on an ask shows it answered in the press's own drawing, before the
   expect((await s.list.findAll({ type: 'Button' })).some(b => String(b.key ?? '').startsWith('ask-a1-'))).toBe(false)
   expect((await s.list.findAll({ type: 'Input' } as never)).some(one => /-reply-/.test(one.key ?? ''))).toBe(false)
   expect(await s.list.find({ type: 'Text', text: 'Question' })).toBeUndefined()
-  expect(await s.list.find({ type: 'Text', text: 'Release the branch?' })).toBeUndefined()
+  expect((await s.list.find({ type: 'Text', text: 'Release the branch?' }))?.props.dimColor).toBe(true)
   expect(s.answers()).toEqual([])
   s.freeWrites()
   free()
@@ -2884,7 +2895,7 @@ test('while the person uses the panel its running times stand still, and move ag
   // answered" with a pane's height of blank under it)
   await list.press({ key: (await list.findAll({ type: 'Button' })).find(b => b.props.label === 'Approve')?.key ?? '' })
   expect(await until(async () => list.find({ type: 'Text', text: '✓ You answered “Approve”' }))).toBeDefined()
-  expect(await list.find({ type: 'Text', text: 'May I go on?' })).toBeUndefined()
+  expect((await list.find({ type: 'Text', text: 'May I go on?' }))?.props.dimColor).toBe(true)
   for (let i = 0; i < 4; i++) (expect(await emptySpace(list, 50)).toEqual([]), await clock.advance(1000))
   // Left alone, the times move again
   const asked = JSON.stringify((await list.findAll({ type: 'Text' })).map(one => one.text))
@@ -3338,7 +3349,7 @@ test("where the bar above the prompt takes a box, a card's answers end with Answ
   await again.input({ key: second?.key ?? '', text: 'November 2026' })
   expect(await until(async () => appended.find(line => line.startsWith('a2: ') && line.includes('in their own words: November 2026')))).toContain('("Which month?")')
   expect(await until(async () => ((await boxesIn(again)).length === 0 ? true : undefined))).toBe(true)
-  expect((await list.findAll({ type: 'Text' })).map(one => one.text).filter(text => ['Which month?', 'Which year?', 'Which decade?'].includes(String(text)))).toEqual(['Which year?', 'Which decade?'])
+  expect((await list.findAll({ type: 'Text' })).filter(one => !one.props.dimColor).map(one => one.text).filter(text => ['Which month?', 'Which year?', 'Which decade?'].includes(String(text)))).toEqual(['Which year?', 'Which decade?'])
   await $.tool.call({ tool: 'mcp__claudopus__ask', tool_use_id: 'k3c', agentId: 'a2', text: '' } as never)
   await clock.advance(2000)
   await $.tool.call({ tool: 'mcp__claudopus__ask', tool_use_id: 'k4', agentId: 'a2', text: 'Which day?', choices: ['Monday', 'Friday'] } as never)
@@ -3600,6 +3611,29 @@ test('a question nobody answers on its card is said again at 15 minutes and an h
   await $.turn.complete({ answer: 'Asked again.', durationMs: 1, isAborted: false, turnId: 'r1', reason: 'answer', agentId: 'a1' } as never)
   await minutes(8)
   expect(notified.filter(line => line.includes('Push to main or to a branch?') && line.includes('still waits'))).toEqual([])
+})
+
+test("a task is told its topic, that topic's page and what git says of its repo now, with no word of them from the chat", async ($, on) => {
+  const { files } = world(on)
+  files.set(`${MEMORY}/index.md`, '# Topics\n\nname | repo | session | state | summary\n\n- Nose work | /repo/nose |  | done: fitted | The nose of every head\n- Billing | /repo/pay |  | live | Invoices and cards\n')
+  files.set(`${MEMORY}/streams/nose-work.md`, '# Nose work\n\nMain is at 1.4.2.\n')
+  files.set('git:releases', '2026-11-29\tHeads 1.4.5: noses fit\n2026-11-29\tHeads 1.4.4: ears\n2026-11-20\tHeads 1.4.3: eyes\n')
+  files.set('git:newest', '2026-11-29\tMerge main\n')
+  await $.session.start(start)
+  await $.prompt.submit({ text: 'how many releases did the heads have', wait: false, origin: composer })
+  // Its instructions name the topic: its line, the repo as it is now, how far behind the page is, and the page whole
+  await $.agent.spawn({ ...spawn, description: 'Count releases', prompt: 'Count the releases of Nose work for a post' } as never)
+  const told = prompts.at(-1) ?? ''
+  expect(told).toContain(`- Your topic: Nose work | /repo/nose | done: fitted | ${MEMORY}/streams/nose-work.md. Record it under that name`)
+  expect(told).toContain('  - /repo/nose: Heads 1.4.5 is the newest release on main, of 2026-11-29; 3 releases since 2026-11-20, 2 of them on 2026-11-29; the newest commit on main is of 2026-11-29: "Merge main".')
+  expect(told).toContain('- Its page was last written at 1.4.2, 3 releases ago: where it differs')
+  expect(told).toContain('The page of "Nose work", whole, so do not read it again:\n"""\n# Nose work\n\nMain is at 1.4.2.\n"""')
+  // They name none: the topic its words are about is named for it to read, with the same lines of its repo
+  await $.agent.spawn({ ...spawn, description: 'Wrong cards', prompt: 'the invoices show the wrong cards' } as never)
+  const guessed = prompts.at(-1) ?? ''
+  expect(guessed).toContain(`- Your instructions name no topic. They seem to be about this one: read its page before you start, and record it under that name with \`update\` at the end.\n  - Billing | /repo/pay | live | ${MEMORY}/streams/billing.md`)
+  expect(guessed).toContain('  - /repo/pay: Heads 1.4.5 is the newest release')
+  expect(guessed).not.toContain('The page of')
 })
 
 test('a task is told what was set aside before in the area its words are about, and why', async ($, on) => {

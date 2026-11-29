@@ -479,9 +479,10 @@ const panelHooks = (on: On) => {
     }
     // A card's blocks, one under the other in the order they came; a newer one goes under the older, so nothing already on the
     // card moves. Each is the one drawing (needBlock), on the small card as in Details
-    // A question the person answered, by a press or in their own words, is gone from the small card at once: one grey line says
-    // the answer in its place (answeredRow), and Details keeps the question whole (19 Nov, the person: "when I answer, there is no
-    // need to keep showing the question"). The card closes up at once, with no space held under the line: a space held for a moment
+    // A question the person answered, by a press or in their own words, folds at once to two grey rows in its place, the question
+    // and the answer (answeredRow), and Details keeps both whole (19 Nov, the person: "when I answer, there is no need to keep
+    // showing the question", its block; 29 Nov: "the question should still remain, so I know what I've answered to and what my
+    // answer was"). The card closes up at once, with no space held under the line: a space held for a moment
     // so nothing moved under the pointer was still seen as a gap after every answer (19 Nov, Dima: "Can you make it so that there is
     // no gap when I answer?"), and a press on a block that moved under the pointer is guarded on its own
     const cardNeeds = (one: Todo, isWhole = false) => needsFor(one).filter(need => isWhole || !need.isActing)
@@ -496,22 +497,36 @@ const panelHooks = (on: On) => {
       return blocks
     }
     // What the person last pressed or answered on a small card, in one grey line cut to one row, with the press that takes a
-    // button's answer back. The line opens the card's Details, where the question and the answer are whole
-    const answeredRow = (one: Todo) =>
-      isAnswerShown(one) && sentLine(one, at) ? (
-        <Box key={`pressed-${one.id}`} flexDirection="row" gap={2} height={1} overflow="hidden">
-          <Box flexShrink={1} minWidth={0} height={1} overflow="hidden">
-            <Button key={`answered-${one.id}-${presses}`} plain dimColor hover={{ scope: `answered-${one.id}`, underline: true }} onPress={() => openWork($, one.id)}>
-              <Text dimColor wrap="truncate-end">{sentLine(one, at)}</Text>
-            </Button>
-          </Box>
-          {canTakeBack(one, at) ? (
-            <Box flexShrink={0}>
-              <Button key={`take-back-${one.id}-${heldAnswer(one, at)?.at ?? 0}`} label="Take back" plain onPress={() => void ((presses += 1), takeBack($, one, heldAnswer(one, at)?.at ?? 0).catch(err => log($, `answer not taken back: ${String(err)}`)))} />
+    // button's answer back, and the question it answered in a grey row over it. Both open the card's Details, where the question
+    // and the answer are whole. They stay while the card asks nothing else, until it hands in its result (answeredOn)
+    const answeredRow = (one: Todo) => {
+      const said = answeredOn(one, at, looksDelivered(one) || Boolean(one.closedAt))
+      if (!said) return null
+      return (
+        <Box key={`pressed-${one.id}`} flexDirection="column">
+          {/* The question it answers stays over it, in one grey row */}
+          {said.ask ? (
+            <Box key={`asked-${one.id}`} height={1} overflow="hidden">
+              <Button key={`answered-ask-${one.id}-${presses}`} plain dimColor hover={{ scope: `answered-${one.id}`, underline: true }} onPress={() => openWork($, one.id)}>
+                <Text dimColor wrap="truncate-end">{oneLine(said.ask)}</Text>
+              </Button>
             </Box>
           ) : null}
+          <Box flexDirection="row" gap={2} height={1} overflow="hidden">
+            <Box flexShrink={1} minWidth={0} height={1} overflow="hidden">
+              <Button key={`answered-${one.id}-${presses}`} plain dimColor hover={{ scope: `answered-${one.id}`, underline: true }} onPress={() => openWork($, one.id)}>
+                <Text dimColor wrap="truncate-end">{said.line}</Text>
+              </Button>
+            </Box>
+            {canTakeBack(one, at) ? (
+              <Box flexShrink={0}>
+                <Button key={`take-back-${one.id}-${heldAnswer(one, at)?.at ?? 0}`} label="Take back" plain onPress={() => void ((presses += 1), takeBack($, one, heldAnswer(one, at)?.at ?? 0).catch(err => log($, `answer not taken back: ${String(err)}`)))} />
+              </Box>
+            ) : null}
+          </Box>
         </Box>
-      ) : null
+      )
+    }
     // The small card: its title, which opens its Details, with Stop at the far end of that row; where it stands and how many
     // to-dos are done; the to-do marked doing, while one is; the line the work last wrote beside the three dots; its helpers. Each
     // part has a fixed number of rows and is clipped to them, so a card changes height only as that to-do row comes and goes
@@ -1770,6 +1785,8 @@ const panelHooks = (on: On) => {
               </Box>
             </Box>
           ) : null}
+          {/* Every question answered on it before that, each with its answer, for as long as the card keeps them */}
+          {answeredKept(one, at).length && !one.chat ? answeredInDetails(table, answeredKept(one, at), FILL) : null}
           {resultPart(one)}
           {stage(one) === 'delivered' && one.questions?.length ? part('part-questions', 'Questions', '', questionLines(one, 'asks-whole', 0) ?? <Box />) : null}
           {one.words ? askPart(one) : null}
@@ -2053,7 +2070,7 @@ const panelHooks = (on: On) => {
       [
         blocksSign(one),
         runsShownOn(one, at).length,
-        isAnswerShown(one) && sentLine(one, at) ? 'answered' : '',
+        (said => (said ? (said.ask ? 'answered 2' : 'answered') : ''))(answeredOn(one, at, looksDelivered(one) || Boolean(one.closedAt))),
         needsPerson(one) ? 0 : looksDelivered(one) ? 1 : 2,
         treeRows.get(one.id) ?? 0,
         looksDelivered(one) ? `asks ${one.questions?.length ?? 0}` : '',

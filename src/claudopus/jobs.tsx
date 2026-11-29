@@ -204,7 +204,6 @@ let outputMoved = false
 const LIVE_LOOK = 20_000
 const LIVE_BUSY = 3
 let liveLookedAt = 0
-const LIVE_SCRIPT = `command -v lsof >/dev/null 2>&1 || exit 0; for f; do p=$(lsof -t "$f" 2>/dev/null | tr '\\n' ',' | sed 's/,$//'); [ -n "$p" ] || continue; c=$(ps -o pcpu= -p "$p" 2>/dev/null | awk '{s+=$1} END{printf "%d", s+0.5}'); echo "@@LIVE@@ $c $f"; done`
 
 // A short time since, for a row's side: seconds, minutes, or hours and minutes
 const shortAgo = (ms: number) => {

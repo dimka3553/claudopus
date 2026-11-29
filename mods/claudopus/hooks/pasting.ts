@@ -36,3 +36,23 @@ export const pasteWhole = (text: string, clip: string) => {
   const whole = clip.replace(/\r\n?/g, '\n')
   return whole.length > text.length && whole.startsWith(text) ? whole : text
 }
+
+// What Paste and Attach run on a Mac and on Linux (src/claudopus/asking.tsx pastePicture, pickFiles): the clipboard's files by
+// their paths, else a picture saved as a PNG where argv[0] says; and the computer's own file picker
+export const PASTE_MAC = `ObjC.import('AppKit')
+function run(argv) {
+  const pb = $.NSPasteboard.generalPasteboard
+  const out = []
+  const urls = pb.readObjectsForClassesOptions($([$.NSURL]), $({ NSPasteboardURLReadingFileURLsOnlyKey: true }))
+  if (!urls.isNil()) for (let i = 0; i < urls.count; i++) out.push(urls.objectAtIndex(i).path.js)
+  if (out.length) return out.join('\\n')
+  let data = pb.dataForType($.NSPasteboardTypePNG)
+  if (data.isNil()) {
+    const tiff = pb.dataForType($.NSPasteboardTypeTIFF)
+    if (!tiff.isNil()) data = $.NSBitmapImageRep.imageRepWithData(tiff).representationUsingTypeProperties(4, $({}))
+  }
+  if (data.isNil()) return ''
+  return data.writeToFileAtomically(argv[0], true) ? argv[0] : ''
+}`
+export const PICK_MAC = ['osascript', '-e', 'activate', '-e', 'set picked to choose file with prompt "Attach files" with multiple selections allowed', '-e', 'set out to ""', '-e', 'repeat with f in picked', '-e', 'set out to out & POSIX path of f & linefeed', '-e', 'end repeat', '-e', 'return out']
+export const PICK_LINUX = ['zenity', '--file-selection', '--multiple', '--separator=\n', '--title=Attach files']

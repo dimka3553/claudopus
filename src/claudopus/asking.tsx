@@ -422,9 +422,6 @@ const ANSWER_SHOWN = 60_000
 // An ask's question is one line of at most ASK_TEXT letters; what it is about, its details, is kept whole up to ASK_DETAILS
 const ASK_TEXT = 300
 const ASK_DETAILS = 12_000
-// Words by which an ask points at an explanation somewhere else (the chat, a report, a message still to come), never at something
-// shown, such as a code on a page or a picture
-const POINTS_AWAY = /\b(?:as (?:i |we )?(?:explained|described|listed|discussed|mentioned|summari[sz]ed|set out|outlined|noted|agreed|said)|(?:explained|described|listed|discussed|mentioned|summari[sz]ed|set out|outlined|noted|said|wrote) (?:in (?:the|my|this) (?:chat|report|message|result|explanation)|above|below|earlier|before)|(?:see|per) (?:my|the) (?:report|last message|explanation|message above)|in my (?:report|last message)|(?:the )?(?:differences|changes) (?:above|below|i listed)|see (?:above|below)\b)|\(see (?:above|below)\)/i
 // How much of what an ask is about the small card shows; Details shows it whole, as does the chat's notice
 const DETAILS_ON_CARD = 1500
 // How much of it the row the chat's model reads carries: the person has it whole, and the chat stays small
@@ -461,6 +458,9 @@ const settles = (ask: NonNullable<Todo['ask']>, said: string, isReply: boolean) 
 // gone in the press's own drawing, before the answer is written; the mark goes once the card's file no longer carries the ask
 const askPressed = new Set<string>()
 const pressedKey = (id: string, ask: { at: number; text: string }) => `${id}:${ask.at}:${ask.text}`
+// The questions answered on a card stay on it with their answers (Todo.answered), the newest ANSWERED_KEPT of them: the card says
+// the newest under its to-dos, its Details lists them, and the chat keeps each where it was asked (29 Nov, the person: "the
+// question should still remain, so I know what I've answered to and what my answer was")
 // A card as the panel draws it: an ask or a gate already pressed is not drawn as still waiting. A card the person dismissed is
 // drawn asking nothing
 const asPressed = (given: Todo): Todo => {
@@ -685,21 +685,6 @@ const typedInto = ($: EngineInterface, id: string, draft: string, value: string)
 // Paste: what the computer's clipboard holds goes under the box. Files of any kind copied in the Finder go by their own paths; a picture
 // copied (a screenshot taken to the clipboard, an image copied from a page) is saved as a PNG in the memory folder first. The box
 // itself takes only words: the app gives a mod's field no pasted picture, nor a dropped file (engine 2.1.326)
-const PASTE_MAC = `ObjC.import('AppKit')
-function run(argv) {
-  const pb = $.NSPasteboard.generalPasteboard
-  const out = []
-  const urls = pb.readObjectsForClassesOptions($([$.NSURL]), $({ NSPasteboardURLReadingFileURLsOnlyKey: true }))
-  if (!urls.isNil()) for (let i = 0; i < urls.count; i++) out.push(urls.objectAtIndex(i).path.js)
-  if (out.length) return out.join('\\n')
-  let data = pb.dataForType($.NSPasteboardTypePNG)
-  if (data.isNil()) {
-    const tiff = pb.dataForType($.NSPasteboardTypeTIFF)
-    if (!tiff.isNil()) data = $.NSBitmapImageRep.imageRepWithData(tiff).representationUsingTypeProperties(4, $({}))
-  }
-  if (data.isNil()) return ''
-  return data.writeToFileAtomically(argv[0], true) ? argv[0] : ''
-}`
 const pastePicture = async ($: EngineInterface, id: string) => {
   if (!canAttach()) return
   await runOn($, ['mkdir', '-p', attachedDir()])
@@ -721,8 +706,6 @@ const pastePicture = async ($: EngineInterface, id: string) => {
 // would open on that Mac's screen (isRunFromAfar). macOS through osascript, Linux through zenity, Windows through Windows
 // PowerShell's own Open box, kept in front of the app's window
 const canAttach = () => !isRunFromAfar
-const PICK_MAC = ['osascript', '-e', 'activate', '-e', 'set picked to choose file with prompt "Attach files" with multiple selections allowed', '-e', 'set out to ""', '-e', 'repeat with f in picked', '-e', 'set out to out & POSIX path of f & linefeed', '-e', 'end repeat', '-e', 'return out']
-const PICK_LINUX = ['zenity', '--file-selection', '--multiple', '--separator=\n', '--title=Attach files']
 const pickFiles = async ($: EngineInterface, id: string) => {
   if (!canAttach()) return
   // (a picker left open is the person's: it waits for them, the ten minutes a command of the mod's may run at most; cancelled, it
@@ -1043,7 +1026,7 @@ const answerNow = async ($: EngineInterface, one: Todo, choice: string, isReply 
     steerAt = at
     // Set afresh on each run of the change, as it runs again on a list written meanwhile
     await changeTodos($, list =>
-      ((isCleared = false), list).map(card => (card.id === one.id && hasAsk(card, ask) ? ((isCleared = true), { ...dropAsk(card, ask), entries: [...card.entries, { at, kind: 'steer' as const, text: isReply ? said : `${said} — to: ${ask.text}` }].slice(-ENTRIES_KEPT) }) : card)),
+      ((isCleared = false), list).map(card => (card.id === one.id && hasAsk(card, ask) ? ((isCleared = true), { ...withAnswered(dropAsk(card, ask), ask, said, at, Boolean(ask.refused) && !isReply), entries: [...card.entries, { at, kind: 'steer' as const, text: isReply ? said : `${said} — to: ${ask.text}` }].slice(-ENTRIES_KEPT) }) : card)),
     )
     askPressed.delete(mark)
     // The work has since asked something else, or it was answered elsewhere: nothing went, and the card shows what it carries now
@@ -1056,7 +1039,7 @@ const answerNow = async ($: EngineInterface, one: Todo, choice: string, isReply 
     answeredAsks.delete(asked)
     if (answeredAt.get(one.id) === ask.at) answeredAt.delete(one.id)
     if (pending.get(target) === one.id) pending.delete(target)
-    const isBack = !isCleared || (await changeTodos($, list => list.map(card => (card.id === one.id && !hasAsk(card, ask) ? { ...withAsks(card, [...asksOf(card), ask]), entries: card.entries.filter(entry => !(entry.kind === 'steer' && entry.at === steerAt)) } : card))).then(() => true).catch(() => false))
+    const isBack = !isCleared || (await changeTodos($, list => list.map(card => (card.id === one.id && !hasAsk(card, ask) ? { ...withoutAnswered(withAsks(card, [...asksOf(card), ask]), ask), entries: card.entries.filter(entry => !(entry.kind === 'steer' && entry.at === steerAt)) } : card))).then(() => true).catch(() => false))
     sentReplies.set(one.id, { text: said, ask: ask.text, to: 'failed', at: await $.clock.now().catch(() => 0), line, isCard: true, askAt: ask.at })
     // and when even that could not be written, the chat is told, so the ask is not lost unseen
     if (!isBack) $.ui.log(`Your answer “${cut(said, 120)}” to "${titleOf(one)}" didn't reach its task, and the question couldn't be put back on its card. Type your answer in this chat instead. The question: ${ask.text}`)
@@ -1159,7 +1142,7 @@ const takeBackNow = async ($: EngineInterface, one: Todo, shownAt: number) => {
   for (const key of startedBy) if (key === `${one.id}:${sent.at}`) startedBy.delete(key)
   const at = await $.clock.now()
   let isBack = false
-  await changeTodos($, list => ((isBack = false), list).map(card => (card.id === one.id && !hasAsk(card, ask) ? ((isBack = true), { ...withAsks(card, [...asksOf(card), ask]), entries: [...card.entries, { at, kind: 'steer' as const, text: `took back “${sent.text}”` }].slice(-ENTRIES_KEPT) }) : card)))
+  await changeTodos($, list => ((isBack = false), list).map(card => (card.id === one.id && !hasAsk(card, ask) ? ((isBack = true), { ...withoutAnswered(withAsks(card, [...asksOf(card), ask]), ask), entries: [...card.entries, { at, kind: 'steer' as const, text: `took back “${sent.text}”` }].slice(-ENTRIES_KEPT) }) : card)))
   redraw($)
   void log($, `answer "${cut(sent.text, 40)}" for ${one.id} taken back`)
   // The chat was told it was answered: it is told it was taken back, and shown the question again
@@ -1356,7 +1339,7 @@ const answeredInChat = async ($: EngineInterface, a: { card: Todo; ask: NonNulla
   // Either way the ask is done with in the chat: the work asking again is sent to it afresh
   if (isHeld) answeredAsks.delete(a.key)
   inChat.delete(chatKey(a.card.id, a.ask))
-  await changeTodos($, all => all.map(one => (one.id === a.card.id && hasAsk(one, a.ask) ? (isHeld ? mapAsk(one, a.ask, ask => ({ ...ask, replied: { text: a.words, at: a.at, ...(one.status === 'working' ? {} : { isWaking: true }) } })) : dropAsk(one, a.ask)) : one)))
+  await changeTodos($, all => all.map(one => (one.id === a.card.id && hasAsk(one, a.ask) ? (isHeld ? mapAsk(one, a.ask, ask => ({ ...ask, replied: { text: a.words, at: a.at, ...(one.status === 'working' ? {} : { isWaking: true }) } })) : withAnswered(dropAsk(one, a.ask), a.ask, a.words, a.at)) : one)))
   dropDrafts($, a.card.id, a.ask)
   sentReplies.set(a.card.id, { text: a.words, ask: a.ask.text, to: 'work', at: a.at, line: lineOf(a.card) })
   writtenIn($, to, a.card.id)
@@ -1442,6 +1425,26 @@ const sentLine = (one: Todo, now: number, most = 60) => {
 const isAnswerShown = (one: Todo) => {
   const sent = sentReplies.get(one.id)
   return !one.ask || isActingOnReply(one) || Boolean(sent?.ask && sent.ask !== CHANGE_WHAT && !asksOf(one).some(ask => ask.text === sent.ask))
+}
+// What a small card says of the question last answered on it, a grey row each: the question, then what the person pressed or
+// wrote. The answer just given is said as sentLine has it, with its question over it; after that the newest question the card
+// keeps (Todo.answered) stays with its answer for as long as the card asks nothing else, unless `isOver` (a card that has handed
+// in its result, whose Details keeps them). A press on a permission, or a message, has no question over it
+const answeredOn = (one: Todo, now: number, isOver = false, most = 60): { ask: string; line: string } | undefined => {
+  const line = isAnswerShown(one) ? sentLine(one, now, most) : ''
+  if (line) {
+    const sent = sentReplies.get(one.id)
+    const isOfSent = Boolean(sent && sent.to !== 'pressed' && sent.ask && sent.ask !== CHANGE_WHAT && now - sent.at <= ANSWER_SHOWN)
+    return { ask: one.ask?.replied ? one.ask.text : isOfSent ? (sent?.ask ?? '') : '', line }
+  }
+  const last = one.answered?.at(-1)
+  return last && !isOver && !one.chat && !asksOf(one).length ? { ask: last.text, line: answeredLine(cut(last.said, most), last.isPress) } : undefined
+}
+// The questions a card keeps answered that its Details lists under the one just answered, which it shows with Take back
+const answeredKept = (one: Todo, now: number) => {
+  const sent = sentReplies.get(one.id)
+  const isShown = isAnswerShown(one) && !isActingOnReply(one) && Boolean(sentLine(one, now)) && sent?.ask !== CHANGE_WHAT
+  return (one.answered ?? []).filter(was => !(isShown && sent?.ask === was.text && (sent.askAt ?? was.at) === was.at))
 }
 // What was pressed on a block, said in one grey line where the block was: on its task's card (sentLine), or at the top of the
 // panel for a block that belonged to no task (loosePressed). Drawn from the press itself, before anything is awaited

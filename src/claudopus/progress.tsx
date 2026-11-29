@@ -349,6 +349,21 @@ const refreshStars = async ($: EngineInterface) => {
   if (picks.length) await writeStars($, picks)
 }
 
+// What a task starting is told of its topic, with no word of it from the chat: the topic its instructions are about, its page, and
+// what git says of its repo now (topics.ts)
+const topicTold = async ($: EngineInterface, title: string, prompt: string) => {
+  const { named: own, guessed } = topicsFor(title, prompt, (await readIndex($)).filter(s => !isScratchTopic(s.repo)), person)
+  const page = own[0] ? await readOr($, pageOf(own[0].name)) : ''
+  const facts: string[] = []
+  let behind = ''
+  for (const repo of [...new Set([...own, ...guessed].map(s => s.repo).filter(Boolean))].slice(0, 2)) {
+    const log = (more: readonly string[]) => runOn($, ['git', '-C', repo, ...MAIN_LOG, ...more], { timeoutMs: 10_000 }).then(r => (r.exitCode ? '' : r.stdout), () => '')
+    const releases = await log(RELEASES_ONLY)
+    facts.push(liveFacts(repo, releases, await log(['-1'])))
+    if (repo === own[0]?.repo) behind = pageBehind(page, releases)
+  }
+  return startTold(own, guessed, facts, behind, page, dir)
+}
 // What a task starting is told: what was set aside before in the areas its words are about, with why, so that data point is used
 const asideTold = async ($: EngineInterface, title: string, prompt: string) => {
   const { areas, entries } = await readProgress($)

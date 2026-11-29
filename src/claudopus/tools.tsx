@@ -60,7 +60,8 @@ const toolHooks = (on: On) => {
     }
     if (brief && !isLong) await writePage($, saved.name, hideKeys(brief))
     // A page grown past its limit by hand is made short in the background, the whole of it kept in the history
-    void shortenPage($, saved.name).catch(err => log($, `page of ${saved.name} not made short: ${String(err)}`))
+    // and one the task did not rewrite is brought up to date with what it added
+    void shortenPage($, saved.name, brief && !isLong ? '' : added).catch(err => log($, `page of ${saved.name} not made short: ${String(err)}`))
     const said = [
       added ? `History: ${historyOf(saved.name)} (added to)` : '',
       `Page: ${page}${brief && !isLong ? ' (rewritten)' : ''}`,

@@ -362,14 +362,6 @@ const lookOver = async ($: EngineInterface, live: { id: string; status: string }
 
 // ---- A step stopped by a passing network error ----
 
-// A task's or helper's step that stops on an error of its connection to the model's servers (no address for the server's name, a
-// connection reset or refused, a certificate for another name, a request that timed out, the servers overloaded, the Mac asleep
-// mid-answer) is tried again by itself: its card stays at work with one grey line that says so, and a message from the next hook of
-// the mod's (sendOwn, never the timer's own) starts it again where it stopped. Past RETRY_MOST tries in RETRY_SPAN it fails as any
-// error does; so does an error of the request itself, as a usage limit or a refused key (25 Nov: Dima pressed Start again on tasks
-// that had only stopped on ENOTFOUND, a certificate for another host name and HTTP 408s)
-const PASSING_ERROR = /ENOTFOUND|EAI_AGAIN|ECONNRESET|ECONNREFUSED|ECONNABORTED|ETIMEDOUT|ENETUNREACH|ENETDOWN|EHOSTUNREACH|EPIPE|socket hang up|fetch failed|reach the API server|connection(?: error|_failed| failed| reset| refused| closed| timed out)|host ?name|certificate|\bSSL\b|\bTLS\b|\b(?:408|500|502|503|504|529)\b|timed? ?out|overloaded|bad gateway|service unavailable|went to sleep|computer_slept|network/i
-const NOT_PASSING = /usage.?limit|rate.?limit|\b(?:400|401|403|404|413|429)\b|prompt is too long|credit balance|billing|api.?key/i
 const RETRY_MOST = 3
 const RETRY_SPAN = 30 * 60_000
 const RETRY_AFTER = [20_000, 60_000, 180_000]
