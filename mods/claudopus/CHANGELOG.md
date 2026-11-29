@@ -2,6 +2,9 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.338 · 30 November 2026
+- A question a task asks you now shows in the chat, with its buttons, the moment the task asks it. Claudopus puts it there itself, so it no longer waits for the task to pause or for the chat to pass it on.
+
 ## 0.2.337 · 30 November 2026
 - A long paste (more than about a page) into a message to a task, an answer in words or a message from a result now goes under the box as a Markdown file you can take off with its ✕, and the task reads the whole text from it, instead of it filling the message.
 

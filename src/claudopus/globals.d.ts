@@ -525,6 +525,7 @@ declare global {
   export import CHAT_SEND_BACKGROUND = M27.CHAT_SEND_BACKGROUND
   export import CHECKS = M27.CHECKS
   export import CHROME_COPIED = M27.CHROME_COPIED
+  export import CONNECT_ASKED = M27.CONNECT_ASKED
   export import CHROME_IN_SCRIPT = M27.CHROME_IN_SCRIPT
   export import CODE_ICON = M27.CODE_ICON
   export import DRIVE_LINE = M27.DRIVE_LINE
@@ -616,6 +617,7 @@ declare global {
   export import TYPED_PRESS_ONLY = M27.TYPED_PRESS_ONLY
   export import TYPED_UNSURE = M27.TYPED_UNSURE
   export import WAITS_LINE = M27.WAITS_LINE
+  export import WAITS_NOW = M27.WAITS_NOW
   export import WAITS_TITLE = M27.WAITS_TITLE
   export import drifted = M27.drifted
   export import framed = M27.framed
