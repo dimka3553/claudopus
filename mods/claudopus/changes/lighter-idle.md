@@ -1,0 +1,2 @@
+- The panel and the bar above the prompt are drawn far less often while several tasks work. A request for a drawing that came while one was being made used to throw that one away and ask for everything again, in chains of about five drawings a second; it now waits for the one being made. The app does less drawing, so it uses less processor, less of the graphics chip and less battery.
+- On battery, Claudopus looks at your other Mac's chats every 30 seconds instead of every 10, and a Mac that does not answer is tried once a minute.
