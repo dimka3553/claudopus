@@ -1,3 +1,4 @@
+import type { Todo } from '../types'
 // Long texts and patterns of the hooks' parts, kept here as the joined hooks file is near the 1 MB the engine reads: each is used
 // in the part of src/claudopus named above it, as if it stood there
 
@@ -316,3 +317,20 @@ export const RUN_SILENT = (what: string, silent: string, live?: 'busy' | 'idle')
 // A cloud job that sends nothing back cannot be followed from its card: its task is told to bring the job's own output back
 export const CLOUD_SILENT = (what: string, silent: string, who: string) =>
   `Your cloud job "${what}" has sent nothing back for ${silent}, so its card and its log show nothing of what the cloud machine does, and ${who} cannot tell whether it works. Look at it now. If it is stuck, stop it with TaskStop and find out why. If it works, make its own output come back while it runs: from a command of yours sent to the background, follow the job's log from its first line until the job ends (\`ssh <machine> 'tail -n +1 -f <its log>'\`, \`az ml job stream\`, \`kubectl logs -f\`), never a call that answers only at the end; print \`state: queued\`, \`state: starting\`, \`state: running\` as it changes, have the job print a \`progress:\` line as it goes, and about once a minute one line of how busy its machine is, such as \`machine: GPU 87% · 14 of 24 GB\`. Never print a key, a token or a signed link.`
+
+// ---- rules.tsx ----
+// A line cut at the end of a word, as cards.tsx cuts one
+const cutAt = (text: string, most: number) => {
+  const end = text.lastIndexOf(' ', most)
+  return text.length <= most ? text : `${text.slice(0, end > most / 2 ? end : most)} …`
+}
+// What the chat's model is told when its work asks the person something: the ask, its answers and pictures, with how to pass an
+// answer on, in a row of its own that starts no turn. The person sees it on the card, and nothing of it in the chat (17 Nov: a
+// notice line in the chat for every ask was among "these fucking shits within the chat")
+export const ASK_RELAY = (id: string, title: string, ask: NonNullable<Todo['ask']>, answers: string[], others: string[] = []) =>
+  `In the background task "${title}", Claude asked {name} a question.${others.length ? ` Its card also still shows ${others.length === 1 ? 'an earlier question' : `${others.length} other questions`}, each answered on its own: ${others.map(one => `"${cutAt(one, 160)}"`).join(', ')}.` : ''} {Name} sees it in full on the task's card and in this chat: ${ask.text} (${answers.length ? `buttons: ${answers.join(' · ')}` : 'answered in words'}${ask.details ? `; what it is about, which {name} sees in full with it on the card: ${ask.details.length > 2000 ? `${cutAt(ask.details, 2000)} (the rest is on the card)` : ask.details}` : ''}${ask.copy ? `; ${ask.isCommand ? 'the command to type' : 'the text to paste'}: ${ask.copy}` : ''}${ask.pictures?.length ? `; pictures: ${ask.pictures.join(', ')}` : ''}). {Name} already has it: do not pass it on${ask.details ? ' and do not repeat what it is about; at most say in one line that it is on the card' : ''}, never remind {name} of it in a later reply, as {name} sees it waiting in the panel and is still deciding, do not answer it yourself, and do not start a task for it${ask.pictures?.length ? ', but begin your next reply by showing its pictures in this chat with one SendUserFile call (status "normal", display "render"), where that tool is available' : ''}. When {name} answers it in this chat, send their words to that task with SendMessage to "${id}", in their words${others.length ? ', saying which question they answer' : ''}; its card then stops showing the question.`
+// What the chat's model is told when an ask it was sent is answered on the card, or the work no longer needs it. The person, who
+// answered there, is not shown it
+export const ASK_ANSWERED = (title: string, said: string, asked = '') => `✓ {Name} answered "${title}" on its card: ${said}${asked ? `, to its question "${cutAt(asked, 160)}"` : ''}. Claude already has the answer from the card, so it needs no second copy.`
+// What the chat is told when the person replies on the card in words that do not settle the ask: it stays open
+export const ASK_REPLIED = (title: string, said: string, asked = '') => `✓ {Name} replied to "${title}" on its card: ${said}${asked ? `, to its question "${cutAt(asked, 160)}"` : ''}. Claude is working on it now, and will ask again if it still needs {name}.`

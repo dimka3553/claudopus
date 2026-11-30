@@ -2,7 +2,7 @@
 import { expect, mock, test as kitTest } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 import type { On } from 'claude-code'
-import { headLine, headMood, OFF_LOOK, offOf, openTake, opensOf, shareable, stuckOf, trip } from '../shared'
+import { ANSWER_KEPT, answerFault, headLine, headMood, OFF_LOOK, offOf, openTake, opensOf, shareable, stuckOf, trip } from '../shared'
 import { timelineRows } from '../stats'
 
 // The world beneath the mod in every test: files in memory, the app's session tools, a cheap model; and small helpers
@@ -2647,24 +2647,6 @@ test('a copy a reload replaced wakes no work: its timers stop, an answer left fo
     expect(await until(async () => appended.find(line => line.includes('Approve') && line.includes('May I restart it?')))).toBeDefined()
   }
   await list.unmount()
-})
-
-test('F-013 · an answer another chat left in a file for ended work wakes nothing: it is put away unread, and only a press in this chat answers', async ($, on) => {
-  const { resumed, files, clock } = world(on)
-  await $.session.start(start)
-  await $.prompt.submit({ text: 'restart the old chat', wait: false, origin: composer })
-  await $.agent.spawn({ ...spawn, description: 'Restart the old chat', prompt: 'restart the old chat' } as never)
-  await $.tool.call({ tool: 'mcp__claudopus__ask', tool_use_id: 'k1', agentId: 'a1', text: 'May I restart it?', choices: ['Approve'] } as never)
-  // (ended work: it hands in its result with the question still open)
-  await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'h1', agentId: 'a1', message: 'It waits on your go-ahead.' } as never)
-  await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 'turn-1', reason: 'answer', agentId: 'a1' } as never)
-  files.set(`${MEMORY}/live/answers/engine-id/0-a.json`, JSON.stringify({ card: 'a1', choice: 'Approve', isReply: true, ask: 'May I restart it?', askAt: 1_700_000_000_000, at: 1_700_000_000_000 }))
-  await clock.advance(6000)
-  expect(files.has(`${MEMORY}/live/answers/engine-id/0-a.json`)).toBe(false)
-  await $.prompt.submit({ text: 'and the logs?', wait: false, origin: composer })
-  await clock.advance(12_000)
-  expect(resumed.filter(line => line.startsWith('a1: '))).toEqual([])
-  expect(files.get(`${MEMORY}/log.md`)).toContain('put away unread')
 })
 
 // On Windows there is no Terminal app to type a command into: the card gives it with Copy alone, from its folder with forward

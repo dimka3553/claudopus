@@ -404,20 +404,71 @@ const leaveHere = ($: EngineInterface, folder: string, name: string, body: unkno
     .write(`${liveDir()}/${folder}/${name}.part`, JSON.stringify(body))
     .then(() => runOn($, ['mv', '-f', `${liveDir()}/${folder}/${name}.part`, `${liveDir()}/${folder}/${name}.json`]))
     .catch(err => ({ exitCode: -1, stderr: String(err) }))
-// An answer some file leaves for this chat's work, from another chat's panel here or carried from another Mac, answers nothing: a file
-// carries no proof of who wrote it, and anything running as the person on this Mac, or on a Mac named under macs, can write one. An
-// ask (as a prompt of Claude Code's) is answered only in its own chat, by a press or a reply in that chat's own panel, which is in this
-// code's memory. A file left there (by a version before this one) is put away unread, and said in the log
+// An answer pressed or written here for another chat's task, left for that chat (29 Nov, the person: "make it so I can actually
+// answer questions from other chats from within chats"): on this Mac in its folder of answers, on a Mac named under macs over ssh,
+// for a chat of a Mac that handed it over in this Mac's outbox for that Mac, which its next trip carries back. That chat answers its
+// question as if pressed there (readAnswers). The question leaves this panel at once, and comes back if the answer could not be left
+const leaveAnswer = async ($: EngineInterface, chat: { id: string; host: string }, answer: Answer) => {
+  const name = `${answer.at}-${Math.random().toString(36).slice(2, 8)}`
+  const mac = chat.host ? macs.find(m => m === chat.host) : undefined
+  if (!chat.host) return leaveHere($, `${ANSWERS}/${chat.id}`, name, answer)
+  if (mac) return runOn($, ssh(mac, answerDrop(chat.id, name)), { stdin: JSON.stringify(answer), timeoutMs: 15_000 }).catch(err => ({ exitCode: -1, stderr: String(err) }))
+  return isKey(chat.host) && pushedFrom.has(chat.host) ? leaveHere($, `${OUTBOX}/${chat.host}`, name, { ...answer, chat: chat.id }) : { exitCode: -1, stderr: 'that Mac is no longer named in config.json' }
+}
+const answerElsewhere = async ($: EngineInterface, one: Todo, choice: string, isReply: boolean, files: string[]) => {
+  const ask = one.ask
+  const said = choice.trim()
+  const chat = one.chat
+  if (!ask || ask.refused || !(said || files.length) || !chat || !SAFE_CHAT.test(chat.id)) return
+  // A second press on a question already answered here sends nothing. A reply that does not settle it leaves it shown here, as its
+  // own chat keeps it open, so a button can still answer it; the same reply sent twice at once counts once
+  const isHeld = !settles(ask, said, isReply)
+  const key = `${one.id}:${ask.at}`
+  const mark = isHeld ? `${key}:${ask.replied?.at ?? ''}:${said}` : key
+  if (answeredHere.has(key) || answeredHere.has(mark)) return
+  answeredHere.add(mark)
+  if (isHeld) actingOn.set(key, said)
+  if (!isHeld && isBarOpen('answer', one.id) && barOpen?.mark === askMark(ask)) closeBarOf(one.id)
+  const at = await $.clock.now()
+  const shown = [said, ...files.map(path => `📎 ${fileName(path)}`)].filter(Boolean).join(' ')
+  sentReplies.set(one.id, { text: shown, ask: ask.text, to: 'work', at, line: lineOf(one), isCard: true, isHeld, askAt: ask.at })
+  redraw($)
+  // (the files picked go by their paths, which mean nothing on another Mac)
+  const r = await leaveAnswer($, chat, { card: chat.agent, choice: said, isReply, ask: ask.text, askAt: ask.at, at, ...(files.length && !chat.host ? { files } : {}) })
+  if (r.exitCode === 0) return
+  answeredHere.delete(mark)
+  actingOn.delete(key)
+  sentReplies.set(one.id, { text: shown, ask: ask.text, to: 'lost', at, line: lineOf(one) })
+  redraw($)
+  await log($, `answer for the chat ${chat.id}${chat.host ? ` on ${chat.host}` : ''} not left: ${r.stderr.trim().slice(0, 160)}`)
+}
+// Answers other chats left for this one's tasks, each acted on as a press or a reply in this chat's own panel, then put away; what
+// is put away unread, and why, is in answerFault. Anything running as the person can write such a file, as it can a message to a
+// task: the tool guard keeps Claude's own tools from writing one (rules.tsx, MEMORY_OWN)
+const answersActed = new Set<string>()
 const readAnswers = async ($: EngineInterface) => {
   const ranFrom = runFrom()
   try {
   const { id } = await read($, me)
   if (!id || !dir) return
   const folder = `${liveDir()}/${ANSWERS}/${id}`
-  const all = (await $.fs.list(folder).catch(() => [])).filter(entry => entry.name.endsWith('.json') || entry.name.endsWith('.part'))
-  if (!all.length) return
-  for (const entry of all) await runOn($, ['rm', '-f', `${folder}/${entry.name}`]).catch(() => undefined)
-  await log($, `${all.length === 1 ? 'an answer' : `${all.length} answers`} left in a file put away unread: an ask is answered only in its own chat`)
+  const all = (await $.fs.list(folder).catch(() => [])).filter(entry => entry.name.endsWith('.json')).sort((a, b) => a.name.localeCompare(b.name))
+  for (const entry of all.slice(0, ANSWERS_A_LOOK)) {
+    const path = `${folder}/${entry.name}`
+    const answer = entry.size <= ANSWER_BYTES ? answerOf(await readOr($, path)) : undefined
+    await runOn($, ['rm', '-f', path]).catch(() => undefined)
+    const now = await $.clock.now()
+    const card = answer ? (await ownCards($)).find(one => one.id === answer.card && !one.parentId) : undefined
+    const ask = card && answer ? asksOf(card).find(one => one.at === answer.askAt && one.text === answer.ask) : undefined
+    const acted = answer ? `${answer.card}:${answer.askAt}:${answer.isReply}:${answer.choice}` : ''
+    const why = answerFault(answer, now, ask, answersActed.has(acted))
+    if (why || !card || !answer) {
+      await log($, `an answer left in a file put away unread: ${why}`)
+      continue
+    }
+    answersActed.add(acted)
+    await answerAsk($, askView(card, ask), answer.choice, answer.isReply, answer.files, answer.files)
+  }
   } finally {
     runTo('readAnswers', ranFrom)
   }
