@@ -141,10 +141,10 @@ const memoryHooks = (on: On) => {
       return <Box key={`quiet-${mark(e.requestId)}`} />
     }
     // Every reply then goes in its task's box, with its links at its end, as the person's settings have it (colours.tsx)
-    const drawn = async (e: Parameters<typeof next>[0]) => {
-      if (e.surface === 'terminal' || !dir || e.props.isSummary || !memoryPathIn().test(e.props.text)) return withTaskBox($, e, await next(e), uiOf($, e))
+    const drawn = async (e: Parameters<typeof next>[0], waits: WaitsBlock[] = []) => {
+      if (e.surface === 'terminal' || !dir || e.props.isSummary || !memoryPathIn().test(e.props.text)) return withTaskBox($, e, await next(e), uiOf($, e), waits)
       const { text, hrefs } = memoryLinked(e.props.text)
-      if (!hrefs.length) return withTaskBox($, e, await next(e), uiOf($, e))
+      if (!hrefs.length) return withTaskBox($, e, await next(e), uiOf($, e), waits)
       const { Markdown } = uiOf($, e)
       return withTaskBox($, e, (
         <Markdown
@@ -156,17 +156,17 @@ const memoryHooks = (on: On) => {
             if (path) openMemory($, path)
           }}
         />
-      ), uiOf($, e))
+      ), uiOf($, e), waits)
     }
     // A reply that says a card waits for the person has that card's question, with its buttons, under what else it says
     const waits = e.props.isSummary ? undefined : await waitsIn($, e, uiOf($, e)).catch(err => (void log($, `what waits not drawn in the chat: ${String(err)}`), undefined))
     if (!waits) return drawn(e)
-    const { Box } = uiOf($, e)
+    if (waits.rest) return drawn({ ...e, props: { ...e.props, text: waits.rest } }, waits.blocks)
+    const ui = uiOf($, e)
     return (
-      <Box key={`waits-${mark(e.requestId)}`} flexDirection="column" gap={1}>
-        {waits.rest ? await drawn({ ...e, props: { ...e.props, text: waits.rest } }) : null}
-        {waits.blocks}
-      </Box>
+      <ui.Box key={`waits-${mark(e.requestId)}`} flexDirection="column" gap={1}>
+        {waitsDrawn(ui, waits.blocks)}
+      </ui.Box>
     )
   })
 
