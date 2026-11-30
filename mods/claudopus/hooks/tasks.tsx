@@ -1,6 +1,6 @@
-// The panel's task list as the person sorts it: a row of filters at its top (All, Waiting for you, Delivered, Working, Done,
-// Starred) with a search by name, every finished task a page at a time, and the stars. Pure: the panel part
-// (src/claudopus/panel.tsx) hands it the cards, the results and what each press does, and reads and writes the stars' file
+// The panel's task list as the person sorts it: a row of filters at its top (All, Waiting for you, Delivered, Working, Done, and
+// Starred as a star) with a search by name behind an icon in the same row, every finished task a page at a time, and the stars.
+// Pure: the panel part (src/claudopus/panel.tsx) hands it the cards, the results and what each press does, and reads and writes the stars' file
 // (~/.claude/claudopus/starred.jsonl, in the memory folder every Claude account on a Mac shares, and carried to the other Macs
 // with the results)
 import type { ElementTable } from 'claude-code'
@@ -14,14 +14,16 @@ type Parts = { Box: Part; Text: Part; Button: Part; Input?: Part }
 export type TaskFilter = 'all' | 'waiting' | 'delivered' | 'working' | 'finished' | 'starred'
 // The tabs in the order they stand, which is the order the cards stand in, each with its word: between All and Starred they are
 // the states a card says and a reply's box in the chat is coloured by, in the same words (28 Nov, the person: "have the same
-// statuses at the top"; For you held what waits and what was delivered as one)
+// statuses at the top"; For you held what waits and what was delivered as one). Starred is the star at the row's right end, beside
+// the search icon, its count beside it (30 Nov, the person: "search can actually also be at the top as an icon. Starred can also be
+// an icon")
 const TABS: [TaskFilter, string][] = [
   ['all', 'All'],
   ['waiting', 'Waiting for you'],
   ['delivered', 'Delivered'],
   ['working', 'Working'],
   ['finished', 'Done'],
-  ['starred', 'Starred'],
+  ['starred', '★'],
 ]
 // What a card is, for the tabs that pick among the cards up: 1 working, 2 waiting for the person, 3 delivered, 0 the rest (stopped,
 // failed, interrupted), which only All shows
@@ -158,43 +160,62 @@ export const starButton = (ui: Ui, id: string, onPress: () => void) => {
 }
 
 // The tabs under the header, one row on the panel's ground with a hairline under it (two in a narrow pane), the one picked bright
-// with a bar under its word; how many each holds beside it once there are any, but Done, whose list says it
+// with a bar under its word; how many each holds beside it once there are any, but Done, whose list says it. At the row's right end
+// the search icon (on the desktop: a terminal has no box to type in here), which opens a box under the row for a name that every
+// card and list then answers, and closes it again, and the star
 const LINE = 0.1
+// The search icon: the magnifier, kept dim (the bar under it says the search is open), as a button holds words alone and the
+// desktop draws ⌕ no larger than a dot
+const FIND = '🔍'
 export const tasksBar = (ui: Ui, counts: Partial<Record<TaskFilter, number>>, surface: string, acts: TasksActs, colourOf?: (state: TabState) => string | undefined) => {
-  const { Box, Button } = ui as unknown as Parts
+  const { Box, Button, Input } = ui as unknown as Parts
   const isDesk = surface !== 'terminal'
+  const canFind = Boolean(Input) && isDesk
+  const isFinding = tasksView.isFinding || Boolean(tasksView.find)
+  const tab = ([filter, word]: [TaskFilter, string]) => {
+    const isOn = tasksView.filter === filter
+    const n = filter === 'finished' ? 0 : (counts[filter] ?? 0)
+    return (
+      <Box key={`tab-${filter}`} flexDirection="column" flexShrink={0}>
+        <Button key={`tasks-${filter}-${tasksView.n}`} label={`${word}${n ? ` ${n.toLocaleString('en-US')}` : ''}`} plain {...(isOn ? {} : { dimColor: true, hover: { scope: `tasks-${filter}`, underline: true } })} onPress={pressed(acts, () => ((tasksView.filter = filter), (tasksView.from = 0)))} />
+        {isDesk ? <Box key={`tab-bar-${filter}`} height={LINE * 2} backgroundColor={isOn ? ((STATES[filter] && colourOf?.(STATES[filter])) ?? '#e8e6dc') : undefined} /> : null}
+      </Box>
+    )
+  }
   return (
     <Box key="tasks-bar" flexDirection="column" paddingX={2} flexShrink={0}>
       <Box flexDirection="row" flexWrap="wrap" alignItems="flex-end" columnGap={1} rowGap={isDesk ? 1 : 0}>
-        {TABS.map(([filter, word]) => {
-          const isOn = tasksView.filter === filter
-          const n = filter === 'finished' ? 0 : (counts[filter] ?? 0)
-          return (
-            <Box key={`tab-${filter}`} flexDirection="column" flexShrink={0}>
-              <Button key={`tasks-${filter}-${tasksView.n}`} label={`${word}${n ? ` ${n.toLocaleString('en-US')}` : ''}`} plain {...(isOn ? {} : { dimColor: true, hover: { scope: `tasks-${filter}`, underline: true } })} onPress={pressed(acts, () => ((tasksView.filter = filter), (tasksView.from = 0)))} />
-              {isDesk ? <Box key={`tab-bar-${filter}`} height={LINE * 2} backgroundColor={isOn ? ((STATES[filter] && colourOf?.(STATES[filter])) ?? '#e8e6dc') : undefined} /> : null}
+        {TABS.filter(([filter]) => filter !== 'starred').map(tab)}
+        <Box key="tabs-icons" flexDirection="row" alignItems="flex-end" columnGap={1} flexGrow={1} justifyContent="flex-end" flexShrink={0}>
+          {canFind ? (
+            <Box key="tab-find" flexDirection="column" flexShrink={0}>
+              <Button key={`tasks-find-${tasksView.n}`} label={FIND} plain dimColor onPress={pressed(acts, () => ((tasksView.isFinding = !isFinding), (tasksView.find = ''), (tasksView.from = 0)))} />
+              <Box key="tab-bar-find" height={LINE * 2} backgroundColor={isFinding ? '#e8e6dc' : undefined} />
             </Box>
-          )
-        })}
+          ) : null}
+          {tab(TABS[TABS.length - 1])}
+        </Box>
       </Box>
       {isDesk ? <Box height={LINE} backgroundColor="#80808040" /> : null}
+      {canFind && isFinding && Input ? (
+        <Box key="tasks-find-box" paddingTop={1}>
+          <Input key={`tasks-box-${tasksView.n}`} value={tasksView.find} placeholder="Search tasks by name" submitLabel="Search" autoFocus onInput={acts.typing} onSubmit={(value: string) => (acts.typed(), pressed(acts, () => ((tasksView.find = value.trim()), (tasksView.from = 0)))())} />
+        </Box>
+      ) : null}
     </Box>
   )
 }
 
-// A list with its heading: Done (folded at the panel's bottom under All, open as its own tab) or Starred. Its rows the newest
-// first, a page at a time (fewer on a pane drawn with less in it, `most`), then Newer and Older with where the page stands
-export type ListLook = { head: string; side?: string; surface: string; most?: number; isOpen: boolean; fold?: () => void; hotkey?: string; now: number; fill: string; lead: number | string; empty: string }
+// A list with its heading, under its own tab: Done or Starred (30 Nov, the person: "Done can just be in Done"; it was folded at
+// the panel's bottom under All too). Its rows the newest first, a page at a time (fewer on a pane drawn with less in it, `most`),
+// then Newer and Older with where the page stands; the search in the tab row picks among them by name
+export type ListLook = { head: string; side?: string; most?: number; now: number; fill: string; lead: number | string; empty: string }
 export const tasksList = (ui: Ui, items: TaskItem[], look: ListLook, acts: TasksActs) => {
-  const { Box, Button, Input, Text } = ui as unknown as Parts
-  // Search, at the heading's right, opens a box under it for a name, which every list and card then answers (on the desktop: a
-  // terminal has no box to type in here)
-  const canFind = Boolean(Input) && look.surface !== 'terminal'
-  const isFinding = tasksView.isFinding || Boolean(tasksView.find)
+  const { Box, Button, Text } = ui as unknown as Parts
   const shown = tasksView.find ? items.filter(one => isFound(one.title)) : items
   const most = look.most ?? TASKS_PAGE
   const from = Math.max(0, Math.min(tasksView.from, Math.floor(Math.max(0, shown.length - 1) / most) * most))
-  const page = look.isOpen ? shown.slice(from, from + most) : []
+  const page = shown.slice(from, from + most)
   const head = `${look.head} ${shown.length.toLocaleString('en-US')}`
   const row = (one: TaskItem) => (
     <Box key={`task-row-${one.id}`} flexDirection="row" alignItems="flex-start" gap={1} backgroundColor={look.fill} paddingX={2} paddingY={1} flexShrink={0}>
@@ -219,18 +240,12 @@ export const tasksList = (ui: Ui, items: TaskItem[], look: ListLook, acts: Tasks
     <Box key={`tasks-list-${look.head}`} flexDirection="column" gap={1} flexShrink={0}>
       <Box flexDirection="row" alignItems="center" gap={2} backgroundColor={look.fill} paddingX={2} paddingY={1}>
         <Box flexGrow={1} flexShrink={1} minWidth={0} alignItems="flex-start">
-          {look.fold ? <Button key={`finished-fold-${tasksView.n}`} label={`${look.isOpen ? '▾' : '▸'} ${head}`} plain hotkey={look.hotkey} onPress={pressed(acts, look.fold)} /> : <Text bold>{head}</Text>}
+          <Text bold>{head}</Text>
         </Box>
         {look.side ? <Text dimColor>{look.side}</Text> : null}
-        {canFind ? <Button key={`tasks-find-${tasksView.n}`} label={isFinding ? 'Close' : 'Search'} plain dimColor hover={{ scope: 'tasks-find', underline: true }} onPress={pressed(acts, () => ((tasksView.isFinding = !isFinding), (tasksView.find = ''), (tasksView.from = 0)))} /> : null}
       </Box>
-      {canFind && isFinding && Input ? (
-        <Box paddingX={2}>
-          <Input key={`tasks-box-${tasksView.n}`} value={tasksView.find} placeholder="Search tasks by name" submitLabel="Search" autoFocus onInput={acts.typing} onSubmit={(value: string) => (acts.typed(), pressed(acts, () => ((tasksView.find = value.trim()), (tasksView.from = 0)))())} />
-        </Box>
-      ) : null}
       {page.map(one => (one.draw ? one.draw() : row(one)))}
-      {look.isOpen && !shown.length ? (
+      {!shown.length ? (
         <Box paddingX={2}>
           <Text dimColor wrap="wrap">{tasksView.find ? `No task named “${tasksView.find}” here.` : look.empty}</Text>
         </Box>

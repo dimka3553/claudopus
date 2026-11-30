@@ -1,0 +1,2 @@
+- The All tab no longer has a Done list and a search box at its bottom: finished tasks are only under Done.
+- Search is now a magnifier icon at the right end of the tab row, which opens the search box under the row, and Starred is a ★ icon beside it with its count.
