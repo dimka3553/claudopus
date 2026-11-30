@@ -1060,7 +1060,7 @@ test('/claudopus opens the panel for every chat; closed by hand it closes in eve
   expect(again.at).toBeGreaterThan(closedAt.at)
 })
 
-test('at the right of the line above the prompt, Open panel opens the closed panel for every chat, Refresh puts it back as it first opens and Close panel then closes it for every chat', async ($, on) => {
+test('at the right of the line above the prompt, the open-panel icon opens the closed panel for every chat, the refresh icon puts it back as it first opens and the close-panel icon then closes it for every chat', async ($, on) => {
   const live: { id: string; isShown: boolean; isPlaced: boolean }[] = []
   const { opened, closed, files } = world(on, { live })
   // Closed by hand earlier: work that starts leaves it closed
@@ -1069,10 +1069,10 @@ test('at the right of the line above the prompt, Open panel opens the closed pan
   await $.agent.spawn({ ...spawn, prompt: 'The nose on head A is flawed, can you fix it?' } as never)
   expect(opened).toEqual([])
   const bar = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
-  const shown = async (label: string) => (await until(async () => ((await bar.findAll({ type: 'Button' })).map(b => b.props.label).includes(label) ? (await bar.findAll({ type: 'Button' })).filter(b => /^Open panel$|^Close panel$/.test(String(b.props.label))) : undefined))) ?? []
-  // Closed, it offers Open panel alone
-  const open = await shown('Open panel')
-  expect(open.map(b => b.props.label)).toEqual(['Open panel'])
+  const shown = async (label: string) => (await until(async () => ((await bar.findAll({ type: 'Button' })).map(b => b.props.label).includes(label) ? (await bar.findAll({ type: 'Button' })).filter(b => /^⊞$|^⊟$/.test(String(b.props.label))) : undefined))) ?? []
+  // Closed, it offers the open-panel icon alone
+  const open = await shown('⊞')
+  expect(open.map(b => b.props.label)).toEqual(['⊞'])
   await bar.press({ key: open[0]?.key ?? '' })
   expect(await until(async () => (opened.length ? opened : undefined))).toEqual(['claudopus'])
   expect(JSON.parse(files.get(`${MEMORY}/panel.json`) ?? '{}').isOpen).toBe(true)
@@ -1085,20 +1085,20 @@ test('at the right of the line above the prompt, Open panel opens the closed pan
   await pressed(list, 'open-a1')
   expect(await until(async () => (opened.includes('work-a1') ? true : undefined))).toBe(true)
   const [shut, again] = [closed.length, opened.length]
-  await bar.press({ key: (await bar.findAll({ type: 'Button' })).find(b => b.props.label === 'Refresh')?.key ?? '' })
+  await bar.press({ key: (await bar.findAll({ type: 'Button' })).find(b => b.props.label === '↻')?.key ?? '' })
   expect(await until(async () => (closed.slice(shut).includes('work-a1') && closed.slice(shut).includes('claudopus') && opened.slice(again).includes('claudopus') ? true : undefined))).toBe(true)
   expect(await until(async () => (!(await keyed(list, 'tasks-all'))?.props.dimColor && (await keyed(list, 'tasks-working'))?.props.dimColor ? true : undefined))).toBe(true)
   expect(JSON.parse(files.get(`${MEMORY}/panel.json`) ?? '{}').isOpen).toBe(true)
   expect(files.get(`${MEMORY}/log.md`) ?? '').toMatch(/panel refreshed in chat \S+: back to how it first opens, 1 other tab closed, the panel opened again/)
   await list.unmount()
-  // Open, it offers Close panel alone, which closes it as the person's own close, for every chat
-  const close = await shown('Close panel')
-  expect(close.map(b => b.props.label)).toEqual(['Close panel'])
+  // Open, it offers the close-panel icon alone, which closes it as the person's own close, for every chat
+  const close = await shown('⊟')
+  expect(close.map(b => b.props.label)).toEqual(['⊟'])
   await bar.press({ key: close[0]?.key ?? '' })
   expect(await until(async () => (closed.includes('claudopus') ? true : undefined))).toBe(true)
   expect(JSON.parse(files.get(`${MEMORY}/panel.json`) ?? '{}').isOpen).toBe(false)
   expect(files.get(`${MEMORY}/log.md`) ?? '').toContain("by the person's Close panel above the prompt")
-  expect((await shown('Open panel')).map(b => b.props.label)).toEqual(['Open panel'])
+  expect((await shown('⊞')).map(b => b.props.label)).toEqual(['⊞'])
   await bar.unmount()
   // The terminal keeps its own line, with no button
   const term = await $.ui.mount({ ...BAND, surface: 'terminal' } as never)
