@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { holdsStems, latestBlock, liveFacts, pageBehind, releasesOf, topicsFor, latestIn, listChanges, listKeys, recallStems, saidEntry, splitHistory, stemOf, tidyTopics, topicsShown, withLatest, withoutLatest } from './topics'
+import { factCalls, gainedSince, holdsStems, latestBlock, liveFacts, pageBehind, releasesOf, topicsFor, latestIn, listChanges, listKeys, recallStems, saidEntry, splitHistory, stemOf, tidyTopics, topicsShown, withLatest, withoutLatest } from './topics'
 
 const REPORTS = '/home/sam/.claude/claudopus/reports'
 const NOW = Date.parse('2026-11-26T12:00:00Z')
@@ -91,6 +91,12 @@ test('a repo\'s releases are counted once per version from its own release commi
   expect(releasesOf('2026-11-02\t0.3.1: fix\n2026-11-01\t0.3.0: start')?.count).toBe(2)
   expect(liveFacts('/repo', 'not a log', '2026-11-27\tMerge main')).toBe('- /repo: the newest commit on main is of 2026-11-27: "Merge main".')
   expect(liveFacts('/repo', '', '')).toBe('')
+  // What main gained since the notes: asked of git only when there are notes, counted by who made it, releases named only when nothing else came
+  expect(factCalls('/repo', 0).since).toEqual([])
+  expect(factCalls('/repo', Date.parse('2026-11-20T10:00:00Z')).since.slice(-4)).toEqual(['--no-merges', '-n', '200', '--since=2026-11-20T10:00:00.000Z'])
+  expect(gainedSince('2026-11-29\tHeads 1.4.10: noses\tSam', Date.parse('2026-11-20T10:00:00Z'))).toContain('on 2026-11-20, main gained 1 commit (Sam 1), the newest of each: Sam "Heads 1.4.10: noses".')
+  expect(gainedSince('2026-11-29\tHeads 1.4.10: noses\tSam\n2026-11-29\tFix\tSam\n2026-11-28\tWiden\tAda\n2026-11-28\tTrim\tSam', Date.parse('2026-11-20T10:00:00Z'))).toContain('main gained 4 commits (Sam 3, Ada 1), the newest of each: Sam "Fix", Ada "Widen".')
+  expect(gainedSince('', Date.parse('2026-11-20T10:00:00Z'))).toBe('')
   // (the newest commit is named only when it is not the newest release itself)
   expect(liveFacts('/repo', log, '2026-11-29\tHeads 1.4.10: noses')).toBe('- /repo: Heads 1.4.10 is the newest release on main, of 2026-11-29; 3 releases since 2026-11-12, 2 of them on 2026-11-29.')
   // The page is behind by the releases since the newest version it names, its Latest block and other numbers not counted

@@ -1,0 +1,1 @@
+- A task now sees what someone else changed in a project. As it starts, Claudopus fetches what is online, so a teammate's push counts even when nobody here pulled it, and tells the task how many commits main gained since the topic's notes were last touched, who made them and the newest of them. Before, the notes knew only what tasks on this computer had recorded.
