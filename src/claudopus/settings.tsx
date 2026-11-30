@@ -242,10 +242,12 @@ const updateCheck = { isChecking: false, said: '', isError: false, isOut: false 
 // Each Claude account on this Mac and the chats its list holds, by the app's own ids: listed again at most every half minute, as
 // Config draws often, and never read (accountsOf, hooks/config.tsx). None on Windows, whose app keeps them elsewhere
 let accountsKept = { at: -Infinity, found: [] as AccountFolder[] }
+let accountsSaid = ''
+const accountIo = ($: EngineInterface) => ({ list: (path: string) => $.fs.list(path).catch(() => []), read: (path: string) => readOr($, path), write: (path: string, text: string) => $.fs.write(path, text) })
 const accountsHere = async ($: EngineInterface) => {
   const [now, home] = [await $.clock.now(), await homeFolder($)]
   if (isWindows || !home) return []
-  if (now - accountsKept.at > 30_000) accountsKept = { at: now, found: await accountFolders(path => $.fs.list(path).catch(() => []), `${home}/Library/Application Support`, (await $.env.get('CLAUDE_CODE_EXECPATH').catch(() => undefined)) ?? '') }
+  if (now - accountsKept.at > 30_000) accountsKept = { at: now, found: await accountFolders(accountIo($), `${home}/Library/Application Support`, (await $.env.get('CLAUDE_CODE_EXECPATH').catch(() => undefined)) ?? '') }
   return accountsOf(accountsKept.found, (await $.env.get('CLAUDE_CODE_HOST_SESSION_ID').catch(() => undefined)) ?? '')
 }
 const configShown = async ($: EngineInterface): Promise<ConfigShown> => ({
@@ -273,6 +275,7 @@ const configShown = async ($: EngineInterface): Promise<ConfigShown> => ({
     return { mode: gate.mode, unsealed: gate.unsealed, allowed: kept.valid.map(({ host, command }) => ({ host, command })), unsealedAllowed: kept.unsealed, isAfar: isRunFromAfar, isLinux }
   })(),
   accounts: await accountsHere($).catch(() => []),
+  accountsSaid,
   // A config.json that does not read is said at once: until it is fixed every setting is as shipped
   failed:
     configFailed ||
@@ -348,6 +351,7 @@ const configActs = ($: EngineInterface) => ({
   gateMode: (mode: 'each' | 'work' | 'never') => configAct($, "Couldn't save the setting", () => regate($, { mode })),
   gateRemove: (host: string, command: string) => configAct($, "Couldn't remove the command", () => regate($, { remove: { host, command } })),
   memory: (surface: string) => void showMemory($, surface as RenderSurface).catch(err => log($, `memory folder not opened: ${String(err)}`)),
+  syncAccounts: () => configAct($, "Couldn't sync the accounts", async () => void ((accountsSaid = await syncAccounts(accountIo($), (await accountsHere($), accountsKept.found))), (accountsKept.at = -Infinity))),
   // How often the look runs, or only at Check now: one choice, written as the two keys
   lookEvery: (hours: number) =>
     configAct($, "Couldn't save the setting", async () => {
