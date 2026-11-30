@@ -356,10 +356,14 @@ const topicTold = async ($: EngineInterface, title: string, prompt: string) => {
   const page = own[0] ? await readOr($, pageOf(own[0].name)) : ''
   const facts: string[] = []
   let behind = ''
-  for (const repo of [...new Set([...own, ...guessed].map(s => s.repo).filter(Boolean))].slice(0, 2)) {
-    const log = (more: readonly string[]) => runOn($, ['git', '-C', repo, ...MAIN_LOG, ...more], { timeoutMs: 10_000 }).then(r => (r.exitCode ? '' : r.stdout), () => '')
-    const releases = await log(RELEASES_ONLY)
-    facts.push(liveFacts(repo, releases, await log(['-1'])))
+  const all = [...own, ...guessed]
+  const git = (argv: readonly string[]) => (argv.length ? runOn($, argv, { timeoutMs: 10_000 }).then(r => (r.exitCode ? '' : r.stdout), () => '') : '')
+  for (const repo of [...new Set(all.map(s => s.repo).filter(Boolean))].slice(0, 2)) {
+    const since = (await $.fs.stat(pageOf(all.find(s => s.repo === repo)!.name)).catch(() => undefined))?.mtimeMs ?? 0
+    const calls = factCalls(repo, since)
+    await git(calls.fetch)
+    const releases = await git(calls.releases)
+    facts.push(liveFacts(repo, releases, await git(calls.newest), gainedSince(await git(calls.since), since)))
     if (repo === own[0]?.repo) behind = pageBehind(page, releases)
   }
   return startTold(own, guessed, facts, behind, page, dir)

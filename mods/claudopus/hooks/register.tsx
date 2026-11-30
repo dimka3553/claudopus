@@ -33,7 +33,7 @@ import { PACE_EVERY, PACE_LOOK, PACE_SET, PACE_THREADS, paceLookOf, paceNeedsThr
 import { daysOf, fewerProgress, goalsOf, monthOf, progressArea, progressOverview, PROGRESS_PICTURES_MOST, PROGRESS_THUMBS_MOST, progressView } from './progress-page'
 import type { ProgressActs, ProgressData, ProgressLook, ProgressPictureRef, ProgressThumb } from './progress-page'
 import { answerJson, applyProgress, areasFrom, chatEventOf, asideLines, entriesFrom, ENTRIES_MOST, EVENT_CHARS, isAreaId, pickUpText, PICK_UP_AGAIN, PICTURE_SYSTEM, pictureFrom, pictureOf, picturePrompt, PROGRESS_SYSTEM, progressLine, progressPrompt, progressThumb, STAR_SYSTEM, starOf, starPrompt, starsDue, monthKey, withStar, topicState, wordsIn } from './progress'
-import { HISTORY_MOST, MAIN_LOG, PAGE_FRESH, PAGE_SYSTEM, RELEASES_ONLY, holdsStems, latestBlock, latestIn, listChanges, listKeys, liveFacts, pageBehind, recallStems, saidEntry, splitHistory, startTold, tidyTopics, topicsFor, topicsShown, withLatest, withoutLatest } from './topics'
+import { HISTORY_MOST, PAGE_FRESH, PAGE_SYSTEM, factCalls, gainedSince, holdsStems, latestBlock, latestIn, listChanges, listKeys, liveFacts, pageBehind, recallStems, saidEntry, splitHistory, startTold, tidyTopics, topicsFor, topicsShown, withLatest, withoutLatest } from './topics'
 import { readsOnly } from './reads'
 import { answeredBlock, answeredInDetails, answeredLine, isAnswerTo, withAnswered, withoutAnswered } from './answered'
 import type { WaitShown } from './answered'
@@ -1871,10 +1871,14 @@ const { named: own, guessed } = topicsFor(title, prompt, (await readIndex($)).fi
 const page = own[0] ? await readOr($, pageOf(own[0].name)) : ''
 const facts: string[] = []
 let behind = ''
-for (const repo of [...new Set([...own, ...guessed].map(s => s.repo).filter(Boolean))].slice(0, 2)) {
-const log = (more: readonly string[]) => runOn($, ['git', '-C', repo, ...MAIN_LOG, ...more], { timeoutMs: 10_000 }).then(r => (r.exitCode ? '' : r.stdout), () => '')
-const releases = await log(RELEASES_ONLY)
-facts.push(liveFacts(repo, releases, await log(['-1'])))
+const all = [...own, ...guessed]
+const git = (argv: readonly string[]) => (argv.length ? runOn($, argv, { timeoutMs: 10_000 }).then(r => (r.exitCode ? '' : r.stdout), () => '') : '')
+for (const repo of [...new Set(all.map(s => s.repo).filter(Boolean))].slice(0, 2)) {
+const since = (await $.fs.stat(pageOf(all.find(s => s.repo === repo)!.name)).catch(() => undefined))?.mtimeMs ?? 0
+const calls = factCalls(repo, since)
+await git(calls.fetch)
+const releases = await git(calls.releases)
+facts.push(liveFacts(repo, releases, await git(calls.newest), gainedSince(await git(calls.since), since)))
 if (repo === own[0]?.repo) behind = pageBehind(page, releases)
 }
 return startTold(own, guessed, facts, behind, page, dir)
@@ -15505,12 +15509,12 @@ const row = (
 {octopus(ui, 'band-mark', happy ? 'happySmall' : 'workingSmall', BAND_MARK, happy ? 'Claudopus, a task is done' : 'Claudopus, Claude is working', $, { surface: e.surface, requestId: e.requestId }) ?? <Text dimColor>•••</Text>}
 {spacers}
 {figures ? (drawn ?? <Box flexShrink={1} minWidth={0}>{usageText(ui, figures, e.surface === 'terminal' ? e.props.bodyColumns - BAND_TERM_MARK - 1 : Infinity)}</Box>) : null}
-{/* At the very right on the desktop, Open panel while the panel is closed and Close panel while it is open, and Refresh
+{/* At the very right on the desktop, an open-panel icon (⊞) while the panel is closed and a close-panel icon (⊟) while it is open, and a refresh icon (↻)
               before it, which puts the panel back as it first opens (refreshPanel) */}
 {e.surface !== 'terminal' ? (
 <Box key="band-panel" flexGrow={1} flexShrink={0} flexDirection="row" justifyContent="flex-end" gap={1}>
-<ui.Button key="band-refresh" label="Refresh" plain dimColor onPress={() => void refreshPanel($).catch(err => log($, `panel not refreshed: ${String(err)}`))} />
-<ui.Button key={`band-panel-${isListHere ? 'close' : 'open'}`} label={isListHere ? 'Close panel' : 'Open panel'} plain dimColor onPress={() => void (isListHere ? hidePanel($) : showPanel($)).catch(err => log($, `panel not ${isListHere ? 'closed' : 'opened'}: ${String(err)}`))} />
+<ui.Button key="band-refresh" label="↻" plain dimColor onPress={() => void refreshPanel($).catch(err => log($, `panel not refreshed: ${String(err)}`))} />
+<ui.Button key={`band-panel-${isListHere ? 'close' : 'open'}`} label={isListHere ? '⊟' : '⊞'} plain dimColor onPress={() => void (isListHere ? hidePanel($) : showPanel($)).catch(err => log($, `panel not ${isListHere ? 'closed' : 'opened'}: ${String(err)}`))} />
 </Box>
 ) : null}
 {isPanelAway && !figures ? (
