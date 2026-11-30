@@ -830,6 +830,16 @@ const ownSet = (files: Map<string, string>, name: string, text: string) => {
 const keyed = async (pane: { findAll: (q: { type: string }) => Promise<readonly { key: string | undefined; props: Record<string, unknown> }[]> }, base: string) =>
   (await pane.findAll({ type: 'Button' })).find(one => new RegExp(`^${base}-\\d+$`).test(one.key ?? ''))
 const pressed = async (pane: { press: (q: { key: string }) => Promise<unknown> } & Parameters<typeof keyed>[0], base: string) => pane.press({ key: (await keyed(pane, base))?.key ?? base })
+// How many tasks are under Done, as its heading says (`Done 2`, `Done 0` when none): read under its tab, the only place Done is
+// drawn, then All picked again, where the cards up are
+const DONE_HEAD = /^Done [\d,]+$/
+const doneCount = async (pane: Awaited<ReturnType<Parameters<TestBody>[0]['ui']['mount']>>) => {
+  await pressed(pane, 'tasks-finished')
+  const head = await until(async () => pane.find({ type: 'Text', text: DONE_HEAD }))
+  await pressed(pane, 'tasks-all')
+  await until(async () => ((await pane.find({ type: 'Text', text: DONE_HEAD })) ? undefined : true))
+  return head ? Number(String(head.text).replace(/\D/g, '')) : NaN
+}
 const spawn = { subagentType: 'general-purpose', fork: false, background: true, description: 'Fix the nose' } as const
 // The memory folder on the Windows PC of world(on, { windows: true })
 const WINDOWS_MEMORY = 'C:/Users/sam/.claude/claudopus'
@@ -1159,7 +1169,7 @@ test('finished work leaves a result for good that asks nothing: its pictures cop
 
   // The person dismisses a card themselves, one that ended with its question open and one just done: it goes under Done at
   // once and stays there across a redraw and a reload of the cards (18 Nov: "Either way, I should have the ability to just close it")
-  const finishedCount = async () => Number(/Done (\d+)/.exec(String((await keyed(cards, 'finished-fold'))?.props.label))?.[1] ?? 0)
+  const finishedCount = () => doneCount(cards)
   await $.agent.spawn({ ...spawn, description: 'Pick an opening', prompt: 'pick an opening' } as never)
   await $.tool.call({ tool: 'mcp__claudopus__ask', tool_use_id: 'k4', agentId: 'a4', text: 'Which opening should go out?', choices: ['A', 'B', 'C'] } as never)
   // (it hands in its result with the question still open: that, not its turn's end, ends a task)
@@ -1210,7 +1220,8 @@ test('finished work leaves a result for good that asks nothing: its pictures cop
   // (green where it stood for its two seconds, then under Done, in the drawing kept while they use the panel too)
   await clock.advance(2_200)
   expect(await keyed(used, 'dismiss-a6')).toBeUndefined()
-  expect(Number(/Done (\d+)/.exec(String((await keyed(used, 'finished-fold'))?.props.label))?.[1])).toBe(before + 3)
+  expect([await used.find({ type: 'Text', text: '✓ Done' }), await used.find({ type: 'Text', text: /Save a third rule/ })]).toEqual([undefined, undefined])
+  expect(await doneCount(used)).toBe(before + 3)
   await used.unmount()
   // A redraw later, and a reload of the cards: all still under Done, nothing back at the top
   await clock.advance(30_000)
@@ -1219,7 +1230,7 @@ test('finished work leaves a result for good that asks nothing: its pictures cop
   const after = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
   expect(await after.find({ type: 'Text', text: /^Result ready/ })).toBeUndefined()
   expect(await after.find({ type: 'Text', text: /waiting for you/i })).toBeUndefined()
-  expect(Number(/Done (\d+)/.exec(String((await keyed(after, 'finished-fold'))?.props.label))?.[1])).toBe(before + 3)
+  expect(await doneCount(after)).toBe(before + 3)
   expect((await after.findAll({ type: 'Button' })).some(b => /^dismiss-/.test(b.key ?? ''))).toBe(false)
 })
 

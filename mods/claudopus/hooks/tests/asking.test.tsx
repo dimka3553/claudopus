@@ -830,6 +830,16 @@ const ownSet = (files: Map<string, string>, name: string, text: string) => {
 const keyed = async (pane: { findAll: (q: { type: string }) => Promise<readonly { key: string | undefined; props: Record<string, unknown> }[]> }, base: string) =>
   (await pane.findAll({ type: 'Button' })).find(one => new RegExp(`^${base}-\\d+$`).test(one.key ?? ''))
 const pressed = async (pane: { press: (q: { key: string }) => Promise<unknown> } & Parameters<typeof keyed>[0], base: string) => pane.press({ key: (await keyed(pane, base))?.key ?? base })
+// How many tasks are under Done, as its heading says (`Done 2`, `Done 0` when none): read under its tab, the only place Done is
+// drawn, then All picked again, where the cards up are
+const DONE_HEAD = /^Done [\d,]+$/
+const doneCount = async (pane: Awaited<ReturnType<Parameters<TestBody>[0]['ui']['mount']>>) => {
+  await pressed(pane, 'tasks-finished')
+  const head = await until(async () => pane.find({ type: 'Text', text: DONE_HEAD }))
+  await pressed(pane, 'tasks-all')
+  await until(async () => ((await pane.find({ type: 'Text', text: DONE_HEAD })) ? undefined : true))
+  return head ? Number(String(head.text).replace(/\D/g, '')) : NaN
+}
 const spawn = { subagentType: 'general-purpose', fork: false, background: true, description: 'Fix the nose' } as const
 // The memory folder on the Windows PC of world(on, { windows: true })
 const WINDOWS_MEMORY = 'C:/Users/sam/.claude/claudopus'
@@ -1542,17 +1552,16 @@ test('with work running and nobody typing, the panel is drawn again at once for 
   // A press shows what it did at once
   await list.press({ key: (await list.findAll({ type: 'Button' })).find(b => b.props.label === 'Approve')?.key ?? '' })
   expect(await until(async () => ((await list.find({ type: 'Text', text: 'May I go on?' }))?.props.dimColor ? true : undefined))).toBe(true)
-  // and so does one that only opens a part of the panel, Done, with work ended and other work running
+  // and so does one that only picks a tab, Done, with work ended and other work running
   await $.agent.spawn({ ...spawn, description: 'Check the nose', prompt: 'nose' } as never)
   await $.turn.complete({ answer: 'Nose checked.', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer', agentId: 'a3' } as never)
   await clock.advance(12_000)
   // (an ended card stays up until it is dismissed: dismissed, it is the one under Done)
   await pressed(list, 'dismiss-a3')
   await clock.advance(2_100)
-  expect(await until(async () => keyed(list, 'finished-fold'))).toBeDefined()
-  const shut = await texts()
-  await pressed(list, 'finished-fold')
-  expect(await until(async () => ((await texts()) !== shut ? true : undefined))).toBe(true)
+  expect(await until(async () => ((await list.find({ type: 'Text', text: /Check the nose/ })) ? undefined : true))).toBe(true)
+  await pressed(list, 'tasks-finished')
+  expect(await until(async () => list.find({ type: 'Text', text: 'Done 1' }))).toBeDefined()
   await list.unmount()
 })
 
@@ -1751,7 +1760,7 @@ test('a reply in words that does not settle an ask keeps it, and the card active
   const ASK = 'Release the second round of terminal fixes?'
   const texts = async () => (await list.findAll({ type: 'Text' })).map(one => one.text ?? '')
   const labels = async () => (await list.findAll({ type: 'Button' })).map(b => String(b.props.label))
-  const isFinished = async () => (await labels()).some(label => /^[▸▾] Done/.test(label)) || (await texts()).some(text => text.startsWith('Done'))
+  const isFinished = async () => (await doneCount(list)) > 0
   // It asks, then hands in its report with the ask as its first line, as that work did at 20:27
   await $.tool.call({ tool: 'mcp__claudopus__ask', tool_use_id: 'k1', agentId: 'a1', text: ASK, choices: ['Release it'] } as never)
   await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'h1', agentId: 'a1', message: 'Release it? (Answer: Release it.) Built, tested and checked; nothing is released.' } as never)

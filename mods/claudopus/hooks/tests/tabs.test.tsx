@@ -830,6 +830,16 @@ const ownSet = (files: Map<string, string>, name: string, text: string) => {
 const keyed = async (pane: { findAll: (q: { type: string }) => Promise<readonly { key: string | undefined; props: Record<string, unknown> }[]> }, base: string) =>
   (await pane.findAll({ type: 'Button' })).find(one => new RegExp(`^${base}-\\d+$`).test(one.key ?? ''))
 const pressed = async (pane: { press: (q: { key: string }) => Promise<unknown> } & Parameters<typeof keyed>[0], base: string) => pane.press({ key: (await keyed(pane, base))?.key ?? base })
+// How many tasks are under Done, as its heading says (`Done 2`, `Done 0` when none): read under its tab, the only place Done is
+// drawn, then All picked again, where the cards up are
+const DONE_HEAD = /^Done [\d,]+$/
+const doneCount = async (pane: Awaited<ReturnType<Parameters<TestBody>[0]['ui']['mount']>>) => {
+  await pressed(pane, 'tasks-finished')
+  const head = await until(async () => pane.find({ type: 'Text', text: DONE_HEAD }))
+  await pressed(pane, 'tasks-all')
+  await until(async () => ((await pane.find({ type: 'Text', text: DONE_HEAD })) ? undefined : true))
+  return head ? Number(String(head.text).replace(/\D/g, '')) : NaN
+}
 const spawn = { subagentType: 'general-purpose', fork: false, background: true, description: 'Fix the nose' } as const
 // The memory folder on the Windows PC of world(on, { windows: true })
 const WINDOWS_MEMORY = 'C:/Users/sam/.claude/claudopus'
@@ -1513,7 +1523,12 @@ test('the bar keeps its buttons whole on a row of their own under the header, wr
   // A terminal's gap would be a whole blank line between the rows, so it has none
   const term = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 30 }, surface: 'terminal' } as never)
   expect((await term.findAll({ type: 'Box' })).find(one => one.key === 'head-buttons')?.props.rowGap).toBe(0)
-  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['Progress', 'Stats', 'Leaderboard', 'Config', 'About', 'All', 'Waiting for you', 'Delivered', 'Working', 'Done', 'Starred'])
+  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['Progress', 'Stats', 'Leaderboard', 'Config', 'About', 'All', 'Waiting for you', 'Delivered', 'Working', 'Done', '🔍', '★'])
+  // (a terminal has no box to type a search in, so no search icon; Done, empty, still says so under its own tab)
+  expect((await term.findAll({ type: 'Button' })).map(b => b.props.label).slice(-2)).toEqual(['Done', '★'])
+  await pressed(pane, 'tasks-finished')
+  expect([await until(async () => pane.find({ type: 'Text', text: 'Done 0' })), await pane.find({ type: 'Text', text: 'No task has finished yet.' })].map(Boolean)).toEqual([true, true])
+  await pressed(pane, 'tasks-all')
   // The chat's size is no longer squeezed beside the buttons
   expect(await pane.find({ type: 'Text', text: /^This chat /})).toBeDefined()
 })

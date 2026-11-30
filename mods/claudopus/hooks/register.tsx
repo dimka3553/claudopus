@@ -15844,7 +15844,6 @@ const from = await $.clock.now()
 for (const [key, value] of lateFrom) if (value === Infinity) from - Number(key.split(':').at(-1)) < RELOAD_GRACE * 2 ? lateFrom.set(key, from) : lateFrom.delete(key)
 $.clock.after(LINGER + 20, () => void (drawAgain($), update($, tick, n => n + 1)))
 }
-const { isFinishedOpen = false } = await read($, view)
 if (paneId === LIST) {
 const from = await $.clock.now()
 for (const one of [...(await read($, flows)), ...(await drawnCards($)).filter(card => !card.parentId)]) {
@@ -17127,11 +17126,11 @@ const listedChats = otherChats.filter(c => shownOf(c).length || c.prompts?.lengt
 const finished = [...own.filter(one => one.status !== 'working' && !shownWork.some(up => up.id === one.id)), ...endedElsewhere].sort((a, b) => b.endedAt - a.endedAt)
 const cardItem = (one: Todo): TaskItem => ({ at: one.endedAt || one.startedAt, id: one.id, title: titleOf(one), draw: () => small(one) })
 const finishedAll = () => finishedOf([...finished.map(cardItem), ...endedFlows.map(f => ({ at: f.endedAt, id: f.id, title: f.title, draw: () => flowSmall(f) }))], kept, [...own, ...elsewhere].filter(one => !finished.includes(one)).map(one => one.id))
-const finishedPart = (isOpen: boolean, all = finishedAll()) => {
+const finishedPart = () => {
 const isStars = tasksView.filter === 'starred'
-if (!['all', 'finished', 'starred'].includes(tasksView.filter) || (!isStars && !all.length)) return null
-const isAll = tasksView.filter === 'all'
-return tasksList(ui, isStars ? starredOf([...own, ...elsewhere].map(cardItem), kept) : all, { head: isStars ? 'Starred' : 'Done', side: isStars ? '' : all.some(one => !own.some(c => c.id === one.id)) ? 'all chats' : 'this chat', surface: e.surface, most: squeeze >= 2 ? 10 : squeeze >= 1 ? 20 : undefined, isOpen: !isAll || isOpen || Boolean(tasksView.find), fold: isAll ? () => void update($, view, v => ({ ...v, isFinishedOpen: !v.isFinishedOpen })) : undefined, hotkey: keyed ? 'f' : undefined, now: at, fill: FILL, lead, empty: isStars ? 'Press ☆ on a task to keep it here.' : 'No task has finished yet.' }, tasksActs)
+if (!isStars && tasksView.filter !== 'finished') return null
+const all = isStars ? starredOf([...own, ...elsewhere].map(cardItem), kept) : finishedAll()
+return tasksList(ui, all, { head: isStars ? 'Starred' : 'Done', side: isStars || !all.length ? '' : all.some(one => !own.some(c => c.id === one.id)) ? 'all chats' : 'this chat', most: squeeze >= 2 ? 10 : squeeze >= 1 ? 20 : undefined, now: at, fill: FILL, lead, empty: isStars ? 'Press ☆ on a task to keep it here.' : 'No task has finished yet.' }, tasksActs)
 }
 const tasksActs: TasksActs = { redraw: () => ((presses += 1), drawAgain($)), star: one => void starPress($, rowStar(one)), open: id => openReport($, id), typing: () => holdTimes($), typed: () => freeTimes($) }
 const starSeen = (one: Todo): StarSeen => ({ id: one.id, title: titleOf(one), state: STAGE_WORD[stage(one)], report: left(one)?.id, chat: one.chat?.title || chat.title, ended: one.endedAt || undefined })
@@ -17431,8 +17430,7 @@ const cards = shownOf(c).filter(one => !isUp(one) && shows(one)).sort((a, b) => 
 return cards.length ? [chatHead(`${c.host}-${c.chat}`, chatName(c), chatSide(c, selfName()), c), ...cards.map(one => small(one))] : []
 }),
 ]}
-{!alone && tasksView.filter === 'all' ? <Box key="finished-gap" flexGrow={1} /> : null}
-{!alone ? finishedPart(isFinishedOpen) : null}
+{!alone ? finishedPart() : null}
 </Box>
 )
 }

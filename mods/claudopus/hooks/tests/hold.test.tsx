@@ -830,6 +830,16 @@ const ownSet = (files: Map<string, string>, name: string, text: string) => {
 const keyed = async (pane: { findAll: (q: { type: string }) => Promise<readonly { key: string | undefined; props: Record<string, unknown> }[]> }, base: string) =>
   (await pane.findAll({ type: 'Button' })).find(one => new RegExp(`^${base}-\\d+$`).test(one.key ?? ''))
 const pressed = async (pane: { press: (q: { key: string }) => Promise<unknown> } & Parameters<typeof keyed>[0], base: string) => pane.press({ key: (await keyed(pane, base))?.key ?? base })
+// How many tasks are under Done, as its heading says (`Done 2`, `Done 0` when none): read under its tab, the only place Done is
+// drawn, then All picked again, where the cards up are
+const DONE_HEAD = /^Done [\d,]+$/
+const doneCount = async (pane: Awaited<ReturnType<Parameters<TestBody>[0]['ui']['mount']>>) => {
+  await pressed(pane, 'tasks-finished')
+  const head = await until(async () => pane.find({ type: 'Text', text: DONE_HEAD }))
+  await pressed(pane, 'tasks-all')
+  await until(async () => ((await pane.find({ type: 'Text', text: DONE_HEAD })) ? undefined : true))
+  return head ? Number(String(head.text).replace(/\D/g, '')) : NaN
+}
 const spawn = { subagentType: 'general-purpose', fork: false, background: true, description: 'Fix the nose' } as const
 // The memory folder on the Windows PC of world(on, { windows: true })
 const WINDOWS_MEMORY = 'C:/Users/sam/.claude/claudopus'
@@ -1044,6 +1054,7 @@ test('a chat whose ended tasks have records of 4 MB and 170 MB loads without hol
   // and the areas' tests running beside this one are not slowed by a string of that size)
   const huge = near.repeat(2)
   const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
+  await pressed(pane, 'tasks-finished')
   let least = Infinity
   for (let round = 0; round < TRIES && least >= HOLD_MOST; round++) {
     // Each load reads back the newest forty it has no card for: a round's are newer than the last's
@@ -1054,13 +1065,13 @@ test('a chat whose ended tasks have records of 4 MB and 170 MB loads without hol
     }
     const held = holdMeter()
     await $.session.start(start)
-    // read back whole, the newest forty of this round's: their fold opened, the newest listed
-    const fold = await until(async () => (await pane.findAll({ type: 'Button' })).find(b => /^▸ Done 40$/.test(String(b.props.label))))
+    // read back whole, the newest forty of this round's: under Done, the newest listed
+    await until(async () => pane.find({ type: 'Text', text: 'Done 40' }))
     least = Math.min(least, held())
-    if (fold) await pane.press({ key: String(fold.key) })
     expect(await until(async () => (JSON.stringify(await pane.drawn()).includes(`Old work ${round} 2`) ? 'listed' : undefined))).toBe('listed')
   }
   expect(least).toBeLessThan(HOLD_MOST)
+  await pressed(pane, 'tasks-all')
   await pane.unmount()
 })
 

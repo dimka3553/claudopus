@@ -830,6 +830,16 @@ const ownSet = (files: Map<string, string>, name: string, text: string) => {
 const keyed = async (pane: { findAll: (q: { type: string }) => Promise<readonly { key: string | undefined; props: Record<string, unknown> }[]> }, base: string) =>
   (await pane.findAll({ type: 'Button' })).find(one => new RegExp(`^${base}-\\d+$`).test(one.key ?? ''))
 const pressed = async (pane: { press: (q: { key: string }) => Promise<unknown> } & Parameters<typeof keyed>[0], base: string) => pane.press({ key: (await keyed(pane, base))?.key ?? base })
+// How many tasks are under Done, as its heading says (`Done 2`, `Done 0` when none): read under its tab, the only place Done is
+// drawn, then All picked again, where the cards up are
+const DONE_HEAD = /^Done [\d,]+$/
+const doneCount = async (pane: Awaited<ReturnType<Parameters<TestBody>[0]['ui']['mount']>>) => {
+  await pressed(pane, 'tasks-finished')
+  const head = await until(async () => pane.find({ type: 'Text', text: DONE_HEAD }))
+  await pressed(pane, 'tasks-all')
+  await until(async () => ((await pane.find({ type: 'Text', text: DONE_HEAD })) ? undefined : true))
+  return head ? Number(String(head.text).replace(/\D/g, '')) : NaN
+}
 const spawn = { subagentType: 'general-purpose', fork: false, background: true, description: 'Fix the nose' } as const
 // The memory folder on the Windows PC of world(on, { windows: true })
 const WINDOWS_MEMORY = 'C:/Users/sam/.claude/claudopus'
@@ -1132,11 +1142,11 @@ test('a workflow the chat starts is one blue card: how many agents, its rounds a
   // A workflow that passed makes the octopus happy for its pause too, then it rests
   const octopus = async () => (await pane.findAll({ type: 'Svg' })).map(one => String(one.props.alt)).find(alt => /^Claudopus/.test(alt))
   expect(await octopus()).toBe('Claudopus, a task is done')
-  expect((await pane.findAll({ type: 'Button' })).some(b => /^[▸▾] Done/.test(String(b.props.label)))).toBe(false)
+  expect(await doneCount(pane)).toBe(0)
   await clock.advance(2_100)
   expect(await pane.find({ type: 'Text', text: /^Roman numerals$/ })).toBeUndefined()
   expect(await octopus()).toBe('Claudopus')
-  await pressed(pane, 'finished-fold')
+  await pressed(pane, 'tasks-finished')
   expect(await until(async () => pane.find({ type: 'Text', text: /^Done · (Opus 5\.5 · )?(\d helpers · )?round 2 of 3/ }))).toBeDefined()
   expect(JSON.parse(files.get(`${MEMORY}/flows/wf_1.json`) ?? '{}').result).toBe('passed in 2 rounds')
   // Its end was heard and told, as a piece of work's is

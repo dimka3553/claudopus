@@ -134,11 +134,11 @@ test('a workflow the chat starts is one blue card: how many agents, its rounds a
   // A workflow that passed makes the octopus happy for its pause too, then it rests
   const octopus = async () => (await pane.findAll({ type: 'Svg' })).map(one => String(one.props.alt)).find(alt => /^Claudopus/.test(alt))
   expect(await octopus()).toBe('Claudopus, a task is done')
-  expect((await pane.findAll({ type: 'Button' })).some(b => /^[▸▾] Done/.test(String(b.props.label)))).toBe(false)
+  expect(await doneCount(pane)).toBe(0)
   await clock.advance(2_100)
   expect(await pane.find({ type: 'Text', text: /^Roman numerals$/ })).toBeUndefined()
   expect(await octopus()).toBe('Claudopus')
-  await pressed(pane, 'finished-fold')
+  await pressed(pane, 'tasks-finished')
   expect(await until(async () => pane.find({ type: 'Text', text: /^Done · (Opus 5\.5 · )?(\d helpers · )?round 2 of 3/ }))).toBeDefined()
   expect(JSON.parse(files.get(`${MEMORY}/flows/wf_1.json`) ?? '{}').result).toBe('passed in 2 rounds')
   // Its end was heard and told, as a piece of work's is

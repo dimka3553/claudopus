@@ -188,7 +188,7 @@ test("with work only in another chat the header and octopus are at work, amber w
   // After their pause the three are under Done, and the header and octopus say only what waits and works
   await clock.advance(3000)
   expect(await until(async () => ((await list.find({ type: 'Text', text: '✓ Done' })) ? undefined : true))).toBe(true)
-  expect((await list.findAll({ type: 'Button' })).some(b => /Done 2/.test(String(b.props.label)))).toBe(true)
+  expect(await doneCount(list)).toBe(2)
   expect(await list.find({ type: 'Text', text: '1 waiting for you · 1 working' })).toBeDefined()
   expect(await drawn(list)).toEqual(['wave'])
   await list.unmount()
@@ -237,11 +237,13 @@ test("work that ends in another chat turns happy in this panel for its pause, th
   await clock.advance(5000)
   expect(await until(async () => list.find({ type: 'Text', text: '✓ Done' }))).toBeDefined()
   expect(await list.find({ type: 'Text', text: 'Claudopus' })).toBeDefined()
-  // After its pause it is in the Done row, named as every chat's, and no longer under its chat
+  // After its pause it is under Done, named as every chat's, and no longer under its chat
   await clock.advance(3000)
   expect(await until(async () => ((await list.find({ type: 'Text', text: '✓ Done' })) ? undefined : true))).toBe(true)
-  expect(await list.find({ type: 'Text', text: 'all chats' })).toBeDefined()
-  expect((await list.findAll({ type: 'Button' })).some(b => /Done 2/.test(String(b.props.label)))).toBe(true)
+  await pressed(list, 'tasks-finished')
+  expect([await until(async () => list.find({ type: 'Text', text: 'Done 2' })), await list.find({ type: 'Text', text: 'all chats' })].map(Boolean)).toEqual([true, true])
+  await pressed(list, 'tasks-all')
+  expect(await until(async () => ((await list.find({ type: 'Text', text: 'Done 2' })) ? undefined : true))).toBe(true)
   // On one Mac a chat with only ended work is not listed by name, and this chat's work gets no heading of its own for it
   expect(await list.find({ type: 'Text', text: 'Billing page' })).toBeUndefined()
   await $.prompt.submit({ text: 'fix the nose', wait: false, origin: composer })
