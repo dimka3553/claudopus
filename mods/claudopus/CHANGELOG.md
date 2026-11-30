@@ -2,6 +2,9 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.346 · 30 November 2026
+- An answer you give from another chat now reaches a task that has paused on its question at once, even when nobody is looking at that task's chat.
+
 ## 0.2.345 · 30 November 2026
 - A task's short result now shows in the chat the moment the task finishes: Claudopus puts it there itself, without waiting for Claude to retell it.
 - A question a task leaves with its result shows inside that result's box, with its buttons, as one message instead of two.

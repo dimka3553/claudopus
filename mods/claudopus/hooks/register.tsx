@@ -9105,6 +9105,7 @@ continue
 answersActed.add(acted)
 await answerAsk($, askView(card, ask), answer.choice, answer.isReply, answer.files, answer.files)
 }
+if (wakes.length) await $.prompt.submit({ text: WAITS_NOW, asUser: true }).catch(err => log($, `answer from another chat not sent: ${String(err)}`))
 } finally {
 runTo('readAnswers', ranFrom)
 }
