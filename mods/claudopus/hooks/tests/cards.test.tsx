@@ -1902,19 +1902,6 @@ test('work the person moved to a model of their own is ended too when a safety f
   expect(stepped).toEqual(['claude-sonnet-5-5'])
 })
 
-test('a task Codex does names Codex on its card, and the model its card keeper runs on is no control', async ($, on) => {
-  world(on, { model: 'claude-opus-5-5' })
-  await $.session.start(start)
-  await $.prompt.submit({ text: 'fix the nose', wait: false, origin: composer })
-  await $.agent.spawn({ ...spawn, subagentType: 'claudopus:codex', model: 'opus', prompt: 'Fix the nose on head A.' } as never)
-  for await (const _ of $.turn.step({ turnId: 't', index: 0, model: 'claude-sonnet-5-5', messageCount: 2, agentId: 'a1' })) void _
-  const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
-  const texts = async () => (await pane.findAll({ type: 'Text' })).map(one => String(one.props.children ?? one.text ?? '')).join('\n')
-  expect(await until(async () => ((await texts()).includes('Codex') ? true : undefined))).toBe(true)
-  expect(await keyed(pane, 'model-a1')).toBeUndefined()
-  expect(await texts()).not.toMatch(/Sonnet 5\.5|Opus 5\.5/)
-})
-
 test('work that answers from an older model all the same says so on its card', async ($, on) => {
   const answered: { by?: string } = { by: 'claude-opus-4-8' }
   world(on, { model: 'claude-fable-5-2', answered })

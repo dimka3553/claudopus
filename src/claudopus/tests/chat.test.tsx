@@ -145,9 +145,7 @@ test("the mod's own kinds start the cheapest measured way: a reader and a quick 
   const { asked, types, files, registered, kindTools } = world(on, { model: 'claude-opus-5-5' })
   await $.session.start(start)
   // The kinds are the engine's own from the session's start
-  expect(await until(async () => (registered.length >= 6 ? [...registered].sort() : undefined))).toEqual(['check', 'codex', 'helper', 'quick', 'reader', 'task'])
-  // Codex's card keeper keeps the card with the panel's tools and runs Codex's runner, and nothing else
-  expect(kindTools.codex).toEqual(expect.arrayContaining(['Bash', 'mcp__claudopus__todo', 'mcp__claudopus__ask', 'mcp__claudopus__update', 'SubagentHandback']))
+  expect(await until(async () => (registered.length >= 5 ? [...registered].sort() : undefined))).toEqual(['check', 'helper', 'quick', 'reader', 'task'])
   // Nothing of Claudopus starts a task again, so there is no wake_me: no kind is given one, and a call of that name is answered by
   // nothing of the mod's, as a call of a tool that never was is, while a tool it has answers in its own words
   expect(Object.keys(kindTools).filter(kind => kindTools[kind]?.some(tool => /wake_me/.test(tool)))).toEqual([])
@@ -172,9 +170,6 @@ test("the mod's own kinds start the cheapest measured way: a reader and a quick 
     ['claudopus:quick', { model: 'fable', description: 'Push and check the build', parentModel: 'claude-fable-5-2', parentAgentId: undefined }, ['sonnet', 'claudopus:quick']],
     ['claudopus:quick', { model: 'sonnet' }, ['sonnet', 'claudopus:quick']],
     ['claudopus:task', { model: 'opus' }, ['opus', 'claudopus:task']],
-    // a task Codex does: its card keeper only relays, so it runs on the legwork model whatever the chat named
-    ['claudopus:codex', { model: 'fable' }, ['sonnet', 'claudopus:codex']],
-    ['claudopus:codex', { model: 'codex', parentAgentId: undefined }, ['sonnet', 'claudopus:codex']],
   ]
   for (const [type, e, want] of shipped) expect([type, e, await go(type, e)]).toEqual([type, e, want])
   // 0.2.152's choices of a reader on its parent's model, a check always on Fable and every kind with everything count for nothing now

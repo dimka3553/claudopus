@@ -1,0 +1,1 @@
+- Codex tasks are gone again, as you asked: the chat no longer starts a task on Codex, and every task runs on Claude as before.

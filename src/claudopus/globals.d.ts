@@ -556,8 +556,6 @@ declare global {
   export import CHROME_IN_SCRIPT = M30.CHROME_IN_SCRIPT
   export import CLOUD_SILENT = M30.CLOUD_SILENT
   export import CODE_ICON = M30.CODE_ICON
-  export import CODEX_HEAD = M30.CODEX_HEAD
-  export import CODEX_KIND = M30.CODEX_KIND
   export import CONNECT_ASKED = M30.CONNECT_ASKED
   export import drifted = M30.drifted
   export import DRIVE_LINE = M30.DRIVE_LINE
