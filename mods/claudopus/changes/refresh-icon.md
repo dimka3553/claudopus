@@ -1,0 +1,1 @@
+- The close-panel icon in the bar above the chat prompt is now an exit arrow.
