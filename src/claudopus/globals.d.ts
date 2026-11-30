@@ -534,6 +534,8 @@ declare global {
   export import CHROME_IN_SCRIPT = M28.CHROME_IN_SCRIPT
   export import CLOUD_SILENT = M28.CLOUD_SILENT
   export import CODE_ICON = M28.CODE_ICON
+  export import CODEX_HEAD = M28.CODEX_HEAD
+  export import CODEX_KIND = M28.CODEX_KIND
   export import CONNECT_ASKED = M28.CONNECT_ASKED
   export import drifted = M28.drifted
   export import DRIVE_LINE = M28.DRIVE_LINE

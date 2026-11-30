@@ -1,0 +1,3 @@
+- Tasks can run on OpenAI's Codex: name Codex (or ChatGPT) for a task in the chat, and Codex does the work through your own Codex sign-in, on a card with its to-dos, progress, questions, parts and result like any other task's. Claude keeps the card for it, answers Codex with your replies, and does the release after your press.
+- A Codex task's card says Codex where other cards name their model, and its row shows what Codex is doing as it goes.
+- When Codex isn't installed or signed in, the task asks you on its card to do that one step.
