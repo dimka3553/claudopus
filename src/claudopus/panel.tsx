@@ -328,12 +328,14 @@ const panelHooks = (on: On) => {
     // How a workflow's card says it ended; one under way says nothing of its state: the moving dots do
     const stood: Record<Flow['status'], string> = { working: '', done: 'Done', stopped: 'Stopped', failed: 'Failed' }
     // Work the app sent to an older model says so, and which one; work that answers from one all the same says so
+    // A task Codex does names Codex: its agent only keeps the card, so its model is neither shown nor moved
+    const isCodex = (one: Todo) => one.kind === 'claudopus:codex'
     const offModel = (one: Todo) => (one.flagged ? `a safety check stopped it, so it doesn't continue on ${one.flagged}` : one.moved ? `It was moved to ${one.moved}` : rightModel(one.model ?? '') ? "Tasks don't run on this model" : '')
     // A card's top row is its facts alone: model, how full, to-dos and time, never its stage, which its colour and the line under
     // it say (18 Nov, the person: "This top row should never say 'waiting for its command'. It should only have context, model,
     // how many to-dos, and time"). Details, whose header is the whole card, still begins with how it ended
     const glance = (one: Todo, count = '', isWhole = false) =>
-      [isWhole && stage(one) !== 'working' ? `${STAGE_WORD[stage(one)]}${(stage(one) === 'failed' || stage(one) === 'interrupted') && one.why ? ` · ${one.why}` : ''}` : '', modelName(one.model ?? ''), offModel(one), one.tokens ? share(one.tokens, windowOf(one)) : '', count, took((one.endedAt || at) - one.startedAt)].filter(Boolean).join(' · ')
+      [isWhole && stage(one) !== 'working' ? `${STAGE_WORD[stage(one)]}${(stage(one) === 'failed' || stage(one) === 'interrupted') && one.why ? ` · ${one.why}` : ''}` : '', isCodex(one) ? 'Codex' : modelName(one.model ?? ''), offModel(one), one.tokens ? share(one.tokens, windowOf(one)) : '', count, took((one.endedAt || at) - one.startedAt)].filter(Boolean).join(' · ')
     // The same line on running work, whose model's name is a control: dim like the rest, underlined under the pointer. Pressed,
     // the line becomes the three models, the one it runs on ticked; a press on one moves the work to it and closes the choice
     const { picking = '' } = await read($, view)
@@ -344,7 +346,7 @@ const panelHooks = (on: On) => {
     const facts = (one: Todo, isWhole: boolean, count = '') => {
       const name = modelName(one.model ?? '')
       // Another chat's work is moved to another model in that chat
-      if (one.status !== 'working' || !name || one.chat)
+      if (one.status !== 'working' || !name || one.chat || isCodex(one))
         return (
           <Box paddingLeft={isWhole ? 0 : lead}>
             <Text dimColor wrap={isWhole ? 'wrap' : 'truncate-end'}>{glance(one, count, isWhole)}</Text>

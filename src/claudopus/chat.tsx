@@ -52,6 +52,10 @@ const HELD_LOOK = 1500
 // The notices with nothing new let in since the chat's last turn started, each whole; the turns to answer with no model
 const quietHeld = new Set<string>()
 const quietTurns = new Set<string>()
+// The notices of tasks' ends let in since then whose short results Claudopus passes on itself (reportsFor), with that reply; the
+// turns made of them, with their reply
+const resultsHeld = new Map<string, string>()
+const resultTurns = new Map<string, string>()
 // A turn of a task or helper ends (chatHooks' turn.complete). A turn that ends is a pause, not the end: a task ends only by
 // handing in its result, which made its card done as the hand-back went through (workHooks' tool.call). Stopped, its card is
 // stopped; ended by an error, it failed and says so. Any other stays at work: Claude Code starts its next step when a command or
@@ -498,8 +502,14 @@ const chatHooks = (on: On) => {
       // A task's report Claudopus took at its hand-back comes to the chat's model with this notice that the task ended, for the chat
       // to give as its own reply (REPORT_FOR_CHAT); a later notice of the same end repeats nothing
       // (with the parts of results handed in while at work that the chat has not had yet, before them)
-      const reports = [...(await partsFor($)), ...(await reportsFor($, ids))]
+      const parts = await partsFor($)
+      const handed = await reportsFor($, ids)
+      const reports = [...parts, ...handed.texts]
       if (reports.length) e = { ...e, context: [...(e.context ?? []), ...reports] }
+      // A notice of nothing but tasks' ends whose short results are passed on as they came has its turn answered with them, with no
+      // model (turn.start below, workHooks' turn.step)
+      const notices = noticesOf(e.text)
+      if (handed.plain && !parts.length && notices.length && !e.text.replace(/<task-notification>[\s\S]*?<\/task-notification>/g, '').replace(NOTICE_HEADER, '').trim() && notices.every(one => /<status>completed<\/status>/.test(one) && isBareNotice(one.replace(/<\/?task-notification>/g, '')) && handed.ids.includes(/<task-id>([^<]+)<\/task-id>/.exec(one)?.[1] ?? ''))) resultsHeld.set(e.text, handed.plain)
       // A task that paused is still working: Claude Code's notice that it ended its step without a report is nothing new
       const cards = await ownCards($)
       // (nor is such a notice of a helper: its result goes to its task, taken at its hand-back, and is never the chat's)
@@ -538,7 +548,7 @@ const chatHooks = (on: On) => {
       return next(e)
     }
     // A report Claudopus took whose notice never came goes with their message, so it is never left unsaid
-    const context = [...(e.context ?? []), ...(await partsFor($)), ...(await reportsFor($))]
+    const context = [...(e.context ?? []), ...(await partsFor($)), ...(await reportsFor($)).texts]
     // Their message lifts the hold on work they stopped: the chat is reminded it was stopped, and starts it again only if asked
     const stillHeld = (await ownCards($)).filter(one => isHeld(one) && !one.parentId)
     if ((await ownCards($)).some(isHeld)) {
@@ -611,8 +621,16 @@ const chatHooks = (on: On) => {
       waitsDue = false
       if (e.text.trim() === WAITS_NOW) quietTurns.add(e.turnId)
     }
+    if (e.agentId === undefined && resultsHeld.size) {
+      let rest = e.text
+      const said: string[] = []
+      for (const [notice, plain] of resultsHeld) if (rest.includes(notice)) (rest = rest.split(notice).join(''), said.push(plain))
+      for (const one of quietHeld) rest = rest.split(one).join('')
+      if (said.length && !rest.replace(NOTICE_HEADER, '').trim()) resultTurns.set(e.turnId, said.join('\n\n---\n\n'))
+      resultsHeld.clear()
+    }
     if (e.agentId === undefined && quietHeld.size) {
-      if (isQuietTurn(e.text, quietHeld)) quietTurns.add(e.turnId)
+      if (!resultTurns.has(e.turnId) && isQuietTurn(e.text, quietHeld)) quietTurns.add(e.turnId)
       quietHeld.clear()
     }
     return started

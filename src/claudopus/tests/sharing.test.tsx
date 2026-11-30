@@ -97,6 +97,25 @@ test("F-013 · another chat's question is answered here as in its own chat: a pr
   expect([...appended, ...resumed].some(line => line.includes('push to main') || line.includes('"Not now"'))).toBe(false)
 })
 
+test("an answer another chat left for a task paused on its question starts it again with it, from a quiet turn of Claudopus's own, though nothing else happens in this chat", async ($, on) => {
+  const { resumed, submitted, files, clock } = world(on)
+  await $.session.start(start)
+  await $.prompt.submit({ text: 'restart the old chat', wait: false, origin: composer })
+  await $.agent.spawn({ ...spawn, description: 'Restart the old chat', prompt: 'restart the old chat' } as never)
+  await $.tool.call({ tool: 'mcp__claudopus__ask', tool_use_id: 'k1', agentId: 'a1', text: 'May I restart it?', choices: ['Approve'] } as never)
+  // (its run ends with the question still open)
+  await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'h1', agentId: 'a1', message: 'It waits on your go-ahead.' } as never)
+  await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 'turn-1', reason: 'answer', agentId: 'a1' } as never)
+  await clock.advance(2000)
+  const before = submitted.length
+  files.set(`${MEMORY}/live/answers/engine-id/0-a.json`, JSON.stringify({ card: 'a1', choice: 'Approve', isReply: false, ask: 'May I restart it?', askAt: NOW, at: NOW + 2000 }))
+  await clock.advance(6000)
+  expect(await until(async () => submitted.slice(before).find(text => text.startsWith('From Claudopus: a task has a question')))).toBeDefined()
+  // That turn ends, answered with no model: the task is started again with the answer
+  await $.turn.complete({ answer: 'No response requested.', durationMs: 1, isAborted: false, turnId: 'turn-q', reason: 'answer' } as never)
+  expect(await until(async () => resumed.find(line => line.startsWith('a1: ') && line.includes('pressed "Approve"')))).toBeDefined()
+})
+
 test("with another Mac named in config.json, its chats' work shows here under its chat and Mac, its questions answered here over ssh, and a Mac that stops answering shows none", async ($, on) => {
   const { files, clock, sshed } = world(on)
   files.set(`${MEMORY}/config.json`, JSON.stringify({ macs: ['sam@m4.local', '-oProxyCommand=bad'] }))

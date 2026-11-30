@@ -469,6 +469,9 @@ const readAnswers = async ($: EngineInterface) => {
     answersActed.add(acted)
     await answerAsk($, askView(card, ask), answer.choice, answer.isReply, answer.files, answer.files)
   }
+  // A paused task is started again with its answer only from a hook (toEnded): Claudopus's own quiet line, answered with no model
+  // and drawn as nothing, gives the chat a turn whose end sends it, as a chat nobody looks at may have no hook for a long while
+  if (wakes.length) await $.prompt.submit({ text: WAITS_NOW, asUser: true }).catch(err => log($, `answer from another chat not sent: ${String(err)}`))
   } finally {
     runTo('readAnswers', ranFrom)
   }

@@ -1142,6 +1142,15 @@ test("with Task colours on, as it comes, a reply about a task sits in a box with
   const PRICE = 'The price page is live with its three plans, and nothing is needed from you.'
   await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'h2', agentId: 'a2', message: `${PRICE}\n\n---\n\n${'Each plan has its own row of what it holds. '.repeat(30)}` } as never)
   await clock.advance(1000)
+  // The question a result leaves stands in that result's own box, under its words, with no second name over it: one message (30
+  // Nov, the person: "it sent me two messages rather than just one")
+  const WAITS = '\n\n“Fix the nose” is waiting for you.'
+  for (const [requestId, text, count] of [['msg_one', `${RESULT}${WAITS}`, 1], ['msg_two', `${RESULT}${WAITS}\n\n---\n\n${PRICE}`, 2]] as const) {
+    const asked = await $.ui.mount({ ...MSG, requestId, props: { text, isFirstOfReply: true }, surface: 'desktop' } as never)
+    expect(await until(async () => ((await asked.findAll({ type: 'Box' })).filter(one => /^task-box-/.test(one.key ?? '') && one.props.borderStyle).length === count ? true : undefined))).toBe(true)
+    expect([requestId, Boolean(await asked.find({ type: 'Text', text: 'Release the nose fix?' })), (await asked.findAll({ type: 'Box' })).some(one => one.key === 'waits-head' || /^waits-under-/.test(one.key ?? '')), (await asked.findAll({ type: 'Text' })).filter(one => one.text === 'Fix the nose').length]).toEqual([requestId, true, false, 1])
+    await asked.unmount()
+  }
   const two = await $.ui.mount({ ...MSG, requestId: 'msg_two', props: { text: `${RESULT}\n\n---\n\n${PRICE}`, isFirstOfReply: true }, surface: 'desktop' } as never)
   const boxes = async () => (await two.findAll({ type: 'Box' })).filter(one => /^task-box-.*-\d$/.test(one.key ?? ''))
   expect(await until(async () => ((await boxes()).length === 2 ? true : undefined))).toBe(true)
