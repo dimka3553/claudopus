@@ -8,7 +8,7 @@ import type { BoardRow, BoardSent, BoardShown, Cache, TokenSums, DayEntry, DayRo
 import { broughtBackBy, isResultId, marksOf, merged, markThere, parsedMeta, PLACE, PULL, pullThere, PUSH, PUSH_THERE, rehome, RESULTS_A_TRIP, RESULTS_EVERY, RESULTS_LOOK, resultsOf } from './results'
 import { ANSWER_BYTES, answerDrop, forOtherMac, answerFault, ANSWERS_A_LOOK, ANSWER_KEPT, ANSWERS, answerOf, elsewhereOf, APP_ID, BEAT, BRIDGE_ID, remoteId, cardsOf, helpersOf, chatName, chatSide, clockOf, FETCH_EVERY, fetchedOf, fetchedOpen, openChatOf, deliveredSaid, interruptedSaid, headLine, headMood, isKey, isMac, keyOf, linkOf, LIVE_DIR, LOOK_EVERY, OPEN_EVERY, openTake, opensOf, MACS, macName, openUrl, ordered, OUTBOX, PUSHED, pushHead, pushOf, shareable, shareableHelpers, sharedOf, signOf, STALE, trip, tripOf, OFF_LOOK, offOf, APP_LOG_LOOK, APP_LOG_LOOK_IN, stuckOf } from './shared'
 import type { Answer, Off } from './shared'
-import { accountFolders, accountsOf, ALERTS, clearModel, configMore, configView, editing, fillModels, heavyModeOf, leanOf, modelsIn, modelsOf, modelsShort, parse, ROLES, SAME, TEXTS } from './config'
+import { accountFolders, accountsOf, ALERTS, syncAccounts, clearModel, configMore, configView, editing, fillModels, heavyModeOf, leanOf, modelsIn, modelsOf, modelsShort, parse, ROLES, SAME, TEXTS } from './config'
 import type { AccountFolder, Config, ConfigShown, HeavyMode, Lean, LeanKey, Models, Role } from './config'
 import type { Fail, LookIo, Notice, Published, Source, Steps } from './update'
 import { copyOf, download, windowsAppData, windowsEngine as windowsEngineOf, FAILS, folderMarketplace, folderReady, install, installedFrom, isNewer, isUpdateDue, isVersion, lookEveryOf, LOOK_EVERY_HOURS, missedOn, noticeOf, publishedOf, RELOAD_AGAIN, RELOAD_EVERY, scopeOf, sizeText, stampOf, stepsOf, UPDATE_AFTER, UPDATE_LOOK, updatedArt, updatedFrom, updatedLook, UPDATED_FOR, UPDATED_LATE, UPDATED_SAYS, VERSION_PAGE, VERSION_WAIT, versionOnPage } from './update'
@@ -33,7 +33,7 @@ import { PACE_EVERY, PACE_LOOK, PACE_SET, PACE_THREADS, paceLookOf, paceNeedsThr
 import { daysOf, fewerProgress, goalsOf, monthOf, progressArea, progressOverview, PROGRESS_PICTURES_MOST, PROGRESS_THUMBS_MOST, progressView } from './progress-page'
 import type { ProgressActs, ProgressData, ProgressLook, ProgressPictureRef, ProgressThumb } from './progress-page'
 import { answerJson, applyProgress, areasFrom, chatEventOf, asideLines, entriesFrom, ENTRIES_MOST, EVENT_CHARS, isAreaId, pickUpText, PICK_UP_AGAIN, PICTURE_SYSTEM, pictureFrom, pictureOf, picturePrompt, PROGRESS_SYSTEM, progressLine, progressPrompt, progressThumb, STAR_SYSTEM, starOf, starPrompt, starsDue, monthKey, withStar, topicState, wordsIn } from './progress'
-import { HISTORY_MOST, MAIN_LOG, PAGE_FRESH, PAGE_SYSTEM, RELEASES_ONLY, holdsStems, latestBlock, latestIn, listChanges, listKeys, liveFacts, pageBehind, recallStems, saidEntry, splitHistory, startTold, tidyTopics, topicsFor, topicsShown, withLatest, withoutLatest } from './topics'
+import { HISTORY_MOST, PAGE_FRESH, PAGE_SYSTEM, factCalls, gainedSince, holdsStems, latestBlock, latestIn, listChanges, listKeys, liveFacts, pageBehind, recallStems, saidEntry, splitHistory, startTold, tidyTopics, topicsFor, topicsShown, withLatest, withoutLatest } from './topics'
 import { readsOnly } from './reads'
 import { answeredBlock, answeredInDetails, answeredLine, isAnswerTo, withAnswered, withoutAnswered } from './answered'
 import type { WaitShown } from './answered'
@@ -45,7 +45,7 @@ import type { StarSeen, TaskItem, TasksActs } from './tasks'
 import { addedFolders, CHANGE_TOOLS, FOLDER_ANSWERED, FOLDER_ASK, FOLDER_DETAILS, FOLDER_RULE, isInFolder, isOutsideAll, OUTSIDE_COMMAND, refusedAim } from './outside'
 import { PAGE_ASK, PAGE_WAIT, pageAnswer, robotsRefusal } from './pages'
 import { chosenBy, GO_AHEAD_MODEL, GO_AHEAD_SYSTEM, GO_AHEAD_WAIT, goAheadPrompt, goAheadRead, TYPED_GO_AHEAD, TYPED_NOT_GIVEN, TYPED_TALK, TYPED_WHICH_RELEASE, TYPED_WIDEST } from './typed-release'
-import { AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_RELAY, ASK_REPLIED, ANSWERED_IN_CHAT, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CONNECT_ASKED, CHROME_IN_SCRIPT, CODE_ICON, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, FROM, GATE_IN_CHAT, HELPERS_STARTED, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOKUP_COMMAND, LOOKUP_RUN, LOOK_NOW, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NOTHING_TO_PASTE, NOTICE_HEADER, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTED, PASTE_LINUX, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUNNER_MOVED, RUN_RESUMED, SEND_BACKGROUND, SERIAL_RUNS, SHORT_CHARS, SHORT_LINES, SHORT_RULE, SHOWN_LONG, SHOWN_SHORT, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, drifted, framed, quotedItems, shortOf, withShortRule, wordCountOf, NO_WAIT } from './texts'
+import { AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_RELAY, ASK_REPLIED, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, wordCountOf } from './texts'
 const LIST = 'claudopus'
 const LIST_TITLE = 'Claudopus'
 const PANEL_ROWS = 24
@@ -1302,10 +1302,12 @@ const configButton = ($: EngineInterface, ui: Ui, isKeyed = false) => (
 )
 const updateCheck = { isChecking: false, said: '', isError: false, isOut: false }
 let accountsKept = { at: -Infinity, found: [] as AccountFolder[] }
+let accountsSaid = ''
+const accountIo = ($: EngineInterface) => ({ list: (path: string) => $.fs.list(path).catch(() => []), read: (path: string) => readOr($, path), write: (path: string, text: string) => $.fs.write(path, text) })
 const accountsHere = async ($: EngineInterface) => {
 const [now, home] = [await $.clock.now(), await homeFolder($)]
 if (isWindows || !home) return []
-if (now - accountsKept.at > 30_000) accountsKept = { at: now, found: await accountFolders(path => $.fs.list(path).catch(() => []), `${home}/Library/Application Support`, (await $.env.get('CLAUDE_CODE_EXECPATH').catch(() => undefined)) ?? '') }
+if (now - accountsKept.at > 30_000) accountsKept = { at: now, found: await accountFolders(accountIo($), `${home}/Library/Application Support`, (await $.env.get('CLAUDE_CODE_EXECPATH').catch(() => undefined)) ?? '') }
 return accountsOf(accountsKept.found, (await $.env.get('CLAUDE_CODE_HOST_SESSION_ID').catch(() => undefined)) ?? '')
 }
 const configShown = async ($: EngineInterface): Promise<ConfigShown> => ({
@@ -1333,6 +1335,7 @@ const [gate, kept] = [await gateOf($), await validAllowed($)]
 return { mode: gate.mode, unsealed: gate.unsealed, allowed: kept.valid.map(({ host, command }) => ({ host, command })), unsealedAllowed: kept.unsealed, isAfar: isRunFromAfar, isLinux }
 })(),
 accounts: await accountsHere($).catch(() => []),
+accountsSaid,
 failed:
 configFailed ||
 (await readOr($, `${dir}/config.json`).then(text => {
@@ -1400,6 +1403,7 @@ more: (isOpen: boolean) => configAct($, '', async () => void (configMore.isOpen 
 gateMode: (mode: 'each' | 'work' | 'never') => configAct($, "Couldn't save the setting", () => regate($, { mode })),
 gateRemove: (host: string, command: string) => configAct($, "Couldn't remove the command", () => regate($, { remove: { host, command } })),
 memory: (surface: string) => void showMemory($, surface as RenderSurface).catch(err => log($, `memory folder not opened: ${String(err)}`)),
+syncAccounts: () => configAct($, "Couldn't sync the accounts", async () => void ((accountsSaid = await syncAccounts(accountIo($), (await accountsHere($), accountsKept.found))), (accountsKept.at = -Infinity))),
 lookEvery: (hours: number) =>
 configAct($, "Couldn't save the setting", async () => {
 await setConfig($, dir, 'updates', hours ? undefined : false)
@@ -1863,10 +1867,14 @@ const { named: own, guessed } = topicsFor(title, prompt, (await readIndex($)).fi
 const page = own[0] ? await readOr($, pageOf(own[0].name)) : ''
 const facts: string[] = []
 let behind = ''
-for (const repo of [...new Set([...own, ...guessed].map(s => s.repo).filter(Boolean))].slice(0, 2)) {
-const log = (more: readonly string[]) => runOn($, ['git', '-C', repo, ...MAIN_LOG, ...more], { timeoutMs: 10_000 }).then(r => (r.exitCode ? '' : r.stdout), () => '')
-const releases = await log(RELEASES_ONLY)
-facts.push(liveFacts(repo, releases, await log(['-1'])))
+const all = [...own, ...guessed]
+const git = (argv: readonly string[]) => (argv.length ? runOn($, argv, { timeoutMs: 10_000 }).then(r => (r.exitCode ? '' : r.stdout), () => '') : '')
+for (const repo of [...new Set(all.map(s => s.repo).filter(Boolean))].slice(0, 2)) {
+const since = (await $.fs.stat(pageOf(all.find(s => s.repo === repo)!.name)).catch(() => undefined))?.mtimeMs ?? 0
+const calls = factCalls(repo, since)
+await git(calls.fetch)
+const releases = await git(calls.releases)
+facts.push(liveFacts(repo, releases, await git(calls.newest), gainedSince(await git(calls.since), since)))
 if (repo === own[0]?.repo) behind = pageBehind(page, releases)
 }
 return startTold(own, guessed, facts, behind, page, dir)
@@ -12752,10 +12760,6 @@ if (said === undefined) await log($, `the person stopped run ${job.id} of work $
 }
 const RUN_SILENT_TOLD = 60_000
 const silentTold = new Set<string>()
-const RUN_SILENT = (what: string, silent: string, live?: 'busy' | 'idle') =>
-`Your command "${what}" has printed nothing for ${silent}${live === 'busy' ? ', and its programs are still using the processor, so it is likely still working' : live === 'idle' ? ', and its programs are not using the processor: it is stuck, or waits on something far away' : ''}. Look at it now: if it is stuck, stop it with TaskStop and find out why; if it is still working, let it finish, and make what you run next print a plain \`progress:\` line as it goes.`
-const CLOUD_SILENT = (what: string, silent: string) =>
-`Your cloud job "${what}" has sent nothing back for ${silent}, so its card and its log show nothing of what the cloud machine does, and ${who()} cannot tell whether it works. Look at it now. If it is stuck, stop it with TaskStop and find out why. If it works, make its own output come back while it runs: from a command of yours sent to the background, follow the job's log from its first line until the job ends (\`ssh <machine> 'tail -n +1 -f <its log>'\`, \`az ml job stream\`, \`kubectl logs -f\`), never a call that answers only at the end; print \`state: queued\`, \`state: starting\`, \`state: running\` as it changes, have the job print a \`progress:\` line as it goes, and about once a minute one line of how busy its machine is, such as \`machine: GPU 87% · 14 of 24 GB\`. Never print a key, a token or a signed link.`
 const tellSilent = async ($: EngineInterface, list: Todo[], now: number) => {
 for (const one of list) {
 if (one.status !== 'working' || one.chat) continue
@@ -12765,7 +12769,7 @@ if (!job.wroteAt) continue
 const silent = job.isEmpty ? now - job.at : now - job.wroteAt
 if (silent < RUN_SILENT_TOLD) continue
 silentTold.add(job.id)
-void tell($, one.id, job.kind === 'remote' ? CLOUD_SILENT(job.title || job.label, shortAgo(silent)) : RUN_SILENT(job.label, shortAgo(silent), job.live))
+void tell($, one.id, job.kind === 'remote' ? CLOUD_SILENT(job.title || job.label, shortAgo(silent), who()) : RUN_SILENT(job.label, shortAgo(silent), job.live))
 await log($, `work ${one.id} told its run ${job.id} has been silent ${shortAgo(silent)}`)
 }
 }
@@ -15509,12 +15513,12 @@ const row = (
 {octopus(ui, 'band-mark', happy ? 'happySmall' : 'workingSmall', BAND_MARK, happy ? 'Claudopus, a task is done' : 'Claudopus, Claude is working', $, { surface: e.surface, requestId: e.requestId }) ?? <Text dimColor>•••</Text>}
 {spacers}
 {figures ? (drawn ?? <Box flexShrink={1} minWidth={0}>{usageText(ui, figures, e.surface === 'terminal' ? e.props.bodyColumns - BAND_TERM_MARK - 1 : Infinity)}</Box>) : null}
-{/* At the very right on the desktop, Open panel while the panel is closed and Close panel while it is open, and Refresh
+{/* At the very right on the desktop, an open-panel icon (⊞) while the panel is closed and a close-panel icon (⊟) while it is open, and a refresh icon (↻)
               before it, which puts the panel back as it first opens (refreshPanel) */}
 {e.surface !== 'terminal' ? (
 <Box key="band-panel" flexGrow={1} flexShrink={0} flexDirection="row" justifyContent="flex-end" gap={1}>
-<ui.Button key="band-refresh" label="Refresh" plain dimColor onPress={() => void refreshPanel($).catch(err => log($, `panel not refreshed: ${String(err)}`))} />
-<ui.Button key={`band-panel-${isListHere ? 'close' : 'open'}`} label={isListHere ? 'Close panel' : 'Open panel'} plain dimColor onPress={() => void (isListHere ? hidePanel($) : showPanel($)).catch(err => log($, `panel not ${isListHere ? 'closed' : 'opened'}: ${String(err)}`))} />
+<ui.Button key="band-refresh" label="↻" plain dimColor onPress={() => void refreshPanel($).catch(err => log($, `panel not refreshed: ${String(err)}`))} />
+<ui.Button key={`band-panel-${isListHere ? 'close' : 'open'}`} label={isListHere ? '⊟' : '⊞'} plain dimColor onPress={() => void (isListHere ? hidePanel($) : showPanel($)).catch(err => log($, `panel not ${isListHere ? 'closed' : 'opened'}: ${String(err)}`))} />
 </Box>
 ) : null}
 {isPanelAway && !figures ? (

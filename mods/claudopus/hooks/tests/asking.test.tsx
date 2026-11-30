@@ -578,7 +578,9 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     if (tool === 'git' && rest.includes('rev-parse') && rest.includes('--abbrev-ref')) return ok(files.has('git:branch') ? `${files.get('git:branch')}\n` : '', files.has('git:branch') ? 0 : 128)
     // and what a branch adds to main: its commits' subjects as git:log lays them, the files it changes as git:diff does
     // and what a repo's main holds as a task starts: its release commits as git:releases lays them, its newest commit as git:newest does
-    if (tool === 'git' && rest.includes('log') && rest.includes('--glob=refs/heads/mai[n]')) return ok(files.get(rest.includes('-1') ? 'git:newest' : 'git:releases') ?? '')
+    if (tool === 'git' && rest.includes('log') && rest.includes('--glob=refs/heads/mai[n]')) return ok(files.get(rest.includes('-1') ? 'git:newest' : rest.includes('--no-merges') ? 'git:since' : 'git:releases') ?? '')
+    // (and what is online fetched first, the repo kept as git:fetched)
+    if (tool === 'git' && rest.includes('fetch') && rest.includes('--no-tags')) return (files.set('git:fetched', String(rest[1])), ok())
     if (tool === 'git' && rest.includes('log') && rest.includes('--format=%s')) return ok(files.get('git:log') ?? '')
     if (tool === 'git' && rest.includes('diff') && rest.includes('--name-only')) return ok(files.get('git:diff') ?? '')
     // and a branch's tip as git:tip lays it, and main as the remote has it as git:main lays its commits, newest first: a commit's
@@ -3621,6 +3623,15 @@ test("a task is told its topic, that topic's page and what git says of its repo 
   expect(guessed).toContain(`- Your instructions name no topic. They seem to be about this one: read its page before you start, and record it under that name with \`update\` at the end.\n  - Billing | /repo/pay | live | ${MEMORY}/streams/billing.md`)
   expect(guessed).toContain('  - /repo/pay: Heads 1.4.5 is the newest release')
   expect(guessed).not.toContain('The page of')
+  // What is online is fetched first, and what main gained since the topic's notes were last touched is said with who made it, so
+  // a teammate's work the notes know nothing of is not missed; a topic with no notes, as Billing above, is told of none
+  expect(files.get('git:fetched')).toBe('/repo/pay')
+  expect(guessed).not.toContain('main gained')
+  files.set(`mtime:${MEMORY}/streams/nose-work.md`, String(Date.UTC(2026, 10, 20, 10)))
+  files.set('git:since', '2026-11-29\tFix the bridge\tAda\n2026-11-29\tHeads 1.4.5: noses fit\tSam\n2026-11-28\tWiden nostrils\tAda\n')
+  await $.agent.spawn({ ...spawn, description: 'Nose again', prompt: 'Carry on with Nose work' } as never)
+  expect(files.get('git:fetched')).toBe('/repo/nose')
+  expect(prompts.at(-1)).toContain('\n  Since this topic\'s notes were last touched, on 2026-11-20, main gained 3 commits (Ada 2, Sam 1), the newest of each: Ada "Fix the bridge", Sam "Heads 1.4.5: noses fit". The notes hold only what tasks here recorded')
 })
 
 test('a task is told what was set aside before in the area its words are about, and why', async ($, on) => {

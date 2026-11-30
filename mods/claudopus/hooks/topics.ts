@@ -142,7 +142,7 @@ export const holdsStems = (line: string, stems: string[]) => {
 // source), so a version, a count and a date are read, never remembered ----
 
 // The repo's main, here and online, whichever names it has; and only its release commits, "<name> 1.2.3: what changed"
-export const MAIN_LOG = ['log', '--format=%cs%x09%<(70,trunc)%s', '--glob=refs/heads/mai[n]', '--glob=refs/heads/maste[r]', '--glob=refs/remotes/origin/mai[n]', '--glob=refs/remotes/origin/maste[r]']
+export const MAIN_LOG = ['log', '--format=%cs%x09%<(70,trunc)%s%x09%an', '--glob=refs/heads/mai[n]', '--glob=refs/heads/maste[r]', '--glob=refs/remotes/origin/mai[n]', '--glob=refs/remotes/origin/maste[r]']
 export const RELEASES_ONLY = ['-E', '--grep=^([A-Za-z][A-Za-z0-9 ._-]* )?v?[0-9]+\\.[0-9]+\\.[0-9]+[:,]']
 const RELEASE = /^(?:([A-Za-z][\w .-]*?) )?v?(\d+)\.(\d+)\.(\d+)[:,]/
 const releasesIn = (log: string) =>
@@ -161,8 +161,31 @@ export const releasesOf = (log: string) => {
   if (!top) return undefined
   return { name: all[0]?.name ?? '', version: top.parts.join('.'), at: top.at, count: list.length, since: list.map(one => one.at).sort()[0] ?? top.at, thatDay: list.filter(one => one.at === top.at).length }
 }
-// What is true of a repo now, on one line; nothing for a folder git says nothing of
-export const liveFacts = (repo: string, releases: string, newest: string) => {
+// The git calls that read a repo as a task starts. First what is online is fetched, so what a teammate pushed counts though nobody
+// here pulled it; then main's releases, its newest commit, and the commits since the topic's notes were last touched (`since`, 0 for
+// no notes), which the notes know nothing of unless a task here made them
+export const SINCE_MOST = 200
+export const factCalls = (repo: string, since: number) => {
+  const log = (...more: string[]) => ['git', '-C', repo, ...MAIN_LOG, ...more]
+  return { fetch: ['git', '-C', repo, 'fetch', '--quiet', '--no-tags', 'origin'], releases: log(...RELEASES_ONLY), newest: log('-1'), since: since > 0 ? log('--no-merges', '-n', String(SINCE_MOST), `--since=${new Date(since).toISOString()}`) : [] }
+}
+// What main gained since a topic's notes were last touched: how many commits, by whom, and each one's newest that is no release
+export const gainedSince = (log: string, since: number) => {
+  const rows = log.split('\n').flatMap(line => {
+    const [at = '', subject = '', by = ''] = line.split('\t')
+    return at && subject ? [{ subject: subject.trim(), by: by.trim() || 'someone' }] : []
+  })
+  if (!rows.length || since <= 0) return ''
+  const by = new Map<string, number>()
+  for (const one of rows) by.set(one.by, (by.get(one.by) ?? 0) + 1)
+  const top = [...by].sort((a, b) => b[1] - a[1]).slice(0, 5)
+  const people = top.map(([name, n]) => `${name} ${n}`).join(', ')
+  // (each person's newest that is no release, so the work of the one who made least is still named)
+  const shown = top.map(([name]) => `${name} "${(rows.find(one => one.by === name && !RELEASE.test(one.subject)) ?? rows.find(one => one.by === name))?.subject}"`).join(', ')
+  return `Since this topic's notes were last touched, on ${new Date(since).toISOString().slice(0, 10)}, main gained ${rows.length >= SINCE_MOST ? `over ${SINCE_MOST}` : rows.length} ${rows.length === 1 ? 'commit' : 'commits'} (${people}), the newest of each: ${shown}. The notes hold only what tasks here recorded, so they know nothing of what someone else changed: look at what bears on your work with \`git log\` and \`git diff\` before you rely on them, and say in \`add\` what it changes.`
+}
+// What is true of a repo now, on one line, and under it what its main gained since the notes; nothing for a folder git says nothing of
+export const liveFacts = (repo: string, releases: string, newest: string, gained = '') => {
   const r = releasesOf(releases)
   const [at = '', subject = ''] = (newest.split('\n')[0] ?? '').split('\t')
   const parts = [
@@ -170,7 +193,7 @@ export const liveFacts = (repo: string, releases: string, newest: string) => {
     // (said only when it is not that release itself)
     at && subject && !(r && RELEASE.exec(subject)?.slice(2).map(Number).join('.') === r.version) ? `the newest commit on main is of ${at}: "${subject.trim()}"` : '',
   ].filter(Boolean)
-  return parts.length ? `- ${repo}: ${parts.join('; ')}.` : ''
+  return parts.length ? `- ${repo}: ${parts.join('; ')}.${gained ? `\n  ${gained}` : ''}` : ''
 }
 // How far behind a page is: the newest version it names in the repo's own numbering, when that is older than the newest release
 export const pageBehind = (page: string, releases: string) => {
