@@ -425,10 +425,10 @@ declare global {
   export import topicState = M19.topicState
   export import wordsIn = M19.wordsIn
   export import HISTORY_MOST = M20.HISTORY_MOST
-  export import MAIN_LOG = M20.MAIN_LOG
   export import PAGE_FRESH = M20.PAGE_FRESH
   export import PAGE_SYSTEM = M20.PAGE_SYSTEM
-  export import RELEASES_ONLY = M20.RELEASES_ONLY
+  export import factCalls = M20.factCalls
+  export import gainedSince = M20.gainedSince
   export import holdsStems = M20.holdsStems
   export import latestBlock = M20.latestBlock
   export import latestIn = M20.latestIn

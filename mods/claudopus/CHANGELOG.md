@@ -2,6 +2,9 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.340 · 30 November 2026
+- A task now sees what someone else changed in a project. As it starts, Claudopus fetches what is online, so a teammate's push counts even when nobody here pulled it, and tells the task how many commits main gained since the topic's notes were last touched, who made them and the newest of them. Before, the notes knew only what tasks on this computer had recorded.
+
 ## 0.2.339 · 30 November 2026
 - When Claude's page reader refuses a page because the site's robots.txt could not be read or turns automated readers away, Claudopus now reads the page itself and gives Claude its text, so chats and tasks no longer stop at that error. A site that Claude Code's own safety check blocks stays blocked.
 

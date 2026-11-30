@@ -33,7 +33,7 @@ import { PACE_EVERY, PACE_LOOK, PACE_SET, PACE_THREADS, paceLookOf, paceNeedsThr
 import { daysOf, fewerProgress, goalsOf, monthOf, progressArea, progressOverview, PROGRESS_PICTURES_MOST, PROGRESS_THUMBS_MOST, progressView } from './progress-page'
 import type { ProgressActs, ProgressData, ProgressLook, ProgressPictureRef, ProgressThumb } from './progress-page'
 import { answerJson, applyProgress, areasFrom, chatEventOf, asideLines, entriesFrom, ENTRIES_MOST, EVENT_CHARS, isAreaId, pickUpText, PICK_UP_AGAIN, PICTURE_SYSTEM, pictureFrom, pictureOf, picturePrompt, PROGRESS_SYSTEM, progressLine, progressPrompt, progressThumb, STAR_SYSTEM, starOf, starPrompt, starsDue, monthKey, withStar, topicState, wordsIn } from './progress'
-import { HISTORY_MOST, MAIN_LOG, PAGE_FRESH, PAGE_SYSTEM, RELEASES_ONLY, holdsStems, latestBlock, latestIn, listChanges, listKeys, liveFacts, pageBehind, recallStems, saidEntry, splitHistory, startTold, tidyTopics, topicsFor, topicsShown, withLatest, withoutLatest } from './topics'
+import { HISTORY_MOST, PAGE_FRESH, PAGE_SYSTEM, factCalls, gainedSince, holdsStems, latestBlock, latestIn, listChanges, listKeys, liveFacts, pageBehind, recallStems, saidEntry, splitHistory, startTold, tidyTopics, topicsFor, topicsShown, withLatest, withoutLatest } from './topics'
 import { readsOnly } from './reads'
 import { answeredBlock, answeredInDetails, answeredLine, isAnswerTo, withAnswered, withoutAnswered } from './answered'
 import type { WaitShown } from './answered'
@@ -1867,10 +1867,14 @@ const { named: own, guessed } = topicsFor(title, prompt, (await readIndex($)).fi
 const page = own[0] ? await readOr($, pageOf(own[0].name)) : ''
 const facts: string[] = []
 let behind = ''
-for (const repo of [...new Set([...own, ...guessed].map(s => s.repo).filter(Boolean))].slice(0, 2)) {
-const log = (more: readonly string[]) => runOn($, ['git', '-C', repo, ...MAIN_LOG, ...more], { timeoutMs: 10_000 }).then(r => (r.exitCode ? '' : r.stdout), () => '')
-const releases = await log(RELEASES_ONLY)
-facts.push(liveFacts(repo, releases, await log(['-1'])))
+const all = [...own, ...guessed]
+const git = (argv: readonly string[]) => (argv.length ? runOn($, argv, { timeoutMs: 10_000 }).then(r => (r.exitCode ? '' : r.stdout), () => '') : '')
+for (const repo of [...new Set(all.map(s => s.repo).filter(Boolean))].slice(0, 2)) {
+const since = (await $.fs.stat(pageOf(all.find(s => s.repo === repo)!.name)).catch(() => undefined))?.mtimeMs ?? 0
+const calls = factCalls(repo, since)
+await git(calls.fetch)
+const releases = await git(calls.releases)
+facts.push(liveFacts(repo, releases, await git(calls.newest), gainedSince(await git(calls.since), since)))
 if (repo === own[0]?.repo) behind = pageBehind(page, releases)
 }
 return startTold(own, guessed, facts, behind, page, dir)
