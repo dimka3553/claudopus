@@ -688,8 +688,13 @@ const workHooks = (on: On) => {
     // (chatHooks' prompt.submit and turn.start), with no model asked
     // Unless a task of the chat's asks the person something not yet said in the chat: then the turn says so, a line for each such
     // card, drawn as its question with its buttons (colours.tsx, waitsToSay), still with no model asked
-    if (e.agentId === undefined && e.index === 0 && quietTurns.has(e.turnId)) {
-      const text = (dir && !isOff ? await waitsToSay($).catch(() => '') : '') || NO_ANSWER
+    // (and the turn of a notice of tasks' ends whose short results Claudopus passes on itself, with those: chatHooks' turn.start)
+    const results = e.agentId === undefined && e.index === 0 ? resultTurns.get(e.turnId) : undefined
+    if (results !== undefined || (e.agentId === undefined && e.index === 0 && quietTurns.has(e.turnId))) {
+      resultTurns.delete(e.turnId)
+      if (results) await waitsSaidIn($, results).catch(() => undefined)
+      const waits = dir && !isOff ? await waitsToSay($).catch(() => '') : ''
+      const text = results ? [results, waits].filter(Boolean).join('\n\n') : waits || NO_ANSWER
       yield { kind: 'text', index: 0, text }
       yield { kind: 'stop', stopReason: 'end_turn', usage: null }
       return { turnId: e.turnId, index: e.index, answer: text, toolUses: [], stopReason: 'end_turn', usage: null }
