@@ -2647,7 +2647,7 @@ test("a task is told its topic, that topic's page and what git says of its repo 
   // a teammate's work the notes know nothing of is not missed; a topic with no notes, as Billing above, is told of none
   expect(files.get('git:fetched')).toBe('/repo/pay')
   expect(guessed).not.toContain('main gained')
-  files.set(`mtime:${MEMORY}/streams/nose-work.md`, String(Date.parse('2026-11-20T10:00:00Z')))
+  files.set(`mtime:${MEMORY}/streams/nose-work.md`, String(Date.UTC(2026, 10, 20, 10)))
   files.set('git:since', '2026-11-29\tFix the bridge\tAda\n2026-11-29\tHeads 1.4.5: noses fit\tSam\n2026-11-28\tWiden nostrils\tAda\n')
   await $.agent.spawn({ ...spawn, description: 'Nose again', prompt: 'Carry on with Nose work' } as never)
   expect(files.get('git:fetched')).toBe('/repo/nose')
