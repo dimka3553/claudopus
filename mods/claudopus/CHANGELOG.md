@@ -2,6 +2,9 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.349 · 30 November 2026
+- Codex tasks are gone again, as you asked: the chat no longer starts a task on Codex, and every task runs on Claude as before.
+
 ## 0.2.348 · 30 November 2026
 - The All tab no longer has a Done list and a search box at its bottom: finished tasks are only under Done.
 - Search is now a magnifier icon at the right end of the tab row, which opens the search box under the row, and Starred is a ★ icon beside it with its count.

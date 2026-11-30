@@ -75,7 +75,7 @@ jobs:
           o=$(mktemp -d); r=0 later=
           # (on Windows one after another, after the mod's tests: every process starts slowly there, and beside the mod's tests the
           # shell tests' few seconds of waiting for the watcher or GitHub's checks ran out)
-          for t in admin revive linux run-it pane-file catch-up tidy allow-tool codex-task; do
+          for t in admin revive linux run-it pane-file catch-up tidy allow-tool; do
             if [ "$RUNNER_OS" = Windows ]; then later="$later $t"; else { bash mods/claudopus/bin/$t.test.sh >"$o/$t" 2>&1 && echo 0 || echo 1; } >"$o/$t.rc" & fi
           done
           claude plugin test mods/claudopus || r=1
