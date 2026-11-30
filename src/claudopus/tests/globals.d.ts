@@ -10,6 +10,8 @@ declare global {
   export import kitTest = M0.test
   export import TestBody = M0.TestBody
   export import On = M1.On
+  export import ANSWER_KEPT = M2.ANSWER_KEPT
+  export import answerFault = M2.answerFault
   export import headLine = M2.headLine
   export import headMood = M2.headMood
   export import OFF_LOOK = M2.OFF_LOOK

@@ -6,7 +6,7 @@ import type { Round } from './flows'
 import { boardDelta, boardFrom, boardRange, boardView, CACHE_V, DAY, dayCells, dayNo, GAP, held, memoryHeld, monthFrom, monthName, monthNo, monthsKept, NAME_RULE, parsed, partOf, piecesIn, piecesKept, rangeFrom, RANGES, READ_EVERY, reading, rowPiece, statsFrom, statsView, SUM_JQ, sumKept, svgFits, timelineOf, view as statsShown } from './stats'
 import type { BoardRow, BoardSent, BoardShown, Cache, TokenSums, DayEntry, DayRows, FileSum, Held, Kept, Loaded, Meta, MemoryPart, MonthKept, Part, Piece, Range, Scope, What } from './stats'
 import { broughtBackBy, isResultId, marksOf, merged, markThere, parsedMeta, PLACE, PULL, pullThere, PUSH, PUSH_THERE, rehome, RESULTS_A_TRIP, RESULTS_EVERY, RESULTS_LOOK, resultsOf } from './results'
-import { ANSWER_KEPT, ANSWERS, answerOf, APP_ID, BEAT, BRIDGE_ID, remoteId, cardsOf, helpersOf, chatName, chatSide, clockOf, FETCH_EVERY, fetchedOf, fetchedOpen, openChatOf, deliveredSaid, interruptedSaid, headLine, headMood, isKey, isMac, keyOf, linkOf, LIVE_DIR, LOOK_EVERY, OPEN_EVERY, openTake, opensOf, MACS, macName, openUrl, ordered, OUTBOX, PUSHED, pushHead, pushOf, shareable, shareableHelpers, sharedOf, signOf, STALE, trip, tripOf, OFF_LOOK, offOf, APP_LOG_LOOK, APP_LOG_LOOK_IN, stuckOf } from './shared'
+import { ANSWER_BYTES, answerDrop, forOtherMac, answerFault, ANSWERS_A_LOOK, ANSWER_KEPT, ANSWERS, answerOf, elsewhereOf, APP_ID, BEAT, BRIDGE_ID, remoteId, cardsOf, helpersOf, chatName, chatSide, clockOf, FETCH_EVERY, fetchedOf, fetchedOpen, openChatOf, deliveredSaid, interruptedSaid, headLine, headMood, isKey, isMac, keyOf, linkOf, LIVE_DIR, LOOK_EVERY, OPEN_EVERY, openTake, opensOf, MACS, macName, openUrl, ordered, OUTBOX, PUSHED, pushHead, pushOf, shareable, shareableHelpers, sharedOf, signOf, STALE, trip, tripOf, OFF_LOOK, offOf, APP_LOG_LOOK, APP_LOG_LOOK_IN, stuckOf } from './shared'
 import type { Answer, Off } from './shared'
 import { accountFolders, accountsOf, ALERTS, clearModel, configMore, configView, editing, fillModels, heavyModeOf, leanOf, modelsIn, modelsOf, modelsShort, parse, ROLES, SAME, TEXTS } from './config'
 import type { AccountFolder, Config, ConfigShown, HeavyMode, Lean, LeanKey, Models, Role } from './config'
@@ -45,7 +45,7 @@ import type { StarSeen, TaskItem, TasksActs } from './tasks'
 import { addedFolders, CHANGE_TOOLS, FOLDER_ANSWERED, FOLDER_ASK, FOLDER_DETAILS, FOLDER_RULE, isInFolder, isOutsideAll, OUTSIDE_COMMAND, refusedAim } from './outside'
 import { PAGE_ASK, PAGE_WAIT, pageAnswer, robotsRefusal } from './pages'
 import { chosenBy, GO_AHEAD_MODEL, GO_AHEAD_SYSTEM, GO_AHEAD_WAIT, goAheadPrompt, goAheadRead, TYPED_GO_AHEAD, TYPED_NOT_GIVEN, TYPED_TALK, TYPED_WHICH_RELEASE, TYPED_WIDEST } from './typed-release'
-import { AFAR_RULE, AGAIN_BOX, AGAIN_IN, ANSWERED_IN_CHAT, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CONNECT_ASKED, CHROME_IN_SCRIPT, CODE_ICON, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, FROM, GATE_IN_CHAT, HELPERS_STARTED, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOKUP_COMMAND, LOOKUP_RUN, LOOK_NOW, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NOTHING_TO_PASTE, NOTICE_HEADER, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTED, PASTE_LINUX, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUNNER_MOVED, RUN_RESUMED, SEND_BACKGROUND, SERIAL_RUNS, SHORT_CHARS, SHORT_LINES, SHORT_RULE, SHOWN_LONG, SHOWN_SHORT, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, drifted, framed, quotedItems, shortOf, withShortRule, wordCountOf, NO_WAIT } from './texts'
+import { AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_RELAY, ASK_REPLIED, ANSWERED_IN_CHAT, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CONNECT_ASKED, CHROME_IN_SCRIPT, CODE_ICON, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, FROM, GATE_IN_CHAT, HELPERS_STARTED, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOKUP_COMMAND, LOOKUP_RUN, LOOK_NOW, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NOTHING_TO_PASTE, NOTICE_HEADER, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTED, PASTE_LINUX, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUNNER_MOVED, RUN_RESUMED, SEND_BACKGROUND, SERIAL_RUNS, SHORT_CHARS, SHORT_LINES, SHORT_RULE, SHOWN_LONG, SHOWN_SHORT, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, drifted, framed, quotedItems, shortOf, withShortRule, wordCountOf, NO_WAIT } from './texts'
 const LIST = 'claudopus'
 const LIST_TITLE = 'Claudopus'
 const PANEL_ROWS = 24
@@ -1044,11 +1044,7 @@ const workHead = () => `What follows is what Claudopus tells Claude in every tas
 const WORDS_LINE = (id: string) => `${who(true)}'s own messages in the chat, word for word, the newest last: ${dir}/words/${id}.said.md. The chat's saved words, Claude's replies too, too long to read whole (search them): ${dir}/words/${id}.md`
 const CONNECT_FOR_CHAT = (title: string, id: string, connector: string) =>
 `The task "${title}" needs the connector ${connector}, which is not connected here or needs signing in. Show {name} the app's own Connect button for it now, as your rules say, and write no steps for it. Once {name} has connected it, tell that task with SendMessage to "${id}".`
-const ASK_RELAY = (id: string, title: string, ask: NonNullable<Todo['ask']>, answers: string[], others: string[] = []) =>
-`In the background task "${title}", Claude asked {name} a question.${others.length ? ` Its card also still shows ${others.length === 1 ? 'an earlier question' : `${others.length} other questions`}, each answered on its own: ${others.map(one => `"${cut(one, 160)}"`).join(', ')}.` : ''} {Name} sees it in full on the task's card and in this chat: ${ask.text} (${answers.length ? `buttons: ${answers.join(' · ')}` : 'answered in words'}${ask.details ? `; what it is about, which {name} sees in full with it on the card: ${ask.details.length > DETAILS_IN_RELAY ? `${cut(ask.details, DETAILS_IN_RELAY)} (the rest is on the card)` : ask.details}` : ''}${ask.copy ? `; ${ask.isCommand ? 'the command to type' : 'the text to paste'}: ${ask.copy}` : ''}${ask.pictures?.length ? `; pictures: ${ask.pictures.join(', ')}` : ''}). {Name} already has it: do not pass it on${ask.details ? ' and do not repeat what it is about; at most say in one line that it is on the card' : ''}, never remind {name} of it in a later reply, as {name} sees it waiting in the panel and is still deciding, do not answer it yourself, and do not start a task for it${ask.pictures?.length ? ', but begin your next reply by showing its pictures in this chat with one SendUserFile call (status "normal", display "render"), where that tool is available' : ''}. When {name} answers it in this chat, send their words to that task with SendMessage to "${id}", in their words${others.length ? ', saying which question they answer' : ''}; its card then stops showing the question.`
-const ASK_ANSWERED = (title: string, said: string, asked = '') => `✓ {Name} answered "${title}" on its card: ${said}${asked ? `, to its question "${cut(asked, 160)}"` : ''}. Claude already has the answer from the card, so it needs no second copy.`
 const ANSWER_ECHO = 60 * 60_000
-const ASK_REPLIED = (title: string, said: string, asked = '') => `✓ {Name} replied to "${title}" on its card: ${said}${asked ? `, to its question "${cut(asked, 160)}"` : ''}. Claude is working on it now, and will ask again if it still needs {name}.`
 const MESSAGE_SENT = (said: string) =>
 `${who(true)} wrote to you from your card, in their own words: ${said}\nThese are their own words to you, as a message of theirs in the chat would be: bring your to-dos in line with them first, then carry on.`
 const MESSAGE_NOW = (said: string, earlier: string[] = []) =>
@@ -7916,7 +7912,6 @@ const ANSWER_SHOWN = 60_000
 const ASK_TEXT = 300
 const ASK_DETAILS = 12_000
 const DETAILS_ON_CARD = 1500
-const DETAILS_IN_RELAY = 2000
 const sentReplies = new Map<string, Sent>()
 const pending = new Map<string, string>()
 const actingOn = new Map<string, string>()
@@ -7958,7 +7953,7 @@ const closeBarOf = (id: string) => void (barOpen?.id === id && ((barOpen = undef
 const barBoxKey = () => (barOpen ? `band-${barOpen.id}-reply-${barOpen.kind}-${isBoxKind(barOpen.kind) ? (boxTries.get(barOpen.id) ?? 0) : (replies.get(barOpen.id) ?? 0)}-${barOpen.mark}` : '')
 const barDraft = () => (barOpen ? `${barOpen.id}|${barOpen.kind === 'answer' ? barOpen.mark : barOpen.kind}` : '')
 const asksForBar = (cards: Todo[]) => cards.filter(one => !one.parentId && !one.chat && Boolean(asPressed(one).ask) && !isActingOnReply(one))
-const barTarget = (cards: Todo[]) => (barOpen?.kind === 'answer' ? asksForBar(cards).find(one => Boolean(barAskOf(one))) : undefined)
+const barTarget = (cards: Todo[]) => (barOpen?.kind === 'answer' ? [...asksForBar(cards), ...cardsOf(othersKept ?? [])].find(one => Boolean(barAskOf(one))) : undefined)
 const askAbove = new Map<string, string>()
 const askMovedAt = new Map<string, number>()
 const MOVED_HOLD = 1500
@@ -8010,7 +8005,7 @@ const sendFromBar = ($: EngineInterface, id: string, value: string) => {
 const picked = takeAttached(id)
 const mark = barOpen?.kind === 'answer' && barOpen.id === id ? barOpen.mark : ''
 const run = (async () => {
-const one = (await read($, todos)).find(card => card.id === id)
+const one = (await read($, todos)).find(card => card.id === id) ?? cardsOf(await ownOthers($)).find(card => card.id === id)
 const files = [...new Set([...picked, ...(await pathsIn($, value))])]
 const ask = one ? (asksOf(one).find(other => askMark(other) === mark) ?? one.ask) : undefined
 if (one && ask && (value.trim() || files.length)) await answerAsk($, askView(one, ask), value, true, picked, files)
@@ -8328,7 +8323,7 @@ else await toEnded($, card, id, text, sent)
 await tellChat($, named(CHANGE_TOLD(titleOf(card), `“${cut(shown, 120)}”`)))
 }
 const answerNow = async ($: EngineInterface, one: Todo, choice: string, isReply = false, picked: string[] = [], files: string[] = picked) => {
-if (one.chat) return
+if (one.chat) return answerElsewhere($, one, choice, isReply, files)
 const ask = one.ask
 const words = choice.trim()
 const said = [words, ...picked.map(path => `📎 ${fileName(path)}`)].filter(Boolean).join(' ')
@@ -8637,7 +8632,7 @@ const heldLine = replied ? `✓ You answered “${cut(replied.text, most)}”${i
 if (replied && !(sent && sent.ask === one.ask?.text && (sent.text === replied.text || sent.isHeld))) return heldLine
 if (!sent) return ''
 if (sent.to === 'failed') return one.ask?.text === sent.ask ? `Couldn't send “${cut(sent.text, most)}” · press it again` : ''
-if (sent.to === 'lost') return one.ask?.text === sent.ask ? `Couldn't reach that Mac with “${cut(sent.text, most)}” · answer in its own chat` : ''
+if (sent.to === 'lost') return one.ask?.text === sent.ask ? `Couldn't reach its chat with “${cut(sent.text, most)}” · press it again` : ''
 const message = sent.ask === CHANGE_WHAT && !one.ask ? one.entries.findLast(entry => entry.kind === 'steer' && entry.at === sent.at && entry.text === sent.text) : undefined
 if (message?.isUnread && one.status === 'working') return `✓ You wrote “${cut(sent.text, most)}” · not read yet${one.running ? ` · its step has run ${took(now - one.running.at)}` : ''}`
 if (message?.readAt && now - message.readAt < ANSWER_SHOWN) return `✓ You wrote “${cut(sent.text, most)}” · read`
@@ -9013,16 +9008,61 @@ $.fs
 .write(`${liveDir()}/${folder}/${name}.part`, JSON.stringify(body))
 .then(() => runOn($, ['mv', '-f', `${liveDir()}/${folder}/${name}.part`, `${liveDir()}/${folder}/${name}.json`]))
 .catch(err => ({ exitCode: -1, stderr: String(err) }))
+const leaveAnswer = async ($: EngineInterface, chat: { id: string; host: string }, answer: Answer) => {
+const name = `${answer.at}-${Math.random().toString(36).slice(2, 8)}`
+const mac = chat.host ? macs.find(m => m === chat.host) : undefined
+if (!chat.host) return leaveHere($, `${ANSWERS}/${chat.id}`, name, answer)
+if (mac) return runOn($, ssh(mac, answerDrop(chat.id, name)), { stdin: JSON.stringify(answer), timeoutMs: 15_000 }).catch(err => ({ exitCode: -1, stderr: String(err) }))
+return isKey(chat.host) && pushedFrom.has(chat.host) ? leaveHere($, `${OUTBOX}/${chat.host}`, name, { ...answer, chat: chat.id }) : { exitCode: -1, stderr: 'that Mac is no longer named in config.json' }
+}
+const answerElsewhere = async ($: EngineInterface, one: Todo, choice: string, isReply: boolean, files: string[]) => {
+const ask = one.ask
+const said = choice.trim()
+const chat = one.chat
+if (!ask || ask.refused || !(said || files.length) || !chat || !SAFE_CHAT.test(chat.id)) return
+const isHeld = !settles(ask, said, isReply)
+const key = `${one.id}:${ask.at}`
+const mark = isHeld ? `${key}:${ask.replied?.at ?? ''}:${said}` : key
+if (answeredHere.has(key) || answeredHere.has(mark)) return
+answeredHere.add(mark)
+if (isHeld) actingOn.set(key, said)
+if (!isHeld && isBarOpen('answer', one.id) && barOpen?.mark === askMark(ask)) closeBarOf(one.id)
+const at = await $.clock.now()
+const shown = [said, ...files.map(path => `📎 ${fileName(path)}`)].filter(Boolean).join(' ')
+sentReplies.set(one.id, { text: shown, ask: ask.text, to: 'work', at, line: lineOf(one), isCard: true, isHeld, askAt: ask.at })
+redraw($)
+const r = await leaveAnswer($, chat, { card: chat.agent, choice: said, isReply, ask: ask.text, askAt: ask.at, at, ...(files.length && !chat.host ? { files } : {}) })
+if (r.exitCode === 0) return
+answeredHere.delete(mark)
+actingOn.delete(key)
+sentReplies.set(one.id, { text: shown, ask: ask.text, to: 'lost', at, line: lineOf(one) })
+redraw($)
+await log($, `answer for the chat ${chat.id}${chat.host ? ` on ${chat.host}` : ''} not left: ${r.stderr.trim().slice(0, 160)}`)
+}
+const answersActed = new Set<string>()
 const readAnswers = async ($: EngineInterface) => {
 const ranFrom = runFrom()
 try {
 const { id } = await read($, me)
 if (!id || !dir) return
 const folder = `${liveDir()}/${ANSWERS}/${id}`
-const all = (await $.fs.list(folder).catch(() => [])).filter(entry => entry.name.endsWith('.json') || entry.name.endsWith('.part'))
-if (!all.length) return
-for (const entry of all) await runOn($, ['rm', '-f', `${folder}/${entry.name}`]).catch(() => undefined)
-await log($, `${all.length === 1 ? 'an answer' : `${all.length} answers`} left in a file put away unread: an ask is answered only in its own chat`)
+const all = (await $.fs.list(folder).catch(() => [])).filter(entry => entry.name.endsWith('.json')).sort((a, b) => a.name.localeCompare(b.name))
+for (const entry of all.slice(0, ANSWERS_A_LOOK)) {
+const path = `${folder}/${entry.name}`
+const answer = entry.size <= ANSWER_BYTES ? answerOf(await readOr($, path)) : undefined
+await runOn($, ['rm', '-f', path]).catch(() => undefined)
+const now = await $.clock.now()
+const card = answer ? (await ownCards($)).find(one => one.id === answer.card && !one.parentId) : undefined
+const ask = card && answer ? asksOf(card).find(one => one.at === answer.askAt && one.text === answer.ask) : undefined
+const acted = answer ? `${answer.card}:${answer.askAt}:${answer.isReply}:${answer.choice}` : ''
+const why = answerFault(answer, now, ask, answersActed.has(acted))
+if (why || !card || !answer) {
+await log($, `an answer left in a file put away unread: ${why}`)
+continue
+}
+answersActed.add(acted)
+await answerAsk($, askView(card, ask), answer.choice, answer.isReply, answer.files, answer.files)
+}
 } finally {
 runTo('readAnswers', ranFrom)
 }
@@ -9042,48 +9082,6 @@ type Fetched = { mac: string; text: string; fetchedAt: number; triedAt: number; 
 const ownFiles = async ($: EngineInterface, now: number) => {
 const listed = (await $.fs.list(liveDir()).catch(() => [])).filter(entry => entry.kind === 'file' && entry.name.endsWith('.json') && !(entry.mtimeMs && now - entry.mtimeMs > 180_000))
 return (await Promise.all(listed.map(entry => readOr($, `${liveDir()}/${entry.name}`)))).filter(text => text.trim().startsWith('{')).map(forOtherMac)
-}
-const AS_COMMAND = 'a command'
-const forOtherMac = (text: string) => {
-try {
-const one = JSON.parse(text) as { cards?: unknown; ended?: unknown; prompts?: unknown }
-type Run = { what?: unknown; cmd?: unknown; label?: unknown; log?: unknown; pid?: unknown }
-const said = (run: Run) => {
-const what = typeof run.what === 'string' ? run.what : ''
-const cmd = typeof run.cmd === 'string' ? run.cmd : ''
-const label = typeof run.label === 'string' ? run.label : ''
-const first = cmd.split('\n')[0]?.trim() ?? ''
-const isCommand = !what || (first && (first.startsWith(what.trim()) || what.trim().startsWith(first.slice(0, 40)) || cmd.includes(what.trim())))
-return isCommand ? label && !cmd.includes(label) ? label : AS_COMMAND : what
-}
-const run = (r: unknown) => {
-if (!r || typeof r !== 'object') return r
-const { cmd: _cmd, label: _label, log: _log, pid: _pid, ...rest } = r as Run & Record<string, unknown>
-return 'cmd' in (r as object) ? { ...rest, what: said(r as Run), ...('log' in (r as object) ? { cmd: '', log: '' } : {}) } : rest
-}
-const card = (c: unknown) => {
-if (!c || typeof c !== 'object') return c
-const t = c as Record<string, unknown> & { ask?: Record<string, unknown>; running?: unknown; bg?: unknown; detached?: unknown; admins?: unknown }
-const ask = t.ask ? (({ copy: _copy, ...rest }) => rest)(t.ask) : undefined
-return {
-...t,
-...(t.ask ? { ask } : {}),
-...(t.running ? { running: run(t.running) } : {}),
-...(Array.isArray(t.bg) ? { bg: t.bg.map(run) } : {}),
-...(Array.isArray(t.detached) ? { detached: t.detached.map(run) } : {}),
-...(Array.isArray(t.admins) ? { admins: t.admins.map(g => (g && typeof g === 'object' ? { ...(g as object), command: '' } : g)) } : {}),
-}
-}
-const prompt = (p: unknown) => {
-if (!p || typeof p !== 'object') return p
-const { detail: _detail, ...rest } = p as { detail?: unknown; text?: unknown; kind?: unknown }
-return typeof rest.text === 'string' && rest.kind === 'allow' ? { ...rest, text: rest.text.split(': ')[0] } : rest
-}
-const each = (list: unknown, fn: (one: unknown) => unknown) => (Array.isArray(list) ? list.map(fn) : list)
-return JSON.stringify({ ...one, cards: each(one.cards, card), ended: each(one.ended, card), prompts: each(one.prompts, prompt) })
-} catch {
-return text
-}
 }
 let isFetching = false
 const fetchMacs = async ($: EngineInterface) => {
@@ -9105,8 +9103,14 @@ continue
 }
 const fetchedAt = await $.clock.now()
 const { text, carried } = tripOf(r.stdout)
-const names = carried.map(one => one.name)
-if (names.some(name => !kept.seen.includes(name))) await log($, `answers carried from ${mac} put away unread: an ask is answered only in its own chat`)
+const shift = clockOf(text) ? fetchedAt - clockOf(text) : 0
+const names: string[] = []
+for (const one of carried) {
+const path = `${liveDir()}/${ANSWERS}/${one.chat}/${one.name}`
+const r = kept.seen.includes(one.name) ? { exitCode: 0, stderr: '' } : await $.fs.write(`${path}.part`, JSON.stringify({ ...one.answer, at: one.answer.at + shift })).then(() => runOn($, ['mv', '-f', `${path}.part`, path])).catch(err => ({ exitCode: -1, stderr: String(err) }))
+if (r.exitCode === 0) names.push(one.name)
+else await log($, `answer from ${mac} not left: ${r.stderr.trim().slice(0, 160)}`)
+}
 await $.fs.write(macPath(mac), JSON.stringify({ mac, text, fetchedAt, triedAt: now, acks: names, seen: [...new Set([...kept.seen, ...names])].slice(-200) }))
 }
 } finally {
@@ -11396,7 +11400,7 @@ const sent = sentReplies.get(card.id)
 const isOwnLine = !sent || sent.ask === ask.text || Boolean(ask.replied) || (!sent.ask && Boolean(card.ask && isSameAsk(card.ask, ask)))
 const line = isOwnLine ? sentLine(one, now) : ''
 const base = { id, at: ask.at, text: ask.text, ...(ask.details ? { details: ask.details } : {}), ...(ask.copy ? { command: ask.copy } : {}), card: one, ...(line ? { line, wholeLine: sentLine(one, now, Infinity) } : {}) }
-const elsewhere = one.chat ? `Answer it in its own chat, “${one.chat.title || 'another chat'}”${one.chat.host ? `, on ${one.chat.host}` : ''}.` : ''
+const elsewhere = one.chat && (ask.refused || isInterrupted(one)) ? elsewhereOf(one.chat, Boolean(ask.refused)) : ''
 const inBar = repliesInBar(surface)
 if (ask.refused) {
 const talk = talkText(ask.talk)

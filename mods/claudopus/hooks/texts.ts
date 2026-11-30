@@ -1,3 +1,4 @@
+import type { Todo } from '../types'
 // Long texts and patterns of the hooks' parts, kept here as the joined hooks file is near the 1 MB the engine reads: each is used
 // in the part of src/claudopus named above it, as if it stood there
 
@@ -308,3 +309,20 @@ export const NO_WAIT = (kind: string) =>
 // ---- rules.tsx ----
 export const CONNECT_ASKED = (message: string) =>
   `Nothing is on your card. Have the chat show {name} the app's own Connect button now: call SendMessage (load it with ToolSearch if needed) with to "main" and this message, exactly:\n${message}\nOnly {name}'s press on that button connects it: never give them steps to connect it another way. Carry on with what does not need it, or end your step; the chat tells you once it is connected, and its tools then load with ToolSearch, or a general-purpose helper uses them.`
+
+// ---- rules.tsx ----
+// A line cut at the end of a word, as cards.tsx cuts one
+const cutAt = (text: string, most: number) => {
+  const end = text.lastIndexOf(' ', most)
+  return text.length <= most ? text : `${text.slice(0, end > most / 2 ? end : most)} …`
+}
+// What the chat's model is told when its work asks the person something: the ask, its answers and pictures, with how to pass an
+// answer on, in a row of its own that starts no turn. The person sees it on the card, and nothing of it in the chat (17 Nov: a
+// notice line in the chat for every ask was among "these fucking shits within the chat")
+export const ASK_RELAY = (id: string, title: string, ask: NonNullable<Todo['ask']>, answers: string[], others: string[] = []) =>
+  `In the background task "${title}", Claude asked {name} a question.${others.length ? ` Its card also still shows ${others.length === 1 ? 'an earlier question' : `${others.length} other questions`}, each answered on its own: ${others.map(one => `"${cutAt(one, 160)}"`).join(', ')}.` : ''} {Name} sees it in full on the task's card and in this chat: ${ask.text} (${answers.length ? `buttons: ${answers.join(' · ')}` : 'answered in words'}${ask.details ? `; what it is about, which {name} sees in full with it on the card: ${ask.details.length > 2000 ? `${cutAt(ask.details, 2000)} (the rest is on the card)` : ask.details}` : ''}${ask.copy ? `; ${ask.isCommand ? 'the command to type' : 'the text to paste'}: ${ask.copy}` : ''}${ask.pictures?.length ? `; pictures: ${ask.pictures.join(', ')}` : ''}). {Name} already has it: do not pass it on${ask.details ? ' and do not repeat what it is about; at most say in one line that it is on the card' : ''}, never remind {name} of it in a later reply, as {name} sees it waiting in the panel and is still deciding, do not answer it yourself, and do not start a task for it${ask.pictures?.length ? ', but begin your next reply by showing its pictures in this chat with one SendUserFile call (status "normal", display "render"), where that tool is available' : ''}. When {name} answers it in this chat, send their words to that task with SendMessage to "${id}", in their words${others.length ? ', saying which question they answer' : ''}; its card then stops showing the question.`
+// What the chat's model is told when an ask it was sent is answered on the card, or the work no longer needs it. The person, who
+// answered there, is not shown it
+export const ASK_ANSWERED = (title: string, said: string, asked = '') => `✓ {Name} answered "${title}" on its card: ${said}${asked ? `, to its question "${cutAt(asked, 160)}"` : ''}. Claude already has the answer from the card, so it needs no second copy.`
+// What the chat is told when the person replies on the card in words that do not settle the ask: it stays open
+export const ASK_REPLIED = (title: string, said: string, asked = '') => `✓ {Name} replied to "${title}" on its card: ${said}${asked ? `, to its question "${cutAt(asked, 160)}"` : ''}. Claude is working on it now, and will ask again if it still needs {name}.`

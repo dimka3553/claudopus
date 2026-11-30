@@ -2,7 +2,7 @@
 import { expect, mock, test as kitTest } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 import type { On } from 'claude-code'
-import { headLine, headMood, OFF_LOOK, offOf, openTake, opensOf, shareable, stuckOf, trip } from '../shared'
+import { ANSWER_KEPT, answerFault, headLine, headMood, OFF_LOOK, offOf, openTake, opensOf, shareable, stuckOf, trip } from '../shared'
 import { timelineRows } from '../stats'
 
 // The world beneath the mod in every test: files in memory, the app's session tools, a cheap model; and small helpers
@@ -996,7 +996,7 @@ const appKeeps = (before: unknown, after: unknown) => {
 
 // The other Mac: its chats over ssh, the same results on both, and chats the app runs over ssh
 
-test("F-014 · a Mac that reaches another hands it this Mac's chats in the same trip; answers carried back from there answer nothing here and are put away there", async ($, on) => {
+test("F-014 · a Mac that reaches another hands it this Mac's chats in the same trip; answers carried back from there are left for their chats here once, and put away there", async ($, on) => {
   const { files, clock, sshed } = world(on)
   files.set(`${MEMORY}/config.json`, JSON.stringify({ macs: ['sam@m4.local'] }))
   files.set(`${MEMORY}/live/chat-b.json`, otherChat(NOW))
@@ -1012,13 +1012,17 @@ test("F-014 · a Mac that reaches another hands it this Mac's chats in the same 
   expect(rest.join('\n')).toContain('"chat":"chat-b"')
   expect(first?.[0]).toContain('$L/pushed/sams-macbook-air.$$.part')
   expect(first?.[0]).not.toContain('rm -f 1')
-  // The answer is left for no chat here, though it names the ask that stands
-  expect([...files.keys()].filter(path => path.includes('/live/answers/chat-b/'))).toEqual([])
-  // The next trip puts it away there, and carried again it is not left either
+  // The answer is left for its chat here, as one pressed in another chat's panel would be; the one under a bad name is not
+  const path = `${MEMORY}/live/answers/chat-b/${NOW}-abc.json`
+  expect(await until(async () => files.get(path))).toBeDefined()
+  expect(JSON.parse(files.get(path) ?? '{}')).toMatchObject({ card: 'b1', choice: 'Send', ask: 'May I send 12 invoices?', askAt: NOW })
+  expect([...files.keys()].filter(one => one.includes('/live/answers/chat-b/') && one.endsWith('.json'))).toHaveLength(1)
+  // That chat takes it; the next trip puts it away there, and carried again it is not left a second time
+  files.delete(path)
   await clock.advance(10_000)
   const second = sshed.filter(([command]) => command?.startsWith("sh -c 'L=")).at(-1)
   expect(second?.[0]).toContain(`rm -f ${NOW}-abc.json`)
-  expect(files.has(`${MEMORY}/live/answers/chat-b/${NOW}-abc.json`)).toBe(false)
+  expect(files.has(path)).toBe(false)
 })
 
 test("with another Mac named, the results become the same on both: what each lacks is copied over with its paths moved home, and what was done to one both have goes both ways", async ($, on) => {
@@ -1122,7 +1126,7 @@ test('a result brought back after it was put away on the other Mac stays out of 
   expect(here.archived).toBeUndefined()
 })
 
-test("a Mac handed another Mac's chats lists them by name and Mac with its own, with their asks answered only there, and drops them once that Mac stops handing them over", async ($, on) => {
+test("a Mac handed another Mac's chats lists them by name and Mac with its own, with their questions answered here through this Mac's outbox, and drops them once that Mac stops handing them over", async ($, on) => {
   const { files, clock } = world(on)
   // No macs here: this is the Mac that cannot reach the other one. Its clock is an hour behind the other Mac's
   const ahead = NOW + 3_600_000
@@ -1145,9 +1149,11 @@ test("a Mac handed another Mac's chats lists them by name and Mac with its own, 
   expect((await list.findAll({ type: 'Text' })).filter(one => one.text === 'Robot arm')).toHaveLength(1)
   // Its running time is told on this Mac's clock
   expect(await list.find({ type: 'Text', text: /^Opus 5\.5 · (\d+ of \d+ to-dos done · )?(\d+s|1m \d\ds)$/ })).toBeDefined()
-  // Its ask has nothing to press here, and nothing waits in the outbox for that Mac
-  expect((await list.findAll({ type: 'Button' })).some(b => b.props.label === 'Send')).toBe(false)
-  expect([...files.keys()].filter(path => path.startsWith(`${MEMORY}/live/outbox/sams-m5/`) && path.endsWith('.json'))).toEqual([])
+  // Its question is answered here: the press waits in the outbox for that Mac, whose next trip carries it to its chat
+  const send = (await list.findAll({ type: 'Button' })).find(b => b.props.label === 'Send')
+  await list.press({ key: String(send?.key) })
+  const out = await until(async () => [...files.keys()].find(path => path.startsWith(`${MEMORY}/live/outbox/sams-m5/`) && path.endsWith('.json')))
+  expect(JSON.parse(files.get(out ?? '') ?? '{}')).toMatchObject({ chat: 'chat-m5', card: 'b1', choice: 'Send', ask: 'May I send 12 invoices?' })
   // That Mac goes to sleep: its copy is not handed over again and goes stale, and its chats leave, as does the naming of this one
   await clock.advance(100_000)
   files.set(`${MEMORY}/live/chat-own.json`, JSON.stringify({ chat: 'chat-own', title: 'Own quiet', folder: '/y', host: '', at: NOW + 100_000, cards: [] }))

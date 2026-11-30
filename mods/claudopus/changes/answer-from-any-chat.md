@@ -1,0 +1,1 @@
+- You can answer any task's question from whichever chat you're in: another chat's question has its buttons and Answer in words, and your answer reaches the task that asked, on this Mac or your other one. Permissions, passwords and keys are still answered in their own chat.
