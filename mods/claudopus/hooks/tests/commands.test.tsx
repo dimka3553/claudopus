@@ -1069,7 +1069,7 @@ test('at the right of the line above the prompt, the open-panel icon opens the c
   await $.agent.spawn({ ...spawn, prompt: 'The nose on head A is flawed, can you fix it?' } as never)
   expect(opened).toEqual([])
   const bar = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
-  const shown = async (label: string) => (await until(async () => ((await bar.findAll({ type: 'Button' })).map(b => b.props.label).includes(label) ? (await bar.findAll({ type: 'Button' })).filter(b => /^⊞$|^⊟$/.test(String(b.props.label))) : undefined))) ?? []
+  const shown = async (label: string) => (await until(async () => ((await bar.findAll({ type: 'Button' })).map(b => b.props.label).includes(label) ? (await bar.findAll({ type: 'Button' })).filter(b => /^⊞$|^⇥$/.test(String(b.props.label))) : undefined))) ?? []
   // Closed, it offers the open-panel icon alone
   const open = await shown('⊞')
   expect(open.map(b => b.props.label)).toEqual(['⊞'])
@@ -1092,8 +1092,8 @@ test('at the right of the line above the prompt, the open-panel icon opens the c
   expect(files.get(`${MEMORY}/log.md`) ?? '').toMatch(/panel refreshed in chat \S+: back to how it first opens, 1 other tab closed, the panel opened again/)
   await list.unmount()
   // Open, it offers the close-panel icon alone, which closes it as the person's own close, for every chat
-  const close = await shown('⊟')
-  expect(close.map(b => b.props.label)).toEqual(['⊟'])
+  const close = await shown('⇥')
+  expect(close.map(b => b.props.label)).toEqual(['⇥'])
   await bar.press({ key: close[0]?.key ?? '' })
   expect(await until(async () => (closed.includes('claudopus') ? true : undefined))).toBe(true)
   expect(JSON.parse(files.get(`${MEMORY}/panel.json`) ?? '{}').isOpen).toBe(false)
