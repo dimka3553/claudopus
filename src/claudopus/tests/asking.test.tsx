@@ -544,17 +544,16 @@ test('with work running and nobody typing, the panel is drawn again at once for 
   // A press shows what it did at once
   await list.press({ key: (await list.findAll({ type: 'Button' })).find(b => b.props.label === 'Approve')?.key ?? '' })
   expect(await until(async () => ((await list.find({ type: 'Text', text: 'May I go on?' }))?.props.dimColor ? true : undefined))).toBe(true)
-  // and so does one that only opens a part of the panel, Done, with work ended and other work running
+  // and so does one that only picks a tab, Done, with work ended and other work running
   await $.agent.spawn({ ...spawn, description: 'Check the nose', prompt: 'nose' } as never)
   await $.turn.complete({ answer: 'Nose checked.', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer', agentId: 'a3' } as never)
   await clock.advance(12_000)
   // (an ended card stays up until it is dismissed: dismissed, it is the one under Done)
   await pressed(list, 'dismiss-a3')
   await clock.advance(2_100)
-  expect(await until(async () => keyed(list, 'finished-fold'))).toBeDefined()
-  const shut = await texts()
-  await pressed(list, 'finished-fold')
-  expect(await until(async () => ((await texts()) !== shut ? true : undefined))).toBe(true)
+  expect(await until(async () => ((await list.find({ type: 'Text', text: /Check the nose/ })) ? undefined : true))).toBe(true)
+  await pressed(list, 'tasks-finished')
+  expect(await until(async () => list.find({ type: 'Text', text: 'Done 1' }))).toBeDefined()
   await list.unmount()
 })
 
@@ -753,7 +752,7 @@ test('a reply in words that does not settle an ask keeps it, and the card active
   const ASK = 'Release the second round of terminal fixes?'
   const texts = async () => (await list.findAll({ type: 'Text' })).map(one => one.text ?? '')
   const labels = async () => (await list.findAll({ type: 'Button' })).map(b => String(b.props.label))
-  const isFinished = async () => (await labels()).some(label => /^[▸▾] Done/.test(label)) || (await texts()).some(text => text.startsWith('Done'))
+  const isFinished = async () => (await doneCount(list)) > 0
   // It asks, then hands in its report with the ask as its first line, as that work did at 20:27
   await $.tool.call({ tool: 'mcp__claudopus__ask', tool_use_id: 'k1', agentId: 'a1', text: ASK, choices: ['Release it'] } as never)
   await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'h1', agentId: 'a1', message: 'Release it? (Answer: Release it.) Built, tested and checked; nothing is released.' } as never)

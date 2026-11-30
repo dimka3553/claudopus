@@ -830,6 +830,16 @@ const ownSet = (files: Map<string, string>, name: string, text: string) => {
 const keyed = async (pane: { findAll: (q: { type: string }) => Promise<readonly { key: string | undefined; props: Record<string, unknown> }[]> }, base: string) =>
   (await pane.findAll({ type: 'Button' })).find(one => new RegExp(`^${base}-\\d+$`).test(one.key ?? ''))
 const pressed = async (pane: { press: (q: { key: string }) => Promise<unknown> } & Parameters<typeof keyed>[0], base: string) => pane.press({ key: (await keyed(pane, base))?.key ?? base })
+// How many tasks are under Done, as its heading says (`Done 2`, `Done 0` when none): read under its tab, the only place Done is
+// drawn, then All picked again, where the cards up are
+const DONE_HEAD = /^Done [\d,]+$/
+const doneCount = async (pane: Awaited<ReturnType<Parameters<TestBody>[0]['ui']['mount']>>) => {
+  await pressed(pane, 'tasks-finished')
+  const head = await until(async () => pane.find({ type: 'Text', text: DONE_HEAD }))
+  await pressed(pane, 'tasks-all')
+  await until(async () => ((await pane.find({ type: 'Text', text: DONE_HEAD })) ? undefined : true))
+  return head ? Number(String(head.text).replace(/\D/g, '')) : NaN
+}
 const spawn = { subagentType: 'general-purpose', fork: false, background: true, description: 'Fix the nose' } as const
 // The memory folder on the Windows PC of world(on, { windows: true })
 const WINDOWS_MEMORY = 'C:/Users/sam/.claude/claudopus'
@@ -1194,7 +1204,7 @@ test('a small card shows where the work is and a count of its to-dos; pressed, i
   expect((await pane.find({ type: 'Text', text: /delivered$/ }))?.props.color).toBe('#4C9AFF')
   expect((await pane.find({ type: 'Text', text: /delivered$/ }))?.text).toBe('1 delivered')
   // Its helper, ended in the same moment, stays in its card for the same pause
-  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['Progress', 'Stats', 'Leaderboard', 'Config', 'About', 'All', 'Waiting for you', 'Delivered 1', 'Working', 'Done', 'Starred', 'Fix the nose', '☆', 'Search the docs', 'Mark as done'])
+  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['Progress', 'Stats', 'Leaderboard', 'Config', 'About', 'All', 'Waiting for you', 'Delivered 1', 'Working', 'Done', '🔍', '★', 'Fix the nose', '☆', 'Search the docs', 'Mark as done'])
   await clock.advance(1_000)
   expect(await pane.find({ type: 'Text', text: '◐ Delivered' })).toBeDefined()
   await clock.advance(1_100)
@@ -1204,16 +1214,23 @@ test('a small card shows where the work is and a count of its to-dos; pressed, i
   expect((await pane.find({ type: 'Text', text: '◐ Delivered' }))?.props.color).toBe('#4C9AFF')
   expect((await pane.find({ type: 'Text', text: /^ · I am reading/ }))?.text).toBe(' · I am reading how the other model draws outlines.')
   expect((await pane.find({ type: 'Text', text: /delivered$/ }))?.text).toBe('1 delivered')
-  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['Progress', 'Stats', 'Leaderboard', 'Config', 'About', 'All', 'Waiting for you', 'Delivered 1', 'Working', 'Done', 'Starred', 'Fix the nose', '☆', '1 helper ended', 'Mark as done'])
+  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['Progress', 'Stats', 'Leaderboard', 'Config', 'About', 'All', 'Waiting for you', 'Delivered 1', 'Working', 'Done', '🔍', '★', 'Fix the nose', '☆', '1 helper ended', 'Mark as done'])
   // Starred first: its star is a line in the memory folder every account on this Mac shares
   await pressed(pane, 'star-a1')
   expect(await until(async () => ((await keyed(pane, 'star-a1'))?.props.label === '★' ? true : undefined))).toBe(true)
   expect(JSON.parse(files.get(`${MEMORY}/starred.jsonl`)?.trim() ?? '{}')).toMatchObject({ id: 'a1', on: true, title: 'Fix the nose', state: 'Delivered' })
   await pressed(pane, 'dismiss-a1')
   await clock.advance(2_100)
-  // Dismissed, it is one folded row, "Done", under the running cards; unfolded, a card as running work has, with Details and no Stop
-  const buttons = (await until(async () => ((await pane.findAll({ type: 'Button' })).some(b => b.props.label === '▸ Done 1') ? pane.findAll({ type: 'Button' }) : undefined))) ?? []
-  expect(buttons.map(b => b.props.label)).toEqual(['Progress', 'Stats', 'Leaderboard', 'Config', 'About', 'All', 'Waiting for you', 'Delivered', 'Working', 'Done', 'Starred 1', '▸ Done 1', 'Search'])
+  // Dismissed, it is under Done, which only its own tab draws: All holds the cards up alone, with no Done list nor fold at its
+  // bottom, and at the tab row's right end the search icon, then the star with how many are
+  // starred (30 Nov, the person: "Done can just be in Done"; "search can actually also be at the top as an icon. Starred can also
+  // be an icon")
+  const buttons = (await until(async () => ((await pane.find({ type: 'Text', text: /Fix the nose/ })) ? undefined : pane.findAll({ type: 'Button' })))) ?? []
+  expect(buttons.map(b => b.props.label)).toEqual(['Progress', 'Stats', 'Leaderboard', 'Config', 'About', 'All', 'Waiting for you', 'Delivered', 'Working', 'Done', '🔍', '★ 1'])
+  expect(buttons.slice(-2).map(b => b.key?.replace(/-\d+$/, ''))).toEqual(['tasks-find', 'tasks-starred'])
+  expect([await keyed(pane, 'finished-fold'), await pane.find({ type: 'Text', text: /^Done \d+$/ }), await pane.find({ type: 'Text', text: 'No task has finished yet.' })]).toEqual([undefined, undefined, undefined])
+  const ends = (await pane.findAll({ type: 'Box' })).find(b => b.key === 'tabs-icons')
+  expect([ends?.props.flexGrow, ends?.props.justifyContent]).toEqual([1, 'flex-end'])
   // and under Starred it stays, marked done and dismissed, its star saying it is done; Working shows no card of it
   await pressed(pane, 'tasks-starred')
   expect(await until(async () => ((await pane.find({ type: 'Text', text: 'Starred 1' })) ? true : undefined))).toBe(true)
@@ -1221,18 +1238,27 @@ test('a small card shows where the work is and a count of its to-dos; pressed, i
   expect(await until(async () => (files.get(`${MEMORY}/starred.jsonl`)?.trim().split('\n').map(line => JSON.parse(line).state).at(-1) === 'Done' ? true : undefined))).toBe(true)
   await pressed(pane, 'tasks-working')
   expect(await until(async () => ((await keyed(pane, 'star-a1')) ? undefined : true))).toBe(true)
-  // The tabs between All and Starred are the states a card says, in its words, and the one picked has that state's colour under
+  // The tabs between All and Done are the states a card says, in its words, and the one picked has that state's colour under
   // it, the others nothing (28 Nov, the person: "have the same statuses at the top")
   const bars = async () => (await pane.findAll({ type: 'Box' })).filter(b => b.key?.startsWith('tab-bar-')).map(b => [b.key?.slice(8), b.props.backgroundColor])
-  expect(await until(async () => ((await bars()).some(([, colour]) => colour === '#8A63F0') ? bars() : undefined))).toEqual([['all', undefined], ['waiting', undefined], ['delivered', undefined], ['working', '#8A63F0'], ['finished', undefined], ['starred', undefined]])
+  expect(await until(async () => ((await bars()).some(([, colour]) => colour === '#8A63F0') ? bars() : undefined))).toEqual([['all', undefined], ['waiting', undefined], ['delivered', undefined], ['working', '#8A63F0'], ['finished', undefined], ['find', undefined], ['starred', undefined]])
   for (const [tab, colour] of [['waiting', '#E5A50A'], ['delivered', '#4C9AFF'], ['finished', 'success']] as const) {
     await pressed(pane, `tasks-${tab}`)
     expect(await until(async () => ((await bars()).find(([key]) => key === tab)?.[1] === colour ? true : undefined))).toBe(true)
   }
   await pressed(pane, 'tasks-all')
   expect(await until(async () => ((await bars()).find(([key]) => key === 'all')?.[1] === '#e8e6dc' ? true : undefined))).toBe(true)
-  await until(async () => (await keyed(pane, 'finished-fold')) ?? undefined)
-  await pressed(pane, 'finished-fold')
+  // The search icon opens its box under the tab row, a bar under the icon while it is open, and a second press closes it
+  const box = async () => (await pane.findAll({ type: 'Input' })).find(one => String(one.key).startsWith('tasks-box-'))
+  await pressed(pane, 'tasks-find')
+  const shownBox = await until(box)
+  expect([shownBox?.props.placeholder, (await bars()).find(([key]) => key === 'find')?.[1]]).toEqual(['Search tasks by name', '#e8e6dc'])
+  await pressed(pane, 'tasks-find')
+  expect(await until(async () => ((await box()) ? undefined : true))).toBe(true)
+  expect((await bars()).find(([key]) => key === 'find')?.[1]).toBeUndefined()
+  // Under Done it is a card as running work has, with Details and no Stop
+  await pressed(pane, 'tasks-finished')
+  expect(await until(async () => pane.find({ type: 'Text', text: 'Done 1' }))).toBeDefined()
   expect((await pane.find({ type: 'Text', text: /Fix the nose/ }))?.props.wrap).toBe('truncate-end')
   // its top row only its facts, the line under it how it ended
   expect((await pane.find({ type: 'Text', text: /to-dos done ·/ }))?.text).toBe('7 of 7 to-dos done · 2m 00s')
@@ -1247,6 +1273,7 @@ test('a small card shows where the work is and a count of its to-dos; pressed, i
   await clock.advance(20_000)
   // kept with its helper, so its Details still lists it after a reload
   expect(JSON.parse(files.get(`${MEMORY}/finished/engine-id.json`) ?? '[]').map((one: { id: string }) => one.id)).toEqual(['a1', 'a2'])
+  await pressed(pane, 'tasks-all')
   await pane.unmount()
 
   const band = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
@@ -1586,8 +1613,8 @@ test('work that ends in an error is kept as failed, saying why; a run that is ov
   await $.session.start(start)
   await $.agent.spawn({ ...spawn, prompt: 'fix the nose' } as never)
   const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
-  const fold = async (of: typeof pane) => (await of.findAll({ type: 'Button' })).find(b => /^[▸▾] Done/.test(String(b.props.label)))?.props.label
-  expect(await until(() => fold(pane))).toBe('▸ Done 1')
+  const fold = (of: typeof pane) => doneCount(of)
+  expect(await until(async () => (await fold(pane)) || undefined)).toBe(1)
   await pressed(pane, 'open-a1')
   const tab = await $.ui.mount({ ...LIST, requestId: 'work-a1', surface: 'desktop' } as never)
   await clock.advance(120_000)
@@ -1657,12 +1684,12 @@ test('work that ends in an error is kept as failed, saying why; a run that is ov
   // and every card left ended and was never dismissed, or is at work
   const cards = async () => (await again.findAll({ type: 'Text' })).filter(one => one.props.bold && /^(Other \d+|Fix the nose|Pressed.*|Never pressed.*)$/.test(one.text)).map(one => one.text).sort()
   const before = await cards()
-  expect([before.length, await fold(again)]).toEqual([40, undefined])
+  expect([before.length, await fold(again)]).toEqual([40, 0])
   // A dismissed card goes before any of them: the newest is dismissed, and as one more task ends it is the one forgotten, while
   // every card still up, the oldest too, is kept
   await pressed(again, `dismiss-${newest}`)
   await clock.advance(2_100)
-  expect(await until(() => fold(again))).toBe('▸ Done 1')
+  expect(await until(async () => (await fold(again)) || undefined)).toBe(1)
   await other(50)
   expect(await until(async () => ((await fold(again)) ? undefined : true))).toBe(true)
   expect(await cards()).toEqual([...before.filter(title => title !== 'Other 49'), 'Other 50'].sort())
@@ -2133,18 +2160,18 @@ test("a card's edge and the line it ends with say its stage: purple at work, thr
   // Ended, each stays among the cards as it ended, an hour on and after another task's end (the done one's, above): stopped and
   // failed with Start again and Dismiss and nothing else
   const offered = async (id: string) => (await pane.findAll({ type: 'Button' })).filter(b => new RegExp(`^(stop|change|again-small|dismiss)-${id}(-\\d+)?$`).test(String(b.key))).map(b => b.props.label)
-  const fold = async () => (await pane.findAll({ type: 'Button' })).find(b => /^[▸▾] Done/.test(String(b.props.label)))?.props.label
+  const fold = () => doneCount(pane)
   for (const ms of [2_100, 3_600_000]) {
     await clock.advance(ms)
-    expect([ms, await card('a3'), await card('a2'), await card('a4'), await fold()]).toEqual([ms, ['#4C9AFF', '◐ Delivered', '#4C9AFF', false], [undefined, 'Stopped', undefined, false], ['error', '✕ Failed · Ended with an error', 'error', false], undefined])
+    expect([ms, await card('a3'), await card('a2'), await card('a4'), await fold()]).toEqual([ms, ['#4C9AFF', '◐ Delivered', '#4C9AFF', false], [undefined, 'Stopped', undefined, false], ['error', '✕ Failed · Ended with an error', 'error', false], 0])
     expect([ms, await offered('a2'), await offered('a4')]).toEqual([ms, ['Start again', 'Dismiss'], ['Start again', 'Dismiss']])
   }
   // Dismissed, each is under Done and stays there, and the one not dismissed stays up
   await pressed(pane, 'dismiss-a4')
   await pressed(pane, 'dismiss-a2')
-  expect(await until(async () => ((await fold()) === '▸ Done 2' ? true : undefined))).toBe(true)
+  expect(await until(async () => ((await fold()) === 2 ? true : undefined))).toBe(true)
   await clock.advance(3_600_000)
-  expect([await fold(), (await card('a2'))[1], (await card('a4'))[1], await card('a3')]).toEqual(['▸ Done 2', undefined, undefined, ['#4C9AFF', '◐ Delivered', '#4C9AFF', false]])
+  expect([await fold(), (await card('a2'))[1], (await card('a4'))[1], await card('a3')]).toEqual([2, undefined, undefined, ['#4C9AFF', '◐ Delivered', '#4C9AFF', false]])
   await pane.unmount()
 })
 
@@ -2173,11 +2200,11 @@ test('the stop button of a to-do stops its work, and its card stays among the ca
   expect(await offered('a1')).toEqual(['Start again', 'Dismiss'])
   // Dismissed, it is under Done, and stays there
   await pressed(pane, 'dismiss-a1')
-  const fold = async () => (await pane.findAll({ type: 'Button' })).find(b => /^[▸▾] Done/.test(String(b.props.label)))?.props.label
-  expect(await until(fold)).toBe('▸ Done 1')
+  const fold = () => doneCount(pane)
+  expect(await until(async () => (await fold()) || undefined)).toBe(1)
   expect(await titles()).toEqual(['Check the ears'])
   await clock.advance(3_600_000)
-  expect([await fold(), await titles()]).toEqual(['▸ Done 1', ['Check the ears']])
+  expect([await fold(), await titles()]).toEqual([1, ['Check the ears']])
   await pane.unmount()
 })
 
@@ -2202,7 +2229,7 @@ test("work that finishes comes to the top, outlined for two seconds, and stays t
   const end = (agentId: string, turnId: string) => ((agents[agentId] = 'completed'), (kinds[agentId] = 'general-purpose'), $.turn.complete({ answer: 'Done.', durationMs: 1, isAborted: false, turnId, reason: 'answer', agentId } as never))
   type Pane = Awaited<ReturnType<typeof $.ui.mount>>
   const titles = async (of: Pane) => (await of.findAll({ type: 'Text' })).filter(one => one.props.bold && /nose|ears|eyes/.test(one.text)).map(one => one.text)
-  const fold = async (of: Pane) => (await of.findAll({ type: 'Button' })).find(b => /^[▸▾] Done/.test(String(b.props.label)))?.props.label
+  const fold = (of: Pane) => doneCount(of)
   // The cards drawn done: each line's colour, and each green edge
   const dones = async (of: Pane) => [(await of.findAll({ type: 'Text', text: '◐ Delivered' })).map(one => one.props.color), (await of.findAll({ type: 'Box' })).filter(b => b.props.width === 1 && b.props.backgroundColor === '#4C9AFF').length]
   // What a card offers beside its title
@@ -2218,12 +2245,12 @@ test("work that finishes comes to the top, outlined for two seconds, and stays t
   expect(await titles(pane)).toEqual(['Draw the eyes', 'Fix the nose', 'Check the ears'])
   expect(await dones(pane)).toEqual([['#4C9AFF', '#4C9AFF'], 2])
   expect(await head(pane)).toBe('1 working · 2 delivered')
-  expect(await fold(pane)).toBeUndefined()
+  expect(await fold(pane)).toBe(0)
   // After their two seconds both are still on top, over what works, the newer first, and so an hour later: no time moves a
   // card under Done
   for (const ms of [2_100, 3_600_000]) {
     await clock.advance(ms)
-    expect([ms, await titles(pane), await dones(pane), await fold(pane)]).toEqual([ms, ['Draw the eyes', 'Fix the nose', 'Check the ears'], [['#4C9AFF', '#4C9AFF'], 2], undefined])
+    expect([ms, await titles(pane), await dones(pane), await fold(pane)]).toEqual([ms, ['Draw the eyes', 'Fix the nose', 'Check the ears'], [['#4C9AFF', '#4C9AFF'], 2], 0])
   }
 
   // Nor does another task's end, and work that ends while the panel is closed is up among the cards, green, when it opens
@@ -2231,7 +2258,7 @@ test("work that finishes comes to the top, outlined for two seconds, and stays t
   await end('a2', 't2')
   await clock.advance(2_500)
   const again = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
-  expect([await titles(again), await dones(again), await fold(again)]).toEqual([['Check the ears', 'Draw the eyes', 'Fix the nose'], [['#4C9AFF', '#4C9AFF', '#4C9AFF'], 3], undefined])
+  expect([await titles(again), await dones(again), await fold(again)]).toEqual([['Check the ears', 'Draw the eyes', 'Fix the nose'], [['#4C9AFF', '#4C9AFF', '#4C9AFF'], 3], 0])
   expect(await head(again)).toBe('3 delivered')
   // A delivered card's line is the last it wrote; its presses are Give feedback and Mark as done, at its bottom, and nothing
   // else: no Stop, no Start again, no Message or Dismiss beside its title
@@ -2261,28 +2288,30 @@ test("work that finishes comes to the top, outlined for two seconds, and stays t
   // Through its moment it keeps its delivered shape, its line one row and the row of its presses, but the presses themselves are gone
   // at once, the choice made, so nothing moves under the pointer and a second click lands on nothing (19 Nov, the person: "As soon
   // as I click a button, the buttons should immediately disappear")
-  expect([await until(async () => ((await greens())[1] ? titles(again) : undefined)), await greens(), await fold(again), await offered(again, 'a1'), await isHappyNow(), played.slice(sounds)]).toEqual([before, [['success'], 1], undefined, [], true, ['sounds/ready.wav']])
+  expect([await until(async () => ((await greens())[1] ? titles(again) : undefined)), await greens(), await fold(again), await offered(again, 'a1'), await isHappyNow(), played.slice(sounds)]).toEqual([before, [['success'], 1], 0, [], true, ['sounds/ready.wav']])
   expect((await again.findAll({ type: 'Box' })).filter(b => b.key === 'delivered-a1').map(b => b.props.height)).toEqual([1])
   await clock.advance(900)
-  expect([await titles(again), await greens(), await fold(again), await offered(again, 'a1'), await band.find({ type: 'Text', text: /^↳ / }), played.slice(sounds)]).toEqual([before, [['success'], 1], undefined, [], undefined, ['sounds/ready.wav']])
+  expect([await titles(again), await greens(), await fold(again), await offered(again, 'a1'), await band.find({ type: 'Text', text: /^↳ / }), played.slice(sounds)]).toEqual([before, [['success'], 1], 0, [], undefined, ['sounds/ready.wav']])
   await clock.advance(200)
-  expect(await until(() => fold(again))).toBe('▸ Done 1')
+  expect(await until(async () => (await fold(again)) || undefined)).toBe(1)
   expect(await titles(again)).toEqual(['Check the ears', 'Draw the eyes'])
   // (marked done, it is green there, with Message, and the header no longer counts it)
   expect(await head(again)).toBe('2 delivered')
-  await pressed(again, 'finished-fold')
+  await pressed(again, 'tasks-finished')
+  expect(await until(async () => again.find({ type: 'Text', text: 'Done 1' }))).toBeDefined()
   expect((await again.findAll({ type: 'Text', text: '✓ Done' })).map(one => one.props.color)).toEqual(['success'])
   expect(await offered(again, 'a1')).toEqual(['Message'])
-  await pressed(again, 'finished-fold')
+  await pressed(again, 'tasks-all')
+  expect(await until(async () => ((await again.find({ type: 'Text', text: 'Done 1' })) ? undefined : true))).toBe(true)
   await clock.advance(3_600_000)
-  expect([await fold(again), await titles(again), await dones(again)]).toEqual(['▸ Done 1', ['Check the ears', 'Draw the eyes'], [['#4C9AFF', '#4C9AFF'], 2]])
+  expect([await fold(again), await titles(again), await dones(again)]).toEqual([1, ['Check the ears', 'Draw the eyes'], [['#4C9AFF', '#4C9AFF'], 2]])
 
   // A message to a done task makes the same card work again, purple with its Stop and Message, and no second card; started again by
   // Claude Code under its id, it is still that one card
   await $.tool.call({ tool: 'SendMessage', tool_use_id: 's1', to: 'a3', message: 'Shade the eyes too.' } as never)
   agents.a3 = 'running'
   await $.agent.spawn({ ...spawn, description: 'Draw the eyes', prompt: 'Shade the eyes too.', resume: { agentId: 'a3' } } as never)
-  expect([await titles(again), await offered(again, 'a3'), await dones(again), await head(again), await fold(again)]).toEqual([['Check the ears', 'Draw the eyes'], ['Stop', 'Message'], [['#4C9AFF'], 1], '1 working · 1 delivered', '▸ Done 1'])
+  expect([await titles(again), await offered(again, 'a3'), await dones(again), await head(again), await fold(again)]).toEqual([['Check the ears', 'Draw the eyes'], ['Stop', 'Message'], [['#4C9AFF'], 1], '1 working · 1 delivered', 1])
   // When it hands in with its last note asking something of the person, it is not delivered: that is its question on its card, as
   // any question is, amber at the top with what waits, counted as waiting, with the buttons the task gave and Answer in words
   // (20 Nov, the person: "'Delivered' should only mean after it's already been deployed or the task has actually completed"; "The
@@ -2294,7 +2323,7 @@ test("work that finishes comes to the top, outlined for two seconds, and stays t
   const ambers = async () => (await again.findAll({ type: 'Box' })).filter(b => b.props.width === 1 && b.props.backgroundColor === '#E5A50A').length
   const answers = async () => (await again.findAll({ type: 'Button' })).map(b => String(b.props.label)).filter(label => /^(?:Release it|Don't release|Answer in words|Reply)$/.test(label))
   expect(await until(async () => ((await ambers()) ? true : undefined))).toBe(true)
-  expect([await titles(again), await dones(again), await ambers(), await head(again), await answers(), (await again.find({ type: 'Text', text: 'Release the shaded eyes?' }))?.props.color, await fold(again)]).toEqual([['Draw the eyes', 'Release the shaded eyes?', 'Check the ears'], [['#4C9AFF'], 1], 1, '1 waiting for you · 1 delivered', ['Release it', "Don't release", 'Answer in words'], '#E5A50A', '▸ Done 1'])
+  expect([await titles(again), await dones(again), await ambers(), await head(again), await answers(), (await again.find({ type: 'Text', text: 'Release the shaded eyes?' }))?.props.color, await fold(again)]).toEqual([['Draw the eyes', 'Release the shaded eyes?', 'Check the ears'], [['#4C9AFF'], 1], 1, '1 waiting for you · 1 delivered', ['Release it', "Don't release", 'Answer in words'], '#E5A50A', 1])
   // A press answers it: the task is started again with the answer, its card at work, nothing left to answer
   const release = await until(async () => (await again.findAll({ type: 'Button' })).find(b => b.props.label === 'Release it'))
   await again.press({ key: release?.key ?? '' })
@@ -2475,9 +2504,8 @@ test('work that ended before the mod kept it is read back from the chat\'s own r
   await $.session.start(start)
 
   const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
-  const fold = await until(async () => (await pane.findAll({ type: 'Button' })).find(b => /^[▸▾] Done/.test(String(b.props.label))))
-  expect(fold?.props.label).toBe('▸ Done 1')
-  await pane.press({ key: String(fold?.key) })
+  await pressed(pane, 'tasks-finished')
+  expect(await until(async () => pane.find({ type: 'Text', text: /^Done \d+$/ }))).toMatchObject({ text: 'Done 1' })
   expect((await pane.find({ type: 'Text', text: /The old line/ }))?.text).toBe(' · The old line')
   // (how full it is, read back too, even on a model this chat does not run on)
   expect((await pane.find({ type: 'Text', text: /to-dos done ·/ }))?.text).toBe('Opus 5.5 · 0% full · 1 of 1 to-dos done · 5m 00s')
@@ -3311,7 +3339,6 @@ test('Done lists every task that ever finished, from every result and not only t
   }
   await $.session.start(start)
   const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
-  expect(await until(async () => ((await keyed(pane, 'finished-fold'))?.props.label === '▸ Done 45' ? true : undefined))).toBe(true)
   await pressed(pane, 'tasks-finished')
   expect(await until(async () => ((await pane.find({ type: 'Text', text: 'Done 45' })) ? true : undefined))).toBe(true)
   // the newest first, one page of 40, then Older for the next page in its place: never more than a page at once (28 Nov: each
@@ -3327,11 +3354,26 @@ test('Done lists every task that ever finished, from every result and not only t
   expect(await keyed(pane, 'tasks-older')).toBeUndefined()
   await pressed(pane, 'tasks-newer')
   expect(await until(async () => ((await titles()).length === 40 ? true : undefined))).toBe(true)
-  // A row opens its result; Search finds one by name, in any case
+  // A row opens its result; the search icon in the tab row opens its box there, under the row, which finds one by name, in any
+  // case; pressed again, it closes and the whole list is back
   expect(await keyed(pane, 'task-row-open-old7')).toBeDefined()
   await pressed(pane, 'tasks-find')
-  const box = await until(async () => (await pane.findAll({ type: 'Input' })).find(one => String(one.key).startsWith('tasks-box-')))
-  await pane.input({ key: String(box?.key), text: 'EARS' })
+  const inBar = async () => {
+    const found: string[] = []
+    const walk = (node: unknown) => {
+      const one = (node ?? {}) as { type?: string; key?: string; props?: { key?: string }; children?: unknown[] }
+      if (one.type === 'Input') found.push(String(one.key ?? one.props?.key ?? ''))
+      for (const child of one.children ?? []) walk(child)
+    }
+    walk(await pane.find({ type: 'Box', key: 'tasks-bar' }))
+    return found.find(key => key.startsWith('tasks-box-'))
+  }
+  const box = await until(inBar)
+  await pane.input({ key: String(box), text: 'EARS' })
   expect(await until(async () => ((await titles()).join() === 'Fit the ears' ? true : undefined))).toBe(true)
   expect(await pane.find({ type: 'Text', text: 'Done 1' })).toBeDefined()
+  await pressed(pane, 'tasks-find')
+  expect(await until(async () => ((await pane.find({ type: 'Text', text: 'Done 45' })) ? true : undefined))).toBe(true)
+  expect([await inBar(), (await titles()).length]).toEqual([undefined, 40])
+  await pressed(pane, 'tasks-all')
 })

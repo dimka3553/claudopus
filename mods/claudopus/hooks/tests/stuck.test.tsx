@@ -830,6 +830,16 @@ const ownSet = (files: Map<string, string>, name: string, text: string) => {
 const keyed = async (pane: { findAll: (q: { type: string }) => Promise<readonly { key: string | undefined; props: Record<string, unknown> }[]> }, base: string) =>
   (await pane.findAll({ type: 'Button' })).find(one => new RegExp(`^${base}-\\d+$`).test(one.key ?? ''))
 const pressed = async (pane: { press: (q: { key: string }) => Promise<unknown> } & Parameters<typeof keyed>[0], base: string) => pane.press({ key: (await keyed(pane, base))?.key ?? base })
+// How many tasks are under Done, as its heading says (`Done 2`, `Done 0` when none): read under its tab, the only place Done is
+// drawn, then All picked again, where the cards up are
+const DONE_HEAD = /^Done [\d,]+$/
+const doneCount = async (pane: Awaited<ReturnType<Parameters<TestBody>[0]['ui']['mount']>>) => {
+  await pressed(pane, 'tasks-finished')
+  const head = await until(async () => pane.find({ type: 'Text', text: DONE_HEAD }))
+  await pressed(pane, 'tasks-all')
+  await until(async () => ((await pane.find({ type: 'Text', text: DONE_HEAD })) ? undefined : true))
+  return head ? Number(String(head.text).replace(/\D/g, '')) : NaN
+}
 const spawn = { subagentType: 'general-purpose', fork: false, background: true, description: 'Fix the nose' } as const
 // The memory folder on the Windows PC of world(on, { windows: true })
 const WINDOWS_MEMORY = 'C:/Users/sam/.claude/claudopus'
@@ -1232,14 +1242,16 @@ test("a task may not stop with to-dos open, nothing of its own running and nothi
   ]))
   await $.session.start(start)
   const back = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
-  const folded = await until(async () => (await back.findAll({ type: 'Button' })).find(b => /^[▸▾] Done/.test(String(b.props.label))))
-  expect(await back.find({ type: 'Text', text: /^Fix the two tests|^Clear task clutter/ })).toBeUndefined()
-  if (folded) await back.press({ key: String(folded.key) })
-  // (under the task of this test, done with its server still running)
+  // (under Done, the task of this test, done with its server still running, up among the cards)
+  await pressed(back, 'tasks-finished')
+  expect(await until(async () => back.find({ type: 'Text', text: 'Fix the two tests failing on main' }))).toBeDefined()
   const every = (await back.findAll({ type: 'Text' })).map(one => String(one.text ?? ''))
   const lines = every.slice(every.indexOf('Fix the two tests failing on main'))
   expect(lines.filter(text => /(2 of 5|1 of 2) to-dos done/.test(text))).toHaveLength(2)
   expect(lines.filter(text => text === '✓ Done')).toHaveLength(2)
   expect(lines.filter(text => text === 'Not done · Release it on your press')).toEqual([])
+  await pressed(back, 'tasks-all')
+  expect(await until(async () => ((await back.find({ type: 'Text', text: /^Done \d+$/ })) ? undefined : true))).toBe(true)
+  expect(await back.find({ type: 'Text', text: /^Fix the two tests|^Clear task clutter/ })).toBeUndefined()
   await back.unmount()
 })

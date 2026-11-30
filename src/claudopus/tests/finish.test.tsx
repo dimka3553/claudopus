@@ -223,7 +223,7 @@ test('work that ended its step in words while a watch of its own runs has not fi
   expect((await pane.findAll({ type: 'Button' })).some(b => b.key === 'stop-a4')).toBe(false)
   expect((await pane.find({ type: 'Text', text: '◐ Delivered' }))?.props.color).toBe('#4C9AFF')
   expect(await stoppedCards()).toBe(3)
-  expect((await pane.findAll({ type: 'Button' })).find(b => /^[▸▾] Done/.test(String(b.props.label)))).toBeUndefined()
+  expect(await doneCount(pane)).toBe(0)
   // A turn of words alone after it leaves it as it ended: not announced again, its report kept once
   const otto = () => [...files.keys()].filter(key => /\/reports\/[^/]+-name-the-octopus\/report\.md$/.test(key))
   const reportsBefore = otto().length
@@ -380,7 +380,7 @@ test('work that hands in its result with everything it set out to do done, leavi
   // (a row's name is a button where a press opens its output)
   const rows = async () => [...(await pane.findAll({ type: 'Text' })).map(one => String(one.text ?? '')), ...(await pane.findAll({ type: 'Button' })).map(b => String(b.props.label ?? ''))]
   const rowStop = async () => (await pane.findAll({ type: 'Button' })).find(b => b.props.label === 'Stop' && String(b.key ?? '').startsWith('stop-list-job-'))
-  const fold = async () => (await pane.findAll({ type: 'Button' })).find(b => /^[▸▾] Done/.test(String(b.props.label)))?.props.label
+  const fold = () => doneCount(pane)
   await $.prompt.submit({ text: 'run the site for me', wait: false, origin: composer })
   await $.agent.spawn({ ...spawn, description: 'Run the site', prompt: 'run it' } as never)
   kinds.a1 = 'general-purpose'
@@ -400,7 +400,7 @@ test('work that hands in its result with everything it set out to do done, leavi
   expect((await rows()).filter(text => /Serve the site/.test(text))).toHaveLength(1)
   expect(await rowStop()).toBeDefined()
   expect(await pane.find({ type: 'Button', key: 'stop-a1' })).toBeUndefined()
-  expect(await fold()).toBeUndefined()
+  expect(await fold()).toBe(0)
   // and so it stays, however long, until the person stops the server: its row goes, the finished task is told nothing, and the
   // card is still up, done and green, never under Done
   await clock.advance(10 * 60_000)
@@ -411,7 +411,7 @@ test('work that hands in its result with everything it set out to do done, leavi
   expect(appended.filter(line => line.startsWith('a1: '))).toEqual([])
   await clock.advance(60 * 60_000)
   expect((await pane.find({ type: 'Text', text: '◐ Delivered' }))?.props.color).toBe('#4C9AFF')
-  expect(await fold()).toBeUndefined()
+  expect(await fold()).toBe(0)
   // Only the person's Mark as done puts it under Done, after its green moment, the octopus happy for it however long ago
   // the task finished
   const moods = async () => (await pane.findAll({ type: 'Svg' })).map(one => /<title>([\w-]+)<\/title>/.exec(String(one.props.source))?.[1]).filter(Boolean)
@@ -420,7 +420,7 @@ test('work that hands in its result with everything it set out to do done, leavi
   expect(await until(async () => ((await moods()).includes('happy') ? true : undefined))).toBe(true)
   await clock.advance(2_100)
   expect(await moods()).not.toContain('happy')
-  expect(await until(async () => fold())).toBe('▸ Done 1')
+  expect(await until(async () => (await fold()) || undefined)).toBe(1)
   expect(await pane.find({ type: 'Text', text: '◐ Delivered' })).toBeUndefined()
   // One that hands in while a command of its own that ends by itself still runs is refused: it stays at work with its Stop, never
   // Done in between (18 Nov, the person: "Why does it turn from purple to green to purple to green to purple?"), and is done
@@ -558,7 +558,7 @@ const dozen = async ($: Parameters<TestBody>[0], on: On, asking = false) => {
   await w.clock.advance(5000)
   const order = async () => (await list.findAll({ type: 'Text' })).map(one => String(one.text ?? '')).filter(one => /^Piece \d+$/.test(one)).filter((one, n, all) => all.indexOf(one) === n)
   const green = async () => (await list.findAll({ type: 'Box' })).filter(b => b.key === 'outline-top' && b.props.backgroundColor === '#4C9AFF').length
-  const fold = async () => (await list.findAll({ type: 'Button' })).find(b => /^[▸▾] Done/.test(String(b.props.label)))?.props.label
+  const fold = () => doneCount(list)
   // Its run over, as Claude Code lists it: with its last words taken as its result it is done, and ended by an error it failed
   const end = (agentId: string, reason = 'answer') => ((agents[agentId] = reason === 'answer' ? 'completed' : 'failed'), (kinds[agentId] = 'general-purpose'), $.turn.complete({ answer: reason === 'answer' ? 'Done.' : '', durationMs: 1, isAborted: false, turnId: `t-${agentId}`, reason, agentId } as never))
   return { ...w, list, order, green, fold, end }
@@ -582,12 +582,12 @@ test('a finished card in the middle of a dozen comes to the top at once, outline
   expect(await green()).toBe(0)
   expect(await order()).toEqual(['Piece 7', ...others([7])])
   expect(await doneLines()).toBe(1)
-  expect(await fold()).toBeUndefined()
+  expect(await fold()).toBe(0)
   // An hour on it is there as it was
   await clock.advance(60 * 60_000)
   expect(await order()).toEqual(['Piece 7', ...others([7])])
   expect(await doneLines()).toBe(1)
-  expect(await fold()).toBeUndefined()
+  expect(await fold()).toBe(0)
   // Another task finishes and has its own moment: the first stays among the cards, and after it both are there
   await end('a9')
   expect(await order()).toEqual(['Piece 9', 'Piece 7', ...others([7, 9])])
@@ -595,11 +595,11 @@ test('a finished card in the middle of a dozen comes to the top at once, outline
   await clock.advance(2_100)
   expect(await order()).toEqual(['Piece 9', 'Piece 7', ...others([7, 9])])
   expect(await doneLines()).toBe(2)
-  expect(await fold()).toBeUndefined()
+  expect(await fold()).toBe(0)
   // Only the person's Dismiss puts one under Done, and only that one
   await pressed(list, 'dismiss-a7')
   await clock.advance(2_100)
-  expect(await until(async () => fold())).toBe('▸ Done 1')
+  expect(await until(async () => (await fold()) || undefined)).toBe(1)
   expect(await order()).toEqual(['Piece 9', ...others([7, 9])])
   expect(await doneLines()).toBe(1)
 
@@ -626,10 +626,10 @@ test('a finished card in the middle of a dozen comes to the top at once, outline
     expect([id, (await onCard(id)).filter(one => one[0] !== 'Start again')]).toEqual([id, [[`Piece ${id.slice(1)}`, true, undefined], ['☆', true, true], ...presses]])
     if (reason === 'answer') expect((await onCard(id)).length).toBe(4)
     const told = [appended.length, resumed.length, sent.length, submitted.length]
-    const folded = Number(/\d+/.exec(String(await fold()))?.[0])
+    const folded = await fold()
     await pressed(list, `dismiss-${id}`)
     await clock.advance(2_100)
-    expect(await until(async () => ((await fold()) === `▸ Done ${folded + 1}` ? true : undefined))).toBe(true)
+    expect(await until(async () => ((await fold()) === folded + 1 ? true : undefined))).toBe(true)
     expect(await list.find({ type: 'Box', key: `todo-${id}` })).toBeUndefined()
     await clock.advance(5_000)
     expect([id, appended.length, resumed.length, sent.length, submitted.length]).toEqual([id, ...told])
@@ -683,14 +683,14 @@ test('stopped and failed work is not brought up nor green: it stays in its place
     expect((await list.find({ type: 'Text', text: 'Stopped' }))?.props.dimColor).toBe(true)
     expect((await list.find({ type: 'Text', text: '✕ Failed · Ended with an error' }))?.props.color).toBe('error')
     expect((await list.findAll({ type: 'Button' })).filter(b => b.props.label === 'Start again').map(b => String(b.key).replace(/-\d+$/, ''))).toEqual(['again-small-a5', 'again-small-a8'])
-    expect(await fold()).toBeUndefined()
+    expect(await fold()).toBe(0)
   }
   // Each goes under Done only on its own Dismiss
   await pressed(list, 'dismiss-a5')
-  expect(await until(async () => fold())).toBe('▸ Done 1')
+  expect(await until(async () => (await fold()) || undefined)).toBe(1)
   expect(await order()).toEqual(others([5]))
   await pressed(list, 'dismiss-a8')
-  expect(await until(async () => ((await fold()) === '▸ Done 2' ? true : undefined))).toBe(true)
+  expect(await until(async () => ((await fold()) === 2 ? true : undefined))).toBe(true)
   expect(await order()).toEqual(others([5, 8]))
 })
 

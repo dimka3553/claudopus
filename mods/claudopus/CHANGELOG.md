@@ -2,6 +2,10 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.348 · 30 November 2026
+- The All tab no longer has a Done list and a search box at its bottom: finished tasks are only under Done.
+- Search is now a magnifier icon at the right end of the tab row, which opens the search box under the row, and Starred is a ★ icon beside it with its count.
+
 ## 0.2.347 · 30 November 2026
 - Tasks can run on OpenAI's Codex: name Codex (or ChatGPT) for a task in the chat, and Codex does the work through your own Codex sign-in, on a card with its to-dos, progress, questions, parts and result like any other task's. Claude keeps the card for it, answers Codex with your replies, and does the release after your press.
 - A Codex task's card says Codex where other cards name their model, and its row shows what Codex is doing as it goes.
