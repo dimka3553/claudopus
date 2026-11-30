@@ -165,18 +165,85 @@ export const chatSide = (c: { title: string; folder: string; host: string }, sel
 
 // One answer left for another chat: the card by its own id there, what was pressed or written, and the ask it answers, by its
 // words and the moment it was asked by that chat's clock. `at` is when it was pressed, by the clock of the Mac it was pressed on
-export type Answer = { card: string; choice: string; isReply: boolean; ask: string; askAt: number; at: number }
+export type Answer = { card: string; choice: string; isReply: boolean; ask: string; askAt: number; at: number; files?: string[] }
 // An answer that waited longer than this, as for a chat that was closed and opened again much later, is dropped, not acted on
 export const ANSWER_KEPT = 10 * 60_000
 export const answerOf = (text: string): Answer | undefined => {
   try {
     const one = JSON.parse(text) as Partial<Answer>
-    return typeof one.card === 'string' && typeof one.choice === 'string' && one.choice.trim() ? { card: one.card, choice: one.choice, isReply: Boolean(one.isReply), ask: typeof one.ask === 'string' ? one.ask : '', askAt: Number(one.askAt) || 0, at: Number(one.at) || 0 } : undefined
+    const files = Array.isArray(one.files) ? one.files.filter((path): path is string => typeof path === 'string' && path.startsWith('/')).slice(0, 20) : []
+    return typeof one.card === 'string' && typeof one.choice === 'string' && (one.choice.trim() || files.length) ? { card: one.card, choice: one.choice, isReply: Boolean(one.isReply), ask: typeof one.ask === 'string' ? one.ask : '', askAt: Number(one.askAt) || 0, at: Number(one.at) || 0, ...(files.length ? { files } : {}) } : undefined
   } catch {
     return undefined
   }
 }
 
+// An answer left for this chat is acted on as a press or a reply in its own panel would be, once, for the very question open now on
+// its card (by its words and when it was asked). One dated more than ANSWER_SKEW ahead of this Mac's clock or older than ANSWER_KEPT,
+// the same one a second time, one for a question gone, a permission or a prompt (allowed only in its own chat), and a file too big
+// to be one are put away unread, and a look reads at most ANSWERS_A_LOOK. Why one is put away, '' for one acted on
+export const ANSWER_SKEW = 60_000
+export const ANSWERS_A_LOOK = 20
+export const ANSWER_BYTES = 16_000
+export const answerFault = (answer: Answer | undefined, now: number, ask: { refused?: unknown } | undefined, isTwice: boolean) =>
+  !answer ? 'it could not be read' : answer.card.startsWith('prompt:') ? 'a prompt is answered only in its own chat' : now - answer.at > ANSWER_KEPT || answer.at - now > ANSWER_SKEW ? 'it is not of now' : isTwice ? 'it came twice' : !ask ? `its question is gone from ${answer.card}` : ask.refused ? 'a permission is allowed only in its own chat' : ''
+// The command that leaves an answer for a chat on another Mac, run there by sh: written under another name, then renamed
+export const answerDrop = (chat: string, name: string) => `d=~/.claude/claudopus/${LIVE_DIR}/${ANSWERS}/${chat} && mkdir -p $d && cat > $d/${name}.part && mv -f $d/${name}.part $d/${name}.json`
+// What a card of another chat says where its question is not answered here: a permission is allowed only in its own chat, and a
+// task the app's close cut off is carried on from there
+export const elsewhereOf = (chat: { title: string; folder: string; host: string }, isPermission: boolean) =>
+  isPermission ? `Allow it in its own chat, “${chatName(chat)}”${chat.host ? `, on ${macName(chat.host)}` : ''}.` : `Open its chat, “${chatName(chat)}”, to answer it and carry it on.`
+
+// ---- macs.tsx ----
+// What leaves this Mac for another: a chat's file less every command and text that work runs or sends. Gone are the text an ask
+// gives to paste (a code, a token or a command), the command or text a prompt shows whole and the words of its line that came from
+// the command, the command a card shows running, sent to the background or detached (and the log it writes), and the command, change
+// or release an admin, file or release press is asked for: a card there says what kind of thing waits, and what it is in the work's
+// own words where it gave some, never the command. All of it stays on this Mac's own cards and in its chats
+export const AS_COMMAND = 'a command'
+export const forOtherMac = (text: string) => {
+  try {
+    const one = JSON.parse(text) as { cards?: unknown; ended?: unknown; prompts?: unknown }
+    type Run = { what?: unknown; cmd?: unknown; label?: unknown; log?: unknown; pid?: unknown }
+    // The work's own words for what runs, never a line of the command itself
+    const said = (run: Run) => {
+      const what = typeof run.what === 'string' ? run.what : ''
+      const cmd = typeof run.cmd === 'string' ? run.cmd : ''
+      const label = typeof run.label === 'string' ? run.label : ''
+      const first = cmd.split('\n')[0]?.trim() ?? ''
+      const isCommand = !what || (first && (first.startsWith(what.trim()) || what.trim().startsWith(first.slice(0, 40)) || cmd.includes(what.trim())))
+      return isCommand ? label && !cmd.includes(label) ? label : AS_COMMAND : what
+    }
+    const run = (r: unknown) => {
+      if (!r || typeof r !== 'object') return r
+      const { cmd: _cmd, label: _label, log: _log, pid: _pid, ...rest } = r as Run & Record<string, unknown>
+      return 'cmd' in (r as object) ? { ...rest, what: said(r as Run), ...('log' in (r as object) ? { cmd: '', log: '' } : {}) } : rest
+    }
+    const card = (c: unknown) => {
+      if (!c || typeof c !== 'object') return c
+      const t = c as Record<string, unknown> & { ask?: Record<string, unknown>; running?: unknown; bg?: unknown; detached?: unknown; admins?: unknown }
+      const ask = t.ask ? (({ copy: _copy, ...rest }) => rest)(t.ask) : undefined
+      return {
+        ...t,
+        ...(t.ask ? { ask } : {}),
+        ...(t.running ? { running: run(t.running) } : {}),
+        ...(Array.isArray(t.bg) ? { bg: t.bg.map(run) } : {}),
+        ...(Array.isArray(t.detached) ? { detached: t.detached.map(run) } : {}),
+        ...(Array.isArray(t.admins) ? { admins: t.admins.map(g => (g && typeof g === 'object' ? { ...(g as object), command: '' } : g)) } : {}),
+      }
+    }
+    const prompt = (p: unknown) => {
+      if (!p || typeof p !== 'object') return p
+      const { detail: _detail, ...rest } = p as { detail?: unknown; text?: unknown; kind?: unknown }
+      // "Run a command: <its words>": only the kind of thing it asks, as the words after it may be the command
+      return typeof rest.text === 'string' && rest.kind === 'allow' ? { ...rest, text: rest.text.split(': ')[0] } : rest
+    }
+    const each = (list: unknown, fn: (one: unknown) => unknown) => (Array.isArray(list) ? list.map(fn) : list)
+    return JSON.stringify({ ...one, cards: each(one.cards, card), ended: each(one.ended, card), prompts: each(one.prompts, prompt) })
+  } catch {
+    return text
+  }
+}
 // What one fetch of another Mac answers: its clock, then each chat's file, each on one line. Lines that are not a file are left out
 export const MARK = '---claudopus-live---'
 // That Mac's times are moved onto this one's clock by how far apart the two were at the fetch, so running times and order hold

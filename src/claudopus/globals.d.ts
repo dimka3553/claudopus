@@ -155,9 +155,15 @@ declare global {
   export import RESULTS_EVERY = M4.RESULTS_EVERY
   export import RESULTS_LOOK = M4.RESULTS_LOOK
   export import resultsOf = M4.resultsOf
+  export import ANSWER_BYTES = M5.ANSWER_BYTES
+  export import answerDrop = M5.answerDrop
+  export import forOtherMac = M5.forOtherMac
+  export import answerFault = M5.answerFault
+  export import ANSWERS_A_LOOK = M5.ANSWERS_A_LOOK
   export import ANSWER_KEPT = M5.ANSWER_KEPT
   export import ANSWERS = M5.ANSWERS
   export import answerOf = M5.answerOf
+  export import elsewhereOf = M5.elsewhereOf
   export import APP_ID = M5.APP_ID
   export import BEAT = M5.BEAT
   export import BRIDGE_ID = M5.BRIDGE_ID
@@ -531,6 +537,9 @@ declare global {
   export import AFAR_RULE = M30.AFAR_RULE
   export import AGAIN_BOX = M30.AGAIN_BOX
   export import AGAIN_IN = M30.AGAIN_IN
+  export import ASK_ANSWERED = M30.ASK_ANSWERED
+  export import ASK_RELAY = M30.ASK_RELAY
+  export import ASK_REPLIED = M30.ASK_REPLIED
   export import ANSWER_ALREADY_SENT = M30.ANSWER_ALREADY_SENT
   export import ANSWER_FOR_CHAT_RELAY = M30.ANSWER_FOR_CHAT_RELAY
   export import ANSWERED_IN_CHAT = M30.ANSWERED_IN_CHAT
