@@ -452,8 +452,6 @@ const ASK_TEXT = 300
 const ASK_DETAILS = 12_000
 // How much of what an ask is about the small card shows; Details shows it whole, as does the chat's notice
 const DETAILS_ON_CARD = 1500
-// How much of it the row the chat's model reads carries: the person has it whole, and the chat stays small
-const DETAILS_IN_RELAY = 2000
 const sentReplies = new Map<string, Sent>()
 // An answer on its way, by the work it was written into: that work's next step reads it, and the card it belongs to says so
 const pending = new Map<string, string>()
@@ -537,7 +535,8 @@ const barBoxKey = () => (barOpen ? `band-${barOpen.id}-reply-${barOpen.kind}-${i
 const barDraft = () => (barOpen ? `${barOpen.id}|${barOpen.kind === 'answer' ? barOpen.mark : barOpen.kind}` : '')
 // This chat's cards that wait for an answer
 const asksForBar = (cards: Todo[]) => cards.filter(one => !one.parentId && !one.chat && Boolean(asPressed(one).ask) && !isActingOnReply(one))
-const barTarget = (cards: Todo[]) => (barOpen?.kind === 'answer' ? asksForBar(cards).find(one => Boolean(barAskOf(one))) : undefined)
+// (or another chat's, whose question is answered here too)
+const barTarget = (cards: Todo[]) => (barOpen?.kind === 'answer' ? [...asksForBar(cards), ...cardsOf(othersKept ?? [])].find(one => Boolean(barAskOf(one))) : undefined)
 // A card's blocks moved under the pointer: what the panel draws above them changed a moment before a press on one of them. The press
 // was aimed at what stood there before, so it does nothing, and the block says so (19 Nov: an empty space above closed as the person
 // reached for Answer in words on one card, and the same button of the card below slid under the pointer: the press, the box and the
@@ -609,7 +608,7 @@ const sendFromBar = ($: EngineInterface, id: string, value: string) => {
   // (the question the box was opened on, of the card's open questions, as it is sent)
   const mark = barOpen?.kind === 'answer' && barOpen.id === id ? barOpen.mark : ''
   const run = (async () => {
-    const one = (await read($, todos)).find(card => card.id === id)
+    const one = (await read($, todos)).find(card => card.id === id) ?? cardsOf(await ownOthers($)).find(card => card.id === id)
     const files = [...new Set([...picked, ...(await pathsIn($, value))])]
     const ask = one ? (asksOf(one).find(other => askMark(other) === mark) ?? one.ask) : undefined
     if (one && ask && (value.trim() || files.length)) await answerAsk($, askView(one, ask), value, true, picked, files)
@@ -993,8 +992,8 @@ const changeTask = async ($: EngineInterface, id: string, said: string, picked: 
   await tellChat($, named(CHANGE_TOLD(titleOf(card), `“${cut(shown, 120)}”`)))
 }
 const answerNow = async ($: EngineInterface, one: Todo, choice: string, isReply = false, picked: string[] = [], files: string[] = picked) => {
-  // Another chat's ask is answered only in that chat: no file carries an answer to it, from this Mac or another
-  if (one.chat) return
+  // Another chat's question: the answer is left for that chat, which answers it as a press there would (sharing.tsx)
+  if (one.chat) return answerElsewhere($, one, choice, isReply, files)
   const ask = one.ask
   const words = choice.trim()
   // What the card and the chat say was answered: the words, then each file attached by its name
@@ -1407,7 +1406,7 @@ const sentLine = (one: Todo, now: number, most = 60) => {
   if (replied && !(sent && sent.ask === one.ask?.text && (sent.text === replied.text || sent.isHeld))) return heldLine
   if (!sent) return ''
   if (sent.to === 'failed') return one.ask?.text === sent.ask ? `Couldn't send “${cut(sent.text, most)}” · press it again` : ''
-  if (sent.to === 'lost') return one.ask?.text === sent.ask ? `Couldn't reach that Mac with “${cut(sent.text, most)}” · answer in its own chat` : ''
+  if (sent.to === 'lost') return one.ask?.text === sent.ask ? `Couldn't reach its chat with “${cut(sent.text, most)}” · press it again` : ''
   // A message to the task says whether the task has read it: as long as it has not, while it works, with how long the step it waits
   // behind has run; once read, for ANSWER_SHOWN after
   const message = sent.ask === CHANGE_WHAT && !one.ask ? one.entries.findLast(entry => entry.kind === 'steer' && entry.at === sent.at && entry.text === sent.text) : undefined

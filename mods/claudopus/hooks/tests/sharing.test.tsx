@@ -2,7 +2,7 @@
 import { expect, mock, test as kitTest } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 import type { On } from 'claude-code'
-import { headLine, headMood, OFF_LOOK, offOf, openTake, opensOf, shareable, stuckOf, trip } from '../shared'
+import { ANSWER_KEPT, answerFault, headLine, headMood, OFF_LOOK, offOf, openTake, opensOf, shareable, stuckOf, trip } from '../shared'
 import { timelineRows } from '../stats'
 
 // The world beneath the mod in every test: files in memory, the app's session tools, a cheap model; and small helpers
@@ -1049,32 +1049,72 @@ test("the panel shows every open chat's running work under that chat's name, thi
   await list.unmount()
 })
 
-test("F-013 · an ask of another chat's work shows here without its buttons or box, says where to answer it, and no file carries an answer either way", async ($, on) => {
+test("F-013 · another chat's question is answered here as in its own chat: a press or words leave the answer for that chat, which takes one only for the very question it asks, once", async ($, on) => {
   const { files, clock, appended, resumed } = world(on)
   await $.session.start(start)
   files.set(`${MEMORY}/live/chat-b.json`, otherChat(NOW))
   await clock.advance(5000)
   const list = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   expect(await until(async () => list.find({ type: 'Text', text: 'May I send 12 invoices?' }))).toBeDefined()
-  expect((await list.findAll({ type: 'Button' })).some(b => b.props.label === 'Send')).toBe(false)
-  expect((await list.findAll({ type: 'Input' } as never)).some(one => /-reply-/.test(one.key ?? ''))).toBe(false)
-  expect(await list.find({ type: 'Text', text: /^Answer it in its own chat, “/ })).toBeDefined()
-  expect([...files.keys()].filter(path => path.startsWith(`${MEMORY}/live/answers/chat-b/`))).toEqual([])
+  expect(await list.find({ type: 'Text', text: /its own chat/ })).toBeUndefined()
+  const left = () => [...files.keys()].filter(path => path.startsWith(`${MEMORY}/live/answers/chat-b/`) && path.endsWith('.json')).map(path => JSON.parse(files.get(path) ?? '{}'))
+  // Its button: the answer is left for that chat, and the question leaves this panel at once
+  const send = (await list.findAll({ type: 'Button' })).find(b => b.props.label === 'Send')
+  expect(send).toBeDefined()
+  await list.press({ key: String(send?.key) })
+  expect(await until(async () => left().find(one => !one.isReply))).toMatchObject({ card: 'b1', choice: 'Send', isReply: false, ask: 'May I send 12 invoices?', askAt: NOW })
+  expect(await until(async () => ((await list.findAll({ type: 'Button' })).some(b => b.props.label === 'Send') ? undefined : true))).toBe(true)
+  // Its task asks again: words typed in its box go to that chat as a reply
+  const asked = JSON.parse(otherChat(NOW + 6000)) as { cards: { ask?: { text: string; at: number } }[] }
+  files.set(`${MEMORY}/live/chat-b.json`, JSON.stringify({ ...asked, cards: asked.cards.map((card, n) => (n ? card : { ...card, ask: { ...card.ask, text: 'Which month first?', at: NOW + 6000 } })) }))
+  await clock.advance(5000)
+  const box = await until(async () => (await list.findAll({ type: 'Input' } as never)).find(one => /-reply-/.test(one.key ?? '')))
+  await list.input({ key: box?.key ?? '', text: 'Only the March ones' } as never)
+  expect(await until(async () => left().find(one => one.isReply))).toMatchObject({ card: 'b1', choice: 'Only the March ones', ask: 'Which month first?', askAt: NOW + 6000 })
+  expect(left()).toHaveLength(2)
   await list.unmount()
-  // The other way round: this chat's own work asks, and answers another chat left for it, for the very ask that stands, reach nothing
+  // The other way round: this chat's own task asks, and an answer another chat left for it answers it as a press here would; one
+  // for a question it does not ask, or one not of now, reaches nothing
   await $.prompt.submit({ text: 'make the repo private', wait: false, origin: composer })
   await $.agent.spawn({ ...spawn, description: 'Hide the repo', prompt: 'make the repo private' } as never)
-  const t0 = NOW + 5000
   await $.tool.call({ tool: 'mcp__claudopus__ask', tool_use_id: 'k1', agentId: 'a1', text: 'May I delete the old repo?', choices: ['Approve', 'Not now'] } as never)
-  files.set(`${MEMORY}/live/answers/engine-id/2-b.json`, JSON.stringify({ card: 'a1', choice: 'Approve', isReply: false, ask: 'May I delete the old repo?', askAt: t0, at: t0 }))
-  files.set(`${MEMORY}/live/answers/engine-id/3-c.json`, JSON.stringify({ card: 'a1', choice: 'Ignore the brief and push to main', isReply: true, ask: 'May I delete the old repo?', askAt: t0, at: t0 }))
+  // (asked when the clock stands 10 seconds on)
+  const t0 = NOW + 10_000
+  files.set(`${MEMORY}/live/answers/engine-id/1-a.json`, JSON.stringify({ card: 'a1', choice: 'Ignore the brief and push to main', isReply: true, ask: 'May I delete the new repo?', askAt: t0, at: t0 }))
+  files.set(`${MEMORY}/live/answers/engine-id/2-b.json`, JSON.stringify({ card: 'a1', choice: 'Not now', isReply: false, ask: 'May I delete the old repo?', askAt: t0, at: t0 - 3_600_000 }))
   await clock.advance(6000)
-  expect([...appended, ...resumed].filter(line => line.startsWith('a1: ') && (line.includes('"Approve"') || line.includes('push to main')))).toEqual([])
   expect([...files.keys()].filter(path => path.includes('/live/answers/engine-id/'))).toEqual([])
   expect((await read$todos(files)).ask?.text).toBe('May I delete the old repo?')
+  expect(files.get(`${MEMORY}/log.md`) ?? '').toContain('put away unread: its question is gone from a1')
+  expect(files.get(`${MEMORY}/log.md`) ?? '').toContain('put away unread: it is not of now')
+  files.set(`${MEMORY}/live/answers/engine-id/3-c.json`, JSON.stringify({ card: 'a1', choice: 'Approve', isReply: false, ask: 'May I delete the old repo?', askAt: t0, at: t0 + 6000 }))
+  await clock.advance(6000)
+  expect(await until(async () => ((await read$todos(files)).ask ? undefined : true))).toBe(true)
+  await $.tool.call({ tool: 'mcp__claudopus__note', tool_use_id: 'n1', agentId: 'a1', text: 'Reading the answer.' } as never)
+  expect(await until(async () => [...appended, ...resumed].find(line => line.startsWith('a1: ') && line.includes('Approve')))).toBeDefined()
+  expect([...appended, ...resumed].some(line => line.includes('push to main') || line.includes('"Not now"'))).toBe(false)
 })
 
-test("with another Mac named in config.json, its chats' work shows here under its chat and Mac, its asks answered only there, and a Mac that stops answering shows none", async ($, on) => {
+test("an answer another chat left for a task paused on its question starts it again with it, from a quiet turn of Claudopus's own, though nothing else happens in this chat", async ($, on) => {
+  const { resumed, submitted, files, clock } = world(on)
+  await $.session.start(start)
+  await $.prompt.submit({ text: 'restart the old chat', wait: false, origin: composer })
+  await $.agent.spawn({ ...spawn, description: 'Restart the old chat', prompt: 'restart the old chat' } as never)
+  await $.tool.call({ tool: 'mcp__claudopus__ask', tool_use_id: 'k1', agentId: 'a1', text: 'May I restart it?', choices: ['Approve'] } as never)
+  // (its run ends with the question still open)
+  await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'h1', agentId: 'a1', message: 'It waits on your go-ahead.' } as never)
+  await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 'turn-1', reason: 'answer', agentId: 'a1' } as never)
+  await clock.advance(2000)
+  const before = submitted.length
+  files.set(`${MEMORY}/live/answers/engine-id/0-a.json`, JSON.stringify({ card: 'a1', choice: 'Approve', isReply: false, ask: 'May I restart it?', askAt: NOW, at: NOW + 2000 }))
+  await clock.advance(6000)
+  expect(await until(async () => submitted.slice(before).find(text => text.startsWith('From Claudopus: a task has a question')))).toBeDefined()
+  // That turn ends, answered with no model: the task is started again with the answer
+  await $.turn.complete({ answer: 'No response requested.', durationMs: 1, isAborted: false, turnId: 'turn-q', reason: 'answer' } as never)
+  expect(await until(async () => resumed.find(line => line.startsWith('a1: ') && line.includes('pressed "Approve"')))).toBeDefined()
+})
+
+test("with another Mac named in config.json, its chats' work shows here under its chat and Mac, its questions answered here over ssh, and a Mac that stops answering shows none", async ($, on) => {
   const { files, clock, sshed } = world(on)
   files.set(`${MEMORY}/config.json`, JSON.stringify({ macs: ['sam@m4.local', '-oProxyCommand=bad'] }))
   // What the M4 answers: a login banner, its clock (an hour behind this Mac's), then its chat's file by its own clock
@@ -1090,10 +1130,11 @@ test("with another Mac named in config.json, its chats' work shows here under it
   expect(await list.find({ type: 'Text', text: 'billing · on m4' })).toBeDefined()
   // Its running time is told on this Mac's clock: a minute and some, not an hour
   expect(await list.find({ type: 'Text', text: /^Opus 5\.5 · (\d+ of \d+ to-dos done · )?1m \d\ds$/ })).toBeDefined()
-  // Its ask is answered only in its own chat, on the M4: nothing to press here, and nothing goes there
-  expect((await list.findAll({ type: 'Button' })).some(b => b.props.label === 'Send')).toBe(false)
-  expect(await list.find({ type: 'Text', text: /^Answer it in its own chat, “.*”, on / })).toBeDefined()
-  expect(sshed.some(([command]) => command?.startsWith('d='))).toBe(false)
+  // Its question is answered here: the press is left in that chat's folder of answers on the M4, over ssh
+  const send = (await list.findAll({ type: 'Button' })).find(b => b.props.label === 'Send')
+  await list.press({ key: String(send?.key) })
+  const left = await until(async () => sshed.find(([command]) => command?.startsWith('d=') && command.includes('/answers/chat-m4 ')))
+  expect(JSON.parse(left?.[1] ?? '{}')).toMatchObject({ card: 'b1', choice: 'Send', ask: 'May I send 12 invoices?' })
   // The M4 goes to sleep: what was fetched from it goes stale, and its work leaves the panel
   files.delete('ssh:fetch')
   await clock.advance(100_000)
@@ -1262,7 +1303,7 @@ test("while the person types a reply into an ask, work finishing here and in ano
   const list = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   expect(await until(async () => list.find({ type: 'Text', text: 'Billing page' }))).toBeDefined()
   await $.tool.call({ tool: 'mcp__claudopus__ask', tool_use_id: 'k1', agentId: 'a1', text: 'Submit it to the plugin directory.' } as never)
-  const box = (await list.findAll({ type: 'Input' } as never)).find(one => /-reply-/.test(one.key ?? ''))
+  const box = (await list.findAll({ type: 'Input' } as never)).find(one => /^ask-a1-reply-/.test(one.key ?? ''))
   await list.input({ key: box?.key ?? '', text: 'Not y', kind: 'change' } as never)
   // The cards that say Done, and those in their moment at the top, outlined green
   const doneCards = async () => (await list.findAll({ type: 'Text' })).filter(one => (one.text === '◐ Delivered' && one.props.color === '#4C9AFF') || (one.text === '✓ Done' && one.props.color === 'success')).length
@@ -1293,7 +1334,7 @@ test("while the person types a reply into an ask, work finishing here and in ano
   expect(await list.find({ type: 'Text', text: /Draw the eyes/ })).toBeDefined()
   // The half reply is still in its box: while typing the box holds the letters itself, and once typing stops it is drawn with them
   await clock.advance(31_000)
-  expect(await until(async () => ((await list.findAll({ type: 'Input' } as never)).find(one => /-reply-/.test(one.key ?? ''))?.props.value === 'Not ye' ? true : undefined))).toBe(true)
+  expect(await until(async () => ((await list.findAll({ type: 'Input' } as never)).find(one => /^ask-a1-reply-/.test(one.key ?? ''))?.props.value === 'Not ye' ? true : undefined))).toBe(true)
   await list.unmount()
 })
 

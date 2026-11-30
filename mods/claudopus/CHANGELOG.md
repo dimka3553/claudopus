@@ -2,6 +2,17 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.346 · 30 November 2026
+- An answer you give from another chat now reaches a task that has paused on its question at once, even when nobody is looking at that task's chat.
+
+## 0.2.345 · 30 November 2026
+- A task's short result now shows in the chat the moment the task finishes: Claudopus puts it there itself, without waiting for Claude to retell it.
+- A question a task leaves with its result shows inside that result's box, with its buttons, as one message instead of two.
+- A question already shown in the chat is not shown again when the task's result comes.
+
+## 0.2.344 · 30 November 2026
+- You can answer any task's question from whichever chat you're in: another chat's question has its buttons and Answer in words, and your answer reaches the task that asked, on this Mac or your other one. Permissions, passwords and keys are still answered in their own chat.
+
 ## 0.2.343 · 30 November 2026
 - The close-panel icon in the bar above the chat prompt is now an exit arrow.
 
