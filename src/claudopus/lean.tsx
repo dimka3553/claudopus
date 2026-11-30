@@ -28,6 +28,7 @@ const KINDS = {
     tools: [...READ_TOOLS.filter(one => one !== 'SubagentHandback'), 'Agent', 'SendMessage', 'TaskStop', 'Monitor', 'mcp__claudopus__todo', 'mcp__claudopus__note', 'mcp__claudopus__ask', 'SubagentHandback'],
     prompt: `${AGENT_HEAD}\nYou check work someone else built: look for what is wrong with it, from the change itself (the diff) and the pictures you are given, which you look at. You fix nothing. Report each fault you find with where it is and why it is wrong, most serious first, and say plainly what you did not check.`,
   },
+  codex: { description: CODEX_KIND, tools: WORK_TOOLS, prompt: `${AGENT_HEAD}\n${CODEX_HEAD}` },
 } as const
 type Kind = keyof typeof KINDS
 const KIND_OF = (type: string): Kind | undefined => {
@@ -42,7 +43,7 @@ const registerKinds = async ($: EngineInterface) => {
       .then(r => log($, `agent kind ${(r as { agent?: string }).agent ?? name} registered`))
       .catch(err => log($, `agent kind ${name} not registered: ${String(err)}`))
 }
-// What a start of one of the mod's kinds becomes: a reader on the legwork model (Sonnet as shipped); a check on a model never weaker than
+// What a start of one of the mod's kinds becomes: a reader, and Codex's card keeper, on the legwork model (Sonnet as shipped); a check on a model never weaker than
 // what built it, nor below Opus; a quick task always on the model for clearly stated jobs, whatever the chat named
 const kindStart = (e: { subagentType?: string; model?: string; parentModel?: string; fork: boolean; workflow?: unknown; resume?: unknown }): { subagentType?: string; model?: string } => {
   if (e.fork || e.workflow || e.resume) return {}
@@ -50,7 +51,7 @@ const kindStart = (e: { subagentType?: string; model?: string; parentModel?: str
   if (!kind) return {}
   const parent = rightModel(String(e.parentModel ?? '')) ?? String(e.parentModel ?? '')
   const asked = (e.model ?? '').trim()
-  if (kind === 'reader') return { model: modelsIn(models, lean).legwork }
+  if (kind === 'reader' || kind === 'codex') return { model: modelsIn(models, lean).legwork }
   if (kind === 'check') {
     const least = rankOf(parent) >= RANK.Opus! ? parent : (newestModel('Opus') ?? 'opus')
     return { model: asked && asked !== 'inherit' && rankOf(rightModel(asked) ?? asked) >= rankOf(least) ? asked : least }
