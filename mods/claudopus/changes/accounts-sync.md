@@ -1,0 +1,1 @@
+- Config's Accounts band lists each Claude account on this Mac with its chats, and Sync accounts puts every chat in every account's sidebar, so you no longer need the Claude app's import of CLI sessions to move chats between accounts.
