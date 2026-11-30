@@ -17,13 +17,14 @@ export type TaskFilter = 'all' | 'waiting' | 'delivered' | 'working' | 'finished
 // statuses at the top"; For you held what waits and what was delivered as one). Starred is the star at the row's right end, beside
 // the search icon, its count beside it (30 Nov, the person: "search can actually also be at the top as an icon. Starred can also be
 // an icon")
+const STAR_TAB: [TaskFilter, string] = ['starred', '★']
 const TABS: [TaskFilter, string][] = [
   ['all', 'All'],
   ['waiting', 'Waiting for you'],
   ['delivered', 'Delivered'],
   ['working', 'Working'],
   ['finished', 'Done'],
-  ['starred', '★'],
+  STAR_TAB,
 ]
 // What a card is, for the tabs that pick among the cards up: 1 working, 2 waiting for the person, 3 delivered, 0 the rest (stopped,
 // failed, interrupted), which only All shows
@@ -185,7 +186,7 @@ export const tasksBar = (ui: Ui, counts: Partial<Record<TaskFilter, number>>, su
   return (
     <Box key="tasks-bar" flexDirection="column" paddingX={2} flexShrink={0}>
       <Box flexDirection="row" flexWrap="wrap" alignItems="flex-end" columnGap={1} rowGap={isDesk ? 1 : 0}>
-        {TABS.filter(([filter]) => filter !== 'starred').map(tab)}
+        {TABS.filter(one => one !== STAR_TAB).map(tab)}
         <Box key="tabs-icons" flexDirection="row" alignItems="flex-end" columnGap={1} flexGrow={1} justifyContent="flex-end" flexShrink={0}>
           {canFind ? (
             <Box key="tab-find" flexDirection="column" flexShrink={0}>
@@ -193,7 +194,7 @@ export const tasksBar = (ui: Ui, counts: Partial<Record<TaskFilter, number>>, su
               <Box key="tab-bar-find" height={LINE * 2} backgroundColor={isFinding ? '#e8e6dc' : undefined} />
             </Box>
           ) : null}
-          {tab(TABS[TABS.length - 1])}
+          {tab(STAR_TAB)}
         </Box>
       </Box>
       {isDesk ? <Box height={LINE} backgroundColor="#80808040" /> : null}
