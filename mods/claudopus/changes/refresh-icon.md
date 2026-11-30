@@ -1,0 +1,1 @@
+- The bar above the chat prompt now shows Refresh, Open panel and Close panel as small icons instead of words.
