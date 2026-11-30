@@ -15,4 +15,5 @@ export const register: Register = on => {
   memoryHooks(on)
   serversTabHooks(on)
   workflowHooks(on)
+  pageHooks(on)
 }

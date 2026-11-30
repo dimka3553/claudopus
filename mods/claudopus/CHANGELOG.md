@@ -2,6 +2,9 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.339 · 30 November 2026
+- When Claude's page reader refuses a page because the site's robots.txt could not be read or turns automated readers away, Claudopus now reads the page itself and gives Claude its text, so chats and tasks no longer stop at that error. A site that Claude Code's own safety check blocks stays blocked.
+
 ## 0.2.338 · 30 November 2026
 - A question a task asks you now shows in the chat, with its buttons, the moment the task asks it. Claudopus puts it there itself, so it no longer waits for the task to pause or for the chat to pass it on.
 

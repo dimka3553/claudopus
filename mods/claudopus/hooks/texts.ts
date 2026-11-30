@@ -295,6 +295,16 @@ export const OPEN_VIEWS = /\.(?:png|jpe?g|gif|webp|avif|heic|tiff?|bmp|svg|ico|p
 // ---- steps.tsx ----
 export const LOOKUP_COMMAND = /^\s*(?:cd \S+ && )?(?:cat|head|tail|less|wc|ls|rg|grep|find|sed -n|jq|git (?:-C \S+ )?(?:log|show|diff|status|blame|grep))\b/
 
+// ---- work.tsx ----
+// What a command that only waits is told instead, by what it waits for. A wait for something far away (a cloud job, a page, a
+// file) is a watch: the same command in the background, which ends when the thing is there, with a row on the card
+export const NO_WAIT = (kind: string) =>
+  kind === 'helpers'
+    ? 'Not run: this command only waits for your helpers. Each helper\'s result comes to you as a message, even after you end your step: carry on with what needs nothing from them, or end your step now.'
+    : kind === 'time'
+      ? 'Not run: this command only passes time, and nothing you start may wait by the clock. To wait for something far away (a cloud job, a page, a file), run a watch in the background that looks for it and ends when it is there: its end starts your next step. With nothing else to do, end your step.'
+      : 'Not run: this command only waits, and held open it keeps you from everything else. Send the same call again with `run_in_background: true`, its description beginning with Watch: it is a watch on your card that ends when the thing is there, and its end starts your next step. Carry on meanwhile with what needs nothing from it, or end your step.'
+
 // ---- rules.tsx ----
 export const CONNECT_ASKED = (message: string) =>
   `Nothing is on your card. Have the chat show {name} the app's own Connect button now: call SendMessage (load it with ToolSearch if needed) with to "main" and this message, exactly:\n${message}\nOnly {name}'s press on that button connects it: never give them steps to connect it another way. Carry on with what does not need it, or end your step; the chat tells you once it is connected, and its tools then load with ToolSearch, or a general-purpose helper uses them.`
