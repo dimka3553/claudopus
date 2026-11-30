@@ -2,6 +2,9 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.344 · 30 November 2026
+- You can answer any task's question from whichever chat you're in: another chat's question has its buttons and Answer in words, and your answer reaches the task that asked, on this Mac or your other one. Permissions, passwords and keys are still answered in their own chat.
+
 ## 0.2.343 · 30 November 2026
 - The close-panel icon in the bar above the chat prompt is now an exit arrow.
 

@@ -45,8 +45,8 @@ const askNeed = ($: EngineInterface, card: Todo, surface: string, now: number, a
   const isOwnLine = !sent || sent.ask === ask.text || Boolean(ask.replied) || (!sent.ask && Boolean(card.ask && isSameAsk(card.ask, ask)))
   const line = isOwnLine ? sentLine(one, now) : ''
   const base = { id, at: ask.at, text: ask.text, ...(ask.details ? { details: ask.details } : {}), ...(ask.copy ? { command: ask.copy } : {}), card: one, ...(line ? { line, wholeLine: sentLine(one, now, Infinity) } : {}) }
-  // Another chat's is answered only in its own chat: no file carries an answer there
-  const elsewhere = one.chat ? `Answer it in its own chat, “${one.chat.title || 'another chat'}”${one.chat.host ? `, on ${one.chat.host}` : ''}.` : ''
+  // Another chat's question is answered here as there; a permission is allowed only there, and a task cut off is carried on there
+  const elsewhere = one.chat && (ask.refused || isInterrupted(one)) ? elsewhereOf(one.chat, Boolean(ask.refused)) : ''
   const inBar = repliesInBar(surface)
   if (ask.refused) {
     const talk = talkText(ask.talk)
