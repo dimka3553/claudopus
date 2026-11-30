@@ -270,6 +270,18 @@ const waitsToSay = async ($: EngineInterface) => {
   if (lines.length) await log($, `said in the chat, with no model asked, what waits for ${who()}: ${lines.length === 1 ? 'one card' : `${lines.length} cards`}`)
   return [...new Set(lines)].join('\n\n')
 }
+// A card whose questions the chat showed already, each as it was asked: a result of its says none of them again
+const isWaitSaid = async ($: EngineInterface, card: Todo) => {
+  const needs = pressNeeds($, card, '', await $.clock.now())
+  return needs.length > 0 && needs.every(need => waitsSaid.has(`${need.id}:${need.at}`))
+}
+// The cards whose lines a reply Claudopus gives itself holds: said now, so no later line says them again
+const waitsSaidIn = async ($: EngineInterface, text: string) => {
+  const now = await $.clock.now()
+  const titles = new Set(text.split('\n').map(line => WAITS_TITLE.exec(line.trim())?.[1]))
+  for (const card of (await read($, todos)).filter(one => !one.parentId && !one.chat && titles.has(titleOf(one)))) for (const need of pressNeeds($, card, '', now)) waitsSaid.add(`${need.id}:${need.at}`)
+}
+
 // A question as it goes on its card is said in the chat at once: Claudopus submits a line of its own (WAITS_NOW), whose turn is
 // answered with no model by the lines above (chat.tsx, work.tsx), so the question stands in the chat with its buttons as soon as
 // the chat is idle, without the task pausing first or the chat's model passing it on. Off the call that asked, as a prompt is
@@ -311,6 +323,17 @@ const waitAnswer = (card: Todo, item: WaitShown, now: number): { line: string; i
   if (item.isAsk) return sent.ask === item.text && !['pressed', 'failed', 'lost'].includes(sent.to) ? { line: answeredLine(sent.text, sent.isPress), isKept: false } : undefined
   return sent.to === 'pressed' ? { line: `✓ ${sent.whole || `You pressed “${sent.text}”`}`, isKept: true } : undefined
 }
+// Each such question, drawn under the reply's words: in the box of the reply about its own task with no second name over it, so a
+// result and the question it leaves are one message (30 Nov, the person: "it sent me two messages rather than just one"); else
+// on its own under its task's dot and name
+type WaitsBlock = { id: string; key: string; head: JSX.Element; body: JSX.Element[] }
+const waitsDrawn = (ui: Ui, blocks: readonly WaitsBlock[], isInBox = false) =>
+  blocks.map(one => (
+    <ui.Box key={one.key} flexDirection="column" gap={1}>
+      {isInBox ? null : one.head}
+      {one.body}
+    </ui.Box>
+  ))
 // A reply that holds such a line: each is taken out of its words and drawn under them as its card's question with its buttons,
 // the very block its card has; once that is answered the question stays, quiet, with what the person answered in one grey line
 // under it (memory.tsx draws the two). Each line keeps the questions it was first drawn with: a later question of the same card
@@ -321,7 +344,7 @@ const waitsIn = async ($: EngineInterface, e: { requestId: string; surface: stri
   const cards = (await read($, todos)).filter(one => !one.parentId && !one.chat)
   const now = await $.clock.now()
   const { Box, Button, Text } = ui
-  const blocks: JSX.Element[] = []
+  const blocks: WaitsBlock[] = []
   const held: string[] = []
   for (const line of lines) {
     const title = WAITS_TITLE.exec(line.trim())?.[1]
@@ -351,23 +374,26 @@ const waitsIn = async ($: EngineInterface, e: { requestId: string; surface: stri
       }
     })
     if (shown.length && JSON.stringify(drawn.map(one => one.item)) !== JSON.stringify((await waitsShownNow($)).get(shownKey))) keepWaitsShown($, shownKey, drawn.map(one => one.item))
-    blocks.push(
-      <Box key={`waits-${n}`} flexDirection="column" gap={1}>
+    blocks.push({
+      id: card.id,
+      key: `waits-${n}`,
+      head: (
         <Box key="waits-head" flexDirection="row">
           <Text color={taskColour(card.id) ?? NEEDS}>● </Text>
           <Button key={`waits-open-${card.id}-${presses}`} plain hover={{ scope: `waits-open-${n}-${card.id}`, underline: true }} onPress={() => openWork($, card.id)}>
             <Text bold>{cut(title, 60)}</Text>
           </Button>
         </Box>
-        {drawn.length ? drawn.map(one => one.node) : <Text key={`waits-done-${n}`} dimColor>✓ Answered</Text>}
-      </Box>,
-    )
+      ),
+      body: drawn.length ? drawn.map(one => one.node) : [<Text key={`waits-done-${n}`} dimColor>✓ Answered</Text>],
+    })
   }
   return blocks.length ? { rest: held.join('\n').trim(), blocks } : undefined
 }
 
 // A chat reply as drawn, with its task's box around it while colours are on and its links at its end while links are on
-const withTaskBox = async ($: EngineInterface, e: { requestId: string; surface: string; props: { text: string; isSummary?: boolean } }, reply: JSX.Element, ui: Ui) => {
+// (`waits`: the questions the reply's waiting lines stood for, each in the box of its own task's reply, else under it)
+const withTaskBox = async ($: EngineInterface, e: { requestId: string; surface: string; props: { text: string; isSummary?: boolean } }, reply: JSX.Element, ui: Ui, waits: readonly WaitsBlock[] = []) => {
   if (e.props.isSummary || e.props.text.trim() === NO_ANSWER) return reply
   const given = isLinked ? replyLinksIn(e.props.text) : []
   const { ids, cards, isResult, isPart, bits } = isColoured ? await replyTasks($, e.requestId, e.props.text) : { ids: [] as string[], cards: [] as Todo[], isResult: false, isPart: false, bits: [] as ReplyBit[] }
@@ -377,8 +403,11 @@ const withTaskBox = async ($: EngineInterface, e: { requestId: string; surface: 
   const hash = colourTextHash(e.props.text)
   if (isColoured && !colourIndex.texts[hash] && colourIndex.rows[hash] === undefined && !colourAsked.has(hash)) (colourAsked.add(hash), colourSoon($))
   const [first] = ids
-  if (!first && !given.length) return reply
   const { Box, Button, Markdown, Text } = ui
+  const boxed = new Set(bits.length ? bits.map(bit => bit.id ?? '') : ids)
+  const inBox = (id: string) => waits.filter(one => one.id === id)
+  const under = waitsDrawn(ui, waits.filter(one => !boxed.has(one.id)))
+  if (!first && !given.length) return under.length ? <Box key={`waits-under-${mark(e.requestId)}`} flexDirection="column" gap={1}>{reply}{under}</Box> : reply
   const links = given.length ? (
     <Box key="reply-links" flexDirection="column">
       <Text dimColor>Links</Text>
@@ -395,6 +424,7 @@ const withTaskBox = async ($: EngineInterface, e: { requestId: string; surface: 
     return (
       <Box key={`linked-${mark(e.requestId)}`} flexDirection="column" gap={1}>
         {reply}
+        {under}
         {links}
       </Box>
     )
@@ -444,18 +474,20 @@ const withTaskBox = async ($: EngineInterface, e: { requestId: string; surface: 
               </Box>
               {quoteOn(bit.id, `${n}-`)}
               <Markdown key={`task-bit-${n}`} text={bit.text} />
+              {bits.findIndex(one => one.id === bit.id) === n ? waitsDrawn(ui, inBox(bit.id), true) : null}
             </Box>
           ) : (
             <Markdown key={`task-bit-${n}`} text={bit.text} />
           ),
         )}
+        {under}
         {links}
       </Box>
     )
   const kind: Kind = isResult ? (isPart ? 'part' : 'result') : 'other'
   // A second reply of its turn about the same task carries on under the first: its box has no name and no quote again
   const isMore = kind === 'other' && Boolean(colourIndex.more?.[e.requestId] ?? colourIndex.more?.[hash])
-  return (
+  const box = (
     <Box key={`task-box-${mark(e.requestId)}`} flexDirection="column" borderStyle="round" borderColor={edgeOf(kind, first)} paddingX={1} gap={1}>
       {isMore ? null : (
         <Box key="task-box-head" flexDirection="row" flexWrap="wrap" columnGap={2}>
@@ -464,8 +496,15 @@ const withTaskBox = async ($: EngineInterface, e: { requestId: string; surface: 
       )}
       {isMore ? null : quoteOn(first)}
       {reply}
+      {waitsDrawn(ui, waits.filter(one => ids.includes(one.id)), true)}
       {links}
     </Box>
   )
+  return under.length ? (
+    <Box key={`waits-under-${mark(e.requestId)}`} flexDirection="column" gap={1}>
+      {box}
+      {under}
+    </Box>
+  ) : box
 }
 
