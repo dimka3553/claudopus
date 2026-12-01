@@ -158,8 +158,9 @@ const calmTexts = new WeakMap<object, string>()
 const calmText = (list: object, make: () => unknown) => calmTexts.get(list) ?? (calmTexts.set(list, JSON.stringify(make())), calmTexts.get(list) ?? '')
 const paneContent = async ($: EngineInterface) => {
   const ranFrom = runFrom()
-  const [own, theirs] = [await drawnCards($), await drawnOthers($)]
-  const content = JSON.stringify([await read($, view), { ...(await read($, me)), tokens: 0 }, await read($, reportsMark), calmText(own, () => own.map(calmCard)), calmText(theirs, () => theirs.map(c => ({ ...c, at: 0, cards: c.cards.map(calmCard), helpers: c.helpers?.map(calmCard) }))), await read($, flows), boxes, [...boxSaid], looseGates, [...lastCall].map(([agent, call]) => [agent, call.what])])
+  // (side by side: each read is a trip to Claude's engine and back, tens of milliseconds under load)
+  const [own, theirs, viewNow, meNow, reportsNow, flowsNow] = await Promise.all([drawnCards($), drawnOthers($), read($, view), read($, me), read($, reportsMark), read($, flows)])
+  const content = JSON.stringify([viewNow, { ...meNow, tokens: 0 }, reportsNow, calmText(own, () => own.map(calmCard)), calmText(theirs, () => theirs.map(c => ({ ...c, at: 0, cards: c.cards.map(calmCard), helpers: c.helpers?.map(calmCard) }))), flowsNow, boxes, [...boxSaid], looseGates, [...lastCall].map(([agent, call]) => [agent, call.what])])
   runTo('paneContent', ranFrom)
   return content
 }
@@ -224,22 +225,21 @@ const isInUse = (at: number, offset: number) => isEngaged(at) && offset > 0
 const personSign = async ($: EngineInterface) => {
   const ranFrom = runFrom()
   try {
-  const chats = await drawnOthers($)
+  // (each read is a trip to Claude's engine and back, which under load takes tens of milliseconds: all of them go together)
+  const [chats, cards, momentAt, flowsNow, steps] = await Promise.all([drawnOthers($), drawnCards($), $.clock.now(), read($, flows), dir ? readOr($, stepsPath()) : ''])
   // (only the cards that ask or wait on a gate: a card that merely starts or ends waits)
-  const cards = await drawnCards($)
   const asks = [...cards, ...cardsOf(chats), ...helpersOf(chats)].filter(one => one.ask || one.admins?.length).map(one => [one.id, asksOf(one).map(ask => [ask.at, ask.replied?.at ?? 0]), (one.admins ?? []).map(gate => `${gate.id}:${gate.talk?.length ?? 0}`)])
   // (and what the person's own presses change once their write lands: a card dismissed, a result's question answered or set aside,
   // a task their answer starts again. Without them, a drawing made between the press and its write was kept while they used the
   // panel, and the card stayed at the top with its buttons for 15 seconds after each move)
   // (a card marked done is green in its place for its two seconds, then under Done: both are drawn in the kept drawing too)
-  const momentAt = await $.clock.now()
   const own = [cards.filter(one => one.closedAt).map(one => one.id), [...dismissedNow.keys()], cards.filter(one => isDoneMoment(one, momentAt)).map(one => one.id)]
   return JSON.stringify([
     presses, pressedAt, asks, own, chats.map(c => [c.host, c.chat, c.prompts?.length ?? 0]), waiting.map(one => [one.agent, one.tool]), asked.length, [...promptWaits.keys()], [...promptHeld],
     [...gateHeld], [...gateWaits.keys()], [...gatePressed.keys()], looseGates.map(one => one.id), [...askPressed], [...undoneOffers.keys()], boxes.map(one => one.id), [...boxSaid], [...boxSent], boxPresses,
     [...pictureIn.keys()], isUpdating, loadMark,
     // and what their presses change that shows later: a Stop's card, a note a box left, the update's steps, a copy made
-    [...cards, ...(await read($, flows))].filter(one => (one as { byYou?: unknown }).byYou).map(one => one.id), [...stoppingJobs], loosePressed.length, [...sentReplies].map(([id, sent]) => [id, sent.to, sent.text]), updatedMoment ?? null, copiedKey, dir ? await readOr($, stepsPath()) : "",
+    [...cards, ...flowsNow].filter(one => (one as { byYou?: unknown }).byYou).map(one => one.id), [...stoppingJobs], loosePressed.length, [...sentReplies].map(([id, sent]) => [id, sent.to, sent.text]), updatedMoment ?? null, copiedKey, steps,
   ])
   } finally {
     runTo('personSign', ranFrom)
@@ -262,6 +262,7 @@ let isPressMissed = false
 const holdForPress = async ($: EngineInterface) => {
   const at = (pressFrom = await $.clock.now())
   pressFresh = freshness - calmBumps
+  pressBegins($)
   // A hold that ends with no press reaching the mod while a drawing was held back (a click on a button already gone) gives the buttons new keys: the app keeps a
   // focused button in view and scrolls back to it at every drawing, which threw the panel down and back as the person clicked on
   $.clock.after(PRESS_HOLD + 20, () => void (pressFrom === at && ((pressFrom = 0), isPressMissed && ((isPressMissed = false), (presses += 1), drawAgain($)))))
@@ -300,6 +301,8 @@ const freshWaited = async ($: EngineInterface, key: string) => {
   let isWaited = false
   for (let going = freshUnderWay.get(key); going; going = freshUnderWay.get(key)) {
     const one = going
+    // (a drawing begun before the person's last press is not what they wait for: the press's own is drawn at once beside it)
+    if (one.since < pressedAt) return isWaited
     await (one.wait ??= new Promise<void>(done => ((one.end = done), $.clock.after(WAIT_MOST, done))))
     // (still under way once the wait is over: answered as before, with the drawing on screen)
     if (freshUnderWay.get(key) === one) return false
@@ -316,7 +319,7 @@ let pressedAt = 0
 // whenever the panel's own drawings are slow (isPanelSlow))
 const isFreshTooSoon = ($: EngineInterface, key: string, at: number, isLoaded = false, canGiveMade = true) => {
   const going = freshUnderWay.get(key)
-  if (going && at - going.since < UNDER_WAY_MOST) return (going.isOvertaken = true)
+  if (going && going.since >= pressedAt && at - going.since < UNDER_WAY_MOST) return (going.isOvertaken = true)
   const last = freshDrawn.get(key)
   // The ask for a drawing made while it was overtaken: given that one, once (the panel and a Details tab, which hold a drawing
   // only while what they show is the same, look at that themselves: canGiveMade)
@@ -336,28 +339,69 @@ const isFreshTooSoon = ($: EngineInterface, key: string, at: number, isLoaded = 
 // Whether the panel's last drawings made afresh, in the last ten seconds, were slow: the load that drops drawings is on
 const isPanelSlow = (at: number) => [...freshDrawn].some(([key, last]) => key.startsWith(`${LIST}|`) && last.ms >= SLOW_DRAW && at - last.at < 10_000)
 // Around each drawing made afresh: one asked for while it was made is made again the moment it is done
-const freshBegins = (key: string, at: number) => (freshUnderWay.set(key, { fresh: freshness, isOvertaken: false, since: at }), freshness)
+const freshBegins = (key: string, at: number) => {
+  const one: { fresh: number; isOvertaken: boolean; since: number; wait?: Promise<void>; end?: () => void } = { fresh: freshness, isOvertaken: false, since: at }
+  freshUnderWay.set(key, one)
+  return one
+}
 // Asked for again only for a drawing made afresh, which the engine dropped: an ask answered with the drawing before (a held one) left
 // nothing unseen. And the ask that follows within FRESH_GAP is given the drawing just made, never a new one, while nothing of the
 // mod's own came (madeAgain). Asked for again after every overtaken ask, two asks that came together (as two per push) overtook each
 // other again and again: in the real panel three quarters of the full redraws began the moment a drawing ended, in chains of up to
 // 27, with the panel and the bar drawn about seven times a second and the hover under the pointer going out at each (17 Nov)
 const madeAgain = new Map<string, { fresh: number; at: number }>()
-// A press on the desktop ends only once a drawing begun after it is made, or PRESS_SHOWN at the latest: the app spins the
-// pressed button until its press ends, and a press that ended at once left the button as it was, unspun, for the 0.3 to 1 s the
-// drawing that shows what it did took under load (28 Nov, the person: "the spinner should go all the way to the end")
-const PRESS_SHOWN = 1500
-let pressWaits: { since: number; done: () => void }[] = []
-const pressShown = ($: EngineInterface, since: number) =>
-  new Promise<void>(done => {
-    pressWaits.push({ since, done })
-    $.clock.after(PRESS_SHOWN, done)
-    void drawFresh($, true)
-  })
-const freshEnds = ($: EngineInterface, key: string, made?: { at: number; ms: number; fresh: number }) => {
-  if (made) pressWaits = pressWaits.filter(wait => made.at < wait.since || (wait.done(), false))
-  const going = freshUnderWay.get(key)
-  freshUnderWay.delete(key)
+// A click shows what it did at once. The app sends a press only once the drawing of its pane then under way has come back, holds
+// its other asks for that pane while the press runs, and draws the press's own answer, which carries the pane drawn after it
+// (`drawn`). Under load (1 Dec, eleven helpers at work: the panel's drawings took 2 to 9 s, and the asks given the drawing on screen
+// 0.8 s, waiting for them) a click waited for the drawing under way, then for the press to wait in turn for a drawing begun after it
+// (1.5 s at most, 28 Nov's spinner), then for its own drawing: Allow and Answer in words showed nothing for up to 20 s. Now, from the
+// moment the person's focus lands on a button (the start of the click):
+// - every ask of the mod's panes that waits, or whose drawing is under way (firstOrShown), is answered at once with the drawing on
+//   screen, so the app sends the press without waiting;
+// - the press ends as its handler does: the app spins the button until its answer, which carries the drawing that shows it;
+// - the mod's own timers leave their turn for PRESS_QUIET, or until the press's own drawing is made (everyLoad), so nothing of
+//   theirs stands between the press and its drawing
+const PRESS_QUIET = 2500
+let quietUntil = 0
+const isQuietForPress = () => isDrawTimed && Date.now() < quietUntil
+const pressBegunWaits = new Set<() => void>()
+const pressBegun = () => {
+  let done = () => undefined as void
+  const wait = new Promise<void>(go => (done = go))
+  pressBegunWaits.add(done)
+  return { wait, drop: () => void pressBegunWaits.delete(done) }
+}
+const pressBegins = ($: EngineInterface) => {
+  quietUntil = Date.now() + PRESS_QUIET
+  for (const done of [...pressBegunWaits]) done()
+  pressBegunWaits.clear()
+  // (the asks waiting for a drawing under way go on at once; a later ask waits for it afresh)
+  for (const one of freshUnderWay.values()) {
+    const end = one.end
+    ;(one.wait = undefined), (one.end = undefined), end?.()
+  }
+}
+// A drawing that is under way as the person begins a click: their ask is given the drawing on screen, `shown`, at once, and the
+// drawing goes on by itself; once their click is over, everything is asked for again, so nothing stays out of date
+const firstOrShown = async <T,>($: EngineInterface, made: Promise<T>, shown: T | undefined): Promise<T> => {
+  if (!isDrawTimed || shown === undefined) return made
+  const begun = pressBegun()
+  try {
+    const first = await Promise.race([made.then(value => ({ value })), begun.wait.then(() => undefined)])
+    if (first) return first.value
+    void made.catch(() => undefined)
+    $.clock.after(PRESS_HOLD + 50, () => void drawFresh($))
+    return shown
+  } finally {
+    begun.drop()
+  }
+}
+const freshEnds = ($: EngineInterface, key: string, made?: { at: number; ms: number; fresh: number }, began?: ReturnType<typeof freshBegins>) => {
+  // (the press's own drawing made: the timers have their turn again)
+  if (made && pressedAt > 0 && made.at >= pressedAt && key.startsWith(`${LIST}|`)) quietUntil = 0
+  const going = began ?? freshUnderWay.get(key)
+  // (only its own: a drawing begun after a press, beside one begun before it, holds the place)
+  if (!began || freshUnderWay.get(key) === began) freshUnderWay.delete(key)
   // (a drawing is as new as what it began with: what came while it was made is not in it, so it is never given as made, and the
   // ask that follows draws the pane afresh with it)
   const fresh = going?.fresh ?? made?.fresh ?? freshness

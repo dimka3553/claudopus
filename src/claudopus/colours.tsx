@@ -261,7 +261,7 @@ const waitsUnsaid = async ($: EngineInterface, now: number) =>
     .map(card => ({ card, needs: pressNeeds($, card, '', now) }))
     .filter(({ needs }) => needs.some(need => !waitsSaid.has(`${need.id}:${need.at}`) && now - need.at < WAITS_FRESH))
 const waitsToSay = async ($: EngineInterface) => {
-  const now = await $.clock.now()
+  const now = await nowOf($)
   const lines: string[] = []
   for (const { card, needs } of await waitsUnsaid($, now)) {
     for (const need of needs) waitsSaid.add(`${need.id}:${need.at}`)
@@ -272,12 +272,12 @@ const waitsToSay = async ($: EngineInterface) => {
 }
 // A card whose questions the chat showed already, each as it was asked: a result of its says none of them again
 const isWaitSaid = async ($: EngineInterface, card: Todo) => {
-  const needs = pressNeeds($, card, '', await $.clock.now())
+  const needs = pressNeeds($, card, '', await nowOf($))
   return needs.length > 0 && needs.every(need => waitsSaid.has(`${need.id}:${need.at}`))
 }
 // The cards whose lines a reply Claudopus gives itself holds: said now, so no later line says them again
 const waitsSaidIn = async ($: EngineInterface, text: string) => {
-  const now = await $.clock.now()
+  const now = await nowOf($)
   const titles = new Set(text.split('\n').map(line => WAITS_TITLE.exec(line.trim())?.[1]))
   for (const card of (await read($, todos)).filter(one => !one.parentId && !one.chat && titles.has(titleOf(one)))) for (const need of pressNeeds($, card, '', now)) waitsSaid.add(`${need.id}:${need.at}`)
 }
@@ -293,7 +293,7 @@ const waitsSoon = ($: EngineInterface) => {
   waitsDue = true
   $.clock.after(50, () =>
     void (async () => {
-      if ((await waitsUnsaid($, await $.clock.now())).length) await $.prompt.submit({ text: WAITS_NOW, asUser: true })
+      if ((await waitsUnsaid($, await nowOf($))).length) await $.prompt.submit({ text: WAITS_NOW, asUser: true })
       else waitsDue = false
     })().catch(() => (waitsDue = false)),
   )
@@ -311,7 +311,8 @@ const keepWaitsShown = ($: EngineInterface, key: string, list: WaitShown[]) => {
   shown.delete(key)
   shown.set(key, list)
   for (const old of [...shown.keys()].slice(0, Math.max(0, shown.size - WAITS_KEPT))) shown.delete(old)
-  void update($, waitsKept, () => Object.fromEntries(shown)).catch(err => log($, `what the chat showed of a question not kept: ${String(err)}`))
+  // (written just after: this is called while the line is drawn, when Claude's engine refuses every write)
+  $.clock.after(0, () => void update($, waitsKept, () => Object.fromEntries(waitsShown ?? shown)).catch(err => log($, `what the chat showed of a question not kept: ${String(err)}`)))
 }
 // What the person answered to a question a line of the chat showed, as its grey line: from the card, which keeps its answered
 // questions, else from the press just made on that card (a permission's, or an answer still on its way); nothing when not known
@@ -342,7 +343,7 @@ const waitsIn = async ($: EngineInterface, e: { requestId: string; surface: stri
   const lines = e.props.text.split('\n')
   if (!dir || isOff || !lines.some(line => WAITS_TITLE.test(line.trim()))) return undefined
   const cards = (await read($, todos)).filter(one => !one.parentId && !one.chat)
-  const now = await $.clock.now()
+  const now = await nowOf($)
   const { Box, Button, Text } = ui
   const blocks: WaitsBlock[] = []
   const held: string[] = []

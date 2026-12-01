@@ -2,6 +2,11 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.353 · 1 December 2026
+- A click in the panel, the bar or a question in the chat (Answer in words, Allow, a filter, a tab) now shows what it did at once, even with many tasks at work. Before, it waited for whatever drawing of the panel was under way, which took several seconds under load, so a press could show nothing for up to 20 seconds.
+- While a click lands, Claudopus's own checks that run every second wait their turn, so the click's drawing comes first.
+- A question shown in the chat keeps what you answered through a reload again: it was refused while the line was being drawn.
+
 ## 0.2.352 · 1 December 2026
 - The panel shows up as soon as a chat loads, instead of saying "Nothing to show yet" for a few seconds: Claudopus no longer reads every result and checks for saved keys before it draws, and does both just after.
 - A task's tree of helpers and commands appears whole, at once, instead of its lines and dots coming in one by one, and only a moving dot still takes a little page of its own, so the panel is lighter too.

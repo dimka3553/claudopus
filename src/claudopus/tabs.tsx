@@ -12,7 +12,7 @@ const tabHooks = (on: On) => {
     else if (e.plugin === 'claudopus') void log($, `press landed: ${keyShown(e.element) ?? ''} in ${keyShown(e.requestId) ?? ''} (${e.surface})`)
     // In the terminal a tab the press opens or closes is opened or closed here, by this hook's handle (tabmoves.ts)
     // A press is the person's own move: a panel held while they type is let go before the press acts, so what it does shows
-    if (e.plugin === 'claudopus') ((pressFrom = 0), (pressedAt = await $.clock.now()), freeTimes($), (freshness += 1), await engage($))
+    if (e.plugin === 'claudopus') ((pressFrom = 0), (pressedAt = await $.clock.now()), (quietUntil = Date.now() + PRESS_QUIET), freeTimes($), (freshness += 1), await engage($))
     const isTerminal = e.plugin === 'claudopus' && e.surface === 'terminal'
     if (isTerminal) tabMoves.begin()
     let r: Awaited<ReturnType<typeof next>>
@@ -24,8 +24,9 @@ const tabHooks = (on: On) => {
     // An answer the press gave to a task that is not at a step is sent to it from here, inside the press's own hook (sendWakes)
     if (e.plugin === 'claudopus' && (answersOnWay.size || wakes.length)) await sendWakes($, true).catch(err => log($, `answer not sent: ${String(err)}`))
     if (heldSends.length) await sendHeld($).catch(err => log($, `message not sent: ${String(err)}`))
-    // (the button spins until the panel or the bar shows what its press did: pressShown)
-    if (isTimed && e.plugin === 'claudopus' && e.surface === 'desktop' && (e.requestId === LIST || e.component === 'AbovePrompt')) await pressShown($, pressedAt)
+    // (every pane is asked for again once its handler is done; the press's answer itself carries its own pane drawn after it, so the
+    // button spins until what it did shows: firstOrShown)
+    if (isTimed && e.plugin === 'claudopus' && e.surface === 'desktop' && (e.requestId === LIST || e.component === 'AbovePrompt')) void drawFresh($, true)
     return r
   })
   // and so does a reply typed in a card's box

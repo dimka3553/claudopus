@@ -304,15 +304,17 @@ test('while the person types into an ask the panel holds its drawing whole, as o
   }
 })
 
-test('while drawings of the panel are slow, as under seven tasks and their commands, one drawn afresh moments ago is given again as it was, buttons and all, until the gap is over, so a click amid a stream of changes names a button still there; a quick drawing and a press are drawn at once', async ($, on) => {
+test('while drawings of the panel are slow, as under seven tasks and their commands, one drawn afresh moments ago is given again as it was, buttons and all, until the gap is over, so a click amid a stream of changes names a button still there; a quick drawing and a press are drawn at once; a drawing under way as the person begins a click is not waited for', async ($, on) => {
   // (its drawings timed by the wall clock, which the test world leaves out for every other test)
   const { clock } = world(on, { env: { CLAUDOPUS_TIMING: 'test draws' } })
-  // Each drawing of the panel takes 300 ms, as on 16 Nov with seven tasks at work
-  const slow = { isOn: false, n: 0 }
-  on('session.model', () => {
+  // Each drawing of the panel takes 300 ms, as on 16 Nov with seven tasks at work; `lag` waits on top, as each trip to Claude's
+  // engine did on 1 Dec with eleven helpers at work
+  const slow = { isOn: false, n: 0, lag: 0 }
+  on('session.model', async () => {
     slow.n += 1
     const until = Date.now() + (slow.isOn ? 300 : 0)
     while (Date.now() < until);
+    if (slow.lag) await new Promise<void>(done => setTimeout(() => done(), slow.lag))
     return { value: 'claude-opus-5-5' } as never
   })
   await $.session.start(start)
@@ -363,7 +365,22 @@ test('while drawings of the panel are slow, as under seven tasks and their comma
   // (the new line, a call of the mod's own, drawn once at the first ask; the view's moves after it, none)
   expect(slow.n - made).toBe(1)
   expect(await pane.find({ type: 'Text', text: 'Step 4 of the ears.' })).toBeDefined()
+  // A drawing that takes seconds, under way as the person's focus lands on one of the list's buttons (a click begins): the ask is
+  // given the drawing on screen at once, so the app, which sends a press only once the drawing under way has come back, sends it
+  // without waiting (1 Dec: Allow and Answer in words showed nothing for up to 20 s); the list is drawn afresh after the click
+  slow.lag = 4000
+  const button = (await pane.findAll({ type: 'Button' })).find(one => /^stats-open/.test(String(one.key)))
   await pane.unmount()
+  const began = Date.now()
+  const wider = $.ui.mount({ ...DOWN, props: { ...DOWN.props, bodyColumns: 61 } } as never)
+  await new Promise<void>(done => setTimeout(() => done(), 300))
+  await ($.ui as any).focus({ component: 'Pane', requestId: LIST.requestId, plugin: 'claudopus', element: button?.key, isHeld: true, origin: { kind: 'person' } }).catch(() => undefined)
+  const other = await wider
+  expect(Date.now() - began).toBeLessThan(2500)
+  expect((await other.findAll({ type: 'Button' })).map(b => b.key).join(' ')).toBe(shown)
+  slow.lag = 0
+  await new Promise<void>(done => setTimeout(() => done(), 4000))
+  await other.unmount()
 })
 
 test('two asks for the panel or the bar that come together, as from two windows of a chat or the engine\'s push beside the mod\'s, ask for nothing again: the ask that comes while a drawing is made waits for it and is given it as made, so they never overtake each other without end, each drawing a new pane under the pointer whose hover goes out', async ($, on) => {
