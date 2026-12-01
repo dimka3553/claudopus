@@ -2,6 +2,10 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.354 · 2 December 2026
+- Pictures a task's result names, or keeps in a folder it names, now show in the chat with its short result, so screenshots you asked for need no extra click.
+- A result that compares or explains, such as a before and after, may now say it in up to fifteen lines instead of five.
+
 ## 0.2.353 · 1 December 2026
 - A click in the panel, the bar or a question in the chat (Answer in words, Allow, a filter, a tab) now shows what it did at once, even with many tasks at work. Before, it waited for whatever drawing of the panel was under way, which took several seconds under load, so a press could show nothing for up to 20 seconds.
 - While a click lands, Claudopus's own checks that run every second wait their turn, so the click's drawing comes first.

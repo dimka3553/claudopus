@@ -91,3 +91,9 @@ const openablesOf = async ($: EngineInterface, text: string) => {
   }
   return copies
 }
+
+// The pictures a result names, as copies that open (texts.ts, picturesToShow)
+const picturesNamed = async ($: EngineInterface, text: string) => {
+  const home = await homeOf($)
+  return picturesToShow([...lonePaths(text).map(keptPath), ...pathsWritten(text).map(one => one.path)], OPENABLE_MOST, async path => (await $.fs.stat(path).catch(() => undefined))?.kind ?? '', async path => (await $.fs.list(path).catch(() => [])).filter(one => one.kind === 'file').map(one => one.name), async one => (isWithin(one, cwd) ? one : await openable($, one, home)))
+}

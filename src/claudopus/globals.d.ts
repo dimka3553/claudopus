@@ -638,6 +638,8 @@ declare global {
   export import RUNNER_MOVED = M30.RUNNER_MOVED
   export import SEND_BACKGROUND = M30.SEND_BACKGROUND
   export import SERIAL_RUNS = M30.SERIAL_RUNS
+  export import lonePaths = M30.lonePaths
+  export import picturesToShow = M30.picturesToShow
   export import SHORT_CHARS = M30.SHORT_CHARS
   export import SHORT_LINES = M30.SHORT_LINES
   export import SHORT_RULE = M30.SHORT_RULE
