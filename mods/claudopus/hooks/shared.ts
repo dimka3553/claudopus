@@ -190,9 +190,12 @@ export const answerFault = (answer: Answer | undefined, now: number, ask: { refu
 // The command that leaves an answer for a chat on another Mac, run there by sh: written under another name, then renamed
 export const answerDrop = (chat: string, name: string) => `d=~/.claude/claudopus/${LIVE_DIR}/${ANSWERS}/${chat} && mkdir -p $d && cat > $d/${name}.part && mv -f $d/${name}.part $d/${name}.json`
 // What a card of another chat says where its question is not answered here: a permission is allowed only in its own chat, and a
-// task the app's close cut off is carried on from there
-export const elsewhereOf = (chat: { title: string; folder: string; host: string }, isPermission: boolean) =>
-  isPermission ? `Allow it in its own chat, “${chatName(chat)}”${chat.host ? `, on ${macName(chat.host)}` : ''}.` : `Open its chat, “${chatName(chat)}”, to answer it and carry it on.`
+// task the app's close cut off is carried on from there. One of a chat that is closed can also be let go here (`canDismiss`): on
+// 1 Dec a test chat's question sat on the panel with no chat left to open and nothing to press
+export const elsewhereOf = (chat: { title: string; folder: string; host: string }, isPermission: boolean, canDismiss = false) =>
+  `${isPermission ? `Allow it in its own chat, “${chatName(chat)}”${chat.host ? `, on ${macName(chat.host)}` : ''}` : `Open its chat, “${chatName(chat)}”, to answer it and carry it on`}${canDismiss ? ', or dismiss it here' : ''}.`
+// A chat opened in a temporary folder is a test's or a throwaway's: what its ledger kept is never listed in other chats' panels
+export const isThrowawayFolder = (folder: string) => /^(?:\/private)?\/(?:tmp|var\/folders)\/|\/AppData\/Local\/Temp\//i.test(folder.replace(/\\/g, '/'))
 
 // ---- macs.tsx ----
 // What leaves this Mac for another: a chat's file less every command and text that work runs or sends. Gone are the text an ask

@@ -164,6 +164,7 @@ declare global {
   export import ANSWERS = M5.ANSWERS
   export import answerOf = M5.answerOf
   export import elsewhereOf = M5.elsewhereOf
+  export import isThrowawayFolder = M5.isThrowawayFolder
   export import APP_ID = M5.APP_ID
   export import BEAT = M5.BEAT
   export import BRIDGE_ID = M5.BRIDGE_ID

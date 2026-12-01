@@ -2,6 +2,10 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.350 · 1 December 2026
+- A card left by a chat that is closed, such as a question no chat is left to answer, now has Dismiss on the card and in its Details, and its question says you can dismiss it here. Dismissed, it leaves every panel and stays closed.
+- Chats opened in a temporary folder, as tests and throwaway chats are, no longer leave their cards on your other chats' panels.
+
 ## 0.2.349 · 30 November 2026
 - Codex tasks are gone again, as you asked: the chat no longer starts a task on Codex, and every task runs on Claude as before.
 
