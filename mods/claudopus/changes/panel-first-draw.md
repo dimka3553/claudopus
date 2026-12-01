@@ -1,0 +1,2 @@
+- The panel shows up as soon as a chat loads, instead of saying "Nothing to show yet" for a few seconds: Claudopus no longer reads every result and checks for saved keys before it draws, and does both just after.
+- A task's tree of helpers and commands appears whole, at once, instead of its lines and dots coming in one by one, and only a moving dot still takes a little page of its own, so the panel is lighter too.
