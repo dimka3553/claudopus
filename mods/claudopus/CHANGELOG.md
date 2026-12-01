@@ -2,6 +2,10 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.351 · 1 December 2026
+- A short line from the chat, such as "I've started that task.", no longer takes the box of an older task it was once said about, so a task that has just started never shows in a finished task's green box.
+- When the chat starts a task or passes your message on to one, it writes one line after starting it, not one before and another after.
+
 ## 0.2.350 · 1 December 2026
 - A card left by a chat that is closed, such as a question no chat is left to answer, now has Dismiss on the card and in its Details, and its question says you can dismiss it here. Dismissed, it leaves every panel and stays closed.
 - Chats opened in a temporary folder, as tests and throwaway chats are, no longer leave their cards on your other chats' panels.
