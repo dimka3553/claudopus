@@ -825,7 +825,8 @@ test('a task hands in a finished part of its result while it works on: its card 
   const refused = (await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'hb0', agentId: 'a1', message: long } as never)) as { deny?: string }
   expect(refused.deny).toContain('your report is 209 words long and does not begin with its short result')
   expect(refused.deny).toContain('a line holding only `---`')
-  const short = 'The jawline is built and fits all 47 films.\nIt is not live yet.\nNothing is needed from you.'
+  // (one that compares, as a before and after, may run past five lines)
+  const short = ['The jawline is built and fits all 47 films.', 'Before: the chin sagged in side views.', 'After: it holds at every angle.', 'Before: the ears floated.', 'After: they sit on the head.', 'Before: beards hid the jaw.', 'After: the jaw shows through.', 'It is not live yet.', 'Nothing is needed from you.'].join('\n')
   const handed = (await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'hb1', agentId: 'a1', message: `${short}\n---\n${rest}` } as never)) as { deny?: string; result?: { message?: string } }
   expect([handed.deny, handed.result?.message]).toEqual([undefined, expect.stringContaining('Report delivered to your caller')])
   await clock.advance(1000)
@@ -903,6 +904,24 @@ test("a task's report whose notice of its end never comes goes to the chat with 
     expect([id, told.includes('send it to the person with SendUserFile in this same turn')]).toEqual([id, listed])
   }
   expect(files.get('/repo/.claudopus-files/Documents/posts/reddit.md')).toBe('# The post')
+  // Pictures the person asked for show in the chat with the result: each picture a result names, and those in a folder it names,
+  // in the order of their names, is given for the chat to show with SendUserFile; a folder of more
+  // pictures than a result shows, such as a set of data, gives none (1 Dec: a short result named only the screenshots' folder, and
+  // the person "having to then click Result and not even see what was made")
+  files.set('/repo/.claudopus-files/shots/10-after.png', 'png')
+  files.set('/repo/.claudopus-files/shots/2-before.png', 'png')
+  files.set('/repo/.claudopus-files/shots/notes.txt', 'notes')
+  files.set(`${HOME}/Documents/mock.webp`, 'webp')
+  for (let n = 0; n < 25; n++) files.set(`${HOME}/data/faces/${n}.jpg`, 'jpg')
+  await $.agent.spawn({ ...spawn, description: 'Shoot the coupons', prompt: 'shoot them' } as never)
+  agents.a5 = 'waiting'
+  kinds.a5 = 'general-purpose'
+  await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'hb-a5', agentId: 'a5', message: `Coupons before and after, in 3 screenshots.\n/repo/.claudopus-files/shots/\n\n---\n\nThe mockup:\n- ${HOME}/Documents/mock.webp\nThe set:\n${HOME}/data/faces` } as never)
+  const shown = await withMessage()
+  expect(shown).toContain('It names 3 pictures, which the person sees only when you show them here')
+  expect(shown).toContain('display "render"), these files in this order: /repo/.claudopus-files/shots/2-before.png, /repo/.claudopus-files/shots/10-after.png, /repo/.claudopus-files/Documents/mock.webp.')
+  expect(shown).not.toContain('faces/0.jpg')
+  expect(files.get('/repo/.claudopus-files/Documents/mock.webp')).toBe('webp')
   // A file sent from outside the chat's folder is copied in, and the call refused with the copy to send instead, never changed on its
   // way; the copy sent goes, made again from its file as that is now; a file inside the chat's folder goes as it is
   files.set(BOARD, '<h1>Inky, Ink</h1>')

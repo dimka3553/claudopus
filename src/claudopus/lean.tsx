@@ -203,15 +203,16 @@ const forChat = async ($: EngineInterface, id: string, report: string, isAsking 
   // The files the rest of it names that the person can open, where its short result names none: the chat sends the one that is
   // the result itself (texts.ts, SHOWN_SHORT)
   const rest = short?.rest && !pathsWritten(given).length ? short.rest : ''
-  const files = [...new Set([...(await openablesOf($, rest).catch(() => new Map<string, string>())).values(), ...pathsWritten(rest).map(one => one.path).filter(path => isWithin(path, cwd))])].slice(0, 5)
+  const pictures = await picturesNamed($, report).catch(() => [] as string[])
+  const files = [...new Set([...(await openablesOf($, rest).catch(() => new Map<string, string>())).values(), ...pathsWritten(rest).map(one => one.path).filter(path => isWithin(path, cwd))])].filter(one => !pictures.includes(one)).slice(0, 5)
   // (a card that still asks the person something has that said under its result, drawn with its buttons: colours.tsx)
   // (not one the chat showed already, as it was asked: said once, in one place)
   const card = (await read($, todos)).find(one => one.id === id)
-  return { text, files, isShort: Boolean(short), kept: saved ? `${reportPath(saved)}/report.md` : '', isAsking: isAsking && Boolean(card?.ask) && !(card && (await isWaitSaid($, card))) }
+  return { text, files, pictures, isShort: Boolean(short), kept: saved ? `${reportPath(saved)}/report.md` : '', isAsking: isAsking && Boolean(card?.ask) && !(card && (await isWaitSaid($, card))) }
 }
 // The reports Claudopus took at a task's hand-back that the chat has not been given, for the tasks a notice names (or all), each
 // once: marked given, so a later notice of the same end repeats nothing (quietNotices). `plain`: the chat's reply to them when each
-// is a short result with no file to send, which is passed on as it came: Claudopus gives it itself, with no model, at once, and the
+// is a short result with no file or picture to send, which is passed on as it came: Claudopus gives it itself, with no model, at once, and the
 // line for the question it leaves under it (30 Nov: the question stood on the card well before the chat's model had retold it)
 const reportsFor = async ($: EngineInterface, ids?: string[]): Promise<{ texts: string[]; plain: string; ids: string[] }> => {
   const given = (await read($, todos)).filter(one => one.reportForChat !== undefined && (!ids || ids.includes(one.id)))
@@ -221,7 +222,7 @@ const reportsFor = async ($: EngineInterface, ids?: string[]): Promise<{ texts: 
   // (each kept, so the chat's reply that passes it on is drawn in its task's box: colours.tsx)
   const reports = await Promise.all(given.map(one => forChat($, one.id, one.reportForChat ?? '', true)))
   given.forEach((one, n) => resultGiven(one.id, reports[n]?.text ?? ''))
-  const plain = reports.every(one => one.isShort && !one.files.length) ? RESULTS_SAID(given.map((one, n) => ({ text: reports[n]?.text ?? '', asks: reports[n]?.isAsking ? titleOf(one) : '' }))) : ''
+  const plain = reports.every(one => one.isShort && !one.files.length && !one.pictures.length) ? RESULTS_SAID(given.map((one, n) => ({ text: reports[n]?.text ?? '', asks: reports[n]?.isAsking ? titleOf(one) : '' }))) : ''
   return { texts: given.map((one, n) => named(REPORT_FOR_CHAT(titleOf(one), one.id, reports[n]?.text ?? '', reports[n]))), plain, ids: given.map(one => one.id) }
 }
 // The parts of their results tasks handed in while at work that the chat has not been given, each once, the oldest first

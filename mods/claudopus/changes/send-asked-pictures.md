@@ -1,0 +1,2 @@
+- Pictures a task's result names, or keeps in a folder it names, now show in the chat with its short result, so screenshots you asked for need no extra click.
+- A result that compares or explains, such as a before and after, may now say it in up to fifteen lines instead of five.
