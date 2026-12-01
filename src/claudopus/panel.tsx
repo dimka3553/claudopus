@@ -150,7 +150,7 @@ const panelHooks = (on: On) => {
       const together = freshUnderWay.has(place) && (await madeTogether($, line, place))
       if (together) return together as Awaited<ReturnType<typeof next>>
       if (recent && !isTyping && isFreshTooSoon($, place, at, isPanelSlow(at))) return recent as Awaited<ReturnType<typeof next>>
-      freshBegins(place, at)
+      const began = freshBegins(place, at)
       const askedNo = (shownAsked.get(line) ?? 0) + 1
       shownAsked.set(line, askedNo)
       const madeFrom = Date.now()
@@ -163,7 +163,7 @@ const panelHooks = (on: On) => {
         made = { at, ms: drawnFor(madeFrom), fresh: freshness }
         return drawing
       } finally {
-        freshEnds($, place, made)
+        freshEnds($, place, made, began)
       }
     }
     if (e.surface !== 'terminal' || !isTab) return next(e)
@@ -180,6 +180,10 @@ const panelHooks = (on: On) => {
       </Box>
     )
   })())) as Awaited<ReturnType<typeof next>>).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))
+
+  // The list on the desktop, asked for while the person begins a click (their focus on one of its buttons): given the drawing on
+  // screen at once, whatever drawing is under way, so the app sends the press without waiting for it (firstOrShown)
+  on('ui.render', { component: 'Pane', requestId: LIST }, async ($, e, next) => (e.surface === 'desktop' ? firstOrShown($, next(e), paneNewest.get(`${LIST}|${e.surface}`)?.drawing as Awaited<ReturnType<typeof next>> | undefined) : next(e)))
 
   // Beside the chat: one small card per piece of work under way, as wide as the panel, every card the same height whatever the work
   // writes. Work that has ended leaves the panel. A card's Details is a tab of its own, drawn here too: all its to-dos, then its own chat
@@ -226,7 +230,7 @@ const panelHooks = (on: On) => {
     const shown = newestFor(paneLine, place)
     if (shown && !isTyping && isFreshTooSoon($, place, heldAt, false, false)) return ((paneId === LIST && (listHeldAt = heldAt)), shown as Awaited<ReturnType<typeof next>>)
     // (counted from the drawing's end: a call for a drawing it made itself, as its own count of what waits at the top, is in it)
-    freshBegins(place, heldAt)
+    const began = freshBegins(place, heldAt)
     // (counted by pane, whatever the ask's size or scroll: a drawing begun earlier never takes the place of one begun later)
     const askedNo = (shownAsked.get(paneLine) ?? 0) + 1
     shownAsked.set(paneLine, askedNo)
@@ -2286,7 +2290,7 @@ const panelHooks = (on: On) => {
     return drawing
     } finally {
       // (a drawing given again from heldDrawings, or one that threw, counts as none made)
-      freshEnds($, place, isMade ? { at: heldAt, ms: drawnFor(madeFrom), fresh: freshness } : undefined)
+      freshEnds($, place, isMade ? { at: heldAt, ms: drawnFor(madeFrom), fresh: freshness } : undefined, began)
     }
     } finally {
       if (paneId === LIST) listDrawing -= 1

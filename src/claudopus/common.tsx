@@ -374,13 +374,13 @@ const isReplaced = async ($: EngineInterface) => {
 // A timer of this load: it stops for good the first time it fires after a newer load took charge
 const everyLoad = ($: EngineInterface, ms: number, fn: () => unknown) => {
   const name = `every ${ms} ${String(fn).replace(/\s+/g, ' ').slice(0, 60)}`
-  const timer = $.clock.every(ms, () => void isReplaced($).then(left => {
+  const timer = $.clock.every(ms, () => void (isQuietForPress() || isReplaced($).then(left => {
     if (left) return timer.cancel()
     const from = runFrom()
     const r = fn()
     if (r instanceof Promise) void r.finally(() => runTo(name, from)).catch(() => undefined)
     else runTo(name, from)
-  }))
+  })))
   return timer
 }
 // ---- Never holding Claude's helper ----

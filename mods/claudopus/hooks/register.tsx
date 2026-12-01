@@ -290,13 +290,13 @@ return isLeft
 }
 const everyLoad = ($: EngineInterface, ms: number, fn: () => unknown) => {
 const name = `every ${ms} ${String(fn).replace(/\s+/g, ' ').slice(0, 60)}`
-const timer = $.clock.every(ms, () => void isReplaced($).then(left => {
+const timer = $.clock.every(ms, () => void (isQuietForPress() || isReplaced($).then(left => {
 if (left) return timer.cancel()
 const from = runFrom()
 const r = fn()
 if (r instanceof Promise) void r.finally(() => runTo(name, from)).catch(() => undefined)
 else runTo(name, from)
-}))
+})))
 return timer
 }
 const HOLD_LOOK = 250
@@ -4054,7 +4054,7 @@ const shown = waitsShown ?? (waitsShown = new Map())
 shown.delete(key)
 shown.set(key, list)
 for (const old of [...shown.keys()].slice(0, Math.max(0, shown.size - WAITS_KEPT))) shown.delete(old)
-void update($, waitsKept, () => Object.fromEntries(shown)).catch(err => log($, `what the chat showed of a question not kept: ${String(err)}`))
+$.clock.after(0, () => void update($, waitsKept, () => Object.fromEntries(waitsShown ?? shown)).catch(err => log($, `what the chat showed of a question not kept: ${String(err)}`)))
 }
 const waitAnswer = (card: Todo, item: WaitShown, now: number): { line: string; isKept: boolean } | undefined => {
 const was = item.isAsk ? card.answered?.find(one => isAnswerTo(one, item)) : undefined
@@ -4311,6 +4311,8 @@ const words = [dir, `${pluginRoot($)}/bin/catch-up`, dir, projects]
 const r = isWindows ? await startOnWindows($, CATCH_UP_WINDOWS, words) : await runOn($, ['/bin/sh', '-c', CATCH_UP_START, 'sh', ...words])
 if (r.exitCode !== 0) await log($, `chats not caught up: ${r.stderr.slice(0, 200)}`)
 }
+const linesShown = new Map<string, unknown>()
+const LINES_SHOWN = 200
 const memoryHooks = (on: On) => {
 on('ui.render', { component: 'UserMessage' }, async ($, e, next) => {
 if (isOff || e.props.origin.kind !== 'plugin' || e.props.text !== WAITS_NOW) return next(e)
@@ -4318,6 +4320,7 @@ const { Box } = uiOf($, e)
 return <Box />
 })
 on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
+const made = (async () => {
 if (!isOff && !e.props.isSummary && e.props.text.trim() === NO_ANSWER) {
 const { Box } = uiOf($, e)
 return <Box key={`quiet-${mark(e.requestId)}`} />
@@ -4348,6 +4351,9 @@ return (
 {waitsDrawn(ui, waits.blocks)}
 </ui.Box>
 )
+})()
+if (e.surface !== 'desktop') return made
+return firstOrShown($, made.then(drawing => (linesShown.delete(e.requestId), linesShown.set(e.requestId, drawing), linesShown.size > LINES_SHOWN && linesShown.delete(linesShown.keys().next().value ?? ''), drawing)), linesShown.get(e.requestId) as Awaited<typeof made> | undefined)
 })
 on('ui.render', { component: 'Pane' }, async ($, e, next) => {
 if (!e.requestId?.startsWith(MEMORY_PANE)) return next(e)
@@ -7767,8 +7773,8 @@ const calmTexts = new WeakMap<object, string>()
 const calmText = (list: object, make: () => unknown) => calmTexts.get(list) ?? (calmTexts.set(list, JSON.stringify(make())), calmTexts.get(list) ?? '')
 const paneContent = async ($: EngineInterface) => {
 const ranFrom = runFrom()
-const [own, theirs] = [await drawnCards($), await drawnOthers($)]
-const content = JSON.stringify([await read($, view), { ...(await read($, me)), tokens: 0 }, await read($, reportsMark), calmText(own, () => own.map(calmCard)), calmText(theirs, () => theirs.map(c => ({ ...c, at: 0, cards: c.cards.map(calmCard), helpers: c.helpers?.map(calmCard) }))), await read($, flows), boxes, [...boxSaid], looseGates, [...lastCall].map(([agent, call]) => [agent, call.what])])
+const [own, theirs, viewNow, meNow, reportsNow, flowsNow] = await Promise.all([drawnCards($), drawnOthers($), read($, view), read($, me), read($, reportsMark), read($, flows)])
+const content = JSON.stringify([viewNow, { ...meNow, tokens: 0 }, reportsNow, calmText(own, () => own.map(calmCard)), calmText(theirs, () => theirs.map(c => ({ ...c, at: 0, cards: c.cards.map(calmCard), helpers: c.helpers?.map(calmCard) }))), flowsNow, boxes, [...boxSaid], looseGates, [...lastCall].map(([agent, call]) => [agent, call.what])])
 runTo('paneContent', ranFrom)
 return content
 }
@@ -7810,16 +7816,14 @@ const isInUse = (at: number, offset: number) => isEngaged(at) && offset > 0
 const personSign = async ($: EngineInterface) => {
 const ranFrom = runFrom()
 try {
-const chats = await drawnOthers($)
-const cards = await drawnCards($)
+const [chats, cards, momentAt, flowsNow, steps] = await Promise.all([drawnOthers($), drawnCards($), $.clock.now(), read($, flows), dir ? readOr($, stepsPath()) : ''])
 const asks = [...cards, ...cardsOf(chats), ...helpersOf(chats)].filter(one => one.ask || one.admins?.length).map(one => [one.id, asksOf(one).map(ask => [ask.at, ask.replied?.at ?? 0]), (one.admins ?? []).map(gate => `${gate.id}:${gate.talk?.length ?? 0}`)])
-const momentAt = await $.clock.now()
 const own = [cards.filter(one => one.closedAt).map(one => one.id), [...dismissedNow.keys()], cards.filter(one => isDoneMoment(one, momentAt)).map(one => one.id)]
 return JSON.stringify([
 presses, pressedAt, asks, own, chats.map(c => [c.host, c.chat, c.prompts?.length ?? 0]), waiting.map(one => [one.agent, one.tool]), asked.length, [...promptWaits.keys()], [...promptHeld],
 [...gateHeld], [...gateWaits.keys()], [...gatePressed.keys()], looseGates.map(one => one.id), [...askPressed], [...undoneOffers.keys()], boxes.map(one => one.id), [...boxSaid], [...boxSent], boxPresses,
 [...pictureIn.keys()], isUpdating, loadMark,
-[...cards, ...(await read($, flows))].filter(one => (one as { byYou?: unknown }).byYou).map(one => one.id), [...stoppingJobs], loosePressed.length, [...sentReplies].map(([id, sent]) => [id, sent.to, sent.text]), updatedMoment ?? null, copiedKey, dir ? await readOr($, stepsPath()) : "",
+[...cards, ...flowsNow].filter(one => (one as { byYou?: unknown }).byYou).map(one => one.id), [...stoppingJobs], loosePressed.length, [...sentReplies].map(([id, sent]) => [id, sent.to, sent.text]), updatedMoment ?? null, copiedKey, steps,
 ])
 } finally {
 runTo('personSign', ranFrom)
@@ -7833,6 +7837,7 @@ let isPressMissed = false
 const holdForPress = async ($: EngineInterface) => {
 const at = (pressFrom = await $.clock.now())
 pressFresh = freshness - calmBumps
+pressBegins($)
 $.clock.after(PRESS_HOLD + 20, () => void (pressFrom === at && ((pressFrom = 0), isPressMissed && ((isPressMissed = false), (presses += 1), drawAgain($)))))
 }
 const isPressHeld = (at: number) => pressFrom > 0 && at - pressFrom < PRESS_HOLD && pressFresh === freshness - calmBumps
@@ -7848,6 +7853,7 @@ if (!isDrawTimed) return false
 let isWaited = false
 for (let going = freshUnderWay.get(key); going; going = freshUnderWay.get(key)) {
 const one = going
+if (one.since < pressedAt) return isWaited
 await (one.wait ??= new Promise<void>(done => ((one.end = done), $.clock.after(WAIT_MOST, done))))
 if (freshUnderWay.get(key) === one) return false
 isWaited = true
@@ -7858,7 +7864,7 @@ const madeTogether = async ($: EngineInterface, line: string, key: string) => ((
 let pressedAt = 0
 const isFreshTooSoon = ($: EngineInterface, key: string, at: number, isLoaded = false, canGiveMade = true) => {
 const going = freshUnderWay.get(key)
-if (going && at - going.since < UNDER_WAY_MOST) return (going.isOvertaken = true)
+if (going && going.since >= pressedAt && at - going.since < UNDER_WAY_MOST) return (going.isOvertaken = true)
 const last = freshDrawn.get(key)
 const again = madeAgain.get(key)
 madeAgain.delete(key)
@@ -7871,20 +7877,48 @@ if (!freshDue.has(key)) (freshDue.add(key), $.clock.after(gap - (at - last.at) +
 return true
 }
 const isPanelSlow = (at: number) => [...freshDrawn].some(([key, last]) => key.startsWith(`${LIST}|`) && last.ms >= SLOW_DRAW && at - last.at < 10_000)
-const freshBegins = (key: string, at: number) => (freshUnderWay.set(key, { fresh: freshness, isOvertaken: false, since: at }), freshness)
+const freshBegins = (key: string, at: number) => {
+const one: { fresh: number; isOvertaken: boolean; since: number; wait?: Promise<void>; end?: () => void } = { fresh: freshness, isOvertaken: false, since: at }
+freshUnderWay.set(key, one)
+return one
+}
 const madeAgain = new Map<string, { fresh: number; at: number }>()
-const PRESS_SHOWN = 1500
-let pressWaits: { since: number; done: () => void }[] = []
-const pressShown = ($: EngineInterface, since: number) =>
-new Promise<void>(done => {
-pressWaits.push({ since, done })
-$.clock.after(PRESS_SHOWN, done)
-void drawFresh($, true)
-})
-const freshEnds = ($: EngineInterface, key: string, made?: { at: number; ms: number; fresh: number }) => {
-if (made) pressWaits = pressWaits.filter(wait => made.at < wait.since || (wait.done(), false))
-const going = freshUnderWay.get(key)
-freshUnderWay.delete(key)
+const PRESS_QUIET = 2500
+let quietUntil = 0
+const isQuietForPress = () => isDrawTimed && Date.now() < quietUntil
+const pressBegunWaits = new Set<() => void>()
+const pressBegun = () => {
+let done = () => undefined as void
+const wait = new Promise<void>(go => (done = go))
+pressBegunWaits.add(done)
+return { wait, drop: () => void pressBegunWaits.delete(done) }
+}
+const pressBegins = ($: EngineInterface) => {
+quietUntil = Date.now() + PRESS_QUIET
+for (const done of [...pressBegunWaits]) done()
+pressBegunWaits.clear()
+for (const one of freshUnderWay.values()) {
+const end = one.end
+;(one.wait = undefined), (one.end = undefined), end?.()
+}
+}
+const firstOrShown = async <T,>($: EngineInterface, made: Promise<T>, shown: T | undefined): Promise<T> => {
+if (!isDrawTimed || shown === undefined) return made
+const begun = pressBegun()
+try {
+const first = await Promise.race([made.then(value => ({ value })), begun.wait.then(() => undefined)])
+if (first) return first.value
+void made.catch(() => undefined)
+$.clock.after(PRESS_HOLD + 50, () => void drawFresh($))
+return shown
+} finally {
+begun.drop()
+}
+}
+const freshEnds = ($: EngineInterface, key: string, made?: { at: number; ms: number; fresh: number }, began?: ReturnType<typeof freshBegins>) => {
+if (made && pressedAt > 0 && made.at >= pressedAt && key.startsWith(`${LIST}|`)) quietUntil = 0
+const going = began ?? freshUnderWay.get(key)
+if (!began || freshUnderWay.get(key) === began) freshUnderWay.delete(key)
 const fresh = going?.fresh ?? made?.fresh ?? freshness
 if (made) freshDrawn.set(key, { ...made, fresh })
 if (going?.end) (made && fresh === freshness && madeAgain.set(key, { fresh, at: made.at }), going.end())
@@ -14772,7 +14806,7 @@ else freeTimes($)
 const isBarButton = e.plugin === 'claudopus' && e.component === 'AbovePrompt' && barIds.get('desktop') === e.requestId && !isBarBox(e.element)
 const isTabButton = e.plugin === 'claudopus' && heldTabs.has(e.requestId ?? '') && !isTypedBox(e.element)
 if ((e.plugin === 'claudopus' && e.requestId === LIST && listSurface === 'desktop' && !isTypedBox(e.element)) || isBarButton || isTabButton) await holdForPress($)
-else pressFrom = 0
+else ((pressFrom = 0), e.plugin === 'claudopus' && !isTypedBox(e.element) && pressBegins($))
 if (!isInBarBox) barBoxAt = 0
 if (!isInPaneBox) paneBoxAt = 0
 }
@@ -15383,7 +15417,7 @@ if (recent && !isBarHeld && isPressHeld(at)) return ((isPressMissed = true), rec
 const together = freshUnderWay.has(key) && (await madeTogether($, line, key))
 if (together) return together as Awaited<ReturnType<typeof next>>
 if (recent && !isBarHeld && isFreshTooSoon($, key, at, isPanelSlow(at))) return barAgain(line, recent) as typeof recent
-freshBegins(key, at)
+const began = freshBegins(key, at)
 const madeFrom = Date.now()
 let made: { at: number; ms: number; fresh: number } | undefined
 try {
@@ -15393,7 +15427,7 @@ paneNewest.set(line, { key, drawing })
 made = { at, ms: drawnFor(madeFrom), fresh: freshness }
 return drawing
 } finally {
-freshEnds($, key, made)
+freshEnds($, key, made, began)
 }
 async function drawBarNow() {
 const canBox = e.surface === 'desktop' && 'Input' in uiOf($, e) && !e.props.hasSurvey && !e.props.isCollapsed
@@ -15741,7 +15775,7 @@ if (recent && isPressHeld(at)) return ((isPressMissed = true), recent as Awaited
 const together = freshUnderWay.has(place) && (await madeTogether($, line, place))
 if (together) return together as Awaited<ReturnType<typeof next>>
 if (recent && !isTyping && isFreshTooSoon($, place, at, isPanelSlow(at))) return recent as Awaited<ReturnType<typeof next>>
-freshBegins(place, at)
+const began = freshBegins(place, at)
 const askedNo = (shownAsked.get(line) ?? 0) + 1
 shownAsked.set(line, askedNo)
 const madeFrom = Date.now()
@@ -15754,7 +15788,7 @@ paneNewest.set(line, { key: place, drawing })
 made = { at, ms: drawnFor(madeFrom), fresh: freshness }
 return drawing
 } finally {
-freshEnds($, place, made)
+freshEnds($, place, made, began)
 }
 }
 if (e.surface !== 'terminal' || !isTab) return next(e)
@@ -15771,6 +15805,7 @@ return (
 </Box>
 )
 })())) as Awaited<ReturnType<typeof next>>).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))
+on('ui.render', { component: 'Pane', requestId: LIST }, async ($, e, next) => (e.surface === 'desktop' ? firstOrShown($, next(e), paneNewest.get(`${LIST}|${e.surface}`)?.drawing as Awaited<ReturnType<typeof next>> | undefined) : next(e)))
 on('ui.render', { component: 'Pane' }, async ($, e, next) => {
 const paneId = e.requestId ?? ''
 if (paneId !== LIST && !paneId.startsWith(WORK_PANE) && !paneId.startsWith(FLOW_PANE)) return next(e)
@@ -15799,7 +15834,7 @@ const together = freshUnderWay.has(place) && (await madeTogether($, paneLine, pl
 if (together) return ((paneId === LIST && (listHeldAt = heldAt)), together as Awaited<ReturnType<typeof next>>)
 const shown = newestFor(paneLine, place)
 if (shown && !isTyping && isFreshTooSoon($, place, heldAt, false, false)) return ((paneId === LIST && (listHeldAt = heldAt)), shown as Awaited<ReturnType<typeof next>>)
-freshBegins(place, heldAt)
+const began = freshBegins(place, heldAt)
 const askedNo = (shownAsked.get(paneLine) ?? 0) + 1
 shownAsked.set(paneLine, askedNo)
 const madeFrom = Date.now()
@@ -17460,7 +17495,7 @@ for (const one of doneDrawn) beginDoneMoment($, one, madeAt)
 }
 return drawing
 } finally {
-freshEnds($, place, isMade ? { at: heldAt, ms: drawnFor(madeFrom), fresh: freshness } : undefined)
+freshEnds($, place, isMade ? { at: heldAt, ms: drawnFor(madeFrom), fresh: freshness } : undefined, began)
 }
 } finally {
 if (paneId === LIST) listDrawing -= 1
@@ -17471,7 +17506,7 @@ const tabHooks = (on: On) => {
 on('ui.press', async ($, e, next) => {
 if (isRunFromAfar && e.plugin === 'claudopus') await log($, `press ${e.element} in ${e.requestId} (${e.surface}), panel drawn ${drawnNow ? (await $.clock.now()) - drawnNow : -1} ms ago; tabs ${rosterOf(await $.ui.panes().catch(() => []))}`)
 else if (e.plugin === 'claudopus') void log($, `press landed: ${keyShown(e.element) ?? ''} in ${keyShown(e.requestId) ?? ''} (${e.surface})`)
-if (e.plugin === 'claudopus') ((pressFrom = 0), (pressedAt = await $.clock.now()), freeTimes($), (freshness += 1), await engage($))
+if (e.plugin === 'claudopus') ((pressFrom = 0), (pressedAt = await $.clock.now()), (quietUntil = Date.now() + PRESS_QUIET), freeTimes($), (freshness += 1), await engage($))
 const isTerminal = e.plugin === 'claudopus' && e.surface === 'terminal'
 if (isTerminal) tabMoves.begin()
 let r: Awaited<ReturnType<typeof next>>
@@ -17482,7 +17517,7 @@ if (isTerminal) await tabMoves.finish(move => runTabMove($, move), ms => $.clock
 }
 if (e.plugin === 'claudopus' && (answersOnWay.size || wakes.length)) await sendWakes($, true).catch(err => log($, `answer not sent: ${String(err)}`))
 if (heldSends.length) await sendHeld($).catch(err => log($, `message not sent: ${String(err)}`))
-if (isTimed && e.plugin === 'claudopus' && e.surface === 'desktop' && (e.requestId === LIST || e.component === 'AbovePrompt')) await pressShown($, pressedAt)
+if (isTimed && e.plugin === 'claudopus' && e.surface === 'desktop' && (e.requestId === LIST || e.component === 'AbovePrompt')) void drawFresh($, true)
 return r
 })
 on('ui.input', async ($, e, next) => {

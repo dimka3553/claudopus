@@ -31,7 +31,8 @@ const commandHooks = (on: On) => {
       // and a button of a tab of the mod's on the desktop, such as Settings' Reset, which every drawing of the panel draws again too
       const isTabButton = e.plugin === 'claudopus' && heldTabs.has(e.requestId ?? '') && !isTypedBox(e.element)
       if ((e.plugin === 'claudopus' && e.requestId === LIST && listSurface === 'desktop' && !isTypedBox(e.element)) || isBarButton || isTabButton) await holdForPress($)
-      else pressFrom = 0
+      // (a button of the chat's own lines, such as a question's Allow: its line is given as it is on screen while the click lands)
+      else ((pressFrom = 0), e.plugin === 'claudopus' && !isTypedBox(e.element) && pressBegins($))
       if (!isInBarBox) barBoxAt = 0
       if (!isInPaneBox) paneBoxAt = 0
     }

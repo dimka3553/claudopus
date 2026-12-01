@@ -271,7 +271,7 @@ const bandHooks = (on: On) => {
     const together = freshUnderWay.has(key) && (await madeTogether($, line, key))
     if (together) return together as Awaited<ReturnType<typeof next>>
     if (recent && !isBarHeld && isFreshTooSoon($, key, at, isPanelSlow(at))) return barAgain(line, recent) as typeof recent
-    freshBegins(key, at)
+    const began = freshBegins(key, at)
     const madeFrom = Date.now()
     let made: { at: number; ms: number; fresh: number } | undefined
     try {
@@ -282,7 +282,7 @@ const bandHooks = (on: On) => {
       made = { at, ms: drawnFor(madeFrom), fresh: freshness }
       return drawing
     } finally {
-      freshEnds($, key, made)
+      freshEnds($, key, made, began)
     }
     // Above the prompt, while work runs: a small mark that it does, and how Claude uses the computer, never what the work is doing
     async function drawBarNow() {

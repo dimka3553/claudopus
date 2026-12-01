@@ -1,0 +1,3 @@
+- A click in the panel, the bar or a question in the chat (Answer in words, Allow, a filter, a tab) now shows what it did at once, even with many tasks at work. Before, it waited for whatever drawing of the panel was under way, which took several seconds under load, so a press could show nothing for up to 20 seconds.
+- While a click lands, Claudopus's own checks that run every second wait their turn, so the click's drawing comes first.
+- A question shown in the chat keeps what you answered through a reload again: it was refused while the line was being drawn.

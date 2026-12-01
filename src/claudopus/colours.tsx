@@ -311,7 +311,8 @@ const keepWaitsShown = ($: EngineInterface, key: string, list: WaitShown[]) => {
   shown.delete(key)
   shown.set(key, list)
   for (const old of [...shown.keys()].slice(0, Math.max(0, shown.size - WAITS_KEPT))) shown.delete(old)
-  void update($, waitsKept, () => Object.fromEntries(shown)).catch(err => log($, `what the chat showed of a question not kept: ${String(err)}`))
+  // (written just after: this is called while the line is drawn, when Claude's engine refuses every write)
+  $.clock.after(0, () => void update($, waitsKept, () => Object.fromEntries(waitsShown ?? shown)).catch(err => log($, `what the chat showed of a question not kept: ${String(err)}`)))
 }
 // What the person answered to a question a line of the chat showed, as its grey line: from the card, which keeps its answered
 // questions, else from the press just made on that card (a permission's, or an answer still on its way); nothing when not known

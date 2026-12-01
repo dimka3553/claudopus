@@ -122,6 +122,9 @@ const startCatchUp = async ($: EngineInterface) => {
   if (r.exitCode !== 0) await log($, `chats not caught up: ${r.stderr.slice(0, 200)}`)
 }
 
+// The chat's lines as last drawn on the desktop, by line, the newest last
+const linesShown = new Map<string, unknown>()
+const LINES_SHOWN = 200
 const memoryHooks = (on: On) => {
 
   // Claudopus's own line that starts the turn a question is said in (colours.tsx, waitsSoon) is drawn as nothing: the person
@@ -135,6 +138,8 @@ const memoryHooks = (on: On) => {
   // A reply as the chat shows it. One that names a memory file: its links to memory open the mod's tab, since the app's file pane refuses ~/.claude. The
   // terminal opens such a path itself, so it keeps its own drawing
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
+    // (as the person begins a click on one of its buttons, a line drawn before is given as it is on screen: firstOrShown)
+    const made = (async () => {
     // The line that ends a turn the chat had nothing to say in (a paused task's notice, NO_ANSWER) is drawn as nothing
     if (!isOff && !e.props.isSummary && e.props.text.trim() === NO_ANSWER) {
       const { Box } = uiOf($, e)
@@ -168,6 +173,9 @@ const memoryHooks = (on: On) => {
         {waitsDrawn(ui, waits.blocks)}
       </ui.Box>
     )
+    })()
+    if (e.surface !== 'desktop') return made
+    return firstOrShown($, made.then(drawing => (linesShown.delete(e.requestId), linesShown.set(e.requestId, drawing), linesShown.size > LINES_SHOWN && linesShown.delete(linesShown.keys().next().value ?? ''), drawing)), linesShown.get(e.requestId) as Awaited<typeof made> | undefined)
   })
 
   // A memory file opened as a tab of its own; the links in it to other memory files open there too
