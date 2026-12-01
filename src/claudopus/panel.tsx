@@ -645,6 +645,11 @@ const panelHooks = (on: On) => {
                       ) : null
                     })()
                   : null}
+                {canDismissThere(one) ? (
+                  <Box flexShrink={0}>
+                    <Button key={`dismiss-there-${one.id}-${presses}`} label="Dismiss" plain dimColor hover={{ scope: `dismiss-${one.id}`, underline: true }} onPress={() => void ((presses += 1), dismissThere($, one).catch(err => log($, `card not dismissed: ${String(err)}`)))} />
+                  </Box>
+                ) : null}
                 {/* Failed, or stopped by the person: only their press starts it again */}
                 {!one.chat && (stage(one) === 'failed' || (stage(one) === 'stopped' && one.byYou)) ? (
                   <Box flexShrink={0}>
@@ -1749,7 +1754,7 @@ const panelHooks = (on: On) => {
                   {openTheirs(one, one.chat)}
                 </Box>
               ) : null}
-              {(one.status === 'working' && !one.chat) || left(one) || ((one.status === 'failed' || (one.status === 'stopped' && one.byYou)) && !one.chat) ? (
+              {(one.status === 'working' && !one.chat) || left(one) || canDismissThere(one) || ((one.status === 'failed' || (one.status === 'stopped' && one.byYou)) && !one.chat) ? (
                 <Box flexDirection="row" flexWrap="wrap" gap={1}>
                   {one.status === 'working' && !one.chat ? <Button key={`stop-${one.id}`} label="Stop" onPress={() => void stop($, one.id)} /> : null}
                   {/* Cut off by the app's close: carried on by a fresh task */}
@@ -1757,6 +1762,7 @@ const panelHooks = (on: On) => {
                   {/* Work the person stopped, or that failed, stays so until they start it again from here or ask in a message */}
                   {((one.status === 'failed' && !isInterrupted(one)) || (one.status === 'stopped' && one.byYou)) && !one.chat ? <Button key={`again-${one.id}-${presses}`} label="Start again" onPress={() => ((presses += 1), void startAgain($, one.id))} /> : null}
                   {left(one) ? <Button key={`artifact-${one.id}-${presses}`} label="Result" onPress={() => void openReport($, left(one)?.id ?? '')} /> : null}
+                  {canDismissThere(one) ? <Button key={`dismiss-there-big-${one.id}-${presses}`} label="Dismiss" onPress={() => void ((presses += 1), dismissThere($, one).catch(err => log($, `card not dismissed: ${String(err)}`)))} /> : null}
                 </Box>
               ) : null}
             </Box>

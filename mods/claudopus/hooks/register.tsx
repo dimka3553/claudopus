@@ -6,7 +6,7 @@ import type { Round } from './flows'
 import { boardDelta, boardFrom, boardRange, boardView, CACHE_V, DAY, dayCells, dayNo, GAP, held, memoryHeld, monthFrom, monthName, monthNo, monthsKept, NAME_RULE, parsed, partOf, piecesIn, piecesKept, rangeFrom, RANGES, READ_EVERY, reading, rowPiece, statsFrom, statsView, SUM_JQ, sumKept, svgFits, timelineOf, view as statsShown } from './stats'
 import type { BoardRow, BoardSent, BoardShown, Cache, TokenSums, DayEntry, DayRows, FileSum, Held, Kept, Loaded, Meta, MemoryPart, MonthKept, Part, Piece, Range, Scope, What } from './stats'
 import { broughtBackBy, isResultId, marksOf, merged, markThere, parsedMeta, PLACE, PULL, pullThere, PUSH, PUSH_THERE, rehome, RESULTS_A_TRIP, RESULTS_EVERY, RESULTS_LOOK, resultsOf } from './results'
-import { ANSWER_BYTES, answerDrop, forOtherMac, answerFault, ANSWERS_A_LOOK, ANSWER_KEPT, ANSWERS, answerOf, elsewhereOf, APP_ID, BEAT, BRIDGE_ID, remoteId, cardsOf, helpersOf, chatName, chatSide, clockOf, FETCH_EVERY, fetchedOf, fetchedOpen, openChatOf, deliveredSaid, interruptedSaid, headLine, headMood, isKey, isMac, keyOf, linkOf, LIVE_DIR, LOOK_EVERY, OPEN_EVERY, openTake, opensOf, MACS, macName, openUrl, ordered, OUTBOX, PUSHED, pushHead, pushOf, shareable, shareableHelpers, sharedOf, signOf, STALE, trip, tripOf, OFF_LOOK, offOf, APP_LOG_LOOK, APP_LOG_LOOK_IN, stuckOf } from './shared'
+import { ANSWER_BYTES, answerDrop, forOtherMac, answerFault, ANSWERS_A_LOOK, ANSWER_KEPT, ANSWERS, answerOf, elsewhereOf, isThrowawayFolder, APP_ID, BEAT, BRIDGE_ID, remoteId, cardsOf, helpersOf, chatName, chatSide, clockOf, FETCH_EVERY, fetchedOf, fetchedOpen, openChatOf, deliveredSaid, interruptedSaid, headLine, headMood, isKey, isMac, keyOf, linkOf, LIVE_DIR, LOOK_EVERY, OPEN_EVERY, openTake, opensOf, MACS, macName, openUrl, ordered, OUTBOX, PUSHED, pushHead, pushOf, shareable, shareableHelpers, sharedOf, signOf, STALE, trip, tripOf, OFF_LOOK, offOf, APP_LOG_LOOK, APP_LOG_LOOK_IN, stuckOf } from './shared'
 import type { Answer, Off } from './shared'
 import { accountFolders, accountsOf, ALERTS, syncAccounts, clearModel, configMore, configView, editing, fillModels, heavyModeOf, leanOf, modelsIn, modelsOf, modelsShort, parse, ROLES, SAME, TEXTS } from './config'
 import type { AccountFolder, Config, ConfigShown, HeavyMode, Lean, LeanKey, Models, Role } from './config'
@@ -11356,7 +11356,7 @@ const sent = sentReplies.get(card.id)
 const isOwnLine = !sent || sent.ask === ask.text || Boolean(ask.replied) || (!sent.ask && Boolean(card.ask && isSameAsk(card.ask, ask)))
 const line = isOwnLine ? sentLine(one, now) : ''
 const base = { id, at: ask.at, text: ask.text, ...(ask.details ? { details: ask.details } : {}), ...(ask.copy ? { command: ask.copy } : {}), card: one, ...(line ? { line, wholeLine: sentLine(one, now, Infinity) } : {}) }
-const elsewhere = one.chat && (ask.refused || isInterrupted(one)) ? elsewhereOf(one.chat, Boolean(ask.refused)) : ''
+const elsewhere = one.chat && (ask.refused || isInterrupted(one)) ? elsewhereOf(one.chat, Boolean(ask.refused), canDismissThere(card)) : ''
 const inBar = repliesInBar(surface)
 if (ask.refused) {
 const talk = talkText(ask.talk)
@@ -13493,12 +13493,12 @@ const was = ledgersRead.get(entry.name)
 const ledger = was?.key === key ? was.ledger : parsedOr<Partial<Ledger>>(await readOr($, `${dir}/${LEDGER_DIR}/${entry.name}`), {})
 ledgersRead.set(entry.name, { key, ledger })
 if (typeof ledger.from === 'string') goneOn.add(ledger.from)
-if (typeof ledger.chat !== 'string' || !SAFE_CHAT.test(ledger.chat) || open.has(`/${ledger.chat}`) || !Array.isArray(ledger.tasks)) continue
+if (typeof ledger.chat !== 'string' || !SAFE_CHAT.test(ledger.chat) || open.has(`/${ledger.chat}`) || !Array.isArray(ledger.tasks) || isThrowawayFolder(String(ledger.folder ?? ''))) continue
 const savedAt = Number(ledger.savedAt) || 0
 const cards = ledger.tasks
 .map(one => (one as Partial<LedgerTask>)?.card)
 .filter(isKeptCard)
-.filter(one => !one.parentId && !one.closedAt && (one.status === 'working' || isInterrupted(one) || (one.status === 'stopped' && Boolean(one.stoppedUnasked) && !one.byYou && one.endedAt >= savedAt - QUIT_WINDOW)))
+.filter(one => !one.parentId && !one.closedAt && !closedThere.has(`${ledger.chat}/${one.id}`) && (one.status === 'working' || isInterrupted(one) || (one.status === 'stopped' && Boolean(one.stoppedUnasked) && !one.byYou && one.endedAt >= savedAt - QUIT_WINDOW)))
 if (cards.length) found.push({ ledger, cards })
 }
 for (let at = found.length - 1; at >= 0; at -= 1) if (goneOn.has(String(found[at]?.ledger.chat))) found.splice(at, 1)
@@ -13511,8 +13511,9 @@ pidsSeen.alive = isWindows ? new Set(pids.filter(pid => !alive || alive.has(pid)
 pidsSeen.at = now
 pidsSeen.asked = pids.join(',')
 }
-return found
-.filter(({ ledger }) => !pidsSeen.alive.has(String(ledger.pid ?? '')))
+const shown = found.filter(({ ledger }) => !pidsSeen.alive.has(String(ledger.pid ?? '')))
+ledgerShown = new Set(shown.map(({ ledger }) => String(ledger.chat)))
+return shown
 .map(({ ledger, cards }) => ({
 chat: String(ledger.chat),
 title: typeof ledger.title === 'string' ? ledger.title : '',
@@ -13522,6 +13523,20 @@ at: now,
 cards: cards.map(one => (isInterrupted(one) ? one : cutOff(one, Math.min(now, Number(ledger.savedAt) || now)))).map(one => ({ ...one, bg: undefined, running: undefined })),
 ...(linkOf(ledger.link) ? { link: linkOf(ledger.link) } : {}),
 }))
+}
+const closedThere = new Set<string>()
+let ledgerShown = new Set<string>()
+const canDismissThere = (one: Todo) => Boolean(one.chat && !one.chat.host && !one.parentId && isInterrupted(one) && ledgerShown.has(one.chat.id))
+const dismissThere = async ($: EngineInterface, one: Todo) => {
+const c = one.chat
+if (!c || !canDismissThere(one) || closedThere.has(`${c.id}/${c.agent}`)) return
+closedThere.add(`${c.id}/${c.agent}`)
+othersKept = await update($, others, list => list.map(s => (s.chat === c.id && !s.host ? { ...s, cards: s.cards.filter(card => card.id !== c.agent) } : s)).filter(s => s.cards.length || s.prompts?.length))
+await update($, todosMark, n => n + 1)
+const ledger = parsedOr<Partial<Ledger>>(await readOr($, ledgerFile(c.id)), {})
+const at = await $.clock.now()
+if (Array.isArray(ledger.tasks)) await $.fs.write(ledgerFile(c.id), JSON.stringify({ ...ledger, tasks: ledger.tasks.map(t => (t?.card?.id === c.agent ? { ...t, card: { ...t.card, closedAt: at, ask: undefined } } : t)) }, null, 1))
+await log($, `task ${c.agent} of the closed chat ${c.id} dismissed`)
 }
 const BEAT_EVERY = 3000
 const beatFile = (id: string) => `${dir}/keep/${id}.beat`
@@ -16084,6 +16099,11 @@ return there && pressOf(there) ? (
 ) : null
 })()
 : null}
+{canDismissThere(one) ? (
+<Box flexShrink={0}>
+<Button key={`dismiss-there-${one.id}-${presses}`} label="Dismiss" plain dimColor hover={{ scope: `dismiss-${one.id}`, underline: true }} onPress={() => void ((presses += 1), dismissThere($, one).catch(err => log($, `card not dismissed: ${String(err)}`)))} />
+</Box>
+) : null}
 {!one.chat && (stage(one) === 'failed' || (stage(one) === 'stopped' && one.byYou)) ? (
 <Box flexShrink={0}>
 <Button key={`again-small-${one.id}-${presses}`} label="Start again" plain dimColor hover={{ scope: `again-${one.id}`, underline: true }} onPress={() => ((presses += 1), void startAgain($, one.id))} />
@@ -17007,12 +17027,13 @@ return (
 {openTheirs(one, one.chat)}
 </Box>
 ) : null}
-{(one.status === 'working' && !one.chat) || left(one) || ((one.status === 'failed' || (one.status === 'stopped' && one.byYou)) && !one.chat) ? (
+{(one.status === 'working' && !one.chat) || left(one) || canDismissThere(one) || ((one.status === 'failed' || (one.status === 'stopped' && one.byYou)) && !one.chat) ? (
 <Box flexDirection="row" flexWrap="wrap" gap={1}>
 {one.status === 'working' && !one.chat ? <Button key={`stop-${one.id}`} label="Stop" onPress={() => void stop($, one.id)} /> : null}
 {isInterrupted(one) && !one.chat && !one.parentId ? <Button key={`carry-${one.id}-${presses}`} label="Carry on" onPress={() => ((presses += 1), void carryOn($, one.id))} /> : null}
 {((one.status === 'failed' && !isInterrupted(one)) || (one.status === 'stopped' && one.byYou)) && !one.chat ? <Button key={`again-${one.id}-${presses}`} label="Start again" onPress={() => ((presses += 1), void startAgain($, one.id))} /> : null}
 {left(one) ? <Button key={`artifact-${one.id}-${presses}`} label="Result" onPress={() => void openReport($, left(one)?.id ?? '')} /> : null}
+{canDismissThere(one) ? <Button key={`dismiss-there-big-${one.id}-${presses}`} label="Dismiss" onPress={() => void ((presses += 1), dismissThere($, one).catch(err => log($, `card not dismissed: ${String(err)}`)))} /> : null}
 </Box>
 ) : null}
 </Box>

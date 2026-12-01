@@ -46,7 +46,7 @@ const askNeed = ($: EngineInterface, card: Todo, surface: string, now: number, a
   const line = isOwnLine ? sentLine(one, now) : ''
   const base = { id, at: ask.at, text: ask.text, ...(ask.details ? { details: ask.details } : {}), ...(ask.copy ? { command: ask.copy } : {}), card: one, ...(line ? { line, wholeLine: sentLine(one, now, Infinity) } : {}) }
   // Another chat's question is answered here as there; a permission is allowed only there, and a task cut off is carried on there
-  const elsewhere = one.chat && (ask.refused || isInterrupted(one)) ? elsewhereOf(one.chat, Boolean(ask.refused)) : ''
+  const elsewhere = one.chat && (ask.refused || isInterrupted(one)) ? elsewhereOf(one.chat, Boolean(ask.refused), canDismissThere(card)) : ''
   const inBar = repliesInBar(surface)
   if (ask.refused) {
     const talk = talkText(ask.talk)

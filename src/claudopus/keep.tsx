@@ -402,12 +402,12 @@ const ledgerOthers = async ($: EngineInterface, me: string, open: Set<string>, n
     const ledger = was?.key === key ? was.ledger : parsedOr<Partial<Ledger>>(await readOr($, `${dir}/${LEDGER_DIR}/${entry.name}`), {})
     ledgersRead.set(entry.name, { key, ledger })
     if (typeof ledger.from === 'string') goneOn.add(ledger.from)
-    if (typeof ledger.chat !== 'string' || !SAFE_CHAT.test(ledger.chat) || open.has(`/${ledger.chat}`) || !Array.isArray(ledger.tasks)) continue
+    if (typeof ledger.chat !== 'string' || !SAFE_CHAT.test(ledger.chat) || open.has(`/${ledger.chat}`) || !Array.isArray(ledger.tasks) || isThrowawayFolder(String(ledger.folder ?? ''))) continue
     const savedAt = Number(ledger.savedAt) || 0
     const cards = ledger.tasks
       .map(one => (one as Partial<LedgerTask>)?.card)
       .filter(isKeptCard)
-      .filter(one => !one.parentId && !one.closedAt && (one.status === 'working' || isInterrupted(one) || (one.status === 'stopped' && Boolean(one.stoppedUnasked) && !one.byYou && one.endedAt >= savedAt - QUIT_WINDOW)))
+      .filter(one => !one.parentId && !one.closedAt && !closedThere.has(`${ledger.chat}/${one.id}`) && (one.status === 'working' || isInterrupted(one) || (one.status === 'stopped' && Boolean(one.stoppedUnasked) && !one.byYou && one.endedAt >= savedAt - QUIT_WINDOW)))
     if (cards.length) found.push({ ledger, cards })
   }
   for (let at = found.length - 1; at >= 0; at -= 1) if (goneOn.has(String(found[at]?.ledger.chat))) found.splice(at, 1)
@@ -423,8 +423,9 @@ const ledgerOthers = async ($: EngineInterface, me: string, open: Set<string>, n
     pidsSeen.at = now
     pidsSeen.asked = pids.join(',')
   }
-  return found
-    .filter(({ ledger }) => !pidsSeen.alive.has(String(ledger.pid ?? '')))
+  const shown = found.filter(({ ledger }) => !pidsSeen.alive.has(String(ledger.pid ?? '')))
+  ledgerShown = new Set(shown.map(({ ledger }) => String(ledger.chat)))
+  return shown
     .map(({ ledger, cards }) => ({
       chat: String(ledger.chat),
       title: typeof ledger.title === 'string' ? ledger.title : '',
@@ -436,6 +437,22 @@ const ledgerOthers = async ($: EngineInterface, me: string, open: Set<string>, n
     }))
 }
 
+// The person's Dismiss on a cut-off task of a chat that is closed: kept closed in that chat's ledger, so it leaves every panel, and
+// that chat's own if it is opened again
+const closedThere = new Set<string>()
+let ledgerShown = new Set<string>()
+const canDismissThere = (one: Todo) => Boolean(one.chat && !one.chat.host && !one.parentId && isInterrupted(one) && ledgerShown.has(one.chat.id))
+const dismissThere = async ($: EngineInterface, one: Todo) => {
+  const c = one.chat
+  if (!c || !canDismissThere(one) || closedThere.has(`${c.id}/${c.agent}`)) return
+  closedThere.add(`${c.id}/${c.agent}`)
+  othersKept = await update($, others, list => list.map(s => (s.chat === c.id && !s.host ? { ...s, cards: s.cards.filter(card => card.id !== c.agent) } : s)).filter(s => s.cards.length || s.prompts?.length))
+  await update($, todosMark, n => n + 1)
+  const ledger = parsedOr<Partial<Ledger>>(await readOr($, ledgerFile(c.id)), {})
+  const at = await $.clock.now()
+  if (Array.isArray(ledger.tasks)) await $.fs.write(ledgerFile(c.id), JSON.stringify({ ...ledger, tasks: ledger.tasks.map(t => (t?.card?.id === c.agent ? { ...t, card: { ...t.card, closedAt: at, ask: undefined } } : t)) }, null, 1))
+  await log($, `task ${c.agent} of the closed chat ${c.id} dismissed`)
+}
 
 // ---- Back by itself after Claude switches it off ----
 

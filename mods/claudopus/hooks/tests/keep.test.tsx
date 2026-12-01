@@ -1177,7 +1177,7 @@ test("a task the app stops as it quits, with no Stop of the person's or the chat
   expect(now?.filter(text => text === '⏸ Interrupted · The app closed while it worked' || text === 'Stopped')).toEqual(['⏸ Interrupted · The app closed while it worked', 'Stopped'])
 })
 
-test("a chat of this Mac that is not open and whose process is gone lists the tasks its ledger kept at work as Interrupted under its name, the header counting them; one whose process still runs lists none", SLOW, async ($, on) => {
+test("a chat of this Mac that is not open and whose process is gone lists the tasks its ledger kept at work as Interrupted under its name, the header counting them; one whose process still runs lists none, nor one of a chat in a temporary folder; each can be dismissed here, what it asked too, and stays closed in that chat's ledger", SLOW, async ($, on) => {
   const { files, clock } = world(on)
   const at = KEEP_NOW - 600_000
   const task = (id: string, title: string) => ({ id, title, state: 'working', note: '', transcript: '', card: { id, parentId: '', isFork: false, tokens: 0, title, words: '', items: [], entries: [], answer: '', startedAt: at, endedAt: 0, status: 'working' } })
@@ -1185,18 +1185,32 @@ test("a chat of this Mac that is not open and whose process is gone lists the ta
   // (3131 ended with the app; 700 still runs)
   ledger('chat-b', '3131', 'Billing', [task('b1', 'Send the invoices')])
   ledger('chat-c', '700', 'Rig', [task('c1', 'Train the splats')])
+  // (a test's chat in a temporary folder, its question left open: 1 Dec)
+  files.set(`${MEMORY}/ledger/chat-t.json`, JSON.stringify({ chat: 'chat-t', title: '', folder: '/private/tmp/x/cwd1', pid: '3131', savedAt: at, tasks: [task('t1', 'Ask colour, report hello')] }))
   await $.session.start(start)
   await clock.advance(5_000)
   const list = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   expect(await until(async () => list.find({ type: 'Text', text: '⏸ Interrupted · The app closed while it worked' }))).toBeDefined()
   const said = (await list.findAll({ type: 'Text' })).map(one => String(one.text ?? ''))
   expect(said).toEqual(expect.arrayContaining(['Send the invoices', '1 interrupted']))
-  expect(said.some(text => /Train the splats/.test(text))).toBe(false)
+  expect(said.some(text => /Train the splats|Ask colour/.test(text))).toBe(false)
   // A press opens that chat, where its card has Carry on
   const open = (await list.findAll({ type: 'Button' })).find(one => one.props.label === 'Open chat')
   expect(String(open?.key)).toMatch(/^carry-there-/)
   await list.press({ key: String(open?.key) })
   expect(await until(async () => (files.get(`${MEMORY}/log.md`) ?? '').match(/chat chat-b opened: claude:\/\/code\/continue\?session=local_chat-b/)?.[0])).toBeDefined()
+  // A task of a closed chat that asked something: its line says so, and Dismiss lets it go here, kept closed in that chat's ledger
+  ledger('chat-d', '3131', 'Paint', [{ ...task('d1', 'Pick a colour'), card: { ...task('d1', 'Pick a colour').card, ask: { text: 'Which colour?', choices: ['Blue'], from: 'd1', at } } }])
+  await clock.advance(5_000)
+  expect(await until(async () => list.find({ type: 'Text', text: 'Open its chat, “Paint”, to answer it and carry it on, or dismiss it here.' }))).toBeDefined()
+  const dismiss = await until(async () => (await list.findAll({ type: 'Button' })).find(one => one.props.label === 'Dismiss' && String(one.key).includes('-d1-')))
+  await list.press({ key: String(dismiss?.key) })
+  expect(await until(async () => ((await list.findAll({ type: 'Text' })).some(one => /Pick a colour|Which colour/.test(String(one.text ?? ''))) ? undefined : true))).toBe(true)
+  const kept = JSON.parse(files.get(`${MEMORY}/ledger/chat-d.json`) ?? '{}') as { tasks: { card: { closedAt?: number; ask?: unknown } }[] }
+  expect([typeof kept.tasks[0]?.card.closedAt, kept.tasks[0]?.card.ask]).toEqual(['number', undefined])
+  await clock.advance(5_000)
+  expect((await list.findAll({ type: 'Text' })).some(one => /Pick a colour/.test(String(one.text ?? '')))).toBe(false)
+  expect((await list.findAll({ type: 'Text' })).some(one => one.text === 'Send the invoices')).toBe(true)
   await list.unmount()
 })
 
