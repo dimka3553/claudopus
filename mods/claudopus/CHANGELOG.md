@@ -2,6 +2,10 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.352 · 1 December 2026
+- The panel shows up as soon as a chat loads, instead of saying "Nothing to show yet" for a few seconds: Claudopus no longer reads every result and checks for saved keys before it draws, and does both just after.
+- A task's tree of helpers and commands appears whole, at once, instead of its lines and dots coming in one by one, and only a moving dot still takes a little page of its own, so the panel is lighter too.
+
 ## 0.2.351 · 1 December 2026
 - A short line from the chat, such as "I've started that task.", no longer takes the box of an older task it was once said about, so a task that has just started never shows in a finished task's green box.
 - When the chat starts a task or passes your message on to one, it writes one line after starting it, not one before and another after.

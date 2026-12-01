@@ -147,8 +147,8 @@ test('a small card shows where the work is and a count of its to-dos; pressed, i
   expect((await pane.find({ type: 'Text', text: /^I am reading/ }))?.text).toBe('I am reading how the other model draws outlines.')
   // It hangs inside that card as one slim row of its own: its name, which opens it, joined to the card by a line that ends in a purple dot while it works
   expect((await keyed(pane, 'open-list-a2'))?.props.label).toBe('Search the docs')
-  // (on a desktop its dot, while it moves, is a picture of its own laid over the lines)
-  expect((await pane.findAll({ type: 'Svg' })).filter(svg => String(svg.props.source).includes('M9 0V5Q9 10 14 10H22') && svg.props.alt === 'Working' && svg.props.isInteractive === true)).toHaveLength(1)
+  // (on a desktop its dot, while it moves, is a frame of its own laid over the lines, which are a plain picture drawn with the pane)
+  expect((await pane.findAll({ type: 'Svg' })).filter(svg => String(svg.props.source).includes('M9 0V5Q9 10 14 10H22') && svg.props.alt === 'Working' && !svg.props.isInteractive)).toHaveLength(1)
   expect((await pane.findAll({ type: 'Svg' })).filter(svg => String(svg.props.source).includes('<circle cx="27" cy="10" r="3.5" fill="#8A63F0"/>') && !String(svg.props.source).includes('<path') && svg.props.alt === 'Working' && svg.props.isInteractive === true)).toHaveLength(1)
   const plain = await $.ui.mount({ ...LIST, surface: 'terminal' } as never)
   expect((await plain.find({ type: 'Text', text: /^└─/ }))?.text).toBe('└───')

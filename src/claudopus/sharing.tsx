@@ -38,7 +38,13 @@ const readLink = async ($: EngineInterface, id: string): Promise<Link | undefine
   const app = APP_ID.test(host) ? host : typeof found.hostSessionId === 'string' && APP_ID.test(found.hostSessionId) ? found.hostSessionId : ''
   return bridge || app ? { bridge, app } : undefined
 }
+// (one at a time: the beat's next, due while the load's own still checks for kept keys, is let go; one held past SHARING_MOST no longer)
+let sharingSince = 0
+const SHARING_MOST = 30_000
 const shareMine = async ($: EngineInterface) => {
+  const began = Date.now()
+  if (began - sharingSince < SHARING_MOST) return
+  sharingSince = began
   const ranFrom = runFrom()
   try {
   const { id, title } = await read($, me)
@@ -84,6 +90,7 @@ const shareMine = async ($: EngineInterface) => {
   sharedCore = core
   sharedAt = now
   } finally {
+    if (sharingSince === began) sharingSince = 0
     runTo('shareMine', ranFrom)
   }
 }

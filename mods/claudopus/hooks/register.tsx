@@ -8751,7 +8751,12 @@ const bridge = typeof found.bridgeSessionId === 'string' && BRIDGE_ID.test(found
 const app = APP_ID.test(host) ? host : typeof found.hostSessionId === 'string' && APP_ID.test(found.hostSessionId) ? found.hostSessionId : ''
 return bridge || app ? { bridge, app } : undefined
 }
+let sharingSince = 0
+const SHARING_MOST = 30_000
 const shareMine = async ($: EngineInterface) => {
+const began = Date.now()
+if (began - sharingSince < SHARING_MOST) return
+sharingSince = began
 const ranFrom = runFrom()
 try {
 const { id, title } = await read($, me)
@@ -8791,6 +8796,7 @@ sharedSign = sign
 sharedCore = core
 sharedAt = now
 } finally {
+if (sharingSince === began) sharingSince = 0
 runTo('shareMine', ranFrom)
 }
 }
@@ -12050,8 +12056,7 @@ await loadFinished($).catch(err => log($, `finished work not read: ${String(err)
 void recoverEnded($).catch(err => log($, `ended work not read back: ${String(err)}`))
 during('load: sync the memory')
 await sync($).catch(() => undefined)
-during('load: read the results')
-await loadReports($).catch(() => undefined)
+void loadReports($).catch(() => undefined)
 await loadStars($).catch(() => undefined)
 everyLoad($, FETCH_EVERY, () => loadStars($).catch(() => undefined))
 afterLoad($, CATCH_UP_AFTER, () => void shortenPages($).catch(err => log($, `pages not made short: ${String(err)}`)))
@@ -12122,7 +12127,7 @@ everyLoad($, TIDY_EVERY, () => startTidy($).catch(err => log($, `leftovers not t
 afterLoad($, 5000, () => lookDisk($).catch(err => log($, `disk not looked at: ${String(err)}`)))
 everyLoad($, DISK_EVERY, () => lookDisk($).catch(err => log($, `disk not looked at: ${String(err)}`)))
 everyLoad($, 60_000, () => sendBoard($).catch(err => log($, `leaderboard not sent: ${String(err)}`)))
-await shareMine($).catch(() => undefined)
+void shareMine($).catch(() => undefined)
 await readAnswers($).catch(() => undefined)
 await readOthers($).catch(() => undefined)
 await knowSession($)
@@ -16206,14 +16211,14 @@ return count > EDGE_PARTS ? (
 const twigPicture = (t: Twig, key: string, dot: string, isMoving: boolean, alt: string, shape?: Parameters<typeof twigSvg>[4]) =>
 !('Svg' in table) ? null : isMoving && e.surface === 'desktop' ? (
 <Box key={key} flexShrink={0}>
-<table.Svg key={`${key}-svg`} source={twigSvg(t, LINE, dot, true, shape, 'lines')} alt={alt} width={twigWidth(t)} height={LINE} isInteractive />
+<table.Svg key={`${key}-svg`} source={twigSvg(t, LINE, dot, true, shape, 'lines')} alt={alt} width={twigWidth(t)} height={LINE} />
 <Box key={`${key}-moving`} position="absolute" top={0} left={0}>
 <table.Svg key={`${key}-mark`} source={twigSvg(t, LINE, dot, true, shape, 'mark')} alt={alt} width={twigWidth(t)} height={LINE} isInteractive />
 </Box>
 </Box>
 ) : (
 <Box key={key} flexShrink={0}>
-<table.Svg key={`${key}-svg`} source={twigSvg(t, LINE, dot, isMoving, shape)} alt={alt} width={twigWidth(t)} height={LINE} isInteractive />
+<table.Svg key={`${key}-svg`} source={twigSvg(t, LINE, dot, isMoving, shape)} alt={alt} width={twigWidth(t)} height={LINE} isInteractive={isMoving} />
 </Box>
 )
 const twigLines = (t: Twig, key: string, status?: Todo['status']) =>
@@ -16417,7 +16422,7 @@ const endedMark = (run: EndedRun) => (
 const endedLines = (t: Twig, key: string, run: EndedRun) =>
 'Svg' in table && e.surface !== 'terminal' ? (
 <Box key={key} flexShrink={0}>
-<table.Svg key={`${key}-svg`} source={twigSvg(t, LINE, run.how === 'failed' ? TWIG_FAILED : '#808080', false, JOB_SHAPE[run.kind ?? 'script'])} alt={endedWord(run)} width={twigWidth(t)} height={LINE} isInteractive />
+<table.Svg key={`${key}-svg`} source={twigSvg(t, LINE, run.how === 'failed' ? TWIG_FAILED : '#808080', false, JOB_SHAPE[run.kind ?? 'script'])} alt={endedWord(run)} width={twigWidth(t)} height={LINE} />
 </Box>
 ) : (
 <Box key={key} flexDirection="row" flexShrink={0}>

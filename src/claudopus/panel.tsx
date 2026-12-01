@@ -771,18 +771,20 @@ const panelHooks = (on: On) => {
     // The lines are drawn as a card's three dots are, which the app is seen to draw.
     // The desktop draws each moving picture in a frame of its own and keeps that frame, its animation going on, only while the
     // picture and the boxes it sits in stay the same; any change makes it anew, from its first moment (27 Nov: rings that turned
-    // a little and jumped back). There a moving mark is a picture of its own laid over the lines, which change as rows come and go
+    // a little and jumped back). There a moving mark is a picture of its own laid over the lines, which change as rows come and go.
+    // Only a moving mark is a frame: the lines and a still mark are plain pictures, drawn with the pane at once, where a frame each
+    // came in one by one after it, the tree drawing itself bit by bit at every opening (1 Dec), and each frame a page of its own
     const twigPicture = (t: Twig, key: string, dot: string, isMoving: boolean, alt: string, shape?: Parameters<typeof twigSvg>[4]) =>
       !('Svg' in table) ? null : isMoving && e.surface === 'desktop' ? (
         <Box key={key} flexShrink={0}>
-          <table.Svg key={`${key}-svg`} source={twigSvg(t, LINE, dot, true, shape, 'lines')} alt={alt} width={twigWidth(t)} height={LINE} isInteractive />
+          <table.Svg key={`${key}-svg`} source={twigSvg(t, LINE, dot, true, shape, 'lines')} alt={alt} width={twigWidth(t)} height={LINE} />
           <Box key={`${key}-moving`} position="absolute" top={0} left={0}>
             <table.Svg key={`${key}-mark`} source={twigSvg(t, LINE, dot, true, shape, 'mark')} alt={alt} width={twigWidth(t)} height={LINE} isInteractive />
           </Box>
         </Box>
       ) : (
         <Box key={key} flexShrink={0}>
-          <table.Svg key={`${key}-svg`} source={twigSvg(t, LINE, dot, isMoving, shape)} alt={alt} width={twigWidth(t)} height={LINE} isInteractive />
+          <table.Svg key={`${key}-svg`} source={twigSvg(t, LINE, dot, isMoving, shape)} alt={alt} width={twigWidth(t)} height={LINE} isInteractive={isMoving} />
         </Box>
       )
     const twigLines = (t: Twig, key: string, status?: Todo['status']) =>
@@ -1047,7 +1049,7 @@ const panelHooks = (on: On) => {
     const endedLines = (t: Twig, key: string, run: EndedRun) =>
       'Svg' in table && e.surface !== 'terminal' ? (
         <Box key={key} flexShrink={0}>
-          <table.Svg key={`${key}-svg`} source={twigSvg(t, LINE, run.how === 'failed' ? TWIG_FAILED : '#808080', false, JOB_SHAPE[run.kind ?? 'script'])} alt={endedWord(run)} width={twigWidth(t)} height={LINE} isInteractive />
+          <table.Svg key={`${key}-svg`} source={twigSvg(t, LINE, run.how === 'failed' ? TWIG_FAILED : '#808080', false, JOB_SHAPE[run.kind ?? 'script'])} alt={endedWord(run)} width={twigWidth(t)} height={LINE} />
         </Box>
       ) : (
         <Box key={key} flexDirection="row" flexShrink={0}>

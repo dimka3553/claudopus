@@ -344,8 +344,10 @@ const chatHooks = (on: On) => {
     void recoverEnded($).catch(err => log($, `ended work not read back: ${String(err)}`))
     during('load: sync the memory')
     await sync($).catch(() => undefined)
-    during('load: read the results')
-    await loadReports($).catch(() => undefined)
+    // The results are read once the load is under way, never before the panel's first drawing, which until then draws the list kept
+    // from before and is drawn again once they are read (reportsMark): read first, every one whole (1,919 on 1 Dec), they and the
+    // key check of this chat's file (shareMine, below) held the panel at "Nothing to show yet" for two to eight seconds a load
+    void loadReports($).catch(() => undefined)
     // The stars, and again whenever another chat or another account here adds one (panel.tsx)
     await loadStars($).catch(() => undefined)
     everyLoad($, FETCH_EVERY, () => loadStars($).catch(() => undefined))
@@ -451,7 +453,7 @@ const chatHooks = (on: On) => {
     everyLoad($, DISK_EVERY, () => lookDisk($).catch(err => log($, `disk not looked at: ${String(err)}`)))
     // The person's figures to the leaderboard, only once they joined it (stats-tab)
     everyLoad($, 60_000, () => sendBoard($).catch(err => log($, `leaderboard not sent: ${String(err)}`)))
-    await shareMine($).catch(() => undefined)
+    void shareMine($).catch(() => undefined)
     await readAnswers($).catch(() => undefined)
     await readOthers($).catch(() => undefined)
     // The workflows kept, read back, and followed while they run

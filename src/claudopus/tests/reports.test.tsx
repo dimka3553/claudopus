@@ -676,3 +676,21 @@ test("each task is sorted into an area of the work in the background: its start 
     `<!-- Latest: kept by Claudopus from each result; the rest of the page is the tasks' -->\n## Latest (${entries()[0]?.at.slice(0, 10)})\n- Nose: A nose that fits every face\n  - ${entries()[0]?.at.slice(0, 10)} Fixed the nose: The nose fits side faces · ${folder}/report.md\n<!-- End of Latest -->\n`,
   )
 })
+
+test('a chat that loads draws its panel before its results are read and its work is checked for kept keys, and counts the results once read', async ($, on) => {
+  // (both held until the test lets them go, as a Mac under load is slow to give them: read first, they held the panel at nothing)
+  let free = () => {}
+  const held = new Promise<void>(done => (free = done))
+  const { files } = world(on, { slow: what => (what === `list ${MEMORY}/reports` || what.includes(' --hide ') ? held : undefined) })
+  files.set('keychain:API_KEY', 'sk-test-123456')
+  files.set(`${MEMORY}/reports/old/meta.json`, JSON.stringify({ subject: 'S', chat: 'c', chatId: 'c', folder: '/repo', files: [], agent: '', id: 'old', title: 'Old', at: 1_600_000_000_000, gist: 'Old one.' }))
+  let isStarted = false
+  void $.session.start(start).then(() => (isStarted = true))
+  expect(await until(async () => isStarted || undefined)).toBe(true)
+  const pane = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
+  // (drawn whole, with no results yet)
+  expect(await keyed(pane, 'config-open')).toBeDefined()
+  expect(await keyed(pane, 'reports-open')).toBeUndefined()
+  free()
+  expect(await until(async () => (await keyed(pane, 'reports-open'))?.props.label === 'Results 1' || undefined)).toBe(true)
+})
