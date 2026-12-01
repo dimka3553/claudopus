@@ -87,7 +87,7 @@ const tooBigLogged = new Map<string, number>()
 const givenIfDrawn = async ($: EngineInterface, e: Parameters<EngineInterface['ui']['resolve']>[0] & { requestId?: string }, drawing: unknown) => {
   if (drawingFits(drawing)) return drawing
   const id = e.requestId ?? ''
-  const now = await $.clock.now()
+  const now = await nowOf($)
   // (with each count beside its limit and the pane's width, so the log says which limit it passed)
   if (now - (tooBigLogged.get(id) ?? -Infinity) >= 60_000) (tooBigLogged.set(id, now), await log($, `tab ${id} not given: its drawing is past what the app draws (${sizeSaid(drawing)}, ${(e as { props?: { bodyColumns?: number } }).props?.bodyColumns ?? 'unknown'} columns wide)`))
   const { Box, Button, Text } = uiOf($, e)
@@ -113,7 +113,7 @@ const loadStars = async ($: EngineInterface) => {
 }
 const starAdd = async ($: EngineInterface, line: string) => void (line && (starsTook(stars.text + line), await appendTo($, starsPath(), line)))
 const starPress = async ($: EngineInterface, s: StarSeen) => {
-  await starAdd($, starLine({ ...s, on: !isStarred(s.id), at: await $.clock.now() }))
+  await starAdd($, starLine({ ...s, on: !isStarred(s.id), at: await nowOf($) }))
   presses += 1
   drawAgain($)
 }
@@ -141,7 +141,7 @@ const panelHooks = (on: On) => {
       heldTabs.add(id)
       const key = `${id}|${e.surface}|${e.props.scroll.bodyRows}|${(e.props as { bodyColumns?: number }).bodyColumns ?? ''}|${e.props.scroll.offset > 0 ? 1 : 0}`
       await freshWaited($, withoutScroll(key))
-      const at = await $.clock.now()
+      const at = await nowOf($)
       const line = `${id}|${e.surface}`
       const place = withoutScroll(key)
       const recent = newestFor(line, place)
@@ -200,7 +200,7 @@ const panelHooks = (on: On) => {
     const heldKey = `${paneId}|${e.surface}|${e.props.placement ?? ''}|${e.props.scroll.bodyRows}|${(e.props as { bodyColumns?: number }).bodyColumns ?? ''}|${e.props.isFocused ? 1 : 0}|${e.props.scroll.offset > 0 ? 1 : 0}`
     // (an ask that comes while this pane is being drawn waits for that drawing first: freshWaited)
     await freshWaited($, withoutScroll(heldKey.replace(/\|[01]\|([01])$/, '|$1')))
-    const heldAt = await $.clock.now()
+    const heldAt = await nowOf($)
     if (paneId === LIST) drawnNow = heldAt
     // A Details tab whose message box holds the cursor or is typed in: given again as it was, reading nothing, so neither the work
     // writing its card nor anything else draws a new box under the person (messageBox); only what the box itself shows draws it anew
@@ -268,10 +268,10 @@ const panelHooks = (on: On) => {
     }
     // The list's running times move each second; a Details tab is drawn again only when its work moves
     if (paneId === LIST) await read($, tick)
-    if (paneId === LIST) drawnNow = await $.clock.now()
+    if (paneId === LIST) drawnNow = await nowOf($)
     // The first drawing after a load begins the pauses of work that ended while it reloaded, and draws again as they end
     if (paneId === LIST && [...lateFrom.values()].includes(Infinity)) {
-      const from = await $.clock.now()
+      const from = await nowOf($)
       // Only while the reload is recent: a panel first opened long after shows no finish of then
       for (const [key, value] of lateFrom) if (value === Infinity) from - Number(key.split(':').at(-1)) < RELOAD_GRACE * 2 ? lateFrom.set(key, from) : lateFrom.delete(key)
       $.clock.after(LINGER + 20, () => void (drawAgain($), update($, tick, n => n + 1)))
@@ -279,7 +279,7 @@ const panelHooks = (on: On) => {
     // Work that ended while the list was held (an older drawing given again) was not seen ended: its moment at the top begins with
     // this drawing, the first to show it, never before
     if (paneId === LIST) {
-      const from = await $.clock.now()
+      const from = await nowOf($)
       for (const one of [...(await read($, flows)), ...(await drawnCards($)).filter(card => !card.parentId)]) {
         const key = `${one.id}:${one.endedAt}`
         if (one.status !== 'working' && one.endedAt > listFreshAt && one.endedAt < listHeldAt && !lateFrom.has(key) && from - one.endedAt < RELOAD_GRACE * 2)
@@ -301,7 +301,7 @@ const panelHooks = (on: On) => {
     // Their helpers, which only a Details tab lists
     const helpersThere = helpersOf(otherChats)
     const chat = await read($, me)
-    const at = await $.clock.now()
+    const at = await nowOf($)
     // A card marked done begins its green moment once this drawing, the first to show it, is made (beginDoneMoment)
     if (paneId === LIST) doneDrawn.push(...own.filter(one => isDoneMoment(one, at)))
     const working = own.filter(one => one.status === 'working').sort((a, b) => a.startedAt - b.startedAt)
@@ -2267,7 +2267,7 @@ const panelHooks = (on: On) => {
     // A click begun while this drawing was made: the drawing on screen is given instead, so the buttons under the pointer stay the
     // ones the engine holds, and this one is made again once the click is over (holdForPress)
     const newestMade = paneNewest.get(paneLine)
-    if (newestMade?.key === place && paneId === LIST && isPressHeld(await $.clock.now())) return ((isPressMissed = true), newestMade.drawing as Awaited<ReturnType<typeof next>>)
+    if (newestMade?.key === place && paneId === LIST && isPressHeld(await nowOf($))) return ((isPressMissed = true), newestMade.drawing as Awaited<ReturnType<typeof next>>)
     // Overtaken by a newer drawing that is already made: not kept, and the newer one is given in its place
     if ((shownKept.get(paneLine) ?? 0) > askedNo && newestMade) return newestMade.drawing as Awaited<ReturnType<typeof next>>
     shownKept.set(paneLine, askedNo)
@@ -2284,7 +2284,7 @@ const panelHooks = (on: On) => {
     isMade = true
     // (from when it is made, not begun: a drawing that took seconds, as right after an update, would otherwise show a moment half over)
     if (doneDrawn.length) {
-      const madeAt = await $.clock.now()
+      const madeAt = await nowOf($)
       for (const one of doneDrawn) beginDoneMoment($, one, madeAt)
     }
     return drawing

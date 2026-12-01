@@ -211,11 +211,11 @@ const lookBar = async ($: EngineInterface) => {
   const ranFrom = runFrom()
   try {
   // A redraw put off while the box held the cursor is made once it no longer does (drawFresh)
-  if (isRedrawOwed && !isBoxHeld(await $.clock.now())) drawAgain($)
+  if (isRedrawOwed && !isBoxHeld(await nowOf($))) drawAgain($)
   if (!barHeld.size || !barOpen) return
   const cards = await read($, todos)
   // (a release that came or went is said in the held bar too, a key's box open or not)
-  const releases = releasesOf($, cards, await $.clock.now())
+  const releases = releasesOf($, cards, await nowOf($))
   if (releasesSign(releases) !== releasesSign(bandReleases)) return void ((bandReleases = releases), drawAgain($, true))
   if (isBoxKind(barOpen.kind)) return
   const sign = barCardsSign(cards)
@@ -262,7 +262,7 @@ const bandHooks = (on: On) => {
     if (e.surface !== 'desktop' || e.props.hasSurvey) return drawBar()
     const key = `bar|${e.requestId ?? ''}|${e.surface}|${e.props.bodyColumns}|${e.props.isCollapsed ? 1 : 0}`
     await freshWaited($, key)
-    const at = await $.clock.now()
+    const at = await nowOf($)
     const line = `bar|${e.requestId ?? ''}|${e.surface}`
     const recent = newestFor(line, key) as Awaited<ReturnType<typeof next>> | undefined
     const isBarHeld = isTyping || (barBoxAt > 0 && at - barBoxAt < BAR_BOX_HELD)
@@ -277,7 +277,7 @@ const bandHooks = (on: On) => {
     try {
       const drawing = await drawBar()
       // A click begun while it was made: the bar on screen is given instead, and this one made again once the click is over
-      if (recent && !isBarHeld && isPressHeld(await $.clock.now())) return ((isPressMissed = true), recent)
+      if (recent && !isBarHeld && isPressHeld(await nowOf($))) return ((isPressMissed = true), recent)
       paneNewest.set(line, { key, drawing })
       made = { at, ms: drawnFor(madeFrom), fresh: freshness }
       return drawing
@@ -291,7 +291,7 @@ const bandHooks = (on: On) => {
     // Folded by the person, nothing of the bar is on screen: the card has its own box then too
     const canBox = e.surface === 'desktop' && 'Input' in uiOf($, e) && !e.props.hasSurvey && !e.props.isCollapsed
     if (e.requestId) barIds.set(e.surface, e.requestId)
-    const flipAt = await $.clock.now()
+    const flipAt = await nowOf($)
     // A box open and drawn as it is: given again as it was, reading no cards (barHeld)
     const kept = barHeld.get(e.surface)
     if (kept && canBox && barBoxes.has(e.surface) && barOpen && kept.shape === barShape()) {
@@ -315,7 +315,7 @@ const bandHooks = (on: On) => {
       if ((asksForBar(cards).length || boxes.length || barOpen || cards.some(one => one.status !== 'working' && canChange(asPressed(one)))) && flipAt - barFlipAt >= 1000) ((barFlipAt = flipAt), drawAgain($))
     }
     if (e.props.hasSurvey) return next(e)
-    const bandAt = await $.clock.now()
+    const bandAt = await nowOf($)
     // (the mark is what draws it again when the results change: the list itself is megabytes, read from memory)
     await read($, reportsMark)
     const bandKept = await ownReports($)
@@ -360,7 +360,7 @@ const bandHooks = (on: On) => {
           isActing: isActingOnReply(first),
           // Acted on after the person's reply in words: that reply, and nothing to press
           ...(isActingOnReply(first)
-            ? { line: sentLine(first, await $.clock.now()) || `✓ You answered “${cut(ask.replied?.text ?? '', 60)}”` }
+            ? { line: sentLine(first, await nowOf($)) || `✓ You answered “${cut(ask.replied?.text ?? '', 60)}”` }
             : { where: `${ask.details ? 'The details are on its card · ' : ''}${picked >= 0 ? `Type ${picked + 1} again to answer “${answers[picked] ?? ''}”` : `${answers.length ? 'Type its number twice in an empty box · ' : ''}${more > 0 ? `${more} more waiting · ` : ''}/claudopus to answer in words`}` }),
           buttons: isActingOnReply(first) || ask.refused ? [] : answers.map((choice, n) => ({ key: `band-ask-${first.id}-${ask.at}-${n}`, label: choice, hotkey: String(n + 1), isPlain: true, onPress: () => press(n, choice) })),
         }
@@ -409,7 +409,7 @@ const bandHooks = (on: On) => {
     // How Claude uses this computer: memory in use and Claude's part, how busy the processor is and Claude's part, the disk's and the
     // network's speed, looked at every few seconds while work runs. New figures redraw it
     await read($, figuresAt)
-    const figures = usageNow(await $.clock.now())
+    const figures = usageNow(await nowOf($))
     if (!figures) void lookUsage($).catch(err => log($, `usage not looked at: ${String(err)}`))
 
     const marker = await waitMarker($, ui, e.surface)

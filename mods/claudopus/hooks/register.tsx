@@ -313,6 +313,7 @@ const begun: { at: number; name: string }[] = []
 const during = (name: string) => void (begun.push({ at: Date.now(), name }), begun.length > 40 && begun.splice(0, begun.length - 40))
 let isTimed = true
 let isDrawTimed = true
+const nowOf = ($: EngineInterface) => (isTimed ? Date.now() : $.clock.now())
 const drawnFor = (from: number) => (isDrawTimed ? Date.now() - from : 0)
 const lookHold = ($: EngineInterface) => {
 const now = Date.now()
@@ -4015,7 +4016,7 @@ const waitsUnsaid = async ($: EngineInterface, now: number) =>
 .map(card => ({ card, needs: pressNeeds($, card, '', now) }))
 .filter(({ needs }) => needs.some(need => !waitsSaid.has(`${need.id}:${need.at}`) && now - need.at < WAITS_FRESH))
 const waitsToSay = async ($: EngineInterface) => {
-const now = await $.clock.now()
+const now = await nowOf($)
 const lines: string[] = []
 for (const { card, needs } of await waitsUnsaid($, now)) {
 for (const need of needs) waitsSaid.add(`${need.id}:${need.at}`)
@@ -4025,11 +4026,11 @@ if (lines.length) await log($, `said in the chat, with no model asked, what wait
 return [...new Set(lines)].join('\n\n')
 }
 const isWaitSaid = async ($: EngineInterface, card: Todo) => {
-const needs = pressNeeds($, card, '', await $.clock.now())
+const needs = pressNeeds($, card, '', await nowOf($))
 return needs.length > 0 && needs.every(need => waitsSaid.has(`${need.id}:${need.at}`))
 }
 const waitsSaidIn = async ($: EngineInterface, text: string) => {
-const now = await $.clock.now()
+const now = await nowOf($)
 const titles = new Set(text.split('\n').map(line => WAITS_TITLE.exec(line.trim())?.[1]))
 for (const card of (await read($, todos)).filter(one => !one.parentId && !one.chat && titles.has(titleOf(one)))) for (const need of pressNeeds($, card, '', now)) waitsSaid.add(`${need.id}:${need.at}`)
 }
@@ -4039,7 +4040,7 @@ if (waitsDue) return
 waitsDue = true
 $.clock.after(50, () =>
 void (async () => {
-if ((await waitsUnsaid($, await $.clock.now())).length) await $.prompt.submit({ text: WAITS_NOW, asUser: true })
+if ((await waitsUnsaid($, await nowOf($))).length) await $.prompt.submit({ text: WAITS_NOW, asUser: true })
 else waitsDue = false
 })().catch(() => (waitsDue = false)),
 )
@@ -4076,7 +4077,7 @@ const waitsIn = async ($: EngineInterface, e: { requestId: string; surface: stri
 const lines = e.props.text.split('\n')
 if (!dir || isOff || !lines.some(line => WAITS_TITLE.test(line.trim()))) return undefined
 const cards = (await read($, todos)).filter(one => !one.parentId && !one.chat)
-const now = await $.clock.now()
+const now = await nowOf($)
 const { Box, Button, Text } = ui
 const blocks: WaitsBlock[] = []
 const held: string[] = []
@@ -15375,10 +15376,10 @@ return one ? `${one.id}|${titleOf(one)}` : barOpen?.kind === 'continue' ? `resul
 const lookBar = async ($: EngineInterface) => {
 const ranFrom = runFrom()
 try {
-if (isRedrawOwed && !isBoxHeld(await $.clock.now())) drawAgain($)
+if (isRedrawOwed && !isBoxHeld(await nowOf($))) drawAgain($)
 if (!barHeld.size || !barOpen) return
 const cards = await read($, todos)
-const releases = releasesOf($, cards, await $.clock.now())
+const releases = releasesOf($, cards, await nowOf($))
 if (releasesSign(releases) !== releasesSign(bandReleases)) return void ((bandReleases = releases), drawAgain($, true))
 if (isBoxKind(barOpen.kind)) return
 const sign = barCardsSign(cards)
@@ -15409,7 +15410,7 @@ const drawBar = () => drawBarNow()
 if (e.surface !== 'desktop' || e.props.hasSurvey) return drawBar()
 const key = `bar|${e.requestId ?? ''}|${e.surface}|${e.props.bodyColumns}|${e.props.isCollapsed ? 1 : 0}`
 await freshWaited($, key)
-const at = await $.clock.now()
+const at = await nowOf($)
 const line = `bar|${e.requestId ?? ''}|${e.surface}`
 const recent = newestFor(line, key) as Awaited<ReturnType<typeof next>> | undefined
 const isBarHeld = isTyping || (barBoxAt > 0 && at - barBoxAt < BAR_BOX_HELD)
@@ -15422,7 +15423,7 @@ const madeFrom = Date.now()
 let made: { at: number; ms: number; fresh: number } | undefined
 try {
 const drawing = await drawBar()
-if (recent && !isBarHeld && isPressHeld(await $.clock.now())) return ((isPressMissed = true), recent)
+if (recent && !isBarHeld && isPressHeld(await nowOf($))) return ((isPressMissed = true), recent)
 paneNewest.set(line, { key, drawing })
 made = { at, ms: drawnFor(madeFrom), fresh: freshness }
 return drawing
@@ -15432,7 +15433,7 @@ freshEnds($, key, made, began)
 async function drawBarNow() {
 const canBox = e.surface === 'desktop' && 'Input' in uiOf($, e) && !e.props.hasSurvey && !e.props.isCollapsed
 if (e.requestId) barIds.set(e.surface, e.requestId)
-const flipAt = await $.clock.now()
+const flipAt = await nowOf($)
 const kept = barHeld.get(e.surface)
 if (kept && canBox && barBoxes.has(e.surface) && barOpen && kept.shape === barShape()) {
 const isHeldNow = isTyping || (barBoxAt > 0 && flipAt - barBoxAt < BAR_BOX_HELD)
@@ -15450,7 +15451,7 @@ barBoxAt = 0
 if ((asksForBar(cards).length || boxes.length || barOpen || cards.some(one => one.status !== 'working' && canChange(asPressed(one)))) && flipAt - barFlipAt >= 1000) ((barFlipAt = flipAt), drawAgain($))
 }
 if (e.props.hasSurvey) return next(e)
-const bandAt = await $.clock.now()
+const bandAt = await nowOf($)
 await read($, reportsMark)
 const bandKept = await ownReports($)
 const working = cards.filter(one => !one.parentId && (stageOf(cards, one) === 'working' || stageOf(cards, one) === 'waiting'))
@@ -15482,7 +15483,7 @@ text: cut(oneLine(ask.text), Math.max(80, e.props.bodyColumns * 3)),
 ...(ask.copy ? { command: oneLine(ask.copy) } : {}),
 isActing: isActingOnReply(first),
 ...(isActingOnReply(first)
-? { line: sentLine(first, await $.clock.now()) || `✓ You answered “${cut(ask.replied?.text ?? '', 60)}”` }
+? { line: sentLine(first, await nowOf($)) || `✓ You answered “${cut(ask.replied?.text ?? '', 60)}”` }
 : { where: `${ask.details ? 'The details are on its card · ' : ''}${picked >= 0 ? `Type ${picked + 1} again to answer “${answers[picked] ?? ''}”` : `${answers.length ? 'Type its number twice in an empty box · ' : ''}${more > 0 ? `${more} more waiting · ` : ''}/claudopus to answer in words`}` }),
 buttons: isActingOnReply(first) || ask.refused ? [] : answers.map((choice, n) => ({ key: `band-ask-${first.id}-${ask.at}-${n}`, label: choice, hotkey: String(n + 1), isPlain: true, onPress: () => press(n, choice) })),
 }
@@ -15522,7 +15523,7 @@ barHeld.delete(e.surface)
 if (!working.length && !happy) return (await waitMarker($, ui, e.surface)) ?? next(e)
 const isPanelAway = e.surface === 'terminal' && !(await $.ui.panes().catch(() => [])).some(pane => pane.id === LIST && pane.isPlaced)
 await read($, figuresAt)
-const figures = usageNow(await $.clock.now())
+const figures = usageNow(await nowOf($))
 if (!figures) void lookUsage($).catch(err => log($, `usage not looked at: ${String(err)}`))
 const marker = await waitMarker($, ui, e.surface)
 const isListHere = e.surface !== 'terminal' && (await isListPlaced($))
@@ -15726,7 +15727,7 @@ const tooBigLogged = new Map<string, number>()
 const givenIfDrawn = async ($: EngineInterface, e: Parameters<EngineInterface['ui']['resolve']>[0] & { requestId?: string }, drawing: unknown) => {
 if (drawingFits(drawing)) return drawing
 const id = e.requestId ?? ''
-const now = await $.clock.now()
+const now = await nowOf($)
 if (now - (tooBigLogged.get(id) ?? -Infinity) >= 60_000) (tooBigLogged.set(id, now), await log($, `tab ${id} not given: its drawing is past what the app draws (${sizeSaid(drawing)}, ${(e as { props?: { bodyColumns?: number } }).props?.bodyColumns ?? 'unknown'} columns wide)`))
 const { Box, Button, Text } = uiOf($, e)
 return (
@@ -15749,7 +15750,7 @@ if (seen !== stars.seen && ((stars.seen = seen), starsTook(await readOr($, stars
 }
 const starAdd = async ($: EngineInterface, line: string) => void (line && (starsTook(stars.text + line), await appendTo($, starsPath(), line)))
 const starPress = async ($: EngineInterface, s: StarSeen) => {
-await starAdd($, starLine({ ...s, on: !isStarred(s.id), at: await $.clock.now() }))
+await starAdd($, starLine({ ...s, on: !isStarred(s.id), at: await nowOf($) }))
 presses += 1
 drawAgain($)
 }
@@ -15767,7 +15768,7 @@ if (e.surface === 'desktop' && isTab && !id.startsWith(WORK_PANE) && !id.startsW
 heldTabs.add(id)
 const key = `${id}|${e.surface}|${e.props.scroll.bodyRows}|${(e.props as { bodyColumns?: number }).bodyColumns ?? ''}|${e.props.scroll.offset > 0 ? 1 : 0}`
 await freshWaited($, withoutScroll(key))
-const at = await $.clock.now()
+const at = await nowOf($)
 const line = `${id}|${e.surface}`
 const place = withoutScroll(key)
 const recent = newestFor(line, place)
@@ -15815,7 +15816,7 @@ if (paneId === LIST) await holdTest($)
 try {
 const heldKey = `${paneId}|${e.surface}|${e.props.placement ?? ''}|${e.props.scroll.bodyRows}|${(e.props as { bodyColumns?: number }).bodyColumns ?? ''}|${e.props.isFocused ? 1 : 0}|${e.props.scroll.offset > 0 ? 1 : 0}`
 await freshWaited($, withoutScroll(heldKey.replace(/\|[01]\|([01])$/, '|$1')))
-const heldAt = await $.clock.now()
+const heldAt = await nowOf($)
 if (paneId === LIST) drawnNow = heldAt
 const boxHeld = paneId.startsWith(WORK_PANE) ? paneBoxHeld.get(`${paneId}|${e.surface}`) : undefined
 if (boxHeld && isPaneBoxHeld(paneId, heldAt) && boxHeld.shape === paneBoxShape(boxHeld.id)) return boxHeld.drawing as Awaited<ReturnType<typeof next>>
@@ -15863,14 +15864,14 @@ return (
 )
 }
 if (paneId === LIST) await read($, tick)
-if (paneId === LIST) drawnNow = await $.clock.now()
+if (paneId === LIST) drawnNow = await nowOf($)
 if (paneId === LIST && [...lateFrom.values()].includes(Infinity)) {
-const from = await $.clock.now()
+const from = await nowOf($)
 for (const [key, value] of lateFrom) if (value === Infinity) from - Number(key.split(':').at(-1)) < RELOAD_GRACE * 2 ? lateFrom.set(key, from) : lateFrom.delete(key)
 $.clock.after(LINGER + 20, () => void (drawAgain($), update($, tick, n => n + 1)))
 }
 if (paneId === LIST) {
-const from = await $.clock.now()
+const from = await nowOf($)
 for (const one of [...(await read($, flows)), ...(await drawnCards($)).filter(card => !card.parentId)]) {
 const key = `${one.id}:${one.endedAt}`
 if (one.status !== 'working' && one.endedAt > listFreshAt && one.endedAt < listHeldAt && !lateFrom.has(key) && from - one.endedAt < RELOAD_GRACE * 2)
@@ -15886,7 +15887,7 @@ for (const one of cardsOf(otherChats)) if (one.ask?.replied && actingOn.get(`${o
 const elsewhere = cardsOf(otherChats).map(one => (asksOf(one).some(ask => answeredHere.has(`${one.id}:${ask.at}`)) ? withAsks(one, asksOf(one).filter(ask => !answeredHere.has(`${one.id}:${ask.at}`))) : one))
 const helpersThere = helpersOf(otherChats)
 const chat = await read($, me)
-const at = await $.clock.now()
+const at = await nowOf($)
 if (paneId === LIST) doneDrawn.push(...own.filter(one => isDoneMoment(one, at)))
 const working = own.filter(one => one.status === 'working').sort((a, b) => a.startedAt - b.startedAt)
 const shownWork = own.filter(one => !isDismissed(one) || isDoneMoment(one, at)).filter(one => stage(one) === 'working' || stage(one) === 'waiting' || staysUp(one) || isLingering(one, at) || isDoneMoment(one, at) || runningOn(one.id).length > 0)
@@ -17475,7 +17476,7 @@ const tooBig = drawingFits(drawing) ? undefined : drawing
 while ((paneId === LIST || paneId.startsWith(WORK_PANE)) && !drawingFits(drawing) && squeeze < SQUEEZE_MOST) ((doneDrawn.length = 0), (drawing = await drawFor((squeeze += 1))))
 if (last !== squeeze) (paneSqueezed.set(paneId, squeeze), void log($, `tab ${paneId} drawn with less in it (${squeeze} of ${SQUEEZE_MOST}) to fit what the app draws${tooBig ? ` (whole: ${sizeSaid(tooBig)}, ${e.props.bodyColumns} columns wide)` : ''}`))
 const newestMade = paneNewest.get(paneLine)
-if (newestMade?.key === place && paneId === LIST && isPressHeld(await $.clock.now())) return ((isPressMissed = true), newestMade.drawing as Awaited<ReturnType<typeof next>>)
+if (newestMade?.key === place && paneId === LIST && isPressHeld(await nowOf($))) return ((isPressMissed = true), newestMade.drawing as Awaited<ReturnType<typeof next>>)
 if ((shownKept.get(paneLine) ?? 0) > askedNo && newestMade) return newestMade.drawing as Awaited<ReturnType<typeof next>>
 shownKept.set(paneLine, askedNo)
 shownSigns.set(shownKey, sign)
@@ -17490,7 +17491,7 @@ paneNewest.set(paneLine, { key: place, drawing })
 drawnPanes.set(paneId, { shape, content, at: heldAt, side: sideSign() })
 isMade = true
 if (doneDrawn.length) {
-const madeAt = await $.clock.now()
+const madeAt = await nowOf($)
 for (const one of doneDrawn) beginDoneMoment($, one, madeAt)
 }
 return drawing

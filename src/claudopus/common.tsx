@@ -413,6 +413,9 @@ let isTimed = true
 // its test asks for drawings to be timed (CLAUDOPUS_TIMING "test draws"). Timed, GitHub's slower runners drew the panel in 250 ms or
 // more, the mod held the next drawing behind a timer of the clock no test moved, and tests failed or their file never finished
 let isDrawTimed = true
+// The time now, for a drawing: each $.clock.now() is a trip to Claude's engine and back, tens of milliseconds while many tasks
+// are at work, and a drawing of the panel asked for it a dozen times. Outside the test kit the engine's clock is this one
+const nowOf = ($: EngineInterface) => (isTimed ? Date.now() : $.clock.now())
 const drawnFor = (from: number) => (isDrawTimed ? Date.now() - from : 0)
 // Each look: the helper was held for as long as the timer came late
 const lookHold = ($: EngineInterface) => {
