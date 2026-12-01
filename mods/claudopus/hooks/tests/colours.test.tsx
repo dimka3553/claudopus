@@ -1022,6 +1022,7 @@ test("with Task colours on, as it comes, a reply about a task sits in a box with
   const talk: unknown[] = [
     { role: 'user', text: ASKED, toolUses: [] },
     { role: 'assistant', text: 'Starting a task for the nose.', uuid: 'r0', toolUses: [{ tool_use_id: 'launch', tool: 'Agent', input: { description: 'Fix the nose' }, agentId: 'a1' }] },
+    { role: 'assistant', text: "I've started that task.", uuid: 'r0b', toolUses: [] },
     { role: 'user', text: '<task-notification>\n<task-id>a1</task-id>\n<status>completed</status>\n<summary>Agent "Fix the nose" finished</summary>\n</task-notification>', toolUses: [] },
     { role: 'assistant', text: said, uuid: 'r1', toolUses: [] },
     { role: 'user', text: 'What is the weather like?', toolUses: [] },
@@ -1076,6 +1077,13 @@ test("with Task colours on, as it comes, a reply about a task sits in a box with
   expect(await partsOf(more)).toEqual([true, false, false, false])
   await more.unmount()
   await first.unmount()
+  // A short line said before about this task, drawn again as it comes in a later turn (the desktop app names it by its message's
+  // id, which the transcript does not give), is not told apart by its words: it takes no box of the task it was said of before, as
+  // "I've started that task." after a new task was started stood in the green box of an older task marked done (1 Dec)
+  const again = await $.ui.mount({ ...MSG, requestId: 'msg_new', props: { text: "I've started that task.", isFirstOfReply: false }, surface: 'desktop' } as never)
+  await clock.advance(1000)
+  expect(Boolean((await again.findAll({ type: 'Box' })).find(one => /^task-box-/.test(one.key ?? '')))).toBe(false)
+  await again.unmount()
   // A result handed in after the last read of the chat, found by its words, quotes the newest message passed on to its task since
   const RESULT = 'The bridge is narrower now, and the tip is as you asked it to be.'
   talk.push(

@@ -31,7 +31,7 @@ export type ColourIndex = {
   tasks: Record<string, ColouredTask>
   /** A reply row's id to the ids of its tasks. */
   replies: Record<string, string[]>
-  /** A short hash of a reply's text to the ids of its tasks (texts said once). */
+  /** A short hash of a reply's text to the ids of its tasks (texts said once, and long enough to tell apart). */
   texts: Record<string, string[]>
   /** Each reply's row id, and the hash of its text, to its place in the transcript. */
   rows: Record<string, number>
@@ -251,6 +251,8 @@ export const peerIn = (text: string): { id: string; title?: string } | undefined
 
 /** Words as compared: no marks, one space, lower case. */
 const plain = (text: string) => text.replace(/[*_`#>\[\]()|]/g, '').replace(/\s+/g, ' ').trim().toLowerCase()
+/** How many letters a reply needs to be told from another by its words alone: a shorter one, as "I've started that task.", is said in many turns about many tasks. */
+const TOLD_APART = 40
 
 /**
  * The task whose result a reply passes on: the chat is told to pass a task's result on as it came, so the reply's start is in
@@ -258,7 +260,7 @@ const plain = (text: string) => text.replace(/[*_`#>\[\]()|]/g, '').replace(/\s+
  */
 export const passedOn = (reply: string, results: readonly { id: string; text: string }[]) => {
   const start = plain(reply).slice(0, 120)
-  if (start.length < 40) return undefined
+  if (start.length < TOLD_APART) return undefined
   return [...results].reverse().find(one => plain(one.text).includes(start))?.id
 }
 
@@ -598,13 +600,17 @@ export class Builder {
         if (!mine.length) continue
         // The second reply of a turn about the same tasks carries on from the first (28 Nov, the person, of a line before a task
         // was started and another after: "This could be, by the way, one message")
+        // By its words only where they tell it apart: a short line said before about another task is drawn as it comes, before this
+        // reads it, and took that task's box (1 Dec: "I've started that task." after a task was started stood in a green box, the
+        // box of an older task marked done)
+        const isApart = plain(reply.text).length >= TOLD_APART
         if (told.has(mine.join())) {
           if (reply.uuid) more[reply.uuid] = true
-          more[hash] = true
+          if (isApart) more[hash] = true
         }
         told.add(mine.join())
         if (reply.uuid) replies[reply.uuid] = mine
-        if (!clashed.has(hash)) {
+        if (isApart && !clashed.has(hash)) {
           const was = texts[hash]
           if (was && was.join() !== mine.join()) {
             delete texts[hash]
