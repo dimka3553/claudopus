@@ -1,0 +1,2 @@
+- A short line from the chat, such as "I've started that task.", no longer takes the box of an older task it was once said about, so a task that has just started never shows in a finished task's green box.
+- When the chat starts a task or passes your message on to one, it writes one line after starting it, not one before and another after.
