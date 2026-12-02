@@ -243,11 +243,18 @@ const updateCheck = { isChecking: false, said: '', isError: false, isOut: false 
 // Config draws often, and never read (accountsOf, hooks/config.tsx). None on Windows, whose app keeps them elsewhere
 let accountsKept = { at: -Infinity, found: [] as AccountFolder[] }
 let accountsSaid = ''
+let accountsGoing = false
 const accountIo = ($: EngineInterface) => ({ list: (path: string) => $.fs.list(path).catch(() => []), read: (path: string) => readOr($, path), write: (path: string, text: string) => $.fs.write(path, text) })
 const accountsHere = async ($: EngineInterface) => {
   const [now, home] = [await nowOf($), await homeFolder($)]
   if (isWindows || !home) return []
-  if (now - accountsKept.at > 30_000) accountsKept = { at: now, found: await accountFolders(accountIo($), `${home}/Library/Application Support`, (await $.env.get('CLAUDE_CODE_EXECPATH').catch(() => undefined)) ?? '') }
+  const list = async () => void (accountsKept = { at: now, found: await accountFolders(accountIo($), `${home}/Library/Application Support`, (await $.env.get('CLAUDE_CODE_EXECPATH').catch(() => undefined)) ?? '') })
+  // Outside the test kit they are listed beside Config's drawing, which is drawn again with them: listed first, hundreds of files
+  // read one after another, they held the tab back half a second on a quiet Mac and ten with many tasks at work
+  if (now - accountsKept.at > 30_000) {
+    if (!isDrawTimed) await list()
+    else if (!accountsGoing) ((accountsGoing = true), void list().then(() => drawAgain($)).catch(() => undefined).finally(() => (accountsGoing = false)))
+  }
   return accountsOf(accountsKept.found, (await $.env.get('CLAUDE_CODE_HOST_SESSION_ID').catch(() => undefined)) ?? '')
 }
 const configShown = async ($: EngineInterface): Promise<ConfigShown> => ({

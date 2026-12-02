@@ -2,3 +2,4 @@
 - The bar above the prompt is drawn the same way, so Answer in words opens its box sooner.
 - A press no longer shows the panel as it was for two seconds now and then: under load the start of a click could reach Claudopus after the press itself, and the press's own drawing was then held back as if the click were still on its way.
 - Start again and Carry on say on the card that you pressed them, at once, instead of showing nothing until the chat acts. Dismiss marks the card from the press itself.
+- Config opens at once: it listed every Claude account's folders before it showed anything, half a second on a quiet Mac and many seconds with tasks at work. It now shows first and adds the accounts a moment later.

@@ -1318,11 +1318,16 @@ const configButton = ($: EngineInterface, ui: Ui, isKeyed = false) => (
 const updateCheck = { isChecking: false, said: '', isError: false, isOut: false }
 let accountsKept = { at: -Infinity, found: [] as AccountFolder[] }
 let accountsSaid = ''
+let accountsGoing = false
 const accountIo = ($: EngineInterface) => ({ list: (path: string) => $.fs.list(path).catch(() => []), read: (path: string) => readOr($, path), write: (path: string, text: string) => $.fs.write(path, text) })
 const accountsHere = async ($: EngineInterface) => {
 const [now, home] = [await nowOf($), await homeFolder($)]
 if (isWindows || !home) return []
-if (now - accountsKept.at > 30_000) accountsKept = { at: now, found: await accountFolders(accountIo($), `${home}/Library/Application Support`, (await $.env.get('CLAUDE_CODE_EXECPATH').catch(() => undefined)) ?? '') }
+const list = async () => void (accountsKept = { at: now, found: await accountFolders(accountIo($), `${home}/Library/Application Support`, (await $.env.get('CLAUDE_CODE_EXECPATH').catch(() => undefined)) ?? '') })
+if (now - accountsKept.at > 30_000) {
+if (!isDrawTimed) await list()
+else if (!accountsGoing) ((accountsGoing = true), void list().then(() => drawAgain($)).catch(() => undefined).finally(() => (accountsGoing = false)))
+}
 return accountsOf(accountsKept.found, (await $.env.get('CLAUDE_CODE_HOST_SESSION_ID').catch(() => undefined)) ?? '')
 }
 const configShown = async ($: EngineInterface): Promise<ConfigShown> => ({
