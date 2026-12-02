@@ -5,20 +5,24 @@ const tabHooks = (on: On) => {
   // In a chat the app runs on another Mac over ssh, every press that reaches the engine is one line in the log: which button, how long
   // since the panel was last drawn, and the tabs as the engine lists them, so a press that did nothing shows whether it arrived at all
   on('ui.press', async ($, e, next) => {
-    if (isRunFromAfar && e.plugin === 'claudopus') await log($, `press ${e.element} in ${e.requestId} (${e.surface}), panel drawn ${drawnNow ? (await $.clock.now()) - drawnNow : -1} ms ago; tabs ${rosterOf(await $.ui.panes().catch(() => []))}`)
+    pressNo += 1
+    if (isRunFromAfar && e.plugin === 'claudopus') await log($, `press ${e.element} in ${e.requestId} (${e.surface}), panel drawn ${drawnNow ? (await nowOf($)) - drawnNow : -1} ms ago; tabs ${rosterOf(await $.ui.panes().catch(() => []))}`)
     // In every other chat a press that reached its button is one line too, written beside the press and never waited for. The engine
     // runs this hook only for a button it still holds; a press on a button a newer drawing replaced is dropped before it, and is in
     // the app's own log instead ("ui_press not handled"), so the two logs together say what share of the person's clicks land
     else if (e.plugin === 'claudopus') void log($, `press landed: ${keyShown(e.element) ?? ''} in ${keyShown(e.requestId) ?? ''} (${e.surface})`)
     // In the terminal a tab the press opens or closes is opened or closed here, by this hook's handle (tabmoves.ts)
     // A press is the person's own move: a panel held while they type is let go before the press acts, so what it does shows
-    if (e.plugin === 'claudopus') ((pressFrom = 0), (pressedAt = await $.clock.now()), (quietUntil = Date.now() + PRESS_QUIET), freeTimes($), (freshness += 1), await engage($))
+    if (e.plugin === 'claudopus') ((pressFrom = 0), (pressedAt = await nowOf($)), (quietUntil = Date.now() + PRESS_QUIET), freeTimes($), (freshness += 1), await engage($))
     const isTerminal = e.plugin === 'claudopus' && e.surface === 'terminal'
     if (isTerminal) tabMoves.begin()
     let r: Awaited<ReturnType<typeof next>>
+    const isUpdates = e.plugin === 'claudopus' && e.element.startsWith('update-')
+    if (isUpdates) upMoved()
     try {
       r = await next(e)
     } finally {
+      if (isUpdates) upMoved()
       if (isTerminal) await tabMoves.finish(move => runTabMove($, move), ms => $.clock.sleep(ms))
     }
     // An answer the press gave to a task that is not at a step is sent to it from here, inside the press's own hook (sendWakes)
@@ -49,7 +53,7 @@ const tabHooks = (on: On) => {
     const kept = await ownReports($)
     // What one row holds: the pane's cells less the block's padding. The app's letters are narrower than a cell
     const line = Math.max(24, Math.floor((e.props.bodyColumns - 8) * (e.surface === 'terminal' ? 1 : 1.25)))
-    const now = await $.clock.now()
+    const now = await nowOf($)
     const drawn = () => (
       <Box flexDirection="column" gap={1} minHeight={e.props.scroll.bodyRows}>
         {reportsView($, uiOf($, e), kept, now, line, e.props.scroll.bodyRows)}
@@ -157,7 +161,7 @@ const tabHooks = (on: On) => {
     const picture = e.surface === 'terminal' ? null : RASTER.test(file) ? await thumbOf($, thumbPath(r, file)) : /\.svg$/i.test(file) ? await svgOf($, `${reportPath(r)}/${file}`) : null
     return (
       <Box flexDirection="column" gap={1} minHeight={e.props.scroll.bodyRows}>
-        {reportShown($, uiOf($, e), r, text || 'This result has no text.', kept, await $.clock.now(), at, picture, e.props.scroll.bodyRows, e.surface === 'terminal' ? { made: [] } : madeOfReport($, r, text), e.surface)}
+        {reportShown($, uiOf($, e), r, text || 'This result has no text.', kept, await nowOf($), at, picture, e.props.scroll.bodyRows, e.surface === 'terminal' ? { made: [] } : madeOfReport($, r, text), e.surface)}
       </Box>
     )
   }).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))
@@ -177,12 +181,12 @@ const tabAsked = new Map<string, number>()
 const tabFails = new Map<string, number[]>()
 let tabInFront = ''
 const noteTabAsked = async ($: EngineInterface, id: string | undefined) => {
-  if (id) tabAsked.set(id, await $.clock.now())
+  if (id) tabAsked.set(id, await nowOf($))
 }
 // `since`: how long before now an ask already counts, for a tab seen in front a moment after the app asked for it
 const watchTabs = async ($: EngineInterface, ids: string[], why: string, since = 0) => {
   if (!ids.length) return
-  const from = (await $.clock.now()) - since
+  const from = (await nowOf($)) - since
   for (const wait of TAB_CHECKS)
     $.clock.after(wait, async () => {
       const open = new Set((await $.ui.panes().catch(() => [])).map(pane => pane.id))
@@ -217,7 +221,7 @@ const watchFront = async ($: EngineInterface) => {
 // A tab whose drawing failed shows why, in place of nothing, and is asked for again in a few seconds: three times a minute at most
 const tabFailed = async ($: EngineInterface, e: Parameters<EngineInterface['ui']['resolve']>[0] & { requestId?: string }, error: { kind: string; message?: string } | undefined) => {
   const id = e.requestId ?? ''
-  const now = await $.clock.now()
+  const now = await nowOf($)
   const fails = [...(tabFails.get(id) ?? []).filter(at => now - at < 60_000), now]
   tabFails.set(id, fails)
   const why = error?.kind === 'timeout' ? 'It took too long.' : (error?.message ?? '').replace(/^\w*Error:\s*/, '') || 'No reason was given.'

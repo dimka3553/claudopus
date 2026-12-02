@@ -199,7 +199,7 @@ const helpersChecked = new Set<string>()
 const sync = async ($: EngineInterface) => {
   const listed = await $.agent.list().catch(() => undefined)
   const live = listed ?? []
-  const now = await $.clock.now()
+  const now = await nowOf($)
   // Work the mod never saw start (it was running when the mod was installed or renamed) that no loop is said to have started:
   // the chat's own Agent calls tell a piece of work from a helper whose start the engine did not record
   // A card taken for a helper that way is looked at again
@@ -381,7 +381,7 @@ const passingError = async ($: EngineInterface, id: string, said: string) => {
 }
 // Due again: true when a try is set for it, its card kept at work meanwhile
 const retryLater = async ($: EngineInterface, id: string, why: string) => {
-  const now = await $.clock.now()
+  const now = await nowOf($)
   let isDue = false
   await changeTodos($, list =>
     ((isDue = false), list).map(one => {
@@ -403,7 +403,7 @@ const followRetry = async ($: EngineInterface, id: string) => {
   const due = (await read($, todos)).find(one => one.id === id)?.retry?.at
   if (due === undefined || retrySet.has(`${id}:${due}`)) return
   retrySet.add(`${id}:${due}`)
-  $.clock.after(Math.max(0, due - (await $.clock.now())), () => void sendRetry($, id, due).catch(err => log($, `work ${id} not tried again: ${String(err)}`)))
+  $.clock.after(Math.max(0, due - (await nowOf($))), () => void sendRetry($, id, due).catch(err => log($, `work ${id} not tried again: ${String(err)}`)))
 }
 const followRetries = async ($: EngineInterface) => {
   for (const one of await read($, todos)) if (one.retry?.at !== undefined && one.status === 'working') await followRetry($, one.id)
@@ -413,7 +413,7 @@ const sendRetry = async ($: EngineInterface, id: string, due: number) => {
   const why = (await read($, todos)).find(one => one.id === id)?.retry?.why ?? 'a passing error'
   if (!(await isStill())) return
   const r = await sendOwn($, { to: { agentId: id }, text: RETRY_TEXT(why) }, isStill).catch(err => ({ isDelivered: false as const, reason: String(err) }))
-  const now = await $.clock.now()
+  const now = await nowOf($)
   await changeTodos($, list =>
     list.map(one => {
       if (one.id !== id || one.retry?.at !== due) return one
@@ -430,7 +430,7 @@ const sendRetry = async ($: EngineInterface, id: string, due: number) => {
 // Changes the to-do a piece of work belongs to; work the mod never saw start is looked up first, and a helper of unknown work changes nothing
 // (`isOwn`: a helper's own card where it has one, as for its to-dos, which are never the task's above it)
 const change = async ($: EngineInterface, agentId: string, fn: (one: Todo, at: number) => Todo, isOwn = false) => {
-  const now = await $.clock.now()
+  const now = await nowOf($)
   if (!(await read($, todos)).some(one => one.id === agentId)) await sync($)
   await changeTodos($, list => {
     const id = isOwn && list.some(one => one.id === agentId) ? agentId : topOf(list, agentId)
@@ -450,9 +450,10 @@ const isDismissed = (one: Todo) => one.status !== 'working' && Boolean(one.close
 const dismissedNow = new Map<string, number>()
 const dismiss = async ($: EngineInterface, id: string) => {
   // (marked from the press's own time, so the card's green moment is drawn from the press itself, in the place it stood)
-  const at = await $.clock.now()
+  const at = await nowOf($)
   // (a second press on a card already marked, as a double click or a press on a drawing from before, changes nothing)
-  const card = (await read($, todos)).find(one => one.id === id)
+  // (from the list in memory: the press marks the card before any trip to the engine)
+  const card = (cardsKept ?? (await read($, todos))).find(one => one.id === id)
   if (!card || card.status === 'working' || card.closedAt || dismissedNow.has(id)) return
   dismissedNow.set(id, at)
   doneMoments.set(id, { pressedAt: at, shownAt: 0 })
@@ -494,7 +495,7 @@ const stop = async ($: EngineInterface, id: string) => {
   if (isYours) for (const b of under.flatMap(one => one.bg ?? [])) await $.tool.call({ tool: 'TaskStop', task_id: b.id }).catch(() => undefined)
   // Answers that were on their way to it before the stop are dropped: none wakes it
   if (isYours) for (let at = wakes.length - 1; at >= 0; at -= 1) if (under.some(one => one.id === wakes[at]?.target)) wakes.splice(at, 1)
-  const now = await $.clock.now()
+  const now = await nowOf($)
   await changeTodos($, list =>
     list.map(one =>
       one.id === id && one.status === 'working'
@@ -514,8 +515,10 @@ const stop = async ($: EngineInterface, id: string) => {
 // A task the person stopped, or one that failed, started again by their press on its card: a message from the panel in their
 // name, which lifts the hold. Nothing else starts it again
 const startAgain = async ($: EngineInterface, id: string) => {
-  const one = (await read($, todos)).find(todo => todo.id === id)
+  const one = (cardsKept ?? (await read($, todos))).find(todo => todo.id === id)
   if (!one || !((one.status === 'stopped' && one.byYou) || one.status === 'failed')) return
+  // The card says it was pressed from the press itself, before any trip to the engine: nothing else shows until the chat acts
+  pressedLine($, id, 'Start again')
   const target = one.parentId && one.parentId !== HELPER ? `the task "${titleOf((await read($, todos)).find(todo => todo.id === one.parentId) ?? one)}" (${one.parentId}), to start again its helper` : 'the task'
   const why = one.status === 'failed' ? `which had failed${one.why ? ` (${one.why.charAt(0).toLowerCase()}${one.why.slice(1)})` : ''}` : 'which they had stopped'
   await sendForPerson($, `From the Claudopus panel: ${who(true)} pressed "Start again" on "${titleOf(one)}" (${id}), ${why}. Start it again: send ${target} "${titleOf(one)}" (${id}) a message with SendMessage so it continues from where it stopped.`)
@@ -528,7 +531,7 @@ const choose = async ($: EngineInterface, id: string, model: string) => {
   const one = (await read($, todos)).find(todo => todo.id === id)
   if (!one || one.status !== 'working' || modelName(one.chosen ?? one.model ?? '') === modelName(model)) return
   await changeTodos($, list => list.map(todo => (todo.id === id ? { ...todo, model, chosen: model } : todo)))
-  await tell($, id, movedTo(modelName(model), await $.clock.now()))
+  await tell($, id, movedTo(modelName(model), await nowOf($)))
 }
 
 // One panel for every chat on this Mac: each chat in the app runs on its own, so whether the person last opened or closed it is

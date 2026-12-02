@@ -12,7 +12,7 @@ let recordLooked = 0
 let typedCount = new Map<string, number>()
 // Whether to record now: the switch is looked for at most every 2 s; found, recording starts and the switch goes
 const isRecording = async ($: EngineInterface) => {
-  const at = await $.clock.now()
+  const at = await nowOf($)
   if (recording) {
     if (at < recording.until) return true
     recording.lines.push(JSON.stringify({ t: at - recording.started, ev: 'runs', times: [...runTimes].map(([name, [n, ms]]) => [name, n, Math.round(ms)]).sort((a, b) => Number(b[2]) - Number(a[2])) }))
@@ -23,26 +23,31 @@ const isRecording = async ($: EngineInterface) => {
   }
   if (!dir || at - recordLooked < 2000) return false
   recordLooked = at
-  const on = `${dir}/${RECORD_SWITCH}`
-  const stat = await $.fs.stat(on).catch(() => undefined)
-  if (!stat) return false
-  // A switch left from long ago, its removal failed or its chat gone, starts nothing: it goes
-  if (at - stat.mtimeMs > RECORD_FRESH) return void (await runOn($, ['rm', '-f', on]).catch(() => undefined)), false
-  const chat = (await $.session.id().catch(() => '')).slice(0, 8) || 'chat'
-  recording = { path: `${dir}/panel-record/${chat}-${new Date(at).toISOString().replace(/[:.]/g, '-')}.jsonl`, until: at + RECORD_FOR, lines: [], written: 0, started: at }
-  typedCount = new Map()
-  // The switch stays for the other chats to see for a few seconds, then goes, so a recording never runs on by itself
-  $.clock.after(6000, () => void runOn($, ['rm', '-f', on]).catch(() => undefined))
-  const manifest = await readOr($, `${pluginRoot($)}/.claude-plugin/plugin.json`)
-  const flushing = () => $.clock.after(2000, () => void (recording ? recordFlush($).then(() => (recording && ((void isRecording($)), flushing()))) : undefined))
-  flushing()
-  await recordLine($, { ev: 'start', version: /"version": *"([^"]+)"/.exec(manifest)?.[1] ?? '', root: pluginRoot($).split('/').slice(-3).join('/') })
-  return true
+  // The switch is looked for beside what asked, never before it: every drawing, press and focus of the panel passes here, and this
+  // trip to the engine, made once in two seconds by whichever came first, held a click's focus back until after its press, whose
+  // own drawing was then given as the panel was (2 Dec, traced: a filter's press shown two seconds late)
+  void (async () => {
+    const on = `${dir}/${RECORD_SWITCH}`
+    const stat = await $.fs.stat(on).catch(() => undefined)
+    if (!stat) return
+    // A switch left from long ago, its removal failed or its chat gone, starts nothing: it goes
+    if (at - stat.mtimeMs > RECORD_FRESH) return void (await runOn($, ['rm', '-f', on]).catch(() => undefined))
+    const chat = (await $.session.id().catch(() => '')).slice(0, 8) || 'chat'
+    recording = { path: `${dir}/panel-record/${chat}-${new Date(at).toISOString().replace(/[:.]/g, '-')}.jsonl`, until: at + RECORD_FOR, lines: [], written: 0, started: at }
+    typedCount = new Map()
+    // The switch stays for the other chats to see for a few seconds, then goes, so a recording never runs on by itself
+    $.clock.after(6000, () => void runOn($, ['rm', '-f', on]).catch(() => undefined))
+    const manifest = await readOr($, `${pluginRoot($)}/.claude-plugin/plugin.json`)
+    const flushing = () => $.clock.after(2000, () => void (recording ? recordFlush($).then(() => (recording && ((void isRecording($)), flushing()))) : undefined))
+    flushing()
+    await recordLine($, { ev: 'start', version: /"version": *"([^"]+)"/.exec(manifest)?.[1] ?? '', root: pluginRoot($).split('/').slice(-3).join('/') })
+  })().catch(() => undefined)
+  return false
 }
 // One event, with its time from the start
 const recordLine = async ($: EngineInterface, event: Record<string, unknown>) => {
   if (!recording) return
-  recording.lines.push(JSON.stringify({ t: (await $.clock.now()) - recording.started, ...event }))
+  recording.lines.push(JSON.stringify({ t: (await nowOf($)) - recording.started, ...event }))
   if (recording.lines.length - recording.written > 40) await recordFlush($)
 }
 const recordFlush = async ($: EngineInterface) => {
@@ -63,12 +68,12 @@ const recorderHooks = (on: On) => {
   // The bar above the prompt, where the reply box is drawn: each drawing, whether it was the one held, and the boxes in it
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (!(await isRecording($))) return next(e)
-    const began = await $.clock.now()
+    const began = await nowOf($)
     const r = await next(e)
     const isSame = recordDrawn.get('bar') === r
     recordDrawn.set('bar', r)
     const shape = drawingShape(r)
-    await recordLine($, { ev: 'render', component: e.component, id: e.requestId, surface: e.surface, offset: e.props.scroll.offset, rows: e.props.scroll.bodyRows, collapsed: e.props.isCollapsed, ms: (await $.clock.now()) - began, held: isSame, typing: isTyping, nodes: shape.nodes, inputs: shape.inputs, sign: shape.sign })
+    await recordLine($, { ev: 'render', component: e.component, id: e.requestId, surface: e.surface, offset: e.props.scroll.offset, rows: e.props.scroll.bodyRows, collapsed: e.props.isCollapsed, ms: (await nowOf($)) - began, held: isSame, typing: isTyping, nodes: shape.nodes, inputs: shape.inputs, sign: shape.sign })
     return r
   })
   on('ui.scroll', { component: 'AbovePrompt' }, async ($, e, next) => {
@@ -93,7 +98,7 @@ const recorderHooks = (on: On) => {
   on('ui.render', { component: 'Pane', requestId: LIST }, async ($, e, next) => {
     if (!(await isRecording($))) return next(e)
     const id = e.requestId ?? ''
-    const began = await $.clock.now()
+    const began = await nowOf($)
     const r = await next(e)
     const props = e.props as { scroll?: { offset: number; bodyRows: number }; isFocused?: boolean; placement?: string; bodyColumns?: number }
     const isSame = recordDrawn.get(id) === r
@@ -103,7 +108,7 @@ const recorderHooks = (on: On) => {
     if (shape) lastSign.set(id, shape.sign)
     await recordLine($, {
       ev: 'render', component: e.component, id, surface: e.surface, offset: props.scroll?.offset, rows: props.scroll?.bodyRows, cols: props.bodyColumns, focused: props.isFocused,
-      placement: props.placement, ms: (await $.clock.now()) - began, held: isSame, typing: isTyping, nodes: shape?.nodes, inputs: shape?.inputs, sign: shape?.sign, keys: moved ? shape?.keys : undefined,
+      placement: props.placement, ms: (await nowOf($)) - began, held: isSame, typing: isTyping, nodes: shape?.nodes, inputs: shape?.inputs, sign: shape?.sign, keys: moved ? shape?.keys : undefined,
     })
     return r
   })

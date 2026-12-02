@@ -10,15 +10,16 @@ const commandHooks = (on: On) => {
   // A box the person moves the focus into holds the panel's drawing, so nothing is drawn under them as they start typing; the focus
   // moved by them anywhere else, or out of the pane, lets it go
   on('ui.focus', async ($, e, next) => {
+    const pressesAt = pressNo
     // The bar holds its drawing for as long as its reply box has the cursor (band.tsx), however the cursor came there first: by the
     // person's click in the box, as the box takes it when they click into the bar (autoFocus), or by the mod's own call. After that
     // only the person's own focus renews it (and each letter): the app may give the box the cursor again each time it builds it
     // anew, and each redraw would renew the hold that puts redraws off (asking.tsx, isBoxHeld)
     const isInBarBox = e.plugin === 'claudopus' && isBarBox(e.element)
-    if (isInBarBox && (e.origin.kind === 'person' || barBoxAt === 0)) barBoxAt = await $.clock.now()
+    if (isInBarBox && (e.origin.kind === 'person' || barBoxAt === 0)) barBoxAt = await nowOf($)
     // and a Details tab its message box (messageBox), the same way
     const isInPaneBox = e.plugin === 'claudopus' && isPaneBox(e.element)
-    if (isInPaneBox && (e.origin.kind === 'person' || paneBoxAt === 0)) ((paneBoxAt = await $.clock.now()), (paneBoxIn = e.requestId ?? ''))
+    if (isInPaneBox && (e.origin.kind === 'person' || paneBoxAt === 0)) ((paneBoxAt = await nowOf($)), (paneBoxIn = e.requestId ?? ''))
     if (e.origin.kind === 'person' && (e.plugin === 'claudopus' || e.plugin === undefined)) {
       // A press begins with the focus moving onto the button: from then the panel holds still for it (engage)
       if (e.plugin === 'claudopus') await engage($)
@@ -30,7 +31,7 @@ const commandHooks = (on: On) => {
       const isBarButton = e.plugin === 'claudopus' && e.component === 'AbovePrompt' && barIds.get('desktop') === e.requestId && !isBarBox(e.element)
       // and a button of a tab of the mod's on the desktop, such as Settings' Reset, which every drawing of the panel draws again too
       const isTabButton = e.plugin === 'claudopus' && heldTabs.has(e.requestId ?? '') && !isTypedBox(e.element)
-      if ((e.plugin === 'claudopus' && e.requestId === LIST && listSurface === 'desktop' && !isTypedBox(e.element)) || isBarButton || isTabButton) await holdForPress($)
+      if ((e.plugin === 'claudopus' && e.requestId === LIST && listSurface === 'desktop' && !isTypedBox(e.element)) || isBarButton || isTabButton) pressesAt === pressNo && (await holdForPress($))
       // (a button of the chat's own lines, such as a question's Allow: its line is given as it is on screen while the click lands)
       else ((pressFrom = 0), e.plugin === 'claudopus' && !isTypedBox(e.element) && pressBegins($))
       if (!isInBarBox) barBoxAt = 0

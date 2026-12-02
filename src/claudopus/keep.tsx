@@ -72,7 +72,7 @@ const saveLedger = async ($: EngineInterface) => {
   const sign = JSON.stringify(body)
   if (sign === ledgerSign) return
   const path = ledgerFile(id)
-  const ledger: Ledger = { ...body, savedAt: await $.clock.now() }
+  const ledger: Ledger = { ...body, savedAt: await nowOf($) }
   if (ledgerMade !== id) (await runOn($, ['mkdir', '-p', `${dir}/${LEDGER_DIR}/${id}`]), (ledgerMade = id))
   await $.fs.write(`${path}.part`, JSON.stringify(ledger, null, 1))
   const r = await runOn($, ['mv', '-f', `${path}.part`, path])
@@ -152,7 +152,7 @@ const unreachable = (one: Todo, now: number): Todo => ({
 })
 // (`said`: words of an answer that did not reach it, beside those its card holds as unread; false for a card already ended so)
 const cutUnreachable = async ($: EngineInterface, id: string, said: string[] = []) => {
-  const now = await $.clock.now()
+  const now = await nowOf($)
   let lost: string[] = []
   let title = ''
   await changeTodos($, list =>
@@ -182,7 +182,7 @@ const noteClosed = async ($: EngineInterface, id: string) => {
   if (!dir) return void (isLedgerRead = true)
   try {
     enginePid = await pidOfEngine($)
-    const now = await $.clock.now()
+    const now = await nowOf($)
     const ledger = SAFE_CHAT.test(id) ? await readOr($, ledgerFile(id)) : ''
     const { pid: wasPid, cards: kept, savedAt } = keptCards(ledger || (await readOr($, keepFile(id))), now)
     if (!/^\d+$/.test(wasPid) || !/^\d+$/.test(enginePid) || wasPid === enginePid) return
@@ -243,13 +243,13 @@ const lookRewound = async ($: EngineInterface, id: string, looks = 0): Promise<v
 }
 const takeOver = async ($: EngineInterface, id: string, from: string) => {
   const ledgerText = await readOr($, ledgerFile(from))
-  const { pid, cards: kept, savedAt } = keptCards(ledgerText, await $.clock.now())
+  const { pid, cards: kept, savedAt } = keptCards(ledgerText, await nowOf($))
   const wasPid = pid || (await readOr($, beatFile(from))).split('\t')[0] || ''
   // A copy of a chat that still runs in its own process is a chat of its own: the first keeps its cards
   // (on Windows as tasklist says, which sees the engine's own process where Git's ps does not)
   const stillRuns = async () => (isWindows ? Boolean((await windowsAlive($))?.has(wasPid)) : (await runOn($, ['ps', '-o', 'pid=', '-p', wasPid]).catch(() => undefined))?.stdout.trim().split(/\s+/)[0] === wasPid)
   if (/^\d+$/.test(wasPid) && wasPid !== enginePid && (await stillRuns())) return
-  const now = await $.clock.now()
+  const now = await nowOf($)
   const endedThen = Number((await readOr($, keepFile(from, 'ended'))).split('\t')[1] ?? 0) * 1000
   const lastAt = Math.max(savedAt, endedThen)
   const isQuitStop = (one: Todo) => one.status === 'stopped' && Boolean(one.stoppedUnasked) && !one.byYou && !hasReport(one) && lastAt > 0 && one.endedAt >= lastAt - QUIT_WINDOW
@@ -366,8 +366,10 @@ const carryText = async ($: EngineInterface, one: Todo, answer: string) => {
 // The person's press on Carry on, or their answer to what a cut-off task asked: the chat starts a fresh task told everything the
 // ledger holds of it. Its card goes under Done once the fresh task starts, which takes its place, its to-dos and its notes
 const carryOn = async ($: EngineInterface, id: string, answer = '') => {
-  const list = await read($, todos)
+  const list = cardsKept ?? (await read($, todos))
   const one = list.find(card => card.id === topOf(list, id))
+  // (said on the card from the press itself, as Start again is)
+  if (one && !one.chat && isInterrupted(one) && !answer) pressedLine($, one.id, 'Carry on')
   const { id: chat } = await read($, me)
   if (!one || one.chat || !isInterrupted(one) || !dir || !SAFE_CHAT.test(chat)) return
   const path = ledgerPart(chat, one.id, 'carry')
@@ -449,7 +451,7 @@ const dismissThere = async ($: EngineInterface, one: Todo) => {
   othersKept = await update($, others, list => list.map(s => (s.chat === c.id && !s.host ? { ...s, cards: s.cards.filter(card => card.id !== c.agent) } : s)).filter(s => s.cards.length || s.prompts?.length))
   await update($, todosMark, n => n + 1)
   const ledger = parsedOr<Partial<Ledger>>(await readOr($, ledgerFile(c.id)), {})
-  const at = await $.clock.now()
+  const at = await nowOf($)
   if (Array.isArray(ledger.tasks)) await $.fs.write(ledgerFile(c.id), JSON.stringify({ ...ledger, tasks: ledger.tasks.map(t => (t?.card?.id === c.agent ? { ...t, card: { ...t.card, closedAt: at, ask: undefined } } : t)) }, null, 1))
   await log($, `task ${c.agent} of the closed chat ${c.id} dismissed`)
 }
@@ -506,7 +508,7 @@ const startReviver = async ($: EngineInterface, id: string) => {
   // A load the setting brought back says so in the log, with how long its chat had gone without it
   const back = (await readOr($, `${dir}/keep/${id}.revived`)).trim().split('\n').at(-1)?.split(' ') ?? []
   const backAt = Number(back[0] ?? 0) * 1000
-  if (backAt && (await $.clock.now()) - backAt < 120_000) await log($, `back after Claude switched Claudopus off in this chat (its beat was quiet ${back[1] ?? '?'} s)`)
+  if (backAt && (await nowOf($)) - backAt < 120_000) await log($, `back after Claude switched Claudopus off in this chat (its beat was quiet ${back[1] ?? '?'} s)`)
   const config = await configDir($)
   const settings = `${config}/settings.json`
   if (/[\t\n]/.test(settings)) return
@@ -526,7 +528,7 @@ const startReviver = async ($: EngineInterface, id: string) => {
 const endBeat = async ($: EngineInterface, id: string) => {
   beatLine = ''
   // (the moment it ended, so a restart that follows says when, though the beat is gone)
-  if (dir && SAFE_CHAT.test(id) && enginePid) await $.fs.write(`${dir}/keep/${id}.ended`, `${enginePid}\t${Math.round(await $.clock.now())}\n`).catch(() => undefined)
+  if (dir && SAFE_CHAT.test(id) && enginePid) await $.fs.write(`${dir}/keep/${id}.ended`, `${enginePid}\t${Math.round(await nowOf($))}\n`).catch(() => undefined)
   if (dir && SAFE_CHAT.test(id)) await runOn($, ['rm', '-f', beatFile(id)]).catch(() => undefined)
 }
 const SAFE_CHAT = /^[A-Za-z0-9-]{1,80}$/

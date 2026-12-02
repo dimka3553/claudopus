@@ -347,7 +347,7 @@ async function refreshNow($: EngineInterface, memory: string, chatId: string, hi
       const checked = await Promise.all(ids.slice(at, at + STATS_BATCH).map(id => chatCheck($, memory, id, id === chatId ? hint : '', all.epoch, now, isThorough || (scope === 'chat' && id === chatId), isRemade)))
       await statsApply($, memory, all, checked, now, isRemade && at + STATS_BATCH >= ids.length)
       // A long look says it is still at it, so no other chat takes it over
-      const clock = await $.clock.now()
+      const clock = await nowOf($)
       if (clock - saidAt >= LOCK_STALE / 4) ((saidAt = clock), await $.fs.write(`${memory}/stats/lock/at`, String(clock)).catch(() => undefined))
     }
     if (isRemade) ((all.mv = MONTHS_V), await log($, `stats: the months were made again from ${ids.length} chats, with each helper's time`))
@@ -473,7 +473,7 @@ const STATS_TITLE = 'Stats'
 const statsHint = async ($: EngineInterface) => projectDirOf($, cwd, (await read($, me)).id)
 const statsRead = async ($: EngineInterface, scope: 'chat' | 'all') => {
   const { id } = await read($, me)
-  await loadStats($, scope, dir, id, await statsHint($), await $.clock.now())
+  await loadStats($, scope, dir, id, await statsHint($), await nowOf($))
 }
 const openStats = async ($: EngineInterface) => {
   presses += 1
@@ -518,7 +518,7 @@ const boardCall = async ($: EngineInterface, fn: string, args: Record<string, un
 // timeline only while they make it public. Undefined while the records have never all been read (another chat is at it)
 const boardFigures = async ($: EngineInterface, isTimelinePublic: boolean, isHeld = false): Promise<BoardSent | undefined> => {
   const { id } = await read($, me)
-  const now = await $.clock.now()
+  const now = await nowOf($)
   if (!isHeld) await statsRefresh($, dir, id, await statsHint($), 'all', now).catch(err => log($, `stats not read for the leaderboard: ${String(err)}`))
   const since = await installedAt($)
   const got = await statsFor($, dir, id, 'all', RANGES.map(range => boardFrom(range, now, since)), now, false)
@@ -543,7 +543,7 @@ const installedAt = async ($: EngineInterface) => {
   if (typeof kept === 'number' && kept > 0) return kept
   const born = await runOn($, isLinux || isWindows ? ['stat', '-c', '%W', dir] : ['stat', '-f', '%B', dir], { timeoutMs: 5000 }).catch(() => undefined)
   const seconds = Number(born?.stdout.trim())
-  const at = seconds > 0 ? seconds * 1000 : await $.clock.now()
+  const at = seconds > 0 ? seconds * 1000 : await nowOf($)
   await $.fs.write(`${dir}/installed.json`, JSON.stringify({ at })).catch(() => undefined)
   return at
 }
@@ -579,7 +579,7 @@ const joinBoard = ($: EngineInterface, name: string) => {
     const r = await boardCall($, 'lb_join', { p_name: name, p_public: false, p_stats: (await boardFigures($, false, true)) ?? {} })
     if (r.status === 409) return `Someone already has the username ${name}. Choose another.`
     if (!r.ok || typeof r.body !== 'string') return UNREACHED
-    await boardSave($, { name, token: r.body, isPublic: false, sentAt: await $.clock.now() })
+    await boardSave($, { name, token: r.body, isPublic: false, sentAt: await nowOf($) })
     await $.fs.write(boardSentPath(), '{}').catch(() => undefined)
     const joined = `✓ You joined as ${name}. Your stats are private until you make them public.`
     ;((boardNow.said = joined), drawAgain($))
@@ -611,7 +611,7 @@ const pushBoard = async ($: EngineInterface, isPublic: boolean, isTimelinePublic
   const send = async (was: BoardSent | undefined) => {
     const changed = boardDelta(was, figures)
     if (was && !Object.keys(changed).length && Boolean(file.isPublic) === isPublic && timelineShown(file) === isTimelinePublic) return 'ok'
-    const rev = `${(await $.clock.now()).toString(36)}-${Math.floor(Math.random() * 1e9).toString(36)}`
+    const rev = `${(await nowOf($)).toString(36)}-${Math.floor(Math.random() * 1e9).toString(36)}`
     const r = await boardCall($, 'lb_send', { p_token: file.token ?? '', p_public: isPublic, p_timeline: isTimelinePublic, p_was: was ? (sent.rev ?? '') : null, p_now: rev, p_stats: changed })
     if (r.ok && r.body === 'ok') await $.fs.write(boardSentPath(), JSON.stringify({ rev, stats: figures })).catch(() => undefined)
     return r.ok ? r.body : undefined
@@ -620,7 +620,7 @@ const pushBoard = async ($: EngineInterface, isPublic: boolean, isTimelinePublic
   const said = first === 'full' ? await send(undefined) : first
   if (said === 'gone') return (await boardSave($, {}), await $.fs.write(boardSentPath(), '{}').catch(() => undefined), 'gone' as const)
   if (said !== 'ok') return 'failed' as const
-  await boardSave($, { ...file, isPublic, isTimelinePublic, sentAt: await $.clock.now() })
+  await boardSave($, { ...file, isPublic, isTimelinePublic, sentAt: await nowOf($) })
   return 'sent' as const
 }
 const publicBoard = ($: EngineInterface, what: 'stats' | 'timeline', isPublic: boolean) =>
@@ -632,7 +632,7 @@ const publicBoard = ($: EngineInterface, what: 'stats' | 'timeline', isPublic: b
 // Every few minutes, from whichever chat comes first: the time sent is written before sending, so the other chats leave it
 const sendBoard = async ($: EngineInterface) => {
   const file = await boardLoad($)
-  const now = await $.clock.now()
+  const now = await nowOf($)
   if (!file.token || boardNow.isBusy || now - (file.sentAt ?? 0) < BOARD_EVERY) return
   await boardSave($, { ...file, sentAt: now })
   await boardInTurn($, () => (boardNow.file.token ? pushBoard($, Boolean(boardNow.file.isPublic), timelineShown(boardNow.file)) : Promise.resolve('gone' as const)))
@@ -647,7 +647,7 @@ const BOARD_TITLE = 'Leaderboard'
 const BOARD_READ_EVERY = 30_000
 const boardTop: { range: Range; rows?: BoardRow[]; total: number; at: number; error: string; isReading: boolean } = { range: 'd7', total: 0, at: 0, error: '', isReading: false }
 const readBoard = async ($: EngineInterface, isNow = false) => {
-  const now = await $.clock.now()
+  const now = await nowOf($)
   if (boardTop.isReading || (!isNow && now - boardTop.at < BOARD_READ_EVERY)) return
   boardTop.isReading = true
   const range = boardTop.range

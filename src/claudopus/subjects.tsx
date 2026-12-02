@@ -95,7 +95,7 @@ const shortenPage = async ($: EngineInterface, name: string, added = ''): Promis
   if (shortening.has(path)) return (added && pageWaits.set(path, `${pageWaits.get(path) ?? ''}\n\n${added}`.trim()), false)
   shortening.add(path)
   try {
-    const at = await $.clock.now()
+    const at = await nowOf($)
     const day = new Date(at).toISOString().slice(0, 10)
     const r = await $.model.complete({
       model: 'sonnet',
@@ -132,7 +132,7 @@ const shortenPages = async ($: EngineInterface) => {
   for (const one of await readIndex($)) if (((await $.fs.stat(pageOf(one.name)).catch(() => undefined))?.size ?? 0) > PAGE_CHARS && withoutLatest(await readOr($, pageOf(one.name))).length > PAGE_CHARS) grown.push(one)
   if (!grown.length) return
   const lock = `${dir}/locks/pages`
-  const now = await $.clock.now()
+  const now = await nowOf($)
   const take = () => runOn($, ['/bin/sh', '-c', 'mkdir -p "$(dirname "$1")" && mkdir "$1" 2>/dev/null && printf %s "$2" > "$1/at"', 'sh', lock, String(now)]).then(r => r.exitCode === 0, () => false)
   if (!(await take())) {
     if (now - Number((await readOr($, `${lock}/at`)) || now) < SHORTEN_STALE) return
@@ -150,7 +150,7 @@ const shortenPages = async ($: EngineInterface) => {
 // kept in streams/aliases.json so update still finds it), and an empty summary its page's first line
 const tidyIndex = async ($: EngineInterface) => {
   const stamp = `${dir}/progress/tidied`
-  const day = new Date(await $.clock.now()).toISOString().slice(0, 10)
+  const day = new Date(await nowOf($)).toISOString().slice(0, 10)
   if ((await readOr($, stamp)).trim() === day) return
   await withTopics($, async () => {
     const list = await readIndex($)
@@ -179,7 +179,7 @@ const topicsGiven = async ($: EngineInterface) => {
   const changedAt = new Map<string, number>()
   for (const one of list.filter(s => /^done\b/i.test(s.state)))
     for (const path of [pageOf(one.name), historyOf(one.name)]) changedAt.set(one.name, Math.max(changedAt.get(one.name) ?? 0, (await $.fs.stat(path).catch(() => undefined))?.mtimeMs ?? 0))
-  const { shown, done } = topicsShown(list, changedAt, await $.clock.now())
+  const { shown, done } = topicsShown(list, changedAt, await nowOf($))
   return `${shown.map(s => `- ${[s.name, s.repo, s.session, s.state, s.summary, `streams/${slug(s.name)}.md`].join(' | ')}`).join('\n') || '(none yet)'}${done.length ? `\nDone topics: ${done.join(', ')}` : ''}`
 }
 

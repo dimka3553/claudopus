@@ -278,7 +278,8 @@ let keptText: [Todo[], string] | undefined
 let markSign = ''
 const drawnSign = (list: Todo[]) => calmText(list, () => list.map(calmCard)) + JSON.stringify([list.map(one => [one.running ? 1 : 0, one.bg?.length ?? 0]), [...lastCall].map(([agent, call]) => [agent, call.what])])
 const todosMark = atom({ plugin: 'claudopus', key: 'todosMark' } as const, 0, { shape: 'todos-mark-1' })
-const drawnCards = async ($: EngineInterface) => (await read($, todosMark), cardsKept ?? keepCards(await read($, todos)))
+// (`lit`: a drawing that read the mark with all it reads, in one trip: seenNow)
+const drawnCards = async ($: EngineInterface, lit?: unknown) => (lit || (await read($, todosMark)), cardsKept ?? keepCards(await read($, todos)))
 const ownCards = async ($: EngineInterface) => (cardsKept && (!isTimed || Date.now() - cardsAt < CARDS_HELD) ? (await $.clock.now(), cardsKept ?? keepCards(await read($, todos))) : keepCards(await read($, todos)))
 // What a task's card says it is running, and when something new last came back to it, change as every call ends: they are
 // written with the next change to the list (the next call's start, most often), or by themselves RUN_SOON after, so a call's end
@@ -413,6 +414,17 @@ let isTimed = true
 // its test asks for drawings to be timed (CLAUDOPUS_TIMING "test draws"). Timed, GitHub's slower runners drew the panel in 250 ms or
 // more, the mod held the next drawing behind a timer of the clock no test moved, and tests failed or their file never finished
 let isDrawTimed = true
+// The model this chat runs on, for a drawing: as last asked, at once, and asked again beside the drawing at most every MODEL_HELD,
+// which draws the panel again when it moved. In the test kit it is asked each time, and is how a test makes a drawing slow
+const MODEL_HELD = 5000
+let modelSeen: string | undefined
+let modelAt = 0
+const modelNow = async ($: EngineInterface) => {
+  const ask = () => $.session.model().catch(() => '')
+  if (!isTimed || modelSeen === undefined) return ((modelAt = Date.now()), (modelSeen = await ask()))
+  if (Date.now() - modelAt >= MODEL_HELD) ((modelAt = Date.now()), void ask().then(name => name !== modelSeen && ((modelSeen = name), drawAgain($))))
+  return modelSeen
+}
 // The time now, for a drawing: each $.clock.now() is a trip to Claude's engine and back, tens of milliseconds while many tasks
 // are at work, and a drawing of the panel asked for it a dozen times. Outside the test kit the engine's clock is this one
 const nowOf = ($: EngineInterface) => (isTimed ? Date.now() : $.clock.now())

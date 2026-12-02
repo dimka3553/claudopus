@@ -29,7 +29,7 @@ const USAGE_MORE_BATTERY = 60_000
 const lookUsage = async ($: EngineInterface) => {
   const ranFrom = runFrom()
   try {
-  const now = await $.clock.now()
+  const now = await nowOf($)
   const every = usageEvery()
   const isFresh = (at: number) => now >= at && now - at < every - 500
   if (usageBusy || isFresh(usageTriedAt) || (usageKept && isFresh(usageKept.at))) return

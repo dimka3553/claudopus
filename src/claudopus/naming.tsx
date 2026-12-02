@@ -28,7 +28,7 @@ const folderOf = (cmd: string) => cmd.match(/^\s*cd\s+("[^"]+"|'[^']+'|[^\s;&|]+
 
 // One question to the model; nothing when it gave no answer that reads
 const askNaming = async ($: EngineInterface, ask: NamingAsk): Promise<Naming | undefined> => {
-  const now = await $.clock.now()
+  const now = await nowOf($)
   if (now < namingOffUntil) return undefined
   const r = await $.model
     .complete({ model: NAMING_MODEL, system: NAMING_SYSTEM, prompt: namingPrompt(ask), maxTokens: 600, effort: 'low', timeoutMs: 20_000 })
@@ -76,7 +76,7 @@ const keepNaming = async ($: EngineInterface, id: string, key: string, named: Na
 // background. A title once, as it starts or the first time it is seen; what it does now as its log moves; why as it fails.
 // `texts`: what each wrote, as just read; `endedAs`: how those that ended did
 const nameJobs = async ($: EngineInterface, list: Todo[], texts: Record<string, string>, endedAs: Record<string, EndAs>) => {
-  const now = await $.clock.now()
+  const now = await nowOf($)
   if (now < namingOffUntil) return
   for (const id of namingAsked.keys()) if (!list.some(one => one.bg?.some(b => b.id === id) || one.endedRuns?.some(r => r.id === id))) (namingAsked.delete(id), namedNow.delete(id))
   for (const id of namedNow.keys()) if (!list.some(one => one.bg?.some(b => b.id === id))) namedNow.delete(id)

@@ -31,7 +31,7 @@ const lookEnds = async ($: EngineInterface) => {
   const list = await read($, todos)
   const cards = list.filter(one => !one.parentId)
   const runs = (await read($, flows)).filter(f => f.session === mine)
-  const now = await $.clock.now()
+  const now = await nowOf($)
   const all: { id: string; status: string; endedAt: number }[] = [...cards.map(one => ({ id: one.id, status: hasResult(stageOf(list, one)) || isResultAsking(one) ? 'done' : stageOf(list, one), endedAt: one.endedAt })), ...runs.map(f => ({ id: `flow:${f.id}`, status: f.status, endedAt: f.endedAt }))]
   const was = lastSeen
   lastSeen = new Map(all.map(one => [one.id, standing(one.status, one.endedAt)]))
@@ -193,7 +193,7 @@ const aloud = async ($: EngineInterface, what: string, title: string, text: stri
   }
   const chime = config.sound !== false
   const isHeard = config.notifications !== false && (await alertPerson($, what, title, text, key, { chime }, opens))
-  const now = await $.clock.now()
+  const now = await nowOf($)
   if (!chime || isHeard || now - lastChime < QUIET_CHIME) return
   lastChime = now
   void $.audio.play({ asset: READY_SOUND }).catch(err => log($, `ask sound not played: ${String(err)}`))
@@ -232,7 +232,7 @@ const waitingOnPerson = (one: Todo) =>
           }
         : undefined
 const remindAsks = async ($: EngineInterface) => {
-  const now = await $.clock.now()
+  const now = await nowOf($)
   const due: { one: Todo; text: string; at: number; times: number }[] = []
   await changeTodos($, list => {
     due.length = 0
@@ -262,7 +262,7 @@ const remindAsks = async ($: EngineInterface) => {
 const ASK_NAMED_MOST = REMIND_AT.at(-1)!
 let cardsSent = ''
 const cardsNow = async ($: EngineInterface) => {
-  const now = await $.clock.now()
+  const now = await nowOf($)
   const list = (await read($, todos)).filter(one => {
     const waits = one.parentId ? undefined : waitingOnPerson(one)
     return !one.parentId && (one.status === 'working' ? true : waits ? now - waits.at < ASK_NAMED_MOST : now - one.endedAt < 30 * 60_000)

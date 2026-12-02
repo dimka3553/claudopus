@@ -96,7 +96,7 @@ const progressActs = ($: EngineInterface): ProgressActs => {
 const progressTab = async ($: EngineInterface, ui: Ui, width: number, rows: number) => {
   const data = await progressRead($)
   const changed = await read($, progressChanged)
-  const now = await $.clock.now()
+  const now = await nowOf($)
   if (progressView.area && !data.areas.some(area => area.id === progressView.area)) progressView.area = ''
   const wanted = picturesWanted(data, now)
   const small = new Map<string, ProgressThumb>()

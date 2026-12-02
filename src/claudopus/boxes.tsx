@@ -139,7 +139,7 @@ const lookBoxes = async ($: EngineInterface) => {
   // A chat with nothing to draw on (a -p run) takes no request: one it took would wait on a panel nobody sees
   if (!(await $.session.surfaces().catch(() => [])).length) return
   boxChat = await $.session.id().catch(() => '')
-  const now = await $.clock.now()
+  const now = await nowOf($)
   const found: Asked[] = []
   const idleAt = await $.fs.stat(boxesDir()).then(st => st.mtimeMs || undefined, () => -1)
   const entries = await $.fs.list(boxesDir()).catch(() => [])
@@ -404,7 +404,7 @@ const sendBoxReply = async ($: EngineInterface, id: string, text: string, isSure
     .write(`${boxesDir()}/${id}.reply`, `${who(true)} answered in the Claudopus panel instead of ${asked}, in their own words: ${said}\n`)
     .then(() => true)
     .catch(() => false)
-  if (isWritten) boxRepliedAt.set(id, await $.clock.now())
+  if (isWritten) boxRepliedAt.set(id, await nowOf($))
   if (!isWritten) {
     boxSaid.set(id, "Your answer couldn't be passed to the command that asked. Try again.")
     boxPresses += 1

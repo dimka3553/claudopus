@@ -117,7 +117,7 @@ let serversAt = -Infinity
 const refresh = async ($: EngineInterface) => {
   const open = await $.ui.panes().catch(() => [])
   if (!open.some(one => one.id === PANE && one.isShown)) return void (serversAt = -Infinity)
-  const now = await $.clock.now()
+  const now = await nowOf($)
   if (now - serversAt < SERVERS_EVERY - TICK / 2) return
   serversAt = now
   await scanServers($)

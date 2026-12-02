@@ -30,7 +30,7 @@ const startTidy = async ($: EngineInterface, flags: string[] = []) => {
   if (!dir || isOff || isWindows) return
   // Nothing is started while bin/tidy would end at once: its own stamp says a run began under its ten minutes ago
   const stamp = flags.length ? 0 : ((await $.fs.stat(`${dir}/tidy/stamp`).catch(() => undefined))?.mtimeMs ?? 0)
-  const at = stamp ? await $.clock.now() : 0
+  const at = stamp ? await nowOf($) : 0
   if (stamp && at >= stamp && at - stamp < TIDY_EVERY) return
   const r = await runOn($, ['/bin/sh', '-c', TIDY_START, 'sh', dir, `${pluginRoot($)}/bin/tidy`, ...flags, dir])
   if (r.exitCode !== 0) await log($, `leftovers not tidied: ${r.stderr.slice(0, 200)}`)
@@ -62,7 +62,7 @@ const isDiskFull = (d: DiskKept | undefined) => Boolean(d && d.free < DISK_STOP)
 
 // One look when the last is due: the panel redraws when what it says changes, and a disk that runs low is told once in a while
 const lookDisk = async ($: EngineInterface) => {
-  const now = await $.clock.now()
+  const now = await nowOf($)
   if (now >= diskTriedAt && now - diskTriedAt < DISK_EVERY / 2) return diskKept
   diskTriedAt = now
   // One chat looks for every chat on this computer, through a small file beside the usage line's: every minute while far more
@@ -103,7 +103,7 @@ const tellDisk = async ($: EngineInterface, d: DiskKept, now: number) => {
 
 // The person's press: bin/tidy at once, with the download caches too; the block says it frees space until its run ends
 const freeSpace = async ($: EngineInterface) => {
-  tidyPressedAt = await $.clock.now()
+  tidyPressedAt = await nowOf($)
   presses += 1
   diskTriedAt = -Infinity
   isDiskForced = true

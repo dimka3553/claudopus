@@ -655,6 +655,8 @@ test('work that ends in an error is kept as failed, saying why; a run that is ov
     expect((await pane.findAll({ type: 'Text', text: '✕ Failed · Ended without its result' })).every(one => one.props.color === 'error')).toBe(true)
     const again = (await pane.findAll({ type: 'Button' })).find(b => b.props.label === 'Start again' && String(b.key).startsWith(`again-small-${id}-`))
     await pane.press({ key: again?.key ?? '' })
+    // (and the card says so from the press itself, before the chat has done anything)
+    expect(await until(async () => pane.find({ type: 'Text', text: '✓ You pressed “Start again”' }))).toBeDefined()
     expect(await until(async () => submitted.find(text => text.includes(`pressed "Start again" on "${title}" (${id}), which had failed (ended without its result)`)))).toBeDefined()
   }
   talk.splice(0, talk.length)

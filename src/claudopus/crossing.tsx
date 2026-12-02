@@ -183,7 +183,7 @@ const crossingOf = async ($: EngineInterface, e: { tool: string; agentId?: strin
   const card = list.find(one => one.id === top)
   if (!card) return {}
   crossForget(list)
-  const now = await $.clock.now()
+  const now = await nowOf($)
   const session = (await read($, me)).id
   const running = (id: string) => id !== top && list.some(one => one.id === id && one.status === 'working')
   const title = (id: string) => titleOf(list.find(one => one.id === id) ?? card)
@@ -236,7 +236,7 @@ const outputOf = (result: unknown) => {
 // that met it is told whose change it may be
 const crossEnded = async ($: EngineInterface, e: { tool: string; agentId?: string; command?: unknown }, crossed: Crossed, result: unknown, isError: boolean): Promise<string> => {
   if (!dir || isOff || e.agentId === undefined) return ''
-  const now = await $.clock.now()
+  const now = await nowOf($)
   const list = await ownCards($)
   const top = crossed.top ?? topOf(list, e.agentId)
   // A file tool's error wrote nothing; a command may have written before it failed

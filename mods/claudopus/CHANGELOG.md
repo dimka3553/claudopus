@@ -2,6 +2,13 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.356 · 2 December 2026
+- A press in the panel or the bar shows what it did much sooner while many tasks are at work. To draw the panel once, Claudopus asked Claude's engine about thirty things one after another and read a dozen files about updating, each a wait of its own under load, so a filter, a tab or an answer could take two to five seconds to show. It now asks for all of it in one go and keeps what it read about updating until one of those files changes.
+- The bar above the prompt is drawn the same way, so Answer in words opens its box sooner.
+- A press no longer shows the panel as it was for two seconds now and then: under load the start of a click could reach Claudopus after the press itself, and the press's own drawing was then held back as if the click were still on its way.
+- Start again and Carry on say on the card that you pressed them, at once, instead of showing nothing until the chat acts. Dismiss marks the card from the press itself.
+- Config opens at once: it listed every Claude account's folders before it showed anything, half a second on a quiet Mac and many seconds with tasks at work. It now shows first and adds the accounts a moment later.
+
 ## 0.2.355 · 2 December 2026
 - A permission or a key's box on a task's card now stays until you answer it yourself: a task can no longer take it off its card, which made an approval look as if it had answered itself and then asked again.
 - A permission that comes up on a card just as you press, in the place of another or on a card that had nothing waiting, takes no press then: it says so, and your next press answers it.

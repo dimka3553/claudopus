@@ -29,7 +29,7 @@ const RUN_END = /claudopus-exit (\d+)( stopped)?\s*$/
 const runs = atom({ plugin: 'claudopus', key: 'runs' } as const, [], { shape: 'runs-1' })
 let runList: PressRun[] = []
 const saveRuns = async ($: EngineInterface, fn: (list: PressRun[]) => PressRun[]) => {
-  const now = await $.clock.now()
+  const now = await nowOf($)
   runList = await update($, runs, list => {
     const next = fn(list)
     const live = (one: PressRun) => Boolean(one.startedAt && !one.endedAt)
@@ -139,7 +139,7 @@ const runIt = async ($: EngineInterface, one: Todo) => {
 }
 // Started once its question is cleared, on that press; whatever goes wrong is said on the card. Answers what the task is told
 const startRun = async ($: EngineInterface, one: Todo, run: PressRun): Promise<string> => {
-  const at = await $.clock.now()
+  const at = await nowOf($)
   const logFile = `${dir}/runs/${slug(one.id) || 'work'}-${at}.log`
   const isLogged = await $.fs.write(logFile, '').then(() => true).catch(() => false)
   const r = isLogged
@@ -205,7 +205,7 @@ const lookRun = async ($: EngineInterface, run: PressRun) => {
   // Nothing is drawn again for a look: the card shows only that it runs, and its time moves with the panel's calm drawings (calmLook).
   // A drawing at each look, every 5 s and through the person's use of the panel, rebuilt the whole panel in the app, which flashed
   // (17 Nov, Dima's screenshot); its end is drawn at once (saveRuns)
-  const at = await $.clock.now()
+  const at = await nowOf($)
   const stopped = (isStopped: boolean) => (isStopped || runStopped.has(runKey(run)) ? 'stopped' : 'exited')
   const ended = () => (runLooked.delete(key), true)
   if (out.exit !== undefined) return void (await endRun($, run, stopped(out.isStopped), out.exit, out.lines)), ended()
@@ -287,7 +287,7 @@ const wakeForRun = async ($: EngineInterface, run: PressRun, target: string) => 
 }
 // Its end: kept, sent to the task, and said on the card
 const endRun = async ($: EngineInterface, run: PressRun, end: NonNullable<PressRun['end']>, exit: number | undefined, lines: string[]) => {
-  const at = await $.clock.now()
+  const at = await nowOf($)
   let isFirst = false
   const last = oneLine(lines.filter(line => line.trim()).at(-1) ?? '').slice(0, 300)
   await saveRuns($, list => ((isFirst = false), list).map(one => (isSameRun(one, run) && !one.endedAt ? ((isFirst = true), { ...one, endedAt: at, end, ...(exit === undefined ? {} : { exit }), ...(last ? { last } : {}) }) : one)))

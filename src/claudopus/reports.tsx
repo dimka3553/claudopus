@@ -94,7 +94,7 @@ let changedSeen = ''
 // one kept says the list kept is not this code's (a session begun again), and it is compared whole. Whatever needs the list takes
 // it from here (ownReports), as each read of the whole list from the chat's state copies all of it; a drawing reads the mark alone
 let reportsKept: Report[] | undefined
-const ownReports = async ($: EngineInterface) => (reportsKept ? (await $.clock.now(), reportsKept) : (reportsKept = await read($, reports)))
+const ownReports = async ($: EngineInterface, lit?: unknown) => (reportsKept ? (lit || (await $.clock.now()), reportsKept) : (reportsKept = await read($, reports)))
 let reportsMarked = 0
 const reportsMark = atom({ plugin: 'claudopus', key: 'reportsMark' } as const, 0, { shape: 'reports-mark-1' })
 const changedPath = () => `${reportsDir()}/_changed.json`
@@ -108,10 +108,10 @@ const reportChanged = async ($: EngineInterface, id: string) => {
   reportStale(id)
   reportsSeen = ''
   const was = parsedOr<{ at: number; id: string }[]>(await readOr($, changedPath()), [])
-  await $.fs.write(changedPath(), JSON.stringify([...(Array.isArray(was) ? was : []).slice(-(CHANGED_KEPT - 1)), { at: await $.clock.now(), id }])).catch(() => undefined)
+  await $.fs.write(changedPath(), JSON.stringify([...(Array.isArray(was) ? was : []).slice(-(CHANGED_KEPT - 1)), { at: await nowOf($), id }])).catch(() => undefined)
 }
 const loadReports = async ($: EngineInterface, isWhole = false) => {
-  const now = await $.clock.now()
+  const now = await nowOf($)
   const isFirst = !reportsRead.size
   const [folder, log] = await Promise.all([reportsDir(), changedPath()].map(path => $.fs.stat(path).catch(() => undefined)))
   const at = (folder as { mtimeMs?: number } | undefined)?.mtimeMs ?? 0
@@ -169,7 +169,7 @@ const loadReports = async ($: EngineInterface, isWhole = false) => {
 // The Results tab, drawn: every result is read again when the last such read is over a minute old, outside the drawing
 let isReportsLook = false
 const reportsLooked = async ($: EngineInterface) => {
-  if (isReportsLook || (await $.clock.now()) - reportsWholeAt < REPORTS_STALE) return
+  if (isReportsLook || (await nowOf($)) - reportsWholeAt < REPORTS_STALE) return
   isReportsLook = true
   await loadReports($, true).finally(() => (isReportsLook = false))
 }
@@ -252,7 +252,7 @@ const saveReport = async ($: EngineInterface, card: Todo, text: string, isPart =
   const marked = mark(text)
   // The same report again is no newer result
   if (!isKept || kept.some(r => r.agent === one.id && r.mark === marked)) return
-  const at = await $.clock.now()
+  const at = await nowOf($)
   const title = cut(one.title || quoted(one.words, 60) || 'Report', 70)
   const stamp = new Date(at).toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-')
   const base = `${stamp}-${slug(title).slice(0, 40) || 'report'}`

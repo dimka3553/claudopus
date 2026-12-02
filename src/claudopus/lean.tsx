@@ -156,7 +156,7 @@ const backgroundIdOf = (result: unknown): string => {
 const chatCommandStarted = async ($: EngineInterface, call: { command?: unknown; description?: unknown }, result: unknown) => {
   const id = backgroundIdOf(result)
   if (!id) return
-  chatCommands.set(id, { at: await $.clock.now(), command: String(call.command ?? ''), description: String(call.description ?? '') })
+  chatCommands.set(id, { at: await nowOf($), command: String(call.command ?? ''), description: String(call.description ?? '') })
   await log($, `the chat's own command started in the background (${id})`)
   afterLoad($, CHAT_COMMAND_MS, () => {
     if (!chatCommands.has(id)) return
@@ -184,7 +184,7 @@ const chatCommandEnded = async ($: EngineInterface, text: string): Promise<strin
     if (raw) await knowKept($, true)
     const hidden = raw ? await hiddenJson($, JSON.stringify(raw)) : JSON.stringify('')
     const lines = hidden === undefined ? ["(withheld: Claudopus couldn't check them for saved keys)"] : [String(JSON.parse(hidden))]
-    const isLate = (await $.clock.now()) - run.at >= CHAT_COMMAND_MS
+    const isLate = (await nowOf($)) - run.at >= CHAT_COMMAND_MS
     told.push(`Your command "${run.description || cut(oneLine(run.command), 80)}" ${isLate ? 'was stopped at its 10-minute limit' : `ended (${summary || status})`}. Its last lines:\n${lines.join('\n') || '(nothing printed)'}\nTell ${who()} from this; do not read its output file.`)
   }
   return told
@@ -246,7 +246,7 @@ const NO_ANSWER = 'No response requested.'
 // own: the card's line beside the dots says only what the task wrote itself (19 Nov: "Your command ended after 20s" stood there
 // in place of what the task was doing)
 const stepLine = async ($: EngineInterface, id: string, text: string) => {
-  const at = await $.clock.now()
+  const at = await nowOf($)
   await changeTodos($, list => list.map(card => (card.id === id ? { ...card, entries: [...card.entries, { at, kind: 'event' as const, text }].slice(-ENTRIES_KEPT) } : card)))
   redraw($)
 }

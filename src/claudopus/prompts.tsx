@@ -73,7 +73,7 @@ const running = async ($: EngineInterface) => {
 }
 const countOf = (lines: string[], snippet: string) => lines.filter(line => line.includes(`eval '${snippet}`)).length
 const opened = async ($: EngineInterface, agent: string | undefined, tool: string, input: unknown) => {
-  const at = await $.clock.now()
+  const at = await nowOf($)
   const id = askedFor(agent, tool, input) ?? `pr-${at}-${Math.random().toString(36).slice(2, 8)}`
   const list = await read($, todos)
   const card = agent !== undefined ? list.find(one => one.id === topOf(list, agent)) : undefined
@@ -125,7 +125,7 @@ const isInHook = async ($: EngineInterface) => (await $.env.get('CLAUDOPUS_IN_HO
 type HeldSend = { message: OwnMessage; isStill?: () => Promise<boolean>; resolve: (r: SendResult) => void; reject: (err: unknown) => void; result?: Promise<SendResult> }
 const heldSends: HeldSend[] = []
 const sendOwnNow = async ($: EngineInterface, message: OwnMessage) => {
-  const since = await $.clock.now()
+  const since = await nowOf($)
   try {
     return await $.session.send(message)
   } finally {
@@ -320,7 +320,7 @@ const refusedByClaudeCode = async ($: EngineInterface, agent: string, tool: stri
   const isRelease = releaseCalls(runnable.command, pluginRoot($), runnable.cwd).length > 0
   const details = [runDetails(runnable, refusal.reason), isRelease ? RELEASE_SECOND_PRESS : '', own?.parentId ? `A helper of this task wanted it: “${titleOf(own)}”.` : '', outside ? OUTSIDE_COMMAND(shortPath(cwd, 80), shortPath(outside, 80), outside) : '', PRESS_ONLY].filter(Boolean).join('\n\n')
   const asked = isRelease ? BLOCKED_RELEASE_ASK : BLOCKED_ASK
-  const at = await $.clock.now()
+  const at = await nowOf($)
   // Beside any question waiting on the person, which it never replaces; only the same command already waiting for its Allow is not
   // put up twice
   let isPut = false
@@ -359,7 +359,7 @@ const refusedConnector = async ($: EngineInterface, agent: string, top: string, 
     `${isWindows ? 'Copy the command, paste it in Git Bash and press Return' : 'Open in Terminal and press Return'}: it adds ${rule} to your Claude Code settings, so your tasks may do this from now on, and nothing else. Then press ${TRY_AGAIN}.`,
     own?.parentId ? `A helper of this task wanted it: “${titleOf(own)}”.` : '',
   ].filter(Boolean).join('\n\n')
-  const at = await $.clock.now()
+  const at = await nowOf($)
   let isPut = false
   await change($, agent, one => ((isPut = !asksOf(one).some(ask => ask.rule === rule)), isPut ? withAsks(one, [...asksOf(one), { text: CONNECTOR_ASK, details, copy: command, ...(isWindows ? {} : { isCommand: true }), cwd: home, choices: [TRY_AGAIN, DONT_ALLOW], from: agent, at, rule }]) : one))
   if (!isPut) return void (await log($, `refusal of ${tool} for ${agent} not put on its card: the same action waits on it already`))
@@ -389,7 +389,7 @@ const refusedOutside = async ($: EngineInterface, agent: string, top: string, ow
   const rule = `${FOLDER_RULE}${folder}`
   const text = FOLDER_ASK(shortPath(folder, 80))
   const details = [...FOLDER_DETAILS(shortPath(cwd, 80), shortPath(folder, 80), path.split('/').pop() ?? '', TRY_AGAIN), own?.parentId ? `A helper of this task wanted it: “${titleOf(own)}”.` : ''].filter(Boolean).join('\n\n')
-  const at = await $.clock.now()
+  const at = await nowOf($)
   const list = await read($, todos)
   const isAsked = (one: Todo) => asksOf(one).some(ask => ask.rule === rule)
   let isPut = !list.some(one => (one.id === top || topOf(list, one.id) === top) && isAsked(one))

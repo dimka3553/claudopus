@@ -306,7 +306,9 @@ test('while the person types into an ask the panel holds its drawing whole, as o
 
 test('while drawings of the panel are slow, as under seven tasks and their commands, one drawn afresh moments ago is given again as it was, buttons and all, until the gap is over, so a click amid a stream of changes names a button still there; a quick drawing and a press are drawn at once; a drawing under way as the person begins a click is not waited for', async ($, on) => {
   // (its drawings timed by the wall clock, which the test world leaves out for every other test)
-  const { clock } = world(on, { env: { CLAUDOPUS_TIMING: 'test draws' } })
+  // (and every file the mod reads noted, by its path)
+  const reads: string[] = []
+  const { clock } = world(on, { env: { CLAUDOPUS_TIMING: 'test draws' }, bytes: path => void reads.push(path) })
   // Each drawing of the panel takes 300 ms, as on 16 Nov with seven tasks at work; `lag` waits on top, as each trip to Claude's
   // engine did on 1 Dec with eleven helpers at work
   const slow = { isOn: false, n: 0, lag: 0 }
@@ -325,6 +327,14 @@ test('while drawings of the panel are slow, as under seven tasks and their comma
   // Quick drawings: every change is drawn at once
   await $.tool.call({ tool: 'mcp__claudopus__note', tool_use_id: 'q0', agentId: 'a2', text: 'Quick step of the ears.' } as never)
   expect(await until(async () => list.find({ type: 'Text', text: 'Quick step of the ears.' }))).toBeDefined()
+  // Where updating stands is read off its files for one drawing and kept for the next: each drawing read them all again, a
+  // dozen trips to Claude's engine one after another, a second or two of every drawing with many tasks at work (2 Dec)
+  const stepsRead = () => reads.filter(path => path.endsWith('/update-steps.json')).length
+  const readBefore = stepsRead()
+  expect(readBefore).toBeGreaterThan(0)
+  await $.tool.call({ tool: 'mcp__claudopus__note', tool_use_id: 'q1', agentId: 'a2', text: 'Second quick step.' } as never)
+  expect(await until(async () => list.find({ type: 'Text', text: 'Second quick step.' }))).toBeDefined()
+  expect(stepsRead()).toBe(readBefore)
   slow.isOn = true
   await clock.advance(2000)
   await $.tool.call({ tool: 'mcp__claudopus__note', tool_use_id: 'f0', agentId: 'a2', text: 'Step 0 of the ears.' } as never)
@@ -2030,6 +2040,9 @@ test("the panel's recorder writes nothing unless switched on, and switched on wr
   files.set(`mtime:${MEMORY}/record-panel.on`, String(1_700_000_016_000))
   await clock.advance(3000)
   await box()
+  // (the switch is looked for beside the drawing that found the look due, never before it: the recording begins a moment after)
+  await list.redraw()
+  await clock.advance(100)
   for (const text of ['Q', 'Qu', 'Quiet lynx 4419']) await list.input({ key: (await box())?.key ?? '', text, kind: 'change' } as never)
   await $.tool.call({ tool: 'mcp__claudopus__note', tool_use_id: 'n1', agentId: 'a1', text: 'Looking at the left ear.' } as never)
   await clock.advance(200_000)

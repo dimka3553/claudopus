@@ -16,6 +16,7 @@ import { changelogOf, fitted, isScreenDue, missedOf, previousOf, seenIn, TAB_BUD
 import type { Version } from './changelog'
 import { tabMoveQueue } from './tabmoves'
 import { callerOf, drawingShape, keyShown } from './record'
+import { questionSvg } from './question-svg'
 import { DOWNLOAD_CMD, describedOf, endOf as runEndOf, expiresIn, leftSeconds, foldJobs, isKindSaid, labelOf, JOB_COLOR, JOB_GLYPH, JOB_HEAD, JOB_NOW, JOB_SHAPE, whyOf, logLines, endedName, JOB_LOOK, JOB_NEWS, JOB_TAIL, JOB_UNREAD, JOB_WORD, jobKindOf, JOBS_SHOWN, latestOf, tailOf, OUTPUT_LINES, portOf, SERVER_CMD } from './jobs'
 import { isOwnLongScript, plainOf, SILENT_AFTER, SILENT_WARN } from './jobs'
 import { doingOf, heavyOf, waitingOf, watcherOf } from './jobs'
@@ -221,7 +222,7 @@ let keptText: [Todo[], string] | undefined
 let markSign = ''
 const drawnSign = (list: Todo[]) => calmText(list, () => list.map(calmCard)) + JSON.stringify([list.map(one => [one.running ? 1 : 0, one.bg?.length ?? 0]), [...lastCall].map(([agent, call]) => [agent, call.what])])
 const todosMark = atom({ plugin: 'claudopus', key: 'todosMark' } as const, 0, { shape: 'todos-mark-1' })
-const drawnCards = async ($: EngineInterface) => (await read($, todosMark), cardsKept ?? keepCards(await read($, todos)))
+const drawnCards = async ($: EngineInterface, lit?: unknown) => (lit || (await read($, todosMark)), cardsKept ?? keepCards(await read($, todos)))
 const ownCards = async ($: EngineInterface) => (cardsKept && (!isTimed || Date.now() - cardsAt < CARDS_HELD) ? (await $.clock.now(), cardsKept ?? keepCards(await read($, todos))) : keepCards(await read($, todos)))
 const runDue = new Map<string, number | undefined>()
 const RUN_SOON = 400
@@ -313,6 +314,15 @@ const begun: { at: number; name: string }[] = []
 const during = (name: string) => void (begun.push({ at: Date.now(), name }), begun.length > 40 && begun.splice(0, begun.length - 40))
 let isTimed = true
 let isDrawTimed = true
+const MODEL_HELD = 5000
+let modelSeen: string | undefined
+let modelAt = 0
+const modelNow = async ($: EngineInterface) => {
+const ask = () => $.session.model().catch(() => '')
+if (!isTimed || modelSeen === undefined) return ((modelAt = Date.now()), (modelSeen = await ask()))
+if (Date.now() - modelAt >= MODEL_HELD) ((modelAt = Date.now()), void ask().then(name => name !== modelSeen && ((modelSeen = name), drawAgain($))))
+return modelSeen
+}
 const nowOf = ($: EngineInterface) => (isTimed ? Date.now() : $.clock.now())
 const drawnFor = (from: number) => (isDrawTimed ? Date.now() - from : 0)
 const lookHold = ($: EngineInterface) => {
@@ -678,7 +688,7 @@ let recording: { path: string; until: number; lines: string[]; written: number; 
 let recordLooked = 0
 let typedCount = new Map<string, number>()
 const isRecording = async ($: EngineInterface) => {
-const at = await $.clock.now()
+const at = await nowOf($)
 if (recording) {
 if (at < recording.until) return true
 recording.lines.push(JSON.stringify({ t: at - recording.started, ev: 'runs', times: [...runTimes].map(([name, [n, ms]]) => [name, n, Math.round(ms)]).sort((a, b) => Number(b[2]) - Number(a[2])) }))
@@ -689,10 +699,11 @@ return false
 }
 if (!dir || at - recordLooked < 2000) return false
 recordLooked = at
+void (async () => {
 const on = `${dir}/${RECORD_SWITCH}`
 const stat = await $.fs.stat(on).catch(() => undefined)
-if (!stat) return false
-if (at - stat.mtimeMs > RECORD_FRESH) return void (await runOn($, ['rm', '-f', on]).catch(() => undefined)), false
+if (!stat) return
+if (at - stat.mtimeMs > RECORD_FRESH) return void (await runOn($, ['rm', '-f', on]).catch(() => undefined))
 const chat = (await $.session.id().catch(() => '')).slice(0, 8) || 'chat'
 recording = { path: `${dir}/panel-record/${chat}-${new Date(at).toISOString().replace(/[:.]/g, '-')}.jsonl`, until: at + RECORD_FOR, lines: [], written: 0, started: at }
 typedCount = new Map()
@@ -701,11 +712,12 @@ const manifest = await readOr($, `${pluginRoot($)}/.claude-plugin/plugin.json`)
 const flushing = () => $.clock.after(2000, () => void (recording ? recordFlush($).then(() => (recording && ((void isRecording($)), flushing()))) : undefined))
 flushing()
 await recordLine($, { ev: 'start', version: /"version": *"([^"]+)"/.exec(manifest)?.[1] ?? '', root: pluginRoot($).split('/').slice(-3).join('/') })
-return true
+})().catch(() => undefined)
+return false
 }
 const recordLine = async ($: EngineInterface, event: Record<string, unknown>) => {
 if (!recording) return
-recording.lines.push(JSON.stringify({ t: (await $.clock.now()) - recording.started, ...event }))
+recording.lines.push(JSON.stringify({ t: (await nowOf($)) - recording.started, ...event }))
 if (recording.lines.length - recording.written > 40) await recordFlush($)
 }
 const recordFlush = async ($: EngineInterface) => {
@@ -723,12 +735,12 @@ const lastSign = new Map<string, string>()
 const recorderHooks = (on: On) => {
 on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
 if (!(await isRecording($))) return next(e)
-const began = await $.clock.now()
+const began = await nowOf($)
 const r = await next(e)
 const isSame = recordDrawn.get('bar') === r
 recordDrawn.set('bar', r)
 const shape = drawingShape(r)
-await recordLine($, { ev: 'render', component: e.component, id: e.requestId, surface: e.surface, offset: e.props.scroll.offset, rows: e.props.scroll.bodyRows, collapsed: e.props.isCollapsed, ms: (await $.clock.now()) - began, held: isSame, typing: isTyping, nodes: shape.nodes, inputs: shape.inputs, sign: shape.sign })
+await recordLine($, { ev: 'render', component: e.component, id: e.requestId, surface: e.surface, offset: e.props.scroll.offset, rows: e.props.scroll.bodyRows, collapsed: e.props.isCollapsed, ms: (await nowOf($)) - began, held: isSame, typing: isTyping, nodes: shape.nodes, inputs: shape.inputs, sign: shape.sign })
 return r
 })
 on('ui.scroll', { component: 'AbovePrompt' }, async ($, e, next) => {
@@ -753,7 +765,7 @@ return r
 on('ui.render', { component: 'Pane', requestId: LIST }, async ($, e, next) => {
 if (!(await isRecording($))) return next(e)
 const id = e.requestId ?? ''
-const began = await $.clock.now()
+const began = await nowOf($)
 const r = await next(e)
 const props = e.props as { scroll?: { offset: number; bodyRows: number }; isFocused?: boolean; placement?: string; bodyColumns?: number }
 const isSame = recordDrawn.get(id) === r
@@ -763,7 +775,7 @@ const moved = shape && lastSign.get(id) !== shape.sign
 if (shape) lastSign.set(id, shape.sign)
 await recordLine($, {
 ev: 'render', component: e.component, id, surface: e.surface, offset: props.scroll?.offset, rows: props.scroll?.bodyRows, cols: props.bodyColumns, focused: props.isFocused,
-placement: props.placement, ms: (await $.clock.now()) - began, held: isSame, typing: isTyping, nodes: shape?.nodes, inputs: shape?.inputs, sign: shape?.sign, keys: moved ? shape?.keys : undefined,
+placement: props.placement, ms: (await nowOf($)) - began, held: isSame, typing: isTyping, nodes: shape?.nodes, inputs: shape?.inputs, sign: shape?.sign, keys: moved ? shape?.keys : undefined,
 })
 return r
 })
@@ -1165,7 +1177,7 @@ return openedInEditor($, own)
 }
 async function putBack($: EngineInterface, memory: string, path: string) {
 const own = `${memory}/${path}`
-const at = new Date(await $.clock.now()).toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-')
+const at = new Date(await nowOf($)).toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-')
 await personWrote($, memory, path, null)
 const r = await runOn($, ['mv', '-n', own, `${own}.${at}.old`]).catch(err => ({ exitCode: 1, stderr: String(err) }))
 return r.exitCode === 0 ? '' : r.stderr || "Claudopus couldn't move your copy aside"
@@ -1180,7 +1192,7 @@ const MARK_BASE = 256 + Math.floor(Math.random() * 2_096_896)
 const MARK_MOD = 2_147_483_647
 const SAME_MAX = 200_000
 const knowKept = async ($: EngineInterface, isNow = false) => {
-const now = await $.clock.now()
+const now = await nowOf($)
 if (now - secrets.at < SECRETS_MS && !isNow) return secrets
 const run = (argv: string[]) => runOn($, argv).catch(() => undefined)
 const marked = await run([`${pluginRoot($)}/bin/secret`, '--marks', String(MARK_BASE)])
@@ -1306,11 +1318,16 @@ const configButton = ($: EngineInterface, ui: Ui, isKeyed = false) => (
 const updateCheck = { isChecking: false, said: '', isError: false, isOut: false }
 let accountsKept = { at: -Infinity, found: [] as AccountFolder[] }
 let accountsSaid = ''
+let accountsGoing = false
 const accountIo = ($: EngineInterface) => ({ list: (path: string) => $.fs.list(path).catch(() => []), read: (path: string) => readOr($, path), write: (path: string, text: string) => $.fs.write(path, text) })
 const accountsHere = async ($: EngineInterface) => {
-const [now, home] = [await $.clock.now(), await homeFolder($)]
+const [now, home] = [await nowOf($), await homeFolder($)]
 if (isWindows || !home) return []
-if (now - accountsKept.at > 30_000) accountsKept = { at: now, found: await accountFolders(accountIo($), `${home}/Library/Application Support`, (await $.env.get('CLAUDE_CODE_EXECPATH').catch(() => undefined)) ?? '') }
+const list = async () => void (accountsKept = { at: now, found: await accountFolders(accountIo($), `${home}/Library/Application Support`, (await $.env.get('CLAUDE_CODE_EXECPATH').catch(() => undefined)) ?? '') })
+if (now - accountsKept.at > 30_000) {
+if (!isDrawTimed) await list()
+else if (!accountsGoing) ((accountsGoing = true), void list().then(() => drawAgain($)).catch(() => undefined).finally(() => (accountsGoing = false)))
+}
 return accountsOf(accountsKept.found, (await $.env.get('CLAUDE_CODE_HOST_SESSION_ID').catch(() => undefined)) ?? '')
 }
 const configShown = async ($: EngineInterface): Promise<ConfigShown> => ({
@@ -1323,7 +1340,7 @@ return {
 where: known ? `${known.where}${known.cannot ? `. ${known.cannot.why.replace(/^./, c => c.toUpperCase())}` : ''}` : '',
 lookedAt: stamp?.at ?? 0,
 seen: isVersion(stamp?.version) ? stamp.version : '',
-now: await $.clock.now(),
+now: await nowOf($),
 }
 })(),
 texts: await Promise.all(
@@ -1490,7 +1507,7 @@ if (!isGrown && !added) return false
 if (shortening.has(path)) return (added && pageWaits.set(path, `${pageWaits.get(path) ?? ''}\n\n${added}`.trim()), false)
 shortening.add(path)
 try {
-const at = await $.clock.now()
+const at = await nowOf($)
 const day = new Date(at).toISOString().slice(0, 10)
 const r = await $.model.complete({
 model: 'sonnet',
@@ -1524,7 +1541,7 @@ const grown: Stream[] = []
 for (const one of await readIndex($)) if (((await $.fs.stat(pageOf(one.name)).catch(() => undefined))?.size ?? 0) > PAGE_CHARS && withoutLatest(await readOr($, pageOf(one.name))).length > PAGE_CHARS) grown.push(one)
 if (!grown.length) return
 const lock = `${dir}/locks/pages`
-const now = await $.clock.now()
+const now = await nowOf($)
 const take = () => runOn($, ['/bin/sh', '-c', 'mkdir -p "$(dirname "$1")" && mkdir "$1" 2>/dev/null && printf %s "$2" > "$1/at"', 'sh', lock, String(now)]).then(r => r.exitCode === 0, () => false)
 if (!(await take())) {
 if (now - Number((await readOr($, `${lock}/at`)) || now) < SHORTEN_STALE) return
@@ -1539,7 +1556,7 @@ await runOn($, ['rm', '-rf', lock]).catch(() => undefined)
 }
 const tidyIndex = async ($: EngineInterface) => {
 const stamp = `${dir}/progress/tidied`
-const day = new Date(await $.clock.now()).toISOString().slice(0, 10)
+const day = new Date(await nowOf($)).toISOString().slice(0, 10)
 if ((await readOr($, stamp)).trim() === day) return
 await withTopics($, async () => {
 const list = await readIndex($)
@@ -1567,7 +1584,7 @@ const list = (await readIndex($)).filter(s => !isScratchTopic(s.repo))
 const changedAt = new Map<string, number>()
 for (const one of list.filter(s => /^done\b/i.test(s.state)))
 for (const path of [pageOf(one.name), historyOf(one.name)]) changedAt.set(one.name, Math.max(changedAt.get(one.name) ?? 0, (await $.fs.stat(path).catch(() => undefined))?.mtimeMs ?? 0))
-const { shown, done } = topicsShown(list, changedAt, await $.clock.now())
+const { shown, done } = topicsShown(list, changedAt, await nowOf($))
 return `${shown.map(s => `- ${[s.name, s.repo, s.session, s.state, s.summary, `streams/${slug(s.name)}.md`].join(' | ')}`).join('\n') || '(none yet)'}${done.length ? `\nDone topics: ${done.join(', ')}` : ''}`
 }
 const appTitle = async ($: EngineInterface) => {
@@ -1598,7 +1615,7 @@ const queueName = (at: number, seq = (queued += 1)) => `${String(at).padStart(15
 const queueProgress = async ($: EngineInterface, event: Omit<ProgressEvent, 'at' | 'chat'> & { at?: number; chat?: string }) => {
 if (!dir || !event.text.trim()) return
 const seq = (queued += 1)
-const at = event.at ?? (await $.clock.now())
+const at = event.at ?? (await nowOf($))
 const chat = event.chat ?? (await read($, me)).id
 const one: ProgressEvent = { ...event, at, chat, text: hideKeys(clip(event.text.trim(), EVENT_CHARS[event.kind] / 2)) }
 await $.fs.write(`${queueDir()}/${queueName(at, seq)}`, `${JSON.stringify(one)}\n`)
@@ -1626,7 +1643,7 @@ drainTimer = afterLoad($, ms, () => void ((drainTimer = undefined), drainProgres
 const indexLog = ($: EngineInterface, line: string) => appendTo($, `${progressDir()}/index.log`, `${new Date().toISOString()} ${oneLine(line).slice(0, 400)}\n`).catch(() => undefined)
 const takeLock = async ($: EngineInterface, name: string, stale: number) => {
 const lock = `${dir}/locks/${name}`
-const now = await $.clock.now()
+const now = await nowOf($)
 const take = () => runOn($, ['/bin/sh', '-c', 'mkdir -p "$(dirname "$1")" && mkdir "$1" 2>/dev/null && printf %s "$2" > "$1/at"', 'sh', lock, String(now)]).then(r => r.exitCode === 0, () => false)
 if (await take()) return lock
 if (now - Number((await readOr($, `${lock}/at`)) || now) < stale) return ''
@@ -1664,7 +1681,7 @@ return { areas, entries }
 }
 const askProgress = async ($: EngineInterface, event: ProgressEvent, picture: ProgressPicture) => {
 const { areas, entries } = await readProgress($)
-const prompt = progressPrompt(event, picture, areas, entries, await $.clock.now())
+const prompt = progressPrompt(event, picture, areas, entries, await nowOf($))
 const r = await $.model.complete({ model: 'sonnet', system: PROGRESS_SYSTEM, prompt, maxTokens: 1500, timeoutMs: 120_000 }).catch(() => undefined)
 if (!r?.isAnswered) return { why: 'no answer' }
 const answer = answerJson(r.text)
@@ -1673,7 +1690,7 @@ return answer ? { answer } : { why: 'an answer that is not JSON' }
 const applyEvent = ($: EngineInterface, event: ProgressEvent, answer: Record<string, unknown>, picture: ProgressPicture) =>
 withProgressFiles($, async () => {
 const { areas, entries } = await readProgress($)
-const done = applyProgress(event, answer, picture, areas, entries, await $.clock.now(), reportsDir(), who(true))
+const done = applyProgress(event, answer, picture, areas, entries, await nowOf($), reportsDir(), who(true))
 if (!done.isChanged) return done
 for (const id of done.changedEntries) {
 const list = entries.get(id) ?? []
@@ -1695,7 +1712,7 @@ if (own?.text) await writeStars($, [[monthKey(event.at), own]])
 const topic = event.kind === 'result' && event.topic ? await topicNamed($, event.topic) : ''
 if (!topic || !places.length) return
 const areas = (await readAreas($)).filter(area => places.includes(area.id)).slice(0, 2)
-const block = latestBlock(await Promise.all(areas.map(async area => ({ area, entries: await readEntries($, area.id) }))), reportsDir(), await $.clock.now())
+const block = latestBlock(await Promise.all(areas.map(async area => ({ area, entries: await readEntries($, area.id) }))), reportsDir(), await nowOf($))
 const state = topicState(answer)
 await withTopics($, async () => {
 const list = await readIndex($)
@@ -1724,7 +1741,7 @@ const names = (await $.fs.list(queueDir()).catch(() => []))
 .map(entry => entry.name)
 .sort()
 if (!names.length) break
-await $.fs.write(`${lock}/at`, String(await $.clock.now())).catch(() => undefined)
+await $.fs.write(`${lock}/at`, String(await nowOf($))).catch(() => undefined)
 const batch: { name: string; event: ProgressEvent }[] = []
 for (const name of names.slice(0, BACKFILL_AT_ONCE)) {
 const event = await readEvent($, name)
@@ -1772,7 +1789,7 @@ return { left, total }
 const backfillChats = async ($: EngineInterface) => {
 if (await $.fs.exists(`${progressDir()}/chats-backfilled`)) return
 const before = await installedAt($)
-const now = await $.clock.now()
+const now = await nowOf($)
 const listed = (await $.fs.list(`${dir}/words`).catch(() => [])).filter(entry => entry.kind === 'file' && entry.name.endsWith('.md') && !entry.name.endsWith('.said.md'))
 let n = 0
 for (const entry of listed) {
@@ -1786,7 +1803,7 @@ await indexLog($, `old chats queued: ${n}`)
 }
 const recountResults = async ($: EngineInterface) => {
 if (await $.fs.exists(`${progressDir()}/recounted`)) return
-const now = await $.clock.now()
+const now = await nowOf($)
 const { areas, entries } = await readProgress($)
 const isFresh = (await $.fs.exists(`${progressDir()}/backfill`)) || !((await $.fs.exists(`${progressDir()}/backfilled`)) || areas.length)
 const counted = new Set([...entries.values()].flat().map(e => e.report))
@@ -1805,7 +1822,7 @@ await indexLog($, `results queued to be counted: ${n}`)
 const backfillProgress = async ($: EngineInterface) => {
 const isAsked = await $.fs.exists(`${progressDir()}/backfill`)
 if (!isAsked && ((await $.fs.exists(`${progressDir()}/backfilled`)) || (await readAreas($)).length)) return
-const now = await $.clock.now()
+const now = await nowOf($)
 const all = (await loadReports($)).filter(r => r.at >= now - BACKFILL_DAYS * 86_400_000 && !isScratchTopic(r.folder ?? '')).sort((a, b) => a.at - b.at)
 for (const r of all) {
 const text = (await readOr($, `${reportPath(r)}/report.md`)).trim()
@@ -1821,7 +1838,7 @@ const refreshPicture = async ($: EngineInterface) => {
 if (pictureTried) return
 pictureTried = true
 const was = await readPicture($)
-const now = await $.clock.now()
+const now = await nowOf($)
 const updated = Date.parse(was.updated)
 const isKnown = Boolean(was.updated) && Number.isFinite(updated)
 if (isKnown && now - updated < PICTURE_EVERY) return
@@ -1843,7 +1860,7 @@ if (!(!entry.name.endsWith('.said.md') && names.has(entry.name.replace(/\.md$/, 
 return words.sort((a, b) => (a.at < b.at ? -1 : 1))
 }
 const writeStars = async ($: EngineInterface, picks: [string, { text: string; own: boolean }][]) => {
-const now = await $.clock.now()
+const now = await nowOf($)
 await withProgressFiles($, async () => $.fs.write(`${progressDir()}/picture.json`, `${JSON.stringify(picks.reduce((was, [month, star]) => withStar(was, month, star, now), await readPicture($)), null, 2)}\n`))
 const named = picks.filter(([, star]) => star.text).map(([month]) => month)
 if (named.length) await indexLog($, `north star of ${named.join(', ')} picked`), await progressMoved($)
@@ -1852,7 +1869,7 @@ const refreshStars = async ($: EngineInterface) => {
 if (starsTried) return
 starsTried = true
 let picture = await readPicture($)
-const now = await $.clock.now()
+const now = await nowOf($)
 const due = starsDue(picture, now)
 if (!due.length) return
 const [words, { areas, entries }, results, topics] = await Promise.all([wordsSince($, Math.min(...due.map(one => one.from))), readProgress($), loadReports($), readIndex($)])
@@ -2020,7 +2037,7 @@ const helpersChecked = new Set<string>()
 const sync = async ($: EngineInterface) => {
 const listed = await $.agent.list().catch(() => undefined)
 const live = listed ?? []
-const now = await $.clock.now()
+const now = await nowOf($)
 const known = new Map((await read($, todos)).map(one => [one.id, one.parentId] as const))
 const isUnseen = live.some(
 one => (!known.has(one.id) || known.get(one.id) === HELPER) && !helpersChecked.has(one.id) && (one.status === 'running' || one.status === 'pending') && !one.parentId && one.type !== 'fork',
@@ -2166,7 +2183,7 @@ const text = (Array.isArray(last.message?.content) ? last.message.content : []).
 return isPassing(`${text} ${last.apiError ?? ''}`) ? short(text) : ''
 }
 const retryLater = async ($: EngineInterface, id: string, why: string) => {
-const now = await $.clock.now()
+const now = await nowOf($)
 let isDue = false
 await changeTodos($, list =>
 ((isDue = false), list).map(one => {
@@ -2187,7 +2204,7 @@ const followRetry = async ($: EngineInterface, id: string) => {
 const due = (await read($, todos)).find(one => one.id === id)?.retry?.at
 if (due === undefined || retrySet.has(`${id}:${due}`)) return
 retrySet.add(`${id}:${due}`)
-$.clock.after(Math.max(0, due - (await $.clock.now())), () => void sendRetry($, id, due).catch(err => log($, `work ${id} not tried again: ${String(err)}`)))
+$.clock.after(Math.max(0, due - (await nowOf($))), () => void sendRetry($, id, due).catch(err => log($, `work ${id} not tried again: ${String(err)}`)))
 }
 const followRetries = async ($: EngineInterface) => {
 for (const one of await read($, todos)) if (one.retry?.at !== undefined && one.status === 'working') await followRetry($, one.id)
@@ -2197,7 +2214,7 @@ const isStill = async () => (await read($, todos)).some(one => one.id === id && 
 const why = (await read($, todos)).find(one => one.id === id)?.retry?.why ?? 'a passing error'
 if (!(await isStill())) return
 const r = await sendOwn($, { to: { agentId: id }, text: RETRY_TEXT(why) }, isStill).catch(err => ({ isDelivered: false as const, reason: String(err) }))
-const now = await $.clock.now()
+const now = await nowOf($)
 await changeTodos($, list =>
 list.map(one => {
 if (one.id !== id || one.retry?.at !== due) return one
@@ -2210,7 +2227,7 @@ if (!r.isDelivered) await lookEnds($)
 redraw($)
 }
 const change = async ($: EngineInterface, agentId: string, fn: (one: Todo, at: number) => Todo, isOwn = false) => {
-const now = await $.clock.now()
+const now = await nowOf($)
 if (!(await read($, todos)).some(one => one.id === agentId)) await sync($)
 await changeTodos($, list => {
 const id = isOwn && list.some(one => one.id === agentId) ? agentId : topOf(list, agentId)
@@ -2221,8 +2238,8 @@ await openList($)
 const isDismissed = (one: Todo) => one.status !== 'working' && Boolean(one.closedAt)
 const dismissedNow = new Map<string, number>()
 const dismiss = async ($: EngineInterface, id: string) => {
-const at = await $.clock.now()
-const card = (await read($, todos)).find(one => one.id === id)
+const at = await nowOf($)
+const card = (cardsKept ?? (await read($, todos))).find(one => one.id === id)
 if (!card || card.status === 'working' || card.closedAt || dismissedNow.has(id)) return
 dismissedNow.set(id, at)
 doneMoments.set(id, { pressedAt: at, shownAt: 0 })
@@ -2254,7 +2271,7 @@ const under = [card, ...underOf(before, id)].filter((one): one is Todo => Boolea
 await stopHelpers($, id)
 if (isYours) for (const b of under.flatMap(one => one.bg ?? [])) await $.tool.call({ tool: 'TaskStop', task_id: b.id }).catch(() => undefined)
 if (isYours) for (let at = wakes.length - 1; at >= 0; at -= 1) if (under.some(one => one.id === wakes[at]?.target)) wakes.splice(at, 1)
-const now = await $.clock.now()
+const now = await nowOf($)
 await changeTodos($, list =>
 list.map(one =>
 one.id === id && one.status === 'working'
@@ -2270,8 +2287,9 @@ await lookEnds($)
 await saveKeep($).catch(err => log($, `work at work not kept: ${String(err)}`))
 }
 const startAgain = async ($: EngineInterface, id: string) => {
-const one = (await read($, todos)).find(todo => todo.id === id)
+const one = (cardsKept ?? (await read($, todos))).find(todo => todo.id === id)
 if (!one || !((one.status === 'stopped' && one.byYou) || one.status === 'failed')) return
+pressedLine($, id, 'Start again')
 const target = one.parentId && one.parentId !== HELPER ? `the task "${titleOf((await read($, todos)).find(todo => todo.id === one.parentId) ?? one)}" (${one.parentId}), to start again its helper` : 'the task'
 const why = one.status === 'failed' ? `which had failed${one.why ? ` (${one.why.charAt(0).toLowerCase()}${one.why.slice(1)})` : ''}` : 'which they had stopped'
 await sendForPerson($, `From the Claudopus panel: ${who(true)} pressed "Start again" on "${titleOf(one)}" (${id}), ${why}. Start it again: send ${target} "${titleOf(one)}" (${id}) a message with SendMessage so it continues from where it stopped.`)
@@ -2281,7 +2299,7 @@ await update($, view, v => ({ ...v, picking: '' }))
 const one = (await read($, todos)).find(todo => todo.id === id)
 if (!one || one.status !== 'working' || modelName(one.chosen ?? one.model ?? '') === modelName(model)) return
 await changeTodos($, list => list.map(todo => (todo.id === id ? { ...todo, model, chosen: model } : todo)))
-await tell($, id, movedTo(modelName(model), await $.clock.now()))
+await tell($, id, movedTo(modelName(model), await nowOf($)))
 }
 type PanelChoice = { isOpen: boolean; at: number; chat?: string }
 const PANEL_EVERY = 2000
@@ -2778,17 +2796,17 @@ if (calls && !calls.size) liveCalls.delete(agent)
 talkMoved(agent)
 }
 async function* followStream<C, R>($: EngineInterface, id: string, stream: AsyncIterator<C, R>): AsyncGenerator<C, R> {
-liveBegun(id, await $.clock.now())
+liveBegun(id, await nowOf($))
 let isDone = false
 try {
 for (;;) {
 const got = await stream.next()
 if (got.done) return ((isDone = true), got.value)
-if (!liveChunk(id, got.value as never)) liveChunk(id, got.value as never, await $.clock.now())
+if (!liveChunk(id, got.value as never)) liveChunk(id, got.value as never, await nowOf($))
 yield got.value
 }
 } finally {
-liveEnded(id, await $.clock.now())
+liveEnded(id, await nowOf($))
 if (!isDone) await stream.return?.(undefined as never)
 }
 }
@@ -2962,7 +2980,7 @@ let serversAt = -Infinity
 const refresh = async ($: EngineInterface) => {
 const open = await $.ui.panes().catch(() => [])
 if (!open.some(one => one.id === PANE && one.isShown)) return void (serversAt = -Infinity)
-const now = await $.clock.now()
+const now = await nowOf($)
 if (now - serversAt < SERVERS_EVERY - TICK / 2) return
 serversAt = now
 await scanServers($)
@@ -3055,7 +3073,7 @@ let reportsPassAt = -Infinity
 let reportsSeen = ''
 let changedSeen = ''
 let reportsKept: Report[] | undefined
-const ownReports = async ($: EngineInterface) => (reportsKept ? (await $.clock.now(), reportsKept) : (reportsKept = await read($, reports)))
+const ownReports = async ($: EngineInterface, lit?: unknown) => (reportsKept ? (lit || (await $.clock.now()), reportsKept) : (reportsKept = await read($, reports)))
 let reportsMarked = 0
 const reportsMark = atom({ plugin: 'claudopus', key: 'reportsMark' } as const, 0, { shape: 'reports-mark-1' })
 const changedPath = () => `${reportsDir()}/_changed.json`
@@ -3067,10 +3085,10 @@ const reportChanged = async ($: EngineInterface, id: string) => {
 reportStale(id)
 reportsSeen = ''
 const was = parsedOr<{ at: number; id: string }[]>(await readOr($, changedPath()), [])
-await $.fs.write(changedPath(), JSON.stringify([...(Array.isArray(was) ? was : []).slice(-(CHANGED_KEPT - 1)), { at: await $.clock.now(), id }])).catch(() => undefined)
+await $.fs.write(changedPath(), JSON.stringify([...(Array.isArray(was) ? was : []).slice(-(CHANGED_KEPT - 1)), { at: await nowOf($), id }])).catch(() => undefined)
 }
 const loadReports = async ($: EngineInterface, isWhole = false) => {
-const now = await $.clock.now()
+const now = await nowOf($)
 const isFirst = !reportsRead.size
 const [folder, log] = await Promise.all([reportsDir(), changedPath()].map(path => $.fs.stat(path).catch(() => undefined)))
 const at = (folder as { mtimeMs?: number } | undefined)?.mtimeMs ?? 0
@@ -3122,7 +3140,7 @@ return found
 }
 let isReportsLook = false
 const reportsLooked = async ($: EngineInterface) => {
-if (isReportsLook || (await $.clock.now()) - reportsWholeAt < REPORTS_STALE) return
+if (isReportsLook || (await nowOf($)) - reportsWholeAt < REPORTS_STALE) return
 isReportsLook = true
 await loadReports($, true).finally(() => (isReportsLook = false))
 }
@@ -3185,7 +3203,7 @@ const isKept = isPart || text.trim().length >= REPORT_LEAST || namedPaths(text).
 const kept = await loadReports($)
 const marked = mark(text)
 if (!isKept || kept.some(r => r.agent === one.id && r.mark === marked)) return
-const at = await $.clock.now()
+const at = await nowOf($)
 const title = cut(one.title || quoted(one.words, 60) || 'Report', 70)
 const stamp = new Date(at).toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-')
 const base = `${stamp}-${slug(title).slice(0, 40) || 'report'}`
@@ -3416,7 +3434,7 @@ const r = (await ownReports($)).find(one => one.id === id)
 if (!r || (!words.trim() && !files.length)) return
 const card = r.agent ? (await read($, todos)).find(one => one.id === r.agent && canChange(one)) : undefined
 if (card) return changeTask($, card.id, words.trim(), files)
-await sendForPerson($, `${CONTINUE_FROM(r, await $.clock.now(), words.trim() || '(no words, only the files below)')}${filesNote(files)}`)
+await sendForPerson($, `${CONTINUE_FROM(r, await nowOf($), words.trim() || '(no words, only the files below)')}${filesNote(files)}`)
 }
 const REPORTS_PANE = 'reports'
 const REPORTS_TITLE = 'Results'
@@ -3519,7 +3537,7 @@ await makeThumbs($, r).catch(err => log($, `small copies of report ${id} not mad
 const open = (await $.ui.panes()).filter(pane => pane.id.startsWith('report-') && pane.id !== paneOf(r))
 for (const pane of open.slice(0, Math.max(0, open.length - (REPORT_PANES - 1)))) await $.ui.close({ id: pane.id }).catch(() => undefined)
 const kept = await ownReports($)
-const now = await $.clock.now()
+const now = await nowOf($)
 await front($, paneOf(r), kept.some(one => one.id !== r.id && one.title === r.title) ? `${cut(r.title, 22)} · ${time(r.at, now)}` : cut(r.title, 30))
 redraw($)
 })()).catch(err => log($, `report ${id} not opened: ${String(err)}`))
@@ -3533,7 +3551,7 @@ presses += 1
 void (async () => {
 const kept = (await ownReports($)).filter(one => Boolean(one.archived) !== isArchived)
 const rounds = entriesOf(kept).find(entry => entry.some(one => one.id === r.id)) ?? []
-const now = await $.clock.now()
+const now = await nowOf($)
 for (const one of rounds) await markReport($, one, isArchived ? { archived: now } : { archived: undefined, broughtBack: now }).catch(err => log($, `result ${one.id} not ${isArchived ? 'archived' : 'brought back'}: ${String(err)}`))
 if (!isArchived && reportsListed.size) reportsListed = new Set([...reportsListed, ...rounds.map(one => one.id)])
 if (isArchived) {
@@ -4310,7 +4328,7 @@ const r = await runOn($, ['/usr/bin/perl', '-MDigest::MD5=md5_hex', '-e', 'print
 if (r?.exitCode === 0 && /^[0-9a-f]{12}$/.test(r.stdout)) catchUpStamp = `${dir}/caught/last-${r.stdout}`
 }
 const stamp = catchUpStamp ? ((await $.fs.stat(catchUpStamp).catch(() => undefined))?.mtimeMs ?? 0) : 0
-const now = stamp ? await $.clock.now() : 0
+const now = stamp ? await nowOf($) : 0
 if (stamp && now >= stamp && now - stamp < 540_000) return
 const words = [dir, `${pluginRoot($)}/bin/catch-up`, dir, projects]
 const r = isWindows ? await startOnWindows($, CATCH_UP_WINDOWS, words) : await runOn($, ['/bin/sh', '-c', CATCH_UP_START, 'sh', ...words])
@@ -4690,7 +4708,7 @@ let saidAt = now
 for (let at = 0; at < ids.length; at += STATS_BATCH) {
 const checked = await Promise.all(ids.slice(at, at + STATS_BATCH).map(id => chatCheck($, memory, id, id === chatId ? hint : '', all.epoch, now, isThorough || (scope === 'chat' && id === chatId), isRemade)))
 await statsApply($, memory, all, checked, now, isRemade && at + STATS_BATCH >= ids.length)
-const clock = await $.clock.now()
+const clock = await nowOf($)
 if (clock - saidAt >= LOCK_STALE / 4) ((saidAt = clock), await $.fs.write(`${memory}/stats/lock/at`, String(clock)).catch(() => undefined))
 }
 if (isRemade) ((all.mv = MONTHS_V), await log($, `stats: the months were made again from ${ids.length} chats, with each helper's time`))
@@ -4799,7 +4817,7 @@ const STATS_TITLE = 'Stats'
 const statsHint = async ($: EngineInterface) => projectDirOf($, cwd, (await read($, me)).id)
 const statsRead = async ($: EngineInterface, scope: 'chat' | 'all') => {
 const { id } = await read($, me)
-await loadStats($, scope, dir, id, await statsHint($), await $.clock.now())
+await loadStats($, scope, dir, id, await statsHint($), await nowOf($))
 }
 const openStats = async ($: EngineInterface) => {
 presses += 1
@@ -4835,7 +4853,7 @@ return { ok: r.exitCode === 0 && status >= 200 && status < 300, status, body: pa
 }
 const boardFigures = async ($: EngineInterface, isTimelinePublic: boolean, isHeld = false): Promise<BoardSent | undefined> => {
 const { id } = await read($, me)
-const now = await $.clock.now()
+const now = await nowOf($)
 if (!isHeld) await statsRefresh($, dir, id, await statsHint($), 'all', now).catch(err => log($, `stats not read for the leaderboard: ${String(err)}`))
 const since = await installedAt($)
 const got = await statsFor($, dir, id, 'all', RANGES.map(range => boardFrom(range, now, since)), now, false)
@@ -4857,7 +4875,7 @@ const kept = parsed<{ at?: number }>(await readOr($, `${dir}/installed.json`), {
 if (typeof kept === 'number' && kept > 0) return kept
 const born = await runOn($, isLinux || isWindows ? ['stat', '-c', '%W', dir] : ['stat', '-f', '%B', dir], { timeoutMs: 5000 }).catch(() => undefined)
 const seconds = Number(born?.stdout.trim())
-const at = seconds > 0 ? seconds * 1000 : await $.clock.now()
+const at = seconds > 0 ? seconds * 1000 : await nowOf($)
 await $.fs.write(`${dir}/installed.json`, JSON.stringify({ at })).catch(() => undefined)
 return at
 }
@@ -4889,7 +4907,7 @@ if (boardNow.file.token) return boardNow.said
 const r = await boardCall($, 'lb_join', { p_name: name, p_public: false, p_stats: (await boardFigures($, false, true)) ?? {} })
 if (r.status === 409) return `Someone already has the username ${name}. Choose another.`
 if (!r.ok || typeof r.body !== 'string') return UNREACHED
-await boardSave($, { name, token: r.body, isPublic: false, sentAt: await $.clock.now() })
+await boardSave($, { name, token: r.body, isPublic: false, sentAt: await nowOf($) })
 await $.fs.write(boardSentPath(), '{}').catch(() => undefined)
 const joined = `✓ You joined as ${name}. Your stats are private until you make them public.`
 ;((boardNow.said = joined), drawAgain($))
@@ -4916,7 +4934,7 @@ const sent = parsed<{ rev?: string; stats?: BoardSent }>(await statsText($, boar
 const send = async (was: BoardSent | undefined) => {
 const changed = boardDelta(was, figures)
 if (was && !Object.keys(changed).length && Boolean(file.isPublic) === isPublic && timelineShown(file) === isTimelinePublic) return 'ok'
-const rev = `${(await $.clock.now()).toString(36)}-${Math.floor(Math.random() * 1e9).toString(36)}`
+const rev = `${(await nowOf($)).toString(36)}-${Math.floor(Math.random() * 1e9).toString(36)}`
 const r = await boardCall($, 'lb_send', { p_token: file.token ?? '', p_public: isPublic, p_timeline: isTimelinePublic, p_was: was ? (sent.rev ?? '') : null, p_now: rev, p_stats: changed })
 if (r.ok && r.body === 'ok') await $.fs.write(boardSentPath(), JSON.stringify({ rev, stats: figures })).catch(() => undefined)
 return r.ok ? r.body : undefined
@@ -4925,7 +4943,7 @@ const first = await send(sent.rev && sent.stats ? sent.stats : undefined)
 const said = first === 'full' ? await send(undefined) : first
 if (said === 'gone') return (await boardSave($, {}), await $.fs.write(boardSentPath(), '{}').catch(() => undefined), 'gone' as const)
 if (said !== 'ok') return 'failed' as const
-await boardSave($, { ...file, isPublic, isTimelinePublic, sentAt: await $.clock.now() })
+await boardSave($, { ...file, isPublic, isTimelinePublic, sentAt: await nowOf($) })
 return 'sent' as const
 }
 const publicBoard = ($: EngineInterface, what: 'stats' | 'timeline', isPublic: boolean) =>
@@ -4936,7 +4954,7 @@ return r === 'gone' ? 'You’re no longer on the leaderboard. Choose a username 
 })
 const sendBoard = async ($: EngineInterface) => {
 const file = await boardLoad($)
-const now = await $.clock.now()
+const now = await nowOf($)
 if (!file.token || boardNow.isBusy || now - (file.sentAt ?? 0) < BOARD_EVERY) return
 await boardSave($, { ...file, sentAt: now })
 await boardInTurn($, () => (boardNow.file.token ? pushBoard($, Boolean(boardNow.file.isPublic), timelineShown(boardNow.file)) : Promise.resolve('gone' as const)))
@@ -4950,7 +4968,7 @@ const BOARD_TITLE = 'Leaderboard'
 const BOARD_READ_EVERY = 30_000
 const boardTop: { range: Range; rows?: BoardRow[]; total: number; at: number; error: string; isReading: boolean } = { range: 'd7', total: 0, at: 0, error: '', isReading: false }
 const readBoard = async ($: EngineInterface, isNow = false) => {
-const now = await $.clock.now()
+const now = await nowOf($)
 if (boardTop.isReading || (!isNow && now - boardTop.at < BOARD_READ_EVERY)) return
 boardTop.isReading = true
 const range = boardTop.range
@@ -5416,7 +5434,7 @@ const height = Number(/pixelHeight:\s*(\d+)/.exec(got.stdout)?.[1] ?? 0)
 if (!width || !height) return null
 const formats = /hasAlpha:\s*yes/.test(got.stdout) ? (['png', 'jpeg'] as const) : (['jpeg'] as const)
 largeMade += 1
-const base = `${dir}/thumbs/large-${Math.round(await $.clock.now())}-${largeMade}`
+const base = `${dir}/thumbs/large-${Math.round(await nowOf($))}-${largeMade}`
 await runOn($, ['mkdir', '-p', `${dir}/thumbs`])
 try {
 const sizes = [...new Map(LARGE_SIZES.map(([w, quality]) => [`${Math.min(w, width)}:${quality}`, [Math.min(w, width), quality] as const])).values()]
@@ -5597,7 +5615,7 @@ const mark = talkMarks.get(id) ?? 0
 const key = [one.id, one.steps, one.entries.length, one.entries.filter(entry => entry.readAt).length, one.status, mark].join(':')
 const kept = await ownReports($)
 const shotsKey = `${key}:${kept.length}`
-const now = await $.clock.now()
+const now = await nowOf($)
 const was = talks.get(id)
 const wait = was?.key !== key && one.status === 'working' && (was?.lines?.length ?? 0) > TALK_LONG ? (was?.at ?? 0) + TALK_GAP - now : 0
 if (wait > 0 && wait <= TALK_GAP) {
@@ -5615,7 +5633,7 @@ heldIn(shots, id, { key: shotsKey, shots: await picturesIn($, lines, one, kept, 
 isChanged = true
 }
 } catch (err) {
-if (!talks.has(id)) heldIn(talks, id, { key: '', lines: undefined, at: await $.clock.now().catch(() => 0) }, TALKS_HELD)
+if (!talks.has(id)) heldIn(talks, id, { key: '', lines: undefined, at: await nowOf($) }, TALKS_HELD)
 isChanged = true
 await log($, `chat of ${id} not read: ${String(err)}`).catch(() => undefined)
 } finally {
@@ -5668,7 +5686,7 @@ loading.add(id)
 let isChanged = false
 try {
 const key = [one.steps ?? 0, one.entries.at(-1)?.text ?? '', one.entries.filter(entry => entry.readAt).length, one.status, one.items.length, one.endedAt].join(':')
-const now = await $.clock.now()
+const now = await nowOf($)
 const was = talks.get(id)
 if (was?.key === key && (was.lines || now - (was.at ?? 0) < RETRY_READ)) return
 const projects = `${claudeDir || (await configDir($))}/projects`
@@ -5681,7 +5699,7 @@ const rows = r?.exitCode === 0 ? rowsOfTranscript(r.stdout) : undefined
 heldIn(talks, id, { key, lines: rows?.length ? withSteers(talkOf(rows), one.entries) : undefined, at: now }, TALKS_HELD)
 isChanged = true
 } catch (err) {
-if (!talks.has(id)) heldIn(talks, id, { key: '', lines: undefined, at: await $.clock.now().catch(() => 0) }, TALKS_HELD)
+if (!talks.has(id)) heldIn(talks, id, { key: '', lines: undefined, at: await nowOf($) }, TALKS_HELD)
 isChanged = true
 await log($, `chat of ${id} not read: ${String(err)}`).catch(() => undefined)
 } finally {
@@ -5753,78 +5771,6 @@ askPics.set(key, made)
 .finally(() => (askLoading.delete(key), redraw($)))
 }
 return undefined
-}
-const QUESTION_W = 1200
-const QUESTION_PAD = 56
-const QUESTION_FONT = "-apple-system, 'SF Pro Text', 'Helvetica Neue', Helvetica, Arial, sans-serif"
-const LETTER_W = 0.5
-const wrapped = (text: string, size: number, width: number, most: number) => {
-const per = Math.max(8, Math.floor(width / (size * LETTER_W)))
-const lines: string[] = []
-for (const para of text.split('\n')) {
-let line = ''
-for (const word of para.split(/\s+/).filter(Boolean)) {
-const next = line ? `${line} ${word}` : word
-if (next.length <= per) line = next
-else {
-if (line) lines.push(line)
-line = word.length > per ? `${word.slice(0, per - 1)}…` : word
-}
-}
-lines.push(line)
-}
-while (lines.length && !lines.at(-1)?.trim()) lines.pop()
-return lines.length > most ? [...lines.slice(0, most - 1), `${(lines[most - 1] ?? '').replace(/\s*\S*$/, '')} …`] : lines
-}
-const choiceSaid = (details: string, choices: string[]) => {
-const lines = details.split('\n')
-const said = choices.map(choice => {
-const words = choice.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-const at = lines.findIndex(line => new RegExp(`^\\s*(?:[-*•]|\\d+[.)])?\\s*[*_"“']*${words}[*_"”']*\\s*(?:[:—–]|-\\s)\\s*(.+)$`, 'i').test(line))
-if (at < 0) return ''
-const [, text = ''] = new RegExp(`^\\s*(?:[-*•]|\\d+[.)])?\\s*[*_"“']*${words}[*_"”']*\\s*(?:[:—–]|-\\s)\\s*(.+)$`, 'i').exec(lines[at] ?? '') ?? []
-lines[at] = '\u0000'
-return text.trim().replace(/^\w/, c => c.toUpperCase())
-})
-return { said, rest: lines.filter(line => line !== '\u0000').join('\n').replace(/\n{3,}/g, '\n\n').trim() }
-}
-const questionSvg = (title: string, text: string, details: string, choices: string[]) => {
-const inner = QUESTION_W - QUESTION_PAD * 2
-const { said, rest } = choiceSaid(details, choices)
-const cols = choices.length === 3 ? 3 : choices.length >= 2 ? 2 : 1
-const gap = 24
-const boxW = (inner - gap * (cols - 1)) / cols
-const parts: string[] = []
-let y = QUESTION_PAD
-const line = (words: string, size: number, color: string, x: number, weight = 400) => {
-y += Math.round(size * 1.35)
-parts.push(`<text x="${x}" y="${y}" font-family="${QUESTION_FONT}" font-size="${size}" font-weight="${weight}" fill="${color}">${escapeXml(words)}</text>`)
-}
-line(cut(`Question · ${title}`, 90), 22, '#a8a6a0', QUESTION_PAD)
-y += 10
-for (const one of wrapped(text, 40, inner, 4)) line(one, 40, '#f5a524', QUESTION_PAD, 600)
-if (rest) {
-y += 14
-for (const one of wrapped(rest, 24, inner, 12)) line(one, 24, '#d6d4ca', QUESTION_PAD)
-}
-y += 36
-for (let row = 0; row < choices.length; row += cols) {
-const inRow = choices.slice(row, row + cols)
-const bodies = inRow.map((choice, n) => ({ choice, n: row + n, lines: wrapped(said[row + n] ?? '', 22, boxW - 48, 8), head: wrapped(choice, 30, boxW - 104, 2) }))
-const boxH = Math.max(...bodies.map(one => 40 + one.head.length * 40 + (one.lines.length ? 14 + one.lines.length * 30 : 0) + 28))
-bodies.forEach((one, n) => {
-const x = QUESTION_PAD + n * (boxW + gap)
-parts.push(`<rect x="${x}" y="${y}" width="${boxW}" height="${boxH}" rx="16" fill="#34332f" stroke="#55534c" stroke-width="2"/>`)
-parts.push(`<circle cx="${x + 46}" cy="${y + 54}" r="22" fill="#f5a524"/><text x="${x + 46}" y="${y + 63}" text-anchor="middle" font-family="${QUESTION_FONT}" font-size="26" font-weight="700" fill="#262624">${one.n + 1}</text>`)
-one.head.forEach((words, k) => parts.push(`<text x="${x + 84}" y="${y + 64 + k * 40}" font-family="${QUESTION_FONT}" font-size="30" font-weight="600" fill="#f0eee6">${escapeXml(words)}</text>`))
-one.lines.forEach((words, k) => parts.push(`<text x="${x + 24}" y="${y + 40 + one.head.length * 40 + 14 + 24 + k * 30}" font-family="${QUESTION_FONT}" font-size="22" fill="#c9c7bd">${escapeXml(words)}</text>`))
-})
-y += boxH + gap
-}
-y += 8
-line('Press a button on the card, or answer in your own words.', 22, '#a8a6a0', QUESTION_PAD)
-const height = Math.ceil(y + QUESTION_PAD - 12)
-return `<svg xmlns="http://www.w3.org/2000/svg" width="${QUESTION_W}" height="${height}" viewBox="0 0 ${QUESTION_W} ${height}"><rect width="${QUESTION_W}" height="${height}" fill="#262624"/>${parts.join('')}</svg>`
 }
 const questionsDir = () => `${dir}/questions`
 const wantsQuestionPictures = async ($: EngineInterface) => Boolean(dir) && (await readConfig($, dir)).askPictures === true
@@ -6077,7 +6023,7 @@ let scratch = ''
 if (TEXT_DOC.test(one.path) && !/\.html?$/i.test(one.path)) return null
 if (one.kind !== 'picture' && one.kind !== 'pdf') {
 if (isLinux || isWindows) return null
-scratch = `${dir}/thumbs/ql-${Math.round(await $.clock.now())}-${(qlMade += 1)}`
+scratch = `${dir}/thumbs/ql-${Math.round(await nowOf($))}-${(qlMade += 1)}`
 await runOn($, ['mkdir', '-p', scratch])
 await runOn($, ['qlmanage', '-t', '-s', '320', '-o', scratch, one.path], { timeoutMs: 15_000 }).catch(() => undefined)
 from = `${scratch}/${fileName(one.path)}.png`
@@ -6578,7 +6524,7 @@ await $.fs.write(`${dir}/flows/${f.id.replace(/[^A-Za-z0-9_-]/g, '-')}.json`, `$
 flowSaved.set(f.id, text)
 }
 const changeFlow = async ($: EngineInterface, id: string, fn: (f: Flow, at: number) => Flow) => {
-const now = await $.clock.now()
+const now = await nowOf($)
 const list = await update($, flows, all => all.map(f => (f.id === id ? fn(f, now) : f)))
 const f = list.find(one => one.id === id)
 if (f) await saveFlow($, f).catch(err => log($, `workflow ${id} not kept: ${String(err)}`))
@@ -6593,7 +6539,7 @@ if (!dir || !answer.runId || !answer.taskId) return
 const path = typeof input.scriptPath === 'string' ? input.scriptPath : answer.scriptPath ?? ''
 const script = typeof input.script === 'string' ? input.script : path ? await readOr($, path) : ''
 const meta = metaOf(script)
-const now = await $.clock.now()
+const now = await nowOf($)
 const args = input.args
 const task = args && typeof args === 'object' && typeof (args as { task?: unknown }).task === 'string' ? String((args as { task: string }).task) : typeof args === 'string' ? args : ''
 const bar = args && typeof args === 'object' && typeof (args as { bar?: unknown }).bar === 'string' ? String((args as { bar: string }).bar).replace(/\s+/g, ' ').trim() : ''
@@ -6626,7 +6572,7 @@ const flowEarly = new Map<string, FlowAgent[]>()
 const flowSpawned = async ($: EngineInterface, runId: string, agentId: string, model: string, label: string) => {
 flowAgents.set(agentId, runId)
 if (!(await read($, flows)).some(f => f.id === runId)) {
-const now = await $.clock.now()
+const now = await nowOf($)
 flowEarly.set(runId, [...(flowEarly.get(runId) ?? []).filter(one => one.id !== agentId), { id: agentId, label: label.trim(), phase: '', status: 'working', at: now, model: fullModel(model) || undefined }])
 return
 }
@@ -6667,11 +6613,11 @@ const path = `${f.transcriptDir}/journal.jsonl`
 const stat = await $.fs.stat(path).catch(() => undefined)
 const sign = `${stat?.size ?? 0}:${stat?.mtimeMs ?? 0}`
 if (stat && journalSigns.get(id) === sign) return
-if (stat) (journalSigns.set(id, sign), journalMoved.set(id, await $.clock.now()))
+if (stat) (journalSigns.set(id, sign), journalMoved.set(id, await nowOf($)))
 during('read a workflow')
 const text = await readOr($, path)
 if (!text) return
-const now = await $.clock.now()
+const now = await nowOf($)
 await changeFlow($, id, one => withJournal(one, journalOf(text), now))
 }
 let flowLooks = 0
@@ -6681,7 +6627,7 @@ flowLooks += 1
 const mine = await sessionName($)
 const running = (await read($, flows)).filter(f => f.status === 'working' && f.session === mine)
 for (const f of running) await readJournal($, f.id).catch(err => log($, `journal of ${f.id} not read: ${String(err)}`))
-const quietFrom = running.length && flowLooks % END_LOOK === 0 ? (await $.clock.now()) - (END_LOOK - 1) * FLOW_EVERY : -Infinity
+const quietFrom = running.length && flowLooks % END_LOOK === 0 ? (await nowOf($)) - (END_LOOK - 1) * FLOW_EVERY : -Infinity
 if (running.some(f => (journalMoved.get(f.id) ?? 0) <= quietFrom)) {
 during('read the chat for ended workflows')
 const rows = await $.session.messages().catch(() => [])
@@ -6689,7 +6635,7 @@ for (const row of Array.isArray(rows) ? rows : []) if (row.role === 'user' && ro
 }
 if (ccd.id && (flowLooks % END_LOOK === 1 || (await read($, flows)).some(f => f.status === 'working' && f.session !== mine))) {
 const found: Flow[] = []
-const now = await $.clock.now()
+const now = await nowOf($)
 for (const entry of await $.fs.list(flowsDir()).catch(() => [])) {
 if (!entry.name.endsWith('.json')) continue
 const known = (await read($, flows)).find(f => flowPath(f.id).endsWith(`/${entry.name}`))
@@ -6768,7 +6714,7 @@ const mine = await sessionName($)
 const list = await read($, todos)
 const cards = list.filter(one => !one.parentId)
 const runs = (await read($, flows)).filter(f => f.session === mine)
-const now = await $.clock.now()
+const now = await nowOf($)
 const all: { id: string; status: string; endedAt: number }[] = [...cards.map(one => ({ id: one.id, status: hasResult(stageOf(list, one)) || isResultAsking(one) ? 'done' : stageOf(list, one), endedAt: one.endedAt })), ...runs.map(f => ({ id: `flow:${f.id}`, status: f.status, endedAt: f.endedAt }))]
 const was = lastSeen
 lastSeen = new Map(all.map(one => [one.id, standing(one.status, one.endedAt)]))
@@ -6892,7 +6838,7 @@ config = JSON.parse((await readOr($, `${dir}/config.json`)) || '{}') as typeof c
 }
 const chime = config.sound !== false
 const isHeard = config.notifications !== false && (await alertPerson($, what, title, text, key, { chime }, opens))
-const now = await $.clock.now()
+const now = await nowOf($)
 if (!chime || isHeard || now - lastChime < QUIET_CHIME) return
 lastChime = now
 void $.audio.play({ asset: READY_SOUND }).catch(err => log($, `ask sound not played: ${String(err)}`))
@@ -6922,7 +6868,7 @@ at: Math.min(...one.admins.map(a => a.at)),
 }
 : undefined
 const remindAsks = async ($: EngineInterface) => {
-const now = await $.clock.now()
+const now = await nowOf($)
 const due: { one: Todo; text: string; at: number; times: number }[] = []
 await changeTodos($, list => {
 due.length = 0
@@ -6947,7 +6893,7 @@ await aloud($, 'ask', `${titleOf(one)} still waits for you`, `Waiting ${minutesS
 const ASK_NAMED_MOST = REMIND_AT.at(-1)!
 let cardsSent = ''
 const cardsNow = async ($: EngineInterface) => {
-const now = await $.clock.now()
+const now = await nowOf($)
 const list = (await read($, todos)).filter(one => {
 const waits = one.parentId ? undefined : waitingOnPerson(one)
 return !one.parentId && (one.status === 'working' ? true : waits ? now - waits.at < ASK_NAMED_MOST : now - one.endedAt < 30 * 60_000)
@@ -6975,11 +6921,11 @@ const UPDATE_BUSY = 'busy' as const
 const LOCK_SKEW = 60_000
 const underUpdateLock = async <T,>($: EngineInterface, act: () => Promise<T>): Promise<T | typeof UPDATE_BUSY> => {
 const lock = `${dir}/update.lock`
-const token = `${await $.clock.now()} ${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`
+const token = `${await nowOf($)} ${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`
 const take = async () =>
 (await runOn($, ['sh', '-c', 'set -C; printf %s "$2" > "$1"', 'sh', lock, token]).catch(() => ({ exitCode: 1 }))).exitCode === 0
 if (!(await take())) {
-const now = await $.clock.now()
+const now = await nowOf($)
 const at = Number((await readOr($, lock)).split(' ')[0]) || (await $.fs.stat(lock).catch(() => undefined))?.mtimeMs || now
 if (now - at < UPDATE_LOOK && at - now <= LOCK_SKEW) return UPDATE_BUSY
 const seen = await readOr($, lock)
@@ -7044,11 +6990,11 @@ let pageAsked = 0
 const readPage = async ($: EngineInterface): Promise<{ page?: Published; why: string }> => {
 const answer = await lookIo($).page()
 const page = answer.ok ? publishedOf(answer.text) : undefined
-if (page) pageRead = { page, at: await $.clock.now() }
+if (page) pageRead = { page, at: await nowOf($) }
 return { page, why: page ? '' : answer.ok ? (versionOnPage(answer.text) ? FAILS.unchecked : "claudopus.ai didn't name a version") : answer.status ? `claudopus.ai answered with error ${answer.status}` : "claudopus.ai didn't answer" }
 }
 const lookOnly = async ($: EngineInterface) => {
-const now = await $.clock.now()
+const now = await nowOf($)
 const before = stampOf(await readOr($, lookedPath()))
 const { page, why } = await readPage($)
 await $.fs.write(lookedPath(), JSON.stringify({ at: now, version: page?.version ?? before?.version ?? '', result: page ? 'seen' : `version page not read: ${why}` }))
@@ -7060,12 +7006,12 @@ if (isUpdating || !dir) return
 const config = await readConfig($, dir)
 if (config.updates === false) return
 const every = lookEveryOf(config.updateEvery)
-if (!isUpdateDue(stampOf(await readOr($, lookedPath())), await $.clock.now(), every)) return
+if (!isUpdateDue(stampOf(await readOr($, lookedPath())), await nowOf($), every)) return
 isUpdating = true
 try {
 await underUpdateLock($, async () => {
 const again = await readConfig($, dir)
-if (!isUpdateDue(stampOf(await readOr($, lookedPath())), await $.clock.now(), lookEveryOf(again.updateEvery)) || again.updates === false) return
+if (!isUpdateDue(stampOf(await readOr($, lookedPath())), await nowOf($), lookEveryOf(again.updateEvery)) || again.updates === false) return
 await lookOnly($)
 })
 } finally {
@@ -7098,7 +7044,7 @@ return { text: "Couldn't check: another chat's update didn't finish. Try again l
 }
 const pageFor = async ($: EngineInterface, version: string) => {
 if (pageRead && !isNewer(version, pageRead.page.version)) return pageRead.page
-const now = await $.clock.now()
+const now = await nowOf($)
 if (now - pageAsked < PAGE_AGAIN || (await readConfig($, dir)).updates === false) return pageRead?.page
 pageAsked = now
 void readPage($).then(({ page }) => page && redraw($)).catch(() => undefined)
@@ -7182,7 +7128,7 @@ isUpdating = true
 redraw($)
 try {
 const got = await underUpdateLock($, act)
-if (got === UPDATE_BUSY) busyAt = await $.clock.now()
+if (got === UPDATE_BUSY) busyAt = await nowOf($)
 } catch (err) {
 await log($, `update step failed: ${String(err)}`)
 } finally {
@@ -7202,7 +7148,7 @@ const progressDrawn = { shown: '', phase: '', at: 0 }
 let isUpdatePress = false
 const afterLook = ($: EngineInterface, act: () => void) =>
 void (async () => {
-for (const end = (await $.clock.now()) + 30_000; isUpdating && !isStepping && (await $.clock.now()) < end; ) await new Promise<void>(done => void $.clock.after(250, done))
+for (const end = (await nowOf($)) + 30_000; isUpdating && !isStepping && (await nowOf($)) < end; ) await new Promise<void>(done => void $.clock.after(250, done))
 if (!isUpdating && !isStepping) act()
 })()
 const downloadPress = ($: EngineInterface, version: string) => {
@@ -7212,7 +7158,7 @@ if (isStepping || isUpdating) return
 let next: { version: string; commit: string } | undefined
 isUpdatePress = true
 void atStep($, async () => {
-const now = await $.clock.now()
+const now = await nowOf($)
 const { src } = await knowSource($, true)
 if (src.kind === 'none') return
 const page = await freshPage($, version, 'download', now)
@@ -7224,7 +7170,7 @@ await writeSteps($, { version: page.version, stage: 'downloading', step: 'downlo
 let wrote = 0
 const got = await download(lookIo($), src, page, `${dir}/update-progress.txt`, async p => {
 downloadProgress = { version: page.version, ...p }
-const at = await $.clock.now()
+const at = await nowOf($)
 if (at - wrote >= 1000) ((wrote = at), await writeSteps($, { version: page.version, stage: 'downloading', step: 'download', at, pct: p.pct, got: p.got, from: loaded }))
 const shown = `${Math.round(p.pct)}|${p.got ? sizeText(p.got) : ''}|${p.phase}`
 const isPhase = p.phase !== progressDrawn.phase
@@ -7234,7 +7180,7 @@ redraw($)
 }
 })
 downloadProgress = undefined
-const at = await $.clock.now()
+const at = await nowOf($)
 heldChecked.clear()
 if (got.ok) {
 await writeSteps($, { version: page.version, stage: 'downloaded', step: 'download', commit: got.commit, tree: page.tree, at, from: loaded })
@@ -7253,7 +7199,7 @@ presses += 1
 void atStep($, () => installStep($, version, commit))
 }
 const installStep = async ($: EngineInterface, version: string, commit: string) => {
-const now = await $.clock.now()
+const now = await nowOf($)
 const { src } = await knowSource($, true)
 if (src.kind === 'none') return
 const page = await freshPage($, version, 'install', now)
@@ -7266,14 +7212,14 @@ const beat = (): unknown =>
 $.clock.after(20_000, () => void (isOn && $.clock.now().then(at => writeSteps($, { version, stage: 'installing', step: 'install', commit, tree: page.tree, at, from: loaded })).then(() => isOn && beat())))
 beat()
 const got = await install(lookIo($), src, page, commit, await engineOf($), isWindows).finally(() => (isOn = false))
-const at = await $.clock.now()
+const at = await nowOf($)
 Object.assign(stepSaid, { version, detail: '', dirty: got.ok && got.dirty })
 if (!got.ok && got.detail) await log($, `Claudopus ${version} install failed (${got.fail}): ${got.detail}`)
 await writeSteps($, got.ok ? { version, stage: 'installed', step: 'install', commit, tree: page.tree, at, from: loaded } : { version, stage: 'failed', step: 'install', fail: got.fail, commit, at, from: loaded })
 }
 const laterPress = async ($: EngineInterface, version: string) => {
 presses += 1
-await $.fs.write(laterPath(), JSON.stringify({ version, until: (await $.clock.now()) + LATER_FOR }))
+await $.fs.write(laterPath(), JSON.stringify({ version, until: (await nowOf($)) + LATER_FOR }))
 Object.assign(updateCheck, { said: '', isError: false, isOut: false })
 redraw($)
 }
@@ -7323,8 +7269,36 @@ page: pageRead?.page,
 skipped: isVersion(config.skipVersion) ? config.skipVersion : undefined,
 later: later(),
 cannot: known.cannot,
-now: await $.clock.now(),
+now: await nowOf($),
 })
+}
+const UP_HELD = 30_000
+const upHeld = new Map<string, { at: number; made: unknown }>()
+const upGoing = new Set<string>()
+let upFiles = new Map<string, string>()
+let upSignKept = ''
+let upGen = 0
+let upMade = false
+const upMoved = () => void (upHeld.clear(), (upGen += 1))
+const upKept = async <T,>($: EngineInterface, name: string, make: () => Promise<T>): Promise<T> => {
+if (!isDrawTimed) return make()
+const sign = JSON.stringify([pageRead?.page.version ?? '', downloadProgress ? Math.round(downloadProgress.pct) : -1, isStepping, busyAt, loadMark])
+if (sign !== upSignKept) (upMoved(), (upSignKept = sign))
+const gen = upGen
+const had = upHeld.get(name)
+if (had) {
+if (Date.now() - had.at >= UP_HELD && !upGoing.has(name)) {
+upGoing.add(name)
+void make()
+.then(made => gen === upGen && (upHeld.set(name, { at: Date.now(), made }), JSON.stringify(made) !== JSON.stringify(had.made) && drawAgain($)))
+.catch(() => undefined)
+.finally(() => upGoing.delete(name))
+}
+return had.made as T
+}
+const made = await make()
+if (gen === upGen) (upHeld.set(name, { at: Date.now(), made }), name === 'n' && (upMade = true))
+return made
 }
 const updateShape = async ($: EngineInterface) =>
 dir
@@ -7348,7 +7322,7 @@ const ONE_PRESS_FAILS: Partial<Record<Fail, string>> = {
 gone: 'the new version is no longer there',
 }
 const noticeCard = async ($: EngineInterface, ui: Ui, n: Notice | undefined, loaded: string) => {
-const now = await $.clock.now()
+const now = await nowOf($)
 const busy = now - busyAt < 10_000 ? <ui.Text key="update-busy" dimColor wrap="wrap">Another chat is updating Claudopus. Try again in a moment.</ui.Text> : null
 if (!n) return null
 const known = await knowSource($)
@@ -7472,7 +7446,7 @@ const holdOldCopies = async ($: EngineInterface) => {
 if (!dir) return
 const from = installedFrom(pluginRoot($))
 const record = from ? ((await $.fs.stat(`${from.plugins}/installed_plugins.json`).catch(() => undefined))?.mtimeMs ?? 0) : 0
-const due = await $.clock.now()
+const due = await nowOf($)
 if (record === heldRecord && due >= heldAt && due - heldAt < HOLD_WHOLE - 500) return
 heldAt = due
 heldRecord = record
@@ -7488,7 +7462,7 @@ return JSON.parse(text) as { version?: unknown; at?: unknown }
 return undefined
 }
 })
-const now = await $.clock.now()
+const now = await nowOf($)
 const at = typeof before?.at === 'number' ? before.at : 0
 if (before?.version === copy.version && now >= at && now - at < RELOAD_AGAIN / 2) return
 await $.fs.write(mark, JSON.stringify({ version: copy.version, from: loaded, at: now }))
@@ -7508,7 +7482,7 @@ return JSON.parse(text) as { version?: unknown; from?: unknown; at?: unknown }
 return undefined
 }
 })
-const now = await $.clock.now()
+const now = await nowOf($)
 const from = updatedFrom(loaded, ran, mark, now)
 await update($, ranVersion, () => loaded)
 if (!from) return
@@ -7543,7 +7517,7 @@ await log($, `updated sound not played: ${String(err)}`)
 const updatedPieces = async ($: EngineInterface, version: string) => {
 const moment = updatedMoment
 if (!moment || moment.to !== version) return undefined
-const now = await $.clock.now()
+const now = await nowOf($)
 if (!moment.isReady) return undefined
 if (!moment.startedAt) {
 if (now - moment.loadedAt > UPDATED_LATE) return void (updatedMoment = undefined)
@@ -7650,9 +7624,12 @@ return comma > 40 ? first.slice(0, comma) : `${first.slice(0, 107).replace(/\s+\
 }
 const updateScreen = async ($: EngineInterface, ui: Ui, loaded: string, _asks: number, _surface?: string) => {
 if (!dir || !loaded) return undefined
+const due = await upKept($, `u${loaded}`, async () => {
 const seen = seenIn(await readOr($, seenPath()))
-if (!isScreenDue(loaded, seen) || (await read($, ranVersion)) !== loaded) return undefined
-const { shown, left } = missedOf(await versionsLogged($), seen, loaded)
+return !isScreenDue(loaded, seen) || (await read($, ranVersion)) !== loaded ? undefined : { seen, ...missedOf(await versionsLogged($), seen, loaded) }
+})
+if (!due) return undefined
+const { seen, shown, left } = due
 if (screenSounded !== loaded) void playUpdated($, (screenSounded = loaded))
 const count = shown.length + left
 return (
@@ -7715,7 +7692,7 @@ const terminalFiles = (folder: string, home: string) => ({
 const openTerminal = async ($: EngineInterface, one: Todo) => {
 const ask = one.ask
 if (!ask?.copy || !canOpenTerminal(one)) return
-const at = await $.clock.now()
+const at = await nowOf($)
 const made = (opens += 1)
 const base = `${dir}/terminal`
 const home = `${base}/${slug(one.id) || 'work'}-${at}`
@@ -7753,19 +7730,24 @@ const value = drafts.get(key) ?? ''
 drawnDrafts.set(key, value)
 return value
 }
+const seenNow = async ($: EngineInterface) => {
+const [meNow, viewNow, flowsNow, , reportsNow] = await Promise.all([read($, me), read($, view), read($, flows), read($, todosMark), read($, reportsMark)])
+return { me: meNow, view: viewNow, flows: flowsNow, reports: reportsNow }
+}
+type Lit = Awaited<ReturnType<typeof seenNow>>
 const jobCounts = new WeakMap<Todo, number>()
 const jobCount = (one: Todo) => jobCounts.get(one) ?? (jobCounts.set(one, jobsOf(one).length), jobCounts.get(one) ?? 0)
-const paneShape = async ($: EngineInterface, paneId: string) => {
+const paneShape = async ($: EngineInterface, paneId: string, lit: Lit) => {
 const ranFrom = runFrom()
 try {
-const at = await $.clock.now()
+const at = await nowOf($)
 const card = (one: Todo) => [one.id, one.status, asksOf(one).map(ask => [ask.at, ask.replied?.at ?? 0]), keyAsksOf(one).map(ask => ask.at), one.parentId ?? '', lingers(one, at), isDoneMoment(one, at), (one.admins ?? []).map(gate => `${gate.id}:${gate.talk?.length ?? 0}`), one.stuckAt ?? 0, one.running ? 1 : 0, jobCount(one)]
-const own = await drawnCards($)
-const chats = await drawnOthers($)
+const own = await drawnCards($, lit)
+const chats = await drawnOthers($, lit)
 const theirs = [cardsOf(chats).map(card), helpersOf(chats).map(card), chats.map(c => [c.host, c.chat, c.prompts?.length ?? 0])]
-const flowsNow = (await read($, flows)).map(f => [f.id, f.status, isLingering(f, at), f.agents.length])
+const flowsNow = lit.flows.map(f => [f.id, f.status, isLingering(f, at), f.agents.length])
 const mine = paneId === LIST ? null : own.find(other => paneId.endsWith(other.id))?.items.map(item => item.state)
-return JSON.stringify([own.map(card), theirs, flowsNow, [...lastRunning.keys()], boxes.map(one => one.id), [...boxSaid.keys()], looseGates.map(one => one.id), mine, paneId === LIST ? await updateShape($) : '', [...gatePressed.keys()], [...askPressed], [...barBoxes], barOpen?.kind ?? '', barOpen?.id ?? '', barOpen?.mark ?? '', [...attached], [...attachSaid], [...replies]])
+return JSON.stringify([own.map(card), theirs, flowsNow, [...lastRunning.keys()], boxes.map(one => one.id), [...boxSaid.keys()], looseGates.map(one => one.id), mine, paneId === LIST ? await upKept($, 's', () => updateShape($)) : '', [...gatePressed.keys()], [...askPressed], [...barBoxes], barOpen?.kind ?? '', barOpen?.id ?? '', barOpen?.mark ?? '', [...attached], [...attachSaid], [...replies]])
 } finally {
 runTo('paneShape', ranFrom)
 }
@@ -7776,10 +7758,11 @@ return rest
 }
 const calmTexts = new WeakMap<object, string>()
 const calmText = (list: object, make: () => unknown) => calmTexts.get(list) ?? (calmTexts.set(list, JSON.stringify(make())), calmTexts.get(list) ?? '')
-const paneContent = async ($: EngineInterface) => {
+const paneContent = async ($: EngineInterface, lit: Lit) => {
 const ranFrom = runFrom()
-const [own, theirs, viewNow, meNow, reportsNow, flowsNow] = await Promise.all([drawnCards($), drawnOthers($), read($, view), read($, me), read($, reportsMark), read($, flows)])
-const content = JSON.stringify([viewNow, { ...meNow, tokens: 0 }, reportsNow, calmText(own, () => own.map(calmCard)), calmText(theirs, () => theirs.map(c => ({ ...c, at: 0, cards: c.cards.map(calmCard), helpers: c.helpers?.map(calmCard) }))), flowsNow, boxes, [...boxSaid], looseGates, [...lastCall].map(([agent, call]) => [agent, call.what])])
+const [own, theirs] = await Promise.all([drawnCards($, lit), drawnOthers($, lit)])
+const flowsNow = lit.flows
+const content = JSON.stringify([lit.view, { ...lit.me, tokens: 0 }, lit.reports, calmText(own, () => own.map(calmCard)), calmText(theirs, () => theirs.map(c => ({ ...c, at: 0, cards: c.cards.map(calmCard), helpers: c.helpers?.map(calmCard) }))), flowsNow, boxes, [...boxSaid], looseGates, [...lastCall].map(([agent, call]) => [agent, call.what])])
 runTo('paneContent', ranFrom)
 return content
 }
@@ -7800,7 +7783,7 @@ let isRedrawOwed = false
 const isBoxHeld = (at: number) => (Boolean(barOpen) && barBoxAt > 0 && at - barBoxAt < TYPING) || (paneBoxAt > 0 && at - paneBoxAt < TYPING)
 const drawFresh = async ($: EngineInterface, isThroughTyping = false) => {
 const from = recording ? callerOf() : ''
-if (!isThroughTyping && isBoxHeld(await $.clock.now())) return void ((isRedrawOwed = true), recordEvent($, 'redraw-owed'))
+if (!isThroughTyping && isBoxHeld(await nowOf($))) return void ((isRedrawOwed = true), recordEvent($, 'redraw-owed'))
 isRedrawOwed = false
 recordEvent($, 'redraw-all', { from })
 $.ui.invalidate('ui.render')
@@ -7818,10 +7801,11 @@ const ENGAGED = 15_000
 let engagedAt = 0
 const isEngaged = (at: number) => engagedAt > 0 && at - engagedAt < ENGAGED
 const isInUse = (at: number, offset: number) => isEngaged(at) && offset > 0
-const personSign = async ($: EngineInterface) => {
+const personSign = async ($: EngineInterface, lit: Lit) => {
 const ranFrom = runFrom()
 try {
-const [chats, cards, momentAt, flowsNow, steps] = await Promise.all([drawnOthers($), drawnCards($), $.clock.now(), read($, flows), dir ? readOr($, stepsPath()) : ''])
+const [chats, cards, momentAt, steps] = await Promise.all([drawnOthers($, lit), drawnCards($, lit), nowOf($), dir ? upKept($, 't', () => readOr($, stepsPath())) : ''])
+const flowsNow = lit.flows
 const asks = [...cards, ...cardsOf(chats), ...helpersOf(chats)].filter(one => one.ask || one.admins?.length).map(one => [one.id, asksOf(one).map(ask => [ask.at, ask.replied?.at ?? 0]), (one.admins ?? []).map(gate => `${gate.id}:${gate.talk?.length ?? 0}`)])
 const own = [cards.filter(one => one.closedAt).map(one => one.id), [...dismissedNow.keys()], cards.filter(one => isDoneMoment(one, momentAt)).map(one => one.id)]
 return JSON.stringify([
@@ -7839,8 +7823,9 @@ let pressFrom = 0
 let pressFresh = 0
 let calmBumps = 0
 let isPressMissed = false
+let pressNo = 0
 const holdForPress = async ($: EngineInterface) => {
-const at = (pressFrom = await $.clock.now())
+const at = (pressFrom = await nowOf($))
 pressFresh = freshness - calmBumps
 pressBegins($)
 $.clock.after(PRESS_HOLD + 20, () => void (pressFrom === at && ((pressFrom = 0), isPressMissed && ((isPressMissed = false), (presses += 1), drawAgain($)))))
@@ -7933,11 +7918,11 @@ if (made) (madeAgain.set(key, { fresh, at: made.at }), void drawFresh($))
 }
 let calmAt = 0
 let liveDrawn = ''
-const engage = async ($: EngineInterface) => void (engagedAt = await $.clock.now())
+const engage = async ($: EngineInterface) => void (engagedAt = await nowOf($))
 const calmLook = async ($: EngineInterface, isMoving: boolean) => {
 const ranFrom = runFrom()
 try {
-const now = await $.clock.now()
+const now = await nowOf($)
 const urgent = urgentSign()
 if (urgentDrawn && urgent !== urgentDrawn) drawAgain($, true)
 urgentDrawn = urgent
@@ -7945,9 +7930,9 @@ const list = drawnPanes.get(LIST) ?? { shape: '', content: '', at: 0, side: side
 const side = sideSign()
 const isHeld = isBoxHeld(now)
 let isNew = !isHeld && list.side !== side
-for (const [path, text] of isHeld ? [] : drawnFiles) {
+for (const [path, text] of isHeld ? [] : new Map([...upFiles, ...drawnFiles])) {
 const now = await readOr($, path)
-if (now !== text) (drawnFiles.set(path, now), (isNew = true))
+if (now !== text) (drawnFiles.has(path) && drawnFiles.set(path, now), upFiles.has(path) && upFiles.set(path, now), upMoved(), (isNew = true))
 }
 if (!isHeld && paneWork.size) {
 const shownPanes = new Set((await $.ui.panes().catch(() => [])).filter(pane => pane.isShown !== false).map(pane => pane.id))
@@ -8133,7 +8118,7 @@ facesLoading.delete(faceKey(one))
 ;((presses += 1), (boxPresses += 1), drawAgain($, true))
 }
 const pastedPath = async ($: EngineInterface, ending: string) => {
-const at = new Date(await $.clock.now())
+const at = new Date(await nowOf($))
 return `${attachedDir()}/pasted-${at.getDate()}-${MONTHS[at.getMonth()]}-${[at.getHours(), at.getMinutes(), at.getSeconds()].map(n => String(n).padStart(2, '0')).join('.')}.${ending}`
 }
 const pastesTaken = new Map<string, { text: string; path?: string }[]>()
@@ -8353,8 +8338,8 @@ const interruptStep = async ($: EngineInterface, card: Todo) => {
 interrupting.add(card.id)
 const r = await $.tool.call({ tool: 'TaskStop', task_id: card.id }).catch(err => ({ deny: String(err) }))
 if (r.deny) return (interrupting.delete(card.id), log($, `task ${card.id} not stopped for a message: ${r.deny}`), false)
-const from = await $.clock.now()
-while ((await $.clock.now()) - from < INTERRUPT_WAIT) {
+const from = await nowOf($)
+while ((await nowOf($)) - from < INTERRUPT_WAIT) {
 const it = (await $.agent.list().catch(() => [])).find(one => one.id === card.id)
 if (!it || it.status !== 'running') break
 await $.clock.sleep(250)
@@ -8384,7 +8369,7 @@ const card = (await read($, todos)).find(one => one.id === id)
 if (!card || (!said && !picked.length) || card.chat || card.parentId) return
 const wasHeld = isHeld(card)
 if (wasHeld) await changeTodos($, list => list.map(one => (one.id === id && one.byYou ? { ...one, byYou: { ...one.byYou, isLifted: true } } : one)))
-const at = await $.clock.now()
+const at = await nowOf($)
 const files = [...new Set([...picked, ...(await pathsIn($, said))])]
 const shown = [said, ...picked.map(path => `📎 ${fileName(path)}`)].filter(Boolean).join('\n')
 const earlier = card.entries.filter(entry => entry.kind === 'steer' && entry.isUnread).map(entry => entry.text)
@@ -8425,7 +8410,7 @@ redraw($)
 let isCleared = false
 let steerAt = 0
 try {
-const at = await $.clock.now()
+const at = await nowOf($)
 steerAt = at
 await changeTodos($, list =>
 ((isCleared = false), list).map(card => (card.id === one.id && hasAsk(card, ask) ? ((isCleared = true), { ...withAnswered(dropAsk(card, ask), ask, said, at, Boolean(ask.refused) && !isReply), entries: [...card.entries, { at, kind: 'steer' as const, text: isReply ? said : `${said} — to: ${ask.text}` }].slice(-ENTRIES_KEPT) }) : card)),
@@ -8440,7 +8425,7 @@ answeredAsks.delete(asked)
 if (answeredAt.get(one.id) === ask.at) answeredAt.delete(one.id)
 if (pending.get(target) === one.id) pending.delete(target)
 const isBack = !isCleared || (await changeTodos($, list => list.map(card => (card.id === one.id && !hasAsk(card, ask) ? { ...withoutAnswered(withAsks(card, [...asksOf(card), ask]), ask), entries: card.entries.filter(entry => !(entry.kind === 'steer' && entry.at === steerAt)) } : card))).then(() => true).catch(() => false))
-sentReplies.set(one.id, { text: said, ask: ask.text, to: 'failed', at: await $.clock.now().catch(() => 0), line, isCard: true, askAt: ask.at })
+sentReplies.set(one.id, { text: said, ask: ask.text, to: 'failed', at: await nowOf($), line, isCard: true, askAt: ask.at })
 if (!isBack) $.ui.log(`Your answer “${cut(said, 120)}” to "${titleOf(one)}" didn't reach its task, and the question couldn't be put back on its card. Type your answer in this chat instead. The question: ${ask.text}`)
 redraw($)
 throw err
@@ -8504,7 +8489,7 @@ const ask = sent?.asked
 if (!sent || !ask || sent.at !== shownAt) return
 const target = sent.target ?? one.id
 const now = (await read($, todos)).find(card => card.id === one.id)
-if (!now || sentReplies.get(one.id) !== sent || !canTakeBack(now, await $.clock.now())) return
+if (!now || sentReplies.get(one.id) !== sent || !canTakeBack(now, await nowOf($))) return
 const waiting = wakes.find(w => w.target === target && w.answers.some(a => a.one.id === one.id && a.sent.at === sent.at))
 if (waiting) {
 waiting.answers = waiting.answers.filter(a => !(a.one.id === one.id && a.sent.at === sent.at))
@@ -8516,7 +8501,7 @@ answeredAsks.delete(`${one.id}:${ask.at}:${ask.text}`)
 if (answeredAt.get(one.id) === ask.at) answeredAt.delete(one.id)
 if (pending.get(target) === one.id) pending.delete(target)
 for (const key of startedBy) if (key === `${one.id}:${sent.at}`) startedBy.delete(key)
-const at = await $.clock.now()
+const at = await nowOf($)
 let isBack = false
 await changeTodos($, list => ((isBack = false), list).map(card => (card.id === one.id && !hasAsk(card, ask) ? ((isBack = true), { ...withoutAnswered(withAsks(card, [...asksOf(card), ask]), ask), entries: [...card.entries, { at, kind: 'steer' as const, text: `took back “${sent.text}”` }].slice(-ENTRIES_KEPT) }) : card)))
 redraw($)
@@ -8534,7 +8519,7 @@ const holdAsk = async ($: EngineInterface, one: Todo, ask: NonNullable<Todo['ask
 const key = `${one.id}:${ask.at}:${ask.text}:reply:${ask.replied?.at ?? ''}:${said}`
 if (answeredAsks.has(key)) return
 answeredAsks.add(key)
-const at = await $.clock.now()
+const at = await nowOf($)
 let isHeld = false
 const listed = await read($, todos)
 const isWaking = listed.find(card => card.id === one.id)?.status !== 'working' && listed.find(card => card.id === target)?.status !== 'working'
@@ -8597,7 +8582,7 @@ pending.set(target, card)
 for (const key of startedBy) if (key.startsWith(`${card}:`)) startedBy.delete(key)
 }
 const wakeCard = async ($: EngineInterface, target: string) => {
-const now = await $.clock.now()
+const now = await nowOf($)
 await changeTodos($, list => list.map(card => (card.id !== target || card.status === 'working' ? card : resumed(card, now))))
 }
 const UNRESUMABLE = /could not be resumed|no transcript found|no such agent/i
@@ -8670,7 +8655,7 @@ redraw($)
 const replyAfter = async ($: EngineInterface, one: Todo, said: string, asked: string) => {
 const told = one.status === 'working' ? await tell($, one.id, `${who(true)} added, in their own words, to their answer to your question ("${asked}"): ${said}`) : undefined
 if (told && !told.deny) return
-const at = await $.clock.now()
+const at = await nowOf($)
 await toEnded($, one, one.id, `${who(true)} added, in their own words, to their answer to your ask ("${asked}"): ${said}\n${RESUMED_BY_ANSWER}`, { text: said, ask: asked, at, line: lineOf(one) })
 }
 const replyRead = ($: EngineInterface, agentId: string) => {
@@ -8683,7 +8668,7 @@ if (sent?.to === 'work') (sentReplies.set(card, { ...sent, to: 'read' }), redraw
 }
 const markRead = async ($: EngineInterface, agentId: string) => {
 if (!(await read($, todos)).some(one => one.id === agentId && one.entries.some(entry => entry.isUnread))) return
-const now = await $.clock.now()
+const now = await nowOf($)
 const readNow = (entry: Entry): Entry => {
 if (!entry.isUnread || entry.at > now) return entry
 const { isUnread: _, ...rest } = entry
@@ -8800,7 +8785,7 @@ const ranFrom = runFrom()
 try {
 const { id, title } = await read($, me)
 if (!id || !dir || isOff || isEnded) return
-const now = await $.clock.now()
+const now = await nowOf($)
 if (now - linkReadAt >= BEAT) {
 linkReadAt = now
 myLink = await readLink($, id).catch(() => myLink)
@@ -8874,7 +8859,7 @@ const ranFrom = runFrom()
 try {
 const { id } = await read($, me)
 if (!id || !dir) return
-const now = await $.clock.now()
+const now = await nowOf($)
 const wasSelf = `${isMulti()}:${selfName()}`
 const pushed: Shared[] = []
 const open = new Set<string>()
@@ -8980,7 +8965,7 @@ runTo('readOthers', ranFrom)
 }
 let othersHeld: Shared[] | undefined
 let othersKept: Shared[] | undefined
-const drawnOthers = async ($: EngineInterface) => (await read($, todosMark), othersKept ?? read($, others))
+const drawnOthers = async ($: EngineInterface, lit?: unknown) => (lit || (await read($, todosMark)), othersKept ?? read($, others))
 const ownOthers = async ($: EngineInterface) => (othersKept ? (await $.clock.now(), othersKept) : read($, others))
 const calmOthers = (list: Shared[]) => JSON.stringify(list.map(c => ({ ...c, at: 0, cards: c.cards.map(calmCard), helpers: c.helpers?.map(calmCard) })))
 const writeHeldOthers = async ($: EngineInterface) => {
@@ -9037,7 +9022,7 @@ const openChat = async ($: EngineInterface, c: Shared) => {
 const there = drawnFrom()
 if (isRunFromAfar && !there) return void log($, `chat ${c.chat}${c.host ? ` on ${c.host}` : ''} not opened: no Mac hands its chats here to open it`)
 if (there) {
-const at = await $.clock.now()
+const at = await nowOf($)
 const r = await leaveHere($, `${OUTBOX}/${there}`, `o-${at}-${Math.random().toString(36).slice(2, 8)}`, { chat: c.chat, at })
 return void log($, `chat ${c.chat}${c.host ? ` on ${c.host}` : ''} ${r.exitCode === 0 ? `left for ${there} to open` : `not left for ${there}: ${r.stderr.trim().slice(0, 160)}`}`)
 }
@@ -9058,7 +9043,7 @@ isTaking = true
 try {
 const from = await knowLocalName($)
 for (const mac of macs) {
-const now = await $.clock.now()
+const now = await nowOf($)
 const stamp = `${liveDir()}/${MACS}/${mac.replace(/[^A-Za-z0-9_.-]/g, '-')}.opens`
 if (now - (Number(await readOr($, stamp)) || 0) < OPEN_EVERY * (isOnBattery ? 3 : 1) - 250) continue
 const f = JSON.parse((await readOr($, macPath(mac))) || '{}') as Partial<Fetched>
@@ -9114,7 +9099,7 @@ if (answeredHere.has(key) || answeredHere.has(mark)) return
 answeredHere.add(mark)
 if (isHeld) actingOn.set(key, said)
 if (!isHeld && isBarOpen('answer', one.id) && barOpen?.mark === askMark(ask)) closeBarOf(one.id)
-const at = await $.clock.now()
+const at = await nowOf($)
 const shown = [said, ...files.map(path => `📎 ${fileName(path)}`)].filter(Boolean).join(' ')
 sentReplies.set(one.id, { text: shown, ask: ask.text, to: 'work', at, line: lineOf(one), isCard: true, isHeld, askAt: ask.at })
 redraw($)
@@ -9138,7 +9123,7 @@ for (const entry of all.slice(0, ANSWERS_A_LOOK)) {
 const path = `${folder}/${entry.name}`
 const answer = entry.size <= ANSWER_BYTES ? answerOf(await readOr($, path)) : undefined
 await runOn($, ['rm', '-f', path]).catch(() => undefined)
-const now = await $.clock.now()
+const now = await nowOf($)
 const card = answer ? (await ownCards($)).find(one => one.id === answer.card && !one.parentId) : undefined
 const ask = card && answer ? asksOf(card).find(one => one.at === answer.askAt && one.text === answer.ask) : undefined
 const acted = answer ? `${answer.card}:${answer.askAt}:${answer.isReply}:${answer.choice}` : ''
@@ -9178,7 +9163,7 @@ isFetching = true
 try {
 const from = await knowLocalName($)
 for (const mac of macs) {
-const now = await $.clock.now()
+const now = await nowOf($)
 const was = JSON.parse((await readOr($, macPath(mac))) || '{}') as Partial<Fetched>
 if (now - Math.max(was.fetchedAt ?? 0, was.triedAt ?? 0) < FETCH_EVERY * ((was.triedAt ?? 0) > (was.fetchedAt ?? 0) ? 6 : isOnBattery ? 3 : 1)) continue
 const kept = { mac, text: was.text ?? '', fetchedAt: was.fetchedAt ?? 0, acks: was.acks ?? [], seen: was.seen ?? [] }
@@ -9189,7 +9174,7 @@ if (r.exitCode !== 0 || !r.stdout.includes('\n')) {
 if ((was.fetchedAt ?? 0) >= (was.triedAt ?? 0)) await log($, `chats on ${mac} not fetched: ${r.stderr.trim().slice(0, 160)}`)
 continue
 }
-const fetchedAt = await $.clock.now()
+const fetchedAt = await nowOf($)
 const { text, carried } = tripOf(r.stdout)
 const shift = clockOf(text) ? fetchedAt - clockOf(text) : 0
 const names: string[] = []
@@ -9214,7 +9199,7 @@ isSyncing = true
 try {
 let isTried = false
 for (const mac of macs) {
-const now = await $.clock.now()
+const now = await nowOf($)
 const was = JSON.parse((await readOr($, resultsPath(mac))) || '{}') as Synced
 if (now - Math.max(was.syncedAt ?? 0, was.triedAt ?? 0) < RESULTS_EVERY) continue
 isTried = true
@@ -9313,7 +9298,7 @@ if (changed) await loadReports($)
 const tried: Record<string, number> = {}
 for (const id of [...missingHere, ...missingThere]) if (was.tried?.[id]) tried[id] = was.tried[id]
 for (const id of [...wanted, ...handed]) tried[id] = now
-await $.fs.write(resultsPath(mac), JSON.stringify({ syncedAt: await $.clock.now(), triedAt: now, brought: wanted.length, handed: handed.length, marked, archived, tried }))
+await $.fs.write(resultsPath(mac), JSON.stringify({ syncedAt: await nowOf($), triedAt: now, brought: wanted.length, handed: handed.length, marked, archived, tried }))
 if (wanted.length || handed.length || marked) await log($, `results with ${mac}: ${wanted.length} brought, ${handed.length} handed, ${marked} marked`)
 }
 const pushedFrom = new Set<string>()
@@ -9496,7 +9481,7 @@ boxesIdle = undefined
 }
 if (!(await $.session.surfaces().catch(() => [])).length) return
 boxChat = await $.session.id().catch(() => '')
-const now = await $.clock.now()
+const now = await nowOf($)
 const found: Asked[] = []
 const idleAt = await $.fs.stat(boxesDir()).then(st => st.mtimeMs || undefined, () => -1)
 const entries = await $.fs.list(boxesDir()).catch(() => [])
@@ -9717,7 +9702,7 @@ const isWritten = await $.fs
 .write(`${boxesDir()}/${id}.reply`, `${who(true)} answered in the Claudopus panel instead of ${asked}, in their own words: ${said}\n`)
 .then(() => true)
 .catch(() => false)
-if (isWritten) boxRepliedAt.set(id, await $.clock.now())
+if (isWritten) boxRepliedAt.set(id, await nowOf($))
 if (!isWritten) {
 boxSaid.set(id, "Your answer couldn't be passed to the command that asked. Try again.")
 boxPresses += 1
@@ -9767,7 +9752,7 @@ const gateWords = new Map<string, string>()
 const gateNotes = new Map<string, string>()
 const gateOnce = new Map<string, { kind: 'admin' | 'file'; host: string; command: string; at: number }[]>()
 const takeOnce = async ($: EngineInterface, card: string, kind: 'admin' | 'file', host: string, command: string) => {
-const now = await $.clock.now()
+const now = await nowOf($)
 const list = (gateOnce.get(card) ?? []).filter(one => now - one.at < RELEASE_ALLOWED)
 const at = list.findIndex(one => one.kind === kind && one.host === host && one.command === command)
 const left = at < 0 ? list : list.filter((_, n) => n !== at)
@@ -9925,7 +9910,7 @@ return Boolean(entry) && (await sealed($, 'read', [allowMessage(call)]))?.[0] ==
 const allowAlways = async ($: EngineInterface, call: AdminCall) => {
 const seal = (await sealed($, 'make', [allowMessage(call)]))?.[0]
 if (!seal) throw new Error(`the seal could not be made in ${keptWhere()}`)
-const at = await $.clock.now()
+const at = await nowOf($)
 allowedRead = { key: '', valid: [], unsealed: 0 }
 await writeAllowed($, [...(await readAllowed($)).filter(one => one.host !== call.host || one.command !== call.command), { ...call, seal, at }])
 }
@@ -9950,7 +9935,7 @@ if ((await readConfig($, dir)).adminPassword !== undefined) await setConfig($, d
 }
 const grantsDir = () => `${dir}/admin-grants`
 const issueGrant = async ($: EngineInterface, id: string, call: AdminCall, word: 'grant' | 'release-grant' = 'grant') => {
-const at = await $.clock.now()
+const at = await nowOf($)
 const name = `${id.replace(/[^A-Za-z0-9_-]/g, '')}-${at}`
 const seal = (await sealed($, 'make', [`${word}\n${name}\n${at}\n${call.host}\n${call.command}`]))?.[0]
 if (!seal) return ''
@@ -10076,7 +10061,7 @@ if (!one) return
 const working = (await ownCards($)).find(other => other.id === target)?.status === 'working'
 const told = working ? await tell($, target, text) : undefined
 if (told && !told.deny) return void writtenIn($, target, card)
-await toEnded($, one, target, `${text}\n${RESUMED_BY_ANSWER}`, { text: label, ask: asked, at: await $.clock.now(), line: lineOf(one), isCard: true, isPress: true })
+await toEnded($, one, target, `${text}\n${RESUMED_BY_ANSWER}`, { text: label, ask: asked, at: await nowOf($), line: lineOf(one), isCard: true, isPress: true })
 }
 const answerParked = ($: EngineInterface, gate: Gate, said: GateSaid, card: string) => {
 const id = gate.id
@@ -10085,7 +10070,7 @@ gatePressed.set(id, said)
 pressedLine($, card, gateLabel(said))
 redraw($)
 const run = (async () => {
-const now = await $.clock.now()
+const now = await nowOf($)
 if (said !== 'deny') {
 if (gate.kind === 'release') releaseAllowed.set(card, { folder: gate.folder ?? '', branch: gate.branch ?? '', at: now })
 else gateOnce.set(card, [...(gateOnce.get(card) ?? []), { kind: gate.kind === 'file' ? 'file' : 'admin', host: gate.host, command: gate.command, at: now }])
@@ -10117,7 +10102,7 @@ for (const [n, call] of calls.entries()) {
 const isWork = gate.mode === 'work' && Boolean(card)
 const isCovered = (isWork && workAllowed.has(top)) || (await isAllowed($, call)) || (Boolean(card) && (await takeOnce($, top, 'admin', call.host, call.command)))
 if (!isCovered) {
-const said = await holdGate($, next, { id: `${e.tool_use_id}-${n}`, call: e.tool_use_id, host: call.host, command: call.command, at: await $.clock.now(), ...(e.agentId ? { from: e.agentId } : {}), ...(isWork ? { isWork: true } : {}) }, card ? top : '')
+const said = await holdGate($, next, { id: `${e.tool_use_id}-${n}`, call: e.tool_use_id, host: call.host, command: call.command, at: await nowOf($), ...(e.agentId ? { from: e.agentId } : {}), ...(isWork ? { isWork: true } : {}) }, card ? top : '')
 if (said !== 'once' && said !== 'always') {
 await dropGrants($, grants)
 return { deny: said === 'deny' ? GATE_DENIED() : said === 'words' ? GATE_WORDS({}, gateWords.get(`${e.tool_use_id}-${n}`) ?? '', gateNotes.get(`${e.tool_use_id}-${n}`)) : said === 'late' ? GATE_LATE() : said === 'blind' ? GATE_BLIND() : GATE_GONE(), grants: [] }
@@ -10192,7 +10177,7 @@ const git = (args: string[]) => runOn($, ['git', '-C', folder, ...args], { timeo
 const repo = await git(['rev-parse', '--show-toplevel'])
 const branch = await git(['rev-parse', '--abbrev-ref', 'HEAD'])
 if (!repo || !branch || branch === 'HEAD' || (await $.fs.stat(`${repo}/.release`).catch(() => undefined))?.kind !== 'file') return false
-releaseAllowed.set(card, { folder: repo, branch, at: await $.clock.now() })
+releaseAllowed.set(card, { folder: repo, branch, at: await nowOf($) })
 await log($, `release of ${branch} from ${repo} allowed once for ${card} by ${who()}'s press on its go-ahead`)
 return true
 }
@@ -10228,7 +10213,7 @@ if (!repo || !branch || branch === 'HEAD') continue
 const id = `${e.tool_use_id}-r${n}`
 const common = await git(['rev-parse', '--path-format=absolute', '--git-common-dir'])
 const name = (/\/\.git$/.test(common) ? common.replace(/\/\.git$/, '') : repo).split('/').pop() || repo
-const now = await $.clock.now()
+const now = await nowOf($)
 const allowed = card ? releaseAllowed.get(top) : undefined
 const isSame = Boolean(allowed && allowed.folder === repo && allowed.branch === branch && now - allowed.at < RELEASE_ALLOWED)
 const isSpent = isSame && (await isReleased(git, allowed?.tips ?? []))
@@ -10285,7 +10270,7 @@ const list = await ownCards($)
 const top = e.agentId === undefined ? '' : topOf(list, e.agentId)
 const card = list.find(one => one.id === top)
 if (card && (await takeOnce($, top, 'file', file, cut(change, 2000)))) return ''
-const said = await holdGate($, next, { id: `${e.tool_use_id}-f`, call: e.tool_use_id, kind: 'file', host: file, command: cut(change, 2000), at: await $.clock.now(), ...(e.agentId ? { from: e.agentId } : {}) }, card ? top : '')
+const said = await holdGate($, next, { id: `${e.tool_use_id}-f`, call: e.tool_use_id, kind: 'file', host: file, command: cut(change, 2000), at: await nowOf($), ...(e.agentId ? { from: e.agentId } : {}) }, card ? top : '')
 const gate = { kind: 'file' as const }
 return said === 'once' ? '' : said === 'deny' ? GATE_DENIED(gate) : said === 'words' ? GATE_WORDS(gate, gateWords.get(`${e.tool_use_id}-f`) ?? '', gateNotes.get(`${e.tool_use_id}-f`)) : said === 'late' ? GATE_LATE(gate) : said === 'blind' ? GATE_BLIND(gate) : GATE_GONE(gate)
 }
@@ -10373,7 +10358,7 @@ await knownSet($, known => void known.set(name, text))
 }
 const personPut = async ($: EngineInterface, name: string, text: string | null, is: string | null) => {
 if (is !== null) {
-const at = new Date(await $.clock.now()).toISOString().slice(0, 23).replace(/[-:]/g, '').replace('T', '-').replace('.', '')
+const at = new Date(await nowOf($)).toISOString().slice(0, 23).replace(/[-:]/g, '').replace('T', '-').replace('.', '')
 await $.fs.write(`${dir}/${name}.${at}${Math.random().toString(36).slice(2, 6)}.put-back`, is).catch(() => undefined)
 }
 await runOn($, ['rm', '-f', `${dir}/${name}`], { timeoutMs: 10_000 }).catch(() => undefined)
@@ -10492,7 +10477,7 @@ const list = await ownCards($)
 const top = by?.agentId === undefined ? '' : topOf(list, by.agentId)
 const card = list.find(one => one.id === top)
 const what = name === 'config.json' ? 'your Claudopus settings (config.json)' : name.startsWith('rules/') ? `your rules (${name})` : `your role file (${name})`
-const at = await $.clock.now()
+const at = await nowOf($)
 const id = `${by ? by.tool_use_id : `seen${at.toString(36)}`}-u-${name.replace(/[^A-Za-z0-9]/g, '')}`
 for (const [other, offer] of undoneOffers) {
 if (offer.name !== name) continue
@@ -10590,7 +10575,7 @@ return r.exitCode === 0 ? r.stdout.split('\n') : undefined
 }
 const countOf = (lines: string[], snippet: string) => lines.filter(line => line.includes(`eval '${snippet}`)).length
 const opened = async ($: EngineInterface, agent: string | undefined, tool: string, input: unknown) => {
-const at = await $.clock.now()
+const at = await nowOf($)
 const id = askedFor(agent, tool, input) ?? `pr-${at}-${Math.random().toString(36).slice(2, 8)}`
 const list = await read($, todos)
 const card = agent !== undefined ? list.find(one => one.id === topOf(list, agent)) : undefined
@@ -10630,7 +10615,7 @@ const isInHook = async ($: EngineInterface) => (await $.env.get('CLAUDOPUS_IN_HO
 type HeldSend = { message: OwnMessage; isStill?: () => Promise<boolean>; resolve: (r: SendResult) => void; reject: (err: unknown) => void; result?: Promise<SendResult> }
 const heldSends: HeldSend[] = []
 const sendOwnNow = async ($: EngineInterface, message: OwnMessage) => {
-const since = await $.clock.now()
+const since = await nowOf($)
 try {
 return await $.session.send(message)
 } finally {
@@ -10785,7 +10770,7 @@ if (!runnable) return void (await log($, `refusal of ${tool} for ${agent}: nothi
 const isRelease = releaseCalls(runnable.command, pluginRoot($), runnable.cwd).length > 0
 const details = [runDetails(runnable, refusal.reason), isRelease ? RELEASE_SECOND_PRESS : '', own?.parentId ? `A helper of this task wanted it: “${titleOf(own)}”.` : '', outside ? OUTSIDE_COMMAND(shortPath(cwd, 80), shortPath(outside, 80), outside) : '', PRESS_ONLY].filter(Boolean).join('\n\n')
 const asked = isRelease ? BLOCKED_RELEASE_ASK : BLOCKED_ASK
-const at = await $.clock.now()
+const at = await nowOf($)
 let isPut = false
 await change($, agent, one => ((isPut = !asksOf(one).some(ask => ask.refused && ask.copy === runnable.command && !ask.replied)), isPut ? withAsks(one, [...asksOf(one), { text: asked, details, copy: runnable.command, isCommand: true, cwd: runnable.cwd, from: agent, at, refused: true }]) : one))
 if (!isPut) return void (await log($, `refusal of ${tool} for ${agent} not put on its card: the same command waits on it already`))
@@ -10815,7 +10800,7 @@ const details = [
 `${isWindows ? 'Copy the command, paste it in Git Bash and press Return' : 'Open in Terminal and press Return'}: it adds ${rule} to your Claude Code settings, so your tasks may do this from now on, and nothing else. Then press ${TRY_AGAIN}.`,
 own?.parentId ? `A helper of this task wanted it: “${titleOf(own)}”.` : '',
 ].filter(Boolean).join('\n\n')
-const at = await $.clock.now()
+const at = await nowOf($)
 let isPut = false
 await change($, agent, one => ((isPut = !asksOf(one).some(ask => ask.rule === rule)), isPut ? withAsks(one, [...asksOf(one), { text: CONNECTOR_ASK, details, copy: command, ...(isWindows ? {} : { isCommand: true }), cwd: home, choices: [TRY_AGAIN, DONT_ALLOW], from: agent, at, rule }]) : one))
 if (!isPut) return void (await log($, `refusal of ${tool} for ${agent} not put on its card: the same action waits on it already`))
@@ -10840,7 +10825,7 @@ const refusedOutside = async ($: EngineInterface, agent: string, top: string, ow
 const rule = `${FOLDER_RULE}${folder}`
 const text = FOLDER_ASK(shortPath(folder, 80))
 const details = [...FOLDER_DETAILS(shortPath(cwd, 80), shortPath(folder, 80), path.split('/').pop() ?? '', TRY_AGAIN), own?.parentId ? `A helper of this task wanted it: “${titleOf(own)}”.` : ''].filter(Boolean).join('\n\n')
-const at = await $.clock.now()
+const at = await nowOf($)
 const list = await read($, todos)
 const isAsked = (one: Todo) => asksOf(one).some(ask => ask.rule === rule)
 let isPut = !list.some(one => (one.id === top || topOf(list, one.id) === top) && isAsked(one))
@@ -10918,7 +10903,7 @@ const RUN_END = /claudopus-exit (\d+)( stopped)?\s*$/
 const runs = atom({ plugin: 'claudopus', key: 'runs' } as const, [], { shape: 'runs-1' })
 let runList: PressRun[] = []
 const saveRuns = async ($: EngineInterface, fn: (list: PressRun[]) => PressRun[]) => {
-const now = await $.clock.now()
+const now = await nowOf($)
 runList = await update($, runs, list => {
 const next = fn(list)
 const live = (one: PressRun) => Boolean(one.startedAt && !one.endedAt)
@@ -10999,7 +10984,7 @@ if (!runList.find(other => isSameRun(other, run))?.startedAt) runPressed.delete(
 }
 }
 const startRun = async ($: EngineInterface, one: Todo, run: PressRun): Promise<string> => {
-const at = await $.clock.now()
+const at = await nowOf($)
 const logFile = `${dir}/runs/${slug(one.id) || 'work'}-${at}.log`
 const isLogged = await $.fs.write(logFile, '').then(() => true).catch(() => false)
 const r = isLogged
@@ -11056,7 +11041,7 @@ const sign = stat?.mtimeMs ? `${stat.size}:${stat.mtimeMs}` : ''
 const was = runLooked.get(key)
 const isMoved = !sign || sign !== was?.sign
 const out = isMoved ? runOutputOf(await fileEnd($, run.log, 64_000)) : { exit: undefined, isStopped: false, lines: [] }
-const at = await $.clock.now()
+const at = await nowOf($)
 const stopped = (isStopped: boolean) => (isStopped || runStopped.has(runKey(run)) ? 'stopped' : 'exited')
 const ended = () => (runLooked.delete(key), true)
 if (out.exit !== undefined) return void (await endRun($, run, stopped(out.isStopped), out.exit, out.lines)), ended()
@@ -11125,7 +11110,7 @@ runWaking.delete(key)
 }
 }
 const endRun = async ($: EngineInterface, run: PressRun, end: NonNullable<PressRun['end']>, exit: number | undefined, lines: string[]) => {
-const at = await $.clock.now()
+const at = await nowOf($)
 let isFirst = false
 const last = oneLine(lines.filter(line => line.trim()).at(-1) ?? '').slice(0, 300)
 await saveRuns($, list => ((isFirst = false), list).map(one => (isSameRun(one, run) && !one.endedAt ? ((isFirst = true), { ...one, endedAt: at, end, ...(exit === undefined ? {} : { exit }), ...(last ? { last } : {}) }) : one)))
@@ -11304,7 +11289,7 @@ return /\bID:\s*([\w-]+)/.exec(typeof result === 'string' ? result : JSON.string
 const chatCommandStarted = async ($: EngineInterface, call: { command?: unknown; description?: unknown }, result: unknown) => {
 const id = backgroundIdOf(result)
 if (!id) return
-chatCommands.set(id, { at: await $.clock.now(), command: String(call.command ?? ''), description: String(call.description ?? '') })
+chatCommands.set(id, { at: await nowOf($), command: String(call.command ?? ''), description: String(call.description ?? '') })
 await log($, `the chat's own command started in the background (${id})`)
 afterLoad($, CHAT_COMMAND_MS, () => {
 if (!chatCommands.has(id)) return
@@ -11329,7 +11314,7 @@ const raw = file ? (await fileEnd($, file, 64_000)).replace(/\s+$/, '').split('\
 if (raw) await knowKept($, true)
 const hidden = raw ? await hiddenJson($, JSON.stringify(raw)) : JSON.stringify('')
 const lines = hidden === undefined ? ["(withheld: Claudopus couldn't check them for saved keys)"] : [String(JSON.parse(hidden))]
-const isLate = (await $.clock.now()) - run.at >= CHAT_COMMAND_MS
+const isLate = (await nowOf($)) - run.at >= CHAT_COMMAND_MS
 told.push(`Your command "${run.description || cut(oneLine(run.command), 80)}" ${isLate ? 'was stopped at its 10-minute limit' : `ended (${summary || status})`}. Its last lines:\n${lines.join('\n') || '(nothing printed)'}\nTell ${who()} from this; do not read its output file.`)
 }
 return told
@@ -11367,7 +11352,7 @@ return given.flatMap((one, n) => (parts[n] ?? []).map(part => named(PART_FOR_CHA
 }
 const NO_ANSWER = 'No response requested.'
 const stepLine = async ($: EngineInterface, id: string, text: string) => {
-const at = await $.clock.now()
+const at = await nowOf($)
 await changeTodos($, list => list.map(card => (card.id === id ? { ...card, entries: [...card.entries, { at, kind: 'event' as const, text }].slice(-ENTRIES_KEPT) } : card)))
 redraw($)
 }
@@ -11695,7 +11680,7 @@ const TYPED_FILLER = new Set(['it', 'this', 'that', 'one', 'now', 'please', 'pls
 const isAskOf = (need: Need, card: string) => need.id === `ask-${card}` || need.id.startsWith(`ask-${card}-`)
 type Typed = { need: Need; card?: Todo; title: string; isPressOnly: boolean }
 const typedWaiting = async ($: EngineInterface): Promise<Typed[]> => {
-const now = await $.clock.now()
+const now = await nowOf($)
 const cards = (await read($, todos)).filter(one => !one.parentId && !one.chat)
 const own = new Set(cards.map(one => one.id))
 const onCards = cards.flatMap(one => needsOf($, asPressed(one), '', now).map(need => ({ need, card: one, title: titleOf(one), isPressOnly: Boolean(isAskOf(need, one.id) && need.card?.ask?.refused) })))
@@ -11793,7 +11778,7 @@ return named(TYPED_ANSWERED(typed, one.button.label, where, cut(oneLine(one.need
 }
 const releaseAnswer = async ($: EngineInterface, typed: string): Promise<string | undefined> => {
 if (typed.length > TYPED_TALK) return undefined
-const waits = releasesOf($, await read($, todos), await $.clock.now())
+const waits = releasesOf($, await read($, todos), await nowOf($))
 if (!waits.length) return undefined
 const said = cut(oneLine(typed), TYPED_WIDEST)
 const short = cut(oneLine(typed), 40)
@@ -11872,7 +11857,7 @@ const quietTurns = new Set<string>()
 const resultsHeld = new Map<string, string>()
 const resultTurns = new Map<string, string>()
 const agentTurnEnded = async <T,>($: EngineInterface, e: { answer?: string; isAborted: boolean; reason: string }, id: string, done: T): Promise<T> => {
-const now = await $.clock.now()
+const now = await nowOf($)
 const said = (e.answer ?? '').trim()
 const answer = ((said === PRESS_ANSWER ? '' : said) || handedBack.get(id) || '').slice(0, ANSWER_CHARS)
 const isHanded = handedBack.delete(id)
@@ -11891,7 +11876,7 @@ if (isHanded && one.parentId) return { ...ended(one, 'done', now), answer: answe
 return answer ? { ...one, answer } : one
 }),
 )
-const look = async () => lookOver($, await $.agent.list().catch(() => []), await $.clock.now(), id)
+const look = async () => lookOver($, await $.agent.list().catch(() => []), await nowOf($), id)
 if (how === 'done') await look().catch(err => log($, `work ${id} not looked at as its turn ended: ${String(err)}`))
 if (how === 'done' && (await ownCards($)).find(one => one.id === id)?.status === 'working') $.clock.after(HELD_LOOK, () => void look().catch(err => log($, `work ${id} not looked at again: ${String(err)}`)))
 await lookEnds($)
@@ -11933,7 +11918,7 @@ return run
 }
 const tidyKeptRules = async ($: EngineInterface, id: string) => {
 if (!dir) return
-const now = await $.clock.now()
+const now = await nowOf($)
 for (const entry of await $.fs.list(rulesDir()).catch(() => [])) {
 if (entry.kind !== 'file' || !entry.name.endsWith('.json')) continue
 const path = `${rulesDir()}/${entry.name}`
@@ -11975,7 +11960,7 @@ ART.updated = updatedArt(ART.happy, FLOW)
 await noteLoaded($).catch(err => log($, `version moved not looked at: ${String(err)}`))
 await noteSeen($).catch(err => log($, `changes seen not noted: ${String(err)}`))
 cwd = slashed(e.cwd)
-if ((await $.ui.panes().catch(() => [])).length) (loadMark = presses = 1 + ((await $.clock.now()) % 1_000_000_000) * 1000), (freshness += 1)
+if ((await $.ui.panes().catch(() => [])).length) (loadMark = presses = 1 + ((await nowOf($)) % 1_000_000_000) * 1000), (freshness += 1)
 ;(freshDrawn.clear(), freshDue.clear(), freshUnderWay.clear(), (pressedAt = 0), (engagedAt = 0))
 await loadSettings($)
 void colourBuild($, true)
@@ -12113,7 +12098,7 @@ everyLoad($, PANEL_EVERY, () => followPanel($).catch(err => log($, `panel not fo
 everyLoad($, FOLLOW_EVERY, () => follow($).catch(err => log($, `work not followed: ${String(err)}`)))
 lingerSet.clear()
 {
-const now = await $.clock.now()
+const now = await nowOf($)
 const last = await read($, lastDrawn)
 lateFrom.clear()
 for (const one of [...(await read($, flows)), ...(await ownCards($)).filter(card => !card.parentId)])
@@ -12134,13 +12119,13 @@ await readAnswers($).catch(err => log($, `answers from other chats not read: ${S
 if (!isBehind()) await readOthers($).catch(err => log($, `other chats not read: ${String(err)}`))
 }
 const isFlowing = (await read($, flows)).some(f => f.status === 'working')
-const calmNow = await $.clock.now()
+const calmNow = await nowOf($)
 const isMoving = isFlowing || runList.some(run => Boolean(run.startedAt && !run.endedAt)) || (await ownCards($)).some(one => !one.parentId && one.status === 'working') || (await ownOthers($)).some(c => c.cards.some(card => card.status === 'working'))
 if (!isTyping) for (const [key, held] of heldDrawings) if (calmNow - held.at >= 60_000) heldDrawings.delete(key)
 if (!isBehind()) await calmLook($, isMoving).catch(err => log($, `panes not looked at: ${String(err)}`))
 if (!isBehind() && (await ownCards($)).some(one => !one.parentId && one.status === 'working')) void lookUsage($).catch(err => log($, `usage not looked at: ${String(err)}`))
 void paceWork($).catch(err => log($, `commands not paced: ${String(err)}`))
-const now = await $.clock.now()
+const now = await nowOf($)
 for (const one of [...(await read($, flows)), ...(await ownCards($))].filter(card => isLingering(card, now))) {
 const key = `${one.id}:${one.endedAt}`
 if (lingerSet.has(key)) continue
@@ -12258,7 +12243,7 @@ if (!m.isChat || m.needsContext) {
 context.push(`${role}\n${WORDS_LINE(m.id)}\n${PROGRESS_LINE()}\nTopics so far (name | folder | session | state | summary | its notes, under ${dir}):\n${await topicsGiven($)}`)
 } else changed = listChanges(index, areas, await read($, listSeen))
 if (!m.isChat || m.needsContext || changed) await update($, listSeen, () => listKeys(index, areas))
-const told = reportsTold(await ownReports($), await $.clock.now())
+const told = reportsTold(await ownReports($), await nowOf($))
 context.push(`${await keptRule($, 'each', async () => BRIEF)}${told ? `\n${told}` : ''}\nProgress: ${progressDir()}${changed ? `\nChanged since you were given the topic list: ${changed}` : ''}`)
 await update($, me, one => ({ ...one, isChat: true, needsContext: false }))
 if (text.length > PASTE_CHARS) {
@@ -12419,7 +12404,7 @@ return list.map((card, n) => (n === at ? { ...card, running, newAt: newAt ?? car
 const callBegun = async ($: EngineInterface, id: string, agent: string, tool: string, input?: { command?: unknown; description?: unknown }) => {
 const cmd = tool === 'Bash' ? oneLine(String(input?.command ?? '')).slice(0, 400) : ''
 const label = oneLine(String(input?.description ?? '') || cmd.split('\n')[0] || '').slice(0, 160)
-const begun = await $.clock.now()
+const begun = await nowOf($)
 inFlight.set(id, { agent, what: runningWhat(tool), at: begun, ...(cmd ? { cmd, label } : {}) })
 const words = callWords(tool, input)
 if (words) lastCall.set(agent, { id, what: words, at: begun })
@@ -12427,7 +12412,7 @@ await changeTodos($, list => withRunning(list, agent))
 }
 const callEnded = async ($: EngineInterface, id: string, agent: string, tool: string, r: { result?: unknown; deny?: unknown } | undefined) => {
 inFlight.delete(id)
-const now = await $.clock.now()
+const now = await nowOf($)
 const last = lastCall.get(agent)
 if (last?.id === id) lastCall.set(agent, { ...last, endedAt: now })
 let isNew = false
@@ -12444,7 +12429,7 @@ await runSoon($, agent, isNew ? now : undefined)
 const runningKids = (list: Todo[], id: string) => list.filter(kid => kid.parentId === id && kid.status === 'working')
 const movedAt = (list: Todo[], top: Todo) => Math.max(...[top, ...underOf(list, top.id)].map(one => Math.max(one.startedAt, one.endedAt, one.newAt ?? 0)))
 const lookStuck = async ($: EngineInterface) => {
-const now = await $.clock.now()
+const now = await nowOf($)
 const told: Todo[] = []
 await changeTodos($, list => {
 told.length = 0
@@ -12476,7 +12461,7 @@ const id = call.tool === 'Bash' ? r.backgroundTaskId : call.tool === 'Monitor' ?
 if (typeof id !== 'string' || !id || r.backgroundEndsWithFinalResponse) return
 const what = oneLine(String(call.description ?? '') || String(call.command ?? '').split('\n')[0] || '').slice(0, 160)
 const cmd = oneLine(String(call.command ?? '')).slice(0, 400)
-const now = await $.clock.now()
+const now = await nowOf($)
 const said = typeof result === 'string' ? result : JSON.stringify(result ?? '')
 const told = (result && typeof result === 'object' ? result : {}) as { timeoutMs?: unknown; persistent?: unknown }
 const isForGood = [call.persistent, told.persistent].some(p => p === true || p === 'true')
@@ -12507,7 +12492,7 @@ return helpers && commands ? `${n(helpers, 'helper')} and ${n(commands, 'command
 const keepEnded = (one: Todo, runs: EndedRun[]) => (runs.length ? { endedRuns: [...(one.endedRuns ?? []).filter(r => !runs.some(n => n.id === r.id)), ...runs].slice(-BG_KEPT) } : {})
 type EndAs = EndedRun['how'] | { how: EndedRun['how']; code?: string; at?: number; why?: string }
 const dropBackground = async ($: EngineInterface, ids: string[], how: EndAs | Record<string, EndAs> = 'ended') => {
-const now = await $.clock.now()
+const now = await nowOf($)
 const endOfId = (id: string) => {
 const one = typeof how === 'string' || 'how' in how ? (how as EndAs) : ((how as Record<string, EndAs>)[id] ?? 'ended')
 return typeof one === 'string' ? { how: one } : one
@@ -12593,7 +12578,7 @@ return r?.exitCode === 0 ? r.stdout.trim().split('\n')[0] ?? '' : ''
 const lookJobs = async ($: EngineInterface) => {
 const ranFrom = runFrom()
 try {
-const now = await $.clock.now()
+const now = await nowOf($)
 if (now - jobsLookedAt < JOB_LOOK) return
 jobsLookedAt = now
 const list = await ownCards($)
@@ -12749,7 +12734,7 @@ await log($, `run ${job.id} of work ${one.id} stopped: it only read the output o
 }
 }
 const stopping = async ($: EngineInterface, owner: string, job: Job, said?: string) => {
-const now = await $.clock.now()
+const now = await nowOf($)
 const card = (await ownCards($)).find(one => one.id === owner)
 const bg = card?.bg?.find(b => b.id === job.id)
 if (!bg) return void (await log($, `run ${job.id} of work ${owner} could not be stopped: its card no longer has it`))
@@ -12790,7 +12775,7 @@ const file = written ?? jobFiles.get(job.id)
 presses += 1
 drawAgain($)
 if (!file || !canOpenFile(file) || isLinux || isWindows) return
-const at = await $.clock.now()
+const at = await nowOf($)
 const base = `${dir}/terminal`
 const home = `${base}/output-${slug(job.id) || 'job'}-${at}`
 const path = file.startsWith('~/') ? `"$HOME"/${zshQuoted(file.slice(2))}` : zshQuoted(file)
@@ -12829,7 +12814,7 @@ const { Box, Button, Text } = ui
 const found = await logOf($, paneId)
 if (!found) return <Text dimColor>This log is no longer available.</Text>
 const { one, job, run, file } = found
-const now = await $.clock.now()
+const now = await nowOf($)
 const label = job ? (job.title ?? job.label) : run ? runLabel(run) : 'A command'
 const why = run?.how === 'failed' ? run.named?.why : undefined
 const kind: JobKind = job?.kind ?? run?.kind ?? 'script'
@@ -12883,7 +12868,7 @@ const NAMING_REST = 5 * 60_000
 const NAMING_REFUSED_REST = 30 * 60_000
 const folderOf = (cmd: string) => cmd.match(/^\s*cd\s+("[^"]+"|'[^']+'|[^\s;&|]+)/)?.[1]?.replace(/^["']|["']$/g, '') || cwd
 const askNaming = async ($: EngineInterface, ask: NamingAsk): Promise<Naming | undefined> => {
-const now = await $.clock.now()
+const now = await nowOf($)
 if (now < namingOffUntil) return undefined
 const r = await $.model
 .complete({ model: NAMING_MODEL, system: NAMING_SYSTEM, prompt: namingPrompt(ask), maxTokens: 600, effort: 'low', timeoutMs: 20_000 })
@@ -12924,7 +12909,7 @@ return isChanged ? next : list
 outputMoved = true
 }
 const nameJobs = async ($: EngineInterface, list: Todo[], texts: Record<string, string>, endedAs: Record<string, EndAs>) => {
-const now = await $.clock.now()
+const now = await nowOf($)
 if (now < namingOffUntil) return
 for (const id of namingAsked.keys()) if (!list.some(one => one.bg?.some(b => b.id === id) || one.endedRuns?.some(r => r.id === id))) (namingAsked.delete(id), namedNow.delete(id))
 for (const id of namedNow.keys()) if (!list.some(one => one.bg?.some(b => b.id === id))) namedNow.delete(id)
@@ -12999,7 +12984,7 @@ if (mode.value === 'never') return {}
 const id = String(input.tool_use_id ?? '')
 heavySeen.add(keptCmd(command))
 await lookUsage($).catch(() => undefined)
-const now = await $.clock.now()
+const now = await nowOf($)
 if (heavyRoom(list, usageNow(now), mode, now)) return (heavyOpen.set(id, agent), (heavyLetAt = now), { id })
 await log($, `work ${agent}'s heavy command refused while the ${machineWord()} is busy (${busyWords(usageNow(now))})`)
 return { deny: HEAVY_HELD(cut(oneLine(String(input.description ?? '')) || labelOf('', command), 120), usageNow(now), heavyRuns(list), heavyOpen.size) }
@@ -13022,7 +13007,7 @@ let tidyLast: { at: number; freed: number; big: BigFile[] } | undefined
 const startTidy = async ($: EngineInterface, flags: string[] = []) => {
 if (!dir || isOff || isWindows) return
 const stamp = flags.length ? 0 : ((await $.fs.stat(`${dir}/tidy/stamp`).catch(() => undefined))?.mtimeMs ?? 0)
-const at = stamp ? await $.clock.now() : 0
+const at = stamp ? await nowOf($) : 0
 if (stamp && at >= stamp && at - stamp < TIDY_EVERY) return
 const r = await runOn($, ['/bin/sh', '-c', TIDY_START, 'sh', dir, `${pluginRoot($)}/bin/tidy`, ...flags, dir])
 if (r.exitCode !== 0) await log($, `leftovers not tidied: ${r.stderr.slice(0, 200)}`)
@@ -13049,7 +13034,7 @@ return `“${parts.at(-1)}”${!at ? '' : at === 'Desktop' ? ' on your Desktop' 
 }
 const isDiskFull = (d: DiskKept | undefined) => Boolean(d && d.free < DISK_STOP)
 const lookDisk = async ($: EngineInterface) => {
-const now = await $.clock.now()
+const now = await nowOf($)
 if (now >= diskTriedAt && now - diskTriedAt < DISK_EVERY / 2) return diskKept
 diskTriedAt = now
 const path = (await usagePathOf($)).replace(/usage\.json$/, 'disk.json')
@@ -13085,7 +13070,7 @@ if (dir) await $.fs.write(`${dir}/tidy/told`, String(now)).catch(() => undefined
 await alertPerson($, 'disk', `Your ${machineWord()} is almost out of disk space`, isWindows ? `${gbText(d.free)} GB left.` : `${gbText(d.free)} GB left. Free up space from the Claudopus panel.`, 'disk-low')
 }
 const freeSpace = async ($: EngineInterface) => {
-tidyPressedAt = await $.clock.now()
+tidyPressedAt = await nowOf($)
 presses += 1
 diskTriedAt = -Infinity
 isDiskForced = true
@@ -13194,7 +13179,7 @@ on('classic.PostToolBatch', async ($, e, next) => {
 const r = await next(e)
 const agent = (e as { agent_id?: string }).agent_id
 if (!agent || !dir || isOff) return r
-const now = await $.clock.now()
+const now = await nowOf($)
 const calls = e.tool_calls.map(call => ({ tool: call.tool_name, input: call.tool_input, tookMs: now - (callStarts.get(call.tool_use_id) ?? now) }))
 for (const call of e.tool_calls) callStarts.delete(call.tool_use_id)
 const card = (await ownCards($)).find(one => one.id === agent)
@@ -13261,7 +13246,7 @@ const body = { chat: id, title, folder: cwd, pid: enginePid, ...(chatFrom ? { fr
 const sign = JSON.stringify(body)
 if (sign === ledgerSign) return
 const path = ledgerFile(id)
-const ledger: Ledger = { ...body, savedAt: await $.clock.now() }
+const ledger: Ledger = { ...body, savedAt: await nowOf($) }
 if (ledgerMade !== id) (await runOn($, ['mkdir', '-p', `${dir}/${LEDGER_DIR}/${id}`]), (ledgerMade = id))
 await $.fs.write(`${path}.part`, JSON.stringify(ledger, null, 1))
 const r = await runOn($, ['mv', '-f', `${path}.part`, path])
@@ -13328,7 +13313,7 @@ running: undefined,
 entries: one.entries.map(entry => (entry.kind === 'steer' && entry.isUnread ? lostEntry(entry) : entry)),
 })
 const cutUnreachable = async ($: EngineInterface, id: string, said: string[] = []) => {
-const now = await $.clock.now()
+const now = await nowOf($)
 let lost: string[] = []
 let title = ''
 await changeTodos($, list =>
@@ -13354,7 +13339,7 @@ ledgerSign = ''
 if (!dir) return void (isLedgerRead = true)
 try {
 enginePid = await pidOfEngine($)
-const now = await $.clock.now()
+const now = await nowOf($)
 const ledger = SAFE_CHAT.test(id) ? await readOr($, ledgerFile(id)) : ''
 const { pid: wasPid, cards: kept, savedAt } = keptCards(ledger || (await readOr($, keepFile(id))), now)
 if (!/^\d+$/.test(wasPid) || !/^\d+$/.test(enginePid) || wasPid === enginePid) return
@@ -13402,11 +13387,11 @@ if (from) await takeOver($, id, from)
 }
 const takeOver = async ($: EngineInterface, id: string, from: string) => {
 const ledgerText = await readOr($, ledgerFile(from))
-const { pid, cards: kept, savedAt } = keptCards(ledgerText, await $.clock.now())
+const { pid, cards: kept, savedAt } = keptCards(ledgerText, await nowOf($))
 const wasPid = pid || (await readOr($, beatFile(from))).split('\t')[0] || ''
 const stillRuns = async () => (isWindows ? Boolean((await windowsAlive($))?.has(wasPid)) : (await runOn($, ['ps', '-o', 'pid=', '-p', wasPid]).catch(() => undefined))?.stdout.trim().split(/\s+/)[0] === wasPid)
 if (/^\d+$/.test(wasPid) && wasPid !== enginePid && (await stillRuns())) return
-const now = await $.clock.now()
+const now = await nowOf($)
 const endedThen = Number((await readOr($, keepFile(from, 'ended'))).split('\t')[1] ?? 0) * 1000
 const lastAt = Math.max(savedAt, endedThen)
 const isQuitStop = (one: Todo) => one.status === 'stopped' && Boolean(one.stoppedUnasked) && !one.byYou && !hasReport(one) && lastAt > 0 && one.endedAt >= lastAt - QUIT_WINDOW
@@ -13510,8 +13495,9 @@ brief || 'Not kept: the first line of its saved transcript holds them.',
 .join('\n')
 }
 const carryOn = async ($: EngineInterface, id: string, answer = '') => {
-const list = await read($, todos)
+const list = cardsKept ?? (await read($, todos))
 const one = list.find(card => card.id === topOf(list, id))
+if (one && !one.chat && isInterrupted(one) && !answer) pressedLine($, one.id, 'Carry on')
 const { id: chat } = await read($, me)
 if (!one || one.chat || !isInterrupted(one) || !dir || !SAFE_CHAT.test(chat)) return
 const path = ledgerPart(chat, one.id, 'carry')
@@ -13579,7 +13565,7 @@ closedThere.add(`${c.id}/${c.agent}`)
 othersKept = await update($, others, list => list.map(s => (s.chat === c.id && !s.host ? { ...s, cards: s.cards.filter(card => card.id !== c.agent) } : s)).filter(s => s.cards.length || s.prompts?.length))
 await update($, todosMark, n => n + 1)
 const ledger = parsedOr<Partial<Ledger>>(await readOr($, ledgerFile(c.id)), {})
-const at = await $.clock.now()
+const at = await nowOf($)
 if (Array.isArray(ledger.tasks)) await $.fs.write(ledgerFile(c.id), JSON.stringify({ ...ledger, tasks: ledger.tasks.map(t => (t?.card?.id === c.agent ? { ...t, card: { ...t.card, closedAt: at, ask: undefined } } : t)) }, null, 1))
 await log($, `task ${c.agent} of the closed chat ${c.id} dismissed`)
 }
@@ -13620,7 +13606,7 @@ if (!enginePid) enginePid = await pidOfEngine($)
 if (!/^\d+$/.test(enginePid)) return
 const back = (await readOr($, `${dir}/keep/${id}.revived`)).trim().split('\n').at(-1)?.split(' ') ?? []
 const backAt = Number(back[0] ?? 0) * 1000
-if (backAt && (await $.clock.now()) - backAt < 120_000) await log($, `back after Claude switched Claudopus off in this chat (its beat was quiet ${back[1] ?? '?'} s)`)
+if (backAt && (await nowOf($)) - backAt < 120_000) await log($, `back after Claude switched Claudopus off in this chat (its beat was quiet ${back[1] ?? '?'} s)`)
 const config = await configDir($)
 const settings = `${config}/settings.json`
 if (/[\t\n]/.test(settings)) return
@@ -13635,7 +13621,7 @@ if (r.exitCode !== 0) await log($, `the watcher that brings Claudopus back was n
 }
 const endBeat = async ($: EngineInterface, id: string) => {
 beatLine = ''
-if (dir && SAFE_CHAT.test(id) && enginePid) await $.fs.write(`${dir}/keep/${id}.ended`, `${enginePid}\t${Math.round(await $.clock.now())}\n`).catch(() => undefined)
+if (dir && SAFE_CHAT.test(id) && enginePid) await $.fs.write(`${dir}/keep/${id}.ended`, `${enginePid}\t${Math.round(await nowOf($))}\n`).catch(() => undefined)
 if (dir && SAFE_CHAT.test(id)) await runOn($, ['rm', '-f', beatFile(id)]).catch(() => undefined)
 }
 const SAFE_CHAT = /^[A-Za-z0-9-]{1,80}$/
@@ -13712,7 +13698,7 @@ return { claudopus, keychain, env }
 }
 const refreshKeys = async ($: EngineInterface, sbos?: SbosName[], isListed = true) => {
 if (!dir) return keys
-const now = await $.clock.now()
+const now = await nowOf($)
 const before = await keysRead($)
 const { claudopus, keychain, env } = await localNames($)
 const old = (store: KeyStore, name: string, where?: string) => before.entries.find(one => one.store === store && one.name === name && one.where === where)
@@ -13746,7 +13732,7 @@ const r = await runOn($, [`${pluginRoot($)}/bin/secret`, '--hide', '--json'], { 
 return r && r.exitCode === 0 && !r.isStdoutTruncated && r.stdout.trim() ? r.stdout : undefined
 }
 const keysFresh = async ($: EngineInterface) => {
-const now = await $.clock.now()
+const now = await nowOf($)
 if (!keys.at) keys = await keysRead($)
 return now - keys.at < KEYS_MS ? keys : refreshKeys($)
 }
@@ -13880,7 +13866,7 @@ const keysOnStart = ($: EngineInterface) =>
 $.clock.after(10_000, () =>
 void (async () => {
 const kept = await keysRead($)
-if ((await $.clock.now()) - kept.at >= KEYS_DAY || !(await readOr($, `${dir}/${KEYS_FILE}`))) await refreshKeys($)
+if ((await nowOf($)) - kept.at >= KEYS_DAY || !(await readOr($, `${dir}/${KEYS_FILE}`))) await refreshKeys($)
 })().catch(err => log($, `keys not made again: ${String(err)}`)),
 )
 const CROSS_RECENT = 10 * 60_000
@@ -14022,7 +14008,7 @@ const top = topOf(list, e.agentId)
 const card = list.find(one => one.id === top)
 if (!card) return {}
 crossForget(list)
-const now = await $.clock.now()
+const now = await nowOf($)
 const session = (await read($, me)).id
 const running = (id: string) => id !== top && list.some(one => one.id === id && one.status === 'working')
 const title = (id: string) => titleOf(list.find(one => one.id === id) ?? card)
@@ -14067,7 +14053,7 @@ return `${String(r?.stdout ?? '')}\n${String(r?.stderr ?? '')}`
 }
 const crossEnded = async ($: EngineInterface, e: { tool: string; agentId?: string; command?: unknown }, crossed: Crossed, result: unknown, isError: boolean): Promise<string> => {
 if (!dir || isOff || e.agentId === undefined) return ''
-const now = await $.clock.now()
+const now = await nowOf($)
 const list = await ownCards($)
 const top = crossed.top ?? topOf(list, e.agentId)
 const isThrough = !(isError && e.tool !== 'Bash')
@@ -14259,8 +14245,8 @@ on('tool.call', async ($, e, raw) => {
 const run = async (call: typeof e) => {
 const isWatched = e.agentId !== undefined && Boolean(dir)
 if (isWatched) await callBegun($, e.tool_use_id, e.agentId ?? '', e.tool, e as never).catch(err => log($, `call not followed: ${String(err)}`))
-if (isWatched) callStarted(e.tool_use_id, await $.clock.now())
-if (isWatched) callBegins(e.agentId ?? '', e.tool_use_id, e.tool, e as never, await $.clock.now())
+if (isWatched) callStarted(e.tool_use_id, await nowOf($))
+if (isWatched) callBegins(e.agentId ?? '', e.tool_use_id, e.tool, e as never, await nowOf($))
 let r: Awaited<ReturnType<typeof raw>> | undefined
 const isPersonWatched = e.tool === 'Bash' && Boolean(dir)
 const writes = FILE_TOOLS.includes(e.tool) ? personNamed(e) : ''
@@ -14287,7 +14273,7 @@ asked = asked.filter(one => one.id !== e.tool_use_id)
 settle($, e.tool_use_id, e.agentId, e.tool, e as never)
 if (e.agentId !== undefined) void refusedByClaudeCode($, e.agentId, e.tool, e as never, r as never).catch(err => log($, `refusal not put to the person: ${String(err)}`))
 if (grants.length && !(call as { run_in_background?: unknown }).run_in_background) await dropGrants($, grants).catch(() => undefined)
-runnerEnded(e.tool_use_id, Boolean((call as { run_in_background?: unknown }).run_in_background), await $.clock.now())
+runnerEnded(e.tool_use_id, Boolean((call as { run_in_background?: unknown }).run_in_background), await nowOf($))
 }
 }
 let grants: string[] = []
@@ -14399,7 +14385,7 @@ await dropGrants($, grants)
 return { deny: released.deny }
 }
 grants = [...grants, ...released.grants]
-if ([String((e as { command?: unknown }).command ?? ''), ...(await scriptsRun($, String((e as { command?: unknown }).command ?? '')))].some(text => /\bbin[\\/](?:admin|secret)\b/.test(text))) runnerBegun(e.tool_use_id, String((e as { command?: unknown }).command ?? ''), await $.clock.now(), e.agentId)
+if ([String((e as { command?: unknown }).command ?? ''), ...(await scriptsRun($, String((e as { command?: unknown }).command ?? '')))].some(text => /\bbin[\\/](?:admin|secret)\b/.test(text))) runnerBegun(e.tool_use_id, String((e as { command?: unknown }).command ?? ''), await nowOf($), e.agentId)
 }
 if (!isRefusedHere) {
 const fileSaid = await gateOwnFile($, e, raw as never)
@@ -14454,7 +14440,7 @@ message = String((e as { message?: unknown }).message ?? '')
 const theirs = e.agentId === undefined ? heard.findLast(one => carries(message, one)) : undefined
 words = theirs ? quoted(theirs, 600) : ''
 isWhole = Boolean(theirs) && isTheirsWhole(message, theirs ?? '')
-const now = await $.clock.now()
+const now = await nowOf($)
 const list = await ownCards($)
 const target = to ? (list.find(one => one.id === to) ?? list.find(one => to.startsWith(one.id))) : undefined
 const given = target && e.agentId === undefined ? sentReplies.get(target.id) : undefined
@@ -14509,7 +14495,7 @@ const id = e.agentId
 if (e.tool === 'Agent') helperCalls.set(e.tool_use_id, id)
 stoppedHere.delete(id)
 if (dir) {
-const now = await $.clock.now()
+const now = await nowOf($)
 const isKeeping = isTool(e.tool, 'todo') || isTool(e.tool, 'note')
 let nudge = ''
 await changeTodos($, list => {
@@ -14557,7 +14543,7 @@ const taken = (await ownCards($)).find(one => one.id === agent)
 if (dir && !isOff && taken && !taken.parentId && !flowAgents.has(agent)) {
 handedBack.set(agent, report)
 longAsked.delete(agent)
-const now = await $.clock.now()
+const now = await nowOf($)
 await changeTodos($, list => list.map(one => (one.id !== agent ? one : { ...(one.flagged ? { ...ended(one, 'failed', now), why: WHY_FLAGGED } : { ...ended(one, 'done', now), reportAt: now }), answer: report.slice(0, ANSWER_CHARS) || one.answer, reportForChat: report, reportGiven: undefined, tookReport: String(e.tool_use_id) })))
 let card = (await ownCards($)).find(one => one.id === agent)
 const asked = card?.ask?.isResult && card.ask.choices?.length && !card.ask.pictures?.length ? card.ask : undefined
@@ -14578,7 +14564,7 @@ return { result: { success: true, message: named(REPORT_TAKEN) } } as never
 const above = taken?.parentId ? (await ownCards($)).find(one => one.id === taken.parentId) : undefined
 if (dir && !isOff && taken && above && !above.chat && !flowAgents.has(agent) && !flowAgents.has(above.id)) {
 handedBack.set(agent, report)
-const now = await $.clock.now()
+const now = await nowOf($)
 await changeTodos($, list => list.map(one => (one.id !== agent ? one : { ...ended(one, one.flagged ? 'failed' : 'done', now), ...(one.flagged ? { why: WHY_FLAGGED } : {}), answer: report.slice(0, ANSWER_CHARS) || one.answer, tookReport: String(e.tool_use_id) })))
 const text = named(HELPER_RESULT(titleOf(taken), agent, report))
 const parent = above.id
@@ -14616,7 +14602,7 @@ if (!r.deny && stopId) {
 stoppedHere.add(stopId)
 await stopHelpers($, stopId)
 await dropBackground($, [stopId], 'stopped')
-const now = await $.clock.now()
+const now = await nowOf($)
 await changeTodos($, list => list.map(one => (one.id === stopId && !one.parentId && one.status === 'working' && !interrupting.has(stopId) ? ended(one, stoppedAs(one), now) : one)))
 await lookEnds($)
 }
@@ -14760,7 +14746,7 @@ const parentId = e.parentAgentId ?? helperCalls.get(e.tool_use_id) ?? ''
 const isOwn = !parentId
 const isTold = isOwn && Boolean(dir) && !isOff && !e.resume && !e.workflow && (await read($, me)).isChat
 const rules = isTold ? await workRules($) : ''
-const scratch = isTold ? scratchName(await ownCards($), e.description ?? '', await $.clock.now()) : ''
+const scratch = isTold ? scratchName(await ownCards($), e.description ?? '', await nowOf($)) : ''
 const isBackground = isHelperSpawn(e)
 const aside = isTold ? await asideTold($, e.description ?? '', e.prompt ?? '').catch(err => (void log($, `set-aside work not told: ${String(err)}`), '')) : ''
 const topic = isTold ? await topicTold($, e.description ?? '', e.prompt ?? '').catch(err => (void log($, `topic not told: ${String(err)}`), '')) : ''
@@ -14771,7 +14757,7 @@ if (r.agentId && r.model && !e.resume) startedOn.set(r.agentId, r.model)
 if (r.agentId && e.resume) flaggedSteps.delete(r.agentId)
 if (!dir || !r.agentId) return r
 const id = r.agentId
-const now = await $.clock.now()
+const now = await nowOf($)
 const named1 = isOwn && !fromReport && !e.resume ? (await ownReports($)).filter(one => e.prompt.includes(`reports/${one.id}/`) || e.prompt.endsWith(`reports/${one.id}`)) : []
 const goesOn = named1.length === 1 && named1[0] && [...aboutWords(named1[0].title)].some(word => aboutWords(e.description ?? '').has(word)) ? named1[0].id : ''
 const from = fromReport || goesOn
@@ -14801,17 +14787,18 @@ const opened = await showPanel($)
 return { text: opened.isPlaced ? 'Claudopus opened its panel.' : nowhere('Claudopus') }
 })
 on('ui.focus', async ($, e, next) => {
+const pressesAt = pressNo
 const isInBarBox = e.plugin === 'claudopus' && isBarBox(e.element)
-if (isInBarBox && (e.origin.kind === 'person' || barBoxAt === 0)) barBoxAt = await $.clock.now()
+if (isInBarBox && (e.origin.kind === 'person' || barBoxAt === 0)) barBoxAt = await nowOf($)
 const isInPaneBox = e.plugin === 'claudopus' && isPaneBox(e.element)
-if (isInPaneBox && (e.origin.kind === 'person' || paneBoxAt === 0)) ((paneBoxAt = await $.clock.now()), (paneBoxIn = e.requestId ?? ''))
+if (isInPaneBox && (e.origin.kind === 'person' || paneBoxAt === 0)) ((paneBoxAt = await nowOf($)), (paneBoxIn = e.requestId ?? ''))
 if (e.origin.kind === 'person' && (e.plugin === 'claudopus' || e.plugin === undefined)) {
 if (e.plugin === 'claudopus') await engage($)
 if (e.plugin === 'claudopus' && isTypedBox(e.element)) holdTimes($)
 else freeTimes($)
 const isBarButton = e.plugin === 'claudopus' && e.component === 'AbovePrompt' && barIds.get('desktop') === e.requestId && !isBarBox(e.element)
 const isTabButton = e.plugin === 'claudopus' && heldTabs.has(e.requestId ?? '') && !isTypedBox(e.element)
-if ((e.plugin === 'claudopus' && e.requestId === LIST && listSurface === 'desktop' && !isTypedBox(e.element)) || isBarButton || isTabButton) await holdForPress($)
+if ((e.plugin === 'claudopus' && e.requestId === LIST && listSurface === 'desktop' && !isTypedBox(e.element)) || isBarButton || isTabButton) pressesAt === pressNo && (await holdForPress($))
 else ((pressFrom = 0), e.plugin === 'claudopus' && !isTypedBox(e.element) && pressBegins($))
 if (!isInBarBox) barBoxAt = 0
 if (!isInPaneBox) paneBoxAt = 0
@@ -14977,7 +14964,7 @@ const saved = (await refreshKeys($).catch(() => keys)).entries.filter(one => one
 const same = saved.find(one => one.name === keyName)
 const like = same ? undefined : saved.find(one => sameKey(one.name, keyName))
 const about = cut(keyAskDetails([text === asked ? '' : asked, given1].filter(Boolean).join('\n\n'), from, keyName, same, like), ASK_DETAILS)
-const keyAt = await $.clock.now()
+const keyAt = await nowOf($)
 await change($, e.agentId, one => withKeyAsks(one, [...keyAsksOf(one).filter(other => other.name !== keyName), { name: keyName, text, details: about, from: e.agentId ?? '', at: keyAt }]))
 const cards = await read($, todos)
 const card = cards.find(one => one.id === topOf(cards, e.agentId ?? ''))
@@ -15002,7 +14989,7 @@ const choices = [...new Set((Array.isArray(input.choices) ? input.choices : []).
 const givenPics = [...new Set((Array.isArray(input.pictures) ? input.pictures : []).filter((one): one is string => typeof one === 'string').map(one => slashed(one.trim())).filter(one => IMAGE.test(one)))].slice(0, 8)
 const pictures: string[] = []
 for (const path of givenPics) if (isAbsPath(path) && (await $.fs.stat(path).catch(() => undefined))?.kind === 'file') pictures.push(path)
-const at = await $.clock.now()
+const at = await nowOf($)
 const before = await read($, todos)
 const was = before.find(one => one.id === topOf(before, e.agentId ?? ''))?.ask
 const isSameAsk = Boolean(was && was.text === text && JSON.stringify(was.choices ?? []) === JSON.stringify(choices))
@@ -15117,7 +15104,7 @@ const USAGE_MORE_BATTERY = 60_000
 const lookUsage = async ($: EngineInterface) => {
 const ranFrom = runFrom()
 try {
-const now = await $.clock.now()
+const now = await nowOf($)
 const every = usageEvery()
 const isFresh = (at: number) => now >= at && now - at < every - 500
 if (usageBusy || isFresh(usageTriedAt) || (usageKept && isFresh(usageKept.at))) return
@@ -15188,7 +15175,7 @@ const paceWork = async ($: EngineInterface) => {
 const ranFrom = runFrom()
 try {
 if (isLinux || isWindows || isPacing) return
-const now = await $.clock.now()
+const now = await nowOf($)
 const every = PACE_EVERY * (isOnBattery ? 2 : 1)
 if (now >= pacedAt && now - pacedAt < every - 500) return
 const path = await pacePathOf($)
@@ -15225,8 +15212,8 @@ const isListPlaced = async ($: EngineInterface) => (await $.ui.panes().catch(() 
 const isScrolled = (surface: string) => (listOffsets.get(surface) ?? 0) > 0
 let bandReleases: ReleaseWait[] = []
 const releasesSign = (waits: ReleaseWait[]) => waits.map(one => `${one.need.id}:${one.button.key}`).join(',')
-const isMarkerShown = async ($: EngineInterface, surface: string) =>
-bandReleases.length > 0 || (((waitsAtTop > 0 && (surface !== 'terminal' || isScrolled(surface))) || (finishedAtTop.length > 0 && isScrolled(surface))) && (await isListPlaced($)))
+const isMarkerShown = async ($: EngineInterface, surface: string, placed?: boolean) =>
+bandReleases.length > 0 || (((waitsAtTop > 0 && (surface !== 'terminal' || isScrolled(surface))) || (finishedAtTop.length > 0 && isScrolled(surface))) && (placed ?? (await isListPlaced($))))
 const markerSign = async ($: EngineInterface, surface: string) => ((await isMarkerShown($, surface)) ? `${releasesSign(bandReleases)}|${waitsAtTop}|${firstAtTop}|${isScrolled(surface)}|${finishedAtTop.join('|')}` : '')
 const markerWords = (surface: string) =>
 waitsAtTop > 0
@@ -15236,9 +15223,9 @@ const releaseWords = (first: ReleaseWait, isPlaced: boolean) => {
 const others = Math.max(bandReleases.length, isPlaced ? waitsAtTop : 0) - 1
 return `● ${oneLine(first.need.text)}${first.title ? ` · ${first.title}` : ''}${others > 0 ? ` · ${others} more waiting` : ''}`
 }
-const waitMarker = async ($: EngineInterface, ui: Ui, surface: string) => {
-if (!(await isMarkerShown($, surface))) return null
-const isPlaced = await isListPlaced($)
+const waitMarker = async ($: EngineInterface, ui: Ui, surface: string, placed?: boolean) => {
+if (!(await isMarkerShown($, surface, placed))) return null
+const isPlaced = placed ?? (await isListPlaced($))
 const [release] = bandReleases
 return (
 <ui.Box key="band-waits" flexDirection="row" flexShrink={0} {...(release ? { alignItems: 'center' as const } : { height: 1 })} overflow="hidden" gap={1}>
@@ -15444,7 +15431,9 @@ if (kept && canBox && barBoxes.has(e.surface) && barOpen && kept.shape === barSh
 const isHeldNow = isTyping || (barBoxAt > 0 && flipAt - barBoxAt < BAR_BOX_HELD)
 if (isHeldNow || kept.mark === (await markerSign($, e.surface))) return ((isBarSettling = false), kept.drawing as Awaited<ReturnType<typeof next>>)
 }
-const cards = await drawnCards($)
+const marked = Promise.all([read($, todosMark), read($, reportsMark)])
+const barMade = async () => {
+const cards = await drawnCards($, cardsKept)
 bandReleases = releasesOf($, cards, flipAt)
 if (canBox !== barBoxes.has(e.surface)) {
 if (canBox) barBoxes.add(e.surface)
@@ -15457,8 +15446,7 @@ if ((asksForBar(cards).length || boxes.length || barOpen || cards.some(one => on
 }
 if (e.props.hasSurvey) return next(e)
 const bandAt = await nowOf($)
-await read($, reportsMark)
-const bandKept = await ownReports($)
+const bandKept = await ownReports($, true)
 const working = cards.filter(one => !one.parentId && (stageOf(cards, one) === 'working' || stageOf(cards, one) === 'waiting'))
 const happy = isHappy(cards, bandAt)
 if (happy) await read($, tick)
@@ -15527,11 +15515,10 @@ return drawing
 barHeld.delete(e.surface)
 if (!working.length && !happy) return (await waitMarker($, ui, e.surface)) ?? next(e)
 const isPanelAway = e.surface === 'terminal' && !(await $.ui.panes().catch(() => [])).some(pane => pane.id === LIST && pane.isPlaced)
-await read($, figuresAt)
+const [, isListHere] = await Promise.all([read($, figuresAt), e.surface !== 'terminal' && isListPlaced($)])
 const figures = usageNow(await nowOf($))
 if (!figures) void lookUsage($).catch(err => log($, `usage not looked at: ${String(err)}`))
-const marker = await waitMarker($, ui, e.surface)
-const isListHere = e.surface !== 'terminal' && (await isListPlaced($))
+const marker = await waitMarker($, ui, e.surface, e.surface === 'terminal' ? undefined : isListHere)
 const drawn = figures && e.surface !== 'terminal' ? usageDrawn(ui, figures, usageHistory(), machineWord(), FILL, diskKept) : null
 const drawing = (spacers: JSX.Element | null) => {
 const row = (
@@ -15567,6 +15554,8 @@ const made = remake()
 if (drawn) barRemakes.set(bar, { drawing: made, remake })
 else barRemakes.delete(bar)
 return made
+}
+return (await Promise.all([barMade(), marked]))[0]
 }
 })
 }
@@ -15653,7 +15642,7 @@ drawerMore: () => ((progressView.drawerMost += 60), again()),
 const progressTab = async ($: EngineInterface, ui: Ui, width: number, rows: number) => {
 const data = await progressRead($)
 const changed = await read($, progressChanged)
-const now = await $.clock.now()
+const now = await nowOf($)
 if (progressView.area && !data.areas.some(area => area.id === progressView.area)) progressView.area = ''
 const wanted = picturesWanted(data, now)
 const small = new Map<string, ProgressThumb>()
@@ -15830,7 +15819,8 @@ const paneLine = `${paneId}|${e.surface}`
 const place = withoutScroll(shownKey)
 const recent = newestFor(paneLine, place)
 if (recent && paneId === LIST && isPressHeld(heldAt)) return ((listHeldAt = heldAt), (isPressMissed = true), recent as Awaited<ReturnType<typeof next>>)
-const sign = paneId === LIST && e.surface === 'desktop' ? await personSign($) : ''
+const lit = await seenNow($)
+const sign = paneId === LIST && e.surface === 'desktop' ? await personSign($, lit) : ''
 if (recent && sign && !isTyping && isInUse(heldAt, e.props.scroll.offset) && shownSigns.get(shownKey) === sign && heldAt - (shownAts.get(shownKey) ?? 0) < ENGAGED) {
 const until = engagedAt + ENGAGED
 if (usedUntil !== until) ((usedUntil = until), $.clock.after(until - heldAt + 20, () => void (usedUntil === until && drawFresh($))))
@@ -15847,14 +15837,14 @@ const madeFrom = Date.now()
 let isMade = false
 const doneDrawn: Todo[] = []
 try {
-const shape = await paneShape($, paneId)
-const liveIds = paneId.startsWith(WORK_PANE) && paneWork.get(paneId) ? [paneWork.get(paneId) ?? '', ...(await read($, todos)).filter(kid => kid.parentId === paneWork.get(paneId)).map(kid => kid.id)] : []
-const content = `${await paneContent($)}${liveIds.length ? liveSign(liveIds, heldAt) : ''}`
+const shape = await paneShape($, paneId, lit)
+const liveIds = paneId.startsWith(WORK_PANE) && paneWork.get(paneId) ? [paneWork.get(paneId) ?? '', ...(await drawnCards($, lit)).filter(kid => kid.parentId === paneWork.get(paneId)).map(kid => kid.id)] : []
+const content = `${await paneContent($, lit)}${liveIds.length ? liveSign(liveIds, heldAt) : ''}`
 const held = heldDrawings.get(heldKey)
 if (held && held.drawing === recent && held.shape === shape && (isTyping || (held.fresh === freshness && ((isBehind() && heldAt - held.at < BEHIND_HELD) || (held.content === content && heldAt - held.at < CALM))))) return ((paneId === LIST && (listHeldAt = heldAt)), held.drawing as Awaited<ReturnType<typeof next>>)
 if (paneId === LIST) drawnFiles.clear()
 during(paneId === LIST ? 'draw the panel' : 'draw a Details tab')
-if (paneId === LIST) await read($, tick)
+const ticked = paneId === LIST ? read($, tick) : undefined
 const drawFor = async (squeeze: number) => {
 const { Box, Button, Markdown, Text } = uiOf($, e)
 const large = pictureIn.get(paneId)
@@ -15868,7 +15858,6 @@ return (
 </Box>
 )
 }
-if (paneId === LIST) await read($, tick)
 if (paneId === LIST) drawnNow = await nowOf($)
 if (paneId === LIST && [...lateFrom.values()].includes(Infinity)) {
 const from = await nowOf($)
@@ -15877,21 +15866,21 @@ $.clock.after(LINGER + 20, () => void (drawAgain($), update($, tick, n => n + 1)
 }
 if (paneId === LIST) {
 const from = await nowOf($)
-for (const one of [...(await read($, flows)), ...(await drawnCards($)).filter(card => !card.parentId)]) {
+for (const one of [...lit.flows, ...(await drawnCards($, lit)).filter(card => !card.parentId)]) {
 const key = `${one.id}:${one.endedAt}`
 if (one.status !== 'working' && one.endedAt > listFreshAt && one.endedAt < listHeldAt && !lateFrom.has(key) && from - one.endedAt < RELOAD_GRACE * 2)
 (lateFrom.set(key, from), $.clock.after(LINGER + 20, () => void (drawAgain($), update($, tick, n => n + 1))))
 }
 listFreshAt = from
 }
-const all = (await drawnCards($)).map(asPressed)
+const all = (await drawnCards($, lit)).map(asPressed)
 const own = all.filter(one => !one.parentId)
 const stage = (one: Todo) => stageOf(all, one)
-const otherChats = await drawnOthers($)
+const otherChats = await drawnOthers($, lit)
 for (const one of cardsOf(otherChats)) if (one.ask?.replied && actingOn.get(`${one.id}:${one.ask.at}`) === one.ask.replied.text) actingOn.delete(`${one.id}:${one.ask.at}`)
 const elsewhere = cardsOf(otherChats).map(one => (asksOf(one).some(ask => answeredHere.has(`${one.id}:${ask.at}`)) ? withAsks(one, asksOf(one).filter(ask => !answeredHere.has(`${one.id}:${ask.at}`))) : one))
 const helpersThere = helpersOf(otherChats)
-const chat = await read($, me)
+const chat = lit.me
 const at = await nowOf($)
 if (paneId === LIST) doneDrawn.push(...own.filter(one => isDoneMoment(one, at)))
 const working = own.filter(one => one.status === 'working').sort((a, b) => a.startedAt - b.startedAt)
@@ -15900,7 +15889,7 @@ const keysHeldNow = () => e.surface === 'terminal' && Boolean(keysAsk && hasDraf
 const shownIds = new Set(shownWork.map(one => one.id))
 const needsFor = (one: Todo) => needsOf($, one, e.surface, at, !keysHeldNow()).filter(need => one.chat || shownIds.has(one.id) || !/^(?:box|prompt)-/.test(need.id))
 let keptUpNow = new Set<string>()
-const ours = modelName(await $.session.model().catch(() => ''))
+const ours = modelName(await modelNow($))
 const windowOf = (one: Todo) => (!one.chat && (one.isFork || (ours && modelName(one.model ?? '') === ours)) ? chat.window : windowFor(one.model ?? '', chat.window))
 const isAbovePrompt = e.surface === 'terminal' && (e.props as { placement?: string }).placement === 'inline'
 const isFinishMoment = (one: Todo) => hasResult(stage(one)) && lingers(one, at)
@@ -15909,7 +15898,7 @@ const stood: Record<Flow['status'], string> = { working: '', done: 'Done', stopp
 const offModel = (one: Todo) => (one.flagged ? `a safety check stopped it, so it doesn't continue on ${one.flagged}` : one.moved ? `It was moved to ${one.moved}` : rightModel(one.model ?? '') ? "Tasks don't run on this model" : '')
 const glance = (one: Todo, count = '', isWhole = false) =>
 [isWhole && stage(one) !== 'working' ? `${STAGE_WORD[stage(one)]}${(stage(one) === 'failed' || stage(one) === 'interrupted') && one.why ? ` · ${one.why}` : ''}` : '', modelName(one.model ?? ''), offModel(one), one.tokens ? share(one.tokens, windowOf(one)) : '', count, took((one.endedAt || at) - one.startedAt)].filter(Boolean).join(' · ')
-const { picking = '' } = await read($, view)
+const { picking = '' } = lit.view
 const lead = e.surface === 'terminal' ? 0 : 'xs'
 const facts = (one: Todo, isWhole: boolean, count = '') => {
 const name = modelName(one.model ?? '')
@@ -16543,8 +16532,8 @@ const onTree = new Set(twigs.flatMap(t => (!t.job && t.one ? [t.one.id] : [])))
 const lost = under.filter(kid => kid.status === 'failed' && !onTree.has(kid.id)).map(kid => titleOf(kid))
 return [...twigs.map(rowOf), twigRowOf(closing, `rest-${one.id}`, endedSummary(rest, runs, lost.length), true, '', () => openWork($, one.id))]
 }
-const flowMine = await sessionName($)
-const flowList = (await read($, flows)).filter(f => isFlowShown(f, flowMine))
+const flowMine = ccd.id || `engine:${chat.id}`
+const flowList = lit.flows.filter(f => isFlowShown(f, flowMine))
 const runningFlows = flowList.filter(f => f.status === 'working')
 const shownFlows = flowList.filter(f => f.status === 'working' || isLingering(f, at))
 const endedFlows = flowList.filter(f => f.status !== 'working' && !isLingering(f, at))
@@ -17294,8 +17283,7 @@ if (paneId !== LIST && !alone) return <Text dimColor>{paneId.startsWith(`${WORK_
 if (alone && !alone.chat) paneWork.set(paneId, alone.id)
 if (alone) void (alone.chat ? loadTheirs($, alone) : loadWork($, alone.id)).catch(() => undefined)
 const talked = alone ? talks.get(alone.id) : undefined
-await read($, reportsMark)
-const kept = await ownReports($)
+const kept = await ownReports($, lit)
 const ui = uiOf($, e)
 const isInline = e.surface === 'terminal' && (e.props as { placement?: string }).placement === 'inline'
 const notices = looseNeeds($, e.surface, card => Boolean(card && shownIds.has(card)), otherChats, !keysHeldNow()).map(need => ({ at: need.at, what: need.text, sign: `${need.id}:${blockRows(need)}`, node: needBlock($, ui, need, { room, surface: e.surface }) }))
@@ -17376,7 +17364,7 @@ isDone: isHappy(own, at) || elsewhere.some(one => hasResult(stageOf(elsewhere, o
 const mood = headMood(head)
 const isKeyed = e.surface === 'terminal' && !boxes.length
 keyed = isKeyed
-const versions = alone ? { version: '', installed: '', isWaiting: false } : await versionsOf($)
+const versions = alone ? { version: '', installed: '', isWaiting: false } : await upKept($, 'v', () => versionsOf($))
 const screen = alone ? undefined : await updateScreen($, ui, versions.version, head.asks, e.surface)
 if (paneId === LIST && !alone) {
 const was = listOffsets.get(e.surface) ?? 0
@@ -17394,7 +17382,7 @@ const n = (kind: number) => up.filter(one => kindOf(one) === kind).length
 return { waiting: notices.length + n(2), delivered: n(3), working: n(1) + restFlows.filter(f => f.status === 'working').length, starred: starredCount() }
 }
 if (paneId === LIST && !alone) for (const one of [...own, ...elsewhere]) if (isStarred(one.id)) void starAdd($, starMoved(starSeen(one), at)).catch(() => undefined)
-const outCard = alone ? null : (await noticeCard($, ui, await noticeNow($, versions.version, versions.installed).catch(() => undefined), versions.version).catch(() => null)) ?? screen ?? null
+const outCard = alone ? null : (await noticeCard($, ui, await upKept($, 'n', () => noticeNow($, versions.version, versions.installed).catch(() => undefined)), versions.version).catch(() => null)) ?? screen ?? null
 return (
 <Box flexDirection="column" gap={isInline ? 0 : 1} minHeight={e.props.scroll.bodyRows}>
 {!alone ? (
@@ -17477,6 +17465,7 @@ const isLessKept = paneId === LIST && last > 0 && tried?.columns === e.props.bod
 if (paneId === LIST && !isLessKept) lessTried.set(paneId, { columns: e.props.bodyColumns, at: heldAt })
 let squeeze = isLessKept ? last : Math.max(0, last - 1)
 let drawing = await drawFor(squeeze)
+await ticked
 const tooBig = drawingFits(drawing) ? undefined : drawing
 while ((paneId === LIST || paneId.startsWith(WORK_PANE)) && !drawingFits(drawing) && squeeze < SQUEEZE_MOST) ((doneDrawn.length = 0), (drawing = await drawFor((squeeze += 1))))
 if (last !== squeeze) (paneSqueezed.set(paneId, squeeze), void log($, `tab ${paneId} drawn with less in it (${squeeze} of ${SQUEEZE_MOST}) to fit what the app draws${tooBig ? ` (whole: ${sizeSaid(tooBig)}, ${e.props.bodyColumns} columns wide)` : ''}`))
@@ -17488,13 +17477,14 @@ shownSigns.set(shownKey, sign)
 shownAts.set(shownKey, heldAt)
 heldDrawings.set(heldKey, { shape, content, at: heldAt, fresh: freshness, drawing })
 if (paneId.startsWith(WORK_PANE)) {
-const id = (await read($, todos)).find(one => workPaneOf(one.id) === paneId && canChange(asPressed(one)))?.id
+const id = (await drawnCards($, lit)).find(one => workPaneOf(one.id) === paneId && canChange(asPressed(one)))?.id
 if (id) paneBoxHeld.set(`${paneId}|${e.surface}`, { id, shape: paneBoxShape(id), drawing })
 else paneBoxHeld.delete(`${paneId}|${e.surface}`)
 }
 paneNewest.set(paneLine, { key: place, drawing })
 drawnPanes.set(paneId, { shape, content, at: heldAt, side: sideSign() })
 isMade = true
+if (paneId === LIST && upMade) ((upMade = false), (upFiles = new Map([...drawnFiles].filter(([path]) => !path.includes('/reports/')))))
 if (doneDrawn.length) {
 const madeAt = await nowOf($)
 for (const one of doneDrawn) beginDoneMoment($, one, madeAt)
@@ -17510,15 +17500,19 @@ if (paneId === LIST) listDrawing -= 1
 }
 const tabHooks = (on: On) => {
 on('ui.press', async ($, e, next) => {
-if (isRunFromAfar && e.plugin === 'claudopus') await log($, `press ${e.element} in ${e.requestId} (${e.surface}), panel drawn ${drawnNow ? (await $.clock.now()) - drawnNow : -1} ms ago; tabs ${rosterOf(await $.ui.panes().catch(() => []))}`)
+pressNo += 1
+if (isRunFromAfar && e.plugin === 'claudopus') await log($, `press ${e.element} in ${e.requestId} (${e.surface}), panel drawn ${drawnNow ? (await nowOf($)) - drawnNow : -1} ms ago; tabs ${rosterOf(await $.ui.panes().catch(() => []))}`)
 else if (e.plugin === 'claudopus') void log($, `press landed: ${keyShown(e.element) ?? ''} in ${keyShown(e.requestId) ?? ''} (${e.surface})`)
-if (e.plugin === 'claudopus') ((pressFrom = 0), (pressedAt = await $.clock.now()), (quietUntil = Date.now() + PRESS_QUIET), freeTimes($), (freshness += 1), await engage($))
+if (e.plugin === 'claudopus') ((pressFrom = 0), (pressedAt = await nowOf($)), (quietUntil = Date.now() + PRESS_QUIET), freeTimes($), (freshness += 1), await engage($))
 const isTerminal = e.plugin === 'claudopus' && e.surface === 'terminal'
 if (isTerminal) tabMoves.begin()
 let r: Awaited<ReturnType<typeof next>>
+const isUpdates = e.plugin === 'claudopus' && e.element.startsWith('update-')
+if (isUpdates) upMoved()
 try {
 r = await next(e)
 } finally {
+if (isUpdates) upMoved()
 if (isTerminal) await tabMoves.finish(move => runTabMove($, move), ms => $.clock.sleep(ms))
 }
 if (e.plugin === 'claudopus' && (answersOnWay.size || wakes.length)) await sendWakes($, true).catch(err => log($, `answer not sent: ${String(err)}`))
@@ -17540,7 +17534,7 @@ void reportsLooked($).catch(() => undefined)
 await read($, reportsMark)
 const kept = await ownReports($)
 const line = Math.max(24, Math.floor((e.props.bodyColumns - 8) * (e.surface === 'terminal' ? 1 : 1.25)))
-const now = await $.clock.now()
+const now = await nowOf($)
 const drawn = () => (
 <Box flexDirection="column" gap={1} minHeight={e.props.scroll.bodyRows}>
 {reportsView($, uiOf($, e), kept, now, line, e.props.scroll.bodyRows)}
@@ -17626,7 +17620,7 @@ const file = r.files[at] ?? ''
 const picture = e.surface === 'terminal' ? null : RASTER.test(file) ? await thumbOf($, thumbPath(r, file)) : /\.svg$/i.test(file) ? await svgOf($, `${reportPath(r)}/${file}`) : null
 return (
 <Box flexDirection="column" gap={1} minHeight={e.props.scroll.bodyRows}>
-{reportShown($, uiOf($, e), r, text || 'This result has no text.', kept, await $.clock.now(), at, picture, e.props.scroll.bodyRows, e.surface === 'terminal' ? { made: [] } : madeOfReport($, r, text), e.surface)}
+{reportShown($, uiOf($, e), r, text || 'This result has no text.', kept, await nowOf($), at, picture, e.props.scroll.bodyRows, e.surface === 'terminal' ? { made: [] } : madeOfReport($, r, text), e.surface)}
 </Box>
 )
 }).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))
@@ -17636,11 +17630,11 @@ const tabAsked = new Map<string, number>()
 const tabFails = new Map<string, number[]>()
 let tabInFront = ''
 const noteTabAsked = async ($: EngineInterface, id: string | undefined) => {
-if (id) tabAsked.set(id, await $.clock.now())
+if (id) tabAsked.set(id, await nowOf($))
 }
 const watchTabs = async ($: EngineInterface, ids: string[], why: string, since = 0) => {
 if (!ids.length) return
-const from = (await $.clock.now()) - since
+const from = (await nowOf($)) - since
 for (const wait of TAB_CHECKS)
 $.clock.after(wait, async () => {
 const open = new Set((await $.ui.panes().catch(() => [])).map(pane => pane.id))
@@ -17669,7 +17663,7 @@ runTo('watchFront', ranFrom)
 }
 const tabFailed = async ($: EngineInterface, e: Parameters<EngineInterface['ui']['resolve']>[0] & { requestId?: string }, error: { kind: string; message?: string } | undefined) => {
 const id = e.requestId ?? ''
-const now = await $.clock.now()
+const now = await nowOf($)
 const fails = [...(tabFails.get(id) ?? []).filter(at => now - at < 60_000), now]
 tabFails.set(id, fails)
 const why = error?.kind === 'timeout' ? 'It took too long.' : (error?.message ?? '').replace(/^\w*Error:\s*/, '') || 'No reason was given.'

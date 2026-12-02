@@ -115,7 +115,7 @@ const startCatchUp = async ($: EngineInterface) => {
     if (r?.exitCode === 0 && /^[0-9a-f]{12}$/.test(r.stdout)) catchUpStamp = `${dir}/caught/last-${r.stdout}`
   }
   const stamp = catchUpStamp ? ((await $.fs.stat(catchUpStamp).catch(() => undefined))?.mtimeMs ?? 0) : 0
-  const now = stamp ? await $.clock.now() : 0
+  const now = stamp ? await nowOf($) : 0
   if (stamp && now >= stamp && now - stamp < 540_000) return
   const words = [dir, `${pluginRoot($)}/bin/catch-up`, dir, projects]
   const r = isWindows ? await startOnWindows($, CATCH_UP_WINDOWS, words) : await runOn($, ['/bin/sh', '-c', CATCH_UP_START, 'sh', ...words])
