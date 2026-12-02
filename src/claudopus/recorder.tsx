@@ -23,21 +23,26 @@ const isRecording = async ($: EngineInterface) => {
   }
   if (!dir || at - recordLooked < 2000) return false
   recordLooked = at
-  const on = `${dir}/${RECORD_SWITCH}`
-  const stat = await $.fs.stat(on).catch(() => undefined)
-  if (!stat) return false
-  // A switch left from long ago, its removal failed or its chat gone, starts nothing: it goes
-  if (at - stat.mtimeMs > RECORD_FRESH) return void (await runOn($, ['rm', '-f', on]).catch(() => undefined)), false
-  const chat = (await $.session.id().catch(() => '')).slice(0, 8) || 'chat'
-  recording = { path: `${dir}/panel-record/${chat}-${new Date(at).toISOString().replace(/[:.]/g, '-')}.jsonl`, until: at + RECORD_FOR, lines: [], written: 0, started: at }
-  typedCount = new Map()
-  // The switch stays for the other chats to see for a few seconds, then goes, so a recording never runs on by itself
-  $.clock.after(6000, () => void runOn($, ['rm', '-f', on]).catch(() => undefined))
-  const manifest = await readOr($, `${pluginRoot($)}/.claude-plugin/plugin.json`)
-  const flushing = () => $.clock.after(2000, () => void (recording ? recordFlush($).then(() => (recording && ((void isRecording($)), flushing()))) : undefined))
-  flushing()
-  await recordLine($, { ev: 'start', version: /"version": *"([^"]+)"/.exec(manifest)?.[1] ?? '', root: pluginRoot($).split('/').slice(-3).join('/') })
-  return true
+  // The switch is looked for beside what asked, never before it: every drawing, press and focus of the panel passes here, and this
+  // trip to the engine, made once in two seconds by whichever came first, held a click's focus back until after its press, whose
+  // own drawing was then given as the panel was (2 Dec, traced: a filter's press shown two seconds late)
+  void (async () => {
+    const on = `${dir}/${RECORD_SWITCH}`
+    const stat = await $.fs.stat(on).catch(() => undefined)
+    if (!stat) return
+    // A switch left from long ago, its removal failed or its chat gone, starts nothing: it goes
+    if (at - stat.mtimeMs > RECORD_FRESH) return void (await runOn($, ['rm', '-f', on]).catch(() => undefined))
+    const chat = (await $.session.id().catch(() => '')).slice(0, 8) || 'chat'
+    recording = { path: `${dir}/panel-record/${chat}-${new Date(at).toISOString().replace(/[:.]/g, '-')}.jsonl`, until: at + RECORD_FOR, lines: [], written: 0, started: at }
+    typedCount = new Map()
+    // The switch stays for the other chats to see for a few seconds, then goes, so a recording never runs on by itself
+    $.clock.after(6000, () => void runOn($, ['rm', '-f', on]).catch(() => undefined))
+    const manifest = await readOr($, `${pluginRoot($)}/.claude-plugin/plugin.json`)
+    const flushing = () => $.clock.after(2000, () => void (recording ? recordFlush($).then(() => (recording && ((void isRecording($)), flushing()))) : undefined))
+    flushing()
+    await recordLine($, { ev: 'start', version: /"version": *"([^"]+)"/.exec(manifest)?.[1] ?? '', root: pluginRoot($).split('/').slice(-3).join('/') })
+  })().catch(() => undefined)
+  return false
 }
 // One event, with its time from the start
 const recordLine = async ($: EngineInterface, event: Record<string, unknown>) => {

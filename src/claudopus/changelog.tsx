@@ -107,7 +107,7 @@ const firstClause = (text: string) => {
 // Changelog tab) and Close, which marks it seen for every chat. Nothing in a copy a newer load of this chat replaced
 const updateScreen = async ($: EngineInterface, ui: Ui, loaded: string, _asks: number, _surface?: string) => {
   if (!dir || !loaded) return undefined
-  const due = await upKept(`u${loaded}`, async () => {
+  const due = await upKept($, `u${loaded}`, async () => {
     const seen = seenIn(await readOr($, seenPath()))
     return !isScreenDue(loaded, seen) || (await read($, ranVersion)) !== loaded ? undefined : { seen, ...missedOf(await versionsLogged($), seen, loaded) }
   })

@@ -2133,7 +2133,7 @@ const panelHooks = (on: On) => {
     // letters are the person's words, never a press. An ask's reply box takes the keys itself (askFocused)
     const isKeyed = e.surface === 'terminal' && !boxes.length
     keyed = isKeyed
-    const versions = alone ? { version: '', installed: '', isWaiting: false } : await upKept('v', () => versionsOf($))
+    const versions = alone ? { version: '', installed: '', isWaiting: false } : await upKept($, 'v', () => versionsOf($))
     // Just moved to a newer version whose changes the person has not seen: one quiet line in the header, with What's new, until closed
     const screen = alone ? undefined : await updateScreen($, ui, versions.version, head.asks, e.surface)
     // A password or key box stays above it: the runner waits on it
@@ -2157,7 +2157,7 @@ const panelHooks = (on: On) => {
     }
     // A starred task whose name, state or result moved: its star says so, for when its card is gone
     if (paneId === LIST && !alone) for (const one of [...own, ...elsewhere]) if (isStarred(one.id)) void starAdd($, starMoved(starSeen(one), at)).catch(() => undefined)
-    const outCard = alone ? null : (await noticeCard($, ui, await upKept('n', () => noticeNow($, versions.version, versions.installed).catch(() => undefined)), versions.version).catch(() => null)) ?? screen ?? null
+    const outCard = alone ? null : (await noticeCard($, ui, await upKept($, 'n', () => noticeNow($, versions.version, versions.installed).catch(() => undefined)), versions.version).catch(() => null)) ?? screen ?? null
 
     return (
       <Box flexDirection="column" gap={isInline ? 0 : 1} minHeight={e.props.scroll.bodyRows}>
@@ -2284,7 +2284,7 @@ const panelHooks = (on: On) => {
     drawnPanes.set(paneId, { shape, content, at: heldAt, side: sideSign() })
     isMade = true
     // (the files where updating stands was just read from stay watched while that is kept: upKept)
-    if (paneId === LIST && upMade) ((upMade = false), (upFiles = new Map(drawnFiles)))
+    if (paneId === LIST && upMade) ((upMade = false), (upFiles = new Map([...drawnFiles].filter(([path]) => !path.includes('/reports/')))))
     // (from when it is made, not begun: a drawing that took seconds, as right after an update, would otherwise show a moment half over)
     if (doneDrawn.length) {
       const madeAt = await nowOf($)

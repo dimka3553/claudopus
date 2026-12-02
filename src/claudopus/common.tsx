@@ -415,13 +415,13 @@ let isTimed = true
 // more, the mod held the next drawing behind a timer of the clock no test moved, and tests failed or their file never finished
 let isDrawTimed = true
 // The model this chat runs on, for a drawing: as last asked, at once, and asked again beside the drawing at most every MODEL_HELD,
-// which draws the panel again when it moved. In the test kit it is asked each time
+// which draws the panel again when it moved. In the test kit it is asked each time, and is how a test makes a drawing slow
 const MODEL_HELD = 5000
 let modelSeen: string | undefined
 let modelAt = 0
 const modelNow = async ($: EngineInterface) => {
   const ask = () => $.session.model().catch(() => '')
-  if (!isDrawTimed || modelSeen === undefined) return ((modelAt = Date.now()), (modelSeen = await ask()))
+  if (!isTimed || modelSeen === undefined) return ((modelAt = Date.now()), (modelSeen = await ask()))
   if (Date.now() - modelAt >= MODEL_HELD) ((modelAt = Date.now()), void ask().then(name => name !== modelSeen && ((modelSeen = name), drawAgain($))))
   return modelSeen
 }

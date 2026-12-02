@@ -452,7 +452,8 @@ const dismiss = async ($: EngineInterface, id: string) => {
   // (marked from the press's own time, so the card's green moment is drawn from the press itself, in the place it stood)
   const at = await nowOf($)
   // (a second press on a card already marked, as a double click or a press on a drawing from before, changes nothing)
-  const card = (await read($, todos)).find(one => one.id === id)
+  // (from the list in memory: the press marks the card before any trip to the engine)
+  const card = (cardsKept ?? (await read($, todos))).find(one => one.id === id)
   if (!card || card.status === 'working' || card.closedAt || dismissedNow.has(id)) return
   dismissedNow.set(id, at)
   doneMoments.set(id, { pressedAt: at, shownAt: 0 })
@@ -514,8 +515,10 @@ const stop = async ($: EngineInterface, id: string) => {
 // A task the person stopped, or one that failed, started again by their press on its card: a message from the panel in their
 // name, which lifts the hold. Nothing else starts it again
 const startAgain = async ($: EngineInterface, id: string) => {
-  const one = (await read($, todos)).find(todo => todo.id === id)
+  const one = (cardsKept ?? (await read($, todos))).find(todo => todo.id === id)
   if (!one || !((one.status === 'stopped' && one.byYou) || one.status === 'failed')) return
+  // The card says it was pressed from the press itself, before any trip to the engine: nothing else shows until the chat acts
+  pressedLine($, id, 'Start again')
   const target = one.parentId && one.parentId !== HELPER ? `the task "${titleOf((await read($, todos)).find(todo => todo.id === one.parentId) ?? one)}" (${one.parentId}), to start again its helper` : 'the task'
   const why = one.status === 'failed' ? `which had failed${one.why ? ` (${one.why.charAt(0).toLowerCase()}${one.why.slice(1)})` : ''}` : 'which they had stopped'
   await sendForPerson($, `From the Claudopus panel: ${who(true)} pressed "Start again" on "${titleOf(one)}" (${id}), ${why}. Start it again: send ${target} "${titleOf(one)}" (${id}) a message with SendMessage so it continues from where it stopped.`)

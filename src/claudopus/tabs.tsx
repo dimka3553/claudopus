@@ -5,6 +5,7 @@ const tabHooks = (on: On) => {
   // In a chat the app runs on another Mac over ssh, every press that reaches the engine is one line in the log: which button, how long
   // since the panel was last drawn, and the tabs as the engine lists them, so a press that did nothing shows whether it arrived at all
   on('ui.press', async ($, e, next) => {
+    pressNo += 1
     if (isRunFromAfar && e.plugin === 'claudopus') await log($, `press ${e.element} in ${e.requestId} (${e.surface}), panel drawn ${drawnNow ? (await nowOf($)) - drawnNow : -1} ms ago; tabs ${rosterOf(await $.ui.panes().catch(() => []))}`)
     // In every other chat a press that reached its button is one line too, written beside the press and never waited for. The engine
     // runs this hook only for a button it still holds; a press on a button a newer drawing replaced is dropped before it, and is in

@@ -443,23 +443,33 @@ const noticeNow = async ($: EngineInterface, loaded: string, installed: string):
 // (looked at each second: calmLook), one of the update's own buttons is pressed, what the mod itself holds of the update moves,
 // or UP_HELD passes (a put-off that ends, a file too big to watch). Not in the test kit, whose files change between two drawings
 const UP_HELD = 30_000
-const upHeld = new Map<string, unknown>()
+const upHeld = new Map<string, { at: number; made: unknown }>()
+const upGoing = new Set<string>()
 let upFiles = new Map<string, string>()
 let upSignKept = ''
-let upAt = 0
 let upGen = 0
 let upMade = false
 const upMoved = () => void (upHeld.clear(), (upGen += 1))
-const upKept = async <T,>(name: string, make: () => Promise<T>): Promise<T> => {
+const upKept = async <T,>($: EngineInterface, name: string, make: () => Promise<T>): Promise<T> => {
   if (!isDrawTimed) return make()
   const sign = JSON.stringify([pageRead?.page.version ?? '', downloadProgress ? Math.round(downloadProgress.pct) : -1, isStepping, busyAt, loadMark])
-  const at = Date.now()
-  if (sign !== upSignKept || at - upAt >= UP_HELD) (upMoved(), (upSignKept = sign), (upAt = at))
-  if (upHeld.has(name)) return upHeld.get(name) as T
+  if (sign !== upSignKept) (upMoved(), (upSignKept = sign))
   const gen = upGen
+  const had = upHeld.get(name)
+  if (had) {
+    // (past UP_HELD it is read again beside the drawing, never before it, and the panel is drawn again when it moved)
+    if (Date.now() - had.at >= UP_HELD && !upGoing.has(name)) {
+      upGoing.add(name)
+      void make()
+        .then(made => gen === upGen && (upHeld.set(name, { at: Date.now(), made }), JSON.stringify(made) !== JSON.stringify(had.made) && drawAgain($)))
+        .catch(() => undefined)
+        .finally(() => upGoing.delete(name))
+    }
+    return had.made as T
+  }
   const made = await make()
   // (the notice is read last, after the list of files the drawing read was begun again: the files to watch are those)
-  if (gen === upGen) (upHeld.set(name, made), name === 'n' && (upMade = true))
+  if (gen === upGen) (upHeld.set(name, { at: Date.now(), made }), name === 'n' && (upMade = true))
   return made
 }
 // Where updating stands, as far as the panel's drawing changes with it: a step, a look, a press put off or skipped, what the Mac has,

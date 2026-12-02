@@ -148,7 +148,7 @@ const paneShape = async ($: EngineInterface, paneId: string, lit: Lit) => {
   const theirs = [cardsOf(chats).map(card), helpersOf(chats).map(card), chats.map(c => [c.host, c.chat, c.prompts?.length ?? 0])]
   const flowsNow = lit.flows.map(f => [f.id, f.status, isLingering(f, at), f.agents.length])
   const mine = paneId === LIST ? null : own.find(other => paneId.endsWith(other.id))?.items.map(item => item.state)
-  return JSON.stringify([own.map(card), theirs, flowsNow, [...lastRunning.keys()], boxes.map(one => one.id), [...boxSaid.keys()], looseGates.map(one => one.id), mine, paneId === LIST ? await upKept('s', () => updateShape($)) : '', [...gatePressed.keys()], [...askPressed], [...barBoxes], barOpen?.kind ?? '', barOpen?.id ?? '', barOpen?.mark ?? '', [...attached], [...attachSaid], [...replies]])
+  return JSON.stringify([own.map(card), theirs, flowsNow, [...lastRunning.keys()], boxes.map(one => one.id), [...boxSaid.keys()], looseGates.map(one => one.id), mine, paneId === LIST ? await upKept($, 's', () => updateShape($)) : '', [...gatePressed.keys()], [...askPressed], [...barBoxes], barOpen?.kind ?? '', barOpen?.id ?? '', barOpen?.mark ?? '', [...attached], [...attachSaid], [...replies]])
   } finally {
     runTo('paneShape', ranFrom)
   }
@@ -234,7 +234,7 @@ const isInUse = (at: number, offset: number) => isEngaged(at) && offset > 0
 const personSign = async ($: EngineInterface, lit: Lit) => {
   const ranFrom = runFrom()
   try {
-  const [chats, cards, momentAt, steps] = await Promise.all([drawnOthers($, lit), drawnCards($, lit), nowOf($), dir ? upKept('t', () => readOr($, stepsPath())) : ''])
+  const [chats, cards, momentAt, steps] = await Promise.all([drawnOthers($, lit), drawnCards($, lit), nowOf($), dir ? upKept($, 't', () => readOr($, stepsPath())) : ''])
   const flowsNow = lit.flows
   // (only the cards that ask or wait on a gate: a card that merely starts or ends waits)
   const asks = [...cards, ...cardsOf(chats), ...helpersOf(chats)].filter(one => one.ask || one.admins?.length).map(one => [one.id, asksOf(one).map(ask => [ask.at, ask.replied?.at ?? 0]), (one.admins ?? []).map(gate => `${gate.id}:${gate.talk?.length ?? 0}`)])
@@ -268,6 +268,8 @@ let pressFresh = 0
 // hold lasted only until the next one
 let calmBumps = 0
 let isPressMissed = false
+// Counts the presses that reached the mod: a focus whose hook is still on its way as its press lands holds nothing (commands.tsx)
+let pressNo = 0
 const holdForPress = async ($: EngineInterface) => {
   const at = (pressFrom = await nowOf($))
   pressFresh = freshness - calmBumps

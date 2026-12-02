@@ -319,7 +319,7 @@ let modelSeen: string | undefined
 let modelAt = 0
 const modelNow = async ($: EngineInterface) => {
 const ask = () => $.session.model().catch(() => '')
-if (!isDrawTimed || modelSeen === undefined) return ((modelAt = Date.now()), (modelSeen = await ask()))
+if (!isTimed || modelSeen === undefined) return ((modelAt = Date.now()), (modelSeen = await ask()))
 if (Date.now() - modelAt >= MODEL_HELD) ((modelAt = Date.now()), void ask().then(name => name !== modelSeen && ((modelSeen = name), drawAgain($))))
 return modelSeen
 }
@@ -699,10 +699,11 @@ return false
 }
 if (!dir || at - recordLooked < 2000) return false
 recordLooked = at
+void (async () => {
 const on = `${dir}/${RECORD_SWITCH}`
 const stat = await $.fs.stat(on).catch(() => undefined)
-if (!stat) return false
-if (at - stat.mtimeMs > RECORD_FRESH) return void (await runOn($, ['rm', '-f', on]).catch(() => undefined)), false
+if (!stat) return
+if (at - stat.mtimeMs > RECORD_FRESH) return void (await runOn($, ['rm', '-f', on]).catch(() => undefined))
 const chat = (await $.session.id().catch(() => '')).slice(0, 8) || 'chat'
 recording = { path: `${dir}/panel-record/${chat}-${new Date(at).toISOString().replace(/[:.]/g, '-')}.jsonl`, until: at + RECORD_FOR, lines: [], written: 0, started: at }
 typedCount = new Map()
@@ -711,7 +712,8 @@ const manifest = await readOr($, `${pluginRoot($)}/.claude-plugin/plugin.json`)
 const flushing = () => $.clock.after(2000, () => void (recording ? recordFlush($).then(() => (recording && ((void isRecording($)), flushing()))) : undefined))
 flushing()
 await recordLine($, { ev: 'start', version: /"version": *"([^"]+)"/.exec(manifest)?.[1] ?? '', root: pluginRoot($).split('/').slice(-3).join('/') })
-return true
+})().catch(() => undefined)
+return false
 }
 const recordLine = async ($: EngineInterface, event: Record<string, unknown>) => {
 if (!recording) return
@@ -2232,7 +2234,7 @@ const isDismissed = (one: Todo) => one.status !== 'working' && Boolean(one.close
 const dismissedNow = new Map<string, number>()
 const dismiss = async ($: EngineInterface, id: string) => {
 const at = await nowOf($)
-const card = (await read($, todos)).find(one => one.id === id)
+const card = (cardsKept ?? (await read($, todos))).find(one => one.id === id)
 if (!card || card.status === 'working' || card.closedAt || dismissedNow.has(id)) return
 dismissedNow.set(id, at)
 doneMoments.set(id, { pressedAt: at, shownAt: 0 })
@@ -2280,8 +2282,9 @@ await lookEnds($)
 await saveKeep($).catch(err => log($, `work at work not kept: ${String(err)}`))
 }
 const startAgain = async ($: EngineInterface, id: string) => {
-const one = (await read($, todos)).find(todo => todo.id === id)
+const one = (cardsKept ?? (await read($, todos))).find(todo => todo.id === id)
 if (!one || !((one.status === 'stopped' && one.byYou) || one.status === 'failed')) return
+pressedLine($, id, 'Start again')
 const target = one.parentId && one.parentId !== HELPER ? `the task "${titleOf((await read($, todos)).find(todo => todo.id === one.parentId) ?? one)}" (${one.parentId}), to start again its helper` : 'the task'
 const why = one.status === 'failed' ? `which had failed${one.why ? ` (${one.why.charAt(0).toLowerCase()}${one.why.slice(1)})` : ''}` : 'which they had stopped'
 await sendForPerson($, `From the Claudopus panel: ${who(true)} pressed "Start again" on "${titleOf(one)}" (${id}), ${why}. Start it again: send ${target} "${titleOf(one)}" (${id}) a message with SendMessage so it continues from where it stopped.`)
@@ -7265,22 +7268,31 @@ now: await nowOf($),
 })
 }
 const UP_HELD = 30_000
-const upHeld = new Map<string, unknown>()
+const upHeld = new Map<string, { at: number; made: unknown }>()
+const upGoing = new Set<string>()
 let upFiles = new Map<string, string>()
 let upSignKept = ''
-let upAt = 0
 let upGen = 0
 let upMade = false
 const upMoved = () => void (upHeld.clear(), (upGen += 1))
-const upKept = async <T,>(name: string, make: () => Promise<T>): Promise<T> => {
+const upKept = async <T,>($: EngineInterface, name: string, make: () => Promise<T>): Promise<T> => {
 if (!isDrawTimed) return make()
 const sign = JSON.stringify([pageRead?.page.version ?? '', downloadProgress ? Math.round(downloadProgress.pct) : -1, isStepping, busyAt, loadMark])
-const at = Date.now()
-if (sign !== upSignKept || at - upAt >= UP_HELD) (upMoved(), (upSignKept = sign), (upAt = at))
-if (upHeld.has(name)) return upHeld.get(name) as T
+if (sign !== upSignKept) (upMoved(), (upSignKept = sign))
 const gen = upGen
+const had = upHeld.get(name)
+if (had) {
+if (Date.now() - had.at >= UP_HELD && !upGoing.has(name)) {
+upGoing.add(name)
+void make()
+.then(made => gen === upGen && (upHeld.set(name, { at: Date.now(), made }), JSON.stringify(made) !== JSON.stringify(had.made) && drawAgain($)))
+.catch(() => undefined)
+.finally(() => upGoing.delete(name))
+}
+return had.made as T
+}
 const made = await make()
-if (gen === upGen) (upHeld.set(name, made), name === 'n' && (upMade = true))
+if (gen === upGen) (upHeld.set(name, { at: Date.now(), made }), name === 'n' && (upMade = true))
 return made
 }
 const updateShape = async ($: EngineInterface) =>
@@ -7607,7 +7619,7 @@ return comma > 40 ? first.slice(0, comma) : `${first.slice(0, 107).replace(/\s+\
 }
 const updateScreen = async ($: EngineInterface, ui: Ui, loaded: string, _asks: number, _surface?: string) => {
 if (!dir || !loaded) return undefined
-const due = await upKept(`u${loaded}`, async () => {
+const due = await upKept($, `u${loaded}`, async () => {
 const seen = seenIn(await readOr($, seenPath()))
 return !isScreenDue(loaded, seen) || (await read($, ranVersion)) !== loaded ? undefined : { seen, ...missedOf(await versionsLogged($), seen, loaded) }
 })
@@ -7730,7 +7742,7 @@ const chats = await drawnOthers($, lit)
 const theirs = [cardsOf(chats).map(card), helpersOf(chats).map(card), chats.map(c => [c.host, c.chat, c.prompts?.length ?? 0])]
 const flowsNow = lit.flows.map(f => [f.id, f.status, isLingering(f, at), f.agents.length])
 const mine = paneId === LIST ? null : own.find(other => paneId.endsWith(other.id))?.items.map(item => item.state)
-return JSON.stringify([own.map(card), theirs, flowsNow, [...lastRunning.keys()], boxes.map(one => one.id), [...boxSaid.keys()], looseGates.map(one => one.id), mine, paneId === LIST ? await upKept('s', () => updateShape($)) : '', [...gatePressed.keys()], [...askPressed], [...barBoxes], barOpen?.kind ?? '', barOpen?.id ?? '', barOpen?.mark ?? '', [...attached], [...attachSaid], [...replies]])
+return JSON.stringify([own.map(card), theirs, flowsNow, [...lastRunning.keys()], boxes.map(one => one.id), [...boxSaid.keys()], looseGates.map(one => one.id), mine, paneId === LIST ? await upKept($, 's', () => updateShape($)) : '', [...gatePressed.keys()], [...askPressed], [...barBoxes], barOpen?.kind ?? '', barOpen?.id ?? '', barOpen?.mark ?? '', [...attached], [...attachSaid], [...replies]])
 } finally {
 runTo('paneShape', ranFrom)
 }
@@ -7787,7 +7799,7 @@ const isInUse = (at: number, offset: number) => isEngaged(at) && offset > 0
 const personSign = async ($: EngineInterface, lit: Lit) => {
 const ranFrom = runFrom()
 try {
-const [chats, cards, momentAt, steps] = await Promise.all([drawnOthers($, lit), drawnCards($, lit), nowOf($), dir ? upKept('t', () => readOr($, stepsPath())) : ''])
+const [chats, cards, momentAt, steps] = await Promise.all([drawnOthers($, lit), drawnCards($, lit), nowOf($), dir ? upKept($, 't', () => readOr($, stepsPath())) : ''])
 const flowsNow = lit.flows
 const asks = [...cards, ...cardsOf(chats), ...helpersOf(chats)].filter(one => one.ask || one.admins?.length).map(one => [one.id, asksOf(one).map(ask => [ask.at, ask.replied?.at ?? 0]), (one.admins ?? []).map(gate => `${gate.id}:${gate.talk?.length ?? 0}`)])
 const own = [cards.filter(one => one.closedAt).map(one => one.id), [...dismissedNow.keys()], cards.filter(one => isDoneMoment(one, momentAt)).map(one => one.id)]
@@ -7806,6 +7818,7 @@ let pressFrom = 0
 let pressFresh = 0
 let calmBumps = 0
 let isPressMissed = false
+let pressNo = 0
 const holdForPress = async ($: EngineInterface) => {
 const at = (pressFrom = await nowOf($))
 pressFresh = freshness - calmBumps
@@ -13477,8 +13490,9 @@ brief || 'Not kept: the first line of its saved transcript holds them.',
 .join('\n')
 }
 const carryOn = async ($: EngineInterface, id: string, answer = '') => {
-const list = await read($, todos)
+const list = cardsKept ?? (await read($, todos))
 const one = list.find(card => card.id === topOf(list, id))
+if (one && !one.chat && isInterrupted(one) && !answer) pressedLine($, one.id, 'Carry on')
 const { id: chat } = await read($, me)
 if (!one || one.chat || !isInterrupted(one) || !dir || !SAFE_CHAT.test(chat)) return
 const path = ledgerPart(chat, one.id, 'carry')
@@ -14768,6 +14782,7 @@ const opened = await showPanel($)
 return { text: opened.isPlaced ? 'Claudopus opened its panel.' : nowhere('Claudopus') }
 })
 on('ui.focus', async ($, e, next) => {
+const pressesAt = pressNo
 const isInBarBox = e.plugin === 'claudopus' && isBarBox(e.element)
 if (isInBarBox && (e.origin.kind === 'person' || barBoxAt === 0)) barBoxAt = await nowOf($)
 const isInPaneBox = e.plugin === 'claudopus' && isPaneBox(e.element)
@@ -14778,7 +14793,7 @@ if (e.plugin === 'claudopus' && isTypedBox(e.element)) holdTimes($)
 else freeTimes($)
 const isBarButton = e.plugin === 'claudopus' && e.component === 'AbovePrompt' && barIds.get('desktop') === e.requestId && !isBarBox(e.element)
 const isTabButton = e.plugin === 'claudopus' && heldTabs.has(e.requestId ?? '') && !isTypedBox(e.element)
-if ((e.plugin === 'claudopus' && e.requestId === LIST && listSurface === 'desktop' && !isTypedBox(e.element)) || isBarButton || isTabButton) await holdForPress($)
+if ((e.plugin === 'claudopus' && e.requestId === LIST && listSurface === 'desktop' && !isTypedBox(e.element)) || isBarButton || isTabButton) pressesAt === pressNo && (await holdForPress($))
 else ((pressFrom = 0), e.plugin === 'claudopus' && !isTypedBox(e.element) && pressBegins($))
 if (!isInBarBox) barBoxAt = 0
 if (!isInPaneBox) paneBoxAt = 0
@@ -17344,7 +17359,7 @@ isDone: isHappy(own, at) || elsewhere.some(one => hasResult(stageOf(elsewhere, o
 const mood = headMood(head)
 const isKeyed = e.surface === 'terminal' && !boxes.length
 keyed = isKeyed
-const versions = alone ? { version: '', installed: '', isWaiting: false } : await upKept('v', () => versionsOf($))
+const versions = alone ? { version: '', installed: '', isWaiting: false } : await upKept($, 'v', () => versionsOf($))
 const screen = alone ? undefined : await updateScreen($, ui, versions.version, head.asks, e.surface)
 if (paneId === LIST && !alone) {
 const was = listOffsets.get(e.surface) ?? 0
@@ -17362,7 +17377,7 @@ const n = (kind: number) => up.filter(one => kindOf(one) === kind).length
 return { waiting: notices.length + n(2), delivered: n(3), working: n(1) + restFlows.filter(f => f.status === 'working').length, starred: starredCount() }
 }
 if (paneId === LIST && !alone) for (const one of [...own, ...elsewhere]) if (isStarred(one.id)) void starAdd($, starMoved(starSeen(one), at)).catch(() => undefined)
-const outCard = alone ? null : (await noticeCard($, ui, await upKept('n', () => noticeNow($, versions.version, versions.installed).catch(() => undefined)), versions.version).catch(() => null)) ?? screen ?? null
+const outCard = alone ? null : (await noticeCard($, ui, await upKept($, 'n', () => noticeNow($, versions.version, versions.installed).catch(() => undefined)), versions.version).catch(() => null)) ?? screen ?? null
 return (
 <Box flexDirection="column" gap={isInline ? 0 : 1} minHeight={e.props.scroll.bodyRows}>
 {!alone ? (
@@ -17464,7 +17479,7 @@ else paneBoxHeld.delete(`${paneId}|${e.surface}`)
 paneNewest.set(paneLine, { key: place, drawing })
 drawnPanes.set(paneId, { shape, content, at: heldAt, side: sideSign() })
 isMade = true
-if (paneId === LIST && upMade) ((upMade = false), (upFiles = new Map(drawnFiles)))
+if (paneId === LIST && upMade) ((upMade = false), (upFiles = new Map([...drawnFiles].filter(([path]) => !path.includes('/reports/')))))
 if (doneDrawn.length) {
 const madeAt = await nowOf($)
 for (const one of doneDrawn) beginDoneMoment($, one, madeAt)
@@ -17480,6 +17495,7 @@ if (paneId === LIST) listDrawing -= 1
 }
 const tabHooks = (on: On) => {
 on('ui.press', async ($, e, next) => {
+pressNo += 1
 if (isRunFromAfar && e.plugin === 'claudopus') await log($, `press ${e.element} in ${e.requestId} (${e.surface}), panel drawn ${drawnNow ? (await nowOf($)) - drawnNow : -1} ms ago; tabs ${rosterOf(await $.ui.panes().catch(() => []))}`)
 else if (e.plugin === 'claudopus') void log($, `press landed: ${keyShown(e.element) ?? ''} in ${keyShown(e.requestId) ?? ''} (${e.surface})`)
 if (e.plugin === 'claudopus') ((pressFrom = 0), (pressedAt = await nowOf($)), (quietUntil = Date.now() + PRESS_QUIET), freeTimes($), (freshness += 1), await engage($))
