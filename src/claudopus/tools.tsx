@@ -177,7 +177,7 @@ const toolHooks = (on: On) => {
       const same = saved.find(one => one.name === keyName)
       const like = same ? undefined : saved.find(one => sameKey(one.name, keyName))
       const about = cut(keyAskDetails([text === asked ? '' : asked, given1].filter(Boolean).join('\n\n'), from, keyName, same, like), ASK_DETAILS)
-      const keyAt = await $.clock.now()
+      const keyAt = await nowOf($)
       // (beside the task's other questions for keys: the same key asked again takes the place of its earlier question)
       await change($, e.agentId, one => withKeyAsks(one, [...keyAsksOf(one).filter(other => other.name !== keyName), { name: keyName, text, details: about, from: e.agentId ?? '', at: keyAt }]))
       const cards = await read($, todos)
@@ -210,7 +210,7 @@ const toolHooks = (on: On) => {
     const givenPics = [...new Set((Array.isArray(input.pictures) ? input.pictures : []).filter((one): one is string => typeof one === 'string').map(one => slashed(one.trim())).filter(one => IMAGE.test(one)))].slice(0, 8)
     const pictures: string[] = []
     for (const path of givenPics) if (isAbsPath(path) && (await $.fs.stat(path).catch(() => undefined))?.kind === 'file') pictures.push(path)
-    const at = await $.clock.now()
+    const at = await nowOf($)
     const before = await read($, todos)
     const was = before.find(one => one.id === topOf(before, e.agentId ?? ''))?.ask
     // A question with buttons is one picture, made once, when the person wants it and the task gave none: the question said again

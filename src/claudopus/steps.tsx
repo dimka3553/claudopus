@@ -80,7 +80,7 @@ const stepHooks = (on: On) => {
     const r = await next(e)
     const agent = (e as { agent_id?: string }).agent_id
     if (!agent || !dir || isOff) return r
-    const now = await $.clock.now()
+    const now = await nowOf($)
     const calls = e.tool_calls.map(call => ({ tool: call.tool_name, input: call.tool_input, tookMs: now - (callStarts.get(call.tool_use_id) ?? now) }))
     for (const call of e.tool_calls) callStarts.delete(call.tool_use_id)
     const card = (await ownCards($)).find(one => one.id === agent)

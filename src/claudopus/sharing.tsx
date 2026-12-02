@@ -49,7 +49,7 @@ const shareMine = async ($: EngineInterface) => {
   try {
   const { id, title } = await read($, me)
   if (!id || !dir || isOff || isEnded) return
-  const now = await $.clock.now()
+  const now = await nowOf($)
   if (now - linkReadAt >= BEAT) {
     linkReadAt = now
     myLink = await readLink($, id).catch(() => myLink)
@@ -140,7 +140,7 @@ const readOthers = async ($: EngineInterface) => {
   try {
   const { id } = await read($, me)
   if (!id || !dir) return
-  const now = await $.clock.now()
+  const now = await nowOf($)
   const wasSelf = `${isMulti()}:${selfName()}`
   // What other Macs handed this one: a copy not handed again for STALE (that Mac asleep or its chats closed) says nothing now
   const pushed: Shared[] = []
@@ -273,7 +273,7 @@ let othersHeld: Shared[] | undefined
 // (ownCards), and the look each second read it several times
 let othersKept: Shared[] | undefined
 // (a drawing reads the mark alone, which each write of this list moves too: drawnCards)
-const drawnOthers = async ($: EngineInterface) => (await read($, todosMark), othersKept ?? read($, others))
+const drawnOthers = async ($: EngineInterface, lit?: unknown) => (lit || (await read($, todosMark)), othersKept ?? read($, others))
 const ownOthers = async ($: EngineInterface) => (othersKept ? (await $.clock.now(), othersKept) : read($, others))
 const calmOthers = (list: Shared[]) => JSON.stringify(list.map(c => ({ ...c, at: 0, cards: c.cards.map(calmCard), helpers: c.helpers?.map(calmCard) })))
 const writeHeldOthers = async ($: EngineInterface) => {
@@ -345,7 +345,7 @@ const openChat = async ($: EngineInterface, c: Shared) => {
   // Never opened on this Mac, whose screen is not the one the press was made on: with no Mac handing its chats here, nowhere
   if (isRunFromAfar && !there) return void log($, `chat ${c.chat}${c.host ? ` on ${c.host}` : ''} not opened: no Mac hands its chats here to open it`)
   if (there) {
-    const at = await $.clock.now()
+    const at = await nowOf($)
     const r = await leaveHere($, `${OUTBOX}/${there}`, `o-${at}-${Math.random().toString(36).slice(2, 8)}`, { chat: c.chat, at })
     return void log($, `chat ${c.chat}${c.host ? ` on ${c.host}` : ''} ${r.exitCode === 0 ? `left for ${there} to open` : `not left for ${there}: ${r.stderr.trim().slice(0, 160)}`}`)
   }
@@ -370,7 +370,7 @@ const takeOpens = async ($: EngineInterface) => {
   try {
     const from = await knowLocalName($)
     for (const mac of macs) {
-      const now = await $.clock.now()
+      const now = await nowOf($)
       const stamp = `${liveDir()}/${MACS}/${mac.replace(/[^A-Za-z0-9_.-]/g, '-')}.opens`
       if (now - (Number(await readOr($, stamp)) || 0) < OPEN_EVERY * (isOnBattery ? 3 : 1) - 250) continue
       // A Mac that has not answered a trip for STALE, asleep or gone, is not asked every few seconds
@@ -436,7 +436,7 @@ const answerElsewhere = async ($: EngineInterface, one: Todo, choice: string, is
   answeredHere.add(mark)
   if (isHeld) actingOn.set(key, said)
   if (!isHeld && isBarOpen('answer', one.id) && barOpen?.mark === askMark(ask)) closeBarOf(one.id)
-  const at = await $.clock.now()
+  const at = await nowOf($)
   const shown = [said, ...files.map(path => `📎 ${fileName(path)}`)].filter(Boolean).join(' ')
   sentReplies.set(one.id, { text: shown, ask: ask.text, to: 'work', at, line: lineOf(one), isCard: true, isHeld, askAt: ask.at })
   redraw($)
@@ -464,7 +464,7 @@ const readAnswers = async ($: EngineInterface) => {
     const path = `${folder}/${entry.name}`
     const answer = entry.size <= ANSWER_BYTES ? answerOf(await readOr($, path)) : undefined
     await runOn($, ['rm', '-f', path]).catch(() => undefined)
-    const now = await $.clock.now()
+    const now = await nowOf($)
     const card = answer ? (await ownCards($)).find(one => one.id === answer.card && !one.parentId) : undefined
     const ask = card && answer ? asksOf(card).find(one => one.at === answer.askAt && one.text === answer.ask) : undefined
     const acted = answer ? `${answer.card}:${answer.askAt}:${answer.isReply}:${answer.choice}` : ''

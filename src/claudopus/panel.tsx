@@ -217,7 +217,9 @@ const panelHooks = (on: On) => {
     // answered at once: given after the pane's reads, it came too late under load and a newer ask dropped it
     if (recent && paneId === LIST && isPressHeld(heldAt)) return ((listHeldAt = heldAt), (isPressMissed = true), recent as Awaited<ReturnType<typeof next>>)
     // In use on the desktop: the drawing on screen, but for the person's own presses and what newly waits on them (isInUse)
-    const sign = paneId === LIST && e.surface === 'desktop' ? await personSign($) : ''
+    // (all the drawing reads of the chat's values, in one trip: seenNow)
+    const lit = await seenNow($)
+    const sign = paneId === LIST && e.surface === 'desktop' ? await personSign($, lit) : ''
     // (only a drawing made during this use: one kept from before, as of a scroll down after minutes at the top, is long out of date)
     if (recent && sign && !isTyping && isInUse(heldAt, e.props.scroll.offset) && shownSigns.get(shownKey) === sign && heldAt - (shownAts.get(shownKey) ?? 0) < ENGAGED) {
       const until = engagedAt + ENGAGED
@@ -240,17 +242,18 @@ const panelHooks = (on: On) => {
     // The cards marked done this drawing shows in their green moment
     const doneDrawn: Todo[] = []
     try {
-    const shape = await paneShape($, paneId)
+    const shape = await paneShape($, paneId, lit)
     // (a Details tab's live part moves with what its task and helpers do now, which no value holds)
-    const liveIds = paneId.startsWith(WORK_PANE) && paneWork.get(paneId) ? [paneWork.get(paneId) ?? '', ...(await read($, todos)).filter(kid => kid.parentId === paneWork.get(paneId)).map(kid => kid.id)] : []
-    const content = `${await paneContent($)}${liveIds.length ? liveSign(liveIds, heldAt) : ''}`
+    const liveIds = paneId.startsWith(WORK_PANE) && paneWork.get(paneId) ? [paneWork.get(paneId) ?? '', ...(await drawnCards($, lit)).filter(kid => kid.parentId === paneWork.get(paneId)).map(kid => kid.id)] : []
+    const content = `${await paneContent($, lit)}${liveIds.length ? liveSign(liveIds, heldAt) : ''}`
     const held = heldDrawings.get(heldKey)
     // While the mod is behind (lookHold), the pane is given as it was, so the drawing adds nothing to what holds Claude's helper
     if (held && held.drawing === recent && held.shape === shape && (isTyping || (held.fresh === freshness && ((isBehind() && heldAt - held.at < BEHIND_HELD) || (held.content === content && heldAt - held.at < CALM))))) return ((paneId === LIST && (listHeldAt = heldAt)), held.drawing as Awaited<ReturnType<typeof next>>)
     if (paneId === LIST) drawnFiles.clear()
     during(paneId === LIST ? 'draw the panel' : 'draw a Details tab')
     // Read only for a drawing made afresh, so the running times alone ask for one again only once CALM is over (chatHooks)
-    if (paneId === LIST) await read($, tick)
+    // (asked for here and waited for once the drawing is made, beside it)
+    const ticked = paneId === LIST ? read($, tick) : undefined
     // `squeeze`: how much less a Details tab too big for the app holds (drawingFits): 0 for all of it
     const drawFor = async (squeeze: number) => {
     const { Box, Button, Markdown, Text } = uiOf($, e)
@@ -266,8 +269,6 @@ const panelHooks = (on: On) => {
         </Box>
       )
     }
-    // The list's running times move each second; a Details tab is drawn again only when its work moves
-    if (paneId === LIST) await read($, tick)
     if (paneId === LIST) drawnNow = await nowOf($)
     // The first drawing after a load begins the pauses of work that ended while it reloaded, and draws again as they end
     if (paneId === LIST && [...lateFrom.values()].includes(Infinity)) {
@@ -280,7 +281,7 @@ const panelHooks = (on: On) => {
     // this drawing, the first to show it, never before
     if (paneId === LIST) {
       const from = await nowOf($)
-      for (const one of [...(await read($, flows)), ...(await drawnCards($)).filter(card => !card.parentId)]) {
+      for (const one of [...lit.flows, ...(await drawnCards($, lit)).filter(card => !card.parentId)]) {
         const key = `${one.id}:${one.endedAt}`
         if (one.status !== 'working' && one.endedAt > listFreshAt && one.endedAt < listHeldAt && !lateFrom.has(key) && from - one.endedAt < RELOAD_GRACE * 2)
           (lateFrom.set(key, from), $.clock.after(LINGER + 20, () => void (drawAgain($), update($, tick, n => n + 1))))
@@ -289,18 +290,18 @@ const panelHooks = (on: On) => {
     }
     // Every piece of work this chat keeps; its own are the ones the chat's thread started, the rest are their helpers
     // A card whose ask or gate was just pressed is drawn answered, from the press itself (asPressed)
-    const all = (await drawnCards($)).map(asPressed)
+    const all = (await drawnCards($, lit)).map(asPressed)
     const own = all.filter(one => !one.parentId)
     // Each card's stage, which its colour, its line, its place and the header's counts all read (stageOf)
     const stage = (one: Todo) => stageOf(all, one)
     // The work of the other chats, by chat; an ask answered here leaves its card at once
-    const otherChats = await drawnOthers($)
+    const otherChats = await drawnOthers($, lit)
     // A reply in words left here holds its ask as acted on until that chat's own file carries it; from then its file says
     for (const one of cardsOf(otherChats)) if (one.ask?.replied && actingOn.get(`${one.id}:${one.ask.at}`) === one.ask.replied.text) actingOn.delete(`${one.id}:${one.ask.at}`)
     const elsewhere = cardsOf(otherChats).map(one => (asksOf(one).some(ask => answeredHere.has(`${one.id}:${ask.at}`)) ? withAsks(one, asksOf(one).filter(ask => !answeredHere.has(`${one.id}:${ask.at}`))) : one))
     // Their helpers, which only a Details tab lists
     const helpersThere = helpersOf(otherChats)
-    const chat = await read($, me)
+    const chat = lit.me
     const at = await nowOf($)
     // A card marked done begins its green moment once this drawing, the first to show it, is made (beginDoneMoment)
     if (paneId === LIST) doneDrawn.push(...own.filter(one => isDoneMoment(one, at)))
@@ -321,7 +322,7 @@ const panelHooks = (on: On) => {
     // A piece of work's context window is this chat's when it runs on this chat's model, as a copy of a chat does; on another model,
     // or in another chat, it is that model's as a chat on it measured it, else this chat's (windowFor), so every card says how full
     // it is, at work or not. The time comes last, so its ticking moves nothing else
-    const ours = modelName(await $.session.model().catch(() => ''))
+    const ours = modelName(await modelNow($))
     const windowOf = (one: Todo) => (!one.chat && (one.isFork || (ours && modelName(one.model ?? '') === ours)) ? chat.window : windowFor(one.model ?? '', chat.window))
     // Work that finished, in its moment: for its two seconds it is at the top under all that waits on the person, outlined green;
     // then it goes under Done. Work stopped or stopped by an error is not: it pauses in its place, in its own look
@@ -340,7 +341,7 @@ const panelHooks = (on: On) => {
       [isWhole && stage(one) !== 'working' ? `${STAGE_WORD[stage(one)]}${(stage(one) === 'failed' || stage(one) === 'interrupted') && one.why ? ` · ${one.why}` : ''}` : '', modelName(one.model ?? ''), offModel(one), one.tokens ? share(one.tokens, windowOf(one)) : '', count, took((one.endedAt || at) - one.startedAt)].filter(Boolean).join(' · ')
     // The same line on running work, whose model's name is a control: dim like the rest, underlined under the pointer. Pressed,
     // the line becomes the three models, the one it runs on ticked; a press on one moves the work to it and closes the choice
-    const { picking = '' } = await read($, view)
+    const { picking = '' } = lit.view
     // A desktop draws a plain Button's label inside its smallest padding step, so a line a small card starts with text is moved in
     // by that same step: the title, the line of facts and the lines under them share one left edge. A terminal draws the label alone
     const lead = e.surface === 'terminal' ? 0 : 'xs'
@@ -1162,8 +1163,8 @@ const panelHooks = (on: On) => {
     }
 
     // ---- A workflow's card, in blue: its stages in order with the one being run, who is in it, and its rounds ----
-    const flowMine = await sessionName($)
-    const flowList = (await read($, flows)).filter(f => isFlowShown(f, flowMine))
+    const flowMine = ccd.id || `engine:${chat.id}`
+    const flowList = lit.flows.filter(f => isFlowShown(f, flowMine))
     const runningFlows = flowList.filter(f => f.status === 'working')
     const shownFlows = flowList.filter(f => f.status === 'working' || isLingering(f, at))
     const endedFlows = flowList.filter(f => f.status !== 'working' && !isLingering(f, at))
@@ -2014,8 +2015,7 @@ const panelHooks = (on: On) => {
     if (alone) void (alone.chat ? loadTheirs($, alone) : loadWork($, alone.id)).catch(() => undefined)
     const talked = alone ? talks.get(alone.id) : undefined
     // The reports kept, in every chat: on this pane only the button that opens their own
-    await read($, reportsMark)
-    const kept = await ownReports($)
+    const kept = await ownReports($, lit)
     const ui = uiOf($, e)
     // A terminal too narrow to dock the panel seats it above the prompt, a few rows tall
     const isInline = e.surface === 'terminal' && (e.props as { placement?: string }).placement === 'inline'
@@ -2133,7 +2133,7 @@ const panelHooks = (on: On) => {
     // letters are the person's words, never a press. An ask's reply box takes the keys itself (askFocused)
     const isKeyed = e.surface === 'terminal' && !boxes.length
     keyed = isKeyed
-    const versions = alone ? { version: '', installed: '', isWaiting: false } : await versionsOf($)
+    const versions = alone ? { version: '', installed: '', isWaiting: false } : await upKept('v', () => versionsOf($))
     // Just moved to a newer version whose changes the person has not seen: one quiet line in the header, with What's new, until closed
     const screen = alone ? undefined : await updateScreen($, ui, versions.version, head.asks, e.surface)
     // A password or key box stays above it: the runner waits on it
@@ -2157,7 +2157,7 @@ const panelHooks = (on: On) => {
     }
     // A starred task whose name, state or result moved: its star says so, for when its card is gone
     if (paneId === LIST && !alone) for (const one of [...own, ...elsewhere]) if (isStarred(one.id)) void starAdd($, starMoved(starSeen(one), at)).catch(() => undefined)
-    const outCard = alone ? null : (await noticeCard($, ui, await noticeNow($, versions.version, versions.installed).catch(() => undefined), versions.version).catch(() => null)) ?? screen ?? null
+    const outCard = alone ? null : (await noticeCard($, ui, await upKept('n', () => noticeNow($, versions.version, versions.installed).catch(() => undefined)), versions.version).catch(() => null)) ?? screen ?? null
 
     return (
       <Box flexDirection="column" gap={isInline ? 0 : 1} minHeight={e.props.scroll.bodyRows}>
@@ -2261,6 +2261,7 @@ const panelHooks = (on: On) => {
     if (paneId === LIST && !isLessKept) lessTried.set(paneId, { columns: e.props.bodyColumns, at: heldAt })
     let squeeze = isLessKept ? last : Math.max(0, last - 1)
     let drawing = await drawFor(squeeze)
+    await ticked
     const tooBig = drawingFits(drawing) ? undefined : drawing
     while ((paneId === LIST || paneId.startsWith(WORK_PANE)) && !drawingFits(drawing) && squeeze < SQUEEZE_MOST) ((doneDrawn.length = 0), (drawing = await drawFor((squeeze += 1))))
     if (last !== squeeze) (paneSqueezed.set(paneId, squeeze), void log($, `tab ${paneId} drawn with less in it (${squeeze} of ${SQUEEZE_MOST}) to fit what the app draws${tooBig ? ` (whole: ${sizeSaid(tooBig)}, ${e.props.bodyColumns} columns wide)` : ''}`))
@@ -2275,13 +2276,15 @@ const panelHooks = (on: On) => {
     shownAts.set(shownKey, heldAt)
     heldDrawings.set(heldKey, { shape, content, at: heldAt, fresh: freshness, drawing })
     if (paneId.startsWith(WORK_PANE)) {
-      const id = (await read($, todos)).find(one => workPaneOf(one.id) === paneId && canChange(asPressed(one)))?.id
+      const id = (await drawnCards($, lit)).find(one => workPaneOf(one.id) === paneId && canChange(asPressed(one)))?.id
       if (id) paneBoxHeld.set(`${paneId}|${e.surface}`, { id, shape: paneBoxShape(id), drawing })
       else paneBoxHeld.delete(`${paneId}|${e.surface}`)
     }
     paneNewest.set(paneLine, { key: place, drawing })
     drawnPanes.set(paneId, { shape, content, at: heldAt, side: sideSign() })
     isMade = true
+    // (the files where updating stands was just read from stay watched while that is kept: upKept)
+    if (paneId === LIST && upMade) ((upMade = false), (upFiles = new Map(drawnFiles)))
     // (from when it is made, not begun: a drawing that took seconds, as right after an update, would otherwise show a moment half over)
     if (doneDrawn.length) {
       const madeAt = await nowOf($)

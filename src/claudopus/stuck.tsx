@@ -105,7 +105,7 @@ const callBegun = async ($: EngineInterface, id: string, agent: string, tool: st
   // A command keeps itself and its own words for itself, so its row can say which
   const cmd = tool === 'Bash' ? oneLine(String(input?.command ?? '')).slice(0, 400) : ''
   const label = oneLine(String(input?.description ?? '') || cmd.split('\n')[0] || '').slice(0, 160)
-  const begun = await $.clock.now()
+  const begun = await nowOf($)
   inFlight.set(id, { agent, what: runningWhat(tool), at: begun, ...(cmd ? { cmd, label } : {}) })
   const words = callWords(tool, input)
   if (words) lastCall.set(agent, { id, what: words, at: begun })
@@ -116,7 +116,7 @@ const callBegun = async ($: EngineInterface, id: string, agent: string, tool: st
 // tools say back what they were given, so they bring none
 const callEnded = async ($: EngineInterface, id: string, agent: string, tool: string, r: { result?: unknown; deny?: unknown } | undefined) => {
   inFlight.delete(id)
-  const now = await $.clock.now()
+  const now = await nowOf($)
   const last = lastCall.get(agent)
   if (last?.id === id) lastCall.set(agent, { ...last, endedAt: now })
   let isNew = false
@@ -140,7 +140,7 @@ const movedAt = (list: Todo[], top: Todo) => Math.max(...[top, ...underOf(list, 
 // chat is told once; it clears when something does. Not a task that waits for the person, nor one with a command or a helper of
 // its own running, which it has every right to wait for however long that lasts
 const lookStuck = async ($: EngineInterface) => {
-  const now = await $.clock.now()
+  const now = await nowOf($)
   const told: Todo[] = []
   await changeTodos($, list => {
     // Told afresh on each run of the change, as it runs again on a list written meanwhile
@@ -180,7 +180,7 @@ const keepBackground = async ($: EngineInterface, agent: string, call: { tool: s
   if (typeof id !== 'string' || !id || r.backgroundEndsWithFinalResponse) return
   const what = oneLine(String(call.description ?? '') || String(call.command ?? '').split('\n')[0] || '').slice(0, 160)
   const cmd = oneLine(String(call.command ?? '')).slice(0, 400)
-  const now = await $.clock.now()
+  const now = await nowOf($)
   // A watch ends at the time limit the engine said as it started it ("expires in 30m"), or else the one it was given where that is
   // within the engine's own 30 minutes; one kept for good has none
   const said = typeof result === 'string' ? result : JSON.stringify(result ?? '')
@@ -228,7 +228,7 @@ const keepEnded = (one: Todo, runs: EndedRun[]) => (runs.length ? { endedRuns: [
 // (by its id, or one word for them all), so the card's summary counts it
 type EndAs = EndedRun['how'] | { how: EndedRun['how']; code?: string; at?: number; why?: string }
 const dropBackground = async ($: EngineInterface, ids: string[], how: EndAs | Record<string, EndAs> = 'ended') => {
-  const now = await $.clock.now()
+  const now = await nowOf($)
   const endOfId = (id: string) => {
     const one = typeof how === 'string' || 'how' in how ? (how as EndAs) : ((how as Record<string, EndAs>)[id] ?? 'ended')
     return typeof one === 'string' ? { how: one } : one

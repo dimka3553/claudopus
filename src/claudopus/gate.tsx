@@ -35,7 +35,7 @@ const gateNotes = new Map<string, string>()
 // RELEASE_ALLOWED of the press (a release goes through releaseAllowed). Taken out as the card ends (state.tsx)
 const gateOnce = new Map<string, { kind: 'admin' | 'file'; host: string; command: string; at: number }[]>()
 const takeOnce = async ($: EngineInterface, card: string, kind: 'admin' | 'file', host: string, command: string) => {
-  const now = await $.clock.now()
+  const now = await nowOf($)
   const list = (gateOnce.get(card) ?? []).filter(one => now - one.at < RELEASE_ALLOWED)
   const at = list.findIndex(one => one.kind === kind && one.host === host && one.command === command)
   const left = at < 0 ? list : list.filter((_, n) => n !== at)
@@ -221,7 +221,7 @@ const isAllowed = async ($: EngineInterface, call: AdminCall) => {
 const allowAlways = async ($: EngineInterface, call: AdminCall) => {
   const seal = (await sealed($, 'make', [allowMessage(call)]))?.[0]
   if (!seal) throw new Error(`the seal could not be made in ${keptWhere()}`)
-  const at = await $.clock.now()
+  const at = await nowOf($)
   allowedRead = { key: '', valid: [], unsealed: 0 }
   await writeAllowed($, [...(await readAllowed($)).filter(one => one.host !== call.host || one.command !== call.command), { ...call, seal, at }])
 }
@@ -251,7 +251,7 @@ const forgetKeptPasswords = async ($: EngineInterface) => {
 const grantsDir = () => `${dir}/admin-grants`
 // A release's grant is sealed under a word of its own, so neither runner ever takes the other's
 const issueGrant = async ($: EngineInterface, id: string, call: AdminCall, word: 'grant' | 'release-grant' = 'grant') => {
-  const at = await $.clock.now()
+  const at = await nowOf($)
   const name = `${id.replace(/[^A-Za-z0-9_-]/g, '')}-${at}`
   const seal = (await sealed($, 'make', [`${word}\n${name}\n${at}\n${call.host}\n${call.command}`]))?.[0]
   if (!seal) return ''
@@ -408,7 +408,7 @@ const toTask = async ($: EngineInterface, card: string, target: string, text: st
   const working = (await ownCards($)).find(other => other.id === target)?.status === 'working'
   const told = working ? await tell($, target, text) : undefined
   if (told && !told.deny) return void writtenIn($, target, card)
-  await toEnded($, one, target, `${text}\n${RESUMED_BY_ANSWER}`, { text: label, ask: asked, at: await $.clock.now(), line: lineOf(one), isCard: true, isPress: true })
+  await toEnded($, one, target, `${text}\n${RESUMED_BY_ANSWER}`, { text: label, ask: asked, at: await nowOf($), line: lineOf(one), isCard: true, isPress: true })
 }
 // A press on a gate answered in words: Allow lets the task's next run of the very same command or change through once (a release
 // by releaseAllowed, the rest by gateOnce), Always allow also keeps the admin command, Don't allow refuses it; the task is told
@@ -419,7 +419,7 @@ const answerParked = ($: EngineInterface, gate: Gate, said: GateSaid, card: stri
   pressedLine($, card, gateLabel(said))
   redraw($)
   const run = (async () => {
-    const now = await $.clock.now()
+    const now = await nowOf($)
     if (said !== 'deny') {
       if (gate.kind === 'release') releaseAllowed.set(card, { folder: gate.folder ?? '', branch: gate.branch ?? '', at: now })
       else gateOnce.set(card, [...(gateOnce.get(card) ?? []), { kind: gate.kind === 'file' ? 'file' : 'admin', host: gate.host, command: gate.command, at: now }])
@@ -457,7 +457,7 @@ const gateAdmin = async ($: EngineInterface, e: ToolCallInput, next: { signal?: 
     const isWork = gate.mode === 'work' && Boolean(card)
     const isCovered = (isWork && workAllowed.has(top)) || (await isAllowed($, call)) || (Boolean(card) && (await takeOnce($, top, 'admin', call.host, call.command)))
     if (!isCovered) {
-      const said = await holdGate($, next, { id: `${e.tool_use_id}-${n}`, call: e.tool_use_id, host: call.host, command: call.command, at: await $.clock.now(), ...(e.agentId ? { from: e.agentId } : {}), ...(isWork ? { isWork: true } : {}) }, card ? top : '')
+      const said = await holdGate($, next, { id: `${e.tool_use_id}-${n}`, call: e.tool_use_id, host: call.host, command: call.command, at: await nowOf($), ...(e.agentId ? { from: e.agentId } : {}), ...(isWork ? { isWork: true } : {}) }, card ? top : '')
       if (said !== 'once' && said !== 'always') {
         await dropGrants($, grants)
         return { deny: said === 'deny' ? GATE_DENIED() : said === 'words' ? GATE_WORDS({}, gateWords.get(`${e.tool_use_id}-${n}`) ?? '', gateNotes.get(`${e.tool_use_id}-${n}`)) : said === 'late' ? GATE_LATE() : said === 'blind' ? GATE_BLIND() : GATE_GONE(), grants: [] }
@@ -549,7 +549,7 @@ const allowRelease = async ($: EngineInterface, card: string, folder: string) =>
   const branch = await git(['rev-parse', '--abbrev-ref', 'HEAD'])
   // Only a worktree on a branch, of a repo that says how it is released
   if (!repo || !branch || branch === 'HEAD' || (await $.fs.stat(`${repo}/.release`).catch(() => undefined))?.kind !== 'file') return false
-  releaseAllowed.set(card, { folder: repo, branch, at: await $.clock.now() })
+  releaseAllowed.set(card, { folder: repo, branch, at: await nowOf($) })
   await log($, `release of ${branch} from ${repo} allowed once for ${card} by ${who()}'s press on its go-ahead`)
   return true
 }
@@ -593,7 +593,7 @@ const gateRelease = async ($: EngineInterface, e: ToolCallInput, next: { signal?
     const name = (/\/\.git$/.test(common) ? common.replace(/\/\.git$/, '') : repo).split('/').pop() || repo
     // The person's press on this task's own go-ahead for this folder is the permission: no second box (allowRelease). It is
     // used once, by this card alone, within RELEASE_ALLOWED; any other release is asked on its card
-    const now = await $.clock.now()
+    const now = await nowOf($)
     const allowed = card ? releaseAllowed.get(top) : undefined
     const isSame = Boolean(allowed && allowed.folder === repo && allowed.branch === branch && now - allowed.at < RELEASE_ALLOWED)
     const isSpent = isSame && (await isReleased(git, allowed?.tips ?? []))
@@ -654,7 +654,7 @@ const gateOwnFile = async ($: EngineInterface, e: ToolCallInput, next: { signal?
   const top = e.agentId === undefined ? '' : topOf(list, e.agentId)
   const card = list.find(one => one.id === top)
   if (card && (await takeOnce($, top, 'file', file, cut(change, 2000)))) return ''
-  const said = await holdGate($, next, { id: `${e.tool_use_id}-f`, call: e.tool_use_id, kind: 'file', host: file, command: cut(change, 2000), at: await $.clock.now(), ...(e.agentId ? { from: e.agentId } : {}) }, card ? top : '')
+  const said = await holdGate($, next, { id: `${e.tool_use_id}-f`, call: e.tool_use_id, kind: 'file', host: file, command: cut(change, 2000), at: await nowOf($), ...(e.agentId ? { from: e.agentId } : {}) }, card ? top : '')
   const gate = { kind: 'file' as const }
   return said === 'once' ? '' : said === 'deny' ? GATE_DENIED(gate) : said === 'words' ? GATE_WORDS(gate, gateWords.get(`${e.tool_use_id}-f`) ?? '', gateNotes.get(`${e.tool_use_id}-f`)) : said === 'late' ? GATE_LATE(gate) : said === 'blind' ? GATE_BLIND(gate) : GATE_GONE(gate)
 }
@@ -766,7 +766,7 @@ const personWrote = async ($: EngineInterface, memory: string, name: string, tex
 // Put back as it was; what it held is kept beside it, so nothing the person wrote is ever lost, whatever is pressed
 const personPut = async ($: EngineInterface, name: string, text: string | null, is: string | null) => {
   if (is !== null) {
-    const at = new Date(await $.clock.now()).toISOString().slice(0, 23).replace(/[-:]/g, '').replace('T', '-').replace('.', '')
+    const at = new Date(await nowOf($)).toISOString().slice(0, 23).replace(/[-:]/g, '').replace('T', '-').replace('.', '')
     await $.fs.write(`${dir}/${name}.${at}${Math.random().toString(36).slice(2, 6)}.put-back`, is).catch(() => undefined)
   }
   // Taken away first, so a link put in its place is replaced, never written through
@@ -911,7 +911,7 @@ const offerUndone = async ($: EngineInterface, by: ToolCallInput | undefined, na
   const top = by?.agentId === undefined ? '' : topOf(list, by.agentId)
   const card = list.find(one => one.id === top)
   const what = name === 'config.json' ? 'your Claudopus settings (config.json)' : name.startsWith('rules/') ? `your rules (${name})` : `your role file (${name})`
-  const at = await $.clock.now()
+  const at = await nowOf($)
   const id = `${by ? by.tool_use_id : `seen${at.toString(36)}`}-u-${name.replace(/[^A-Za-z0-9]/g, '')}`
   for (const [other, offer] of undoneOffers) {
     if (offer.name !== name) continue

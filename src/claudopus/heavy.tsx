@@ -50,7 +50,7 @@ const turnHeavy = async ($: EngineInterface, e: ToolCallInput): Promise<{ id?: s
   const id = String(input.tool_use_id ?? '')
   heavySeen.add(keptCmd(command))
   await lookUsage($).catch(() => undefined)
-  const now = await $.clock.now()
+  const now = await nowOf($)
   if (heavyRoom(list, usageNow(now), mode, now)) return (heavyOpen.set(id, agent), (heavyLetAt = now), { id })
   await log($, `work ${agent}'s heavy command refused while the ${machineWord()} is busy (${busyWords(usageNow(now))})`)
   return { deny: HEAVY_HELD(cut(oneLine(String(input.description ?? '')) || labelOf('', command), 120), usageNow(now), heavyRuns(list), heavyOpen.size) }

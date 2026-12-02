@@ -62,7 +62,7 @@ const resultTurns = new Map<string, string>()
 // a helper of its own ends, or when the person's answer or words reach it. A run that is over with nothing of its own running and
 // nothing waiting for the person is ended by lookOver
 const agentTurnEnded = async <T,>($: EngineInterface, e: { answer?: string; isAborted: boolean; reason: string }, id: string, done: T): Promise<T> => {
-  const now = await $.clock.now()
+  const now = await nowOf($)
   // A turn that handed in its result and says nothing after has that result as its answer; the line Claude Code's press was
   // answered with is no answer of its own (its card keeps what it said before)
   const said = (e.answer ?? '').trim()
@@ -91,7 +91,7 @@ const agentTurnEnded = async <T,>($: EngineInterface, e: { answer?: string; isAb
   )
   // Its run may be over: with nothing of its own running and nothing waiting for the person, it is (lookOver), now or once the
   // engine no longer lists it as running
-  const look = async () => lookOver($, await $.agent.list().catch(() => []), await $.clock.now(), id)
+  const look = async () => lookOver($, await $.agent.list().catch(() => []), await nowOf($), id)
   if (how === 'done') await look().catch(err => log($, `work ${id} not looked at as its turn ended: ${String(err)}`))
   if (how === 'done' && (await ownCards($)).find(one => one.id === id)?.status === 'working') $.clock.after(HELD_LOOK, () => void look().catch(err => log($, `work ${id} not looked at again: ${String(err)}`)))
   await lookEnds($)
@@ -143,7 +143,7 @@ const keptRule = <K extends keyof KeptRules>($: EngineInterface, key: K, make: (
 // As a chat loads: its own kept rules count as used now, and those of chats not opened for a month go
 const tidyKeptRules = async ($: EngineInterface, id: string) => {
   if (!dir) return
-  const now = await $.clock.now()
+  const now = await nowOf($)
   for (const entry of await $.fs.list(rulesDir()).catch(() => [])) {
     if (entry.kind !== 'file' || !entry.name.endsWith('.json')) continue
     const path = `${rulesDir()}/${entry.name}`
@@ -202,7 +202,7 @@ const chatHooks = (on: On) => {
     // A reload of this code while its panes stayed up, as in a chat that loads the mod from a folder it watches (the app's chats on
     // another Mac over ssh): the app keeps each button it drew by its key, with the handle of the code now gone, so every press
     // reached nothing. Keys no load before used make it take each button afresh: the moment of the load, with room for a thousand presses
-    if ((await $.ui.panes().catch(() => [])).length) (loadMark = presses = 1 + ((await $.clock.now()) % 1_000_000_000) * 1000), (freshness += 1)
+    if ((await $.ui.panes().catch(() => [])).length) (loadMark = presses = 1 + ((await nowOf($)) % 1_000_000_000) * 1000), (freshness += 1)
     // A chat begins with no record of drawings made before it: one slow drawing of an earlier start never holds this one's (isFreshTooSoon)
     ;(freshDrawn.clear(), freshDue.clear(), freshUnderWay.clear(), (pressedAt = 0), (engagedAt = 0))
     await loadSettings($)
@@ -377,7 +377,7 @@ const chatHooks = (on: On) => {
     lingerSet.clear()
     // Work that ended in the seconds the reload drew nothing has its pause from the panel's next drawing
     {
-      const now = await $.clock.now()
+      const now = await nowOf($)
       // Only work that ended after the panel was last drawn: what it already showed ended is not shown again
       const last = await read($, lastDrawn)
       lateFrom.clear()
@@ -407,7 +407,7 @@ const chatHooks = (on: On) => {
       const isFlowing = (await read($, flows)).some(f => f.status === 'working')
       // Held while the person types into a reply box (holdTimes)
       // A pane held while only its running times moved is drawn again once CALM is over (heldDrawings)
-      const calmNow = await $.clock.now()
+      const calmNow = await nowOf($)
       // (a command run on the person's press too, whose running time its card shows after its task has ended)
       const isMoving = isFlowing || runList.some(run => Boolean(run.startedAt && !run.endedAt)) || (await ownCards($)).some(one => !one.parentId && one.status === 'working') || (await ownOthers($)).some(c => c.cards.some(card => card.status === 'working'))
       // A drawing of a size or tab no longer drawn is let go after a minute: it would only be drawn afresh
@@ -419,7 +419,7 @@ const chatHooks = (on: On) => {
       // and Claude's commands take their turn on the processor, so the person keeps cores of their own (pace.tsx)
       void paceWork($).catch(err => log($, `commands not paced: ${String(err)}`))
       // Work in its pause after ending is drawn again the moment the pause is over, when it leaves for Done
-      const now = await $.clock.now()
+      const now = await nowOf($)
       for (const one of [...(await read($, flows)), ...(await ownCards($))].filter(card => isLingering(card, now))) {
         const key = `${one.id}:${one.endedAt}`
         if (lingerSet.has(key)) continue
@@ -582,7 +582,7 @@ const chatHooks = (on: On) => {
         context.push(`${role}\n${WORDS_LINE(m.id)}\n${PROGRESS_LINE()}\nTopics so far (name | folder | session | state | summary | its notes, under ${dir}):\n${await topicsGiven($)}`)
       } else changed = listChanges(index, areas, await read($, listSeen))
       if (!m.isChat || m.needsContext || changed) await update($, listSeen, () => listKeys(index, areas))
-      const told = reportsTold(await ownReports($), await $.clock.now())
+      const told = reportsTold(await ownReports($), await nowOf($))
       context.push(`${await keptRule($, 'each', async () => BRIEF)}${told ? `\n${told}` : ''}\nProgress: ${progressDir()}${changed ? `\nChanged since you were given the topic list: ${changed}` : ''}`)
       await update($, me, one => ({ ...one, isChat: true, needsContext: false }))
 

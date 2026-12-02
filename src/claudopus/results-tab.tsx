@@ -16,7 +16,7 @@ const continueNow = async ($: EngineInterface, id: string, words: string, files:
   // To that result's own task while its card is still there to carry on from; else as the person's message naming the result
   const card = r.agent ? (await read($, todos)).find(one => one.id === r.agent && canChange(one)) : undefined
   if (card) return changeTask($, card.id, words.trim(), files)
-  await sendForPerson($, `${CONTINUE_FROM(r, await $.clock.now(), words.trim() || '(no words, only the files below)')}${filesNote(files)}`)
+  await sendForPerson($, `${CONTINUE_FROM(r, await nowOf($), words.trim() || '(no words, only the files below)')}${filesNote(files)}`)
 }
 // ---- Reports in panes of their own: the list as "Reports", and each report opened as a pane titled with its name ----
 
@@ -162,7 +162,7 @@ const openReport = ($: EngineInterface, id: string) => {
     for (const pane of open.slice(0, Math.max(0, open.length - (REPORT_PANES - 1)))) await $.ui.close({ id: pane.id }).catch(() => undefined)
     // Its tab is named after it; rounds of one piece of work, which share a name, by their time too
     const kept = await ownReports($)
-    const now = await $.clock.now()
+    const now = await nowOf($)
     await front($, paneOf(r), kept.some(one => one.id !== r.id && one.title === r.title) ? `${cut(r.title, 22)} · ${time(r.at, now)}` : cut(r.title, 30))
     // The pressed row gets a new name, so the app does not hold the list where that button was
     redraw($)
@@ -181,7 +181,7 @@ const archiveReport = ($: EngineInterface, r: Report, isArchived: boolean) => {
     // A round already put away keeps when it was; a round that came after is put away with the rest
     const kept = (await ownReports($)).filter(one => Boolean(one.archived) !== isArchived)
     const rounds = entriesOf(kept).find(entry => entry.some(one => one.id === r.id)) ?? []
-    const now = await $.clock.now()
+    const now = await nowOf($)
     // Each round is marked even when another's mark fails, so the press leaves as little half done as it can
     // Brought back keeps when, so another Mac that has it put away follows the later of the two
     for (const one of rounds) await markReport($, one, isArchived ? { archived: now } : { archived: undefined, broughtBack: now }).catch(err => log($, `result ${one.id} not ${isArchived ? 'archived' : 'brought back'}: ${String(err)}`))

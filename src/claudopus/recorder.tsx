@@ -12,7 +12,7 @@ let recordLooked = 0
 let typedCount = new Map<string, number>()
 // Whether to record now: the switch is looked for at most every 2 s; found, recording starts and the switch goes
 const isRecording = async ($: EngineInterface) => {
-  const at = await $.clock.now()
+  const at = await nowOf($)
   if (recording) {
     if (at < recording.until) return true
     recording.lines.push(JSON.stringify({ t: at - recording.started, ev: 'runs', times: [...runTimes].map(([name, [n, ms]]) => [name, n, Math.round(ms)]).sort((a, b) => Number(b[2]) - Number(a[2])) }))
@@ -42,7 +42,7 @@ const isRecording = async ($: EngineInterface) => {
 // One event, with its time from the start
 const recordLine = async ($: EngineInterface, event: Record<string, unknown>) => {
   if (!recording) return
-  recording.lines.push(JSON.stringify({ t: (await $.clock.now()) - recording.started, ...event }))
+  recording.lines.push(JSON.stringify({ t: (await nowOf($)) - recording.started, ...event }))
   if (recording.lines.length - recording.written > 40) await recordFlush($)
 }
 const recordFlush = async ($: EngineInterface) => {
@@ -63,12 +63,12 @@ const recorderHooks = (on: On) => {
   // The bar above the prompt, where the reply box is drawn: each drawing, whether it was the one held, and the boxes in it
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (!(await isRecording($))) return next(e)
-    const began = await $.clock.now()
+    const began = await nowOf($)
     const r = await next(e)
     const isSame = recordDrawn.get('bar') === r
     recordDrawn.set('bar', r)
     const shape = drawingShape(r)
-    await recordLine($, { ev: 'render', component: e.component, id: e.requestId, surface: e.surface, offset: e.props.scroll.offset, rows: e.props.scroll.bodyRows, collapsed: e.props.isCollapsed, ms: (await $.clock.now()) - began, held: isSame, typing: isTyping, nodes: shape.nodes, inputs: shape.inputs, sign: shape.sign })
+    await recordLine($, { ev: 'render', component: e.component, id: e.requestId, surface: e.surface, offset: e.props.scroll.offset, rows: e.props.scroll.bodyRows, collapsed: e.props.isCollapsed, ms: (await nowOf($)) - began, held: isSame, typing: isTyping, nodes: shape.nodes, inputs: shape.inputs, sign: shape.sign })
     return r
   })
   on('ui.scroll', { component: 'AbovePrompt' }, async ($, e, next) => {
@@ -93,7 +93,7 @@ const recorderHooks = (on: On) => {
   on('ui.render', { component: 'Pane', requestId: LIST }, async ($, e, next) => {
     if (!(await isRecording($))) return next(e)
     const id = e.requestId ?? ''
-    const began = await $.clock.now()
+    const began = await nowOf($)
     const r = await next(e)
     const props = e.props as { scroll?: { offset: number; bodyRows: number }; isFocused?: boolean; placement?: string; bodyColumns?: number }
     const isSame = recordDrawn.get(id) === r
@@ -103,7 +103,7 @@ const recorderHooks = (on: On) => {
     if (shape) lastSign.set(id, shape.sign)
     await recordLine($, {
       ev: 'render', component: e.component, id, surface: e.surface, offset: props.scroll?.offset, rows: props.scroll?.bodyRows, cols: props.bodyColumns, focused: props.isFocused,
-      placement: props.placement, ms: (await $.clock.now()) - began, held: isSame, typing: isTyping, nodes: shape?.nodes, inputs: shape?.inputs, sign: shape?.sign, keys: moved ? shape?.keys : undefined,
+      placement: props.placement, ms: (await nowOf($)) - began, held: isSame, typing: isTyping, nodes: shape?.nodes, inputs: shape?.inputs, sign: shape?.sign, keys: moved ? shape?.keys : undefined,
     })
     return r
   })

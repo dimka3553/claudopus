@@ -1,0 +1,2 @@
+- A press in the panel or the bar shows what it did much sooner while many tasks are at work. To draw the panel once, Claudopus asked Claude's engine about thirty things one after another and read a dozen files about updating, each a wait of its own under load, so a filter, a tab or an answer could take two to five seconds to show. It now asks for all of it in one go and keeps what it read about updating until one of those files changes.
+- The bar above the prompt is drawn the same way, so Answer in words opens its box sooner.

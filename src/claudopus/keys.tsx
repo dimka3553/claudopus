@@ -84,7 +84,7 @@ const localNames = async ($: EngineInterface) => {
 // The list made again: each local store as it lists its names now, SBOS as it last said; what a store no longer lists goes
 const refreshKeys = async ($: EngineInterface, sbos?: SbosName[], isListed = true) => {
   if (!dir) return keys
-  const now = await $.clock.now()
+  const now = await nowOf($)
   const before = await keysRead($)
   const { claudopus, keychain, env } = await localNames($)
   const old = (store: KeyStore, name: string, where?: string) => before.entries.find(one => one.store === store && one.name === name && one.where === where)
@@ -122,7 +122,7 @@ const keysHidden = async ($: EngineInterface, text: string) => {
   return r && r.exitCode === 0 && !r.isStdoutTruncated && r.stdout.trim() ? r.stdout : undefined
 }
 const keysFresh = async ($: EngineInterface) => {
-  const now = await $.clock.now()
+  const now = await nowOf($)
   if (!keys.at) keys = await keysRead($)
   return now - keys.at < KEYS_MS ? keys : refreshKeys($)
 }
@@ -292,6 +292,6 @@ const keysOnStart = ($: EngineInterface) =>
   $.clock.after(10_000, () =>
     void (async () => {
       const kept = await keysRead($)
-      if ((await $.clock.now()) - kept.at >= KEYS_DAY || !(await readOr($, `${dir}/${KEYS_FILE}`))) await refreshKeys($)
+      if ((await nowOf($)) - kept.at >= KEYS_DAY || !(await readOr($, `${dir}/${KEYS_FILE}`))) await refreshKeys($)
     })().catch(err => log($, `keys not made again: ${String(err)}`)),
   )

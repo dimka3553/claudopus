@@ -34,7 +34,7 @@ const queueName = (at: number, seq = (queued += 1)) => `${String(at).padStart(15
 const queueProgress = async ($: EngineInterface, event: Omit<ProgressEvent, 'at' | 'chat'> & { at?: number; chat?: string }) => {
   if (!dir || !event.text.trim()) return
   const seq = (queued += 1)
-  const at = event.at ?? (await $.clock.now())
+  const at = event.at ?? (await nowOf($))
   const chat = event.chat ?? (await read($, me)).id
   const one: ProgressEvent = { ...event, at, chat, text: hideKeys(clip(event.text.trim(), EVENT_CHARS[event.kind] / 2)) }
   await $.fs.write(`${queueDir()}/${queueName(at, seq)}`, `${JSON.stringify(one)}\n`)
@@ -73,7 +73,7 @@ const indexLog = ($: EngineInterface, line: string) => appendTo($, `${progressDi
 // A folder only one chat can make, as shortenPages takes its own, taken over once it is older than `stale`
 const takeLock = async ($: EngineInterface, name: string, stale: number) => {
   const lock = `${dir}/locks/${name}`
-  const now = await $.clock.now()
+  const now = await nowOf($)
   const take = () => runOn($, ['/bin/sh', '-c', 'mkdir -p "$(dirname "$1")" && mkdir "$1" 2>/dev/null && printf %s "$2" > "$1/at"', 'sh', lock, String(now)]).then(r => r.exitCode === 0, () => false)
   if (await take()) return lock
   if (now - Number((await readOr($, `${lock}/at`)) || now) < stale) return ''
@@ -115,7 +115,7 @@ const readProgress = async ($: EngineInterface) => {
 // One event's answer from the model, or why there is none
 const askProgress = async ($: EngineInterface, event: ProgressEvent, picture: ProgressPicture) => {
   const { areas, entries } = await readProgress($)
-  const prompt = progressPrompt(event, picture, areas, entries, await $.clock.now())
+  const prompt = progressPrompt(event, picture, areas, entries, await nowOf($))
   const r = await $.model.complete({ model: 'sonnet', system: PROGRESS_SYSTEM, prompt, maxTokens: 1500, timeoutMs: 120_000 }).catch(() => undefined)
   if (!r?.isAnswered) return { why: 'no answer' }
   const answer = answerJson(r.text)
@@ -125,7 +125,7 @@ const askProgress = async ($: EngineInterface, event: ProgressEvent, picture: Pr
 const applyEvent = ($: EngineInterface, event: ProgressEvent, answer: Record<string, unknown>, picture: ProgressPicture) =>
   withProgressFiles($, async () => {
     const { areas, entries } = await readProgress($)
-    const done = applyProgress(event, answer, picture, areas, entries, await $.clock.now(), reportsDir(), who(true))
+    const done = applyProgress(event, answer, picture, areas, entries, await nowOf($), reportsDir(), who(true))
     if (!done.isChanged) return done
     for (const id of done.changedEntries) {
       const list = entries.get(id) ?? []
@@ -152,7 +152,7 @@ const keepUp = async ($: EngineInterface, event: ProgressEvent, answer: Record<s
   const topic = event.kind === 'result' && event.topic ? await topicNamed($, event.topic) : ''
   if (!topic || !places.length) return
   const areas = (await readAreas($)).filter(area => places.includes(area.id)).slice(0, 2)
-  const block = latestBlock(await Promise.all(areas.map(async area => ({ area, entries: await readEntries($, area.id) }))), reportsDir(), await $.clock.now())
+  const block = latestBlock(await Promise.all(areas.map(async area => ({ area, entries: await readEntries($, area.id) }))), reportsDir(), await nowOf($))
   const state = topicState(answer)
   await withTopics($, async () => {
     const list = await readIndex($)
@@ -185,7 +185,7 @@ const drainProgress = async ($: EngineInterface) => {
         .sort()
       if (!names.length) break
       // (still drained by this chat: no other takes the lock for an old one's)
-      await $.fs.write(`${lock}/at`, String(await $.clock.now())).catch(() => undefined)
+      await $.fs.write(`${lock}/at`, String(await nowOf($))).catch(() => undefined)
       const batch: { name: string; event: ProgressEvent }[] = []
       for (const name of names.slice(0, BACKFILL_AT_ONCE)) {
         const event = await readEvent($, name)
@@ -237,7 +237,7 @@ const readSorting = async ($: EngineInterface) => {
 const backfillChats = async ($: EngineInterface) => {
   if (await $.fs.exists(`${progressDir()}/chats-backfilled`)) return
   const before = await installedAt($)
-  const now = await $.clock.now()
+  const now = await nowOf($)
   const listed = (await $.fs.list(`${dir}/words`).catch(() => [])).filter(entry => entry.kind === 'file' && entry.name.endsWith('.md') && !entry.name.endsWith('.said.md'))
   let n = 0
   for (const entry of listed) {
@@ -254,7 +254,7 @@ const backfillChats = async ($: EngineInterface) => {
 // once, only to be counted (isEntryOnly: it makes its entry and changes nothing else). Nothing to do where the history is yet to be read
 const recountResults = async ($: EngineInterface) => {
   if (await $.fs.exists(`${progressDir()}/recounted`)) return
-  const now = await $.clock.now()
+  const now = await nowOf($)
   const { areas, entries } = await readProgress($)
   const isFresh = (await $.fs.exists(`${progressDir()}/backfill`)) || !((await $.fs.exists(`${progressDir()}/backfilled`)) || areas.length)
   const counted = new Set([...entries.values()].flat().map(e => e.report))
@@ -276,7 +276,7 @@ const recountResults = async ($: EngineInterface) => {
 const backfillProgress = async ($: EngineInterface) => {
   const isAsked = await $.fs.exists(`${progressDir()}/backfill`)
   if (!isAsked && ((await $.fs.exists(`${progressDir()}/backfilled`)) || (await readAreas($)).length)) return
-  const now = await $.clock.now()
+  const now = await nowOf($)
   const all = (await loadReports($)).filter(r => r.at >= now - BACKFILL_DAYS * 86_400_000 && !isScratchTopic(r.folder ?? '')).sort((a, b) => a.at - b.at)
   for (const r of all) {
     const text = (await readOr($, `${reportPath(r)}/report.md`)).trim()
@@ -296,7 +296,7 @@ const refreshPicture = async ($: EngineInterface) => {
   if (pictureTried) return
   pictureTried = true
   const was = await readPicture($)
-  const now = await $.clock.now()
+  const now = await nowOf($)
   const updated = Date.parse(was.updated)
   const isKnown = Boolean(was.updated) && Number.isFinite(updated)
   if (isKnown && now - updated < PICTURE_EVERY) return
@@ -323,7 +323,7 @@ const wordsSince = async ($: EngineInterface, since: number) => {
 
 // Months' north stars written at once, under the files' lock; the page drawn again only for one with words
 const writeStars = async ($: EngineInterface, picks: [string, { text: string; own: boolean }][]) => {
-  const now = await $.clock.now()
+  const now = await nowOf($)
   await withProgressFiles($, async () => $.fs.write(`${progressDir()}/picture.json`, `${JSON.stringify(picks.reduce((was, [month, star]) => withStar(was, month, star, now), await readPicture($)), null, 2)}\n`))
   const named = picks.filter(([, star]) => star.text).map(([month]) => month)
   if (named.length) await indexLog($, `north star of ${named.join(', ')} picked`), await progressMoved($)
@@ -335,7 +335,7 @@ const refreshStars = async ($: EngineInterface) => {
   if (starsTried) return
   starsTried = true
   let picture = await readPicture($)
-  const now = await $.clock.now()
+  const now = await nowOf($)
   const due = starsDue(picture, now)
   if (!due.length) return
   const [words, { areas, entries }, results, topics] = await Promise.all([wordsSince($, Math.min(...due.map(one => one.from))), readProgress($), loadReports($), readIndex($)])

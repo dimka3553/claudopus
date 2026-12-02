@@ -16,8 +16,8 @@ const isScrolled = (surface: string) => (listOffsets.get(surface) ?? 0) > 0
 // The releases waiting as the bar last read the cards (typed.tsx, releasesOf)
 let bandReleases: ReleaseWait[] = []
 const releasesSign = (waits: ReleaseWait[]) => waits.map(one => `${one.need.id}:${one.button.key}`).join(',')
-const isMarkerShown = async ($: EngineInterface, surface: string) =>
-  bandReleases.length > 0 || (((waitsAtTop > 0 && (surface !== 'terminal' || isScrolled(surface))) || (finishedAtTop.length > 0 && isScrolled(surface))) && (await isListPlaced($)))
+const isMarkerShown = async ($: EngineInterface, surface: string, placed?: boolean) =>
+  bandReleases.length > 0 || (((waitsAtTop > 0 && (surface !== 'terminal' || isScrolled(surface))) || (finishedAtTop.length > 0 && isScrolled(surface))) && (placed ?? (await isListPlaced($))))
 // What the marker says, empty when it is not drawn: a bar held with a box in it is drawn again when this moves, but not while the
 // box is typed in or holds the cursor
 const markerSign = async ($: EngineInterface, surface: string) => ((await isMarkerShown($, surface)) ? `${releasesSign(bandReleases)}|${waitsAtTop}|${firstAtTop}|${isScrolled(surface)}|${finishedAtTop.join('|')}` : '')
@@ -30,9 +30,9 @@ const releaseWords = (first: ReleaseWait, isPlaced: boolean) => {
   const others = Math.max(bandReleases.length, isPlaced ? waitsAtTop : 0) - 1
   return `● ${oneLine(first.need.text)}${first.title ? ` · ${first.title}` : ''}${others > 0 ? ` · ${others} more waiting` : ''}`
 }
-const waitMarker = async ($: EngineInterface, ui: Ui, surface: string) => {
-  if (!(await isMarkerShown($, surface))) return null
-  const isPlaced = await isListPlaced($)
+const waitMarker = async ($: EngineInterface, ui: Ui, surface: string, placed?: boolean) => {
+  if (!(await isMarkerShown($, surface, placed))) return null
+  const isPlaced = placed ?? (await isListPlaced($))
   const [release] = bandReleases
   return (
     <ui.Box key="band-waits" flexDirection="row" flexShrink={0} {...(release ? { alignItems: 'center' as const } : { height: 1 })} overflow="hidden" gap={1}>
@@ -298,7 +298,11 @@ const bandHooks = (on: On) => {
       const isHeldNow = isTyping || (barBoxAt > 0 && flipAt - barBoxAt < BAR_BOX_HELD)
       if (isHeldNow || kept.mark === (await markerSign($, e.surface))) return ((isBarSettling = false), kept.drawing as Awaited<ReturnType<typeof next>>)
     }
-    const cards = await drawnCards($)
+    // The marks whose writes draw the bar again are asked for here, in one trip beside the drawing, which takes the cards and the
+    // results from memory and waits for no trip but the one for the figures and the panel's place
+    const marked = Promise.all([read($, todosMark), read($, reportsMark)])
+    const barMade = async () => {
+    const cards = await drawnCards($, cardsKept)
     bandReleases = releasesOf($, cards, flipAt)
     if (canBox !== barBoxes.has(e.surface)) {
       if (canBox) barBoxes.add(e.surface)
@@ -317,8 +321,7 @@ const bandHooks = (on: On) => {
     if (e.props.hasSurvey) return next(e)
     const bandAt = await nowOf($)
     // (the mark is what draws it again when the results change: the list itself is megabytes, read from memory)
-    await read($, reportsMark)
-    const bandKept = await ownReports($)
+    const bandKept = await ownReports($, true)
     // (each card by its stage: at work from its start until its result, waiting only while something of its own waits for the person)
     const working = cards.filter(one => !one.parentId && (stageOf(cards, one) === 'working' || stageOf(cards, one) === 'waiting'))
     // Work that just finished makes the octopus happy for its pause, the band staying that long even when nothing else runs;
@@ -408,12 +411,11 @@ const bandHooks = (on: On) => {
 
     // How Claude uses this computer: memory in use and Claude's part, how busy the processor is and Claude's part, the disk's and the
     // network's speed, looked at every few seconds while work runs. New figures redraw it
-    await read($, figuresAt)
+    const [, isListHere] = await Promise.all([read($, figuresAt), e.surface !== 'terminal' && isListPlaced($)])
     const figures = usageNow(await nowOf($))
     if (!figures) void lookUsage($).catch(err => log($, `usage not looked at: ${String(err)}`))
 
-    const marker = await waitMarker($, ui, e.surface)
-    const isListHere = e.surface !== 'terminal' && (await isListPlaced($))
+    const marker = await waitMarker($, ui, e.surface, e.surface === 'terminal' ? undefined : isListHere)
     const drawn = figures && e.surface !== 'terminal' ? usageDrawn(ui, figures, usageHistory(), machineWord(), FILL, diskKept) : null
     const drawing = (spacers: JSX.Element | null) => {
       const row = (
@@ -454,6 +456,8 @@ const bandHooks = (on: On) => {
     if (drawn) barRemakes.set(bar, { drawing: made, remake })
     else barRemakes.delete(bar)
     return made
+    }
+    return (await Promise.all([barMade(), marked]))[0]
     }
   })
 

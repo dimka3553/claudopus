@@ -38,7 +38,7 @@ const fetchMacs = async ($: EngineInterface) => {
   try {
     const from = await knowLocalName($)
     for (const mac of macs) {
-      const now = await $.clock.now()
+      const now = await nowOf($)
       const was = JSON.parse((await readOr($, macPath(mac))) || '{}') as Partial<Fetched>
       // (on battery a third as often, each trip waking the network; a Mac that did not answer the last one, asleep or out of
       // reach, is tried once a minute, not every ten seconds for as long as it is away)
@@ -52,7 +52,7 @@ const fetchMacs = async ($: EngineInterface) => {
         if ((was.fetchedAt ?? 0) >= (was.triedAt ?? 0)) await log($, `chats on ${mac} not fetched: ${r.stderr.trim().slice(0, 160)}`)
         continue
       }
-      const fetchedAt = await $.clock.now()
+      const fetchedAt = await nowOf($)
       const { text, carried } = tripOf(r.stdout)
       // An answer carried back is left for its chat here as one pressed in another chat's panel, its time moved onto this Mac's
       // clock. Only one left here, or on an earlier trip, is put away there: one that could not be left is carried again
@@ -84,7 +84,7 @@ const syncResults = async ($: EngineInterface) => {
   try {
     let isTried = false
     for (const mac of macs) {
-      const now = await $.clock.now()
+      const now = await nowOf($)
       const was = JSON.parse((await readOr($, resultsPath(mac))) || '{}') as Synced
       if (now - Math.max(was.syncedAt ?? 0, was.triedAt ?? 0) < RESULTS_EVERY) continue
       isTried = true
@@ -199,7 +199,7 @@ const syncWith = async ($: EngineInterface, mac: string, was: Synced, now: numbe
   const tried: Record<string, number> = {}
   for (const id of [...missingHere, ...missingThere]) if (was.tried?.[id]) tried[id] = was.tried[id]
   for (const id of [...wanted, ...handed]) tried[id] = now
-  await $.fs.write(resultsPath(mac), JSON.stringify({ syncedAt: await $.clock.now(), triedAt: now, brought: wanted.length, handed: handed.length, marked, archived, tried }))
+  await $.fs.write(resultsPath(mac), JSON.stringify({ syncedAt: await nowOf($), triedAt: now, brought: wanted.length, handed: handed.length, marked, archived, tried }))
   if (wanted.length || handed.length || marked) await log($, `results with ${mac}: ${wanted.length} brought, ${handed.length} handed, ${marked} marked`)
 }
 

@@ -75,7 +75,7 @@ async function editText($: EngineInterface, root: string, memory: string, path: 
 async function putBack($: EngineInterface, memory: string, path: string) {
   const own = `${memory}/${path}`
   // Each copy put back is kept under a name of its own, so a second Reset never loses the first
-  const at = new Date(await $.clock.now()).toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-')
+  const at = new Date(await nowOf($)).toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-')
   await personWrote($, memory, path, null)
   const r = await runOn($, ['mv', '-n', own, `${own}.${at}.old`]).catch(err => ({ exitCode: 1, stderr: String(err) }))
   return r.exitCode === 0 ? '' : r.stderr || "Claudopus couldn't move your copy aside"
@@ -104,7 +104,7 @@ const SAME_MAX = 200_000
 // The names, read again at most every SECRETS_MS (and with each use of a runner), in one run that lists the keychain once and marks
 // each value. A list that cannot be read keeps what was known before, so hiding never stops on a failure
 const knowKept = async ($: EngineInterface, isNow = false) => {
-  const now = await $.clock.now()
+  const now = await nowOf($)
   if (now - secrets.at < SECRETS_MS && !isNow) return secrets
   const run = (argv: string[]) => runOn($, argv).catch(() => undefined)
   const marked = await run([`${pluginRoot($)}/bin/secret`, '--marks', String(MARK_BASE)])
@@ -245,7 +245,7 @@ let accountsKept = { at: -Infinity, found: [] as AccountFolder[] }
 let accountsSaid = ''
 const accountIo = ($: EngineInterface) => ({ list: (path: string) => $.fs.list(path).catch(() => []), read: (path: string) => readOr($, path), write: (path: string, text: string) => $.fs.write(path, text) })
 const accountsHere = async ($: EngineInterface) => {
-  const [now, home] = [await $.clock.now(), await homeFolder($)]
+  const [now, home] = [await nowOf($), await homeFolder($)]
   if (isWindows || !home) return []
   if (now - accountsKept.at > 30_000) accountsKept = { at: now, found: await accountFolders(accountIo($), `${home}/Library/Application Support`, (await $.env.get('CLAUDE_CODE_EXECPATH').catch(() => undefined)) ?? '') }
   return accountsOf(accountsKept.found, (await $.env.get('CLAUDE_CODE_HOST_SESSION_ID').catch(() => undefined)) ?? '')
@@ -260,7 +260,7 @@ const configShown = async ($: EngineInterface): Promise<ConfigShown> => ({
       where: known ? `${known.where}${known.cannot ? `. ${known.cannot.why.replace(/^./, c => c.toUpperCase())}` : ''}` : '',
       lookedAt: stamp?.at ?? 0,
       seen: isVersion(stamp?.version) ? stamp.version : '',
-      now: await $.clock.now(),
+      now: await nowOf($),
     }
   })(),
   texts: await Promise.all(

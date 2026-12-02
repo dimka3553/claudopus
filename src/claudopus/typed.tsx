@@ -24,7 +24,7 @@ type Typed = { need: Need; card?: Todo; title: string; isPressOnly: boolean }
 // What waits for an answer in this chat: its own cards' blocks, and its own thread's, as drawn with no box of their own (surface ''),
 // with what a press there already answered left out. Keys, passwords and the disk are never answered in words
 const typedWaiting = async ($: EngineInterface): Promise<Typed[]> => {
-  const now = await $.clock.now()
+  const now = await nowOf($)
   const cards = (await read($, todos)).filter(one => !one.parentId && !one.chat)
   const own = new Set(cards.map(one => one.id))
   const onCards = cards.flatMap(one => needsOf($, asPressed(one), '', now).map(need => ({ need, card: one, title: titleOf(one), isPressOnly: Boolean(isAskOf(need, one.id) && need.card?.ask?.refused) })))
@@ -139,7 +139,7 @@ const exactAnswer = async ($: EngineInterface, typed: string): Promise<string | 
 // is given the message and the names the chat gave the waiting tasks, never a task's own words
 const releaseAnswer = async ($: EngineInterface, typed: string): Promise<string | undefined> => {
   if (typed.length > TYPED_TALK) return undefined
-  const waits = releasesOf($, await read($, todos), await $.clock.now())
+  const waits = releasesOf($, await read($, todos), await nowOf($))
   if (!waits.length) return undefined
   const said = cut(oneLine(typed), TYPED_WIDEST)
   const short = cut(oneLine(typed), 40)

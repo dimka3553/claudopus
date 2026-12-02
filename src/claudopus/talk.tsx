@@ -243,7 +243,7 @@ const callEnds = (agent: string, id: string) => {
 }
 // A response passed on piece by piece as it came, each piece also kept for the live part
 async function* followStream<C, R>($: EngineInterface, id: string, stream: AsyncIterator<C, R>): AsyncGenerator<C, R> {
-  liveBegun(id, await $.clock.now())
+  liveBegun(id, await nowOf($))
   let isDone = false
   try {
     for (;;) {
@@ -251,11 +251,11 @@ async function* followStream<C, R>($: EngineInterface, id: string, stream: Async
       if (got.done) return ((isDone = true), got.value)
       // (the clock is asked only as a part begins: asked at every piece, each piece of every task's response went to the engine
       // and back once more)
-      if (!liveChunk(id, got.value as never)) liveChunk(id, got.value as never, await $.clock.now())
+      if (!liveChunk(id, got.value as never)) liveChunk(id, got.value as never, await nowOf($))
       yield got.value
     }
   } finally {
-    liveEnded(id, await $.clock.now())
+    liveEnded(id, await nowOf($))
     // (a response the engine stopped taking, as on Stop, is let go beneath too)
     if (!isDone) await stream.return?.(undefined as never)
   }

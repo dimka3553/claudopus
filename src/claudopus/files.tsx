@@ -298,7 +298,7 @@ const makeFace = async ($: EngineInterface, one: Made): Promise<Face> => {
     if (one.kind !== 'picture' && one.kind !== 'pdf') {
       // Quick Look is the Mac's own: elsewhere the tile keeps its icon
       if (isLinux || isWindows) return null
-      scratch = `${dir}/thumbs/ql-${Math.round(await $.clock.now())}-${(qlMade += 1)}`
+      scratch = `${dir}/thumbs/ql-${Math.round(await nowOf($))}-${(qlMade += 1)}`
       await runOn($, ['mkdir', '-p', scratch])
       await runOn($, ['qlmanage', '-t', '-s', '320', '-o', scratch, one.path], { timeoutMs: 15_000 }).catch(() => undefined)
       from = `${scratch}/${fileName(one.path)}.png`

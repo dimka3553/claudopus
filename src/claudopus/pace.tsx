@@ -31,7 +31,7 @@ const paceWork = async ($: EngineInterface) => {
   const ranFrom = runFrom()
   try {
   if (isLinux || isWindows || isPacing) return
-  const now = await $.clock.now()
+  const now = await nowOf($)
   const every = PACE_EVERY * (isOnBattery ? 2 : 1)
   if (now >= pacedAt && now - pacedAt < every - 500) return
   const path = await pacePathOf($)

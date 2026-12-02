@@ -18,11 +18,11 @@ const UPDATE_BUSY = 'busy' as const
 const LOCK_SKEW = 60_000
 const underUpdateLock = async <T,>($: EngineInterface, act: () => Promise<T>): Promise<T | typeof UPDATE_BUSY> => {
   const lock = `${dir}/update.lock`
-  const token = `${await $.clock.now()} ${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`
+  const token = `${await nowOf($)} ${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`
   const take = async () =>
     (await runOn($, ['sh', '-c', 'set -C; printf %s "$2" > "$1"', 'sh', lock, token]).catch(() => ({ exitCode: 1 }))).exitCode === 0
   if (!(await take())) {
-    const now = await $.clock.now()
+    const now = await nowOf($)
     const at = Number((await readOr($, lock)).split(' ')[0]) || (await $.fs.stat(lock).catch(() => undefined))?.mtimeMs || now
     // A lock dated ahead of this Mac's clock, past what two chats' clocks can differ by, was never taken by a chat here: it is stale
     if (now - at < UPDATE_LOOK && at - now <= LOCK_SKEW) return UPDATE_BUSY
@@ -105,12 +105,12 @@ let pageAsked = 0
 const readPage = async ($: EngineInterface): Promise<{ page?: Published; why: string }> => {
   const answer = await lookIo($).page()
   const page = answer.ok ? publishedOf(answer.text) : undefined
-  if (page) pageRead = { page, at: await $.clock.now() }
+  if (page) pageRead = { page, at: await nowOf($) }
   return { page, why: page ? '' : answer.ok ? (versionOnPage(answer.text) ? FAILS.unchecked : "claudopus.ai didn't name a version") : answer.status ? `claudopus.ai answered with error ${answer.status}` : "claudopus.ai didn't answer" }
 }
 // The page, read now under the lock, its version kept for every chat
 const lookOnly = async ($: EngineInterface) => {
-  const now = await $.clock.now()
+  const now = await nowOf($)
   const before = stampOf(await readOr($, lookedPath()))
   const { page, why } = await readPage($)
   await $.fs.write(lookedPath(), JSON.stringify({ at: now, version: page?.version ?? before?.version ?? '', result: page ? 'seen' : `version page not read: ${why}` }))
@@ -123,13 +123,13 @@ const lookForNew = async ($: EngineInterface) => {
   const config = await readConfig($, dir)
   if (config.updates === false) return
   const every = lookEveryOf(config.updateEvery)
-  if (!isUpdateDue(stampOf(await readOr($, lookedPath())), await $.clock.now(), every)) return
+  if (!isUpdateDue(stampOf(await readOr($, lookedPath())), await nowOf($), every)) return
   isUpdating = true
   try {
     await underUpdateLock($, async () => {
       // Another chat may have looked between this chat's reading and its lock, or the person turned the look off meanwhile
       const again = await readConfig($, dir)
-      if (!isUpdateDue(stampOf(await readOr($, lookedPath())), await $.clock.now(), lookEveryOf(again.updateEvery)) || again.updates === false) return
+      if (!isUpdateDue(stampOf(await readOr($, lookedPath())), await nowOf($), lookEveryOf(again.updateEvery)) || again.updates === false) return
       await lookOnly($)
     })
   } finally {
@@ -166,7 +166,7 @@ const checkNow = async ($: EngineInterface): Promise<{ text: string; isError: bo
 // every PAGE_AGAIN; never while the look is set to only when asked, when only a press reads it
 const pageFor = async ($: EngineInterface, version: string) => {
   if (pageRead && !isNewer(version, pageRead.page.version)) return pageRead.page
-  const now = await $.clock.now()
+  const now = await nowOf($)
   if (now - pageAsked < PAGE_AGAIN || (await readConfig($, dir)).updates === false) return pageRead?.page
   pageAsked = now
   void readPage($).then(({ page }) => page && redraw($)).catch(() => undefined)
@@ -263,7 +263,7 @@ const atStep = async ($: EngineInterface, act: () => Promise<void>) => {
   redraw($)
   try {
     const got = await underUpdateLock($, act)
-    if (got === UPDATE_BUSY) busyAt = await $.clock.now()
+    if (got === UPDATE_BUSY) busyAt = await nowOf($)
   } catch (err) {
     await log($, `update step failed: ${String(err)}`)
   } finally {
@@ -290,7 +290,7 @@ let isUpdatePress = false
 // A press while only a look runs (the timed one, or Config's Check now) waits for the look to end, then acts: before, it did nothing
 const afterLook = ($: EngineInterface, act: () => void) =>
   void (async () => {
-    for (const end = (await $.clock.now()) + 30_000; isUpdating && !isStepping && (await $.clock.now()) < end; ) await new Promise<void>(done => void $.clock.after(250, done))
+    for (const end = (await nowOf($)) + 30_000; isUpdating && !isStepping && (await nowOf($)) < end; ) await new Promise<void>(done => void $.clock.after(250, done))
     if (!isUpdating && !isStepping) act()
   })()
 const downloadPress = ($: EngineInterface, version: string) => {
@@ -302,7 +302,7 @@ const downloadPress = ($: EngineInterface, version: string) => {
   let next: { version: string; commit: string } | undefined
   isUpdatePress = true
   void atStep($, async () => {
-    const now = await $.clock.now()
+    const now = await nowOf($)
     const { src } = await knowSource($, true)
     if (src.kind === 'none') return
     const page = await freshPage($, version, 'download', now)
@@ -316,7 +316,7 @@ const downloadPress = ($: EngineInterface, version: string) => {
     let wrote = 0
     const got = await download(lookIo($), src, page, `${dir}/update-progress.txt`, async p => {
       downloadProgress = { version: page.version, ...p }
-      const at = await $.clock.now()
+      const at = await nowOf($)
       if (at - wrote >= 1000) ((wrote = at), await writeSteps($, { version: page.version, stage: 'downloading', step: 'download', at, pct: p.pct, got: p.got, from: loaded }))
       // Each drawing makes the panel's buttons new, and a click on one just replaced is lost: the figures move every 2 s, and not
       // while the person is using the panel, unless the download moves to its next phase
@@ -328,7 +328,7 @@ const downloadPress = ($: EngineInterface, version: string) => {
       }
     })
     downloadProgress = undefined
-    const at = await $.clock.now()
+    const at = await nowOf($)
     heldChecked.clear()
     if (got.ok) {
       await writeSteps($, { version: page.version, stage: 'downloaded', step: 'download', commit: got.commit, tree: page.tree, at, from: loaded })
@@ -351,7 +351,7 @@ const installPress = ($: EngineInterface, version: string, commit: string) => {
 }
 // Install itself, run under the lock: at Install's press, or as Update's second half
 const installStep = async ($: EngineInterface, version: string, commit: string) => {
-  const now = await $.clock.now()
+  const now = await nowOf($)
   const { src } = await knowSource($, true)
   if (src.kind === 'none') return
   const page = await freshPage($, version, 'install', now)
@@ -365,7 +365,7 @@ const installStep = async ($: EngineInterface, version: string, commit: string) 
     $.clock.after(20_000, () => void (isOn && $.clock.now().then(at => writeSteps($, { version, stage: 'installing', step: 'install', commit, tree: page.tree, at, from: loaded })).then(() => isOn && beat())))
   beat()
   const got = await install(lookIo($), src, page, commit, await engineOf($), isWindows).finally(() => (isOn = false))
-  const at = await $.clock.now()
+  const at = await nowOf($)
   Object.assign(stepSaid, { version, detail: '', dirty: got.ok && got.dirty })
   if (!got.ok && got.detail) await log($, `Claudopus ${version} install failed (${got.fail}): ${got.detail}`)
   await writeSteps($, got.ok ? { version, stage: 'installed', step: 'install', commit, tree: page.tree, at, from: loaded } : { version, stage: 'failed', step: 'install', fail: got.fail, commit, at, from: loaded })
@@ -373,7 +373,7 @@ const installStep = async ($: EngineInterface, version: string, commit: string) 
 // Not now: quiet for a day, for this version; Skip this version: quiet until a newer one, kept as the person's own setting
 const laterPress = async ($: EngineInterface, version: string) => {
   presses += 1
-  await $.fs.write(laterPath(), JSON.stringify({ version, until: (await $.clock.now()) + LATER_FOR }))
+  await $.fs.write(laterPath(), JSON.stringify({ version, until: (await nowOf($)) + LATER_FOR }))
   // What Check now said last is about the version just put off: no line is left in Config saying it is out with nothing to press
   Object.assign(updateCheck, { said: '', isError: false, isOut: false })
   redraw($)
@@ -434,10 +434,34 @@ const noticeNow = async ($: EngineInterface, loaded: string, installed: string):
     skipped: isVersion(config.skipVersion) ? config.skipVersion : undefined,
     later: later(),
     cannot: known.cannot,
-    now: await $.clock.now(),
+    now: await nowOf($),
   })
 }
 
+// Where updating stands is read off a dozen files, one after another, and every drawing of the panel read them all twice: under
+// load that alone was a second or two of each drawing. What was read is kept, and read again only once one of those files moves
+// (looked at each second: calmLook), one of the update's own buttons is pressed, what the mod itself holds of the update moves,
+// or UP_HELD passes (a put-off that ends, a file too big to watch). Not in the test kit, whose files change between two drawings
+const UP_HELD = 30_000
+const upHeld = new Map<string, unknown>()
+let upFiles = new Map<string, string>()
+let upSignKept = ''
+let upAt = 0
+let upGen = 0
+let upMade = false
+const upMoved = () => void (upHeld.clear(), (upGen += 1))
+const upKept = async <T,>(name: string, make: () => Promise<T>): Promise<T> => {
+  if (!isDrawTimed) return make()
+  const sign = JSON.stringify([pageRead?.page.version ?? '', downloadProgress ? Math.round(downloadProgress.pct) : -1, isStepping, busyAt, loadMark])
+  const at = Date.now()
+  if (sign !== upSignKept || at - upAt >= UP_HELD) (upMoved(), (upSignKept = sign), (upAt = at))
+  if (upHeld.has(name)) return upHeld.get(name) as T
+  const gen = upGen
+  const made = await make()
+  // (the notice is read last, after the list of files the drawing read was begun again: the files to watch are those)
+  if (gen === upGen) (upHeld.set(name, made), name === 'n' && (upMade = true))
+  return made
+}
 // Where updating stands, as far as the panel's drawing changes with it: a step, a look, a press put off or skipped, what the Mac has,
 // the seen record of the note after a move, and this chat's own progress and presses, so a held drawing is never shown past it
 const updateShape = async ($: EngineInterface) =>
@@ -468,7 +492,7 @@ const ONE_PRESS_FAILS: Partial<Record<Fail, string>> = {
   gone: 'the new version is no longer there',
 }
 const noticeCard = async ($: EngineInterface, ui: Ui, n: Notice | undefined, loaded: string) => {
-  const now = await $.clock.now()
+  const now = await nowOf($)
   const busy = now - busyAt < 10_000 ? <ui.Text key="update-busy" dimColor wrap="wrap">Another chat is updating Claudopus. Try again in a moment.</ui.Text> : null
   if (!n) return null
   const known = await knowSource($)
@@ -618,7 +642,7 @@ const holdOldCopies = async ($: EngineInterface) => {
   if (!dir) return
   const from = installedFrom(pluginRoot($))
   const record = from ? ((await $.fs.stat(`${from.plugins}/installed_plugins.json`).catch(() => undefined))?.mtimeMs ?? 0) : 0
-  const due = await $.clock.now()
+  const due = await nowOf($)
   if (record === heldRecord && due >= heldAt && due - heldAt < HOLD_WHOLE - 500) return
   heldAt = due
   heldRecord = record
@@ -634,7 +658,7 @@ const holdOldCopies = async ($: EngineInterface) => {
       return undefined
     }
   })
-  const now = await $.clock.now()
+  const now = await nowOf($)
   const at = typeof before?.at === 'number' ? before.at : 0
   if (before?.version === copy.version && now >= at && now - at < RELOAD_AGAIN / 2) return
   await $.fs.write(mark, JSON.stringify({ version: copy.version, from: loaded, at: now }))
@@ -661,7 +685,7 @@ const noteLoaded = async ($: EngineInterface) => {
       return undefined
     }
   })
-  const now = await $.clock.now()
+  const now = await nowOf($)
   const from = updatedFrom(loaded, ran, mark, now)
   await update($, ranVersion, () => loaded)
   if (!from) return
@@ -705,7 +729,7 @@ const playUpdated = async ($: EngineInterface, version: string) => {
 const updatedPieces = async ($: EngineInterface, version: string) => {
   const moment = updatedMoment
   if (!moment || moment.to !== version) return undefined
-  const now = await $.clock.now()
+  const now = await nowOf($)
   // Drawn while the load is still starting: nothing of it yet
   if (!moment.isReady) return undefined
   if (!moment.startedAt) {

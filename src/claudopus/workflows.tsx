@@ -51,7 +51,7 @@ const saveFlow = async ($: EngineInterface, f: Flow) => {
   flowSaved.set(f.id, text)
 }
 const changeFlow = async ($: EngineInterface, id: string, fn: (f: Flow, at: number) => Flow) => {
-  const now = await $.clock.now()
+  const now = await nowOf($)
   const list = await update($, flows, all => all.map(f => (f.id === id ? fn(f, now) : f)))
   const f = list.find(one => one.id === id)
   if (f) await saveFlow($, f).catch(err => log($, `workflow ${id} not kept: ${String(err)}`))
@@ -68,7 +68,7 @@ const flowStarted = async ($: EngineInterface, input: { script?: unknown; script
   const path = typeof input.scriptPath === 'string' ? input.scriptPath : answer.scriptPath ?? ''
   const script = typeof input.script === 'string' ? input.script : path ? await readOr($, path) : ''
   const meta = metaOf(script)
-  const now = await $.clock.now()
+  const now = await nowOf($)
   const args = input.args
   const task = args && typeof args === 'object' && typeof (args as { task?: unknown }).task === 'string' ? String((args as { task: string }).task) : typeof args === 'string' ? args : ''
   const bar = args && typeof args === 'object' && typeof (args as { bar?: unknown }).bar === 'string' ? String((args as { bar: string }).bar).replace(/\s+/g, ' ').trim() : ''
@@ -106,7 +106,7 @@ const flowSpawned = async ($: EngineInterface, runId: string, agentId: string, m
   flowAgents.set(agentId, runId)
   // An agent that starts before the tool has answered with its run waits for the run's card
   if (!(await read($, flows)).some(f => f.id === runId)) {
-    const now = await $.clock.now()
+    const now = await nowOf($)
     flowEarly.set(runId, [...(flowEarly.get(runId) ?? []).filter(one => one.id !== agentId), { id: agentId, label: label.trim(), phase: '', status: 'working', at: now, model: fullModel(model) || undefined }])
     return
   }
@@ -151,11 +151,11 @@ const readJournal = async ($: EngineInterface, id: string) => {
   const stat = await $.fs.stat(path).catch(() => undefined)
   const sign = `${stat?.size ?? 0}:${stat?.mtimeMs ?? 0}`
   if (stat && journalSigns.get(id) === sign) return
-  if (stat) (journalSigns.set(id, sign), journalMoved.set(id, await $.clock.now()))
+  if (stat) (journalSigns.set(id, sign), journalMoved.set(id, await nowOf($)))
   during('read a workflow')
   const text = await readOr($, path)
   if (!text) return
-  const now = await $.clock.now()
+  const now = await nowOf($)
   await changeFlow($, id, one => withJournal(one, journalOf(text), now))
 }
 // Keeps the runs true: each running one of this session's is read from its journal, its end looked for in this chat's own record
@@ -169,7 +169,7 @@ const followFlows = async ($: EngineInterface) => {
   for (const f of running) await readJournal($, f.id).catch(err => log($, `journal of ${f.id} not read: ${String(err)}`))
   // (the whole chat is read for it, so only once a run's journal has stood still for about as long as two such reads are apart:
   // one that still writes has not ended)
-  const quietFrom = running.length && flowLooks % END_LOOK === 0 ? (await $.clock.now()) - (END_LOOK - 1) * FLOW_EVERY : -Infinity
+  const quietFrom = running.length && flowLooks % END_LOOK === 0 ? (await nowOf($)) - (END_LOOK - 1) * FLOW_EVERY : -Infinity
   if (running.some(f => (journalMoved.get(f.id) ?? 0) <= quietFrom)) {
     during('read the chat for ended workflows')
     const rows = await $.session.messages().catch(() => [])
@@ -178,7 +178,7 @@ const followFlows = async ($: EngineInterface) => {
   // The runs of other sessions: those this chat started, read again while they run
   if (ccd.id && (flowLooks % END_LOOK === 1 || (await read($, flows)).some(f => f.status === 'working' && f.session !== mine))) {
     const found: Flow[] = []
-    const now = await $.clock.now()
+    const now = await nowOf($)
     for (const entry of await $.fs.list(flowsDir()).catch(() => [])) {
       if (!entry.name.endsWith('.json')) continue
       const known = (await read($, flows)).find(f => flowPath(f.id).endsWith(`/${entry.name}`))

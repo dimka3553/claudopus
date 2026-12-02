@@ -206,8 +206,8 @@ const workHooks = (on: On) => {
       // What work runs, and what comes back of it, tells the stuck check whether it moves
       const isWatched = e.agentId !== undefined && Boolean(dir)
       if (isWatched) await callBegun($, e.tool_use_id, e.agentId ?? '', e.tool, e as never).catch(err => log($, `call not followed: ${String(err)}`))
-      if (isWatched) callStarted(e.tool_use_id, await $.clock.now())
-      if (isWatched) callBegins(e.agentId ?? '', e.tool_use_id, e.tool, e as never, await $.clock.now())
+      if (isWatched) callStarted(e.tool_use_id, await nowOf($))
+      if (isWatched) callBegins(e.agentId ?? '', e.tool_use_id, e.tool, e as never, await nowOf($))
       let r: Awaited<ReturnType<typeof raw>> | undefined
       // The person's own files are compared with what they are known to hold as every call begins, and as a command ends: a change
       // is put back, and the work is told of what its command changed
@@ -239,7 +239,7 @@ const workHooks = (on: On) => {
         if (e.agentId !== undefined) void refusedByClaudeCode($, e.agentId, e.tool, e as never, r as never).catch(err => log($, `refusal not put to the person: ${String(err)}`))
         // A grant its admin command did not take goes with the call; one sent to the background takes its own in its own time
         if (grants.length && !(call as { run_in_background?: unknown }).run_in_background) await dropGrants($, grants).catch(() => undefined)
-        runnerEnded(e.tool_use_id, Boolean((call as { run_in_background?: unknown }).run_in_background), await $.clock.now())
+        runnerEnded(e.tool_use_id, Boolean((call as { run_in_background?: unknown }).run_in_background), await nowOf($))
       }
     }
     let grants: string[] = []
@@ -375,7 +375,7 @@ const workHooks = (on: On) => {
       }
       grants = [...grants, ...released.grants]
       // A command that runs a runner may ask for a password or key in a box: the box is drawn only while one runs
-      if ([String((e as { command?: unknown }).command ?? ''), ...(await scriptsRun($, String((e as { command?: unknown }).command ?? '')))].some(text => /\bbin[\\/](?:admin|secret)\b/.test(text))) runnerBegun(e.tool_use_id, String((e as { command?: unknown }).command ?? ''), await $.clock.now(), e.agentId)
+      if ([String((e as { command?: unknown }).command ?? ''), ...(await scriptsRun($, String((e as { command?: unknown }).command ?? '')))].some(text => /\bbin[\\/](?:admin|secret)\b/.test(text))) runnerBegun(e.tool_use_id, String((e as { command?: unknown }).command ?? ''), await nowOf($), e.agentId)
     }
     if (!isRefusedHere) {
       const fileSaid = await gateOwnFile($, e, raw as never)
@@ -445,7 +445,7 @@ const workHooks = (on: On) => {
       words = theirs ? quoted(theirs, 600) : ''
       // Their words and nothing more: else only the words quoted are told as theirs, and the rest as the chat's
       isWhole = Boolean(theirs) && isTheirsWhole(message, theirs ?? '')
-      const now = await $.clock.now()
+      const now = await nowOf($)
       const list = await ownCards($)
       const target = to ? (list.find(one => one.id === to) ?? list.find(one => to.startsWith(one.id))) : undefined
       // The chat passing on an answer the person gave on the card, which reached the work from there already, sends nothing: a
@@ -511,7 +511,7 @@ const workHooks = (on: On) => {
       // Work that calls a tool is working: a card that had ended is back. Its steps are counted: to place a steer among them,
       // to see that a steer got its decision, and to see that its to-dos are still being kept
       if (dir) {
-        const now = await $.clock.now()
+        const now = await nowOf($)
         const isKeeping = isTool(e.tool, 'todo') || isTool(e.tool, 'note')
         let nudge = ''
         await changeTodos($, list => {
@@ -574,7 +574,7 @@ const workHooks = (on: On) => {
       if (dir && !isOff && taken && !taken.parentId && !flowAgents.has(agent)) {
         handedBack.set(agent, report)
         longAsked.delete(agent)
-        const now = await $.clock.now()
+        const now = await nowOf($)
         // (one a safety check ended hands in only word of that: it failed, and says so)
         await changeTodos($, list => list.map(one => (one.id !== agent ? one : { ...(one.flagged ? { ...ended(one, 'failed', now), why: WHY_FLAGGED } : { ...ended(one, 'done', now), reportAt: now }), answer: report.slice(0, ANSWER_CHARS) || one.answer, reportForChat: report, reportGiven: undefined, tookReport: String(e.tool_use_id) })))
         let card = (await ownCards($)).find(one => one.id === agent)
@@ -600,7 +600,7 @@ const workHooks = (on: On) => {
       const above = taken?.parentId ? (await ownCards($)).find(one => one.id === taken.parentId) : undefined
       if (dir && !isOff && taken && above && !above.chat && !flowAgents.has(agent) && !flowAgents.has(above.id)) {
         handedBack.set(agent, report)
-        const now = await $.clock.now()
+        const now = await nowOf($)
         await changeTodos($, list => list.map(one => (one.id !== agent ? one : { ...ended(one, one.flagged ? 'failed' : 'done', now), ...(one.flagged ? { why: WHY_FLAGGED } : {}), answer: report.slice(0, ANSWER_CHARS) || one.answer, tookReport: String(e.tool_use_id) })))
         const text = named(HELPER_RESULT(titleOf(taken), agent, report))
         // (a task that has ended, or that the person stopped, is not started by it: the result is written into its chat)
@@ -646,7 +646,7 @@ const workHooks = (on: On) => {
         stoppedHere.add(stopId)
         await stopHelpers($, stopId)
         await dropBackground($, [stopId], 'stopped')
-        const now = await $.clock.now()
+        const now = await nowOf($)
         await changeTodos($, list => list.map(one => (one.id === stopId && !one.parentId && one.status === 'working' && !interrupting.has(stopId) ? ended(one, stoppedAs(one), now) : one)))
         await lookEnds($)
       }
@@ -839,7 +839,7 @@ const workHooks = (on: On) => {
     // and where the runner is that does an admin command with a Mac's kept password
     const rules = isTold ? await workRules($) : ''
     // and a scratch folder of its own in the chat's scratchpad, which every task of the chat shares
-    const scratch = isTold ? scratchName(await ownCards($), e.description ?? '', await $.clock.now()) : ''
+    const scratch = isTold ? scratchName(await ownCards($), e.description ?? '', await nowOf($)) : ''
     const isBackground = isHelperSpawn(e)
     // and what was set aside before in the area its words are about, with why (progress.tsx)
     const aside = isTold ? await asideTold($, e.description ?? '', e.prompt ?? '').catch(err => (void log($, `set-aside work not told: ${String(err)}`), '')) : ''
@@ -854,7 +854,7 @@ const workHooks = (on: On) => {
     if (r.agentId && e.resume) flaggedSteps.delete(r.agentId)
     if (!dir || !r.agentId) return r
     const id = r.agentId
-    const now = await $.clock.now()
+    const now = await nowOf($)
     // A brief that names one result, on what that result's title is about, goes on with its work: a round of it. One that names
     // several, or one on something else, only reads them
     const named1 = isOwn && !fromReport && !e.resume ? (await ownReports($)).filter(one => e.prompt.includes(`reports/${one.id}/`) || e.prompt.endsWith(`reports/${one.id}`)) : []

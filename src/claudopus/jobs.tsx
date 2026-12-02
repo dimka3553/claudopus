@@ -73,7 +73,7 @@ const findTasks = async ($: EngineInterface) => {
 const lookJobs = async ($: EngineInterface) => {
   const ranFrom = runFrom()
   try {
-  const now = await $.clock.now()
+  const now = await nowOf($)
   if (now - jobsLookedAt < JOB_LOOK) return
   jobsLookedAt = now
   const list = await ownCards($)
@@ -265,7 +265,7 @@ const endWatchers = async ($: EngineInterface, list: Todo[], now: number) => {
 }
 // (`said`: what the work is told instead of the person's stop, nothing when empty)
 const stopping = async ($: EngineInterface, owner: string, job: Job, said?: string) => {
-  const now = await $.clock.now()
+  const now = await nowOf($)
   const card = (await ownCards($)).find(one => one.id === owner)
   const bg = card?.bg?.find(b => b.id === job.id)
   if (!bg) return void (await log($, `run ${job.id} of work ${owner} could not be stopped: its card no longer has it`))
@@ -320,7 +320,7 @@ const openJobOutput = async ($: EngineInterface, job: Pick<Job, 'id' | 'label'>,
   presses += 1
   drawAgain($)
   if (!file || !canOpenFile(file) || isLinux || isWindows) return
-  const at = await $.clock.now()
+  const at = await nowOf($)
   const base = `${dir}/terminal`
   const home = `${base}/output-${slug(job.id) || 'job'}-${at}`
   const path = file.startsWith('~/') ? `"$HOME"/${zshQuoted(file.slice(2))}` : zshQuoted(file)
@@ -366,7 +366,7 @@ const logView = async ($: EngineInterface, ui: Ui, paneId: string) => {
   const found = await logOf($, paneId)
   if (!found) return <Text dimColor>This log is no longer available.</Text>
   const { one, job, run, file } = found
-  const now = await $.clock.now()
+  const now = await nowOf($)
   const label = job ? (job.title ?? job.label) : run ? runLabel(run) : 'A command'
   // (why it failed, in plain words, where the small model said)
   const why = run?.how === 'failed' ? run.named?.why : undefined
