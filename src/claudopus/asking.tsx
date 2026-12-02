@@ -581,7 +581,7 @@ const barDraft = () => (barOpen ? `${barOpen.id}|${barOpen.kind === 'answer' ? b
 const asksForBar = (cards: Todo[]) => cards.filter(one => !one.parentId && !one.chat && Boolean(asPressed(one).ask) && !isActingOnReply(one))
 // (or another chat's, whose question is answered here too)
 const barTarget = (cards: Todo[]) => (barOpen?.kind === 'answer' ? [...asksForBar(cards), ...cardsOf(othersKept ?? [])].find(one => Boolean(barAskOf(one))) : undefined)
-// A card's blocks moved under the pointer: what the panel draws above them changed a moment before a press on one of them. The press
+// A card's blocks moved under the pointer: what the panel draws above them, or which blocks they are, changed a moment before a press on one of them. The press
 // was aimed at what stood there before, so it does nothing, and the block says so (19 Nov: an empty space above closed as the person
 // reached for Answer in words on one card, and the same button of the card below slid under the pointer: the press, the box and the
 // answer went to that other task). Judged on the list as last drawn on the desktop: what stands above each card's first block
@@ -595,8 +595,10 @@ const isMovedUnder = (card: string) => pressedAt - (askMovedAt.get(card) ?? -Inf
 const movedPresses = new Map<string, number>()
 const MOVED_SAID = 'This moved as you pressed, so nothing was sent. Press again.'
 // The list as just drawn on the desktop: each card whose block moved is marked so from `at`
+// A card whose blocks were not on the list as last drawn came up under the pointer too (2 Dec: a task took its key's box off its card and
+// put a permission up in its place, and the person's press went to it). Only timed: the test kit presses a block as it comes
 const markMoved = (now: Map<string, string>, at: number) => {
-  for (const [card, sign] of now) if (askAbove.has(card) && askAbove.get(card) !== sign) askMovedAt.set(card, at)
+  for (const [card, sign] of now) if (askAbove.has(card) ? askAbove.get(card) !== sign : isDrawTimed) askMovedAt.set(card, at)
   askAbove.clear()
   for (const [card, sign] of now) askAbove.set(card, sign)
 }
