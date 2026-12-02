@@ -503,7 +503,8 @@ const panelHooks = (on: On) => {
       const blocks = cardNeeds(one, isWhole).map(need => {
         const isOwnField = Boolean(need.field && need.card)
         const autoFocus = isOwnField && e.surface === 'terminal' && !askFocused && !boxTyped.size && (paneId !== LIST || !keysAsk || keysAsk === one.id) ? ((askFocused = true), (keysAsk = paneId === LIST ? one.id : keysAsk), true) : false
-        const node = needBlock($, table, need, { isWhole, room, surface: e.surface, pictures: need.card ? askPictures(need.card, need.id, isWhole) : null, autoFocus, isMoving: isListed && !isWhole })
+        // (a block of the admin gate or a key's box is held back too, timed: the test kit presses them as they come)
+        const node = needBlock($, table, need, { isWhole, room, surface: e.surface, pictures: need.card ? askPictures(need.card, need.id, isWhole) : null, autoFocus, moving: isListed && !isWhole && (need.card || isDrawTimed) ? one.id : '' })
         // (on the small card each block starts at the title's left edge; the grey line is a press, which the app moves in itself)
         return isWhole ? node : <Box key={`lead-${need.id}`} flexDirection="column" paddingLeft={lead}>{node}</Box>
       })
@@ -2103,7 +2104,8 @@ const panelHooks = (on: On) => {
       let above = outCard ? 'notice' : ''
       const nodes = top.filter(item => (item.card ? shows(item.card) : taskShows(2, item.what))).map(item => {
         const node = item.draw()
-        if (item.card && cardNeeds(item.card).length) now.set(item.card.id, `${above}|${blocksSign(item.card, true)}`)
+        // (and, timed, which blocks they are: one that came up in the place of another took that press, 2 Dec)
+        if (item.card && cardNeeds(item.card).length) now.set(item.card.id, `${above}|${blocksSign(item.card, true)}${isDrawTimed ? cardNeeds(item.card).map(need => `|${need.id}@${need.at}`).join('') : ''}`)
         above += `|${item.sign()}`
         return node
       })

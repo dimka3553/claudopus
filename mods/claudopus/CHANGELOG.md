@@ -2,6 +2,10 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.355 · 2 December 2026
+- A permission or a key's box on a task's card now stays until you answer it yourself: a task can no longer take it off its card, which made an approval look as if it had answered itself and then asked again.
+- A permission that comes up on a card just as you press, in the place of another or on a card that had nothing waiting, takes no press then: it says so, and your next press answers it.
+
 ## 0.2.354 · 2 December 2026
 - Pictures a task's result names, or keeps in a folder it names, now show in the chat with its short result, so screenshots you asked for need no extra click.
 - A result that compares or explains, such as a before and after, may now say it in up to fifteen lines instead of five.

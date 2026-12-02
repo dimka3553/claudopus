@@ -247,21 +247,24 @@ const toolHooks = (on: On) => {
     const release = isAbsPath(releaseGiven) && choices.length && !before.find(one => one.id === e.agentId)?.parentId && (await $.fs.stat(releaseGiven).catch(() => undefined))?.kind === 'dir' ? releaseGiven : ''
     // A new question goes beside every other one still open on the card, each answered on its own. Only the asker's own earlier
     // question it now asks again takes its place: the same words, one the person replied to in words (asked again once acted on), or
-    // what its result asked. Empty text clears the asker's own questions, never a helper's or its task's
+    // what its result asked. Empty text clears the asker's own questions, never a helper's or its task's. A permission (a command or
+    // action Claude Code blocked) and a key's box are never taken away by the task: they stay until the person answers them (2 Dec:
+    // a task took its key's box off its card seven seconds after asking, a permission came up in its place, and the person, reaching
+    // for the box, saw an approval answer itself and then ask again)
     const asker = e.agentId
-    const isOwnAsk = (one: Todo, ask: Ask) => (ask.from ?? one.id) === asker
+    const isOwnAsk = (one: Todo, ask: Ask) => (ask.from ?? one.id) === asker && !ask.refused && !ask.rule
     let cleared: Ask[] = []
     await change($, asker, one => {
       if (!text) return ((cleared = asksOf(one).filter(ask => isOwnAsk(one, ask))), withAsks(one, asksOf(one).filter(ask => !isOwnAsk(one, ask))))
-      const kept = asksOf(one).filter(ask => !ask.isResult && !(isOwnAsk(one, ask) && (ask.text === text || (ask.replied && !ask.refused))))
+      const kept = asksOf(one).filter(ask => !ask.isResult && !(isOwnAsk(one, ask) && (ask.text === text || ask.replied)))
       return withAsks(one, [...kept, { text, ...(release ? { release } : {}), ...(details ? { details } : {}), ...(copy ? { copy } : {}), ...(command ? { isCommand: true, cwd: folder } : {}), ...(choices.length ? { choices } : {}), from: asker, ...(pictures.length ? { pictures } : {}), at }])
     })
     const list = await read($, todos)
     const card = list.find(one => one.id === topOf(list, asker))
     if (!text) {
-      if (card && keyAsksOf(card).some(ask => ask.from === asker)) await changeTodos($, all => all.map(one => (one.id === card.id ? withKeyAsks(one, keyAsksOf(one).filter(ask => ask.from !== asker)) : one)))
       if (card) for (const ask of cleared) await askGone($, card, undefined, ask)
-      return { result: cleared.length > 1 ? `Cleared: your card no longer has your ${cleared.length} questions.` : 'Cleared: your card no longer has a question.' }
+      const stays = card ? [...asksOf(card).filter(ask => ask.from === asker && (ask.refused || ask.rule)), ...keyAsksOf(card).filter(ask => ask.from === asker)].length : 0
+      return { result: `${cleared.length > 1 ? `Cleared: your card no longer has your ${cleared.length} questions.` : cleared.length || !stays ? 'Cleared: your card no longer has a question.' : 'Nothing cleared.'}${stays ? STAYS_ON_CARD(who()) : ''}` }
     }
     // The same ask said again is not told again
     if (card && was?.text !== text) await askAloud($, card, text).catch(err => log($, `ask not told: ${String(err)}`))
