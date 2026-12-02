@@ -366,3 +366,5 @@ export const ASK_RELAY = (id: string, title: string, ask: NonNullable<Todo['ask'
 export const ASK_ANSWERED = (title: string, said: string, asked = '') => `✓ {Name} answered "${title}" on its card: ${said}${asked ? `, to its question "${cutAt(asked, 160)}"` : ''}. Claude already has the answer from the card, so it needs no second copy.`
 // What the chat is told when the person replies on the card in words that do not settle the ask: it stays open
 export const ASK_REPLIED = (title: string, said: string, asked = '') => `✓ {Name} replied to "${title}" on its card: ${said}${asked ? `, to its question "${cutAt(asked, 160)}"` : ''}. Claude is working on it now, and will ask again if it still needs {name}.`
+// Said back to a task whose empty question leaves on its card what only the person's own answer takes away (tools.tsx)
+export const STAYS_ON_CARD = (name: string) => ` What waits on your card for ${name}'s own answer (a command or action Claude Code blocked, a key's box) stays until ${name} answers it, and that answer comes to you as a message.`

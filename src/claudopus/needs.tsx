@@ -294,7 +294,7 @@ const BLOCK_ROW = 24
 // The one drawing: an outlined amber block; a small dim label of its kind; the question in amber; what it is about; the command
 // in a row of its own, whole; then its buttons. `isWhole`: in Details, where nothing is cut. `pictures`: the question's own
 // pictures, drawn by the pane (it keeps how much of them one drawing holds)
-const needBlock = ($: EngineInterface, ui: Ui, need: Need, opts: { isWhole?: boolean; isCompact?: boolean; room?: number; surface?: string; pictures?: JSX.Element | null; autoFocus?: boolean; isMoving?: boolean } = {}) => {
+const needBlock = ($: EngineInterface, ui: Ui, need: Need, opts: { isWhole?: boolean; isCompact?: boolean; room?: number; surface?: string; pictures?: JSX.Element | null; autoFocus?: boolean; moving?: string } = {}) => {
   const { isWhole = false, room = 80 } = opts
   const one = need.card
   const ask = one?.ask
@@ -360,11 +360,11 @@ const needBlock = ($: EngineInterface, ui: Ui, need: Need, opts: { isWhole?: boo
               label={button.label}
               {...(button.isPlain ? { plain: true } : n === 0 ? { variant: 'primary' as const } : {})}
               {...(button.hotkey ? { hotkey: button.hotkey } : {})}
-              // A press on the list's small card just after the card moved under the pointer does nothing, and says so (isMovedUnder)
+              // A press on the list's small card just after the card moved under the pointer, or its block came up there, does nothing, and says so (isMovedUnder)
               onPress={
-                opts.isMoving && one
+                opts.moving
                   ? press => {
-                      if (isMovedUnder(one.id)) return void (movedPresses.set(need.id, need.at), drawAgain($))
+                      if (isMovedUnder(opts.moving ?? '')) return void (movedPresses.set(need.id, need.at), drawAgain($))
                       movedPresses.delete(need.id)
                       button.onPress(press)
                     }
@@ -375,7 +375,7 @@ const needBlock = ($: EngineInterface, ui: Ui, need: Need, opts: { isWhole?: boo
         </ui.Box>
       ) : null}
       {/* Under its buttons, so the one pressed stays where it is: a press held back as the block moved under the pointer */}
-      {opts.isMoving && movedPresses.get(need.id) === need.at ? <ui.Text key={`${need.id}-moved`} color={NEEDS} wrap="wrap">{MOVED_SAID}</ui.Text> : null}
+      {opts.moving && movedPresses.get(need.id) === need.at ? <ui.Text key={`${need.id}-moved`} color={NEEDS} wrap="wrap">{MOVED_SAID}</ui.Text> : null}
       {/* What was last pressed or typed for it, while it is still there: a reply that left it open, an answer that did not go */}
       {need.line ? <ui.Text key={`${need.id}-sent`} dimColor wrap={isWhole ? 'wrap' : 'truncate-end'}>{isWhole ? (need.wholeLine ?? need.line) : need.line}</ui.Text> : null}
     </ui.Box>

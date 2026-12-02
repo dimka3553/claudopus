@@ -646,6 +646,7 @@ declare global {
   export import shortOf = M30.shortOf
   export import SHOWN_LONG = M30.SHOWN_LONG
   export import SHOWN_SHORT = M30.SHOWN_SHORT
+  export import STAYS_ON_CARD = M30.STAYS_ON_CARD
   export import STOPPED_BY_YOU = M30.STOPPED_BY_YOU
   export import STOPPED_EARLIER = M30.STOPPED_EARLIER
   export import STOPPED_REFUSED = M30.STOPPED_REFUSED

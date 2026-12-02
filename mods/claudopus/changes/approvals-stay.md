@@ -1,0 +1,2 @@
+- A permission or a key's box on a task's card now stays until you answer it yourself: a task can no longer take it off its card, which made an approval look as if it had answered itself and then asked again.
+- A permission that comes up on a card just as you press, in the place of another or on a card that had nothing waiting, takes no press then: it says so, and your next press answers it.
