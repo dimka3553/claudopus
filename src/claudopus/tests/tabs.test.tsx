@@ -820,8 +820,10 @@ test('the list too big for the app at a wide pane is drawn with less in it, ever
 
 test("Plans opens from its button beside Progress: each plan with how far it has got, a new one made by its name, and a to-do's Start has the chat start its task, which the to-do follows until it ticks itself once the task is delivered", async ($, on) => {
   const { files, opened, submitted, clock } = world(on)
-  const plan = { id: 'shop', title: 'Seed shop', folder: '/repo', items: [{ id: '1', text: 'Fit the checkout', group: 'Phase 1' }, { id: '2', text: 'Open the bank account', group: 'Only you', you: true }] }
+  const plan = { id: 'shop', title: 'Seed shop', about: 'Seeds sold to every garden.', folder: '/repo', doc: '/repo/plan.md', items: [{ id: '1', text: 'Fit the checkout', group: 'Phase 1', detail: 'Cards, receipts and refunds.', sections: ['4'] }, { id: '2', text: 'Open the bank account', group: 'Only you', you: true }] }
   files.set(`${MEMORY}/plans/shop.json`, JSON.stringify(plan))
+  files.set('/repo/plan.md', '# Seed shop\n## 4. Checkout\nStripe takes the cards.\n## 5. Bank\nLater.')
+  const markdown = async () => (await tab.findAll({ type: 'Markdown' } as never)).map(one => String(one.props.text))
   const kept = (id = 'shop') => JSON.parse(files.get(`${MEMORY}/plans/${id}.json`) ?? '{}') as { title?: string; items: { id: string; text: string; task?: string; state?: string; done?: boolean }[] }
   await $.session.start(start)
   const pane = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
@@ -834,6 +836,16 @@ test("Plans opens from its button beside Progress: each plan with how far it has
   expect(await shows('0 of 2 to-dos done')).toBeDefined()
   await pressed(tab, 'plan-row-shop')
   for (const text of ['Seed shop', 'Phase 1', 'Fit the checkout', 'Only you', 'For you']) expect(await shows(text)).toBeDefined()
+  // The plan says its whole idea above its to-dos; a to-do opens in full, with the part of the plan's document it rests on, and the
+  // whole document is a press away
+  expect(await markdown()).toEqual(['Seeds sold to every garden.'])
+  await pressed(tab, 'plan-todo-1')
+  expect(await shows('4. Checkout')).toBeDefined()
+  expect(await markdown()).toEqual(['Cards, receipts and refunds.', 'Stripe takes the cards.'])
+  await pressed(tab, 'plan-read')
+  expect(await until(async () => ((await markdown())[0]?.includes('## 5. Bank') ? true : undefined))).toBe(true)
+  await pressed(tab, 'plan-back')
+  await until(async () => ((await markdown())[0] === 'Seeds sold to every garden.' ? true : undefined))
   // (only the person can do the second: it has no Start)
   expect(await keyed(tab, 'plan-start-2')).toBeUndefined()
   await pressed(tab, 'plan-start-1')
