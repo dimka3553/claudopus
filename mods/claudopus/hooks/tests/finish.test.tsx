@@ -1892,7 +1892,7 @@ test("a task's report whose notice of its end never comes goes to the chat with 
   // own or in a sentence, as a printed path broke where the app drew it (3 Dec: "Can you send the files properly")
   const BOARD = `${HOME}/Documents/Squid names/board.html`
   const COPY = `/repo/.claudopus-files/Documents/Squid names/board.html`
-  const LETTER = `${HOME}/Downloads/Squid letter - signed.docx`
+  const LETTER = '/Users/sam/Downloads/Squid letter - signed.docx'
   files.set(BOARD, '<h1>Inky</h1>')
   files.set(LETTER, 'docx')
   files.set(`${HOME}/Documents/Squid names/names.json`, '[]')
@@ -1902,7 +1902,7 @@ test("a task's report whose notice of its end never comes goes to the chat with 
   kinds.a2 = 'general-purpose'
   await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'hb6', agentId: 'a2', message: `The board is drawn, and the letter is at \`${LETTER}\`.\n${BOARD}\n${HOME}/Documents/Squid names/names.json\nNotes: /repo/notes.md, folder ${HOME}/Documents, old ${HOME}/gone.html.` } as never)
   const given = await withMessage()
-  expect(given).toContain(`with one SendUserFile call of their own (load it with ToolSearch if needed; status "normal"), these files: ${COPY}, /repo/.claudopus-files/Downloads/Squid letter - signed.docx.`)
+  expect(given).toContain(`with one SendUserFile call of their own (load it with ToolSearch if needed; status "normal"), these files: ${COPY}, /repo/.claudopus-files/Users/sam/Downloads/Squid letter - signed.docx.`)
   expect(given).toContain('  The board is drawn, and the letter is at Squid letter - signed.docx.\n  /repo/.claudopus-files/Documents/Squid names/names.json\n')
   expect(given).not.toContain(`  ${COPY}`)
   expect(given).not.toContain(BOARD)
