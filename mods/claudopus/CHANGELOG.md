@@ -2,6 +2,9 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.361 · 4 December 2026
+- Progress, Stats and Leaderboard are one tab now: Progress, with a switch at its top to show your goals and areas, your stats or the leaderboard. Stats and Leaderboard tabs left open close by themselves.
+
 ## 0.2.360 · 4 December 2026
 - claudopus.ai shows the Apple, Windows and Linux logos where it says where Claudopus runs, has the video on its home page, and its pictures of the panel show each state in its own colour: Working, Waiting for you, Delivered and Done, then Progress, with a section on what else the panel does.
 

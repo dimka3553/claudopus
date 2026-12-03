@@ -333,6 +333,8 @@ const chatHooks = (on: On) => {
     await $.command.register({ name: 'servers', description: 'Open the Servers panel: the servers running on this Mac, a link to each and the chat that started it' })
 
     void $.ui.close({ id: OLD_PANE }).catch(() => undefined)
+    // Stats and Leaderboard, tabs of their own in earlier versions and in Progress now, close where they are open
+    for (const pane of await $.ui.panes().catch(() => [])) if (['stats', 'leaderboard'].includes(pane.id)) void $.ui.close({ id: pane.id }).catch(() => undefined)
 
     // Someone the mod has never set up has no index.md yet: they get the welcome, once
     const isNew = !(await $.fs.exists(`${dir}/index.md`))

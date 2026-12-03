@@ -1,4 +1,4 @@
-// The mod's other tabs: Results, Stats, Config, About, and a result in a tab of its own
+// The mod's other tabs: Results, Progress (with Stats and the leaderboard), Config, About, and a result in a tab of its own
 
 const tabHooks = (on: On) => {
 
@@ -65,33 +65,25 @@ const tabHooks = (on: On) => {
     return drawing
   }).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))
 
-  // Progress, in a pane of its own: the goals' rings, the areas, and an area opened; drawn again when the progress folder changes
-  on('ui.render', { component: 'Pane', requestId: PROGRESS_PANE }, async ($, e) => progressTab($, uiOf($, e), Math.max(300, Math.floor(e.props.bodyColumns * 7.4 - 32)), e.props.scroll.bodyRows)).catch(($, e, next) =>
-    next.called ? next(e) : tabFailed($, e, next.error),
-  )
-
   // Plans, in a pane of its own: every plan, or one opened with its to-dos
   on('ui.render', { component: 'Pane', requestId: PLANS_PANE }, async ($, e) => plansTab($, uiOf($, e), e.surface, e.props.scroll.bodyRows)).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))
 
-  // Stats, in a pane of its own: drawn at once from the figures last added up, while Claude's records are looked at again at most once a minute
-  on('ui.render', { component: 'Pane', requestId: STATS_PANE }, async ($, e) => {
-    const { Box } = uiOf($, e)
-    void statsRead($, statsShown.scope).catch(() => undefined)
-    return (
-      <Box flexDirection="column" gap={1} minHeight={e.props.scroll.bodyRows}>
-        {statsView(() => drawAgain($), uiOf($, e), scope => void statsRead($, scope).catch(() => undefined), e.surface, e.props.bodyColumns * 7.4 - 32)}
-      </Box>
-    )
-  }).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))
-
-  // The leaderboard, in a pane of its own: the board's top 10, and joining it, or your place on it
-  on('ui.render', { component: 'Pane', requestId: BOARD_PANE }, async ($, e) => {
+  // Progress, in a pane of its own, with Stats and the leaderboard behind the switch at its top. Its own page: the goals' rings, the
+  // areas, and an area opened, drawn again when the progress folder changes. Stats: drawn at once from the figures last added up, while
+  // Claude's records are looked at again at most once a minute. The leaderboard: the board's top 10, and joining it, or your place on it
+  on('ui.render', { component: 'Pane', requestId: PROGRESS_PANE }, async ($, e) => {
     const ui = uiOf($, e)
-    if (!boardNow.isBusy) await boardLoad($).catch(() => undefined)
-    void readBoard($).catch(() => undefined)
+    const px = e.props.bodyColumns * 7.4 - 32
+    if (progressShows === 'progress') return progressTab($, ui, Math.max(300, Math.floor(px)), e.props.scroll.bodyRows)
+    if (progressShows === 'stats') void statsRead($, statsShown.scope).catch(() => undefined)
+    else {
+      if (!boardNow.isBusy) await boardLoad($).catch(() => undefined)
+      void readBoard($).catch(() => undefined)
+    }
     return (
       <ui.Box flexDirection="column" gap={1} minHeight={e.props.scroll.bodyRows}>
-        {boardView(ui, boardShown($), e.surface)}
+        {showsSwitch(ui, progressShows, one => showProgress($, one))}
+        {progressShows === 'stats' ? statsView(() => drawAgain($), ui, scope => void statsRead($, scope).catch(() => undefined), e.surface, px) : boardView(ui, boardShown($), e.surface)}
       </ui.Box>
     )
   }).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))

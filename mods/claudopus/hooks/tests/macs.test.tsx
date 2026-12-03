@@ -1275,23 +1275,23 @@ test("where the screen says which tab it shows, a Details tab left behind the li
   await pane.unmount()
 })
 
-test("a press inside the list gives it the keyboard, and the engine shows no new tab over one holding it: the list lets go first, then Stats opens in front", async ($, on) => {
+test("a press inside the list gives it the keyboard, and the engine shows no new tab over one holding it: the list lets go first, then Progress opens in front", async ($, on) => {
   const live = [{ id: 'claudopus', isShown: true, isPlaced: true, isFocused: true }]
   const { opened, closed } = world(on, { live })
   await $.session.start(start)
   const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
-  await pressed(pane, 'stats-open')
-  expect(await until(async () => opened.includes('stats') || undefined)).toBe(true)
+  await pressed(pane, 'progress-open')
+  expect(await until(async () => opened.includes('progress') || undefined)).toBe(true)
   // The list was closed and opened again before Stats, and is open still
   expect(closed).toContain('claudopus')
-  expect(opened.lastIndexOf('claudopus')).toBeLessThan(opened.lastIndexOf('stats'))
-  // Stats opened behind before the list closed, so the sidebar never stood empty
-  expect(opened.indexOf('stats')).toBeLessThan(opened.lastIndexOf('claudopus'))
-  expect(live.map(one => one.id)).toEqual(['claudopus', 'stats'])
+  expect(opened.lastIndexOf('claudopus')).toBeLessThan(opened.lastIndexOf('progress'))
+  // Progress opened behind before the list closed, so the sidebar never stood empty
+  expect(opened.indexOf('progress')).toBeLessThan(opened.lastIndexOf('claudopus'))
+  expect(live.map(one => one.id)).toEqual(['claudopus', 'progress'])
   await pane.unmount()
 })
 
-test("where the engine says of no tab that it is shown or holds the keyboard (a chat over ssh), every other tab lets go first, in its place, then Stats opens in front", async ($, on) => {
+test("where the engine says of no tab that it is shown or holds the keyboard (a chat over ssh), every other tab lets go first, in its place, then Progress opens in front", async ($, on) => {
   const live = [
     { id: 'claudopus', isShown: false, isPlaced: false },
     { id: 'reports', isShown: false, isPlaced: false },
@@ -1299,16 +1299,16 @@ test("where the engine says of no tab that it is shown or holds the keyboard (a 
   const { opened, closed } = world(on, { live, blind: true, env: { CLAUDE_SSH_DAEMON_CHILD: '1' } })
   await $.session.start(start)
   const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
-  await pressed(pane, 'stats-open')
-  expect(await until(async () => opened.includes('stats') || undefined)).toBe(true)
+  await pressed(pane, 'progress-open')
+  expect(await until(async () => opened.includes('progress') || undefined)).toBe(true)
   expect(closed).toEqual(expect.arrayContaining(['claudopus', 'reports']))
-  // Stats opened behind first, so the sidebar never stood empty, and last with the keyboard
-  expect(opened.indexOf('stats')).toBeLessThan(opened.lastIndexOf('claudopus'))
-  expect(opened.lastIndexOf('claudopus')).toBeLessThan(opened.lastIndexOf('stats'))
-  expect(opened.lastIndexOf('reports')).toBeLessThan(opened.lastIndexOf('stats'))
-  // The tabs stand as they stood, Stats after them
-  expect(live.map(one => one.id)).toEqual(['claudopus', 'reports', 'stats'])
-  expect(closed.filter(id => id !== 'agents').sort()).toEqual(['claudopus', 'reports', 'stats'])
+  // Progress opened behind first, so the sidebar never stood empty, and last with the keyboard
+  expect(opened.indexOf('progress')).toBeLessThan(opened.lastIndexOf('claudopus'))
+  expect(opened.lastIndexOf('claudopus')).toBeLessThan(opened.lastIndexOf('progress'))
+  expect(opened.lastIndexOf('reports')).toBeLessThan(opened.lastIndexOf('progress'))
+  // The tabs stand as they stood, Progress after them
+  expect(live.map(one => one.id)).toEqual(['claudopus', 'reports', 'progress'])
+  expect(closed.filter(id => id !== 'agents').sort()).toEqual(['claudopus', 'progress', 'reports'])
   await pane.unmount()
 })
 
@@ -1317,8 +1317,8 @@ test("a roster that says nothing in a chat on this Mac (nothing drawn) leaves th
   const { opened, closed } = world(on, { live, blind: true })
   await $.session.start(start)
   const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
-  await pressed(pane, 'stats-open')
-  expect(await until(async () => opened.includes('stats') || undefined)).toBe(true)
+  await pressed(pane, 'progress-open')
+  expect(await until(async () => opened.includes('progress') || undefined)).toBe(true)
   expect(closed).not.toContain('claudopus')
   await pane.unmount()
 })
@@ -1328,21 +1328,23 @@ test("with no tab holding the keyboard, a press opens its tab and leaves the lis
   const { opened, closed } = world(on, { live })
   await $.session.start(start)
   const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
-  await pressed(pane, 'stats-open')
-  expect(await until(async () => opened.includes('stats') || undefined)).toBe(true)
+  await pressed(pane, 'progress-open')
+  expect(await until(async () => opened.includes('progress') || undefined)).toBe(true)
   expect(closed).not.toContain('claudopus')
   await pane.unmount()
 })
 
-test("an empty tab an earlier version left open, not drawn, closes as the mod loads; the list and drawn tabs stay", async ($, on) => {
+test("an empty tab an earlier version left open, not drawn, and Stats and Leaderboard, which are in Progress now, close as the mod loads; the list and drawn tabs stay", async ($, on) => {
   const live = [
     { id: 'claudopus', isShown: true, isPlaced: true },
     { id: 'work-a9', isShown: false, isPlaced: false },
     { id: 'reports', isShown: false, isPlaced: true },
+    { id: 'stats', isShown: true, isPlaced: true },
+    { id: 'leaderboard', isShown: false, isPlaced: true },
   ]
   const { closed } = world(on, { live })
   await $.session.start(start)
-  expect(closed.filter(id => id !== 'agents')).toEqual(['work-a9'])
+  expect(await until(async () => (closed.length > 3 ? closed.filter(id => id !== 'agents').sort() : undefined))).toEqual(['leaderboard', 'stats', 'work-a9'])
   expect(live.map(one => one.id)).toEqual(['claudopus', 'reports'])
 })
 
@@ -1351,23 +1353,23 @@ test("a reload while the panel stayed up gives every button a key no load before
   const { opened, clock } = world(on, { live })
   await $.session.start(start)
   const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
-  const before = (await keyed(pane, 'stats-open'))?.key
+  const before = (await keyed(pane, 'progress-open'))?.key
   expect(before).toBeDefined()
   // The code reloads from the folder it is watched in: the panel is still up, and the load runs again
   await clock.advance(7000)
   await $.session.start(start)
   const after = await until(async () => {
-    const key = (await keyed(pane, 'stats-open'))?.key
+    const key = (await keyed(pane, 'progress-open'))?.key
     return key && key !== before ? key : undefined
   })
   expect(after).toBeDefined()
-  await pressed(pane, 'stats-open')
-  expect(opened).toContain('stats')
+  await pressed(pane, 'progress-open')
+  expect(opened).toContain('progress')
   // Another reload a moment later moves on again
-  const again = (await keyed(pane, 'stats-open'))?.key
+  const again = (await keyed(pane, 'progress-open'))?.key
   await clock.advance(1)
   await $.session.start(start)
-  expect(await until(async () => ((await keyed(pane, 'stats-open'))?.key !== again ? true : undefined))).toBe(true)
+  expect(await until(async () => ((await keyed(pane, 'progress-open'))?.key !== again ? true : undefined))).toBe(true)
 })
 
 test("with no screen attached every tab waits undrawn, and none is closed as the mod loads", async ($, on) => {

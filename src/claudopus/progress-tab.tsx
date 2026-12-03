@@ -1,4 +1,4 @@
-// The Progress tab: one month of each goal's results as squares under the north star at the top, each area as a row under its goal, and an area's own page with its
+// The Progress tab, Stats and the leaderboard chosen at its top (tabs.tsx). Its own page: one month of each goal's results as squares under the north star at the top, each area as a row under its goal, and an area's own page with its
 // timeline. Read from the progress folder (progress.tsx) and drawn by mods/claudopus/hooks/progress-page.tsx
 
 const PROGRESS_PANE = 'progress'
@@ -62,9 +62,17 @@ const picturesWanted = (data: ProgressRead, now: number) => {
   return { small: progressView.drawer === 'pictures' ? entries.flatMap(one => progressPictures(data, one)).slice(0, 24) : [], large: first(days.flatMap(d => [...d.asides, ...d.milestones])).slice(0, progressView.pictures) }
 }
 
+// What the tab shows below its switch; its button shows its own page
+let progressShows: Shows = 'progress'
+const showProgress = ($: EngineInterface, one: Shows) => {
+  ;((presses += 1), (progressShows = one))
+  if (one === 'stats') void statsRead($, statsShown.scope).catch(err => log($, `stats not read: ${String(err)}`))
+  if (one === 'board') void readBoard($).catch(err => log($, `leaderboard not read: ${String(err)}`))
+  drawAgain($)
+}
 const openProgress = async ($: EngineInterface) => {
   presses += 1
-  progressView.area = ''
+  ;((progressView.area = ''), (progressShows = 'progress'))
   drawAgain($)
   await front($, PROGRESS_PANE, PROGRESS_TITLE)
 }
@@ -120,6 +128,7 @@ const progressTab = async ($: EngineInterface, ui: Ui, width: number, rows: numb
     const area = data.areas.find(one => one.id === progressView.area)
     return (
       <ui.Box flexDirection="column" gap={1} minHeight={rows} paddingBottom={2}>
+        {showsSwitch(ui, progressShows, one => showProgress($, one))}
         {area ? progressArea(ui, data, area, look) : progressOverview(ui, data, look)}
       </ui.Box>
     )
