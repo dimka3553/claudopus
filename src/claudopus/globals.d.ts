@@ -661,5 +661,6 @@ declare global {
   export import WAITS_NOW = M31.WAITS_NOW
   export import WAITS_TITLE = M31.WAITS_TITLE
   export import withShortRule = M31.withShortRule
+  export import withoutSent = M31.withoutSent
   export import wordCountOf = M31.wordCountOf
 }

@@ -92,6 +92,30 @@ const openablesOf = async ($: EngineInterface, text: string) => {
   return copies
 }
 
+// The documents a text names that the person reads or uses, sent as file cards (texts.ts, DOCUMENTS_SENT): each file of such a kind,
+// as the copy that opens: on a line of its own, as a result gives a file it made, or in a sentence when only a person opens its kind,
+// where a text file named in passing, such as notes, stays a path. Pictures are shown apart (picturesNamed); code, logs and data
+// stay paths
+const DOCUMENT = /\.(?:docx?|pdf|pptx?|xlsx?|csv|tsv|key|pages|numbers|od[tsp]|rtf|txt|md|html?|svg|mp4|mov|webm|m4v|mp3|wav|m4a|epub|zip)$/i
+const DOCUMENT_OWN = /\.(?:docx?|pdf|pptx?|xlsx?|key|pages|numbers|od[tsp]|rtf|mp4|mov|webm|m4v|mp3|wav|m4a|epub)$/i
+const documentsNamed = async ($: EngineInterface, text: string) => {
+  const home = await homeOf($)
+  const sent: string[] = []
+  for (const path of new Set([...lonePaths(text).map(keptPath).filter(one => DOCUMENT.test(one)), ...pathsWritten(text).map(one => one.path).filter(one => DOCUMENT_OWN.test(one))])) {
+    if (sent.length >= OPENABLE_MOST) break
+    if ((await $.fs.stat(path).catch(() => undefined))?.kind !== 'file') continue
+    const opens = isWithin(path, cwd) ? path : await openable($, path, home).catch(() => '')
+    if (opens && !sent.includes(opens)) sent.push(opens)
+  }
+  return sent
+}
+// The files a copy in OPENABLE was made from, beside the copies, so a text that names either is matched (texts.ts, withoutSent)
+const withOriginals = async ($: EngineInterface, copies: string[]) => {
+  const home = await homeOf($)
+  const into = openablesDir()
+  const from = await Promise.all(copies.map(one => (into && isWithin(one, into) ? originalOf($, one, home).catch(() => '') : '')))
+  return [...copies, ...from.filter(Boolean)]
+}
 // The pictures a result names, as copies that open (texts.ts, picturesToShow)
 const picturesNamed = async ($: EngineInterface, text: string) => {
   const home = await homeOf($)

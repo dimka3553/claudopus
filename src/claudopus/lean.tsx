@@ -198,17 +198,20 @@ const chatCommandEnded = async ($: EngineInterface, text: string): Promise<strin
 const forChat = async ($: EngineInterface, id: string, report: string, isAsking = false) => {
   const short = shortOf(report)
   const given = short?.head ?? report
-  const text = await withOpenables($, given).catch(() => given)
   const saved = (await ownReports($).catch(() => [] as Report[])).find(r => r.agent === id)
   // The files the rest of it names that the person can open, where its short result names none: the chat sends the one that is
   // the result itself (texts.ts, SHOWN_SHORT)
   const rest = short?.rest && !pathsWritten(given).length ? short.rest : ''
   const pictures = await picturesNamed($, report).catch(() => [] as string[])
+  // The documents it names, sent as file cards, whose paths, as the pictures', are left out of what the chat passes on (withoutSent)
+  const documents = (await documentsNamed($, given).catch(() => [] as string[])).filter(one => !pictures.includes(one))
+  const opened = await withOpenables($, given).catch(() => given)
+  const text = withoutSent(opened, await withOriginals($, [...pictures, ...documents]).catch(() => [...pictures, ...documents]))
   const files = [...new Set([...(await openablesOf($, rest).catch(() => new Map<string, string>())).values(), ...pathsWritten(rest).map(one => one.path).filter(path => isWithin(path, cwd))])].filter(one => !pictures.includes(one)).slice(0, 5)
   // (a card that still asks the person something has that said under its result, drawn with its buttons: colours.tsx)
   // (not one the chat showed already, as it was asked: said once, in one place)
   const card = (await read($, todos)).find(one => one.id === id)
-  return { text, files, pictures, isShort: Boolean(short), kept: saved ? `${reportPath(saved)}/report.md` : '', isAsking: isAsking && Boolean(card?.ask) && !(card && (await isWaitSaid($, card))) }
+  return { text, files, pictures, documents, isShort: Boolean(short), kept: saved ? `${reportPath(saved)}/report.md` : '', isAsking: isAsking && Boolean(card?.ask) && !(card && (await isWaitSaid($, card))) }
 }
 // The reports Claudopus took at a task's hand-back that the chat has not been given, for the tasks a notice names (or all), each
 // once: marked given, so a later notice of the same end repeats nothing (quietNotices). `plain`: the chat's reply to them when each
@@ -222,7 +225,7 @@ const reportsFor = async ($: EngineInterface, ids?: string[]): Promise<{ texts: 
   // (each kept, so the chat's reply that passes it on is drawn in its task's box: colours.tsx)
   const reports = await Promise.all(given.map(one => forChat($, one.id, one.reportForChat ?? '', true)))
   given.forEach((one, n) => resultGiven(one.id, reports[n]?.text ?? ''))
-  const plain = reports.every(one => one.isShort && !one.files.length && !one.pictures.length) ? RESULTS_SAID(given.map((one, n) => ({ text: reports[n]?.text ?? '', asks: reports[n]?.isAsking ? titleOf(one) : '' }))) : ''
+  const plain = reports.every(one => one.isShort && !one.files.length && !one.pictures.length && !one.documents.length) ? RESULTS_SAID(given.map((one, n) => ({ text: reports[n]?.text ?? '', asks: reports[n]?.isAsking ? titleOf(one) : '' }))) : ''
   return { texts: given.map((one, n) => named(REPORT_FOR_CHAT(titleOf(one), one.id, reports[n]?.text ?? '', reports[n]))), plain, ids: given.map(one => one.id) }
 }
 // The parts of their results tasks handed in while at work that the chat has not been given, each once, the oldest first

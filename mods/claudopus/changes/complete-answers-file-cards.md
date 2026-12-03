@@ -1,0 +1,2 @@
+- A task's result in the chat now answers what you asked in full, with the facts themselves: short by default, up to twenty lines when your question needs it, so you no longer open Result to find what you asked. The chat answers your follow-up questions the same way.
+- Every file a result makes for you, a document of any kind, a post or a page as well as pictures, now comes into the chat as a file card you click open, and its path is no longer printed, where it broke and could not be clicked.
