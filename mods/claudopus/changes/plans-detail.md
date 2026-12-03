@@ -1,1 +1,1 @@
-- Plans: press a to-do to see it in full, with the parts of the plan's document it rests on. A plan now shows its whole idea above its to-dos, and Read the whole plan shows its document.
+- Plans: press › beside a to-do to see it in full, with the parts of the plan's document it rests on. A plan now shows its whole idea above its to-dos, and Read the whole plan shows its document.

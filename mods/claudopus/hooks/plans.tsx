@@ -109,7 +109,7 @@ export const planLine = (plan: Plan) => {
 
 // What the person picked, kept while the mod runs: the plan open, whether the box for a new plan is open, a removal asked about, and a
 // count of presses that makes each button new after one
-export const plansView = { open: '', item: '', isReading: false, isMaking: false, dropping: '', n: 0 }
+export const plansView = { open: '', item: '', isReading: false, isAboutOpen: false, isMaking: false, dropping: '', n: 0 }
 // A heading of the plan's document and what stands under it, up to the next heading as high or higher: `7` is `## 7. …`, never `7a`
 export const sectionOf = (doc: string, id: string) => {
   const lines = doc.split('\n')
@@ -236,12 +236,12 @@ export const planPage = (ui: Ui, plan: Plan, look: PlanLook, acts: PlanActs) => 
     <Box key={`plan-item-${one.id}`} flexDirection="row" alignItems="flex-start" gap={1} paddingX={2}>
       {tick(one)}
       <Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
-        <Button key={`plan-todo-${one.id}-${plansView.n}`} plain hover={{ scope: `plan-todo-${one.id}`, underline: true }} onPress={pressed(acts, () => (plansView.item = one.id))}>
-          <Text wrap="wrap" dimColor={one.done}>{one.text}</Text>
-        </Button>
+        <Text wrap="wrap" dimColor={one.done}>{one.text}</Text>
         {one.note && !one.done ? <Text dimColor wrap="truncate-end">{one.note}</Text> : null}
       </Box>
       <Box flexShrink={0}>{side(one)}</Box>
+      {/* (a button holds one line, so the to-do's words stay beside it, whole, and this opens it in full) */}
+      <Button key={`plan-todo-${one.id}-${plansView.n}`} label="›" plain dimColor hover={{ scope: `plan-todo-${one.id}`, underline: true }} onPress={pressed(acts, () => (plansView.item = one.id))} />
     </Box>
   )
   const groups: { head: string; items: PlanItem[] }[] = []
@@ -260,11 +260,13 @@ export const planPage = (ui: Ui, plan: Plan, look: PlanLook, acts: PlanActs) => 
           <Text dimColor wrap="truncate-end">{planLine(plan)}</Text>
           {isDesk && plan.items.length ? doneBar(ui, plan, 'open') : null}
         </Box>
+        {/* The idea's first paragraph, the rest a press away, so the to-dos stay near the top */}
         {plan.about ? (
           <Box flexDirection="column" paddingTop={isDesk ? 0.5 : 0}>
-            <Markdown text={plan.about} />
+            <Markdown text={plansView.isAboutOpen ? plan.about : (plan.about.split(/\n\s*\n/)[0] ?? '')} />
           </Box>
         ) : null}
+        {plan.about && /\n\s*\n\S/.test(plan.about.trim()) ? <Button key={`plan-about-${plansView.n}`} label={plansView.isAboutOpen ? 'Show less' : 'Show all of it'} plain dimColor hover={{ scope: 'plan-about', underline: true }} onPress={pressed(acts, () => (plansView.isAboutOpen = !plansView.isAboutOpen))} /> : null}
         {readButton}
       </Box>
       {groups.map((g, n) => (
