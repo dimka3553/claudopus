@@ -138,8 +138,10 @@ export const plansList = (ui: Ui, plans: Plan[], look: PlanLook, acts: PlanActs)
           <Button key={`plan-row-${plan.id}-${plansView.n}`} plain hover={{ scope: `plan-row-${plan.id}`, underline: true }} onPress={pressed(acts, () => acts.open(plan.id))}>
             <Text bold wrap="truncate-end">{plan.title}</Text>
           </Button>
-          <Text dimColor wrap="truncate-end">{planLine(plan)}</Text>
-          {isDesk && plan.items.length ? doneBar(ui, plan, plan.id) : null}
+          <Box flexDirection="column" gap={isDesk ? 0.5 : 0} paddingLeft={isDesk ? 'xs' : 0}>
+            <Text dimColor wrap="truncate-end">{planLine(plan)}</Text>
+            {isDesk && plan.items.length ? doneBar(ui, plan, plan.id) : null}
+          </Box>
         </Box>
       ))}
       {!plans.length ? <Text dimColor wrap="wrap">No plans yet. A plan is a list of to-dos you come back to, and Start on a to-do has Claude take it on as a task.</Text> : null}
@@ -187,9 +189,11 @@ export const planPage = (ui: Ui, plan: Plan, look: PlanLook, acts: PlanActs) => 
     <Box key={`plan-${plan.id}`} flexDirection="column" gap={1} paddingTop={1}>
       <Box key="plan-head" flexDirection="column" gap={isDesk ? 0.5 : 0} paddingX={2}>
         <Button key={`plan-back-${plansView.n}`} label="‹ Plans" plain dimColor hover={{ scope: 'plan-back', underline: true }} onPress={pressed(acts, () => acts.open(''))} />
-        <Text bold wrap="wrap">{plan.title}</Text>
-        <Text dimColor wrap="truncate-end">{planLine(plan)}</Text>
-        {isDesk && plan.items.length ? doneBar(ui, plan, 'open') : null}
+        <Box flexDirection="column" gap={isDesk ? 0.5 : 0} paddingLeft={isDesk ? 'xs' : 0}>
+          <Text bold wrap="wrap">{plan.title}</Text>
+          <Text dimColor wrap="truncate-end">{planLine(plan)}</Text>
+          {isDesk && plan.items.length ? doneBar(ui, plan, 'open') : null}
+        </Box>
       </Box>
       {groups.map((g, n) => (
         <Box key={`plan-group-${n}`} flexDirection="column" gap={isDesk ? 0.5 : 0}>
@@ -207,7 +211,7 @@ export const planPage = (ui: Ui, plan: Plan, look: PlanLook, acts: PlanActs) => 
         </Box>
       ) : null}
       {Input ? (
-        <Box paddingX={2}>
+        <Box flexDirection="column" paddingX={2}>
           <Input key={`plan-add-${plan.id}-${plansView.n}`} value="" placeholder="Add a to-do" submitLabel="Add" onSubmit={(value: string) => (value.trim() ? pressed(acts, () => acts.add(plan.id, value))() : undefined)} />
         </Box>
       ) : null}
