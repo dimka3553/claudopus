@@ -10,14 +10,16 @@ import type { ElementTable } from 'claude-code'
 type Ui = ElementTable
 type JSXEl = ReturnType<Ui['Box']>
 type Part = (props: Record<string, unknown>) => JSXEl
-type Parts = { Box: Part; Text: Part; Button: Part; Input?: Part }
+type Parts = { Box: Part; Text: Part; Button: Part; Markdown: Part; Input?: Part }
 
 // One to-do: its words, the heading it stands under, what a task needs to know of it beyond its words, whether only the person can
 // do it (no Start), whether it is ticked (and whether by the person's own press), and the task that took it on: its id, its chat,
 // its state as that chat last saw it, and when Start was pressed while no task has it yet
-export type PlanItem = { id: string; text: string; group?: string; note?: string; you?: boolean; done?: boolean; byHand?: boolean; task?: string; chat?: string; state?: string; asked?: number }
+// (`detail` is the to-do in full, in Markdown, and `sections` the headings of the plan's document to show under it, as `7a`)
+export type PlanItem = { id: string; text: string; group?: string; note?: string; detail?: string; sections?: string[]; you?: boolean; done?: boolean; byHand?: boolean; task?: string; chat?: string; state?: string; asked?: number }
 // A plan: its name, the folder and topic its tasks work in, the document with the details of each to-do, and its to-dos in order
-export type Plan = { id: string; title: string; folder?: string; topic?: string; doc?: string; made?: number; items: PlanItem[] }
+// (`about` is the whole idea of the plan, in Markdown, shown above its to-dos)
+export type Plan = { id: string; title: string; about?: string; folder?: string; topic?: string; doc?: string; made?: number; items: PlanItem[] }
 export type PlanActs = {
   redraw: () => void
   open: (plan: string) => void
@@ -27,7 +29,8 @@ export type PlanActs = {
   start: (plan: string, item: string) => void
   drop: (plan: string) => void
 }
-export type PlanLook = { surface: string; now: number; wordOf: (state: string) => string; colourOf: (state: string) => string | undefined }
+// (`doc` is the text of the plan's document, read only while a to-do or the whole plan is open)
+export type PlanLook = { surface: string; now: number; doc?: string; wordOf: (state: string) => string; colourOf: (state: string) => string | undefined }
 
 export const PLANS_DIR = 'plans'
 const SAFE_ID = /^[\w-]{1,80}$/
@@ -72,8 +75,11 @@ export const planLinkOf = (prompt: string) => {
   return m ? { plan: m[1] ?? '', item: m[2] ?? '' } : null
 }
 // What the panel sends the chat for a press on Start
+// (a to-do's full words go with it, up to this many characters; the plan's document holds the rest)
+const DETAIL_SENT = 2000
+const cutTo = (text: string, most: number) => (text.length <= most ? text : `${text.slice(0, most - 1).trimEnd()}…`)
 export const startText = (plan: Plan, one: PlanItem, who: string) =>
-  `From the Claudopus panel: ${who} pressed Start on a to-do of the plan "${plan.title}": "${one.text}". Start one task whose job is this to-do${one.note ? ` (${one.note})` : ''}${plan.folder ? `, working in ${plan.folder}` : ''}${plan.topic ? `, on the topic "${plan.topic}"` : ''}${plan.doc ? `. The plan's details are in ${plan.doc}` : ''}. Put this line in the task's instructions as it stands, so the plan follows the task: ${PLAN_LINE} ${plan.id}/${one.id}`
+  `From the Claudopus panel: ${who} pressed Start on a to-do of the plan "${plan.title}": "${one.text}". Start one task whose job is this to-do${one.note ? ` (${one.note})` : ''}${one.detail ? `. The to-do in full: ${cutTo(one.detail.replace(/\s+/g, ' '), DETAIL_SENT)}` : ''}${plan.folder ? `, working in ${plan.folder}` : ''}${plan.topic ? `, on the topic "${plan.topic}"` : ''}${plan.doc ? `. The plan's details are in ${plan.doc}` : ''}. Put this line in the task's instructions as it stands, so the plan follows the task: ${PLAN_LINE} ${plan.id}/${one.id}`
 // A task started for a to-do: linked to it, at work
 export const linked = (plan: Plan, item: string, chat: string, task: string): Plan | null =>
   plan.items.some(one => one.id === item) ? { ...plan, items: plan.items.map(one => (one.id === item ? { ...one, task, chat, state: 'working', done: false, byHand: false, asked: undefined } : one)) } : null
@@ -103,8 +109,24 @@ export const planLine = (plan: Plan) => {
 
 // What the person picked, kept while the mod runs: the plan open, whether the box for a new plan is open, a removal asked about, and a
 // count of presses that makes each button new after one
-export const plansView = { open: '', isMaking: false, dropping: '', n: 0 }
+export const plansView = { open: '', item: '', isReading: false, isAboutOpen: false, isMaking: false, dropping: '', n: 0 }
+// A heading of the plan's document and what stands under it, up to the next heading as high or higher: `7` is `## 7. …`, never `7a`
+export const sectionOf = (doc: string, id: string) => {
+  const lines = doc.split('\n')
+  const at = lines.findIndex(line => new RegExp(`^#{1,4} ${id.replace(/[^\w]/g, '')}[.:)]?\\s`).test(line))
+  if (at < 0) return null
+  const level = (/^#+/.exec(lines[at] ?? '')?.[0] ?? '').length
+  const end = lines.findIndex((line, n) => n > at && /^#+\s/.test(line) && (/^#+/.exec(line)?.[0] ?? '').length <= level)
+  return { head: (lines[at] ?? '').replace(/^#+\s*/, ''), body: lines.slice(at + 1, end < 0 ? undefined : end).join('\n').trim() }
+}
+// The app draws no pane past 262,144 of its own characters: a longer document is shown up to here, its path said for the rest
+const DOC_MOST = 200_000
 const pressed = (acts: PlanActs, change: () => void) => () => ((plansView.n += 1), change(), acts.redraw())
+// Back to the plan from a to-do or its whole document, or to every plan from the plan
+const backButton = (ui: Ui, label: string, acts: PlanActs, change: () => void) => {
+  const { Button } = ui as unknown as Parts
+  return <Button key={`plan-back-${plansView.n}`} label={`‹ ${label}`} plain dimColor hover={{ scope: 'plan-back', underline: true }} onPress={pressed(acts, change)} />
+}
 const FILL = '#80808024'
 const GREEN = '#5CB85C'
 
@@ -135,7 +157,7 @@ export const plansList = (ui: Ui, plans: Plan[], look: PlanLook, acts: PlanActs)
       {Input && plansView.isMaking ? <Input key={`plan-name-${plansView.n}`} value="" placeholder="Name the plan" submitLabel="Make it" autoFocus onSubmit={(value: string) => (value.trim() ? pressed(acts, () => ((plansView.isMaking = false), acts.make(value)))() : undefined)} /> : null}
       {plans.map(plan => (
         <Box key={`plan-box-${plan.id}`} flexDirection="column" gap={isDesk ? 0.5 : 0} backgroundColor={FILL} paddingX={2} paddingY={1}>
-          <Button key={`plan-row-${plan.id}-${plansView.n}`} plain hover={{ scope: `plan-row-${plan.id}`, underline: true }} onPress={pressed(acts, () => acts.open(plan.id))}>
+          <Button key={`plan-row-${plan.id}-${plansView.n}`} plain hover={{ scope: `plan-row-${plan.id}`, underline: true }} onPress={pressed(acts, () => ((plansView.item = ''), (plansView.isReading = false), acts.open(plan.id)))}>
             <Text bold wrap="truncate-end">{plan.title}</Text>
           </Button>
           <Box flexDirection="column" gap={isDesk ? 0.5 : 0} paddingLeft={isDesk ? 'xs' : 0}>
@@ -151,8 +173,19 @@ export const plansList = (ui: Ui, plans: Plan[], look: PlanLook, acts: PlanActs)
 
 // One plan: its to-dos under their headings, each with its tick, and Start, or the state of the task that took it on
 export const planPage = (ui: Ui, plan: Plan, look: PlanLook, acts: PlanActs) => {
-  const { Box, Button, Text, Input } = ui as unknown as Parts
+  const { Box, Button, Text, Markdown, Input } = ui as unknown as Parts
   const isDesk = look.surface !== 'terminal'
+  const doc = look.doc ?? ''
+  const readButton = plan.doc ? <Button key={`plan-read-${plansView.n}`} label="Read the whole plan" plain dimColor hover={{ scope: 'plan-read', underline: true }} onPress={pressed(acts, () => ((plansView.isReading = true), (plansView.item = '')))} /> : null
+  // The plan's document whole, as the app draws Markdown
+  if (plansView.isReading)
+    return (
+      <Box key={`plan-doc-${plan.id}`} flexDirection="column" gap={1} paddingTop={1} paddingX={2} paddingBottom={2}>
+        {backButton(ui, plan.title, acts, () => (plansView.isReading = false))}
+        {doc ? <Markdown text={cutTo(doc, DOC_MOST)} /> : <Text dimColor wrap="wrap">{`The plan's document isn't at ${plan.doc ?? ''} any more.`}</Text>}
+        {doc.length > DOC_MOST ? <Text dimColor wrap="wrap">{`The rest is in ${plan.doc ?? ''}.`}</Text> : null}
+      </Box>
+    )
   const side = (one: PlanItem) => {
     const isAsked = Boolean(one.asked && look.now - one.asked < START_WAIT && !one.task)
     if (isAsked) return <Text key="side" dimColor>Starting</Text>
@@ -168,14 +201,47 @@ export const planPage = (ui: Ui, plan: Plan, look: PlanLook, acts: PlanActs) => 
     if (one.done) return null
     return one.you ? <Text key="side" dimColor>For you</Text> : <Button key={`plan-start-${one.id}-${plansView.n}`} label="Start" onPress={pressed(acts, () => acts.start(plan.id, one.id))} />
   }
+  const tick = (one: PlanItem) => <Button key={`plan-tick-${one.id}-${plansView.n}`} label={one.done ? '✓' : '○'} plain color={one.done ? GREEN : undefined} dimColor={!one.done} onPress={pressed(acts, () => acts.tick(plan.id, one.id))} />
+  // A to-do opened: its words, what the task needs to know, its full description and the parts of the plan's document it rests on
+  const open = plan.items.find(one => one.id === plansView.item)
+  if (open)
+    return (
+      <Box key={`plan-todo-${plan.id}-${open.id}`} flexDirection="column" gap={1} paddingTop={1} paddingX={2} paddingBottom={2}>
+        {backButton(ui, plan.title, acts, () => (plansView.item = ''))}
+        {open.group ? <Text dimColor wrap="wrap">{open.group}</Text> : null}
+        <Box flexDirection="row" alignItems="flex-start" gap={1}>
+          {tick(open)}
+          <Box flexGrow={1} flexShrink={1} minWidth={0}>
+            <Text bold wrap="wrap">{open.text}</Text>
+          </Box>
+          <Box flexShrink={0}>{side(open)}</Box>
+        </Box>
+        {open.note ? <Text dimColor wrap="wrap">{open.note}</Text> : null}
+        {open.detail ? <Markdown text={open.detail} /> : null}
+        {(open.sections ?? []).map(id => {
+          const part = doc ? sectionOf(doc, id) : null
+          return part ? (
+            <Box key={`plan-part-${id}`} flexDirection="column" gap={isDesk ? 0.5 : 0}>
+              <Box backgroundColor={FILL} paddingX={1} paddingY={0.5}>
+                <Text bold wrap="wrap">{part.head}</Text>
+              </Box>
+              <Markdown text={cutTo(part.body, DOC_MOST)} />
+            </Box>
+          ) : null
+        })}
+        {readButton}
+      </Box>
+    )
   const row = (one: PlanItem) => (
     <Box key={`plan-item-${one.id}`} flexDirection="row" alignItems="flex-start" gap={1} paddingX={2}>
-      <Button key={`plan-tick-${one.id}-${plansView.n}`} label={one.done ? '✓' : '○'} plain color={one.done ? GREEN : undefined} dimColor={!one.done} onPress={pressed(acts, () => acts.tick(plan.id, one.id))} />
+      {tick(one)}
       <Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
         <Text wrap="wrap" dimColor={one.done}>{one.text}</Text>
         {one.note && !one.done ? <Text dimColor wrap="truncate-end">{one.note}</Text> : null}
       </Box>
       <Box flexShrink={0}>{side(one)}</Box>
+      {/* (a button holds one line, so the to-do's words stay beside it, whole, and this opens it in full) */}
+      <Button key={`plan-todo-${one.id}-${plansView.n}`} label="›" plain dimColor hover={{ scope: `plan-todo-${one.id}`, underline: true }} onPress={pressed(acts, () => (plansView.item = one.id))} />
     </Box>
   )
   const groups: { head: string; items: PlanItem[] }[] = []
@@ -188,12 +254,20 @@ export const planPage = (ui: Ui, plan: Plan, look: PlanLook, acts: PlanActs) => 
   return (
     <Box key={`plan-${plan.id}`} flexDirection="column" gap={1} paddingTop={1}>
       <Box key="plan-head" flexDirection="column" gap={isDesk ? 0.5 : 0} paddingX={2}>
-        <Button key={`plan-back-${plansView.n}`} label="‹ Plans" plain dimColor hover={{ scope: 'plan-back', underline: true }} onPress={pressed(acts, () => acts.open(''))} />
+        {backButton(ui, 'Plans', acts, () => acts.open(''))}
         <Box flexDirection="column" gap={isDesk ? 0.5 : 0} paddingLeft={isDesk ? 'xs' : 0}>
           <Text bold wrap="wrap">{plan.title}</Text>
           <Text dimColor wrap="truncate-end">{planLine(plan)}</Text>
           {isDesk && plan.items.length ? doneBar(ui, plan, 'open') : null}
         </Box>
+        {/* The idea's first paragraph, the rest a press away, so the to-dos stay near the top */}
+        {plan.about ? (
+          <Box flexDirection="column" paddingTop={isDesk ? 0.5 : 0}>
+            <Markdown text={plansView.isAboutOpen ? plan.about : (plan.about.split(/\n\s*\n/)[0] ?? '')} />
+          </Box>
+        ) : null}
+        {plan.about && /\n\s*\n\S/.test(plan.about.trim()) ? <Button key={`plan-about-${plansView.n}`} label={plansView.isAboutOpen ? 'Show less' : 'Show all of it'} plain dimColor hover={{ scope: 'plan-about', underline: true }} onPress={pressed(acts, () => (plansView.isAboutOpen = !plansView.isAboutOpen))} /> : null}
+        {readButton}
       </Box>
       {groups.map((g, n) => (
         <Box key={`plan-group-${n}`} flexDirection="column" gap={isDesk ? 0.5 : 0}>

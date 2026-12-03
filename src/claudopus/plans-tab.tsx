@@ -60,7 +60,7 @@ const plansButton = ($: EngineInterface, ui: Ui, isKeyed = false) => (
 const plansTab = async ($: EngineInterface, ui: Ui, surface: string, rows: number) => {
   const plans = await plansRead($)
   const plan = plans.find(one => one.id === plansView.open)
-  const look: PlanLook = { surface, now: await nowOf($), wordOf: state => STAGE_WORD[state as Stage] ?? state, colourOf: state => stageColor(state as Stage) }
+  const look: PlanLook = { surface, now: await nowOf($), doc: plan?.doc && (plansView.item || plansView.isReading) ? await readOr($, plan.doc) : '', wordOf: state => STAGE_WORD[state as Stage] ?? state, colourOf: state => stageColor(state as Stage) }
   return (
     <ui.Box flexDirection="column" minHeight={rows}>
       {plan ? planPage(ui, plan, look, planActs($)) : plansList(ui, plans, look, planActs($))}

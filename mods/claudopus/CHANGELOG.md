@@ -2,6 +2,9 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.363 · 4 December 2026
+- Plans: press › beside a to-do to see it in full, with the parts of the plan's document it rests on. A plan now shows its whole idea above its to-dos, and Read the whole plan shows its document.
+
 ## 0.2.362 · 4 December 2026
 - On claudopus.ai each install command shows its system's logo where the prompt was (Apple and Linux, or Windows), with no comment after it, and fits on one row on a computer's screen.
 
