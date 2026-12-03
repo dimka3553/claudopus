@@ -2,6 +2,9 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.362 · 4 December 2026
+- On claudopus.ai each install command shows its system's logo where the prompt was (Apple and Linux, or Windows), with no comment after it, and fits on one row on a computer's screen.
+
 ## 0.2.361 · 4 December 2026
 - Progress, Stats and Leaderboard are one tab now: Progress, with a switch at its top to show your goals and areas, your stats or the leaderboard. Stats and Leaderboard tabs left open close by themselves.
 
