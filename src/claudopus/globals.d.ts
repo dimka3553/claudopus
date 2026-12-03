@@ -114,6 +114,7 @@ declare global {
   export import READ_EVERY = M3.READ_EVERY
   export import reading = M3.reading
   export import rowPiece = M3.rowPiece
+  export import showsSwitch = M3.showsSwitch
   export import statsFrom = M3.statsFrom
   export import statsView = M3.statsView
   export import SUM_JQ = M3.SUM_JQ
@@ -139,6 +140,7 @@ declare global {
   export import Piece = M3.Piece
   export import Range = M3.Range
   export import Scope = M3.Scope
+  export import Shows = M3.Shows
   export import What = M3.What
   export import broughtBackBy = M4.broughtBackBy
   export import isResultId = M4.isResultId

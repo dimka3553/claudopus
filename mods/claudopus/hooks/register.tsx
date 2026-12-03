@@ -3,8 +3,8 @@ import type { ElementTable, EngineInterface, McpToolResult, On, RasterProps, Reg
 import type { CodeFile, CodeMade, Entry, FilesMade, Flow, FlowAgent, Item, Link, Made, MadeKind, Me, PressRun, Prompt, Report, Server, Shared, Stream, Todo } from '../types'
 import { capOf, doing, endOf, firstFit, fitWords, FLOW, FLOW_PANE, flowPaneOf, journalOf, metaOf, roundsOf, rowsOf, SQUARE_COLOR, SQUARE_GLYPH, squaresBefore, squaresKept, squaresOf, squaresSvg, squaresWidth, stageOf as flowStageOf, titleOfFlow, withJournal } from './flows'
 import type { Round } from './flows'
-import { boardDelta, boardFrom, boardRange, boardView, CACHE_V, DAY, dayCells, dayNo, GAP, held, memoryHeld, monthFrom, monthName, monthNo, monthsKept, NAME_RULE, parsed, partOf, piecesIn, piecesKept, rangeFrom, RANGES, READ_EVERY, reading, rowPiece, statsFrom, statsView, SUM_JQ, sumKept, svgFits, timelineOf, view as statsShown } from './stats'
-import type { BoardRow, BoardSent, BoardShown, Cache, TokenSums, DayEntry, DayRows, FileSum, Held, Kept, Loaded, Meta, MemoryPart, MonthKept, Part, Piece, Range, Scope, What } from './stats'
+import { boardDelta, boardFrom, boardRange, boardView, CACHE_V, DAY, dayCells, dayNo, GAP, held, memoryHeld, monthFrom, monthName, monthNo, monthsKept, NAME_RULE, parsed, partOf, piecesIn, piecesKept, rangeFrom, RANGES, READ_EVERY, reading, rowPiece, showsSwitch, statsFrom, statsView, SUM_JQ, sumKept, svgFits, timelineOf, view as statsShown } from './stats'
+import type { BoardRow, BoardSent, BoardShown, Cache, TokenSums, DayEntry, DayRows, FileSum, Held, Kept, Loaded, Meta, MemoryPart, MonthKept, Part, Piece, Range, Scope, Shows, What } from './stats'
 import { broughtBackBy, isResultId, marksOf, merged, markThere, parsedMeta, PLACE, PULL, pullThere, PUSH, PUSH_THERE, rehome, RESULTS_A_TRIP, RESULTS_EVERY, RESULTS_LOOK, resultsOf } from './results'
 import { ANSWER_BYTES, answerDrop, forOtherMac, answerFault, ANSWERS_A_LOOK, ANSWER_KEPT, ANSWERS, answerOf, elsewhereOf, isThrowawayFolder, APP_ID, BEAT, BRIDGE_ID, remoteId, cardsOf, helpersOf, chatName, chatSide, clockOf, FETCH_EVERY, fetchedOf, fetchedOpen, openChatOf, deliveredSaid, interruptedSaid, headLine, headMood, isKey, isMac, keyOf, linkOf, LIVE_DIR, LOOK_EVERY, OPEN_EVERY, openTake, opensOf, MACS, macName, openUrl, ordered, OUTBOX, PUSHED, pushHead, pushOf, shareable, shareableHelpers, sharedOf, signOf, STALE, trip, tripOf, OFF_LOOK, offOf, APP_LOG_LOOK, APP_LOG_LOOK_IN, stuckOf } from './shared'
 import type { Answer, Off } from './shared'
@@ -4835,23 +4835,11 @@ const was = JSON.stringify(memoryHeld.now)
 memoryHeld.now = { parts, bytes }
 return JSON.stringify(memoryHeld.now) !== was
 }
-const STATS_PANE = 'stats'
-const STATS_TITLE = 'Stats'
 const statsHint = async ($: EngineInterface) => projectDirOf($, cwd, (await read($, me)).id)
 const statsRead = async ($: EngineInterface, scope: 'chat' | 'all') => {
 const { id } = await read($, me)
 await loadStats($, scope, dir, id, await statsHint($), await nowOf($))
 }
-const openStats = async ($: EngineInterface) => {
-presses += 1
-void statsRead($, statsShown.scope).catch(err => log($, `stats not read: ${String(err)}`))
-await front($, STATS_PANE, STATS_TITLE)
-}
-const statsButton = ($: EngineInterface, ui: Ui, isKeyed = false) => (
-<ui.Box key="stats-button" flexShrink={0}>
-<ui.Button key={`stats-open-${presses}`} label="Stats" hotkey={isKeyed ? 's' : undefined} plain={isKeyed ? true : undefined} onPress={() => void openStats($).catch(err => log($, `stats not opened: ${String(err)}`))} />
-</ui.Box>
-)
 const BOARD_SITE = 'https://claudopus.ai/leaderboard'
 const BOARD_API = 'https://wezffxcyofkyhoowwjwi.supabase.co/rest/v1/rpc'
 const BOARD_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
@@ -4986,8 +4974,6 @@ const openSite = async ($: EngineInterface, name = '') => {
 const r = await openOn($, name ? `${BOARD_SITE}/${encodeURIComponent(name)}` : BOARD_SITE)
 if (r.exitCode !== 0) log($, `leaderboard not opened: ${'stderr' in r ? String(r.stderr) : ''}`)
 }
-const BOARD_PANE = 'leaderboard'
-const BOARD_TITLE = 'Leaderboard'
 const BOARD_READ_EVERY = 30_000
 const boardTop: { range: Range; rows?: BoardRow[]; total: number; at: number; error: string; isReading: boolean } = { range: 'd7', total: 0, at: 0, error: '', isReading: false }
 const readBoard = async ($: EngineInterface, isNow = false) => {
@@ -5009,11 +4995,6 @@ return { rank: n(one.rank), name: String(one.name ?? '').slice(0, 20), isPublic:
 ;((boardTop.isReading = false), (boardTop.at = now), drawAgain($))
 }
 }
-const openBoard = async ($: EngineInterface) => {
-presses += 1
-void readBoard($).catch(err => log($, `leaderboard not read: ${String(err)}`))
-await front($, BOARD_PANE, BOARD_TITLE)
-}
 const boardShown = ($: EngineInterface): BoardShown => ({
 rows: boardTop.rows,
 total: boardTop.total,
@@ -5032,11 +5013,6 @@ setPublic: isPublic => void publicBoard($, 'stats', isPublic),
 setTimelinePublic: isPublic => void publicBoard($, 'timeline', isPublic),
 open: () => void openSite($).catch(err => log($, `leaderboard not opened: ${String(err)}`)),
 })
-const boardButton = ($: EngineInterface, ui: Ui, isKeyed = false) => (
-<ui.Box key="board-button" flexShrink={0}>
-<ui.Button key={`board-open-${presses}`} label="Leaderboard" hotkey={isKeyed ? 'l' : undefined} plain={isKeyed ? true : undefined} onPress={() => void openBoard($).catch(err => log($, `leaderboard not opened: ${String(err)}`))} />
-</ui.Box>
-)
 const ABOUT_PANE = 'about'
 const ABOUT_TITLE = 'About'
 const SITE = 'https://claudopus.ai'
@@ -12097,6 +12073,7 @@ isDeferred: false,
 await $.command.register({ name: 'claudopus', description: "Open the Claudopus panel: this chat's tasks, questions and results" })
 await $.command.register({ name: 'servers', description: 'Open the Servers panel: the servers running on this Mac, a link to each and the chat that started it' })
 void $.ui.close({ id: OLD_PANE }).catch(() => undefined)
+for (const pane of await $.ui.panes().catch(() => [])) if (['stats', 'leaderboard'].includes(pane.id)) void $.ui.close({ id: pane.id }).catch(() => undefined)
 const isNew = !(await $.fs.exists(`${dir}/index.md`))
 if (isNew) await $.fs.write(`${dir}/index.md`, INDEX_HEAD)
 await settleWelcome($, isNew, id).catch(err => log($, `welcome not settled: ${String(err)}`))
@@ -15636,9 +15613,16 @@ const entries = data.entries.get(area.id) ?? []
 const days = daysOf(entries, data.working, now).slice(0, progressView.daysShown)
 return { small: progressView.drawer === 'pictures' ? entries.flatMap(one => progressPictures(data, one)).slice(0, 24) : [], large: first(days.flatMap(d => [...d.asides, ...d.milestones])).slice(0, progressView.pictures) }
 }
+let progressShows: Shows = 'progress'
+const showProgress = ($: EngineInterface, one: Shows) => {
+;((presses += 1), (progressShows = one))
+if (one === 'stats') void statsRead($, statsShown.scope).catch(err => log($, `stats not read: ${String(err)}`))
+if (one === 'board') void readBoard($).catch(err => log($, `leaderboard not read: ${String(err)}`))
+drawAgain($)
+}
 const openProgress = async ($: EngineInterface) => {
 presses += 1
-progressView.area = ''
+;((progressView.area = ''), (progressShows = 'progress'))
 drawAgain($)
 await front($, PROGRESS_PANE, PROGRESS_TITLE)
 }
@@ -15691,6 +15675,7 @@ acts,
 const area = data.areas.find(one => one.id === progressView.area)
 return (
 <ui.Box flexDirection="column" gap={1} minHeight={rows} paddingBottom={2}>
+{showsSwitch(ui, progressShows, one => showProgress($, one))}
 {area ? progressArea(ui, data, area, look) : progressOverview(ui, data, look)}
 </ui.Box>
 )
@@ -15782,7 +15767,7 @@ const panelHooks = (on: On) => {
 on('ui.render', { component: 'Pane' }, async ($, e, next) => (await givenIfDrawn($, e, await (async () => {
 const id = e.requestId ?? ''
 await noteTabAsked($, id)
-const isTab = [REPORTS_PANE, PROGRESS_PANE, STATS_PANE, BOARD_PANE, CONFIG_PANE, ABOUT_PANE, CHANGELOG_PANE, PICTURE_PANE, PANE].includes(id) || [WORK_PANE, FLOW_PANE, MEMORY_PANE, LOG_PANE, DIFF_PANE, 'report-'].some(start => id.startsWith(start))
+const isTab = [REPORTS_PANE, PROGRESS_PANE, CONFIG_PANE, ABOUT_PANE, CHANGELOG_PANE, PICTURE_PANE, PANE].includes(id) || [WORK_PANE, FLOW_PANE, MEMORY_PANE, LOG_PANE, DIFF_PANE, 'report-'].some(start => id.startsWith(start))
 if (e.surface === 'desktop' && isTab && !id.startsWith(WORK_PANE) && !id.startsWith(FLOW_PANE)) {
 heldTabs.add(id)
 const key = `${id}|${e.surface}|${e.props.scroll.bodyRows}|${(e.props as { bodyColumns?: number }).bodyColumns ?? ''}|${e.props.scroll.offset > 0 ? 1 : 0}`
@@ -17445,8 +17430,6 @@ nameLine(ui, updated)
 <Box key="head-buttons" flexDirection="row" flexWrap="wrap" columnGap={isKeyed ? 2 : 1} rowGap={e.surface === 'terminal' ? 0 : 1}>
 {reportsButton($, ui, kept, isKeyed)}
 {progressButton($, ui, isKeyed)}
-{statsButton($, ui, isKeyed)}
-{boardButton($, ui, isKeyed)}
 {configButton($, ui, isKeyed)}
 {aboutButton($, ui, isKeyed)}
 {isInline && !e.props.isFocused ? <Text key="head-keys-short" dimColor>ctrl+x then Tab to use the keys</Text> : null}
@@ -17569,25 +17552,19 @@ let drawing = drawn()
 while (!drawingFits(drawing) && fewerResults()) drawing = drawn()
 return drawing
 }).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))
-on('ui.render', { component: 'Pane', requestId: PROGRESS_PANE }, async ($, e) => progressTab($, uiOf($, e), Math.max(300, Math.floor(e.props.bodyColumns * 7.4 - 32)), e.props.scroll.bodyRows)).catch(($, e, next) =>
-next.called ? next(e) : tabFailed($, e, next.error),
-)
-on('ui.render', { component: 'Pane', requestId: STATS_PANE }, async ($, e) => {
-const { Box } = uiOf($, e)
-void statsRead($, statsShown.scope).catch(() => undefined)
-return (
-<Box flexDirection="column" gap={1} minHeight={e.props.scroll.bodyRows}>
-{statsView(() => drawAgain($), uiOf($, e), scope => void statsRead($, scope).catch(() => undefined), e.surface, e.props.bodyColumns * 7.4 - 32)}
-</Box>
-)
-}).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))
-on('ui.render', { component: 'Pane', requestId: BOARD_PANE }, async ($, e) => {
+on('ui.render', { component: 'Pane', requestId: PROGRESS_PANE }, async ($, e) => {
 const ui = uiOf($, e)
+const px = e.props.bodyColumns * 7.4 - 32
+if (progressShows === 'progress') return progressTab($, ui, Math.max(300, Math.floor(px)), e.props.scroll.bodyRows)
+if (progressShows === 'stats') void statsRead($, statsShown.scope).catch(() => undefined)
+else {
 if (!boardNow.isBusy) await boardLoad($).catch(() => undefined)
 void readBoard($).catch(() => undefined)
+}
 return (
 <ui.Box flexDirection="column" gap={1} minHeight={e.props.scroll.bodyRows}>
-{boardView(ui, boardShown($), e.surface)}
+{showsSwitch(ui, progressShows, one => showProgress($, one))}
+{progressShows === 'stats' ? statsView(() => drawAgain($), ui, scope => void statsRead($, scope).catch(() => undefined), e.surface, px) : boardView(ui, boardShown($), e.surface)}
 </ui.Box>
 )
 }).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))

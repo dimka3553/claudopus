@@ -119,16 +119,16 @@ test('in a narrow terminal a tab a press opens is drawn, and its Close shuts it 
     await pressed(pane, key)
     narrow.isPressing = false
   }
-  // Stats pressed in the panel, which holds the keys: Stats is drawn, and so is the panel, opened again to let go of them
+  // Progress pressed in the panel, which holds the keys: Progress is drawn, and so is the panel, opened again to let go of them
   const pane = await $.ui.mount({ ...LIST, props: { ...LIST.props, isFocused: true }, surface: 'terminal' } as never)
-  await press(pane, 'stats-open')
-  expect(placed('stats')).toBe(true)
+  await press(pane, 'progress-open')
+  expect(placed('progress')).toBe(true)
   expect(placed('claudopus')).toBe(true)
   await pane.unmount()
   // Its first row says Close on x; pressed, the tab closes and the panel, opened again to take the keys, is still drawn
-  const tab = await $.ui.mount({ ...LIST, requestId: 'stats', props: { ...LIST.props, isFocused: true }, surface: 'terminal' } as never)
+  const tab = await $.ui.mount({ ...LIST, requestId: 'progress', props: { ...LIST.props, isFocused: true }, surface: 'terminal' } as never)
   await press(tab, 'tab-back')
-  expect(closed).toContain('stats')
+  expect(closed).toContain('progress')
   expect(live.map(one => one.id)).toEqual(['claudopus'])
   expect(placed('claudopus')).toBe(true)
   await tab.unmount()

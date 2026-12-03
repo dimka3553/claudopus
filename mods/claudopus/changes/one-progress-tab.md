@@ -1,0 +1,1 @@
+- Progress, Stats and Leaderboard are one tab now: Progress, with a switch at its top to show your goals and areas, your stats or the leaderboard. Stats and Leaderboard tabs left open close by themselves.

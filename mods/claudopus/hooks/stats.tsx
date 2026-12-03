@@ -938,6 +938,10 @@ const segments = (ui: Ui, key: string, items: { label: string; isOn: boolean; on
     ))}
   </ui.Box>
   )
+// The Progress tab's switch at its top: its own page, Stats or the leaderboard, each drawn below it
+export type Shows = 'progress' | 'stats' | 'board'
+export const showsSwitch = (ui: Ui, shows: Shows, show: (one: Shows) => void) =>
+  segments(ui, 'progress-shows', ([['progress', 'Progress'], ['stats', 'Stats'], ['board', 'Leaderboard']] as const).map(([one, label]) => ({ label, isOn: shows === one, onPress: () => void ((view.presses += 1), show(one)) })), 13)
 // One of the headline figures: the number large in weight, what it is under it
 const tile = (ui: Ui, key: string, value: string, label: string, wraps = false) => (
   <ui.Box key={key} flexDirection="column" flexGrow={1} flexShrink={1} width="30%" minWidth={0} backgroundColor={FILL} paddingX={2} paddingY={1}>

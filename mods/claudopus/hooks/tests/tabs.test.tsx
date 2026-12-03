@@ -1012,7 +1012,7 @@ const appKeeps = (before: unknown, after: unknown) => {
   })
 }
 
-// The Stats and About tabs, and the bar of buttons
+// The Progress tab's Stats and leaderboard, About, and the bar of buttons
 
 // On Windows jq is no part of Git for Windows: the one winget puts in the profile is found, and given its program in a file, which
 // Windows' own quoting of a long argument full of quotes would not bring to jq.exe whole; the chat's records are in its project
@@ -1026,8 +1026,9 @@ test('on a Windows PC Stats reads the chat\'s records with the jq winget install
   files.set(`${chat}/engine-id.jsonl.sum`, JSON.stringify({ s: [[now - 1_800_000, now]], u: [], d: [], turns: [[now - 1_800_000, now - 1_780_000]] }))
   await $.session.start({ ...start, cwd: 'C:\\Users\\sam\\repo' })
   const pane = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
-  await pressed(pane, 'stats-open')
-  const stats = await $.ui.mount({ ...LIST, requestId: 'stats', props: { ...LIST.props, title: 'Stats', bodyColumns: 80 }, surface: 'desktop' } as never)
+  await pressed(pane, 'progress-open')
+  const stats = await $.ui.mount({ ...LIST, requestId: 'progress', props: { ...LIST.props, title: 'Progress', bodyColumns: 80 }, surface: 'desktop' } as never)
+  await pressed(stats, 'progress-shows-Stats')
   const JQ = 'C:/Users/sam/AppData/Local/Microsoft/WinGet/Links/jq.exe'
   const PROGRAM = 'C:/Users/sam/.claude/claudopus/stats/sum.jq'
   const run = await until(async () => windowsRuns.find(argv => argv[0] === JQ && argv.at(-1) === `${chat}/engine-id.jsonl`))
@@ -1037,7 +1038,7 @@ test('on a Windows PC Stats reads the chat\'s records with the jq winget install
   await pane.unmount()
 })
 
-test('Stats opens in front from its button beside Results, and adds up this chat\'s work from its records: tokens, work, time saved, cost', async ($, on) => {
+test('Stats opens from the switch at the top of Progress, beside its own page and the leaderboard, and adds up this chat\'s work from its records: tokens, work, time saved, cost', async ($, on) => {
   const { files, opened, tabs, held: holding } = world(on)
   const M = 60_000
   const now = 1_700_000_000_000
@@ -1057,11 +1058,15 @@ test('Stats opens in front from its button beside Results, and adds up this chat
   files.set(`${subs}/agent-h1.jsonl.sum`, JSON.stringify({ s: [[now - 15 * M, now - 5 * M]], u: [], d: [] }))
   await $.session.start(start)
   const pane = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
-  expect((await keyed(pane, 'stats-open'))?.props.label).toBe('Stats')
-  await pressed(pane, 'stats-open')
-  expect(opened).toContain('stats')
-  expect(tabs).toContain('stats: Stats')
-  const stats = await $.ui.mount({ ...LIST, requestId: 'stats', props: { ...LIST.props, title: 'Stats', bodyColumns: 80 }, surface: 'desktop' } as never)
+  // Progress alone in the panel's header holds all three: no button of Stats' or the leaderboard's own
+  expect((await pane.findAll({ type: 'Button' })).filter(one => /^(stats|board)-open/.test(String(one.key)))).toEqual([])
+  await pressed(pane, 'progress-open')
+  expect(opened).toContain('progress')
+  expect(tabs).toContain('progress: Progress')
+  const stats = await $.ui.mount({ ...LIST, requestId: 'progress', props: { ...LIST.props, title: 'Progress', bodyColumns: 80 }, surface: 'desktop' } as never)
+  expect((await keyed(stats, 'progress-shows-Leaderboard'))?.props.label).toBe('Leaderboard')
+  await pressed(stats, 'progress-shows-Stats')
+  expect(await until(async () => stats.find({ type: 'Text', text: /^Stats$/ }))).toBeDefined()
   // At the top, what is counted: this chat, today, each chosen one filled and bold
   expect((await stats.find({ type: 'Text', text: /^This chat$/ }))?.props.bold).toBe(true)
   expect((await stats.find({ type: 'Text', text: 'Today' }))?.props.bold).toBe(true)
@@ -1141,7 +1146,8 @@ test('Stats keeps what it summed in files the engine reads whole, however much a
   files.set(`${MEMORY}/stats/engine-id.json`, older)
   files.set(`mtime:${MEMORY}/stats/engine-id.json`, String(now))
   await $.session.start(start)
-  const stats = await $.ui.mount({ ...LIST, requestId: 'stats', props: { ...LIST.props, title: 'Stats', bodyColumns: 80 }, surface: 'desktop' } as never)
+  const stats = await $.ui.mount({ ...LIST, requestId: 'progress', props: { ...LIST.props, title: 'Progress', bodyColumns: 80 }, surface: 'desktop' } as never)
+  await pressed(stats, 'progress-shows-Stats')
   const value = async (name: string) => {
     const rows = (await stats.findAll({ type: 'Text' })).map(one => one.text)
     return rows[rows.indexOf(name) + 1]
@@ -1376,12 +1382,13 @@ test('the Leaderboard tab shows the board and is where you join with a username 
   files.set(`${MEMORY}/installed.json`, JSON.stringify({ at: now - 60 * M }))
   await $.session.start(start)
   const pane = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
-  // The board's top 10, read as the tab opens; nobody's own row is sent to read it
+  // The board's top 10, read as Leaderboard is chosen in Progress; nobody's own row is sent to read it
   files.set('board:lb_board', `${JSON.stringify([{ rank: 1, name: 'mira_k', is_public: true, total: 2, model: 'claude-opus-5-5', f: { work: 2 * 1440 * M + 3 * 60 * M, clock: 30 * 60 * M } }, { rank: 2, name: 'octavia', is_public: false, total: 2, model: '', f: { work: 45 * M, clock: 30 * M } }])}\n200`)
-  await pressed(pane, 'board-open')
-  expect(opened).toContain('leaderboard')
-  expect(tabs).toContain('leaderboard: Leaderboard')
-  const stats = await $.ui.mount({ ...LIST, requestId: 'leaderboard', props: { ...LIST.props, title: 'Leaderboard', bodyColumns: 80 }, surface: 'desktop' } as never)
+  await pressed(pane, 'progress-open')
+  expect(opened).toContain('progress')
+  expect(tabs).toContain('progress: Progress')
+  const stats = await $.ui.mount({ ...LIST, requestId: 'progress', props: { ...LIST.props, title: 'Progress', bodyColumns: 80 }, surface: 'desktop' } as never)
+  await pressed(stats, 'progress-shows-Leaderboard')
   const said = (text: RegExp) => until(async () => stats.find({ type: 'Text', text }))
   const field = async () => (await stats.findAll({ type: 'Input' }))[0]?.key ?? ''
   // A table with headings: time of work in days, hours and minutes, efficiency and favourite model, each a column of its own, the
@@ -1505,7 +1512,8 @@ test('Stats draws whatever the history: the timeline of 240 pieces of work at on
     files.set(`${subs}/agent-w${i}.jsonl.sum`, JSON.stringify({ s: spans, u: [[`m-${i}`, 'claude-opus-5-5', t0 + M, 0, 0, 0, 0, 0, 0, 1000]], d: [] }))
   }
   await $.session.start(start)
-  const stats = await $.ui.mount({ ...LIST, requestId: 'stats', props: { ...LIST.props, title: 'Stats', bodyColumns: 60 }, surface: 'desktop' } as never)
+  const stats = await $.ui.mount({ ...LIST, requestId: 'progress', props: { ...LIST.props, title: 'Progress', bodyColumns: 60 }, surface: 'desktop' } as never)
+  await pressed(stats, 'progress-shows-Stats')
   const allTime = await until(async () => (await stats.findAll({ type: 'Button' })).find(one => one.props.label === 'All time'))
   await stats.press({ key: allTime?.key ?? '' })
   // The timeline is drawn, its bars on a coarser grid, in one drawing the app takes
@@ -1529,7 +1537,7 @@ test('the bar keeps its buttons whole on a row of their own under the header, wr
   // A terminal's gap would be a whole blank line between the rows, so it has none
   const term = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 30 }, surface: 'terminal' } as never)
   expect((await term.findAll({ type: 'Box' })).find(one => one.key === 'head-buttons')?.props.rowGap).toBe(0)
-  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['Progress', 'Stats', 'Leaderboard', 'Config', 'About', 'All', 'Waiting for you', 'Delivered', 'Working', 'Done', '🔍', '★'])
+  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['Progress', 'Config', 'About', 'All', 'Waiting for you', 'Delivered', 'Working', 'Done', '🔍', '★'])
   // (a terminal has no box to type a search in, so no search icon; Done, empty, still says so under its own tab)
   expect((await term.findAll({ type: 'Button' })).map(b => b.props.label).slice(-2)).toEqual(['Done', '★'])
   await pressed(pane, 'tasks-finished')
@@ -1627,7 +1635,7 @@ test('a chat that moved to a newer version than the one whose changes were seen 
   expect(await until(async () => pane.find({ type: 'Text', text: 'Updated to Claudopus v0.1.0' }))).toBeDefined()
   expect(await pane.find({ type: 'Text', text: '· from v0.0.8, 2 versions' })).toBeDefined()
   // The panel stays whole beneath it: its header buttons are there
-  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toContain('Stats')
+  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toContain('Progress')
   await pressed(pane, 'update-close')
   expect(JSON.parse(files.get(`${MEMORY}/seen.json`) ?? '{}').version).toBe('0.1.0')
   expect(await until(async () => ((await pane.find({ type: 'Text', text: 'Updated to Claudopus v0.1.0' })) ? undefined : true))).toBe(true)
@@ -1635,7 +1643,7 @@ test('a chat that moved to a newer version than the one whose changes were seen 
   await pane.unmount()
   await $.session.start(start)
   const again = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 60 }, surface: 'desktop' } as never)
-  expect(await until(async () => (await again.findAll({ type: 'Button' })).find(b => b.props.label === 'Stats'))).toBeDefined()
+  expect(await until(async () => (await again.findAll({ type: 'Button' })).find(b => b.props.label === 'Progress'))).toBeDefined()
   expect(await again.find({ type: 'Text', text: 'Updated to Claudopus v0.1.0' })).toBeUndefined()
 })
 
@@ -1644,7 +1652,7 @@ test('a first install starts the record of changes seen at its own version, and 
   await $.session.start(start)
   expect(JSON.parse(files.get(`${MEMORY}/seen.json`) ?? '{}').version).toBe('0.1.0')
   const pane = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 60 }, surface: 'desktop' } as never)
-  expect(await until(async () => (await pane.findAll({ type: 'Button' })).find(b => b.props.label === 'Stats'))).toBeDefined()
+  expect(await until(async () => (await pane.findAll({ type: 'Button' })).find(b => b.props.label === 'Progress'))).toBeDefined()
   expect(await pane.find({ type: 'Text', text: 'Updated to Claudopus v0.1.0' })).toBeUndefined()
 })
 
@@ -1676,7 +1684,7 @@ test('a tab opened but not asked for its drawing is drawn again within seconds, 
 })
 
 test('a tab left open as the mod loads, after an update or a reload, is drawn again if the app does not ask for it, and the log names the chat', async ($, on) => {
-  const live = [{ id: 'claudopus', isShown: false, isPlaced: false }, { id: 'stats', isShown: false, isPlaced: false }]
+  const live = [{ id: 'claudopus', isShown: false, isPlaced: false }, { id: 'progress', isShown: false, isPlaced: false }]
   const { clock, files } = world(on, { live })
   let redraws = 0
   on('ui.invalidate', () => ((redraws += 1), { value: undefined }) as never)
@@ -1756,19 +1764,19 @@ test('the Claudopus tab stays first whichever tabs are opened, closed and opened
   await $.session.start(start)
   const pane = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
   const order = async () => live.map(one => one.id)
-  await pressed(pane, 'stats-open')
+  await pressed(pane, 'progress-open')
   await clock.advance(500)
   expect((await order())[0]).toBe('claudopus')
   await pressed(pane, 'about-open')
   await clock.advance(500)
-  expect(await order()).toEqual(['claudopus', 'stats', 'about'])
+  expect(await order()).toEqual(['claudopus', 'progress', 'about'])
   // Closed, and the panel pressed in again, whichever way round
-  live.splice(0, live.length, ...live.filter(one => one.id !== 'stats'))
+  live.splice(0, live.length, ...live.filter(one => one.id !== 'progress'))
   live[0]!.isFocused = true
-  await pressed(pane, 'stats-open')
+  await pressed(pane, 'progress-open')
   await clock.advance(500)
   expect((await order())[0]).toBe('claudopus')
-  expect(await order()).toContain('stats')
+  expect(await order()).toContain('progress')
 })
 
 // The list near the app's limit: a pane as wide as the window put a few thousand more characters into the same cards, and the whole

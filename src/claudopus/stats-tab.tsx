@@ -467,27 +467,14 @@ async function loadMemorySizes($: EngineInterface, memory: string) {
   return JSON.stringify(memoryHeld.now) !== was
 }
 
-// Stats: what the work added up to, in a tab of its own, opened in front like Results
-const STATS_PANE = 'stats'
-const STATS_TITLE = 'Stats'
+// Stats: what the work added up to, under the Progress tab's switch
 const statsHint = async ($: EngineInterface) => projectDirOf($, cwd, (await read($, me)).id)
 const statsRead = async ($: EngineInterface, scope: 'chat' | 'all') => {
   const { id } = await read($, me)
   await loadStats($, scope, dir, id, await statsHint($), await nowOf($))
 }
-const openStats = async ($: EngineInterface) => {
-  presses += 1
-  void statsRead($, statsShown.scope).catch(err => log($, `stats not read: ${String(err)}`))
-  await front($, STATS_PANE, STATS_TITLE)
-}
-const statsButton = ($: EngineInterface, ui: Ui, isKeyed = false) => (
-  <ui.Box key="stats-button" flexShrink={0}>
-    <ui.Button key={`stats-open-${presses}`} label="Stats" hotkey={isKeyed ? 's' : undefined} plain={isKeyed ? true : undefined} onPress={() => void openStats($).catch(err => log($, `stats not opened: ${String(err)}`))} />
-  </ui.Box>
-)
-
 // ---- The leaderboard on claudopus.ai ----
-// Opt in: nothing about the person leaves this Mac until they join from Stats with a username nobody has. Joining returns a secret
+// Opt in: nothing about the person leaves this Mac until they join from the leaderboard with a username nobody has. Joining returns a secret
 // kept in leaderboard.json in the memory folder; with it Claudopus sends the person's sums (never a title, a path or a word anyone
 // wrote: boardRange) every few minutes and only what changed, from one chat at a time, and Leave takes the row off the board at once. The board is a Supabase
 // project's lb_* functions (supabase/leaderboard.sql), reached with its publishable key, which is public by design
@@ -641,9 +628,7 @@ const openSite = async ($: EngineInterface, name = '') => {
   const r = await openOn($, name ? `${BOARD_SITE}/${encodeURIComponent(name)}` : BOARD_SITE)
   if (r.exitCode !== 0) log($, `leaderboard not opened: ${'stderr' in r ? String(r.stderr) : ''}`)
 }
-// The board as the Leaderboard tab shows it: the top 10 of the range chosen, read again at most every 30 seconds while the tab is drawn
-const BOARD_PANE = 'leaderboard'
-const BOARD_TITLE = 'Leaderboard'
+// The board as the Progress tab shows it: the top 10 of the range chosen, read again at most every 30 seconds while it is drawn
 const BOARD_READ_EVERY = 30_000
 const boardTop: { range: Range; rows?: BoardRow[]; total: number; at: number; error: string; isReading: boolean } = { range: 'd7', total: 0, at: 0, error: '', isReading: false }
 const readBoard = async ($: EngineInterface, isNow = false) => {
@@ -665,11 +650,6 @@ const readBoard = async ($: EngineInterface, isNow = false) => {
     ;((boardTop.isReading = false), (boardTop.at = now), drawAgain($))
   }
 }
-const openBoard = async ($: EngineInterface) => {
-  presses += 1
-  void readBoard($).catch(err => log($, `leaderboard not read: ${String(err)}`))
-  await front($, BOARD_PANE, BOARD_TITLE)
-}
 const boardShown = ($: EngineInterface): BoardShown => ({
   rows: boardTop.rows,
   total: boardTop.total,
@@ -688,8 +668,3 @@ const boardShown = ($: EngineInterface): BoardShown => ({
   setTimelinePublic: isPublic => void publicBoard($, 'timeline', isPublic),
   open: () => void openSite($).catch(err => log($, `leaderboard not opened: ${String(err)}`)),
 })
-const boardButton = ($: EngineInterface, ui: Ui, isKeyed = false) => (
-  <ui.Box key="board-button" flexShrink={0}>
-    <ui.Button key={`board-open-${presses}`} label="Leaderboard" hotkey={isKeyed ? 'l' : undefined} plain={isKeyed ? true : undefined} onPress={() => void openBoard($).catch(err => log($, `leaderboard not opened: ${String(err)}`))} />
-  </ui.Box>
-)

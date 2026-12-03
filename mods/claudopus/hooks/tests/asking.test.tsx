@@ -1368,7 +1368,7 @@ test('while drawings of the panel are slow, as under seven tasks and their comma
   await $.tool.call({ tool: 'mcp__claudopus__note', tool_use_id: 'f3', agentId: 'a2', text: 'Step 3 of the ears.' } as never)
   await $.agent.spawn({ ...spawn, description: 'Find more scans', prompt: 'more' } as never)
   expect(await list.find({ type: 'Text', text: 'Find more scans' })).toBeUndefined()
-  await pressed(list, 'stats-open')
+  await pressed(list, 'progress-open')
   expect(await until(async () => list.find({ type: 'Text', text: 'Find more scans' }))).toBeDefined()
   // The app asks for the panel with the view at the top and scrolled down in turn, as a card under the pointer changes its height:
   // within the gap each ask is given the picture on screen, buttons and all, whichever way the view stands. Each such ask drawn afresh, on 19 Nov dozens of drawings ran at once, each 7-12 s, and a press of
@@ -1393,7 +1393,7 @@ test('while drawings of the panel are slow, as under seven tasks and their comma
   // given the drawing on screen at once, so the app, which sends a press only once the drawing under way has come back, sends it
   // without waiting (1 Dec: Allow and Answer in words showed nothing for up to 20 s); the list is drawn afresh after the click
   slow.lag = 4000
-  const button = (await pane.findAll({ type: 'Button' })).find(one => /^stats-open/.test(String(one.key)))
+  const button = (await pane.findAll({ type: 'Button' })).find(one => /^progress-open/.test(String(one.key)))
   await pane.unmount()
   const began = Date.now()
   const wider = $.ui.mount({ ...DOWN, props: { ...DOWN.props, bodyColumns: 61 } } as never)
