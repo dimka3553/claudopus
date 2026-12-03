@@ -578,3 +578,20 @@ html,body{overflow-x:clip}
 #video .film{margin-top:0}
 #video figcaption a{color:var(--ink)}
 #more .needs p b{font-weight:700}
+/* the install lines name their systems by logo, where the prompt would be */
+.cmd .os-pr{display:flex;align-items:center;gap:6px;color:var(--screen-ink)}
+.cmd .os-pr svg{width:18px;height:18px;fill:currentColor}
+.install .perch>.term .os-pr svg{width:22px;height:22px}
+/* each line fits on one row where the window has room */
+.cmd{grid-template-columns:auto minmax(0,1fr) auto}
+.cmd .os-pr{flex:none}
+/* where the window has room each line fits on one row: a size that fits, and no break inside it */
+@media (min-width:901px){
+  .hero .quick,.cta .quick{max-width:none}
+  .hero .quick .term,.cta .quick .term{padding:var(--s3)}
+  .hero .quick .cmd,.cta .quick .cmd{font-size:13px;gap:var(--s2)}
+  .hero .quick .copy,.cta .quick .copy{min-width:60px}
+  .hero .quick .cmd code,.cta .quick .cmd code,.install .perch>.term .cmd code{white-space:nowrap}
+  .cta .quick{width:auto}
+}
+@media (min-width:901px) and (max-width:1100px){.install .perch>.term .cmd{font-size:var(--t-body)}}
