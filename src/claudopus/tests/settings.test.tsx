@@ -63,15 +63,16 @@ test('on a Windows PC Config says PC for this computer and names the memory fold
   await list.unmount()
 })
 
-test("Config's Accounts band lists each Claude account with its chats, and Sync accounts puts every chat in every account's list, never one deleted there, less the commands always allowed in it", async ($, on) => {
+test("Config's Accounts band lists each Claude account with its chats, and Sync accounts puts every chat in every account's list by its conversation, under a name of its own there, never one deleted there, less the commands always allowed in it", async ($, on) => {
   const app = `${HOME}/Library/Application Support`
   const { files, tabs } = world(on, { env: { CLAUDE_CODE_EXECPATH: `${app}/Claude/claude-code/2.1.330/x/claude.app/Contents/MacOS/claude`, CLAUDE_CODE_HOST_SESSION_ID: 'local_here' } })
   const [a, b] = [`${app}/Claude/claude-code-sessions/acct-a/org-a`, `${app}/Claude-Second/claude-code-sessions/acct-b/org-b`]
   const record = (id: string, extra: object = {}) => JSON.stringify({ sessionId: `local_${id}`, cliSessionId: `cli-${id}`, title: id, ...extra })
-  // This chat's app lists three chats; Claude Second lists one of them and three of its own, one of which was deleted in this
-  // account; a data folder with no list is no account
-  for (const id of ['here', 'both', 'mine']) files.set(`${a}/local_${id}.json`, record(id))
+  // This chat's app lists three chats; Claude Second lists one of them, an earlier copy of this chat under its own file's name, and
+  // three of its own, one of which was deleted in this account; a data folder with no list is no account
+  for (const id of ['both', 'mine']) files.set(`${a}/local_${id}.json`, record(id))
   for (const id of ['both', 'b1', 'b3']) files.set(`${b}/local_${id}.json`, record(id))
+  for (const at of [a, b]) files.set(`${at}/local_here.json`, record('here', { cliSessionId: 'cli-old', title: 'old' }))
   files.set(`${b}/local_b2.json`, record('b2', { isArchived: true, permissionMode: 'bypassPermissions', alwaysAllowedReasons: ['x'], sessionPermissionUpdates: ['y'] }))
   files.set(`${a}/deleted_cli-b3`, '1')
   files.set(`${app}/Claude-2/Preferences`, '{}')
@@ -82,17 +83,28 @@ test("Config's Accounts band lists each Claude account with its chats, and Sync 
   const config = await $.ui.mount({ ...LIST, requestId: 'config', props: { ...LIST.props, title: 'Config', bodyColumns: 70 }, surface: 'desktop' } as never)
   expect(await until(async () => config.find({ type: 'Text', text: 'Accounts' }))).toBeDefined()
   expect(await config.find({ type: 'Text', text: '3 chats · this chat is here · 2 to add' })).toBeDefined()
-  expect(await config.find({ type: 'Text', text: '4 chats · 2 to add' })).toBeDefined()
+  expect(await config.find({ type: 'Text', text: '5 chats · 1 to add' })).toBeDefined()
   expect(await config.find({ type: 'Text', text: 'Claude Second' })).toBeDefined()
   expect(await config.find({ type: 'Text', text: /^Claude 2$/ })).toBeUndefined()
   expect(await config.find({ type: 'Text', text: /CLI/ })).toBeUndefined()
+  // Since Config read the lists, this chat moved on to a new conversation, keeping its file; Claude Second's copy names the old one,
+  // which this account holds as the one it carried on from
+  files.set(`${a}/local_here.json`, record('here', { priorCliSessionIds: ['cli-old'] }))
   await pressed(config, 'config-accounts-sync')
-  expect((await until(async () => config.find({ type: 'Text', text: /^Added / })))?.text).toBe('Added 2 chats to Claude and 2 chats to Claude Second. Quit and reopen each Claude app to see them in its sidebar.')
+  expect((await until(async () => config.find({ type: 'Text', text: /^Added / })))?.text).toBe(
+    'Added 2 chats to Claude and 2 chats to Claude Second. Quit and reopen Claude and Claude Second to see them: each app reads its list of chats only as it opens.',
+  )
   expect(files.has(`${a}/local_b3.json`)).toBe(false)
   expect(JSON.parse(files.get(`${a}/local_b2.json`) ?? '{}')).toEqual({ sessionId: 'local_b2', cliSessionId: 'cli-b2', title: 'b2', isArchived: true, permissionMode: 'default' })
-  expect(JSON.parse(files.get(`${b}/local_here.json`) ?? '{}').cliSessionId).toBe('cli-here')
   expect(JSON.parse(files.get(`${b}/local_both.json`) ?? '{}').title).toBe('both')
+  expect(JSON.parse(files.get(`${b}/local_mine.json`) ?? '{}').cliSessionId).toBe('cli-mine')
+  // The earlier copy keeps its name and conversation, and this chat goes in beside it under a new name it is known by inside too
+  expect(JSON.parse(files.get(`${b}/local_here.json`) ?? '{}')).toEqual({ sessionId: 'local_here', cliSessionId: 'cli-old', title: 'old' })
+  const [moved] = [...files].filter(([path, text]) => path.startsWith(`${b}/`) && JSON.parse(text).cliSessionId === 'cli-here')
+  expect(moved?.[0]).toMatch(/\/local_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.json$/)
+  expect(JSON.parse(moved?.[1] ?? '{}').sessionId).toBe(moved?.[0].split('/').at(-1)?.slice(0, -5))
   expect(await until(async () => config.find({ type: 'Text', text: '5 chats · this chat is here' }))).toBeDefined()
+  expect(await config.find({ type: 'Text', text: '7 chats' })).toBeDefined()
   await pressed(config, 'config-accounts-sync')
   expect(await until(async () => config.find({ type: 'Text', text: 'Every account already lists every chat.' }))).toBeDefined()
   await config.unmount()

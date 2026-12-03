@@ -2,6 +2,9 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.357 · 3 December 2026
+- Sync accounts now copies a chat the other account lacks even when that account has an older copy of it under the same name, which it used to take for the same chat and skip. It matches chats by their conversation, puts a copy whose name is taken there under a new name of its own so the running app never writes another chat over it, and says which app to quit and reopen to see it.
+
 ## 0.2.356 · 2 December 2026
 - A press in the panel or the bar shows what it did much sooner while many tasks are at work. To draw the panel once, Claudopus asked Claude's engine about thirty things one after another and read a dozen files about updating, each a wait of its own under load, so a filter, a tab or an answer could take two to five seconds to show. It now asks for all of it in one go and keeps what it read about updating until one of those files changes.
 - The bar above the prompt is drawn the same way, so Answer in words opens its box sooner.

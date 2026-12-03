@@ -1320,10 +1320,14 @@ let accountsKept = { at: -Infinity, found: [] as AccountFolder[] }
 let accountsSaid = ''
 let accountsGoing = false
 const accountIo = ($: EngineInterface) => ({ list: (path: string) => $.fs.list(path).catch(() => []), read: (path: string) => readOr($, path), write: (path: string, text: string) => $.fs.write(path, text) })
+const accountsRead = async ($: EngineInterface, fresh = false) => {
+const home = await homeFolder($)
+return isWindows || !home ? [] : await accountFolders(accountIo($), `${home}/Library/Application Support`, (await $.env.get('CLAUDE_CODE_EXECPATH').catch(() => undefined)) ?? '', fresh)
+}
 const accountsHere = async ($: EngineInterface) => {
 const [now, home] = [await nowOf($), await homeFolder($)]
 if (isWindows || !home) return []
-const list = async () => void (accountsKept = { at: now, found: await accountFolders(accountIo($), `${home}/Library/Application Support`, (await $.env.get('CLAUDE_CODE_EXECPATH').catch(() => undefined)) ?? '') })
+const list = async () => void (accountsKept = { at: now, found: await accountsRead($) })
 if (now - accountsKept.at > 30_000) {
 if (!isDrawTimed) await list()
 else if (!accountsGoing) ((accountsGoing = true), void list().then(() => drawAgain($)).catch(() => undefined).finally(() => (accountsGoing = false)))
@@ -1423,7 +1427,7 @@ more: (isOpen: boolean) => configAct($, '', async () => void (configMore.isOpen 
 gateMode: (mode: 'each' | 'work' | 'never') => configAct($, "Couldn't save the setting", () => regate($, { mode })),
 gateRemove: (host: string, command: string) => configAct($, "Couldn't remove the command", () => regate($, { remove: { host, command } })),
 memory: (surface: string) => void showMemory($, surface as RenderSurface).catch(err => log($, `memory folder not opened: ${String(err)}`)),
-syncAccounts: () => configAct($, "Couldn't sync the accounts", async () => void ((accountsSaid = await syncAccounts(accountIo($), (await accountsHere($), accountsKept.found))), (accountsKept.at = -Infinity))),
+syncAccounts: () => configAct($, "Couldn't sync the accounts", async () => void ((accountsSaid = await syncAccounts(accountIo($), await accountsRead($, true))), (accountsKept.at = -Infinity))),
 lookEvery: (hours: number) =>
 configAct($, "Couldn't save the setting", async () => {
 await setConfig($, dir, 'updates', hours ? undefined : false)
