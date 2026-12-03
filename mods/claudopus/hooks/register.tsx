@@ -17,6 +17,10 @@ import type { Version } from './changelog'
 import { tabMoveQueue } from './tabmoves'
 import { callerOf, drawingShape, keyShown } from './record'
 import { questionSvg } from './question-svg'
+import { brailleOf, colorOf, doubledCells, glyphCells, quadCells, TERM_OCTO, TERM_OCTO_HEAD, TINY } from './term-cells'
+import type { Cells } from './term-cells'
+import { asked as planAsked, followed as planFollowed, linked as planLinkedTo, newPlan, planLinkOf, planOf, planPage, plansList, PLANS_DIR, planText, plansView, startText as planStartText, ticked as planTicked, withItem as planWithItem } from './plans'
+import type { Plan, PlanActs, PlanLook } from './plans'
 import { DOWNLOAD_CMD, describedOf, endOf as runEndOf, expiresIn, leftSeconds, foldJobs, isKindSaid, labelOf, JOB_COLOR, JOB_GLYPH, JOB_HEAD, JOB_NOW, JOB_SHAPE, whyOf, logLines, endedName, JOB_LOOK, JOB_NEWS, JOB_TAIL, JOB_UNREAD, JOB_WORD, jobKindOf, JOBS_SHOWN, latestOf, tailOf, OUTPUT_LINES, portOf, SERVER_CMD } from './jobs'
 import { isOwnLongScript, plainOf, SILENT_AFTER, SILENT_WARN } from './jobs'
 import { doingOf, heavyOf, waitingOf, watcherOf } from './jobs'
@@ -5147,38 +5151,6 @@ return (
 </Box>
 )
 }
-const TERM_DEFAULT = 0x01000000
-type Cells = { columns: number; rows: number; cells: string }
-const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
-const toBase64 = (bytes: Uint8Array) => {
-let out = ''
-for (let i = 0; i < bytes.length; i += 3) {
-const n = ((bytes[i] ?? 0) << 16) | ((bytes[i + 1] ?? 0) << 8) | (bytes[i + 2] ?? 0)
-out += B64.charAt((n >> 18) & 63) + B64.charAt((n >> 12) & 63) + (i + 1 < bytes.length ? B64.charAt((n >> 6) & 63) : '=') + (i + 2 < bytes.length ? B64.charAt(n & 63) : '=')
-}
-return out
-}
-const packed = (words: number[]) => {
-const bytes = new Uint8Array(words.length * 4)
-words.forEach((word, i) => {
-bytes[i * 4] = word & 255
-bytes[i * 4 + 1] = (word >>> 8) & 255
-bytes[i * 4 + 2] = (word >>> 16) & 255
-bytes[i * 4 + 3] = (word >>> 24) & 255
-})
-return toBase64(bytes)
-}
-const glyphCells = (glyphs: string, color: number): Cells => ({
-columns: [...glyphs].length,
-rows: 1,
-cells: packed([...glyphs].flatMap(ch => [ch === ' ' ? 0x20 : (ch.codePointAt(0) ?? 0x20), ch === ' ' ? TERM_DEFAULT : color, TERM_DEFAULT])),
-})
-const colorOf = (hex: string) => {
-const h = hex.replace('#', '')
-const full = h.length === 3 ? [...h].map(ch => ch + ch).join('') : h.slice(0, 6)
-const n = Number.parseInt(full, 16)
-return Number.isFinite(n) ? n : -1
-}
 type Live = { requestId: string; key: string; frames: string[]; frameMs: number; loops: number; elapsed: number; shown: number; misses: number }
 const lives = new Map<string, Live>()
 const LIVE_TICK = 100
@@ -5235,40 +5207,6 @@ if (!cells) return null
 return <table.Raster key={key} columns={cells.columns} rows={cells.rows} cells={cells.cells} />
 }
 const momentStarts = new Map<string, number>()
-const TINY: Record<'working' | 'happy', string[][]> = {
-working: [
-['.####.', '#.##.#', '######', '#.#.#.'],
-['.####.', '#.##.#', '######', '.#.#.#'],
-],
-happy: [
-['#.##.#', '##..##', '.####.', '.#..#.'],
-['.####.', '#.##.#', '######', '#.#.#.'],
-],
-}
-const brailleOf = (rows: string[]) => {
-let out = ''
-const bits = [
-[0x01, 0x08],
-[0x02, 0x10],
-[0x04, 0x20],
-[0x40, 0x80],
-]
-for (let c = 0; c < (rows[0]?.length ?? 0); c += 2) {
-let n = 0
-for (let y = 0; y < 4; y += 1) for (let x = 0; x < 2; x += 1) if (rows[y]?.[c + x] === '#') n |= bits[y]?.[x] ?? 0
-out += String.fromCodePoint(0x2800 + n)
-}
-return out
-}
-const TERM_OCTO_HEAD = ['...########...', '..##########..', '..##..##..##..', '..##########..']
-const TERM_OCTO: Record<string, string[]> = {
-rest: [...TERM_OCTO_HEAD, '..#.#.##.#.#..', '.#..#....#..#.'],
-paddle: [...TERM_OCTO_HEAD, '..#.#.##.#.#..', '..#.#....#.#..'],
-hand: ['...########.#.', '..##########.#', '..##..##..###.', '..##########..', '..#.#.##.#....', '.#..#....#....'],
-cheer: [...TERM_OCTO_HEAD, '.#.#..##..#.#.', '#..#......#..#'],
-wave: ['...########...', '..##########.#', '..##..##..####', '..##########..', '..#.#.##.#....', '.#..#....#....'],
-jump: ['..............', '...########...', '..##########..', '..##..##..##..', '..##########..', '.#.#.#..#.#.#.'],
-}
 const TERM_PLAYS: Partial<Record<keyof typeof ART, { frames: string[]; color: string; frameMs: number; loops: number }>> = {
 mark: { frames: ['rest'], color: 'live', frameMs: 0, loops: 1 },
 working: { frames: ['rest', 'paddle'], color: 'live', frameMs: 400, loops: Infinity },
@@ -5278,25 +5216,6 @@ happy: { frames: ['cheer', 'rest'], color: '#4EBA65', frameMs: 250, loops: 4 },
 happySmall: { frames: ['cheer', 'rest'], color: '#4EBA65', frameMs: 250, loops: 4 },
 wave: { frames: ['wave', 'rest'], color: 'live', frameMs: 400, loops: 4 },
 updated: { frames: ['jump', 'rest'], color: '#4E93EF', frameMs: 300, loops: 6 },
-}
-const QUADS = ' ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█'
-const quadCells = (rows: string[], color: number): Cells => {
-const width = Math.ceil((rows[0]?.length ?? 0) / 2)
-const height = Math.ceil(rows.length / 2)
-const on = (x: number, y: number) => (rows[y]?.[x] === '#' ? 1 : 0)
-const words: number[] = []
-for (let r = 0; r < height; r += 1)
-for (let c = 0; c < width; c += 1) {
-const n = on(2 * c, 2 * r) | (on(2 * c + 1, 2 * r) << 1) | (on(2 * c, 2 * r + 1) << 2) | (on(2 * c + 1, 2 * r + 1) << 3)
-words.push(n ? (QUADS.codePointAt(n) ?? 0x20) : 0x20, n ? color : TERM_DEFAULT, TERM_DEFAULT)
-}
-return { columns: width, rows: height, cells: packed(words) }
-}
-const doubledCells = (rows: string[], color: number): Cells => {
-const width = (rows[0]?.length ?? 0) * 2
-const words: number[] = []
-for (const row of rows) for (const ch of row) for (let i = 0; i < 2; i += 1) words.push(ch === '#' ? 0x2588 : 0x20, ch === '#' ? color : TERM_DEFAULT, TERM_DEFAULT)
-return { columns: width, rows: rows.length, cells: packed(words) }
 }
 const termOctopus = (ui: Ui, key: string, art: keyof typeof ART, size: number, alt: string, $?: EngineInterface, requestId?: string) => {
 if (!('Raster' in ui)) return null
@@ -13254,6 +13173,7 @@ await $.fs.write(`${path}.part`, JSON.stringify(ledger, null, 1))
 const r = await runOn($, ['mv', '-f', `${path}.part`, path])
 if (r.exitCode !== 0) throw new Error(`ledger not moved into place: ${r.stderr.slice(0, 200)}`)
 ledgerSign = sign
+void plansFollow($, id, tasks).catch(err => log($, `plans not followed: ${String(err)}`))
 } finally {
 runTo('saveLedger', ranFrom)
 }
@@ -13432,6 +13352,7 @@ const { id } = await read($, me)
 if (!dir || !SAFE_CHAT.test(id) || !isTaskId(task) || !prompt.trim()) return
 await runOn($, ['mkdir', '-p', `${dir}/${LEDGER_DIR}/${id}`])
 await $.fs.write(ledgerPart(id, task, 'brief'), prompt)
+await planLinked($, id, task, prompt)
 }
 const worktreeOf = (command: string, folder: string) => {
 const m = /(?:^|[;&|(\s])git((?:\s+-C\s+\S+)?)\s+worktree\s+add\s+([^;&|\n]+)/.exec(command)
@@ -15685,6 +15606,70 @@ let drawing = drawn()
 while (!drawingFits(drawing) && fewerProgress()) drawing = drawn()
 return drawing
 }
+const PLANS_PANE = 'plans'
+const planPath = (id: string) => `${dir}/${PLANS_DIR}/${id}.json`
+const plansRead = async ($: EngineInterface) => {
+const files = (await $.fs.list(`${dir}/${PLANS_DIR}`).catch(() => [])).filter(one => one.kind === 'file' && one.name.endsWith('.json'))
+return (await Promise.all(files.map(async one => planOf(await readOr($, `${dir}/${PLANS_DIR}/${one.name}`))))).filter((one): one is Plan => Boolean(one)).sort((a, b) => (b.made ?? 0) - (a.made ?? 0))
+}
+const planWrite = async ($: EngineInterface, plan: Plan) => (await runOn($, ['mkdir', '-p', `${dir}/${PLANS_DIR}`]), await $.fs.write(planPath(plan.id), planText(plan)))
+const planChange = async ($: EngineInterface, id: string, change: (plan: Plan) => Plan | null) => {
+const plan = planOf(await readOr($, planPath(id)))
+const next = plan && change(plan)
+if (next) await planWrite($, next)
+drawAgain($)
+return next
+}
+const planLinked = async ($: EngineInterface, chat: string, task: string, prompt: string) => {
+const at = planLinkOf(prompt)
+if (at) await planChange($, at.plan, plan => planLinkedTo(plan, at.item, chat, task))
+}
+const plansFollow = async ($: EngineInterface, chat: string, tasks: { id: string; state: string }[]) => {
+for (const plan of await plansRead($)) {
+const next = planFollowed(plan, chat, tasks)
+if (next) await planWrite($, next)
+}
+}
+const planActs = ($: EngineInterface): PlanActs => {
+const fail = (what: string) => (err: unknown) => log($, `plan ${what}: ${String(err)}`)
+return {
+redraw: () => drawAgain($),
+open: id => ((plansView.open = id), drawAgain($)),
+make: title =>
+void plansRead($)
+.then(async plans => {
+const plan = newPlan(title, plans.map(one => one.id), await nowOf($))
+await planWrite($, plan)
+plansView.open = plan.id
+drawAgain($)
+})
+.catch(fail('not made')),
+add: (id, text) => void planChange($, id, plan => planWithItem(plan, text)).catch(fail('to-do not added')),
+tick: (id, item) => void planChange($, id, plan => planTicked(plan, item)).catch(fail('not ticked')),
+start: (id, item) =>
+void (async () => {
+const plan = await planChange($, id, plan => planAsked(plan, item, Date.now()))
+const one = plan?.items.find(each => each.id === item)
+if (plan && one) await sendForPerson($, planStartText(plan, one, who(true)))
+})().catch(fail('to-do not started')),
+drop: id => void runOn($, ['rm', '-f', planPath(id)]).then(() => drawAgain($)).catch(fail('not removed')),
+}
+}
+const plansButton = ($: EngineInterface, ui: Ui, isKeyed = false) => (
+<ui.Box key="plans-button" flexShrink={0}>
+<ui.Button key={`plans-open-${presses}`} label="Plans" hotkey={isKeyed ? 'n' : undefined} plain={isKeyed ? true : undefined} onPress={() => void ((presses += 1), drawAgain($), front($, PLANS_PANE, 'Plans')).catch(err => log($, `plans not opened: ${String(err)}`))} />
+</ui.Box>
+)
+const plansTab = async ($: EngineInterface, ui: Ui, surface: string, rows: number) => {
+const plans = await plansRead($)
+const plan = plans.find(one => one.id === plansView.open)
+const look: PlanLook = { surface, now: await nowOf($), wordOf: state => STAGE_WORD[state as Stage] ?? state, colourOf: state => stageColor(state as Stage) }
+return (
+<ui.Box flexDirection="column" minHeight={rows}>
+{plan ? planPage(ui, plan, look, planActs($)) : plansList(ui, plans, look, planActs($))}
+</ui.Box>
+)
+}
 const backToPanel = async ($: EngineInterface, id: string) => {
 if (tabMoves.isPressing()) return tabMoves.handOver({ kind: 'back', id })
 await backAsked($, id)
@@ -15767,7 +15752,7 @@ const panelHooks = (on: On) => {
 on('ui.render', { component: 'Pane' }, async ($, e, next) => (await givenIfDrawn($, e, await (async () => {
 const id = e.requestId ?? ''
 await noteTabAsked($, id)
-const isTab = [REPORTS_PANE, PROGRESS_PANE, CONFIG_PANE, ABOUT_PANE, CHANGELOG_PANE, PICTURE_PANE, PANE].includes(id) || [WORK_PANE, FLOW_PANE, MEMORY_PANE, LOG_PANE, DIFF_PANE, 'report-'].some(start => id.startsWith(start))
+const isTab = [REPORTS_PANE, PROGRESS_PANE, PLANS_PANE, CONFIG_PANE, ABOUT_PANE, CHANGELOG_PANE, PICTURE_PANE, PANE].includes(id) || [WORK_PANE, FLOW_PANE, MEMORY_PANE, LOG_PANE, DIFF_PANE, 'report-'].some(start => id.startsWith(start))
 if (e.surface === 'desktop' && isTab && !id.startsWith(WORK_PANE) && !id.startsWith(FLOW_PANE)) {
 heldTabs.add(id)
 const key = `${id}|${e.surface}|${e.props.scroll.bodyRows}|${(e.props as { bodyColumns?: number }).bodyColumns ?? ''}|${e.props.scroll.offset > 0 ? 1 : 0}`
@@ -17430,6 +17415,7 @@ nameLine(ui, updated)
 <Box key="head-buttons" flexDirection="row" flexWrap="wrap" columnGap={isKeyed ? 2 : 1} rowGap={e.surface === 'terminal' ? 0 : 1}>
 {reportsButton($, ui, kept, isKeyed)}
 {progressButton($, ui, isKeyed)}
+{plansButton($, ui, isKeyed)}
 {configButton($, ui, isKeyed)}
 {aboutButton($, ui, isKeyed)}
 {isInline && !e.props.isFocused ? <Text key="head-keys-short" dimColor>ctrl+x then Tab to use the keys</Text> : null}
@@ -17552,6 +17538,7 @@ let drawing = drawn()
 while (!drawingFits(drawing) && fewerResults()) drawing = drawn()
 return drawing
 }).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))
+on('ui.render', { component: 'Pane', requestId: PLANS_PANE }, async ($, e) => plansTab($, uiOf($, e), e.surface, e.props.scroll.bodyRows)).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))
 on('ui.render', { component: 'Pane', requestId: PROGRESS_PANE }, async ($, e) => {
 const ui = uiOf($, e)
 const px = e.props.bodyColumns * 7.4 - 32
