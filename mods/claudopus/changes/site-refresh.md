@@ -1,0 +1,1 @@
+- claudopus.ai shows the Apple, Windows and Linux logos where it says where Claudopus runs, has the video on its home page, and its pictures of the panel show each state in its own colour: Working, Waiting for you, Delivered and Done, then Progress, with a section on what else the panel does.
