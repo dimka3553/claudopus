@@ -2,6 +2,10 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.358 · 3 December 2026
+- A task's result in the chat now answers what you asked in full, with the facts themselves: short by default, up to twenty lines when your question needs it, so you no longer open Result to find what you asked. The chat answers your follow-up questions the same way.
+- Every file a result makes for you, a document of any kind, a post or a page as well as pictures, now comes into the chat as a file card you click open, and its path is no longer printed, where it broke and could not be clicked.
+
 ## 0.2.357 · 3 December 2026
 - Sync accounts now copies a chat the other account lacks even when that account has an older copy of it under the same name, which it used to take for the same chat and skip. It matches chats by their conversation, puts a copy whose name is taken there under a new name of its own so the running app never writes another chat over it, and says which app to quit and reopen to see it.
 

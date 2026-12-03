@@ -48,7 +48,7 @@ import { PAGE_ASK, PAGE_WAIT, pageAnswer, robotsRefusal } from './pages'
 import { CHAT_GH, CHAT_GIT, CHAT_LOOKS, CURL_LOCAL, isChatCurl, isChatOpen } from './chat-looks'
 import { isBareNotice, isQuietTurn, noticesOf, quietNotices, RESULTS_SAID } from './notices'
 import { chosenBy, GO_AHEAD_MODEL, GO_AHEAD_SYSTEM, GO_AHEAD_WAIT, goAheadPrompt, goAheadRead, TYPED_GO_AHEAD, TYPED_NOT_GIVEN, TYPED_TALK, TYPED_WHICH_RELEASE, TYPED_WIDEST } from './typed-release'
-import { AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_RELAY, ASK_REPLIED, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, wordCountOf } from './texts'
+import { AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_RELAY, ASK_REPLIED, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf } from './texts'
 const LIST = 'claudopus'
 const LIST_TITLE = 'Claudopus'
 const PANEL_ROWS = 24
@@ -3370,6 +3370,25 @@ const to = await openable($, path, home)
 if (to) copies.set(written, isWindows && written.includes('\\') ? to.replace(/\//g, '\\') : to)
 }
 return copies
+}
+const DOCUMENT = /\.(?:docx?|pdf|pptx?|xlsx?|csv|tsv|key|pages|numbers|od[tsp]|rtf|txt|md|html?|svg|mp4|mov|webm|m4v|mp3|wav|m4a|epub|zip)$/i
+const DOCUMENT_OWN = /\.(?:docx?|pdf|pptx?|xlsx?|key|pages|numbers|od[tsp]|rtf|mp4|mov|webm|m4v|mp3|wav|m4a|epub)$/i
+const documentsNamed = async ($: EngineInterface, text: string) => {
+const home = await homeOf($)
+const sent: string[] = []
+for (const path of new Set([...lonePaths(text).map(keptPath).filter(one => DOCUMENT.test(one)), ...pathsWritten(text).map(one => one.path).filter(one => DOCUMENT_OWN.test(one))])) {
+if (sent.length >= OPENABLE_MOST) break
+if ((await $.fs.stat(path).catch(() => undefined))?.kind !== 'file') continue
+const opens = isWithin(path, cwd) ? path : await openable($, path, home).catch(() => '')
+if (opens && !sent.includes(opens)) sent.push(opens)
+}
+return sent
+}
+const withOriginals = async ($: EngineInterface, copies: string[]) => {
+const home = await homeOf($)
+const into = openablesDir()
+const from = await Promise.all(copies.map(one => (into && isWithin(one, into) ? originalOf($, one, home).catch(() => '') : '')))
+return [...copies, ...from.filter(Boolean)]
 }
 const picturesNamed = async ($: EngineInterface, text: string) => {
 const home = await homeOf($)
@@ -11326,13 +11345,15 @@ return told
 const forChat = async ($: EngineInterface, id: string, report: string, isAsking = false) => {
 const short = shortOf(report)
 const given = short?.head ?? report
-const text = await withOpenables($, given).catch(() => given)
 const saved = (await ownReports($).catch(() => [] as Report[])).find(r => r.agent === id)
 const rest = short?.rest && !pathsWritten(given).length ? short.rest : ''
 const pictures = await picturesNamed($, report).catch(() => [] as string[])
+const documents = (await documentsNamed($, given).catch(() => [] as string[])).filter(one => !pictures.includes(one))
+const opened = await withOpenables($, given).catch(() => given)
+const text = withoutSent(opened, await withOriginals($, [...pictures, ...documents]).catch(() => [...pictures, ...documents]))
 const files = [...new Set([...(await openablesOf($, rest).catch(() => new Map<string, string>())).values(), ...pathsWritten(rest).map(one => one.path).filter(path => isWithin(path, cwd))])].filter(one => !pictures.includes(one)).slice(0, 5)
 const card = (await read($, todos)).find(one => one.id === id)
-return { text, files, pictures, isShort: Boolean(short), kept: saved ? `${reportPath(saved)}/report.md` : '', isAsking: isAsking && Boolean(card?.ask) && !(card && (await isWaitSaid($, card))) }
+return { text, files, pictures, documents, isShort: Boolean(short), kept: saved ? `${reportPath(saved)}/report.md` : '', isAsking: isAsking && Boolean(card?.ask) && !(card && (await isWaitSaid($, card))) }
 }
 const reportsFor = async ($: EngineInterface, ids?: string[]): Promise<{ texts: string[]; plain: string; ids: string[] }> => {
 const given = (await read($, todos)).filter(one => one.reportForChat !== undefined && (!ids || ids.includes(one.id)))
@@ -11341,7 +11362,7 @@ await changeTodos($, list => list.map(one => (given.some(g => g.id === one.id) ?
 await log($, `gave the chat the report${given.length === 1 ? '' : 's'} of ${given.map(one => one.id).join(', ')}${ids ? ' with the notice of the end' : ' with the next message'}`)
 const reports = await Promise.all(given.map(one => forChat($, one.id, one.reportForChat ?? '', true)))
 given.forEach((one, n) => resultGiven(one.id, reports[n]?.text ?? ''))
-const plain = reports.every(one => one.isShort && !one.files.length && !one.pictures.length) ? RESULTS_SAID(given.map((one, n) => ({ text: reports[n]?.text ?? '', asks: reports[n]?.isAsking ? titleOf(one) : '' }))) : ''
+const plain = reports.every(one => one.isShort && !one.files.length && !one.pictures.length && !one.documents.length) ? RESULTS_SAID(given.map((one, n) => ({ text: reports[n]?.text ?? '', asks: reports[n]?.isAsking ? titleOf(one) : '' }))) : ''
 return { texts: given.map((one, n) => named(REPORT_FOR_CHAT(titleOf(one), one.id, reports[n]?.text ?? '', reports[n]))), plain, ids: given.map(one => one.id) }
 }
 const partsFor = async ($: EngineInterface) => {

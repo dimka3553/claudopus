@@ -1860,7 +1860,7 @@ test('a task hands in a finished part of its result while it works on: its card 
   expect(((await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'hb3', agentId: 'a4', message: long } as never)) as { deny?: string }).deny).toContain('does not begin with its short result')
   expect(((await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'hb4', agentId: 'a4', message: long } as never)) as { deny?: string }).deny).toBeUndefined()
   const whole = ((await $.prompt.submit({ text: '<task-notification>\n<task-id>a4</task-id>\n<status>completed</status>\n<summary>Agent "Chin" finished</summary>\n</task-notification>', wait: false, origin: { kind: 'task-notification' } } as never)) as { context?: string[] }).context?.join('\n') ?? ''
-  expect(whole).toContain(' its result now in at most five short lines')
+  expect(whole).toContain(' its result now in the report\'s own words, first the full answer to what the person asked')
   expect(whole).toContain('It holds at every angle')
 })
 
@@ -1887,17 +1887,24 @@ test("a task's report whose notice of its end never comes goes to the chat with 
   expect(await withMessage()).not.toContain('Named it Inky.')
 
   // The app's file pane opens only files inside the chat's folder: a file the report names elsewhere, on a line of its own with its
-  // spaces, reaches the chat as its copy there, which git leaves out; a folder, a file inside the chat's folder and one gone stay
+  // spaces, reaches the chat as its copy there, which git leaves out; a folder, a file inside the chat's folder and one gone stay.
+  // A document of any kind it names is sent as a file card, with its path left out of what the chat passes on, on a line of its
+  // own or in a sentence, as a printed path broke where the app drew it (3 Dec: "Can you send the files properly")
   const BOARD = `${HOME}/Documents/Squid names/board.html`
   const COPY = `/repo/.claudopus-files/Documents/Squid names/board.html`
+  const LETTER = '/Users/sam/Downloads/Squid letter - signed.docx'
   files.set(BOARD, '<h1>Inky</h1>')
+  files.set(LETTER, 'docx')
+  files.set(`${HOME}/Documents/Squid names/names.json`, '[]')
   files.set('/repo/notes.md', 'names')
   await $.agent.spawn({ ...spawn, description: 'Draw the board', prompt: 'draw it' } as never)
   agents.a2 = 'waiting'
   kinds.a2 = 'general-purpose'
-  await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'hb6', agentId: 'a2', message: `The board is drawn.\n${BOARD}\nNotes: /repo/notes.md, folder ${HOME}/Documents, old ${HOME}/gone.html.` } as never)
+  await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'hb6', agentId: 'a2', message: `The board is drawn, and the letter is at \`${LETTER}\`.\n${BOARD}\n${HOME}/Documents/Squid names/names.json\nNotes: /repo/notes.md, folder ${HOME}/Documents, old ${HOME}/gone.html.` } as never)
   const given = await withMessage()
-  expect(given).toContain(`  ${COPY}\n`)
+  expect(given).toContain(`with one SendUserFile call of their own (load it with ToolSearch if needed; status "normal"), these files: ${COPY}, /repo/.claudopus-files/Users/sam/Downloads/Squid letter - signed.docx.`)
+  expect(given).toContain('  The board is drawn, and the letter is at Squid letter - signed.docx.\n  /repo/.claudopus-files/Documents/Squid names/names.json\n')
+  expect(given).not.toContain(`  ${COPY}`)
   expect(given).not.toContain(BOARD)
   expect(given).toContain(`Notes: /repo/notes.md, folder ${HOME}/Documents, old ${HOME}/gone.html.`)
   expect(files.get(COPY)).toBe('<h1>Inky</h1>')
