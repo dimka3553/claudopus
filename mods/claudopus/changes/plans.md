@@ -1,0 +1,2 @@
+- Plans: a new tab beside Progress keeps named lists of to-dos you come back to. Start on a to-do has the chat start a task for it, the to-do shows that task's state, and it ticks itself once the task delivers its result.
+- Ask the chat to save a plan, and a task writes it for the Plans tab.
