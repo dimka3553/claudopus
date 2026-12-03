@@ -1,0 +1,1 @@
+- On claudopus.ai each install command shows its system's logo where the prompt was (Apple and Linux, or Windows), with no comment after it, and fits on one row on a computer's screen.
