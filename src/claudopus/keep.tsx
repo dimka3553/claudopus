@@ -78,6 +78,7 @@ const saveLedger = async ($: EngineInterface) => {
   const r = await runOn($, ['mv', '-f', `${path}.part`, path])
   if (r.exitCode !== 0) throw new Error(`ledger not moved into place: ${r.stderr.slice(0, 200)}`)
   ledgerSign = sign
+  void plansFollow($, id, tasks).catch(err => log($, `plans not followed: ${String(err)}`))
   } finally {
     runTo('saveLedger', ranFrom)
   }
@@ -295,6 +296,8 @@ const saveBrief = async ($: EngineInterface, task: string, prompt: string) => {
   if (!dir || !SAFE_CHAT.test(id) || !isTaskId(task) || !prompt.trim()) return
   await runOn($, ['mkdir', '-p', `${dir}/${LEDGER_DIR}/${id}`])
   await $.fs.write(ledgerPart(id, task, 'brief'), prompt)
+  // (a task started for a plan's to-do is linked to it: plans-tab)
+  await planLinked($, id, task, prompt)
 }
 // The worktree a task made, as its command made it: `git worktree add [-b <branch>] <path>`, the path as the command gives it or
 // under the folder it ran in (`cd <folder> &&`, `git -C <folder>`)

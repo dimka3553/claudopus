@@ -70,6 +70,9 @@ const tabHooks = (on: On) => {
     next.called ? next(e) : tabFailed($, e, next.error),
   )
 
+  // Plans, in a pane of its own: every plan, or one opened with its to-dos
+  on('ui.render', { component: 'Pane', requestId: PLANS_PANE }, async ($, e) => plansTab($, uiOf($, e), e.surface, e.props.scroll.bodyRows)).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))
+
   // Stats, in a pane of its own: drawn at once from the figures last added up, while Claude's records are looked at again at most once a minute
   on('ui.render', { component: 'Pane', requestId: STATS_PANE }, async ($, e) => {
     const { Box } = uiOf($, e)
