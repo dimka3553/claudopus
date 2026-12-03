@@ -2,6 +2,9 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.360 · 4 December 2026
+- claudopus.ai shows the Apple, Windows and Linux logos where it says where Claudopus runs, has the video on its home page, and its pictures of the panel show each state in its own colour: Working, Waiting for you, Delivered and Done, then Progress, with a section on what else the panel does.
+
 ## 0.2.359 · 4 December 2026
 - Plans: a new tab beside Progress keeps named lists of to-dos you come back to. Start on a to-do has the chat start a task for it, the to-do shows that task's state, and it ticks itself once the task delivers its result.
 - Ask the chat to save a plan, and a task writes it for the Plans tab.

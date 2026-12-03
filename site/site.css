@@ -555,3 +555,26 @@ html,body{overflow-x:clip}
 .lb-line-legend{display:flex;flex-wrap:wrap;gap:var(--s4);margin-top:var(--s4);padding:0;list-style:none;font-size:var(--t-small)}
 .lb-line-legend li{display:flex;align-items:center;gap:var(--s2)}
 .lb-line-legend i{width:10px;height:10px;display:inline-block}
+
+/* ==== platforms, the state of each picture, the video on the home page ==== */
+:root{--blue:#4D8EF7;--blue-ink:#6AA2FF}
+@media (prefers-color-scheme:light){:root{--blue-ink:#2F62C8}}
+/* the three systems it runs on, each with its own logo */
+.os{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s6);color:var(--ink);font:600 var(--t-small)/1 var(--sans)}
+.os li{display:flex;align-items:center;gap:var(--s2)}
+.os svg{width:20px;height:20px;fill:currentColor;flex:none}
+.platforms{display:grid;gap:var(--s3)}
+.needs .os{margin-bottom:var(--s3)}
+/* each picture of a card says its state, in that state's colour, beside its number */
+.feature{--e:var(--purple-ink)}
+.feature.is-ask{--e:var(--amber-ink)}
+.feature.is-sent{--e:var(--blue-ink)}
+.feature.is-done{--e:var(--green-ink)}
+.feature.is-soft{--e:var(--soft)}
+.walk .n{display:flex;align-items:center;gap:var(--s4);color:var(--e)}
+.walk .n .state{display:flex;align-items:center;gap:var(--s2)}
+.walk .n .state::before{content:"";width:var(--s2);height:var(--s2);background:currentColor}
+.walk p a{color:var(--ink)}
+#video .film{margin-top:0}
+#video figcaption a{color:var(--ink)}
+#more .needs p b{font-weight:700}
