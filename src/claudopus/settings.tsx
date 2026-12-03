@@ -245,10 +245,15 @@ let accountsKept = { at: -Infinity, found: [] as AccountFolder[] }
 let accountsSaid = ''
 let accountsGoing = false
 const accountIo = ($: EngineInterface) => ({ list: (path: string) => $.fs.list(path).catch(() => []), read: (path: string) => readOr($, path), write: (path: string, text: string) => $.fs.write(path, text) })
+// Each account's list: read afresh (`fresh`) for Sync accounts, as a chat moved to a new conversation names another
+const accountsRead = async ($: EngineInterface, fresh = false) => {
+  const home = await homeFolder($)
+  return isWindows || !home ? [] : await accountFolders(accountIo($), `${home}/Library/Application Support`, (await $.env.get('CLAUDE_CODE_EXECPATH').catch(() => undefined)) ?? '', fresh)
+}
 const accountsHere = async ($: EngineInterface) => {
   const [now, home] = [await nowOf($), await homeFolder($)]
   if (isWindows || !home) return []
-  const list = async () => void (accountsKept = { at: now, found: await accountFolders(accountIo($), `${home}/Library/Application Support`, (await $.env.get('CLAUDE_CODE_EXECPATH').catch(() => undefined)) ?? '') })
+  const list = async () => void (accountsKept = { at: now, found: await accountsRead($) })
   // Outside the test kit they are listed beside Config's drawing, which is drawn again with them: listed first, hundreds of files
   // read one after another, they held the tab back half a second on a quiet Mac and ten with many tasks at work
   if (now - accountsKept.at > 30_000) {
@@ -358,7 +363,7 @@ const configActs = ($: EngineInterface) => ({
   gateMode: (mode: 'each' | 'work' | 'never') => configAct($, "Couldn't save the setting", () => regate($, { mode })),
   gateRemove: (host: string, command: string) => configAct($, "Couldn't remove the command", () => regate($, { remove: { host, command } })),
   memory: (surface: string) => void showMemory($, surface as RenderSurface).catch(err => log($, `memory folder not opened: ${String(err)}`)),
-  syncAccounts: () => configAct($, "Couldn't sync the accounts", async () => void ((accountsSaid = await syncAccounts(accountIo($), (await accountsHere($), accountsKept.found))), (accountsKept.at = -Infinity))),
+  syncAccounts: () => configAct($, "Couldn't sync the accounts", async () => void ((accountsSaid = await syncAccounts(accountIo($), await accountsRead($, true))), (accountsKept.at = -Infinity))),
   // How often the look runs, or only at Check now: one choice, written as the two keys
   lookEvery: (hours: number) =>
     configAct($, "Couldn't save the setting", async () => {

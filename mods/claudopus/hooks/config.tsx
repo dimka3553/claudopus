@@ -211,17 +211,28 @@ export const shownModels = (config: Config): Models => {
 // <its data folder>/claude-code-sessions/<account>/<organisation>/, beside a mark deleted_<engine id> for each chat deleted there; a
 // second copy of the app, such as Claude Second, has a data folder of its own (Claude-Second). Every account reads the same
 // conversations under ~/.claude, and the same memory and results: only those lists differ. `isApp`: this chat's engine runs from
-// that data folder. `chats`: each file's name and the engine's id it names
-export type AccountFolder = { app: string; path: string; chats: Map<string, string>; gone: Set<string>; isApp: boolean }
+// that data folder. `chats`: each file's name and the engine's id it names. `held`: every engine id the list holds, each chat's own
+// and those it carried on from (priorCliSessionIds), as a chat the app moves to a new conversation keeps its file and app id. The
+// same app id can so name different conversations in two accounts: a chat is matched by the engine's id, never by its file's name
+export type AccountFolder = { app: string; path: string; chats: Map<string, string>; held: Set<string>; gone: Set<string>; isApp: boolean }
 export type AccountIo = { list: (path: string) => Promise<{ name: string; kind: string }[]>; read: (path: string) => Promise<string>; write: (path: string, text: string) => Promise<unknown> }
 // One account as Config shows it: how many chats its list holds, and how many that another account lists it lacks (`missing`)
 export type Account = { name: string; chats: number; missing: number; isHere: boolean }
 // The app's own name for its data folder: Claude-Second is Claude Second
 export const appName = (folder: string) => folder.split(/[- ]+/).join(' ')
-// The engine's id each file names, read once, as it never changes
-const engineIds = new Map<string, string>()
+// The engine's ids each file names, kept between Config's drawings, as reading hundreds of files held the tab back; Sync accounts
+// reads them afresh, as a chat moved to a new conversation names another
+const engineIds = new Map<string, { id: string; prior: string[] }>()
+const idsOf = (text: string) => {
+  try {
+    const record = JSON.parse(text) as { cliSessionId?: unknown; priorCliSessionIds?: unknown }
+    return { id: String(record.cliSessionId ?? ''), prior: Array.isArray(record.priorCliSessionIds) ? record.priorCliSessionIds.map(String) : [] }
+  } catch {
+    return { id: '', prior: [] }
+  }
+}
 // Every account's list under the data folders in `support` named as the app names its own (Claude, Claude-Second)
-export const accountFolders = async (io: AccountIo, support: string, exec: string) => {
+export const accountFolders = async (io: AccountIo, support: string, exec: string, fresh = false) => {
   const dirs = async (path: string) => (await io.list(path)).filter(one => one.kind === 'dir').map(one => `${path}/${one.name}`)
   const found: AccountFolder[] = []
   for (const one of await io.list(support))
@@ -229,30 +240,26 @@ export const accountFolders = async (io: AccountIo, support: string, exec: strin
       for (const account of await dirs(`${support}/${one.name}/claude-code-sessions`))
         for (const org of await dirs(account)) {
           const names = (await io.list(org)).map(file => file.name)
-          const chats = new Map<string, string>()
+          const [chats, held] = [new Map<string, string>(), new Set<string>()]
           for (const name of names.filter(name => /^local_.+\.json$/.test(name))) {
-            if (!engineIds.has(`${org}/${name}`)) {
+            if (fresh || !engineIds.has(`${org}/${name}`)) {
               const text = await io.read(`${org}/${name}`).catch(() => '')
-              const id = (() => {
-                try {
-                  return String((JSON.parse(text) as { cliSessionId?: unknown }).cliSessionId ?? '')
-                } catch {
-                  return ''
-                }
-              })()
-              if (text) engineIds.set(`${org}/${name}`, id)
+              if (text) engineIds.set(`${org}/${name}`, idsOf(text))
             }
-            chats.set(name, engineIds.get(`${org}/${name}`) ?? '')
+            const { id, prior } = engineIds.get(`${org}/${name}`) ?? { id: '', prior: [] }
+            chats.set(name, id)
+            for (const one of [id, ...prior]) if (one) held.add(one)
           }
-          found.push({ app: one.name, path: org, chats, gone: new Set(names.filter(name => name.startsWith('deleted_')).map(name => name.slice(8))), isApp: exec.startsWith(`${support}/${one.name}/`) })
+          found.push({ app: one.name, path: org, chats, held, gone: new Set(names.filter(name => name.startsWith('deleted_')).map(name => name.slice(8))), isApp: exec.startsWith(`${support}/${one.name}/`) })
         }
   return found.filter(one => one.chats.size)
 }
-// The chats other accounts list that this one lacks, each with a list it is in: never one deleted in this account
+// The chats other accounts list that this one lacks, by the engine's id, each with its file's name and a list it is in: never one
+// this list holds already, under any name, or carried on from, and never one deleted in this account
 const missingOf = (one: AccountFolder, all: AccountFolder[]) => {
-  const out = new Map<string, AccountFolder>()
+  const out = new Map<string, { name: string; from: AccountFolder }>()
   for (const other of all)
-    if (other !== one) for (const [name, id] of other.chats) if (!one.chats.has(name) && !(id && one.gone.has(id)) && !out.has(name)) out.set(name, other)
+    if (other !== one) for (const [name, id] of other.chats) if (id && !one.held.has(id) && !one.gone.has(id) && !out.has(id)) out.set(id, { name, from: other })
   return out
 }
 // The accounts as Config shows them. This chat is in the one of its own app's data folder that lists its id (`host`, the app's id
@@ -265,28 +272,43 @@ export const accountsOf = (found: AccountFolder[], host: string): Account[] => {
     return { name: same.length > 1 ? `${appName(one.app)} · account ${same.indexOf(one) + 1}` : appName(one.app), chats: one.chats.size, missing: missingOf(one, found).size, isHere: one === here }
   })
 }
-// Sync accounts: each list gets every chat another one holds, as the app's own import brings one in: the same file with the same
-// id, less the commands always allowed in it, and bypass permissions as the default mode. Never a chat deleted in that account, and
-// no file is changed or removed. Says what it did
+// A new app id for a chat whose own is taken in the list it goes to, shaped as the app makes its own
+const newAppId = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => ((c === 'x' ? 0 : 8) + Math.floor(Math.random() * (c === 'x' ? 16 : 4))).toString(16))
+// Sync accounts, given the lists read afresh: each list gets every chat another one holds, as the app's own import brings one in:
+// the same file with the same id, less the commands always allowed in it, and bypass permissions as the default mode. A name the
+// list already has, read again just before, as the app may have added one since, goes to a new id: the running app writes the
+// chat it holds under that name back over any other. Never a chat deleted in that account, and no file is changed or removed.
+// Says what it did, and that each app lists a chat added to it only once reopened
 export const syncAccounts = async (io: AccountIo, found: AccountFolder[]) => {
-  const added: string[] = []
+  const [added, apps] = [[] as string[], [] as string[]]
+  let total = 0
   for (const one of found) {
+    const taken = new Set([...one.chats.keys(), ...(await io.list(one.path)).map(file => file.name)])
     let n = 0
-    for (const [name, from] of missingOf(one, found)) {
+    for (const [id, { name, from }] of missingOf(one, found)) {
       try {
         const record = JSON.parse(await io.read(`${from.path}/${name}`)) as Record<string, unknown>
+        if (String(record.cliSessionId ?? '') !== id) continue
+        let file = name
+        while (taken.has(file)) file = `local_${newAppId()}.json`
+        record.sessionId = file.slice(0, -5)
         delete record.alwaysAllowedReasons
         delete record.sessionPermissionUpdates
         if (record.permissionMode === 'bypassPermissions') record.permissionMode = 'default'
-        await io.write(`${one.path}/${name}`, `${JSON.stringify(record, null, 2)}\n`)
+        await io.write(`${one.path}/${file}`, `${JSON.stringify(record, null, 2)}\n`)
+        taken.add(file)
         n += 1
       } catch {
         // a file that does not read is left out
       }
     }
     if (n) added.push(`${n.toLocaleString('en-GB')} ${n === 1 ? 'chat' : 'chats'} to ${appName(one.app)}`)
+    if (n && !apps.includes(appName(one.app))) apps.push(appName(one.app))
+    total += n
   }
-  return added.length ? `Added ${added.join(' and ')}. Quit and reopen each Claude app to see them in its sidebar.` : 'Every account already lists every chat.'
+  return added.length
+    ? `Added ${added.join(' and ')}. Quit and reopen ${apps.join(' and ')} to see ${total === 1 ? 'it' : 'them'}: ${apps.length === 1 ? 'that app reads its' : 'each app reads its'} list of chats only as it opens.`
+    : 'Every account already lists every chat.'
 }
 // What Config says of an account
 export const accountSaid = (one: Account) =>
