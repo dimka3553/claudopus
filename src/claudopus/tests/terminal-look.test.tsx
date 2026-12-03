@@ -30,7 +30,7 @@ test('in the terminal each header button has a key, and a line says how to reach
     (await pane.findAll({ type: 'Text' })).map(one => one.text).join('\n')
 
   const idle = await $.ui.mount({ ...LIST, surface: 'terminal' } as never)
-  expect(await keysOf(idle as never)).toMatchObject({ Stats: 's', Config: 'c', About: 'a' })
+  expect(await keysOf(idle as never)).toMatchObject({ Progress: 'p', Config: 'c', About: 'a' })
   expect(await textOf(idle as never)).toContain('ctrl+x then Tab')
   await idle.unmount()
 
