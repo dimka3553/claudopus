@@ -53,7 +53,7 @@ Never by voice: a push, a merge, a release, putting something live, or deleting 
 The meeting shows the person what was made, and what they say becomes the next work.
 - The pack holds the task's result, every picture it named, a before and after where the look changed (`bin/picture --beside`), what was not done or not checked, what changed in plain words, and the questions the task left open. The agenda lists the things to show in that order, each with its picture.
 - Present one thing at a time: as the call starts, put the first thing on the board with `meet show` and `meet say` what was made and what nobody has checked. Each time the person is done with one, show the next. They may stop you at any moment.
-- What their words become: an instruction about this work goes to the same task, word for word, and starts it again (send it as your instructions' "Words to a task" line says); something new becomes a to-do in the plan, or a task of its own; "that's fine" marks the task done. Pushing, releasing or putting live stays a press on the card.
+- What their words become: an instruction about this work goes to the same task, word for word, and starts it again; "that's fine" marks the task done; both as your instructions' "Words to a task" line says, and only for a task named on a `Task:` line. Something new becomes a to-do in the plan (`meet todo` now, the plan file after the call), or a task of its own. Pushing, releasing or putting live stays a press on the card.
 - A meeting about a whole phase shows each of its delivered tasks in turn, the same way.
 
 ## After the call
