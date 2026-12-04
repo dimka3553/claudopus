@@ -332,6 +332,8 @@ async function start() {
   if (room.person) { $('you-name').textContent = room.person; $('face').textContent = room.person.trim()[0].toUpperCase() }
   decisions(room.decisions || [])
   todos(room.todos || [])
+  if (room.steps && room.steps.length) step(room.steps[room.steps.length - 1].text, room.steps)
+  if (room.screen) screen(room.screen)
   const stream = new EventSource('events')
   stream.onmessage = m => {
     const e = JSON.parse(m.data)

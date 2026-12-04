@@ -41,15 +41,23 @@ def post(room, r, data):
         return 200, {'shown': len(shown)}
     if r == 'screen':
         if data.get('off'):
+            room.screen_now = None
             room.to_page('screen', off=True)
             return 200, {'off': True}
         name = board.shown_name(room, data.get('name'))
         if not name:
             return 404, {'error': 'no such picture in the meeting'}
         title = ' '.join(str(data.get('title') or '').split())[:120]
-        room.to_page('screen', url='pictures/' + name, title=title)
+        room.screen_now = dict(url='pictures/' + name, title=title)
+        room.to_page('screen', **room.screen_now)
         return 200, {'name': name}
     return None
+
+
+def state(room):
+    """What a window that opens now is shown: the steps so far and the screen, if one is shown"""
+    with room.lock:
+        return dict(steps=list(steps(room)), screen=getattr(room, 'screen_now', None))
 
 
 def command(what, rest, folder_of, find_open, call):

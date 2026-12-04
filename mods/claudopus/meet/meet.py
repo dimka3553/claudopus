@@ -306,7 +306,8 @@ Nothing is pushed, released or deleted by voice: that needs a press on the task'
         model, voice = setting()
         with self.lock:
             return dict(title=self.title, person=self.person, model=model, voice=voice, decisions=self.decisions,
-                        todos=self.todos, next_seq=(max(self.lines) + 1) if self.lines else 0, ended=bool(self.ended))
+                        todos=self.todos, next_seq=(max(self.lines) + 1) if self.lines else 0, ended=bool(self.ended),
+                        **activity.state(self))
 
     def end(self, why):
         with self.lock:

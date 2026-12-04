@@ -35,6 +35,8 @@ main > .octo { grid-column: 1; grid-row: 1; }
 main > .work { grid-column: 1; grid-row: 2; }
 main > .board, main > .screen { grid-column: 2; grid-row: 1 / 3; }
 main > .side { grid-column: 3; grid-row: 1 / 3; }
+main > .board { isolation: isolate; }
+main > .screen { position: relative; z-index: 1; }
 main.sharing > .board { visibility: hidden; }
 .side { display: grid; grid-template-rows: auto 1fr; gap: 12px; min-height: 0; }
 .tile {
@@ -108,7 +110,7 @@ button:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
 }
 .work .now { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
 .work .now:empty { display: none; }
-.work.busy .now::after { content: ""; display: inline-block; width: 1.2em; text-align: left; animation: dots 1.4s steps(4) infinite; }
+.work.busy .now::after { content: ""; animation: dots 1.4s steps(4) infinite; }
 @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
 .work ol { list-style: none; padding: 0; }
 .work li { color: var(--soft); display: flex; gap: 8px; margin: 0 0 6px; }
