@@ -2,6 +2,7 @@
 #
 #   meet open <folder or short name>        opens the call: serves the room on 127.0.0.1 under a token made for this call, opens
 #                                           its window and runs until the call ends
+#   meet join [folder]                      opens the call's window again, after it was closed (the call waits ten minutes)
 #   meet next [folder]                      waits for what the room has for the task (a question from the voice, or the call's
 #                                           end), prints it and ends
 #   meet say [folder] [--to ID] <words>     answers question ID, or with no ID has the voice pass Claude's words on now
@@ -34,7 +35,7 @@ PAGES = {'': 'room.html', 'room.js': 'room.js', 'room.css': 'room.css'}
 ARTS = {'happy.svg', 'working.svg', 'wave.svg', 'mark.svg'}
 PICTURE_MOST = 25 * 1024 * 1024
 ANSWER_WAIT = 170      # seconds the voice's question waits for Claude before it is told the answer comes later
-GONE = 30              # seconds with no window before the call ends by itself
+GONE = 600             # seconds with no window before the call ends by itself: until then Join again brings it back
 
 
 def say(*a):
@@ -536,9 +537,7 @@ def open_room(arg):
         now = time.time()
         with room.lock:
             windows, seen, count = room.windows, room.seen, len(room.lines)
-        if room.window and room.window.poll() is not None and not windows and seen:
-            room.end('the window was closed')
-        elif seen and not windows and now - seen > (10 if room.bye > seen - 1 else GONE):
+        if seen and not windows and now - seen > GONE:
             room.end('the window was closed')
         elif not seen and now - room.started > 300:
             room.end('the window never opened')
@@ -603,8 +602,8 @@ def call(url, port, what, data=None, wait=10):
 
 
 def main(argv):
-    if not argv or argv[0] not in ('open', 'next', 'say', 'end'):
-        sys.exit('usage: meet open <folder or short name> | next [folder] | say [folder] [--to ID] <words> | end [folder]')
+    if not argv or argv[0] not in ('open', 'join', 'next', 'say', 'end'):
+        sys.exit('usage: meet open <folder or short name> | join [folder] | next [folder] | say [folder] [--to ID] <words> | end [folder]')
     what, rest = argv[0], argv[1:]
     if what == 'open':
         return open_room(rest[0] if rest else '')
@@ -624,6 +623,10 @@ def main(argv):
         print('passed on to the voice' if to is None else 'answered question %s' % to)
         return
     folder, url, port = find_open(rest[0] if rest else '')
+    if what == 'join':
+        open_window(url)
+        print('the window is open again')
+        return
     if what == 'end':
         code, _ = call(url, port, 'end', {'why': 'ended by Claude'})
         print('the call is ending' if code == 200 else 'the room did not answer: it has ended')

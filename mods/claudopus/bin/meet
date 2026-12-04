@@ -5,6 +5,7 @@
 #   meet open <folder or short name>        opens the call and runs until it ends. A short name opens
 #                                           ~/.claude/claudopus/meetings/<date>-<short name>/, which keeps everything the
 #                                           meeting reads and leaves: transcript.md, decisions.json, summary.md, pictures/
+#   meet join [folder]                      opens the call's window again, after it was closed (the call waits ten minutes)
 #   meet next [folder]                      waits for what the room has for the task (a question from the voice, or the
 #                                           call's end), prints it and ends: run it in the background as a watch
 #   meet say [folder] [--to ID] <words>     answers question ID, or with no ID has the voice pass the words on now
@@ -15,7 +16,7 @@
 # page, a file or a log. The model and voice are one setting, "meetVoice" in Claudopus's settings (config.json in its memory folder), such as
 # "gpt-realtime-2.1 marin" (the default) or "gpt-realtime-2.1-mini marin", which costs less.
 set -u
-[ $# -ge 1 ] || { sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+[ $# -ge 1 ] || { sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 here=$(cd -P "$(dirname "$0")" && pwd)
 # Python 3, found as bin/pane-file finds it
 py='' pyargs=()

@@ -13,19 +13,28 @@ let items = new Map(), cut = new Set(), said = new Map()
 let speaking = false, hearing = false, tools = 0, asking = 0, muted = false
 let connectedAt = 0, startedAt = Date.now(), ending = false, reconnecting = false, tries = 0, sessionAsked = false
 
+// What the room is doing, for the tile and the board, on roomBus: 'doing' with one of joining, listening, speaking, thinking,
+// showing, gone; 'voice' with the stream of Claudopus's voice once it arrives; 'sees' with a picture of the board as a data URL
+const roomBus = new EventTarget()
+const tell = (kind, detail) => roomBus.dispatchEvent(new CustomEvent(kind, { detail }))
+// Claudopus looks towards the board for a few seconds when a picture lands there or it draws
+let showingUntil = 0
+function showing(ms) { showingUntil = Date.now() + (ms || 4000); mood(); setTimeout(mood, (ms || 4000) + 50) }
+
 // What shows
 function link(text, how) { const l = $('link'); l.textContent = text; l.className = 'link ' + (how || '') }
 function octo(doing) {
   const t = $('octo'), was = t.dataset.doing
   if (was === doing) return
   t.dataset.doing = doing
+  tell('doing', doing)
   $('octo-art').src = 'art/' + ({ thinking: 'working', joining: 'wave', gone: 'wave' }[doing] || 'happy') + '.svg'
-  $('octo-doing').textContent = { joining: 'Joining', listening: 'Listening', speaking: 'Speaking', thinking: asking ? 'Asking Claude' : 'Thinking', gone: 'Left the call' }[doing] || ''
+  $('octo-doing').textContent = { joining: 'Joining', listening: 'Listening', speaking: 'Speaking', thinking: asking ? 'Asking Claude' : 'Thinking', showing: 'Showing', gone: 'Left the call' }[doing] || ''
 }
 function mood() {
   if (ending) return octo('gone')
   if (!dc || dc.readyState !== 'open') return octo('joining')
-  octo(speaking ? 'speaking' : tools ? 'thinking' : 'listening')
+  octo(Date.now() < showingUntil ? 'showing' : speaking ? 'speaking' : tools ? 'thinking' : 'listening')
   $('you-doing').textContent = muted ? 'Muted' : hearing ? 'Speaking' : ''
   $('picture').disabled = active || !dc || dc.readyState !== 'open'
 }
@@ -236,6 +245,7 @@ async function connect(again, reason) {
     out.srcObject = e.streams[0]
     out.play().catch(() => cover('Your browser held back the sound.', 'Join the call', () => { out.play(); cover() }))
     meter(e.streams[0], $('octo'))
+    tell('voice', e.streams[0])
   }
   mine.addTrack(micTrack, mic)
   const channel = mine.createDataChannel('oai-events')
