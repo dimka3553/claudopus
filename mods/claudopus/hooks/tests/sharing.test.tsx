@@ -1048,7 +1048,7 @@ test("the panel shows every open chat's running work under that chat's name, thi
   expect(bold).not.toContain('Old landing page')
   expect(await list.find({ type: 'Text', text: 'billing' })).toBeDefined()
   // The header counts every chat's cards by stage: what waits for the person first, then all that works, here and there
-  expect(await list.find({ type: 'Text', text: '1 waiting for you · 2 working' })).toBeDefined()
+  expect(await list.find({ type: 'Text', text: '1 waiting · 2 working' })).toBeDefined()
   // Another chat's work is stopped in its own chat: no Stop here, and its model is no control
   const buttons = (await list.findAll({ type: 'Button' })).map(one => one.key ?? '')
   expect(buttons.filter(key => key.startsWith('stop-'))).toEqual(['stop-a1'])
@@ -1176,11 +1176,11 @@ test("the header says in one line what every chat's cards say, counted by stage,
     [[0, 3, 2], '3 working in 2 other chats', 'working'],
     [[1, 1, 1], '2 working, here and in 1 other chat', 'working'],
     [[2, 3, 2], '5 working, here and in 2 other chats', 'working'],
-    [[0, 0, 0, 1], '1 waiting for you', 'asking'],
-    [[0, 0, 0, 3], '3 waiting for you', 'asking'],
-    [[1, 2, 1, 2], '2 waiting for you · 3 working', 'asking'],
+    [[0, 0, 0, 1], '1 waiting', 'asking'],
+    [[0, 0, 0, 3], '3 waiting', 'asking'],
+    [[1, 2, 1, 2], '2 waiting · 3 working', 'asking'],
     // A finish shows on the octopus for its moment whatever else goes on, the line still saying what waits for the person or works
-    [[0, 0, 0, 1, true], '1 waiting for you', 'happy'],
+    [[0, 0, 0, 1, true], '1 waiting', 'happy'],
     [[0, 1, 1, 0, true], '1 working in another chat', 'happy'],
     [[0, 0, 0, 0, true], 'Just finished', 'happy'],
   ]
@@ -1206,7 +1206,7 @@ test("with work only in another chat the header and octopus are at work, amber w
   // It asks: the line turns amber and says so, and the octopus waves amber
   files.set(`${MEMORY}/live/chat-b.json`, JSON.stringify({ ...file, at: NOW + 5000 }))
   await clock.advance(5000)
-  const asks = await until(async () => list.find({ type: 'Text', text: '1 waiting for you · 1 working' }))
+  const asks = await until(async () => list.find({ type: 'Text', text: '1 waiting · 1 working' }))
   expect(asks?.props.color).toBe('#E5A50A')
   expect(await drawn(list)).toEqual(['wave'])
   // Both finish: happy, "Just finished", for the pause; then at rest, "Nothing waits for you"
@@ -1241,7 +1241,7 @@ test("with work only in another chat the header and octopus are at work, amber w
   expect(await lineOf('⏸ Interrupted · The app closed while it worked')).toEqual(['#F0703C', false])
   expect(await lineOf('Stopped')).toEqual([undefined, true])
   // The header counts one waiting and one working, and none of the three that ended; the octopus is happy for the one done
-  expect((await list.find({ type: 'Text', text: '1 waiting for you · 1 working' }))?.props.color).toBe('#E5A50A')
+  expect((await list.find({ type: 'Text', text: '1 waiting · 1 working' }))?.props.color).toBe('#E5A50A')
   expect((await list.find({ type: 'Text', text: ' · 1 interrupted' }))?.props.color).toBe('#F0703C')
   expect(await drawn(list)).toEqual(['happy'])
   // No "Not done", no row for a detached command, no line of a wait
@@ -1252,7 +1252,7 @@ test("with work only in another chat the header and octopus are at work, amber w
   await clock.advance(3000)
   expect(await until(async () => ((await list.find({ type: 'Text', text: '✓ Done' })) ? undefined : true))).toBe(true)
   expect(await doneCount(list)).toBe(2)
-  expect(await list.find({ type: 'Text', text: '1 waiting for you · 1 working' })).toBeDefined()
+  expect(await list.find({ type: 'Text', text: '1 waiting · 1 working' })).toBeDefined()
   expect(await drawn(list)).toEqual(['wave'])
   await list.unmount()
 })
@@ -1269,7 +1269,7 @@ test("open chats with nothing going on are listed nowhere, on any Mac and howeve
   const list = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   expect(await until(async () => list.find({ type: 'Text', text: 'Robot arm' }))).toBeDefined()
   expect(await list.find({ type: 'Text', text: 'billing · on m4' })).toBeDefined()
-  expect(await list.find({ type: 'Text', text: '1 waiting for you · 1 working' })).toBeDefined()
+  expect(await list.find({ type: 'Text', text: '1 waiting · 1 working' })).toBeDefined()
   // No idle chat by name, no row or count of them, and this chat, with nothing going on, gets no heading
   const texts = (await list.findAll({ type: 'Text' })).map(one => String(one.text ?? ''))
   expect(texts.filter(one => /^Quiet \d+$|^M4 idle$|^[▸▾]? ?\d+ other chats?$/.test(one))).toEqual([])

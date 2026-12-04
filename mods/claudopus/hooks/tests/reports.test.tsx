@@ -1087,7 +1087,7 @@ test('finished work leaves a result for good that asks nothing: its pictures cop
   // Its task is done, in green, and waits for nobody: no question from its result on the card, nothing to press for one, and the
   // header counts nothing as waiting
   expect(await pane.find({ type: 'Text', text: '◐ Delivered' })).toBeDefined()
-  expect(await pane.find({ type: 'Text', text: /waiting for you/i })).toBeUndefined()
+  expect(await pane.find({ type: 'Text', text: /\d waiting/ })).toBeUndefined()
   expect(await pane.find({ type: 'Text', text: /^Result ready|Shall I send it to the team/ })).toBeUndefined()
   expect((await pane.findAll({ type: 'Box' })).filter(b => b.props.backgroundColor === '#E5A50A').length).toBe(0)
   expect((await pane.findAll({ type: 'Button' })).filter(b => /^result-ask-/.test(b.key ?? '') || ['Yes', 'No', 'Not now', 'Answer in words'].includes(String(b.props.label)))).toEqual([])
@@ -1097,7 +1097,7 @@ test('finished work leaves a result for good that asks nothing: its pictures cop
   expect(await pane.find({ type: 'Text', text: /^Results$/ })).toBeUndefined()
   const list = await $.ui.mount({ ...LIST, requestId: 'reports', props: { ...LIST.props, title: 'Reports', bodyColumns: 80 }, surface: 'desktop' } as never)
   expect((await list.find({ type: 'Text', text: /^Results$/ }))?.props.bold).toBe(true)
-  expect(await list.find({ type: 'Text', text: /^Waiting for you$/ })).toBeUndefined()
+  expect(await list.find({ type: 'Text', text: /^Waiting$/ })).toBeUndefined()
   // One line a row: its title, when, and Archive; nothing under it, and no mark
   expect((await keyed(list, `report-${folder.split('/').pop()}`))?.props.label).toBe('Weekly revenue')
   expect(await list.find({ type: 'Text', text: /^\d\d:\d\d$/ })).toBeDefined()
@@ -1154,7 +1154,7 @@ test('finished work leaves a result for good that asks nothing: its pictures cop
   expect(await until(async () => ((await inputsOf(bar)).length ? undefined : true))).toBe(true)
   // Its card is at work again at once, with Stop, and nothing waits
   expect(await until(async () => (await pane.find({ type: 'Button', key: 'stop-a1' })) ?? undefined)).toBeDefined()
-  expect(await pane.find({ type: 'Text', text: /waiting for you/i })).toBeUndefined()
+  expect(await pane.find({ type: 'Text', text: /\d waiting/ })).toBeUndefined()
   await $.turn.complete({ agentId: 'a1', answer: report, durationMs: 1, isAborted: false, turnId: 't4', reason: 'answer' })
   await clock.advance(10)
   expect(await until(async () => ((await keyed(one, 'report-carry'))?.props.label === 'Message' ? true : undefined))).toBe(true)
@@ -1193,7 +1193,7 @@ test('finished work leaves a result for good that asks nothing: its pictures cop
   await pane.unmount()
   const cards = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
   expect((await until(async () => (await cards.find({ type: 'Text', text: 'Which opening should go out?' })) ?? undefined))?.props.color).toBe('#E5A50A')
-  expect(await cards.find({ type: 'Text', text: /^1 .*waiting for you/ })).toBeDefined()
+  expect(await cards.find({ type: 'Text', text: /^1 .*waiting/ })).toBeDefined()
   // (the two that ended before it stay up, with nothing under Done, until each is dismissed)
   expect(await finishedCount()).toBe(0)
   for (const id of ['a1', 'a3']) await pressed(cards, `dismiss-${id}`)
@@ -1206,7 +1206,7 @@ test('finished work leaves a result for good that asks nothing: its pictures cop
   await clock.advance(2_100)
   expect(await until(async () => ((await cards.find({ type: 'Text', text: 'Which opening should go out?' })) ? undefined : true))).toBe(true)
   expect(await until(async () => ((await finishedCount()) === before + 1 ? true : undefined))).toBe(true)
-  expect(await cards.find({ type: 'Text', text: /waiting for you/i })).toBeUndefined()
+  expect(await cards.find({ type: 'Text', text: /\d waiting/ })).toBeUndefined()
   await $.agent.spawn({ ...spawn, description: 'Save another rule', prompt: 'save it' } as never)
   await $.turn.complete({ agentId: 'a5', answer: 'The rule is saved.', durationMs: 1, isAborted: false, turnId: 't6', reason: 'answer' })
   expect(await until(async () => (await cards.find({ type: 'Text', text: '◐ Delivered' })) ?? undefined)).toBeDefined()
@@ -1243,7 +1243,7 @@ test('finished work leaves a result for good that asks nothing: its pictures cop
   await clock.advance(30_000)
   const after = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
   expect(await after.find({ type: 'Text', text: /^Result ready/ })).toBeUndefined()
-  expect(await after.find({ type: 'Text', text: /waiting for you/i })).toBeUndefined()
+  expect(await after.find({ type: 'Text', text: /\d waiting/ })).toBeUndefined()
   expect(await doneCount(after)).toBe(before + 3)
   expect((await after.findAll({ type: 'Button' })).some(b => /^dismiss-/.test(b.key ?? ''))).toBe(false)
 })
@@ -1352,12 +1352,12 @@ test('a result saved earlier that lists questions shows them as plain text under
   // The panel counts none of them as waiting
   const pane = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
   expect((await keyed(pane, 'reports-open'))?.props.label).toBe('Results 3')
-  expect(await pane.find({ type: 'Text', text: /waiting for you/i })).toBeUndefined()
+  expect(await pane.find({ type: 'Text', text: /\d waiting/ })).toBeUndefined()
   await pane.unmount()
   // The list is newest first, whatever a result lists
   const list = await $.ui.mount({ ...LIST, requestId: 'reports', props: { ...LIST.props, title: 'Reports', bodyColumns: 80 }, surface: 'desktop' } as never)
   expect(await list.find({ type: 'Text', text: /^3$/ })).toBeDefined()
-  expect(await list.find({ type: 'Text', text: /^Waiting for you$/ })).toBeUndefined()
+  expect(await list.find({ type: 'Text', text: /^Waiting$/ })).toBeUndefined()
   expect((await list.findAll({ type: 'Button' })).filter(one => /^report-/.test(one.key ?? '')).map(one => one.props.label)).toEqual(['Ends', 'Two', 'Old'])
   // Opened, each shows what it listed as dim text between its title and its summary, in the order it listed them, and no button
   // but Archive and Continue; one that lists nothing has no such part
@@ -1446,7 +1446,7 @@ test('a result archived with one press leaves the list, its tab, the count and t
   await pressed(list, 'unarchive-b')
   await until(async () => (JSON.parse(files.get(`${MEMORY}/reports/b/meta.json`) ?? '{}').archived ? undefined : true))
   expect(await until(async () => list.find({ type: 'Text', text: /^2$/ }))).toBeDefined()
-  expect(await list.find({ type: 'Text', text: /^Waiting for you$/ })).toBeUndefined()
+  expect(await list.find({ type: 'Text', text: /^Waiting$/ })).toBeUndefined()
   expect((await keyed(list, 'archived-fold'))?.props.label).toBe('▾ Archived 1')
 
   // An archived one opened from the row says so, with Bring back in place of Archive

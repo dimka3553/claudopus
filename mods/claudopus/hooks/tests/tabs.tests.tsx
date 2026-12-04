@@ -1545,7 +1545,7 @@ test('the bar keeps its buttons whole on a row of their own under the header, wr
   // A terminal's gap would be a whole blank line between the rows, so it has none
   const term = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 30 }, surface: 'terminal' } as never)
   expect((await term.findAll({ type: 'Box' })).find(one => one.key === 'head-buttons')?.props.rowGap).toBe(0)
-  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['Progress', 'Config', 'About', 'All', 'Plans', 'Waiting for you', 'Delivered', 'Working', 'Done', '🔍', '★'])
+  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['Progress', 'Config', 'About', 'All', 'Plans', 'Waiting', 'Delivered', 'Working', 'Done', '🔍', '★'])
   // (a terminal has no box to type a search in, so no search icon; Done, empty, still says so under its own tab)
   expect((await term.findAll({ type: 'Button' })).map(b => b.props.label).slice(-2)).toEqual(['Done', '★'])
   await pressed(pane, 'tasks-finished')

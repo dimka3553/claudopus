@@ -1107,7 +1107,7 @@ test('work acting on a reply in words to an ask it keeps open is purple, in the 
   })
   expect(after ?? (await look())).toMatchObject({ desk: AMBER, term: AMBER, band: AMBER, heading: 'needs' })
   for (const labels of (await look()).buttons) expect(labels).toEqual(expect.arrayContaining(['Release it']))
-  expect(await desk.find({ type: 'Text', text: /^1 waiting for you/ })).toBeDefined()
+  expect(await desk.find({ type: 'Text', text: /^1 waiting/ })).toBeDefined()
   // Release it pressed goes back to the work and the ask goes; the card is at work on it, purple, until the work is done
   await desk.press({ key: (await desk.findAll({ type: 'Button' })).find(b => b.props.label === 'Release it')?.key ?? '' })
   expect(await until(async () => resumed.find(line => line.startsWith('a1: ') && line.includes('pressed "Release it"')))).toBeDefined()
@@ -1418,7 +1418,7 @@ test("where the bar above the prompt takes a box, a key or a password has no fie
   expect(order.indexOf('Deploy the site')).toBeGreaterThan(-1)
   expect(order.indexOf('Deploy the site')).toBeLessThan(order.indexOf(GITHUB_ASKED))
   expect(order.indexOf(GITHUB_ASKED)).toBeLessThan(order.indexOf('Sign the build'))
-  expect(order.find(one => /waiting for you/.test(one))).toMatch(/^1 /)
+  expect(order.find(one => /\d waiting/.test(one))).toMatch(/^1 /)
   expect(((await list.findAll({ type: 'Box' })) as { props: Record<string, unknown> }[]).some(one => one.props.width === 1 && one.props.backgroundColor === AMBER)).toBe(true)
   expect(await until(async () => ((await boxButtons(key)).length === 3 ? boxButtons(key) : undefined))).toEqual(['Paste it', "Don't give it", 'Answer in words'])
   expect(await list.findAll({ type: 'Input' } as never)).toEqual([])
@@ -2200,7 +2200,7 @@ test("where the bar above the prompt takes a box, a card's answers end with Answ
   expect((await labelled(list, CLOSE)).length).toBe(1)
   expect((await labelled(list, OPEN)).length).toBe(0)
   // With the box open the bar still says what waits, and once the panel is scrolled away from its top, Show takes it back there
-  const MARK = /^● 1 waiting for you/
+  const MARK = /^● 1 waiting/
   const isShow = async () => (await labelled(bar, 'Show')).length > 0
   const scrolled = async (offset: number) => (await list.unmount(), (list = await $.ui.mount({ ...LIST, props: { ...LIST.props, scroll: { offset, bodyRows: 20 } }, surface: 'desktop' } as never)))
   await scrolled(40)

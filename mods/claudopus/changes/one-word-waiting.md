@@ -1,0 +1,1 @@
+- The stage Waiting for you is now one word, Waiting, like the others: on cards, the filter, the header's count, plans, and the line above the chat. It still means one thing only: the task waits for your answer, permission or key.

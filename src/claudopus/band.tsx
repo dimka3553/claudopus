@@ -23,7 +23,7 @@ const isMarkerShown = async ($: EngineInterface, surface: string, placed?: boole
 const markerSign = async ($: EngineInterface, surface: string) => ((await isMarkerShown($, surface)) ? `${releasesSign(bandReleases)}|${waitsAtTop}|${firstAtTop}|${isScrolled(surface)}|${finishedAtTop.join('|')}` : '')
 const markerWords = (surface: string) =>
   waitsAtTop > 0
-    ? `● ${waitsAtTop} waiting for you${firstAtTop ? ` · ${firstAtTop}` : ''}${isScrolled(surface) && finishedAtTop.length ? ` · ${finishedAtTop.length} done` : ''}`
+    ? `● ${waitsAtTop} waiting${firstAtTop ? ` · ${firstAtTop}` : ''}${isScrolled(surface) && finishedAtTop.length ? ` · ${finishedAtTop.length} done` : ''}`
     : `↑ ${finishedAtTop.length === 1 ? `${finishedAtTop[0]} is done` : `${finishedAtTop.length} tasks are done`}, at the top of the panel`
 // The first release waiting, by its own question and its task's name, then how many others wait: the panel's count where it is drawn, else the releases'
 const releaseWords = (first: ReleaseWait, isPlaced: boolean) => {
