@@ -3,7 +3,8 @@
 # answers only its own token, address and page; what the voice hands Claude reaches the task with what was said, and Claude's
 # words go back to the voice; what is said, decided and noted to build is kept in the meeting's folder; the board's commands
 # reach the page and its pages are kept, with no name escaping the meeting's pictures/ or board/; and the call ends on
-# `meet end`. The voice and the drawing itself are tried in a real window.
+# `meet end`; the person in Claudopus's tile is served its manifest and the stills and clips it names, from its own folder alone.
+# The voice, the drawing and the person's playing are tried in a real window.
 #   bash mods/claudopus/bin/meet.test.sh
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
@@ -24,6 +25,14 @@ KEY=sk-test-$RANDOM$RANDOM-not-a-real-key
 export MEET_HOME=$tmp/home MEET_WINDOW=none
 mkdir -p "$MEET_HOME"
 printf '{"name": "Sam", "meetVoice": "gpt-live-1.1 vesper"}\n' > "$MEET_HOME/config.json"
+# A stand-in for the person's set: what its manifest names, a file it doesn't, a name of the wrong kind, and two ways out of its folder
+export MEET_PERSON=$tmp/person
+mkdir -p "$MEET_PERSON"
+printf 'RIFF-still' > "$MEET_PERSON/talk-rest.webp"; printf 'webm-clip' > "$MEET_PERSON/move.webm"; printf 'mp4-clip' > "$MEET_PERSON/listen.mp4"
+printf 'unnamed' > "$MEET_PERSON/other.webp"; printf 'text' > "$MEET_PERSON/notes.txt"; printf 'outside' > "$tmp/outside.webp"
+ln -s "$tmp/outside.webp" "$MEET_PERSON/link.webp"
+printf '{"width": 768, "height": 960, "talk": {"shapes": {"rest": "talk-rest.webp"}, "moves": {"rest>ai": "move.webm"}}, "states": {"listening": ["listen.mp4", "../outside.webp", "link.webp", "notes.txt", ".hidden.webp"]}}' > "$MEET_PERSON/manifest.json"
+printf 'hidden' > "$MEET_PERSON/.hidden.webp"
 
 # The stand-in for OpenAI: keeps what it was sent, answers with a short-lived secret
 "${py[@]}" -I -u - "$tmp" <<'PY' > "$tmp/openai.log" 2>&1 & pids+=($!)
@@ -71,6 +80,12 @@ check "it serves the page's script, style and art" '[ "$(code "$base/room.js")" 
 # The 3D Claudopus in its tile: the page loads both scripts, served as scripts under the token and nowhere else
 script() { curl -s -D - -o /dev/null "$base/$1" | grep -qi "^Content-Type: text/javascript" && grep -q "<script src=\"$1\"></script>" "$here/../meet/room.html"; }
 check "it serves the 3D Claudopus's scripts as scripts, and the page loads them" 'script octo3d.js && script tile.js'
+check "it serves the person's script as a script, and the page loads it before the 3D Claudopus's" 'script person.js && [ "$(grep -o "src=\"[a-z0-9]*\.js\"" "$here/../meet/room.html" | tr "\n" " ")" = "src=\"room.js\" src=\"octo3d.js\" src=\"person.js\" src=\"tile.js\" " ]'
+kind() { [ "$(curl -s -D - -o "$tmp/got" "$base/person/$1" | tr -d '\r' | awk -F': ' 'tolower($1) == "content-type" {print $2}')" = "$2" ] && cmp -s "$tmp/got" "$MEET_PERSON/$1"; }
+check "it serves the person's manifest, and each still and clip it names as what it is" 'kind manifest.json application/json && kind talk-rest.webp image/webp && kind move.webm video/webm && kind listen.mp4 video/mp4'
+for q in "/person/manifest.json" "/wrong$token/person/talk-rest.webp" "/$token/person/" "/$token/person/other.webp" "/$token/person/notes.txt" "/$token/person/link.webp" "/$token/person/.hidden.webp" "/$token/person/..%2Foutside.webp" "/$token/person/%2E%2E%2Foutside.webp" "/$token/person/../outside.webp" "/$token/person/../meet.py" "/$token/person/../room.json" "/$token/person/talk-rest.webp/" "/$token/person/%2Fetc%2Fhosts"; do
+  check "the person's set answers $q with nothing" '[ "$(code --path-as-is "http://127.0.0.1:$port$q")" = 404 ]'
+done
 for q in "/" "/$token" "/wrong$token/" "/${token%?}x/" "/$token/art/../meet.py" "/$token/meet.py" "/$token/pictures/../room.json" "/$token/octo3d.js/" "/$token/art/tile.js" "/octo3d.js" "/wrong$token/tile.js"; do
   check "it answers $q with nothing" '[ "$(code "http://127.0.0.1:$port$q")" = 404 ]'
 done

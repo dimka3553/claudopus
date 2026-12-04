@@ -48,6 +48,16 @@ main { display: grid; grid-template-columns: minmax(180px, 240px) 1fr minmax(180
 /* the 3D Claudopus (tile.js) over its ring, its arms reaching past it; the flat art stays for a browser with no WebGL 2 */
 .octo canvas.octo3d { position: absolute; left: 50%; top: 50%; width: 156px; height: 150px; transform: translate(-50%, -50%); pointer-events: none; }
 .octo.is-3d img { visibility: hidden; }
+/* Claudopus as a person (person.js): the larger tile, as the other side of a video call, its pictures stacked in a portrait */
+main:has(#octo.person) { grid-template-columns: clamp(240px, 26vw, 360px) 1fr minmax(180px, 240px); }
+.octo.person { padding: 10px 10px 12px; }
+.octo.person .stage { width: min(100%, calc((100vh - 232px) * 0.8)); height: auto; aspect-ratio: var(--aspect, 4 / 5); }
+.octo.person #octo-art { display: none; }
+.octo.person .ring { inset: -5px; border-radius: 14px; transform: none; }
+.person-frames { position: absolute; inset: 0; border-radius: 10px; overflow: hidden; background: var(--ground); }
+.octo .person-frames > * {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: auto; opacity: 0; display: block;
+}
 .face {
   width: 104px; height: 104px; border-radius: 50%; display: grid; place-items: center;
   background: var(--ground); border: 1px solid var(--line); font-size: 40px; font-weight: 600; color: var(--purple-ink);
@@ -104,5 +114,9 @@ button:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
   .you { grid-column: 2; grid-row: 1; align-self: stretch; }
   .board { grid-column: 1 / 3; grid-row: 2; }
   .decided { grid-column: 1 / 3; grid-row: 3; }
+  main:has(#octo.person) { grid-template-columns: 3fr 2fr; }
+  .octo.person .stage { width: min(100%, 300px); }
+  /* the person's tile is taller than the octopus's: the page grows and scrolls rather than the board running under the buttons */
+  body:has(#octo.person) { height: auto; min-height: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { .ring { transition: none; } li.new { animation: none; } }
