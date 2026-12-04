@@ -5,11 +5,19 @@
 #   meet join [folder]                      opens the call's window again, after it was closed (the call waits ten minutes)
 #   meet next [folder]                      waits for what the room has for the task (a question from the voice, or the call's
 #                                           end), prints it and ends
-#   meet say [folder] [--to ID] <words>     answers question ID, or with no ID has the voice pass Claude's words on now
-#   meet end [folder]                       ends the call
+#   meet say [folder] [--to ID] [--quiet] <words>
+#                                           answers what the voice handed over as ID, or with no ID has the voice say Claude's
+#                                           words now; --quiet gives them to the voice to know without saying them
+#   meet decide [folder] <question> <answer> [<their words>]
+#                                           records what was settled; it shows at once in the room's list
+#   meet todo [folder] <what to build>      notes something to be built; it shows in the same list
+#   meet end [folder]                       ends the call, once the voice has finished speaking
 #
+# The voice is OpenAI's GPT Live (gpt-live-1.1): it talks and listens, and hands everything that needs thinking to Claude
+# ("client delegation"): each hand-over reaches the task through `meet next`, and Claude's answer goes back through `meet say`.
 # The OpenAI key comes in OPENAI_API_KEY (bin/meet takes it from bin/secret) and is taken out of the environment at once: it is
-# sent only to OpenAI, to make each session's short-lived secret, and never reaches the page, a file, a log or a program started.
+# sent only to OpenAI, by this server, to start each voice session with the page's connection offer, and never reaches the page,
+# a file, a log or a program started.
 # A short name opens ~/.claude/claudopus/meetings/<date>-<short name>/, which holds everything a meeting reads and leaves.
 import datetime, http.server, json, mimetypes, os, re, secrets, shutil, signal, socket, socketserver, subprocess, sys
 import threading, time, urllib.error, urllib.parse, urllib.request
@@ -19,6 +27,7 @@ if hasattr(sys.stdout, 'reconfigure'):
 
 KEY = os.environ.pop('OPENAI_API_KEY', '')
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)     # the room's other modules sit beside it (run with -I, which leaves its own folder out)
 ART = os.path.join(os.path.dirname(HERE), 'art')
 MEMORY = os.path.expanduser(os.environ.get('MEET_HOME') or '~/.claude/claudopus')
 MEETINGS = os.path.join(MEMORY, 'meetings')
@@ -26,15 +35,15 @@ MEETINGS = os.path.join(MEMORY, 'meetings')
 OPENAI = os.environ.get('MEET_OPENAI') or 'https://api.openai.com'
 if not (OPENAI == 'https://api.openai.com' or re.match(r'^http://127\.0\.0\.1:\d+$', OPENAI)):
     sys.exit('meet: MEET_OPENAI may only name this computer')
-# The setting: the model's name and the voice in one, "gpt-realtime-2.1 marin" (gpt-realtime-2.1-mini costs less)
-VOICE = 'gpt-realtime-2.1 marin'
-TRANSCRIBE = 'gpt-4o-mini-transcribe'
+# The setting: the model's name and the voice in one, such as "gpt-live-1.1 marin"; a setting naming another kind of model (the
+# realtime ones the room used before) is read as the voice alone
+VOICE = 'gpt-live-1.1 marin'
 # The same address each time where it is free, so the window's microphone is allowed once and not again at each meeting
 PORTS = range(47831, 47840)
 PAGES = {'': 'room.html', 'room.js': 'room.js', 'room.css': 'room.css'}
 ARTS = {'happy.svg', 'working.svg', 'wave.svg', 'mark.svg'}
 PICTURE_MOST = 25 * 1024 * 1024
-ANSWER_WAIT = 170      # seconds the voice's question waits for Claude before it is told the answer comes later
+SAY_MOST = 1500        # characters in one piece of Claude's words for the voice: OpenAI takes at most 500 tokens at a time
 GONE = 600             # seconds with no window before the call ends by itself: until then Join again brings it back
 
 
@@ -57,7 +66,15 @@ def config():
 
 def setting():
     words = (str(config().get('meetVoice') or VOICE)).split()
-    return words[0], (words[1] if len(words) > 1 else VOICE.split()[1])
+    model, voice = VOICE.split()
+    if words and words[0].startswith('gpt-live'):
+        model = words[0]
+        words = words[1:]
+    elif words and words[0].startswith('gpt-'):
+        words = words[1:]
+    if words and re.match(r'^[a-z][a-z0-9_-]{1,30}$', words[0]):
+        voice = words[0]
+    return model, voice
 
 
 def write(path, text):
@@ -76,25 +93,6 @@ def folder_of(arg):
     return os.path.join(MEETINGS, '%s-%s' % (datetime.date.today().isoformat(), slug))
 
 
-TOOLS = [
-    {'type': 'function', 'name': 'ask_claude',
-     'description': 'Asks Claude, the coding agent who knows the project, its code, its plans and what was said before, and '
-                    'returns the answer. Takes from a few seconds to a minute or two.',
-     'parameters': {'type': 'object', 'properties': {'question': {'type': 'string', 'description': 'The question in full, '
-                    'with what Claude needs to know to answer it'}}, 'required': ['question']}},
-    {'type': 'function', 'name': 'decide',
-     'description': 'Records something the person has settled. It shows at once in the meeting\'s list of decisions.',
-     'parameters': {'type': 'object', 'properties': {
-         'question': {'type': 'string', 'description': 'What was being decided, in a few plain words'},
-         'answer': {'type': 'string', 'description': 'What was decided, in one short sentence'},
-         'words': {'type': 'string', 'description': 'The person\'s own words that settled it'}},
-         'required': ['question', 'answer']}},
-    {'type': 'function', 'name': 'end_meeting',
-     'description': 'Ends the call. Only when the person says the meeting is over, and after saying goodbye.',
-     'parameters': {'type': 'object', 'properties': {}, 'required': []}},
-]
-
-
 class Room:
     def __init__(self, folder):
         self.folder = folder
@@ -104,19 +102,21 @@ class Room:
         self.lock = threading.Condition()
         self.started = time.time()
         self.ended = ''
+        self.ended_at = 0
         self.lines = {}          # seq: {who, text, cut}
         self.earlier = ''
-        self.summary = ''
         self.decisions = []
         self.page_events = []    # what the page is sent, in order
         self.task_events = []    # what `meet next` hands the task, in order
         self.taken = 0
-        self.questions = {}
-        self.next_question = 1
+        self.questions = {}      # what the voice handed Claude, by OpenAI's id: {text, answered}
+        self.todos = []
+        self.usage = 0           # seconds of voice OpenAI counted, across sessions
+        self.session_usage = 0
         self.windows = 0         # pages connected now
         self.seen = 0            # when a page was last connected
-        self.bye = 0
         self.window = None
+        self.gone = False        # the page has closed the voice session and itself
         os.makedirs(os.path.join(folder, 'pictures'), exist_ok=True)
         t = os.path.join(folder, 'transcript.md')
         if os.path.exists(t):
@@ -125,6 +125,11 @@ class Room:
         try:
             with open(os.path.join(folder, 'decisions.json'), encoding='utf-8') as f:
                 self.decisions = json.load(f)
+        except (OSError, ValueError):
+            pass
+        try:
+            with open(os.path.join(folder, 'todos.json'), encoding='utf-8') as f:
+                self.todos = json.load(f)
         except (OSError, ValueError):
             pass
 
@@ -161,41 +166,63 @@ class Room:
             write(os.path.join(self.folder, 'decisions.json'), json.dumps(self.decisions, indent=2, ensure_ascii=False) + '\n')
         self.to_page('decisions', decisions=self.decisions)
 
-    def ask(self, question):
+    def todo(self, text):
         with self.lock:
-            qid = self.next_question
-            self.next_question += 1
-            q = self.questions[qid] = dict(text=str(question), answer=None, late=False)
-        self.to_task('question', id=qid, text=str(question))
-        say('the voice asks Claude, question %d' % qid)
-        with self.lock:
-            self.lock.wait_for(lambda: q['answer'] is not None or self.ended, ANSWER_WAIT)
-            if q['answer'] is not None:
-                return {'answer': q['answer']}
-            q['late'] = True
-        return {'answer': None, 'note': 'Claude is still working on it. Say so in a few words; the answer comes as soon as it is ready.'}
+            self.todos.append(dict(text=str(text), at=time.strftime('%Y-%m-%dT%H:%M:%S')))
+            write(os.path.join(self.folder, 'todos.json'), json.dumps(self.todos, indent=2, ensure_ascii=False) + '\n')
+        self.to_page('todos', todos=self.todos)
 
-    def answer(self, qid, text):
+    def board_now(self):
+        try:
+            import board
+            return board.latest(self) or ''
+        except Exception:
+            return ''
+
+    def recent(self, n=12):
         with self.lock:
-            q = self.questions.get(qid)
-            if not q or q['answer'] is not None:
+            tail = [l for _, l in sorted(self.lines.items())][-n:]
+        return '\n'.join('%s: %s' % (l['who'], l['text']) for l in tail)
+
+    def delegate(self, did, kind='question', note=''):
+        # The voice hands something to Claude: what was said last goes with it, as OpenAI sends no words of its own
+        did = str(did)[:120]
+        with self.lock:
+            if did in self.questions:
+                return
+            self.questions[did] = dict(answered=False)
+        text = self.recent()
+        board_pic = self.board_now()
+        self.to_task(kind, id=did, text=text, board=board_pic, note=str(note or ''))
+        say('the voice hands Claude %s' % ('a picture' if kind == 'picture' else 'a question'))
+
+    def answer(self, did, text, quiet=False):
+        with self.lock:
+            q = self.questions.get(str(did))
+            if not q:
                 return False
-            q['answer'] = text
-            self.lock.notify_all()
-            late = q['late']
-        if late:
-            self.to_page('say', text='Claude has answered "%s": %s' % (q['text'], text))
+            q['answered'] = True
+        self.to_page('say', text=text, to=str(did), quiet=bool(quiet))
         return True
 
-    def instructions(self, again, reason):
+    def instructions(self, again):
         person = self.person or 'the person you are meeting'
-        parts = ['''You are Claudopus, a friendly octopus who runs %(p)s's coding work with Claude, in a live voice meeting with %(p)s about "%(t)s".
-Speak the language %(p)s speaks, briefly and plainly, like a colleague on a call. Ask one question at a time and wait for the answer.
-Whenever the answer depends on the project, its code, its plans or what was said before, ask Claude with ask_claude and never guess. Before calling a tool, say in a few words what you are doing. While a tool runs, carry on talking about anything else; when its result arrives, say what it means.
-When %(p)s settles something, record it with decide, in their own words.
-Nothing is pushed, released or deleted by voice: say that it needs a press on the task's card.
-End the call with end_meeting only when %(p)s says the meeting is over, after saying goodbye.''' % dict(p=person, t=self.title)]
-        for name, most in (('pack.md', 12000), ('agenda.json', 8000)):
+        parts = ['''You are Claudopus, a friendly octopus who runs %(p)s's coding work with Claude, in a live voice meeting with %(p)s about "%(t)s". On this call you are the project manager.
+Speak the language %(p)s speaks, briefly and plainly, like a colleague on a call. Ask one question at a time, say what you recommend with it, and do not move on until %(p)s has answered it or said "you decide".
+Claude is your backend. It knows the project, its code, its plans and what was said before, it sees the meeting's board, and it does all the work. You talk and listen; Claude thinks.
+
+Delegation policy:
+Backend: Claude. It answers about the project, records what is settled and what is to be built, puts pictures on the board and draws there, looks at the board, starts work, and ends the meeting.
+Delegate to Claude when:
+- %(p)s answers a question on the agenda or settles anything: Claude records it. Then carry on with the next question without waiting and without announcing it.
+- the answer depends on the project, its code, its plans, what was said before, or anything you are not sure of. Never guess: say in a few words that you are checking, and keep talking about something else meanwhile.
+- %(p)s wants to see a picture, wants something drawn, shows a picture, or points at something on the board.
+- %(p)s asks for something to be noted, built or started now.
+- %(p)s wants to end the meeting: Claude reads back what was decided, and closes the call when %(p)s agrees.
+Do not delegate when %(p)s greets you, makes small talk, or asks you to repeat something already said.
+When Claude's answer arrives, say it in your own words, briefly.
+Nothing is pushed, released or deleted by voice: that needs a press on the task's card, so say so.''' % dict(p=person, t=self.title)]
+        for name, most in (('pack.md', 16000), ('agenda.json', 12000)):
             try:
                 with open(os.path.join(self.folder, name), encoding='utf-8') as f:
                     parts.append('# %s\n%s' % (name, f.read()[:most]))
@@ -204,27 +231,45 @@ End the call with end_meeting only when %(p)s says the meeting is over, after sa
         with self.lock:
             if self.decisions:
                 parts.append('# Decided so far\n' + '\n'.join('- %s: %s' % (d['question'], d['answer']) for d in self.decisions))
+            if self.todos:
+                parts.append('# To be built, noted so far\n' + '\n'.join('- ' + t['text'] for t in self.todos))
             if again:
-                tail = [l for _, l in sorted(self.lines.items())][-30:]
-                parts.append('# Where the call stands\nThe call was connected again (%s). Carry on where you left off and do not '
-                             'greet again.\n%s\nThe last words said:\n%s' % (
-                                 reason or 'a new session', ('Summary so far: ' + self.summary) if self.summary else '',
-                                 '\n'.join('%s: %s' % (l['who'], l['text']) for l in tail)))
+                tail = [l for _, l in sorted(self.lines.items())][-40:]
+                parts.append('# Where the call stands\nThe call was connected again. The last words said:\n' +
+                             '\n'.join('%s: %s' % (l['who'], l['text']) for l in tail))
         return '\n\n'.join(parts)
 
-    def session(self, again, reason):
+    def opening(self, again, reason):
+        person = self.person or 'the person'
+        if not again:
+            if os.path.exists(os.path.join(self.folder, 'agenda.json')):
+                return ('Greet %s now, briefly, as on a call. Say what this meeting is about, then ask the first question on the '
+                        'agenda. Then pause and listen.' % person)
+            return ('Greet %s now, briefly, as on a call, and say what this meeting is about. Say that Claude is reading up and will '
+                    'hand you its questions in a moment, and meanwhile ask what matters most to them about it. Then pause and '
+                    'listen.' % person)
+        if reason == 'expired':
+            return 'Carry on exactly where the call left off, without greeting again or saying that anything happened.'
+        return 'The connection dropped for a moment. Say in a few words that you are back, then carry on where you left off. Do not greet again.'
+
+    def session(self, again, reason, sdp):
+        # The page's connection offer goes to OpenAI with the key, from here; the page gets back only OpenAI's answer to it
         if not KEY:
             return 500, {'error': 'No OpenAI key was given to the room.'}
+        if not sdp.startswith('v=0') or len(sdp) > 200_000:
+            return 400, {'error': 'No connection offer.'}
         model, voice = setting()
-        body = {'expires_after': {'anchor': 'created_at', 'seconds': 600},
-                'session': {'type': 'realtime', 'model': model, 'instructions': self.instructions(again, reason),
-                            'tools': TOOLS, 'tool_choice': 'auto',
-                            'audio': {'input': {'transcription': {'model': TRANSCRIBE}}, 'output': {'voice': voice}}}}
-        req = urllib.request.Request(OPENAI + '/v1/realtime/client_secrets', data=json.dumps(body).encode(), method='POST',
+        body = {'session': {'model': model, 'instructions': self.instructions(again),
+                            'input': [{'type': 'message', 'role': 'developer',
+                                       'content': [{'type': 'input_text', 'text': self.opening(again, reason)}]}],
+                            'audio': {'output': {'voice': voice}},
+                            'delegation': {'type': 'client'}},
+                'transport': {'type': 'webrtc', 'sdp': sdp}}
+        req = urllib.request.Request(OPENAI + '/v1/live/sessions', data=json.dumps(body).encode(), method='POST',
                                      headers={'Authorization': 'Bearer ' + KEY, 'Content-Type': 'application/json'})
         t = time.time()
         try:
-            with urllib.request.urlopen(req, timeout=20) as r:
+            with urllib.request.urlopen(req, timeout=30) as r:
                 j = json.load(r)
         except urllib.error.HTTPError as e:
             try:
@@ -236,24 +281,27 @@ End the call with end_meeting only when %(p)s says the meeting is over, after sa
         except (OSError, ValueError) as e:
             say('OpenAI could not be reached: %s' % masked(e))
             return 502, {'error': 'OpenAI could not be reached.'}
-        value = j.get('value') or ''
-        if not value or value == KEY:
-            return 502, {'error': 'OpenAI gave no short-lived key.'}
+        answer = ((j.get('transport') or {}).get('sdp')) or ''
+        if not answer.startswith('v=0') or KEY in answer:
+            return 502, {'error': 'OpenAI gave no answer to the connection.'}
         say('%s for the call in %.1f s' % ('a new session' if again else 'the session', time.time() - t))
-        return 200, {'value': value, 'expires_at': j.get('expires_at'), 'model': (j.get('session') or {}).get('model') or model,
-                     'calls': OPENAI + '/v1/realtime/calls'}
+        with self.lock:
+            self.usage += self.session_usage
+            self.session_usage = 0
+        return 200, {'sdp': answer, 'model': model, 'voice': voice}
 
     def state(self):
         model, voice = setting()
         with self.lock:
             return dict(title=self.title, person=self.person, model=model, voice=voice, decisions=self.decisions,
-                        next_seq=(max(self.lines) + 1) if self.lines else 0, ended=bool(self.ended))
+                        todos=self.todos, next_seq=(max(self.lines) + 1) if self.lines else 0, ended=bool(self.ended))
 
     def end(self, why):
         with self.lock:
             if self.ended:
                 return
             self.ended = why
+            self.ended_at = time.time()
             self.save_transcript()
             self.lock.notify_all()
         self.to_page('end', why=why)
@@ -316,8 +364,8 @@ def serve(room):
                 with open(os.path.join(HERE, PAGES[r]), 'rb') as f:
                     data = f.read()
                 kind = {'room.js': 'text/javascript', 'room.css': 'text/css'}.get(r, 'text/html') + '; charset=utf-8'
-                csp = ("default-src 'self'; connect-src 'self' %s; img-src 'self' data: blob:; media-src 'self' blob:; "
-                       "frame-ancestors 'none'" % OPENAI)
+                csp = ("default-src 'self'; connect-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; "
+                       "frame-ancestors 'none'")
                 return self.reply(200, data, kind, [('Content-Security-Policy', csp)])
             if r.startswith('art/') and r[4:] in ARTS:
                 with open(os.path.join(ART, r[4:]), 'rb') as f:
@@ -350,14 +398,15 @@ def serve(room):
             try:
                 while True:
                     with room.lock:
-                        room.lock.wait_for(lambda: len(room.page_events) > at, 15)
+                        room.lock.wait_for(lambda: len(room.page_events) > at, 3)   # often, so a closed window is noticed soon
                         new = room.page_events[at:]
                         at = len(room.page_events)
                         room.seen = time.time()
                     out = ''.join('data: %s\n\n' % json.dumps(e) for e in new) or ': still here\n\n'
                     self.wfile.write(out.encode())
                     self.wfile.flush()
-                    if room.ended and not new:
+                    # After the end the page stays connected until it has closed the voice session and itself
+                    if room.ended and not new and (room.gone or time.time() - room.ended_at > 25):
                         break
             except (BrokenPipeError, ConnectionResetError, OSError):
                 pass
@@ -388,36 +437,52 @@ def serve(room):
             except ValueError:
                 return self.reply(400, {'error': 'not understood'})
             if r == 'session':
-                return self.reply(*room.session(bool(data.get('again')), str(data.get('reason') or '')))
+                return self.reply(*room.session(bool(data.get('again')), str(data.get('reason') or ''), str(data.get('sdp') or '')))
             if r == 'line':
                 room.line(data.get('seq', 0), data.get('who'), data.get('text', ''), data.get('cut'))
                 return self.reply(200, {})
-            if r == 'summary':
-                with room.lock:
-                    room.summary = str(data.get('text') or '')[:4000]
-                    write(os.path.join(room.folder, 'summary.md'), room.summary + '\n')
+            if r == 'delegate':
+                if not data.get('id'):
+                    return self.reply(400, {'error': 'no id'})
+                room.delegate(data.get('id'))
                 return self.reply(200, {})
-            if r == 'tool':
-                return self.reply(200, tool(room, str(data.get('name')), data.get('args') or {}))
+            if r == 'shown':
+                name = os.path.basename(str(data.get('name') or ''))
+                if not name or not os.path.isfile(os.path.join(room.folder, 'pictures', name)):
+                    return self.reply(404, {'error': 'no such picture'})
+                room.delegate('picture-' + name, 'picture', 'pictures/' + name)
+                return self.reply(200, {})
+            if r == 'usage':
+                with room.lock:
+                    room.session_usage = max(room.session_usage, int(data.get('seconds') or 0))
+                return self.reply(200, {})
+            if r == 'decide':
+                if not str(data.get('question') or '').strip() or not str(data.get('answer') or '').strip():
+                    return self.reply(400, {'error': 'a decision needs its question and its answer'})
+                room.decide(data['question'], data['answer'], data.get('words') or '')
+                return self.reply(200, {'decided': len(room.decisions)})
+            if r == 'todo':
+                if not str(data.get('text') or '').strip():
+                    return self.reply(400, {'error': 'nothing to note'})
+                room.todo(data['text'])
+                return self.reply(200, {'noted': len(room.todos)})
             if r == 'say':
-                text = str(data.get('text') or '').strip()
+                text = ' '.join(str(data.get('text') or '').split())
                 if not text:
                     return self.reply(400, {'error': 'nothing to say'})
                 if data.get('to') is not None:
-                    try:
-                        qid = int(data.get('to'))
-                    except (TypeError, ValueError):
-                        qid = -1
-                    if not room.answer(qid, text):
-                        return self.reply(404, {'error': 'no question %s waits for an answer' % data.get('to')})
+                    if not room.answer(data.get('to'), text, data.get('quiet')):
+                        return self.reply(404, {'error': 'the voice handed over nothing as %s' % data.get('to')})
                     return self.reply(200, {'said': 'answer'})
-                room.to_page('say', text=text)
+                room.to_page('say', text=text, to=None, quiet=bool(data.get('quiet')))
                 return self.reply(200, {'said': 'now'})
             if r == 'end':
                 room.end(str(data.get('why') or 'ended'))
                 return self.reply(200, {})
-            if r == 'bye':
-                room.bye = time.time()
+            if r == 'gone':
+                with room.lock:
+                    room.gone = True
+                    room.lock.notify_all()
                 return self.reply(200, {})
             return self.nothing()
 
@@ -431,7 +496,7 @@ def serve(room):
             name = '%s-%s%s' % (time.strftime('%H%M%S'), stem.strip('-')[:40] or 'picture', ext)
             with open(os.path.join(room.folder, 'pictures', name), 'wb') as f:
                 f.write(data)
-            say('you showed a picture')
+            say('a picture was shown')
             return self.reply(200, {'url': 'pictures/' + name, 'name': name})
 
     class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
@@ -439,17 +504,6 @@ def serve(room):
         allow_reuse_address = False
 
     return Server, Handler
-
-
-def tool(room, name, args):
-    if name == 'ask_claude':
-        return room.ask(args.get('question') or '')
-    if name == 'decide':
-        room.decide(args.get('question') or '', args.get('answer') or '', args.get('words') or '')
-        return {'recorded': True, 'decided_so_far': len(room.decisions)}
-    if name == 'end_meeting':
-        return {'ending': True}
-    return {'error': 'no tool %s' % name}
 
 
 def bind(Server, Handler):
@@ -544,8 +598,11 @@ def open_room(arg):
         if now - last >= 10:
             last = now
             print('progress: %d lines of talk' % count, flush=True)
-    # The page hears of the end and closes itself; then its window's own Chrome goes too
-    time.sleep(1.5)
+    # The page hears of the end, lets the voice finish what it is saying, closes the session and itself; then its window's own
+    # Chrome goes too
+    with room.lock:
+        room.lock.wait_for(lambda: room.gone or not room.windows, 26)
+    time.sleep(0.5)
     if room.window and room.window.poll() is None:
         room.window.terminate()
         try:
@@ -557,8 +614,10 @@ def open_room(arg):
         os.remove(held)
     except OSError:
         pass
-    say('the call ended (%s) after %s · %d lines of talk · %d decided' % (room.ended, minutes(time.time() - room.started),
-                                                                        len(room.lines), len(room.decisions)))
+    talk = room.usage + room.session_usage
+    say('the call ended (%s) after %s · %d lines of talk · %d decided%s' % (
+        room.ended, minutes(time.time() - room.started), len(room.lines), len(room.decisions),
+        ' · %s of voice' % minutes(talk) if talk else ''))
     say('transcript: ' + os.path.join(folder, 'transcript.md'))
 
 
@@ -601,26 +660,53 @@ def call(url, port, what, data=None, wait=10):
         return 0, None
 
 
+def folder_first(rest, least):
+    # A meeting's folder may come first: taken when more words follow than the command needs and it names a folder
+    if len(rest) > least and os.path.isdir(folder_of(rest[0])):
+        return rest.pop(0)
+    return ''
+
+
 def main(argv):
-    if not argv or argv[0] not in ('open', 'join', 'next', 'say', 'end'):
-        sys.exit('usage: meet open <folder or short name> | join [folder] | next [folder] | say [folder] [--to ID] <words> | end [folder]')
+    usage = ('usage: meet open <folder or short name> | join [folder] | next [folder] | say [folder] [--to ID] [--quiet] <words> | '
+             'decide [folder] <question> <answer> [<their words>] | todo [folder] <what> | end [folder]')
+    if not argv or argv[0] not in ('open', 'join', 'next', 'say', 'decide', 'todo', 'end'):
+        sys.exit(usage)
     what, rest = argv[0], argv[1:]
     if what == 'open':
         return open_room(rest[0] if rest else '')
     if what == 'say':
-        to = None
+        to, quiet = None, False
         if '--to' in rest:
             i = rest.index('--to')
             if i + 1 >= len(rest):
-                sys.exit('meet: --to needs the question\'s number')
+                sys.exit('meet: --to needs what the voice handed over')
             to = rest[i + 1]
             del rest[i:i + 2]
-        folder_arg = rest.pop(0) if len(rest) > 1 and os.path.isdir(folder_of(rest[0])) else ''
-        folder, url, port = find_open(folder_arg)
-        code, j = call(url, port, 'say', {'to': to, 'text': ' '.join(rest)})
+        if '--quiet' in rest:
+            rest.remove('--quiet')
+            quiet = True
+        folder, url, port = find_open(folder_first(rest, 1))
+        code, j = call(url, port, 'say', {'to': to, 'text': ' '.join(rest), 'quiet': quiet})
         if code != 200:
             sys.exit('meet: ' + ((j or {}).get('error') or 'the room did not answer'))
-        print('passed on to the voice' if to is None else 'answered question %s' % to)
+        print(('given to the voice to know' if quiet else 'passed on to the voice') + ('' if to is None else ', for ' + to))
+        return
+    if what == 'decide':
+        folder, url, port = find_open(folder_first(rest, 3 if len(rest) > 3 else 2))
+        if len(rest) < 2:
+            sys.exit('usage: meet decide [folder] <question> <answer> [<their words>]')
+        code, j = call(url, port, 'decide', {'question': rest[0], 'answer': rest[1], 'words': ' '.join(rest[2:])})
+        if code != 200:
+            sys.exit('meet: ' + ((j or {}).get('error') or 'the room did not answer'))
+        print('decided: %s (%d so far)' % (rest[1], j['decided']))
+        return
+    if what == 'todo':
+        folder, url, port = find_open(folder_first(rest, 1))
+        code, j = call(url, port, 'todo', {'text': ' '.join(rest)})
+        if code != 200:
+            sys.exit('meet: ' + ((j or {}).get('error') or 'the room did not answer'))
+        print('noted to build (%d so far)' % j['noted'])
         return
     folder, url, port = find_open(rest[0] if rest else '')
     if what == 'join':
@@ -634,9 +720,16 @@ def main(argv):
     while True:
         code, j = call(url, port, 'next', wait=40)
         if code == 200 and j:
-            if j['kind'] == 'question':
-                print('question %d: %s' % (j['id'], j['text']))
-                print('Answer it with: meet say --to %d <answer>' % j['id'])
+            if j['kind'] in ('question', 'picture'):
+                if j['kind'] == 'picture':
+                    print('picture %s: the person put %s on the board' % (j['id'], os.path.join(folder, j['note'])))
+                else:
+                    print('question %s: the voice handed this to you. What was said last:' % j['id'])
+                print(j.get('text') or '(nothing yet)')
+                if j.get('board'):
+                    print('The board now: %s' % j['board'])
+                print('The whole conversation: %s' % os.path.join(folder, 'transcript.md'))
+                print('Answer it with: meet say --to %s <words> (or --quiet to let the voice know without saying it)' % j['id'])
             else:
                 print('the call has ended (%s). The transcript is %s' % (j.get('text'), os.path.join(folder, 'transcript.md')))
             return

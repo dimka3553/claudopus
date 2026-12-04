@@ -68,7 +68,8 @@ main { display: grid; grid-template-columns: minmax(180px, 240px) 1fr minmax(180
   background: var(--raised); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; overflow: auto; min-height: 0;
 }
 h2 { font-size: 13px; font-weight: 600; color: var(--soft); margin: 0 0 8px; }
-ol { margin: 0; padding-left: 18px; }
+ol, ul { margin: 0; padding-left: 18px; }
+#todos-head { margin-top: 14px; }
 li { margin: 0 0 8px; font-size: 13px; }
 li b { display: block; font-weight: 600; }
 li span { color: var(--soft); }
