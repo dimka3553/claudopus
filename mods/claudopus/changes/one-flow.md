@@ -1,0 +1,3 @@
+- A task now has one life, planned or not: Planned, Working, Waiting for you, Delivered, Done. A plan holds tasks, not to-dos to tick: each line shows the mark of its stage, what its task does now, and its result once delivered.
+- Your plans stand in the panel's own list, under the cards, each with a bar coloured by stage and the next task with Start. The new Planned filter beside All shows only the plans, and the Plans button has left the header.
+- In a plan, a delivered task counts as done only once you press Mark as done, there or on its card.
