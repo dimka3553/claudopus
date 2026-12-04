@@ -65,6 +65,7 @@ check "with no key kept it opens nothing and says to ask for it with the key box
 MEET_SECRET=$tmp/secret-kept OPENAI_API_KEY= "$here/meet" open "Plan review!" > "$tmp/log" 2>&1 & pids+=($!)
 room=$MEET_HOME/meetings/$(date +%Y-%m-%d)-plan-review
 check "it opens a meeting's folder under meetings, dated and named" 'within "[ -f \"$room/room.json\" ]" 10'
+[ -f "$room/room.json" ] || { echo "meet open printed:"; sed 's/^/  /' "$tmp/log"; }
 check "it says where the meeting is kept and counts what is said" 'within "grep -q \"^progress: 0 lines of talk\" \"$tmp/log\"" 15 && grep -q "folder: $room" "$tmp/log"'
 port=$("${py[@]}" -c 'import json,sys; print(json.load(open(sys.argv[1]))["port"])' "$room/room.json")
 token=$("${py[@]}" -c 'import json,sys; print(json.load(open(sys.argv[1]))["token"])' "$room/room.json")
