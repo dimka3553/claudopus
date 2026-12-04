@@ -2,6 +2,11 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.368 · 4 December 2026
+- Plans are now part of the task list: Plans is a filter beside All, and the Plans button and its tab are gone. A plan opens there by its name, with a bar coloured by stage.
+- A plan holds tasks, not to-dos to tick. Start makes a task a card under All, under its plan's name and bar; the plan shows its stage, what it does now and the first line of its result. It counts as done once you press Mark as done, on its card or in the plan.
+- Start next 3 side by side starts several tasks of a phase at once, each a card of its own.
+
 ## 0.2.367 · 4 December 2026
 - When a task asks you a question with pictures, the chat now shows those pictures right above the question, in the same moment the question appears, and each one opens on a click.
 - A task's newer question no longer fails to show in the chat when an older question of the same task is already there, and a question that arrives while the chat is busy shows as soon as the chat's reply ends.

@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { followed, linesOf, linked, planLinkOf, planOf, planWorkOf, sectionOf, startText, talkText, ticked, worked } from './plans'
+import { asked, followed, itemStage, linesOf, linked, planLine, planLinkOf, planOf, planWorkOf, sectionOf, startText, talkText, ticked, worked } from './plans'
 import type { Plan } from './plans'
 
 const plan: Plan = { id: 'shop', title: 'Seed shop', folder: '/repo', topic: 'Shop', doc: '/repo/plan.md', items: [{ id: '1', text: 'Fit the checkout', group: 'Phase 1' }, { id: '2', text: 'Open the bank account', group: 'Only you', you: true }] }
@@ -10,14 +10,20 @@ test("a plan file is taken only with ids that are safe in a file's name, and Sta
   for (const id of ['../keys', 'a/b', '']) expect(planOf(JSON.stringify({ ...plan, id }))).toBeNull()
   expect(planOf(JSON.stringify({ ...plan, items: [{ id: '../x', text: 'x' }, { id: '3', text: 'Ship it' }] }))?.items.map(one => one.id)).toEqual(['3'])
   expect(planOf('not json')).toBeNull()
-  const said = startText(plan, plan.items[0] as Plan['items'][number], 'Sam')
+  const said = startText(plan, '1', 'Sam')
   expect(said).toContain('"Fit the checkout"')
   expect(said).toContain('working in /repo, on the topic "Shop"')
   expect(planLinkOf(`Do the thing.\n${said.slice(said.indexOf('Plan to-do:'))}\nMore.`)).toEqual({ plan: 'shop', item: '1' })
   expect(planLinkOf('Plan to-do: ../x/1')).toBeNull()
   // The to-do's full words go with it, cut short past a page
-  expect(startText(plan, { id: '1', text: 'Fit it', detail: 'Cards and\nreceipts.' }, 'Sam')).toContain('The to-do in full: Cards and receipts.')
-  expect(startText(plan, { id: '1', text: 'Fit it', detail: 'x'.repeat(9000) }, 'Sam').length).toBeLessThan(4600)
+  const full = (detail: string) => startText({ ...plan, items: [{ id: '1', text: 'Fit it', detail }] }, '1', 'Sam')
+  expect(full('Cards and\nreceipts.')).toContain('The task in full: Cards and receipts.')
+  expect(full('x'.repeat(9000)).length).toBeLessThan(4600)
+  // Several started together: a task each, side by side, each with its own line, and the plan's file for their full words
+  const many = startText(plan, '1,2', 'Sam', '/m/plans')
+  for (const text of ['pressed Start on 2 tasks', 'side by side', 'Plan to-do: shop/1', 'Plan to-do: shop/2', '/m/plans/shop.json']) expect(many).toContain(text)
+  expect(asked(plan, '1,2', 5).items.map(one => one.asked)).toEqual([5, 5])
+  expect(startText(plan, '9', 'Sam')).toBe('')
   // A heading of the plan's document is what stands under it, to the next heading as high: 7 is never 7a
   const doc = '# Plan\n## 7. Brands\nKept apart.\n### Tests\nEach read.\n## 7a. Admin\nPages.\n## 8. Stripe\nApp.'
   expect(sectionOf(doc, '7')).toEqual({ head: '7. Brands', body: 'Kept apart.\n### Tests\nEach read.' })
@@ -33,16 +39,23 @@ test("a plan file is taken only with ids that are safe in a file's name, and Sta
   expect(linesOf('Supercalifragilistic', 8)).toEqual(['Supercal', 'ifragili', 'stic'])
 })
 
-test("a to-do follows the state of the task that took it on: ticked once it is delivered, unticked when it goes back to work, and a tick of the person's own stays", () => {
+test("a plan's task follows the task that took it on, with its note, its to-dos and its result: delivered is not yet done, it is Done once its card is marked done, and a tick of the person's own stays", () => {
   const on = linked(plan, '1', 'chat-a', 't1') as Plan
   expect(on.items[0]).toMatchObject({ task: 't1', chat: 'chat-a', state: 'working', done: false })
+  expect(itemStage(plan.items[0] as Plan['items'][number])).toBe('planned')
   expect(linked(plan, '9', 'chat-a', 't1')).toBeNull()
   // (another chat's task of the same id moves nothing)
   expect(followed(on, 'chat-b', [{ id: 't1', state: 'delivered' }])).toBeNull()
   expect(followed(on, 'chat-a', [{ id: 't1', state: 'working' }])).toBeNull()
-  const delivered = followed(on, 'chat-a', [{ id: 't1', state: 'delivered' }]) as Plan
-  expect(delivered.items[0]).toMatchObject({ state: 'delivered', done: true })
-  expect((followed(delivered, 'chat-a', [{ id: 't1', state: 'working' }]) as Plan).items[0]?.done).toBe(false)
+  // (while it works, its last note and how many of its own to-dos are done, the dropped left out)
+  expect((followed(on, 'chat-a', [{ id: 't1', state: 'working', note: 'Fitting\nthe till', card: { items: [{ state: 'done' }, { state: 'doing' }, { state: 'dropped' }] } }]) as Plan).items[0]).toMatchObject({ now: 'Fitting the till', todo: '1 of 2', result: '' })
+  const delivered = followed(on, 'chat-a', [{ id: 't1', state: 'delivered', card: { answer: '\n**Fitted**: cards work.\n\n---\nMore.' } }]) as Plan
+  expect(delivered.items[0]).toMatchObject({ state: 'delivered', done: false, result: 'Fitted: cards work.' })
+  expect(planLine(delivered)).toBe('0 of 2 tasks done · 1 delivered')
+  // (its card marked done leaves the chat's tasks: Done; one still at work that is not among them stays as it is)
+  expect((followed(delivered, 'chat-a', []) as Plan).items[0]).toMatchObject({ state: 'done', done: true })
+  expect(followed(on, 'chat-a', [])).toBeNull()
+  expect((followed(delivered, 'chat-a', [{ id: 't1', state: 'working' }]) as Plan).items[0]).toMatchObject({ state: 'working', done: false, result: '' })
   expect((followed(on, 'chat-a', [{ id: 't1', state: 'failed' }]) as Plan).items[0]?.done).toBe(false)
   // The task that talks the plan over is followed the same way
   const talked = worked(on, 'chat-a', 't9')

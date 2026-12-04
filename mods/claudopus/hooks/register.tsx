@@ -19,7 +19,7 @@ import { callerOf, drawingShape, keyShown } from './record'
 import { questionSvg } from './question-svg'
 import { brailleOf, colorOf, doubledCells, glyphCells, quadCells, TERM_OCTO, TERM_OCTO_HEAD, TINY } from './term-cells'
 import type { Cells } from './term-cells'
-import { asked as planAsked, followed as planFollowed, linked as planLinkedTo, PLAN_NEW, planBoxHead, planLinkOf, planOf, planPage, plansList, PLANS_DIR, planText, plansView, planWorkOf, startText as planStartText, talkText as planTalkText, ticked as planTicked, worked as planWorked } from './plans'
+import { asked as planAsked, followed as planFollowed, linked as planLinkedTo, PLAN_NEW, planBoxHead, planLinkOf, planOf, plansLive, plansPart, PLANS_DIR, planText, plansView, planWorkOf, startText as planStartText, talkText as planTalkText, ticked as planTicked, worked as planWorked } from './plans'
 import type { Plan, PlanActs, PlanLook } from './plans'
 import { DOWNLOAD_CMD, describedOf, endOf as runEndOf, expiresIn, leftSeconds, foldJobs, isKindSaid, labelOf, JOB_COLOR, JOB_GLYPH, JOB_HEAD, JOB_NOW, JOB_SHAPE, whyOf, logLines, endedName, JOB_LOOK, JOB_NEWS, JOB_TAIL, JOB_UNREAD, JOB_WORD, jobKindOf, JOBS_SHOWN, latestOf, tailOf, OUTPUT_LINES, portOf, SERVER_CMD } from './jobs'
 import { isOwnLongScript, plainOf, SILENT_AFTER, SILENT_WARN } from './jobs'
@@ -15632,13 +15632,15 @@ let drawing = drawn()
 while (!drawingFits(drawing) && fewerProgress()) drawing = drawn()
 return drawing
 }
-const PLANS_PANE = 'plans'
 const planPath = (id: string) => `${dir}/${PLANS_DIR}/${id}.json`
 const plansRead = async ($: EngineInterface) => {
 const files = (await $.fs.list(`${dir}/${PLANS_DIR}`).catch(() => [])).filter(one => one.kind === 'file' && one.name.endsWith('.json'))
 return (await Promise.all(files.map(async one => planOf(await readOr($, `${dir}/${PLANS_DIR}/${one.name}`))))).filter((one): one is Plan => Boolean(one)).sort((a, b) => (b.made ?? 0) - (a.made ?? 0))
 }
-const planWrite = async ($: EngineInterface, plan: Plan) => (await runOn($, ['mkdir', '-p', `${dir}/${PLANS_DIR}`]), await $.fs.write(planPath(plan.id), planText(plan)))
+let plansHeld: { at: number; list: Plan[] } | undefined
+const plansFor = async ($: EngineInterface) => (plansHeld && Date.now() - plansHeld.at < 5000 ? plansHeld : (plansHeld = { at: Date.now(), list: await plansRead($) })).list
+const planLook = (surface: string, now: number, columns: number, doc = ''): PlanLook => ({ surface, now, columns, doc, wordOf: state => STAGE_WORD[state as Stage] ?? state, colourOf: state => stageColor(state as Stage) })
+const planWrite = async ($: EngineInterface, plan: Plan) => ((plansHeld = undefined), await runOn($, ['mkdir', '-p', `${dir}/${PLANS_DIR}`]), await $.fs.write(planPath(plan.id), planText(plan)))
 const planChange = async ($: EngineInterface, id: string, change: (plan: Plan) => Plan | null) => {
 const plan = planOf(await readOr($, planPath(id)))
 const next = plan && change(plan)
@@ -15663,32 +15665,25 @@ const planActs = ($: EngineInterface): PlanActs => {
 const fail = (what: string) => (err: unknown) => log($, `plan ${what}: ${String(err)}`)
 return {
 redraw: () => drawAgain($),
-open: id => ((plansView.open = id), drawAgain($)),
+open: id => ((plansView.open = id), id && (tasksView.filter = 'planned'), drawAgain($)),
 talk: (id, surface) => void readOr($, planPath(id || PLAN_NEW)).then(text => ((plansView.talking = planBoxHead(planOf(text) ?? undefined)), openBar($, { kind: 'plan', id: id || PLAN_NEW }, surface))).catch(fail('box not opened')),
 tick: (id, item) => void planChange($, id, plan => planTicked(plan, item)).catch(fail('not ticked')),
 start: (id, item) =>
 void (async () => {
 const plan = await planChange($, id, plan => planAsked(plan, item, Date.now()))
-const one = plan?.items.find(each => each.id === item)
-if (plan && one) await sendForPerson($, planStartText(plan, one, who(true)))
+if (plan) await sendForPerson($, planStartText(plan, item, who(true), `${dir}/${PLANS_DIR}`))
 })().catch(fail('to-do not started')),
-drop: id => void runOn($, ['rm', '-f', planPath(id)]).then(() => drawAgain($)).catch(fail('not removed')),
+task: id => openWork($, id),
+done: (id, item, task) => void (dismiss($, task).catch(fail('card not marked done')), planChange($, id, plan => planTicked(plan, item)).catch(fail('not marked done'))),
+drop: id => void runOn($, ['rm', '-f', planPath(id)]).then(() => ((plansHeld = undefined), drawAgain($))).catch(fail('not removed')),
 }
 }
-const plansButton = ($: EngineInterface, ui: Ui, isKeyed = false) => (
-<ui.Box key="plans-button" flexShrink={0}>
-<ui.Button key={`plans-open-${presses}`} label="Plans" hotkey={isKeyed ? 'n' : undefined} plain={isKeyed ? true : undefined} onPress={() => void ((presses += 1), drawAgain($), front($, PLANS_PANE, 'Plans')).catch(err => log($, `plans not opened: ${String(err)}`))} />
-</ui.Box>
-)
-const plansTab = async ($: EngineInterface, ui: Ui, surface: string, rows: number, columns: number) => {
-const plans = await plansRead($)
-const plan = plans.find(one => one.id === plansView.open)
-const look: PlanLook = { surface, columns, now: await nowOf($), doc: plan?.doc && (plansView.item || plansView.isReading) ? await readOr($, plan.doc) : '', wordOf: state => STAGE_WORD[state as Stage] ?? state, colourOf: state => stageColor(state as Stage) }
-return (
-<ui.Box flexDirection="column" minHeight={rows}>
-{plan ? planPage(ui, plan, look, planActs($)) : plansList(ui, plans, look, planActs($))}
-</ui.Box>
-)
+const plansShown = async ($: EngineInterface, ui: Ui, surface: string, now: number, columns: number) => {
+const plans = await plansFor($)
+const plan = tasksView.filter === 'planned' ? plans.find(one => one.id === plansView.open) : undefined
+const look = planLook(surface, now, columns)
+const live = plansLive(ui, plans, look, planActs($))
+return { n: plans.length, live, ids: new Set(live.flatMap(one => [...one.ids])), node: plansPart(ui, plans, tasksView.filter, planLook(surface, now, columns, plan?.doc && (plansView.item || plansView.isReading) ? await readOr($, plan.doc) : ''), planActs($)) }
 }
 const backToPanel = async ($: EngineInterface, id: string) => {
 if (tabMoves.isPressing()) return tabMoves.handOver({ kind: 'back', id })
@@ -15772,7 +15767,7 @@ const panelHooks = (on: On) => {
 on('ui.render', { component: 'Pane' }, async ($, e, next) => (await givenIfDrawn($, e, await (async () => {
 const id = e.requestId ?? ''
 await noteTabAsked($, id)
-const isTab = [REPORTS_PANE, PROGRESS_PANE, PLANS_PANE, CONFIG_PANE, ABOUT_PANE, CHANGELOG_PANE, PICTURE_PANE, PANE].includes(id) || [WORK_PANE, FLOW_PANE, MEMORY_PANE, LOG_PANE, DIFF_PANE, 'report-'].some(start => id.startsWith(start))
+const isTab = [REPORTS_PANE, PROGRESS_PANE, CONFIG_PANE, ABOUT_PANE, CHANGELOG_PANE, PICTURE_PANE, PANE].includes(id) || [WORK_PANE, FLOW_PANE, MEMORY_PANE, LOG_PANE, DIFF_PANE, 'report-'].some(start => id.startsWith(start))
 if (e.surface === 'desktop' && isTab && !id.startsWith(WORK_PANE) && !id.startsWith(FLOW_PANE)) {
 heldTabs.add(id)
 const key = `${id}|${e.surface}|${e.props.scroll.bodyRows}|${(e.props as { bodyColumns?: number }).bodyColumns ?? ''}|${e.props.scroll.offset > 0 ? 1 : 0}`
@@ -17378,6 +17373,7 @@ isDone: isHappy(own, at) || elsewhere.some(one => hasResult(stageOf(elsewhere, o
 }
 const mood = headMood(head)
 const isKeyed = e.surface === 'terminal' && !boxes.length
+const plans = alone ? undefined : await plansShown($, ui, e.surface, at, e.props.bodyColumns)
 keyed = isKeyed
 const versions = alone ? { version: '', installed: '', isWaiting: false } : await upKept($, 'v', () => versionsOf($))
 const screen = alone ? undefined : await updateScreen($, ui, versions.version, head.asks, e.surface)
@@ -17394,7 +17390,7 @@ const updated = alone || !versions.version ? undefined : await updatedPieces($, 
 const tasksCounts = () => {
 const up = [...askCards, ...restHere, ...listedChats.flatMap(c => shownOf(c).filter(one => !isUp(one)))]
 const n = (kind: number) => up.filter(one => kindOf(one) === kind).length
-return { waiting: notices.length + n(2), delivered: n(3), working: n(1) + restFlows.filter(f => f.status === 'working').length, starred: starredCount() }
+return { waiting: notices.length + n(2), delivered: n(3), working: n(1) + restFlows.filter(f => f.status === 'working').length, starred: starredCount(), planned: plans?.n }
 }
 if (paneId === LIST && !alone) for (const one of [...own, ...elsewhere]) if (isStarred(one.id)) void starAdd($, starMoved(starSeen(one), at)).catch(() => undefined)
 const outCard = alone ? null : (await noticeCard($, ui, await upKept($, 'n', () => noticeNow($, versions.version, versions.installed).catch(() => undefined)), versions.version).catch(() => null)) ?? screen ?? null
@@ -17435,7 +17431,6 @@ nameLine(ui, updated)
 <Box key="head-buttons" flexDirection="row" flexWrap="wrap" columnGap={isKeyed ? 2 : 1} rowGap={e.surface === 'terminal' ? 0 : 1}>
 {reportsButton($, ui, kept, isKeyed)}
 {progressButton($, ui, isKeyed)}
-{plansButton($, ui, isKeyed)}
 {configButton($, ui, isKeyed)}
 {aboutButton($, ui, isKeyed)}
 {isInline && !e.props.isFocused ? <Text key="head-keys-short" dimColor>ctrl+x then Tab to use the keys</Text> : null}
@@ -17462,13 +17457,15 @@ nameLine(ui, updated)
 ? big(alone, talked?.lines)
 : [
 ...(listedChats.length && (restHere.length || restFlows.length) ? [chatHead('this', 'This chat', selfName() ? `on ${selfName()}` : '')] : []),
-...[...restHere.filter(shows).map(one => (isHandedIn(one) ? { rank: 0, at: -one.endedAt, card: () => small(one) } : { rank: 1, at: begun(one), card: () => small(one) })), ...restFlows.filter(f => taskShows(f.status === 'working' ? 1 : 0, f.title)).map(f => ({ rank: 1, at: f.startedAt, card: () => flowSmall(f) }))].sort((a, b) => a.rank - b.rank || a.at - b.at).map(one => one.card()),
+...[...restHere.filter(one => shows(one) && !plans?.ids.has(one.id)).map(one => (isHandedIn(one) ? { rank: 0, at: -one.endedAt, card: () => small(one) } : { rank: 1, at: begun(one), card: () => small(one) })), ...restFlows.filter(f => taskShows(f.status === 'working' ? 1 : 0, f.title)).map(f => ({ rank: 1, at: f.startedAt, card: () => flowSmall(f) }))].sort((a, b) => a.rank - b.rank || a.at - b.at).map(one => one.card()),
+...(plans?.live ?? []).flatMap(g => (cards => (cards.length ? [g.head, ...cards.map(small)] : []))(restHere.filter(one => g.ids.has(one.id) && shows(one)))),
 ...listedChats.flatMap(c => {
 const handedIn = (one: Todo) => stageOf(shownOf(c), one) === 'delivered'
 const cards = shownOf(c).filter(one => !isUp(one) && shows(one)).sort((a, b) => Number(handedIn(b)) - Number(handedIn(a)) || (handedIn(a) ? b.endedAt - a.endedAt : begun(a) - begun(b)))
 return cards.length ? [chatHead(`${c.host}-${c.chat}`, chatName(c), chatSide(c, selfName()), c), ...cards.map(one => small(one))] : []
 }),
 ]}
+{plans?.node}
 {!alone ? finishedPart() : null}
 </Box>
 )
@@ -17558,7 +17555,6 @@ let drawing = drawn()
 while (!drawingFits(drawing) && fewerResults()) drawing = drawn()
 return drawing
 }).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))
-on('ui.render', { component: 'Pane', requestId: PLANS_PANE }, async ($, e) => plansTab($, uiOf($, e), e.surface, e.props.scroll.bodyRows, e.props.bodyColumns)).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))
 on('ui.render', { component: 'Pane', requestId: PROGRESS_PANE }, async ($, e) => {
 const ui = uiOf($, e)
 const px = e.props.bodyColumns * 7.4 - 32

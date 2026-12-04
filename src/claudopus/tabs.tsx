@@ -66,7 +66,6 @@ const tabHooks = (on: On) => {
   }).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))
 
   // Plans, in a pane of its own: every plan, or one opened with its to-dos
-  on('ui.render', { component: 'Pane', requestId: PLANS_PANE }, async ($, e) => plansTab($, uiOf($, e), e.surface, e.props.scroll.bodyRows, e.props.bodyColumns)).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))
 
   // Progress, in a pane of its own, with Stats and the leaderboard behind the switch at its top. Its own page: the goals' rings, the
   // areas, and an area opened, drawn again when the progress folder changes. Stats: drawn at once from the figures last added up, while

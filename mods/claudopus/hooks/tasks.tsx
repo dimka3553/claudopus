@@ -11,7 +11,7 @@ type JSXEl = ReturnType<Ui['Box']>
 type Part = (props: Record<string, unknown>) => JSXEl
 type Parts = { Box: Part; Text: Part; Button: Part; Input?: Part }
 
-export type TaskFilter = 'all' | 'waiting' | 'delivered' | 'working' | 'finished' | 'starred'
+export type TaskFilter = 'all' | 'planned' | 'waiting' | 'delivered' | 'working' | 'finished' | 'starred'
 // The tabs in the order they stand, which is the order the cards stand in, each with its word: between All and Starred they are
 // the states a card says and a reply's box in the chat is coloured by, in the same words (28 Nov, the person: "have the same
 // statuses at the top"; For you held what waits and what was delivered as one). Starred is the star at the row's right end, beside
@@ -20,6 +20,8 @@ export type TaskFilter = 'all' | 'waiting' | 'delivered' | 'working' | 'finished
 const STAR_TAB: [TaskFilter, string] = ['starred', '★']
 const TABS: [TaskFilter, string][] = [
   ['all', 'All'],
+  // The plans, whose tasks Start begins (plans.tsx): what is planned and not yet started. No card stands under it
+  ['planned', 'Plans'],
   ['waiting', 'Waiting for you'],
   ['delivered', 'Delivered'],
   ['working', 'Working'],
@@ -28,7 +30,7 @@ const TABS: [TaskFilter, string][] = [
 ]
 // What a card is, for the tabs that pick among the cards up: 1 working, 2 waiting for the person, 3 delivered, 0 the rest (stopped,
 // failed, interrupted), which only All shows
-const KINDS: Partial<Record<TaskFilter, number[]>> = { working: [1], waiting: [2], delivered: [3] }
+const KINDS: Partial<Record<TaskFilter, number[]>> = { planned: [], working: [1], waiting: [2], delivered: [3] }
 // The state each of those tabs holds, whose colour its bar has while it is picked
 type TabState = 'working' | 'waiting' | 'delivered' | 'done'
 const STATES: Partial<Record<TaskFilter, TabState>> = { working: 'working', waiting: 'waiting', delivered: 'delivered', finished: 'done' }

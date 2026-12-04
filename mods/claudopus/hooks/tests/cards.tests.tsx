@@ -1218,7 +1218,7 @@ test('a small card shows where the work is and a count of its to-dos; pressed, i
   expect((await pane.find({ type: 'Text', text: /delivered$/ }))?.props.color).toBe('#4C9AFF')
   expect((await pane.find({ type: 'Text', text: /delivered$/ }))?.text).toBe('1 delivered')
   // Its helper, ended in the same moment, stays in its card for the same pause
-  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['Progress', 'Plans', 'Config', 'About', 'All', 'Waiting for you', 'Delivered 1', 'Working', 'Done', '🔍', '★', 'Fix the nose', '☆', 'Search the docs', 'Mark as done'])
+  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['Progress', 'Config', 'About', 'All', 'Plans', 'Waiting for you', 'Delivered 1', 'Working', 'Done', '🔍', '★', 'Fix the nose', '☆', 'Search the docs', 'Mark as done'])
   await clock.advance(1_000)
   expect(await pane.find({ type: 'Text', text: '◐ Delivered' })).toBeDefined()
   await clock.advance(1_100)
@@ -1228,7 +1228,7 @@ test('a small card shows where the work is and a count of its to-dos; pressed, i
   expect((await pane.find({ type: 'Text', text: '◐ Delivered' }))?.props.color).toBe('#4C9AFF')
   expect((await pane.find({ type: 'Text', text: /^ · I am reading/ }))?.text).toBe(' · I am reading how the other model draws outlines.')
   expect((await pane.find({ type: 'Text', text: /delivered$/ }))?.text).toBe('1 delivered')
-  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['Progress', 'Plans', 'Config', 'About', 'All', 'Waiting for you', 'Delivered 1', 'Working', 'Done', '🔍', '★', 'Fix the nose', '☆', '1 helper ended', 'Mark as done'])
+  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['Progress', 'Config', 'About', 'All', 'Plans', 'Waiting for you', 'Delivered 1', 'Working', 'Done', '🔍', '★', 'Fix the nose', '☆', '1 helper ended', 'Mark as done'])
   // Starred first: its star is a line in the memory folder every account on this Mac shares
   await pressed(pane, 'star-a1')
   expect(await until(async () => ((await keyed(pane, 'star-a1'))?.props.label === '★' ? true : undefined))).toBe(true)
@@ -1240,7 +1240,7 @@ test('a small card shows where the work is and a count of its to-dos; pressed, i
   // starred (30 Nov, the person: "Done can just be in Done"; "search can actually also be at the top as an icon. Starred can also
   // be an icon")
   const buttons = (await until(async () => ((await pane.find({ type: 'Text', text: /Fix the nose/ })) ? undefined : pane.findAll({ type: 'Button' })))) ?? []
-  expect(buttons.map(b => b.props.label)).toEqual(['Progress', 'Plans', 'Config', 'About', 'All', 'Waiting for you', 'Delivered', 'Working', 'Done', '🔍', '★ 1'])
+  expect(buttons.map(b => b.props.label)).toEqual(['Progress', 'Config', 'About', 'All', 'Plans', 'Waiting for you', 'Delivered', 'Working', 'Done', '🔍', '★ 1'])
   expect(buttons.slice(-2).map(b => b.key?.replace(/-\d+$/, ''))).toEqual(['tasks-find', 'tasks-starred'])
   expect([await keyed(pane, 'finished-fold'), await pane.find({ type: 'Text', text: /^Done \d+$/ }), await pane.find({ type: 'Text', text: 'No task has finished yet.' })]).toEqual([undefined, undefined, undefined])
   const ends = (await pane.findAll({ type: 'Box' })).find(b => b.key === 'tabs-icons')
@@ -1255,7 +1255,7 @@ test('a small card shows where the work is and a count of its to-dos; pressed, i
   // The tabs between All and Done are the states a card says, in its words, and the one picked has that state's colour under
   // it, the others nothing (28 Nov, the person: "have the same statuses at the top")
   const bars = async () => (await pane.findAll({ type: 'Box' })).filter(b => b.key?.startsWith('tab-bar-')).map(b => [b.key?.slice(8), b.props.backgroundColor])
-  expect(await until(async () => ((await bars()).some(([, colour]) => colour === '#8A63F0') ? bars() : undefined))).toEqual([['all', undefined], ['waiting', undefined], ['delivered', undefined], ['working', '#8A63F0'], ['finished', undefined], ['find', undefined], ['starred', undefined]])
+  expect(await until(async () => ((await bars()).some(([, colour]) => colour === '#8A63F0') ? bars() : undefined))).toEqual([['all', undefined], ['planned', undefined], ['waiting', undefined], ['delivered', undefined], ['working', '#8A63F0'], ['finished', undefined], ['find', undefined], ['starred', undefined]])
   for (const [tab, colour] of [['waiting', '#E5A50A'], ['delivered', '#4C9AFF'], ['finished', 'success']] as const) {
     await pressed(pane, `tasks-${tab}`)
     expect(await until(async () => ((await bars()).find(([key]) => key === tab)?.[1] === colour ? true : undefined))).toBe(true)
