@@ -40,7 +40,7 @@ if not (OPENAI == 'https://api.openai.com' or re.match(r'^http://127\.0\.0\.1:\d
 VOICE = 'gpt-live-1.1 marin'
 # The same address each time where it is free, so the window's microphone is allowed once and not again at each meeting
 PORTS = range(47831, 47840)
-PAGES = {'': 'room.html', 'room.js': 'room.js', 'room.css': 'room.css'}
+PAGES = {'': 'room.html', 'room.js': 'room.js', 'room.css': 'room.css', 'octo3d.js': 'octo3d.js', 'tile.js': 'tile.js'}
 ARTS = {'happy.svg', 'working.svg', 'wave.svg', 'mark.svg'}
 PICTURE_MOST = 25 * 1024 * 1024
 SAY_MOST = 1500        # characters in one piece of Claude's words for the voice: OpenAI takes at most 500 tokens at a time
@@ -363,7 +363,7 @@ def serve(room):
             if r in PAGES:
                 with open(os.path.join(HERE, PAGES[r]), 'rb') as f:
                     data = f.read()
-                kind = {'room.js': 'text/javascript', 'room.css': 'text/css'}.get(r, 'text/html') + '; charset=utf-8'
+                kind = ('text/javascript' if r.endswith('.js') else 'text/css' if r.endswith('.css') else 'text/html') + '; charset=utf-8'
                 csp = ("default-src 'self'; connect-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; "
                        "frame-ancestors 'none'")
                 return self.reply(200, data, kind, [('Content-Security-Policy', csp)])
