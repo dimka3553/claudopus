@@ -42,7 +42,7 @@ import { HISTORY_MOST, PAGE_FRESH, PAGE_SYSTEM, factCalls, gainedSince, holdsSte
 import { readsOnly } from './reads'
 import { answeredBlock, answeredInDetails, answeredLine, isAnswerTo, withAnswered, withoutAnswered } from './answered'
 import type { WaitShown } from './answered'
-import { Builder as ColourBuilder, linksIn as replyLinksIn, PALETTE, passedOn, personWords, quoteFor, slotsFor, textHash as colourTextHash } from './colours'
+import { Builder as ColourBuilder, joinBits, linksIn as replyLinksIn, PALETTE, passedOn, personWords, quoteFor, slotsFor, textHash as colourTextHash } from './colours'
 import type { CardWords, ColourIndex, TaskLink } from './colours'
 import type { ProgressArea, ProgressEntry, ProgressEvent, ProgressPicture } from './progress'
 import { finishedOf, isStarred, rowStar, starButton, starLine, starMoved, starredCount, starredOf, stars, STARS_FILE, STARS_TRIP, starsTook, starsUnion, taskShows, tasksBar, tasksList, tasksReset, tasksView } from './tasks'
@@ -50,7 +50,7 @@ import type { StarSeen, TaskItem, TasksActs } from './tasks'
 import { addedFolders, CHANGE_TOOLS, FOLDER_ANSWERED, FOLDER_ASK, FOLDER_DETAILS, FOLDER_RULE, isInFolder, isOutsideAll, OUTSIDE_COMMAND, refusedAim } from './outside'
 import { PAGE_ASK, PAGE_WAIT, pageAnswer, robotsRefusal } from './pages'
 import { CHAT_GH, CHAT_GIT, CHAT_LOOKS, CURL_LOCAL, isChatCurl, isChatOpen } from './chat-looks'
-import { isBareNotice, isQuietTurn, noticesOf, quietNotices, RESULTS_SAID } from './notices'
+import { HANDBACK_PRESS, isAfterHandback, isBareNotice, isQuietTurn, noticesOf, quietNotices, RESULTS_SAID } from './notices'
 import { chosenBy, GO_AHEAD_MODEL, GO_AHEAD_SYSTEM, GO_AHEAD_WAIT, goAheadPrompt, goAheadRead, TYPED_GO_AHEAD, TYPED_NOT_GIVEN, TYPED_TALK, TYPED_WHICH_RELEASE, TYPED_WIDEST } from './typed-release'
 import { AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, ASK_RELAY, ASK_REPLIED, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf } from './texts'
 const LIST = 'claudopus'
@@ -3922,9 +3922,9 @@ const [last, part] = [passedOn(bit, finals), passedOn(bit, parts)]
 const id = [last, part].find(one => one && cards.some(card => card.id === one))
 return { text: bit, ...(id ? { id } : {}), isPart: Boolean(id) && id !== last }
 }
-const split = text.split(BIT_RULE).map(bit => bit.trim()).filter(Boolean).map(bitOf)
+const split = joinBits(text.split(BIT_RULE).map(bit => bit.trim()).filter(Boolean).map(bitOf))
 const found = split.filter(bit => bit.id)
-const bits = found.length > 1 ? split : []
+const bits = found.length && split.length > 1 ? split : []
 const whole = [bitOf(text), ...found].find(bit => bit.id)
 if (whole?.id) {
 colourBuilder ??= new ColourBuilder()
@@ -14059,7 +14059,6 @@ const asksNow = (list: Todo[], agent: string) => {
 const top = topOf(list, agent)
 return list.some(one => (one.id === agent || one.id === top) && asksOf(one).some(ask => !ask.replied))
 }
-const HANDBACK_PRESS = '[handback-send-enforce]'
 const PRESS_ANSWER = '<system-reminder>Waiting for an answer.</system-reminder>'
 const isPressedForReport = async ($: EngineInterface, id: string, isAnyWords = false) => {
 const talk = await $.session.messages({ as: 'api', agentId: id }).catch(() => [])
@@ -14076,9 +14075,7 @@ return isAnyWords || textOf(said).trim().length < REPORT_LEAST
 const isAfterTaken = async ($: EngineInterface, id: string, call: string) => {
 const talk = await $.session.messages({ as: 'api', agentId: id }).catch(() => [])
 const last = (Array.isArray(talk) ? talk.at(-1) : undefined) as { role?: unknown; content?: unknown } | undefined
-if (last?.role !== 'user') return false
-const blocks = Array.isArray(last.content) ? (last.content as { type?: unknown; text?: unknown; tool_use_id?: unknown }[]) : [{ type: 'text', text: last.content }]
-return blocks.length > 0 && blocks.every(b => (b?.type === 'tool_result' && b.tool_use_id === call) || (b?.type === 'text' && String(b.text ?? '').includes(HANDBACK_PRESS)))
+return last?.role === 'user' && isAfterHandback(last.content, call)
 }
 const scriptsRun = async ($: EngineInterface, command: string) => {
 const home = dir.replace(/\/\.claude\/claudopus$/, '')
@@ -14468,6 +14465,14 @@ return { deny: named(NOT_HANDED_LONG(wordCountOf(given), false)) }
 }
 const report = withShortRule(given)
 const taken = (await ownCards($)).find(one => one.id === agent)
+if (dir && !isOff && taken && !taken.parentId && !taken.flagged && !flowAgents.has(agent) && (taken.reportGiven || taken.reportForChat === report) && taken.answer === (report.slice(0, ANSWER_CHARS) || taken.answer)) {
+handedBack.set(agent, report)
+const now = await nowOf($)
+await changeTodos($, list => list.map(one => (one.id === agent ? { ...ended(one, 'done', now), reportAt: now, tookReport: String(e.tool_use_id) } : one)))
+await lookEnds($)
+await log($, `work ${agent} handed in the same report again: not given to the chat a second time`)
+return { result: { success: true, message: named(REPORT_TAKEN) } } as never
+}
 if (dir && !isOff && taken && !taken.parentId && !flowAgents.has(agent)) {
 handedBack.set(agent, report)
 longAsked.delete(agent)

@@ -647,3 +647,12 @@ export class Builder {
     return { tasks, replies, texts, rows, said: sent, more }
   }
 }
+
+/** A reply's stretches between lines of dashes, those in a row that pass on the same result joined again: a result that holds a
+ * line of dashes itself stays one, and a stretch that passes on none is the chat's own words, drawn outside every box (4 Dec: the
+ * chat's line about another task stood in a result's box, under that task's name). */
+export const joinBits = <T extends { text: string; id?: string; isPart: boolean }>(bits: readonly T[]) =>
+  bits.reduce<T[]>((all, bit) => {
+    const before = all.at(-1)
+    return before?.id && before.id === bit.id && before.isPart === bit.isPart ? [...all.slice(0, -1), { ...before, text: `${before.text}\n\n---\n\n${bit.text}` }] : [...all, bit]
+  }, [])

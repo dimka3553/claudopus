@@ -165,6 +165,15 @@ test("with Task colours on, as it comes, a reply about a task sits in a box with
   await pressed(two, 'task-result-1-a2')
   expect(await until(async () => tabs.find(tab => tab.startsWith('report-')))).toBeDefined()
   await two.unmount()
+  // A result passed on with the chat's own words after a line of dashes: the result alone stands in its task's box, the chat's
+  // words under it, outside every box (4 Dec: the chat's line about another task stood in a result's box)
+  const OWN = 'The plans task is renaming the stage to Blocked.'
+  const own = await $.ui.mount({ ...MSG, requestId: 'msg_own', props: { text: `${PRICE}\n\n---\n\n${OWN}`, isFirstOfReply: true }, surface: 'desktop' } as never)
+  const ownBoxes = async () => (await own.findAll({ type: 'Box' })).filter(one => /^task-box-.*-\d$/.test(one.key ?? ''))
+  expect(await until(async () => ((await ownBoxes()).length === 1 ? true : undefined))).toBe(true)
+  expect((await own.findAll({ type: 'Markdown' })).map(one => [one.key, one.props.text])).toEqual(expect.arrayContaining([['task-bit-0', PRICE], ['task-bit-1', OWN]]))
+  expect((await own.findAll({ type: 'Box' })).filter(one => /^task-box-/.test(one.key ?? '') && one.props.borderStyle).length).toBe(1)
+  await own.unmount()
   // Once the person marks a task done, its result is green in the chat as its card is in the panel, and the other task's stays
   // as it was (28 Nov, the person: "I've marked one of them as done, and it's still blue in the chat, so it's kind of confusing")
   await list.redraw()

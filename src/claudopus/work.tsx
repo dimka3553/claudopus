@@ -58,7 +58,6 @@ const asksNow = (list: Todo[], agent: string) => {
 // The note Claude Code adds when a task ends its step without its report. Where the press can bring nothing (its report was taken
 // already, or it ended its step with a question or a permission open for the person), it is answered with no model, by a line the
 // app draws as nothing in a task's chat (it takes system reminders out of an agent's text, and leaves out a block left empty)
-const HANDBACK_PRESS = '[handback-send-enforce]'
 const PRESS_ANSWER = '<system-reminder>Waiting for an answer.</system-reminder>'
 // (`isAnyWords`: whatever it said before; else only words shorter than a report, as a report in words goes on to the press)
 const isPressedForReport = async ($: EngineInterface, id: string, isAnyWords = false) => {
@@ -74,14 +73,12 @@ const isPressedForReport = async ($: EngineInterface, id: string, isAnyWords = f
   return isAnyWords || textOf(said).trim().length < REPORT_LEAST
 }
 // A task whose report Claudopus took at its hand-back (its card's `tookReport`, the hand-back's call): what comes to it next is that
-// call's own result, or Claude Code's press for a report it did not see delivered. Anything else, a message among them, is a step of
-// its own
+// call's own result (with those of calls sent beside it), or Claude Code's press for a report it did not see delivered. Anything
+// else, a message among them, is a step of its own
 const isAfterTaken = async ($: EngineInterface, id: string, call: string) => {
   const talk = await $.session.messages({ as: 'api', agentId: id }).catch(() => [])
   const last = (Array.isArray(talk) ? talk.at(-1) : undefined) as { role?: unknown; content?: unknown } | undefined
-  if (last?.role !== 'user') return false
-  const blocks = Array.isArray(last.content) ? (last.content as { type?: unknown; text?: unknown; tool_use_id?: unknown }[]) : [{ type: 'text', text: last.content }]
-  return blocks.length > 0 && blocks.every(b => (b?.type === 'tool_result' && b.tool_use_id === call) || (b?.type === 'text' && String(b.text ?? '').includes(HANDBACK_PRESS)))
+  return last?.role === 'user' && isAfterHandback(last.content, call)
 }
 
 
@@ -573,6 +570,15 @@ const workHooks = (on: On) => {
       // itself, keeps the report as one that went through, and gives it to the chat with Claude Code's notice that the task ended
       // (chatHooks' prompt.submit). The task's steps after it are answered with no model (turn.step), so it ends at once
       const taken = (await ownCards($)).find(one => one.id === agent)
+      // The same result handed in again ends it as before, and is not given to the chat again (4 Dec: shown twice)
+      if (dir && !isOff && taken && !taken.parentId && !taken.flagged && !flowAgents.has(agent) && (taken.reportGiven || taken.reportForChat === report) && taken.answer === (report.slice(0, ANSWER_CHARS) || taken.answer)) {
+        handedBack.set(agent, report)
+        const now = await nowOf($)
+        await changeTodos($, list => list.map(one => (one.id === agent ? { ...ended(one, 'done', now), reportAt: now, tookReport: String(e.tool_use_id) } : one)))
+        await lookEnds($)
+        await log($, `work ${agent} handed in the same report again: not given to the chat a second time`)
+        return { result: { success: true, message: named(REPORT_TAKEN) } } as never
+      }
       if (dir && !isOff && taken && !taken.parentId && !flowAgents.has(agent)) {
         handedBack.set(agent, report)
         longAsked.delete(agent)

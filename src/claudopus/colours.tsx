@@ -69,9 +69,10 @@ const replyTasks = async ($: EngineInterface, requestId: string, text: string) =
     const id = [last, part].find(one => one && cards.some(card => card.id === one))
     return { text: bit, ...(id ? { id } : {}), isPart: Boolean(id) && id !== last }
   }
-  const split = text.split(BIT_RULE).map(bit => bit.trim()).filter(Boolean).map(bitOf)
+  // (a result's own stretches stay one; the chat's own words stand outside every box)
+  const split = joinBits(text.split(BIT_RULE).map(bit => bit.trim()).filter(Boolean).map(bitOf))
   const found = split.filter(bit => bit.id)
-  const bits = found.length > 1 ? split : []
+  const bits = found.length && split.length > 1 ? split : []
   // (a reply is known by its first words, which run on into the next result where it passes on several: then by its first stretch)
   const whole = [bitOf(text), ...found].find(bit => bit.id)
   if (whole?.id) {

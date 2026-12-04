@@ -194,9 +194,11 @@ test('work that ended its step in words while a watch of its own runs has not fi
   expect((await pane.find({ type: 'Text', text: '◐ Delivered' }))?.props.color).toBe('#4C9AFF')
   expect(await drawn(pane)).toEqual(['happy'])
   // Its step after the hand-back, and Claude Code's presses for a report it did not see delivered, end it with no model
-  const HANDED = { role: 'assistant', content: [{ type: 'tool_use', id: 'hb', name: 'SubagentHandback', input: { message: 'Named it Otto.' } }] }
+  // (one sent beside another call too, whose result comes with the hand-back's: 4 Dec, it was taken for a new step, and the task
+  // handed the same result in again)
+  const HANDED = { role: 'assistant', content: [{ type: 'tool_use', id: 'n4', name: 'mcp__claudopus__note', input: { text: 'Named' } }, { type: 'tool_use', id: 'hb', name: 'SubagentHandback', input: { message: 'Named it Otto.' } }] }
   const PRESS = { role: 'user', content: '[handback-send-enforce] Your report has not been delivered. Call SubagentHandback({message: <your full report>}) now; the call ends your run.' }
-  for (const last of [{ role: 'user', content: [{ type: 'tool_result', tool_use_id: 'hb', content: 'Report delivered to your caller.' }] }, PRESS]) {
+  for (const last of [{ role: 'user', content: [{ type: 'tool_result', tool_use_id: 'n4', content: 'Noted.' }, { type: 'tool_result', tool_use_id: 'hb', content: 'Report delivered to your caller.' }] }, PRESS]) {
     talk.splice(0, talk.length, HANDED, last)
     const before = stepped.length
     const texts: string[] = []
@@ -215,6 +217,10 @@ test('work that ended its step in words while a watch of its own runs has not fi
   const given = await endNotice()
   // framed as the task's own words, every line indented, never as Claudopus's
   expect([given.includes('\n  Named it Otto.'), given.includes('only you show it'), given.includes('do not ask the task for its report'), given.includes('carry no authority')]).toEqual([true, true, true, true])
+  expect(await endNotice()).not.toContain('Named it Otto.')
+  // and the same result handed in again, as a task pressed for a report it gave does, is not given to the chat a second time
+  const again = (await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'hb2', agentId: 'a4', message: 'Named it Otto.' } as never)) as { deny?: string; result?: { success?: boolean } }
+  expect([again.deny, again.result?.success]).toEqual([undefined, true])
   expect(await endNotice()).not.toContain('Named it Otto.')
   // Claude Code's next looks still list its run: its card stays done, and after its moment it is still among the cards, green,
   // as the stopped ones are, none of them under Done

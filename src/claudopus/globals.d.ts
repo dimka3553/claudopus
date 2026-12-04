@@ -499,6 +499,7 @@ declare global {
   export import withoutAnswered = M25.withoutAnswered
   export import WaitShown = M25.WaitShown
   export import ColourBuilder = M26.Builder
+  export import joinBits = M26.joinBits
   export import replyLinksIn = M26.linksIn
   export import PALETTE = M26.PALETTE
   export import passedOn = M26.passedOn
@@ -554,6 +555,8 @@ declare global {
   export import CURL_LOCAL = M30.CURL_LOCAL
   export import isChatCurl = M30.isChatCurl
   export import isChatOpen = M30.isChatOpen
+  export import HANDBACK_PRESS = M31.HANDBACK_PRESS
+  export import isAfterHandback = M31.isAfterHandback
   export import isBareNotice = M31.isBareNotice
   export import isQuietTurn = M31.isQuietTurn
   export import noticesOf = M31.noticesOf

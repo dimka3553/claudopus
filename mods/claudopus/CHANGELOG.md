@@ -2,6 +2,10 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.371 · 4 December 2026
+- A task's result reaches the chat once: a task that handed in its result beside another call is no longer pressed into handing it in again, and a result handed in twice is passed on only once
+- When the chat passes on a task's result with a line of its own after it, that line now stands under the result's box instead of inside it, under the task's name
+
 ## 0.2.370 · 4 December 2026
 - Start phase replaces Start next 4 side by side in a plan: one task builds the whole phase and works out itself which of its tasks can go side by side and which must wait, as you asked. Every task of the phase follows that one task.
 

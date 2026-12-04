@@ -56,3 +56,13 @@ export const isQuietTurn = (text: string, quiet: ReadonlySet<string>) => {
 // The chat's reply to tasks' ends whose short results it passes on as they came, which Claudopus gives itself: each short result, the
 // line for the question its card leaves under it (`asks`: the card's title), a line of dashes between two
 export const RESULTS_SAID = (results: { text: string; asks?: string }[]) => results.map(one => [one.text.trim(), one.asks ? WAITS_LINE(one.asks) : ''].filter(Boolean).join('\n\n')).join('\n\n---\n\n')
+// Claude Code's press on a task that ended its step without its report, and what comes to a task after Claudopus took its hand-back
+// `call` (work.tsx, isAfterTaken): that call's result, with those of calls sent beside it, or the press. Anything else, a message
+// among them, is a step of its own (4 Dec: a hand-back sent beside a note was taken for a new step, the task was pressed for its
+// report, and it handed the same result in again, which the chat showed twice)
+export const HANDBACK_PRESS = '[handback-send-enforce]'
+export const isAfterHandback = (content: unknown, call: string) => {
+  const blocks = Array.isArray(content) ? (content as { type?: unknown; text?: unknown; tool_use_id?: unknown }[]) : [{ type: 'text', text: content }]
+  const results = blocks.filter(b => b?.type === 'tool_result')
+  return blocks.length > 0 && (!results.length || results.some(b => b.tool_use_id === call)) && blocks.every(b => b?.type === 'tool_result' || (b?.type === 'text' && String(b.text ?? '').includes(HANDBACK_PRESS)))
+}
