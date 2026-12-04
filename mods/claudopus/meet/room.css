@@ -30,7 +30,12 @@ h1 { font-size: 15px; font-weight: 600; margin: 0; white-space: nowrap; overflow
 .link.on::before { content: "● "; color: var(--green-ink); }
 .link.trouble { color: var(--amber-ink); }
 
-main { display: grid; grid-template-columns: minmax(180px, 240px) 1fr minmax(180px, 240px); gap: 12px; min-height: 0; }
+main { display: grid; grid-template-columns: minmax(180px, 240px) 1fr minmax(180px, 240px); grid-template-rows: auto 1fr; gap: 12px; min-height: 0; }
+main > .octo { grid-column: 1; grid-row: 1; }
+main > .work { grid-column: 1; grid-row: 2; }
+main > .board, main > .screen { grid-column: 2; grid-row: 1 / 3; }
+main > .side { grid-column: 3; grid-row: 1 / 3; }
+main.sharing > .board { visibility: hidden; }
 .side { display: grid; grid-template-rows: auto 1fr; gap: 12px; min-height: 0; }
 .tile {
   background: var(--raised); border: 1px solid var(--line); border-radius: 12px; padding: 16px 12px 14px;
@@ -96,13 +101,40 @@ button:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
 .cover div { text-align: center; max-width: 420px; padding: 24px; }
 .cover p { font-size: 17px; margin: 0 0 16px; }
 
+/* What Claude is doing: the step now, and the ones before it */
+.work {
+  background: var(--raised); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; overflow: auto; min-height: 0;
+  align-self: start; max-height: 100%;
+}
+.work .now { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+.work .now:empty { display: none; }
+.work.busy .now::after { content: ""; display: inline-block; width: 1.2em; text-align: left; animation: dots 1.4s steps(4) infinite; }
+@keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+.work ol { list-style: none; padding: 0; }
+.work li { color: var(--soft); display: flex; gap: 8px; margin: 0 0 6px; }
+.work li time { font-family: var(--mono); color: var(--faint); flex: none; }
+/* Claude's screen, shown in place of the board */
+.screen {
+  background: var(--raised); border: 1px solid var(--line); border-radius: 12px; min-height: 0; overflow: hidden;
+  display: grid; grid-template-rows: auto 1fr;
+}
+.screen-bar { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; border-bottom: 1px solid var(--line); font-size: 13px; min-width: 0; }
+.screen-bar > span:first-child { font-weight: 600; flex: none; }
+.screen-bar > span:first-child::before { content: "● "; color: var(--coral-ink); }
+.screen-title { color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.screen-bar button { margin-left: auto; padding: 6px 14px; font-size: 13px; flex: none; }
+.screen-view { min-height: 0; overflow: auto; display: grid; place-items: start center; background: var(--ground); }
+.screen-view img { max-width: 100%; height: auto; display: block; }
+
 @media (max-width: 860px) {
   body { overflow: auto; grid-template-rows: auto auto auto auto; }
   main { grid-template-columns: 1fr 1fr; grid-template-rows: auto minmax(320px, 60vh) auto; }
   .octo { grid-column: 1; grid-row: 1; align-self: stretch; }
   .side { display: contents; }
   .you { grid-column: 2; grid-row: 1; align-self: stretch; }
-  .board { grid-column: 1 / 3; grid-row: 2; }
-  .decided { grid-column: 1 / 3; grid-row: 3; }
+  main { grid-template-rows: auto auto minmax(320px, 60vh) auto; }
+  main > .work { grid-column: 1 / 3; grid-row: 2; }
+  main > .board, main > .screen { grid-column: 1 / 3; grid-row: 3; }
+  .decided { grid-column: 1 / 3; grid-row: 4; }
 }
-@media (prefers-reduced-motion: reduce) { .ring { transition: none; } li.new { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ring { transition: none; } li.new { animation: none; } .work.busy .now::after { animation: none; content: "..."; } }

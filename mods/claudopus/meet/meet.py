@@ -19,6 +19,9 @@
 #   meet point [folder] <words>             rings what the words name on the board: a label's words, a picture's name, or
 #                                           x,y in pixels of the newest picture of the board
 #   meet page [folder]                      keeps the page shown and starts a clean one
+#   meet doing [folder] <words>             shows in the room, in a line, what Claude is doing now
+#   meet screen [folder] <picture | web address> [--title <words>] | --off
+#                                           shows Claude's screen in place of the board, or goes back to the board
 #
 # The voice is OpenAI's GPT Live (gpt-live-1.1): it talks and listens, and hands everything that needs thinking to Claude
 # ("client delegation"): each hand-over reaches the task through `meet next`, and Claude's answer goes back through `meet say`.
@@ -36,6 +39,7 @@ KEY = os.environ.pop('OPENAI_API_KEY', '')
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)     # the room's other modules sit beside it (run with -I, which leaves its own folder out)
 import board  # noqa: E402  (the board's half of the room)
+import activity  # noqa: E402  (what Claude is doing, shown in the room)
 ART = os.path.join(os.path.dirname(HERE), 'art')
 MEMORY = os.path.expanduser(os.environ.get('MEET_HOME') or '~/.claude/claudopus')
 MEETINGS = os.path.join(MEMORY, 'meetings')
@@ -480,6 +484,9 @@ def serve(room):
                     return self.reply(400, {'error': 'a decision needs its question and its answer'})
                 room.decide(data['question'], data['answer'], data.get('words') or '')
                 return self.reply(200, {'decided': len(room.decisions)})
+            got = activity.post(room, r, data)
+            if got:
+                return self.reply(*got)
             if r == 'todo':
                 if not str(data.get('text') or '').strip():
                     return self.reply(400, {'error': 'nothing to note'})
@@ -699,12 +706,15 @@ def folder_first(rest, least):
 def main(argv):
     usage = ('usage: meet open <folder or short name> | join [folder] | next [folder] | say [folder] [--to ID] [--quiet] <words> | '
              'decide [folder] <question> <answer> [<their words>] | todo [folder] <what> | end [folder] | show [folder] <picture> | '
-             'draw [folder] --mermaid|--elements <file or -> | point [folder] <words> | page [folder]')
-    if not argv or argv[0] not in ('open', 'join', 'next', 'say', 'decide', 'todo', 'end', 'show', 'draw', 'point', 'page'):
+             'draw [folder] --mermaid|--elements <file or -> | point [folder] <words> | page [folder] | doing [folder] <words> | '
+             'screen [folder] <picture | web address> [--title <words>] | --off')
+    if not argv or argv[0] not in ('open', 'join', 'next', 'say', 'decide', 'todo', 'end', 'show', 'draw', 'point', 'page', 'doing', 'screen'):
         sys.exit(usage)
     what, rest = argv[0], argv[1:]
     if what in ('show', 'draw', 'point', 'page'):
         return board.command(what, rest, folder_of, find_open, call)
+    if what in ('doing', 'screen'):
+        return activity.command(what, rest, folder_of, find_open, call)
     if what == 'open':
         return open_room(rest[0] if rest else '')
     if what == 'say':

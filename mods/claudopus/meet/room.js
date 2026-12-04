@@ -6,8 +6,10 @@
 const $ = id => document.getElementById(id)
 const post = (what, data) => fetch(what, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data || {}) })
 
-// What the room is doing, for the tile and the board, on roomBus: 'doing' with one of joining, listening, speaking, thinking,
-// showing, gone; 'voice' with the stream of Claudopus's voice once it arrives; 'sees' with a picture of the board as a data URL
+// What the room is doing, for the tile and the board, on roomBus: 'doing' with one of joining, listening, speaking, thinking
+// (Claude was handed something), working (and has said what it is doing), reading (and shows its screen), showing, gone; 'voice'
+// with the stream of Claudopus's voice once it arrives; 'words' with each piece of what is said, { who, delta, start, end } (ms
+// on the session's timeline); 'sees' with a picture of the board as a data URL
 const roomBus = new EventTarget()
 const tell = (kind, detail) => roomBus.dispatchEvent(new CustomEvent(kind, { detail }))
 // Claudopus looks towards the board for a few seconds when a picture lands there or it draws
@@ -30,12 +32,14 @@ function octo(doing) {
   t.dataset.doing = doing
   tell('doing', doing)
   $('octo-art').src = 'art/' + ({ thinking: 'working', joining: 'wave', gone: 'wave' }[doing] || 'happy') + '.svg'
-  $('octo-doing').textContent = { joining: 'Joining', listening: 'Listening', speaking: 'Speaking', thinking: 'Asking Claude', showing: 'Showing', gone: 'Left the call' }[doing] || ''
+  $('octo-doing').textContent = { joining: 'Joining', listening: 'Listening', speaking: 'Speaking', thinking: 'Asking Claude', working: 'Working', reading: 'Showing its screen', showing: 'Showing', gone: 'Left the call' }[doing] || ''
 }
 function mood() {
   if (ending) return octo('gone')
   if (!started) return octo('joining')
-  octo(Date.now() < showingUntil ? 'showing' : speaking ? 'speaking' : handed.size ? 'thinking' : 'listening')
+  const busy = handed.size > 0
+  $('work').classList.toggle('busy', busy && !!$('work-now').textContent)
+  octo(Date.now() < showingUntil ? 'showing' : speaking ? 'speaking' : busy && sharing ? 'reading' : busy && Date.now() - lastStep < 60000 ? 'working' : busy ? 'thinking' : 'listening')
   $('you-doing').textContent = muted ? 'Muted' : hearing ? 'Speaking' : ''
   $('picture').disabled = !started
 }
@@ -115,6 +119,7 @@ function meter(stream, tile, onLoud) {
 // What is said: OpenAI sends each side's words in pieces, timed from the start of the session; the page makes lines of them
 let seq = 0, turns = {}, lastWho = ''
 function words(who, delta, start, end) {
+  tell('words', { who, delta, start, end })
   const t = turns[who], other = turns[who === 'you' ? 'claudopus' : 'you']
   // A new line when the other side spoke since, or after a pause
   if (!t || (other && other.start > t.end) || start - t.end > TURN_GAP) turns[who] = { seq: seq++, text: '', start, end: start }
@@ -174,6 +179,38 @@ function onEvent(e) {
 }
 
 // Claude's words: said by the voice in its own words, or given to it to know without saying them
+// What Claude is doing: each step it names shows under the tile, and the voice knows it, so it can say what Claude is up to
+let lastStep = 0, sharing = false
+function step(text, steps) {
+  lastStep = Date.now()
+  $('work').hidden = false
+  $('work-now').textContent = text
+  const ol = $('work-steps')
+  ol.textContent = ''
+  for (const one of (steps || []).slice(0, -1).reverse()) {
+    const li = document.createElement('li'), t = document.createElement('time'), w = document.createElement('span')
+    t.textContent = one.at
+    w.textContent = one.text
+    li.append(t, w)
+    ol.append(li)
+  }
+  send({ type: 'session.thinking.append', delegation_id: null, content: 'Claude is now: ' + text + '. If there is a pause, you can say in a few words what Claude is doing.' })
+  mood()
+}
+// Claude's screen: what it is looking at or built, shown in place of the board until it goes back or you press Back to the board
+function screen(e) {
+  sharing = !e.off
+  $('screen').hidden = !sharing
+  $('main').classList.toggle('sharing', sharing)
+  if (sharing) {
+    $('screen-pic').src = e.url
+    $('screen-pic').alt = e.title || 'Claude\'s screen'
+    $('screen-title').textContent = e.title || ''
+    send({ type: 'session.thinking.append', delegation_id: null, content: 'Claude is showing its screen: ' + (e.title || 'a picture') + '.' })
+  }
+  mood()
+}
+
 function pass(text, to, quiet) {
   if (to) { handed.delete(to); mood() }
   for (let i = 0; i < text.length; i += SAY_MOST) {
@@ -302,7 +339,9 @@ async function start() {
     if (e.type === 'todos') todos(e.todos)
     if (e.type === 'say') pass(e.text, e.to, e.quiet)
     if (e.type === 'end') endSoon()
-    if (e.type === 'board') window.roomBoard ? roomBoard.act(e) : boardWaits.push(e)
+    if (e.type === 'board') { if (sharing) screen({ off: true }); window.roomBoard ? roomBoard.act(e) : boardWaits.push(e) }
+    if (e.type === 'doing') step(e.text, e.steps)
+    if (e.type === 'screen') screen(e)
   }
   try {
     mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
@@ -325,6 +364,7 @@ $('mute').onclick = () => {
   mood()
 }
 $('picture').onclick = () => $('file').click()
+$('screen-back').onclick = () => screen({ off: true })
 $('file').onchange = () => { show($('file').files[0]); $('file').value = '' }
 $('end').onclick = () => finish(true, 'you ended the call')
 $('captions').classList.add('quiet')

@@ -16,13 +16,22 @@
   <span class="clock" id="clock">0:00</span>
   <span class="link" id="link">Connecting</span>
 </header>
-<main>
+<main id="main">
   <section class="tile octo" id="octo" data-doing="joining">
     <div class="stage"><div class="ring"></div><img id="octo-art" src="art/wave.svg" alt="Claudopus"></div>
     <div class="name">Claudopus</div>
     <div class="doing" id="octo-doing">Joining</div>
   </section>
+  <section class="work" id="work" hidden aria-live="polite">
+    <h2>What Claude is doing</h2>
+    <p class="now" id="work-now"></p>
+    <ol id="work-steps"></ol>
+  </section>
   <section class="board" id="board"></section>
+  <section class="screen" id="screen" hidden>
+    <div class="screen-bar"><span>Claude's screen</span><span class="screen-title" id="screen-title"></span><button id="screen-back">Back to the board</button></div>
+    <div class="screen-view"><img id="screen-pic" alt=""></div>
+  </section>
   <aside class="side">
     <section class="tile you" id="you">
       <div class="stage"><div class="ring"></div><div class="face" id="face">You</div></div>
