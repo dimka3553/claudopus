@@ -2,6 +2,9 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.385 · 4 December 2026
+- Meet starts its meeting at once with nothing written in the chat, even when you stopped an earlier meeting about the same thing: a press in the panel is your new request, so an old Stop never blocks it
+
 ## 0.2.384 · 4 December 2026
 - In a meeting, Claudopus shows as a person in a larger tile, whose lips follow what the voice says and who waves, listens, thinks, types, reads and shows as the call goes; where the pictures can't load, the 3D octopus shows as before.
 - In a meeting, the room now shows what Claude is doing, step by step, and can show Claude's screen (a page it is looking at or a picture it made) in place of the whiteboard, so you never wait looking at nothing.
