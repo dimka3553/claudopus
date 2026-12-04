@@ -1617,7 +1617,7 @@ test('work that ends in an error is kept as failed, saying why; a run that is ov
   const agents: Record<string, string> = {}
   const kinds: Record<string, string> = {}
   const talk: unknown[] = []
-  const { clock, submitted, files } = world(on, { agents, kinds, talk })
+  const { clock, submitted, files, resumed } = world(on, { agents, kinds, talk })
   on('classic.SubagentStop', () => ({ value: {} }) as never)
   // Work that ended before this copy of the mod kept it, read back from Claude Code's record: under Done, never up. Its end,
   // by its record, is later than every end below
@@ -1672,14 +1672,15 @@ test('work that ends in an error is kept as failed, saying why; a run that is ov
       await clock.advance(60_000)
     }
     expect([title, await until(() => stands(id))]).toEqual([title, ends])
-    // Failed, its card stays up in red, saying why, with Start again: their press asks the chat in their name to send it a message
+    // Failed, its card stays up in red, saying why, with Start again: their press sends it a message itself, nothing in the chat
     if (!isPressed) continue
     expect((await pane.findAll({ type: 'Text', text: '✕ Failed · Ended without its result' })).every(one => one.props.color === 'error')).toBe(true)
     const again = (await pane.findAll({ type: 'Button' })).find(b => b.props.label === 'Start again' && String(b.key).startsWith(`again-small-${id}-`))
     await pane.press({ key: again?.key ?? '' })
     // (and the card says so from the press itself, before the chat has done anything)
     expect(await until(async () => pane.find({ type: 'Text', text: '✓ You pressed “Start again”' }))).toBeDefined()
-    expect(await until(async () => submitted.find(text => text.includes(`pressed "Start again" on "${title}" (${id}), which had failed (ended without its result)`)))).toBeDefined()
+    expect(await until(async () => resumed.find(text => text.startsWith(`${id}: `) && text.includes('pressed Start again in the panel on this task, which had failed (ended without its result)')))).toBeDefined()
+    expect(submitted.filter(text => text.includes('Start again'))).toEqual([])
   }
   talk.splice(0, talk.length)
 

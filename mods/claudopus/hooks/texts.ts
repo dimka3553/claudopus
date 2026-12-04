@@ -258,6 +258,36 @@ export const SEND_BACKGROUND = (name: string) =>
 export const CHAT_SEND_BACKGROUND = 'Not run: the chat runs its own command only in the background. Send the same call again with `run_in_background: true` and nothing else changed.'
 export const RETRY_TEXT = (why: string) => `Your last step stopped on a network error (${why}). This message starts you again: carry on from where you were, then end with your report as before.`
 export const CARRY_PROMPT = (path: string) => `Carry on a task the Claude app's close cut off. Read ${path} first: it holds the task's instructions, its to-dos, its last notes, its worktree and its saved transcript. Then go on from where it stopped.`
+// What a fresh task is told to carry on a task the app's close cut off: everything the ledger and the task's own record hold
+export const carryDoc = (one: { title: string; id: string; endedAt: number; begunAt?: number; startedAt: number; model: string; cwd: string; worktree: string; branch?: string; scratch?: string; transcript: string; words?: string; brief: string; items: { state: string; text: string }[]; entries: { at: number; kind: string; text: string }[]; asks: { text: string; details?: string }[]; answer: string }) => {
+  const when = (at: number) => new Date(at).toISOString().slice(0, 16).replace('T', ' ')
+  const items = one.items.map(item => `- [${item.state}] ${item.text}`)
+  const notes = one.entries.slice(-12).map(entry => `- ${when(entry.at)} ${entry.kind === 'steer' ? '{Name} said: ' : ''}${entry.text}`)
+  return [
+    `# Carry on: ${one.title}`,
+    '',
+    `The Claude app closed while this task worked, at ${when(one.endedAt)} UTC, and its run ended with it. You are a fresh task carrying it on: read this, then go on from where it stopped. Do not do again what it finished; check what it left half done before you build on it.`,
+    '',
+    `- Task: ${one.title}, started ${when(one.begunAt ?? one.startedAt)} UTC${one.model ? ` on ${one.model}` : ''} (its id was ${one.id})`,
+    `- The chat's folder: ${one.cwd}`,
+    one.worktree ? `- Its worktree, yours now: ${one.worktree}${one.branch ? ` on branch ${one.branch}` : ''}. Look at \`git -C ${one.worktree} status\` and its last commits first.` : '- No worktree was noted for it: its saved transcript names any it made.',
+    one.scratch ? `- Its scratch folder: ${one.scratch}` : '',
+    `- The saved transcript of the run that was cut off: ${one.transcript} (one JSON line per message, the newest last: read its end with tail, never the whole file)`,
+    one.words ? `- {Name}'s message it was started for: ${one.words}` : '',
+    '',
+    '## Its instructions',
+    one.brief || 'Not kept: the first line of its saved transcript holds them.',
+    '',
+    '## Its to-dos when it stopped',
+    ...(items.length ? items : ['None were listed.']),
+    '',
+    '## Its last notes',
+    ...(notes.length ? notes : ['None.']),
+    ...(one.asks.length ? ['', '## What it was asking {name}', ...one.asks.flatMap((ask, n) => [...(n ? [''] : []), ask.text, ...(ask.details ? [ask.details] : [])])] : []),
+    ...(one.answer ? ['', "## {Name}'s answer", one.answer] : []),
+    '',
+  ].join('\n')
+}
 // What a task that ended its step is told with the end of the command it waited on, so it carries on and hands in its result
 export const RUN_RESUMED = 'You had ended your step while it ran: this message starts you again. Carry on from where you were with what it printed, then end with your report as before.'
 // Asked again on purpose: the ask names the kept key exactly, as it is written, and says why it does not do
@@ -422,6 +452,17 @@ export const UPDATE_BRIEF = 'The whole short page a fresh task reads first, at m
 
 // ---- keep.tsx ----
 // What the chat is sent when the person presses Carry on on a task whose run is gone
+// What a task the app's close cut off is told as Carry on, or an answer to what it asked, starts it again in its own run, with all it knew
+export const CARRY_RESUME = (when: string, answer: string) =>
+  `The Claude app closed while you worked, at ${when} UTC, and that stopped you. {Name} pressed Carry on: go on from where you stopped. The commands and helpers you had running ended with the app, so check what they left half done before you build on it, and do not do again what you finished.${answer ? `\n\n{Name}'s answer to what you asked: ${answer}` : ''}`
+// Why a task Start again starts was not at work
+export const againWhy = (isFailed: boolean, why = '') => (isFailed ? `which had failed${why ? ` (${why.charAt(0).toLowerCase()}${why.slice(1)})` : ''}` : 'which they had stopped')
+// What a task, or the task above a helper, is told as Start again starts it again in its own run
+export const START_AGAIN_TOLD = (why: string, helper?: { title: string; id: string }) =>
+  helper
+    ? `{Name} pressed Start again in the panel on your helper "${helper.title}" (${helper.id}), ${why}. Start it again now: send it a message with SendMessage to "${helper.id}" so it continues from where it stopped.`
+    : `{Name} pressed Start again in the panel on this task, ${why}. Carry on from where you stopped.`
+// Where the app starts no task for the panel, the chat is asked to, in the person's name
 export const CARRY_ON = (name: string, title: string, id: string, isCut: boolean, isAnswered: boolean, isQuick: boolean, model: string | undefined, prompt: string) =>
   `From the Claudopus panel: ${name} pressed "Carry on" on "${title}" (${id}), which ${isCut ? "was cut off and can't be reached any more" : 'stopped when the Claude app closed'}${isAnswered ? ', and answered what it asked' : ''}. Its run is gone, so start a fresh task for it now: the Agent tool with subagent_type "${isQuick ? 'claudopus:quick' : 'claudopus:task'}"${model ? `, the model it ran on (${model})` : ''}, description "${title}", and as its prompt exactly: ${prompt}`
 
@@ -436,8 +477,22 @@ export const RESULT_WAIT = 5000
 
 // ---- cards.tsx ----
 // What the chat is sent when the person presses Start again on a task that stopped
+// (where the panel can't start it again itself)
 export const START_AGAIN = (name: string, title: string, id: string, why: string, target: string) => `From the Claudopus panel: ${name} pressed "Start again" on "${title}" (${id}), ${why}. Start it again: send ${target} "${title}" (${id}) a message with SendMessage so it continues from where it stopped.`
 
 // ---- tidy.tsx ----
 // What Free up space says of itself
 export const FREE_UP_ABOUT = 'Free up space removes what tasks left behind: temporary files, copies Chrome made of itself, browser profiles, scratch folders untouched for 2 days, code copies whose work is merged, packages of code copies idle for 2 days, and download caches. Pictures a result shows move into its folder first. Your CT data, photos, videos and Desktop are never touched.'
+
+// ---- welcome.tsx ----
+// What the task is told that Bring in my old chats starts. On Windows python3 is often missing or only the Store's stand-in
+export const indexText = (root: string, dir: string, isWindows: boolean) =>
+  [
+    'Bring in my old chats (pressed in the Claudopus panel).',
+    `Run ${isWindows ? 'python' : 'python3'} "${root}/onboard/extract.py" "${dir}/onboard"${isWindows ? ' (or py -3 in its place)' : ''}: it writes digests of your past chats, one or more per project, into ${dir}/onboard (Claudopus saves each chat's words under ${dir}/words itself).`,
+    isWindows
+      ? 'If neither python nor py runs (or python only says to get it from the Microsoft Store), say so with the command winget install Python.Python.3.12 and stop.'
+      : 'If python3 is missing (macOS asks to install the Command Line Tools), say so with the command xcode-select --install and stop.',
+    `Then for each digest file it wrote, have a helper follow ${root}/onboard/reader.md on it, writing its streams to ${dir}/onboard/streams/<the digest's file name>.`,
+    'Last, record each stream found as a topic with the `update` tool (its name, folder, state and summary, and its section as `brief`), and list the topics you found in a few lines.',
+  ].join(' ')

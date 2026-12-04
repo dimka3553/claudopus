@@ -333,54 +333,49 @@ const noteWorktree = async ($: EngineInterface, agent: string, command: string) 
 // What a fresh task is told to carry on a task the app's close cut off: everything the ledger and the task's own record hold
 const carryText = async ($: EngineInterface, one: Todo, answer: string) => {
   const { id: chat } = await read($, me)
-  const brief = (await readOr($, ledgerPart(chat, one.id, 'brief'))).trim()
-  const transcript = `${await agentsFolder($, one.chatWas || chat)}/agent-${one.id}.jsonl`
   const worktree = one.worktree || asksOf(one).findLast(ask => ask.release)?.release || one.admins?.find(gate => gate.folder)?.folder || ''
-  const when = (at: number) => new Date(at).toISOString().slice(0, 16).replace('T', ' ')
-  const items = one.items.map(item => `- [${item.state}] ${item.text}`)
-  const notes = one.entries.slice(-12).map(entry => `- ${when(entry.at)} ${entry.kind === 'steer' ? `${who(true)} said: ` : ''}${entry.text}`)
-  return [
-    `# Carry on: ${titleOf(one)}`,
-    '',
-    named(`The Claude app closed while this task worked, at ${when(one.endedAt)} UTC, and its run ended with it. You are a fresh task carrying it on: read this, then go on from where it stopped. Do not do again what it finished; check what it left half done before you build on it.`),
-    '',
-    `- Task: ${titleOf(one)}, started ${when(one.begunAt ?? one.startedAt)} UTC${one.model ? ` on ${modelName(one.model) || one.model}` : ''} (its id was ${one.id})`,
-    `- The chat's folder: ${cwd}`,
-    worktree ? `- Its worktree, yours now: ${worktree}${one.branch ? ` on branch ${one.branch}` : ''}. Look at \`git -C ${worktree} status\` and its last commits first.` : '- No worktree was noted for it: its saved transcript names any it made.',
-    one.scratch ? `- Its scratch folder: ${one.scratch}` : '',
-    `- The saved transcript of the run that was cut off: ${transcript} (one JSON line per message, the newest last: read its end with tail, never the whole file)`,
-    one.words ? named(`- {Name}'s message it was started for: ${one.words}`) : '',
-    '',
-    '## Its instructions',
-    brief || 'Not kept: the first line of its saved transcript holds them.',
-    '',
-    '## Its to-dos when it stopped',
-    ...(items.length ? items : ['None were listed.']),
-    '',
-    '## Its last notes',
-    ...(notes.length ? notes : ['None.']),
-    ...(one.ask ? ['', named('## What it was asking {name}'), ...asksOf(one).flatMap((ask, n) => [...(n ? [''] : []), ask.text, ...(ask.details ? [ask.details] : [])])] : []),
-    ...(answer ? ['', named("## {Name}'s answer"), answer] : []),
-    '',
-  ]
-    .filter(line => line !== undefined)
-    .join('\n')
+  return named(carryDoc({ ...one, title: titleOf(one), model: one.model ? modelName(one.model) || one.model : '', cwd, worktree, transcript: `${await agentsFolder($, one.chatWas || chat)}/agent-${one.id}.jsonl`, brief: (await readOr($, ledgerPart(chat, one.id, 'brief'))).trim(), asks: one.ask ? asksOf(one) : [], answer }))
 }
-// The person's press on Carry on, or their answer to what a cut-off task asked: the chat starts a fresh task told everything the
-// ledger holds of it. Its card goes under Done once the fresh task starts, which takes its place, its to-dos and its notes
-const carryOn = async ($: EngineInterface, id: string, answer = '') => {
+// Carry on, or an answer to a cut-off task, says nothing in the chat (4 Dec: "this shouldnt be sent"): the task goes on in its own
+// run when Claude Code can start it again, else a fresh task the panel starts takes its card's place. One at work again is left be
+const carrying = new Set<string>()
+const carryOn = ($: EngineInterface, id: string, answer = '') => {
+  const run = carryNow($, id, answer)
+  answersOnWay.add(run)
+  void run.finally(() => answersOnWay.delete(run)).catch(() => undefined)
+  return run
+}
+const carryNow = async ($: EngineInterface, id: string, answer: string) => {
   const list = cardsKept ?? (await read($, todos))
   const one = list.find(card => card.id === topOf(list, id))
   // (said on the card from the press itself, as Start again is)
   if (one && !one.chat && isInterrupted(one) && !answer) pressedLine($, one.id, 'Carry on')
   const { id: chat } = await read($, me)
-  if (!one || one.chat || !isInterrupted(one) || !dir || !SAFE_CHAT.test(chat)) return
+  if (!one || one.chat || !isInterrupted(one) || !dir || !SAFE_CHAT.test(chat) || carrying.has(one.id) || wakes.some(w => w.target === one.id)) return
+  // (one press at a time: then the wake waiting, or the fresh start, holds it)
+  carrying.add(one.id)
+  const isLive = (await $.agent.list().catch(() => [])).some(agent => agent.id === one.id && WORKING.includes(agent.status))
+  const when = new Date(one.endedAt || (await nowOf($))).toISOString().slice(0, 16).replace('T', ' ')
+  carrying.delete(one.id)
+  if (isLive) return wakeCard($, one.id)
+  // (a rewind's card: its record is in the other chat). Sent as an answer is, from the press's own hook (sendWakes)
+  const fresh = () => carryFresh($, one, answer, chat)
+  if (one.chatWas || one.why === WHY_UNREACHABLE) return fresh()
+  wakes.push({ target: one.id, text: named(CARRY_RESUME(when, answer)), answers: [], orElse: fresh })
+  if (await isInHook($)) await sendWakes($)
+}
+const carryFresh = async ($: EngineInterface, one: Todo, answer: string, chat: string) => {
   const path = ledgerPart(chat, one.id, 'carry')
   await runOn($, ['mkdir', '-p', `${dir}/${LEDGER_DIR}/${chat}`])
   await $.fs.write(path, await carryText($, one, answer))
   const model = modelName(one.model ?? '')
-  await log($, `carry on ${one.id}: the chat is asked to start a fresh task from ${path}`)
-  await sendForPerson($, CARRY_ON(who(true), titleOf(one), one.id, one.why === WHY_UNREACHABLE, Boolean(answer), one.kind === 'claudopus:quick', model, CARRY_PROMPT(path)))
+  const kind = one.kind === 'claudopus:quick' ? 'claudopus:quick' : 'claudopus:task'
+  await log($, `carry on ${one.id}: a fresh task starts from ${path}`)
+  // (after the press's hook: a start from inside it waits on that hook for good)
+  carrying.add(one.id)
+  void panelStart($, { fork: false, background: true, subagentType: kind, description: titleOf(one), prompt: CARRY_PROMPT(path), ...(one.model ? { model: one.model } : {}) }, CARRY_ON(who(true), titleOf(one), one.id, one.why === WHY_UNREACHABLE, Boolean(answer), kind === 'claudopus:quick', model, CARRY_PROMPT(path)), one.words ?? '')
+    .catch(err => log($, `carry on ${one.id}: ${String(err)}`))
+    .finally(() => carrying.delete(one.id))
 }
 // The task a fresh task's instructions carry on, by its id, from the carry file they name
 const carriedFrom = (prompt: string) => /\/ledger\/[A-Za-z0-9-]+\/([\w-]+)\.carry\.md/.exec(prompt)?.[1] ?? ''

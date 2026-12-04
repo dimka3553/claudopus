@@ -1,0 +1,2 @@
+- Carry on no longer puts a message in the chat: the task goes on in its own run with everything it knew, and only when Claude Code can't start it again does the panel start a fresh task in its place, once
+- Start again, Pick up again in Progress, a message on a result whose task has ended, and Bring in old chats now start or resume their task themselves, with no message in the chat

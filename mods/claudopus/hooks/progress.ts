@@ -126,8 +126,17 @@ export const progressThumb = (reportsDir: string, path: string) => {
 // (the star keeps a task now); what was set aside then stays. Nothing else ever sets work aside ----
 
 export const PICK_UP_AGAIN = 'Pick up again'
-// What the chat is sent for Pick up again on a set-aside entry, as the person's own message naming its result
+// What the chat is sent for Pick up again on a set-aside entry, as the person's own message naming its result, where the panel can't
+// start its task itself
 export const pickUpText = (entry: ProgressEntry, reportsDir: string) => `${PICK_UP_AGAIN}: ${entry.title}${entry.report ? ` (${reportsDir}/${entry.report}/report.md)` : ''}`
+// The task Pick up again starts itself, with nothing said in the chat
+export const pickUpTask = (entry: ProgressEntry, reportsDir: string, who: string) => ({
+  fork: false,
+  background: true,
+  subagentType: 'claudopus:task',
+  description: entry.title.length > 60 ? `${entry.title.slice(0, 59)}…` : entry.title,
+  prompt: `${who} pressed Pick up again in Progress on work that was set aside earlier: ${entry.title}.${entry.report ? ` Its last result is ${reportsDir}/${entry.report}/report.md: read it first.` : ''} Take it up again from where it was left.`,
+})
 // What the chat is told of progress/ with its role, so a question of how some work stands is answered from it
 export const progressLine = (name: string, dir: string) =>
   `Progress of ${name}'s work, kept by Claudopus: ${dir}/progress/areas.json (each area and what it is for) and ${dir}/progress/areas/<area id>.json (what each task in it came to, newest first, with its date and result).`
