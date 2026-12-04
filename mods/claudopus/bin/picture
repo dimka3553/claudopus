@@ -160,7 +160,8 @@
     function done() { clearTimeout(timer); clearTimeout(cap); listeners.delete(l); resolve() }
     listeners.add(l); settle()
   })
-  const READY = `document.fonts.ready.then(() => Promise.all([...document.images].filter(i => !i.complete).map(i => new Promise(r => { i.onload = i.onerror = r })))).then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))`
+  // Fonts ready and images loaded, those put off till scrolled to as well, for five seconds at most, then two frames drawn
+  const READY = `(document.querySelectorAll('img[loading=lazy]').forEach(i => { i.loading = 'eager' }), Promise.race([document.fonts.ready.then(() => Promise.all([...document.images].filter(i => !i.complete).map(i => new Promise(r => { i.addEventListener('load', r); i.addEventListener('error', r) })))), new Promise(r => setTimeout(r, 5000))])).then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))`
   const pixels = file => { const b = fs.readFileSync(file); return b.slice(1, 4).toString() === 'PNG' ? `${b.readUInt32BE(16)}x${b.readUInt32BE(20)}` : '' }
   const quoted = text => JSON.stringify(text)
   const asData = file => `data:${/\.jpe?g$/i.test(file) ? 'image/jpeg' : /\.svg$/i.test(file) ? 'image/svg+xml' : /\.webp$/i.test(file) ? 'image/webp' : 'image/png'};base64,${fs.readFileSync(file).toString('base64')}`
