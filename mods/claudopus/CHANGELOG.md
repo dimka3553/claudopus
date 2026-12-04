@@ -2,6 +2,9 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.374 · 4 December 2026
+- Work on Claudopus itself draws pictures of the panel from a short scene, in the Claude app's own look, with before and after side by side, instead of copying a drawing kit for each picture.
+
 ## 0.2.373 · 4 December 2026
 - Tasks draw pictures of pages with one ready-made command instead of writing a browser script each time: a page, an HTML file or HTML they write, a part of it or each part, the whole page, before and after side by side, or a list of many with one browser, in well under a second a picture.
 - A mockup is now the real page with only the changed bits given (new text, a part swapped, styles added, a click), and a page can be kept as one file to draw again with no server or sign-in.
