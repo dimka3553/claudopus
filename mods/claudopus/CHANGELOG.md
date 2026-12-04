@@ -2,6 +2,10 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.369 · 4 December 2026
+- The stage Waiting for you is now one word, Waiting, like the others: on cards, the filter, the header's count, plans, and the line above the chat. It still means one thing only: the task waits for your answer, permission or key.
+- The filter that holds your plans is named Planned, in the form of the other stages, and the Plans title above the list is gone: the filter already says it.
+
 ## 0.2.368 · 4 December 2026
 - Plans are now part of the task list: Plans is a filter beside All, and the Plans button and its tab are gone. A plan opens there by its name, with a bar coloured by stage.
 - A plan holds tasks, not to-dos to tick. Start makes a task a card under All, under its plan's name and bar; the plan shows its stage, what it does now and the first line of its result. It counts as done once you press Mark as done, on its card or in the plan.

@@ -196,7 +196,7 @@ test('a small card shows where the work is and a count of its to-dos; pressed, i
   expect((await pane.find({ type: 'Text', text: /delivered$/ }))?.props.color).toBe('#4C9AFF')
   expect((await pane.find({ type: 'Text', text: /delivered$/ }))?.text).toBe('1 delivered')
   // Its helper, ended in the same moment, stays in its card for the same pause
-  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['Progress', 'Config', 'About', 'All', 'Plans', 'Waiting for you', 'Delivered 1', 'Working', 'Done', '🔍', '★', 'Fix the nose', '☆', 'Search the docs', 'Mark as done'])
+  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['Progress', 'Config', 'About', 'All', 'Planned', 'Waiting', 'Delivered 1', 'Working', 'Done', '🔍', '★', 'Fix the nose', '☆', 'Search the docs', 'Mark as done'])
   await clock.advance(1_000)
   expect(await pane.find({ type: 'Text', text: '◐ Delivered' })).toBeDefined()
   await clock.advance(1_100)
@@ -206,7 +206,7 @@ test('a small card shows where the work is and a count of its to-dos; pressed, i
   expect((await pane.find({ type: 'Text', text: '◐ Delivered' }))?.props.color).toBe('#4C9AFF')
   expect((await pane.find({ type: 'Text', text: /^ · I am reading/ }))?.text).toBe(' · I am reading how the other model draws outlines.')
   expect((await pane.find({ type: 'Text', text: /delivered$/ }))?.text).toBe('1 delivered')
-  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['Progress', 'Config', 'About', 'All', 'Plans', 'Waiting for you', 'Delivered 1', 'Working', 'Done', '🔍', '★', 'Fix the nose', '☆', '1 helper ended', 'Mark as done'])
+  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['Progress', 'Config', 'About', 'All', 'Planned', 'Waiting', 'Delivered 1', 'Working', 'Done', '🔍', '★', 'Fix the nose', '☆', '1 helper ended', 'Mark as done'])
   // Starred first: its star is a line in the memory folder every account on this Mac shares
   await pressed(pane, 'star-a1')
   expect(await until(async () => ((await keyed(pane, 'star-a1'))?.props.label === '★' ? true : undefined))).toBe(true)
@@ -218,7 +218,7 @@ test('a small card shows where the work is and a count of its to-dos; pressed, i
   // starred (30 Nov, the person: "Done can just be in Done"; "search can actually also be at the top as an icon. Starred can also
   // be an icon")
   const buttons = (await until(async () => ((await pane.find({ type: 'Text', text: /Fix the nose/ })) ? undefined : pane.findAll({ type: 'Button' })))) ?? []
-  expect(buttons.map(b => b.props.label)).toEqual(['Progress', 'Config', 'About', 'All', 'Plans', 'Waiting for you', 'Delivered', 'Working', 'Done', '🔍', '★ 1'])
+  expect(buttons.map(b => b.props.label)).toEqual(['Progress', 'Config', 'About', 'All', 'Planned', 'Waiting', 'Delivered', 'Working', 'Done', '🔍', '★ 1'])
   expect(buttons.slice(-2).map(b => b.key?.replace(/-\d+$/, ''))).toEqual(['tasks-find', 'tasks-starred'])
   expect([await keyed(pane, 'finished-fold'), await pane.find({ type: 'Text', text: /^Done \d+$/ }), await pane.find({ type: 'Text', text: 'No task has finished yet.' })]).toEqual([undefined, undefined, undefined])
   const ends = (await pane.findAll({ type: 'Box' })).find(b => b.key === 'tabs-icons')
@@ -1093,7 +1093,7 @@ test("a card's edge and the line it ends with say its stage: purple at work, thr
     const isAmber = nodes.some(one => [one.props?.color, one.props?.backgroundColor, one.props?.borderColor].includes(AMBER))
     return [edge?.props?.backgroundColor, line ? textOf(line) : undefined, line?.props?.color, isAmber]
   }
-  const head = async () => (await pane.find({ type: 'Text', text: /working|waiting for you|^Nothing|^Just/ }))?.text
+  const head = async () => (await pane.find({ type: 'Text', text: /working|\d waiting|^Nothing|^Just/ }))?.text
   const AT_WORK = ['#8A63F0', undefined, undefined, false]
   // At work from its start
   for (const id of ['a1', 'a2', 'a3', 'a4']) expect([id, ...(await card(id))]).toEqual([id, ...AT_WORK])
@@ -1111,7 +1111,7 @@ test("a card's edge and the line it ends with say its stage: purple at work, thr
   await $.tool.call({ tool: 'mcp__claudopus__ask', tool_use_id: 'k1', agentId: 'a3', text: 'May I redraw the left eye?', choices: ['Approve', 'Not now'] } as never)
   expect((await card('a3')).filter((_, n) => n !== 1 && n !== 2)).toEqual([AMBER, true])
   for (const id of ['a1', 'a2', 'a4']) expect([id, ...(await card(id))]).toEqual([id, ...AT_WORK])
-  expect(await head()).toBe('1 waiting for you · 3 working')
+  expect(await head()).toBe('1 waiting · 3 working')
   await $.tool.call({ tool: 'mcp__claudopus__ask', tool_use_id: 'k2', agentId: 'a3', text: '' } as never)
   expect(await card('a3')).toEqual(AT_WORK)
   // Done, by handing in its result: green
@@ -1215,7 +1215,7 @@ test("work that finishes comes to the top, outlined for two seconds, and stays t
   const dones = async (of: Pane) => [(await of.findAll({ type: 'Text', text: '◐ Delivered' })).map(one => one.props.color), (await of.findAll({ type: 'Box' })).filter(b => b.props.width === 1 && b.props.backgroundColor === '#4C9AFF').length]
   // What a card offers beside its title
   const offered = async (of: Pane, id: string) => (await of.findAll({ type: 'Button' })).filter(b => new RegExp(`^(stop|change|again-small|dismiss)-${id}(-\\d+)?$`).test(String(b.key))).map(b => b.props.label)
-  const head = async (of: Pane) => (await of.findAll({ type: 'Text' })).filter(one => /working|waiting for you|^Nothing|^Just|delivered$/.test(one.text)).map(one => one.text).join('')
+  const head = async (of: Pane) => (await of.findAll({ type: 'Text' })).filter(one => /working|\d waiting|^Nothing|^Just|delivered$/.test(one.text)).map(one => one.text).join('')
   const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
 
   // Two that end together both go to the top, blue, the newer first, over the one still working; neither is under Done
@@ -1304,7 +1304,7 @@ test("work that finishes comes to the top, outlined for two seconds, and stays t
   const ambers = async () => (await again.findAll({ type: 'Box' })).filter(b => b.props.width === 1 && b.props.backgroundColor === '#E5A50A').length
   const answers = async () => (await again.findAll({ type: 'Button' })).map(b => String(b.props.label)).filter(label => /^(?:Release it|Don't release|Answer in words|Reply)$/.test(label))
   expect(await until(async () => ((await ambers()) ? true : undefined))).toBe(true)
-  expect([await titles(again), await dones(again), await ambers(), await head(again), await answers(), (await again.find({ type: 'Text', text: 'Release the shaded eyes?' }))?.props.color, await fold(again)]).toEqual([['Draw the eyes', 'Release the shaded eyes?', 'Check the ears'], [['#4C9AFF'], 1], 1, '1 waiting for you · 1 delivered', ['Release it', "Don't release", 'Answer in words'], '#E5A50A', 1])
+  expect([await titles(again), await dones(again), await ambers(), await head(again), await answers(), (await again.find({ type: 'Text', text: 'Release the shaded eyes?' }))?.props.color, await fold(again)]).toEqual([['Draw the eyes', 'Release the shaded eyes?', 'Check the ears'], [['#4C9AFF'], 1], 1, '1 waiting · 1 delivered', ['Release it', "Don't release", 'Answer in words'], '#E5A50A', 1])
   // A press answers it: the task is started again with the answer, its card at work, nothing left to answer
   const release = await until(async () => (await again.findAll({ type: 'Button' })).find(b => b.props.label === 'Release it'))
   await again.press({ key: release?.key ?? '' })

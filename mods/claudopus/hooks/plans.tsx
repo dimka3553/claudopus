@@ -3,7 +3,7 @@
 // ~/.claude/claudopus/plans/<id>.json, in the memory folder every chat on the Mac shares. Start on a to-do has the chat start a task
 // whose instructions carry the line `Plan to-do: <plan>/<to-do>`; the chat that started it links the task to the to-do as it starts
 // (its instructions are kept, keep.tsx saveBrief), and each time its ledger is saved writes the task's state into the plan, so the
-// to-do shows Working, Waiting for you or Delivered and ticks itself once the task hands in its result.
+// to-do shows Working, Waiting or Delivered and ticks itself once the task hands in its result.
 // Pure: the plans-tab part (src/claudopus/plans-tab.tsx) reads and writes the files and hands this what each press does
 import type { ElementTable } from 'claude-code'
 
@@ -46,8 +46,7 @@ const SAFE_ID = /^[\w-]{1,80}$/
 // A Start pressed whose task never linked (the chat left the line out, or started none) offers Start again after this long
 export const START_WAIT = 10 * 60_000
 const RESULT_STATES = new Set(['delivered', 'done'])
-// One life for every task, planned or not: a task of a plan is Planned until Start, then stands as its card does (Working, Waiting
-// for you, Delivered) and is Done once the person marks it done, on its card or here (4 Dec, the person: "It starts as a plan and
+// One life for every task, planned or not: a task of a plan is Planned until Start, then stands as its card does (Working, Waiting, Delivered) and is Done once the person marks it done, on its card or here (4 Dec, the person: "It starts as a plan and
 // ends as something that was completed"). A task started straight from the chat only skips Planned
 export type ItemStage = 'planned' | 'working' | 'waiting' | 'delivered' | 'done' | 'stopped' | 'failed' | 'interrupted'
 export const itemStage = (one: PlanItem): ItemStage => (one.done ? 'done' : one.task && one.state ? (one.state as ItemStage) : 'planned')
@@ -149,7 +148,7 @@ export const planCounts = (plan: Plan) => {
 }
 export const planLine = (plan: Plan) => {
   const c = planCounts(plan)
-  return [`${c.done} of ${c.all} tasks done`, c.delivered ? `${c.delivered} delivered` : '', c.waiting ? `${c.waiting} waiting for you` : '', c.working ? `${c.working} working` : ''].filter(Boolean).join(' · ')
+  return [`${c.done} of ${c.all} tasks done`, c.delivered ? `${c.delivered} delivered` : '', c.waiting ? `${c.waiting} waiting` : '', c.working ? `${c.working} working` : ''].filter(Boolean).join(' · ')
 }
 // What the person picked, kept while the mod runs: the plan open, whether the box for a new plan is open, a removal asked about, and a
 // count of presses that makes each button new after one
@@ -193,7 +192,7 @@ const FILL = '#80808024'
 const GREEN = '#5CB85C'
 
 // The bar of how far a plan has got, on the desktop: a part for each stage in its colour, in the order a task goes through them
-// from the right (done, delivered, waiting for you, working), the rest still planned
+// from the right (done, delivered, waiting, working), the rest still planned
 const doneBar = (ui: Ui, plan: Plan, key: string, look: PlanLook) => {
   const { Box } = ui as unknown as Parts
   const c = planCounts(plan)
@@ -211,10 +210,8 @@ export const plansList = (ui: Ui, plans: Plan[], look: PlanLook, acts: PlanActs)
   const isDesk = look.surface !== 'terminal'
   return (
     <Box key="plans" flexDirection="column" gap={1} paddingX={2} paddingTop={1}>
-      <Box key="plans-head" flexDirection="row" alignItems="center" gap={2}>
-        <Box flexGrow={1} flexShrink={1} minWidth={0}>
-          <Text bold>{`Plans ${plans.length}`}</Text>
-        </Box>
+      {/* (no title over them: the tab picked says what they are and how many, 4 Dec, the person: "there is no need for a title here") */}
+      <Box key="plans-head" flexDirection="row" justifyContent="flex-end">
         <Button key={`plan-new-${plansView.n}`} label="New plan" onPress={(press: { surface: string }) => ((plansView.n += 1), acts.talk('', press.surface))} />
       </Box>
       {plans.map(plan => (
@@ -385,7 +382,7 @@ export const planPage = (ui: Ui, plan: Plan, look: PlanLook, acts: PlanActs) => 
   return (
     <Box key={`plan-${plan.id}`} flexDirection="column" gap={1} paddingTop={1}>
       <Box key="plan-head" flexDirection="column" gap={isDesk ? 0.5 : 0} paddingX={2}>
-        {backButton(ui, 'Plans', acts, () => acts.open(''))}
+        {backButton(ui, 'Planned', acts, () => acts.open(''))}
         <Box flexDirection="column" gap={isDesk ? 0.5 : 0} paddingLeft={isDesk ? 'xs' : 0}>
           <Text bold wrap="wrap">{plan.title}</Text>
           <Text dimColor wrap="truncate-end">{planLine(plan)}</Text>
