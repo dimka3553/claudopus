@@ -1,7 +1,7 @@
 // The Results tab and each result's own tab: the list, a result drawn whole, put away and brought back
 
 // Message on a result: the box above the chat opens (openBar), and what is typed there goes to the result's own task
-// while its card can be changed, else as the person's own message naming the result by its path, a real submit as Start again's is. Nothing is put in the chat's own box
+// while its card can be changed, else to a fresh task the panel starts itself, told the result by its path. Nothing is said in the chat
 const CONTINUE_FROM = (r: Report, now: number, words: string) => `Continue from the result "${r.title}" (${dated(r.at, now)}), ${reportPath(r)}/report.md: ${words}`
 // (on its way from the press's own hook, which waits for it before it sends what the press left to send: answersOnWay)
 const continueFrom = ($: EngineInterface, id: string, words: string, files: string[] = []) => {
@@ -13,10 +13,12 @@ const continueFrom = ($: EngineInterface, id: string, words: string, files: stri
 const continueNow = async ($: EngineInterface, id: string, words: string, files: string[] = []): Promise<void> => {
   const r = (await ownReports($)).find(one => one.id === id)
   if (!r || (!words.trim() && !files.length)) return
-  // To that result's own task while its card is still there to carry on from; else as the person's message naming the result
+  // To that result's own task while its card is still there to carry on from; else to a fresh task, with the words as theirs
   const card = r.agent ? (await read($, todos)).find(one => one.id === r.agent && canChange(one)) : undefined
   if (card) return changeTask($, card.id, words.trim(), files)
-  await sendForPerson($, `${CONTINUE_FROM(r, await nowOf($), words.trim() || '(no words, only the files below)')}${filesNote(files)}`)
+  const text = `${CONTINUE_FROM(r, await nowOf($), words.trim() || '(no words, only the files below)')}${filesNote(files)}`
+  // (after the press's hook, which waits for this: a start from inside it waits on that hook for good)
+  void panelStart($, { fork: false, background: true, subagentType: 'claudopus:task', description: cut(r.title, 60), prompt: named(`{Name} wrote in the panel on a result whose task has ended. ${text}`) }, text, words.trim()).catch(err => log($, `result not continued: ${String(err)}`))
 }
 // ---- Reports in panes of their own: the list as "Reports", and each report opened as a pane titled with its name ----
 

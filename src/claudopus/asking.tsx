@@ -1258,7 +1258,7 @@ const holdAsk = async ($: EngineInterface, one: Todo, ask: NonNullable<Todo['ask
 // once. Nothing sends one from a timer. One a copy a reload replaced still holds goes to the chat instead: a notice the person
 // sees and a row its model reads, with no turn of its own
 // Each message carries every answer joined into it, so each card's line and the chat's notice are settled for every one
-const wakes: { target: string; text: string; answers: { one: Todo; sent: Omit<Sent, 'to'> }[] }[] = []
+const wakes: { target: string; text: string; answers: { one: Todo; sent: Omit<Sent, 'to'> }[]; orElse?: () => Promise<unknown> }[] = []
 const toEnded = async ($: EngineInterface, one: Todo, target: string, text: string, sent: Omit<Sent, 'to'>) => {
   // A task the app's close cut off has no run to start again: the answer carries it on, as a fresh task told it (keep.tsx)
   const list = await read($, todos)
@@ -1294,7 +1294,7 @@ const sendWake = async ($: EngineInterface, wake: (typeof wakes)[number]) => {
   const r = (await isReplaced($))
     ? { isDelivered: false as const, reason: 'this copy of the mod was replaced by a reload' }
     : await sendOwn($, { to: { agentId: wake.target }, text: wake.text }).catch(err => ({ isDelivered: false as const, reason: String(err) }))
-  if (!r.isDelivered) return void (await wakeFailed($, wake, r.reason))
+  if (!r.isDelivered) return void (await (wake.orElse ? wake.orElse() : wakeFailed($, wake, r.reason)))
   // Only once it is on its way: work at work when the mod's own message reaches it would take that message for the chat's note
   await wakeCard($, wake.target)
   // Started by the message, the task reads it in the run it starts: that run's end never sends it a second time

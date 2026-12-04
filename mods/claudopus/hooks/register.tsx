@@ -37,7 +37,7 @@ import { USAGE_CELLS, usageDrawn, usageSpacersDrawn, usageText } from './usage-b
 import { PACE_EVERY, PACE_LOOK, PACE_SET, PACE_THREADS, paceLookOf, paceNeedsThreads, paceOf } from './pace'
 import { daysOf, fewerProgress, goalsOf, monthOf, progressArea, progressOverview, PROGRESS_PICTURES_MOST, PROGRESS_THUMBS_MOST, progressView } from './progress-page'
 import type { ProgressActs, ProgressData, ProgressLook, ProgressPictureRef, ProgressThumb } from './progress-page'
-import { answerJson, applyProgress, areasFrom, chatEventOf, asideLines, entriesFrom, ENTRIES_MOST, EVENT_CHARS, isAreaId, pickUpText, PICK_UP_AGAIN, PICTURE_SYSTEM, pictureFrom, pictureOf, picturePrompt, PROGRESS_SYSTEM, progressLine, progressPrompt, progressThumb, STAR_SYSTEM, starOf, starPrompt, starsDue, monthKey, withStar, topicState, wordsIn } from './progress'
+import { answerJson, applyProgress, areasFrom, chatEventOf, asideLines, entriesFrom, ENTRIES_MOST, EVENT_CHARS, isAreaId, pickUpTask, pickUpText, PICK_UP_AGAIN, PICTURE_SYSTEM, pictureFrom, pictureOf, picturePrompt, PROGRESS_SYSTEM, progressLine, progressPrompt, progressThumb, STAR_SYSTEM, starOf, starPrompt, starsDue, monthKey, withStar, topicState, wordsIn } from './progress'
 import { HISTORY_MOST, PAGE_FRESH, PAGE_SYSTEM, factCalls, gainedSince, holdsStems, latestBlock, latestIn, listChanges, listKeys, liveFacts, pageBehind, recallStems, saidEntry, splitHistory, startTold, tidyTopics, topicsFor, topicsShown, withLatest, withoutLatest } from './topics'
 import { readsOnly } from './reads'
 import { answeredBlock, answeredInDetails, answeredLine, isAnswerTo, withAnswered, withoutAnswered } from './answered'
@@ -52,7 +52,7 @@ import { PAGE_ASK, PAGE_WAIT, pageAnswer, robotsRefusal } from './pages'
 import { CHAT_GH, CHAT_GIT, CHAT_LOOKS, CURL_LOCAL, isChatCurl, isChatOpen } from './chat-looks'
 import { HANDBACK_PRESS, isAfterHandback, isBareNotice, isQuietTurn, noticesOf, quietNotices, RESULTS_SAID } from './notices'
 import { chosenBy, GO_AHEAD_MODEL, GO_AHEAD_SYSTEM, GO_AHEAD_WAIT, goAheadPrompt, goAheadRead, TYPED_GO_AHEAD, TYPED_NOT_GIVEN, TYPED_TALK, TYPED_WHICH_RELEASE, TYPED_WIDEST } from './typed-release'
-import { CARRY_ON, FREE_UP_ABOUT, START_AGAIN, RESULT_NOW, RESULT_WAIT, NOTE_QUESTIONS, UPDATE_BRIEF, UPDATE_TOOL, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, ASK_RELAY, ASK_REPLIED, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf } from './texts'
+import { againWhy, CARRY_ON, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, NOTE_QUESTIONS, UPDATE_BRIEF, UPDATE_TOOL, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, ASK_RELAY, ASK_REPLIED, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf } from './texts'
 const LIST = 'claudopus'
 const LIST_TITLE = 'Claudopus'
 const PANEL_ROWS = 24
@@ -2294,13 +2294,27 @@ if (isYours && card?.parentId && card.parentId !== HELPER) await tell($, card.pa
 await lookEnds($)
 await saveKeep($).catch(err => log($, `work at work not kept: ${String(err)}`))
 }
-const startAgain = async ($: EngineInterface, id: string) => {
-const one = (cardsKept ?? (await read($, todos))).find(todo => todo.id === id)
+const startAgain = ($: EngineInterface, id: string) => {
+const run = startAgainNow($, id)
+answersOnWay.add(run)
+void run.finally(() => answersOnWay.delete(run)).catch(() => undefined)
+return run
+}
+const startAgainNow = async ($: EngineInterface, id: string) => {
+const list = cardsKept ?? (await read($, todos))
+const one = list.find(todo => todo.id === id)
 if (!one || !((one.status === 'stopped' && one.byYou) || one.status === 'failed')) return
 pressedLine($, id, 'Start again')
-const target = one.parentId && one.parentId !== HELPER ? `the task "${titleOf((await read($, todos)).find(todo => todo.id === one.parentId) ?? one)}" (${one.parentId}), to start again its helper` : 'the task'
-const why = one.status === 'failed' ? `which had failed${one.why ? ` (${one.why.charAt(0).toLowerCase()}${one.why.slice(1)})` : ''}` : 'which they had stopped'
-await sendForPerson($, START_AGAIN(who(true), titleOf(one), id, why, target))
+const above = one.parentId && one.parentId !== HELPER ? list.find(todo => todo.id === one.parentId) : undefined
+const target = above ? `the task "${titleOf(above)}" (${one.parentId}), to start again its helper` : 'the task'
+const why = againWhy(one.status === 'failed', one.why)
+await changeTodos($, all => all.map(todo => ((todo.id === id || todo.id === above?.id) && todo.byYou ? { ...todo, byYou: { ...todo.byYou, isLifted: true } } : todo)))
+const to = above?.id ?? id
+stoppedHere.delete(to)
+const text = named(START_AGAIN_TOLD(why, above ? { title: titleOf(one), id } : undefined))
+if ((await read($, todos)).some(todo => todo.id === to && todo.status === 'working')) return void (await tell($, to, text))
+wakes.push({ target: to, text, answers: [], orElse: () => sendForPerson($, START_AGAIN(who(true), titleOf(one), id, why, target)) })
+if (await isInHook($)) await sendWakes($)
 }
 const choose = async ($: EngineInterface, id: string, model: string) => {
 await update($, view, v => ({ ...v, picking: '' }))
@@ -3432,19 +3446,10 @@ const stored = await readWelcome($)
 await $.fs.write(`${dir}/welcome.json`, `${JSON.stringify({ shownIn: stored?.shownIn ?? '', isOpen: false })}\n`)
 await redraw($)
 }
-const indexAsk = (root: string) =>
-[
-'Bring in my old chats (pressed in the Claudopus panel).',
-`Run ${isWindows ? 'python' : 'python3'} "${root}/onboard/extract.py" "${dir}/onboard"${isWindows ? ' (or py -3 in its place)' : ''}: it writes digests of your past chats, one or more per project, into ${dir}/onboard (Claudopus saves each chat's words under ${dir}/words itself).`,
-isWindows
-? 'If neither python nor py runs (or python only says to get it from the Microsoft Store), say so with the command winget install Python.Python.3.12 and stop.'
-: 'If python3 is missing (macOS asks to install the Command Line Tools), say so with the command xcode-select --install and stop.',
-`Then for each digest file it wrote, have a helper follow ${root}/onboard/reader.md on it, writing its streams to ${dir}/onboard/streams/<the digest's file name>.`,
-'Last, record each stream found as a topic with the `update` tool (its name, folder, state and summary, and its section as `brief`), and list the topics you found in a few lines.',
-].join(' ')
+const indexAsk = (root: string) => indexText(root, dir, isWindows)
 const indexOldChats = async ($: EngineInterface) => {
 await closeWelcome($)
-await sendForPerson($, indexAsk(pluginRoot($)))
+await panelStart($, { fork: false, background: true, subagentType: 'claudopus:task', description: 'Bring in my old chats', prompt: indexAsk(pluginRoot($)) }, indexAsk(pluginRoot($)))
 }
 const welcomeCard = ($: EngineInterface, ui: Ui) => (
 <ui.Box key="welcome" flexDirection="column" gap={1} backgroundColor={FILL} paddingX={2} paddingY={1} flexShrink={0}>
@@ -3471,7 +3476,8 @@ const r = (await ownReports($)).find(one => one.id === id)
 if (!r || (!words.trim() && !files.length)) return
 const card = r.agent ? (await read($, todos)).find(one => one.id === r.agent && canChange(one)) : undefined
 if (card) return changeTask($, card.id, words.trim(), files)
-await sendForPerson($, `${CONTINUE_FROM(r, await nowOf($), words.trim() || '(no words, only the files below)')}${filesNote(files)}`)
+const text = `${CONTINUE_FROM(r, await nowOf($), words.trim() || '(no words, only the files below)')}${filesNote(files)}`
+void panelStart($, { fork: false, background: true, subagentType: 'claudopus:task', description: cut(r.title, 60), prompt: named(`{Name} wrote in the panel on a result whose task has ended. ${text}`) }, text, words.trim()).catch(err => log($, `result not continued: ${String(err)}`))
 }
 const REPORTS_PANE = 'reports'
 const REPORTS_TITLE = 'Results'
@@ -8483,7 +8489,7 @@ const told = working ? await tell($, target, to) : undefined
 if (told && !told.deny) return void (writtenIn($, target, one.id), redraw($))
 await toEnded($, one, target, `${to}\n${RESUMED_BY_ANSWER}`, { text: said, ask: ask.text, at, line, isCard: true, askAt: ask.at })
 }
-const wakes: { target: string; text: string; answers: { one: Todo; sent: Omit<Sent, 'to'> }[] }[] = []
+const wakes: { target: string; text: string; answers: { one: Todo; sent: Omit<Sent, 'to'> }[]; orElse?: () => Promise<unknown> }[] = []
 const toEnded = async ($: EngineInterface, one: Todo, target: string, text: string, sent: Omit<Sent, 'to'>) => {
 const list = await read($, todos)
 const top = list.find(card => card.id === topOf(list, target))
@@ -8513,7 +8519,7 @@ if (isHeld((await read($, todos)).find(one => one.id === wake.target))) return v
 const r = (await isReplaced($))
 ? { isDelivered: false as const, reason: 'this copy of the mod was replaced by a reload' }
 : await sendOwn($, { to: { agentId: wake.target }, text: wake.text }).catch(err => ({ isDelivered: false as const, reason: String(err) }))
-if (!r.isDelivered) return void (await wakeFailed($, wake, r.reason))
+if (!r.isDelivered) return void (await (wake.orElse ? wake.orElse() : wakeFailed($, wake, r.reason)))
 await wakeCard($, wake.target)
 for (const { one, sent } of wake.answers) startedBy.add(`${one.id}:${sent.at}`)
 }
@@ -13372,51 +13378,43 @@ return list.map(one => (one.id === top && !one.chat ? { ...one, worktree: found.
 }
 const carryText = async ($: EngineInterface, one: Todo, answer: string) => {
 const { id: chat } = await read($, me)
-const brief = (await readOr($, ledgerPart(chat, one.id, 'brief'))).trim()
-const transcript = `${await agentsFolder($, one.chatWas || chat)}/agent-${one.id}.jsonl`
 const worktree = one.worktree || asksOf(one).findLast(ask => ask.release)?.release || one.admins?.find(gate => gate.folder)?.folder || ''
-const when = (at: number) => new Date(at).toISOString().slice(0, 16).replace('T', ' ')
-const items = one.items.map(item => `- [${item.state}] ${item.text}`)
-const notes = one.entries.slice(-12).map(entry => `- ${when(entry.at)} ${entry.kind === 'steer' ? `${who(true)} said: ` : ''}${entry.text}`)
-return [
-`# Carry on: ${titleOf(one)}`,
-'',
-named(`The Claude app closed while this task worked, at ${when(one.endedAt)} UTC, and its run ended with it. You are a fresh task carrying it on: read this, then go on from where it stopped. Do not do again what it finished; check what it left half done before you build on it.`),
-'',
-`- Task: ${titleOf(one)}, started ${when(one.begunAt ?? one.startedAt)} UTC${one.model ? ` on ${modelName(one.model) || one.model}` : ''} (its id was ${one.id})`,
-`- The chat's folder: ${cwd}`,
-worktree ? `- Its worktree, yours now: ${worktree}${one.branch ? ` on branch ${one.branch}` : ''}. Look at \`git -C ${worktree} status\` and its last commits first.` : '- No worktree was noted for it: its saved transcript names any it made.',
-one.scratch ? `- Its scratch folder: ${one.scratch}` : '',
-`- The saved transcript of the run that was cut off: ${transcript} (one JSON line per message, the newest last: read its end with tail, never the whole file)`,
-one.words ? named(`- {Name}'s message it was started for: ${one.words}`) : '',
-'',
-'## Its instructions',
-brief || 'Not kept: the first line of its saved transcript holds them.',
-'',
-'## Its to-dos when it stopped',
-...(items.length ? items : ['None were listed.']),
-'',
-'## Its last notes',
-...(notes.length ? notes : ['None.']),
-...(one.ask ? ['', named('## What it was asking {name}'), ...asksOf(one).flatMap((ask, n) => [...(n ? [''] : []), ask.text, ...(ask.details ? [ask.details] : [])])] : []),
-...(answer ? ['', named("## {Name}'s answer"), answer] : []),
-'',
-]
-.filter(line => line !== undefined)
-.join('\n')
+return named(carryDoc({ ...one, title: titleOf(one), model: one.model ? modelName(one.model) || one.model : '', cwd, worktree, transcript: `${await agentsFolder($, one.chatWas || chat)}/agent-${one.id}.jsonl`, brief: (await readOr($, ledgerPart(chat, one.id, 'brief'))).trim(), asks: one.ask ? asksOf(one) : [], answer }))
 }
-const carryOn = async ($: EngineInterface, id: string, answer = '') => {
+const carrying = new Set<string>()
+const carryOn = ($: EngineInterface, id: string, answer = '') => {
+const run = carryNow($, id, answer)
+answersOnWay.add(run)
+void run.finally(() => answersOnWay.delete(run)).catch(() => undefined)
+return run
+}
+const carryNow = async ($: EngineInterface, id: string, answer: string) => {
 const list = cardsKept ?? (await read($, todos))
 const one = list.find(card => card.id === topOf(list, id))
 if (one && !one.chat && isInterrupted(one) && !answer) pressedLine($, one.id, 'Carry on')
 const { id: chat } = await read($, me)
-if (!one || one.chat || !isInterrupted(one) || !dir || !SAFE_CHAT.test(chat)) return
+if (!one || one.chat || !isInterrupted(one) || !dir || !SAFE_CHAT.test(chat) || carrying.has(one.id) || wakes.some(w => w.target === one.id)) return
+carrying.add(one.id)
+const isLive = (await $.agent.list().catch(() => [])).some(agent => agent.id === one.id && WORKING.includes(agent.status))
+const when = new Date(one.endedAt || (await nowOf($))).toISOString().slice(0, 16).replace('T', ' ')
+carrying.delete(one.id)
+if (isLive) return wakeCard($, one.id)
+const fresh = () => carryFresh($, one, answer, chat)
+if (one.chatWas || one.why === WHY_UNREACHABLE) return fresh()
+wakes.push({ target: one.id, text: named(CARRY_RESUME(when, answer)), answers: [], orElse: fresh })
+if (await isInHook($)) await sendWakes($)
+}
+const carryFresh = async ($: EngineInterface, one: Todo, answer: string, chat: string) => {
 const path = ledgerPart(chat, one.id, 'carry')
 await runOn($, ['mkdir', '-p', `${dir}/${LEDGER_DIR}/${chat}`])
 await $.fs.write(path, await carryText($, one, answer))
 const model = modelName(one.model ?? '')
-await log($, `carry on ${one.id}: the chat is asked to start a fresh task from ${path}`)
-await sendForPerson($, CARRY_ON(who(true), titleOf(one), one.id, one.why === WHY_UNREACHABLE, Boolean(answer), one.kind === 'claudopus:quick', model, CARRY_PROMPT(path)))
+const kind = one.kind === 'claudopus:quick' ? 'claudopus:quick' : 'claudopus:task'
+await log($, `carry on ${one.id}: a fresh task starts from ${path}`)
+carrying.add(one.id)
+void panelStart($, { fork: false, background: true, subagentType: kind, description: titleOf(one), prompt: CARRY_PROMPT(path), ...(one.model ? { model: one.model } : {}) }, CARRY_ON(who(true), titleOf(one), one.id, one.why === WHY_UNREACHABLE, Boolean(answer), kind === 'claudopus:quick', model, CARRY_PROMPT(path)), one.words ?? '')
+.catch(err => log($, `carry on ${one.id}: ${String(err)}`))
+.finally(() => carrying.delete(one.id))
 }
 const carriedFrom = (prompt: string) => /\/ledger\/[A-Za-z0-9-]+\/([\w-]+)\.carry\.md/.exec(prompt)?.[1] ?? ''
 const LEDGER_SHOWN = 3 * 24 * 3_600_000
@@ -15574,7 +15572,7 @@ all: () => ((progressView.isAllOpen = !progressView.isAllOpen), again()),
 other: () => ((progressView.isOtherOpen = !progressView.isOtherOpen), again()),
 month: by => ((progressView.month = Math.max(0, progressView.month + by)), again()),
 day: key => (flip(progressView.days, key), again()),
-pickUp: entry => void sendForPerson($, pickUpText(entry as ProgressEntry, reportsDir())).catch(err => log($, `not picked up again: ${String(err)}`)),
+pickUp: entry => void panelStart($, pickUpTask(entry as ProgressEntry, reportsDir(), who(true)), pickUpText(entry as ProgressEntry, reportsDir())).catch(err => log($, `not picked up again: ${String(err)}`)),
 result: id => openReport($, id),
 more: () => ((progressView.daysShown += 5), (progressView.pictures = PROGRESS_PICTURES_MOST), again()),
 drawer: name => ((progressView.drawer = progressView.drawer === name ? '' : name), (progressView.drawerMost = 60), again()),
@@ -15640,16 +15638,16 @@ if (at) await planChange($, at.plan, plan => planLinkedTo(plan, at.item, chat, t
 const work = planWorkOf(prompt)
 if (work && work !== PLAN_NEW) await planChange($, work, plan => planWorked(plan, chat, task))
 }
-const planSpawn = async ($: EngineInterface, task: unknown, orSay: string) => {
+const panelStart = async ($: EngineInterface, task: unknown, orSay: string, words = '') => {
 const r = await spawning($, task as never, ((e: never) => $.agent.spawn(planArgs(e))) as never)
-if (r?.agentId) await changeTodos($, all => all.map(one => (one.id === r.agentId ? { ...one, words: '' } : one)))
+if (r?.agentId) await changeTodos($, all => all.map(one => (one.id === r.agentId ? { ...one, words } : one)))
 else await sendForPerson($, orSay)
 }
 const planTalk = async ($: EngineInterface, id: string, text: string) => {
 const [at = '', item = ''] = id.split('/')
 const plan = at === PLAN_NEW ? undefined : (planOf(await readOr($, planPath(at))) ?? undefined)
 const one = plan?.items.find(each => each.id === item)
-await planSpawn($, planTalkTask(plan, item, text, who(true), `${dir}/${PLANS_DIR}`), planTalkText(plan, one ? `About the task "${one.text}": ${text}` : text, who(true), `${dir}/${PLANS_DIR}`))
+await panelStart($, planTalkTask(plan, item, text, who(true), `${dir}/${PLANS_DIR}`), planTalkText(plan, one ? `About the task "${one.text}": ${text}` : text, who(true), `${dir}/${PLANS_DIR}`))
 }
 const planTab = async ($: EngineInterface, ui: Ui, e: { requestId?: string; surface: string; props: { bodyColumns?: number } }) => {
 const at = planAt(await plansFor($), e.requestId ?? '')
@@ -15673,7 +15671,7 @@ start: (id, item) =>
 void (async () => {
 const plan = await planChange($, id, plan => planAsked(plan, item, Date.now()))
 const task = plan && planStartTask(plan, item, who(true), `${dir}/${PLANS_DIR}`)
-if (plan && task) await planSpawn($, task, planStartText(plan, item, who(true), `${dir}/${PLANS_DIR}`))
+if (plan && task) await panelStart($, task, planStartText(plan, item, who(true), `${dir}/${PLANS_DIR}`))
 })().catch(fail('to-do not started')),
 task: id => openWork($, id),
 done: (id, item, task) => void (dismiss($, task).catch(fail('card not marked done')), planChange($, id, plan => planTicked(plan, item)).catch(fail('not marked done'))),
