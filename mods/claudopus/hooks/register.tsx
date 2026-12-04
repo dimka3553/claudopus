@@ -19,7 +19,7 @@ import { callerOf, drawingShape, keyShown } from './record'
 import { questionSvg } from './question-svg'
 import { brailleOf, colorOf, doubledCells, glyphCells, quadCells, TERM_OCTO, TERM_OCTO_HEAD, TINY } from './term-cells'
 import type { Cells } from './term-cells'
-import { asked as planAsked, followed as planFollowed, linked as planLinkedTo, PLAN_NEW, planBoxHead, planLinkOf, planOf, planPage, plansList, plansPart, PLANS_DIR, planText, plansView, planWorkOf, startText as planStartText, talkText as planTalkText, ticked as planTicked, worked as planWorked } from './plans'
+import { asked as planAsked, followed as planFollowed, linked as planLinkedTo, PLAN_NEW, planBoxHead, planLinkOf, planOf, plansPart, PLANS_DIR, planText, plansView, planWorkOf, startText as planStartText, talkText as planTalkText, ticked as planTicked, worked as planWorked } from './plans'
 import type { Plan, PlanActs, PlanLook } from './plans'
 import { DOWNLOAD_CMD, describedOf, endOf as runEndOf, expiresIn, leftSeconds, foldJobs, isKindSaid, labelOf, JOB_COLOR, JOB_GLYPH, JOB_HEAD, JOB_NOW, JOB_SHAPE, whyOf, logLines, endedName, JOB_LOOK, JOB_NEWS, JOB_TAIL, JOB_UNREAD, JOB_WORD, jobKindOf, JOBS_SHOWN, latestOf, tailOf, OUTPUT_LINES, portOf, SERVER_CMD } from './jobs'
 import { isOwnLongScript, plainOf, SILENT_AFTER, SILENT_WARN } from './jobs'
@@ -15607,7 +15607,6 @@ let drawing = drawn()
 while (!drawingFits(drawing) && fewerProgress()) drawing = drawn()
 return drawing
 }
-const PLANS_PANE = 'plans'
 const planPath = (id: string) => `${dir}/${PLANS_DIR}/${id}.json`
 const plansRead = async ($: EngineInterface) => {
 const files = (await $.fs.list(`${dir}/${PLANS_DIR}`).catch(() => [])).filter(one => one.kind === 'file' && one.name.endsWith('.json'))
@@ -15641,7 +15640,7 @@ const planActs = ($: EngineInterface): PlanActs => {
 const fail = (what: string) => (err: unknown) => log($, `plan ${what}: ${String(err)}`)
 return {
 redraw: () => drawAgain($),
-open: id => ((plansView.open = id), drawAgain($), void (id ? front($, PLANS_PANE, 'Plans').catch(fail('not opened')) : 0)),
+open: id => ((plansView.open = id), drawAgain($)),
 talk: (id, surface) => void readOr($, planPath(id || PLAN_NEW)).then(text => ((plansView.talking = planBoxHead(planOf(text) ?? undefined)), openBar($, { kind: 'plan', id: id || PLAN_NEW }, surface))).catch(fail('box not opened')),
 tick: (id, item) => void planChange($, id, plan => planTicked(plan, item)).catch(fail('not ticked')),
 start: (id, item) =>
@@ -15654,15 +15653,10 @@ done: (id, item, task) => void (dismiss($, task).catch(fail('card not marked don
 drop: id => void runOn($, ['rm', '-f', planPath(id)]).then(() => ((plansHeld = undefined), drawAgain($))).catch(fail('not removed')),
 }
 }
-const plansTab = async ($: EngineInterface, ui: Ui, surface: string, rows: number) => {
-const plans = await plansRead($)
-const plan = plans.find(one => one.id === plansView.open)
-const look = planLook(surface, await nowOf($), plan?.doc && (plansView.item || plansView.isReading) ? await readOr($, plan.doc) : '')
-return (
-<ui.Box flexDirection="column" minHeight={rows}>
-{plan ? planPage(ui, plan, look, planActs($)) : plansList(ui, plans, look, planActs($))}
-</ui.Box>
-)
+const plansShown = async ($: EngineInterface, ui: Ui, surface: string, now: number) => {
+const plans = await plansFor($)
+const plan = tasksView.filter === 'planned' ? plans.find(one => one.id === plansView.open) : undefined
+return { n: plans.length, node: plansPart(ui, plans, tasksView.filter, planLook(surface, now, plan?.doc && (plansView.item || plansView.isReading) ? await readOr($, plan.doc) : ''), planActs($)) }
 }
 const backToPanel = async ($: EngineInterface, id: string) => {
 if (tabMoves.isPressing()) return tabMoves.handOver({ kind: 'back', id })
@@ -15746,7 +15740,7 @@ const panelHooks = (on: On) => {
 on('ui.render', { component: 'Pane' }, async ($, e, next) => (await givenIfDrawn($, e, await (async () => {
 const id = e.requestId ?? ''
 await noteTabAsked($, id)
-const isTab = [REPORTS_PANE, PROGRESS_PANE, PLANS_PANE, CONFIG_PANE, ABOUT_PANE, CHANGELOG_PANE, PICTURE_PANE, PANE].includes(id) || [WORK_PANE, FLOW_PANE, MEMORY_PANE, LOG_PANE, DIFF_PANE, 'report-'].some(start => id.startsWith(start))
+const isTab = [REPORTS_PANE, PROGRESS_PANE, CONFIG_PANE, ABOUT_PANE, CHANGELOG_PANE, PICTURE_PANE, PANE].includes(id) || [WORK_PANE, FLOW_PANE, MEMORY_PANE, LOG_PANE, DIFF_PANE, 'report-'].some(start => id.startsWith(start))
 if (e.surface === 'desktop' && isTab && !id.startsWith(WORK_PANE) && !id.startsWith(FLOW_PANE)) {
 heldTabs.add(id)
 const key = `${id}|${e.surface}|${e.props.scroll.bodyRows}|${(e.props as { bodyColumns?: number }).bodyColumns ?? ''}|${e.props.scroll.offset > 0 ? 1 : 0}`
@@ -17352,7 +17346,7 @@ isDone: isHappy(own, at) || elsewhere.some(one => hasResult(stageOf(elsewhere, o
 }
 const mood = headMood(head)
 const isKeyed = e.surface === 'terminal' && !boxes.length
-const plans = alone ? [] : await plansFor($)
+const plans = alone ? undefined : await plansShown($, ui, e.surface, at)
 keyed = isKeyed
 const versions = alone ? { version: '', installed: '', isWaiting: false } : await upKept($, 'v', () => versionsOf($))
 const screen = alone ? undefined : await updateScreen($, ui, versions.version, head.asks, e.surface)
@@ -17369,7 +17363,7 @@ const updated = alone || !versions.version ? undefined : await updatedPieces($, 
 const tasksCounts = () => {
 const up = [...askCards, ...restHere, ...listedChats.flatMap(c => shownOf(c).filter(one => !isUp(one)))]
 const n = (kind: number) => up.filter(one => kindOf(one) === kind).length
-return { waiting: notices.length + n(2), delivered: n(3), working: n(1) + restFlows.filter(f => f.status === 'working').length, starred: starredCount(), planned: plans.length }
+return { waiting: notices.length + n(2), delivered: n(3), working: n(1) + restFlows.filter(f => f.status === 'working').length, starred: starredCount(), planned: plans?.n }
 }
 if (paneId === LIST && !alone) for (const one of [...own, ...elsewhere]) if (isStarred(one.id)) void starAdd($, starMoved(starSeen(one), at)).catch(() => undefined)
 const outCard = alone ? null : (await noticeCard($, ui, await upKept($, 'n', () => noticeNow($, versions.version, versions.installed).catch(() => undefined)), versions.version).catch(() => null)) ?? screen ?? null
@@ -17443,7 +17437,7 @@ const cards = shownOf(c).filter(one => !isUp(one) && shows(one)).sort((a, b) => 
 return cards.length ? [chatHead(`${c.host}-${c.chat}`, chatName(c), chatSide(c, selfName()), c), ...cards.map(one => small(one))] : []
 }),
 ]}
-{!alone ? plansPart(ui, plans, tasksView.filter, planLook(e.surface, at), planActs($)) : null}
+{plans?.node}
 {!alone ? finishedPart() : null}
 </Box>
 )
@@ -17533,7 +17527,6 @@ let drawing = drawn()
 while (!drawingFits(drawing) && fewerResults()) drawing = drawn()
 return drawing
 }).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))
-on('ui.render', { component: 'Pane', requestId: PLANS_PANE }, async ($, e) => plansTab($, uiOf($, e), e.surface, e.props.scroll.bodyRows)).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))
 on('ui.render', { component: 'Pane', requestId: PROGRESS_PANE }, async ($, e) => {
 const ui = uiOf($, e)
 const px = e.props.bodyColumns * 7.4 - 32

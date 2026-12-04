@@ -132,7 +132,7 @@ const panelHooks = (on: On) => {
     const id = e.requestId ?? ''
     // Every ask for a tab's drawing passes here first, and is noted (watchTabs)
     await noteTabAsked($, id)
-    const isTab = [REPORTS_PANE, PROGRESS_PANE, PLANS_PANE, CONFIG_PANE, ABOUT_PANE, CHANGELOG_PANE, PICTURE_PANE, PANE].includes(id) || [WORK_PANE, FLOW_PANE, MEMORY_PANE, LOG_PANE, DIFF_PANE, 'report-'].some(start => id.startsWith(start))
+    const isTab = [REPORTS_PANE, PROGRESS_PANE, CONFIG_PANE, ABOUT_PANE, CHANGELOG_PANE, PICTURE_PANE, PANE].includes(id) || [WORK_PANE, FLOW_PANE, MEMORY_PANE, LOG_PANE, DIFF_PANE, 'report-'].some(start => id.startsWith(start))
     // A tab of the mod's on the desktop, Settings, About, Results and the rest, but for a work's or a workflow's Details, which are
     // drawn with the panel below: every drawing of the panel draws it again too, so under load its buttons went as the panel's did
     // (16 Nov: Settings' Reset pressed, never reached the mod). Held the same way: given again through a click, and while its
@@ -2134,7 +2134,7 @@ const panelHooks = (on: On) => {
     // A letter for each header button, in the terminal alone, and only while the panel has no password box to type in: there the
     // letters are the person's words, never a press. An ask's reply box takes the keys itself (askFocused)
     const isKeyed = e.surface === 'terminal' && !boxes.length
-    const plans = alone ? [] : await plansFor($)
+    const plans = alone ? undefined : await plansShown($, ui, e.surface, at)
     keyed = isKeyed
     const versions = alone ? { version: '', installed: '', isWaiting: false } : await upKept($, 'v', () => versionsOf($))
     // Just moved to a newer version whose changes the person has not seen: one quiet line in the header, with What's new, until closed
@@ -2156,7 +2156,7 @@ const panelHooks = (on: On) => {
     const tasksCounts = () => {
       const up = [...askCards, ...restHere, ...listedChats.flatMap(c => shownOf(c).filter(one => !isUp(one)))]
       const n = (kind: number) => up.filter(one => kindOf(one) === kind).length
-      return { waiting: notices.length + n(2), delivered: n(3), working: n(1) + restFlows.filter(f => f.status === 'working').length, starred: starredCount(), planned: plans.length }
+      return { waiting: notices.length + n(2), delivered: n(3), working: n(1) + restFlows.filter(f => f.status === 'working').length, starred: starredCount(), planned: plans?.n }
     }
     // A starred task whose name, state or result moved: its star says so, for when its card is gone
     if (paneId === LIST && !alone) for (const one of [...own, ...elsewhere]) if (isStarred(one.id)) void starAdd($, starMoved(starSeen(one), at)).catch(() => undefined)
@@ -2247,7 +2247,7 @@ const panelHooks = (on: On) => {
                 return cards.length ? [chatHead(`${c.host}-${c.chat}`, chatName(c), chatSide(c, selfName()), c), ...cards.map(one => small(one))] : []
               }),
             ]}
-        {!alone ? plansPart(ui, plans, tasksView.filter, planLook(e.surface, at), planActs($)) : null}
+        {plans?.node}
         {!alone ? finishedPart() : null}
       </Box>
     )

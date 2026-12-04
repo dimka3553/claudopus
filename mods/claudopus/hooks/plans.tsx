@@ -150,9 +150,6 @@ export const planLine = (plan: Plan) => {
   const c = planCounts(plan)
   return [`${c.done} of ${c.all} tasks done`, c.delivered ? `${c.delivered} delivered` : '', c.waiting ? `${c.waiting} waiting for you` : '', c.working ? `${c.working} working` : ''].filter(Boolean).join(' · ')
 }
-// The tasks of a plan that Start would begin next: the first ones still Planned that Claude can do, in the plan's order
-export const planNext = (plan: Plan, most: number) => plan.items.filter(one => itemStage(one) === 'planned' && !one.you).slice(0, most)
-
 // What the person picked, kept while the mod runs: the plan open, whether the box for a new plan is open, a removal asked about, and a
 // count of presses that makes each button new after one
 export const plansView = { open: '', item: '', isReading: false, isAboutOpen: false, dropping: '', talking: '', n: 0 }
@@ -191,7 +188,7 @@ const doneBar = (ui: Ui, plan: Plan, key: string, look: PlanLook) => {
   )
 }
 
-// Every plan, each a row that opens it, with New plan above them
+// Every plan, each a row that opens it in its place, with New plan above them
 export const plansList = (ui: Ui, plans: Plan[], look: PlanLook, acts: PlanActs) => {
   const { Box, Button, Text } = ui as unknown as Parts
   const isDesk = look.surface !== 'terminal'
@@ -230,72 +227,16 @@ const manyButton = (ui: Ui, plan: Plan, ready: PlanItem[], key: string, acts: Pl
     </Box>
   ) : null
 }
-// The plans in the panel's own list, under the cards (All) and alone (Planned): each plan in a box with how far it has got and the
-// tasks Start would begin next, so a task is planned, started and followed in one place; its name opens it whole. Nothing under any
-// other tab, and under All nothing while there is no plan
-// Whether All shows a line for each plan that has tasks in flight
-export const PLANS_IN_ALL = true
+// The plans in the panel's own list, under Planned alone: every plan as one row, and the one opened by its name whole in their
+// place, so a plan has one look and one place (4 Dec, the person, of a plan drawn small beside its task's card as well: "Why is
+// there planned, which has the plan, and then the task that has a small plan?"). All keeps to the cards
 export const plansPart = (ui: Ui, plans: Plan[], filter: string, look: PlanLook, acts: PlanActs) => {
-  const { Box, Button, Text } = ui as unknown as Parts
-  const isAlone = filter === 'planned'
-  const isDesk = look.surface !== 'terminal'
-  // Under All only the plans with a task at work, waiting or delivered, each one line with its bar: what is only planned stays out
-  // of the way under Planned (4 Dec, the person: "Having the plans be in all ... would be a little bit cluttered")
-  if (!isAlone) {
-    const live = filter === 'all' && PLANS_IN_ALL ? plans.filter(plan => plan.items.some(one => ['working', 'waiting', 'delivered'].includes(itemStage(one)))) : []
-    return live.length ? (
-      <Box key="plans-part" flexDirection="column" gap={1} paddingX={2} paddingTop={1} flexShrink={0}>
-        {live.map(plan => (
-          <Box key={`plan-box-${plan.id}`} flexDirection="column" gap={isDesk ? 0.5 : 0} backgroundColor={FILL} paddingX={2} paddingY={1}>
-            <Box flexDirection="row" gap={2}>
-              <Box flexGrow={1} flexShrink={1} minWidth={0}>
-                <Button key={`plan-row-${plan.id}-${plansView.n}`} plain hover={{ scope: `plan-row-${plan.id}`, underline: true }} onPress={pressed(acts, () => ((plansView.item = ''), (plansView.isReading = false), acts.open(plan.id)))}>
-                  <Text bold wrap="truncate-end">{`Plan · ${plan.title}`}</Text>
-                </Button>
-              </Box>
-              <Text dimColor>{`${planCounts(plan).done} of ${plan.items.length}`}</Text>
-            </Box>
-            {isDesk ? doneBar(ui, plan, plan.id, look) : <Text dimColor wrap="truncate-end">{planLine(plan)}</Text>}
-          </Box>
-        ))}
-      </Box>
-    ) : null
-  }
+  const { Box } = ui as unknown as Parts
+  if (filter !== 'planned') return null
+  const plan = plans.find(one => one.id === plansView.open)
   return (
-    <Box key="plans-part" flexDirection="column" gap={1} paddingX={2} paddingTop={1} flexShrink={0}>
-      <Box key="plans-head" flexDirection="row" alignItems="center" gap={2}>
-        <Box flexGrow={1} flexShrink={1} minWidth={0}>
-          <Text bold>{`${PLANNED_WORD}${plans.length ? ` · ${plans.length} ${plans.length === 1 ? 'plan' : 'plans'}` : ''}`}</Text>
-        </Box>
-        <Button key={`plan-new-${plansView.n}`} label="New plan" {...(isAlone ? {} : { plain: true, dimColor: true, hover: { scope: 'plan-new', underline: true } })} onPress={(press: { surface: string }) => ((plansView.n += 1), acts.talk('', press.surface))} />
-      </Box>
-      {plans.map(plan => {
-        const next = planNext(plan, 3)
-        const group = next[0]?.group ?? ''
-        return (
-          <Box key={`plan-box-${plan.id}`} flexDirection="column" gap={isDesk ? 0.5 : 0} backgroundColor={FILL} paddingX={2} paddingY={1}>
-            <Button key={`plan-row-${plan.id}-${plansView.n}`} plain hover={{ scope: `plan-row-${plan.id}`, underline: true }} onPress={pressed(acts, () => ((plansView.item = ''), (plansView.isReading = false), acts.open(plan.id)))}>
-              <Text bold wrap="truncate-end">{plan.title}</Text>
-            </Button>
-            <Box flexDirection="column" gap={isDesk ? 0.5 : 0} paddingLeft={isDesk ? 'xs' : 0}>
-              <Text dimColor wrap="wrap">{planLine(plan)}</Text>
-              {isDesk && plan.items.length ? doneBar(ui, plan, plan.id, look) : null}
-              {group ? <Text dimColor wrap="truncate-end">{`Next · ${group}`}</Text> : null}
-              {next.map(one => (
-                <Box key={`plan-next-${one.id}`} flexDirection="row" alignItems="flex-start" gap={1}>
-                  <Text dimColor>{STAGE_MARK.planned}</Text>
-                  <Box flexGrow={1} flexShrink={1} minWidth={0}>
-                    <Text wrap="wrap">{one.text}</Text>
-                  </Box>
-                  <Box flexShrink={0}>{one.asked && look.now - one.asked < START_WAIT ? <Text dimColor>Starting</Text> : <Button key={`plan-start-${plan.id}-${one.id}-${plansView.n}`} label="Start" onPress={pressed(acts, () => acts.start(plan.id, one.id))} />}</Box>
-                </Box>
-              ))}
-              {manyButton(ui, plan, readyOf(next, look.now), 'next', acts)}
-            </Box>
-          </Box>
-        )
-      })}
-      {!plans.length ? <Text dimColor wrap="wrap">Nothing planned yet. Press New plan and say what it's for: Claude asks what it needs and writes the plan with you. Start on one of its tasks then has Claude build it.</Text> : null}
+    <Box key="plans-part" flexDirection="column" flexShrink={0}>
+      {plan ? planPage(ui, plan, look, acts) : plansList(ui, plans, look, acts)}
     </Box>
   )
 }

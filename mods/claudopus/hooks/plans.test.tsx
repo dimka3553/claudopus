@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { asked, followed, itemStage, linked, planLine, planLinkOf, planNext, planOf, planWorkOf, sectionOf, startText, talkText, ticked, worked } from './plans'
+import { asked, followed, itemStage, linked, planLine, planLinkOf, planOf, planWorkOf, sectionOf, startText, talkText, ticked, worked } from './plans'
 import type { Plan } from './plans'
 
 const plan: Plan = { id: 'shop', title: 'Seed shop', folder: '/repo', topic: 'Shop', doc: '/repo/plan.md', items: [{ id: '1', text: 'Fit the checkout', group: 'Phase 1' }, { id: '2', text: 'Open the bank account', group: 'Only you', you: true }] }
@@ -49,7 +49,6 @@ test("a plan's task follows the task that took it on, with its note, its to-dos 
   const delivered = followed(on, 'chat-a', [{ id: 't1', state: 'delivered', card: { answer: '\n**Fitted**: cards work.\n\n---\nMore.' } }]) as Plan
   expect(delivered.items[0]).toMatchObject({ state: 'delivered', done: false, result: 'Fitted: cards work.' })
   expect(planLine(delivered)).toBe('0 of 2 tasks done · 1 delivered')
-  expect(planNext(delivered, 3)).toEqual([])
   // (its card marked done leaves the chat's tasks: Done; one still at work that is not among them stays as it is)
   expect((followed(delivered, 'chat-a', []) as Plan).items[0]).toMatchObject({ state: 'done', done: true })
   expect(followed(on, 'chat-a', [])).toBeNull()

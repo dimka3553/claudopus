@@ -2,7 +2,6 @@
 // a to-do sends the chat the panel's message to start its task; the task links to the to-do as it starts (planLinked, from saveBrief)
 // and its state follows into the plan with each save of the ledger (plansFollow)
 
-const PLANS_PANE = 'plans'
 const planPath = (id: string) => `${dir}/${PLANS_DIR}/${id}.json`
 const plansRead = async ($: EngineInterface) => {
   const files = (await $.fs.list(`${dir}/${PLANS_DIR}`).catch(() => [])).filter(one => one.kind === 'file' && one.name.endsWith('.json'))
@@ -40,7 +39,7 @@ const planActs = ($: EngineInterface): PlanActs => {
   const fail = (what: string) => (err: unknown) => log($, `plan ${what}: ${String(err)}`)
   return {
     redraw: () => drawAgain($),
-    open: id => ((plansView.open = id), drawAgain($), void (id ? front($, PLANS_PANE, 'Plans').catch(fail('not opened')) : 0)),
+    open: id => ((plansView.open = id), drawAgain($)),
     talk: (id, surface) => void readOr($, planPath(id || PLAN_NEW)).then(text => ((plansView.talking = planBoxHead(planOf(text) ?? undefined)), openBar($, { kind: 'plan', id: id || PLAN_NEW }, surface))).catch(fail('box not opened')),
     tick: (id, item) => void planChange($, id, plan => planTicked(plan, item)).catch(fail('not ticked')),
     start: (id, item) =>
@@ -53,13 +52,9 @@ const planActs = ($: EngineInterface): PlanActs => {
     drop: id => void runOn($, ['rm', '-f', planPath(id)]).then(() => ((plansHeld = undefined), drawAgain($))).catch(fail('not removed')),
   }
 }
-const plansTab = async ($: EngineInterface, ui: Ui, surface: string, rows: number) => {
-  const plans = await plansRead($)
-  const plan = plans.find(one => one.id === plansView.open)
-  const look = planLook(surface, await nowOf($), plan?.doc && (plansView.item || plansView.isReading) ? await readOr($, plan.doc) : '')
-  return (
-    <ui.Box flexDirection="column" minHeight={rows}>
-      {plan ? planPage(ui, plan, look, planActs($)) : plansList(ui, plans, look, planActs($))}
-    </ui.Box>
-  )
+// The plans under the panel's Planned tab, and how many there are for its count
+const plansShown = async ($: EngineInterface, ui: Ui, surface: string, now: number) => {
+  const plans = await plansFor($)
+  const plan = tasksView.filter === 'planned' ? plans.find(one => one.id === plansView.open) : undefined
+  return { n: plans.length, node: plansPart(ui, plans, tasksView.filter, planLook(surface, now, plan?.doc && (plansView.item || plansView.isReading) ? await readOr($, plan.doc) : ''), planActs($)) }
 }

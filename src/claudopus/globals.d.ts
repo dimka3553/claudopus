@@ -313,8 +313,6 @@ declare global {
   export import planBoxHead = M13.planBoxHead
   export import planLinkOf = M13.planLinkOf
   export import planOf = M13.planOf
-  export import planPage = M13.planPage
-  export import plansList = M13.plansList
   export import plansPart = M13.plansPart
   export import PLANS_DIR = M13.PLANS_DIR
   export import planText = M13.planText

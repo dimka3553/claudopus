@@ -1832,7 +1832,7 @@ test('the list too big for the app at a wide pane is drawn with less in it, ever
   expect((files.get(`${MEMORY}/log.md`) ?? '').match(/tab claudopus drawn with less in it \(\d of 3\) to fit what the app draws \(whole: \d+ of 1800 parts, \d+ of 230000 characters, \d+ of 30 deep, 300 columns wide\)/)?.[0]).toBeDefined()
 })
 
-test("Plans stand in the panel's own list, under All and alone under Planned, each with how far it has got and the task Start begins next; a plan opens by its name, and a task of it goes from Planned through its card's stages to Done once the person marks it done", async ($, on) => {
+test("Plans stand in the panel's own list under Planned, each with how far it has got; a plan opens by its name in their place, and a task of it goes from Planned through its card's stages to Done once the person marks it done", async ($, on) => {
   const { files, opened, submitted, clock } = world(on)
   const plan = { id: 'shop', title: 'Seed shop', about: `Seeds sold to every garden.\n\n${'First the checkout, then the bank. '.repeat(50).trim()}`, folder: '/repo', doc: '/repo/plan.md', phases: [{ name: 'Phase 1', about: 'People can pay.' }], items: [{ id: '1', text: 'Fit the checkout', group: 'Phase 1', detail: 'Cards, receipts and refunds.', sections: ['4'] }, { id: '2', text: 'Open the bank account', group: 'Only you', you: true }] }
   files.set(`${MEMORY}/plans/shop.json`, JSON.stringify(plan))
@@ -1841,19 +1841,19 @@ test("Plans stand in the panel's own list, under All and alone under Planned, ea
   const kept = (id = 'shop') => JSON.parse(files.get(`${MEMORY}/plans/${id}.json`) ?? '{}') as { title?: string; items: { id: string; text: string; task?: string; state?: string; done?: boolean; result?: string }[] }
   await $.session.start(start)
   const pane = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
-  // (no button in the header: the plans are in the list, with the next task of each, and alone under Planned with New plan)
+  // (no button in the header and no tab of their own: the plans are in the list under Planned, and nothing of them under All)
   expect(await keyed(pane, 'plans-open')).toBeUndefined()
-  for (const text of ['Planned · 1 plan', '0 of 2 tasks done', 'Next · Phase 1', 'Fit the checkout']) expect(await until(async () => pane.find({ type: 'Text', text }))).toBeDefined()
-  expect(await keyed(pane, 'plan-start-shop-1')).toBeDefined()
-  await pressed(pane, 'tasks-working')
-  expect(await until(async () => ((await pane.find({ type: 'Text', text: 'Planned · 1 plan' })) ? undefined : true))).toBe(true)
+  expect((await keyed(pane, 'tasks-planned'))?.props.label).toBe('Planned 1')
+  expect(await keyed(pane, 'plan-row-shop')).toBeUndefined()
   await pressed(pane, 'tasks-planned')
-  expect(await until(async () => pane.find({ type: 'Text', text: 'Planned · 1 plan' }))).toBeDefined()
-  await pressed(pane, 'plan-row-shop')
-  expect(await until(async () => (opened.includes('plans') ? true : undefined))).toBe(true)
-  const tab = await $.ui.mount({ ...LIST, requestId: 'plans', props: { ...LIST.props, title: 'Plans', bodyColumns: 80 }, surface: 'desktop' } as never)
+  const tab = pane
   const shows = (text: string | RegExp) => until(async () => tab.find({ type: 'Text', text }))
+  expect(await shows('Plans 1')).toBeDefined()
   expect(await shows('0 of 2 tasks done')).toBeDefined()
+  // (a plan opens by its name in the list's place, never in a tab)
+  await pressed(tab, 'plan-row-shop')
+  expect(await shows('People can pay.')).toBeDefined()
+  expect(opened).not.toContain('plans')
   // (each phase says what it achieves and how much of it is done)
   for (const text of ['Seed shop', 'Phase 1', 'People can pay.', '0 of 1', 'Fit the checkout', 'Only you', 'For you']) expect(await shows(text)).toBeDefined()
   // The plan says its whole idea above its to-dos; a to-do opens in full, with the part of the plan's document it rests on, and the
