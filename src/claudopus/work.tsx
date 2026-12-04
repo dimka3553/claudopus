@@ -709,6 +709,7 @@ const workHooks = (on: On) => {
       const shown = waits && pictures.length && canSendFiles ? (await picturesOpenable($, pictures).catch(() => [] as string[])).filter(one => !picturesSent.has(one)) : []
       if (shown.length) {
         waitsAfterPictures.set(e.turnId, waits)
+        for (const one of shown) picturesSent.add(one)
         const input = { files: shown, status: 'normal', display: 'render' }
         const call = `toolu_claudopus_pictures_${++picturesCalls}`
         if (results) yield { kind: 'text', index: 0, text: results }

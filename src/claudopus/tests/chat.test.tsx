@@ -786,12 +786,14 @@ test("a chat's own thread may only read, run a single command in the background,
   expect(steps[1]?.map(c => c.text ?? '').join('')).toBe('“Paint the eyes” is waiting for you.')
   expect(files.get('/repo/.claudopus-files/mockups/a.png')).toBe('png')
   // The chat's model is given the same copies, and shows them only where no call of this chat's has
-  const told = appended.find(line => line.includes('Which eyes?')) ?? ''
-  expect(told).toContain('pictures: /repo/.claudopus-files/mockups/a.png, /repo/shots/b.png)')
-  expect(told).toContain('only if no SendUserFile call in this chat has shown them since')
-  // (pictures the chat sent itself are not sent again)
-  await $.tool.call({ tool: 'SendUserFile', tool_use_id: 'su1', files: ['/repo/shots/b.png'], status: 'normal' } as never)
-  await $.tool.call({ tool: 'mcp__claudopus__ask', tool_use_id: 'kw4', agentId: 'a3', text: 'Which brows?', choices: ['A', 'B'], pictures: ['/repo/shots/b.png'] } as never)
+  const relayed = appended.find(line => line.includes('Which eyes?')) ?? ''
+  expect(relayed).toContain('pictures: /repo/.claudopus-files/mockups/a.png, /repo/shots/b.png)')
+  expect(relayed).toContain('only if no SendUserFile call in this chat has shown them since')
+  // (pictures shown already, by Claudopus or by the chat itself, are not shown again)
+  files.set(`${HOME}/mockups/c.png`, 'png')
+  files.set('/repo/.claudopus-files/mockups/c.png', 'png')
+  expect(((await $.tool.call({ tool: 'SendUserFile', tool_use_id: 'su1', files: ['/repo/.claudopus-files/mockups/c.png'], status: 'normal' } as never)) as { deny?: string }).deny).toBeUndefined()
+  await $.tool.call({ tool: 'mcp__claudopus__ask', tool_use_id: 'kw4', agentId: 'a3', text: 'Which brows?', choices: ['A', 'B'], pictures: [`${HOME}/mockups/a.png`, `${HOME}/mockups/c.png`] } as never)
   expect((await turnOf(NOW)).said).toBe('“Paint the eyes” is waiting for you.')
   // The line that ends a quiet turn is drawn as nothing, on the desktop and in the terminal: an empty box with no text; any other
   // reply, and one that only holds that line among other words, is drawn as before
