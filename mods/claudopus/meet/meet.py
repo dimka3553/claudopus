@@ -27,6 +27,7 @@
 #   meet scroll [folder] <down | up | text=WORDS | CSS selector>
 #   meet type [folder] <text=WORDS | CSS selector> <words> [--enter]
 #                                           act in it as a person would, its pointer moving where you see it
+#   meet face setup [musetalk|ditto]        says what the live face would install and where (face.py)
 #
 # The voice is OpenAI's GPT Live (gpt-live-1.1): it talks and listens, and hands everything that needs thinking to Claude
 # ("client delegation"): each hand-over reaches the task through `meet next`, and Claude's answer goes back through `meet say`.
@@ -47,6 +48,7 @@ import board  # noqa: E402  (the board's half of the room)
 import activity  # noqa: E402  (what Claude is doing, shown in the room)
 import context  # noqa: E402  (what the voice knows as it opens, and the meeting's task as the panel shows it)
 import browser  # noqa: E402  (Claude's live browser, shown in the room)
+import face  # noqa: E402  (Claudopus's live face, where a model for it is installed)
 ART = os.path.join(os.path.dirname(HERE), 'art')
 MEMORY = os.path.expanduser(os.environ.get('MEET_HOME') or '~/.claude/claudopus')
 MEETINGS = os.path.join(MEMORY, 'meetings')
@@ -60,7 +62,7 @@ VOICE = 'gpt-live-1.1 marin'
 # The same address each time where it is free, so the window's microphone is allowed once and not again at each meeting
 PORTS = range(47831, 47840)
 PAGES = {'': 'room.html', 'room.js': 'room.js', 'room.css': 'room.css', 'octo3d.js': 'octo3d.js', 'tile.js': 'tile.js',
-         'person.js': 'person.js'}
+         'person.js': 'person.js', 'face-hear.js': 'face-hear.js'}
 # Claudopus as a person in its tile (person.js): its manifest, and the stills and clips the manifest names, from this folder
 # alone (MEET_PERSON: a stand-in folder, for the tests)
 PERSON = os.environ.get('MEET_PERSON') or os.path.join(HERE, 'person')
@@ -324,7 +326,7 @@ Nothing is pushed, released or deleted by voice: that needs a press on the task'
         with self.lock:
             return dict(title=self.title, person=self.person, model=model, voice=voice, decisions=self.decisions,
                         todos=self.todos, next_seq=(max(self.lines) + 1) if self.lines else 0, ended=bool(self.ended),
-                        card=self.card, **activity.state(self))
+                        card=self.card, **activity.state(self), **face.state(self))
 
     def end(self, why):
         with self.lock:
@@ -461,6 +463,8 @@ def serve(room):
                 return self.events()
             if r == 'browser/live':
                 return browser.stream(room, self)
+            if r == 'face/live':
+                return face.stream(room, self)
             if r == 'next':
                 return self.next()
             return self.nothing()
@@ -510,7 +514,7 @@ def serve(room):
             if r is None:
                 return self.nothing()
             try:
-                got = board.post(room, r, self.body)
+                got = face.post(room, r, self) or board.post(room, r, self.body)
                 if got:
                     return self.reply(*got)
                 if r == 'picture':
@@ -681,6 +685,7 @@ def open_room(arg):
     say('folder: ' + folder)
     say('voice: %s, %s' % (model, voice))
     context.write(MEMORY, folder)
+    face.start(room, MEMORY)
     room.window = open_window(url)
     say('the window is open' if room.window else 'the room is at ' + url)
     last = 0
@@ -708,6 +713,7 @@ def open_room(arg):
             last = now
             print('progress: %d lines of talk' % count, flush=True)
     browser.close(room)
+    face.stop(room)
     # The page hears of the end, lets the voice finish what it is saying, closes the session and itself; then its window's own
     # Chrome goes too
     with room.lock:
@@ -783,11 +789,13 @@ def main(argv):
              'draw [folder] --mermaid|--elements <file or -> | point [folder] <words> | page [folder] | doing [folder] <words> | '
              'screen [folder] <picture | web address> [--title <words>] | --off | browse [folder] <web address> | '
              'click [folder] <text=WORDS | CSS selector> | scroll [folder] <down | up | text=WORDS | CSS selector> | '
-             'type [folder] <text=WORDS | CSS selector> <words> [--enter]')
+             'type [folder] <text=WORDS | CSS selector> <words> [--enter] | face setup [musetalk|ditto]')
     if not argv or argv[0] not in ('open', 'join', 'next', 'say', 'decide', 'todo', 'end', 'show', 'draw', 'point', 'page', 'doing', 'screen',
-                                   'browse', 'click', 'scroll', 'type'):
+                                   'browse', 'click', 'scroll', 'type', 'face'):
         sys.exit(usage)
     what, rest = argv[0], argv[1:]
+    if what == 'face':
+        return face.command(rest, MEMORY)
     if what in ('browse', 'click', 'scroll', 'type'):
         return browser.command(what, rest, folder_of, find_open, call)
     if what in ('show', 'draw', 'point', 'page'):

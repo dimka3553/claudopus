@@ -1,0 +1,325 @@
+# The live face: a model on this computer that makes Claudopus's face in its tile from the voice as it speaks, in place of the
+# recorded clips while it listens and speaks (person.js keeps the clips for everything else, and goes back to them whenever the
+# frames stop). The model is a command of its own the room starts as the call opens and stops as it ends, over pipes, no port.
+#
+#   meet face setup [musetalk|ditto]    says what it would install and where; it installs nothing yet
+#
+# Where it is installed: the memory folder's face/ (~/.claude/claudopus/face/; MEET_FACE names another folder, for the tests):
+#   manifest.json   {"model": "musetalk", "python": "venv/bin/python", "script": "run.py", "set": "set"}
+#                   python: the Python that runs it (a path, or a name on the PATH); script: its face script; set: the folder
+#                   of her picture and the model's own files, given to the script as --set (the face folder when left out).
+#                   A relative path is inside the face folder.
+#   venv/, set/, ... whatever the model needs, inside the face folder and nowhere else
+# With no manifest there, or one that names no Python or script that is there, the room says so in its log and the tile plays
+# the recorded clips.
+#
+# The face command, the room's only way to it:
+#   started   <python> <script> --set <set folder>, in the face folder, as the call opens; stopped as the call ends
+#   stderr    "ready <lag_ms>" once it is loaded, where lag_ms is how long after a message of sound reaches it the frame
+#             showing that sound's start comes out; the page plays the voice that much later (and a little more for the
+#             sound's way to it and the frame's way back), so lips and sound meet. Its other lines are its own log, kept only
+#             to say why it stopped
+#   stdin     messages [u32 little-endian length][int16 little-endian mono PCM at 16 kHz]: Claudopus's voice, in order, as it
+#             is heard, in chunks of about 100 ms, sent only while it speaks; a length of 0 means the speech paused. Between
+#             messages there is silence, counted by its own clock. stdin closing means the call has ended: it exits
+#   stdout    a steady 25 frames a second, each [u32 little-endian frame number][u32 little-endian length][JPEG], showing her
+#             listening (idle) while no speech comes and speaking as it does
+# The room gives it up for the rest of the call, and the tile goes back to the recorded clips, when it ends, writes something
+# that isn't a frame, or says nothing (no line on stderr, no frame) for 60 s.
+#
+# The room's page reaches it under the call's token only: face/live, its newest frames one JPEG after another
+# (multipart/x-mixed-replace, as browser/live), and face/hear, a POST of the voice's PCM (the bytes alone; none for a pause),
+# taken only from the room's own page.
+import json, os, queue, re, shutil, signal, struct, subprocess, sys, threading, time
+
+QUIET = 60                  # seconds it may say nothing before it is given up
+LAG_MOST = 5000             # ms of lag the room takes from it
+FRAME_MOST = 8 << 20        # bytes in one frame
+HEAR_MOST = 2 * 16000 * 2   # bytes of sound in one post: two seconds
+WAITING_MOST = 50           # messages waiting for it before more are dropped
+MODELS = {
+    'musetalk': dict(name='MuseTalk 1.5', source='https://github.com/TMElyralab/MuseTalk', size='about 5 GB', parts=[
+        ('venv/', 'Python 3.10 with PyTorch (Metal), diffusers, transformers, OpenCV and the rest of MuseTalk\'s requirements'),
+        ('MuseTalk/', 'MuseTalk\'s code'),
+        ('MuseTalk/models/', 'its weights from Hugging Face: musetalkV15 (UNet), sd-vae, the TAESD decoder, whisper-tiny, '
+                             'DWPose and face-parse-bisenet'),
+        ('set/', 'her picture (person/rest.webp) prepared once: the face found, its latents and masks kept'),
+        ('run.py', 'the face script: reads the voice on stdin, writes frames on stdout (face.py says how)')]),
+    'ditto': dict(name='Ditto', source='https://github.com/antgroup/ditto-talkinghead', size='about 4 GB', parts=[
+        ('venv/', 'Python 3.10 with PyTorch (Metal), Core ML tools, librosa, OpenCV and the rest of Ditto\'s requirements'),
+        ('ditto/', 'Ditto\'s code'),
+        ('ditto/checkpoints/', 'its weights from Hugging Face (digital-avatar/ditto-talkinghead), with its decoder made a '
+                               'Core ML model'),
+        ('set/', 'her picture (person/rest.webp), its face and motion prepared once'),
+        ('run.py', 'the face script: reads the voice on stdin, writes frames on stdout (face.py says how)')]),
+}
+
+
+def say(*a):
+    print('meet:', *a, flush=True)
+
+
+def folder(memory):
+    return os.path.abspath(os.path.expanduser(os.environ.get('MEET_FACE') or os.path.join(memory, 'face')))
+
+
+def installed(memory):
+    """How to start the face command: (dict(model, cmd, cwd), '') or (None, why there is none)"""
+    home = folder(memory)
+    try:
+        with open(os.path.join(home, 'manifest.json'), encoding='utf-8') as f:
+            m = json.load(f)
+        if not isinstance(m, dict):
+            raise ValueError
+    except OSError:
+        return None, 'no live face is installed'
+    except ValueError:
+        return None, "the live face's manifest.json isn't readable"
+
+    def path(p):
+        p = os.path.expanduser(str(p))
+        return p if os.path.isabs(p) else os.path.join(home, p)
+    py = str(m.get('python') or '')
+    py = path(py) if ('/' in py or os.sep in py) else (shutil.which(py) or '') if py else ''
+    if not py or not os.path.isfile(py) or not os.access(py, os.X_OK):
+        return None, "the live face's Python isn't there"
+    script = path(m.get('script') or '')
+    if not m.get('script') or not os.path.isfile(script):
+        return None, "the live face's script isn't there"
+    model = re.sub(r'[^\w .-]', '', str(m.get('model') or 'face'))[:40] or 'face'
+    return dict(model=model, cmd=[py, script, '--set', path(m.get('set') or '.')], cwd=home), ''
+
+
+class Face:
+    """The face command while the call is open: what it is fed, its newest frame, and whether it still answers"""
+
+    def __init__(self, room, how):
+        self.room, self.model = room, how['model']
+        self.cond = threading.Condition()
+        self.frame, self.frames, self.number = None, 0, 0
+        self.ready, self.lag, self.over = False, 0, False
+        self.heard_at, self.last_words, self.dropped = time.time(), '', False
+        self.waiting = queue.Queue(WAITING_MOST)
+        self.p = subprocess.Popen(how['cmd'], cwd=how['cwd'], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                  stderr=subprocess.PIPE, start_new_session=True)
+        for run in (self._out, self._err, self._in, self._watch):
+            threading.Thread(target=run, daemon=True).start()
+
+    @property
+    def on(self):
+        return self.ready and not self.over
+
+    def _err(self):
+        for raw in self.p.stderr:
+            line = raw.decode('utf-8', 'replace').strip()
+            with self.cond:
+                self.heard_at = time.time()
+                m = re.match(r'^ready (\d+)$', line)
+                if m and not self.ready and not self.over:
+                    self.ready, self.lag = True, min(LAG_MOST, int(m.group(1)))
+                    self.cond.notify_all()
+                    ready = True
+                else:
+                    ready = False
+                    if line:
+                        self.last_words = line[-200:]
+            if ready:
+                say('the live face is on (%s), %d ms behind the voice' % (self.model, self.lag))
+                self.room.to_page('face', on=True, lag=self.lag)
+
+    def _out(self):
+        out = self.p.stdout
+        while True:
+            head = out.read(8)
+            if len(head) < 8:
+                return
+            number, n = struct.unpack('<II', head)
+            if not 0 < n <= FRAME_MOST:
+                return self.give_up("it sent something that isn't a frame")
+            data = out.read(n)
+            if len(data) < n:
+                return
+            if not data.startswith(b'\xff\xd8'):
+                return self.give_up("it sent something that isn't a frame")
+            with self.cond:
+                self.heard_at = time.time()
+                self.frame, self.frames, self.number = data, self.frames + 1, number
+                self.cond.notify_all()
+
+    def _in(self):
+        while True:
+            msg = self.waiting.get()
+            if msg is None:
+                break
+            try:
+                self.p.stdin.write(msg)
+                self.p.stdin.flush()
+            except (OSError, ValueError):
+                break
+        try:
+            self.p.stdin.close()
+        except (OSError, ValueError):
+            pass
+
+    def _watch(self):
+        while not self.over:
+            time.sleep(0.5)
+            code = self.p.poll()
+            if code is not None:
+                time.sleep(0.2)      # its last line on stderr, for the log
+                why = 'it ended' + (' with signal %d' % -code if code < 0 else ' with code %d' % code if code else '')
+                return self.give_up(why + (': ' + self.last_words if self.last_words else ''))
+            if time.time() - self.heard_at > QUIET:
+                return self.give_up('it said nothing for %d s' % QUIET)
+
+    def hear(self, pcm):
+        """Passes a chunk of the voice on, or a pause for no bytes; False when the face is off"""
+        if not self.on:
+            return False
+        try:
+            self.waiting.put_nowait(struct.pack('<I', len(pcm)) + pcm)
+        except queue.Full:
+            if not self.dropped:
+                self.dropped = True
+                say("the live face isn't keeping up: some of the voice didn't reach it")
+        return True
+
+    def end(self):
+        """Stops the command: stdin closed first, which tells it the call has ended, then a signal, then a kill"""
+        with self.cond:
+            self.over = True
+            self.cond.notify_all()
+        try:
+            self.waiting.put_nowait(None)
+        except queue.Full:
+            try:
+                self.p.stdin.close()
+            except (OSError, ValueError):
+                pass
+        try:
+            self.p.wait(2)
+            return
+        except subprocess.TimeoutExpired:
+            pass
+        for sig in ('SIGTERM', 'SIGKILL'):
+            try:
+                if hasattr(os, 'killpg'):
+                    os.killpg(self.p.pid, getattr(signal, sig))
+                    os.killpg(self.p.pid, signal.SIGCONT)      # a stopped command takes its signal only once it goes on
+                else:
+                    self.p.kill()
+            except (OSError, AttributeError):
+                pass
+            try:
+                self.p.wait(3)
+                return
+            except subprocess.TimeoutExpired:
+                continue
+
+    def give_up(self, why):
+        with self.cond:
+            if self.over:
+                return
+            self.over = True
+            self.cond.notify_all()
+        self.end()
+        if not self.room.ended:
+            say('the live face stopped (%s), so the tile plays its recorded clips' % why)
+            self.room.to_page('face', on=False, lag=0)
+
+
+def live(room):
+    f = getattr(room, 'face', None)
+    return f if f and f.on else None
+
+
+def start(room, memory):
+    """As the call opens: starts the face where one is installed, or says in the log why not"""
+    room.face = None
+    how, why = installed(memory)
+    if not how:
+        say(why + ', so the tile plays its recorded clips')
+        return
+    try:
+        room.face = Face(room, how)
+    except OSError as e:
+        say("the live face didn't start (%s), so the tile plays its recorded clips" % (e.strerror or e))
+        return
+    say('the live face is starting (%s)' % how['model'])
+
+
+def stop(room):
+    f = getattr(room, 'face', None)
+    if f:
+        f.end()
+
+
+def state(room):
+    f = live(room)
+    return {'face': dict(on=bool(f), lag=f.lag if f else 0)}
+
+
+def stream(room, h):
+    """face/live: the face's frames as they come, one JPEG after another (multipart/x-mixed-replace), for the room's page; it
+    ends when the face stops or the call ends"""
+    f = live(room)
+    if not f:
+        return h.reply(404, b'', 'text/plain')
+    h.send_response(200)
+    h.send_header('Content-Type', 'multipart/x-mixed-replace; boundary=frame')
+    h.send_header('Cache-Control', 'no-store')
+    h.send_header('X-Content-Type-Options', 'nosniff')
+    h.end_headers()
+    h.close_connection = True
+    seen = 0
+    try:
+        h.wfile.write(b'--frame\r\n')
+        while not room.ended and f.on:
+            with f.cond:
+                f.cond.wait_for(lambda: (f.frames != seen and f.frame) or f.over or room.ended, 5)
+                if f.over or f.frames == seen or not f.frame:
+                    continue
+                seen, data, number = f.frames, f.frame, f.number
+            # each part ends with the next boundary at once, so the page has a frame without waiting for the one after
+            h.wfile.write(b'Content-Type: image/jpeg\r\nX-Frame: %d\r\nContent-Length: %d\r\n\r\n' % (number, len(data)) +
+                          data + b'\r\n--frame\r\n')
+            h.wfile.flush()
+    except (BrokenPipeError, ConnectionResetError, OSError):
+        pass
+
+
+def post(room, r, h):
+    """face/hear: the voice's PCM from the room's own page, passed to the face; (code, reply), or None for another route"""
+    if r != 'face/hear':
+        return None
+    if h.headers.get('Origin') != 'http://127.0.0.1:%d' % h.server.server_address[1]:
+        return 403, {'error': "only the room's page feeds the live face"}
+    try:
+        n = int(h.headers.get('Content-Length') or 0)
+    except ValueError:
+        n = -1
+    if n < 0 or n > HEAR_MOST or n % 2:
+        return 400, {'error': 'only 16-bit sound, at most 2 s at a time'}
+    pcm = h.rfile.read(n) if n else b''
+    f = live(room)
+    if not f or not f.hear(pcm):
+        return 409, {'error': 'the live face is off'}
+    return 200, {}
+
+
+def command(rest, memory):
+    """meet face setup [musetalk|ditto]: what it would install and where; nothing is installed yet"""
+    if not rest or rest[0] != 'setup' or len(rest) > 2 or (len(rest) == 2 and rest[1] not in MODELS):
+        sys.exit('usage: meet face setup [%s]' % '|'.join(MODELS))
+    names = [rest[1]] if len(rest) == 2 else list(MODELS)
+    home = folder(memory)
+    for name in names:
+        m = MODELS[name]
+        print('The live face with %s (%s), %s, would go in %s:' % (m['name'], m['source'], m['size'], home))
+        for part, what in m['parts']:
+            print('  %-20s %s' % (part, what))
+        print('  %-20s %s' % ('manifest.json', json.dumps(dict(model=name, python='venv/bin/python', script='run.py', set='set'))))
+        print()
+    how, why = installed(memory)
+    print('Installed now: ' + ('%s, in %s' % (how['model'], home) if how else why) + '.')
+    print("Nothing was installed: the setup comes once the model is chosen. The room starts the face where the manifest is.")

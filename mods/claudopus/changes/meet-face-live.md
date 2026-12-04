@@ -1,0 +1,1 @@
+- In a meeting, Claudopus's face can be made live from its voice by a model on your Mac: once one is set up, she listens and speaks in one moving picture, her lips on the words, with the voice held back just enough to match, and the recorded clips still play while she thinks, works or shows something, or whenever the live face stops.
