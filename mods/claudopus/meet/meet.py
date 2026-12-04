@@ -421,10 +421,8 @@ def serve(room):
             with room.lock:
                 room.lock.wait_for(lambda: room.taken < len(room.task_events), 25)
                 if room.taken < len(room.task_events):
-                    e = room.task_events[room.taken]
-                    if e['kind'] != 'ended':
-                        room.taken += 1
-                    return self.reply(200, e)
+                    # Taken only once the command says it printed it, so a watch stopped on the way loses nothing
+                    return self.reply(200, dict(room.task_events[room.taken], index=room.taken))
             return self.reply(204, b'')
 
         def do_POST(self):
@@ -441,6 +439,12 @@ def serve(room):
                 return self.reply(*room.session(bool(data.get('again')), str(data.get('reason') or ''), str(data.get('sdp') or '')))
             if r == 'line':
                 room.line(data.get('seq', 0), data.get('who'), data.get('text', ''), data.get('cut'))
+                return self.reply(200, {})
+            if r == 'took':
+                with room.lock:
+                    i = data.get('index')
+                    if isinstance(i, int) and i == room.taken and i < len(room.task_events) and room.task_events[i]['kind'] != 'ended':
+                        room.taken += 1
                 return self.reply(200, {})
             if r == 'delegate':
                 if not data.get('id'):
@@ -733,6 +737,8 @@ def main(argv):
                 print('Answer it with: meet say --to %s <words> (or --quiet to let the voice know without saying it)' % j['id'])
             else:
                 print('the call has ended (%s). The transcript is %s' % (j.get('text'), os.path.join(folder, 'transcript.md')))
+            sys.stdout.flush()
+            call(url, port, 'took', {'index': j.get('index')})
             return
         if code == 204:
             continue
