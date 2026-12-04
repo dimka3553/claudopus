@@ -19,6 +19,9 @@
 #   meet point [folder] <words>             rings what the words name on the board: a label's words, a picture's name, or
 #                                           x,y in pixels of the newest picture of the board
 #   meet page [folder]                      keeps the page shown and starts a clean one
+#   meet doing [folder] <words>             shows in the room, in a line, what Claude is doing now
+#   meet screen [folder] <picture | web address> [--title <words>] | --off
+#                                           shows Claude's screen in place of the board, or goes back to the board
 #
 # The voice is OpenAI's GPT Live (gpt-live-1.1): it talks and listens, and hands everything that needs thinking to Claude
 # ("client delegation"): each hand-over reaches the task through `meet next`, and Claude's answer goes back through `meet say`.
@@ -36,6 +39,7 @@ KEY = os.environ.pop('OPENAI_API_KEY', '')
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)     # the room's other modules sit beside it (run with -I, which leaves its own folder out)
 import board  # noqa: E402  (the board's half of the room)
+import activity  # noqa: E402  (what Claude is doing, shown in the room)
 ART = os.path.join(os.path.dirname(HERE), 'art')
 MEMORY = os.path.expanduser(os.environ.get('MEET_HOME') or '~/.claude/claudopus')
 MEETINGS = os.path.join(MEMORY, 'meetings')
@@ -48,7 +52,12 @@ if not (OPENAI == 'https://api.openai.com' or re.match(r'^http://127\.0\.0\.1:\d
 VOICE = 'gpt-live-1.1 marin'
 # The same address each time where it is free, so the window's microphone is allowed once and not again at each meeting
 PORTS = range(47831, 47840)
-PAGES = {'': 'room.html', 'room.js': 'room.js', 'room.css': 'room.css', 'octo3d.js': 'octo3d.js', 'tile.js': 'tile.js'}
+PAGES = {'': 'room.html', 'room.js': 'room.js', 'room.css': 'room.css', 'octo3d.js': 'octo3d.js', 'tile.js': 'tile.js',
+         'person.js': 'person.js'}
+# Claudopus as a person in its tile (person.js): its manifest, and the stills and clips the manifest names, from this folder
+# alone (MEET_PERSON: a stand-in folder, for the tests)
+PERSON = os.environ.get('MEET_PERSON') or os.path.join(HERE, 'person')
+PERSON_KINDS = {'.webp': 'image/webp', '.webm': 'video/webm', '.mp4': 'video/mp4'}
 ARTS = {'happy.svg', 'working.svg', 'wave.svg', 'mark.svg'}
 PICTURE_MOST = 25 * 1024 * 1024
 SAY_MOST = 1500        # characters in one piece of Claude's words for the voice: OpenAI takes at most 500 tokens at a time
@@ -302,7 +311,8 @@ Nothing is pushed, released or deleted by voice: that needs a press on the task'
         model, voice = setting()
         with self.lock:
             return dict(title=self.title, person=self.person, model=model, voice=voice, decisions=self.decisions,
-                        todos=self.todos, next_seq=(max(self.lines) + 1) if self.lines else 0, ended=bool(self.ended))
+                        todos=self.todos, next_seq=(max(self.lines) + 1) if self.lines else 0, ended=bool(self.ended),
+                        **activity.state(self))
 
     def end(self, why):
         with self.lock:
@@ -314,6 +324,45 @@ Nothing is pushed, released or deleted by voice: that needs a press on the task'
             self.lock.notify_all()
         self.to_page('end', why=why)
         self.to_task('ended', text=why)
+
+
+def person_file(name):
+    """The path and kind of a file of the person's set the page may have: its manifest, or a still or clip the manifest names,
+    in the set's folder itself and nowhere else"""
+    if not name or '/' in name or '\\' in name or name.startswith('.'):
+        return None
+    if name == 'manifest.json':
+        kind = 'application/json'
+    else:
+        kind = PERSON_KINDS.get(os.path.splitext(name)[1].lower())
+        if not kind or name not in person_names():
+            return None
+    folder = os.path.realpath(PERSON)
+    p = os.path.realpath(os.path.join(folder, name))
+    if os.path.dirname(p) != folder or not os.path.isfile(p):
+        return None
+    return p, kind
+
+
+def person_names():
+    try:
+        with open(os.path.join(PERSON, 'manifest.json'), encoding='utf-8') as f:
+            manifest = json.load(f)
+    except (OSError, ValueError):
+        return set()
+    names = set()
+
+    def walk(v):
+        if isinstance(v, str):
+            names.add(v)
+        elif isinstance(v, dict):
+            for w in v.values():
+                walk(w)
+        elif isinstance(v, list):
+            for w in v:
+                walk(w)
+    walk(manifest)
+    return names
 
 
 def serve(room):
@@ -381,6 +430,12 @@ def serve(room):
             if r.startswith('art/') and r[4:] in ARTS:
                 with open(os.path.join(ART, r[4:]), 'rb') as f:
                     return self.reply(200, f.read(), 'image/svg+xml')
+            if r.startswith('person/'):
+                got = person_file(urllib.parse.unquote(r[7:]))
+                if not got:
+                    return self.nothing()
+                with open(got[0], 'rb') as f:
+                    return self.reply(200, f.read(), got[1])
             if r.startswith('pictures/'):
                 name = r[9:]
                 p = os.path.join(room.folder, 'pictures', name)
@@ -480,6 +535,9 @@ def serve(room):
                     return self.reply(400, {'error': 'a decision needs its question and its answer'})
                 room.decide(data['question'], data['answer'], data.get('words') or '')
                 return self.reply(200, {'decided': len(room.decisions)})
+            got = activity.post(room, r, data)
+            if got:
+                return self.reply(*got)
             if r == 'todo':
                 if not str(data.get('text') or '').strip():
                     return self.reply(400, {'error': 'nothing to note'})
@@ -699,12 +757,15 @@ def folder_first(rest, least):
 def main(argv):
     usage = ('usage: meet open <folder or short name> | join [folder] | next [folder] | say [folder] [--to ID] [--quiet] <words> | '
              'decide [folder] <question> <answer> [<their words>] | todo [folder] <what> | end [folder] | show [folder] <picture> | '
-             'draw [folder] --mermaid|--elements <file or -> | point [folder] <words> | page [folder]')
-    if not argv or argv[0] not in ('open', 'join', 'next', 'say', 'decide', 'todo', 'end', 'show', 'draw', 'point', 'page'):
+             'draw [folder] --mermaid|--elements <file or -> | point [folder] <words> | page [folder] | doing [folder] <words> | '
+             'screen [folder] <picture | web address> [--title <words>] | --off')
+    if not argv or argv[0] not in ('open', 'join', 'next', 'say', 'decide', 'todo', 'end', 'show', 'draw', 'point', 'page', 'doing', 'screen'):
         sys.exit(usage)
     what, rest = argv[0], argv[1:]
     if what in ('show', 'draw', 'point', 'page'):
         return board.command(what, rest, folder_of, find_open, call)
+    if what in ('doing', 'screen'):
+        return activity.command(what, rest, folder_of, find_open, call)
     if what == 'open':
         return open_room(rest[0] if rest else '')
     if what == 'say':

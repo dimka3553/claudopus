@@ -30,7 +30,14 @@ h1 { font-size: 15px; font-weight: 600; margin: 0; white-space: nowrap; overflow
 .link.on::before { content: "● "; color: var(--green-ink); }
 .link.trouble { color: var(--amber-ink); }
 
-main { display: grid; grid-template-columns: minmax(180px, 240px) 1fr minmax(180px, 240px); gap: 12px; min-height: 0; }
+main { display: grid; grid-template-columns: minmax(180px, 240px) 1fr minmax(180px, 240px); grid-template-rows: auto 1fr; gap: 12px; min-height: 0; }
+main > .octo { grid-column: 1; grid-row: 1; }
+main > .work { grid-column: 1; grid-row: 2; }
+main > .board, main > .screen { grid-column: 2; grid-row: 1 / 3; }
+main > .side { grid-column: 3; grid-row: 1 / 3; }
+main > .board { isolation: isolate; }
+main > .screen { position: relative; z-index: 1; }
+main.sharing > .board { visibility: hidden; }
 .side { display: grid; grid-template-rows: auto 1fr; gap: 12px; min-height: 0; }
 .tile {
   background: var(--raised); border: 1px solid var(--line); border-radius: 12px; padding: 16px 12px 14px;
@@ -48,6 +55,18 @@ main { display: grid; grid-template-columns: minmax(180px, 240px) 1fr minmax(180
 /* the 3D Claudopus (tile.js) over its ring, its arms reaching past it; the flat art stays for a browser with no WebGL 2 */
 .octo canvas.octo3d { position: absolute; left: 50%; top: 50%; width: 156px; height: 150px; transform: translate(-50%, -50%); pointer-events: none; }
 .octo.is-3d img { visibility: hidden; }
+/* Claudopus as a person (person.js): the larger tile, as the other side of a video call, its pictures stacked in a portrait */
+main:has(#octo.person) { grid-template-columns: clamp(240px, 26vw, 360px) 1fr minmax(180px, 240px); }
+.octo.person { padding: 10px 10px 12px; }
+.octo.person .stage { width: min(100%, calc((100vh - 232px) * 0.8)); height: auto; aspect-ratio: var(--aspect, 4 / 5); }
+/* what Claude is doing sits under the person: the person gives up the height it needs */
+main:has(#work:not([hidden])) .octo.person .stage { width: min(100%, calc((100vh - 440px) * 0.8)); }
+.octo.person #octo-art { display: none; }
+.octo.person .ring { inset: -5px; border-radius: 14px; transform: none; }
+.person-frames { position: absolute; inset: 0; border-radius: 10px; overflow: hidden; background: var(--ground); }
+.octo .person-frames > * {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: auto; opacity: 0; display: block;
+}
 .face {
   width: 104px; height: 104px; border-radius: 50%; display: grid; place-items: center;
   background: var(--ground); border: 1px solid var(--line); font-size: 40px; font-weight: 600; color: var(--purple-ink);
@@ -96,13 +115,44 @@ button:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
 .cover div { text-align: center; max-width: 420px; padding: 24px; }
 .cover p { font-size: 17px; margin: 0 0 16px; }
 
+/* What Claude is doing: the step now, and the ones before it */
+.work {
+  background: var(--raised); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; overflow: auto; min-height: 0;
+  align-self: start; max-height: 100%;
+}
+.work .now { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+.work .now:empty { display: none; }
+.work.busy .now::after { content: ""; animation: dots 1.4s steps(4) infinite; }
+@keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+.work ol { list-style: none; padding: 0; }
+.work li { color: var(--soft); display: flex; gap: 8px; margin: 0 0 6px; }
+.work li time { font-family: var(--mono); color: var(--faint); flex: none; }
+/* Claude's screen, shown in place of the board */
+.screen {
+  background: var(--raised); border: 1px solid var(--line); border-radius: 12px; min-height: 0; overflow: hidden;
+  display: grid; grid-template-rows: auto 1fr;
+}
+.screen-bar { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; border-bottom: 1px solid var(--line); font-size: 13px; min-width: 0; }
+.screen-bar > span:first-child { font-weight: 600; flex: none; }
+.screen-bar > span:first-child::before { content: "● "; color: var(--coral-ink); }
+.screen-title { color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.screen-bar button { margin-left: auto; padding: 6px 14px; font-size: 13px; flex: none; }
+.screen-view { min-height: 0; overflow: auto; display: grid; place-items: start center; background: var(--ground); }
+.screen-view img { max-width: 100%; height: auto; display: block; }
+
 @media (max-width: 860px) {
   body { overflow: auto; grid-template-rows: auto auto auto auto; }
   main { grid-template-columns: 1fr 1fr; grid-template-rows: auto minmax(320px, 60vh) auto; }
   .octo { grid-column: 1; grid-row: 1; align-self: stretch; }
   .side { display: contents; }
   .you { grid-column: 2; grid-row: 1; align-self: stretch; }
-  .board { grid-column: 1 / 3; grid-row: 2; }
-  .decided { grid-column: 1 / 3; grid-row: 3; }
+  main { grid-template-rows: auto auto minmax(320px, 60vh) auto; }
+  main > .work { grid-column: 1 / 3; grid-row: 2; }
+  main > .board, main > .screen { grid-column: 1 / 3; grid-row: 3; }
+  .decided { grid-column: 1 / 3; grid-row: 4; }
+  main:has(#octo.person) { grid-template-columns: 3fr 2fr; }
+  .octo.person .stage, main:has(#work:not([hidden])) .octo.person .stage { width: min(100%, 300px); }
+  /* the person's tile is taller than the octopus's: the page grows and scrolls rather than the board running under the buttons */
+  body:has(#octo.person) { height: auto; min-height: 100%; }
 }
-@media (prefers-reduced-motion: reduce) { .ring { transition: none; } li.new { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ring { transition: none; } li.new { animation: none; } .work.busy .now::after { animation: none; content: "..."; } }

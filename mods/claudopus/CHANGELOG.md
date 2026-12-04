@@ -2,6 +2,10 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.384 · 4 December 2026
+- In a meeting, Claudopus shows as a person in a larger tile, whose lips follow what the voice says and who waves, listens, thinks, types, reads and shows as the call goes; where the pictures can't load, the 3D octopus shows as before.
+- In a meeting, the room now shows what Claude is doing, step by step, and can show Claude's screen (a page it is looking at or a picture it made) in place of the whiteboard, so you never wait looking at nothing.
+
 ## 0.2.383 · 4 December 2026
 - In a meeting, Claudopus is the 3D octopus from claudopus.ai: it moves with its own voice as it speaks, turns to you as you speak, works its arms while it asks Claude and looks at the board when it shows something.
 - The meeting room's board is a whiteboard now: you draw on it with a mouse or pen and paste or drop pictures on it, Claudopus puts pictures and diagrams there, points at things and sees what you draw, and each page is kept in the meeting's folder as a picture and a drawing.

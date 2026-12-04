@@ -3,7 +3,8 @@
 # answers only its own token, address and page; what the voice hands Claude reaches the task with what was said, and Claude's
 # words go back to the voice; what is said, decided and noted to build is kept in the meeting's folder; the board's commands
 # reach the page and its pages are kept, with no name escaping the meeting's pictures/ or board/; and the call ends on
-# `meet end`. The voice and the drawing itself are tried in a real window.
+# `meet end`; the person in Claudopus's tile is served its manifest and the stills and clips it names, from its own folder alone.
+# The voice, the drawing and the person's playing are tried in a real window.
 #   bash mods/claudopus/bin/meet.test.sh
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
@@ -24,6 +25,14 @@ KEY=sk-test-$RANDOM$RANDOM-not-a-real-key
 export MEET_HOME=$tmp/home MEET_WINDOW=none
 mkdir -p "$MEET_HOME"
 printf '{"name": "Sam", "meetVoice": "gpt-live-1.1 vesper"}\n' > "$MEET_HOME/config.json"
+# A stand-in for the person's set: what its manifest names, a file it doesn't, a name of the wrong kind, and two ways out of its folder
+export MEET_PERSON=$tmp/person
+mkdir -p "$MEET_PERSON"
+printf 'RIFF-still' > "$MEET_PERSON/talk-rest.webp"; printf 'webm-clip' > "$MEET_PERSON/move.webm"; printf 'mp4-clip' > "$MEET_PERSON/listen.mp4"
+printf 'unnamed' > "$MEET_PERSON/other.webp"; printf 'text' > "$MEET_PERSON/notes.txt"; printf 'outside' > "$tmp/outside.webp"
+ln -s "$tmp/outside.webp" "$MEET_PERSON/link.webp"
+printf '{"width": 768, "height": 960, "talk": {"shapes": {"rest": "talk-rest.webp"}, "moves": {"rest>ai": "move.webm"}}, "states": {"listening": ["listen.mp4", "../outside.webp", "link.webp", "notes.txt", ".hidden.webp"]}}' > "$MEET_PERSON/manifest.json"
+printf 'hidden' > "$MEET_PERSON/.hidden.webp"
 
 # The stand-in for OpenAI: keeps what it was sent, answers with a short-lived secret
 "${py[@]}" -I -u - "$tmp" <<'PY' > "$tmp/openai.log" 2>&1 & pids+=($!)
@@ -56,6 +65,7 @@ check "with no key kept it opens nothing and says to ask for it with the key box
 MEET_SECRET=$tmp/secret-kept OPENAI_API_KEY= "$here/meet" open "Plan review!" > "$tmp/log" 2>&1 & pids+=($!)
 room=$MEET_HOME/meetings/$(date +%Y-%m-%d)-plan-review
 check "it opens a meeting's folder under meetings, dated and named" 'within "[ -f \"$room/room.json\" ]" 10'
+[ -f "$room/room.json" ] || { echo "meet open printed:"; sed 's/^/  /' "$tmp/log"; }
 check "it says where the meeting is kept and counts what is said" 'within "grep -q \"^progress: 0 lines of talk\" \"$tmp/log\"" 15 && grep -q "folder: $room" "$tmp/log"'
 port=$("${py[@]}" -c 'import json,sys; print(json.load(open(sys.argv[1]))["port"])' "$room/room.json")
 token=$("${py[@]}" -c 'import json,sys; print(json.load(open(sys.argv[1]))["token"])' "$room/room.json")
@@ -71,6 +81,12 @@ check "it serves the page's script, style and art" '[ "$(code "$base/room.js")" 
 # The 3D Claudopus in its tile: the page loads both scripts, served as scripts under the token and nowhere else
 script() { curl -s -D - -o /dev/null "$base/$1" | grep -qi "^Content-Type: text/javascript" && grep -q "<script src=\"$1\"></script>" "$here/../meet/room.html"; }
 check "it serves the 3D Claudopus's scripts as scripts, and the page loads them" 'script octo3d.js && script tile.js'
+check "it serves the person's script as a script, and the page loads it before the 3D Claudopus's" 'script person.js && [ "$(grep -o "src=\"[a-z0-9]*\.js\"" "$here/../meet/room.html" | tr "\n" " ")" = "src=\"room.js\" src=\"octo3d.js\" src=\"person.js\" src=\"tile.js\" " ]'
+kind() { [ "$(curl -s -D - -o "$tmp/got" "$base/person/$1" | tr -d '\r' | awk -F': ' 'tolower($1) == "content-type" {print $2}')" = "$2" ] && cmp -s "$tmp/got" "$MEET_PERSON/$1"; }
+check "it serves the person's manifest, and each still and clip it names as what it is" 'kind manifest.json application/json && kind talk-rest.webp image/webp && kind move.webm video/webm && kind listen.mp4 video/mp4'
+for q in "/person/manifest.json" "/wrong$token/person/talk-rest.webp" "/$token/person/" "/$token/person/other.webp" "/$token/person/notes.txt" "/$token/person/link.webp" "/$token/person/.hidden.webp" "/$token/person/..%2Foutside.webp" "/$token/person/%2E%2E%2Foutside.webp" "/$token/person/../outside.webp" "/$token/person/../meet.py" "/$token/person/../room.json" "/$token/person/talk-rest.webp/" "/$token/person/%2Fetc%2Fhosts"; do
+  check "the person's set answers $q with nothing" '[ "$(code --path-as-is "http://127.0.0.1:$port$q")" = 404 ]'
+done
 for q in "/" "/$token" "/wrong$token/" "/${token%?}x/" "/$token/art/../meet.py" "/$token/meet.py" "/$token/pictures/../room.json" "/$token/octo3d.js/" "/$token/art/tile.js" "/octo3d.js" "/wrong$token/tile.js"; do
   check "it answers $q with nothing" '[ "$(code "http://127.0.0.1:$port$q")" = 404 ]'
 done
@@ -120,6 +136,16 @@ check "a picture you show is kept in the folder's pictures and served back" '[ -
 check "a picture you show is handed to Claude to look at" '"$here/meet" next "$room" > "$tmp/next3" 2>&1 & n3=$!; p shown "{\"name\": \"$name\"}" >/dev/null; within "! kill -0 $n3 2>/dev/null" 30 && grep -q "^picture picture-$name: the person put .*plan-review/pictures/$name on the board" "$tmp/next3"'
 check "only a picture is taken" '[ "$(code -X POST -H "Content-Type: text/html" --data "<b>x</b>" "$base/picture")" = 400 ]'
 
+# What Claude is doing: each step shows in the room and is kept, and its screen shows a picture of the meeting's, or one copied in
+curl -sN --max-time 4 "$base/events" > "$tmp/events2" & ev2=$!
+sleep 0.5
+check "a step Claude names shows in the room, with the steps before it, and is kept" '"$here/meet" doing "Reading the plan" | grep -q "shown in the room: Reading the plan" && "$here/meet" doing "$room" "Running the tests" >/dev/null && grep -q "Running the tests" "$room/work.md"'
+check "Claude's screen shows a picture from anywhere, copied into the meeting" '"$here/meet" screen "$tmp/shot.png" --title "The new card" | grep -q "shows The new card" && ls "$room/pictures" | grep -q "shot.png$"'
+check "a screen of nothing is refused" '! "$here/meet" screen "$room" nothing-at-all.png 2>/dev/null && ! "$here/meet" screen "../room.json" 2>/dev/null'
+check "Claude goes back to the board" '"$here/meet" screen --off | grep -q "back to the board"'
+wait $ev2
+check "the room hears each step, the screen and the way back" 'grep -q "\"type\": \"doing\"" "$tmp/events2" && grep -q "\"text\": \"Reading the plan\"" "$tmp/events2" && grep -q "\"title\": \"The new card\"" "$tmp/events2" && grep -q "\"off\": true" "$tmp/events2"'
+
 # The board: its own built files under the token only, what Claude does on it reaching the page and the page's word coming
 # back, and the pages the page sends kept in the meeting's folder, with no name escaping pictures/ or board/
 check "it serves the board's script, style and fonts" '[ "$(code "$base/board/board.js")" = 200 ] && [ "$(code "$base/board/board.css")" = 200 ] && [ "$(code "$base/board/$(cd "$here/../meet/board" && ls fonts/Excalifont/*.woff2 | head -1)")" = 200 ]'
@@ -156,7 +182,8 @@ said=$("$here/meet" show "$room" "$here/../art/banner-light.png" 2>&1)
 shown=$(ls "$room/pictures" | grep -- '-banner-light\.png$' | head -1)
 check "meet show copies a picture from anywhere into pictures/ and puts it on the board" '[ -n "$shown" ] && cmp -s "$room/pictures/$shown" "$here/../art/banner-light.png" && [ "$said" = "put $shown on page 1 of the board" ] && grep -q "\"do\": \"show\", \"name\": \"$shown\"" "$tmp/board-events"'
 check "meet show takes a name already in pictures/" '[ "$("$here/meet" show "$shown")" = "put $shown on page 1 of the board" ]'
-check "meet show takes nothing that isn't a picture, and copies nothing" '! "$here/meet" show "$room/room.json" 2>/dev/null && ! "$here/meet" show "$room/transcript.md" 2>/dev/null && ! "$here/meet" show /etc/hosts 2>/dev/null && [ "$(ls "$room/pictures" | wc -l | tr -d " ")" = 2 ]'
+had=$(ls "$room/pictures" | wc -l | tr -d " ")
+check "meet show takes nothing that isn't a picture, and copies nothing" '! "$here/meet" show "$room/room.json" 2>/dev/null && ! "$here/meet" show "$room/transcript.md" 2>/dev/null && ! "$here/meet" show /etc/hosts 2>/dev/null && [ "$(ls "$room/pictures" | wc -l | tr -d " ")" = "$had" ]'
 check "meet show of a missing picture says so" 'case $("$here/meet" show nothing-here.png 2>&1) in *"no picture nothing-here.png"*) true ;; *) false ;; esac'
 for n in "../room.json" "../../$shown" "../pictures/$shown" ".hidden.png" "a/b.png" ""; do
   check "the board shows no picture named \"$n\"" '[ "$(code -X POST -d "{\"name\": \"$n\"}" "$base/pages/show")" = 404 ]'

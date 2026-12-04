@@ -46,6 +46,10 @@ Each time `meet next` ends it prints what the voice handed you with the last wor
 - **They want to end**: say back what was decided and what is still open, briefly, with `meet say --to <id>`, and ask whether that is settled. When they agree, say goodbye through `meet say`, then run `meet end "<folder>"`. The room lets the voice finish speaking before it closes.
 - **When they say nothing more on a question for long**, or the agenda is done, `meet say` what is left, or that every question is answered.
 
+**Never leave them staring at nothing.** Whenever answering takes more than a few seconds, show what you are doing as you go, as a colleague would share their screen:
+- `meet doing "<folder>" "<what you are doing now, in a few plain words>"` at each step ("Reading the checkout code", "Running the tests", "Drawing the before and after"). The room shows it under Claudopus, Claudopus is seen working, and the voice can say what you are up to.
+- `meet screen "<folder>" <picture | web address> --title "<what it is>"` shows what you are looking at or what was built: a web page you read (drawn for you), a picture of the panel or a page made with `bin/picture`, a file's picture. It shows in place of the board; `meet screen "<folder>" --off`, or anything put on the board, goes back to it. Show the real thing, not a description of it.
+
 Never by voice: a push, a merge, a release, putting something live, or deleting anything. Say that it needs a press on the card, and ask with `ask` after the call.
 
 ## A delivery meeting

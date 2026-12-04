@@ -1,0 +1,148 @@
+{
+ "width": 640,
+ "height": 800,
+ "fps": 25,
+ "talk": {
+  "shapes": {
+   "rest": "mouth-rest.webp",
+   "mbp": "mouth-mbp.webp",
+   "ai": "mouth-ai.webp",
+   "e": "mouth-e.webp",
+   "o": "mouth-o.webp",
+   "u": "mouth-u.webp",
+   "fv": "mouth-fv.webp",
+   "l": "mouth-l.webp",
+   "th": "mouth-th.webp",
+   "cdg": "mouth-cdg.webp"
+  },
+  "moves": {
+   "rest>mbp": "move-rest-mbp.webm",
+   "rest>ai": "move-rest-ai.webm",
+   "rest>e": "move-rest-e.webm",
+   "rest>o": "move-rest-o.webm",
+   "rest>u": "move-rest-u.webm",
+   "rest>fv": "move-rest-fv.webm",
+   "rest>l": "move-rest-l.webm",
+   "rest>th": "move-rest-th.webm",
+   "rest>cdg": "move-rest-cdg.webm",
+   "mbp>rest": "move-mbp-rest.webm",
+   "mbp>ai": "move-mbp-ai.webm",
+   "mbp>e": "move-mbp-e.webm",
+   "mbp>o": "move-mbp-o.webm",
+   "mbp>u": "move-mbp-u.webm",
+   "mbp>fv": "move-mbp-fv.webm",
+   "mbp>l": "move-mbp-l.webm",
+   "mbp>th": "move-mbp-th.webm",
+   "mbp>cdg": "move-mbp-cdg.webm",
+   "ai>rest": "move-ai-rest.webm",
+   "ai>mbp": "move-ai-mbp.webm",
+   "ai>e": "move-ai-e.webm",
+   "ai>o": "move-ai-o.webm",
+   "ai>u": "move-ai-u.webm",
+   "ai>fv": "move-ai-fv.webm",
+   "ai>l": "move-ai-l.webm",
+   "ai>th": "move-ai-th.webm",
+   "ai>cdg": "move-ai-cdg.webm",
+   "e>rest": "move-e-rest.webm",
+   "e>mbp": "move-e-mbp.webm",
+   "e>ai": "move-e-ai.webm",
+   "e>o": "move-e-o.webm",
+   "e>u": "move-e-u.webm",
+   "e>fv": "move-e-fv.webm",
+   "e>l": "move-e-l.webm",
+   "e>th": "move-e-th.webm",
+   "e>cdg": "move-e-cdg.webm",
+   "o>rest": "move-o-rest.webm",
+   "o>mbp": "move-o-mbp.webm",
+   "o>ai": "move-o-ai.webm",
+   "o>e": "move-o-e.webm",
+   "o>u": "move-o-u.webm",
+   "o>fv": "move-o-fv.webm",
+   "o>l": "move-o-l.webm",
+   "o>th": "move-o-th.webm",
+   "o>cdg": "move-o-cdg.webm",
+   "u>rest": "move-u-rest.webm",
+   "u>mbp": "move-u-mbp.webm",
+   "u>ai": "move-u-ai.webm",
+   "u>e": "move-u-e.webm",
+   "u>o": "move-u-o.webm",
+   "u>fv": "move-u-fv.webm",
+   "u>l": "move-u-l.webm",
+   "u>th": "move-u-th.webm",
+   "u>cdg": "move-u-cdg.webm",
+   "fv>rest": "move-fv-rest.webm",
+   "fv>mbp": "move-fv-mbp.webm",
+   "fv>ai": "move-fv-ai.webm",
+   "fv>e": "move-fv-e.webm",
+   "fv>o": "move-fv-o.webm",
+   "fv>u": "move-fv-u.webm",
+   "fv>l": "move-fv-l.webm",
+   "fv>th": "move-fv-th.webm",
+   "fv>cdg": "move-fv-cdg.webm",
+   "l>rest": "move-l-rest.webm",
+   "l>mbp": "move-l-mbp.webm",
+   "l>ai": "move-l-ai.webm",
+   "l>e": "move-l-e.webm",
+   "l>o": "move-l-o.webm",
+   "l>u": "move-l-u.webm",
+   "l>fv": "move-l-fv.webm",
+   "l>th": "move-l-th.webm",
+   "l>cdg": "move-l-cdg.webm",
+   "th>rest": "move-th-rest.webm",
+   "th>mbp": "move-th-mbp.webm",
+   "th>ai": "move-th-ai.webm",
+   "th>e": "move-th-e.webm",
+   "th>o": "move-th-o.webm",
+   "th>u": "move-th-u.webm",
+   "th>fv": "move-th-fv.webm",
+   "th>l": "move-th-l.webm",
+   "th>cdg": "move-th-cdg.webm",
+   "cdg>rest": "move-cdg-rest.webm",
+   "cdg>mbp": "move-cdg-mbp.webm",
+   "cdg>ai": "move-cdg-ai.webm",
+   "cdg>e": "move-cdg-e.webm",
+   "cdg>o": "move-cdg-o.webm",
+   "cdg>u": "move-cdg-u.webm",
+   "cdg>fv": "move-cdg-fv.webm",
+   "cdg>l": "move-cdg-l.webm",
+   "cdg>th": "move-cdg-th.webm"
+  }
+ },
+ "blink": "blink.webm",
+ "idle": {
+  "head": [
+   "listen-1.webm",
+   "listen-2.webm",
+   "nod.webm"
+  ]
+ },
+ "states": {
+  "listening": [
+   "rest.webp"
+  ],
+  "thinking": [
+   "think.webm"
+  ],
+  "working": [
+   "type.webm"
+  ],
+  "reading": [
+   "read.webm"
+  ],
+  "showing": [
+   "show.webm"
+  ],
+  "laughing": {
+   "loop": false,
+   "units": [
+    "laugh.webm"
+   ]
+  },
+  "waving": {
+   "loop": false,
+   "units": [
+    "wave.webm"
+   ]
+  }
+ }
+}

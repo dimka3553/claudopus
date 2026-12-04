@@ -2,7 +2,8 @@
 // with how loud its own voice is; listening, it turns to you and keeps still; thinking, its arms work; showing, it looks towards
 // the board; joining and leaving, it waves. Where the browser has no WebGL 2 the tile keeps the flat art room.js shows.
 // It draws only while the window shows, at most 30 frames a second (15 while it keeps still), and stops at the call's end.
-(function () {
+// It starts only where Claudopus can't show as a person (person.js, which says so in window.roomPerson).
+function octoTile() {
   'use strict'
   const tile = document.getElementById('octo')
   const stage = tile && tile.querySelector('.stage')
@@ -132,4 +133,5 @@
 
   size()
   wake()
-})()
+}
+;(window.roomPerson || Promise.resolve(false)).then(shown => { if (!shown) octoTile() })
