@@ -34,6 +34,22 @@ grep -q "^wrote $tmp/one.png 400x200$" "$tmp/a.log" && ok "it says what it wrote
 "$pic" "$tmp/view.png" "$tmp/page.html" --width 300 --height 200 --scale 1 >/dev/null 2>&1
 [ "$(size "$tmp/view.png")" = 300x200 ] && ok "without --full only what the window shows" || no "window: $(size "$tmp/view.png")"
 
+cat >"$tmp/click.html" <<'HTML'
+<button id="b" onclick="document.getElementById('box').style.width='150px'">Make it wide</button>
+<div id="box" style="width:50px;height:20px;background:#000"></div><p id="c">x</p><script>document.getElementById('c').textContent = document.cookie</script>
+HTML
+"$pic" "$tmp/click.png" "$tmp/click.html" --click 'text=Make it' --element '#box' --scale 1 >/dev/null 2>&1
+[ "$(size "$tmp/click.png")" = 150x20 ] && ok "--click clicks by words before the picture" || no "--click: $(size "$tmp/click.png")"
+# A cookie reaches a page served over http: the page's part is as wide as the cookie's value says
+node -e 'require("http").createServer((q, r) => { const w = /size=(\d+)/.exec(q.headers.cookie || "")?.[1] || 10; r.end(`<div id="w" style="width:${w}px;height:10px;background:#000"></div>`) }).listen(0, "127.0.0.1", function () { console.log(this.address().port) })' >"$tmp/port" &
+server=$!
+for _ in $(seq 50); do [ -s "$tmp/port" ] && break; sleep 0.1; done
+printf '77' >"$tmp/size.txt"
+"$pic" "$tmp/c1.png" "http://127.0.0.1:$(cat "$tmp/port")/" --cookie size=64 --element '#w' --scale 1 >/dev/null 2>&1
+(cd "$tmp" && "$pic" c2.png "http://127.0.0.1:$(cat port)/" --cookie size=@size.txt --element '#w' --scale 1 >/dev/null 2>&1)
+kill "$server" 2>/dev/null; wait "$server" 2>/dev/null
+[ "$(size "$tmp/c1.png") $(size "$tmp/c2.png")" = "64x10 77x10" ] && ok "--cookie gives the page its cookie, from the words or a file" || no "--cookie: $(size "$tmp/c1.png") $(size "$tmp/c2.png")"
+
 "$pic" "$tmp/dark.png" "$tmp/page.html" --element '#mode' --dark --scale 1 >/dev/null 2>&1
 "$pic" "$tmp/light.png" "$tmp/page.html" --element '#mode' --scale 1 >/dev/null 2>&1
 [ "$(size "$tmp/dark.png") $(size "$tmp/light.png")" = "300x40 100x40" ] && ok "--dark draws the page's dark look" || no "--dark: $(size "$tmp/dark.png") $(size "$tmp/light.png")"

@@ -9,6 +9,9 @@
 //     --scale N        pixels per CSS pixel (2)
 //     --dark           the page as in dark mode
 //     --wait SEL|MS    also wait for SEL to be there, or MS milliseconds
+//     --click SEL      click the first part SEL matches before the picture (again for more, in turn); text=WORDS clicks the
+//                      smallest part whose text holds WORDS
+//     --cookie N=V     a cookie for the page, such as a signed-in session (again for more); N=@FILE takes the value from FILE
 //   picture --beside OUT.png PIC PIC... [--labels 'Before|After'] [options]   side by side, each under its label: a PIC that
 //                                          is not a picture file (.png .jpg .webp .gif) is a page, drawn first with the options
 //   picture --list FILE|-                  one picture to a line (the words of one of the two above, # for a note), all drawn
@@ -45,7 +48,7 @@
   }
   const NUMBERS = { '--width': 'width', '--height': 'height', '--scale': 'scale' }
   const job = (args, base) => {
-    const j = { width: 1280, height: 800, scale: 2, dark: false, full: false, element: '', each: '', wait: '', labels: [], pics: [] }
+    const j = { width: 1280, height: 800, scale: 2, dark: false, full: false, element: '', each: '', wait: '', labels: [], pics: [], clicks: [], cookies: [] }
     const rest = []
     for (let i = 0; i < args.length; i++) {
       const a = args[i]
@@ -56,6 +59,13 @@
       else if (a === '--beside') j.beside = true
       else if (a === '--element' || a === '--each' || a === '--wait') j[a.slice(2)] = value()
       else if (a === '--labels') j.labels = value().split('|')
+      else if (a === '--click') j.clicks.push(value())
+      else if (a === '--cookie') {
+        const [name, ...rest] = value().split('='); let v = rest.join('=')
+        if (!name || !rest.length) throw new Error('--cookie needs NAME=VALUE')
+        if (v.startsWith('@')) { const f = path.resolve(base, v.slice(1)); if (!fs.existsSync(f)) throw new Error(`no file ${f}`); v = fs.readFileSync(f, 'utf8').trim() }
+        j.cookies.push({ name, value: v })
+      }
       else if (a.startsWith('--')) throw new Error(`no option ${a}`)
       else rest.push(a)
     }
@@ -199,6 +209,7 @@
       const url = /^[a-z][a-z0-9+.-]*:/i.test(j.source) && !/^[a-z]:[\\/]/i.test(j.source) ? j.source : `file://${isWin ? '/' : ''}${j.source.replace(/\\/g, '/').split('/').map(encodeURIComponent).join('/').replace(/^([A-Za-z])%3A/, '$1:')}`
       const loaded = event(s, 'Page.loadEventFired', 30000, 'loading the page')
       const idle = /^https?:/i.test(url) ? quiet(s) : Promise.resolve()
+      for (const c of j.cookies) if (!(await send('Network.setCookie', { ...c, url }, s)).success) throw new Error(`the cookie ${c.name} was not taken for ${url}`)
       const went = await send('Page.navigate', { url }, s)
       if (went.errorText) { loaded.catch(() => {}); throw new Error(`${url} did not open: ${went.errorText}`) }
       await loaded
@@ -206,6 +217,16 @@
     }
     await within(15000, evaluate(s, READY), 'waiting for fonts and images')
     if (j.beside) await evaluate(s, `Promise.all([...document.images].map(i => { i.style.width = (i.naturalWidth / ${j.scale}) + 'px' })).then(() => ${READY})`)
+    for (const click of j.clicks) {
+      const find = click.startsWith('text=') ? `[...document.querySelectorAll('body *')].filter(e => e.textContent.includes(${quoted(click.slice(5))})).sort((a, b) => a.textContent.length - b.textContent.length)[0]` : `document.querySelector(${quoted(click)})`
+      const at = await evaluate(s, `(() => { const e = ${find}; if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`)
+      if (!at) throw new Error(`nothing on the page to click matches ${click}`)
+      const idle = j.source && /^https?:/i.test(j.source) ? quiet(s) : Promise.resolve()
+      for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: type === 'mouseMoved' ? 0 : 1 }, s)
+      await idle
+      await new Promise(r => setTimeout(r, 300))
+      await within(15000, evaluate(s, READY), 'waiting for fonts and images')
+    }
     if (/^\d+$/.test(j.wait)) await new Promise(r => setTimeout(r, Number(j.wait)))
     else if (j.wait) await within(15000, evaluate(s, `new Promise(r => { const look = () => document.querySelector(${quoted(j.wait)}) ? r() : setTimeout(look, 50); look() })`), `waiting for ${j.wait}`)
     const format = /\.png$/i.test(j.out) ? 'png' : 'jpeg'
