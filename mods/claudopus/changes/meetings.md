@@ -1,0 +1,1 @@
+- In a meeting the voice is OpenAI's GPT Live, about five cents a minute of talk on your own key, and Claude does the thinking: the voice hands it every question about your project, and says its answer back. Claudopus prepares each meeting with an agenda of the questions it would otherwise guess at, and afterwards writes what you settled into the plan.
