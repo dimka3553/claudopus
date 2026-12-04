@@ -4,7 +4,7 @@
 # build check and the strict checks, so a release goes out seconds after the person's press. ENGINE: the engine to test with
 # (the desktop app's by default). On battery they run on GitHub instead (below). What failed is said last: a shell test's failing lines, then the mod's tests' failures and count
 #
-# --changed runs only the tests that touch what the branch changed (guard.mjs changed): the areas of the parts it changed, the
+# --changed [<base>] runs only the tests that touch what the branch changed since <base>, where it left main by default (guard.mjs changed): the areas of the parts it changed, the
 # shell tests of the runners it changed, the welcome's load check and the strict checks, here even on battery, as they are few.
 # A change to a shared part (world.tsx, build.mjs, a part with no area of its own) runs every test as above. It is the quick run
 # before a release: GitHub runs every test again after main is pushed
@@ -12,8 +12,8 @@ cd "$(dirname "$0")/../.." || exit 1
 ENGINE=${ENGINE:-${CLAUDE_CODE_EXECPATH:-claude}}
 node src/claudopus/build.mjs --check && sh mods/claudopus/notifier/check.sh || exit 1
 if [ "${1:-}" = --changed ]; then
-  shift
-  picked=$(node src/claudopus/guard.mjs changed) || exit 1
+  shift; from=; case "${1:-}" in ''|--here) ;; *) from=$1; shift ;; esac
+  picked=$(node src/claudopus/guard.mjs changed $from) || exit 1
   if [ "$picked" != all ]; then
     areas=$(printf '%s\n' "$picked" | sed -n 's/^areas: *//p'); shells=$(printf '%s\n' "$picked" | sed -n 's/^shell: *//p')
     echo "Only the tests that touch this branch's changes: the areas $areas${shells:+, the shell tests $shells}"
