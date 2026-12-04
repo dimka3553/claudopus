@@ -3135,8 +3135,9 @@ test('a reply never waits behind a long command: one that may run for minutes is
     const sent = (await $.tool.call({ tool: 'Bash', tool_use_id: `${id}b`, agentId: 'a1', ...more, run_in_background: true } as never)) as { deny?: string; result?: { backgroundTaskId?: string } }
     expect([id, sent.deny, sent.result?.backgroundTaskId]).toEqual([id, undefined, `bg-${id}b`])
   }
-  // A long time limit alone says nothing: a push, a short test or a look runs as sent, held open and never refused
-  for (const [id, more] of [['q1', { timeout: 600000, command: 'git push', description: 'Push the branch' }], ['q2', { timeout: 300000, command: '/p/mods/claudopus/bin/turn npm test', description: 'Run the tests' }], ['q3', { timeout: 600000, command: 'rg -n nose /repo', description: 'Look for the nose' }]] as const) {
+  // A long time limit alone says nothing: a push, a shell test or a look runs as sent, held open and never refused (a test run is
+  // heavy, and waits its turn in the background)
+  for (const [id, more] of [['q1', { timeout: 600000, command: 'git push', description: 'Push the branch' }], ['q2', { timeout: 300000, command: 'bash mods/claudopus/bin/run-it.test.sh', description: 'Run the runner test' }], ['q3', { timeout: 600000, command: 'rg -n nose /repo', description: 'Look for the nose' }]] as const) {
     const r = (await $.tool.call({ tool: 'Bash', tool_use_id: id, agentId: 'a1', ...more } as never)) as { deny?: string; result?: { backgroundTaskId?: string } }
     expect([id, r.deny, r.result?.backgroundTaskId]).toEqual([id, undefined, undefined])
   }

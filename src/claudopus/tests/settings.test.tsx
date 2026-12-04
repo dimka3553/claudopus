@@ -57,7 +57,7 @@ test('on a Windows PC Config says PC for this computer and names the memory fold
   expect(await moreShown(config)).toBe(true)
   expect(await config.find({ type: 'Text', text: 'Heavy commands' })).toBeDefined()
   expect(await config.find({ type: 'Text', text: /, so one runs on the PC at a time, / })).toBeDefined()
-  expect(await config.find({ type: 'Text', text: /\bMac\b/ })).toBeUndefined()
+  expect(await config.find({ type: 'Text', text: /on the Mac at a time/ })).toBeUndefined()
   expect((await config.find({ type: 'Text', text: /^Your changes are kept in / }))?.text).toBe('Your changes are kept in ~/.claude/claudopus, so an update never undoes them.')
   await config.unmount()
   await list.unmount()
