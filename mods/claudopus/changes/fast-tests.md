@@ -1,0 +1,1 @@
+- Claudopus's own tests take a few minutes instead of ten to seventeen, so a change is ready for your go-ahead sooner: the longest groups of tests now run side by side, and GitHub spreads them over more machines.
