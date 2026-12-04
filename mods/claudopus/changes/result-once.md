@@ -1,0 +1,2 @@
+- A task's result reaches the chat once: a task that handed in its result beside another call is no longer pressed into handing it in again, and a result handed in twice is passed on only once
+- When the chat passes on a task's result with a line of its own after it, that line now stands under the result's box instead of inside it, under the task's name
