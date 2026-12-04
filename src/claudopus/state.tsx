@@ -44,7 +44,7 @@ const isDoneMoment = (one: Pick<Todo, 'id' | 'status' | 'closedAt'>, at: number)
 // Whether it handed in its result: delivered, or marked done by the person
 const hasResult = (stage: Stage) => stage === 'delivered' || stage === 'done'
 // Each stage in the words a card says it with, and its colour
-const STAGE_WORD: Record<Stage, string> = { working: 'Working', waiting: 'Waiting for you', delivered: 'Delivered', done: 'Done', stopped: 'Stopped', failed: 'Failed', interrupted: 'Interrupted' }
+const STAGE_WORD: Record<Stage, string> = { working: 'Working', waiting: 'Waiting', delivered: 'Delivered', done: 'Done', stopped: 'Stopped', failed: 'Failed', interrupted: 'Interrupted' }
 const stageColor = (stage: Stage) => ({ working: LIVE, waiting: NEEDS, delivered: DELIVERED, done: DONE, stopped: undefined, failed: 'error', interrupted: CUT })[stage]
 // How a card's line begins once it has ended, in its stage's colour
 // (a card the app's close cut off with a note of its own after it says only Interrupted, so its note has the room: on a narrow panel

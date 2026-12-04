@@ -96,7 +96,7 @@ test("asked each time: the call is held and its card has one block (Permission, 
   expect((await labels()).filter(one => ['Allow once', 'Allow for this task', 'Deny'].includes(one))).toEqual([])
   // Its card is amber and counted once as what waits
   expect(boxes.some(one => one.props.width === 1 && one.props.backgroundColor === '#E5A50A')).toBe(true)
-  expect((await list.findAll({ type: 'Text' })).filter(one => /waiting for you/.test(String(one.text ?? ''))).map(one => [one.text, one.props.color])).toEqual([['1 waiting for you', '#E5A50A']])
+  expect((await list.findAll({ type: 'Text' })).filter(one => /\d waiting/.test(String(one.text ?? ''))).map(one => [one.text, one.props.color])).toEqual([['1 waiting', '#E5A50A']])
   // Said as a notification, and to the chat's model alone: the chat shows nothing of it (18 Nov: "garbage I don't need to read");
   // its Details tab has the same block
   expect(logged.some(line => line.includes('chmod 644 /etc/hosts'))).toBe(false)
@@ -523,7 +523,7 @@ test("a permission on a task's card is answered in words before any press: the h
   expect(await until(async () => ((await gateButtons(list, 'w1-0')).length ? undefined : true))).toBe(true)
   expect(await list.find({ type: 'Text', text: 'Run this as admin on this Mac?' })).toBeUndefined()
   expect(await answeredLines()).toEqual(['✓ You answered “What is this for?”'])
-  expect(await list.find({ type: 'Text', text: '1 waiting for you' })).toBeUndefined()
+  expect(await list.find({ type: 'Text', text: '1 waiting' })).toBeUndefined()
   const answer = async (id: string, text: string, details?: string) => {
     await $.tool.call({ tool: 'mcp__claudopus__ask', tool_use_id: id, agentId: 'a1', text, ...(details ? { details } : {}) } as never)
     expect(await until(async () => ((await gateButtons(list, 'w1-0')).length ? true : undefined))).toBe(true)
@@ -654,7 +654,7 @@ test('on the desktop the line above the prompt says how many wait and what the f
   files.set(`${MEMORY}/live/chat-b.json`, longList(at, { w5: at - 2000, w6: at - 1000 }))
   await clock.advance(5000)
   // The first is the card whose gate came first: w5's
-  const MARK = /^● 2 waiting for you · /
+  const MARK = /^● 2 waiting · /
   const show = async (band: { findAll: (q: { type: string }) => Promise<{ props: Record<string, unknown> }[]> }) => (await band.findAll({ type: 'Button' })).some(one => one.props.label === 'Show')
   for (const surface of ['desktop', 'terminal']) {
     const down = await $.ui.mount({ ...LIST, props: { ...LIST.props, scroll: { offset: 40, bodyRows: 20 } }, surface } as never)
@@ -704,7 +704,7 @@ test('the line above the prompt never points into a list that is not open', asyn
   expect(await until(async () => down.find({ type: 'Text', text: 'run step six' }))).toBeDefined()
   await down.unmount()
   const band = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
-  expect((await textOrder(band)).some(one => one.includes('waiting for you'))).toBe(false)
+  expect((await textOrder(band)).some(one => one.includes(' waiting'))).toBe(false)
 })
 
 // 28 Nov: a release waited on its card far down the panel while the person typed in the chat, and nothing near the prompt said so

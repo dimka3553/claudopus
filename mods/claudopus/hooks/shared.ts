@@ -423,7 +423,7 @@ export const headLine = (head: Head) => {
   const running = here + there
   const others = chats === 1 ? '1 other chat' : `${chats} other chats`
   const first = asks
-    ? `${asks} waiting for you${running ? ` · ${running} working` : ''}`
+    ? `${asks} waiting${running ? ` · ${running} working` : ''}`
     : here && there
       ? `${running} working, here and in ${others}`
       : there

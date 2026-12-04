@@ -2570,7 +2570,7 @@ if (one.status !== 'done' || !one.closedAt || !moment || moment.pressedAt !== on
 return at >= moment.pressedAt && (moment.shownAt ? at - moment.shownAt < LINGER : at - moment.pressedAt < DONE_UNSEEN)
 }
 const hasResult = (stage: Stage) => stage === 'delivered' || stage === 'done'
-const STAGE_WORD: Record<Stage, string> = { working: 'Working', waiting: 'Waiting for you', delivered: 'Delivered', done: 'Done', stopped: 'Stopped', failed: 'Failed', interrupted: 'Interrupted' }
+const STAGE_WORD: Record<Stage, string> = { working: 'Working', waiting: 'Waiting', delivered: 'Delivered', done: 'Done', stopped: 'Stopped', failed: 'Failed', interrupted: 'Interrupted' }
 const stageColor = (stage: Stage) => ({ working: LIVE, waiting: NEEDS, delivered: DELIVERED, done: DONE, stopped: undefined, failed: 'error', interrupted: CUT })[stage]
 const stageLine = (stage: Stage, why = '', hasNote = false) =>
 stage === 'delivered' ? '◐ Delivered' : stage === 'done' ? '✓ Done' : stage === 'failed' ? `✕ Failed${why ? ` · ${why}` : ''}` : stage === 'interrupted' ? (why === WHY_UNREACHABLE ? `⏸ Interrupted · ${WHY_UNREACHABLE}` : hasNote ? '⏸ Interrupted' : `⏸ Interrupted · ${WHY_APP_CLOSED}`) : 'Stopped'
@@ -15170,7 +15170,7 @@ bandReleases.length > 0 || (((waitsAtTop > 0 && (surface !== 'terminal' || isScr
 const markerSign = async ($: EngineInterface, surface: string) => ((await isMarkerShown($, surface)) ? `${releasesSign(bandReleases)}|${waitsAtTop}|${firstAtTop}|${isScrolled(surface)}|${finishedAtTop.join('|')}` : '')
 const markerWords = (surface: string) =>
 waitsAtTop > 0
-? `● ${waitsAtTop} waiting for you${firstAtTop ? ` · ${firstAtTop}` : ''}${isScrolled(surface) && finishedAtTop.length ? ` · ${finishedAtTop.length} done` : ''}`
+? `● ${waitsAtTop} waiting${firstAtTop ? ` · ${firstAtTop}` : ''}${isScrolled(surface) && finishedAtTop.length ? ` · ${finishedAtTop.length} done` : ''}`
 : `↑ ${finishedAtTop.length === 1 ? `${finishedAtTop[0]} is done` : `${finishedAtTop.length} tasks are done`}, at the top of the panel`
 const releaseWords = (first: ReleaseWait, isPlaced: boolean) => {
 const others = Math.max(bandReleases.length, isPlaced ? waitsAtTop : 0) - 1
