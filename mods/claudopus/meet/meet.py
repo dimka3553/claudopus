@@ -573,9 +573,15 @@ def open_room(arg):
     srv = bind(*serve(room))
     port = srv.server_address[1]
     url = 'http://127.0.0.1:%d/%s/' % (port, room.token)
-    fd = os.open(held, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, 'w') as f:
-        json.dump(dict(port=port, token=room.token, pid=os.getpid(), started=int(room.started)), f)
+    def hold(window):
+        # room.json says how the call stands, for the panel too: its card says the meeting is on, with Join again once its
+        # window is closed ("opening" until the page first connects, then "open" or "closed")
+        fd = os.open(held + '.part', os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, 'w') as f:
+            json.dump(dict(port=port, token=room.token, pid=os.getpid(), started=int(room.started), window=window), f)
+        os.replace(held + '.part', held)
+    hold('opening')
+    shown = 'opening'
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     stop = lambda *_: room.end('stopped')
     signal.signal(signal.SIGTERM, stop)
@@ -592,6 +598,10 @@ def open_room(arg):
         now = time.time()
         with room.lock:
             windows, seen, count = room.windows, room.seen, len(room.lines)
+        state = 'open' if windows else 'closed' if seen else 'opening'
+        if state != shown and not room.ended:
+            shown = state
+            hold(state)
         if seen and not windows and now - seen > GONE:
             room.end('the window was closed')
         elif not seen and now - room.started > 300:

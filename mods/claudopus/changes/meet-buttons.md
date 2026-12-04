@@ -1,0 +1,5 @@
+- Meet on a plan, on each phase of it, on a task of a plan and on a delivered card starts a meeting about it at once: a call where you talk it over with Claudopus's live voice. Nothing is written into the chat.
+- Typing "meet about the plan", "meet about the to-do" or "meet about the task" in the chat does the same, and "let's have a meeting about <an idea>" starts a meeting whose result is a new plan.
+- A meeting's card says the meeting is on, and has Join again when you closed its window: the call waits ten minutes for you.
+- In a meeting about a delivered task, what you say about the work goes to that task word for word and starts it again, and "that's fine" marks it done.
+- Config has a Meetings section: a switch that takes every Meet button away, and the voice that talks with you.

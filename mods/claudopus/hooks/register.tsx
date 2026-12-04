@@ -53,6 +53,11 @@ import { CHAT_GH, CHAT_GIT, CHAT_LOOKS, CURL_LOCAL, isChatCurl, isChatOpen } fro
 import { HANDBACK_PRESS, isAfterHandback, isBareNotice, isQuietTurn, noticesOf, quietNotices, RESULTS_SAID } from './notices'
 import { chosenBy, GO_AHEAD_MODEL, GO_AHEAD_SYSTEM, GO_AHEAD_WAIT, goAheadPrompt, goAheadRead, TYPED_GO_AHEAD, TYPED_NOT_GIVEN, TYPED_TALK, TYPED_WHICH_RELEASE, TYPED_WIDEST } from './typed-release'
 import { CARRY_ON, FREE_UP_ABOUT, START_AGAIN, RESULT_NOW, RESULT_WAIT, NOTE_QUESTIONS, UPDATE_BRIEF, UPDATE_TOOL, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, ASK_RELAY, ASK_REPLIED, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf } from './texts'
+import { adminCalls, BOX_READERS, BOX_WORDS, BOX_WRAPPERS, CHANGING_GIT, changesOf, commandAt, commandFolder, filesRun, isAdminPath, isDetaching, isPersonWait, KEYRING_PATH, KEYRING_WORD, releaseArgs, shellPieces, writtenBy, HOME_WORD, isKeychainRead, KEYCHAIN_READ, KEYCHAIN_READ_WINDOWS, MEMORY_OWN, MEMORY_PERSON, MEMORY_READERS, namesBoxes, namesMemory, pathOf, progName, pushesMain, RUNNERS, runnerAt, shellOs, shellWords, touchesBoxes, WINDOWS_HOME_WORD, WINDOWS_RUNNERS, windowsPath, wordIs, writesMemory } from './shell'
+import { meetDay, isNamedWhole, meetAsk, meetFolder, meetLinkOf, MEETINGS_DIR, meetTask, namedBy, roomOf, TELL_REFUSED, TELL_TOOL_SAID, typedMeet } from './meetings'
+import type { Meet, MeetTask, Room } from './meetings'
+import type { AdminCall, ReleaseCall } from './shell'
+import { CC_REFUSALS, CHAT_SHAPES, diffCut, hideKeys, KEY_ASK_SHOWN, linkName, MADE_KINDS, personMeant, usageSign } from './plain'
 const LIST = 'claudopus'
 const LIST_TITLE = 'Claudopus'
 const PANEL_ROWS = 24
@@ -372,6 +377,7 @@ let claudeDir = ''
 let said = ''
 let heard: string[] = []
 let isOff = false
+let isMeeting = true
 let person = ''
 let models: Models = modelsOf({})
 let lean: Lean = leanOf({})
@@ -381,6 +387,7 @@ const config = await readConfig($, dir)
 isOff = config.agents === false
 isColoured = config.taskColours !== false
 isLinked = config.replyLinks !== false
+isMeeting = config.meetings !== false
 void forgetKeptPasswords($).catch(() => undefined)
 person = typeof config.name === 'string' ? config.name.trim() : ''
 models = modelsOf(config)
@@ -505,28 +512,6 @@ const tidyLog = async ($: EngineInterface) => {
 const text = await readOr($, `${dir}/log.md`)
 if (text.includes('\u0000')) await $.fs.write(`${dir}/log.md`, text.replaceAll('\u0000', '')).catch(() => undefined)
 }
-const hideKeys = (text: string) =>
-text
-.replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, '[key hidden]')
-.replace(/\b(?:ghp_|gho_|ghu_|ghs_|ghr_|github_pat_|glpat-|xox[abprs]-|AIza|ya29\.)[A-Za-z0-9_.-]{10,}/g, '[key hidden]')
-.replace(/\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/g, '[key hidden]')
-.replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g, '[key hidden]')
-.replace(/\b(?:GOCSPX-|ntn_|sbp_|lin_api_|r8_|glsa_|dop_v1_|shpat_|shpss_|xapp-)[A-Za-z0-9_-]{16,}/g, '[key hidden]')
-.replace(/\bsecret_(?=[A-Za-z]*\d)[A-Za-z0-9]{32,}/g, '[key hidden]')
-.replace(/\bSG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}/g, '[key hidden]')
-.replace(/\b\d{8,10}:AA[A-Za-z0-9_-]{30,}/g, '[key hidden]')
-.replace(/\bsk-(?:ant|proj|svcacct|admin)-[A-Za-z0-9_-]{16,}/g, '[key hidden]')
-.replace(/\b(?:sk|pk|rk|hf|npm|vck|whsec)[-_](?:(?:live|test)_)?(?=[A-Za-z0-9]*\d[A-Za-z0-9]*\d)[A-Za-z0-9]{16,}/g, '[key hidden]')
-.replace(/(\\?"(?:key|name)\\?"[ \t]*:[ \t]*\\?"[A-Z0-9_]*(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|PWD|CREDENTIALS?)\\?"[ \t]*,[ \t]*\\?"value\\?"[ \t]*:[ \t]*\\?")(?:[^"\\]|\\[^"])+(?=\\?")/g, '$1[hidden]')
-.replace(/(\bAuthorization\\?["']?[ \t]*[:=][ \t]*\\?["']?[ \t]*(?:Basic|Bearer|token)[ \t]+)[^\s"'\\]{8,}/gi, '$1[hidden]')
-.replace(/(\{[^{}]*\\*"(?:key|name)\\*"[ \t]*:[ \t]*\\*"[A-Z0-9_]*(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|PASS|PWD|CREDENTIALS?)\\*"[^{}]*\})/g, (o: string) => o.replace(/(\\*"value\\*"[ \t]*:[ \t]*\\*")(?:[^"\\]|\\[^"])+/g, '$1[hidden]'))
-.replace(/(--password[ =]|\bcurl\b[^\n]*?\s-u[ \t]*[^\s:]+:)(?!\[(?:key )?hidden\])[^\s"'`]{4,}/g, '$1[hidden]')
-.replace(/(\bhooks\.slack\.com\/(?:services|workflows|triggers)\/)[A-Za-z0-9/_-]+/g, '$1[hidden]')
-.replace(/(\b[a-z][a-z0-9+.-]*:\/\/[^/\s:@]+:)[^/\s@]+@/gi, '$1[hidden]@')
-.replace(/(\b[A-Za-z0-9_]*(?:[Aa][Pp][Ii][_-]?[Kk][Ee][Yy]|[Aa][Cc][Cc][Oo][Uu][Nn][Tt][_-]?[Kk][Ee][Yy]|[Aa][Cc][Cc][Ee][Ss][Ss][_-]?[Kk][Ee][Yy]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Tt][Oo][Kk][Ee][Nn]|[Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd]|[Pp][Aa][Ss][Ss][Ww][Dd]|[Pp][Rr][Ii][Vv][Aa][Tt][Ee][_-]?[Kk][Ee][Yy])\\*["']?[ \t]*[=:][ \t]*\\*["']?)(?!\[(?:key )?hidden\])(?!(?:[Tt]rue|[Ff]alse|[Nn]ull|NULL|[Nn]one|undefined|TRUE|FALSE|NONE)\b)(?!\d{1,7}\b)[^\s"'`,;\\]{4,}/g, '$1[hidden]')
-.replace(/(\b[A-Z0-9_]*(?:_KEY|_PWD|_PASS)\\*["']?[ \t]*[=:][ \t]*\\*["']?)(?!\[(?:key )?hidden\])(?![/~.])[^\s"'`,;\\]{4,}/g, '$1[hidden]')
-.replace(/([?&](?:Policy|Signature|X-Amz-Signature|X-Amz-Credential|X-Amz-Security-Token|sig|token|access_token|api_key|apikey|key)=)(?!\[(?:key )?hidden\])[^&\s"'<>),]+/gi, '$1[hidden]')
-.replace(/(\bBearer[ \t]+)[A-Za-z0-9._~+/=-]{16,}/g, '$1[hidden]')
 const appendWords = async ($: EngineInterface, chatId: string, text: string) => appendTo($, `${dir}/words/${chatId}.md`, hideKeys(text))
 const programFrom = (origin: { kind: string; server?: string }) =>
 origin.kind === 'sdk' ? 'sent by a program'
@@ -648,6 +633,7 @@ return ''
 }
 const knowSystem = async ($: EngineInterface) => {
 isWindows = (await $.env.get('OS').catch(() => undefined)) === 'Windows_NT'
+shellOs.isWindows = isWindows
 if (isWindows) {
 isLinux = false
 hasDesktop = true
@@ -817,245 +803,10 @@ return r
 }
 const NO_COPY = () =>
 `Claudopus never starts a task as a copy of this chat. Start a fresh agent instead: subagent_type "claudopus:quick" for a clearly stated job, "claudopus:task" for the rest, the model named (${modelsShort(models, lean)}), and the task's instructions as the prompt.`
-const KEYCHAIN_READ = /\bsecurity\s+(?:-\S+\s+)*(?:-i\b|find-(?:generic|internet)-password\b[^;&|]*\s-[a-zA-Z]*[wg][a-zA-Z]*\b|dump-keychain\b[^;&|]*\s-[a-zA-Z]*d[a-zA-Z]*\b|export\b)|\bCLAUDOPUS_(?:SECRET_(?:SERVICE|ASK)|ADMIN_SERVICE)\b|\bkeyring['"]?\s+get\b|claudopus[\\/]keyring\b/
-const KEYCHAIN_READ_WINDOWS = /\bcmdkey(?:\.exe)?\s+\/+list\b|\bvaultcmd\b|\bGet-StoredCredential\b|\bCredRead\w*|\bPasswordVault\b|\bProtectedData\b/i
-const isKeychainRead = (text: string) => KEYCHAIN_READ.test(text) || (isWindows && KEYCHAIN_READ_WINDOWS.test(text))
-const shellWords = (command: string) => {
-const parts: string[][] = [[]]
-let word: string | undefined
-let quote = ''
-const end = () => (word !== undefined && parts[parts.length - 1]!.push(word), (word = undefined))
-for (let i = 0; i < command.length; i++) {
-const c = command[i]!
-if (quote) {
-if (c === quote) quote = ''
-else if (c === '\\' && quote === '"' && i + 1 < command.length && '$`"\\\n'.includes(command[i + 1]!)) word = (word ?? '') + command[++i]
-else word += c
-} else if (c === "'" || c === '"') (quote = c), (word ??= '')
-else if (c === '\\' && i + 1 < command.length) word = (word ?? '') + command[++i]
-else if (/[;&|\n()`]/.test(c)) end(), parts.push([])
-else if (/\s/.test(c)) end()
-else word = (word ?? '') + c
-}
-end()
-return parts.filter(one => one.length)
-}
-const pushesMain = (command: string): boolean =>
-shellWords(command).some(words => {
-let i = 0
-for (;;) {
-while (i < words.length && /^\w+=/.test(words[i]!)) if (/^RELEASE_PUSH=/.test(words[i++]!)) return true
-const head = progName(words[i] ?? '')
-if (['env', 'command', 'sudo', 'nohup', 'time', 'exec'].includes(head)) {
-i++
-while (i < words.length && words[i]!.startsWith('-')) i += (head === 'env' && /^-[uCSP]$/.test(words[i]!)) || (head === 'sudo' && /^-[ugCchpUrtD]$/.test(words[i]!)) ? 2 : 1
-while (head === 'env' && i < words.length && /^\w+=/.test(words[i]!)) if (/^RELEASE_PUSH=/.test(words[i++]!)) return true
-} else break
-}
-const tool = progName(words[i] ?? '')
-if ((tool === 'bash' || tool === 'sh' || tool === 'zsh') && words[i + 1] === '-c') return pushesMain(words[i + 2] ?? '')
-if (tool === 'gh') return (words[i + 1] === 'pr' && words[i + 2] === 'merge') || (words[i + 1] === 'api' && words.slice(i + 2).some(one => /\/pulls\/\d+\/merge\b/.test(one)))
-if (tool !== 'git') return false
-i++
-while (i < words.length && words[i]!.startsWith('-')) i += /^-[Cc]$/.test(words[i]!) ? 2 : 1
-if (words[i] !== 'push') return false
-const args = words.slice(i + 1)
-if (args.includes('--no-verify')) return true
-return args.filter(one => !one.startsWith('-') || one.startsWith('--repo=')).map(one => one.replace(/^--repo=.*/, 'REMOTE')).slice(args.some(one => one.startsWith('--repo=')) ? 0 : 1).some(one => /^\+?(?:[^:]*:)?(?:refs\/heads\/)?(?:main|master)$/.test(one))
-})
-const CHANGING_GIT = ['checkout', 'switch', 'restore', 'reset', 'rebase', 'bisect', 'stash', 'merge', 'pull', 'cherry-pick', 'revert', 'am', 'apply', 'clean', 'commit', 'update-ref', 'branch', 'rm', 'mv', 'symbolic-ref']
-const changesOf = (command: string, start: string, home: string): string[] => {
-const at = (here: string, path: string) => pathOf(path, home, here)
-let here = start
-let before = start
-return shellWords(command.replace(/\d*>&(\d+|-)/g, ' ').replace(/&>>?/g, ' >')).flatMap((all): string[] => {
-const words = all
-.filter((one, k) => !/^\d*[<>]\S*$/.test(one) && !/^\d*[<>]+$/.test(all[k - 1] ?? 'x'))
-.map(one => (/\s/.test(one) ? one : one.replace(/\d*[<>].*$/, '')))
-.filter(Boolean)
-let i = commandAt(words)
-const isEnv = words.slice(0, i).some(one => progName(one) === 'env')
-let envFolder = isEnv ? words.slice(0, i).find(one => one.startsWith('--chdir='))?.slice(8) : undefined
-if (isEnv && (words[i - 1] === '-C' || words[i - 1] === '--chdir')) (envFolder = words[i]), (i += 1 + commandAt(words.slice(i + 1)))
-const tool = progName(words[i] ?? '')
-if (tool === 'cd' || tool === 'pushd') {
-const to = words.slice(i + 1).find(one => !one.startsWith('-') || one === '-')
-const next = to === undefined ? home : to === '-' ? before : at(here, to)
-;(before = here), (here = next)
-return []
-}
-if (tool === 'bash' || tool === 'sh' || tool === 'zsh') {
-for (let k = i + 1; k < words.length && /^[-+]/.test(words[k]!); k += /^[-+]o$/.test(words[k]!) ? 2 : 1)
-if (/^-[a-z]*c[a-z]*$/.test(words[k]!)) return changesOf(words[k + 1] ?? '', here, home)
-return []
-}
-if (tool !== 'git') return []
-let folder = envFolder ? at(here, envFolder) : here
-let j = i + 1
-let tree = ''
-let gitDir = ''
-while (j < words.length && words[j]!.startsWith('-')) {
-const [opt = '', value] = words[j]!.startsWith('--') && words[j]!.includes('=') ? [words[j]!.slice(0, words[j]!.indexOf('=')), words[j]!.slice(words[j]!.indexOf('=') + 1)] : [words[j]!, undefined]
-const isApart = value === undefined && /^(-[Cc]|--(git-dir|work-tree|namespace|super-prefix|exec-path|config-env|attr-source|list-cmds))$/.test(opt) && !(opt === '--exec-path' && !words[j + 1])
-const given = value ?? (isApart ? words[j + 1] ?? '' : '')
-if (opt === '-C' && given) folder = at(folder, given)
-if (opt === '--work-tree' && given) tree = at(folder, given)
-if (opt === '--git-dir' && given) gitDir = at(folder, given)
-j += isApart ? 2 : 1
-}
-if (tree) folder = tree
-else if (gitDir) folder = gitDir.replace(/\/\.git$/, '')
-const sub = words[j] ?? ''
-if (!CHANGING_GIT.includes(sub)) return []
-const args = words.slice(j + 1)
-const names = args.filter(one => !one.startsWith('-'))
-const flags = args.filter(one => one.startsWith('-'))
-const has = (...some: string[]) => flags.some(one => some.includes(one))
-if (has('-h', '--help', '--abort', '--quit')) return []
-if ((sub === 'checkout' || sub === 'switch') && names.length === 1 && names[0] === 'main' && flags.every(one => one === '-q' || one === '--quiet')) return []
-if (sub === 'merge' && has('--ff-only') && (names.length === 0 || (names.length === 1 && /^(origin\/main|@\{u(pstream)?\})$/.test(names[0]!)))) return []
-if (sub === 'pull' && has('--ff-only') && (names.length === 0 || (names.length === 2 && /^[\w-]+$/.test(names[0]!) && names[1] === 'main'))) return []
-if (sub === 'bisect' && (['log', 'view', 'visualize'].includes(names[0] ?? '') || (names[0] === 'reset' && names.length === 1))) return []
-if (sub === 'stash' && ['list', 'show'].includes(names[0] ?? '')) return []
-if (sub === 'apply' && has('--check', '--stat', '--numstat', '--summary') && !has('--apply', '--index', '--cached')) return []
-const hasShort = (letters: RegExp) => flags.some(one => /^-[a-zA-Z]+$/.test(one) && letters.test(one.slice(1)))
-if (sub === 'clean' && (has('--dry-run') || hasShort(/n/))) return []
-if (sub === 'branch' && !hasShort(/[mMfdDC]/) && !has('--move', '--force', '--delete', '--copy')) return []
-if (sub === 'symbolic-ref' && names.length < 2 && !has('-d', '--delete')) return []
-return [folder]
-})
-}
 const NO_SWITCH = (folder: string) =>
 named(`Not run: ${folder} holds the Claudopus code {name}'s chats run, so Claude never changes what is checked out there. No checkout, switch, reset, merge or commit runs in it, except going back to main and a fast-forward to main online. To read another version, use git show <commit>:<path>. To change the code, make a worktree of your own.`)
 const NO_EDIT_OWN = (folder: string) =>
 named(`Not changed: ${folder} holds the Claudopus code {name}'s chats run, and a change there reaches every chat as it next loads, finished or not. Make a worktree of your own and change the file there.`)
-const BOX_READERS = ['rg', 'grep', 'egrep', 'fgrep', 'ls', 'du', 'git', 'gh', 'wc', 'head', 'tail', 'less', 'file', 'stat', 'tree']
-const BOX_WRAPPERS = ['env', 'command', 'sudo', 'nohup', 'time', 'exec', 'nice', 'timeout', 'xargs', 'caffeinate']
-const commandAt = (words: string[]) => {
-let i = 0
-for (;;) {
-while (i < words.length && /^\w+=/.test(words[i]!)) i++
-const head = progName(words[i] ?? '')
-if (!BOX_WRAPPERS.includes(head)) return i
-i++
-while (i < words.length && (words[i]!.startsWith('-') || /^\d[\d.]*[smhd]?$/.test(words[i]!))) i += head === 'sudo' && /^-[ugCchpUrt]$/.test(words[i]!) ? 2 : 1
-}
-}
-const BOX_WORDS = (text: string) => (isWindows ? text.replace(/\\/g, '/') : text).replace(/["'\\`]/g, '').split(/[^a-z0-9._*?[\]-]+/).filter(Boolean)
-const wordIs = (word: string, name: string) => {
-const bare = word.replace(/^\[+(?=[^\]]*$)/, '').replace(/(?<=^[^[]*)\]+$/, '')
-if (word === name || bare === name) return true
-if (!/[*?[]/.test(bare) || /^[*?]+$/.test(bare)) return false
-try {
-return new RegExp(`^${bare.replace(/[.+^${}()|\\-]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.').replace(/\[!/g, '[^')}$`).test(name)
-} catch {
-return false
-}
-}
-const namesBoxes = (text: string): boolean => {
-const words = BOX_WORDS(text)
-const has = (name: string) => words.some(word => wordIs(word, name))
-const isFolder = words.some((word, i) => {
-if (!wordIs(word, '.claude') && word !== 'claude_config_dir') return false
-const j = words.slice(i + 1, i + 6).findIndex(one => wordIs(one, 'claudopus'))
-return j >= 0 && words.slice(i + 2 + j).some(one => wordIs(one, 'boxes'))
-})
-return isFolder || (has('claudopus-box') && (has('security') || has('keyring') || has('ksecattrservice')))
-}
-const touchesBoxes = (text: string): boolean => {
-if (/\bCLAUDOPUS_BOX(?:ES|_TAKEN)\b/.test(text)) return true
-const kept = shellWords(text.toLowerCase())
-.map(words => {
-const part = words.join(' ')
-if (!BOX_READERS.includes(progName(words[commandAt(words)] ?? ''))) return part
-return part.includes('>') ? part.slice(part.indexOf('>')) : ''
-})
-.join('\n')
-return [0, 1, 2, 3].some(k => namesBoxes(k ? kept.replace(/\{([^{}]*,[^{}]*)\}/g, (_, alts: string) => alts.split(',')[k - 1] ?? '') : kept))
-}
-const RUNNERS = ['bash', 'sh', 'zsh', 'dash', 'ksh', 'fish', 'source', '.', 'python', 'python3', 'node', 'bun', 'deno', 'perl', 'ruby', 'php', 'osascript', 'swift', 'tsx', 'ts-node']
-const WINDOWS_RUNNERS = ['powershell', 'pwsh', 'cmd', 'wscript', 'cscript', 'py']
-const filesRun = (command: string, home: string, from: string): string[] => {
-let folder = from
-const found: string[] = []
-const parts = shellWords(command)
-parts.forEach((words, n) => {
-const i = commandAt(words)
-const head = words[i] ?? ''
-const name = progName(head)
-if ((name === 'cd' || name === 'pushd') && words[i + 1]) return void (folder = pathOf(words[i + 1]!, home, folder))
-const take = (path: string) => found.push(pathOf(path, home, folder))
-if (isWindows && WINDOWS_RUNNERS.includes(name)) {
-const rest = words.slice(i + 1)
-if (name === 'cmd') {
-const c = rest.findIndex(word => /^\/\/?[ck]$/i.test(word))
-if (c >= 0) found.push(...filesRun(rest.slice(c + 1).join(' '), home, folder))
-} else if (name === 'powershell' || name === 'pwsh') {
-const f = rest.findIndex(word => /^-(?:f|file)$/i.test(word))
-if (f >= 0 && rest[f + 1]) take(rest[f + 1]!)
-} else {
-const at = rest.findIndex(word => !word.startsWith('-') && !word.startsWith('//'))
-if (at >= 0) take(rest[at]!)
-}
-return
-}
-if (RUNNERS.includes(name) || /^python3(?:\.\d+)?$/.test(name)) {
-const rest = words.slice(i + 1).filter(word => word !== 'run')
-const fed = rest.findIndex(word => word.startsWith('<'))
-if (fed >= 0) take(rest[fed] === '<' ? (rest[fed + 1] ?? '') : rest[fed]!.slice(1))
-const at = rest.findIndex(word => !word.startsWith('-') && !word.startsWith('<'))
-if (at >= 0 && !rest.slice(0, at).some(flag => /^-[cem]$/.test(flag))) take(rest[at]!)
-if (['bash', 'sh', 'zsh', 'dash', 'ksh', 'fish'].includes(name) && at >= 0 && rest[at - 1] === '-c') found.push(...filesRun(rest[at]!, home, folder))
-const before = parts[n - 1] ?? []
-if (at < 0 && fed < 0 && progName(before[commandAt(before)] ?? '') === 'cat') for (const one of before.slice(commandAt(before) + 1)) if (!one.startsWith('-')) take(one)
-return
-}
-const isSystem = /^\/(?:usr|bin|sbin|System|Library\/Apple)\//.test(head) || (isWindows && /^[A-Z]:\/Windows\//i.test(pathOf(head, home, folder)))
-if ((head.includes('/') || (isWindows && head.includes('\\'))) && !isSystem) take(head)
-})
-return found
-}
-const HOME_WORD = /^(?:~|\$HOME|\$\{HOME\})(?=\/|$)/
-const WINDOWS_HOME_WORD = /^(?:~|\$HOME|\$\{HOME\}|\$USERPROFILE|\$\{USERPROFILE\}|%USERPROFILE%|\$env:USERPROFILE)(?=[\\/]|$)/i
-const windowsPath = (path: string) => {
-const forward = path.replace(/\\/g, '/')
-const m = /^(?:([A-Za-z]):|\/([A-Za-z]))(?=\/|$)(.*)$/.exec(forward)
-return m ? `${(m[1] ?? m[2] ?? '').toUpperCase()}:${m[3] || '/'}` : forward
-}
-const pathOf = (path: string, home: string, folder: string) => {
-const full = isWindows ? windowsPath(path.replace(WINDOWS_HOME_WORD, home)) : path.replace(HOME_WORD, home)
-const whole = isWindows ? (isAbsPath(full) ? full : `${windowsPath(folder)}/${full}`) : full.startsWith('/') ? full : `${folder}/${full}`
-const drive = isWindows ? (/^[A-Z]:/.exec(whole)?.[0] ?? '') : ''
-const parts: string[] = []
-for (const part of whole.slice(drive.length).split('/')) {
-if (part === '..') parts.pop()
-else if (part && part !== '.') parts.push(part)
-}
-return `${drive}/${parts.join('/')}`
-}
-const progName = (word: string) => (isWindows ? (word.split(/[\\/]/).pop() ?? '').toLowerCase().replace(/\.exe$/, '') : (word.split('/').pop() ?? ''))
-const runnerAt = (root: string, name: string) => (/\s/.test(root) ? `"${root}/bin/${name}"` : `${root}/bin/${name}`)
-const MEMORY_READERS = [...BOX_READERS, 'cat', 'jq', 'diff', 'cmp', 'shasum', 'sha256sum', 'md5', 'md5sum']
-const MEMORY_OWN = ['live', 'ledger', 'keys.md', 'keys.json', 'update.lock', 'update.json', 'update-folder.json', 'update-seen.json', 'reloads', 'windows.json']
-const MEMORY_PERSON = ['config.json', 'rules', 'roles']
-const namesMemory = (text: string, names: readonly string[]) => {
-const words = BOX_WORDS(text)
-return words.some((word, i) => {
-if (!wordIs(word, '.claude') && word !== 'claude_config_dir') return false
-const j = words.slice(i + 1, i + 6).findIndex(one => wordIs(one, 'claudopus'))
-return j >= 0 && words.slice(i + 2 + j, i + 6 + j).some(one => names.some(name => wordIs(one, name)))
-})
-}
-const writesMemory = (text: string, names: readonly string[]): boolean => {
-const kept = shellWords(text.toLowerCase())
-.map(words => {
-const part = words.join(' ')
-if (!MEMORY_READERS.includes(progName(words[commandAt(words)] ?? ''))) return part
-return part.includes('>') ? part.slice(part.indexOf('>')) : ''
-})
-.join('\n')
-return namesMemory(kept, names) || (names === MEMORY_PERSON && /\brelease\.local\b/.test(kept))
-}
 const NO_MEMORY_BASH = () =>
 named("Claude changes {name}'s own settings and texts (config.json, the rules and roles in the memory folder, a repo's release.local) only with the Edit or Write tool, never with a command, so the change shows on the task's card and waits for {name} to press. To read one, use the Read tool, or cat or jq.")
 const SECRETS_MS = 60_000
@@ -5735,14 +5486,6 @@ if (isRunFromAfar || !path) return
 const r = await openOn($, path)
 if (r.exitCode !== 0) await log($, `picture of a question not opened: ${oneLine(r.stderr ?? '').slice(0, 160)}`)
 }
-const MADE_KINDS: { kind: MadeKind; test: RegExp; one: string; many: string; badge: string; color: string }[] = [
-{ kind: 'picture', test: /\.(png|jpe?g|gif|webp|svg|heic|heif|tiff?|bmp)$/i, one: 'picture', many: 'pictures', badge: 'IMG', color: '#3A78C9' },
-{ kind: 'video', test: /\.(mp4|mov|webm|m4v|mkv|avi)$/i, one: 'video', many: 'videos', badge: 'VID', color: '#8B5CF6' },
-{ kind: 'pdf', test: /\.pdf$/i, one: 'PDF', many: 'PDFs', badge: 'PDF', color: '#D0473E' },
-{ kind: 'sheet', test: /\.(xlsx?|csv|numbers)$/i, one: 'spreadsheet', many: 'spreadsheets', badge: 'XLS', color: '#23955A' },
-{ kind: 'doc', test: /\.(docx?|pages|pptx?|key|md|txt|html?)$/i, one: 'document', many: 'documents', badge: 'DOC', color: '#6B6A65' },
-{ kind: 'file', test: /^/, one: 'file', many: 'files', badge: '', color: '#6B6A65' },
-]
 const madeKind = (path: string) => MADE_KINDS.find(one => one.test.test(path)) ?? MADE_KINDS[MADE_KINDS.length - 1]!
 const madeKindOf = (kind: MadeKind) => MADE_KINDS.find(one => one.kind === kind) ?? MADE_KINDS[MADE_KINDS.length - 1]!
 const TEXT_DOC = /\.(md|txt|html?|csv)$/i
@@ -5803,13 +5546,6 @@ const isPlainPage = (link: string) => !/\?|\/api\//.test(link.replace(/^https?:\
 const linksIn = (text: string) => [...new Set(text.split('\n').flatMap(line => linksOf(line).filter(link => MADE_LINK.test(link) || (MADE_LINK_LINE.test(line.replace(LINK, ' ')) && isPlainPage(link)))))].slice(0, LINKS_MOST)
 const ARTIFACT = /^https?:\/\/claude\.ai\/(public\/)?artifacts?\//i
 const isLink = (said: string) => /^https?:\/\//.test(said)
-const linkName = (link: string) => {
-const [host = '', ...rest] = link.replace(/^https?:\/\//, '').replace(/[?#].*$/, '').replace(/\/$/, '').split('/')
-if (/^(www\.)?(github|gitlab)\.com$/.test(host) && /^(pull|issues|merge_requests)$/.test(rest.at(-2) ?? '') && /^\d+$/.test(rest.at(-1) ?? '')) return `${rest.at(-3) === '-' ? rest.at(-4) : rest[1]} #${rest.at(-1)}`
-const last = rest.at(-1) ?? ''
-const kind = rest.length > 1 ? (rest.at(-2) ?? '').replace(/(?<=\w{3})s$/, '') : ''
-return last ? `${host.replace(/^www\./, '').split('.')[0]} ${kind ? `${kind} ` : ''}${last}`.slice(0, 40) : host.replace(/^www\./, '')
-}
 const saidIn = (text: string, isResult: boolean) => [...(isResult ? namedPaths(text) : []), ...linksIn(text)]
 const SAID_KEPT = 300
 const withSaid = (one: Todo, found: string[]): Todo => {
@@ -6345,31 +6081,6 @@ return undefined
 }
 const DIFF_OF =
 'cd "$1" || exit 1; f=$3; base=$(git rev-list -1 --before="$2" HEAD 2>/dev/null); [ -n "$base" ] || base=4b825dc642cb6eb9a060e54bf8d69288fbee4904; if git cat-file -e "$base:$f" 2>/dev/null; then git diff --no-color --no-ext-diff -U3 "$base" -- "$f"; else echo NEW; fi; exit 0 # the changes tab'
-const diffCut = (text: string, most: number) => {
-const lines = text.split('\n')
-const from = lines.findIndex(line => line.startsWith('@@'))
-if (from < 0) return { source: '', isCut: false }
-const out: string[] = []
-let size = 0
-let hunk: { at: number; old: number; now: number; oldFrom: string; nowFrom: string } | undefined
-const close = () => {
-if (hunk) out[hunk.at] = `@@ -${hunk.oldFrom},${hunk.old} +${hunk.nowFrom},${hunk.now} @@`
-}
-for (const line of lines.slice(from)) {
-if (size + line.length + 1 > most) return (close(), { source: out.join('\n'), isCut: true })
-size += line.length + 1
-const head = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line)
-if (head) {
-close()
-hunk = { at: out.length, old: 0, now: 0, oldFrom: head[1] ?? '1', nowFrom: head[2] ?? '1' }
-} else if (hunk && line.startsWith(' ')) ((hunk.old += 1), (hunk.now += 1))
-else if (hunk && line.startsWith('-')) hunk.old += 1
-else if (hunk && line.startsWith('+')) hunk.now += 1
-out.push(line)
-}
-close()
-return { source: out.join('\n').replace(/\n+$/, ''), isCut: false }
-}
 const diffRead = new Map<string, { key: string; text: string; whole: string }>()
 const diffView = async ($: EngineInterface, ui: Ui, paneId: string) => {
 const { Box, Button, Text } = ui
@@ -9685,7 +9396,6 @@ boxHeldReply.has(id) ? (
 ) : null
 type Gate = NonNullable<Todo['admins']>[number]
 type GateSaid = 'once' | 'always' | 'deny'
-type AdminCall = { host: string; command: string }
 const GATE_SERVICE = 'claudopus-admin-gate'
 const gateHeld = new Set<string>()
 const gateWaits = new Map<string, (said: GateSaid | 'gone' | 'words') => void>()
@@ -9733,40 +9443,6 @@ const gateAct = (gate: Gate) =>
 gate.isUndone ? `Make the change to ${gate.host} again` : gate.kind === 'release' ? `${releaseVerb(gate)} ${gate.host} to main` : gate.kind === 'file' ? `Change ${gate.host}` : `Run an admin command on ${gate.host === 'here' ? thisMac() : gate.host}`
 const gateWhat = (gate: Gate) =>
 gate.isUndone ? `Make the change to ${gate.host} again?` : gate.kind === 'release' ? `${releaseVerb(gate)} ${gate.branch || gate.host} to main?` : gate.kind === 'file' ? `Change ${gate.host}?` : `Run this as admin on ${gate.host === 'here' ? thisMac() : gate.host}?`
-const isAdminPath = (word: string, root: string, name = 'admin') => {
-const [said, own] = isWindows ? [windowsPath(word).toLowerCase(), windowsPath(root).toLowerCase()] : [word, root]
-const parts: string[] = []
-for (const part of said.split('/')) {
-if (part === '..' && parts.length && parts.at(-1) !== '..' && parts.at(-1) !== '') parts.pop()
-else if (part !== '.' && (part !== '' || !parts.length)) parts.push(part)
-}
-const path = parts.join('/')
-return path === name || path === `bin/${name}` || (path.endsWith(`/bin/${name}`) && (path === `${own}/bin/${name}` || /claudopus/i.test(path) || path.includes('$')))
-}
-const adminCalls = (command: string, root: string, depth = 0): AdminCall[] => {
-if (depth > 4) return []
-return shellWords(command).flatMap(words => {
-let i = 0
-for (;;) {
-while (i < words.length && /^\w+=/.test(words[i]!)) i++
-const head = progName(words[i] ?? '')
-if (!['env', 'command', 'sudo', 'nohup', 'time', 'exec', 'builtin', 'timeout', 'caffeinate', 'nice', 'if', 'then', 'else', 'elif', 'do', 'while', 'until', '!', '{'].includes(head)) break
-i++
-while (i < words.length && (words[i]!.startsWith('-') || (head === 'sudo' && words[i - 1] === '-u') || /^\d+[smhd]?$/.test(words[i]!) || (head === 'env' && /^\w+=/.test(words[i]!)))) i++
-}
-const tool = progName(words[i] ?? '')
-if (tool === 'eval') return adminCalls(words.slice(i + 1).join(' '), root, depth + 1)
-if (tool === 'bash' || tool === 'sh' || tool === 'zsh') {
-const c = words.findIndex((one, n) => n > i && /^-[a-z]*c$/.test(one))
-if (c > 0) return adminCalls(words[c + 1] ?? '', root, depth + 1)
-i++
-while (i < words.length && words[i]!.startsWith('-')) i++
-}
-if (!isAdminPath(words[i] ?? '', root)) return []
-const [host = '', run = ''] = [words[i + 1], words[i + 2]]
-return !host || !run || host.startsWith('-') || run === '--forget' ? [] : [{ host, command: run }]
-})
-}
 const SEAL = `set -u
 PATH=/usr/bin:/bin
 mode=$1
@@ -10066,27 +9742,7 @@ grants.push(grant)
 }
 return { grants }
 }
-type ReleaseCall = { folder: string; branch: string; title?: string }
-const releaseArgs = (words: string[]) => {
-const args: string[] = []
-for (let n = 0; n < words.length; n++) {
-const word = words[n]!
-if (/^\d*(?:>>?|<<?|>\||<>)$/.test(word)) {
-n++
-continue
-}
-if (/^\d*[<>]/.test(word)) continue
-const cut = word.search(/[<>]/)
-if (cut >= 0) {
-if (cut > 0) args.push(word.slice(0, cut))
-if (/[<>]$/.test(word)) n++
-continue
-}
-args.push(word)
-}
-return args
-}
-const releaseCalls = (command: string, root: string, from: string): ReleaseCall[] => {
+const releaseCalls =(command: string, root: string, from: string): ReleaseCall[] => {
 let folder = from
 const home = dir.replace(/\/\.claude\/claudopus$/, '')
 const found: ReleaseCall[] = []
@@ -10390,19 +10046,6 @@ const full = pathOf(String((e as { file_path?: unknown; notebook_path?: unknown 
 return PERSON_FILES.find(one => full.toLowerCase() === `${dir}/${one}`.toLowerCase()) ?? ''
 }
 const personWriting = new Set<string>()
-const personMeant = (e: ToolCallInput, before: string | null | undefined): string | undefined => {
-const input = e as { content?: unknown; old_string?: unknown; new_string?: unknown; replace_all?: unknown; edits?: unknown }
-if (e.tool === 'Write') return typeof input.content === 'string' ? input.content : undefined
-const edit = (text: string | undefined, one: { old_string?: unknown; new_string?: unknown; replace_all?: unknown }) => {
-if (text === undefined || typeof one.old_string !== 'string' || typeof one.new_string !== 'string') return undefined
-if (one.old_string === '') return text === '' ? one.new_string : undefined
-if (!text.includes(one.old_string)) return undefined
-return one.replace_all ? text.split(one.old_string).join(one.new_string) : text.replace(one.old_string, () => String(one.new_string))
-}
-if (e.tool === 'Edit') return edit(before ?? undefined, input)
-if ((e.tool as string) === 'MultiEdit' && Array.isArray(input.edits)) return input.edits.reduce<string | undefined>((text, one) => edit(text, (one ?? {}) as never), before ?? undefined)
-return undefined
-}
 const personSeen = async ($: EngineInterface, e: ToolCallInput, before?: string | null) => {
 if (!dir || !FILE_TOOLS.includes(e.tool)) return
 const name = personNamed(e)
@@ -10676,14 +10319,6 @@ if (toolUseId && waiting.some(one => one.id === toolUseId)) settle($, toolUseId)
 const BLOCKED_ASK = 'Claude Code blocked this command. Run it anyway?'
 const BLOCKED_RELEASE_ASK = 'Claude Code blocked the release you allowed. Run it anyway?'
 const PRESS_ONLY = "Only your press on Allow runs it. Typing allow in the chat doesn't."
-const CC_REFUSALS: [string, string][] = [
-['Permission for this action was denied by the Claude Code auto mode classifier', "Claude Code's auto mode blocked it"],
-['Permission for this command was denied by a built-in Claude Code safety check', 'a built-in Claude Code safety check blocked it'],
-['Permission for this tool use was denied. It requires approval, and this session has no approval surface', "it needs your OK, and Claude Code can't ask you in a background task"],
-['Permission for this tool use was denied: it requires interactive approval', "it needs your OK, and Claude Code can't ask you in a background task"],
-['no approval surface in this session', "it needs your OK, and Claude Code can't ask you in a background task"],
-['nobody can be asked in this headless run', "it needs your OK, and Claude Code can't ask you in a background task"],
-]
 const NO_VERDICT = /gave no verdict|transient failure/i
 const refusalOf = (r: { deny?: unknown; result?: unknown; text?: unknown; isError?: unknown } | undefined): { who: string; reason: string } | undefined => {
 if (!r) return undefined
@@ -11115,7 +10750,7 @@ return (
 }
 const AGENT_HEAD =
 'You are an agent of Claude Code, working in the background on a task you are given. Use the tools you have to do it fully: no more than it asks, and not half done. Read files you know you need yourself; send calls that need nothing from each other together. Paths you give are absolute. When you are done, give your report: what was done, what you found, and what is not done or not checked, short, with the file paths that matter. Use no emojis.'
-const PANEL_TOOLS = ['mcp__claudopus__todo', 'mcp__claudopus__note', 'mcp__claudopus__report', 'mcp__claudopus__ask', 'mcp__claudopus__update', 'mcp__claudopus__recall']
+const PANEL_TOOLS = ['mcp__claudopus__todo', 'mcp__claudopus__note', 'mcp__claudopus__report', 'mcp__claudopus__ask', 'mcp__claudopus__update', 'mcp__claudopus__recall', 'mcp__claudopus__tell']
 const READ_TOOLS = ['Read', 'Grep', 'Glob', 'Bash', 'WebFetch', 'WebSearch', 'ToolSearch', 'SubagentHandback']
 const WORK_TOOLS = ['Bash', 'Read', 'Edit', 'Write', 'Grep', 'Glob', 'NotebookEdit', 'Agent', 'SendMessage', 'TaskStop', 'Monitor', 'WebFetch', 'WebSearch', 'ToolSearch', 'SubagentHandback', ...PANEL_TOOLS]
 const KINDS = {
@@ -11171,12 +10806,6 @@ if (!text || /\n/.test(text)) return false
 if (/`|\$\(|<\(|>\(/.test(text)) return false
 const bare = text.replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, '""')
 return shellWords(text).length === 1 && !/[;&|<>]/.test(bare)
-}
-const CHAT_SHAPES: Record<string, string> = {
-start: 'On Windows, a `start ""` the chat runs itself shows a page of a local server (http://localhost:3000), a folder, or a file that is only looked at (a picture, a PDF, a page, a text, a video), as `explorer.exe` does a folder or `explorer.exe /select,<file>` a file in Explorer; sent with `run_in_background: true`.',
-open: 'An `open` the chat runs itself shows a page of a local server (http://localhost:3000), a folder, or a file that is only looked at (a picture, a PDF, a page, a text, a video), optionally in a named browser or viewer (`-a Vivaldi`), or shows a file in the Finder with `-R`; sent with `run_in_background: true`.',
-curl: 'A `curl` the chat runs itself starts with -q (so it reads no curlrc) and is a plain GET or HEAD of a local address (localhost, 127.0.0.1, [::1]), its body printed or sent to /dev/null, never to a file: flags -s -S -f -I -i -k -v, -o /dev/null, -w with a format, -m; no -L, -X, -H, -d, -F, -T or -O; sent with `run_in_background: true`.',
-preview_start: "The browser pane's `preview_start` runs in the chat only with a `url` of a local address (http://localhost:3000); one that starts a server by its name is a task's.",
 }
 const isPaneShow = (e: { tool: string }) => {
 const m = /^mcp__(?:remote-devices__)?Claude_Browser__(\w+)$/.exec(e.tool)
@@ -11994,6 +11623,12 @@ inputSchema: { type: 'object', properties: { message: { type: 'string', descript
 isDeferred: false,
 })
 await $.tool.register({
+name: 'tell',
+description: TELL_TOOL_SAID,
+inputSchema: { type: 'object', properties: { task: { type: 'string', description: "The task's id, as your instructions name it" }, words: { type: 'string', description: "The person's words, as they said them" }, done: { type: 'boolean', description: 'True, with no words: the person said the task is fine, so it is marked done, as Mark as done on its card' } }, required: ['task'] },
+isDeferred: false,
+})
+await $.tool.register({
 name: 'ask',
 ...ASK_TOOL(named),
 isDeferred: false,
@@ -12156,6 +11791,10 @@ if (stillHeld.length) context.push(named(STOPPED_EARLIER(stillHeld.map(one => `"
 if (!isOff && !isPressed) {
 const typed = await typedAnswer($, e.text).catch(err => (void log($, `typed answer not taken: ${String(err)}`), undefined))
 if (typed) context.push(typed)
+}
+if (!isOff && !isPressed && isMeeting) {
+const met = await meetTyped($, e.text).catch(err => (void log($, `meeting not started: ${String(err)}`), ''))
+if (met) context.push(named(met))
 }
 if (!isOff) {
 const board = await cardsNow($).catch(err => (void log($, `cards not told to the chat: ${String(err)}`), ''))
@@ -13728,8 +13367,6 @@ named(
 )
 const KEY_PASTE = /\b(?:paste|type|enter|put|copy|give|send|add|make|create|generate)\b/i
 const KEY_WORD = /\b(?:(?:api|access|secret|auth|personal) )?(?:key|token|secret|password|credentials?|pat)s?\b/i
-const KEY_ASK_SHOWN = (root: string, name: string, isSaved: boolean, beside?: string) =>
-`Shown on your card as the box for ${name}: your question, what it is about, where to get it${isSaved ? `, that it replaces the ${name} saved now` : beside ? `, and that ${beside} stays saved beside it` : ''}, with Paste it, Don't give it and Answer in words. {Name} pastes it there; it never passes through you or the chat. Once it is saved you are told, and then you run your command through \`${runnerAt(root, 'secret')} ${name} here '<command using $${name}>'\`. Never wait for it with a command or a timer: with nothing else to do, end your step.`
 const isKeyName = (name: string) =>
 /^[A-Za-z_][A-Za-z0-9_]{0,199}$/.test(name) && !/^(?:PATH|IFS|HOME|USER|SHELL|ENV|BASH_ENV|PS4|SHELLOPTS|BASHOPTS|CDPATH|TMPDIR|LD_.*|DYLD_.*|CLAUDOPUS_.*)$/.test(name) && !/^(?:USERPROFILE|APPDATA|LOCALAPPDATA|TEMP|TMP|SYSTEMROOT|SYSTEMDRIVE|WINDIR|COMSPEC|PATHEXT|PROGRAMFILES|HOMEDRIVE|HOMEPATH|MSYSTEM)$/i.test(name)
 const keyAskDetails = (why: string, from: string, name: string, same?: KeyEntry, like?: KeyEntry) =>
@@ -13839,62 +13476,6 @@ const BROKE_HERE = (title: string, file: string, when: string) =>
 const crossAgo = (at: number, now: number) => {
 const minutes = Math.round(Math.max(0, now - at) / 60_000)
 return minutes < 1 ? 'less than a minute ago' : minutes === 1 ? 'a minute ago' : `${minutes} minutes ago`
-}
-const shellPieces = (command: string) => {
-const lines = command.split('\n')
-const kept: string[] = []
-for (let i = 0; i < lines.length; i += 1) {
-const line = lines[i] ?? ''
-kept.push(line)
-const tag = /<<-?\s*['"]?([A-Za-z_]\w*)['"]?/.exec(line)?.[1]
-if (tag) while (i + 1 < lines.length && (lines[i + 1] ?? '').trim() !== tag) i += 1
-}
-const text = kept.join('\n')
-let open = ''
-let plain = ''
-for (let i = 0; i < text.length; i += 1) {
-const c = text[i] ?? ''
-if (open) {
-if (c === '\\' && open === '"') (plain += '__'), (i += 1)
-else if (c === open) (open = ''), (plain += c)
-else plain += '_'
-} else if (c === '\\') (plain += '__'), (i += 1)
-else if (c === '"' || c === "'") (open = c), (plain += c)
-else plain += c
-}
-return { text, plain: open ? '' : plain }
-}
-const commandFolder = (command: string, home: string, from: string) => {
-const { text, plain } = shellPieces(command)
-if (!plain) return ''
-const lead = /^\s*cd\s+("[^"]*"|'[^']*'|[^\s;&|()]+)\s*(?:&&|;)/.exec(text)
-const rest = plain.slice(lead ? lead[0].length : 0)
-if (/(?:^|[\s;&|(])(?:cd|pushd|popd)\b|\(/.test(rest)) return ''
-const word = (lead?.[1] ?? '').replace(/^(["'])(.*)\1$/, '$2')
-return lead ? (word.includes('$') ? '' : pathOf(word, home, from)) : from
-}
-const writtenBy = (command: string, home: string, from: string): string[] => {
-const { text, plain } = shellPieces(command)
-if (!plain) return []
-const at = commandFolder(command, home, from)
-const vars = new Map<string, string>([['HOME', home], ...(isWindows ? [['USERPROFILE', home] as [string, string]] : [])])
-const bare = (word: string) => word.replace(/^(["'])(.*)\1$/, '$2')
-for (const m of plain.matchAll(/(?:^|[\s;&|(])([A-Za-z_]\w*)=(\S*)/g)) {
-const start = (m.index ?? 0) + m[0].indexOf('=') + 1
-vars.set(m[1] ?? '', bare(text.slice(start, start + (m[2] ?? '').length).replace(/[;&|)]+$/, '')))
-}
-const expand = (word: string) => bare(word).replace(/\$\{?([A-Za-z_]\w*)\}?/g, (all, name: string) => vars.get(name) ?? all)
-const words: string[] = []
-const target = (m: RegExpMatchArray) => {
-const start = (m.index ?? 0) + m[0].length - (m[1] ?? '').length
-return text.slice(start, start + (m[1] ?? '').length)
-}
-for (const m of plain.matchAll(/(?<![<>=&\d-])\d?>>?\|?\s*("[^"]*"|'[^']*'|[^\s;&|<>()]+)/g)) words.push(target(m))
-for (const m of plain.matchAll(/(?:^|[\s;&|(])tee\s+(?:-a\s+)?("[^"]*"|'[^']*'|[^\s;&|<>()]+)/g)) words.push(target(m))
-return words
-.map(expand)
-.filter(word => word && !word.startsWith('&') && !word.startsWith('/dev/') && !(isWindows && /^nul$/i.test(word)) && !word.includes('$') && !word.includes('`') && ((isWindows ? isAbsPath(word) : word.startsWith('/')) || word.startsWith('~') || Boolean(at)))
-.map(word => pathOf(word, home, at || from))
 }
 const crossPaths = (e: { tool: string }) => {
 const home = dir.replace(/\/\.claude\/claudopus$/, '')
@@ -14053,20 +13634,6 @@ const command = String(call.command ?? '')
 const description = String(call.description ?? '')
 return call.tool === 'Bash' && !call.run_in_background && !/\bbin[\\/](?:admin|secret|release)\b|(?:^|[\s;&|(])\.\/(?:admin|secret|release)\b/.test(command) && Number(call.timeout ?? 0) > HELD_LONGEST && (Boolean(heavyOf(command)) || jobKindOf(command, description) === 'download')
 }
-const isDetaching = (call: { tool: string; command?: unknown }) => {
-const command = String(call.command ?? '')
-if (call.tool !== 'Bash' || /\bbin[\\/](?:admin|secret|release)\b/.test(command) || /^\s*(?:\S*\/)?ssh\b/.test(command)) return false
-const shell = command.replace(/<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\2\b/g, ' ').replace(/"(?:\\.|[^"\\])*"|'[^']*'/g, '""')
-return /(?:^|[\s;&|(])(?:nohup|setsid|disown)(?:\s|$|;)/.test(shell) || /(?<![&>|<])&(?![&>])\s*(?:$|[;)\n]|echo\s+\$!|\S)/.test(shell.replace(/\d?>&\d?|&>>?/g, ' '))
-}
-const isPersonWait = (call: { tool: string; command?: unknown; description?: unknown }, name: string) => {
-const them = `you${name ? `|${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}` : ''}`
-return (
-call.tool === 'Bash' &&
-!/\bbin[\\/](?:admin|secret|release)\b/.test(String(call.command ?? '')) &&
-new RegExp(String.raw`^\s*(?:wait|watch|poll)(?:ing)?\s+(?:for|until|on)\s+(?:(?:${them})\b(?!')|(?:your|(?:${them})'s)\s+(?:answer|reply|response|press|go-ahead|yes|try|decision|word)s?(?=\s*(?:$|[(.,;:]|(?:to|on|about|before)\b)))`, 'i').test(String(call.description ?? ''))
-)
-}
 const asksNow = (list: Todo[], agent: string) => {
 const top = topOf(list, agent)
 return list.some(one => (one.id === agent || one.id === top) && asksOf(one).some(ask => !ask.replied))
@@ -14122,9 +13689,7 @@ const path = pathOf(String(input.file_path ?? input.notebook_path ?? ''), home, 
 const memory = dir.toLowerCase()
 return MEMORY_OWN.some(name => path === `${memory}/${name}` || path.startsWith(`${memory}/${name}/`)) ? NO_MEMORY : ''
 }
-const KEYRING_WORD = /(?:^|[\s'"=/;&|(`$])keyring(?:$|[\s'"/;&|)`])/i
-const KEYRING_PATH = /claudopus[\\/]+keyring(?:[\\/]|\b)|\.local[\\/]+share[\\/]+claudopus\b/i
-const touchesKeyring = (e: { tool: string }) => {
+const touchesKeyring =(e: { tool: string }) => {
 const input = e as { command?: unknown; file_path?: unknown; notebook_path?: unknown; path?: unknown; pattern?: unknown; glob?: unknown }
 if (e.tool === 'Bash') {
 const command = String(input.command ?? '')
@@ -14227,7 +13792,8 @@ await changeTodos($, all => {
 const old = all.find(one => one.id === id)
 const was = carried ? all.find(one => one.id === carried && isInterrupted(one) && !one.closedAt) : undefined
 const list = was ? all.map(one => (one.id === was.id ? { ...one, closedAt: now, carriedTo: id, ask: undefined } : one)) : all
-const made = { ...started(id, parentId, e.description ?? '', isOwn ? said : '', now, e.fork), ...(isOwn && from ? { from } : {}), kind: e.fork ? 'fork' : (e.subagentType ?? '') }
+const meet = isOwn && !e.resume ? meetLinkOf(e.prompt ?? '') : undefined
+const made = { ...started(id, parentId, e.description ?? '', isOwn ? said : '', now, e.fork), ...(isOwn && from ? { from } : {}), ...(meet ? { meet } : {}), kind: e.fork ? 'fork' : (e.subagentType ?? '') }
 const fresh = was
 ? { ...made, words: was.words || made.words, items: was.items, entries: [...was.entries, { at: now, kind: 'event' as const, text: 'Carried on after the app closed' }].slice(-ENTRIES_KEPT), begunAt: was.begunAt ?? was.startedAt, ...(was.worktree ? { worktree: was.worktree, ...(was.branch ? { branch: was.branch } : {}) } : {}), ...(was.scratch ? { scratch: was.scratch } : {}) }
 : made
@@ -14847,6 +14413,20 @@ isLong ? `The page was not rewritten: \`brief\` was ${brief.length} characters, 
 ].filter(Boolean)
 return { result: `- ${[saved.name, saved.repo, saved.session, saved.state, saved.summary].join(' | ')}\n${said.join('\n')}` }
 })
+on('tool.call', { tool: 'mcp__claudopus__tell' } as never, async ($, e) => {
+const input = e as unknown as { task?: unknown; words?: unknown; done?: unknown }
+const task = String(input.task ?? '').trim()
+const words = String(input.words ?? '').trim()
+const brief = e.agentId ? await readOr($, ledgerPart((await read($, me)).id, e.agentId, 'brief')) : ''
+if (!task || !meetLinkOf(brief) || !brief.includes(`\nTask: ${task} ·`)) return { result: TELL_REFUSED }
+const card = (await read($, todos)).find(one => one.id === task && !one.chat && !one.parentId)
+if (!card) return { result: `Not sent: no task ${task} of this chat can be reached.` }
+if (input.done === true) return card.status === 'working' ? { result: 'Not marked done: that task is at work.' } : (await dismiss($, task), { result: `Marked “${titleOf(card)}” done.` })
+if (!words) return { result: 'Not sent: give the words.' }
+await changeTask($, task, words)
+if (wakes.length) await sendWakes($)
+return { result: `Sent to “${titleOf(card)}”, which starts again with these words.` }
+})
 on('tool.call', { tool: 'mcp__claudopus__recall' }, async ($, e) => {
 const input = e as unknown as { query?: string; area?: string }
 const query = input.query?.trim() ?? ''
@@ -15103,10 +14683,6 @@ runTo('lookUsage', ranFrom)
 }
 }
 let usageShown = ''
-const usageSign = (f: UsageFigures) => {
-const meter = (claude: number, used: number) => [meterOf(claude, used, 18), meterOf(claude, used, USAGE_CELLS)]
-return JSON.stringify([gbText(f.memUsed), isMemoryHigh(f), meter(f.memClaude / f.memTotal, f.memUsed / f.memTotal), f.cpu === undefined ? 0 : [pctText(f.cpu), meter(f.cpuClaude ?? 0, f.cpu)], f.gpu === undefined ? 0 : [pctText(f.gpu), meter(f.gpuClaude ?? 0, f.gpu)], f.battery ? batteryShown(f.battery) : 0, f.disk === undefined ? 0 : rateText(f.disk), f.net === undefined ? 0 : rateText(f.net)])
-}
 const keepUsage = async ($: EngineInterface, kept: UsageKept) => {
 const was = usageKept
 usageKept = kept
@@ -15657,7 +15233,7 @@ return (await Promise.all(files.map(async one => planOf(await readOr($, `${dir}/
 }
 let plansHeld: { at: number; list: Plan[] } | undefined
 const plansFor = async ($: EngineInterface) => (plansHeld && Date.now() - plansHeld.at < 5000 ? plansHeld : (plansHeld = { at: Date.now(), list: await plansRead($) })).list
-const planLook = (surface: string, now: number, columns: number, doc = ''): PlanLook => ({ surface, now, columns, doc, words: STAGE_WORD, colourOf: stageColor as never })
+const planLook = (surface: string, now: number, columns: number, doc = '', meetOn: string[] = []): PlanLook => ({ surface, now, columns, doc, words: STAGE_WORD, colourOf: stageColor as never, isMeet: isMeeting, meetOn })
 const planWrite = async ($: EngineInterface, plan: Plan) => ((plansHeld = undefined), await runOn($, ['mkdir', '-p', `${dir}/${PLANS_DIR}`]), await $.fs.write(planPath(plan.id), planText(plan)))
 const planChange = async ($: EngineInterface, id: string, change: (plan: Plan) => Plan | null) => {
 const plan = planOf(await readOr($, planPath(id)))
@@ -15675,7 +15251,8 @@ if (work && work !== PLAN_NEW) await planChange($, work, plan => planWorked(plan
 const planSpawn = async ($: EngineInterface, task: unknown, orSay: string) => {
 const r = await spawning($, task as never, ((e: never) => $.agent.spawn(planArgs(e))) as never)
 if (r?.agentId) await changeTodos($, all => all.map(one => (one.id === r.agentId ? { ...one, words: '' } : one)))
-else await sendForPerson($, orSay)
+else if (orSay) await sendForPerson($, orSay)
+return r?.agentId ?? ''
 }
 const planTalk = async ($: EngineInterface, id: string, text: string) => {
 const [at = '', item = ''] = id.split('/')
@@ -15686,7 +15263,9 @@ await planSpawn($, planTalkTask(plan, item, text, who(true), `${dir}/${PLANS_DIR
 const planTab = async ($: EngineInterface, ui: Ui, e: { requestId?: string; surface: string; props: { bodyColumns?: number } }) => {
 const at = planAt(await plansFor($), e.requestId ?? '')
 if (!at) return <ui.Text dimColor>{PLAN_GONE}</ui.Text>
-return planPage(ui, at.plan, planLook(e.surface, await nowOf($), e.props.bodyColumns ?? 0, at.plan.doc && (at.item || plansView.isReading) ? await readOr($, at.plan.doc) : ''), planActs($), at.item)
+plansView.seen = at.plan.id
+if (at.item) plansView.seenItem = `${at.plan.id}/${at.item}`
+return planPage(ui, at.plan, planLook(e.surface, await nowOf($), e.props.bodyColumns ?? 0, at.plan.doc && (at.item || plansView.isReading) ? await readOr($, at.plan.doc) : '', await meetsOn($)), planActs($), at.item)
 }
 const plansFollow = async ($: EngineInterface, chat: string, tasks: { id: string; state: string }[]) => {
 for (const plan of await plansRead($)) {
@@ -15709,6 +15288,7 @@ if (plan && task) await planSpawn($, task, planStartText(plan, item, who(true), 
 })().catch(fail('to-do not started')),
 task: id => openWork($, id),
 done: (id, item, task) => void (dismiss($, task).catch(fail('card not marked done')), planChange($, id, plan => planTicked(plan, item)).catch(fail('not marked done'))),
+meet: (kind, about) => void meetPlan($, kind, about).catch(fail('meeting not started')),
 drop: id => void runOn($, ['rm', '-f', planPath(id)]).then(() => ((plansHeld = undefined), drawAgain($), $.ui.close({ id: planPane(id, '') }))).catch(fail('not removed')),
 }
 }
@@ -15717,6 +15297,86 @@ const plans = await plansFor($)
 const look = planLook(surface, now, columns)
 const live = plansLive(ui, plans, look, planActs($))
 return { n: plans.length, live, ids: new Set(live.flatMap(one => [...one.ids])), node: plansPart(ui, plans, tasksView.filter, look, planActs($)) }
+}
+const meetsOn = async ($: EngineInterface) => (await ownCards($)).filter(one => one.meet && one.status === 'working').map(one => one.meet?.about ?? '')
+const resultFile = async ($: EngineInterface, task: string) => {
+const r = (await ownReports($)).filter(one => one.agent === task).sort((a, b) => b.at - a.at)[0]
+return r ? `${reportPath(r)}/report.md` : undefined
+}
+const meetTaskOf = async ($: EngineInterface, id: string, title: string, worktree?: string): Promise<MeetTask> => ({ id, title, result: await resultFile($, id), ...(worktree ? { worktree } : {}) })
+const planMeet = async ($: EngineInterface, plan: Plan, kind: 'plan' | 'phase' | 'todo', about: string): Promise<Meet | undefined> => {
+const [, rest = ''] = about.split(/\/(.*)/s)
+const file = planPath(plan.id)
+if (kind === 'plan') return { kind, about: plan.id, title: plan.title, plan: file }
+if (kind === 'todo') {
+const one = plan.items.find(each => each.id === rest)
+return one && { kind, about, title: one.text, plan: file }
+}
+const ones = plan.items.filter(one => (one.group ?? '') === rest && one.task && ['delivered', 'done'].includes(one.state ?? ''))
+const cards = await ownCards($)
+return { kind, about, title: rest || plan.title, plan: file, tasks: await Promise.all(ones.map(one => meetTaskOf($, one.task ?? '', one.text, cards.find(card => card.id === one.task)?.worktree))) }
+}
+const meetBegin = async ($: EngineInterface, m: Meet, orSay: boolean) => {
+const taken = (await $.fs.list(`${dir}/${MEETINGS_DIR}`).catch(() => [])).map(one => one.name)
+const folder = meetFolder(dir, m.title, meetDay(await nowOf($)), taken)
+await runOn($, ['mkdir', '-p', folder])
+const task = meetTask(m, folder, `${pluginRoot($)}/roles/meeting.md`, who(true))
+return { id: await planSpawn($, task, orSay ? meetAsk(task, who(true)) : ''), task }
+}
+const meetPlan = async ($: EngineInterface, kind: 'plan' | 'phase' | 'todo', about: string) => {
+const plan = planOf(await readOr($, planPath(about.split('/')[0] ?? '')))
+const m = plan && (await planMeet($, plan, kind, about))
+if (m) await meetBegin($, m, true)
+}
+const deliveryMeet = async ($: EngineInterface, card: Todo): Promise<Meet> => ({ kind: 'delivery', about: `task ${card.id}`, title: titleOf(card), tasks: [await meetTaskOf($, card.id, titleOf(card), card.worktree)] })
+const meetDelivery = async ($: EngineInterface, id: string) => {
+const card = (await ownCards($)).find(one => one.id === id && !one.chat && !one.parentId)
+if (card) await meetBegin($, await deliveryMeet($, card), true)
+}
+const meetTyped = async ($: EngineInterface, text: string) => {
+const asked = typedMeet(text)
+if (!asked) return ''
+const plans = await plansRead($)
+const seenPlan = plansView.seen
+const [itemPlan = '', seenItem = ''] = plansView.seenItem.split('/')
+const words = asked.words
+const plan = (words && namedBy(words, plans, one => one.title)) || plans.find(one => one.id === (asked.kind === 'todo' ? itemPlan : seenPlan)) || (asked.kind === 'plan' ? plans[0] : undefined)
+const cards = (await ownCards($)).filter(one => !one.chat && !one.parentId && stageOf([], one) === 'delivered').sort((a, b) => (b.endedAt ?? 0) - (a.endedAt ?? 0))
+const phases = [...new Set(plan?.items.map(one => one.group ?? '').filter(Boolean))]
+const item = plan && ((words && namedBy(words, plan.items, one => one.text)) || (plan.id === itemPlan ? plan.items.find(one => one.id === seenItem) : undefined))
+const card = (words && namedBy(words, cards, titleOf)) || cards[0]
+const phase = (words && namedBy(words, phases, one => one)) || item?.group || phases[0]
+const whole = plans.find(one => isNamedWhole(words, one.title))
+const m =
+asked.kind === 'plan' && plan ? await planMeet($, plan, 'plan', plan.id)
+: asked.kind === 'phase' && phase && plan ? await planMeet($, plan, 'phase', `${plan.id}/${phase}`)
+: asked.kind === 'todo' && plan && item ? await planMeet($, plan, 'todo', `${plan.id}/${item.id}`)
+: asked.kind === 'task' && card ? await deliveryMeet($, card)
+: asked.kind === 'idea' && whole ? await planMeet($, whole, 'plan', whole.id)
+: asked.kind === 'idea' ? { kind: 'idea' as const, about: `idea: ${words.replace(/\s+/g, ' ')}`, title: words }
+: undefined
+if (!m) return ''
+const r = await meetBegin($, m, false)
+return r.id ? `Claudopus started the meeting about “${cut(m.title, 80)}” as a task of its own for this message, with its card in the panel. Say so in one line, and start nothing else for it.` : meetAsk(r.task, who(true))
+}
+const meetRooms = new Map<string, { isReading: boolean; room?: Room }>()
+const meetRoom = ($: EngineInterface, folder: string) => {
+const was = meetRooms.get(folder)
+if (!was?.isReading) {
+meetRooms.set(folder, { isReading: true, room: was?.room })
+void readOr($, `${folder}/room.json`).then(text => {
+const room = roomOf(text)
+meetRooms.set(folder, { isReading: false, room })
+if (JSON.stringify(room) !== JSON.stringify(was?.room)) drawAgain($)
+})
+}
+return was?.room
+}
+const meetJoin = async ($: EngineInterface, folder: string) => {
+meetRooms.set(folder, { isReading: false, room: { window: 'opening' } })
+drawAgain($)
+const r = await runOn($, [`${pluginRoot($)}/bin/meet`, 'join', folder], { timeoutMs: 30_000 })
+if (r.exitCode !== 0) await log($, `meeting window not opened again: ${cut(r.stderr || r.stdout, 200)}`)
 }
 const backToPanel = async ($: EngineInterface, id: string) => {
 if (tabMoves.isPressing()) return tabMoves.handOver({ kind: 'back', id })
@@ -16241,6 +15901,12 @@ return there && pressOf(there) ? (
 </Box>
 </Box>
 )}
+{one.meet && !one.chat && one.status === 'working' && meetRoom($, one.meet.folder) ? (
+<Box key={`meet-${one.id}`} flexDirection="row" alignItems="center" gap={2} paddingLeft={lead}>
+<Text color={stageColor('working')} wrap="truncate-end">{meetRoom($, one.meet.folder)?.window === 'closed' ? 'Meeting on · window closed' : 'Meeting on'}</Text>
+{meetRoom($, one.meet.folder)?.window === 'closed' ? <Button key={`meet-join-${one.id}-${presses}`} label="Join again" variant="primary" onPress={() => void ((presses += 1), meetJoin($, one.meet?.folder ?? '').catch(err => log($, `meeting not joined: ${String(err)}`)))} /> : null}
+</Box>
+) : null}
 {tree.length ? <Box key={`tree-${one.id}`} flexDirection="column" paddingLeft={lead}>{tree}</Box> : null}
 {/* Delivered: what its result leaves open, numbered, with no press of their own, and at the card's bottom its only two
                 presses (19 Nov, the person: "buttons at the bottom to mark as done, provide feedback", "it makes the most sense
@@ -16255,6 +15921,7 @@ return there && pressOf(there) ? (
 {canChange(one) && 'Input' in table && repliesInBar(e.surface) ? (
 <Button key={`change-${one.id}-${presses}`} label={isBarOpen('change', one.id) ? 'Close' : one.questions?.length ? 'Reply' : 'Give feedback'} variant={isBarOpen('change', one.id) ? undefined : 'primary'} onPress={press => openBar($, isBarOpen('change', one.id) ? undefined : { kind: 'change', id: one.id }, press.surface)} />
 ) : null}
+{canDismiss(one) && isMeeting && !one.meet ? <Button key={`meet-${one.id}-${presses}`} label="Meet" onPress={() => void ((presses += 1), meetDelivery($, one.id).catch(err => log($, `meeting not started: ${String(err)}`)))} /> : null}
 {canDismiss(one) ? <Button key={`dismiss-${one.id}-${presses}`} label="Mark as done" onPress={() => void ((presses += 1), dismiss($, one.id).catch(err => log($, `card not marked done: ${String(err)}`)))} /> : null}
 </Box>
 ) : null}

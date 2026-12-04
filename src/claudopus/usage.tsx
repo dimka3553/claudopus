@@ -65,10 +65,6 @@ const lookUsage = async ($: EngineInterface) => {
 // New figures are kept, and the band that shows them redraws only when its line would read or draw differently (the figures as
 // it rounds them, the meters as it draws them), or after a pause in the looks, when it had let its figures go
 let usageShown = ''
-const usageSign = (f: UsageFigures) => {
-  const meter = (claude: number, used: number) => [meterOf(claude, used, 18), meterOf(claude, used, USAGE_CELLS)]
-  return JSON.stringify([gbText(f.memUsed), isMemoryHigh(f), meter(f.memClaude / f.memTotal, f.memUsed / f.memTotal), f.cpu === undefined ? 0 : [pctText(f.cpu), meter(f.cpuClaude ?? 0, f.cpu)], f.gpu === undefined ? 0 : [pctText(f.gpu), meter(f.gpuClaude ?? 0, f.gpu)], f.battery ? batteryShown(f.battery) : 0, f.disk === undefined ? 0 : rateText(f.disk), f.net === undefined ? 0 : rateText(f.net)])
-}
 const keepUsage = async ($: EngineInterface, kept: UsageKept) => {
   const was = usageKept
   usageKept = kept

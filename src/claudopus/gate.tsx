@@ -17,7 +17,6 @@
 // grant as bin/admin does) and a change to the person's own settings and texts in the memory folder (config.json, rules/, roles/)
 type Gate = NonNullable<Todo['admins']>[number]
 type GateSaid = 'once' | 'always' | 'deny'
-type AdminCall = { host: string; command: string }
 const GATE_SERVICE = 'claudopus-admin-gate'
 // The gates this copy of the mod holds a call for, and what was pressed for each: both only in memory
 const gateHeld = new Set<string>()
@@ -86,47 +85,6 @@ const gateAct = (gate: Gate) =>
 const gateWhat = (gate: Gate) =>
   gate.isUndone ? `Make the change to ${gate.host} again?` : gate.kind === 'release' ? `${releaseVerb(gate)} ${gate.branch || gate.host} to main?` : gate.kind === 'file' ? `Change ${gate.host}?` : `Run this as admin on ${gate.host === 'here' ? thisMac() : gate.host}?`
 
-// The admin commands a Bash command runs, as the shell splits it: bin/admin by any spelling of its path, after what runs a
-// command it is handed, and inside a shell's -c or an eval. What the shell would build (a variable, a substitution) is read as
-// written, so the grant names what was shown and bin/admin refuses what differs
-const isAdminPath = (word: string, root: string, name = 'admin') => {
-  // (on Windows by either separator, C:\x or Git's bash's /c/x alike, in any case)
-  const [said, own] = isWindows ? [windowsPath(word).toLowerCase(), windowsPath(root).toLowerCase()] : [word, root]
-  const parts: string[] = []
-  for (const part of said.split('/')) {
-    if (part === '..' && parts.length && parts.at(-1) !== '..' && parts.at(-1) !== '') parts.pop()
-    else if (part !== '.' && (part !== '' || !parts.length)) parts.push(part)
-  }
-  const path = parts.join('/')
-  // Reached from its own folder, by the mod's own path, or by a path that names the mod or is filled in by the shell: another
-  // tool that happens to be called admin is none of this
-  return path === name || path === `bin/${name}` || (path.endsWith(`/bin/${name}`) && (path === `${own}/bin/${name}` || /claudopus/i.test(path) || path.includes('$')))
-}
-const adminCalls = (command: string, root: string, depth = 0): AdminCall[] => {
-  if (depth > 4) return []
-  return shellWords(command).flatMap(words => {
-    let i = 0
-    for (;;) {
-      while (i < words.length && /^\w+=/.test(words[i]!)) i++
-      const head = progName(words[i] ?? '')
-      if (!['env', 'command', 'sudo', 'nohup', 'time', 'exec', 'builtin', 'timeout', 'caffeinate', 'nice', 'if', 'then', 'else', 'elif', 'do', 'while', 'until', '!', '{'].includes(head)) break
-      i++
-      while (i < words.length && (words[i]!.startsWith('-') || (head === 'sudo' && words[i - 1] === '-u') || /^\d+[smhd]?$/.test(words[i]!) || (head === 'env' && /^\w+=/.test(words[i]!)))) i++
-    }
-    const tool = progName(words[i] ?? '')
-    if (tool === 'eval') return adminCalls(words.slice(i + 1).join(' '), root, depth + 1)
-    if (tool === 'bash' || tool === 'sh' || tool === 'zsh') {
-      const c = words.findIndex((one, n) => n > i && /^-[a-z]*c$/.test(one))
-      if (c > 0) return adminCalls(words[c + 1] ?? '', root, depth + 1)
-      // A shell handed the runner as a script
-      i++
-      while (i < words.length && words[i]!.startsWith('-')) i++
-    }
-    if (!isAdminPath(words[i] ?? '', root)) return []
-    const [host = '', run = ''] = [words[i + 1], words[i + 2]]
-    return !host || !run || host.startsWith('-') || run === '--forget' ? [] : [{ host, command: run }]
-  })
-}
 
 // One seal for each message: its HMAC under the key in this Mac's keychain, which never leaves that shell. "make" makes the key when
 // there is none, "new" makes a new one, so every seal of the old one is void
@@ -482,32 +440,8 @@ const gateAdmin = async ($: EngineInterface, e: ToolCallInput, next: { signal?: 
 
 // A release to main waits for the person's press on its card, as an admin command does, whatever Config says of admin commands: the
 // release runner named by any spelling of its path, from the folder the command runs it in (a cd before it moves that). Allowed, it gets
-// a grant naming that worktree and its branch, which bin/release takes once; its --status asks nothing
-type ReleaseCall = { folder: string; branch: string; title?: string }
-// The runner's own arguments, as the shell hands them: a redirection (`> log`, `2>log`, `>>log`, `<in`) and what it names are the
-// shell's, never a branch. Read otherwise, `release > log` asked to release a branch called ">", whose grant the runner (on its
-// own branch) refused, so the work ran it again and the person was asked twice
-const releaseArgs = (words: string[]) => {
-  const args: string[] = []
-  for (let n = 0; n < words.length; n++) {
-    const word = words[n]!
-    if (/^\d*(?:>>?|<<?|>\||<>)$/.test(word)) {
-      n++
-      continue
-    }
-    if (/^\d*[<>]/.test(word)) continue
-    const cut = word.search(/[<>]/)
-    if (cut >= 0) {
-      if (cut > 0) args.push(word.slice(0, cut))
-      // `branch>log` hands the branch and sends what it prints to log; `branch> log` names the log in the next word
-      if (/[<>]$/.test(word)) n++
-      continue
-    }
-    args.push(word)
-  }
-  return args
-}
-const releaseCalls = (command: string, root: string, from: string): ReleaseCall[] => {
+// a grant naming that worktree and its branch, which bin/release takes once; its --status asks nothing (its arguments: hooks/shell.ts)
+const releaseCalls =(command: string, root: string, from: string): ReleaseCall[] => {
   let folder = from
   const home = dir.replace(/\/\.claude\/claudopus$/, '')
   const found: ReleaseCall[] = []
@@ -877,20 +811,6 @@ const personNamed = (e: ToolCallInput) => {
 }
 // The ones an Edit or Write the person allowed is writing now, in this chat: not compared until it is done
 const personWriting = new Set<string>()
-// What an allowed Write or Edit leaves in a file that held `before`: undefined when that cannot be worked out
-const personMeant = (e: ToolCallInput, before: string | null | undefined): string | undefined => {
-  const input = e as { content?: unknown; old_string?: unknown; new_string?: unknown; replace_all?: unknown; edits?: unknown }
-  if (e.tool === 'Write') return typeof input.content === 'string' ? input.content : undefined
-  const edit = (text: string | undefined, one: { old_string?: unknown; new_string?: unknown; replace_all?: unknown }) => {
-    if (text === undefined || typeof one.old_string !== 'string' || typeof one.new_string !== 'string') return undefined
-    if (one.old_string === '') return text === '' ? one.new_string : undefined
-    if (!text.includes(one.old_string)) return undefined
-    return one.replace_all ? text.split(one.old_string).join(one.new_string) : text.replace(one.old_string, () => String(one.new_string))
-  }
-  if (e.tool === 'Edit') return edit(before ?? undefined, input)
-  if ((e.tool as string) === 'MultiEdit' && Array.isArray(input.edits)) return input.edits.reduce<string | undefined>((text, one) => edit(text, (one ?? {}) as never), before ?? undefined)
-  return undefined
-}
 // A file of these that Edit or Write changed, as the person allowed: what it holds now is the person's, when it is what the call
 // meant to write. Anything else (a program writing in the same moment) is left for the next look to put back and offer
 const personSeen = async ($: EngineInterface, e: ToolCallInput, before?: string | null) => {

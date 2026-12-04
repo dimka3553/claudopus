@@ -31,26 +31,6 @@ const isLongHeld = (call: { tool: string; command?: unknown; description?: unkno
   const description = String(call.description ?? '')
   return call.tool === 'Bash' && !call.run_in_background && !/\bbin[\\/](?:admin|secret|release)\b|(?:^|[\s;&|(])\.\/(?:admin|secret|release)\b/.test(command) && Number(call.timeout ?? 0) > HELD_LONGEST && (Boolean(heavyOf(command)) || jobKindOf(command, description) === 'download')
 }
-// A command that detaches what it starts from Claude Code's sight: under nohup or setsid, disowned, or sent off with a trailing &
-// (with `echo $!` or not). Nothing is detached: a command Claude Code does not track has no row on its card, and its end starts
-// nothing. Not one that goes to another Mac over ssh, where what it starts is that Mac's
-const isDetaching = (call: { tool: string; command?: unknown }) => {
-  const command = String(call.command ?? '')
-  if (call.tool !== 'Bash' || /\bbin[\\/](?:admin|secret|release)\b/.test(command) || /^\s*(?:\S*\/)?ssh\b/.test(command)) return false
-  // (as the shell reads it: what is quoted, or written into a here-document, is not run)
-  const shell = command.replace(/<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\2\b/g, ' ').replace(/"(?:\\.|[^"\\])*"|'[^']*'/g, '""')
-  return /(?:^|[\s;&|(])(?:nohup|setsid|disown)(?:\s|$|;)/.test(shell) || /(?<![&>|<])&(?![&>])\s*(?:$|[;)\n]|echo\s+\$!|\S)/.test(shell.replace(/\d?>&\d?|&>>?/g, ' '))
-}
-// A wait for the person themselves, by the words the work gives its command: there is no time to give them. Their answer to a
-// question comes as a message the moment they give it, however long it takes, so the work ends its step instead
-const isPersonWait = (call: { tool: string; command?: unknown; description?: unknown }, name: string) => {
-  const them = `you${name ? `|${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}` : ''}`
-  return (
-    call.tool === 'Bash' &&
-    !/\bbin[\\/](?:admin|secret|release)\b/.test(String(call.command ?? '')) &&
-    new RegExp(String.raw`^\s*(?:wait|watch|poll)(?:ing)?\s+(?:for|until|on)\s+(?:(?:${them})\b(?!')|(?:your|(?:${them})'s)\s+(?:answer|reply|response|press|go-ahead|yes|try|decision|word)s?(?=\s*(?:$|[(.,;:]|(?:to|on|about|before)\b)))`, 'i').test(String(call.description ?? ''))
-  )
-}
 const asksNow = (list: Todo[], agent: string) => {
   const top = topOf(list, agent)
   return list.some(one => (one.id === agent || one.id === top) && asksOf(one).some(ask => !ask.replied))
@@ -123,14 +103,10 @@ const writesOwnFiles = async ($: EngineInterface, e: { tool: string }): Promise<
   return MEMORY_OWN.some(name => path === `${memory}/${name}` || path.startsWith(`${memory}/${name}/`)) ? NO_MEMORY : ''
 }
 
-// bin/keyring and its store, the runners' alone: on a Mac a way into the keychain, on Linux files that hold every kept password and
-// key, the boxes' answers and the admin gate's key. A command that names the keyring runner or the store's folder (bin/keyring,
-// keyring/…, "keyring"), and any tool that reads, searches or writes a path in that folder, or searches a folder of yours it is in,
-// is refused. Commands that only name the word, such as `pip install keyring`, are refused with it. This stops slips and common
-// tricks, as the boxes' guard does; it is no wall
-const KEYRING_WORD = /(?:^|[\s'"=/;&|(`$])keyring(?:$|[\s'"/;&|)`])/i
-const KEYRING_PATH = /claudopus[\\/]+keyring(?:[\\/]|\b)|\.local[\\/]+share[\\/]+claudopus\b/i
-const touchesKeyring = (e: { tool: string }) => {
+// The runners' own store and its runner, theirs alone: a command that names them, and any tool that reads, searches or writes a path in
+// that store, or searches a folder of yours it is in, is refused. Commands that only name the word are refused with it. This stops
+// slips and common tricks, as the boxes' guard does; it is no wall (the words it looks for: hooks/shell.ts)
+const touchesKeyring =(e: { tool: string }) => {
   const input = e as { command?: unknown; file_path?: unknown; notebook_path?: unknown; path?: unknown; pattern?: unknown; glob?: unknown }
   if (e.tool === 'Bash') {
     const command = String(input.command ?? '')
@@ -268,7 +244,9 @@ const spawning: SpawnOwn = async ($, asked, next) => {
     // (the cut-off card goes under Done, saying which task took it on)
     const list = was ? all.map(one => (one.id === was.id ? { ...one, closedAt: now, carriedTo: id, ask: undefined } : one)) : all
     // Its title is the few words the task was given; under it, the person's message as they wrote it
-    const made = { ...started(id, parentId, e.description ?? '', isOwn ? said : '', now, e.fork), ...(isOwn && from ? { from } : {}), kind: e.fork ? 'fork' : (e.subagentType ?? '') }
+    // (a meeting's task keeps its folder and what it is about: plans-tab.tsx)
+    const meet = isOwn && !e.resume ? meetLinkOf(e.prompt ?? '') : undefined
+    const made = { ...started(id, parentId, e.description ?? '', isOwn ? said : '', now, e.fork), ...(isOwn && from ? { from } : {}), ...(meet ? { meet } : {}), kind: e.fork ? 'fork' : (e.subagentType ?? '') }
     // (carrying one on, it goes on with that task's words, to-dos, notes, worktree and folder, in its place among the cards)
     const fresh = was
       ? { ...made, words: was.words || made.words, items: was.items, entries: [...was.entries, { at: now, kind: 'event' as const, text: 'Carried on after the app closed' }].slice(-ENTRIES_KEPT), begunAt: was.begunAt ?? was.startedAt, ...(was.worktree ? { worktree: was.worktree, ...(was.branch ? { branch: was.branch } : {}) } : {}), ...(was.scratch ? { scratch: was.scratch } : {}) }

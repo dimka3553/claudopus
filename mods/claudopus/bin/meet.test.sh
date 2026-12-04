@@ -89,6 +89,7 @@ p line '{"seq": 1, "who": "claudopus", "text": "Hi Sam, shall we look at the pla
 check "the transcript holds both sides in the order they spoke, and marks speech cut off" '[ "$(grep "^\*\*" "$room/transcript.md")" = "$(printf "**You:** Hello?\n**Claudopus:** Hi Sam, shall we look at the plan? (cut off)\n**You:** Yes, but first the colours.")" ]'
 curl -sN --max-time 3 "$base/events" > "$tmp/events" & ev=$!
 sleep 0.5
+check "while its window is open, room.json says so, for the panel" 'within "grep -q \"\\\"window\\\": \\\"open\\\"\" \"$room/room.json\"" 5 && [ "$(ls -l "$room/room.json" | cut -c1-10)" = "-rw-------" ]'
 check "Claude records a decision" '"$here/meet" decide "$room" "Colours" "Keep the green" "keep the green one" | grep -q "decided: Keep the green (1 so far)"'
 check "a decision is kept with your words and shows in the room at once" 'grep -q "keep the green one" "$room/decisions.json" && within "grep -q \"\\\"type\\\": \\\"decisions\\\"\" \"$tmp/events\"" 5'
 check "something to build is noted, kept and shown" '"$here/meet" todo "A Meet button on each plan" | grep -q "noted to build (1 so far)" && grep -q "A Meet button on each plan" "$room/todos.json"'
@@ -102,6 +103,7 @@ check "an answer to nothing handed over is refused" '! "$here/meet" say "$room" 
 check "Claude can let the voice know something without it being said" '"$here/meet" say --quiet "Recorded." | grep -q "given to the voice to know"'
 "$here/meet" say "$room" "The build passed." > /dev/null
 wait $ev
+check "once its window is closed, room.json says so, and the panel offers Join again" 'within "grep -q \"\\\"window\\\": \\\"closed\\\"\" \"$room/room.json\"" 10'
 check "Claude's words for the voice reach the room, as an answer, as news, or to know quietly" 'grep -q "\"text\": \"The trials come first.\", \"to\": \"item_abc123\", \"quiet\": false" "$tmp/events" && grep -q "\"text\": \"The build passed.\", \"to\": null, \"quiet\": false" "$tmp/events" && grep -q "\"text\": \"Recorded.\", \"to\": null, \"quiet\": true" "$tmp/events"'
 
 # A picture you show is kept in the meeting's folder

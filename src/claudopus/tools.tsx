@@ -70,6 +70,24 @@ const toolHooks = (on: On) => {
     return { result: `- ${[saved.name, saved.repo, saved.session, saved.state, saved.summary].join(' | ')}\n${said.join('\n')}` }
   })
 
+  // A meeting's words to a task it is about: the person's reply on that task's card, as the card's own box sends it (asking.tsx)
+  on('tool.call', { tool: 'mcp__claudopus__tell' } as never, async ($, e) => {
+    const input = e as unknown as { task?: unknown; words?: unknown; done?: unknown }
+    const task = String(input.task ?? '').trim()
+    const words = String(input.words ?? '').trim()
+    const brief = e.agentId ? await readOr($, ledgerPart((await read($, me)).id, e.agentId, 'brief')) : ''
+    if (!task || !meetLinkOf(brief) || !brief.includes(`\nTask: ${task} ·`)) return { result: TELL_REFUSED }
+    const card = (await read($, todos)).find(one => one.id === task && !one.chat && !one.parentId)
+    if (!card) return { result: `Not sent: no task ${task} of this chat can be reached.` }
+    // ("that's fine": Mark as done, as on its card, which a plan's task follows)
+    if (input.done === true) return card.status === 'working' ? { result: 'Not marked done: that task is at work.' } : (await dismiss($, task), { result: `Marked “${titleOf(card)}” done.` })
+    if (!words) return { result: 'Not sent: give the words.' }
+    await changeTask($, task, words)
+    // (sent from inside this call's own hook, as a press's reply is: tabs.tsx)
+    if (wakes.length) await sendWakes($)
+    return { result: `Sent to “${titleOf(card)}”, which starts again with these words.` }
+  })
+
   on('tool.call', { tool: 'mcp__claudopus__recall' }, async ($, e) => {
     const input = e as unknown as { query?: string; area?: string }
     const query = input.query?.trim() ?? ''

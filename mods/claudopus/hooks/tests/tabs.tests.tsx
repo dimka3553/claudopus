@@ -26,7 +26,7 @@ let driver: Parameters<TestBody>[0] | undefined
 // which it is and how many there are. The build gives each test of the area its piece, so the pieces take about as long as each
 // other (by src/claudopus/tests/seconds.json); a test it could not name, one a loop makes, goes by its place, the nth to piece n
 const PIECE = (globalThis as { claudopusPiece?: readonly [number, number] }).claudopusPiece ?? [0, 1]
-const PIECE_OF: { readonly [name: string]: number } = {"Stats draws whatever the history: the timeline of 240 pieces of work at once, each busy a minute in ten, in one drawing the app takes, and the rest of the tab as ever":0,"the Leaderboard tab shows the board and is where you join with a username nobody has; nothing is sent before, then your sums go every few minutes, public or private, until you leave":1,"Stats keeps what it summed in files the engine reads whole, however much a chat did, and opened again adds nothing up twice: a transcript is summed again only once it changes":1,"the list too big for the app at a wide pane is drawn with less in it, every card still there, and the log says by how much":1,"the leaderboard is sent the work in the records where Claude Code keeps them, CLAUDE_CONFIG_DIR when it is set, and a chat whose records were not found is looked for again a day later":1,"on a Windows PC Stats reads the chat's records with the jq winget installed, its program given in a file":0,"a Details tab too big for the app is drawn with less in it, its ended commands folded; one too big even so says so, with the way back":0,"the Progress tab opens from its button beside Results: one month's chart under the north star whose rows are the areas, a square for each result, an earlier month a press away, an area opened with its timeline and no next steps, and nothing says anything waits":1,"a chat that moved to a newer version than the one whose changes were seen says so in one quiet note in the header, with What's new, until closed":0,"a first install starts the record of changes seen at its own version, and shows no update screen":1,"a tab left open as the mod loads, after an update or a reload, is drawn again if the app does not ask for it, and the log names the chat":0,"a tab opened but not asked for its drawing is drawn again within seconds, and one asked for costs nothing more":1,"About opens the changelog in a tab of its own, every version newest first, the one this chat runs marked":0,"About says what Claudopus is, its version and the app's, and links the site, the code and its licence":1,"Plans stand in the panel's own list under Planned, each with how far it has got; a plan and each task of it open in a tab of their own, and a task goes from Planned through its card's stages to Done once the person marks it done":0,"Stats opens from the switch at the top of Progress, beside its own page and the leaderboard, and adds up this chat's work from its records: tokens, work, time saved, cost":1,"the bar keeps its buttons whole on a row of their own under the header, wrapping in a narrow pane":0,"the Claudopus tab stays first whichever tabs are opened, closed and opened again after it":1,"the header names the version this chat loaded beside Claudopus, and a newer one the Mac has installed, on the same line":0}
+const PIECE_OF: { readonly [name: string]: number } = {"Stats draws whatever the history: the timeline of 240 pieces of work at once, each busy a minute in ten, in one drawing the app takes, and the rest of the tab as ever":0,"the Leaderboard tab shows the board and is where you join with a username nobody has; nothing is sent before, then your sums go every few minutes, public or private, until you leave":1,"Stats keeps what it summed in files the engine reads whole, however much a chat did, and opened again adds nothing up twice: a transcript is summed again only once it changes":1,"the list too big for the app at a wide pane is drawn with less in it, every card still there, and the log says by how much":1,"the leaderboard is sent the work in the records where Claude Code keeps them, CLAUDE_CONFIG_DIR when it is set, and a chat whose records were not found is looked for again a day later":1,"on a Windows PC Stats reads the chat's records with the jq winget installed, its program given in a file":0,"a Details tab too big for the app is drawn with less in it, its ended commands folded; one too big even so says so, with the way back":0,"the Progress tab opens from its button beside Results: one month's chart under the north star whose rows are the areas, a square for each result, an earlier month a press away, an area opened with its timeline and no next steps, and nothing says anything waits":1,"a chat that moved to a newer version than the one whose changes were seen says so in one quiet note in the header, with What's new, until closed":0,"a first install starts the record of changes seen at its own version, and shows no update screen":1,"a tab left open as the mod loads, after an update or a reload, is drawn again if the app does not ask for it, and the log names the chat":0,"a tab opened but not asked for its drawing is drawn again within seconds, and one asked for costs nothing more":1,"About opens the changelog in a tab of its own, every version newest first, the one this chat runs marked":0,"About says what Claudopus is, its version and the app's, and links the site, the code and its licence":1,"Meet on a plan, on a phase of it and on a task of it starts the meeting's own task at once, with nothing said in the chat and the lines its rules read; and so does a meeting asked for in the chat, a new idea's too":0,"Plans stand in the panel's own list under Planned, each with how far it has got; a plan and each task of it open in a tab of their own, and a task goes from Planned through its card's stages to Done once the person marks it done":1,"Stats opens from the switch at the top of Progress, beside its own page and the leaderboard, and adds up this chat's work from its records: tokens, work, time saved, cost":0,"the bar keeps its buttons whole on a row of their own under the header, wrapping in a narrow pane":1,"the Claudopus tab stays first whichever tabs are opened, closed and opened again after it":0,"the header names the version this chat loaded beside Claudopus, and a newer one the Mac has installed, on the same line":1}
 let declared = 0
 function test(name: string, body: TestBody): void
 function test(name: string, options: { timeoutMs?: number }, body: TestBody): void
@@ -423,6 +423,8 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
       return { value: { exitCode: (rest[0] === '--asks' ? options.app?.asks : options.app?.claudopus) ?? 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
     }
     if (tool === 'open') shown.push([...e.argv])
+    // The meeting room's own command, as Join again runs it
+    if (tool?.endsWith('/bin/meet')) return (own.push([...e.argv]), ok('the window is open again\n'))
     // Tailscale's file sending, where the test says this Mac has it: the devices it reaches, and what was sent
     if (tool === 'tailscale' || tool?.endsWith('/Tailscale')) {
       if (options.tailscale === undefined) return { value: { exitCode: 127, stdout: '', stderr: 'not found', isStdoutTruncated: false, isStderrTruncated: false } }
@@ -1949,4 +1951,43 @@ test("Plans stand in the panel's own list under Planned, each with how far it ha
   expect(await until(async () => band.find({ type: 'Text', text: '↳ A new plan' }))).toBeDefined()
   await band.input({ key: (await until(() => box('plans-new')))?.key ?? '', text: 'Garden beds for spring' })
   expect(await until(async () => submitted.find(text => text.includes('wants a new plan: "Garden beds for spring"')))).toContain('Plan to work on: plans-new')
+})
+
+test("Meet on a plan, on a phase of it and on a task of it starts the meeting's own task at once, with nothing said in the chat and the lines its rules read; and so does a meeting asked for in the chat, a new idea's too", async ($, on) => {
+  const { files, opened, submitted, clock } = world(on)
+  const plan = { id: 'shop', title: 'Seed shop', folder: '/repo', phases: [{ name: 'Phase 1', about: 'People can pay.' }], items: [{ id: '1', text: 'Fit the checkout', group: 'Phase 1', task: 'a9', chat: 'other', state: 'delivered' }, { id: '2', text: 'Send the receipts', group: 'Phase 1' }] }
+  files.set(`${MEMORY}/plans/shop.json`, JSON.stringify(plan))
+  await $.session.start(start)
+  const tab = await $.ui.mount({ ...LIST, requestId: 'plan-shop', props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
+  // Meet stands beside Talk about this plan, and beside Start phase on each phase
+  expect((await until(() => keyed(tab, 'plan-meet-plan')))?.props.label).toBe('Meet')
+  expect((await keyed(tab, 'plan-meet-group-0'))?.props.label).toBe('Meet')
+  // (the panel's own start, which this world answers nothing, asks the chat to start it, with the same instructions)
+  const meeting = async (kind: string) => until(async () => submitted.find(text => text.includes(`Meeting: ${kind}`)))
+  const lines = (text: string | undefined) => (text ?? '').split('\n').filter(line => /^(Meeting|About|Folder|Rules|Plan|Task|Words to a task):/.test(line)).map(line => line.replace(/^(Folder: ).*\/meetings\/\d{4}-\d\d-\d\d-/, '$1…/').replace(/^(Rules: ).*\/roles\//, '$1…/').replace(/^(Words to a task: the tool \w+).*/, '$1'))
+  await pressed(tab, 'plan-meet-plan')
+  expect(lines(await meeting('plan'))).toEqual(['Meeting: plan', 'About: shop', 'Folder: …/seed-shop', 'Rules: …/meeting.md', `Plan: ${MEMORY}/plans/shop.json`])
+  await pressed(tab, 'plan-meet-group-0')
+  // (a phase's names each of its delivered tasks, and how the meeting's words reach one)
+  expect(lines(await meeting('phase'))).toEqual(['Meeting: phase', 'About: shop/Phase 1', 'Folder: …/phase-1', 'Rules: …/meeting.md', `Plan: ${MEMORY}/plans/shop.json`, 'Task: a9 · Fit the checkout', 'Words to a task: the tool mcp__claudopus__tell'])
+  // On a task of the plan, beside Ask about this task
+  await pressed(tab, 'plan-todo-2-l0')
+  expect(await until(async () => (opened.includes('plan-shop__2') ? true : undefined))).toBe(true)
+  const one = await $.ui.mount({ ...LIST, requestId: 'plan-shop__2', props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
+  await pressed(one, 'plan-meet-todo-2')
+  expect(lines(await meeting('todo'))).toEqual(['Meeting: todo', 'About: shop/2', 'Folder: …/send-the-receipts', 'Rules: …/meeting.md', `Plan: ${MEMORY}/plans/shop.json`])
+  // Once its task is up, the plan says the meeting is on in Meet's place (drawn once the panel is left alone)
+  await $.agent.spawn({ ...spawn, subagentType: 'claudopus:task', description: 'Meeting: Seed shop', prompt: (await meeting('plan')) ?? '' } as never)
+  await clock.advance(16_000)
+  expect(await until(async () => ((await keyed(tab, 'plan-meet-plan')) ? undefined : tab.find({ type: 'Text', text: 'Meeting on' })))).toBeDefined()
+  // Typed in the chat: "meet about the to-do" is the task whose tab was opened last; a meeting about something with no plan is an
+  // idea, whose result is a new plan; the chat is told what was started, or asked to start it where the app started none
+  for (const [typed, kind, about] of [['meet about the to-do', 'todo', 'shop/2'], ["Let's have a meeting about a garden shop", 'idea', 'idea: a garden shop']]) {
+    const was = submitted.length
+    const r = await $.prompt.submit({ text: typed ?? '', wait: false, origin: composer })
+    expect([typed, lines(r.context?.join('\n')).slice(0, 2)]).toEqual([typed, [`Meeting: ${kind}`, `About: ${about}`]])
+    expect(submitted.length).toBe(was)
+  }
+  // A message that only mentions a meeting starts none
+  expect((await $.prompt.submit({ text: 'how did the meeting about pricing go?', wait: false, origin: composer })).context?.join('\n')).not.toMatch(/^Folder: /m)
 })

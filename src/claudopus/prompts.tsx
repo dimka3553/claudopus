@@ -278,15 +278,6 @@ const BLOCKED_ASK = 'Claude Code blocked this command. Run it anyway?'
 const BLOCKED_RELEASE_ASK = 'Claude Code blocked the release you allowed. Run it anyway?'
 // Said on its card: a typed allow in the chat answers other blocks, never this one (typed.tsx)
 const PRESS_ONLY = "Only your press on Allow runs it. Typing allow in the chat doesn't."
-// Claude Code's own refusals, as its result or its deny begins (its texts in 2.1.325), and who refused, for the card
-const CC_REFUSALS: [string, string][] = [
-  ['Permission for this action was denied by the Claude Code auto mode classifier', "Claude Code's auto mode blocked it"],
-  ['Permission for this command was denied by a built-in Claude Code safety check', 'a built-in Claude Code safety check blocked it'],
-  ['Permission for this tool use was denied. It requires approval, and this session has no approval surface', "it needs your OK, and Claude Code can't ask you in a background task"],
-  ['Permission for this tool use was denied: it requires interactive approval', "it needs your OK, and Claude Code can't ask you in a background task"],
-  ['no approval surface in this session', "it needs your OK, and Claude Code can't ask you in a background task"],
-  ['nobody can be asked in this headless run', "it needs your OK, and Claude Code can't ask you in a background task"],
-]
 // A check that gave no verdict is no refusal: Claude may try again as it is
 const NO_VERDICT = /gave no verdict|transient failure/i
 // Only Claude Code's own refusal counts, never a failing call whose output holds the same words (a search, a test); the reason kept

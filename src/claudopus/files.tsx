@@ -3,15 +3,6 @@
 
 // ---- What a task made ----
 
-// Each kind of file a tile is drawn for: how it is told by its name, its word for one and for several, and its badge
-const MADE_KINDS: { kind: MadeKind; test: RegExp; one: string; many: string; badge: string; color: string }[] = [
-  { kind: 'picture', test: /\.(png|jpe?g|gif|webp|svg|heic|heif|tiff?|bmp)$/i, one: 'picture', many: 'pictures', badge: 'IMG', color: '#3A78C9' },
-  { kind: 'video', test: /\.(mp4|mov|webm|m4v|mkv|avi)$/i, one: 'video', many: 'videos', badge: 'VID', color: '#8B5CF6' },
-  { kind: 'pdf', test: /\.pdf$/i, one: 'PDF', many: 'PDFs', badge: 'PDF', color: '#D0473E' },
-  { kind: 'sheet', test: /\.(xlsx?|csv|numbers)$/i, one: 'spreadsheet', many: 'spreadsheets', badge: 'XLS', color: '#23955A' },
-  { kind: 'doc', test: /\.(docx?|pages|pptx?|key|md|txt|html?)$/i, one: 'document', many: 'documents', badge: 'DOC', color: '#6B6A65' },
-  { kind: 'file', test: /^/, one: 'file', many: 'files', badge: '', color: '#6B6A65' },
-]
 const madeKind = (path: string) => MADE_KINDS.find(one => one.test.test(path)) ?? MADE_KINDS[MADE_KINDS.length - 1]!
 const madeKindOf = (kind: MadeKind) => MADE_KINDS.find(one => one.kind === kind) ?? MADE_KINDS[MADE_KINDS.length - 1]!
 // A document that is plain text is code when it sits in a repo and the result does not name it
@@ -92,15 +83,6 @@ const linksIn = (text: string) => [...new Set(text.split('\n').flatMap(line => l
 // A Claude artifact, published from Claude Code: shown by its title, and opened in the app's own artifact pane
 const ARTIFACT = /^https?:\/\/claude\.ai\/(public\/)?artifacts?\//i
 const isLink = (said: string) => /^https?:\/\//.test(said)
-const linkName = (link: string) => {
-  const [host = '', ...rest] = link.replace(/^https?:\/\//, '').replace(/[?#].*$/, '').replace(/\/$/, '').split('/')
-  // A pull request or an issue by its repo and number, "clipify #70", as it is spoken of; a published page as one
-  if (/^(www\.)?(github|gitlab)\.com$/.test(host) && /^(pull|issues|merge_requests)$/.test(rest.at(-2) ?? '') && /^\d+$/.test(rest.at(-1) ?? '')) return `${rest.at(-3) === '-' ? rest.at(-4) : rest[1]} #${rest.at(-1)}`
-  const last = rest.at(-1) ?? ''
-  // "os.example.com/reports/362" is "os report 362": the site's first word, the kind of page in the singular, and the page
-  const kind = rest.length > 1 ? (rest.at(-2) ?? '').replace(/(?<=\w{3})s$/, '') : ''
-  return last ? `${host.replace(/^www\./, '').split('.')[0]} ${kind ? `${kind} ` : ''}${last}`.slice(0, 40) : host.replace(/^www\./, '')
-}
 // What a task's words name as made: a result's files and links, and of the words a step ends with only its links
 const saidIn = (text: string, isResult: boolean) => [...(isResult ? namedPaths(text) : []), ...linksIn(text)]
 const SAID_KEPT = 300
@@ -745,32 +727,6 @@ const diffOf = async ($: EngineInterface, id: string): Promise<DiffOf | undefine
 // there then, the file itself
 const DIFF_OF =
   'cd "$1" || exit 1; f=$3; base=$(git rev-list -1 --before="$2" HEAD 2>/dev/null); [ -n "$base" ] || base=4b825dc642cb6eb9a060e54bf8d69288fbee4904; if git cat-file -e "$base:$f" 2>/dev/null; then git diff --no-color --no-ext-diff -U3 "$base" -- "$f"; else echo NEW; fi; exit 0 # the changes tab'
-// A diff cut to fit: whole hunks while they fit, then the part of the next that fits, its header counted again so it still parses
-const diffCut = (text: string, most: number) => {
-  const lines = text.split('\n')
-  const from = lines.findIndex(line => line.startsWith('@@'))
-  if (from < 0) return { source: '', isCut: false }
-  const out: string[] = []
-  let size = 0
-  let hunk: { at: number; old: number; now: number; oldFrom: string; nowFrom: string } | undefined
-  const close = () => {
-    if (hunk) out[hunk.at] = `@@ -${hunk.oldFrom},${hunk.old} +${hunk.nowFrom},${hunk.now} @@`
-  }
-  for (const line of lines.slice(from)) {
-    if (size + line.length + 1 > most) return (close(), { source: out.join('\n'), isCut: true })
-    size += line.length + 1
-    const head = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line)
-    if (head) {
-      close()
-      hunk = { at: out.length, old: 0, now: 0, oldFrom: head[1] ?? '1', nowFrom: head[2] ?? '1' }
-    } else if (hunk && line.startsWith(' ')) ((hunk.old += 1), (hunk.now += 1))
-    else if (hunk && line.startsWith('-')) hunk.old += 1
-    else if (hunk && line.startsWith('+')) hunk.now += 1
-    out.push(line)
-  }
-  close()
-  return { source: out.join('\n').replace(/\n+$/, ''), isCut: false }
-}
 // What a tab last read, by the tab and the file as it stood, so a redraw reads nothing again
 const diffRead = new Map<string, { key: string; text: string; whole: string }>()
 const diffView = async ($: EngineInterface, ui: Ui, paneId: string) => {

@@ -312,6 +312,12 @@ const chatHooks = (on: On) => {
       isDeferred: false,
     })
     await $.tool.register({
+      name: 'tell',
+      description: TELL_TOOL_SAID,
+      inputSchema: { type: 'object', properties: { task: { type: 'string', description: "The task's id, as your instructions name it" }, words: { type: 'string', description: "The person's words, as they said them" }, done: { type: 'boolean', description: 'True, with no words: the person said the task is fine, so it is marked done, as Mark as done on its card' } }, required: ['task'] },
+      isDeferred: false,
+    })
+    await $.tool.register({
       name: 'ask',
       ...ASK_TOOL(named),
       isDeferred: false,
@@ -550,6 +556,11 @@ const chatHooks = (on: On) => {
     if (!isOff && !isPressed) {
       const typed = await typedAnswer($, e.text).catch(err => (void log($, `typed answer not taken: ${String(err)}`), undefined))
       if (typed) context.push(typed)
+    }
+    // A meeting asked for in so many words is started as Meet would start it (plans-tab.tsx)
+    if (!isOff && !isPressed && isMeeting) {
+      const met = await meetTyped($, e.text).catch(err => (void log($, `meeting not started: ${String(err)}`), ''))
+      if (met) context.push(named(met))
     }
     if (!isOff) {
       const board = await cardsNow($).catch(err => (void log($, `cards not told to the chat: ${String(err)}`), ''))
