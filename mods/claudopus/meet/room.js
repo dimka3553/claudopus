@@ -197,31 +197,130 @@ function step(text, steps) {
   send({ type: 'session.thinking.append', delegation_id: null, content: 'Claude is now: ' + text + '. If there is a pause, you can say in a few words what Claude is doing.' })
   mood()
 }
-// Claude's screen: what it is looking at or built, shown in place of the board until it goes back or you press Back to the board
+// Claude's screen: what it is looking at or built, shown in place of the board until it goes back or you press Back to the board:
+// a picture, or its live browser (e.live), whose frames come from the room as they change, with its pointer drawn over them
+let liveOn = false
 function screen(e) {
   sharing = !e.off
   $('screen').hidden = !sharing
   $('main').classList.toggle('sharing', sharing)
+  const wasLive = liveOn
+  liveOn = sharing && !!e.live
+  $('screen-view').classList.toggle('is-live', liveOn)
+  $('live').hidden = !liveOn
+  $('screen-pic').hidden = liveOn
+  if (!liveOn && wasLive) $('live-pic').removeAttribute('src')
+  if (liveOn && !wasLive) {
+    $('live-wait').hidden = false
+    $('live-wait').textContent = 'Opening ' + (e.title || 'the page')
+  }
+  if (liveOn && e.size) browserEvent({ size: e.size })
   if (sharing) {
-    $('screen-pic').src = e.url
-    $('screen-pic').alt = e.title || 'Claude\'s screen'
-    $('screen-title').textContent = e.title || ''
-    send({ type: 'session.thinking.append', delegation_id: null, content: 'Claude is showing its screen: ' + (e.title || 'a picture') + '.' })
+    if (!liveOn) {
+      $('screen-pic').src = e.url
+      $('screen-pic').alt = e.title || 'Claude\'s screen'
+    }
+    if (!liveOn || !wasLive) $('screen-title').textContent = e.title || ''
+    if (!liveOn || !wasLive) send({ type: 'session.thinking.append', delegation_id: null, content: liveOn ? 'Claude is showing its browser live: ' + (e.title || 'a web page') + '.' : 'Claude is showing its screen: ' + (e.title || 'a picture') + '.' })
   }
   mood()
+}
+// What Claude's browser is doing: its size, where its pointer glides and clicks, and the page it is on
+let liveSize = [1024, 700]
+function browserEvent(e) {
+  if (e.size) {
+    liveSize = e.size
+    $('live').style.setProperty('--aspect', String(e.size[0] / e.size[1]))
+    // the browser is open now: its frames are asked for once, and again if they stop
+    if (liveOn && !$('live-pic').getAttribute('src')) $('live-pic').src = 'browser/live?' + Date.now()
+  }
+  if (e.pointer) {
+    const p = $('pointer')
+    p.style.setProperty('--glide', (e.ms || 0) + 'ms')
+    p.style.left = (100 * e.pointer[0] / liveSize[0]) + '%'
+    p.style.top = (100 * e.pointer[1] / liveSize[1]) + '%'
+  }
+  if (e.click) {
+    const r = document.createElement('div')
+    r.className = 'ripple'
+    r.style.left = (100 * e.click[0] / liveSize[0]) + '%'
+    r.style.top = (100 * e.click[1] / liveSize[1]) + '%'
+    $('live').append(r)
+    setTimeout(() => r.remove(), 700)
+  }
+  if (e.page && liveOn) $('screen-title').textContent = e.page.title ? e.page.title + ' · ' + e.page.url : e.page.url
+}
+
+// The shared screen, as a person presents: one thing at a time. Everything that changes what you see (a picture or a diagram on
+// the board, a ring round something, Claude's screen, a step in its browser) comes as a 'board' event and waits its turn here,
+// in the order it came: each stays at least HOLD and until the voice has been quiet a moment, then the next comes. Going back
+// to the board and a clean page are no new thing to look at, so what follows them comes at once. The room's server hears what
+// was done (pages/did) once it is shown, and the command that asked for it ends with that line
+const HOLD = 6000, QUIET = 1200, QUIET_MOST = 20000
+const stage = []
+let staging = false, shownAt = 0, quietSince = 0, sayingSoon = 0
+const wait = ms => new Promise(ok => setTimeout(ok, ms))
+function onStage(e) { stage.push(e); if (!staging) runStage() }
+async function turnCome() {
+  const came = Date.now()
+  for (;;) {
+    const now = Date.now()
+    if (ending) return
+    const quiet = !speaking && now - quietSince >= QUIET && now >= sayingSoon
+    // the voice is waited for, but not for ever
+    if (now - shownAt >= HOLD && (quiet || now - Math.max(came, shownAt + HOLD) >= QUIET_MOST)) return
+    await wait(150)
+  }
+}
+async function boardReady() {
+  for (const end = Date.now() + 30000; !(window.roomBoard && roomBoard.ready());) {
+    if (Date.now() > end) throw new Error('the board did not load in the room\'s window')
+    await wait(100)
+  }
+}
+async function perform(e) {
+  if (e.do === 'screen') {
+    screen(e.off ? { off: true } : e)
+    return e.off ? 'back to the board' : 'showing ' + (e.title || 'a picture')
+  }
+  if (e.do === 'browser') {
+    screen({ live: true, title: e.title })
+    const area = $('screen-view').getBoundingClientRect()
+    const r = await post('browser/go', { id: e.id, w: Math.round(area.width), h: Math.round(area.height) })
+    const j = await r.json().catch(() => ({}))
+    $('live-wait').hidden = true
+    if (!r.ok) throw new Error(j.error || 'the browser did not answer')
+    return j.text
+  }
+  // The board's: shown in place of Claude's screen, whose browser stays open out of sight
+  if (sharing) screen({ off: true })
+  await boardReady()
+  return await roomBoard.run(e)
+}
+async function runStage() {
+  staging = true
+  while (stage.length && !ending) {
+    await turnCome()
+    const e = stage.shift()
+    let ok = true, text = ''
+    try { text = await perform(e) } catch (err) { ok = false; text = String((err && err.message) || err) }
+    post('pages/did', { id: e.id, ok, text }).catch(() => {})
+    if (e.do === 'page' || (e.do === 'screen' && e.off)) shownAt = 0
+    else if (ok) shownAt = Date.now()
+  }
+  staging = false
 }
 
 function pass(text, to, quiet) {
   if (to) { handed.delete(to); mood() }
+  if (!quiet) sayingSoon = Date.now() + 2500   // what is shown next waits for the voice to say this
   for (let i = 0; i < text.length; i += SAY_MOST) {
     send({ type: quiet ? 'session.thinking.append' : 'session.commentary.append', delegation_id: to && !to.startsWith('picture-') ? to : null, content: text.slice(i, i + SAY_MOST) })
   }
 }
 
 // A picture you show goes on the board (board/board.js), which keeps it in the meeting's pictures/ and then calls
-// shownPicture(name), as it does for a picture you paste or drop on the board; Claude sees it, the voice cannot. What
-// Claudopus does on the board comes as 'board' events, kept in boardWaits until the board has loaded
-const boardWaits = []
+// shownPicture(name), as it does for a picture you paste or drop on the board; Claude sees it, the voice cannot
 function show(file) { if (window.roomBoard) roomBoard.add(file) }
 function shownPicture(name) {
   send({ type: 'session.thinking.append', delegation_id: null, content: 'The person just put a picture on the board. Claude is looking at it and will say what it sees; you cannot see it yourself.' })
@@ -241,7 +340,7 @@ async function connect(again, reason) {
     const out = $('voice')
     out.srcObject = e.streams[0] || new MediaStream([e.track])
     out.play().catch(() => cover('Your browser held back the sound.', 'Join the call', () => { out.play(); cover() }))
-    meter(out.srcObject, $('octo'), loud => { speaking = loud; mood(); if (!loud && endWhenQuiet) endWhenQuiet() })
+    meter(out.srcObject, $('octo'), loud => { speaking = loud; if (!loud) quietSince = Date.now(); mood(); if (!loud && endWhenQuiet) endWhenQuiet() })
     tell('voice', out.srcObject)
   }
   mine.addTrack(micTrack, mic)
@@ -341,7 +440,8 @@ async function start() {
     if (e.type === 'todos') todos(e.todos)
     if (e.type === 'say') pass(e.text, e.to, e.quiet)
     if (e.type === 'end') endSoon()
-    if (e.type === 'board') { if (sharing) screen({ off: true }); window.roomBoard ? roomBoard.act(e) : boardWaits.push(e) }
+    if (e.type === 'board') onStage(e)
+    if (e.type === 'browser') browserEvent(e)
     if (e.type === 'doing') step(e.text, e.steps)
     if (e.type === 'screen') screen(e)
   }
@@ -366,7 +466,10 @@ $('mute').onclick = () => {
   mood()
 }
 $('picture').onclick = () => $('file').click()
-$('screen-back').onclick = () => screen({ off: true })
+// Back to the board ends Claude's live browser too
+$('live-pic').onload = () => { $('live-wait').hidden = true }
+$('live-pic').onerror = () => { $('live-pic').removeAttribute('src'); if (liveOn) setTimeout(() => browserEvent({ size: liveSize }), 1500) }
+$('screen-back').onclick = () => { screen({ off: true }); post('screen/back').catch(() => {}) }
 $('file').onchange = () => { show($('file').files[0]); $('file').value = '' }
 $('end').onclick = () => finish(true, 'you ended the call')
 $('captions').classList.add('quiet')

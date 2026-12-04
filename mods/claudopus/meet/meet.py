@@ -22,6 +22,11 @@
 #   meet doing [folder] <words>             shows in the room, in a line, what Claude is doing now
 #   meet screen [folder] <picture | web address> [--title <words>] | --off
 #                                           shows Claude's screen in place of the board, or goes back to the board
+#   meet browse [folder] <web address>      opens the page in Claude's live browser, shown in place of the board
+#   meet click [folder] <text=WORDS | CSS selector>
+#   meet scroll [folder] <down | up | text=WORDS | CSS selector>
+#   meet type [folder] <text=WORDS | CSS selector> <words> [--enter]
+#                                           act in it as a person would, its pointer moving where you see it
 #
 # The voice is OpenAI's GPT Live (gpt-live-1.1): it talks and listens, and hands everything that needs thinking to Claude
 # ("client delegation"): each hand-over reaches the task through `meet next`, and Claude's answer goes back through `meet say`.
@@ -40,6 +45,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)     # the room's other modules sit beside it (run with -I, which leaves its own folder out)
 import board  # noqa: E402  (the board's half of the room)
 import activity  # noqa: E402  (what Claude is doing, shown in the room)
+import browser  # noqa: E402  (Claude's live browser, shown in the room)
 ART = os.path.join(os.path.dirname(HERE), 'art')
 MEMORY = os.path.expanduser(os.environ.get('MEET_HOME') or '~/.claude/claudopus')
 MEETINGS = os.path.join(MEMORY, 'meetings')
@@ -447,6 +453,8 @@ def serve(room):
                 return self.reply(200, room.state())
             if r == 'events':
                 return self.events()
+            if r == 'browser/live':
+                return browser.stream(room, self)
             if r == 'next':
                 return self.next()
             return self.nothing()
@@ -535,7 +543,7 @@ def serve(room):
                     return self.reply(400, {'error': 'a decision needs its question and its answer'})
                 room.decide(data['question'], data['answer'], data.get('words') or '')
                 return self.reply(200, {'decided': len(room.decisions)})
-            got = activity.post(room, r, data)
+            got = activity.post(room, r, data) or browser.post(room, r, data, self.server.server_address[1])
             if got:
                 return self.reply(*got)
             if r == 'todo':
@@ -685,6 +693,7 @@ def open_room(arg):
         if now - last >= 10:
             last = now
             print('progress: %d lines of talk' % count, flush=True)
+    browser.close(room)
     # The page hears of the end, lets the voice finish what it is saying, closes the session and itself; then its window's own
     # Chrome goes too
     with room.lock:
@@ -758,10 +767,15 @@ def main(argv):
     usage = ('usage: meet open <folder or short name> | join [folder] | next [folder] | say [folder] [--to ID] [--quiet] <words> | '
              'decide [folder] <question> <answer> [<their words>] | todo [folder] <what> | end [folder] | show [folder] <picture> | '
              'draw [folder] --mermaid|--elements <file or -> | point [folder] <words> | page [folder] | doing [folder] <words> | '
-             'screen [folder] <picture | web address> [--title <words>] | --off')
-    if not argv or argv[0] not in ('open', 'join', 'next', 'say', 'decide', 'todo', 'end', 'show', 'draw', 'point', 'page', 'doing', 'screen'):
+             'screen [folder] <picture | web address> [--title <words>] | --off | browse [folder] <web address> | '
+             'click [folder] <text=WORDS | CSS selector> | scroll [folder] <down | up | text=WORDS | CSS selector> | '
+             'type [folder] <text=WORDS | CSS selector> <words> [--enter]')
+    if not argv or argv[0] not in ('open', 'join', 'next', 'say', 'decide', 'todo', 'end', 'show', 'draw', 'point', 'page', 'doing', 'screen',
+                                   'browse', 'click', 'scroll', 'type'):
         sys.exit(usage)
     what, rest = argv[0], argv[1:]
+    if what in ('browse', 'click', 'scroll', 'type'):
+        return browser.command(what, rest, folder_of, find_open, call)
     if what in ('show', 'draw', 'point', 'page'):
         return board.command(what, rest, folder_of, find_open, call)
     if what in ('doing', 'screen'):

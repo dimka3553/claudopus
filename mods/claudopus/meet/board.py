@@ -20,7 +20,7 @@ NAME = re.compile(r'^[\w][\w.-]{0,120}\.(png|jpe?g|gif|webp)$', re.I)
 SAVE_MOST = 200 * 1024 * 1024
 PICTURE_MOST = 25 * 1024 * 1024
 DRAW_MOST = 5 * 1024 * 1024
-WAIT = 30
+WAIT = 180             # seconds a command waits: what the room shows takes its turn, each thing on screen for a while
 NO_WINDOW = "the room's window isn't open, so nothing reached the board. Open it again with: meet join"
 KINDS = {'.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2'}
 
@@ -97,8 +97,10 @@ def get(room, r):
     return None
 
 
-def ask(room, do, wait=WAIT, **data):
-    """Has the page do something on the board, and waits for what it says it did"""
+def ask(room, do, wait=WAIT, before=None, **data):
+    """Has the page do something on the board or the screen, and waits for what it says it did. The page does what it is asked
+    one thing at a time, in order, each staying on screen a while (room.js's stage), so the answer comes once it is shown.
+    before(id), when given, is called with the ask's id before the page hears of it"""
     s = state(room)
     with room.lock:
         if room.ended:
@@ -108,12 +110,16 @@ def ask(room, do, wait=WAIT, **data):
         aid = s['next']
         s['next'] += 1
         s['asks'][aid] = None
+    if before:
+        before(aid)
     room.to_page('board', id=aid, do=do, **data)
     with room.lock:
         room.lock.wait_for(lambda: s['asks'][aid] is not None or room.ended, wait)
         got = s['asks'].pop(aid)
     if got is None:
-        return 504, {'error': 'the board did not answer within %d seconds. If the room\'s window was closed, open it again with: meet join' % wait}
+        return 504, {'error': 'the room did not show it within %d seconds. If the room\'s window was closed, open it again with: meet join' % wait}
+    if got.get('ok') and do in ('show', 'draw', 'point', 'page'):
+        room.screen_now = None       # the board is shown again, so a window opened now shows it too
     return (200 if got.get('ok') else 422), ({'text': got.get('text') or 'done'} if got.get('ok') else
                                              {'error': got.get('text') or 'the board could not do it'})
 
