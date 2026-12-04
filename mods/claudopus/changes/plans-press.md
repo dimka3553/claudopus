@@ -1,0 +1,1 @@
+- Plans: press a to-do's words to open it in full; the small arrow beside it is gone.

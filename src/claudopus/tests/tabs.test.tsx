@@ -820,7 +820,7 @@ test('the list too big for the app at a wide pane is drawn with less in it, ever
 
 test("Plans opens from its button beside Progress: each plan with how far it has got, a new one made by its name, and a to-do's Start has the chat start its task, which the to-do follows until it ticks itself once the task is delivered", async ($, on) => {
   const { files, opened, submitted, clock } = world(on)
-  const plan = { id: 'shop', title: 'Seed shop', about: `Seeds sold to every garden.\n\n${'First the checkout, then the bank. '.repeat(50).trim()}`, folder: '/repo', doc: '/repo/plan.md', phases: [{ name: 'Phase 1', about: 'People can pay.' }], items: [{ id: '1', text: 'Fit the checkout', group: 'Phase 1', detail: 'Cards, receipts and refunds.', sections: ['4'] }, { id: '2', text: 'Open the bank account', group: 'Only you', you: true }] }
+  const plan = { id: 'shop', title: 'Seed shop', about: `Seeds sold to every garden.\n\n${'First the checkout, then the bank. '.repeat(50).trim()}`, folder: '/repo', doc: '/repo/plan.md', phases: [{ name: 'Phase 1', about: 'People can pay.' }], items: [{ id: '1', text: 'Fit the checkout so that cards, receipts and refunds all work from the first day the shop opens', group: 'Phase 1', detail: 'Cards, receipts and refunds.', sections: ['4'] }, { id: '2', text: 'Open the bank account', group: 'Only you', you: true }] }
   files.set(`${MEMORY}/plans/shop.json`, JSON.stringify(plan))
   files.set('/repo/plan.md', '# Seed shop\n## 4. Checkout\nStripe takes the cards.\n## 5. Bank\nLater.')
   const markdown = async () => (await tab.findAll({ type: 'Markdown' } as never)).map(one => String(one.props.text))
@@ -836,13 +836,18 @@ test("Plans opens from its button beside Progress: each plan with how far it has
   expect(await shows('0 of 2 to-dos done')).toBeDefined()
   await pressed(tab, 'plan-row-shop')
   // (each phase says what it achieves and how much of it is done)
-  for (const text of ['Seed shop', 'Phase 1', 'People can pay.', '0 of 1', 'Fit the checkout', 'Only you', 'For you']) expect(await shows(text)).toBeDefined()
+  for (const text of ['Seed shop', 'Phase 1', 'People can pay.', '0 of 1', 'Only you', 'For you']) expect(await shows(text)).toBeDefined()
+  // A to-do's words are what opens it: a press on any of its lines, each a button as wide as the pane allows, whole together
+  const lines = (await tab.findAll({ type: 'Button' })).filter(one => /^plan-todo-1-l\d+-/.test(one.key ?? '')).map(one => String(one.props.label))
+  expect(lines.length).toBeGreaterThan(1)
+  expect(lines.join(' ')).toBe('Fit the checkout so that cards, receipts and refunds all work from the first day the shop opens')
+  expect(lines.every(line => line.length <= 44)).toBe(true)
   // The plan says its whole idea above its to-dos; a to-do opens in full, with the part of the plan's document it rests on, and the
   // whole document is a press away
   expect(await markdown()).toEqual(['Seeds sold to every garden.'])
   await pressed(tab, 'plan-about')
   expect(await until(async () => ((await markdown())[0]?.endsWith('then the bank.') ? true : undefined))).toBe(true)
-  await pressed(tab, 'plan-todo-1')
+  await pressed(tab, 'plan-todo-1-l1')
   expect(await shows('4. Checkout')).toBeDefined()
   expect(await markdown()).toEqual(['Cards, receipts and refunds.', 'Stripe takes the cards.'])
   await pressed(tab, 'plan-read')
@@ -852,7 +857,7 @@ test("Plans opens from its button beside Progress: each plan with how far it has
   // (only the person can do the second: it has no Start)
   expect(await keyed(tab, 'plan-start-2')).toBeUndefined()
   await pressed(tab, 'plan-start-1')
-  const asked = await until(async () => submitted.find(text => text.includes('"Fit the checkout"')))
+  const asked = await until(async () => submitted.find(text => text.includes('"Fit the checkout so that cards')))
   expect(asked).toContain('Plan to-do: shop/1')
   expect(await shows('Starting')).toBeDefined()
   // The chat starts the task with the line in its instructions: the to-do follows it
