@@ -2360,7 +2360,7 @@ test('Done lists every task that ever finished, from every result and not only t
 })
 
 test("Meet on a delivered card starts a meeting about it with nothing said in the chat; the meeting's card says the call is on, with Join again once its window is closed, which opens it again with nothing said; and the meeting's words start the delivered task again, or mark it done", async ($, on) => {
-  const { files, own, submitted, resumed, clock } = world(on)
+  const { files, own, submitted, clock } = world(on)
   await $.session.start(start)
   await $.agent.spawn({ ...spawn, prompt: 'Fix the nose in /repo' } as never)
   await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'h1', agentId: 'a1', message: 'Fixed the nose.' } as never)
@@ -2399,12 +2399,15 @@ test("Meet on a delivered card starts a meeting about it with nothing said in th
   const tell = (agentId: string | undefined, input: Record<string, unknown>) => $.tool.call({ tool: 'mcp__claudopus__tell', tool_use_id: `m${Math.random()}`, ...(agentId ? { agentId } : {}), ...input } as never) as Promise<{ result?: unknown }>
   for (const [who, task] of [[undefined, 'a1'], ['a1', 'a1'], ['a3', 'a9']] as const) expect([who, task, String((await tell(who, { task, words: 'Rounder' })).result).startsWith('Not sent')]).toEqual([who, task, true])
   expect(String((await tell('a3', { task: 'a1', words: 'Make the nose rounder' })).result)).toContain('starts again')
-  expect((await until(async () => resumed.find(one => one.startsWith('a1: ') && one.includes('Make the nose rounder')))) ?? resumed.join(' || ') ?? 'none').toContain('in their own words: Make the nose rounder')
+  await clock.advance(16_000)
+  // (its card says so, as for a reply written on it)
+  expect((await until(async () => pane.find({ type: 'Text', text: /^✓ You wrote “Make the nose rounder”/ })))?.text).toMatch(/^✓ You wrote “Make the nose rounder”/)
   // and "that's fine" marks it done, as Mark as done on its card
   await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'h2', agentId: 'a1', message: 'Rounder now.' } as never)
   await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't2', reason: 'answer', agentId: 'a1' } as never)
   await clock.advance(21_000)
-  expect(String((await tell('a3', { task: 'a1', done: true })).result)).toBe('Marked “Fix the nose” done.')
+  // (once its run with those words has ended again)
+  expect(await until(async () => ((said => (said.startsWith('Marked') ? said : undefined))(String((await tell('a3', { task: 'a1', done: true })).result))))).toBe('Marked “Fix the nose” done.')
   await clock.advance(2_100)
   expect(await until(async () => ((await keyed(pane, 'meet-a1')) ? undefined : true))).toBe(true)
 })
