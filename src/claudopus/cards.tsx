@@ -521,7 +521,7 @@ const startAgain = async ($: EngineInterface, id: string) => {
   pressedLine($, id, 'Start again')
   const target = one.parentId && one.parentId !== HELPER ? `the task "${titleOf((await read($, todos)).find(todo => todo.id === one.parentId) ?? one)}" (${one.parentId}), to start again its helper` : 'the task'
   const why = one.status === 'failed' ? `which had failed${one.why ? ` (${one.why.charAt(0).toLowerCase()}${one.why.slice(1)})` : ''}` : 'which they had stopped'
-  await sendForPerson($, `From the Claudopus panel: ${who(true)} pressed "Start again" on "${titleOf(one)}" (${id}), ${why}. Start it again: send ${target} "${titleOf(one)}" (${id}) a message with SendMessage so it continues from where it stopped.`)
+  await sendForPerson($, START_AGAIN(who(true), titleOf(one), id, why, target))
 }
 
 // Moves running work to another model: its card names it at once, each step it sends from now on goes to it, and the work is

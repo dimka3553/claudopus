@@ -380,7 +380,7 @@ const carryOn = async ($: EngineInterface, id: string, answer = '') => {
   await $.fs.write(path, await carryText($, one, answer))
   const model = modelName(one.model ?? '')
   await log($, `carry on ${one.id}: the chat is asked to start a fresh task from ${path}`)
-  await sendForPerson($, `From the Claudopus panel: ${who(true)} pressed "Carry on" on "${titleOf(one)}" (${one.id}), which ${one.why === WHY_UNREACHABLE ? "was cut off and can't be reached any more" : 'stopped when the Claude app closed'}${answer ? `, and answered what it asked` : ''}. Its run is gone, so start a fresh task for it now: the Agent tool with subagent_type "${one.kind === 'claudopus:quick' ? 'claudopus:quick' : 'claudopus:task'}"${model ? `, the model it ran on (${model})` : ''}, description "${titleOf(one)}", and as its prompt exactly: ${CARRY_PROMPT(path)}`)
+  await sendForPerson($, CARRY_ON(who(true), titleOf(one), one.id, one.why === WHY_UNREACHABLE, Boolean(answer), one.kind === 'claudopus:quick', model, CARRY_PROMPT(path)))
 }
 // The task a fresh task's instructions carry on, by its id, from the carry file they name
 const carriedFrom = (prompt: string) => /\/ledger\/[A-Za-z0-9-]+\/([\w-]+)\.carry\.md/.exec(prompt)?.[1] ?? ''

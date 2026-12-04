@@ -582,6 +582,11 @@ declare global {
   export import TYPED_TALK = M32.TYPED_TALK
   export import TYPED_WHICH_RELEASE = M32.TYPED_WHICH_RELEASE
   export import TYPED_WIDEST = M32.TYPED_WIDEST
+  export import CARRY_ON = M33.CARRY_ON
+  export import FREE_UP_ABOUT = M33.FREE_UP_ABOUT
+  export import START_AGAIN = M33.START_AGAIN
+  export import RESULT_NOW = M33.RESULT_NOW
+  export import RESULT_WAIT = M33.RESULT_WAIT
   export import NOTE_QUESTIONS = M33.NOTE_QUESTIONS
   export import UPDATE_BRIEF = M33.UPDATE_BRIEF
   export import UPDATE_TOOL = M33.UPDATE_TOOL

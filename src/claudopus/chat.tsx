@@ -612,6 +612,8 @@ const chatHooks = (on: On) => {
       waitsDue = false
       if (e.text.trim() === WAITS_NOW) quietTurns.add(e.turnId)
     }
+    // and the turn of its line for a short result whose notice never came, with that result (colours.tsx, resultSoon)
+    if (e.agentId === undefined && e.text.trim() === RESULT_NOW) (resultDue ? resultTurns.set(e.turnId, resultDue) : quietTurns.add(e.turnId), (resultDue = ''))
     if (e.agentId === undefined && resultsHeld.size) {
       let rest = e.text
       const said: string[] = []
@@ -640,6 +642,8 @@ const chatHooks = (on: On) => {
     }
     if (e.agentId !== undefined) {
       const id = e.agentId
+      // (a result it handed in reaches the chat though no notice of its end comes: colours.tsx)
+      if (!isOff) resultSoon($)
       // Its last words are in its conversation now: its Details reads it again
       talkMoved(id)
       turnEnding.add(id)

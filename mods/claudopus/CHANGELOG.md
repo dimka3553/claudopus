@@ -2,6 +2,9 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.377 · 4 December 2026
+- A task you start from the panel, such as a plan's Start or a question about a plan, now brings its result and what it asks you to the main chat as soon as it finishes. Before, they stood only in the panel until your next message.
+
 ## 0.2.376 · 4 December 2026
 - A task's question in the chat now shows all of what it is about, and its whole question, with its buttons. Before, a long one was cut off with "The rest is in its Details".
 

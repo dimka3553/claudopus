@@ -419,3 +419,25 @@ export const ASK_TOOL = (named: (text: string) => string) => ({
 export const UPDATE_TOOL = "Records a topic in the memory index: creates it, or changes the fields given. Each topic has a short page a fresh task reads first, and a history that is only added to: `add` puts what this task found, decided, built and left open at the end of the history, dated, with nothing to read first; Claudopus then brings the page up to date from it; `brief` replaces the whole page instead, so read it first and keep what still holds."
 export const NOTE_QUESTIONS = 'Only with your last note before you hand in, and only when your result leaves something open that {name} may want to decide on seeing it: each as one short plain question. As you hand in they become your card\'s question, and {name}\'s answer starts you again. Never what holds you up: that is a question you ask before you finish'
 export const UPDATE_BRIEF = 'The whole short page a fresh task reads first, at most 8000 characters: where things are, where each line of work stands, what is decided, what is open, and no version or count that changes by itself. Leave it out unless you rewrite the page yourself'
+
+// ---- keep.tsx ----
+// What the chat is sent when the person presses Carry on on a task whose run is gone
+export const CARRY_ON = (name: string, title: string, id: string, isCut: boolean, isAnswered: boolean, isQuick: boolean, model: string | undefined, prompt: string) =>
+  `From the Claudopus panel: ${name} pressed "Carry on" on "${title}" (${id}), which ${isCut ? "was cut off and can't be reached any more" : 'stopped when the Claude app closed'}${isAnswered ? ', and answered what it asked' : ''}. Its run is gone, so start a fresh task for it now: the Agent tool with subagent_type "${isQuick ? 'claudopus:quick' : 'claudopus:task'}"${model ? `, the model it ran on (${model})` : ''}, description "${title}", and as its prompt exactly: ${prompt}`
+
+// ---- colours.tsx ----
+// Claudopus's own line for a result whose notice of the task's end has not come: a task the panel started itself (a plan's Start,
+// what the box above the chat is told about a plan) ends with no notice to the chat, so its result stood only in the panel until
+// the person's next message (4 Dec, the person, of such a result: "This should have appeared in the main chat. Fix it."). Its turn
+// carries the result as a notice's does, and its own row is drawn as nothing
+export const RESULT_NOW = 'From Claudopus: a task has finished, and its result follows.'
+// How long after a task's turn ends its notice is given to come first
+export const RESULT_WAIT = 5000
+
+// ---- cards.tsx ----
+// What the chat is sent when the person presses Start again on a task that stopped
+export const START_AGAIN = (name: string, title: string, id: string, why: string, target: string) => `From the Claudopus panel: ${name} pressed "Start again" on "${title}" (${id}), ${why}. Start it again: send ${target} "${title}" (${id}) a message with SendMessage so it continues from where it stopped.`
+
+// ---- tidy.tsx ----
+// What Free up space says of itself
+export const FREE_UP_ABOUT = 'Free up space removes what tasks left behind: temporary files, copies Chrome made of itself, browser profiles, scratch folders untouched for 2 days, code copies whose work is merged, packages of code copies idle for 2 days, and download caches. Pictures a result shows move into its folder first. Your CT data, photos, videos and Desktop are never touched.'
