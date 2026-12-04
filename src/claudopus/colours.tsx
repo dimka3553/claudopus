@@ -374,7 +374,9 @@ const waitsIn = async ($: EngineInterface, e: { requestId: string; surface: stri
     for (const need of needs) if (shown.some(item => isAnswerTo(need, item))) waitsSaid.add(`${need.id}:${need.at}`)
     const drawn = shown.map((item, i) => {
       const open = needs.find(need => isAnswerTo(need, item))
-      if (open) return { item, node: needBlock($, ui, open, { surface: e.surface }) }
+      // (whole, as in its Details: the chat has the room, and a question cut short there said the rest was elsewhere; 4 Dec, the
+      // person: "so the rest is in details is super annoying just show the whole thing")
+      if (open) return { item, node: needBlock($, ui, open, { isWhole: true, surface: e.surface }) }
       const answer = waitAnswer(card, item, now)
       const said = answer?.line ?? item.said ?? '✓ Answered'
       return {

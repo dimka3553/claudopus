@@ -1,0 +1,1 @@
+- A task's question in the chat now shows all of what it is about, and its whole question, with its buttons. Before, a long one was cut off with "The rest is in its Details".

@@ -292,7 +292,7 @@ const BLOCK_EDGE = 26
 const BLOCK_ROW = 24
 
 // The one drawing: an outlined amber block; a small dim label of its kind; the question in amber; what it is about; the command
-// in a row of its own, whole; then its buttons. `isWhole`: in Details, where nothing is cut. `pictures`: the question's own
+// in a row of its own, whole; then its buttons. `isWhole`: in Details and in the chat, where nothing is cut. `pictures`: the question's own
 // pictures, drawn by the pane (it keeps how much of them one drawing holds)
 const needBlock = ($: EngineInterface, ui: Ui, need: Need, opts: { isWhole?: boolean; isCompact?: boolean; room?: number; surface?: string; pictures?: JSX.Element | null; autoFocus?: boolean; moving?: string } = {}) => {
   const { isWhole = false, room = 80 } = opts
@@ -307,7 +307,7 @@ const needBlock = ($: EngineInterface, ui: Ui, need: Need, opts: { isWhole?: boo
       <ui.Text dimColor wrap="truncate-end">{`${NEED_LABEL[need.kind]}${need.from ? ` · ${need.from}` : ''}`}</ui.Text>
       {/* Whole in Details; on the small card cut at a word, with a mark, where the card has no room for it */}
       <ui.Text wrap="wrap" color={need.isActing ? LIVE : NEEDS} bold>{withLinks(Link, isWhole ? need.text : cut(need.text, Math.round(room * 1.6)), `${need.id}-text`, need.text)}</ui.Text>
-      {/* What it is about, under its question: whole in Details, and on the small card up to DETAILS_ON_CARD */}
+      {/* What it is about, under its question: whole in Details and in the chat, and on the small card up to DETAILS_ON_CARD */}
       {need.details ? (
         <ui.Box key={`${need.id}-details`} flexDirection="column" minWidth={0}>
           <ui.Markdown text={isWhole || need.details.length <= DETAILS_ON_CARD ? need.details : `${cut(need.details, DETAILS_ON_CARD)}\n\nThe rest is in its Details.`} />
