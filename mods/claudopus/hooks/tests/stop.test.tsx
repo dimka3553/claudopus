@@ -1090,13 +1090,15 @@ test('a task the person stopped on its card stays stopped, grey, its helpers and
   const asked = await $.tool.call({ tool: 'SendMessage', tool_use_id: 'm4', to: 'a1', message: 'Carry on with the bar work.' } as never)
   expect(asked.deny).toBeUndefined()
 
-  // Stopped again, it is held again; their press on Start again asks the chat in their name to send it a message
+  // Stopped again, it is held again; their press on Start again lifts the hold and sends it a message itself, nothing in the chat
   await $.agent.spawn({ ...spawn, resume: { agentId: 'a1' }, prompt: 'Carry on with the bar work.' } as never)
   expect(await until(async () => pane.find({ key: 'stop-a1' }))).toBeDefined()
   await pane.press({ key: 'stop-a1' })
   expect(String((await $.tool.call({ tool: 'SendMessage', tool_use_id: 'm5', to: 'a1', message: 'And once more.' } as never)).deny)).toContain('the person stopped')
   await pressed(pane, 'again-small-a1')
-  expect(await until(async () => submitted.find(one => one.includes('pressed "Start again" on "Bar above the input box disappeared" (a1), which they had stopped') && one.includes('SendMessage')))).toBeDefined()
+  expect(await until(async () => resumed.find(one => one.startsWith('a1: ') && one.includes('pressed Start again in the panel on this task, which they had stopped')))).toBeDefined()
+  expect(submitted.filter(one => one.includes('Start again'))).toEqual([])
+  expect((await $.tool.call({ tool: 'SendMessage', tool_use_id: 'm6', to: 'a1', message: 'And once more.' } as never)).deny).toBeUndefined()
   await pane.unmount()
 })
 

@@ -2,6 +2,10 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.381 · 4 December 2026
+- Carry on no longer puts a message in the chat: the task goes on in its own run with everything it knew, and only when Claude Code can't start it again does the panel start a fresh task in its place, once
+- Start again, Pick up again in Progress, a message on a result whose task has ended, and Bring in old chats now start or resume their task themselves, with no message in the chat
+
 ## 0.2.380 · 4 December 2026
 - A task that was only waiting for your answer when the Claude app closed stays Waiting, with its question and buttons, and your answer starts that same task again, instead of showing it Interrupted
 - A task the app's close cut off mid-work is all orange and says "Interrupted · The app closed while it worked", never purple and never beside its old note

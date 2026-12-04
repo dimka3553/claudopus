@@ -462,6 +462,7 @@ declare global {
   export import ENTRIES_MOST = M22.ENTRIES_MOST
   export import EVENT_CHARS = M22.EVENT_CHARS
   export import isAreaId = M22.isAreaId
+  export import pickUpTask = M22.pickUpTask
   export import pickUpText = M22.pickUpText
   export import PICK_UP_AGAIN = M22.PICK_UP_AGAIN
   export import PICTURE_SYSTEM = M22.PICTURE_SYSTEM
@@ -601,9 +602,14 @@ declare global {
   export import CONNECTOR_ASK = M33.CONNECTOR_ASK
   export import MOVED_SAID = M33.MOVED_SAID
   export import UNREACHED = M33.UNREACHED
+  export import againWhy = M33.againWhy
   export import CARRY_ON = M33.CARRY_ON
+  export import carryDoc = M33.carryDoc
+  export import indexText = M33.indexText
+  export import CARRY_RESUME = M33.CARRY_RESUME
   export import FREE_UP_ABOUT = M33.FREE_UP_ABOUT
   export import START_AGAIN = M33.START_AGAIN
+  export import START_AGAIN_TOLD = M33.START_AGAIN_TOLD
   export import RESULT_NOW = M33.RESULT_NOW
   export import RESULT_WAIT = M33.RESULT_WAIT
   export import NOTE_QUESTIONS = M33.NOTE_QUESTIONS

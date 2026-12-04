@@ -1155,26 +1155,20 @@ test("after the chat's process was replaced, as when the app quits or drops the 
   await clock.advance(31_000)
   expect((await lines()).cut).toBe(3)
 
-  // Carry on: the chat is asked in the person's name to start a fresh task, told all the ledger holds in a file of its own
+  // Carry on: the task itself goes on in its own run, told the app's close stopped it; nothing is said in the chat
   let pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   await pane.press({ key: (await keyed(pane, 'carry-small-a7'))?.key ?? '' })
-  const asked = await until(async () => submitted.find(text => text.includes('pressed "Carry on" on "Solve the cameras" (a7)')))
-  const carry = `${LEDGER}/a7.carry.md`
-  expect(asked).toContain(`subagent_type "claudopus:task", the model it ran on (Opus 5.5), description "Solve the cameras", and as its prompt exactly: Carry on a task the Claude app's close cut off. Read ${carry} first`)
-  for (const part of ['Solve the cameras with the new rig: all 158 frames placed.', '- [done] Place the frames', '- [doing] Write the report', 'I am writing the report.', 'Its worktree, yours now: /work/rig-cams on branch cams', `${HOME}/.claude/projects/-repo/engine-id/subagents/agent-a7.jsonl`]) expect(files.get(carry)).toContain(part)
-  // The fresh task takes its place: its to-dos and notes, and the cut-off card goes under Done
+  expect(await until(async () => resumed.find(text => text.startsWith('a7: The Claude app closed while you worked')))).toContain('pressed Carry on: go on from where you stopped')
   await pane.unmount()
-  const fresh = await $.agent.spawn({ ...spawn, description: 'Solve the cameras', prompt: `Carry on a task the Claude app's close cut off. Read ${carry} first.` } as never)
   expect(await until(async () => ((await lines()).cut === 2 ? true : undefined))).toBe(true)
   pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   expect(await keyed(pane, `carry-small-a7`)).toBeUndefined()
   expect(await until(async () => pane.find({ type: 'Text', text: /Write the report/ }))).toBeDefined()
-  expect(String(fresh.agentId)).not.toBe('a7')
 
   // The question of the task that waited on it is answered as ever: the answer starts that same task again, and no fresh one
   await pane.press({ key: (await pane.findAll({ type: 'Button' })).find(one => one.props.label === 'Delete them')?.key ?? '' })
   expect(await until(async () => resumed.find(text => text.startsWith('a9: ') && text.includes('Delete them')))).toBeDefined()
-  expect([files.has(`${LEDGER}/a9.carry.md`), submitted.some(text => text.includes('(a9)'))]).toEqual([false, false])
+  expect([files.has(`${LEDGER}/a9.carry.md`), submitted.some(text => text.includes('(a9)') || /Carry on/.test(text)), prompts.filter(text => text.includes('.carry.md'))]).toEqual([false, false, []])
   await pane.unmount()
 })
 
@@ -1283,7 +1277,7 @@ test("on a Windows PC a chat that is not open whose engine is gone lists its tas
 })
 
 test("a chat the app's rewind starts again under a new id has every card of the chat it came from, as a restart finds them: one at work Interrupted with Carry on, told its instructions and its transcript; delivered and finished ones as they ended; the person's words kept; once, and the first chat no longer listed under its own name; a copy of a chat still running takes nothing", SLOW, async ($, on) => {
-  const { files, clock } = world(on)
+  const { files, clock, submitted, resumed } = world(on)
   const at = KEEP_NOW - 600_000
   // The first chat: a task at work, one delivered, the person's words
   files.set('session:id', 'chat-old')
@@ -1332,6 +1326,10 @@ test("a chat the app's rewind starts again under a new id has every card of the 
   await pane.unmount()
   const carry = await until(async () => files.get(`${MEMORY}/ledger/engine-id/a1.carry.md`))
   for (const part of ['Solve the cameras with the new rig: all 158 frames placed.', `${HOME}/.claude/projects/-repo/chat-old/subagents/agent-a1.jsonl`]) expect(carry).toContain(part)
+  // (its record is in the chat it came from, where Claude Code can't start it again: the panel starts a fresh task in its place,
+  // never a message to it; the kit starts no task for the panel, so the chat is asked instead)
+  expect(await until(async () => submitted.find(text => text.includes('pressed "Carry on" on "Solve the cameras" (a1)')))).toContain(`${MEMORY}/ledger/engine-id/a1.carry.md`)
+  expect(resumed).toEqual([])
 })
 
 test("a task no run is behind and Claude Code can't start again, as a rewind kept its card in the same process, ends Interrupted and says it can't be reached, never Working for good: one at work after nothing moved for 12 minutes, with Carry on; a delivered one at once when a message to it can't reach it, under Done with its result, the message marked as not reached and given to the chat", SLOW, async ($, on) => {
