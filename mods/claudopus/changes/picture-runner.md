@@ -1,0 +1,1 @@
+- Tasks draw pictures of pages with one ready-made command instead of writing a browser script each time: a page, an HTML file or HTML they write, a part of it or each part, the whole page, before and after side by side, or a list of many with one browser, in well under a second a picture.
