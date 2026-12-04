@@ -1,0 +1,1 @@
+- The meeting room's board is a whiteboard now: you draw on it with a mouse or pen and paste or drop pictures on it, Claudopus puts pictures and diagrams there, points at things and sees what you draw, and each page is kept in the meeting's folder as a picture and a drawing.

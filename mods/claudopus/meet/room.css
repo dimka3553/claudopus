@@ -45,6 +45,9 @@ main { display: grid; grid-template-columns: minmax(180px, 240px) 1fr minmax(180
 .octo { --ring: var(--green); }
 .you { --ring: var(--purple); }
 .octo img { width: 96px; height: 96px; image-rendering: pixelated; }
+/* the 3D Claudopus (tile.js) over its ring, its arms reaching past it; the flat art stays for a browser with no WebGL 2 */
+.octo canvas.octo3d { position: absolute; left: 50%; top: 50%; width: 156px; height: 150px; transform: translate(-50%, -50%); pointer-events: none; }
+.octo.is-3d img { visibility: hidden; }
 .face {
   width: 104px; height: 104px; border-radius: 50%; display: grid; place-items: center;
   background: var(--ground); border: 1px solid var(--line); font-size: 40px; font-weight: 600; color: var(--purple-ink);
@@ -54,15 +57,8 @@ main { display: grid; grid-template-columns: minmax(180px, 240px) 1fr minmax(180
 .you.muted .doing { color: var(--coral-ink); }
 .you.muted .ring { opacity: 0.1; transform: none; }
 
-.board {
-  position: relative; background: var(--raised); border: 1px solid var(--line); border-radius: 12px;
-  display: grid; place-items: center; min-height: 0; overflow: hidden;
-}
-.board.over { border-color: var(--purple); }
-.board img { max-width: 100%; max-height: 100%; object-fit: contain; }
-.empty { text-align: center; color: var(--soft); padding: 24px; }
-.empty p { margin: 4px 0; }
-.empty .hint { font-size: 13px; color: var(--faint); }
+/* The board is Excalidraw (board/board.js), filling this */
+.board { position: relative; background: var(--raised); border: 1px solid var(--line); border-radius: 12px; min-height: 0; overflow: hidden; }
 
 .decided {
   background: var(--raised); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; overflow: auto; min-height: 0;

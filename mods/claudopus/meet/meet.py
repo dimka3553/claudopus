@@ -12,6 +12,13 @@
 #                                           records what was settled; it shows at once in the room's list
 #   meet todo [folder] <what to build>      notes something to be built; it shows in the same list
 #   meet end [folder]                       ends the call, once the voice has finished speaking
+#   meet show [folder] <picture>            puts a picture on the board: a name in the meeting's pictures/, or a path to a
+#                                           picture anywhere, which is first copied there
+#   meet draw [folder] --mermaid <file or ->     draws a Mermaid diagram on the board as shapes, arrows and labels
+#   meet draw [folder] --elements <file or ->    draws Excalidraw elements (a list, or an .excalidraw file's JSON)
+#   meet point [folder] <words>             rings what the words name on the board: a label's words, a picture's name, or
+#                                           x,y in pixels of the newest picture of the board
+#   meet page [folder]                      keeps the page shown and starts a clean one
 #
 # The voice is OpenAI's GPT Live (gpt-live-1.1): it talks and listens, and hands everything that needs thinking to Claude
 # ("client delegation"): each hand-over reaches the task through `meet next`, and Claude's answer goes back through `meet say`.
@@ -28,6 +35,7 @@ if hasattr(sys.stdout, 'reconfigure'):
 KEY = os.environ.pop('OPENAI_API_KEY', '')
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)     # the room's other modules sit beside it (run with -I, which leaves its own folder out)
+import board  # noqa: E402  (the board's half of the room)
 ART = os.path.join(os.path.dirname(HERE), 'art')
 MEMORY = os.path.expanduser(os.environ.get('MEET_HOME') or '~/.claude/claudopus')
 MEETINGS = os.path.join(MEMORY, 'meetings')
@@ -40,7 +48,7 @@ if not (OPENAI == 'https://api.openai.com' or re.match(r'^http://127\.0\.0\.1:\d
 VOICE = 'gpt-live-1.1 marin'
 # The same address each time where it is free, so the window's microphone is allowed once and not again at each meeting
 PORTS = range(47831, 47840)
-PAGES = {'': 'room.html', 'room.js': 'room.js', 'room.css': 'room.css'}
+PAGES = {'': 'room.html', 'room.js': 'room.js', 'room.css': 'room.css', 'octo3d.js': 'octo3d.js', 'tile.js': 'tile.js'}
 ARTS = {'happy.svg', 'working.svg', 'wave.svg', 'mark.svg'}
 PICTURE_MOST = 25 * 1024 * 1024
 SAY_MOST = 1500        # characters in one piece of Claude's words for the voice: OpenAI takes at most 500 tokens at a time
@@ -360,10 +368,13 @@ def serve(room):
             r = self.route()
             if r is None:
                 return self.nothing()
+            got = board.get(room, r)
+            if got:
+                return self.reply(*got)
             if r in PAGES:
                 with open(os.path.join(HERE, PAGES[r]), 'rb') as f:
                     data = f.read()
-                kind = {'room.js': 'text/javascript', 'room.css': 'text/css'}.get(r, 'text/html') + '; charset=utf-8'
+                kind = ('text/javascript' if r.endswith('.js') else 'text/css' if r.endswith('.css') else 'text/html') + '; charset=utf-8'
                 csp = ("default-src 'self'; connect-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; "
                        "frame-ancestors 'none'")
                 return self.reply(200, data, kind, [('Content-Security-Policy', csp)])
@@ -421,10 +432,8 @@ def serve(room):
             with room.lock:
                 room.lock.wait_for(lambda: room.taken < len(room.task_events), 25)
                 if room.taken < len(room.task_events):
-                    e = room.task_events[room.taken]
-                    if e['kind'] != 'ended':
-                        room.taken += 1
-                    return self.reply(200, e)
+                    # Taken only once the command says it printed it, so a watch stopped on the way loses nothing
+                    return self.reply(200, dict(room.task_events[room.taken], index=room.taken))
             return self.reply(204, b'')
 
         def do_POST(self):
@@ -432,6 +441,9 @@ def serve(room):
             if r is None:
                 return self.nothing()
             try:
+                got = board.post(room, r, self.body)
+                if got:
+                    return self.reply(*got)
                 if r == 'picture':
                     return self.picture()
                 data = json.loads(self.body() or b'{}')
@@ -441,6 +453,12 @@ def serve(room):
                 return self.reply(*room.session(bool(data.get('again')), str(data.get('reason') or ''), str(data.get('sdp') or '')))
             if r == 'line':
                 room.line(data.get('seq', 0), data.get('who'), data.get('text', ''), data.get('cut'))
+                return self.reply(200, {})
+            if r == 'took':
+                with room.lock:
+                    i = data.get('index')
+                    if isinstance(i, int) and i == room.taken and i < len(room.task_events) and room.task_events[i]['kind'] != 'ended':
+                        room.taken += 1
                 return self.reply(200, {})
             if r == 'delegate':
                 if not data.get('id'):
@@ -680,10 +698,13 @@ def folder_first(rest, least):
 
 def main(argv):
     usage = ('usage: meet open <folder or short name> | join [folder] | next [folder] | say [folder] [--to ID] [--quiet] <words> | '
-             'decide [folder] <question> <answer> [<their words>] | todo [folder] <what> | end [folder]')
-    if not argv or argv[0] not in ('open', 'join', 'next', 'say', 'decide', 'todo', 'end'):
+             'decide [folder] <question> <answer> [<their words>] | todo [folder] <what> | end [folder] | show [folder] <picture> | '
+             'draw [folder] --mermaid|--elements <file or -> | point [folder] <words> | page [folder]')
+    if not argv or argv[0] not in ('open', 'join', 'next', 'say', 'decide', 'todo', 'end', 'show', 'draw', 'point', 'page'):
         sys.exit(usage)
     what, rest = argv[0], argv[1:]
+    if what in ('show', 'draw', 'point', 'page'):
+        return board.command(what, rest, folder_of, find_open, call)
     if what == 'open':
         return open_room(rest[0] if rest else '')
     if what == 'say':
@@ -743,6 +764,8 @@ def main(argv):
                 print('Answer it with: meet say --to %s <words> (or --quiet to let the voice know without saying it)' % j['id'])
             else:
                 print('the call has ended (%s). The transcript is %s' % (j.get('text'), os.path.join(folder, 'transcript.md')))
+            sys.stdout.flush()
+            call(url, port, 'took', {'index': j.get('index')})
             return
         if code == 204:
             continue
