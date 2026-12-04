@@ -194,6 +194,95 @@ const ownCheckoutWritten = async ($: EngineInterface, path: string, start: strin
   return ''
 }
 
+// (kept by name too: a task the panel starts itself, plans-tab's Start, goes through it by hand, as a mod's own call passes its own hooks by)
+const spawning: SpawnOwn = async ($, asked, next) => {
+  agentStarted($, asked.tool_use_id)
+  // Nothing starts again work the person stopped, whoever asks: the chat or a work
+  if (dir && !isOff && !asked.workflow) {
+    const held = heldFor(await ownCards($), asked.parentAgentId ?? helperCalls.get(asked.tool_use_id) ?? '', asked.resume?.agentId ?? '', asked.description ?? '', asked.resume ? '' : (asked.prompt ?? ''))
+    if (held) {
+      await log($, `refused to start again ${held.id}, which the person stopped`)
+      return { deny: named(STOPPED_REFUSED(titleOf(held))) }
+    }
+  }
+  // Every agent starts on a current model: one named an older model or Haiku on its family's newest, a copy of an agent on an
+  // older model not at all, and one left to its parent's model, when that is older, on that family's newest. A check of what was
+  // built, by a helper or a workflow's agent, runs on a model never weaker than its parent's, and at least on Opus
+  // One of the mod's own kinds starts with only its tools, on the model its kind runs on
+  const kinded = isOff ? {} : kindStart(asked)
+  if (kinded.subagentType || kinded.model) await log($, `an agent of kind ${asked.subagentType} starts${kinded.subagentType ? ` as ${kinded.subagentType}` : ''}${kinded.model ? ` on ${modelName(kinded.model) || kinded.model}` : ''}`)
+  const start = isOff || asked.resume ? undefined : startModel({ ...asked, ...kinded })
+  if (start?.deny) {
+    await log($, `refused a copy of an agent on ${modelName(String(asked.parentModel ?? ''))}`)
+    return { deny: start.deny }
+  }
+  if (start?.model) await log($, `${asked.workflow ? 'a workflow agent' : 'an agent'} asked to run on ${modelName(asked.model ?? '') || `its parent's ${modelName(String(asked.parentModel ?? '')) || 'model'}`} starts on ${modelName(start.model)}`)
+  const e = { ...asked, ...kinded, ...(start?.model ? { model: start.model } : {}) }
+  // An agent a workflow's script starts belongs to its run's blue card, not a card of its own
+  if (e.workflow) {
+    const r = await next(e)
+    if (r.model) seeModel(r.model)
+    if (r.agentId && r.model && !e.resume) startedOn.set(r.agentId, r.model)
+    if (r.agentId && dir) await flowSpawned($, e.workflow.runId, r.agentId, modelName(r.model ?? '') ? r.model : e.model || r.model || '', e.description ?? '').catch(err => log($, `workflow agent not kept: ${String(err)}`))
+    return r
+  }
+  const parentId = e.parentAgentId ?? helperCalls.get(e.tool_use_id) ?? ''
+  // Only what the chat's own thread starts is a to-do; what a piece of work starts is its helper
+  const isOwn = !parentId
+  // Work the chat starts is told to keep its to-do true; one that goes on after a message already knows
+  const isTold = isOwn && Boolean(dir) && !isOff && !e.resume && !e.workflow && (await read($, me)).isChat
+  // and is handed, after its brief, the rules every piece of work follows and where the chat's words are, so the brief stays short
+  // and where the runner is that does an admin command with a Mac's kept password
+  const rules = isTold ? await workRules($) : ''
+  // and a scratch folder of its own in the chat's scratchpad, which every task of the chat shares
+  const scratch = isTold ? scratchName(await ownCards($), e.description ?? '', await nowOf($)) : ''
+  const isBackground = isHelperSpawn(e)
+  // and what was set aside before in the area its words are about, with why (progress.tsx)
+  const aside = isTold ? await asideTold($, e.description ?? '', e.prompt ?? '').catch(err => (void log($, `set-aside work not told: ${String(err)}`), '')) : ''
+  // and its topic, that topic's page and what is true of its repo now, which the chat need not pass on
+  const topic = isTold ? await topicTold($, e.description ?? '', e.prompt ?? '').catch(err => (void log($, `topic not told: ${String(err)}`), '')) : ''
+  const r = await next(isTold ? { ...e, prompt: `${e.prompt}\n\n${rules}\n${SCRATCH_LINE(scratch)}${aside ? `\n\n${aside}` : ''}${topic ? `\n\n${topic}` : ''}` } : isBackground ? { ...e, background: true } : e)
+  if (isBackground && r.agentId) await log($, `helper ${r.agentId} of ${e.parentAgentId} runs in the background`)
+  if (r.model) seeModel(r.model)
+  // A resumed agent keeps the model it first started on, or none: the model it resumes on may be one the app moved it to after a flag. A
+  // flagged one goes on to its next report afresh
+  if (r.agentId && r.model && !e.resume) startedOn.set(r.agentId, r.model)
+  if (r.agentId && e.resume) flaggedSteps.delete(r.agentId)
+  if (!dir || !r.agentId) return r
+  const id = r.agentId
+  const now = await nowOf($)
+  // A brief that names one result, on what that result's title is about, goes on with its work: a round of it. One that names
+  // several, or one on something else, only reads them
+  const named1 = isOwn && !fromReport && !e.resume ? (await ownReports($)).filter(one => e.prompt.includes(`reports/${one.id}/`) || e.prompt.endsWith(`reports/${one.id}`)) : []
+  const goesOn = named1.length === 1 && named1[0] && [...aboutWords(named1[0].title)].some(word => aboutWords(e.description ?? '').has(word)) ? named1[0].id : ''
+  const from = fromReport || goesOn
+  // The instructions it was started with are kept in the ledger, for a fresh task that may carry it on; one that carries on a task
+  // the app's close cut off names that task's carry file, and takes its place
+  const carried = isOwn && !e.resume ? carriedFrom(e.prompt ?? '') : ''
+  if (isOwn && !e.resume) await saveBrief($, id, e.prompt ?? '').catch(err => log($, `instructions of ${id} not kept: ${String(err)}`))
+  // A task the chat starts goes into the queue of progress/, which sorts it into its area while it works (progress.tsx)
+  if (isOwn && !e.resume) queueSoon($, { kind: 'start', task: id, title: e.description ?? '', text: `${e.description ?? ''}\n\n${e.prompt ?? ''}` })
+  await changeTodos($, all => {
+    const old = all.find(one => one.id === id)
+    const was = carried ? all.find(one => one.id === carried && isInterrupted(one) && !one.closedAt) : undefined
+    // (the cut-off card goes under Done, saying which task took it on)
+    const list = was ? all.map(one => (one.id === was.id ? { ...one, closedAt: now, carriedTo: id, ask: undefined } : one)) : all
+    // Its title is the few words the task was given; under it, the person's message as they wrote it
+    const made = { ...started(id, parentId, e.description ?? '', isOwn ? said : '', now, e.fork), ...(isOwn && from ? { from } : {}), kind: e.fork ? 'fork' : (e.subagentType ?? '') }
+    // (carrying one on, it goes on with that task's words, to-dos, notes, worktree and folder, in its place among the cards)
+    const fresh = was
+      ? { ...made, words: was.words || made.words, items: was.items, entries: [...was.entries, { at: now, kind: 'event' as const, text: 'Carried on after the app closed' }].slice(-ENTRIES_KEPT), begunAt: was.begunAt ?? was.startedAt, ...(was.worktree ? { worktree: was.worktree, ...(was.branch ? { branch: was.branch } : {}) } : {}), ...(was.scratch ? { scratch: was.scratch } : {}) }
+      : made
+    const folder = old?.scratch || fresh.scratch || scratch
+    return capped([...list.filter(one => one.id !== id), { ...(old ? resumed(old, now) : fresh), model: old?.chosen ?? r.model, startedOn: old?.startedOn ?? (e.resume ? undefined : r.model), ...(folder ? { scratch: folder } : {}) }])
+  })
+  if (carried) await log($, `task ${id} carries on ${carried}, which the app's close cut off`)
+  if (isOwn) await openList($)
+  await sync($).catch(() => undefined)
+
+  return r
+}
+
 const workHooks = (on: On) => {
 
   // A chat's own thread reads, starts agents and talks to them; the work runs in the agents, which carry an agent id
@@ -830,96 +919,7 @@ const workHooks = (on: On) => {
     return why ? { ...r, block: why } : r
   })
 
-  // (kept by name too: a task the panel starts itself, plans-tab's Start, goes through it by hand, as a mod's own call passes its own hooks by)
-  const spawning: SpawnOwn = async ($, asked, next) => {
-    agentStarted($, asked.tool_use_id)
-    // Nothing starts again work the person stopped, whoever asks: the chat or a work
-    if (dir && !isOff && !asked.workflow) {
-      const held = heldFor(await ownCards($), asked.parentAgentId ?? helperCalls.get(asked.tool_use_id) ?? '', asked.resume?.agentId ?? '', asked.description ?? '', asked.resume ? '' : (asked.prompt ?? ''))
-      if (held) {
-        await log($, `refused to start again ${held.id}, which the person stopped`)
-        return { deny: named(STOPPED_REFUSED(titleOf(held))) }
-      }
-    }
-    // Every agent starts on a current model: one named an older model or Haiku on its family's newest, a copy of an agent on an
-    // older model not at all, and one left to its parent's model, when that is older, on that family's newest. A check of what was
-    // built, by a helper or a workflow's agent, runs on a model never weaker than its parent's, and at least on Opus
-    // One of the mod's own kinds starts with only its tools, on the model its kind runs on
-    const kinded = isOff ? {} : kindStart(asked)
-    if (kinded.subagentType || kinded.model) await log($, `an agent of kind ${asked.subagentType} starts${kinded.subagentType ? ` as ${kinded.subagentType}` : ''}${kinded.model ? ` on ${modelName(kinded.model) || kinded.model}` : ''}`)
-    const start = isOff || asked.resume ? undefined : startModel({ ...asked, ...kinded })
-    if (start?.deny) {
-      await log($, `refused a copy of an agent on ${modelName(String(asked.parentModel ?? ''))}`)
-      return { deny: start.deny }
-    }
-    if (start?.model) await log($, `${asked.workflow ? 'a workflow agent' : 'an agent'} asked to run on ${modelName(asked.model ?? '') || `its parent's ${modelName(String(asked.parentModel ?? '')) || 'model'}`} starts on ${modelName(start.model)}`)
-    const e = { ...asked, ...kinded, ...(start?.model ? { model: start.model } : {}) }
-    // An agent a workflow's script starts belongs to its run's blue card, not a card of its own
-    if (e.workflow) {
-      const r = await next(e)
-      if (r.model) seeModel(r.model)
-      if (r.agentId && r.model && !e.resume) startedOn.set(r.agentId, r.model)
-      if (r.agentId && dir) await flowSpawned($, e.workflow.runId, r.agentId, modelName(r.model ?? '') ? r.model : e.model || r.model || '', e.description ?? '').catch(err => log($, `workflow agent not kept: ${String(err)}`))
-      return r
-    }
-    const parentId = e.parentAgentId ?? helperCalls.get(e.tool_use_id) ?? ''
-    // Only what the chat's own thread starts is a to-do; what a piece of work starts is its helper
-    const isOwn = !parentId
-    // Work the chat starts is told to keep its to-do true; one that goes on after a message already knows
-    const isTold = isOwn && Boolean(dir) && !isOff && !e.resume && !e.workflow && (await read($, me)).isChat
-    // and is handed, after its brief, the rules every piece of work follows and where the chat's words are, so the brief stays short
-    // and where the runner is that does an admin command with a Mac's kept password
-    const rules = isTold ? await workRules($) : ''
-    // and a scratch folder of its own in the chat's scratchpad, which every task of the chat shares
-    const scratch = isTold ? scratchName(await ownCards($), e.description ?? '', await nowOf($)) : ''
-    const isBackground = isHelperSpawn(e)
-    // and what was set aside before in the area its words are about, with why (progress.tsx)
-    const aside = isTold ? await asideTold($, e.description ?? '', e.prompt ?? '').catch(err => (void log($, `set-aside work not told: ${String(err)}`), '')) : ''
-    // and its topic, that topic's page and what is true of its repo now, which the chat need not pass on
-    const topic = isTold ? await topicTold($, e.description ?? '', e.prompt ?? '').catch(err => (void log($, `topic not told: ${String(err)}`), '')) : ''
-    const r = await next(isTold ? { ...e, prompt: `${e.prompt}\n\n${rules}\n${SCRATCH_LINE(scratch)}${aside ? `\n\n${aside}` : ''}${topic ? `\n\n${topic}` : ''}` } : isBackground ? { ...e, background: true } : e)
-    if (isBackground && r.agentId) await log($, `helper ${r.agentId} of ${e.parentAgentId} runs in the background`)
-    if (r.model) seeModel(r.model)
-    // A resumed agent keeps the model it first started on, or none: the model it resumes on may be one the app moved it to after a flag. A
-    // flagged one goes on to its next report afresh
-    if (r.agentId && r.model && !e.resume) startedOn.set(r.agentId, r.model)
-    if (r.agentId && e.resume) flaggedSteps.delete(r.agentId)
-    if (!dir || !r.agentId) return r
-    const id = r.agentId
-    const now = await nowOf($)
-    // A brief that names one result, on what that result's title is about, goes on with its work: a round of it. One that names
-    // several, or one on something else, only reads them
-    const named1 = isOwn && !fromReport && !e.resume ? (await ownReports($)).filter(one => e.prompt.includes(`reports/${one.id}/`) || e.prompt.endsWith(`reports/${one.id}`)) : []
-    const goesOn = named1.length === 1 && named1[0] && [...aboutWords(named1[0].title)].some(word => aboutWords(e.description ?? '').has(word)) ? named1[0].id : ''
-    const from = fromReport || goesOn
-    // The instructions it was started with are kept in the ledger, for a fresh task that may carry it on; one that carries on a task
-    // the app's close cut off names that task's carry file, and takes its place
-    const carried = isOwn && !e.resume ? carriedFrom(e.prompt ?? '') : ''
-    if (isOwn && !e.resume) await saveBrief($, id, e.prompt ?? '').catch(err => log($, `instructions of ${id} not kept: ${String(err)}`))
-    // A task the chat starts goes into the queue of progress/, which sorts it into its area while it works (progress.tsx)
-    if (isOwn && !e.resume) queueSoon($, { kind: 'start', task: id, title: e.description ?? '', text: `${e.description ?? ''}\n\n${e.prompt ?? ''}` })
-    await changeTodos($, all => {
-      const old = all.find(one => one.id === id)
-      const was = carried ? all.find(one => one.id === carried && isInterrupted(one) && !one.closedAt) : undefined
-      // (the cut-off card goes under Done, saying which task took it on)
-      const list = was ? all.map(one => (one.id === was.id ? { ...one, closedAt: now, carriedTo: id, ask: undefined } : one)) : all
-      // Its title is the few words the task was given; under it, the person's message as they wrote it
-      const made = { ...started(id, parentId, e.description ?? '', isOwn ? said : '', now, e.fork), ...(isOwn && from ? { from } : {}), kind: e.fork ? 'fork' : (e.subagentType ?? '') }
-      // (carrying one on, it goes on with that task's words, to-dos, notes, worktree and folder, in its place among the cards)
-      const fresh = was
-        ? { ...made, words: was.words || made.words, items: was.items, entries: [...was.entries, { at: now, kind: 'event' as const, text: 'Carried on after the app closed' }].slice(-ENTRIES_KEPT), begunAt: was.begunAt ?? was.startedAt, ...(was.worktree ? { worktree: was.worktree, ...(was.branch ? { branch: was.branch } : {}) } : {}), ...(was.scratch ? { scratch: was.scratch } : {}) }
-        : made
-      const folder = old?.scratch || fresh.scratch || scratch
-      return capped([...list.filter(one => one.id !== id), { ...(old ? resumed(old, now) : fresh), model: old?.chosen ?? r.model, startedOn: old?.startedOn ?? (e.resume ? undefined : r.model), ...(folder ? { scratch: folder } : {}) }])
-    })
-    if (carried) await log($, `task ${id} carries on ${carried}, which the app's close cut off`)
-    if (isOwn) await openList($)
-    await sync($).catch(() => undefined)
-
-    return r
-  }
-  spawnOwn = spawning
-  on('agent.spawn', ($, asked, next) => spawning($, asked, next))
+  on('agent.spawn', spawning)
 
 }
 

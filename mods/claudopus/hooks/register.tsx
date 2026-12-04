@@ -14164,6 +14164,69 @@ return gitDir && gitDir === common && top.replace(/\/+$/, '') === own ? own : ''
 }
 return ''
 }
+const spawning: SpawnOwn = async ($, asked, next) => {
+agentStarted($, asked.tool_use_id)
+if (dir && !isOff && !asked.workflow) {
+const held = heldFor(await ownCards($), asked.parentAgentId ?? helperCalls.get(asked.tool_use_id) ?? '', asked.resume?.agentId ?? '', asked.description ?? '', asked.resume ? '' : (asked.prompt ?? ''))
+if (held) {
+await log($, `refused to start again ${held.id}, which the person stopped`)
+return { deny: named(STOPPED_REFUSED(titleOf(held))) }
+}
+}
+const kinded = isOff ? {} : kindStart(asked)
+if (kinded.subagentType || kinded.model) await log($, `an agent of kind ${asked.subagentType} starts${kinded.subagentType ? ` as ${kinded.subagentType}` : ''}${kinded.model ? ` on ${modelName(kinded.model) || kinded.model}` : ''}`)
+const start = isOff || asked.resume ? undefined : startModel({ ...asked, ...kinded })
+if (start?.deny) {
+await log($, `refused a copy of an agent on ${modelName(String(asked.parentModel ?? ''))}`)
+return { deny: start.deny }
+}
+if (start?.model) await log($, `${asked.workflow ? 'a workflow agent' : 'an agent'} asked to run on ${modelName(asked.model ?? '') || `its parent's ${modelName(String(asked.parentModel ?? '')) || 'model'}`} starts on ${modelName(start.model)}`)
+const e = { ...asked, ...kinded, ...(start?.model ? { model: start.model } : {}) }
+if (e.workflow) {
+const r = await next(e)
+if (r.model) seeModel(r.model)
+if (r.agentId && r.model && !e.resume) startedOn.set(r.agentId, r.model)
+if (r.agentId && dir) await flowSpawned($, e.workflow.runId, r.agentId, modelName(r.model ?? '') ? r.model : e.model || r.model || '', e.description ?? '').catch(err => log($, `workflow agent not kept: ${String(err)}`))
+return r
+}
+const parentId = e.parentAgentId ?? helperCalls.get(e.tool_use_id) ?? ''
+const isOwn = !parentId
+const isTold = isOwn && Boolean(dir) && !isOff && !e.resume && !e.workflow && (await read($, me)).isChat
+const rules = isTold ? await workRules($) : ''
+const scratch = isTold ? scratchName(await ownCards($), e.description ?? '', await nowOf($)) : ''
+const isBackground = isHelperSpawn(e)
+const aside = isTold ? await asideTold($, e.description ?? '', e.prompt ?? '').catch(err => (void log($, `set-aside work not told: ${String(err)}`), '')) : ''
+const topic = isTold ? await topicTold($, e.description ?? '', e.prompt ?? '').catch(err => (void log($, `topic not told: ${String(err)}`), '')) : ''
+const r = await next(isTold ? { ...e, prompt: `${e.prompt}\n\n${rules}\n${SCRATCH_LINE(scratch)}${aside ? `\n\n${aside}` : ''}${topic ? `\n\n${topic}` : ''}` } : isBackground ? { ...e, background: true } : e)
+if (isBackground && r.agentId) await log($, `helper ${r.agentId} of ${e.parentAgentId} runs in the background`)
+if (r.model) seeModel(r.model)
+if (r.agentId && r.model && !e.resume) startedOn.set(r.agentId, r.model)
+if (r.agentId && e.resume) flaggedSteps.delete(r.agentId)
+if (!dir || !r.agentId) return r
+const id = r.agentId
+const now = await nowOf($)
+const named1 = isOwn && !fromReport && !e.resume ? (await ownReports($)).filter(one => e.prompt.includes(`reports/${one.id}/`) || e.prompt.endsWith(`reports/${one.id}`)) : []
+const goesOn = named1.length === 1 && named1[0] && [...aboutWords(named1[0].title)].some(word => aboutWords(e.description ?? '').has(word)) ? named1[0].id : ''
+const from = fromReport || goesOn
+const carried = isOwn && !e.resume ? carriedFrom(e.prompt ?? '') : ''
+if (isOwn && !e.resume) await saveBrief($, id, e.prompt ?? '').catch(err => log($, `instructions of ${id} not kept: ${String(err)}`))
+if (isOwn && !e.resume) queueSoon($, { kind: 'start', task: id, title: e.description ?? '', text: `${e.description ?? ''}\n\n${e.prompt ?? ''}` })
+await changeTodos($, all => {
+const old = all.find(one => one.id === id)
+const was = carried ? all.find(one => one.id === carried && isInterrupted(one) && !one.closedAt) : undefined
+const list = was ? all.map(one => (one.id === was.id ? { ...one, closedAt: now, carriedTo: id, ask: undefined } : one)) : all
+const made = { ...started(id, parentId, e.description ?? '', isOwn ? said : '', now, e.fork), ...(isOwn && from ? { from } : {}), kind: e.fork ? 'fork' : (e.subagentType ?? '') }
+const fresh = was
+? { ...made, words: was.words || made.words, items: was.items, entries: [...was.entries, { at: now, kind: 'event' as const, text: 'Carried on after the app closed' }].slice(-ENTRIES_KEPT), begunAt: was.begunAt ?? was.startedAt, ...(was.worktree ? { worktree: was.worktree, ...(was.branch ? { branch: was.branch } : {}) } : {}), ...(was.scratch ? { scratch: was.scratch } : {}) }
+: made
+const folder = old?.scratch || fresh.scratch || scratch
+return capped([...list.filter(one => one.id !== id), { ...(old ? resumed(old, now) : fresh), model: old?.chosen ?? r.model, startedOn: old?.startedOn ?? (e.resume ? undefined : r.model), ...(folder ? { scratch: folder } : {}) }])
+})
+if (carried) await log($, `task ${id} carries on ${carried}, which the app's close cut off`)
+if (isOwn) await openList($)
+await sync($).catch(() => undefined)
+return r
+}
 const workHooks = (on: On) => {
 on('tool.call', async ($, e, raw) => {
 const run = async (call: typeof e) => {
@@ -14670,71 +14733,7 @@ const why = stopRefused(await ownCards($), e.agent_id)
 if (why) await log($, `work ${e.agent_id} may not stop: to-dos are open and nothing of its own runs`)
 return why ? { ...r, block: why } : r
 })
-const spawning: SpawnOwn = async ($, asked, next) => {
-agentStarted($, asked.tool_use_id)
-if (dir && !isOff && !asked.workflow) {
-const held = heldFor(await ownCards($), asked.parentAgentId ?? helperCalls.get(asked.tool_use_id) ?? '', asked.resume?.agentId ?? '', asked.description ?? '', asked.resume ? '' : (asked.prompt ?? ''))
-if (held) {
-await log($, `refused to start again ${held.id}, which the person stopped`)
-return { deny: named(STOPPED_REFUSED(titleOf(held))) }
-}
-}
-const kinded = isOff ? {} : kindStart(asked)
-if (kinded.subagentType || kinded.model) await log($, `an agent of kind ${asked.subagentType} starts${kinded.subagentType ? ` as ${kinded.subagentType}` : ''}${kinded.model ? ` on ${modelName(kinded.model) || kinded.model}` : ''}`)
-const start = isOff || asked.resume ? undefined : startModel({ ...asked, ...kinded })
-if (start?.deny) {
-await log($, `refused a copy of an agent on ${modelName(String(asked.parentModel ?? ''))}`)
-return { deny: start.deny }
-}
-if (start?.model) await log($, `${asked.workflow ? 'a workflow agent' : 'an agent'} asked to run on ${modelName(asked.model ?? '') || `its parent's ${modelName(String(asked.parentModel ?? '')) || 'model'}`} starts on ${modelName(start.model)}`)
-const e = { ...asked, ...kinded, ...(start?.model ? { model: start.model } : {}) }
-if (e.workflow) {
-const r = await next(e)
-if (r.model) seeModel(r.model)
-if (r.agentId && r.model && !e.resume) startedOn.set(r.agentId, r.model)
-if (r.agentId && dir) await flowSpawned($, e.workflow.runId, r.agentId, modelName(r.model ?? '') ? r.model : e.model || r.model || '', e.description ?? '').catch(err => log($, `workflow agent not kept: ${String(err)}`))
-return r
-}
-const parentId = e.parentAgentId ?? helperCalls.get(e.tool_use_id) ?? ''
-const isOwn = !parentId
-const isTold = isOwn && Boolean(dir) && !isOff && !e.resume && !e.workflow && (await read($, me)).isChat
-const rules = isTold ? await workRules($) : ''
-const scratch = isTold ? scratchName(await ownCards($), e.description ?? '', await nowOf($)) : ''
-const isBackground = isHelperSpawn(e)
-const aside = isTold ? await asideTold($, e.description ?? '', e.prompt ?? '').catch(err => (void log($, `set-aside work not told: ${String(err)}`), '')) : ''
-const topic = isTold ? await topicTold($, e.description ?? '', e.prompt ?? '').catch(err => (void log($, `topic not told: ${String(err)}`), '')) : ''
-const r = await next(isTold ? { ...e, prompt: `${e.prompt}\n\n${rules}\n${SCRATCH_LINE(scratch)}${aside ? `\n\n${aside}` : ''}${topic ? `\n\n${topic}` : ''}` } : isBackground ? { ...e, background: true } : e)
-if (isBackground && r.agentId) await log($, `helper ${r.agentId} of ${e.parentAgentId} runs in the background`)
-if (r.model) seeModel(r.model)
-if (r.agentId && r.model && !e.resume) startedOn.set(r.agentId, r.model)
-if (r.agentId && e.resume) flaggedSteps.delete(r.agentId)
-if (!dir || !r.agentId) return r
-const id = r.agentId
-const now = await nowOf($)
-const named1 = isOwn && !fromReport && !e.resume ? (await ownReports($)).filter(one => e.prompt.includes(`reports/${one.id}/`) || e.prompt.endsWith(`reports/${one.id}`)) : []
-const goesOn = named1.length === 1 && named1[0] && [...aboutWords(named1[0].title)].some(word => aboutWords(e.description ?? '').has(word)) ? named1[0].id : ''
-const from = fromReport || goesOn
-const carried = isOwn && !e.resume ? carriedFrom(e.prompt ?? '') : ''
-if (isOwn && !e.resume) await saveBrief($, id, e.prompt ?? '').catch(err => log($, `instructions of ${id} not kept: ${String(err)}`))
-if (isOwn && !e.resume) queueSoon($, { kind: 'start', task: id, title: e.description ?? '', text: `${e.description ?? ''}\n\n${e.prompt ?? ''}` })
-await changeTodos($, all => {
-const old = all.find(one => one.id === id)
-const was = carried ? all.find(one => one.id === carried && isInterrupted(one) && !one.closedAt) : undefined
-const list = was ? all.map(one => (one.id === was.id ? { ...one, closedAt: now, carriedTo: id, ask: undefined } : one)) : all
-const made = { ...started(id, parentId, e.description ?? '', isOwn ? said : '', now, e.fork), ...(isOwn && from ? { from } : {}), kind: e.fork ? 'fork' : (e.subagentType ?? '') }
-const fresh = was
-? { ...made, words: was.words || made.words, items: was.items, entries: [...was.entries, { at: now, kind: 'event' as const, text: 'Carried on after the app closed' }].slice(-ENTRIES_KEPT), begunAt: was.begunAt ?? was.startedAt, ...(was.worktree ? { worktree: was.worktree, ...(was.branch ? { branch: was.branch } : {}) } : {}), ...(was.scratch ? { scratch: was.scratch } : {}) }
-: made
-const folder = old?.scratch || fresh.scratch || scratch
-return capped([...list.filter(one => one.id !== id), { ...(old ? resumed(old, now) : fresh), model: old?.chosen ?? r.model, startedOn: old?.startedOn ?? (e.resume ? undefined : r.model), ...(folder ? { scratch: folder } : {}) }])
-})
-if (carried) await log($, `task ${id} carries on ${carried}, which the app's close cut off`)
-if (isOwn) await openList($)
-await sync($).catch(() => undefined)
-return r
-}
-spawnOwn = spawning
-on('agent.spawn', ($, asked, next) => spawning($, asked, next))
+on('agent.spawn', spawning)
 }
 const commandHooks = (on: On) => {
 on('command.run', { command: 'claudopus' }, async $ => {
@@ -15644,7 +15643,6 @@ const plansRead = async ($: EngineInterface) => {
 const files = (await $.fs.list(`${dir}/${PLANS_DIR}`).catch(() => [])).filter(one => one.kind === 'file' && one.name.endsWith('.json'))
 return (await Promise.all(files.map(async one => planOf(await readOr($, `${dir}/${PLANS_DIR}/${one.name}`))))).filter((one): one is Plan => Boolean(one)).sort((a, b) => (b.made ?? 0) - (a.made ?? 0))
 }
-let spawnOwn: SpawnOwn | undefined
 let plansHeld: { at: number; list: Plan[] } | undefined
 const plansFor = async ($: EngineInterface) => (plansHeld && Date.now() - plansHeld.at < 5000 ? plansHeld : (plansHeld = { at: Date.now(), list: await plansRead($) })).list
 const planLook = (surface: string, now: number, columns: number, doc = ''): PlanLook => ({ surface, now, columns, doc, words: STAGE_WORD, colourOf: stageColor as never })
@@ -15681,7 +15679,7 @@ void (async () => {
 const plan = await planChange($, id, plan => planAsked(plan, item, Date.now()))
 const task = plan && planStartTask(plan, item, who(true), `${dir}/${PLANS_DIR}`)
 if (!plan || !task) return
-const r = await spawnOwn?.($, task as never, ((e: never) => $.agent.spawn(planArgs(e))) as never)
+const r = await spawning($, task as never, ((e: never) => $.agent.spawn(planArgs(e))) as never)
 if (r?.agentId) await changeTodos($, all => all.map(one => (one.id === r.agentId ? { ...one, words: '' } : one)))
 })().catch(fail('to-do not started')),
 task: id => openWork($, id),

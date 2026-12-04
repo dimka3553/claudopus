@@ -9,8 +9,6 @@ const plansRead = async ($: EngineInterface) => {
 }
 // The plans as the panel's list last read them, read again after a few seconds or a change made here: the list is drawn far more
 // often than a plan moves
-// The mod's own set-up of a starting task (work.tsx)
-let spawnOwn: SpawnOwn | undefined
 let plansHeld: { at: number; list: Plan[] } | undefined
 const plansFor = async ($: EngineInterface) => (plansHeld && Date.now() - plansHeld.at < 5000 ? plansHeld : (plansHeld = { at: Date.now(), list: await plansRead($) })).list
 const planLook = (surface: string, now: number, columns: number, doc = ''): PlanLook => ({ surface, now, columns, doc, words: STAGE_WORD, colourOf: stageColor as never })
@@ -52,7 +50,7 @@ const planActs = ($: EngineInterface): PlanActs => {
         if (!plan || !task) return
         // (through the mod's own set-up of a task as it starts, which gives it its rules, its card and its plan; the card shows
         // none of the person's last words in the chat, which were about something else)
-        const r = await spawnOwn?.($, task as never, ((e: never) => $.agent.spawn(planArgs(e))) as never)
+        const r = await spawning($, task as never, ((e: never) => $.agent.spawn(planArgs(e))) as never)
         if (r?.agentId) await changeTodos($, all => all.map(one => (one.id === r.agentId ? { ...one, words: '' } : one)))
       })().catch(fail('to-do not started')),
     task: id => openWork($, id),
