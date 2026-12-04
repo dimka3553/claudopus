@@ -68,7 +68,8 @@ const itemDone = (one: PlanItem) => Boolean(one.done)
 // The person's tick: on or off, and theirs, so a state that comes later from the task decides again
 export const ticked = (plan: Plan, item: string): Plan => ({ ...plan, items: plan.items.map(one => (one.id === item ? { ...one, done: !itemDone(one), byHand: true } : one)) })
 // Start pressed: said on the to-do until its task links, or START_WAIT passes
-export const asked = (plan: Plan, item: string, now: number): Plan => ({ ...plan, items: plan.items.map(one => (one.id === item ? { ...one, asked: now } : one)) })
+// (`item` is one task's id, or several with commas between them: Start pressed on them together)
+export const asked = (plan: Plan, item: string, now: number): Plan => ({ ...plan, items: plan.items.map(one => (item.split(',').includes(one.id) ? { ...one, asked: now } : one)) })
 
 // The line the chat is asked to keep in the task's instructions, and finding it there
 export const PLAN_LINE = 'Plan to-do:'
@@ -80,8 +81,19 @@ export const planLinkOf = (prompt: string) => {
 // (a to-do's full words go with it, up to this many characters; the plan's document holds the rest)
 const DETAIL_SENT = 4000
 const cutTo = (text: string, most: number) => (text.length <= most ? text : `${text.slice(0, most - 1).trimEnd()}…`)
-export const startText = (plan: Plan, one: PlanItem, who: string) =>
-  `From the Claudopus panel: ${who} pressed Start on a to-do of the plan "${plan.title}": "${one.text}". Start one task whose job is this to-do${one.note ? ` (${one.note})` : ''}${one.detail ? `. The to-do in full: ${cutTo(one.detail.replace(/\s+/g, ' '), DETAIL_SENT)}` : ''}${plan.folder ? `, working in ${plan.folder}` : ''}${plan.topic ? `, on the topic "${plan.topic}"` : ''}${plan.doc ? `. The plan's details are in ${plan.doc}` : ''}. Put this line in the task's instructions as it stands, so the plan follows the task: ${PLAN_LINE} ${plan.id}/${one.id}`
+const startOne = (plan: Plan, one: PlanItem, who: string) =>
+  `From the Claudopus panel: ${who} pressed Start on a task of the plan "${plan.title}": "${one.text}". Start one task whose job is this${one.note ? ` (${one.note})` : ''}${one.detail ? `. The task in full: ${cutTo(one.detail.replace(/\s+/g, ' '), DETAIL_SENT)}` : ''}${plan.folder ? `, working in ${plan.folder}` : ''}${plan.topic ? `, on the topic "${plan.topic}"` : ''}${plan.doc ? `. The plan's details are in ${plan.doc}` : ''}. Put this line in the task's instructions as it stands, so the plan follows the task: ${PLAN_LINE} ${plan.id}/${one.id}`
+// Several at once (4 Dec, the person: "Sometimes you might want to execute on the plan in parallel as well, which would create several
+// tasks at once"): a task each, side by side, each with its own line; the chat reads each one's full words in the plan's file and
+// starts now only those that wait on nothing unfinished, and says which it left
+// (how many Start takes together at most, so the Mac keeps room)
+export const START_MOST = 4
+const startMany = (plan: Plan, ones: PlanItem[], who: string, folder: string) =>
+  `From the Claudopus panel: ${who} pressed Start on ${ones.length} tasks of the plan "${plan.title}" (${folder}/${plan.id}.json, where each task's full words are its detail) to be built side by side:\n${ones.map(one => `- "${one.text}", with the line ${PLAN_LINE} ${plan.id}/${one.id}`).join('\n')}\nStart one task for each, all in one step, each with its own line in its instructions as it stands so the plan follows it, and its full words from the plan's file${plan.folder ? `, working in ${plan.folder} in a worktree of its own` : ''}${plan.topic ? `, on the topic "${plan.topic}"` : ''}. Start now only those whose words say they wait on nothing that is unfinished, and tell ${who} in one line which you left and what each waits on.`
+export const startText = (plan: Plan, item: string, who: string, folder = '') => {
+  const ones = plan.items.filter(one => item.split(',').includes(one.id))
+  return ones.length > 1 ? startMany(plan, ones, who, folder) : ones[0] ? startOne(plan, ones[0], who) : ''
+}
 // The person talks a plan over with Claude in the box above the chat, never typing its to-dos: a task asks them what it needs, then
 // writes the plan and keeps changing it on each message until it is settled, and its to-dos are then built by tasks of their own
 // (4 Dec, the person: "adding to-dos should be done by AI ... we can keep iterating the plan so that it keeps updating and improving")
@@ -207,14 +219,48 @@ export const plansList = (ui: Ui, plans: Plan[], look: PlanLook, acts: PlanActs)
   )
 }
 
+// The planned tasks Start can take together: Claude's own, not asked for just now, up to START_MOST; and the button that starts them
+// side by side, where there are two or more
+const readyOf = (items: PlanItem[], now: number) => items.filter(one => itemStage(one) === 'planned' && !one.you && !(one.asked && now - one.asked < START_WAIT)).slice(0, START_MOST)
+const manyButton = (ui: Ui, plan: Plan, ready: PlanItem[], key: string, acts: PlanActs) => {
+  const { Box, Button } = ui as unknown as Parts
+  return ready.length > 1 ? (
+    <Box key={`plan-many-box-${key}`} flexDirection="row" paddingTop={0.5}>
+      <Button key={`plan-many-${plan.id}-${key}-${plansView.n}`} label={`Start next ${ready.length} side by side`} onPress={pressed(acts, () => acts.start(plan.id, ready.map(one => one.id).join(',')))} />
+    </Box>
+  ) : null
+}
 // The plans in the panel's own list, under the cards (All) and alone (Planned): each plan in a box with how far it has got and the
 // tasks Start would begin next, so a task is planned, started and followed in one place; its name opens it whole. Nothing under any
 // other tab, and under All nothing while there is no plan
+// Whether All shows a line for each plan that has tasks in flight
+export const PLANS_IN_ALL = true
 export const plansPart = (ui: Ui, plans: Plan[], filter: string, look: PlanLook, acts: PlanActs) => {
   const { Box, Button, Text } = ui as unknown as Parts
   const isAlone = filter === 'planned'
-  if (!isAlone && (filter !== 'all' || !plans.length)) return null
   const isDesk = look.surface !== 'terminal'
+  // Under All only the plans with a task at work, waiting or delivered, each one line with its bar: what is only planned stays out
+  // of the way under Planned (4 Dec, the person: "Having the plans be in all ... would be a little bit cluttered")
+  if (!isAlone) {
+    const live = filter === 'all' && PLANS_IN_ALL ? plans.filter(plan => plan.items.some(one => ['working', 'waiting', 'delivered'].includes(itemStage(one)))) : []
+    return live.length ? (
+      <Box key="plans-part" flexDirection="column" gap={1} paddingX={2} paddingTop={1} flexShrink={0}>
+        {live.map(plan => (
+          <Box key={`plan-box-${plan.id}`} flexDirection="column" gap={isDesk ? 0.5 : 0} backgroundColor={FILL} paddingX={2} paddingY={1}>
+            <Box flexDirection="row" gap={2}>
+              <Box flexGrow={1} flexShrink={1} minWidth={0}>
+                <Button key={`plan-row-${plan.id}-${plansView.n}`} plain hover={{ scope: `plan-row-${plan.id}`, underline: true }} onPress={pressed(acts, () => ((plansView.item = ''), (plansView.isReading = false), acts.open(plan.id)))}>
+                  <Text bold wrap="truncate-end">{`Plan · ${plan.title}`}</Text>
+                </Button>
+              </Box>
+              <Text dimColor>{`${planCounts(plan).done} of ${plan.items.length}`}</Text>
+            </Box>
+            {isDesk ? doneBar(ui, plan, plan.id, look) : <Text dimColor wrap="truncate-end">{planLine(plan)}</Text>}
+          </Box>
+        ))}
+      </Box>
+    ) : null
+  }
   return (
     <Box key="plans-part" flexDirection="column" gap={1} paddingX={2} paddingTop={1} flexShrink={0}>
       <Box key="plans-head" flexDirection="row" alignItems="center" gap={2}>
@@ -224,7 +270,7 @@ export const plansPart = (ui: Ui, plans: Plan[], filter: string, look: PlanLook,
         <Button key={`plan-new-${plansView.n}`} label="New plan" {...(isAlone ? {} : { plain: true, dimColor: true, hover: { scope: 'plan-new', underline: true } })} onPress={(press: { surface: string }) => ((plansView.n += 1), acts.talk('', press.surface))} />
       </Box>
       {plans.map(plan => {
-        const next = planNext(plan, isAlone ? 3 : 1)
+        const next = planNext(plan, 3)
         const group = next[0]?.group ?? ''
         return (
           <Box key={`plan-box-${plan.id}`} flexDirection="column" gap={isDesk ? 0.5 : 0} backgroundColor={FILL} paddingX={2} paddingY={1}>
@@ -244,6 +290,7 @@ export const plansPart = (ui: Ui, plans: Plan[], filter: string, look: PlanLook,
                   <Box flexShrink={0}>{one.asked && look.now - one.asked < START_WAIT ? <Text dimColor>Starting</Text> : <Button key={`plan-start-${plan.id}-${one.id}-${plansView.n}`} label="Start" onPress={pressed(acts, () => acts.start(plan.id, one.id))} />}</Box>
                 </Box>
               ))}
+              {manyButton(ui, plan, readyOf(next, look.now), 'next', acts)}
             </Box>
           </Box>
         )
@@ -381,6 +428,7 @@ export const planPage = (ui: Ui, plan: Plan, look: PlanLook, acts: PlanActs) => 
                 <Text dimColor>{`${g.items.filter(itemDone).length} of ${g.items.length}`}</Text>
               </Box>
               {plan.phases?.find(one => one.name === g.head)?.about ? <Text dimColor wrap="wrap">{plan.phases.find(one => one.name === g.head)?.about}</Text> : null}
+              {manyButton(ui, plan, readyOf(g.items, look.now), `group-${n}`, acts)}
             </Box>
           ) : null}
           {g.items.map(row)}

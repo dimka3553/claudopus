@@ -15647,8 +15647,7 @@ tick: (id, item) => void planChange($, id, plan => planTicked(plan, item)).catch
 start: (id, item) =>
 void (async () => {
 const plan = await planChange($, id, plan => planAsked(plan, item, Date.now()))
-const one = plan?.items.find(each => each.id === item)
-if (plan && one) await sendForPerson($, planStartText(plan, one, who(true)))
+if (plan) await sendForPerson($, planStartText(plan, item, who(true), `${dir}/${PLANS_DIR}`))
 })().catch(fail('to-do not started')),
 task: id => openWork($, id),
 done: (id, item, task) => void (dismiss($, task).catch(fail('card not marked done')), planChange($, id, plan => planTicked(plan, item)).catch(fail('not marked done'))),

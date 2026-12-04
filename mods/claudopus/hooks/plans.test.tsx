@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { followed, itemStage, linked, planLine, planLinkOf, planNext, planOf, planWorkOf, sectionOf, startText, talkText, ticked, worked } from './plans'
+import { asked, followed, itemStage, linked, planLine, planLinkOf, planNext, planOf, planWorkOf, sectionOf, startText, talkText, ticked, worked } from './plans'
 import type { Plan } from './plans'
 
 const plan: Plan = { id: 'shop', title: 'Seed shop', folder: '/repo', topic: 'Shop', doc: '/repo/plan.md', items: [{ id: '1', text: 'Fit the checkout', group: 'Phase 1' }, { id: '2', text: 'Open the bank account', group: 'Only you', you: true }] }
@@ -10,14 +10,20 @@ test("a plan file is taken only with ids that are safe in a file's name, and Sta
   for (const id of ['../keys', 'a/b', '']) expect(planOf(JSON.stringify({ ...plan, id }))).toBeNull()
   expect(planOf(JSON.stringify({ ...plan, items: [{ id: '../x', text: 'x' }, { id: '3', text: 'Ship it' }] }))?.items.map(one => one.id)).toEqual(['3'])
   expect(planOf('not json')).toBeNull()
-  const said = startText(plan, plan.items[0] as Plan['items'][number], 'Sam')
+  const said = startText(plan, '1', 'Sam')
   expect(said).toContain('"Fit the checkout"')
   expect(said).toContain('working in /repo, on the topic "Shop"')
   expect(planLinkOf(`Do the thing.\n${said.slice(said.indexOf('Plan to-do:'))}\nMore.`)).toEqual({ plan: 'shop', item: '1' })
   expect(planLinkOf('Plan to-do: ../x/1')).toBeNull()
   // The to-do's full words go with it, cut short past a page
-  expect(startText(plan, { id: '1', text: 'Fit it', detail: 'Cards and\nreceipts.' }, 'Sam')).toContain('The to-do in full: Cards and receipts.')
-  expect(startText(plan, { id: '1', text: 'Fit it', detail: 'x'.repeat(9000) }, 'Sam').length).toBeLessThan(4600)
+  const full = (detail: string) => startText({ ...plan, items: [{ id: '1', text: 'Fit it', detail }] }, '1', 'Sam')
+  expect(full('Cards and\nreceipts.')).toContain('The task in full: Cards and receipts.')
+  expect(full('x'.repeat(9000)).length).toBeLessThan(4600)
+  // Several started together: a task each, side by side, each with its own line, and the plan's file for their full words
+  const many = startText(plan, '1,2', 'Sam', '/m/plans')
+  for (const text of ['pressed Start on 2 tasks', 'side by side', 'Plan to-do: shop/1', 'Plan to-do: shop/2', '/m/plans/shop.json']) expect(many).toContain(text)
+  expect(asked(plan, '1,2', 5).items.map(one => one.asked)).toEqual([5, 5])
+  expect(startText(plan, '9', 'Sam')).toBe('')
   // A heading of the plan's document is what stands under it, to the next heading as high: 7 is never 7a
   const doc = '# Plan\n## 7. Brands\nKept apart.\n### Tests\nEach read.\n## 7a. Admin\nPages.\n## 8. Stripe\nApp.'
   expect(sectionOf(doc, '7')).toEqual({ head: '7. Brands', body: 'Kept apart.\n### Tests\nEach read.' })
