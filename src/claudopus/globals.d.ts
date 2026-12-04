@@ -369,6 +369,8 @@ declare global {
   export import SILENT_WARN = M14.SILENT_WARN
   export import doingOf = M14.doingOf
   export import heavyOf = M14.heavyOf
+  export import isInTurn = M14.isInTurn
+  export import TURN_SEND = M14.TURN_SEND
   export import waitingOf = M14.waitingOf
   export import watcherOf = M14.watcherOf
   export import HeavyKind = M14.HeavyKind

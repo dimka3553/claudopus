@@ -135,6 +135,10 @@ const keptCards = (text: string, now: number): { pid: string; cards: Todo[]; sav
 const QUIT_WINDOW = 60_000
 const cutOff = (one: Todo, now: number): Todo => ({ ...ended(one, 'failed', now), why: WHY_APP_CLOSED, running: undefined })
 const isInterrupted = (one: Pick<Todo, 'status' | 'why'>) => one.status === 'failed' && (one.why === WHY_APP_CLOSED || one.why === WHY_UNREACHABLE)
+// A task that only waited on its own question lost nothing with its run: it stays Waiting, its question and buttons on it, and the
+// answer starts the same task again (4 Dec, the person, of one shown Interrupted: "confusing and wrong")
+const isAsking = (one: Todo) => Boolean(one.ask) && !isActingOnReply(one)
+const stillAsks = (one: Todo): Todo => ({ ...one, status: 'working', endedAt: 0, stoppedUnasked: undefined, bg: undefined, running: undefined })
 // A task that can no longer be reached: no run of this process is behind its card, and Claude Code can't start it again, as its
 // record is in the chat a rewind came from (27 Nov: a card brought over by a rewind, written to on its card, sat at Working for
 // hours while every message to it stayed "Not read yet", and the chat said each answer "could not reach that task"). Its card ends
@@ -175,7 +179,8 @@ const cutUnreachable = async ($: EngineInterface, id: string, said: string[] = [
   return true
 }
 // As the chat starts: a command lasts only while the app is open, so what was at work when the chat's process was replaced ended
-// with it. Its card comes back from the ledger, whole, as cut off: nothing starts it again by itself, the person's Carry on does.
+// with it. Its card comes back from the ledger, whole, as cut off: nothing starts it again by itself, the person's Carry on does;
+// one that waited on its question waits still (isAsking).
 // What Claude Code itself runs again in the new process is at work, and what had ended stays as it ended: a task the person or the
 // chat stopped stays stopped
 const noteClosed = async ($: EngineInterface, id: string) => {
@@ -200,7 +205,7 @@ const noteClosed = async ($: EngineInterface, id: string) => {
       const known = new Set(list.map(one => one.id))
       // (a card the new process does not have comes back as the ledger kept it, with what a load reads afresh left out)
       const added = kept.filter(one => !known.has(one.id)).map(one => ({ ...one, bg: undefined, running: undefined, stuckAt: undefined }))
-      return capped([...list, ...added]).map(one => (one.chat || !(one.status === 'working' || isQuitStop(one)) || isLive(one.id) ? one : (closed.push(one.id), cutOff(one, now))))
+      return capped([...list, ...added]).map(one => (one.chat || !(one.status === 'working' || isQuitStop(one)) || isLive(one.id) ? one : isAsking(one) ? stillAsks(one) : (closed.push(one.id), cutOff(one, now))))
     })
     if (closed.length) await log($, `the chat's process was replaced (${wasPid} to ${enginePid}) while work was at work: ${closed.join(', ')} ended with it`)
   } finally {
