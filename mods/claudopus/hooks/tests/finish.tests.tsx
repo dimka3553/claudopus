@@ -1935,22 +1935,6 @@ test("a task's report whose notice of its end never comes goes to the chat with 
   await clock.advance(6000)
   expect(submitted.filter(text => text.startsWith(NOW)).length).toBe(1)
   expect(await withMessage()).not.toContain('Named it Clawd.')
-  // A result marked given that no turn of the chat's carried, as this chat's transcript shows, is given again once the chat starts
-  // again, at its next turn's end, once; one the transcript holds, given to the model or said as it came, is not
-  await $.agent.spawn({ ...spawn, description: 'Name the shrimp', prompt: 'name it' } as never)
-  await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'hb7', agentId: 'a3', message: 'Named the shrimp Shelly, after the shell.' } as never)
-  expect(await withMessage()).toContain('Named the shrimp Shelly')
-  files.set(`${HOME}/.claude/projects/-repo/engine-id.jsonl`, `{"attachment":{"content":["From Claudopus: the task \\"Name the squid\\" (a1) has finished, and its report follows."]}}\n{"message":{"content":[{"type":"text","text":"Named it Clawd."}]}}\n`)
-  await $.session.start(start)
-  await $.turn.complete({ answer: 'ok', durationMs: 1, isAborted: false, turnId: 't-chat', reason: 'answer' } as never)
-  await clock.advance(6000)
-  const again = await until(async () => submitted.find(text => text.startsWith(NOW) && text.includes('Shelly')))
-  expect(again).toBeDefined()
-  expect(again).not.toContain('Named it Inky.')
-  expect(again).not.toContain('Named it Clawd.')
-  await $.turn.complete({ answer: 'ok', durationMs: 1, isAborted: false, turnId: 't-chat2', reason: 'answer' } as never)
-  await clock.advance(6000)
-  expect(submitted.filter(text => text.includes('Shelly') && text.startsWith(NOW)).length).toBe(1)
 
   // The app's file pane opens only files inside the chat's folder: a file the report names elsewhere, on a line of its own with its
   // spaces, reaches the chat as its copy there, which git leaves out; a folder, a file inside the chat's folder and one gone stay.
@@ -2022,4 +2006,20 @@ test("a task's report whose notice of its end never comes goes to the chat with 
   expect(files.get(COPY)).toBe('<h1>Inky, Ink, Squirt</h1>')
   expect(((await $.tool.call({ tool: 'SendUserFile', tool_use_id: 's3', files: ['/repo/notes.md'], status: 'normal' } as never)) as { deny?: string }).deny).toBeUndefined()
   expect(files.has('/repo/.claudopus-files/repo/notes.md')).toBe(false)
+  // A result marked given that no turn of the chat's carried, as this chat's transcript shows, is given again once the chat starts
+  // again, at its next turn's end, once; one the transcript holds, given to the model or said as it came, is not
+  const { agentId: shrimp } = (await $.agent.spawn({ ...spawn, description: 'Name the shrimp', prompt: 'name it' } as never)) as { agentId: string }
+  await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'hb7', agentId: shrimp, message: 'Named the shrimp Shelly, after the shell.' } as never)
+  expect(await withMessage()).toContain('Named the shrimp Shelly')
+  files.set(`${HOME}/.claude/projects/-repo/engine-id.jsonl`, `{"attachment":{"content":["From Claudopus: the task \\"Name the squid\\" (a1) has finished, and its report follows."]}}\n{"message":{"content":[{"type":"text","text":"Named it Clawd."}]}}\n`)
+  await $.session.start(start)
+  await $.turn.complete({ answer: 'ok', durationMs: 1, isAborted: false, turnId: 't-chat', reason: 'answer' } as never)
+  await clock.advance(6000)
+  const again = await until(async () => submitted.find(text => text.startsWith(NOW) && text.includes('Shelly')))
+  expect(again).toBeDefined()
+  expect(again).not.toContain('Named it Inky.')
+  expect(again).not.toContain('Named it Clawd.')
+  await $.turn.complete({ answer: 'ok', durationMs: 1, isAborted: false, turnId: 't-chat2', reason: 'answer' } as never)
+  await clock.advance(6000)
+  expect(submitted.filter(text => text.includes('Shelly') && text.startsWith(NOW)).length).toBe(1)
 })

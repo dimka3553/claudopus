@@ -443,9 +443,6 @@ export const START_AGAIN = (name: string, title: string, id: string, why: string
 export const FREE_UP_ABOUT = 'Free up space removes what tasks left behind: temporary files, copies Chrome made of itself, browser profiles, scratch folders untouched for 2 days, code copies whose work is merged, packages of code copies idle for 2 days, and download caches. Pictures a result shows move into its folder first. Your CT data, photos, videos and Desktop are never touched.'
 
 export const MOVED_SAID = 'This moved as you pressed, so nothing was sent. Press again.'
-// What was typed, sealed to the runner's key (RSA-OAEP, SHA-256) by openssl, which only the runner that asked can open: the value
-// on openssl's stdin, the key on a pipe of its own, so neither is ever in a file or a command line but the key, which is public
-export const SEAL_FOR = 'PATH=/usr/bin:/bin; openssl pkeyutl -encrypt -pubin -keyform DER -inkey <(printf %s "$1" | openssl base64 -d -A) -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 | openssl base64 -A'
 export const BOX_LOOKS_KEY = (where: string) => `That looks like the key itself. An answer in words is read by the task that asked. Save it as the key to keep it only in ${where}, or send it as an answer anyway.`
 // A command that only reads another's output (a tail or grep left going) outlives what it watches once no command of its task, the
 // task above it or the helpers under that one still goes, or once its task has ended: it is stopped then, and its task told while

@@ -593,7 +593,6 @@ declare global {
   export import firstClause = M33.firstClause
   export import BOX_LOOKS_KEY = M33.BOX_LOOKS_KEY
   export import WATCHER_STOPPED = M33.WATCHER_STOPPED
-  export import SEAL_FOR = M33.SEAL_FOR
   export import CATCH_UP_LOG = M33.CATCH_UP_LOG
   export import CATCH_UP_START = M33.CATCH_UP_START
   export import CATCH_UP_WINDOWS = M33.CATCH_UP_WINDOWS
