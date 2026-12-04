@@ -71,10 +71,11 @@ export const ticked = (plan: Plan, item: string): Plan => ({ ...plan, items: pla
 // (`item` is one task's id, or several with commas between them: Start pressed on them together)
 export const asked = (plan: Plan, item: string, now: number): Plan => ({ ...plan, items: plan.items.map(one => (item.split(',').includes(one.id) ? { ...one, asked: now } : one)) })
 
-// The line the chat is asked to keep in the task's instructions, and finding it there
+// The line the chat is asked to keep in the task's instructions, and finding it there (a phase's task names every task of the
+// plan it takes on, with commas between them)
 export const PLAN_LINE = 'Plan to-do:'
 export const planLinkOf = (prompt: string) => {
-  const m = /Plan to-do:\s*([\w-]{1,80})\/([\w-]{1,80})/.exec(prompt)
+  const m = /Plan to-do:\s*([\w-]{1,80})\/([\w-]{1,80}(?:,[\w-]{1,80})*)/.exec(prompt)
   return m ? { plan: m[1] ?? '', item: m[2] ?? '' } : null
 }
 // What the panel sends the chat for a press on Start
@@ -83,13 +84,12 @@ const DETAIL_SENT = 4000
 const cutTo = (text: string, most: number) => (text.length <= most ? text : `${text.slice(0, most - 1).trimEnd()}…`)
 const startOne = (plan: Plan, one: PlanItem, who: string) =>
   `From the Claudopus panel: ${who} pressed Start on a task of the plan "${plan.title}": "${one.text}". Start one task whose job is this${one.note ? ` (${one.note})` : ''}${one.detail ? `. The task in full: ${cutTo(one.detail.replace(/\s+/g, ' '), DETAIL_SENT)}` : ''}${plan.folder ? `, working in ${plan.folder}` : ''}${plan.topic ? `, on the topic "${plan.topic}"` : ''}${plan.doc ? `. The plan's details are in ${plan.doc}` : ''}. Put this line in the task's instructions as it stands, so the plan follows the task: ${PLAN_LINE} ${plan.id}/${one.id}`
-// Several at once (4 Dec, the person: "Sometimes you might want to execute on the plan in parallel as well, which would create several
-// tasks at once"): a task each, side by side, each with its own line; the chat reads each one's full words in the plan's file and
-// starts now only those that wait on nothing unfinished, and says which it left
-// (how many Start takes together at most, so the Mac keeps room)
-export const START_MOST = 4
+// A whole phase (4 Dec, the person, of a press that started the next four tasks side by side: "each phase can just be done, so we
+// can start the phase, and then the task itself figures out which of them can be done in parallel and which cannot"): one task
+// takes on every task of the phase still planned, reads their full words in the plan's file, and decides itself what goes side by
+// side, with helpers of its own, and what waits; each of them follows that one task
 const startMany = (plan: Plan, ones: PlanItem[], who: string, folder: string) =>
-  `From the Claudopus panel: ${who} pressed Start on ${ones.length} tasks of the plan "${plan.title}" (${folder}/${plan.id}.json, where each task's full words are its detail) to be built side by side:\n${ones.map(one => `- "${one.text}", with the line ${PLAN_LINE} ${plan.id}/${one.id}`).join('\n')}\nStart one task for each, all in one step, each with its own line in its instructions as it stands so the plan follows it, and its full words from the plan's file${plan.folder ? `, working in ${plan.folder} in a worktree of its own` : ''}${plan.topic ? `, on the topic "${plan.topic}"` : ''}. Start now only those whose words say they wait on nothing that is unfinished, and tell ${who} in one line which you left and what each waits on.`
+  `From the Claudopus panel: ${who} pressed Start phase on "${ones[0]?.group ?? ''}" of the plan "${plan.title}" (${folder}/${plan.id}.json, where each task's full words are its detail). Start one task whose job is the whole phase, these tasks of it:\n${ones.map(one => `- ${one.id}: "${one.text}"`).join('\n')}\nIt reads each one's full words in the plan's file and works out itself which of them wait on another and which can be built side by side: it builds those side by side with helpers of its own, each in a worktree of its own, and the rest in the order they need, with one to-do for each task of the phase${plan.folder ? `, working in ${plan.folder}` : ''}${plan.topic ? `, on the topic "${plan.topic}"` : ''}. Put this line in the task's instructions as it stands, so the plan follows the task: ${PLAN_LINE} ${plan.id}/${ones.map(one => one.id).join(',')}`
 export const startText = (plan: Plan, item: string, who: string, folder = '') => {
   const ones = plan.items.filter(one => item.split(',').includes(one.id))
   return ones.length > 1 ? startMany(plan, ones, who, folder) : ones[0] ? startOne(plan, ones[0], who) : ''
@@ -114,7 +114,7 @@ export const talkText = (plan: Plan | undefined, text: string, who: string, fold
 export const worked = (plan: Plan, chat: string, task: string): Plan => ({ ...plan, planner: { task, chat, state: 'working' } })
 // A task started for a to-do: linked to it, at work
 export const linked = (plan: Plan, item: string, chat: string, task: string): Plan | null =>
-  plan.items.some(one => one.id === item) ? { ...plan, items: plan.items.map(one => (one.id === item ? { ...one, task, chat, state: 'working', done: false, byHand: false, asked: undefined } : one)) } : null
+  plan.items.some(one => item.split(',').includes(one.id)) ? { ...plan, items: plan.items.map(one => (item.split(',').includes(one.id) ? { ...one, task, chat, state: 'working', done: false, byHand: false, asked: undefined } : one)) } : null
 // What a chat's tasks are now, written into every task of the plan one of them took on: its state, its last note, how many of its own
 // to-dos are done and the first line of its result. It is Done once the person marks its card done (the card then leaves the chat's
 // tasks) and goes back when the task works again, unless the person ticked it themselves. Null when nothing moved
@@ -230,14 +230,14 @@ export const plansList = (ui: Ui, plans: Plan[], look: PlanLook, acts: PlanActs)
   )
 }
 
-// The planned tasks Start can take together: Claude's own, not asked for just now, up to START_MOST; and the button that starts them
-// side by side, where there are two or more
-const readyOf = (items: PlanItem[], now: number) => items.filter(one => itemStage(one) === 'planned' && !one.you && !(one.asked && now - one.asked < START_WAIT)).slice(0, START_MOST)
+// The tasks of a phase still planned that Claude can do, not asked for just now; and Start phase, which hands them all to one task,
+// where there are two or more
+const readyOf = (items: PlanItem[], now: number) => items.filter(one => itemStage(one) === 'planned' && !one.you && !(one.asked && now - one.asked < START_WAIT))
 const manyButton = (ui: Ui, plan: Plan, ready: PlanItem[], key: string, acts: PlanActs) => {
   const { Box, Button } = ui as unknown as Parts
   return ready.length > 1 ? (
     <Box key={`plan-many-box-${key}`} flexDirection="row" paddingTop={0.5}>
-      <Button key={`plan-many-${plan.id}-${key}-${plansView.n}`} label={`Start next ${ready.length} side by side`} onPress={pressed(acts, () => acts.start(plan.id, ready.map(one => one.id).join(',')))} />
+      <Button key={`plan-many-${plan.id}-${key}-${plansView.n}`} label="Start phase" onPress={pressed(acts, () => acts.start(plan.id, ready.map(one => one.id).join(',')))} />
     </Box>
   ) : null
 }
