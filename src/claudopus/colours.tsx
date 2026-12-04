@@ -260,15 +260,19 @@ const waitsUnsaid = async ($: EngineInterface, now: number) =>
     .filter(one => !one.parentId && !one.chat)
     .map(card => ({ card, needs: pressNeeds($, card, '', now) }))
     .filter(({ needs }) => needs.some(need => !waitsSaid.has(`${need.id}:${need.at}`) && now - need.at < WAITS_FRESH))
+// (`pictures`: those of the questions said now, as their tasks gave them, which the same turn shows first: work.tsx)
 const waitsToSay = async ($: EngineInterface) => {
   const now = await nowOf($)
   const lines: string[] = []
+  const pictures: string[] = []
   for (const { card, needs } of await waitsUnsaid($, now)) {
+    const fresh = needs.filter(need => !waitsSaid.has(`${need.id}:${need.at}`))
     for (const need of needs) waitsSaid.add(`${need.id}:${need.at}`)
     lines.push(WAITS_LINE(titleOf(card)))
+    for (const ask of asksOf(card)) if (fresh.some(need => isAnswerTo(need, ask))) pictures.push(...(ask.pictures ?? []))
   }
   if (lines.length) await log($, `said in the chat, with no model asked, what waits for ${who()}: ${lines.length === 1 ? 'one card' : `${lines.length} cards`}`)
-  return [...new Set(lines)].join('\n\n')
+  return { text: [...new Set(lines)].join('\n\n'), pictures: [...new Set(pictures)] }
 }
 // A card whose questions the chat showed already, each as it was asked: a result of its says none of them again
 const isWaitSaid = async ($: EngineInterface, card: Todo) => {
@@ -357,13 +361,16 @@ const waitsIn = async ($: EngineInterface, e: { requestId: string; surface: stri
       continue
     }
     const needs = pressNeeds($, card, e.surface, now)
-    for (const need of needs) waitsSaid.add(`${need.id}:${need.at}`)
     const n = blocks.length
     // What this line showed when it was first drawn: its card's open questions, else (a line first drawn after the answer) the
     // question last answered there
     const shownKey = `${e.requestId}|${card.id}`
     const last = card.answered?.at(-1)
     const shown = (await waitsShownNow($)).get(shownKey) ?? (needs.length ? needs.map((need): WaitShown => ({ at: need.at, kind: need.kind, text: need.text, ...(need.id.startsWith('ask-') ? { isAsk: true as const } : {}) })) : last ? [{ at: last.at, kind: last.isPermission ? ('permission' as const) : ('question' as const), text: last.text, isAsk: true as const }] : [])
+    // Said in the chat are the questions this line shows, never a newer one of its card: an older line drawn again took the
+    // question asked since as said, which then never came into the chat (4 Dec, the person: "This question didn't appear in the
+    // main chat")
+    for (const need of needs) if (shown.some(item => isAnswerTo(need, item))) waitsSaid.add(`${need.id}:${need.at}`)
     const drawn = shown.map((item, i) => {
       const open = needs.find(need => isAnswerTo(need, item))
       if (open) return { item, node: needBlock($, ui, open, { surface: e.surface }) }

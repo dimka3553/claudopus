@@ -52,7 +52,7 @@ import { PAGE_ASK, PAGE_WAIT, pageAnswer, robotsRefusal } from './pages'
 import { CHAT_GH, CHAT_GIT, CHAT_LOOKS, CURL_LOCAL, isChatCurl, isChatOpen } from './chat-looks'
 import { isBareNotice, isQuietTurn, noticesOf, quietNotices, RESULTS_SAID } from './notices'
 import { chosenBy, GO_AHEAD_MODEL, GO_AHEAD_SYSTEM, GO_AHEAD_WAIT, goAheadPrompt, goAheadRead, TYPED_GO_AHEAD, TYPED_NOT_GIVEN, TYPED_TALK, TYPED_WHICH_RELEASE, TYPED_WIDEST } from './typed-release'
-import { AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_RELAY, ASK_REPLIED, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf } from './texts'
+import { AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, ASK_RELAY, ASK_REPLIED, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf } from './texts'
 const LIST = 'claudopus'
 const LIST_TITLE = 'Claudopus'
 const PANEL_ROWS = 24
@@ -3337,6 +3337,16 @@ if ((await $.fs.stat(path).catch(() => undefined))?.kind !== 'file') return ''
 const to = openableOf(path, home)
 return (await copyOpenable($, path, to)) ? to : ''
 }
+const picturesOpenable = async ($: EngineInterface, paths: readonly string[]) => {
+const home = await homeOf($)
+const shown: string[] = []
+for (const path of new Set(paths)) {
+if (!isAbsPath(path) || (await $.fs.stat(path).catch(() => undefined))?.kind !== 'file') continue
+const opens = (isWithin(path, cwd) ? '' : await openable($, path, home).catch(() => '')) || path
+if (!shown.includes(opens)) shown.push(opens)
+}
+return shown
+}
 const sentOpenable = async ($: EngineInterface, e: { files?: unknown }) => {
 const into = openablesDir()
 const sent = Array.isArray(e.files) ? e.files.filter((one): one is string => typeof one === 'string') : []
@@ -4067,12 +4077,15 @@ const waitsUnsaid = async ($: EngineInterface, now: number) =>
 const waitsToSay = async ($: EngineInterface) => {
 const now = await nowOf($)
 const lines: string[] = []
+const pictures: string[] = []
 for (const { card, needs } of await waitsUnsaid($, now)) {
+const fresh = needs.filter(need => !waitsSaid.has(`${need.id}:${need.at}`))
 for (const need of needs) waitsSaid.add(`${need.id}:${need.at}`)
 lines.push(WAITS_LINE(titleOf(card)))
+for (const ask of asksOf(card)) if (fresh.some(need => isAnswerTo(need, ask))) pictures.push(...(ask.pictures ?? []))
 }
 if (lines.length) await log($, `said in the chat, with no model asked, what waits for ${who()}: ${lines.length === 1 ? 'one card' : `${lines.length} cards`}`)
-return [...new Set(lines)].join('\n\n')
+return { text: [...new Set(lines)].join('\n\n'), pictures: [...new Set(pictures)] }
 }
 const isWaitSaid = async ($: EngineInterface, card: Todo) => {
 const needs = pressNeeds($, card, '', await nowOf($))
@@ -4139,11 +4152,11 @@ held.push(line)
 continue
 }
 const needs = pressNeeds($, card, e.surface, now)
-for (const need of needs) waitsSaid.add(`${need.id}:${need.at}`)
 const n = blocks.length
 const shownKey = `${e.requestId}|${card.id}`
 const last = card.answered?.at(-1)
 const shown = (await waitsShownNow($)).get(shownKey) ?? (needs.length ? needs.map((need): WaitShown => ({ at: need.at, kind: need.kind, text: need.text, ...(need.id.startsWith('ask-') ? { isAsk: true as const } : {}) })) : last ? [{ at: last.at, kind: last.isPermission ? ('permission' as const) : ('question' as const), text: last.text, isAsk: true as const }] : [])
+for (const need of needs) if (shown.some(item => isAnswerTo(need, item))) waitsSaid.add(`${need.id}:${need.at}`)
 const drawn = shown.map((item, i) => {
 const open = needs.find(need => isAnswerTo(need, item))
 if (open) return { item, node: needBlock($, ui, open, { surface: e.surface }) }
@@ -8544,7 +8557,8 @@ continue
 inChat.set(key, askKey(ask))
 const answers = ask.choices ?? []
 const others = asks.filter(other => other !== ask).map(other => other.text)
-await $.session.append({ message: { type: 'user', content: [{ type: 'text', text: named(ASK_RELAY(one.id, titleOf(one), ask, answers, others)) }] } }).catch(err => (inChat.get(key) === askKey(ask) && inChat.delete(key), log($, `chat not told of an ask: ${String(err)}`)))
+const pictures = ask.pictures?.length ? await picturesOpenable($, ask.pictures).catch(() => ask.pictures ?? []) : []
+await $.session.append({ message: { type: 'user', content: [{ type: 'text', text: named(ASK_RELAY(one.id, titleOf(one), { ...ask, pictures }, answers, others)) }] } }).catch(err => (inChat.get(key) === askKey(ask) && inChat.delete(key), log($, `chat not told of an ask: ${String(err)}`)))
 }
 waitsSoon($)
 }
@@ -11776,6 +11790,10 @@ const quietHeld = new Set<string>()
 const quietTurns = new Set<string>()
 const resultsHeld = new Map<string, string>()
 const resultTurns = new Map<string, string>()
+const waitsAfterPictures = new Map<string, string>()
+let picturesCalls = 0
+let canSendFiles = false
+const picturesSent = new Set<string>()
 const agentTurnEnded = async <T,>($: EngineInterface, e: { answer?: string; isAborted: boolean; reason: string }, id: string, done: T): Promise<T> => {
 const now = await nowOf($)
 const said = (e.answer ?? '').trim()
@@ -11967,26 +11985,7 @@ isDeferred: false,
 })
 await $.tool.register({
 name: 'ask',
-description: named(
-"For background tasks: when a step needs {name}'s own hands or go-ahead now (a code to paste, a key to give, a button to press, an approval; for a key give `key` and `from`, and its box shows with the question), puts your question at the top of the panel on your card and in the chat as a notice; {Name} answers with one of the buttons you give in `choices`, or in their own words. {Name} sees it before your report, so it must carry everything needed to decide and never point at an explanation elsewhere. It stays until answered, even after you finish; the answer arrives as a message at your next step, or starts you again. Meanwhile continue with what does not depend on it, or end your step saying what you are waiting for. Ask again if the answer leaves something open; call it with empty `text` only once you have seen it done. Never open a terminal for a command yourself.",
-),
-inputSchema: {
-type: 'object',
-properties: {
-text: { type: 'string', description: 'What to do, in one plain line, speaking to them as "you"; empty once it is done' },
-details: { type: 'string', description: 'What it is about, in full: what changes, what it costs, what is not done. Short plain lines and "- " lists with a blank line after, no tables or bold: the card is narrow and the chat shows plain text' },
-copy: { type: 'string', description: 'The one value they must paste elsewhere, such as a one-time code, an account number, an id or a link, shown whole with a Copy button. Each such value written in `text` or `details` gets a copy button of its own too' },
-choices: { type: 'array', items: { type: 'string' }, description: 'The buttons to answer with, in your words for this question, such as Approve and Keep it: give them, as none are added. Every button is an answer that reaches you and carries you on: never Not now, Later, Skip or Cancel, which are left out, as {name} leaves a question open by not pressing. Answer in words is always there' },
-command: { type: 'string', description: 'A command only they can run, never one you can run yourself: one line, whole, shown with a Copy button' },
-cwd: { type: 'string', description: 'The full path of the folder the command runs in, when it has relative paths' },
-pictures: { type: 'array', items: { type: 'string' }, description: 'Full paths of the pictures the question is about, shown with it on the card and in the chat' },
-key: { type: 'string', description: named("Only when you ask {name} for a key, token or password a command of yours needs: the name it is saved under, such as SENTRY_READ_TOKEN. The box to paste it into shows with your question on your card at once; a saved key of that name is replaced, one of another name stays. Give no `choices` with it") },
-from: { type: 'string', description: named('With `key`: where {name} gets it, the full link of the page and what to press there, shown in the box') },
-connector: { type: 'string', description: named("Only when a connector you need is missing or needs signing in: its name, and its address when you know it, such as `Higgsfield https://mcp.higgsfield.ai/mcp`. Give it instead of steps to connect it: nothing goes on your card, and you are told how to have the chat show {name} the app's own Connect button, which only their press uses") },
-release: { type: 'string', description: 'Only when you ask for the go-ahead to put your change on main, with a single choice named for what it does in this project (Push it, Merge it, Open the pull request, Put it live; Release it where the project numbers its versions): the full path of your worktree. That press reaches you as the answer and allows your runs of the release runner from that folder until one has gone out, with no second question' },
-},
-required: ['text'],
-},
+...ASK_TOOL(named),
 isDeferred: false,
 })
 await $.command.register({ name: 'claudopus', description: "Open the Claudopus panel: this chat's tasks, questions and results" })
@@ -12210,6 +12209,10 @@ on('turn.complete', async ($, e, next) => {
 const done = await next(e)
 if (wakes.length && e.agentId === undefined) await sendWakes($).catch(err => log($, `answer not sent: ${String(err)}`))
 if (!dir) return done
+if (e.agentId === undefined && !isOff) {
+waitsAfterPictures.delete(e.turnId)
+if ((await waitsUnsaid($, await nowOf($)).catch(() => [])).length) (waitsDue = false, waitsSoon($))
+}
 if (e.agentId !== undefined) {
 const id = e.agentId
 talkMoved(id)
@@ -12249,6 +12252,7 @@ return { ...r, instructionFiles: at < 0 ? [...others, ours] : [...others.slice(0
 })
 on('tool.describe', async (_, e, next) => {
 const r = await next(e)
+if (e.tool === 'SendUserFile') canSendFiles = true
 const isRare = RARE_TOOLS.includes(e.tool) || RARE_SERVERS.some(prefix => e.tool.startsWith(prefix))
 return isRare ? { ...r, isDeferred: true } : r
 })
@@ -14316,6 +14320,7 @@ if (fileSaid) return (await dropGrants($, grants), { deny: fileSaid })
 }
 const unopened = e.tool === 'SendUserFile' && dir && !isOff ? await sentOpenable($, e as never).catch(err => (void log($, `sent files not copied to open: ${String(err)}`), '')) : ''
 if (unopened) return (await dropGrants($, grants), { deny: unopened })
+if (e.tool === 'SendUserFile' && e.agentId === undefined) for (const one of [(e as { files?: unknown }).files].flat()) if (typeof one === 'string') picturesSent.add(one)
 let woken = ''
 const next = async (asked: typeof e) => {
 const refused = dir && !isOff && e.agentId !== undefined && asked.tool === 'Bash' && !grants.length ? await turnLeftovers($, asked) : ''
@@ -14553,11 +14558,30 @@ if (heldSends.length) await sendHeld($).catch(err => log($, `message not sent: $
 return next(e)
 })
 on('turn.step', async function* ($, e, next) {
+const afterPictures = e.agentId === undefined && e.index > 0 ? waitsAfterPictures.get(e.turnId) : undefined
+if (afterPictures !== undefined) {
+waitsAfterPictures.delete(e.turnId)
+yield { kind: 'text', index: 0, text: afterPictures }
+yield { kind: 'stop', stopReason: 'end_turn', usage: null }
+return { turnId: e.turnId, index: e.index, answer: afterPictures, toolUses: [], stopReason: 'end_turn', usage: null }
+}
 const results = e.agentId === undefined && e.index === 0 ? resultTurns.get(e.turnId) : undefined
 if (results !== undefined || (e.agentId === undefined && e.index === 0 && quietTurns.has(e.turnId))) {
 resultTurns.delete(e.turnId)
 if (results) await waitsSaidIn($, results).catch(() => undefined)
-const waits = dir && !isOff ? await waitsToSay($).catch(() => '') : ''
+const { text: waits, pictures } = dir && !isOff ? await waitsToSay($).catch(() => ({ text: '', pictures: [] as string[] })) : { text: '', pictures: [] as string[] }
+const shown = waits && pictures.length && canSendFiles ? (await picturesOpenable($, pictures).catch(() => [] as string[])).filter(one => !picturesSent.has(one)) : []
+if (shown.length) {
+waitsAfterPictures.set(e.turnId, waits)
+const input = { files: shown, status: 'normal', display: 'render' }
+const call = `toolu_claudopus_pictures_${++picturesCalls}`
+if (results) yield { kind: 'text', index: 0, text: results }
+yield { kind: 'tool', index: results ? 1 : 0, id: call, name: 'SendUserFile' }
+yield { kind: 'input', index: results ? 1 : 0, json: JSON.stringify(input) }
+yield { kind: 'stop', stopReason: 'tool_use', usage: null }
+await log($, `showed in the chat, with no model asked, the pictures of what waits for ${who()}: ${shown.length === 1 ? 'one' : shown.length}`)
+return { turnId: e.turnId, index: e.index, answer: results ?? '', toolUses: [{ name: 'SendUserFile', input }], stopReason: 'tool_use', usage: null }
+}
 const text = results ? [results, waits].filter(Boolean).join('\n\n') : waits || NO_ANSWER
 yield { kind: 'text', index: 0, text }
 yield { kind: 'stop', stopReason: 'end_turn', usage: null }

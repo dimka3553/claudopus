@@ -56,6 +56,12 @@ const quietTurns = new Set<string>()
 // turns made of them, with their reply
 const resultsHeld = new Map<string, string>()
 const resultTurns = new Map<string, string>()
+// Such a turn that showed the pictures of the questions it says, with the lines it says in its next step (workHooks' turn.step);
+// how many such calls were made, for their ids; whether this engine has SendUserFile, as last described to a model
+const waitsAfterPictures = new Map<string, string>()
+let picturesCalls = 0
+let canSendFiles = false
+const picturesSent = new Set<string>()
 // A turn of a task or helper ends (chatHooks' turn.complete). A turn that ends is a pause, not the end: a task ends only by
 // handing in its result, which made its card done as the hand-back went through (workHooks' tool.call). Stopped, its card is
 // stopped; ended by an error, it failed and says so. Any other stays at work: Claude Code starts its next step when a command or
@@ -307,26 +313,7 @@ const chatHooks = (on: On) => {
     })
     await $.tool.register({
       name: 'ask',
-      description: named(
-        "For background tasks: when a step needs {name}'s own hands or go-ahead now (a code to paste, a key to give, a button to press, an approval; for a key give `key` and `from`, and its box shows with the question), puts your question at the top of the panel on your card and in the chat as a notice; {Name} answers with one of the buttons you give in `choices`, or in their own words. {Name} sees it before your report, so it must carry everything needed to decide and never point at an explanation elsewhere. It stays until answered, even after you finish; the answer arrives as a message at your next step, or starts you again. Meanwhile continue with what does not depend on it, or end your step saying what you are waiting for. Ask again if the answer leaves something open; call it with empty `text` only once you have seen it done. Never open a terminal for a command yourself.",
-      ),
-      inputSchema: {
-        type: 'object',
-        properties: {
-          text: { type: 'string', description: 'What to do, in one plain line, speaking to them as "you"; empty once it is done' },
-          details: { type: 'string', description: 'What it is about, in full: what changes, what it costs, what is not done. Short plain lines and "- " lists with a blank line after, no tables or bold: the card is narrow and the chat shows plain text' },
-          copy: { type: 'string', description: 'The one value they must paste elsewhere, such as a one-time code, an account number, an id or a link, shown whole with a Copy button. Each such value written in `text` or `details` gets a copy button of its own too' },
-          choices: { type: 'array', items: { type: 'string' }, description: 'The buttons to answer with, in your words for this question, such as Approve and Keep it: give them, as none are added. Every button is an answer that reaches you and carries you on: never Not now, Later, Skip or Cancel, which are left out, as {name} leaves a question open by not pressing. Answer in words is always there' },
-          command: { type: 'string', description: 'A command only they can run, never one you can run yourself: one line, whole, shown with a Copy button' },
-          cwd: { type: 'string', description: 'The full path of the folder the command runs in, when it has relative paths' },
-          pictures: { type: 'array', items: { type: 'string' }, description: 'Full paths of the pictures the question is about, shown with it on the card and in the chat' },
-          key: { type: 'string', description: named("Only when you ask {name} for a key, token or password a command of yours needs: the name it is saved under, such as SENTRY_READ_TOKEN. The box to paste it into shows with your question on your card at once; a saved key of that name is replaced, one of another name stays. Give no `choices` with it") },
-          from: { type: 'string', description: named('With `key`: where {name} gets it, the full link of the page and what to press there, shown in the box') },
-          connector: { type: 'string', description: named("Only when a connector you need is missing or needs signing in: its name, and its address when you know it, such as `Higgsfield https://mcp.higgsfield.ai/mcp`. Give it instead of steps to connect it: nothing goes on your card, and you are told how to have the chat show {name} the app's own Connect button, which only their press uses") },
-          release: { type: 'string', description: 'Only when you ask for the go-ahead to put your change on main, with a single choice named for what it does in this project (Push it, Merge it, Open the pull request, Put it live; Release it where the project numbers its versions): the full path of your worktree. That press reaches you as the answer and allows your runs of the release runner from that folder until one has gone out, with no second question' },
-        },
-        required: ['text'],
-      },
+      ...ASK_TOOL(named),
       isDeferred: false,
     })
     await $.command.register({ name: 'claudopus', description: "Open the Claudopus panel: this chat's tasks, questions and results" })
@@ -645,6 +632,12 @@ const chatHooks = (on: On) => {
     // An answer waiting to start ended work again goes from inside this hook, at the end of any turn, the chat's own too (sendWakes)
     if (wakes.length && e.agentId === undefined) await sendWakes($).catch(err => log($, `answer not sent: ${String(err)}`))
     if (!dir) return done
+    // A question its line left to a turn of the model's, or that came while the turn ran, is said once the chat's turn ends: such a
+    // line that went with the person's words was never said, and the next came only with the next question
+    if (e.agentId === undefined && !isOff) {
+      waitsAfterPictures.delete(e.turnId)
+      if ((await waitsUnsaid($, await nowOf($)).catch(() => [])).length) (waitsDue = false, waitsSoon($))
+    }
     if (e.agentId !== undefined) {
       const id = e.agentId
       // Its last words are in its conversation now: its Details reads it again
@@ -701,6 +694,7 @@ const chatHooks = (on: On) => {
 
   on('tool.describe', async (_, e, next) => {
     const r = await next(e)
+    if (e.tool === 'SendUserFile') canSendFiles = true
     const isRare = RARE_TOOLS.includes(e.tool) || RARE_SERVERS.some(prefix => e.tool.startsWith(prefix))
 
     return isRare ? { ...r, isDeferred: true } : r

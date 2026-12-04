@@ -574,6 +574,7 @@ declare global {
   export import AGAIN_BOX = M33.AGAIN_BOX
   export import AGAIN_IN = M33.AGAIN_IN
   export import ASK_ANSWERED = M33.ASK_ANSWERED
+  export import ASK_TOOL = M33.ASK_TOOL
   export import ASK_RELAY = M33.ASK_RELAY
   export import ASK_REPLIED = M33.ASK_REPLIED
   export import ANSWER_ALREADY_SENT = M33.ANSWER_ALREADY_SENT
