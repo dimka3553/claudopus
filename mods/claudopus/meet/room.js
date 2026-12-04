@@ -181,18 +181,11 @@ function pass(text, to, quiet) {
   }
 }
 
-// A picture you show: kept in the meeting's folder, put on the board, and handed to Claude, who sees it; the voice cannot
-async function show(file) {
-  if (!file || !/^image\/(png|jpeg|gif|webp)$/.test(file.type)) return
-  const r = await fetch('picture', { method: 'POST', headers: { 'Content-Type': file.type, 'X-Name': encodeURIComponent(file.name || 'picture') }, body: file })
-  if (!r.ok) return
-  const { url, name } = await r.json()
-  const img = $('board-picture')
-  img.src = url
-  img.hidden = false
-  $('board-empty').hidden = true
-  shownPicture(name)
-}
+// A picture you show goes on the board (board/board.js), which keeps it in the meeting's pictures/ and then calls
+// shownPicture(name), as it does for a picture you paste or drop on the board; Claude sees it, the voice cannot. What
+// Claudopus does on the board comes as 'board' events, kept in boardWaits until the board has loaded
+const boardWaits = []
+function show(file) { if (window.roomBoard) roomBoard.add(file) }
 function shownPicture(name) {
   send({ type: 'session.thinking.append', delegation_id: null, content: 'The person just put a picture on the board. Claude is looking at it and will say what it sees; you cannot see it yourself.' })
   handed.add('picture-' + name)
@@ -274,6 +267,7 @@ async function finish(told, why) {
   ending = true
   mood()
   link('Call ended')
+  if (window.roomBoard) await roomBoard.keep()
   keep('you', true); keep('claudopus', true)
   await close()
   try { pc && pc.close() } catch {}
@@ -308,6 +302,7 @@ async function start() {
     if (e.type === 'todos') todos(e.todos)
     if (e.type === 'say') pass(e.text, e.to, e.quiet)
     if (e.type === 'end') endSoon()
+    if (e.type === 'board') window.roomBoard ? roomBoard.act(e) : boardWaits.push(e)
   }
   try {
     mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
@@ -332,10 +327,5 @@ $('mute').onclick = () => {
 $('picture').onclick = () => $('file').click()
 $('file').onchange = () => { show($('file').files[0]); $('file').value = '' }
 $('end').onclick = () => finish(true, 'you ended the call')
-document.addEventListener('paste', e => { const f = [...(e.clipboardData && e.clipboardData.files || [])][0]; if (f) show(f) })
-const board = $('board')
-board.addEventListener('dragover', e => { e.preventDefault(); board.classList.add('over') })
-board.addEventListener('dragleave', () => board.classList.remove('over'))
-board.addEventListener('drop', e => { e.preventDefault(); board.classList.remove('over'); show(e.dataTransfer.files[0]) })
 $('captions').classList.add('quiet')
 start()
