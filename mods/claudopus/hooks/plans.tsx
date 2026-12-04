@@ -38,7 +38,8 @@ export type PlanActs = {
   done: (plan: string, item: string, task: string) => void
 }
 // (`doc` is the text of the plan's document, read only while a to-do or the whole plan is open)
-export type PlanLook = { surface: string; now: number; doc?: string; wordOf: (state: string) => string; colourOf: (state: string) => string | undefined }
+// (`columns`: the pane's width in the app's cells, which sets how many letters a to-do's line holds)
+export type PlanLook = { surface: string; now: number; columns?: number; doc?: string; wordOf: (state: string) => string; colourOf: (state: string) => string | undefined }
 
 export const PLANS_DIR = 'plans'
 const SAFE_ID = /^[\w-]{1,80}$/
@@ -153,6 +154,22 @@ export const planLine = (plan: Plan) => {
 // What the person picked, kept while the mod runs: the plan open, whether the box for a new plan is open, a removal asked about, and a
 // count of presses that makes each button new after one
 export const plansView = { open: '', item: '', isReading: false, isAboutOpen: false, dropping: '', talking: '', n: 0 }
+// A to-do's words in lines of at most `most` letters, broken between words (a word longer than a line is cut where it must)
+export const linesOf = (text: string, most: number) => {
+  const lines: string[] = []
+  let line = ''
+  for (const word of text.trim().split(/\s+/))
+    for (let rest = word; rest; rest = rest.slice(most)) {
+      const piece = rest.slice(0, most)
+      if (line && line.length + 1 + piece.length > most) (lines.push(line), (line = ''))
+      line = line ? `${line} ${piece}` : piece
+    }
+  return line ? [...lines, line] : lines
+}
+// How many letters a to-do's line holds beside its tick and Start: on the desktop about 0.55 of the pane's cells (measured with the
+// app's own font at 66 cells: 38 letters to a line), held a little short so a line is never cut; in a terminal the cells less the
+// row's other parts
+const lineMost = (look: PlanLook) => Math.max(16, Math.floor((look.columns ?? 66) * (look.surface === 'terminal' ? 1 : 0.55)) - (look.surface === 'terminal' ? 22 : 0))
 // A heading of the plan's document and what stands under it, up to the next heading as high or higher: `7` is `## 7. …`, never `7a`
 export const sectionOf = (doc: string, id: string) => {
   const lines = doc.split('\n')
@@ -345,14 +362,17 @@ export const planPage = (ui: Ui, plan: Plan, look: PlanLook, acts: PlanActs) => 
   const row = (one: PlanItem) => (
     <Box key={`plan-item-${one.id}`} flexDirection="row" alignItems="flex-start" gap={1} paddingX={2}>
       {mark(one)}
+      {/* A press on the to-do's words opens it in full (4 Dec, the person: "click on the text of the to-do rather than clicking on the small
+          arrow"). The app draws a button's words on one line, cut short, so each line of them is a button of its own, broken here
+          where the pane's width would break them, all underlined together under the pointer */}
       <Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
-        <Text wrap="wrap" dimColor={one.done}>{one.text}</Text>
+        {linesOf(one.text, lineMost(look)).map((line, n) => (
+          <Button key={`plan-todo-${one.id}-l${n}-${plansView.n}`} label={line} plain dimColor={one.done} hover={{ scope: `plan-todo-${one.id}`, underline: true }} onPress={pressed(acts, () => (plansView.item = one.id))} />
+        ))}
         {one.note && !one.done ? <Text dimColor wrap="truncate-end">{one.note}</Text> : null}
         {live(one)}
       </Box>
       <Box flexShrink={0}>{side(one)}</Box>
-      {/* (a button holds one line, so the to-do's words stay beside it, whole, and this opens it in full) */}
-      <Button key={`plan-todo-${one.id}-${plansView.n}`} label="›" plain dimColor hover={{ scope: `plan-todo-${one.id}`, underline: true }} onPress={pressed(acts, () => (plansView.item = one.id))} />
     </Box>
   )
   const groups: { head: string; items: PlanItem[] }[] = []

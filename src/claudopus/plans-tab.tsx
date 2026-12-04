@@ -11,7 +11,7 @@ const plansRead = async ($: EngineInterface) => {
 // often than a plan moves
 let plansHeld: { at: number; list: Plan[] } | undefined
 const plansFor = async ($: EngineInterface) => (plansHeld && Date.now() - plansHeld.at < 5000 ? plansHeld : (plansHeld = { at: Date.now(), list: await plansRead($) })).list
-const planLook = (surface: string, now: number, doc = ''): PlanLook => ({ surface, now, doc, wordOf: state => STAGE_WORD[state as Stage] ?? state, colourOf: state => stageColor(state as Stage) })
+const planLook = (surface: string, now: number, columns: number, doc = ''): PlanLook => ({ surface, now, columns, doc, wordOf: state => STAGE_WORD[state as Stage] ?? state, colourOf: state => stageColor(state as Stage) })
 const planWrite = async ($: EngineInterface, plan: Plan) => ((plansHeld = undefined), await runOn($, ['mkdir', '-p', `${dir}/${PLANS_DIR}`]), await $.fs.write(planPath(plan.id), planText(plan)))
 // A plan read afresh, changed, written back, and the tab drawn again
 const planChange = async ($: EngineInterface, id: string, change: (plan: Plan) => Plan | null) => {
@@ -53,10 +53,10 @@ const planActs = ($: EngineInterface): PlanActs => {
   }
 }
 // The plans under the panel's Planned tab, and how many there are for its count
-const plansShown = async ($: EngineInterface, ui: Ui, surface: string, now: number) => {
+const plansShown = async ($: EngineInterface, ui: Ui, surface: string, now: number, columns: number) => {
   const plans = await plansFor($)
   const plan = tasksView.filter === 'planned' ? plans.find(one => one.id === plansView.open) : undefined
-  const look = planLook(surface, now)
+  const look = planLook(surface, now, columns)
   const live = plansLive(ui, plans, look, planActs($))
-  return { n: plans.length, live, ids: new Set(live.flatMap(one => [...one.ids])), node: plansPart(ui, plans, tasksView.filter, planLook(surface, now, plan?.doc && (plansView.item || plansView.isReading) ? await readOr($, plan.doc) : ''), planActs($)) }
+  return { n: plans.length, live, ids: new Set(live.flatMap(one => [...one.ids])), node: plansPart(ui, plans, tasksView.filter, planLook(surface, now, columns, plan?.doc && (plansView.item || plansView.isReading) ? await readOr($, plan.doc) : ''), planActs($)) }
 }

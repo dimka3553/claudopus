@@ -17,6 +17,12 @@
 //       Runs only those areas' tests (cards, asking, stats: the name of a test file, with or without .test.tsx) on the code as it
 //       is now: what to run while working; test-all.sh runs every test once before the release.
 //
+//   node src/claudopus/guard.mjs changed [<base>]
+//       Says which tests touch what this checkout changed since <base> (where the branch left main when left out), committed or
+//       not: `areas: <area> ...` and `shell: <test> ...`, or `all` when a shared part changed (world.tsx, build.mjs, a part or a
+//       module of the mod's with no area of its own, a shipped text), for test-all.sh --changed, the quick run before a release.
+//       The welcome's tests, which fail when the mod no longer loads, are always among the areas.
+//
 // break takes one build and one run of every test: about a minute on a quiet Mac, a few on a busy one; area and new run only
 // their files, as long as the slowest of them. ENGINE names the engine (the `claude` on the PATH when unset).
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
@@ -38,7 +44,8 @@ const copy = () => {
   return to
 }
 // The test file's area: hooks/tests/cards.test.tsx and src/claudopus/tests/cards.test.tsx are both cards
-const areaOf = path => path.split('/').pop().replace(/\.test\.tsx$/, '')
+// (and a piece of a long area, hooks/tests/cards.2.test.tsx, is cards too)
+const areaOf = path => path.split('/').pop().replace(/\.test\.tsx$/, '').replace(/\.\d+$/, '')
 // The engine's plugin test, saying how many tests have ended at least every 10 seconds, as it runs; what it printed comes back
 const engineTests = (dir, areas) =>
   new Promise((resolve, reject) => {
@@ -149,6 +156,36 @@ if (verb === 'break') {
   } finally {
     rmSync(dirname(dir), { recursive: true, force: true })
   }
+} else if (verb === 'changed') {
+  const base = args[0] || execFileSync('git', ['-C', repo, 'merge-base', 'HEAD', 'origin/main'], { encoding: 'utf8' }).trim()
+  const git = list => execFileSync('git', ['-C', repo, ...list], { encoding: 'utf8' }).split('\n').filter(Boolean)
+  const changed = [...new Set([...git(['diff', '--name-only', base, '--']), ...git(['ls-files', '--others', '--exclude-standard'])])]
+  const exists = path => existsSync(join(repo, path))
+  const areas = new Set(['welcome'])
+  const shell = new Set()
+  const bin = 'mods/claudopus/bin'
+  const shellTests = readdirSync(join(repo, bin)).filter(name => name.endsWith('.test.sh'))
+  let isAll = false
+  for (const path of changed) {
+    const name = path.split('/').pop()
+    const stem = name.replace(/\.(test\.)?(tsx?|sh|ps1)$/, '')
+    // What the build makes, the test tools and what only GitHub or the site use: nothing to run here
+    if (/^mods\/claudopus\/hooks\/(register\.tsx|tests\/)|^src\/claudopus\/(globals\.d\.ts|tests\/globals\.d\.ts|guard\.mjs|share\.mjs|test-all\.sh|tests\/seconds\.json)$|^mods\/claudopus\/(changes\/|CHANGELOG\.md|README\.md|LICENSE|docs\/|\.claude-plugin\/)/.test(path)) continue
+    // The roles a task and the chat are given, which the tests stand in for with words of their own, and the mod's imports, which
+    // change with the parts that use them (the welcome's tests, always run, fail when the mod no longer loads)
+    if (/^mods\/claudopus\/roles\/|^src\/claudopus\/imports\.tsx$/.test(path)) continue
+    if (!/^(src\/claudopus|mods\/claudopus)\//.test(path)) continue
+    if (/^src\/claudopus\/tests\/[^/]+\.test\.tsx$/.test(path)) areas.add(stem)
+    else if (/^mods\/claudopus\/hooks\/[^/]+\.test\.tsx$/.test(path)) areas.add(stem)
+    else if (/^src\/claudopus\/[^/]+\.tsx$/.test(path) && exists(`src/claudopus/tests/${stem}.test.tsx`)) areas.add(stem)
+    else if (/^mods\/claudopus\/hooks\/[^/]+\.tsx?$/.test(path) && exists(`mods/claudopus/hooks/${stem}.test.tsx`)) areas.add(stem)
+    else if (path.startsWith(`${bin}/`)) {
+      // A runner's own test, and every shell test that runs it
+      for (const test of shellTests) if (test === `${stem}.test.sh` || new RegExp(`\\b${stem.replace(/[-.]/g, '\\$&')}\\b`).test(readFileSync(join(repo, bin, test), 'utf8'))) shell.add(test.replace(/\.test\.sh$/, ''))
+      if (stem === 'install') shell.add('install')
+    } else isAll = true
+  }
+  console.log(isAll ? 'all' : `areas: ${[...areas].join(' ')}\nshell: ${[...shell].join(' ')}`)
 } else if (verb === 'area') {
   if (!args.length) throw new Error('area takes one or more areas, such as cards')
   const areas = args.map(areaOf)

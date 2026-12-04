@@ -3,9 +3,34 @@
 # waiting), then the strict checks. A piece of work runs this once before it asks for its release, which itself runs only the
 # build check and the strict checks, so a release goes out seconds after the person's press. ENGINE: the engine to test with
 # (the desktop app's by default). On battery they run on GitHub instead (below). What failed is said last: a shell test's failing lines, then the mod's tests' failures and count
+#
+# --changed [<base>] runs only the tests that touch what the branch changed since <base>, where it left main by default (guard.mjs changed): the areas of the parts it changed, the
+# shell tests of the runners it changed, the welcome's load check and the strict checks, here even on battery, as they are few.
+# A change to a shared part (world.tsx, build.mjs, a part with no area of its own) runs every test as above. It is the quick run
+# before a release: GitHub runs every test again after main is pushed
 cd "$(dirname "$0")/../.." || exit 1
 ENGINE=${ENGINE:-${CLAUDE_CODE_EXECPATH:-claude}}
 node src/claudopus/build.mjs --check && sh mods/claudopus/notifier/check.sh || exit 1
+if [ "${1:-}" = --changed ]; then
+  shift; from=; case "${1:-}" in ''|--here) ;; *) from=$1; shift ;; esac
+  picked=$(node src/claudopus/guard.mjs changed $from) || exit 1
+  if [ "$picked" != all ]; then
+    areas=$(printf '%s\n' "$picked" | sed -n 's/^areas: *//p'); shells=$(printf '%s\n' "$picked" | sed -n 's/^shell: *//p')
+    echo "Only the tests that touch this branch's changes: the areas $areas${shells:+, the shell tests $shells}"
+    o=$(mktemp -d)
+    trap 'kill $(jobs -p) 2>/dev/null; rm -rf "$o"' EXIT
+    trap 'exit 1' INT TERM HUP
+    for t in $shells; do { bash mods/claudopus/bin/$t.test.sh >"$o/$t" 2>&1 && echo 0 || echo 1; } >"$o/$t.rc" & done
+    # shellcheck disable=SC2086
+    ENGINE="$ENGINE" node src/claudopus/guard.mjs area $areas; r=$?
+    "$ENGINE" plugin validate --strict mods/claudopus >"$o/strict" 2>&1 && "$ENGINE" plugin validate --strict . >>"$o/strict" 2>&1 || { tail -8 "$o/strict"; echo "the strict checks failed"; r=1; }
+    wait
+    for t in $shells; do [ "$(cat "$o/$t.rc")" = 0 ] || { grep -E 'NOT OK|^FAIL|failed|FAILED' "$o/$t" | cut -c1-300 | head -4; echo "$t.test.sh failed"; r=1; }; done
+    [ $r = 0 ] && echo "the tests that touch this branch's changes and the strict checks passed; GitHub runs every test after main is pushed"
+    exit $r
+  fi
+  echo "This branch changed a part every area shares, so every test runs"
+fi
 # On battery every test runs on GitHub instead, as after a release, on this branch's commit: run here, the mod's test kit starts a
 # claude for each test file at once, about thirty, and the Mac drew 50 to 60 W on its battery (27 Nov). --here runs them here anyway
 here=; [ "${1:-}" = --here ] && here=1

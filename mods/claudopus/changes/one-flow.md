@@ -1,3 +1,3 @@
-- A task now has one life, planned or not: Planned, Working, Waiting for you, Delivered, Done. A plan holds tasks, not to-dos to tick: each line shows the mark of its stage, what its task does now, and its result once delivered.
-- Your plans stand in the panel's own list, under the cards, each with a bar coloured by stage and the next task with Start. The new Planned filter beside All shows only the plans, and the Plans button has left the header.
-- In a plan, a delivered task counts as done only once you press Mark as done, there or on its card.
+- Plans are now part of the task list: Plans is a filter beside All, and the Plans button and its tab are gone. A plan opens there by its name, with a bar coloured by stage.
+- A plan holds tasks, not to-dos to tick. Start makes a task a card under All, under its plan's name and bar; the plan shows its stage, what it does now and the first line of its result. It counts as done once you press Mark as done, on its card or in the plan.
+- Start next 3 side by side starts several tasks of a phase at once, each a card of its own.

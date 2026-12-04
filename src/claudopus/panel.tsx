@@ -2134,7 +2134,7 @@ const panelHooks = (on: On) => {
     // A letter for each header button, in the terminal alone, and only while the panel has no password box to type in: there the
     // letters are the person's words, never a press. An ask's reply box takes the keys itself (askFocused)
     const isKeyed = e.surface === 'terminal' && !boxes.length
-    const plans = alone ? undefined : await plansShown($, ui, e.surface, at)
+    const plans = alone ? undefined : await plansShown($, ui, e.surface, at, e.props.bodyColumns)
     keyed = isKeyed
     const versions = alone ? { version: '', installed: '', isWaiting: false } : await upKept($, 'v', () => versionsOf($))
     // Just moved to a newer version whose changes the person has not seen: one quiet line in the header, with What's new, until closed

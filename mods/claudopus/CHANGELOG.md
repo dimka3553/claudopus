@@ -2,6 +2,12 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.366 · 4 December 2026
+- Plans: press a to-do's words to open it in full; the small arrow beside it is gone.
+
+## 0.2.365 · 4 December 2026
+- Claudopus's own tests take a few minutes instead of ten to seventeen, so a change is ready for your go-ahead sooner: the longest groups of tests now run side by side, and GitHub spreads them over more machines.
+
 ## 0.2.364 · 4 December 2026
 - Plans: you no longer type plans or to-dos in. New plan and Talk about this plan open the box above the chat, and what you say there starts a task that asks you what it needs, writes the plan and keeps improving it on each message. The plan says while Claude is on it.
 - Plans: a plan is a short idea, then phases that each say what they achieve and how much is done. Every to-do holds everything needed to do it, so you never look anything up elsewhere. The Clipify and FaceIQ plans are rewritten this way.

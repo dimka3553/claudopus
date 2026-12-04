@@ -15614,7 +15614,7 @@ return (await Promise.all(files.map(async one => planOf(await readOr($, `${dir}/
 }
 let plansHeld: { at: number; list: Plan[] } | undefined
 const plansFor = async ($: EngineInterface) => (plansHeld && Date.now() - plansHeld.at < 5000 ? plansHeld : (plansHeld = { at: Date.now(), list: await plansRead($) })).list
-const planLook = (surface: string, now: number, doc = ''): PlanLook => ({ surface, now, doc, wordOf: state => STAGE_WORD[state as Stage] ?? state, colourOf: state => stageColor(state as Stage) })
+const planLook = (surface: string, now: number, columns: number, doc = ''): PlanLook => ({ surface, now, columns, doc, wordOf: state => STAGE_WORD[state as Stage] ?? state, colourOf: state => stageColor(state as Stage) })
 const planWrite = async ($: EngineInterface, plan: Plan) => ((plansHeld = undefined), await runOn($, ['mkdir', '-p', `${dir}/${PLANS_DIR}`]), await $.fs.write(planPath(plan.id), planText(plan)))
 const planChange = async ($: EngineInterface, id: string, change: (plan: Plan) => Plan | null) => {
 const plan = planOf(await readOr($, planPath(id)))
@@ -15653,12 +15653,12 @@ done: (id, item, task) => void (dismiss($, task).catch(fail('card not marked don
 drop: id => void runOn($, ['rm', '-f', planPath(id)]).then(() => ((plansHeld = undefined), drawAgain($))).catch(fail('not removed')),
 }
 }
-const plansShown = async ($: EngineInterface, ui: Ui, surface: string, now: number) => {
+const plansShown = async ($: EngineInterface, ui: Ui, surface: string, now: number, columns: number) => {
 const plans = await plansFor($)
 const plan = tasksView.filter === 'planned' ? plans.find(one => one.id === plansView.open) : undefined
-const look = planLook(surface, now)
+const look = planLook(surface, now, columns)
 const live = plansLive(ui, plans, look, planActs($))
-return { n: plans.length, live, ids: new Set(live.flatMap(one => [...one.ids])), node: plansPart(ui, plans, tasksView.filter, planLook(surface, now, plan?.doc && (plansView.item || plansView.isReading) ? await readOr($, plan.doc) : ''), planActs($)) }
+return { n: plans.length, live, ids: new Set(live.flatMap(one => [...one.ids])), node: plansPart(ui, plans, tasksView.filter, planLook(surface, now, columns, plan?.doc && (plansView.item || plansView.isReading) ? await readOr($, plan.doc) : ''), planActs($)) }
 }
 const backToPanel = async ($: EngineInterface, id: string) => {
 if (tabMoves.isPressing()) return tabMoves.handOver({ kind: 'back', id })
@@ -17348,7 +17348,7 @@ isDone: isHappy(own, at) || elsewhere.some(one => hasResult(stageOf(elsewhere, o
 }
 const mood = headMood(head)
 const isKeyed = e.surface === 'terminal' && !boxes.length
-const plans = alone ? undefined : await plansShown($, ui, e.surface, at)
+const plans = alone ? undefined : await plansShown($, ui, e.surface, at, e.props.bodyColumns)
 keyed = isKeyed
 const versions = alone ? { version: '', installed: '', isWaiting: false } : await upKept($, 'v', () => versionsOf($))
 const screen = alone ? undefined : await updateScreen($, ui, versions.version, head.asks, e.surface)
