@@ -10,7 +10,7 @@ const plansRead = async ($: EngineInterface) => {
 // The plans as the panel's list last read them, read again after a few seconds or a change made here: the list is drawn far more
 // often than a plan moves
 // The mod's own set-up of a starting task (work.tsx)
-let spawnOwn: (($: EngineInterface, asked: never, next: never) => Promise<{ agentId?: string }>) | undefined
+let spawnOwn: SpawnOwn | undefined
 let plansHeld: { at: number; list: Plan[] } | undefined
 const plansFor = async ($: EngineInterface) => (plansHeld && Date.now() - plansHeld.at < 5000 ? plansHeld : (plansHeld = { at: Date.now(), list: await plansRead($) })).list
 const planLook = (surface: string, now: number, columns: number, doc = ''): PlanLook => ({ surface, now, columns, doc, words: STAGE_WORD, colourOf: stageColor as never })

@@ -5,7 +5,7 @@
 // (its instructions are kept, keep.tsx saveBrief), and each time its ledger is saved writes the task's state into the plan, so the
 // to-do shows Working, Waiting or Delivered and ticks itself once the task hands in its result.
 // Pure: the plans-tab part (src/claudopus/plans-tab.tsx) reads and writes the files and hands this what each press does
-import type { ElementTable } from 'claude-code'
+import type { AgentSpawnInput, AgentSpawnResult, ElementTable, EngineInterface } from 'claude-code'
 
 type Ui = ElementTable
 type JSXEl = ReturnType<Ui['Box']>
@@ -102,6 +102,8 @@ export const startText = (plan: Plan, item: string, who: string, folder = '') =>
 const DETAIL_GIVEN = 20_000
 // (what the mod's set-up of a starting task reads beside these: it is no copy of the chat, and runs in the background)
 const OWN_START = { fork: false, background: true }
+// The mod's set-up of a starting task, as its hook has it and as Start calls it by hand
+export type SpawnOwn = ($: EngineInterface, asked: AgentSpawnInput, next: (e: AgentSpawnInput) => Promise<AgentSpawnResult>) => Promise<AgentSpawnResult>
 // What the app's own start of an agent takes, of what that set-up made of it
 export const spawnArgs = (e: { prompt: string; description?: string; subagentType?: string; model?: string }) => ({ prompt: e.prompt, description: e.description, subagentType: e.subagentType, model: e.model })
 export const startTask = (plan: Plan, item: string, who: string, folder: string) => {

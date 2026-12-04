@@ -20,7 +20,7 @@ import { questionSvg } from './question-svg'
 import { brailleOf, colorOf, doubledCells, glyphCells, quadCells, TERM_OCTO, TERM_OCTO_HEAD, TINY } from './term-cells'
 import type { Cells } from './term-cells'
 import { asked as planAsked, followed as planFollowed, linked as planLinkedTo, PLAN_NEW, planBoxHead, planLinkOf, planOf, plansLive, plansPart, PLANS_DIR, planText, plansView, planWorkOf, spawnArgs as planArgs, startTask as planStartTask, talkText as planTalkText, ticked as planTicked, worked as planWorked } from './plans'
-import type { Plan, PlanActs, PlanLook } from './plans'
+import type { Plan, PlanActs, PlanLook, SpawnOwn } from './plans'
 import { DOWNLOAD_CMD, describedOf, endOf as runEndOf, expiresIn, leftSeconds, foldJobs, isKindSaid, labelOf, JOB_COLOR, JOB_GLYPH, JOB_HEAD, JOB_NOW, JOB_SHAPE, whyOf, logLines, endedName, JOB_LOOK, JOB_NEWS, JOB_TAIL, JOB_UNREAD, JOB_WORD, jobKindOf, JOBS_SHOWN, latestOf, tailOf, OUTPUT_LINES, portOf, SERVER_CMD } from './jobs'
 import { isOwnLongScript, plainOf, SILENT_AFTER, SILENT_WARN } from './jobs'
 import { doingOf, heavyOf, waitingOf, watcherOf } from './jobs'
@@ -14670,7 +14670,7 @@ const why = stopRefused(await ownCards($), e.agent_id)
 if (why) await log($, `work ${e.agent_id} may not stop: to-dos are open and nothing of its own runs`)
 return why ? { ...r, block: why } : r
 })
-on('agent.spawn', (spawnOwn = async ($, asked, next) => {
+const spawning: SpawnOwn = async ($, asked, next) => {
 agentStarted($, asked.tool_use_id)
 if (dir && !isOff && !asked.workflow) {
 const held = heldFor(await ownCards($), asked.parentAgentId ?? helperCalls.get(asked.tool_use_id) ?? '', asked.resume?.agentId ?? '', asked.description ?? '', asked.resume ? '' : (asked.prompt ?? ''))
@@ -14732,7 +14732,9 @@ if (carried) await log($, `task ${id} carries on ${carried}, which the app's clo
 if (isOwn) await openList($)
 await sync($).catch(() => undefined)
 return r
-}))
+}
+spawnOwn = spawning
+on('agent.spawn', ($, asked, next) => spawning($, asked, next))
 }
 const commandHooks = (on: On) => {
 on('command.run', { command: 'claudopus' }, async $ => {
@@ -15642,7 +15644,7 @@ const plansRead = async ($: EngineInterface) => {
 const files = (await $.fs.list(`${dir}/${PLANS_DIR}`).catch(() => [])).filter(one => one.kind === 'file' && one.name.endsWith('.json'))
 return (await Promise.all(files.map(async one => planOf(await readOr($, `${dir}/${PLANS_DIR}/${one.name}`))))).filter((one): one is Plan => Boolean(one)).sort((a, b) => (b.made ?? 0) - (a.made ?? 0))
 }
-let spawnOwn: (($: EngineInterface, asked: never, next: never) => Promise<{ agentId?: string }>) | undefined
+let spawnOwn: SpawnOwn | undefined
 let plansHeld: { at: number; list: Plan[] } | undefined
 const plansFor = async ($: EngineInterface) => (plansHeld && Date.now() - plansHeld.at < 5000 ? plansHeld : (plansHeld = { at: Date.now(), list: await plansRead($) })).list
 const planLook = (surface: string, now: number, columns: number, doc = ''): PlanLook => ({ surface, now, columns, doc, words: STAGE_WORD, colourOf: stageColor as never })

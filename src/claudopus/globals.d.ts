@@ -327,6 +327,7 @@ declare global {
   export import Plan = M13.Plan
   export import PlanActs = M13.PlanActs
   export import PlanLook = M13.PlanLook
+  export import SpawnOwn = M13.SpawnOwn
   export import DOWNLOAD_CMD = M14.DOWNLOAD_CMD
   export import describedOf = M14.describedOf
   export import runEndOf = M14.endOf
