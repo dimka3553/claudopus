@@ -753,10 +753,10 @@ test("a chat's own thread may only read, run a single command in the background,
   await clock.advance(100)
   expect(await until(async () => submitted.filter(one => one === NOW).length === 3 || undefined)).toBe(true)
   await $.tool.call({ tool: 'mcp__claudopus__note', tool_use_id: 'kn1', agentId: 'a1', text: 'Pushed', questions: ['Shade the nose too?'], choices: ['Shade it', 'Leave it'] } as never)
+  await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'kh1', agentId: 'a1', message: 'The nose fix is pushed.' } as never)
   // (the line that showed the card's earlier question, drawn again, does not take this newer one as said: 4 Dec, the person: "This
   // question didn't appear in the main chat")
   await (await $.ui.mount({ ...WAITS, requestId: 'waits-1', props: { text: `Two tasks are still building.\n\n${waits.said}`, isFirstOfReply: true } } as never)).unmount()
-  await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'kh1', agentId: 'a1', message: 'The nose fix is pushed.' } as never)
   expect(await quietly(withResult('a1', 'Agent "Fix the nose" finished', ENDED))).toEqual({ drop: undefined, text: withResult('a1', 'Agent "Fix the nose" finished', ENDED), isAsked: false, said: 'The nose fix is pushed.\n\n“Fix the nose” is waiting for you.\n\n“Shade the ears” is waiting for you.' })
   // Each is said once, in one place: the line that waited has nothing left to say, and a result does not say again a question the
   // chat showed as it was asked
