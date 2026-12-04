@@ -2,6 +2,10 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.372 · 4 December 2026
+- Start and Start phase in a plan now begin the task at once, with no message from the panel in the chat, as you asked. The task's card names the plan's task, and its instructions are the task in full.
+- A plan's tasks stay in their plan among the cards: one that waits for you comes first under the plan's name, then what was delivered, then the rest. They no longer jump to the top of the panel or the bottom of the list.
+
 ## 0.2.371 · 4 December 2026
 - A task's result reaches the chat once: a task that handed in its result beside another call is no longer pressed into handing it in again, and a result handed in twice is passed on only once
 - When the chat passes on a task's result with a line of its own after it, that line now stands under the result's box instead of inside it, under the task's name

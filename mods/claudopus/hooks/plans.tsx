@@ -5,7 +5,7 @@
 // (its instructions are kept, keep.tsx saveBrief), and each time its ledger is saved writes the task's state into the plan, so the
 // to-do shows Working, Waiting or Delivered and ticks itself once the task hands in its result.
 // Pure: the plans-tab part (src/claudopus/plans-tab.tsx) reads and writes the files and hands this what each press does
-import type { ElementTable } from 'claude-code'
+import type { AgentSpawnInput, AgentSpawnResult, ElementTable, EngineInterface } from 'claude-code'
 
 type Ui = ElementTable
 type JSXEl = ReturnType<Ui['Box']>
@@ -39,7 +39,8 @@ export type PlanActs = {
 }
 // (`doc` is the text of the plan's document, read only while a to-do or the whole plan is open)
 // (`columns`: the pane's width in the app's cells, which sets how many letters a to-do's line holds)
-export type PlanLook = { surface: string; now: number; columns?: number; doc?: string; wordOf: (state: string) => string; colourOf: (state: string) => string | undefined }
+// (`words`: each stage in the panel's word for it)
+export type PlanLook = { surface: string; now: number; columns?: number; doc?: string; words: Record<string, string>; colourOf: (state: string) => string | undefined }
 
 export const PLANS_DIR = 'plans'
 const SAFE_ID = /^[\w-]{1,80}$/
@@ -93,6 +94,31 @@ const startMany = (plan: Plan, ones: PlanItem[], who: string, folder: string) =>
 export const startText = (plan: Plan, item: string, who: string, folder = '') => {
   const ones = plan.items.filter(one => item.split(',').includes(one.id))
   return ones.length > 1 ? startMany(plan, ones, who, folder) : ones[0] ? startOne(plan, ones[0], who) : ''
+}
+// Start begins the task itself, with no message in the chat (4 Dec, the person: "it shouldn't send a message from the claudopus
+// plugin ... It should just start the task"): what the panel starts, a task of Claudopus's own kind, named by the plan's task, its
+// instructions the task in full with where it works and the line the plan follows it by. A phase's is one task for all of it
+// (the task's whole words go with it, up to this many characters; the plan's file holds them too)
+const DETAIL_GIVEN = 20_000
+// (what the mod's set-up of a starting task reads beside these: it is no copy of the chat, and runs in the background)
+const OWN_START = { fork: false, background: true }
+// The mod's set-up of a starting task, as its hook has it and as Start calls it by hand
+export type SpawnOwn = ($: EngineInterface, asked: AgentSpawnInput, next: (e: AgentSpawnInput) => Promise<AgentSpawnResult>) => Promise<AgentSpawnResult>
+// What the app's own start of an agent takes, of what that set-up made of it
+export const spawnArgs = (e: { prompt: string; description?: string; subagentType?: string; model?: string }) => ({ prompt: e.prompt, description: e.description, subagentType: e.subagentType, model: e.model })
+export const startTask = (plan: Plan, item: string, who: string, folder: string) => {
+  const ones = plan.items.filter(one => item.split(',').includes(one.id))
+  const first = ones[0]
+  if (!first) return null
+  const where = `${plan.folder ? `Work in ${plan.folder}` : ''}${plan.topic ? `${plan.folder ? ', on' : 'Work on'} the topic "${plan.topic}"` : ''}${plan.folder || plan.topic ? '. ' : ''}The plan is ${folder}/${plan.id}.json${plan.doc ? `, and its details are in ${plan.doc}` : ''}; never change another task's lines in it.`
+  const line = `${PLAN_LINE} ${plan.id}/${ones.map(one => one.id).join(',')}`
+  if (ones.length === 1) return { ...OWN_START, subagentType: 'claudopus:task', description: cutTo(first.text, 60), prompt: `${who} pressed Start in the panel on a task of the plan "${plan.title}", and this is your job: ${first.text}${first.note ? ` (${first.note})` : ''}\n\n${first.detail ? `${cutTo(first.detail, DETAIL_GIVEN)}\n\n` : ''}${where}\n${line}` }
+  return {
+    ...OWN_START,
+    subagentType: 'claudopus:task',
+    description: cutTo(first.group || plan.title, 60),
+    prompt: `${who} pressed Start phase in the panel on "${first.group ?? ''}" of the plan "${plan.title}", and the whole phase is your job, these tasks of it:\n${ones.map(one => `- ${one.id}: ${one.text}`).join('\n')}\n\nRead each one's full words, its detail in the plan's file, first. Work out which of them wait on another and which can be built side by side: build those side by side with helpers of your own, each in a worktree of its own, and the rest in the order they need, with one to-do for each task of the phase.\n\n${where}\n${line}`,
+  }
 }
 // The person talks a plan over with Claude in the box above the chat, never typing its to-dos: a task asks them what it needs, then
 // writes the plan and keeps changing it on each message until it is settled, and its to-dos are then built by tasks of their own
@@ -307,7 +333,7 @@ export const planPage = (ui: Ui, plan: Plan, look: PlanLook, acts: PlanActs) => 
     const isOver = ['stopped', 'failed', 'interrupted'].includes(stage)
     return (
       <Box key="side" flexDirection="row" gap={2} flexShrink={0}>
-        <Text color={look.colourOf(stage)} dimColor={!look.colourOf(stage)}>{look.wordOf(stage)}</Text>
+        <Text color={look.colourOf(stage)} dimColor={!look.colourOf(stage)}>{(look.words[stage] ?? stage)}</Text>
         {isOver ? <Button key={`plan-again-${one.id}-${plansView.n}`} label="Start again" plain dimColor hover={{ scope: `plan-again-${one.id}`, underline: true }} onPress={pressed(acts, () => acts.start(plan.id, one.id))} /> : null}
       </Box>
     )
@@ -398,7 +424,7 @@ export const planPage = (ui: Ui, plan: Plan, look: PlanLook, acts: PlanActs) => 
         {readButton}
         <Box flexDirection="row" alignItems="center" gap={2} paddingTop={isDesk ? 0.5 : 0}>
           <Button key={`plan-talk-${plansView.n}`} label="Talk about this plan" onPress={(press: { surface: string }) => ((plansView.n += 1), acts.talk(plan.id, press.surface))} />
-          {plan.planner && ['working', 'waiting'].includes(plan.planner.state) ? <Text color={look.colourOf(plan.planner.state)} wrap="truncate-end">{`Claude is on it · ${look.wordOf(plan.planner.state)}`}</Text> : null}
+          {plan.planner && ['working', 'waiting'].includes(plan.planner.state) ? <Text color={look.colourOf(plan.planner.state)} wrap="truncate-end">{`Claude is on it · ${(look.words[plan.planner.state] ?? plan.planner.state)}`}</Text> : null}
         </Box>
       </Box>
       {groups.map((g, n) => (

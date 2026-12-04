@@ -319,6 +319,8 @@ declare global {
   export import planText = M13.planText
   export import plansView = M13.plansView
   export import planWorkOf = M13.planWorkOf
+  export import planArgs = M13.spawnArgs
+  export import planStartTask = M13.startTask
   export import planStartText = M13.startText
   export import planTalkText = M13.talkText
   export import planTicked = M13.ticked
@@ -326,6 +328,7 @@ declare global {
   export import Plan = M13.Plan
   export import PlanActs = M13.PlanActs
   export import PlanLook = M13.PlanLook
+  export import SpawnOwn = M13.SpawnOwn
   export import DOWNLOAD_CMD = M14.DOWNLOAD_CMD
   export import describedOf = M14.describedOf
   export import runEndOf = M14.endOf

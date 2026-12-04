@@ -19,8 +19,8 @@ import { callerOf, drawingShape, keyShown } from './record'
 import { questionSvg } from './question-svg'
 import { brailleOf, colorOf, doubledCells, glyphCells, quadCells, TERM_OCTO, TERM_OCTO_HEAD, TINY } from './term-cells'
 import type { Cells } from './term-cells'
-import { asked as planAsked, followed as planFollowed, linked as planLinkedTo, PLAN_NEW, planBoxHead, planLinkOf, planOf, plansLive, plansPart, PLANS_DIR, planText, plansView, planWorkOf, startText as planStartText, talkText as planTalkText, ticked as planTicked, worked as planWorked } from './plans'
-import type { Plan, PlanActs, PlanLook } from './plans'
+import { asked as planAsked, followed as planFollowed, linked as planLinkedTo, PLAN_NEW, planBoxHead, planLinkOf, planOf, plansLive, plansPart, PLANS_DIR, planText, plansView, planWorkOf, spawnArgs as planArgs, startTask as planStartTask, startText as planStartText, talkText as planTalkText, ticked as planTicked, worked as planWorked } from './plans'
+import type { Plan, PlanActs, PlanLook, SpawnOwn } from './plans'
 import { DOWNLOAD_CMD, describedOf, endOf as runEndOf, expiresIn, leftSeconds, foldJobs, isKindSaid, labelOf, JOB_COLOR, JOB_GLYPH, JOB_HEAD, JOB_NOW, JOB_SHAPE, whyOf, logLines, endedName, JOB_LOOK, JOB_NEWS, JOB_TAIL, JOB_UNREAD, JOB_WORD, jobKindOf, JOBS_SHOWN, latestOf, tailOf, OUTPUT_LINES, portOf, SERVER_CMD } from './jobs'
 import { isOwnLongScript, plainOf, SILENT_AFTER, SILENT_WARN } from './jobs'
 import { doingOf, heavyOf, waitingOf, watcherOf } from './jobs'
@@ -14164,6 +14164,69 @@ return gitDir && gitDir === common && top.replace(/\/+$/, '') === own ? own : ''
 }
 return ''
 }
+const spawning: SpawnOwn = async ($, asked, next) => {
+agentStarted($, asked.tool_use_id)
+if (dir && !isOff && !asked.workflow) {
+const held = heldFor(await ownCards($), asked.parentAgentId ?? helperCalls.get(asked.tool_use_id) ?? '', asked.resume?.agentId ?? '', asked.description ?? '', asked.resume ? '' : (asked.prompt ?? ''))
+if (held) {
+await log($, `refused to start again ${held.id}, which the person stopped`)
+return { deny: named(STOPPED_REFUSED(titleOf(held))) }
+}
+}
+const kinded = isOff ? {} : kindStart(asked)
+if (kinded.subagentType || kinded.model) await log($, `an agent of kind ${asked.subagentType} starts${kinded.subagentType ? ` as ${kinded.subagentType}` : ''}${kinded.model ? ` on ${modelName(kinded.model) || kinded.model}` : ''}`)
+const start = isOff || asked.resume ? undefined : startModel({ ...asked, ...kinded })
+if (start?.deny) {
+await log($, `refused a copy of an agent on ${modelName(String(asked.parentModel ?? ''))}`)
+return { deny: start.deny }
+}
+if (start?.model) await log($, `${asked.workflow ? 'a workflow agent' : 'an agent'} asked to run on ${modelName(asked.model ?? '') || `its parent's ${modelName(String(asked.parentModel ?? '')) || 'model'}`} starts on ${modelName(start.model)}`)
+const e = { ...asked, ...kinded, ...(start?.model ? { model: start.model } : {}) }
+if (e.workflow) {
+const r = await next(e)
+if (r.model) seeModel(r.model)
+if (r.agentId && r.model && !e.resume) startedOn.set(r.agentId, r.model)
+if (r.agentId && dir) await flowSpawned($, e.workflow.runId, r.agentId, modelName(r.model ?? '') ? r.model : e.model || r.model || '', e.description ?? '').catch(err => log($, `workflow agent not kept: ${String(err)}`))
+return r
+}
+const parentId = e.parentAgentId ?? helperCalls.get(e.tool_use_id) ?? ''
+const isOwn = !parentId
+const isTold = isOwn && Boolean(dir) && !isOff && !e.resume && !e.workflow && (await read($, me)).isChat
+const rules = isTold ? await workRules($) : ''
+const scratch = isTold ? scratchName(await ownCards($), e.description ?? '', await nowOf($)) : ''
+const isBackground = isHelperSpawn(e)
+const aside = isTold ? await asideTold($, e.description ?? '', e.prompt ?? '').catch(err => (void log($, `set-aside work not told: ${String(err)}`), '')) : ''
+const topic = isTold ? await topicTold($, e.description ?? '', e.prompt ?? '').catch(err => (void log($, `topic not told: ${String(err)}`), '')) : ''
+const r = await next(isTold ? { ...e, prompt: `${e.prompt}\n\n${rules}\n${SCRATCH_LINE(scratch)}${aside ? `\n\n${aside}` : ''}${topic ? `\n\n${topic}` : ''}` } : isBackground ? { ...e, background: true } : e)
+if (isBackground && r.agentId) await log($, `helper ${r.agentId} of ${e.parentAgentId} runs in the background`)
+if (r.model) seeModel(r.model)
+if (r.agentId && r.model && !e.resume) startedOn.set(r.agentId, r.model)
+if (r.agentId && e.resume) flaggedSteps.delete(r.agentId)
+if (!dir || !r.agentId) return r
+const id = r.agentId
+const now = await nowOf($)
+const named1 = isOwn && !fromReport && !e.resume ? (await ownReports($)).filter(one => e.prompt.includes(`reports/${one.id}/`) || e.prompt.endsWith(`reports/${one.id}`)) : []
+const goesOn = named1.length === 1 && named1[0] && [...aboutWords(named1[0].title)].some(word => aboutWords(e.description ?? '').has(word)) ? named1[0].id : ''
+const from = fromReport || goesOn
+const carried = isOwn && !e.resume ? carriedFrom(e.prompt ?? '') : ''
+if (isOwn && !e.resume) await saveBrief($, id, e.prompt ?? '').catch(err => log($, `instructions of ${id} not kept: ${String(err)}`))
+if (isOwn && !e.resume) queueSoon($, { kind: 'start', task: id, title: e.description ?? '', text: `${e.description ?? ''}\n\n${e.prompt ?? ''}` })
+await changeTodos($, all => {
+const old = all.find(one => one.id === id)
+const was = carried ? all.find(one => one.id === carried && isInterrupted(one) && !one.closedAt) : undefined
+const list = was ? all.map(one => (one.id === was.id ? { ...one, closedAt: now, carriedTo: id, ask: undefined } : one)) : all
+const made = { ...started(id, parentId, e.description ?? '', isOwn ? said : '', now, e.fork), ...(isOwn && from ? { from } : {}), kind: e.fork ? 'fork' : (e.subagentType ?? '') }
+const fresh = was
+? { ...made, words: was.words || made.words, items: was.items, entries: [...was.entries, { at: now, kind: 'event' as const, text: 'Carried on after the app closed' }].slice(-ENTRIES_KEPT), begunAt: was.begunAt ?? was.startedAt, ...(was.worktree ? { worktree: was.worktree, ...(was.branch ? { branch: was.branch } : {}) } : {}), ...(was.scratch ? { scratch: was.scratch } : {}) }
+: made
+const folder = old?.scratch || fresh.scratch || scratch
+return capped([...list.filter(one => one.id !== id), { ...(old ? resumed(old, now) : fresh), model: old?.chosen ?? r.model, startedOn: old?.startedOn ?? (e.resume ? undefined : r.model), ...(folder ? { scratch: folder } : {}) }])
+})
+if (carried) await log($, `task ${id} carries on ${carried}, which the app's close cut off`)
+if (isOwn) await openList($)
+await sync($).catch(() => undefined)
+return r
+}
 const workHooks = (on: On) => {
 on('tool.call', async ($, e, raw) => {
 const run = async (call: typeof e) => {
@@ -14670,69 +14733,7 @@ const why = stopRefused(await ownCards($), e.agent_id)
 if (why) await log($, `work ${e.agent_id} may not stop: to-dos are open and nothing of its own runs`)
 return why ? { ...r, block: why } : r
 })
-on('agent.spawn', async ($, asked, next) => {
-agentStarted($, asked.tool_use_id)
-if (dir && !isOff && !asked.workflow) {
-const held = heldFor(await ownCards($), asked.parentAgentId ?? helperCalls.get(asked.tool_use_id) ?? '', asked.resume?.agentId ?? '', asked.description ?? '', asked.resume ? '' : (asked.prompt ?? ''))
-if (held) {
-await log($, `refused to start again ${held.id}, which the person stopped`)
-return { deny: named(STOPPED_REFUSED(titleOf(held))) }
-}
-}
-const kinded = isOff ? {} : kindStart(asked)
-if (kinded.subagentType || kinded.model) await log($, `an agent of kind ${asked.subagentType} starts${kinded.subagentType ? ` as ${kinded.subagentType}` : ''}${kinded.model ? ` on ${modelName(kinded.model) || kinded.model}` : ''}`)
-const start = isOff || asked.resume ? undefined : startModel({ ...asked, ...kinded })
-if (start?.deny) {
-await log($, `refused a copy of an agent on ${modelName(String(asked.parentModel ?? ''))}`)
-return { deny: start.deny }
-}
-if (start?.model) await log($, `${asked.workflow ? 'a workflow agent' : 'an agent'} asked to run on ${modelName(asked.model ?? '') || `its parent's ${modelName(String(asked.parentModel ?? '')) || 'model'}`} starts on ${modelName(start.model)}`)
-const e = { ...asked, ...kinded, ...(start?.model ? { model: start.model } : {}) }
-if (e.workflow) {
-const r = await next(e)
-if (r.model) seeModel(r.model)
-if (r.agentId && r.model && !e.resume) startedOn.set(r.agentId, r.model)
-if (r.agentId && dir) await flowSpawned($, e.workflow.runId, r.agentId, modelName(r.model ?? '') ? r.model : e.model || r.model || '', e.description ?? '').catch(err => log($, `workflow agent not kept: ${String(err)}`))
-return r
-}
-const parentId = e.parentAgentId ?? helperCalls.get(e.tool_use_id) ?? ''
-const isOwn = !parentId
-const isTold = isOwn && Boolean(dir) && !isOff && !e.resume && !e.workflow && (await read($, me)).isChat
-const rules = isTold ? await workRules($) : ''
-const scratch = isTold ? scratchName(await ownCards($), e.description ?? '', await nowOf($)) : ''
-const isBackground = isHelperSpawn(e)
-const aside = isTold ? await asideTold($, e.description ?? '', e.prompt ?? '').catch(err => (void log($, `set-aside work not told: ${String(err)}`), '')) : ''
-const topic = isTold ? await topicTold($, e.description ?? '', e.prompt ?? '').catch(err => (void log($, `topic not told: ${String(err)}`), '')) : ''
-const r = await next(isTold ? { ...e, prompt: `${e.prompt}\n\n${rules}\n${SCRATCH_LINE(scratch)}${aside ? `\n\n${aside}` : ''}${topic ? `\n\n${topic}` : ''}` } : isBackground ? { ...e, background: true } : e)
-if (isBackground && r.agentId) await log($, `helper ${r.agentId} of ${e.parentAgentId} runs in the background`)
-if (r.model) seeModel(r.model)
-if (r.agentId && r.model && !e.resume) startedOn.set(r.agentId, r.model)
-if (r.agentId && e.resume) flaggedSteps.delete(r.agentId)
-if (!dir || !r.agentId) return r
-const id = r.agentId
-const now = await nowOf($)
-const named1 = isOwn && !fromReport && !e.resume ? (await ownReports($)).filter(one => e.prompt.includes(`reports/${one.id}/`) || e.prompt.endsWith(`reports/${one.id}`)) : []
-const goesOn = named1.length === 1 && named1[0] && [...aboutWords(named1[0].title)].some(word => aboutWords(e.description ?? '').has(word)) ? named1[0].id : ''
-const from = fromReport || goesOn
-const carried = isOwn && !e.resume ? carriedFrom(e.prompt ?? '') : ''
-if (isOwn && !e.resume) await saveBrief($, id, e.prompt ?? '').catch(err => log($, `instructions of ${id} not kept: ${String(err)}`))
-if (isOwn && !e.resume) queueSoon($, { kind: 'start', task: id, title: e.description ?? '', text: `${e.description ?? ''}\n\n${e.prompt ?? ''}` })
-await changeTodos($, all => {
-const old = all.find(one => one.id === id)
-const was = carried ? all.find(one => one.id === carried && isInterrupted(one) && !one.closedAt) : undefined
-const list = was ? all.map(one => (one.id === was.id ? { ...one, closedAt: now, carriedTo: id, ask: undefined } : one)) : all
-const made = { ...started(id, parentId, e.description ?? '', isOwn ? said : '', now, e.fork), ...(isOwn && from ? { from } : {}), kind: e.fork ? 'fork' : (e.subagentType ?? '') }
-const fresh = was
-? { ...made, words: was.words || made.words, items: was.items, entries: [...was.entries, { at: now, kind: 'event' as const, text: 'Carried on after the app closed' }].slice(-ENTRIES_KEPT), begunAt: was.begunAt ?? was.startedAt, ...(was.worktree ? { worktree: was.worktree, ...(was.branch ? { branch: was.branch } : {}) } : {}), ...(was.scratch ? { scratch: was.scratch } : {}) }
-: made
-const folder = old?.scratch || fresh.scratch || scratch
-return capped([...list.filter(one => one.id !== id), { ...(old ? resumed(old, now) : fresh), model: old?.chosen ?? r.model, startedOn: old?.startedOn ?? (e.resume ? undefined : r.model), ...(folder ? { scratch: folder } : {}) }])
-})
-if (carried) await log($, `task ${id} carries on ${carried}, which the app's close cut off`)
-if (isOwn) await openList($)
-await sync($).catch(() => undefined)
-return r
-})
+on('agent.spawn', spawning)
 }
 const commandHooks = (on: On) => {
 on('command.run', { command: 'claudopus' }, async $ => {
@@ -15644,7 +15645,7 @@ return (await Promise.all(files.map(async one => planOf(await readOr($, `${dir}/
 }
 let plansHeld: { at: number; list: Plan[] } | undefined
 const plansFor = async ($: EngineInterface) => (plansHeld && Date.now() - plansHeld.at < 5000 ? plansHeld : (plansHeld = { at: Date.now(), list: await plansRead($) })).list
-const planLook = (surface: string, now: number, columns: number, doc = ''): PlanLook => ({ surface, now, columns, doc, wordOf: state => STAGE_WORD[state as Stage] ?? state, colourOf: state => stageColor(state as Stage) })
+const planLook = (surface: string, now: number, columns: number, doc = ''): PlanLook => ({ surface, now, columns, doc, words: STAGE_WORD, colourOf: stageColor as never })
 const planWrite = async ($: EngineInterface, plan: Plan) => ((plansHeld = undefined), await runOn($, ['mkdir', '-p', `${dir}/${PLANS_DIR}`]), await $.fs.write(planPath(plan.id), planText(plan)))
 const planChange = async ($: EngineInterface, id: string, change: (plan: Plan) => Plan | null) => {
 const plan = planOf(await readOr($, planPath(id)))
@@ -15676,7 +15677,11 @@ tick: (id, item) => void planChange($, id, plan => planTicked(plan, item)).catch
 start: (id, item) =>
 void (async () => {
 const plan = await planChange($, id, plan => planAsked(plan, item, Date.now()))
-if (plan) await sendForPerson($, planStartText(plan, item, who(true), `${dir}/${PLANS_DIR}`))
+const task = plan && planStartTask(plan, item, who(true), `${dir}/${PLANS_DIR}`)
+if (!plan || !task) return
+const r = await spawning($, task as never, ((e: never) => $.agent.spawn(planArgs(e))) as never)
+if (r?.agentId) await changeTodos($, all => all.map(one => (one.id === r.agentId ? { ...one, words: '' } : one)))
+else await sendForPerson($, planStartText(plan, item, who(true), `${dir}/${PLANS_DIR}`))
 })().catch(fail('to-do not started')),
 task: id => openWork($, id),
 done: (id, item, task) => void (dismiss($, task).catch(fail('card not marked done')), planChange($, id, plan => planTicked(plan, item)).catch(fail('not marked done'))),
@@ -15686,9 +15691,9 @@ drop: id => void runOn($, ['rm', '-f', planPath(id)]).then(() => ((plansHeld = u
 const plansShown = async ($: EngineInterface, ui: Ui, surface: string, now: number, columns: number) => {
 const plans = await plansFor($)
 const plan = tasksView.filter === 'planned' ? plans.find(one => one.id === plansView.open) : undefined
-const look = planLook(surface, now, columns)
+const look = planLook(surface, now, columns, plan?.doc && (plansView.item || plansView.isReading) ? await readOr($, plan.doc) : '')
 const live = plansLive(ui, plans, look, planActs($))
-return { n: plans.length, live, ids: new Set(live.flatMap(one => [...one.ids])), node: plansPart(ui, plans, tasksView.filter, planLook(surface, now, columns, plan?.doc && (plansView.item || plansView.isReading) ? await readOr($, plan.doc) : ''), planActs($)) }
+return { n: plans.length, live, ids: new Set(live.flatMap(one => [...one.ids])), node: plansPart(ui, plans, tasksView.filter, look, planActs($)) }
 }
 const backToPanel = async ($: EngineInterface, id: string) => {
 if (tabMoves.isPressing()) return tabMoves.handOver({ kind: 'back', id })
@@ -17328,6 +17333,7 @@ const restHere = shownWork.filter(one => !isUp(one))
 const kindOf = (one: Todo) => (isWaits(one) ? 2 : stage(one) === 'working' ? 1 : looksDelivered(one) ? 3 : 0)
 const shows = (one: Todo) => taskShows(kindOf(one), titleOf(one))
 const isHandedIn = (one: Todo) => stage(one) === 'delivered' || isDoneMoment(one, at)
+const planRank = (one: Todo) => (isWaits(one) ? 0 : isHandedIn(one) ? 1 : 2)
 const restFlows = shownFlows
 const begun = (one: Todo) => one.begunAt ?? one.startedAt
 const whatOf = (one: Todo) => (waiting2(one)[0] ? `${cut(titleOf(one), 40)}: ${oneLine(waiting2(one)[0]?.text ?? '')}` : '')
@@ -17355,7 +17361,7 @@ cardNeeds(one).filter(need => movedPresses.get(need.id) === need.at).length,
 const drawTop = () => {
 const now = new Map<string, string>()
 let above = outCard ? 'notice' : ''
-const nodes = top.filter(item => (item.card ? shows(item.card) : taskShows(2, item.what))).map(item => {
+const nodes = top.filter(item => (item.card ? shows(item.card) && !plans?.ids.has(item.card.id) : taskShows(2, item.what))).map(item => {
 const node = item.draw()
 if (item.card && cardNeeds(item.card).length) now.set(item.card.id, `${above}|${blocksSign(item.card, true)}${isDrawTimed ? cardNeeds(item.card).map(need => `|${need.id}@${need.at}`).join('') : ''}`)
 above += `|${item.sign()}`
@@ -17463,7 +17469,7 @@ nameLine(ui, updated)
 : [
 ...(listedChats.length && (restHere.length || restFlows.length) ? [chatHead('this', 'This chat', selfName() ? `on ${selfName()}` : '')] : []),
 ...[...restHere.filter(one => shows(one) && !plans?.ids.has(one.id)).map(one => (isHandedIn(one) ? { rank: 0, at: -one.endedAt, card: () => small(one) } : { rank: 1, at: begun(one), card: () => small(one) })), ...restFlows.filter(f => taskShows(f.status === 'working' ? 1 : 0, f.title)).map(f => ({ rank: 1, at: f.startedAt, card: () => flowSmall(f) }))].sort((a, b) => a.rank - b.rank || a.at - b.at).map(one => one.card()),
-...(plans?.live ?? []).flatMap(g => (cards => (cards.length ? [g.head, ...cards.map(small)] : []))(restHere.filter(one => g.ids.has(one.id) && shows(one)))),
+...(plans?.live ?? []).flatMap(g => (cards => (cards.length ? [g.head, ...cards.map(small)] : []))([...askCards, ...restHere].filter(one => g.ids.has(one.id) && shows(one)).sort((a, b) => planRank(a) - planRank(b) || b.endedAt - a.endedAt))),
 ...listedChats.flatMap(c => {
 const handedIn = (one: Todo) => stageOf(shownOf(c), one) === 'delivered'
 const cards = shownOf(c).filter(one => !isUp(one) && shows(one)).sort((a, b) => Number(handedIn(b)) - Number(handedIn(a)) || (handedIn(a) ? b.endedAt - a.endedAt : begun(a) - begun(b)))
