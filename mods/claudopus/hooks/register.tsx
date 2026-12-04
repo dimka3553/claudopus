@@ -19,7 +19,7 @@ import { callerOf, drawingShape, keyShown } from './record'
 import { questionSvg } from './question-svg'
 import { brailleOf, colorOf, doubledCells, glyphCells, quadCells, TERM_OCTO, TERM_OCTO_HEAD, TINY } from './term-cells'
 import type { Cells } from './term-cells'
-import { asked as planAsked, followed as planFollowed, linked as planLinkedTo, PLAN_NEW, planBoxHead, planLinkOf, planOf, plansLive, plansPart, PLANS_DIR, planText, plansView, planWorkOf, spawnArgs as planArgs, startTask as planStartTask, startText as planStartText, talkText as planTalkText, ticked as planTicked, worked as planWorked } from './plans'
+import { asked as planAsked, followed as planFollowed, linked as planLinkedTo, PLAN_NEW, planAt, planBoxHead, PLAN_GONE, PLAN_PANE, planPage, planPane, planLinkOf, planOf, plansLive, plansPart, PLANS_DIR, planText, plansView, talkTask as planTalkTask, planWorkOf, spawnArgs as planArgs, startTask as planStartTask, startText as planStartText, talkText as planTalkText, ticked as planTicked, worked as planWorked } from './plans'
 import type { Plan, PlanActs, PlanLook, SpawnOwn } from './plans'
 import { DOWNLOAD_CMD, describedOf, endOf as runEndOf, expiresIn, leftSeconds, foldJobs, isKindSaid, labelOf, JOB_COLOR, JOB_GLYPH, JOB_HEAD, JOB_NOW, JOB_SHAPE, whyOf, logLines, endedName, JOB_LOOK, JOB_NEWS, JOB_TAIL, JOB_UNREAD, JOB_WORD, jobKindOf, JOBS_SHOWN, latestOf, tailOf, OUTPUT_LINES, portOf, SERVER_CMD } from './jobs'
 import { isOwnLongScript, plainOf, SILENT_AFTER, SILENT_WARN } from './jobs'
@@ -52,7 +52,7 @@ import { PAGE_ASK, PAGE_WAIT, pageAnswer, robotsRefusal } from './pages'
 import { CHAT_GH, CHAT_GIT, CHAT_LOOKS, CURL_LOCAL, isChatCurl, isChatOpen } from './chat-looks'
 import { HANDBACK_PRESS, isAfterHandback, isBareNotice, isQuietTurn, noticesOf, quietNotices, RESULTS_SAID } from './notices'
 import { chosenBy, GO_AHEAD_MODEL, GO_AHEAD_SYSTEM, GO_AHEAD_WAIT, goAheadPrompt, goAheadRead, TYPED_GO_AHEAD, TYPED_NOT_GIVEN, TYPED_TALK, TYPED_WHICH_RELEASE, TYPED_WIDEST } from './typed-release'
-import { AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, ASK_RELAY, ASK_REPLIED, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf } from './texts'
+import { NOTE_QUESTIONS, UPDATE_BRIEF, UPDATE_TOOL, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, ASK_RELAY, ASK_REPLIED, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf } from './texts'
 const LIST = 'claudopus'
 const LIST_TITLE = 'Claudopus'
 const PANEL_ROWS = 24
@@ -11923,7 +11923,7 @@ await readOthers($).catch(() => undefined)
 keysOnStart($)
 await $.tool.register({
 name: 'update',
-description: "Records a topic in the memory index: creates it, or changes the fields given. Each topic has a short page a fresh task reads first, and a history that is only added to: `add` puts what this task found, decided, built and left open at the end of the history, dated, with nothing to read first; Claudopus then brings the page up to date from it; `brief` replaces the whole page instead, so read it first and keep what still holds.",
+description: UPDATE_TOOL,
 inputSchema: {
 type: 'object',
 properties: {
@@ -11932,7 +11932,7 @@ repo: { type: 'string', description: 'The folder the task happens in' },
 state: { type: 'string', description: 'How far it has got, in at most six words; start with "done" once it is pushed or deployed. Put detail in `brief`' },
 summary: { type: 'string', description: 'One line on what the topic is for' },
 add: { type: 'string', description: "What this task found, decided, built and left open, with the paths that matter: added to the end of the topic's history, and used to bring its page up to date, so it also says what on the page no longer holds" },
-brief: { type: 'string', description: 'The whole short page a fresh task reads first, at most 8000 characters: where things are, where each line of work stands, what is decided, what is open, and no version or count that changes by itself. Leave it out unless you rewrite the page yourself' },
+brief: { type: 'string', description: UPDATE_BRIEF },
 },
 required: ['name'],
 },
@@ -11967,7 +11967,7 @@ inputSchema: {
 type: 'object',
 properties: {
 text: { type: 'string' },
-questions: { type: 'array', items: { type: 'string' }, description: named('Only with your last note before you hand in, and only when your result leaves something open that {name} may want to decide on seeing it: each as one short plain question. As you hand in they become your card\'s question, and {name}\'s answer starts you again. Never what holds you up: that is a question you ask before you finish') },
+questions: { type: 'array', items: { type: 'string' }, description: named(NOTE_QUESTIONS) },
 choices: { type: 'array', items: { type: 'string' }, description: named('With `questions`: the buttons that answer them, as for `ask`, such as Release it and Don\'t release. Answer in words is always there') },
 task: { type: 'string', description: named('Only after a message from {name} that is a new task of its own, which you do not do: that request in one line. The chat starts it as a task of its own') },
 },
@@ -15660,7 +15660,22 @@ if (at) await planChange($, at.plan, plan => planLinkedTo(plan, at.item, chat, t
 const work = planWorkOf(prompt)
 if (work && work !== PLAN_NEW) await planChange($, work, plan => planWorked(plan, chat, task))
 }
-const planTalk = async ($: EngineInterface, id: string, text: string) => sendForPerson($, planTalkText(id === PLAN_NEW ? undefined : (planOf(await readOr($, planPath(id))) ?? undefined), text, who(true), `${dir}/${PLANS_DIR}`))
+const planSpawn = async ($: EngineInterface, task: unknown, orSay: string) => {
+const r = await spawning($, task as never, ((e: never) => $.agent.spawn(planArgs(e))) as never)
+if (r?.agentId) await changeTodos($, all => all.map(one => (one.id === r.agentId ? { ...one, words: '' } : one)))
+else await sendForPerson($, orSay)
+}
+const planTalk = async ($: EngineInterface, id: string, text: string) => {
+const [at = '', item = ''] = id.split('/')
+const plan = at === PLAN_NEW ? undefined : (planOf(await readOr($, planPath(at))) ?? undefined)
+const one = plan?.items.find(each => each.id === item)
+await planSpawn($, planTalkTask(plan, item, text, who(true), `${dir}/${PLANS_DIR}`), planTalkText(plan, one ? `About the task "${one.text}": ${text}` : text, who(true), `${dir}/${PLANS_DIR}`))
+}
+const planTab = async ($: EngineInterface, ui: Ui, e: { requestId?: string; surface: string; props: { bodyColumns?: number } }) => {
+const at = planAt(await plansFor($), e.requestId ?? '')
+if (!at) return <ui.Text dimColor>{PLAN_GONE}</ui.Text>
+return planPage(ui, at.plan, planLook(e.surface, await nowOf($), e.props.bodyColumns ?? 0, at.plan.doc && (at.item || plansView.isReading) ? await readOr($, at.plan.doc) : ''), planActs($), at.item)
+}
 const plansFollow = async ($: EngineInterface, chat: string, tasks: { id: string; state: string }[]) => {
 for (const plan of await plansRead($)) {
 const next = planFollowed(plan, chat, tasks)
@@ -15671,27 +15686,23 @@ const planActs = ($: EngineInterface): PlanActs => {
 const fail = (what: string) => (err: unknown) => log($, `plan ${what}: ${String(err)}`)
 return {
 redraw: () => drawAgain($),
-open: id => ((plansView.open = id), id && (tasksView.filter = 'planned'), drawAgain($)),
-talk: (id, surface) => void readOr($, planPath(id || PLAN_NEW)).then(text => ((plansView.talking = planBoxHead(planOf(text) ?? undefined)), openBar($, { kind: 'plan', id: id || PLAN_NEW }, surface))).catch(fail('box not opened')),
+open: (id, item, title) => void front($, planPane(id, item), cut(title, 30)).catch(fail('tab not opened')),
+talk: (id, surface) => void readOr($, planPath(id.split('/')[0] || PLAN_NEW)).then(text => ((plansView.talking = planBoxHead(planOf(text) ?? undefined, id.split('/')[1])), openBar($, { kind: 'plan', id: id || PLAN_NEW }, surface))).catch(fail('box not opened')),
 tick: (id, item) => void planChange($, id, plan => planTicked(plan, item)).catch(fail('not ticked')),
 start: (id, item) =>
 void (async () => {
 const plan = await planChange($, id, plan => planAsked(plan, item, Date.now()))
 const task = plan && planStartTask(plan, item, who(true), `${dir}/${PLANS_DIR}`)
-if (!plan || !task) return
-const r = await spawning($, task as never, ((e: never) => $.agent.spawn(planArgs(e))) as never)
-if (r?.agentId) await changeTodos($, all => all.map(one => (one.id === r.agentId ? { ...one, words: '' } : one)))
-else await sendForPerson($, planStartText(plan, item, who(true), `${dir}/${PLANS_DIR}`))
+if (plan && task) await planSpawn($, task, planStartText(plan, item, who(true), `${dir}/${PLANS_DIR}`))
 })().catch(fail('to-do not started')),
 task: id => openWork($, id),
 done: (id, item, task) => void (dismiss($, task).catch(fail('card not marked done')), planChange($, id, plan => planTicked(plan, item)).catch(fail('not marked done'))),
-drop: id => void runOn($, ['rm', '-f', planPath(id)]).then(() => ((plansHeld = undefined), drawAgain($))).catch(fail('not removed')),
+drop: id => void runOn($, ['rm', '-f', planPath(id)]).then(() => ((plansHeld = undefined), drawAgain($), $.ui.close({ id: planPane(id, '') }))).catch(fail('not removed')),
 }
 }
 const plansShown = async ($: EngineInterface, ui: Ui, surface: string, now: number, columns: number) => {
 const plans = await plansFor($)
-const plan = tasksView.filter === 'planned' ? plans.find(one => one.id === plansView.open) : undefined
-const look = planLook(surface, now, columns, plan?.doc && (plansView.item || plansView.isReading) ? await readOr($, plan.doc) : '')
+const look = planLook(surface, now, columns)
 const live = plansLive(ui, plans, look, planActs($))
 return { n: plans.length, live, ids: new Set(live.flatMap(one => [...one.ids])), node: plansPart(ui, plans, tasksView.filter, look, planActs($)) }
 }
@@ -15777,7 +15788,7 @@ const panelHooks = (on: On) => {
 on('ui.render', { component: 'Pane' }, async ($, e, next) => (await givenIfDrawn($, e, await (async () => {
 const id = e.requestId ?? ''
 await noteTabAsked($, id)
-const isTab = [REPORTS_PANE, PROGRESS_PANE, CONFIG_PANE, ABOUT_PANE, CHANGELOG_PANE, PICTURE_PANE, PANE].includes(id) || [WORK_PANE, FLOW_PANE, MEMORY_PANE, LOG_PANE, DIFF_PANE, 'report-'].some(start => id.startsWith(start))
+const isTab = [REPORTS_PANE, PROGRESS_PANE, CONFIG_PANE, ABOUT_PANE, CHANGELOG_PANE, PICTURE_PANE, PANE].includes(id) || [WORK_PANE, FLOW_PANE, MEMORY_PANE, LOG_PANE, DIFF_PANE, PLAN_PANE, 'report-'].some(start => id.startsWith(start))
 if (e.surface === 'desktop' && isTab && !id.startsWith(WORK_PANE) && !id.startsWith(FLOW_PANE)) {
 heldTabs.add(id)
 const key = `${id}|${e.surface}|${e.props.scroll.bodyRows}|${(e.props as { bodyColumns?: number }).bodyColumns ?? ''}|${e.props.scroll.offset > 0 ? 1 : 0}`
@@ -17617,6 +17628,10 @@ return (
 on('ui.render', { component: 'Pane' }, async ($, e, next) => {
 if (!e.requestId?.startsWith(LOG_PANE)) return next(e)
 return logView($, uiOf($, e), e.requestId)
+}).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))
+on('ui.render', { component: 'Pane' }, async ($, e, next) => {
+if (!e.requestId?.startsWith(PLAN_PANE)) return next(e)
+return planTab($, uiOf($, e), e as never)
 }).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))
 on('ui.render', { component: 'Pane' }, async ($, e, next) => {
 if (!e.requestId?.startsWith(DIFF_PANE)) return next(e)

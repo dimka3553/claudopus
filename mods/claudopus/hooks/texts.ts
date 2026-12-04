@@ -413,3 +413,9 @@ export const ASK_TOOL = (named: (text: string) => string) => ({
     required: ['text'],
   },
 })
+
+// ---- chat.tsx ----
+// What the update tool and the note tool's `questions` say of themselves
+export const UPDATE_TOOL = "Records a topic in the memory index: creates it, or changes the fields given. Each topic has a short page a fresh task reads first, and a history that is only added to: `add` puts what this task found, decided, built and left open at the end of the history, dated, with nothing to read first; Claudopus then brings the page up to date from it; `brief` replaces the whole page instead, so read it first and keep what still holds."
+export const NOTE_QUESTIONS = 'Only with your last note before you hand in, and only when your result leaves something open that {name} may want to decide on seeing it: each as one short plain question. As you hand in they become your card\'s question, and {name}\'s answer starts you again. Never what holds you up: that is a question you ask before you finish'
+export const UPDATE_BRIEF = 'The whole short page a fresh task reads first, at most 8000 characters: where things are, where each line of work stands, what is decided, what is open, and no version or count that changes by itself. Leave it out unless you rewrite the page yourself'

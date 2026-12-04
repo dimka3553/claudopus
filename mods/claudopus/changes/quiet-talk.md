@@ -1,0 +1,3 @@
+- New plan and Talk about this plan start their task at once: what you say in the box no longer shows up as a message in the chat.
+- Each task of a plan has Ask about this task, which opens the box for a question about that one task, or a change to it.
+- A plan opens in a tab of its own, and so does each task of a plan, the same way a task's card does. The list of plans stays where it was.

@@ -26,7 +26,7 @@ let driver: Parameters<TestBody>[0] | undefined
 // which it is and how many there are. The build gives each test of the area its piece, so the pieces take about as long as each
 // other (by src/claudopus/tests/seconds.json); a test it could not name, one a loop makes, goes by its place, the nth to piece n
 const PIECE = (globalThis as { claudopusPiece?: readonly [number, number] }).claudopusPiece ?? [0, 1]
-const PIECE_OF: { readonly [name: string]: number } = {"Stats draws whatever the history: the timeline of 240 pieces of work at once, each busy a minute in ten, in one drawing the app takes, and the rest of the tab as ever":0,"the Leaderboard tab shows the board and is where you join with a username nobody has; nothing is sent before, then your sums go every few minutes, public or private, until you leave":1,"Stats keeps what it summed in files the engine reads whole, however much a chat did, and opened again adds nothing up twice: a transcript is summed again only once it changes":1,"the list too big for the app at a wide pane is drawn with less in it, every card still there, and the log says by how much":1,"the leaderboard is sent the work in the records where Claude Code keeps them, CLAUDE_CONFIG_DIR when it is set, and a chat whose records were not found is looked for again a day later":1,"on a Windows PC Stats reads the chat's records with the jq winget installed, its program given in a file":0,"a Details tab too big for the app is drawn with less in it, its ended commands folded; one too big even so says so, with the way back":0,"the Progress tab opens from its button beside Results: one month's chart under the north star whose rows are the areas, a square for each result, an earlier month a press away, an area opened with its timeline and no next steps, and nothing says anything waits":1,"a chat that moved to a newer version than the one whose changes were seen says so in one quiet note in the header, with What's new, until closed":0,"a first install starts the record of changes seen at its own version, and shows no update screen":1,"a tab left open as the mod loads, after an update or a reload, is drawn again if the app does not ask for it, and the log names the chat":0,"a tab opened but not asked for its drawing is drawn again within seconds, and one asked for costs nothing more":1,"About opens the changelog in a tab of its own, every version newest first, the one this chat runs marked":0,"About says what Claudopus is, its version and the app's, and links the site, the code and its licence":1,"Plans stand in the panel's own list under Planned, each with how far it has got; a plan opens by its name in their place, and a task of it goes from Planned through its card's stages to Done once the person marks it done":0,"Stats opens from the switch at the top of Progress, beside its own page and the leaderboard, and adds up this chat's work from its records: tokens, work, time saved, cost":1,"the bar keeps its buttons whole on a row of their own under the header, wrapping in a narrow pane":0,"the Claudopus tab stays first whichever tabs are opened, closed and opened again after it":1,"the header names the version this chat loaded beside Claudopus, and a newer one the Mac has installed, on the same line":0}
+const PIECE_OF: { readonly [name: string]: number } = {"Stats draws whatever the history: the timeline of 240 pieces of work at once, each busy a minute in ten, in one drawing the app takes, and the rest of the tab as ever":0,"the Leaderboard tab shows the board and is where you join with a username nobody has; nothing is sent before, then your sums go every few minutes, public or private, until you leave":1,"Stats keeps what it summed in files the engine reads whole, however much a chat did, and opened again adds nothing up twice: a transcript is summed again only once it changes":1,"the list too big for the app at a wide pane is drawn with less in it, every card still there, and the log says by how much":1,"the leaderboard is sent the work in the records where Claude Code keeps them, CLAUDE_CONFIG_DIR when it is set, and a chat whose records were not found is looked for again a day later":1,"on a Windows PC Stats reads the chat's records with the jq winget installed, its program given in a file":0,"a Details tab too big for the app is drawn with less in it, its ended commands folded; one too big even so says so, with the way back":0,"the Progress tab opens from its button beside Results: one month's chart under the north star whose rows are the areas, a square for each result, an earlier month a press away, an area opened with its timeline and no next steps, and nothing says anything waits":1,"a chat that moved to a newer version than the one whose changes were seen says so in one quiet note in the header, with What's new, until closed":0,"a first install starts the record of changes seen at its own version, and shows no update screen":1,"a tab left open as the mod loads, after an update or a reload, is drawn again if the app does not ask for it, and the log names the chat":0,"a tab opened but not asked for its drawing is drawn again within seconds, and one asked for costs nothing more":1,"About opens the changelog in a tab of its own, every version newest first, the one this chat runs marked":0,"About says what Claudopus is, its version and the app's, and links the site, the code and its licence":1,"Plans stand in the panel's own list under Planned, each with how far it has got; a plan and each task of it open in a tab of their own, and a task goes from Planned through its card's stages to Done once the person marks it done":0,"Stats opens from the switch at the top of Progress, beside its own page and the leaderboard, and adds up this chat's work from its records: tokens, work, time saved, cost":1,"the bar keeps its buttons whole on a row of their own under the header, wrapping in a narrow pane":0,"the Claudopus tab stays first whichever tabs are opened, closed and opened again after it":1,"the header names the version this chat loaded beside Claudopus, and a newer one the Mac has installed, on the same line":0}
 let declared = 0
 function test(name: string, body: TestBody): void
 function test(name: string, options: { timeoutMs?: number }, body: TestBody): void
@@ -1840,12 +1840,12 @@ test('the list too big for the app at a wide pane is drawn with less in it, ever
   expect((files.get(`${MEMORY}/log.md`) ?? '').match(/tab claudopus drawn with less in it \(\d of 3\) to fit what the app draws \(whole: \d+ of 1800 parts, \d+ of 230000 characters, \d+ of 30 deep, 300 columns wide\)/)?.[0]).toBeDefined()
 })
 
-test("Plans stand in the panel's own list under Planned, each with how far it has got; a plan opens by its name in their place, and a task of it goes from Planned through its card's stages to Done once the person marks it done", async ($, on) => {
+test("Plans stand in the panel's own list under Planned, each with how far it has got; a plan and each task of it open in a tab of their own, and a task goes from Planned through its card's stages to Done once the person marks it done", async ($, on) => {
   const { files, opened, submitted, clock } = world(on)
   const plan = { id: 'shop', title: 'Seed shop', about: `Seeds sold to every garden.\n\n${'First the checkout, then the bank. '.repeat(50).trim()}`, folder: '/repo', doc: '/repo/plan.md', phases: [{ name: 'Phase 1', about: 'People can pay.' }], items: [{ id: '1', text: 'Fit the checkout so that cards, receipts and refunds all work from the first day the shop opens', group: 'Phase 1', detail: 'Cards, receipts and refunds.', sections: ['4'] }, { id: '2', text: 'Open the bank account', group: 'Only you', you: true }] }
   files.set(`${MEMORY}/plans/shop.json`, JSON.stringify(plan))
   files.set('/repo/plan.md', '# Seed shop\n## 4. Checkout\nStripe takes the cards.\n## 5. Bank\nLater.')
-  const markdown = async () => (await tab.findAll({ type: 'Markdown' } as never)).map(one => String(one.props.text))
+  const markdown = async (from = tab) => (await from.findAll({ type: 'Markdown' } as never)).map(one => String(one.props.text))
   const kept = (id = 'shop') => JSON.parse(files.get(`${MEMORY}/plans/${id}.json`) ?? '{}') as { title?: string; items: { id: string; text: string; task?: string; state?: string; done?: boolean; result?: string }[] }
   await $.session.start(start)
   const pane = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
@@ -1854,15 +1854,17 @@ test("Plans stand in the panel's own list under Planned, each with how far it ha
   expect((await keyed(pane, 'tasks-planned'))?.props.label).toBe('Planned 1')
   expect(await keyed(pane, 'plan-row-shop')).toBeUndefined()
   await pressed(pane, 'tasks-planned')
-  const tab = pane
+  // (no title over the plans: the filter says what they are)
+  expect(await pane.find({ type: 'Text', text: /^Plans/ })).toBeUndefined()
+  expect(await until(async () => pane.find({ type: 'Text', text: '0 of 2 tasks done' }))).toBeDefined()
+  // A plan opens by its name in a tab of its own, named after it, as a task's card does; the list stays where it was
+  await pressed(pane, 'plan-row-shop')
+  expect(await until(async () => (opened.includes('plan-shop') ? true : undefined))).toBe(true)
+  const tab = await $.ui.mount({ ...LIST, requestId: 'plan-shop', props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
   const shows = (text: string | RegExp) => until(async () => tab.find({ type: 'Text', text }))
-  // (no title over the plans: the tab says what they are)
-  expect(await tab.find({ type: 'Text', text: /^Plans/ })).toBeUndefined()
-  expect(await shows('0 of 2 tasks done')).toBeDefined()
-  // (a plan opens by its name in the list's place, never in a tab)
-  await pressed(tab, 'plan-row-shop')
   expect(await shows('People can pay.')).toBeDefined()
-  expect(opened).not.toContain('plans')
+  expect(await keyed(pane, 'plan-row-shop')).toBeDefined()
+  expect(await keyed(tab, 'plan-back')).toBeUndefined()
   // (each phase says what it achieves and how much of it is done)
   for (const text of ['Seed shop', 'Phase 1', 'People can pay.', '0 of 1', 'Only you', 'For you']) expect(await shows(text)).toBeDefined()
   // A to-do's words are what opens it: a press on any of its lines, each a button as wide as the pane allows, whole together
@@ -1875,9 +1877,13 @@ test("Plans stand in the panel's own list under Planned, each with how far it ha
   expect(await markdown()).toEqual(['Seeds sold to every garden.'])
   await pressed(tab, 'plan-about')
   expect(await until(async () => ((await markdown())[0]?.endsWith('then the bank.') ? true : undefined))).toBe(true)
+  // (a task of the plan opens in a tab of its own too, with a question about it a press away)
   await pressed(tab, 'plan-todo-1-l1')
-  expect(await shows('4. Checkout')).toBeDefined()
-  expect(await markdown()).toEqual(['Cards, receipts and refunds.', 'Stripe takes the cards.'])
+  expect(await until(async () => (opened.includes('plan-shop__1') ? true : undefined))).toBe(true)
+  const one = await $.ui.mount({ ...LIST, requestId: 'plan-shop__1', props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
+  expect(await until(async () => one.find({ type: 'Text', text: '4. Checkout' }))).toBeDefined()
+  expect(await markdown(one)).toEqual(['Cards, receipts and refunds.', 'Stripe takes the cards.'])
+  expect((await keyed(one, 'plan-ask-1'))?.props.label).toBe('Ask about this task')
   await pressed(tab, 'plan-read')
   expect(await until(async () => ((await markdown())[0]?.includes('## 5. Bank') ? true : undefined))).toBe(true)
   await pressed(tab, 'plan-back')
@@ -1897,8 +1903,9 @@ test("Plans stand in the panel's own list under Planned, each with how far it ha
   await pressed(pane, 'tasks-all')
   expect(await until(() => keyed(pane, 'plan-go-shop'))).toBeDefined()
   expect((await pane.findAll({ type: 'Box' })).filter(one => /^(plan-head-shop|todo-a2)$/.test(one.key ?? '')).map(one => one.key)).toEqual(['plan-head-shop', 'todo-a2'])
+  opened.length = 0
   await pressed(pane, 'plan-go-shop')
-  expect(await shows('People can pay.')).toBeDefined()
+  expect(await until(async () => (opened.includes('plan-shop') ? true : undefined))).toBe(true)
   await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'h1', agentId: 'a2', message: 'Fitted: the checkout takes cards and the receipt is sent.' } as never)
   await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer', agentId: 'a2' } as never)
   await clock.advance(21_000)
@@ -1908,14 +1915,13 @@ test("Plans stand in the panel's own list under Planned, each with how far it ha
   // (delivered, its card stays in its plan among the cards, under the plan's line, and does not go to the top of the panel)
   await pressed(pane, 'tasks-all')
   expect(await until(async () => ((order => (order.length === 2 ? order : undefined))((await pane.findAll({ type: 'Box' })).filter(one => /^(plan-head-shop|todo-a2)$/.test(one.key ?? '')).map(one => one.key))))).toEqual(['plan-head-shop', 'todo-a2'])
-  await pressed(pane, 'plan-go-shop')
-  expect(await shows('People can pay.')).toBeDefined()
   expect((await until(() => keyed(tab, 'plan-task-1')))?.props.label).toBe('Fitted: the checkout takes cards and the receipt is sent.')
   await pressed(tab, 'plan-done-1')
   expect(await until(async () => kept().items.find(one => one.id === '1' && one.done))).toBeDefined()
   expect(await shows('1 of 2 tasks done')).toBeDefined()
   // The person ticks what they did themselves. No to-do is typed in: the plan is talked over with Claude in the box above the chat,
-  // whose words have the chat start a task that changes the plan, which then says it is on it
+  // whose words start a task that changes the plan, with nothing said in the chat (where the app starts none for the panel, as in
+  // this test world, the chat is asked to); the plan then says Claude is on it
   await pressed(tab, 'plan-tick-2')
   expect(await until(async () => kept().items.find(one => one.id === '2' && one.done))).toBeDefined()
   expect((await tab.findAll({ type: 'Input' })).length).toBe(0)
@@ -1930,9 +1936,16 @@ test("Plans stand in the panel's own list under Planned, each with how far it ha
   await $.agent.spawn({ ...spawn, description: 'Work on the seed shop plan', prompt: `${talked}` } as never)
   expect(await until(async () => (kept() as { planner?: { state: string } }).planner)).toMatchObject({ state: 'working' })
   expect(await shows('Claude is on it · Working')).toBeDefined()
+  // A question about one task, asked from its tab, names that task
+  await pressed(one, 'plan-ask-1')
+  expect(await until(async () => band.find({ type: 'Text', text: /^↳ About the task “Fit the checkout/ }))).toBeDefined()
+  await band.input({ key: (await until(() => box('shop/1')))?.key ?? '', text: 'Which cards does it take?' })
+  const about = await until(async () => submitted.find(text => text.includes('Which cards does it take?')))
+  expect(about).toContain('About the task "Fit the checkout')
+  expect(about).toContain('Plan to work on: shop')
   // A new plan the same way: said in the box, never named by hand
-  await pressed(tab, 'plan-back')
-  await pressed(tab, 'plan-new')
+  await pressed(pane, 'tasks-planned')
+  await pressed(pane, 'plan-new')
   expect(await until(async () => band.find({ type: 'Text', text: '↳ A new plan' }))).toBeDefined()
   await band.input({ key: (await until(() => box('plans-new')))?.key ?? '', text: 'Garden beds for spring' })
   expect(await until(async () => submitted.find(text => text.includes('wants a new plan: "Garden beds for spring"')))).toContain('Plan to work on: plans-new')

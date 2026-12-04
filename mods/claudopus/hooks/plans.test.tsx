@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { asked, followed, itemStage, linesOf, linked, planLine, planLinkOf, planOf, planWorkOf, sectionOf, startTask, startText, talkText, ticked, worked } from './plans'
+import { asked, followed, itemStage, linesOf, linked, planAt, planBoxHead, planLine, planLinkOf, planPane, planOf, planWorkOf, sectionOf, startTask, startText, talkTask, talkText, ticked, worked } from './plans'
 import type { Plan } from './plans'
 
 const plan: Plan = { id: 'shop', title: 'Seed shop', folder: '/repo', topic: 'Shop', doc: '/repo/plan.md', items: [{ id: '1', text: 'Fit the checkout', group: 'Phase 1' }, { id: '2', text: 'Open the bank account', group: 'Only you', you: true }] }
@@ -43,6 +43,16 @@ test("a plan file is taken only with ids that are safe in a file's name, and Sta
   expect(planWorkOf(talkText(plan, 'Add refunds', 'Sam', '/m/plans'))).toBe('shop')
   expect(talkText(plan, 'Add refunds', 'Sam', '/m/plans')).toContain('/m/plans/shop.json')
   expect(planWorkOf(talkText(undefined, 'A garden plan', 'Sam', '/m/plans'))).toBe('plans-new')
+  // What the box starts itself carries the same line, and a question about one task names that task and gives it in full
+  expect(planWorkOf(talkTask(plan, '', 'Add refunds', 'Sam', '/m/plans').prompt)).toBe('shop')
+  expect(planWorkOf(talkTask(undefined, '', 'A garden plan', 'Sam', '/m/plans').prompt)).toBe('plans-new')
+  const about = talkTask(plan, plan.items[0]?.id ?? '', 'Which cards?', 'Sam', '/m/plans')
+  expect(about.prompt).toContain(`the task ${plan.items[0]?.id}, "${plan.items[0]?.text}": "Which cards?"`)
+  expect(about).toMatchObject({ subagentType: 'claudopus:task', background: true, description: `About: ${plan.items[0]?.text}`.slice(0, 60) })
+  expect(planBoxHead(plan, plan.items[0]?.id)).toContain('About the task')
+  expect(planAt([plan], planPane('shop', plan.items[0]?.id ?? ''))).toMatchObject({ item: plan.items[0]?.id })
+  expect(planAt([plan], 'plan-shop')).toMatchObject({ item: '' })
+  expect(planAt([plan], 'plan-other')).toBeUndefined()
   expect(planWorkOf('Plan to work on: ../x')).toBe('')
   // A to-do's words broken into lines between words, a word longer than a line cut where it must be
   expect(linesOf(' Fit the  checkout for cards ', 12)).toEqual(['Fit the', 'checkout for', 'cards'])
