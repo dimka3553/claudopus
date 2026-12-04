@@ -132,6 +132,12 @@ const tabHooks = (on: On) => {
     return logView($, uiOf($, e), e.requestId)
   }).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))
 
+  // A plan, or one task of it, a pane of its own named after it
+  on('ui.render', { component: 'Pane' }, async ($, e, next) => {
+    if (!e.requestId?.startsWith(PLAN_PANE)) return next(e)
+    return planTab($, uiOf($, e), e as never)
+  }).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))
+
   // What changed in a file a task changed, a pane of its own named after the file
   on('ui.render', { component: 'Pane' }, async ($, e, next) => {
     if (!e.requestId?.startsWith(DIFF_PANE)) return next(e)

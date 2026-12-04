@@ -310,7 +310,12 @@ declare global {
   export import planFollowed = M13.followed
   export import planLinkedTo = M13.linked
   export import PLAN_NEW = M13.PLAN_NEW
+  export import planAt = M13.planAt
   export import planBoxHead = M13.planBoxHead
+  export import PLAN_GONE = M13.PLAN_GONE
+  export import PLAN_PANE = M13.PLAN_PANE
+  export import planPage = M13.planPage
+  export import planPane = M13.planPane
   export import planLinkOf = M13.planLinkOf
   export import planOf = M13.planOf
   export import plansLive = M13.plansLive
@@ -318,6 +323,7 @@ declare global {
   export import PLANS_DIR = M13.PLANS_DIR
   export import planText = M13.planText
   export import plansView = M13.plansView
+  export import planTalkTask = M13.talkTask
   export import planWorkOf = M13.planWorkOf
   export import planArgs = M13.spawnArgs
   export import planStartTask = M13.startTask
@@ -576,6 +582,9 @@ declare global {
   export import TYPED_TALK = M32.TYPED_TALK
   export import TYPED_WHICH_RELEASE = M32.TYPED_WHICH_RELEASE
   export import TYPED_WIDEST = M32.TYPED_WIDEST
+  export import NOTE_QUESTIONS = M33.NOTE_QUESTIONS
+  export import UPDATE_BRIEF = M33.UPDATE_BRIEF
+  export import UPDATE_TOOL = M33.UPDATE_TOOL
   export import AFAR_RULE = M33.AFAR_RULE
   export import AGAIN_BOX = M33.AGAIN_BOX
   export import AGAIN_IN = M33.AGAIN_IN

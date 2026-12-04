@@ -2,6 +2,11 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.375 · 4 December 2026
+- New plan and Talk about this plan start their task at once: what you say in the box no longer shows up as a message in the chat.
+- Each task of a plan has Ask about this task, which opens the box for a question about that one task, or a change to it.
+- A plan opens in a tab of its own, and so does each task of a plan, the same way a task's card does. The list of plans stays where it was.
+
 ## 0.2.374 · 4 December 2026
 - Work on Claudopus itself draws pictures of the panel from a short scene, in the Claude app's own look, with before and after side by side, instead of copying a drawing kit for each picture.
 

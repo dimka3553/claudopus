@@ -818,12 +818,12 @@ test('the list too big for the app at a wide pane is drawn with less in it, ever
   expect((files.get(`${MEMORY}/log.md`) ?? '').match(/tab claudopus drawn with less in it \(\d of 3\) to fit what the app draws \(whole: \d+ of 1800 parts, \d+ of 230000 characters, \d+ of 30 deep, 300 columns wide\)/)?.[0]).toBeDefined()
 })
 
-test("Plans stand in the panel's own list under Planned, each with how far it has got; a plan opens by its name in their place, and a task of it goes from Planned through its card's stages to Done once the person marks it done", async ($, on) => {
+test("Plans stand in the panel's own list under Planned, each with how far it has got; a plan and each task of it open in a tab of their own, and a task goes from Planned through its card's stages to Done once the person marks it done", async ($, on) => {
   const { files, opened, submitted, clock } = world(on)
   const plan = { id: 'shop', title: 'Seed shop', about: `Seeds sold to every garden.\n\n${'First the checkout, then the bank. '.repeat(50).trim()}`, folder: '/repo', doc: '/repo/plan.md', phases: [{ name: 'Phase 1', about: 'People can pay.' }], items: [{ id: '1', text: 'Fit the checkout so that cards, receipts and refunds all work from the first day the shop opens', group: 'Phase 1', detail: 'Cards, receipts and refunds.', sections: ['4'] }, { id: '2', text: 'Open the bank account', group: 'Only you', you: true }] }
   files.set(`${MEMORY}/plans/shop.json`, JSON.stringify(plan))
   files.set('/repo/plan.md', '# Seed shop\n## 4. Checkout\nStripe takes the cards.\n## 5. Bank\nLater.')
-  const markdown = async () => (await tab.findAll({ type: 'Markdown' } as never)).map(one => String(one.props.text))
+  const markdown = async (from = tab) => (await from.findAll({ type: 'Markdown' } as never)).map(one => String(one.props.text))
   const kept = (id = 'shop') => JSON.parse(files.get(`${MEMORY}/plans/${id}.json`) ?? '{}') as { title?: string; items: { id: string; text: string; task?: string; state?: string; done?: boolean; result?: string }[] }
   await $.session.start(start)
   const pane = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
@@ -832,15 +832,17 @@ test("Plans stand in the panel's own list under Planned, each with how far it ha
   expect((await keyed(pane, 'tasks-planned'))?.props.label).toBe('Planned 1')
   expect(await keyed(pane, 'plan-row-shop')).toBeUndefined()
   await pressed(pane, 'tasks-planned')
-  const tab = pane
+  // (no title over the plans: the filter says what they are)
+  expect(await pane.find({ type: 'Text', text: /^Plans/ })).toBeUndefined()
+  expect(await until(async () => pane.find({ type: 'Text', text: '0 of 2 tasks done' }))).toBeDefined()
+  // A plan opens by its name in a tab of its own, named after it, as a task's card does; the list stays where it was
+  await pressed(pane, 'plan-row-shop')
+  expect(await until(async () => (opened.includes('plan-shop') ? true : undefined))).toBe(true)
+  const tab = await $.ui.mount({ ...LIST, requestId: 'plan-shop', props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
   const shows = (text: string | RegExp) => until(async () => tab.find({ type: 'Text', text }))
-  // (no title over the plans: the tab says what they are)
-  expect(await tab.find({ type: 'Text', text: /^Plans/ })).toBeUndefined()
-  expect(await shows('0 of 2 tasks done')).toBeDefined()
-  // (a plan opens by its name in the list's place, never in a tab)
-  await pressed(tab, 'plan-row-shop')
   expect(await shows('People can pay.')).toBeDefined()
-  expect(opened).not.toContain('plans')
+  expect(await keyed(pane, 'plan-row-shop')).toBeDefined()
+  expect(await keyed(tab, 'plan-back')).toBeUndefined()
   // (each phase says what it achieves and how much of it is done)
   for (const text of ['Seed shop', 'Phase 1', 'People can pay.', '0 of 1', 'Only you', 'For you']) expect(await shows(text)).toBeDefined()
   // A to-do's words are what opens it: a press on any of its lines, each a button as wide as the pane allows, whole together
@@ -853,9 +855,13 @@ test("Plans stand in the panel's own list under Planned, each with how far it ha
   expect(await markdown()).toEqual(['Seeds sold to every garden.'])
   await pressed(tab, 'plan-about')
   expect(await until(async () => ((await markdown())[0]?.endsWith('then the bank.') ? true : undefined))).toBe(true)
+  // (a task of the plan opens in a tab of its own too, with a question about it a press away)
   await pressed(tab, 'plan-todo-1-l1')
-  expect(await shows('4. Checkout')).toBeDefined()
-  expect(await markdown()).toEqual(['Cards, receipts and refunds.', 'Stripe takes the cards.'])
+  expect(await until(async () => (opened.includes('plan-shop__1') ? true : undefined))).toBe(true)
+  const one = await $.ui.mount({ ...LIST, requestId: 'plan-shop__1', props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
+  expect(await until(async () => one.find({ type: 'Text', text: '4. Checkout' }))).toBeDefined()
+  expect(await markdown(one)).toEqual(['Cards, receipts and refunds.', 'Stripe takes the cards.'])
+  expect((await keyed(one, 'plan-ask-1'))?.props.label).toBe('Ask about this task')
   await pressed(tab, 'plan-read')
   expect(await until(async () => ((await markdown())[0]?.includes('## 5. Bank') ? true : undefined))).toBe(true)
   await pressed(tab, 'plan-back')
@@ -875,8 +881,9 @@ test("Plans stand in the panel's own list under Planned, each with how far it ha
   await pressed(pane, 'tasks-all')
   expect(await until(() => keyed(pane, 'plan-go-shop'))).toBeDefined()
   expect((await pane.findAll({ type: 'Box' })).filter(one => /^(plan-head-shop|todo-a2)$/.test(one.key ?? '')).map(one => one.key)).toEqual(['plan-head-shop', 'todo-a2'])
+  opened.length = 0
   await pressed(pane, 'plan-go-shop')
-  expect(await shows('People can pay.')).toBeDefined()
+  expect(await until(async () => (opened.includes('plan-shop') ? true : undefined))).toBe(true)
   await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'h1', agentId: 'a2', message: 'Fitted: the checkout takes cards and the receipt is sent.' } as never)
   await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer', agentId: 'a2' } as never)
   await clock.advance(21_000)
@@ -886,14 +893,13 @@ test("Plans stand in the panel's own list under Planned, each with how far it ha
   // (delivered, its card stays in its plan among the cards, under the plan's line, and does not go to the top of the panel)
   await pressed(pane, 'tasks-all')
   expect(await until(async () => ((order => (order.length === 2 ? order : undefined))((await pane.findAll({ type: 'Box' })).filter(one => /^(plan-head-shop|todo-a2)$/.test(one.key ?? '')).map(one => one.key))))).toEqual(['plan-head-shop', 'todo-a2'])
-  await pressed(pane, 'plan-go-shop')
-  expect(await shows('People can pay.')).toBeDefined()
   expect((await until(() => keyed(tab, 'plan-task-1')))?.props.label).toBe('Fitted: the checkout takes cards and the receipt is sent.')
   await pressed(tab, 'plan-done-1')
   expect(await until(async () => kept().items.find(one => one.id === '1' && one.done))).toBeDefined()
   expect(await shows('1 of 2 tasks done')).toBeDefined()
   // The person ticks what they did themselves. No to-do is typed in: the plan is talked over with Claude in the box above the chat,
-  // whose words have the chat start a task that changes the plan, which then says it is on it
+  // whose words start a task that changes the plan, with nothing said in the chat (where the app starts none for the panel, as in
+  // this test world, the chat is asked to); the plan then says Claude is on it
   await pressed(tab, 'plan-tick-2')
   expect(await until(async () => kept().items.find(one => one.id === '2' && one.done))).toBeDefined()
   expect((await tab.findAll({ type: 'Input' })).length).toBe(0)
@@ -908,9 +914,16 @@ test("Plans stand in the panel's own list under Planned, each with how far it ha
   await $.agent.spawn({ ...spawn, description: 'Work on the seed shop plan', prompt: `${talked}` } as never)
   expect(await until(async () => (kept() as { planner?: { state: string } }).planner)).toMatchObject({ state: 'working' })
   expect(await shows('Claude is on it · Working')).toBeDefined()
+  // A question about one task, asked from its tab, names that task
+  await pressed(one, 'plan-ask-1')
+  expect(await until(async () => band.find({ type: 'Text', text: /^↳ About the task “Fit the checkout/ }))).toBeDefined()
+  await band.input({ key: (await until(() => box('shop/1')))?.key ?? '', text: 'Which cards does it take?' })
+  const about = await until(async () => submitted.find(text => text.includes('Which cards does it take?')))
+  expect(about).toContain('About the task "Fit the checkout')
+  expect(about).toContain('Plan to work on: shop')
   // A new plan the same way: said in the box, never named by hand
-  await pressed(tab, 'plan-back')
-  await pressed(tab, 'plan-new')
+  await pressed(pane, 'tasks-planned')
+  await pressed(pane, 'plan-new')
   expect(await until(async () => band.find({ type: 'Text', text: '↳ A new plan' }))).toBeDefined()
   await band.input({ key: (await until(() => box('plans-new')))?.key ?? '', text: 'Garden beds for spring' })
   expect(await until(async () => submitted.find(text => text.includes('wants a new plan: "Garden beds for spring"')))).toContain('Plan to work on: plans-new')

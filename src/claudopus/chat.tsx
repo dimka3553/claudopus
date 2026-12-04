@@ -251,7 +251,7 @@ const chatHooks = (on: On) => {
 
     await $.tool.register({
       name: 'update',
-      description: "Records a topic in the memory index: creates it, or changes the fields given. Each topic has a short page a fresh task reads first, and a history that is only added to: `add` puts what this task found, decided, built and left open at the end of the history, dated, with nothing to read first; Claudopus then brings the page up to date from it; `brief` replaces the whole page instead, so read it first and keep what still holds.",
+      description: UPDATE_TOOL,
       inputSchema: {
         type: 'object',
         properties: {
@@ -260,7 +260,7 @@ const chatHooks = (on: On) => {
           state: { type: 'string', description: 'How far it has got, in at most six words; start with "done" once it is pushed or deployed. Put detail in `brief`' },
           summary: { type: 'string', description: 'One line on what the topic is for' },
           add: { type: 'string', description: "What this task found, decided, built and left open, with the paths that matter: added to the end of the topic's history, and used to bring its page up to date, so it also says what on the page no longer holds" },
-          brief: { type: 'string', description: 'The whole short page a fresh task reads first, at most 8000 characters: where things are, where each line of work stands, what is decided, what is open, and no version or count that changes by itself. Leave it out unless you rewrite the page yourself' },
+          brief: { type: 'string', description: UPDATE_BRIEF },
         },
         required: ['name'],
       },
@@ -295,7 +295,7 @@ const chatHooks = (on: On) => {
         type: 'object',
         properties: {
           text: { type: 'string' },
-          questions: { type: 'array', items: { type: 'string' }, description: named('Only with your last note before you hand in, and only when your result leaves something open that {name} may want to decide on seeing it: each as one short plain question. As you hand in they become your card\'s question, and {name}\'s answer starts you again. Never what holds you up: that is a question you ask before you finish') },
+          questions: { type: 'array', items: { type: 'string' }, description: named(NOTE_QUESTIONS) },
           choices: { type: 'array', items: { type: 'string' }, description: named('With `questions`: the buttons that answer them, as for `ask`, such as Release it and Don\'t release. Answer in words is always there') },
           task: { type: 'string', description: named('Only after a message from {name} that is a new task of its own, which you do not do: that request in one line. The chat starts it as a task of its own') },
         },
