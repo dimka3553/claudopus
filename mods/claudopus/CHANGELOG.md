@@ -2,6 +2,12 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.379 · 4 December 2026
+- Tasks' tests, builds, browser runs and renders now take their turn on your Mac: one at a time across every chat and task, waiting while the Mac is busy, at a low priority with few test processes at once, and on battery on the slow, low-power cores. Claudopus refuses one a task sends any other way, and every task's rules say how to send it
+- Claudopus's own tests run three files at a time here instead of every file at once, and a full test run goes to GitHub, so they no longer fill the Mac or fail under its load
+- However many chats and tasks run, Claude's commands use at most half your Mac's cores at full speed; the rest wait on what you leave idle
+- Config's Heavy commands setting says One at a time or Any number at once
+
 ## 0.2.378 · 4 December 2026
 - A task asks you to release only once the work you asked for is finished and usable. A task that builds one to-do of a plan while other to-dos of its phase are still to be built keeps its work on its own branch and hands in with no release question; the task that finishes the phase brings in that work and asks once for the whole phase.
 

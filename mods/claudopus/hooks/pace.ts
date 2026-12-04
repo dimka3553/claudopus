@@ -18,6 +18,9 @@ export const paceReserve = (cores: number) => (cores >= 8 ? 2 : 1)
 // mode, which on a Mac runs them on its efficiency cores. On 27 Nov two tasks' test runs, about 28 processes at once, had the Mac
 // draw 50 to 60 W on its battery
 export const paceBatteryRoom = (cores: number) => Math.max(2, Math.floor(cores / 4))
+// On power, at most half the cores: on 4 Dec several tasks' test runs had an 18-core Mac at 84% of its processor and a load of 102,
+// within the old room of all cores but two
+export const paceMainsRoom = (cores: number) => Math.max(2, Math.ceil(cores / 2))
 // The chat's own engine and the look's own shell; the cores, unless $1 gives them (they never change, so they are asked for
 // once); and every process with its state, parent, group, age, priority and program
 export const PACE_LOOK = `echo "@@PACE@@ $PPID $$"; [ -n "$1" ] || { echo @@CORES@@; sysctl -n hw.ncpu; }; echo @@PS@@; ps -A -o stat=,pid=,ppid=,pgid=,etime=,pri=,comm=`
@@ -102,7 +105,8 @@ export const paceNeedsThreads = (look: PaceLook) => commandsOf(look).filter(p =>
 // ready at full speed, taken as the lower of this look's count and the last one's (`before`): a burst of a moment, which the reserve
 // covers, would otherwise hold Claude's work back for a whole look while cores stood idle (seen 21 Nov: counts of 3 to 31 a few
 // seconds apart). The oldest commands first run at full speed while their ready threads fit in it (the first always does), the rest
-// wait; a command with nothing ready is never held, and one waiting comes back once it fits. On battery the room is a few cores at most
+// wait; a command with nothing ready is never held, and one waiting comes back once it fits. The room is half the cores at most, and
+// on battery a few
 export const paceOf = (look: PaceLook, before?: number, isBattery = false) => {
   const order = commandsOf(look).sort((a, b) => b.age - a.age || Number(a.pid) - Number(b.pid))
   // (a process the list of processes does not have was born between the two listings: it is not counted, as it may be Claude's)
@@ -110,7 +114,7 @@ export const paceOf = (look: PaceLook, before?: number, isBattery = false) => {
   const listed = new Set(look.procs.map(p => p.pid))
   const seen = Object.entries(look.threads).reduce((sum, [pid, t]) => sum + (ours.has(pid) || !listed.has(pid) ? 0 : t.full), 0)
   const others = before === undefined ? seen : Math.min(seen, before)
-  const room = Math.min(Math.max(1, look.cores - paceReserve(look.cores) - others), isBattery ? paceBatteryRoom(look.cores) : Infinity)
+  const room = Math.min(Math.max(1, look.cores - paceReserve(look.cores) - others), isBattery ? paceBatteryRoom(look.cores) : paceMainsRoom(look.cores))
   const lower: string[] = []
   const lift: string[] = []
   let used = 0

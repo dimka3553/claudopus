@@ -244,7 +244,7 @@ It finds Claude Code (the desktop app's own copy, or `claude` from Anthropic's i
 
 ## Settings
 
-The panel's Config tab lists everything you can set, shows what's in force, and puts each back to what shipped. What you'd change most is in sight: your name, your principles, when a task ends, the models and the second check, and updates. The rest is under More: how often to check for updates, the busy Mac, admin commands, the chat's and the tasks' rules, and background tasks.
+The panel's Config tab lists everything you can set, shows what's in force, and puts each back to what shipped. What you'd change most is in sight: your name, your principles, when a task ends, the models and the second check, and updates. The rest is under More: how often to check for updates, heavy commands (one at a time, or any number at once), admin commands, the chat's and the tasks' rules, and background tasks.
 
 When this Mac has more than one Claude account, such as a second copy of the app signed in to another, Config has an Accounts band. It lists each account with how many chats its sidebar holds, which one this chat is in, and how many chats another account has that it lacks. Sync accounts puts every chat in every account's list: it copies each missing chat's entry from the account that has it, as the app's own import does, leaving out the commands you always allowed in it and turning bypass permissions into the default mode. A chat you deleted in an account stays deleted there, and nothing is changed or removed. Quit and reopen each Claude app to see what came in. Every account reads the same conversations, tasks, results and memory; carry a chat on in one account at a time, or it splits into two.
 
