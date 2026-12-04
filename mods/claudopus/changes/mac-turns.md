@@ -1,0 +1,4 @@
+- Tasks' tests, builds, browser runs and renders now take their turn on your Mac: one at a time across every chat and task, waiting while the Mac is busy, at a low priority with few test processes at once, and on battery on the slow, low-power cores. Claudopus refuses one a task sends any other way, and every task's rules say how to send it
+- Claudopus's own tests run three files at a time here instead of every file at once, and a full test run goes to GitHub, so they no longer fill the Mac or fail under its load
+- However many chats and tasks run, Claude's commands use at most half your Mac's cores at full speed; the rest wait on what you leave idle
+- Config's Heavy commands setting says One at a time or Any number at once

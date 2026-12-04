@@ -122,7 +122,7 @@ test('Config lists each thing a person can set with what is in force, edits a te
   // What is rarely changed is under More, closed until pressed
   expect(await config.find({ type: 'Text', text: 'Chat rules' })).toBeUndefined()
   expect(await moreShown(config)).toBe(true)
-  for (const name of ['Your principles', 'Chat rules', 'Task rules', 'Your name', 'Background tasks', 'When a task ends', 'Most tasks', 'Simple tasks', 'Heavy tasks', 'Busy Mac', 'Admin commands', 'Update checks'])
+  for (const name of ['Your principles', 'Chat rules', 'Task rules', 'Your name', 'Background tasks', 'When a task ends', 'Most tasks', 'Simple tasks', 'Heavy tasks', 'Heavy commands', 'Admin commands', 'Update checks'])
     expect(await config.find({ type: 'Text', text: name })).toBeDefined()
   // Only what differs from what shipped has a Reset: here the name
   expect((await config.findAll({ type: 'Button' })).filter(one => one.props.label === 'Reset').length).toBe(1)

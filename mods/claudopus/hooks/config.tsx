@@ -60,13 +60,13 @@ export const ADMIN_MODES = [
   { value: 'never', label: 'Never ask' },
 ] as const
 export type AdminMode = (typeof ADMIN_MODES)[number]['value']
-// `heavy`: when a task's new heavy command (a browser it drives, a build, a render) waits its turn: past each mark the Mac counts as
-// busy, by its load average for each core and its memory in use; "never" runs every one at once, as before. A command is held only
-// while a heavy command of the chat's work runs, so it waits on something that ends
+// `heavy`: whether a task's heavy command (its tests, a build, a browser it drives, a render) runs only in its turn, through the
+// turn runner (bin/turn), one at a time on the Mac across every task; "never" lets every one run at once, as before. "overloaded"
+// was a mark of how busy the Mac had to be, and now runs them in turn too
 export const HEAVY_MODES = [
-  { value: 'busy', label: 'When the Mac is busy', load: 1.5, memory: 0.9 },
-  { value: 'overloaded', label: 'When the Mac is very busy', load: 3, memory: 0.95 },
-  { value: 'never', label: 'Never', load: Infinity, memory: Infinity },
+  { value: 'busy', label: 'One at a time' },
+  { value: 'overloaded', label: 'One at a time' },
+  { value: 'never', label: 'Any number at once' },
 ] as const
 export type HeavyMode = (typeof HEAVY_MODES)[number]
 export const heavyModeOf = (config: Config): HeavyMode => HEAVY_MODES.find(one => one.value === config.heavy) ?? HEAVY_MODES[0]
@@ -602,10 +602,10 @@ export function configView(ui: Ui, shown: ConfigShown, acts: ConfigActs, band: B
               )}
               {item(
                 'config-heavy',
-                `Busy ${computer}`,
-                `When the ${computer} is busy, a task's browser, build or render waits for another to end, at most 15 minutes.`,
-                <Select key="config-heavy-pick" options={HEAVY_MODES.map(one => ({ value: one.value, label: one.label.replace('the Mac', `the ${computer}`) }))} value={heavyModeOf(config).value} onSelect={value => acts.set('heavy', value === HEAVY_MODES[0].value ? undefined : value)} />,
-                heavyModeOf(config).value !== HEAVY_MODES[0].value,
+                `Heavy commands`,
+                `A task's tests, build, browser or render waits for any other task's to end, and runs with few workers at a low priority.`,
+                <Select key="config-heavy-pick" options={HEAVY_MODES.filter(one => one.value !== 'overloaded').map(one => ({ value: one.value, label: one.label }))} value={heavyModeOf(config).value === 'never' ? 'never' : 'busy'} onSelect={value => acts.set('heavy', value === HEAVY_MODES[0].value ? undefined : value)} />,
+                heavyModeOf(config).value === 'never',
                 () => acts.set('heavy', undefined),
               )}
               {item(

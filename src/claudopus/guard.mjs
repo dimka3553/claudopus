@@ -16,6 +16,8 @@
 //   node src/claudopus/guard.mjs area <area> [<area> ...]
 //       Runs only those areas' tests (cards, asking, stats: the name of a test file, with or without .test.tsx) on the code as it
 //       is now: what to run while working; test-all.sh runs every test once before the release.
+//   node src/claudopus/guard.mjs all
+//       Runs every area's tests the same way: test-all.sh --here.
 //
 //   node src/claudopus/guard.mjs changed [<base>]
 //       Says which tests touch what this checkout changed since <base> (where the branch left main when left out), committed or
@@ -23,10 +25,11 @@
 //       module of the mod's with no area of its own, a shipped text), for test-all.sh --changed, the quick run before a release.
 //       The welcome's tests, which fail when the mod no longer loads, are always among the areas.
 //
-// break takes one build and one run of every test: about a minute on a quiet Mac, a few on a busy one; area and new run only
-// their files, as long as the slowest of them. ENGINE names the engine (the `claude` on the PATH when unset).
+// Each runs at most a few test files at once (lanesOf, CLAUDOPUS_TEST_PROCS), so break and all take several minutes; area and new
+// run only their files. ENGINE names the engine (the `claude` on the PATH when unset). Run them through the mod's bin/turn, which
+// lets one heavy run on the Mac at a time.
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -46,18 +49,68 @@ const copy = () => {
 // The test file's area: hooks/tests/cards.test.tsx and src/claudopus/tests/cards.test.tsx are both cards
 // (and a piece of a long area, hooks/tests/cards.2.test.tsx, is cards too)
 const areaOf = path => path.split('/').pop().replace(/\.test\.tsx$/, '').replace(/\.\d+$/, '')
-// The engine's plugin test, saying how many tests have ended at least every 10 seconds, as it runs; what it printed comes back
-const engineTests = (dir, areas) =>
+// How many test files run at once: CLAUDOPUS_TEST_PROCS when set (bin/turn sets it), every one at once on GitHub's machines (CI),
+// else three, or two on battery. The engine's plugin test starts a claude for every test file at once: on 4 Dec several tasks' runs
+// of a few areas each had this Mac at a load of 102 on 18 cores, and tests failed under that load
+const onBattery = () => process.platform === 'darwin' && /'Battery Power'/.test(spawnSync('pmset', ['-g', 'batt'], { encoding: 'utf8' }).stdout ?? '')
+const lanesOf = () => Number(process.env.CLAUDOPUS_TEST_PROCS) || (process.env.CI ? Infinity : onBattery() ? 2 : 3)
+// One run of the engine's plugin test in `cwd`, saying how many tests have ended at least every 10 seconds; what it printed comes back
+const engineRun = (cwd, count) =>
   new Promise((resolve, reject) => {
-    const child = spawn(engine, ['plugin', 'test', 'mods/claudopus'], { cwd: dir, stdio: ['ignore', 'pipe', 'pipe'] })
+    const child = spawn(engine, ['plugin', 'test', 'mods/claudopus'], { cwd, stdio: ['ignore', 'pipe', 'pipe'] })
     let text = ''
-    const told = () => console.log(`progress: ${(text.match(/^\((pass|fail)\) /gm) ?? []).length} tests ended, of ${areas ? areas.join(', ') : 'every area'}`)
-    const every = setInterval(told, 10_000)
+    const every = setInterval(() => count(text), 10_000)
     child.stdout.on('data', chunk => (text += chunk))
     child.stderr.on('data', chunk => (text += chunk))
     child.on('error', error => (clearInterval(every), reject(error)))
-    child.on('close', () => (clearInterval(every), told(), resolve(text)))
+    child.on('close', () => (clearInterval(every), resolve(text)))
   })
+const ended = text => (text.match(/^\((pass|fail)\) /gm) ?? []).length
+// The engine's plugin test over the copy's test files, at most lanesOf() of them at once: each lane a copy of the mod with no test
+// file of its own beside links to the rest of the repo, given one file at a time, the longest first. What each printed comes back
+// joined, with one count of the tests that ran
+const engineTests = async (dir, areas) => {
+  const mod = join(dir, 'mods/claudopus')
+  const files = ['hooks', 'hooks/tests'].flatMap(folder => (existsSync(join(mod, folder)) ? readdirSync(join(mod, folder)).filter(name => name.endsWith('.test.tsx')).map(name => `${folder}/${name}`) : []))
+  const what = areas ? areas.join(', ') : 'every area'
+  const done = []
+  const told = (now = '') => console.log(`progress: ${done.reduce((n, text) => n + ended(text), ended(now))} tests ended, of ${what}`)
+  const lanes = Math.min(lanesOf(), files.length)
+  if (lanes >= files.length) {
+    const text = await engineRun(dir, told)
+    return (told(text), text)
+  }
+  let seconds = {}
+  try {
+    seconds = JSON.parse(readFileSync(join(mod, 'hooks/tests/pieces/seconds.json'), 'utf8'))
+  } catch {}
+  const queue = files.sort((a, b) => (seconds[b.split('/').pop()] ?? 30) - (seconds[a.split('/').pop()] ?? 30))
+  const now = new Map()
+  const tick = setInterval(() => told([...now.values()].join('')), 10_000)
+  try {
+    await Promise.all(
+      Array.from({ length: lanes }, async (_, n) => {
+        const lane = join(dir, `.lane-${n + 1}`)
+        mkdirSync(lane)
+        for (const name of readdirSync(dir)) if (name !== 'mods' && !name.startsWith('.lane-')) symlinkSync(join(dir, name), join(lane, name))
+        cpSync(mod, join(lane, 'mods/claudopus'), { recursive: true, filter: path => !path.endsWith('.test.tsx') })
+        for (let file = queue.shift(); file; file = queue.shift()) {
+          cpSync(join(mod, file), join(lane, 'mods/claudopus', file))
+          now.set(n, '')
+          const text = await engineRun(lane, text => now.set(n, text))
+          now.delete(n)
+          rmSync(join(lane, 'mods/claudopus', file))
+          done.push(text)
+        }
+      }),
+    )
+  } finally {
+    clearInterval(tick)
+  }
+  told()
+  const ran = done.reduce((n, text) => n + Number(/^Ran (\d+) tests/m.exec(text)?.[1] ?? 0), 0)
+  return `${done.map(text => text.replace(/^Ran \d+ tests.*$/gm, '')).join('\n')}\nRan ${ran} tests\n`
+}
 // Builds the copy and runs its tests, giving back the tests by name, passed or failed: with `areas`, only the joined test files of
 // those areas
 const run = async (dir, areas) => {
@@ -186,18 +239,18 @@ if (verb === 'break') {
     } else isAll = true
   }
   console.log(isAll ? 'all' : `areas: ${[...areas].join(' ')}\nshell: ${[...shell].join(' ')}`)
-} else if (verb === 'area') {
-  if (!args.length) throw new Error('area takes one or more areas, such as cards')
-  const areas = args.map(areaOf)
+} else if (verb === 'area' || verb === 'all') {
+  if (verb === 'area' && !args.length) throw new Error('area takes one or more areas, such as cards')
+  const areas = verb === 'area' ? args.map(areaOf) : undefined
   const dir = copy()
   try {
     const { passed, failed } = await run(dir, areas)
-    console.log(`${passed.length} passed, ${failed.length} failed in ${areas.join(', ')}${failed.length ? ':' : ''}`)
+    console.log(`${passed.length} passed, ${failed.length} failed in ${areas ? areas.join(', ') : 'every area'}${failed.length ? ':' : ''}`)
     for (const name of failed) console.log(`  ${name}`)
     process.exitCode = failed.length ? 1 : 0
   } finally {
     rmSync(dirname(dir), { recursive: true, force: true })
   }
 } else {
-  console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 21).map(line => line.replace(/^\/\/ ?/, '')).join('\n'))
+  console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 23).map(line => line.replace(/^\/\/ ?/, '')).join('\n'))
 }

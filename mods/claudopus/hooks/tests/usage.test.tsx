@@ -206,7 +206,7 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     // The texts the mod ships; a copy of one in the memory folder is the person's own, kept in files
     const isShipped = !e.path.startsWith(MEMORY)
     if (isShipped && e.path.endsWith('roles/chat.md')) return { value: options.chatRole ?? 'CHAT ROLE' }
-    if (isShipped && e.path.endsWith('roles/work.md')) return { value: 'WORK ROLE; an admin command runs through `{admin}`; a key runs as `{secret} NAME`; main is reached through `{release}`; a file goes into a page through `{pane-file}`; a page is drawn by `{picture}`' }
+    if (isShipped && e.path.endsWith('roles/work.md')) return { value: 'WORK ROLE; an admin command runs through `{admin}`; a key runs as `{secret} NAME`; main is reached through `{release}`; a file goes into a page through `{pane-file}`; a page is drawn by `{picture}`; a heavy command runs through `{turn}`' }
     if (isShipped && e.path.endsWith('rules/CLAUDE.md')) return { value: options.shipped ? SHIPPED_PRINCIPLES : PRINCIPLES }
     if (isShipped && options.changelog !== undefined && e.path.endsWith('/CHANGELOG.md')) return { value: options.changelog }
     // A release on GitHub, where the test gives one: the mod's folder is a main checkout, whose version a reload loads
@@ -1408,67 +1408,40 @@ test('the battery card says what goes into the battery from what the charger giv
   await desk.unmount()
 })
 
-test("a task's heavy command that must wait, while the Mac is busy and another of the chat's runs, is refused at once with why and what it waits for, a helper's as a task's: no place is kept for it, its card says nothing of a turn, however long it waits it is never let through for that, and nothing starts its work again or sends it later, so it runs when its task sends it again once there is room; a watch in the background for that room is allowed; one with nothing else heavy running, or with the setting at Never, runs at once (16 Nov: ten tasks drove headless browsers on one Mac at once)", SLOW, async ($, on) => {
-  let n = 0
-  let load = 60
-  const { clock, files, appended, resumed } = world(on, { usage: () => lookAt((n += 1), 1583261, `@@LOAD@@\n{ ${load}.00 50.00 40.00 }`) })
+test("a task's heavy command (its tests, a build, a browser it drives, a render) runs only in its turn, through the turn runner: sent any other way, a helper's as a task's, it is refused at once with how to send it, and its card says nothing of it; sent through the runner it runs, as does a light command; with the setting at Never every one runs at once (16 Nov: ten tasks drove headless browsers on one Mac at once; 4 Dec: three tasks' test runs at once had it at a load of 102)", SLOW, async ($, on) => {
+  const { files } = world(on)
   await $.session.start(start)
   await $.prompt.submit({ text: 'shoot every page', wait: false, origin: composer })
-  for (const description of ['Shoot the pages', 'Shoot the cards', 'Shoot the menus']) await $.agent.spawn({ ...spawn, description, prompt: description } as never)
-  const shoot = (id: string, agentId: string, description: string, isBackground = false) =>
-    $.tool.call({ tool: 'Bash', tool_use_id: id, agentId, command: `cd /w && npx playwright screenshot http://localhost:3000/${agentId} ${agentId}.png`, description, ...(isBackground ? { run_in_background: true } : {}) } as never) as Promise<{ deny?: string }>
-  // Load 60 on 10 cores: the first heavy command still starts at once, as nothing else heavy of the chat's runs
-  expect((await shoot('s1', 'a1', 'Take the page shots', true)).deny).toBeUndefined()
-  // A second and a third are refused at once, each told why and what it waits for, and neither a place in a line nor a later start
-  const HELD = (what: string) => new RegExp(`^Not run: the Mac is busy \\(load 60 on 10 cores, .* GB memory in use\\), and "${what}" is a heavy command, so it waits for "Take the page shots" to end\\. Do what does not need it, and send the same command again once one of those has ended, or the Mac has room\\.$`)
-  const second = (await shoot('s2', 'a2', 'Take the card shots')).deny
-  expect(second).toMatch(HELD('Take the card shots'))
-  expect((await shoot('s3', 'a3', 'Take the menu shots')).deny).toMatch(HELD('Take the menu shots'))
-  // The same command sent again while the Mac is busy is refused in the same words: it has no place to keep
-  expect((await shoot('s2b', 'a2', 'Take the card shots')).deny).toBe(second)
-  // A helper's is refused as a task's is
-  await $.agent.spawn({ ...spawn, description: 'Shoot the footer', prompt: 'footer', parentAgentId: 'a1' } as never)
-  expect((await shoot('s9', 'a4', 'Take the footer shots')).deny).toMatch(HELD('Take the footer shots'))
-  const texts = async () => {
-    const list = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 140 }, surface: 'terminal' } as never)
-    const all = (await list.findAll({ type: 'Text' })).map(one => one.text)
-    await list.unmount()
-    return all
-  }
-  // No card says it waits its turn: the tasks are at work as before, with no row for the refused command
-  const QUEUE = /less busy|in line|its turn|room on the Mac|starts Claude again/
-  const held = await texts()
-  expect(held.filter(text => QUEUE.test(text))).toEqual([])
-  expect(held.some(text => /Take the (card|menu|footer) shots/.test(text))).toBe(false)
-  expect(held.some(text => /^Shoot the cards$/.test(text))).toBe(true)
-  // To wait for the room, a watch sent to the background is allowed and is a row on its card; the same wait held open is not
-  const watch = { tool: 'Bash', agentId: 'a2', command: 'until [ -f /w/a1.png ]; do sleep 10; done', description: 'Watch for the page shots to end' }
-  expect(((await $.tool.call({ ...watch, tool_use_id: 'w0' } as never)) as { deny?: string }).deny).toContain('this command only waits, and held open it keeps you from everything else')
-  expect(((await $.tool.call({ ...watch, tool_use_id: 'w1', run_in_background: true } as never)) as { deny?: string }).deny).toBeUndefined()
-  expect(await until(async () => ((await texts()).some(text => /^Watch for the page shots to end/.test(text)) || undefined))).toBe(true)
-  // A step that ends starts nothing, and however long the Mac stays busy the command is never let through for having waited
-  await $.turn.complete({ answer: 'Waiting for room.', durationMs: 1, isAborted: false, turnId: 't-a3', reason: 'answer', agentId: 'a3' } as never)
-  const sent = () => [...appended, ...resumed].filter(line => /turn|the Mac has room|has waited|[Ss]end it again/.test(line))
-  for (let k = 0; k < 16; k++) await clock.advance(60_000)
-  expect((await shoot('s3b', 'a3', 'Take the menu shots')).deny).toMatch(HELD('Take the menu shots'))
-  // The load falls: nobody is started again or told, and the command runs when its task sends it again
-  load = 3
-  for (let k = 0; k < 10; k++) await clock.advance(6000)
-  expect(sent()).toEqual([])
-  expect((await texts()).filter(text => QUEUE.test(text))).toEqual([])
-  expect((await shoot('s2c', 'a2', 'Take the card shots')).deny).toBeUndefined()
-  // Busy again, it is refused again; with the setting at Never, a heavy command runs at once however busy the Mac is
-  load = 60
-  await clock.advance(6000)
-  expect((await shoot('s4', 'a3', 'Take the header shots')).deny).toMatch(/^Not run: the Mac is busy \(load 60 on 10 cores, .*, and "Take the header shots" is a heavy command, so it waits for /)
+  for (const description of ['Shoot the pages', 'Test the cards']) await $.agent.spawn({ ...spawn, description, prompt: description } as never)
+  const bash = async (id: string, agentId: string, command: string) =>
+    ((await $.tool.call({ tool: 'Bash', tool_use_id: id, agentId, command, description: 'Take the page shots', run_in_background: true } as never)) as { deny?: string }).deny
+  const shot = 'cd /w && npx playwright screenshot http://localhost:3000 a.png'
+  const SEND = /^Not run: a (browser run|test run|build) runs on this Mac only in its turn, one heavy command at a time across every task, .* Send the same command as `(\S*mods\/claudopus\/bin\/turn) '<command>'` with `run_in_background: true`/
+  const refused = await bash('s1', 'a1', shot)
+  expect(refused).toMatch(SEND)
+  const turn = SEND.exec(refused ?? '')?.[2] ?? ''
+  // A test run and a build are as heavy, and a helper's is refused as a task's is
+  expect((await bash('s2', 'a2', 'cd /w && npm test'))?.match(SEND)?.[1]).toBe('test run')
+  await $.agent.spawn({ ...spawn, description: 'Build the footer', prompt: 'footer', parentAgentId: 'a1' } as never)
+  expect((await bash('s3', 'a3', 'npm run build'))?.match(SEND)?.[1]).toBe('build')
+  // No card has a row for a refused command, nor says it waits
+  const list = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 140 }, surface: 'terminal' } as never)
+  const texts = (await list.findAll({ type: 'Text' })).map(one => one.text)
+  await list.unmount()
+  expect(texts.filter(text => /Take the page shots|its turn|in line/.test(text))).toEqual([])
+  // Sent through the turn runner it runs, and so does a command that is not heavy
+  expect(await bash('s4', 'a1', `${turn} '${shot}'`)).toBeUndefined()
+  expect(await bash('s5', 'a2', `cd /w && ${turn} npm test`)).toBeUndefined()
+  expect(await bash('s6', 'a2', 'cd /w && git status')).toBeUndefined()
+  // With the setting at Never, a heavy command runs at once
   ownSet(files, 'config.json', JSON.stringify({ heavy: 'never' }))
-  expect((await shoot('s5', 'a3', 'Take the header shots')).deny).toBeUndefined()
+  expect(await bash('s7', 'a1', shot)).toBeUndefined()
 })
 
 // 19 Nov: the person's Mac had under 1 GB free, with 205 copies Chrome made of itself as tasks drove it without a window
 test("a disk nearly full says so at the top of the panel with Free up space and a notification once; under 5 GB a task's download, install, build or browser command is refused at once with why, and others run; a task never starts the person's own Chrome without a window", SLOW, async ($, on) => {
   const { clock, files, own, notified } = world(on)
-  // (heavy commands never wait their turn here: only the disk holds them)
+  // (heavy commands run here without the turn runner: only the disk holds them)
   ownSet(files, 'config.json', JSON.stringify({ heavy: 'never' }))
   const df = (gb: number) => files.set('df', `/dev/disk3s1s1 971350180 900000000 ${Math.round(gb * 1024 * 1024)} 97% /System/Volumes/Data\n`)
   df(80)

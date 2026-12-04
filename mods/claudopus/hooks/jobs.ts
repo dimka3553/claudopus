@@ -127,12 +127,13 @@ const stepsOf = (cmd: string) =>
     .map(step => step.trim().replace(/^\(+\s*/, '').replace(/^(do|then|else)\s+/, '').replace(SETUP, '').trim())
     .filter(Boolean)
 
-// A command that loads the Mac hard: a browser it drives (Playwright, Puppeteer, headless Chrome), a build, or a render of video or
-// 3D. Told by each step's own program, and by what a script it runs imports, never by a word another program only reads
-// (`grep playwright package.json`); a server is none, as it never ends to make room. The mod's own release and test kit are none
-// either: they are never held. On 16 Nov ten tasks each drove headless browsers for screenshots on one Mac at once, and on 15 Nov
-// its load average reached 204 on 18 cores
-export type HeavyKind = 'browser' | 'build' | 'render'
+// A command that loads the Mac hard: a browser it drives (Playwright, Puppeteer, headless Chrome), a build, a render of video or
+// 3D, or a test run. Told by each step's own program, and by what a script it runs imports, never by a word another program only
+// reads (`grep playwright package.json`); a server is none, as it never ends to make room. The mod's own release is none either:
+// it is never held. On 16 Nov ten tasks each drove headless browsers for screenshots on one Mac at once, on 15 Nov its load average
+// reached 204 on 18 cores, and on 4 Dec three tasks' test runs at once had it at 102. A command sent through the turn runner
+// (bin/turn) is told by the command it runs
+export type HeavyKind = 'browser' | 'build' | 'render' | 'test'
 const BROWSER_STEP = /^(?:(?:npx|pnpm(?: exec| dlx)?|yarn|bunx|uvx)\s+(?:-\S+\s+)*)?(?:playwright\b(?!\s+install\b)|puppeteer\b|shot-scraper\b|capture-website\b|pageres\b|wkhtmltoimage\b|chrome-headless-shell\b|(?:chromium(?:-browser)?|google-chrome(?:-stable)?|Google Chrome(?: for Testing| Canary)?|Chromium|Microsoft Edge|Brave Browser)\s.*--(?:headless|screenshot|print-to-pdf|dump-dom)\b)/
 const BROWSER_SCRIPT = /\bfrom\s+['"](?:playwright|@playwright\/test|puppeteer(?:-core)?)['"]|\brequire\(\s*['"](?:playwright|puppeteer(?:-core)?)['"]\s*\)|\bimport\s*\{[^}]*\b(?:chromium|firefox|webkit)\b[^}]*\}\s*from\s*['"][^'"]*playwright[^'"]*['"]|\bfrom\s+playwright\.(?:sync|async)_api\s+import\b|\b(?:chromium|puppeteer)\.launch\(|\bpyppeteer\b|\bselenium\.webdriver\b/
 const BUILD_STEP = /^(?:(?:npx|bunx)\s+)?(?:(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?build\b|next\s+build\b|vite\s+build\b|astro\s+build\b|nuxt\s+build\b|remix\s+build\b|webpack\b|rollup\b|turbo\s+(?:run\s+)?build\b|cargo\s+build\b|xcodebuild\b|swift\s+build\b|go\s+build\b|docker\s+(?:buildx\s+)?build\b|gradlew?\s|mvn\s|make\b(?=.*\s-j)|cmake\s+--build\b|bazel\s+build\b|expo\s+export\b)/
@@ -145,10 +146,20 @@ const INTERPRETED = /^(?:(?:npx|pnpm\s+(?:exec|dlx)|bunx)\s+(?:-\S+\s+)*)?(?:nod
 const ENDLESS = /(?:\s--watch\b|\s-w\b|\s--ui\b|\bserve\b|\bshow-report\b|\bshow-trace\b|\bcodegen\b|\bdev\b)/
 // A look that is over in a moment: a program's version or help, one frame taken out of a video
 const MOMENT = /\s(?:-version|-h|-help|--help|-codecs|-formats|-encoders|-decoders|-filters|-frames:v\s+1|-vframes\s+1)\b/
-const MOD_OWN = /(?:^|\/)bin\/release\b|\bguard\.mjs\b|\bplugin\s+(?:test|validate)\b|\bsrc\/claudopus\/build\.mjs\b/
+// A test run: a project's own test script, a test runner, the engine's test kit, Claudopus's own guard.mjs (its test-all.sh sends
+// its own runs through the turn runner, and waits on GitHub's otherwise). A single test file a runner is named with is still one, as
+// it may start workers of its own
+const TEST_STEP =
+  /^(?:(?:npx|pnpm(?: exec| dlx)?|bunx|yarn|uv\s+run|poetry\s+run)\s+(?:-\S+\s+)*)?(?:(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:test|t)(?::\S+)?(?:\s|$)|vitest\b(?!\s+(?:--version|list)\b)|jest\b|mocha\b|ava\b|pytest\b|py\.test\b|python3?\s+-m\s+(?:pytest|unittest)\b|tox\b|nox\b|go\s+test\b|cargo\s+(?:test|nextest)\b|swift\s+test\b|xcodebuild\b.*\stest\b|playwright\s+test\b|cypress\s+run\b|rspec\b|phpunit\b|deno\s+test\b|node\s+(?:\S+\s+)*--test\b|turbo\s+(?:run\s+)?test\b|nx\s+(?:run-many\s+.*)?test\b|\S+\s+plugin\s+test\b|node\s+\S*guard\.mjs\s+(?:area|all|break|new)\b)/
+const MOD_OWN = /(?:^|\/)bin\/release\b/
+// The turn runner as a command's own program, by its path as written, with what it is given: '<command>', "<command>" or words
+const TURN = /(^|[\s;&|(])(?:"[^"]*[\\/]bin[\\/]turn"|(?:[^\s;&|(]*[\\/])?bin[\\/]turn)\s+(?:'([^']*)'|"((?:\\.|[^"\\])*)")?/g
+export const isInTurn = (cmd: string) => new RegExp(TURN.source).test(cmd)
 export const heavyOf = (cmd: string, scripts: string[] = []): HeavyKind | '' => {
-  // The mod's own runners anywhere in it, by their paths as written: the release runs builds and tests of its own and is never held
+  // The release anywhere in it, by its path as written: it runs builds and tests of its own and is never held
   if (MOD_OWN.test(cmd)) return ''
+  // What the turn runner is given, as the command it runs
+  cmd = cmd.replace(TURN, (_, before: string, one?: string, two?: string) => `${before}${one ?? two ?? ''} `)
   // Each step by its own program's name, its folder taken off, quoted, escaped or not: "/Applications/Google Chrome.app/.../Google Chrome" --headless
   const steps = stepsOf(cmd.replace(/\\ /g, '\u0000'))
     .map(step => step.replace(/^"[^"]*\/([^"/]+)"/, '$1').replace(/^'[^']*\/([^'/]+)'/, '$1').replace(/^[^\s"']*\//, '').replace(/\u0000/g, ' '))
@@ -158,8 +169,13 @@ export const heavyOf = (cmd: string, scripts: string[] = []): HeavyKind | '' => 
   if (steps.some(step => SERVER_CMD.test(step))) return steps.some(step => RENDER_STEP.test(step)) ? 'render' : steps.some(step => BUILD_STEP.test(step) && !SERVER_CMD.test(step)) ? 'build' : ''
   if (steps.some(step => RENDER_STEP.test(step))) return 'render'
   if (steps.some(step => BUILD_STEP.test(step))) return 'build'
+  if (steps.some(step => TEST_STEP.test(step))) return 'test'
   return ''
 }
+// What a task is told when it sends a heavy command any way but through the turn runner, `turn` its path
+const HEAVY_WORDS: Record<HeavyKind, string> = { browser: 'browser run', build: 'build', render: 'render', test: 'test run' }
+export const TURN_SEND = (kind: HeavyKind, turn: string, machine: string) =>
+  `Not run: a ${HEAVY_WORDS[kind]} runs on this ${machine} only in its turn, one heavy command at a time across every task, so tasks never pile them up. Send the same command as \`${turn} '<command>'\` with \`run_in_background: true\`: it waits for any other heavy command to end, and while the ${machine} is busy, then runs it at a low priority with few workers (on battery on the slow, low-power cores). Give a test runner few workers too (\`--maxWorkers=2\`, \`--workers=2\`, \`-n 2\`). A full test suite runs on GitHub Actions or in the cloud where the project has them; here only the tests of what you changed.`
 
 // The port a server listens on, from its command or what it wrote
 export const portOf = (text: string) =>

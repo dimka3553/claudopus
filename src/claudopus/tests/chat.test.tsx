@@ -243,6 +243,8 @@ test("the work's rules name where the admin runner is, the one way work uses a M
   expect(prompts[0]).not.toContain('{pane-file}')
   expect(prompts[0]).toMatch(/a page is drawn by `(?:[A-Za-z]:)?\/\S*mods\/claudopus\/bin\/picture`/)
   expect(prompts[0]).not.toContain('{picture}')
+  expect(prompts[0]).toMatch(/a heavy command runs through `(?:[A-Za-z]:)?\/\S*mods\/claudopus\/bin\/turn`/)
+  expect(prompts[0]).not.toContain('{turn}')
 })
 
 test('work uses a kept key without reading it: the keychain is not read, and what a tool answers comes back with the key hidden', async ($, on) => {
