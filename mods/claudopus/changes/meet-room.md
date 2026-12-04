@@ -1,0 +1,1 @@
+- A meeting room: a call window where you talk with Claudopus's live voice, interrupt it, and see captions, what has been decided and the pictures you show. Everything said is kept as text in the meeting's folder. It runs on your own OpenAI key, asked for once.

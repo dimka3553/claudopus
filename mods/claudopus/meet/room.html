@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Meeting with Claudopus</title>
+<link rel="icon" href="art/mark.svg">
+<link rel="stylesheet" href="room.css">
+</head>
+<body>
+<header>
+  <img class="mark" src="art/mark.svg" alt="">
+  <h1 id="title">Meeting with Claudopus</h1>
+  <span class="clock" id="clock">0:00</span>
+  <span class="link" id="link">Connecting</span>
+</header>
+<main>
+  <section class="tile octo" id="octo" data-doing="joining">
+    <div class="stage"><div class="ring"></div><img id="octo-art" src="art/wave.svg" alt="Claudopus"></div>
+    <div class="name">Claudopus</div>
+    <div class="doing" id="octo-doing">Joining</div>
+  </section>
+  <section class="board" id="board">
+    <div class="empty" id="board-empty">
+      <p>Pictures you show land here</p>
+      <p class="hint">Drop or paste a picture, or press Show a picture</p>
+    </div>
+    <img id="board-picture" alt="" hidden>
+  </section>
+  <aside class="side">
+    <section class="tile you" id="you">
+      <div class="stage"><div class="ring"></div><div class="face" id="face">You</div></div>
+      <div class="name" id="you-name">You</div>
+      <div class="doing" id="you-doing"></div>
+    </section>
+    <section class="decided">
+      <h2>Decided</h2>
+      <ol id="decisions"></ol>
+      <p class="none" id="no-decisions">Nothing decided yet</p>
+    </section>
+  </aside>
+</main>
+<div class="captions" id="captions"><b id="caption-who"></b><span id="caption-text">Captions show here when someone speaks</span></div>
+<footer>
+  <button id="mute" disabled>Mute</button>
+  <button id="picture" disabled>Show a picture</button>
+  <input type="file" id="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
+  <button id="end" class="end">End</button>
+</footer>
+<div class="cover" id="cover" hidden><div><p id="cover-text"></p><button id="cover-button" hidden></button></div></div>
+<audio id="voice" autoplay></audio>
+<script src="room.js"></script>
+</body>
+</html>

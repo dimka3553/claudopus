@@ -82,11 +82,11 @@ jobs:
         if: matrix.part == 'shell'
         run: |
           o=$(mktemp -d); r=0
-          for t in admin revive linux run-it pane-file picture catch-up tidy allow-tool install load; do
+          for t in admin revive linux run-it pane-file meet picture catch-up tidy allow-tool install load; do
             { bash mods/claudopus/bin/$t.test.sh >"$o/$t" 2>&1 && echo 0 || echo 1; } >"$o/$t.rc" &
           done
           wait
-          for t in admin revive linux run-it pane-file picture catch-up tidy allow-tool install load; do
+          for t in admin revive linux run-it pane-file meet picture catch-up tidy allow-tool install load; do
             echo "::group::$t.test.sh"; cat "$o/$t"; echo "::endgroup::"
             [ "$(cat "$o/$t.rc")" = 0 ] || { echo "::error::$t.test.sh failed"; r=1; }
           done
