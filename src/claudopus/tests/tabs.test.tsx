@@ -863,9 +863,13 @@ test("Plans stand in the panel's own list under Planned, each with how far it ha
   // (only the person can do the second: it has no Start)
   expect(await keyed(tab, 'plan-start-2')).toBeUndefined()
   await pressed(tab, 'plan-start-1')
-  // Start begins the task itself, named by the plan's task, with the line the plan follows it by, and says nothing in the chat
+  // Start begins the task itself, with nothing said in the chat; where the app starts none for the panel, as in this test world,
+  // the chat is asked to, with the line the plan follows the task by
+  const asked = await until(async () => submitted.find(text => text.includes('"Fit the checkout so that cards')))
+  expect(asked).toContain('Plan to-do: shop/1')
+  expect(await shows('Starting')).toBeDefined()
+  await $.agent.spawn({ ...spawn, description: 'Fit the checkout', prompt: `Fit the checkout in /repo.\nPlan to-do: shop/1` } as never)
   expect(await until(async () => kept().items.find(one => one.task === 'a1'))).toMatchObject({ state: 'working' })
-  expect(submitted.filter(text => text.includes('Fit the checkout'))).toEqual([])
   // Among the cards the task stands under its plan's name and bar, which a plan with nothing up has not; the name opens the plan
   await pressed(pane, 'tasks-all')
   expect(await until(() => keyed(pane, 'plan-go-shop'))).toBeDefined()

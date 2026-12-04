@@ -52,6 +52,8 @@ const planActs = ($: EngineInterface): PlanActs => {
         // none of the person's last words in the chat, which were about something else)
         const r = await spawning($, task as never, ((e: never) => $.agent.spawn(planArgs(e))) as never)
         if (r?.agentId) await changeTodos($, all => all.map(one => (one.id === r.agentId ? { ...one, words: '' } : one)))
+        // (where the app starts none for the panel, the chat is asked to, as before)
+        else await sendForPerson($, planStartText(plan, item, who(true), `${dir}/${PLANS_DIR}`))
       })().catch(fail('to-do not started')),
     task: id => openWork($, id),
     done: (id, item, task) => void (dismiss($, task).catch(fail('card not marked done')), planChange($, id, plan => planTicked(plan, item)).catch(fail('not marked done'))),
