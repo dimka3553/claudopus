@@ -1,4 +1,4 @@
-// The panel's task list as the person sorts it: a row of filters at its top (All, Plans, Waiting, Delivered, Working, Done, and
+// The panel's task list as the person sorts it: a row of filters at its top (All, Planned, Waiting, Delivered, Working, Done, and
 // Starred as a star) with a search by name behind an icon in the same row, every finished task a page at a time, and the stars.
 // Pure: the panel part (src/claudopus/panel.tsx) hands it the cards, the results and what each press does, and reads and writes the stars' file
 // (~/.claude/claudopus/starred.jsonl, in the memory folder every Claude account on a Mac shares, and carried to the other Macs
@@ -20,8 +20,9 @@ export type TaskFilter = 'all' | 'planned' | 'waiting' | 'delivered' | 'working'
 const STAR_TAB: [TaskFilter, string] = ['starred', '★']
 const TABS: [TaskFilter, string][] = [
   ['all', 'All'],
-  // The plans, whose tasks Start begins (plans.tsx): what is planned and not yet started. No card stands under it
-  ['planned', 'Plans'],
+  // The plans, whose tasks Start begins (plans.tsx): what is planned and not yet started. No card stands under it. Named as a
+  // stage, in the form of the others (4 Dec, the person: "planned delivered working", of Plans: "not the same tense")
+  ['planned', 'Planned'],
   ['waiting', 'Waiting'],
   ['delivered', 'Delivered'],
   ['working', 'Working'],

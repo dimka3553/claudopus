@@ -210,10 +210,8 @@ export const plansList = (ui: Ui, plans: Plan[], look: PlanLook, acts: PlanActs)
   const isDesk = look.surface !== 'terminal'
   return (
     <Box key="plans" flexDirection="column" gap={1} paddingX={2} paddingTop={1}>
-      <Box key="plans-head" flexDirection="row" alignItems="center" gap={2}>
-        <Box flexGrow={1} flexShrink={1} minWidth={0}>
-          <Text bold>{`Plans ${plans.length}`}</Text>
-        </Box>
+      {/* (no title over them: the tab picked says what they are and how many, 4 Dec, the person: "there is no need for a title here") */}
+      <Box key="plans-head" flexDirection="row" justifyContent="flex-end">
         <Button key={`plan-new-${plansView.n}`} label="New plan" onPress={(press: { surface: string }) => ((plansView.n += 1), acts.talk('', press.surface))} />
       </Box>
       {plans.map(plan => (
@@ -384,7 +382,7 @@ export const planPage = (ui: Ui, plan: Plan, look: PlanLook, acts: PlanActs) => 
   return (
     <Box key={`plan-${plan.id}`} flexDirection="column" gap={1} paddingTop={1}>
       <Box key="plan-head" flexDirection="column" gap={isDesk ? 0.5 : 0} paddingX={2}>
-        {backButton(ui, 'Plans', acts, () => acts.open(''))}
+        {backButton(ui, 'Planned', acts, () => acts.open(''))}
         <Box flexDirection="column" gap={isDesk ? 0.5 : 0} paddingLeft={isDesk ? 'xs' : 0}>
           <Text bold wrap="wrap">{plan.title}</Text>
           <Text dimColor wrap="truncate-end">{planLine(plan)}</Text>
