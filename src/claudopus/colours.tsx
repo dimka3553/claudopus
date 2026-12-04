@@ -295,8 +295,8 @@ const waitsSaidIn = async ($: EngineInterface, text: string) => {
 // A result whose notice has not come moments after its task's turn ended is given the same way (RESULT_NOW), with the results under
 // the line, as the mod's own hook on a message never sees it: a turn of nothing else says short ones with no model (chat.tsx,
 // turn.start), any other goes to the chat's model. Marked given only as a turn carries the line; each line on its way, with them
-const resultLines = new Map<string, { ids: string[]; plain: string }>()
-const linesHeld = () => new Set([...resultLines.values()].flatMap(one => one.ids))
+const resultsOnWay = new Map<string, { ids: string[]; plain: string }>()
+const linesHeld = () => new Set([...resultsOnWay.values()].flatMap(one => one.ids))
 let resultsSending: Promise<void> = Promise.resolve()
 const resultSoon = ($: EngineInterface) =>
   $.clock.after(RESULT_WAIT, () => {
@@ -305,8 +305,8 @@ const resultSoon = ($: EngineInterface) =>
       const handed = await reportsFor($, undefined, true)
       if (!handed.texts.length) return
       const line = `${RESULT_NOW}\n\n${handed.texts.join('\n\n')}`
-      resultLines.set(line, { ids: handed.ids, plain: handed.plain })
-      await $.prompt.submit({ text: line, asUser: true }).catch((err: unknown) => (resultLines.delete(line), Promise.reject(err)))
+      resultsOnWay.set(line, { ids: handed.ids, plain: handed.plain })
+      await $.prompt.submit({ text: line, asUser: true }).catch((err: unknown) => (resultsOnWay.delete(line), Promise.reject(err)))
       await log($, `sent the chat a line of its own with the result${handed.ids.length === 1 ? '' : 's'} of ${handed.ids.join(', ')}`)
     }).catch(err => log($, `result not given to the chat: ${String(err)}`))
   })

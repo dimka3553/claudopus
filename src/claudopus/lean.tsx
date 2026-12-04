@@ -217,7 +217,7 @@ const forChat = async ($: EngineInterface, id: string, report: string, isAsking 
 // once: marked given, so a later notice of the same end repeats nothing (quietNotices). `plain`: the chat's reply to them when each
 // is a short result with no file or picture to send, which is passed on as it came: Claudopus gives it itself, with no model, at once, and the
 // line for the question it leaves under it (30 Nov: the question stood on the card well before the chat's model had retold it).
-// `isSent`: for Claudopus's own line (resultSoon), whose turn marks them given; a line on its way holds its results (resultLines)
+// `isSent`: for Claudopus's own line (resultSoon), whose turn marks them given; a line on its way holds its results (resultsOnWay)
 const reportsFor = async ($: EngineInterface, ids?: string[], isSent = false): Promise<{ texts: string[]; plain: string; ids: string[] }> => {
   const held = linesHeld()
   const given = (await read($, todos)).filter(one => one.reportForChat !== undefined && (!ids || ids.includes(one.id)) && !held.has(one.id))

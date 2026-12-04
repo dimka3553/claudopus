@@ -4096,8 +4096,8 @@ const now = await nowOf($)
 const titles = new Set(text.split('\n').map(line => WAITS_TITLE.exec(line.trim())?.[1]))
 for (const card of (await read($, todos)).filter(one => !one.parentId && !one.chat && titles.has(titleOf(one)))) for (const need of pressNeeds($, card, '', now)) waitsSaid.add(`${need.id}:${need.at}`)
 }
-const resultLines = new Map<string, { ids: string[]; plain: string }>()
-const linesHeld = () => new Set([...resultLines.values()].flatMap(one => one.ids))
+const resultsOnWay = new Map<string, { ids: string[]; plain: string }>()
+const linesHeld = () => new Set([...resultsOnWay.values()].flatMap(one => one.ids))
 let resultsSending: Promise<void> = Promise.resolve()
 const resultSoon = ($: EngineInterface) =>
 $.clock.after(RESULT_WAIT, () => {
@@ -4106,8 +4106,8 @@ await resultsUnsaid($)
 const handed = await reportsFor($, undefined, true)
 if (!handed.texts.length) return
 const line = `${RESULT_NOW}\n\n${handed.texts.join('\n\n')}`
-resultLines.set(line, { ids: handed.ids, plain: handed.plain })
-await $.prompt.submit({ text: line, asUser: true }).catch((err: unknown) => (resultLines.delete(line), Promise.reject(err)))
+resultsOnWay.set(line, { ids: handed.ids, plain: handed.plain })
+await $.prompt.submit({ text: line, asUser: true }).catch((err: unknown) => (resultsOnWay.delete(line), Promise.reject(err)))
 await log($, `sent the chat a line of its own with the result${handed.ids.length === 1 ? '' : 's'} of ${handed.ids.join(', ')}`)
 }).catch(err => log($, `result not given to the chat: ${String(err)}`))
 })
@@ -11866,7 +11866,7 @@ othersKept = undefined
 loadedVersion = undefined
 knownSeen = undefined
 isUnsaidRead = false
-resultLines.clear()
+resultsOnWay.clear()
 const begun = await next(e)
 const home = (await homeFolder($)) ?? ''
 dir = `${home}/.claude/claudopus`
@@ -12186,9 +12186,9 @@ waitsDue = false
 if (!e.text.split(WAITS_NOW).join('').trim()) quietTurns.add(e.turnId)
 }
 if (e.agentId === undefined && e.text.includes(RESULT_NOW)) {
-const lines = [...resultLines].filter(([line]) => e.text.includes(line))
+const lines = [...resultsOnWay].filter(([line]) => e.text.includes(line))
 const carried = handedIn(e.text).map(one => one.id)
-for (const [line, one] of resultLines) if (lines.some(([l]) => l === line) || one.ids.some(id => carried.includes(id))) resultLines.delete(line)
+for (const [line, one] of resultsOnWay) if (lines.some(([l]) => l === line) || one.ids.some(id => carried.includes(id))) resultsOnWay.delete(line)
 await resultsTaken($, carried, 'in a line of its own')
 const says = resultTurnSays(e.text, lines, quietHeld)
 if (says) (quietTurns.delete(e.turnId), resultTurns.set(e.turnId, says))

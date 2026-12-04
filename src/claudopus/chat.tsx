@@ -176,7 +176,7 @@ const chatHooks = (on: On) => {
     knownSeen = undefined
     // and looks over the results given once more (resultsUnsaid)
     isUnsaidRead = false
-    resultLines.clear()
+    resultsOnWay.clear()
     const begun = await next(e)
     const home = (await homeFolder($)) ?? ''
     dir = `${home}/.claude/claudopus`
@@ -619,9 +619,9 @@ const chatHooks = (on: On) => {
     }
     // and the turn of its line for results whose notice never came (colours.tsx, resultSoon): given now
     if (e.agentId === undefined && e.text.includes(RESULT_NOW)) {
-      const lines = [...resultLines].filter(([line]) => e.text.includes(line))
+      const lines = [...resultsOnWay].filter(([line]) => e.text.includes(line))
       const carried = handedIn(e.text).map(one => one.id)
-      for (const [line, one] of resultLines) if (lines.some(([l]) => l === line) || one.ids.some(id => carried.includes(id))) resultLines.delete(line)
+      for (const [line, one] of resultsOnWay) if (lines.some(([l]) => l === line) || one.ids.some(id => carried.includes(id))) resultsOnWay.delete(line)
       await resultsTaken($, carried, 'in a line of its own')
       const says = resultTurnSays(e.text, lines, quietHeld)
       if (says) (quietTurns.delete(e.turnId), resultTurns.set(e.turnId, says))
