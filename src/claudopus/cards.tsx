@@ -512,16 +512,29 @@ const stop = async ($: EngineInterface, id: string) => {
   await saveKeep($).catch(err => log($, `work at work not kept: ${String(err)}`))
 }
 
-// A task the person stopped, or one that failed, started again by their press on its card: a message from the panel in their
-// name, which lifts the hold. Nothing else starts it again
-const startAgain = async ($: EngineInterface, id: string) => {
-  const one = (cardsKept ?? (await read($, todos))).find(todo => todo.id === id)
+// Start again on a stopped or failed card lifts the hold and messages the task (a helper's: the task above it), nothing in the chat
+const startAgain = ($: EngineInterface, id: string) => {
+  const run = startAgainNow($, id)
+  answersOnWay.add(run)
+  void run.finally(() => answersOnWay.delete(run)).catch(() => undefined)
+  return run
+}
+const startAgainNow = async ($: EngineInterface, id: string) => {
+  const list = cardsKept ?? (await read($, todos))
+  const one = list.find(todo => todo.id === id)
   if (!one || !((one.status === 'stopped' && one.byYou) || one.status === 'failed')) return
-  // The card says it was pressed from the press itself, before any trip to the engine: nothing else shows until the chat acts
   pressedLine($, id, 'Start again')
-  const target = one.parentId && one.parentId !== HELPER ? `the task "${titleOf((await read($, todos)).find(todo => todo.id === one.parentId) ?? one)}" (${one.parentId}), to start again its helper` : 'the task'
-  const why = one.status === 'failed' ? `which had failed${one.why ? ` (${one.why.charAt(0).toLowerCase()}${one.why.slice(1)})` : ''}` : 'which they had stopped'
-  await sendForPerson($, START_AGAIN(who(true), titleOf(one), id, why, target))
+  const above = one.parentId && one.parentId !== HELPER ? list.find(todo => todo.id === one.parentId) : undefined
+  const target = above ? `the task "${titleOf(above)}" (${one.parentId}), to start again its helper` : 'the task'
+  const why = againWhy(one.status === 'failed', one.why)
+  await changeTodos($, all => all.map(todo => ((todo.id === id || todo.id === above?.id) && todo.byYou ? { ...todo, byYou: { ...todo.byYou, isLifted: true } } : todo)))
+  const to = above?.id ?? id
+  stoppedHere.delete(to)
+  const text = named(START_AGAIN_TOLD(why, above ? { title: titleOf(one), id } : undefined))
+  // (to work at work, written in; else sent as an answer is, from the press's own hook: sendWakes)
+  if ((await read($, todos)).some(todo => todo.id === to && todo.status === 'working')) return void (await tell($, to, text))
+  wakes.push({ target: to, text, answers: [], orElse: () => sendForPerson($, START_AGAIN(who(true), titleOf(one), id, why, target)) })
+  if (await isInHook($)) await sendWakes($)
 }
 
 // Moves running work to another model: its card names it at once, each step it sends from now on goes to it, and the work is

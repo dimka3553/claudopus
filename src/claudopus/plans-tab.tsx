@@ -1,6 +1,6 @@
 // Plans: each plan in ~/.claude/claudopus/plans, read and written here, drawn by mods/claudopus/hooks/plans.tsx under the panel's
 // Planned filter, and each plan and task of it in a tab of its own (planTab). Start on a task, and what the box above the chat is
-// told about a plan, start a task from here (planSpawn); the task links to the plan as it starts (planLinked, from saveBrief) and
+// told about a plan, start a task from here (panelStart); the task links to the plan as it starts (planLinked, from saveBrief) and
 // its state follows into the plan with each save of the ledger (plansFollow)
 
 const planPath = (id: string) => `${dir}/${PLANS_DIR}/${id}.json`
@@ -28,13 +28,12 @@ const planLinked = async ($: EngineInterface, chat: string, task: string, prompt
   const work = planWorkOf(prompt)
   if (work && work !== PLAN_NEW) await planChange($, work, plan => planWorked(plan, chat, task))
 }
-// A task the panel starts itself, with nothing said in the chat, through the mod's own set-up of a task as it starts, which gives it
-// its rules, its card and its plan; the card shows none of the person's last words in the chat, which were about something else.
-// Where the app starts none for the panel, the chat is asked to, as before
-// (with no words to say instead, it gives back the task's id, or none)
-const planSpawn = async ($: EngineInterface, task: unknown, orSay: string) => {
+// A task the panel starts itself, nothing said in the chat, through the mod's set-up of a starting task; its card shows `words`
+// as the person's. Where the app starts none, the chat is asked, when there is something to ask (with nothing, it gives back the
+// task's id, or none)
+const panelStart = async ($: EngineInterface, task: unknown, orSay: string, words = '') => {
   const r = await spawning($, task as never, ((e: never) => $.agent.spawn(planArgs(e))) as never)
-  if (r?.agentId) await changeTodos($, all => all.map(one => (one.id === r.agentId ? { ...one, words: '' } : one)))
+  if (r?.agentId) await changeTodos($, all => all.map(one => (one.id === r.agentId ? { ...one, words } : one)))
   else if (orSay) await sendForPerson($, orSay)
   return r?.agentId ?? ''
 }
@@ -43,7 +42,7 @@ const planTalk = async ($: EngineInterface, id: string, text: string) => {
   const [at = '', item = ''] = id.split('/')
   const plan = at === PLAN_NEW ? undefined : (planOf(await readOr($, planPath(at))) ?? undefined)
   const one = plan?.items.find(each => each.id === item)
-  await planSpawn($, planTalkTask(plan, item, text, who(true), `${dir}/${PLANS_DIR}`), planTalkText(plan, one ? `About the task "${one.text}": ${text}` : text, who(true), `${dir}/${PLANS_DIR}`))
+  await panelStart($, planTalkTask(plan, item, text, who(true), `${dir}/${PLANS_DIR}`), planTalkText(plan, one ? `About the task "${one.text}": ${text}` : text, who(true), `${dir}/${PLANS_DIR}`))
 }
 // A plan's tab, or the tab of one task of it
 const planTab = async ($: EngineInterface, ui: Ui, e: { requestId?: string; surface: string; props: { bodyColumns?: number } }) => {
@@ -70,7 +69,7 @@ const planActs = ($: EngineInterface): PlanActs => {
       void (async () => {
         const plan = await planChange($, id, plan => planAsked(plan, item, Date.now()))
         const task = plan && planStartTask(plan, item, who(true), `${dir}/${PLANS_DIR}`)
-        if (plan && task) await planSpawn($, task, planStartText(plan, item, who(true), `${dir}/${PLANS_DIR}`))
+        if (plan && task) await panelStart($, task, planStartText(plan, item, who(true), `${dir}/${PLANS_DIR}`))
       })().catch(fail('to-do not started')),
     task: id => openWork($, id),
     done: (id, item, task) => void (dismiss($, task).catch(fail('card not marked done')), planChange($, id, plan => planTicked(plan, item)).catch(fail('not marked done'))),
@@ -115,7 +114,7 @@ const meetBegin = async ($: EngineInterface, m: Meet, orSay: boolean) => {
   const folder = meetFolder(dir, m.title, meetDay(await nowOf($)), taken)
   await runOn($, ['mkdir', '-p', folder])
   const task = meetTask(m, folder, `${pluginRoot($)}/roles/meeting.md`, who(true))
-  return { id: await planSpawn($, task, orSay ? meetAsk(task, who(true)) : ''), task }
+  return { id: await panelStart($, task, orSay ? meetAsk(task, who(true)) : ''), task }
 }
 const meetPlan = async ($: EngineInterface, kind: 'plan' | 'phase' | 'todo', about: string) => {
   const plan = planOf(await readOr($, planPath(about.split('/')[0] ?? '')))

@@ -723,10 +723,6 @@ const diffOf = async ($: EngineInterface, id: string): Promise<DiffOf | undefine
   }
   return undefined
 }
-// What changed in the file since the task began, against the repo as it stood then, as unified-diff hunks; a file that was not
-// there then, the file itself
-const DIFF_OF =
-  'cd "$1" || exit 1; f=$3; base=$(git rev-list -1 --before="$2" HEAD 2>/dev/null); [ -n "$base" ] || base=4b825dc642cb6eb9a060e54bf8d69288fbee4904; if git cat-file -e "$base:$f" 2>/dev/null; then git diff --no-color --no-ext-diff -U3 "$base" -- "$f"; else echo NEW; fi; exit 0 # the changes tab'
 // What a tab last read, by the tab and the file as it stood, so a redraw reads nothing again
 const diffRead = new Map<string, { key: string; text: string; whole: string }>()
 const diffView = async ($: EngineInterface, ui: Ui, paneId: string) => {

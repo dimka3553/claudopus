@@ -369,7 +369,6 @@ const keyWords = (text: string) =>
       return (/[A-Za-z]/.test(bare) && (bare.match(/\d/g)?.length ?? 0) >= 3) || (bare.length >= 32 && /[a-z]/.test(bare) && /[A-Z]/.test(bare))
     })
 const looksLikeKey = (text: string) => keyWords(text).length > 0
-const BOX_LOOKS_KEY = (where: string) => `That looks like the key itself. An answer in words is read by the task that asked. Save it as the key to keep it only in ${where}, or send it as an answer anyway.`
 // The kinds of the box above the chat that are a password or key box's (asking.tsx, barOpen)
 const isBoxKind = (kind: BarKind) => kind === 'key' || kind === 'words' || kind === 'password'
 // The box above the chat as a password or key block opens it: for the key or password itself, or for words in place of a key

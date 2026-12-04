@@ -130,7 +130,7 @@ const touchesKeyring =(e: { tool: string }) => {
 // The rules every piece of work a chat starts is handed after its brief, as they stand when it starts: where the chat's words are, the
 // work's own rules, and its panel's. They are its rules for as long as it runs: a change made since reaches the next task
 const workRules = async ($: EngineInterface) => {
-  const work = named(fillModels((await inForce($, pluginRoot($), dir, 'roles/work.md')).text, models, lean)).replace(/\{(admin|secret|release|pane-file|picture)\}/g, (_, runner: string) => runnerAt(pluginRoot($), runner)).trim()
+  const work = named(fillModels((await inForce($, pluginRoot($), dir, 'roles/work.md')).text, models, lean)).replace(/\{(admin|secret|release|pane-file|picture|turn)\}/g, (_, runner: string) => runnerAt(pluginRoot($), runner)).trim()
   const words = `- ${WORDS_LINE((await read($, me)).id)}. What ${who()} said of each area of Progress: ${dir}/progress/areas/<area id>.said.md`
   return `${workHead()}\n${words}\n${work}\n\n${named(PANEL_RULE)}`
 }
@@ -452,7 +452,7 @@ const workHooks = (on: On) => {
     if (e.tool === 'SendUserFile' && e.agentId === undefined) for (const one of [(e as { files?: unknown }).files].flat()) if (typeof one === 'string') picturesSent.add(one)
     // Work sent a message works again once the message is on its way: what it reported before no longer makes a stop a finish
     let woken = ''
-    // A heavy command of a piece of work waits its turn while the Mac is busy: refused at once with why and what it waits for
+    // A heavy command of a piece of work runs only in its turn, through the turn runner: refused at once with how to send it
     const next = async (asked: typeof e) => {
       // (never one the person has just allowed as admin or as a release: what they allowed lasts two minutes)
       // and none runs that fills a disk nearly full, or copies the person's own Chrome to drive it without a window (tidy.tsx)
@@ -460,11 +460,7 @@ const workHooks = (on: On) => {
       if (refused) return { deny: refused } as Awaited<ReturnType<typeof raw>>
       const held = dir && !isOff && e.agentId !== undefined && asked.tool === 'Bash' && !grants.length ? await turnHeavy($, asked) : {}
       if (held.deny) return { deny: held.deny } as Awaited<ReturnType<typeof raw>>
-      try {
-        return await nextHere(asked)
-      } finally {
-        if (held.id) heavyOpen.delete(held.id)
-      }
+      return nextHere(asked)
     }
     const nextHere = async (asked: typeof e) => {
       const call = asked

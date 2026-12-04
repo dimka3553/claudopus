@@ -55,9 +55,9 @@ test('on a Windows PC Config says PC for this computer and names the memory fold
   expect(await until(async () => tabs.find(tab => tab === 'config: Config'))).toBe('config: Config')
   const config = await $.ui.mount({ ...LIST, requestId: 'config', props: { ...LIST.props, title: 'Config', bodyColumns: 70 }, surface: 'desktop' } as never)
   expect(await moreShown(config)).toBe(true)
-  expect(await config.find({ type: 'Text', text: 'Busy PC' })).toBeDefined()
-  expect(await config.find({ type: 'Text', text: /^When the PC is busy, / })).toBeDefined()
-  expect(await config.find({ type: 'Text', text: 'Busy Mac' })).toBeUndefined()
+  expect(await config.find({ type: 'Text', text: 'Heavy commands' })).toBeDefined()
+  expect(await config.find({ type: 'Text', text: /, so one runs on the PC at a time, / })).toBeDefined()
+  expect(await config.find({ type: 'Text', text: /on the Mac at a time/ })).toBeUndefined()
   expect((await config.find({ type: 'Text', text: /^Your changes are kept in / }))?.text).toBe('Your changes are kept in ~/.claude/claudopus, so an update never undoes them.')
   await config.unmount()
   await list.unmount()
@@ -123,7 +123,7 @@ test('Config lists each thing a person can set with what is in force, edits a te
   // What is rarely changed is under More, closed until pressed
   expect(await config.find({ type: 'Text', text: 'Chat rules' })).toBeUndefined()
   expect(await moreShown(config)).toBe(true)
-  for (const name of ['Your principles', 'Chat rules', 'Task rules', 'Your name', 'Background tasks', 'When a task ends', 'Most tasks', 'Simple tasks', 'Heavy tasks', 'Busy Mac', 'Admin commands', 'Update checks', 'Meetings', 'Voice'])
+  for (const name of ['Your principles', 'Chat rules', 'Task rules', 'Your name', 'Background tasks', 'When a task ends', 'Most tasks', 'Simple tasks', 'Heavy tasks', 'Heavy commands', 'Admin commands', 'Update checks', 'Meetings', 'Voice'])
     expect(await config.find({ type: 'Text', text: name })).toBeDefined()
   // Only what differs from what shipped has a Reset: here the name
   expect((await config.findAll({ type: 'Button' })).filter(one => one.props.label === 'Reset').length).toBe(1)

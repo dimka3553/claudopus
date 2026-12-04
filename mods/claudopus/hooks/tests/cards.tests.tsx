@@ -206,7 +206,7 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     // The texts the mod ships; a copy of one in the memory folder is the person's own, kept in files
     const isShipped = !e.path.startsWith(MEMORY)
     if (isShipped && e.path.endsWith('roles/chat.md')) return { value: options.chatRole ?? 'CHAT ROLE' }
-    if (isShipped && e.path.endsWith('roles/work.md')) return { value: 'WORK ROLE; an admin command runs through `{admin}`; a key runs as `{secret} NAME`; main is reached through `{release}`; a file goes into a page through `{pane-file}`; a page is drawn by `{picture}`' }
+    if (isShipped && e.path.endsWith('roles/work.md')) return { value: 'WORK ROLE; an admin command runs through `{admin}`; a key runs as `{secret} NAME`; main is reached through `{release}`; a file goes into a page through `{pane-file}`; a page is drawn by `{picture}`; a heavy command runs through `{turn}`' }
     if (isShipped && e.path.endsWith('rules/CLAUDE.md')) return { value: options.shipped ? SHIPPED_PRINCIPLES : PRINCIPLES }
     if (isShipped && options.changelog !== undefined && e.path.endsWith('/CHANGELOG.md')) return { value: options.changelog }
     // A release on GitHub, where the test gives one: the mod's folder is a main checkout, whose version a reload loads
@@ -631,6 +631,13 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     if (/jq(?:\.exe)?$/.test(tool ?? '') && files.has('hold:jq')) {
       const sum = files.get(`${String(e.argv.at(-1))}.sum`) ?? '{"s":[],"u":[],"d":[]}'
       return new Promise(done => held.set(`jq:${String(e.argv.at(-1))}`, () => done(ok(sum)))) as never
+    }
+    // grep -oF -e <words>... <file>: each of the words the file holds, as the look over a chat's transcript asks it (resultsUnsaid)
+    if (tool === '/usr/bin/grep' && rest[0] === '-oF') {
+      const text = files.get(String(rest.at(-1)))
+      if (text === undefined) return ok('', 2)
+      const found = rest.filter((_, n) => rest[n - 1] === '-e').filter(one => String(text).includes(one))
+      return ok(found.map(one => `${one}\n`).join(''), found.length ? 0 : 1)
     }
     // grep handed a .env file for the names before each =, as the list of keys reads one: only what -o matches comes back
     if (tool === '/usr/bin/grep' && rest[0] === '-ohE') return ok((files.get(String(rest[2])) ?? '').split('\n').flatMap(line => line.match(/^\s*(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*\s*=/)?.[0] ?? []).map(one => `${one}\n`).join(''))
@@ -1619,7 +1626,7 @@ test('work that ends in an error is kept as failed, saying why; a run that is ov
   const agents: Record<string, string> = {}
   const kinds: Record<string, string> = {}
   const talk: unknown[] = []
-  const { clock, submitted, files } = world(on, { agents, kinds, talk })
+  const { clock, submitted, files, resumed } = world(on, { agents, kinds, talk })
   on('classic.SubagentStop', () => ({ value: {} }) as never)
   // Work that ended before this copy of the mod kept it, read back from Claude Code's record: under Done, never up. Its end,
   // by its record, is later than every end below
@@ -1674,14 +1681,15 @@ test('work that ends in an error is kept as failed, saying why; a run that is ov
       await clock.advance(60_000)
     }
     expect([title, await until(() => stands(id))]).toEqual([title, ends])
-    // Failed, its card stays up in red, saying why, with Start again: their press asks the chat in their name to send it a message
+    // Failed, its card stays up in red, saying why, with Start again: their press sends it a message itself, nothing in the chat
     if (!isPressed) continue
     expect((await pane.findAll({ type: 'Text', text: '✕ Failed · Ended without its result' })).every(one => one.props.color === 'error')).toBe(true)
     const again = (await pane.findAll({ type: 'Button' })).find(b => b.props.label === 'Start again' && String(b.key).startsWith(`again-small-${id}-`))
     await pane.press({ key: again?.key ?? '' })
     // (and the card says so from the press itself, before the chat has done anything)
     expect(await until(async () => pane.find({ type: 'Text', text: '✓ You pressed “Start again”' }))).toBeDefined()
-    expect(await until(async () => submitted.find(text => text.includes(`pressed "Start again" on "${title}" (${id}), which had failed (ended without its result)`)))).toBeDefined()
+    expect(await until(async () => resumed.find(text => text.startsWith(`${id}: `) && text.includes('pressed Start again in the panel on this task, which had failed (ended without its result)')))).toBeDefined()
+    expect(submitted.filter(text => text.includes('Start again'))).toEqual([])
   }
   talk.splice(0, talk.length)
 

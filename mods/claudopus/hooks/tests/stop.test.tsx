@@ -206,7 +206,7 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     // The texts the mod ships; a copy of one in the memory folder is the person's own, kept in files
     const isShipped = !e.path.startsWith(MEMORY)
     if (isShipped && e.path.endsWith('roles/chat.md')) return { value: options.chatRole ?? 'CHAT ROLE' }
-    if (isShipped && e.path.endsWith('roles/work.md')) return { value: 'WORK ROLE; an admin command runs through `{admin}`; a key runs as `{secret} NAME`; main is reached through `{release}`; a file goes into a page through `{pane-file}`; a page is drawn by `{picture}`' }
+    if (isShipped && e.path.endsWith('roles/work.md')) return { value: 'WORK ROLE; an admin command runs through `{admin}`; a key runs as `{secret} NAME`; main is reached through `{release}`; a file goes into a page through `{pane-file}`; a page is drawn by `{picture}`; a heavy command runs through `{turn}`' }
     if (isShipped && e.path.endsWith('rules/CLAUDE.md')) return { value: options.shipped ? SHIPPED_PRINCIPLES : PRINCIPLES }
     if (isShipped && options.changelog !== undefined && e.path.endsWith('/CHANGELOG.md')) return { value: options.changelog }
     // A release on GitHub, where the test gives one: the mod's folder is a main checkout, whose version a reload loads
@@ -632,6 +632,13 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
       const sum = files.get(`${String(e.argv.at(-1))}.sum`) ?? '{"s":[],"u":[],"d":[]}'
       return new Promise(done => held.set(`jq:${String(e.argv.at(-1))}`, () => done(ok(sum)))) as never
     }
+    // grep -oF -e <words>... <file>: each of the words the file holds, as the look over a chat's transcript asks it (resultsUnsaid)
+    if (tool === '/usr/bin/grep' && rest[0] === '-oF') {
+      const text = files.get(String(rest.at(-1)))
+      if (text === undefined) return ok('', 2)
+      const found = rest.filter((_, n) => rest[n - 1] === '-e').filter(one => String(text).includes(one))
+      return ok(found.map(one => `${one}\n`).join(''), found.length ? 0 : 1)
+    }
     // grep handed a .env file for the names before each =, as the list of keys reads one: only what -o matches comes back
     if (tool === '/usr/bin/grep' && rest[0] === '-ohE') return ok((files.get(String(rest[2])) ?? '').split('\n').flatMap(line => line.match(/^\s*(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*\s*=/)?.[0] ?? []).map(one => `${one}\n`).join(''))
     const stdout = /jq(?:\.exe)?$/.test(tool ?? '')
@@ -1034,8 +1041,8 @@ test('a task the person stopped on its card stays stopped, grey, its helpers and
   await $.agent.spawn({ ...spawn, description: 'Bar above the input box disappeared', prompt: 'Their words: "The bar above the input box just disappeared completely now."' } as never)
   // A helper of its own at work, and a command each of them runs in the background
   await $.agent.spawn({ ...spawn, description: 'Read the bar code', prompt: 'read', parentAgentId: 'a1' } as never)
-  await $.tool.call({ tool: 'Bash', tool_use_id: 'c1', agentId: 'a1', command: 'npm run build', description: 'Build the app', run_in_background: true } as never)
-  await $.tool.call({ tool: 'Bash', tool_use_id: 'c2', agentId: 'a2', command: 'npm test', description: 'Run the tests', run_in_background: true } as never)
+  await $.tool.call({ tool: 'Bash', tool_use_id: 'c1', agentId: 'a1', command: "/p/mods/claudopus/bin/turn 'npm run build'", description: 'Build the app', run_in_background: true } as never)
+  await $.tool.call({ tool: 'Bash', tool_use_id: 'c2', agentId: 'a2', command: '/p/mods/claudopus/bin/turn npm test', description: 'Run the tests', run_in_background: true } as never)
   let pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   await pane.press({ key: 'stop-a1' })
   // The task, its helper and the commands of both are stopped
@@ -1085,13 +1092,15 @@ test('a task the person stopped on its card stays stopped, grey, its helpers and
   const asked = await $.tool.call({ tool: 'SendMessage', tool_use_id: 'm4', to: 'a1', message: 'Carry on with the bar work.' } as never)
   expect(asked.deny).toBeUndefined()
 
-  // Stopped again, it is held again; their press on Start again asks the chat in their name to send it a message
+  // Stopped again, it is held again; their press on Start again lifts the hold and sends it a message itself, nothing in the chat
   await $.agent.spawn({ ...spawn, resume: { agentId: 'a1' }, prompt: 'Carry on with the bar work.' } as never)
   expect(await until(async () => pane.find({ key: 'stop-a1' }))).toBeDefined()
   await pane.press({ key: 'stop-a1' })
   expect(String((await $.tool.call({ tool: 'SendMessage', tool_use_id: 'm5', to: 'a1', message: 'And once more.' } as never)).deny)).toContain('the person stopped')
   await pressed(pane, 'again-small-a1')
-  expect(await until(async () => submitted.find(one => one.includes('pressed "Start again" on "Bar above the input box disappeared" (a1), which they had stopped') && one.includes('SendMessage')))).toBeDefined()
+  expect(await until(async () => resumed.find(one => one.startsWith('a1: ') && one.includes('pressed Start again in the panel on this task, which they had stopped')))).toBeDefined()
+  expect(submitted.filter(one => one.includes('Start again'))).toEqual([])
+  expect((await $.tool.call({ tool: 'SendMessage', tool_use_id: 'm6', to: 'a1', message: 'And once more.' } as never)).deny).toBeUndefined()
   await pane.unmount()
 })
 

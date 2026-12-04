@@ -81,8 +81,7 @@ const progressButton = ($: EngineInterface, ui: Ui, isKeyed = false) => (
     <ui.Button key={`progress-open-${presses}`} label="Progress" hotkey={isKeyed ? 'p' : undefined} plain={isKeyed ? true : undefined} onPress={() => void openProgress($).catch(err => log($, `progress not opened: ${String(err)}`))} />
   </ui.Box>
 )
-// What a press does, then the page drawn again. Pick up again sends the chat
-// the person's words naming the result set aside, as a message on a result does
+// What a press does, then the page drawn again. Pick up again starts a task itself, told the result set aside
 const progressActs = ($: EngineInterface): ProgressActs => {
   const again = () => ((presses += 1), drawAgain($))
   const flip = (set: Set<string>, key: string) => (set.has(key) ? set.delete(key) : set.add(key))
@@ -93,7 +92,7 @@ const progressActs = ($: EngineInterface): ProgressActs => {
     other: () => ((progressView.isOtherOpen = !progressView.isOtherOpen), again()),
     month: by => ((progressView.month = Math.max(0, progressView.month + by)), again()),
     day: key => (flip(progressView.days, key), again()),
-    pickUp: entry => void sendForPerson($, pickUpText(entry as ProgressEntry, reportsDir())).catch(err => log($, `not picked up again: ${String(err)}`)),
+    pickUp: entry => void panelStart($, pickUpTask(entry as ProgressEntry, reportsDir(), who(true)), pickUpText(entry as ProgressEntry, reportsDir())).catch(err => log($, `not picked up again: ${String(err)}`)),
     result: id => openReport($, id),
     more: () => ((progressView.daysShown += 5), (progressView.pictures = PROGRESS_PICTURES_MOST), again()),
     drawer: name => ((progressView.drawer = progressView.drawer === name ? '' : name), (progressView.drawerMost = 60), again()),

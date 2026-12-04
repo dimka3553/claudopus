@@ -99,11 +99,6 @@ const showMemory = async ($: EngineInterface, surface: RenderSurface) => {
 // In a session of its own, so it outlives the chat, at a low priority ----
 const CATCH_UP_AFTER = 60_000
 const CATCH_UP_EVERY = 10 * 60_000
-// Its log is added to, and set aside once it passes a megabyte
-const CATCH_UP_LOG = 'd=$1; shift; l="$d/caught/log.txt"; mkdir -p "$d/caught" || exit 1; [ -f "$l" ] && [ "$(wc -c < "$l")" -gt 1000000 ] && mv -f "$l" "$l.old"; '
-const CATCH_UP_START = `${CATCH_UP_LOG}nohup /usr/bin/perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' nice -n 10 "$@" >> "$l" 2>&1 < /dev/null &`
-// (on Windows started apart by PowerShell, as the watcher is: startOnWindows)
-const CATCH_UP_WINDOWS = `${CATCH_UP_LOG}exec nice -n 10 "$@" >> "$l" 2>&1 < /dev/null`
 // (not started at all while its own stamp says it ran lately: every open chat asked every ten minutes, and each ask started five
 // programs that left at once. The stamp is bin/catch-up's own, caught/last-<the start of the projects folder's md5>, good for 540 s)
 let catchUpStamp = ''
@@ -130,7 +125,7 @@ const memoryHooks = (on: On) => {
   // Claudopus's own line that starts the turn a question is said in (colours.tsx, waitsSoon) is drawn as nothing: the person
   // sees the question under it, not what asked for it
   on('ui.render', { component: 'UserMessage' }, async ($, e, next) => {
-    if (isOff || e.props.origin.kind !== 'plugin' || (e.props.text !== WAITS_NOW && !e.props.text.startsWith(RESULT_NOW))) return next(e)
+    if (isOff || e.props.origin.kind !== 'plugin' || (!e.props.text.startsWith(WAITS_NOW) && !e.props.text.startsWith(RESULT_NOW))) return next(e)
     const { Box } = uiOf($, e)
     return <Box />
   })

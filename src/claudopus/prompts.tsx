@@ -271,13 +271,6 @@ const agentStarted = ($: EngineInterface, toolUseId: string | undefined) => {
 // by Claude Code and carries on without it. Only a file change in a folder outside the chat's asks, as a line typed in the chat
 // lets it through (refusedOutside)
 const BLOCKED_ASK = 'Claude Code blocked this command. Run it anyway?'
-// A release Claude Code blocked comes after the person's press that allowed it (the go-ahead's Release it, or the release's own
-// permission): Claude Code decides each command after that, and lets one it blocked run only on a press on that very command, so
-// the card says plainly why a second press is asked (25 Nov, Dima: "Why doesn't it just ask me to approve?"). The two are not made
-// one: a Release it press that ran the release itself would take every release out of Claude Code's own check
-const BLOCKED_RELEASE_ASK = 'Claude Code blocked the release you allowed. Run it anyway?'
-// Said on its card: a typed allow in the chat answers other blocks, never this one (typed.tsx)
-const PRESS_ONLY = "Only your press on Allow runs it. Typing allow in the chat doesn't."
 // A check that gave no verdict is no refusal: Claude may try again as it is
 const NO_VERDICT = /gave no verdict|transient failure/i
 // Only Claude Code's own refusal counts, never a failing call whose output holds the same words (a search, a test); the reason kept
@@ -323,12 +316,6 @@ const refusedByClaudeCode = async ($: EngineInterface, agent: string, tool: stri
   if (card) await askAloud($, card, asked).catch(err => log($, `ask not told: ${String(err)}`))
   if (card) await askInChat($, card).catch(err => log($, `ask not shown in the chat: ${String(err)}`))
 }
-// A connector's tool Claude Code refused, such as a cost to confirm (21 Nov: Supabase's confirm_cost, refused six times after Dima's
-// yes on the card and once after his yes in the chat). Claude Code counts no yes that reaches a task through the panel or the chat
-// as the person's, and Claudopus does not call the tool in the task's place: only a rule in the person's own Claude Code settings,
-// which Claude Code reads before its classifier, lets it through. So the card asks once with the one command that adds that rule
-// (bin/allow-tool, which runs only at their terminal), Open in Terminal, and Try again, which tells the task to call it once more
-const CONNECTOR_ASK = 'Claude Code blocked this action. Let your tasks do it?'
 const TRY_AGAIN = 'Try again'
 const connectorRuleOf = (tool: string) => (/^mcp__[A-Za-z0-9_-]+__[A-Za-z0-9_-]+$/.test(tool) && !tool.startsWith('mcp__claudopus__') ? tool : '')
 // What the call was, in short: its own input, without the engine's own fields

@@ -88,13 +88,29 @@ export const planLinkOf = (prompt: string) => {
 const DETAIL_SENT = 4000
 const cutTo = (text: string, most: number) => (text.length <= most ? text : `${text.slice(0, most - 1).trimEnd()}…`)
 const startOne = (plan: Plan, one: PlanItem, who: string) =>
-  `From the Claudopus panel: ${who} pressed Start on a task of the plan "${plan.title}": "${one.text}". Start one task whose job is this${one.note ? ` (${one.note})` : ''}${one.detail ? `. The task in full: ${cutTo(one.detail.replace(/\s+/g, ' '), DETAIL_SENT)}` : ''}${plan.folder ? `, working in ${plan.folder}` : ''}${plan.topic ? `, on the topic "${plan.topic}"` : ''}${plan.doc ? `. The plan's details are in ${plan.doc}` : ''}. Put this line in the task's instructions as it stands, so the plan follows the task: ${PLAN_LINE} ${plan.id}/${one.id}`
+  `From the Claudopus panel: ${who} pressed Start on a task of the plan "${plan.title}": "${one.text}". Start one task whose job is this${one.note ? ` (${one.note})` : ''}${one.detail ? `. The task in full: ${cutTo(one.detail.replace(/\s+/g, ' '), DETAIL_SENT)}` : ''}${plan.folder ? `, working in ${plan.folder}` : ''}${plan.topic ? `, on the topic "${plan.topic}"` : ''}${plan.doc ? `. The plan's details are in ${plan.doc}` : ''}. Give it this as it stands: ${releaseLine(plan, [one], who)} Put this line in the task's instructions as it stands, so the plan follows the task: ${PLAN_LINE} ${plan.id}/${one.id}`
 // A whole phase (4 Dec, the person, of a press that started the next four tasks side by side: "each phase can just be done, so we
 // can start the phase, and then the task itself figures out which of them can be done in parallel and which cannot"): one task
 // takes on every task of the phase still planned, reads their full words in the plan's file, and decides itself what goes side by
 // side, with helpers of its own, and what waits; each of them follows that one task
 const startMany = (plan: Plan, ones: PlanItem[], who: string, folder: string) =>
-  `From the Claudopus panel: ${who} pressed Start phase on "${ones[0]?.group ?? ''}" of the plan "${plan.title}" (${folder}/${plan.id}.json, where each task's full words are its detail). Start one task whose job is the whole phase, these tasks of it:\n${ones.map(one => `- ${one.id}: "${one.text}"`).join('\n')}\nIt reads each one's full words in the plan's file and works out itself which of them wait on another and which can be built side by side: it builds those side by side with helpers of its own, each in a worktree of its own, and the rest in the order they need, with one to-do for each task of the phase${plan.folder ? `, working in ${plan.folder}` : ''}${plan.topic ? `, on the topic "${plan.topic}"` : ''}. Put this line in the task's instructions as it stands, so the plan follows the task: ${PLAN_LINE} ${plan.id}/${ones.map(one => one.id).join(',')}`
+  `From the Claudopus panel: ${who} pressed Start phase on "${ones[0]?.group ?? ''}" of the plan "${plan.title}" (${folder}/${plan.id}.json, where each task's full words are its detail). Start one task whose job is the whole phase, these tasks of it:\n${ones.map(one => `- ${one.id}: "${one.text}"`).join('\n')}\nIt reads each one's full words in the plan's file and works out itself which of them wait on another and which can be built side by side: it builds those side by side with helpers of its own, each in a worktree of its own, and the rest in the order they need, with one to-do for each task of the phase${plan.folder ? `, working in ${plan.folder}` : ''}${plan.topic ? `, on the topic "${plan.topic}"` : ''}. Give it this as it stands: ${releaseLine(plan, ones, who)} Put this line in the task's instructions as it stands, so the plan follows the task: ${PLAN_LINE} ${plan.id}/${ones.map(one => one.id).join(',')}`
+// When the task may ask to release (4 Dec, the person, of a task that asked to release the meeting room after one to-do of its plan:
+// "it asks to release even tho its not even finished"): a phase is what makes a plan's work usable, so a task whose phase still has
+// to-dos to build keeps its work on its branch and hands in, and the one that finishes the phase brings in the others' branches and
+// asks for all of it. A plan with no phases is one whole
+const releaseLine = (plan: Plan, ones: PlanItem[], who: string) => {
+  const ids = new Set(ones.map(one => one.id))
+  const groups = new Set(ones.map(one => one.group ?? ''))
+  const rest = plan.items.filter(one => !ids.has(one.id) && !one.you && groups.has(one.group ?? ''))
+  const left = rest.filter(one => !RESULT_STATES.has(itemStage(one)))
+  const named = [...groups].filter(Boolean)
+  const whole = named.length ? `the phase ${named.map(one => `"${one}"`).join(' and ')}` : 'the plan'
+  const others = rest.length ? ` merge into your branch the branches of its other to-dos not yet on main (named on the topic's page, or found with recall), build and test, then` : ''
+  return left.length
+    ? `Releasing: ${whole} is what makes this usable for ${who}, and these of its to-dos are still to be built: ${left.map(one => `${one.id} (${one.text})`).join('; ')}. So when yours is built, do not ask ${who} to release, push or merge it: commit on your branch, name that branch and its worktree in your report and your topic's update, and hand in with no release question. Before you hand in, read the plan's file again: if every other to-do of it is delivered or done by then, yours finishes it, so${others || ' then'} ask to release the whole of it.`
+    : `Releasing: yours finishes ${whole}, so once it is built and tested,${others} ask ${who} to release the whole of it as your rules say.`
+}
 export const startText = (plan: Plan, item: string, who: string, folder = '') => {
   const ones = plan.items.filter(one => item.split(',').includes(one.id))
   return ones.length > 1 ? startMany(plan, ones, who, folder) : ones[0] ? startOne(plan, ones[0], who) : ''
@@ -116,12 +132,12 @@ export const startTask = (plan: Plan, item: string, who: string, folder: string)
   if (!first) return null
   const where = `${plan.folder ? `Work in ${plan.folder}` : ''}${plan.topic ? `${plan.folder ? ', on' : 'Work on'} the topic "${plan.topic}"` : ''}${plan.folder || plan.topic ? '. ' : ''}The plan is ${folder}/${plan.id}.json${plan.doc ? `, and its details are in ${plan.doc}` : ''}; never change another task's lines in it.`
   const line = `${PLAN_LINE} ${plan.id}/${ones.map(one => one.id).join(',')}`
-  if (ones.length === 1) return { ...OWN_START, subagentType: 'claudopus:task', description: cutTo(first.text, 60), prompt: `${who} pressed Start in the panel on a task of the plan "${plan.title}", and this is your job: ${first.text}${first.note ? ` (${first.note})` : ''}\n\n${first.detail ? `${cutTo(first.detail, DETAIL_GIVEN)}\n\n` : ''}${where}\n${line}` }
+  if (ones.length === 1) return { ...OWN_START, subagentType: 'claudopus:task', description: cutTo(first.text, 60), prompt: `${who} pressed Start in the panel on a task of the plan "${plan.title}", and this is your job: ${first.text}${first.note ? ` (${first.note})` : ''}\n\n${first.detail ? `${cutTo(first.detail, DETAIL_GIVEN)}\n\n` : ''}${where}\n${releaseLine(plan, ones, who)}\n${line}` }
   return {
     ...OWN_START,
     subagentType: 'claudopus:task',
     description: cutTo(first.group || plan.title, 60),
-    prompt: `${who} pressed Start phase in the panel on "${first.group ?? ''}" of the plan "${plan.title}", and the whole phase is your job, these tasks of it:\n${ones.map(one => `- ${one.id}: ${one.text}`).join('\n')}\n\nRead each one's full words, its detail in the plan's file, first. Work out which of them wait on another and which can be built side by side: build those side by side with helpers of your own, each in a worktree of its own, and the rest in the order they need, with one to-do for each task of the phase.\n\n${where}\n${line}`,
+    prompt: `${who} pressed Start phase in the panel on "${first.group ?? ''}" of the plan "${plan.title}", and the whole phase is your job, these tasks of it:\n${ones.map(one => `- ${one.id}: ${one.text}`).join('\n')}\n\nRead each one's full words, its detail in the plan's file, first. Work out which of them wait on another and which can be built side by side: build those side by side with helpers of your own, each in a worktree of its own, and the rest in the order they need, with one to-do for each task of the phase.\n\n${where}\n${releaseLine(plan, ones, who)}\n${line}`,
   }
 }
 // The person talks a plan over with Claude in the box above the chat, never typing its to-dos: a task asks them what it needs, then

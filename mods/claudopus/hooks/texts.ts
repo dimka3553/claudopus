@@ -258,6 +258,36 @@ export const SEND_BACKGROUND = (name: string) =>
 export const CHAT_SEND_BACKGROUND = 'Not run: the chat runs its own command only in the background. Send the same call again with `run_in_background: true` and nothing else changed.'
 export const RETRY_TEXT = (why: string) => `Your last step stopped on a network error (${why}). This message starts you again: carry on from where you were, then end with your report as before.`
 export const CARRY_PROMPT = (path: string) => `Carry on a task the Claude app's close cut off. Read ${path} first: it holds the task's instructions, its to-dos, its last notes, its worktree and its saved transcript. Then go on from where it stopped.`
+// What a fresh task is told to carry on a task the app's close cut off: everything the ledger and the task's own record hold
+export const carryDoc = (one: { title: string; id: string; endedAt: number; begunAt?: number; startedAt: number; model: string; cwd: string; worktree: string; branch?: string; scratch?: string; transcript: string; words?: string; brief: string; items: { state: string; text: string }[]; entries: { at: number; kind: string; text: string }[]; asks: { text: string; details?: string }[]; answer: string }) => {
+  const when = (at: number) => new Date(at).toISOString().slice(0, 16).replace('T', ' ')
+  const items = one.items.map(item => `- [${item.state}] ${item.text}`)
+  const notes = one.entries.slice(-12).map(entry => `- ${when(entry.at)} ${entry.kind === 'steer' ? '{Name} said: ' : ''}${entry.text}`)
+  return [
+    `# Carry on: ${one.title}`,
+    '',
+    `The Claude app closed while this task worked, at ${when(one.endedAt)} UTC, and its run ended with it. You are a fresh task carrying it on: read this, then go on from where it stopped. Do not do again what it finished; check what it left half done before you build on it.`,
+    '',
+    `- Task: ${one.title}, started ${when(one.begunAt ?? one.startedAt)} UTC${one.model ? ` on ${one.model}` : ''} (its id was ${one.id})`,
+    `- The chat's folder: ${one.cwd}`,
+    one.worktree ? `- Its worktree, yours now: ${one.worktree}${one.branch ? ` on branch ${one.branch}` : ''}. Look at \`git -C ${one.worktree} status\` and its last commits first.` : '- No worktree was noted for it: its saved transcript names any it made.',
+    one.scratch ? `- Its scratch folder: ${one.scratch}` : '',
+    `- The saved transcript of the run that was cut off: ${one.transcript} (one JSON line per message, the newest last: read its end with tail, never the whole file)`,
+    one.words ? `- {Name}'s message it was started for: ${one.words}` : '',
+    '',
+    '## Its instructions',
+    one.brief || 'Not kept: the first line of its saved transcript holds them.',
+    '',
+    '## Its to-dos when it stopped',
+    ...(items.length ? items : ['None were listed.']),
+    '',
+    '## Its last notes',
+    ...(notes.length ? notes : ['None.']),
+    ...(one.asks.length ? ['', '## What it was asking {name}', ...one.asks.flatMap((ask, n) => [...(n ? [''] : []), ask.text, ...(ask.details ? [ask.details] : [])])] : []),
+    ...(one.answer ? ['', "## {Name}'s answer", one.answer] : []),
+    '',
+  ].join('\n')
+}
 // What a task that ended its step is told with the end of the command it waited on, so it carries on and hands in its result
 export const RUN_RESUMED = 'You had ended your step while it ran: this message starts you again. Carry on from where you were with what it printed, then end with your report as before.'
 // Asked again on purpose: the ask names the kept key exactly, as it is written, and says why it does not do
@@ -408,7 +438,7 @@ export const ASK_TOOL = (named: (text: string) => string) => ({
       key: { type: 'string', description: named("Only when you ask {name} for a key, token or password a command of yours needs: the name it is saved under, such as SENTRY_READ_TOKEN. The box to paste it into shows with your question on your card at once; a saved key of that name is replaced, one of another name stays. Give no `choices` with it") },
       from: { type: 'string', description: named('With `key`: where {name} gets it, the full link of the page and what to press there, shown in the box') },
       connector: { type: 'string', description: named("Only when a connector you need is missing or needs signing in: its name, and its address when you know it, such as `Higgsfield https://mcp.higgsfield.ai/mcp`. Give it instead of steps to connect it: nothing goes on your card, and you are told how to have the chat show {name} the app's own Connect button, which only their press uses") },
-      release: { type: 'string', description: 'Only when you ask for the go-ahead to put your change on main, with a single choice named for what it does in this project (Push it, Merge it, Open the pull request, Put it live; Release it where the project numbers its versions): the full path of your worktree. That press reaches you as the answer and allows your runs of the release runner from that folder until one has gone out, with no second question' },
+      release: { type: 'string', description: 'Only when you ask for the go-ahead to put your change on main, once the work asked for is finished and usable (never after one to-do of a phase whose other to-dos are still to be built), with a single choice named for what it does in this project (Push it, Merge it, Open the pull request, Put it live; Release it where the project numbers its versions): the full path of your worktree. That press reaches you as the answer and allows your runs of the release runner from that folder until one has gone out, with no second question' },
     },
     required: ['text'],
   },
@@ -422,6 +452,17 @@ export const UPDATE_BRIEF = 'The whole short page a fresh task reads first, at m
 
 // ---- keep.tsx ----
 // What the chat is sent when the person presses Carry on on a task whose run is gone
+// What a task the app's close cut off is told as Carry on, or an answer to what it asked, starts it again in its own run, with all it knew
+export const CARRY_RESUME = (when: string, answer: string) =>
+  `The Claude app closed while you worked, at ${when} UTC, and that stopped you. {Name} pressed Carry on: go on from where you stopped. The commands and helpers you had running ended with the app, so check what they left half done before you build on it, and do not do again what you finished.${answer ? `\n\n{Name}'s answer to what you asked: ${answer}` : ''}`
+// Why a task Start again starts was not at work
+export const againWhy = (isFailed: boolean, why = '') => (isFailed ? `which had failed${why ? ` (${why.charAt(0).toLowerCase()}${why.slice(1)})` : ''}` : 'which they had stopped')
+// What a task, or the task above a helper, is told as Start again starts it again in its own run
+export const START_AGAIN_TOLD = (why: string, helper?: { title: string; id: string }) =>
+  helper
+    ? `{Name} pressed Start again in the panel on your helper "${helper.title}" (${helper.id}), ${why}. Start it again now: send it a message with SendMessage to "${helper.id}" so it continues from where it stopped.`
+    : `{Name} pressed Start again in the panel on this task, ${why}. Carry on from where you stopped.`
+// Where the app starts no task for the panel, the chat is asked to, in the person's name
 export const CARRY_ON = (name: string, title: string, id: string, isCut: boolean, isAnswered: boolean, isQuick: boolean, model: string | undefined, prompt: string) =>
   `From the Claudopus panel: ${name} pressed "Carry on" on "${title}" (${id}), which ${isCut ? "was cut off and can't be reached any more" : 'stopped when the Claude app closed'}${isAnswered ? ', and answered what it asked' : ''}. Its run is gone, so start a fresh task for it now: the Agent tool with subagent_type "${isQuick ? 'claudopus:quick' : 'claudopus:task'}"${model ? `, the model it ran on (${model})` : ''}, description "${title}", and as its prompt exactly: ${prompt}`
 
@@ -436,8 +477,88 @@ export const RESULT_WAIT = 5000
 
 // ---- cards.tsx ----
 // What the chat is sent when the person presses Start again on a task that stopped
+// (where the panel can't start it again itself)
 export const START_AGAIN = (name: string, title: string, id: string, why: string, target: string) => `From the Claudopus panel: ${name} pressed "Start again" on "${title}" (${id}), ${why}. Start it again: send ${target} "${title}" (${id}) a message with SendMessage so it continues from where it stopped.`
 
 // ---- tidy.tsx ----
 // What Free up space says of itself
 export const FREE_UP_ABOUT = 'Free up space removes what tasks left behind: temporary files, copies Chrome made of itself, browser profiles, scratch folders untouched for 2 days, code copies whose work is merged, packages of code copies idle for 2 days, and download caches. Pictures a result shows move into its folder first. Your CT data, photos, videos and Desktop are never touched.'
+
+export const MOVED_SAID = 'This moved as you pressed, so nothing was sent. Press again.'
+export const BOX_LOOKS_KEY = (where: string) => `That looks like the key itself. An answer in words is read by the task that asked. Save it as the key to keep it only in ${where}, or send it as an answer anyway.`
+// A command that only reads another's output (a tail or grep left going) outlives what it watches once no command of its task, the
+// task above it or the helpers under that one still goes, or once its task has ended: it is stopped then, and its task told while
+// it is at work. Never a watch that looks for something far away, which ends by itself when that is there
+export const WATCHER_STOPPED = (what: string) => `Your command "${what}" was stopped: it only read the output of commands that have all ended. Don't start a command that only reads another's output: the end of a command of yours starts your next step by itself.`
+// Its log is added to, and set aside once it passes a megabyte
+export const CATCH_UP_LOG = 'd=$1; shift; l="$d/caught/log.txt"; mkdir -p "$d/caught" || exit 1; [ -f "$l" ] && [ "$(wc -c < "$l")" -gt 1000000 ] && mv -f "$l" "$l.old"; '
+export const CATCH_UP_START = `${CATCH_UP_LOG}nohup /usr/bin/perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' nice -n 10 "$@" >> "$l" 2>&1 < /dev/null &`
+// (on Windows started apart by PowerShell, as the watcher is: startOnWindows)
+export const CATCH_UP_WINDOWS = `${CATCH_UP_LOG}exec nice -n 10 "$@" >> "$l" 2>&1 < /dev/null`
+// A release Claude Code blocked comes after the person's press that allowed it (the go-ahead's Release it, or the release's own
+// permission): Claude Code decides each command after that, and lets one it blocked run only on a press on that very command, so
+// the card says plainly why a second press is asked (25 Nov, Dima: "Why doesn't it just ask me to approve?"). The two are not made
+// one: a Release it press that ran the release itself would take every release out of Claude Code's own check
+export const BLOCKED_RELEASE_ASK = 'Claude Code blocked the release you allowed. Run it anyway?'
+// Said on its card: a typed allow in the chat answers other blocks, never this one (typed.tsx)
+export const PRESS_ONLY = "Only your press on Allow runs it. Typing allow in the chat doesn't."
+// A connector's tool Claude Code refused, such as a cost to confirm (21 Nov: Supabase's confirm_cost, refused six times after Dima's
+// yes on the card and once after his yes in the chat). Claude Code counts no yes that reaches a task through the panel or the chat
+// as the person's, and Claudopus does not call the tool in the task's place: only a rule in the person's own Claude Code settings,
+// which Claude Code reads before its classifier, lets it through. So the card asks once with the one command that adds that rule
+// (bin/allow-tool, which runs only at their terminal), Open in Terminal, and Try again, which tells the task to call it once more
+export const CONNECTOR_ASK = 'Claude Code blocked this action. Let your tasks do it?'
+export const UNREACHED = 'Couldn’t reach the leaderboard. Try again in a minute.'
+
+// A diff cut to fit: whole hunks while they fit, then the part of the next that fits, its header counted again so it still parses
+export const diffCut = (text: string, most: number) => {
+  const lines = text.split('\n')
+  const from = lines.findIndex(line => line.startsWith('@@'))
+  if (from < 0) return { source: '', isCut: false }
+  const out: string[] = []
+  let size = 0
+  let hunk: { at: number; old: number; now: number; oldFrom: string; nowFrom: string } | undefined
+  const close = () => {
+    if (hunk) out[hunk.at] = `@@ -${hunk.oldFrom},${hunk.old} +${hunk.nowFrom},${hunk.now} @@`
+  }
+  for (const line of lines.slice(from)) {
+    if (size + line.length + 1 > most) return (close(), { source: out.join('\n'), isCut: true })
+    size += line.length + 1
+    const head = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line)
+    if (head) {
+      close()
+      hunk = { at: out.length, old: 0, now: 0, oldFrom: head[1] ?? '1', nowFrom: head[2] ?? '1' }
+    } else if (hunk && line.startsWith(' ')) ((hunk.old += 1), (hunk.now += 1))
+    else if (hunk && line.startsWith('-')) hunk.old += 1
+    else if (hunk && line.startsWith('+')) hunk.now += 1
+    out.push(line)
+  }
+  close()
+  return { source: out.join('\n').replace(/\n+$/, ''), isCut: false }
+}
+// What changed in the file since the task began, against the repo as it stood then, as unified-diff hunks; a file that was not
+// there then, the file itself
+export const DIFF_OF =
+  'cd "$1" || exit 1; f=$3; base=$(git rev-list -1 --before="$2" HEAD 2>/dev/null); [ -n "$base" ] || base=4b825dc642cb6eb9a060e54bf8d69288fbee4904; if git cat-file -e "$base:$f" 2>/dev/null; then git diff --no-color --no-ext-diff -U3 "$base" -- "$f"; else echo NEW; fi; exit 0 # the changes tab'
+// The first sentence of a change, short: up to its first full stop, colon or semicolon, cut at a word near 110 characters
+export const firstClause = (text: string) => {
+  const plain = text.replace(/`/g, '').replace(/\s+/g, ' ').trim()
+  const first = /^(.{20,}?[.;:])(\s|$)/.exec(plain)?.[1] ?? plain
+  if (first.length <= 110) return first.replace(/[.;:]$/, '')
+  // Too long: up to its last comma that fits, else the words that fit
+  const comma = first.slice(0, 110).lastIndexOf(',')
+  return comma > 40 ? first.slice(0, comma) : `${first.slice(0, 107).replace(/\s+\S*$/, '')}…`
+}
+
+// ---- welcome.tsx ----
+// What the task is told that Bring in my old chats starts. On Windows python3 is often missing or only the Store's stand-in
+export const indexText = (root: string, dir: string, isWindows: boolean) =>
+  [
+    'Bring in my old chats (pressed in the Claudopus panel).',
+    `Run ${isWindows ? 'python' : 'python3'} "${root}/onboard/extract.py" "${dir}/onboard"${isWindows ? ' (or py -3 in its place)' : ''}: it writes digests of your past chats, one or more per project, into ${dir}/onboard (Claudopus saves each chat's words under ${dir}/words itself).`,
+    isWindows
+      ? 'If neither python nor py runs (or python only says to get it from the Microsoft Store), say so with the command winget install Python.Python.3.12 and stop.'
+      : 'If python3 is missing (macOS asks to install the Command Line Tools), say so with the command xcode-select --install and stop.',
+    `Then for each digest file it wrote, have a helper follow ${root}/onboard/reader.md on it, writing its streams to ${dir}/onboard/streams/<the digest's file name>.`,
+    'Last, record each stream found as a topic with the `update` tool (its name, folder, state and summary, and its section as `brief`), and list the topics you found in a few lines.',
+  ].join(' ')

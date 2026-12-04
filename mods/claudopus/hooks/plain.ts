@@ -42,32 +42,6 @@ export const CHAT_SHAPES: Record<string, string> = {
   curl: 'A `curl` the chat runs itself starts with -q (so it reads no curlrc) and is a plain GET or HEAD of a local address (localhost, 127.0.0.1, [::1]), its body printed or sent to /dev/null, never to a file: flags -s -S -f -I -i -k -v, -o /dev/null, -w with a format, -m; no -L, -X, -H, -d, -F, -T or -O; sent with `run_in_background: true`.',
   preview_start: "The browser pane's `preview_start` runs in the chat only with a `url` of a local address (http://localhost:3000); one that starts a server by its name is a task's.",
 }
-// A diff cut to fit: whole hunks while they fit, then the part of the next that fits, its header counted again so it still parses
-export const diffCut = (text: string, most: number) => {
-  const lines = text.split('\n')
-  const from = lines.findIndex(line => line.startsWith('@@'))
-  if (from < 0) return { source: '', isCut: false }
-  const out: string[] = []
-  let size = 0
-  let hunk: { at: number; old: number; now: number; oldFrom: string; nowFrom: string } | undefined
-  const close = () => {
-    if (hunk) out[hunk.at] = `@@ -${hunk.oldFrom},${hunk.old} +${hunk.nowFrom},${hunk.now} @@`
-  }
-  for (const line of lines.slice(from)) {
-    if (size + line.length + 1 > most) return (close(), { source: out.join('\n'), isCut: true })
-    size += line.length + 1
-    const head = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line)
-    if (head) {
-      close()
-      hunk = { at: out.length, old: 0, now: 0, oldFrom: head[1] ?? '1', nowFrom: head[2] ?? '1' }
-    } else if (hunk && line.startsWith(' ')) ((hunk.old += 1), (hunk.now += 1))
-    else if (hunk && line.startsWith('-')) hunk.old += 1
-    else if (hunk && line.startsWith('+')) hunk.now += 1
-    out.push(line)
-  }
-  close()
-  return { source: out.join('\n').replace(/\n+$/, ''), isCut: false }
-}
 // Each kind of file a tile is drawn for: how it is told by its name, its word for one and for several, and its badge
 export const MADE_KINDS: { kind: MadeKind; test: RegExp; one: string; many: string; badge: string; color: string }[] = [
   { kind: 'picture', test: /\.(png|jpe?g|gif|webp|svg|heic|heif|tiff?|bmp)$/i, one: 'picture', many: 'pictures', badge: 'IMG', color: '#3A78C9' },
