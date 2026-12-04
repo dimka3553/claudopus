@@ -233,7 +233,7 @@ test('a small card shows where the work is and a count of its to-dos; pressed, i
   // The tabs between All and Done are the states a card says, in its words, and the one picked has that state's colour under
   // it, the others nothing (28 Nov, the person: "have the same statuses at the top")
   const bars = async () => (await pane.findAll({ type: 'Box' })).filter(b => b.key?.startsWith('tab-bar-')).map(b => [b.key?.slice(8), b.props.backgroundColor])
-  expect(await until(async () => ((await bars()).some(([, colour]) => colour === '#8A63F0') ? bars() : undefined))).toEqual([['all', undefined], ['waiting', undefined], ['delivered', undefined], ['working', '#8A63F0'], ['finished', undefined], ['find', undefined], ['starred', undefined]])
+  expect(await until(async () => ((await bars()).some(([, colour]) => colour === '#8A63F0') ? bars() : undefined))).toEqual([['all', undefined], ['planned', undefined], ['waiting', undefined], ['delivered', undefined], ['working', '#8A63F0'], ['finished', undefined], ['find', undefined], ['starred', undefined]])
   for (const [tab, colour] of [['waiting', '#E5A50A'], ['delivered', '#4C9AFF'], ['finished', 'success']] as const) {
     await pressed(pane, `tasks-${tab}`)
     expect(await until(async () => ((await bars()).find(([key]) => key === tab)?.[1] === colour ? true : undefined))).toBe(true)
