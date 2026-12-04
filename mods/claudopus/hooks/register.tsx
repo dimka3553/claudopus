@@ -14131,7 +14131,7 @@ return roots.some(root => path === root || path.startsWith(`${root}/`) || (isSea
 })
 }
 const workRules = async ($: EngineInterface) => {
-const work = named(fillModels((await inForce($, pluginRoot($), dir, 'roles/work.md')).text, models, lean)).replace(/\{admin\}/g, runnerAt(pluginRoot($), 'admin')).replace(/\{secret\}/g, runnerAt(pluginRoot($), 'secret')).replace(/\{release\}/g, runnerAt(pluginRoot($), 'release')).replace(/\{pane-file\}/g, runnerAt(pluginRoot($), 'pane-file')).trim()
+const work = named(fillModels((await inForce($, pluginRoot($), dir, 'roles/work.md')).text, models, lean)).replace(/\{(admin|secret|release|pane-file|picture)\}/g, (_, runner: string) => runnerAt(pluginRoot($), runner)).trim()
 const words = `- ${WORDS_LINE((await read($, me)).id)}. What ${who()} said of each area of Progress: ${dir}/progress/areas/<area id>.said.md`
 return `${workHead()}\n${words}\n${work}\n\n${named(PANEL_RULE)}`
 }

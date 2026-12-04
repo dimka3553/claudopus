@@ -1,0 +1,302 @@
+#!/bin/sh
+':' //; command -v node >/dev/null 2>&1 || { echo "picture: needs Node.js (node)" >&2; exit 127; }; exec node "$0" "$@"
+// Draws pictures of pages for a task with one headless browser, so a task writes no browser script of its own for them:
+//   picture OUT.png SOURCE [options]       SOURCE: a web address, a file (.html, .svg, ...), or - for HTML given on the input
+//     --element SEL    only the first part the CSS selector SEL matches
+//     --each SEL       a picture of each part SEL matches: OUT-1.png, OUT-2.png, ...
+//     --full           the whole page, not only what the window shows
+//     --width N        the window's width in CSS pixels (1280); --height N its height (800)
+//     --scale N        pixels per CSS pixel (2)
+//     --dark           the page as in dark mode
+//     --wait SEL|MS    also wait for SEL to be there, or MS milliseconds
+//     --cookie N=V     a cookie for the page, such as a signed-in session (again for more); N=@FILE takes the value from FILE
+//   Changes made to the page before its picture, in the order given, each as often as needed; SEL is a CSS selector or text=WORDS
+//   for the smallest part whose text holds WORDS, and its first match is changed. HTML is a file, - for the input, or HTML itself:
+//     --fill SEL HTML       what SEL holds becomes HTML        --replace SEL HTML   SEL itself becomes HTML
+//     --text SEL WORDS      what SEL holds becomes WORDS       --hide SEL           every match of SEL is hidden
+//     --css CSS             styles added, a file or CSS itself  --js JS             a script run in the page, a file or itself
+//     --click SEL           a click on SEL, as a person's
+//   So a mockup of a change is the real page with only the changed bits given, not a page typed out again
+//     --keep FILE.mhtml     keeps the page as drawn, styles and pictures in one file, to draw from again with no server or sign-in
+//   picture --beside OUT.png PIC PIC... [--labels 'Before|After'] [options]   side by side, each under its label: a PIC that
+//                                          is not a picture file (.png .jpg .webp .gif) is a page, drawn first with the options
+//   picture --list FILE|-                  one picture to a line (the words of one of the two above, # for a note), all drawn
+//                                          with one browser; a line that fails is said and the rest still drawn
+// A page is drawn once it has loaded and its network has been quiet for a moment, its fonts ready. OUT ends in .png or .jpg.
+// It prints `wrote OUT WIDTHxHEIGHT` for each picture. Exit 0 all drawn, 1 one or more not, 2 wrong words, 127 no Node or browser.
+// The browser is Playwright's own headless Chromium (npx playwright install chromium-headless-shell), else Playwright's Chromium;
+// on Linux and Windows else the system's Chromium, Chrome or Edge. It starts once for all the pictures, with a profile of its
+// own beside the first picture, removed as it ends, and talks over a pipe: no port is opened and nothing else is installed.
+// On Linux it runs without Chromium's sandbox, as Playwright does, since newer systems forbid the sandbox to most users.
+;(async () => {
+  const fs = await import('node:fs')
+  const path = await import('node:path')
+  const os = await import('node:os')
+  const { spawn } = await import('node:child_process')
+  const say = text => process.stdout.write(`${text}\n`)
+  const fail = (text, code) => { process.stderr.write(`picture: ${text}\n`); process.exit(code) }
+  const usage = () => fs.readFileSync(process.argv[1], 'utf8').split("\n").slice(2).filter((l, i, all) => all.slice(0, i + 1).every(k => k.startsWith("//"))).map(l => l.replace(/^\/\/ ?/, '')).join('\n')
+
+  // ---- The words: one picture's, or a list's lines ----
+  const words = line => {
+    const out = []; let cur = null, quote = ''
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i]
+      if (quote) { if (c === quote) quote = ''; else if (c === '\\' && quote === '"' && i + 1 < line.length) cur += line[++i]; else cur += c; continue }
+      if (c === "'" || c === '"') { quote = c; cur ??= ''; continue }
+      if (/\s/.test(c)) { if (cur !== null) out.push(cur), cur = null; continue }
+      if (c === '\\' && i + 1 < line.length) { cur = (cur ?? '') + line[++i]; continue }
+      cur = (cur ?? '') + c
+    }
+    if (quote) throw new Error('a quote is not closed')
+    if (cur !== null) out.push(cur)
+    return out
+  }
+  // A file's text, the input's, or the words themselves when they are not a file's name
+  let input
+  const given = (v, base) => {
+    if (v === '-') return (input ??= fs.readFileSync(0, 'utf8'))
+    const f = path.resolve(base, v)
+    if (fs.existsSync(f) && fs.statSync(f).isFile()) return fs.readFileSync(f, 'utf8')
+    if (/^[^\s<>{};]+\.(html?|css|js|svg|txt)$/i.test(v)) throw new Error(`no file ${f}`)
+    return v
+  }
+  const NUMBERS = { '--width': 'width', '--height': 'height', '--scale': 'scale' }
+  const job = (args, base) => {
+    const j = { width: 1280, height: 800, scale: 2, dark: false, full: false, element: '', each: '', wait: '', labels: [], pics: [], steps: [], cookies: [] }
+    const rest = []
+    for (let i = 0; i < args.length; i++) {
+      const a = args[i]
+      const value = () => { if (i + 1 >= args.length) throw new Error(`${a} needs a value`); return args[++i] }
+      if (NUMBERS[a]) { const n = Number(value()); if (!(n > 0 && n <= 20000)) throw new Error(`${a} needs a number`); j[NUMBERS[a]] = n }
+      else if (a === '--full') j.full = true
+      else if (a === '--dark') j.dark = true
+      else if (a === '--beside') j.beside = true
+      else if (a === '--element' || a === '--each' || a === '--wait') j[a.slice(2)] = value()
+      else if (a === '--labels') j.labels = value().split('|')
+      else if (a === '--click' || a === '--hide') j.steps.push({ kind: a.slice(2), sel: value() })
+      else if (a === '--fill' || a === '--replace' || a === '--text') { const sel = value(); const v = value(); j.steps.push({ kind: a.slice(2), sel, value: a === '--text' ? v : given(v, base) }) }
+      else if (a === '--css' || a === '--js') j.steps.push({ kind: a.slice(2), value: given(value(), base) })
+      else if (a === '--keep') { j.keep = path.resolve(base, value()); if (!/\.mhtml$/i.test(j.keep)) throw new Error('--keep needs a file ending in .mhtml') }
+      else if (a === '--cookie') {
+        const [name, ...rest] = value().split('='); let v = rest.join('=')
+        if (!name || !rest.length) throw new Error('--cookie needs NAME=VALUE')
+        if (v.startsWith('@')) { const f = path.resolve(base, v.slice(1)); if (!fs.existsSync(f)) throw new Error(`no file ${f}`); v = fs.readFileSync(f, 'utf8').trim() }
+        j.cookies.push({ name, value: v })
+      }
+      else if (a.startsWith('--')) throw new Error(`no option ${a}`)
+      else rest.push(a)
+    }
+    const at = p => (/^[a-z][a-z0-9+.-]*:/i.test(p) && !/^[a-z]:[\\/]/i.test(p)) || p === '-' ? p : path.resolve(base, p)
+    if (j.beside) {
+      if (rest.length < 3) throw new Error('--beside needs OUT and two pictures or more')
+      j.out = at(rest[0]); j.pics = rest.slice(1).map(at)
+      for (const p of j.pics) if (!/^[a-z][a-z0-9+.-]*:/i.test(p) && !/\.(png|jpe?g|webp|gif)$/i.test(p) && !fs.existsSync(p)) throw new Error(`no file ${p}`)
+      if (j.each) throw new Error('--beside takes --element, not --each')
+    } else {
+      if (rest.length !== 2) throw new Error('give OUT and SOURCE')
+      j.out = at(rest[0]); j.source = at(rest[1])
+      if (j.element && j.each) throw new Error('--element or --each, not both')
+      if (!/^[a-z][a-z0-9+.-]*:/i.test(j.source) && j.source !== '-' && !fs.existsSync(j.source)) throw new Error(`no file ${j.source}`)
+    }
+    if (!/\.(png|jpe?g)$/i.test(j.out)) throw new Error('OUT ends in .png or .jpg')
+    return j
+  }
+  const argv = process.argv.slice(2)
+  if (!argv.length || argv[0] === '--help' || argv[0] === '-h') { say(usage()); process.exit(argv.length ? 0 : 2) }
+  const stdin = () => fs.readFileSync(0, 'utf8')
+  let jobs = [], isList = false
+  try {
+    if (argv[0] === '--list') {
+      if (argv.length !== 2) throw new Error('--list takes one file, or - for the input')
+      isList = true
+      const text = argv[1] === '-' ? stdin() : fs.readFileSync(argv[1], 'utf8')
+      const base = argv[1] === '-' ? process.cwd() : path.dirname(path.resolve(argv[1]))
+      text.split(/\r?\n/).forEach((line, n) => {
+        if (!line.trim() || line.trim().startsWith('#')) return
+        try { const j = job(words(line), base); if (j.source === '-') throw new Error('- is for one picture, not a list'); jobs.push(j) } catch (e) { throw new Error(`line ${n + 1}: ${e.message}`) }
+      })
+      if (!jobs.length) throw new Error('the list has no pictures')
+    } else jobs = [job(argv, process.cwd())]
+  } catch (e) { fail(isList ? `${e.message} (picture --help says how)` : `${e.message}\n\n${usage()}`, 2) }
+  if (jobs[0].source === '-') { if (input !== undefined) fail('- is given twice: the page and a change cannot both come from the input', 2); jobs[0].html = stdin() }
+
+  // ---- The browser ----
+  const isMac = process.platform === 'darwin', isWin = process.platform === 'win32'
+  const exe = isWin ? '.exe' : ''
+  const newestFirst = (dir, prefix) => { try { return fs.readdirSync(dir).filter(n => n.startsWith(prefix)).sort((a, b) => Number(b.split('-').pop()) - Number(a.split('-').pop())).map(n => path.join(dir, n)) } catch { return [] } }
+  const under = (dir, prefix, ...tail) => { try { return fs.readdirSync(dir).filter(n => n.startsWith(prefix)).map(n => path.join(dir, n, ...tail)) } catch { return [] } }
+  const browser = () => {
+    if (process.env.PICTURE_BROWSER) return { bin: process.env.PICTURE_BROWSER, shell: /headless-shell/.test(process.env.PICTURE_BROWSER) }
+    const caches = [process.env.PLAYWRIGHT_BROWSERS_PATH, isMac ? path.join(os.homedir(), 'Library/Caches/ms-playwright') : isWin ? path.join(process.env.LOCALAPPDATA ?? '', 'ms-playwright') : path.join(os.homedir(), '.cache/ms-playwright')].filter(Boolean)
+    for (const cache of caches) for (const d of newestFirst(cache, 'chromium_headless_shell-')) for (const bin of under(d, 'chrome-headless-shell-', `chrome-headless-shell${exe}`)) if (fs.existsSync(bin)) return { bin, shell: true }
+    for (const cache of caches) for (const d of newestFirst(cache, 'chromium-')) {
+      const bins = isMac ? [...under(d, 'chrome-mac', 'Chromium.app/Contents/MacOS/Chromium'), ...under(d, 'chrome-mac', 'Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing')] : isWin ? under(d, 'chrome-win', 'chrome.exe') : under(d, 'chrome-linux', 'chrome')
+      for (const bin of bins) if (fs.existsSync(bin)) return { bin, shell: false }
+    }
+    // A Mac's own Chrome app makes a copy of itself on each start without a window, so on a Mac only Playwright's are used
+    const system = isMac ? ['/Applications/Chromium.app/Contents/MacOS/Chromium'] : isWin
+      ? [`${process.env.PROGRAMFILES}/Google/Chrome/Application/chrome.exe`, `${process.env['PROGRAMFILES(X86)']}/Google/Chrome/Application/chrome.exe`, `${process.env['PROGRAMFILES(X86)']}/Microsoft/Edge/Application/msedge.exe`, `${process.env.PROGRAMFILES}/Microsoft/Edge/Application/msedge.exe`]
+      : ['chromium', 'chromium-browser', 'google-chrome', 'google-chrome-stable', 'microsoft-edge'].flatMap(n => (process.env.PATH ?? '').split(':').map(d => path.join(d, n)))
+    for (const bin of system) if (fs.existsSync(bin)) return { bin, shell: false }
+    return null
+  }
+  const found = browser()
+  if (!found) fail('no headless browser here. Install Playwright\'s own, once: npx playwright install chromium-headless-shell', 127)
+  const profile = path.join(path.dirname(jobs[0].out), `.picture-profile-${process.pid}`)
+  fs.mkdirSync(path.dirname(jobs[0].out), { recursive: true })
+  const flags = ['--remote-debugging-pipe', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--mute-audio', '--disable-background-networking', '--disable-extensions', '--disable-sync', '--disable-component-update', '--disable-default-apps', '--force-color-profile=srgb', ...(found.shell ? [] : ['--headless=new']), ...(process.platform === 'linux' ? ['--no-sandbox'] : []), 'about:blank']
+  const child = spawn(found.bin, flags, { stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] })
+  let said = ''
+  child.stderr.on('data', d => { said = (said + d).slice(-2000) })
+  const tidy = () => { try { child.kill('SIGKILL') } catch {} try { fs.rmSync(profile, { recursive: true, force: true }) } catch {} }
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { tidy(); process.exit(1) })
+  let gone = false
+  const ended = new Promise(resolve => child.on('exit', () => { gone = true; resolve() }))
+  child.on('error', e => { process.stderr.write(`picture: the browser did not start: ${e.message}\n`); tidy(); process.exit(127) })
+
+  // ---- Talking to it: DevTools messages over the pipe, each ended by a NUL ----
+  let seq = 0, buffer = ''
+  const waiting = new Map(), listeners = new Set()
+  child.stdio[4].on('data', d => {
+    buffer += d
+    let at
+    while ((at = buffer.indexOf('\0')) >= 0) {
+      const m = JSON.parse(buffer.slice(0, at)); buffer = buffer.slice(at + 1)
+      if (m.id && waiting.has(m.id)) { const w = waiting.get(m.id); waiting.delete(m.id); m.error ? w.reject(new Error(m.error.message)) : w.resolve(m.result) }
+      else for (const l of listeners) l(m)
+    }
+  })
+  const send = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
+    if (gone) return reject(new Error(`the browser ended${said ? `: ${said.trim().split('\n').pop()}` : ''}`))
+    const id = ++seq
+    waiting.set(id, { resolve, reject })
+    child.stdio[3].write(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }) + '\0')
+  })
+  ended.then(() => { for (const w of waiting.values()) w.reject(new Error('the browser ended')); waiting.clear() })
+  const within = (ms, promise, what) => Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error(`${what} took over ${ms / 1000} s`)), ms))])
+  const event = (sessionId, method, ms, what) => { let off; return within(ms, new Promise(resolve => { off = m => { if (m.sessionId === sessionId && m.method === method) { listeners.delete(off); resolve(m.params) } }; listeners.add(off) }), what).finally(() => listeners.delete(off)) }
+  const evaluate = async (s, expression) => {
+    const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, s)
+    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description?.split('\n')[0] ?? r.exceptionDetails.text)
+    return r.result.value
+  }
+  // Quiet: no request of the page's open for half a second, or ten seconds gone
+  const quiet = s => new Promise(resolve => {
+    const open = new Set(); let timer
+    const settle = () => { clearTimeout(timer); if (!open.size) timer = setTimeout(done, 500) }
+    const l = m => { if (m.sessionId !== s) return; if (m.method === 'Network.requestWillBeSent') { open.add(m.params.requestId); clearTimeout(timer) } else if (m.method === 'Network.loadingFinished' || m.method === 'Network.loadingFailed') { open.delete(m.params.requestId); settle() } }
+    const cap = setTimeout(() => done(), 10000)
+    function done() { clearTimeout(timer); clearTimeout(cap); listeners.delete(l); resolve() }
+    listeners.add(l); settle()
+  })
+  // Fonts ready and images loaded, those put off till scrolled to as well, for five seconds at most, then a frame drawn. Looked at
+  // from here, as a page kept as .mhtml runs no timers of its own
+  const pause = ms => new Promise(r => setTimeout(r, ms))
+  const ready = async s => {
+    await evaluate(s, `document.querySelectorAll('img[loading=lazy]').forEach(i => { i.loading = 'eager' })`)
+    for (const end = Date.now() + 5000; Date.now() < end;) { if (await evaluate(s, `document.fonts.status === 'loaded' && [...document.images].every(i => i.complete)`)) break; await pause(50) }
+    await pause(50)
+  }
+  const pixels = file => { const b = fs.readFileSync(file); return b.slice(1, 4).toString() === 'PNG' ? `${b.readUInt32BE(16)}x${b.readUInt32BE(20)}` : '' }
+  const quoted = text => JSON.stringify(text)
+  const asData = file => `data:${/\.jpe?g$/i.test(file) ? 'image/jpeg' : /\.svg$/i.test(file) ? 'image/svg+xml' : /\.webp$/i.test(file) ? 'image/webp' : 'image/png'};base64,${fs.readFileSync(file).toString('base64')}`
+  const escaped = text => text.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+  const besideHtml = j => `<!doctype html><meta charset="utf-8"><body style="margin:0;background:${j.dark ? '#1f1e1d' : '#fff'};color:${j.dark ? '#e8e6dc' : '#1f1e1d'};font:600 15px/1.4 -apple-system,system-ui,sans-serif"><div id="row" style="display:inline-flex;gap:16px;padding:16px;align-items:flex-start">${j.pics.map((p, i) => `<figure style="margin:0;display:flex;flex-direction:column;gap:8px">${j.labels[i] ? `<figcaption>${escaped(j.labels[i])}</figcaption>` : ''}<img src="${asData(p)}" style="display:block;border:1px solid ${j.dark ? '#3e3e38' : '#ddd'}"></figure>`).join('')}</div>`
+
+  const isPicture = p => /\.(png|jpe?g|webp|gif)$/i.test(p) && !/^[a-z][a-z0-9+.-]*:/i.test(p)
+  const draw = async (j, ctx, silent = false) => {
+    // Pages to put side by side are drawn first, each in a browser context of its own, into files removed once placed
+    if (j.beside && !j.drawn) {
+      const made = []
+      try {
+        const pics = []
+        for (const [i, p] of j.pics.entries()) {
+          if (isPicture(p)) { if (!fs.existsSync(p)) throw new Error(`no picture ${p}`); pics.push(p); continue }
+          const file = j.out.replace(/\.(png|jpe?g)$/i, `.part-${process.pid}-${i}.png`)
+          made.push(file)
+          const { browserContextId: own } = await send('Target.createBrowserContext', { disposeOnDetach: true })
+          try { await draw({ ...j, beside: false, source: p, out: file }, own, true) } finally { await send('Target.disposeBrowserContext', { browserContextId: own }).catch(() => {}) }
+          pics.push(file)
+        }
+        return await draw({ ...j, pics, drawn: true, element: '', full: false, wait: '', width: 1280, height: 800 }, ctx, silent)
+      } finally { for (const f of made) fs.rmSync(f, { force: true }) }
+    }
+    const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId: ctx })
+    const { sessionId: s } = await send('Target.attachToTarget', { targetId, flatten: true })
+    await Promise.all([send('Page.enable', {}, s), send('Network.enable', {}, s), send('Emulation.setDeviceMetricsOverride', { width: j.width, height: j.height, deviceScaleFactor: j.scale, mobile: false }, s), ...(j.dark ? [send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] }, s)] : [])])
+    const html = j.beside ? besideHtml(j) : j.html
+    if (html !== undefined) {
+      const { frameTree } = await send('Page.getFrameTree', {}, s)
+      await send('Page.setDocumentContent', { frameId: frameTree.frame.id, html }, s)
+    } else {
+      const url = /^[a-z][a-z0-9+.-]*:/i.test(j.source) && !/^[a-z]:[\\/]/i.test(j.source) ? j.source : `file://${isWin ? '/' : ''}${j.source.replace(/\\/g, '/').split('/').map(encodeURIComponent).join('/').replace(/^([A-Za-z])%3A/, '$1:')}`
+      const loaded = event(s, 'Page.loadEventFired', 30000, 'loading the page')
+      loaded.catch(() => {})
+      const idle = /^https?:/i.test(url) ? quiet(s) : Promise.resolve()
+      for (const c of j.cookies) if (!(await send('Network.setCookie', { ...c, url }, s)).success) throw new Error(`the cookie ${c.name} was not taken for ${url}`)
+      const went = await within(30000, send('Page.navigate', { url }, s), 'opening the page')
+      if (went.errorText) { throw new Error(`${url} did not open: ${went.errorText}`) }
+      await loaded
+      await idle
+    }
+    await ready(s)
+    if (j.beside) { await evaluate(s, `document.images.length && [...document.images].forEach(i => { i.style.width = (i.naturalWidth / ${j.scale}) + 'px' })`); await ready(s) }
+    const isHttp = j.source && /^https?:/i.test(j.source)
+    for (const step of j.steps) {
+      const find = step.sel?.startsWith('text=') ? `[...document.querySelectorAll('body *')].filter(e => e.textContent.includes(${quoted(step.sel.slice(5))})).sort((a, b) => a.textContent.length - b.textContent.length)[0]` : `document.querySelector(${quoted(step.sel ?? '')})`
+      const idle = isHttp ? quiet(s) : Promise.resolve()
+      if (step.kind === 'click') {
+        const at = await evaluate(s, `(() => { const e = ${find}; if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`)
+        if (!at) throw new Error(`nothing on the page to click matches ${step.sel}`)
+        for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: type === 'mouseMoved' ? 0 : 1 }, s)
+        await pause(300)
+      } else if (step.kind === 'css') await evaluate(s, `void document.head.appendChild(Object.assign(document.createElement('style'), { textContent: ${quoted(step.value)} }))`)
+      else if (step.kind === 'js') await evaluate(s, `(async () => { ${step.value}\n })()`)
+      else {
+        const change = { fill: 'e.innerHTML = v', replace: 'e.outerHTML = v', text: 'e.textContent = v', hide: `for (const one of ${step.sel.startsWith('text=') ? '[e]' : `document.querySelectorAll(${quoted(step.sel)})`}) one.style.setProperty('display', 'none', 'important')` }[step.kind]
+        const done = await evaluate(s, `(() => { const e = ${find}; if (!e) return false; const v = ${quoted(step.value ?? '')}; ${change}; return true })()`)
+        if (!done) throw new Error(`nothing on the page to ${step.kind} matches ${step.sel}`)
+      }
+      await idle
+      await ready(s)
+    }
+    if (/^\d+$/.test(j.wait)) await pause(Number(j.wait))
+    else if (j.wait) { const end = Date.now() + 15000; while (!(await evaluate(s, `!!document.querySelector(${quoted(j.wait)})`))) { if (Date.now() > end) throw new Error(`waiting for ${j.wait} took over 15 s`); await pause(50) } }
+    if (j.keep) { const { data } = await send('Page.captureSnapshot', { format: 'mhtml' }, s); fs.mkdirSync(path.dirname(j.keep), { recursive: true }); fs.writeFileSync(j.keep, data); if (!silent) say(`kept ${j.keep}`) }
+    const format = /\.png$/i.test(j.out) ? 'png' : 'jpeg'
+    const shoot = async (file, clip) => {
+      const { data } = await send('Page.captureScreenshot', { format, ...(format === 'jpeg' ? { quality: 90 } : {}), ...(clip ? { clip: { ...clip, scale: 1 }, captureBeyondViewport: true } : {}) }, s)
+      fs.mkdirSync(path.dirname(file), { recursive: true })
+      fs.writeFileSync(file, Buffer.from(data, 'base64'))
+      if (!silent) say(`wrote ${file} ${pixels(file) || `${Math.round((clip?.width ?? j.width) * j.scale)}x${Math.round((clip?.height ?? j.height) * j.scale)}`}`)
+    }
+    const selector = j.beside ? '#row' : j.element || j.each
+    if (selector) {
+      const boxes = await evaluate(s, `[...document.querySelectorAll(${quoted(selector)})].map(e => { const r = e.getBoundingClientRect(); return { x: r.left + scrollX, y: r.top + scrollY, width: r.width, height: r.height } }).filter(r => r.width && r.height)`)
+      if (!boxes.length) throw new Error(`nothing on the page matches ${selector}`)
+      if (j.each) { const stem = j.out.replace(/\.(png|jpe?g)$/i, ''), ext = j.out.slice(stem.length); for (const [i, box] of boxes.entries()) await shoot(`${stem}-${i + 1}${ext}`, box) }
+      else await shoot(j.out, boxes[0])
+    } else if (j.full) {
+      const size = await evaluate(s, `({ width: Math.max(document.documentElement.scrollWidth, document.body?.scrollWidth ?? 0, innerWidth), height: Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight ?? 0) })`)
+      await shoot(j.out, { x: 0, y: 0, width: size.width, height: size.height })
+    } else await shoot(j.out)
+  }
+
+  let failed = 0
+  try {
+    await within(30000, send('Browser.getVersion'), 'starting the browser')
+    for (const [n, j] of jobs.entries()) {
+      const { browserContextId: ctx } = await send('Target.createBrowserContext', { disposeOnDetach: true })
+      try { await draw(j, ctx) } catch (e) { failed++; process.stderr.write(`picture: ${path.basename(j.out)} not drawn: ${e.message}\n`) }
+      finally { await send('Target.disposeBrowserContext', { browserContextId: ctx }).catch(() => {}) }
+      if (isList) say(`progress: ${n + 1}/${jobs.length} pictures drawn`)
+    }
+  } catch (e) { failed = failed || 1; process.stderr.write(`picture: ${e.message}\n`) }
+  finally {
+    if (!gone) { send('Browser.close').catch(() => {}); await within(3000, ended, 'closing').catch(() => {}) }
+    tidy()
+  }
+  if (isList) say(failed ? `${jobs.length - failed} of ${jobs.length} pictures drawn` : `all ${jobs.length} pictures drawn`)
+  process.exit(failed ? 1 : 0)
+})()

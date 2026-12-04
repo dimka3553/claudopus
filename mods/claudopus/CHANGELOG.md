@@ -2,6 +2,10 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.373 · 4 December 2026
+- Tasks draw pictures of pages with one ready-made command instead of writing a browser script each time: a page, an HTML file or HTML they write, a part of it or each part, the whole page, before and after side by side, or a list of many with one browser, in well under a second a picture.
+- A mockup is now the real page with only the changed bits given (new text, a part swapped, styles added, a click), and a page can be kept as one file to draw again with no server or sign-in.
+
 ## 0.2.372 · 4 December 2026
 - Start and Start phase in a plan now begin the task at once, with no message from the panel in the chat, as you asked. The task's card names the plan's task, and its instructions are the task in full.
 - A plan's tasks stay in their plan among the cards: one that waits for you comes first under the plan's name, then what was delivered, then the rest. They no longer jump to the top of the panel or the bottom of the list.
