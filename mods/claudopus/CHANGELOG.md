@@ -2,6 +2,9 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.378 · 4 December 2026
+- A task asks you to release only once the work you asked for is finished and usable. A task that builds one to-do of a plan while other to-dos of its phase are still to be built keeps its work on its own branch and hands in with no release question; the task that finishes the phase brings in that work and asks once for the whole phase.
+
 ## 0.2.377 · 4 December 2026
 - A task you start from the panel, such as a plan's Start or a question about a plan, now brings its result and what it asks you to the main chat as soon as it finishes. Before, they stood only in the panel until your next message.
 
