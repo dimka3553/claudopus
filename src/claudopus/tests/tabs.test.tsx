@@ -938,8 +938,9 @@ test("Meet on a plan, on a phase of it and on a task of it starts the meeting's 
   // Meet stands beside Talk about this plan, and beside Start phase on each phase
   expect((await until(() => keyed(tab, 'plan-meet-plan')))?.props.label).toBe('Meet')
   expect((await keyed(tab, 'plan-meet-group-0'))?.props.label).toBe('Meet')
-  // (the panel's own start, which this world answers nothing, asks the chat to start it, with the same instructions)
-  const meeting = async (kind: string) => until(async () => submitted.find(text => text.includes(`Meeting: ${kind}`)))
+  // (the task each press starts, read as the app was asked to start it; nothing is written in the chat, even where the app starts
+  // none for the panel, as in this world)
+  const meeting = async (kind: string) => until(async () => prompts.find(text => text.includes(`Meeting: ${kind}`)))
   const lines = (text: string | undefined) => (text ?? '').split('\n').filter(line => /^(Meeting|About|Folder|Rules|Plan|Task|Words to a task):/.test(line)).map(line => line.replace(/^(Folder: ).*\/meetings\/\d{4}-\d\d-\d\d-/, '$1…/').replace(/^(Rules: ).*\/roles\//, '$1…/').replace(/^(Words to a task: the tool \w+).*/, '$1'))
   await pressed(tab, 'plan-meet-plan')
   expect(lines(await meeting('plan'))).toEqual(['Meeting: plan', 'About: shop', 'Folder: …/seed-shop', 'Rules: …/meeting.md', `Plan: ${MEMORY}/plans/shop.json`])
@@ -952,6 +953,7 @@ test("Meet on a plan, on a phase of it and on a task of it starts the meeting's 
   const one = await $.ui.mount({ ...LIST, requestId: 'plan-shop__2', props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
   await pressed(one, 'plan-meet-todo-2')
   expect(lines(await meeting('todo'))).toEqual(['Meeting: todo', 'About: shop/2', 'Folder: …/send-the-receipts', 'Rules: …/meeting.md', `Plan: ${MEMORY}/plans/shop.json`])
+  expect(submitted.filter(text => /meeting/i.test(text))).toEqual([])
   // Once its task is up, the plan says the meeting is on in Meet's place (drawn once the panel is left alone)
   await $.agent.spawn({ ...spawn, subagentType: 'claudopus:task', description: 'Meeting: Seed shop', prompt: (await meeting('plan')) ?? '' } as never)
   await clock.advance(16_000)
