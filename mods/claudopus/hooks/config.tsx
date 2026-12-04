@@ -603,7 +603,7 @@ export function configView(ui: Ui, shown: ConfigShown, acts: ConfigActs, band: B
               {item(
                 'config-heavy',
                 `Heavy commands`,
-                `A task's tests, build, browser or render waits for any other task's to end, and runs with few workers at a low priority.`,
+                `A task's tests, build, browser or render waits for any other task's to end, so one runs on the ${computer} at a time, with few workers at a low priority.`,
                 <Select key="config-heavy-pick" options={HEAVY_MODES.filter(one => one.value !== 'overloaded').map(one => ({ value: one.value, label: one.label }))} value={heavyModeOf(config).value === 'never' ? 'never' : 'busy'} onSelect={value => acts.set('heavy', value === HEAVY_MODES[0].value ? undefined : value)} />,
                 heavyModeOf(config).value === 'never',
                 () => acts.set('heavy', undefined),

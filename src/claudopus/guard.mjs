@@ -108,8 +108,8 @@ const engineTests = async (dir, areas) => {
     clearInterval(tick)
   }
   told()
-  const ran = done.reduce((n, text) => n + Number(/^Ran (\d+) tests/m.exec(text)?.[1] ?? 0), 0)
-  return `${done.map(text => text.replace(/^Ran \d+ tests.*$/gm, '')).join('\n')}\nRan ${ran} tests\n`
+  const ran = done.reduce((n, text) => n + Number(/^Ran (\d+) tests?\b/m.exec(text)?.[1] ?? 0), 0)
+  return `${done.map(text => text.replace(/^Ran \d+ tests?\b.*$/gm, '')).join('\n')}\nRan ${ran} tests\n`
 }
 // Builds the copy and runs its tests, giving back the tests by name, passed or failed: with `areas`, only the joined test files of
 // those areas
@@ -126,7 +126,7 @@ const run = async (dir, areas) => {
   }
   const text = await engineTests(dir, areas)
   const of = mark => [...text.matchAll(new RegExp(`^\\(${mark}\\) (.*?)(?: \\[[\\d.]+m?s\\])?$`, 'gm'))].map(m => m[1])
-  const ran = Number(/^Ran (\d+) tests/m.exec(text)?.[1] ?? 0)
+  const ran = Number(/^Ran (\d+) tests?\b/m.exec(text)?.[1] ?? 0)
   // A file that broke as it loaded runs fewer tests than it declares, and an error outside a test fails "the file ran to its end"
   const declared = testFiles(dir).filter(path => !areas || areas.includes(areaOf(path))).reduce((n, path) => n + testsIn(readFileSync(path, 'utf8')).length, 0)
   const isWhole = ran >= declared && !of('fail').includes('the file ran to its end')

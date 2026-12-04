@@ -1534,13 +1534,13 @@ test("tasks of one chat don't cross each other's files: each has its own scratch
 
   // An error in a task's own worktree on its own copy of the file tells nobody, nor does a search or a command that did not fail
   files.set('fails', "Failed to compile\n./src/Button.tsx:1:1\nModule not found: Can't resolve './Button.module.css'")
-  expect((await call('b0', 'a2', { tool: 'Bash', command: 'cd /app-chin && npm run build # fails' })).context ?? []).toEqual([])
+  expect((await call('b0', 'a2', { tool: 'Bash', command: "cd /app-chin && /p/mods/claudopus/bin/turn 'npm run build' # fails" })).context ?? []).toEqual([])
   expect((await call('b0b', 'a2', { tool: 'Bash', command: 'cd /app && rg -n error src/Button.tsx # fails' })).context ?? []).toEqual([])
-  expect((await call('b0c', 'a2', { tool: 'Bash', command: 'cd /app && npm run build' })).context ?? []).toEqual([])
+  expect((await call('b0c', 'a2', { tool: 'Bash', command: "cd /app && /p/mods/claudopus/bin/turn 'npm run build'" })).context ?? []).toEqual([])
   expect(appended.filter(one => one.startsWith('a1: From Claudopus'))).toEqual([])
   // The build of the shared checkout fails on the nose task's half-done file: the chin task is told whose change it may be, and the
   // nose task is told, with the error line
-  expect(((await call('b1', 'a2', { tool: 'Bash', command: 'cd /app && npm run build # fails' })).context ?? []).join(' ')).toContain('this error names src/Button.tsx, which the task "Fix the nose" changed less than a minute ago in this same checkout')
+  expect(((await call('b1', 'a2', { tool: 'Bash', command: "cd /app && /p/mods/claudopus/bin/turn 'npm run build' # fails" })).context ?? []).join(' ')).toContain('this error names src/Button.tsx, which the task "Fix the nose" changed less than a minute ago in this same checkout')
   const told = await until(async () => appended.find(one => one.startsWith('a1: From Claudopus: a command of the task "Fix the chin" failed in the checkout you share')))
   expect(told).toContain('./src/Button.tsx:1:1')
   expect(told).toContain('Your change may have caused it')
@@ -1578,8 +1578,8 @@ test('a long build a task runs in the background that fails on another running t
   files.set('/app/.git', '')
   files.set('/app-chin/.git', 'gitdir: /app/.git/worktrees/app-chin')
   await $.tool.call({ tool: 'Write', tool_use_id: 'e1', agentId: 'a1', file_path: '/app/src/Button.tsx', content: "import './Button.module.css'" } as never)
-  await $.tool.call({ tool: 'Bash', tool_use_id: 'b2', agentId: 'a2', command: 'cd /app-chin && npm run build', description: 'Run the build of my worktree', run_in_background: true } as never)
-  await $.tool.call({ tool: 'Bash', tool_use_id: 'b1', agentId: 'a2', command: 'cd /app && npm run build', description: 'Run the build of the app', run_in_background: true } as never)
+  await $.tool.call({ tool: 'Bash', tool_use_id: 'b2', agentId: 'a2', command: "cd /app-chin && /p/mods/claudopus/bin/turn 'npm run build'", description: 'Run the build of my worktree', run_in_background: true } as never)
+  await $.tool.call({ tool: 'Bash', tool_use_id: 'b1', agentId: 'a2', command: "cd /app && /p/mods/claudopus/bin/turn 'npm run build'", description: 'Run the build of the app', run_in_background: true } as never)
   for (let n = 0; n < 3; n++) ((now += 60_000), await clock.advance(60_000))
   const told = await until(async () => appended.find(one => one.startsWith('a1: From Claudopus: a command of the task "Fix the chin" failed in the checkout you share')))
   expect(told).toContain('./src/Button.tsx:1:1')

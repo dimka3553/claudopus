@@ -1523,20 +1523,21 @@ const paceList = (rows: { pid: number; ppid: number; age: string; pri: number; n
     '',
   ].join('\n')
 
-test("Claude's commands take their turn on the processor: the oldest run at full speed while their ready threads fit in the cores left after the other apps' and two more, the newest beyond wait in the Mac's background mode and come back as room comes, and nothing else is touched", async ($, on) => {
+test("Claude's commands take their turn on the processor: the oldest run at full speed while their ready threads fit in the cores left after the other apps' and two more, and in half the cores at most, the newest beyond wait in the Mac's background mode and come back as room comes, and nothing else is touched", async ($, on) => {
   const shell = { pid: 5000, ppid: 1423, age: '10:00', pri: 31, name: '/bin/zsh' }
   const a = { pid: 5001, ppid: 5000, age: '10:00', pri: 31, name: '/usr/bin/python3' }
   const b = { pid: 5002, ppid: 5000, age: '01:00', pri: 31, name: '/usr/bin/python3' }
   const c = { pid: 5003, ppid: 1423, age: '00:30', pri: 31, name: 'node' }
   let rows = [shell, a, b, c]
-  let ready: Record<string, number> = { 5001: 5, 5002: 4, 5003: 1 }
+  let ready: Record<string, number> = { 5001: 4, 5002: 4, 5003: 1 }
   const set: string[][] = []
   const { clock } = world(on, { pace: argv => (argv[1]?.startsWith('echo "@@PACE@@') ? paceList(rows, ready, 2) : (set.push([argv[3] ?? '', argv[4] ?? '']), '')) })
   await $.session.start(start)
   await $.agent.spawn({ ...spawn, prompt: 'fix the nose' } as never)
   await clock.advance(1000)
   await until(async () => (set.length ? true : undefined))
-  // Ten cores, less two and Safari's two: 5 ready threads, then 4 more would pass the 6 left, so the second waits; the third's 1 fits.
+  // Ten cores, less two and Safari's two, leave 6, and half of them is 5: 4 ready threads, then 4 more would pass the 5, so the second
+  // waits; the third's 1 fits.
   // Never the app, an engine or Safari, and never a shell with nothing ready
   expect(set[0]).toEqual(['5002', ''])
   // The first leaves, and the one waiting in the background mode comes back to full speed

@@ -1032,8 +1032,8 @@ test('a task the person stopped on its card stays stopped, grey, its helpers and
   await $.agent.spawn({ ...spawn, description: 'Bar above the input box disappeared', prompt: 'Their words: "The bar above the input box just disappeared completely now."' } as never)
   // A helper of its own at work, and a command each of them runs in the background
   await $.agent.spawn({ ...spawn, description: 'Read the bar code', prompt: 'read', parentAgentId: 'a1' } as never)
-  await $.tool.call({ tool: 'Bash', tool_use_id: 'c1', agentId: 'a1', command: 'npm run build', description: 'Build the app', run_in_background: true } as never)
-  await $.tool.call({ tool: 'Bash', tool_use_id: 'c2', agentId: 'a2', command: 'npm test', description: 'Run the tests', run_in_background: true } as never)
+  await $.tool.call({ tool: 'Bash', tool_use_id: 'c1', agentId: 'a1', command: "/p/mods/claudopus/bin/turn 'npm run build'", description: 'Build the app', run_in_background: true } as never)
+  await $.tool.call({ tool: 'Bash', tool_use_id: 'c2', agentId: 'a2', command: '/p/mods/claudopus/bin/turn npm test', description: 'Run the tests', run_in_background: true } as never)
   let pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   await pane.press({ key: 'stop-a1' })
   // The task, its helper and the commands of both are stopped
