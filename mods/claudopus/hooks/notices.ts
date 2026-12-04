@@ -1,5 +1,5 @@
 // Claude Code's notices of the chat's tasks, read as they come (lean.tsx, chat.tsx): pure, kept out of the joined hooks file
-import { NOTICE_HEADER, WAITS_LINE } from './texts'
+import { NOTICE_HEADER, RESULT_NOW, shortOf, WAITS_LINE, WAITS_NOW } from './texts'
 
 // Claude Code's notices that bring the chat nothing, each of which woke it for a turn of its own (16 Nov 17:00-20:30 UTC: 67 of the
 // chat's 152 turns, each answered "still in progress"): a task stopped after its report came as a message ("it is not repeated
@@ -65,4 +65,27 @@ export const isAfterHandback = (content: unknown, call: string) => {
   const blocks = Array.isArray(content) ? (content as { type?: unknown; text?: unknown; tool_use_id?: unknown }[]) : [{ type: 'text', text: content }]
   const results = blocks.filter(b => b?.type === 'tool_result')
   return blocks.length > 0 && (!results.length || results.some(b => b.tool_use_id === call)) && blocks.every(b => b?.type === 'tool_result' || (b?.type === 'text' && String(b.text ?? '').includes(HANDBACK_PRESS)))
+}
+
+// Claudopus's lines for results (RESULT_NOW, each with the results under it) and questions (WAITS_NOW) that Claude Code may join
+// into one message, with notices let in as quiet (4 Dec: a result's line joined with a question's was not known, and its result was
+// never said). What a turn made of nothing else says, with no model: the short results its lines hold, when each holds only those
+export const resultTurnSays = (text: string, lines: [string, { plain: string }][], quiet: Iterable<string>) => {
+  let rest = text
+  for (const [line] of lines) rest = rest.split(line).join('')
+  for (const one of quiet) rest = rest.split(one).join('')
+  rest = rest.split(WAITS_NOW).join('').split(RESULT_NOW).join('').replace(NOTICE_HEADER, '')
+  return lines.length && lines.every(([, one]) => one.plain) && !rest.trim() ? lines.map(([, one]) => one.plain).join('\n\n---\n\n') : undefined
+}
+// How a chat's transcript shows a task's result reached it (resultsUnsaid): in the words Claudopus hands a result to the chat's model
+// with, or as the chat says a short result with no model, by the start of its first line (up to a character the transcript escapes)
+export const resultMarks = (cards: { id: string; answer?: string }[]) =>
+  cards.map(one => {
+    const first = (shortOf(one.answer ?? '')?.head ?? one.answer ?? '').trim().split('\n')[0] ?? ''
+    const start = first.split(/["\\/`]/)[0]?.slice(0, 60) ?? ''
+    return { id: one.id, handed: `(${one.id}) has finished, and its report follows`, said: start.trim().length >= 15 ? start : '' }
+  })
+export const resultsNotIn = (marks: ReturnType<typeof resultMarks>, found: string) => {
+  const lines = new Set(found.split('\n'))
+  return marks.filter(one => !lines.has(one.handed) && !(one.said && lines.has(one.said))).map(one => one.id)
 }

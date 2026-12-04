@@ -42,7 +42,7 @@ import { HISTORY_MOST, PAGE_FRESH, PAGE_SYSTEM, factCalls, gainedSince, holdsSte
 import { readsOnly } from './reads'
 import { answeredBlock, answeredInDetails, answeredLine, isAnswerTo, withAnswered, withoutAnswered } from './answered'
 import type { WaitShown } from './answered'
-import { Builder as ColourBuilder, joinBits, linksIn as replyLinksIn, PALETTE, passedOn, personWords, quoteFor, slotsFor, textHash as colourTextHash } from './colours'
+import { Builder as ColourBuilder, handedIn, joinBits, linksIn as replyLinksIn, PALETTE, passedOn, personWords, quoteFor, slotsFor, textHash as colourTextHash } from './colours'
 import type { CardWords, ColourIndex, TaskLink } from './colours'
 import type { ProgressArea, ProgressEntry, ProgressEvent, ProgressPicture } from './progress'
 import { finishedOf, isStarred, rowStar, starButton, starLine, starMoved, starredCount, starredOf, stars, STARS_FILE, STARS_TRIP, starsTook, starsUnion, taskShows, tasksBar, tasksList, tasksReset, tasksView } from './tasks'
@@ -50,9 +50,9 @@ import type { StarSeen, TaskItem, TasksActs } from './tasks'
 import { addedFolders, CHANGE_TOOLS, FOLDER_ANSWERED, FOLDER_ASK, FOLDER_DETAILS, FOLDER_RULE, isInFolder, isOutsideAll, OUTSIDE_COMMAND, refusedAim } from './outside'
 import { PAGE_ASK, PAGE_WAIT, pageAnswer, robotsRefusal } from './pages'
 import { CHAT_GH, CHAT_GIT, CHAT_LOOKS, CURL_LOCAL, isChatCurl, isChatOpen } from './chat-looks'
-import { HANDBACK_PRESS, isAfterHandback, isBareNotice, isQuietTurn, noticesOf, quietNotices, RESULTS_SAID } from './notices'
+import { HANDBACK_PRESS, isAfterHandback, isBareNotice, isQuietTurn, noticesOf, quietNotices, resultMarks, resultsNotIn, resultTurnSays, RESULTS_SAID } from './notices'
 import { chosenBy, GO_AHEAD_MODEL, GO_AHEAD_SYSTEM, GO_AHEAD_WAIT, goAheadPrompt, goAheadRead, TYPED_GO_AHEAD, TYPED_NOT_GIVEN, TYPED_TALK, TYPED_WHICH_RELEASE, TYPED_WIDEST } from './typed-release'
-import { againWhy, CARRY_ON, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, NOTE_QUESTIONS, UPDATE_BRIEF, UPDATE_TOOL, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, ASK_RELAY, ASK_REPLIED, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf } from './texts'
+import { diffCut, DIFF_OF, firstClause, BOX_LOOKS_KEY, WATCHER_STOPPED, CATCH_UP_LOG, CATCH_UP_START, CATCH_UP_WINDOWS, BLOCKED_RELEASE_ASK, PRESS_ONLY, CONNECTOR_ASK, MOVED_SAID, UNREACHED, againWhy, CARRY_ON, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, NOTE_QUESTIONS, UPDATE_BRIEF, UPDATE_TOOL, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, ASK_RELAY, ASK_REPLIED, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf } from './texts'
 const LIST = 'claudopus'
 const LIST_TITLE = 'Claudopus'
 const PANEL_ROWS = 24
@@ -4102,16 +4102,21 @@ const now = await nowOf($)
 const titles = new Set(text.split('\n').map(line => WAITS_TITLE.exec(line.trim())?.[1]))
 for (const card of (await read($, todos)).filter(one => !one.parentId && !one.chat && titles.has(titleOf(one)))) for (const need of pressNeeds($, card, '', now)) waitsSaid.add(`${need.id}:${need.at}`)
 }
-let resultDue = ''
+const resultsOnWay = new Map<string, { ids: string[]; plain: string }>()
+const linesHeld = () => new Set([...resultsOnWay.values()].flatMap(one => one.ids))
+let resultsSending: Promise<void> = Promise.resolve()
 const resultSoon = ($: EngineInterface) =>
-$.clock.after(RESULT_WAIT, () =>
-void (async () => {
-const handed = await reportsFor($)
+$.clock.after(RESULT_WAIT, () => {
+resultsSending = resultsSending.then(async () => {
+await resultsUnsaid($)
+const handed = await reportsFor($, undefined, true)
 if (!handed.texts.length) return
-if (handed.plain) resultDue = [resultDue, handed.plain].filter(Boolean).join('\n\n---\n\n')
-await $.prompt.submit({ text: handed.plain ? RESULT_NOW : `${RESULT_NOW}\n\n${handed.texts.join('\n\n')}`, asUser: true })
-})().catch(err => log($, `result not given to the chat: ${String(err)}`)),
-)
+const line = `${RESULT_NOW}\n\n${handed.texts.join('\n\n')}`
+resultsOnWay.set(line, { ids: handed.ids, plain: handed.plain })
+await $.prompt.submit({ text: line, asUser: true }).catch((err: unknown) => (resultsOnWay.delete(line), Promise.reject(err)))
+await log($, `sent the chat a line of its own with the result${handed.ids.length === 1 ? '' : 's'} of ${handed.ids.join(', ')}`)
+}).catch(err => log($, `result not given to the chat: ${String(err)}`))
+})
 let waitsDue = false
 const waitsSoon = ($: EngineInterface) => {
 if (waitsDue) return
@@ -4372,9 +4377,6 @@ if (opened.exitCode !== 0) await log($, `memory folder not opened: ${opened.stde
 }
 const CATCH_UP_AFTER = 60_000
 const CATCH_UP_EVERY = 10 * 60_000
-const CATCH_UP_LOG = 'd=$1; shift; l="$d/caught/log.txt"; mkdir -p "$d/caught" || exit 1; [ -f "$l" ] && [ "$(wc -c < "$l")" -gt 1000000 ] && mv -f "$l" "$l.old"; '
-const CATCH_UP_START = `${CATCH_UP_LOG}nohup /usr/bin/perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' nice -n 10 "$@" >> "$l" 2>&1 < /dev/null &`
-const CATCH_UP_WINDOWS = `${CATCH_UP_LOG}exec nice -n 10 "$@" >> "$l" 2>&1 < /dev/null`
 let catchUpStamp = ''
 const startCatchUp = async ($: EngineInterface) => {
 if (!dir) return
@@ -4394,7 +4396,7 @@ const linesShown = new Map<string, unknown>()
 const LINES_SHOWN = 200
 const memoryHooks = (on: On) => {
 on('ui.render', { component: 'UserMessage' }, async ($, e, next) => {
-if (isOff || e.props.origin.kind !== 'plugin' || (e.props.text !== WAITS_NOW && !e.props.text.startsWith(RESULT_NOW))) return next(e)
+if (isOff || e.props.origin.kind !== 'plugin' || (!e.props.text.startsWith(WAITS_NOW) && !e.props.text.startsWith(RESULT_NOW))) return next(e)
 const { Box } = uiOf($, e)
 return <Box />
 })
@@ -4923,7 +4925,6 @@ const at = seconds > 0 ? seconds * 1000 : await nowOf($)
 await $.fs.write(`${dir}/installed.json`, JSON.stringify({ at })).catch(() => undefined)
 return at
 }
-const UNREACHED = 'Couldn’t reach the leaderboard. Try again in a minute.'
 const boardInTurn = <T,>($: EngineInterface, call: () => Promise<T>): Promise<T> => {
 ;((boardNow.waiting += 1), (boardNow.isBusy = true))
 const done = () => void ((boardNow.waiting -= 1), (boardNow.isBusy = boardNow.waiting > 0), drawAgain($))
@@ -6349,33 +6350,6 @@ if (path) return { file: { path, inRepo: '', plus: 0, minus: 0 }, since: Math.fl
 }
 return undefined
 }
-const DIFF_OF =
-'cd "$1" || exit 1; f=$3; base=$(git rev-list -1 --before="$2" HEAD 2>/dev/null); [ -n "$base" ] || base=4b825dc642cb6eb9a060e54bf8d69288fbee4904; if git cat-file -e "$base:$f" 2>/dev/null; then git diff --no-color --no-ext-diff -U3 "$base" -- "$f"; else echo NEW; fi; exit 0 # the changes tab'
-const diffCut = (text: string, most: number) => {
-const lines = text.split('\n')
-const from = lines.findIndex(line => line.startsWith('@@'))
-if (from < 0) return { source: '', isCut: false }
-const out: string[] = []
-let size = 0
-let hunk: { at: number; old: number; now: number; oldFrom: string; nowFrom: string } | undefined
-const close = () => {
-if (hunk) out[hunk.at] = `@@ -${hunk.oldFrom},${hunk.old} +${hunk.nowFrom},${hunk.now} @@`
-}
-for (const line of lines.slice(from)) {
-if (size + line.length + 1 > most) return (close(), { source: out.join('\n'), isCut: true })
-size += line.length + 1
-const head = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line)
-if (head) {
-close()
-hunk = { at: out.length, old: 0, now: 0, oldFrom: head[1] ?? '1', nowFrom: head[2] ?? '1' }
-} else if (hunk && line.startsWith(' ')) ((hunk.old += 1), (hunk.now += 1))
-else if (hunk && line.startsWith('-')) hunk.old += 1
-else if (hunk && line.startsWith('+')) hunk.now += 1
-out.push(line)
-}
-close()
-return { source: out.join('\n').replace(/\n+$/, ''), isCut: false }
-}
 const diffRead = new Map<string, { key: string; text: string; whole: string }>()
 const diffView = async ($: EngineInterface, ui: Ui, paneId: string) => {
 const { Box, Button, Text } = ui
@@ -7562,13 +7536,6 @@ presses += 1
 if (!isNewer(seenIn(await readOr($, seenPath())), version)) await writeSeen($, version)
 drawAgain($)
 }
-const firstClause = (text: string) => {
-const plain = text.replace(/`/g, '').replace(/\s+/g, ' ').trim()
-const first = /^(.{20,}?[.;:])(\s|$)/.exec(plain)?.[1] ?? plain
-if (first.length <= 110) return first.replace(/[.;:]$/, '')
-const comma = first.slice(0, 110).lastIndexOf(',')
-return comma > 40 ? first.slice(0, comma) : `${first.slice(0, 107).replace(/\s+\S*$/, '')}…`
-}
 const updateScreen = async ($: EngineInterface, ui: Ui, loaded: string, _asks: number, _surface?: string) => {
 if (!dir || !loaded) return undefined
 const due = await upKept($, `u${loaded}`, async () => {
@@ -7972,7 +7939,6 @@ const askMovedAt = new Map<string, number>()
 const MOVED_HOLD = 1500
 const isMovedUnder = (card: string) => pressedAt - (askMovedAt.get(card) ?? -Infinity) < MOVED_HOLD
 const movedPresses = new Map<string, number>()
-const MOVED_SAID = 'This moved as you pressed, so nothing was sent. Press again.'
 const markMoved = (now: Map<string, string>, at: number) => {
 for (const [card, sign] of now) if (askAbove.has(card) ? askAbove.get(card) !== sign : isDrawTimed) askMovedAt.set(card, at)
 askAbove.clear()
@@ -9619,7 +9585,6 @@ if (bare.length < 20 || /^(?:\/|~|\.\.?\/)/.test(bare) || /\.[A-Za-z]{1,8}$/.tes
 return (/[A-Za-z]/.test(bare) && (bare.match(/\d/g)?.length ?? 0) >= 3) || (bare.length >= 32 && /[a-z]/.test(bare) && /[A-Z]/.test(bare))
 })
 const looksLikeKey = (text: string) => keyWords(text).length > 0
-const BOX_LOOKS_KEY = (where: string) => `That looks like the key itself. An answer in words is read by the task that asked. Save it as the key to keep it only in ${where}, or send it as an answer anyway.`
 const isBoxKind = (kind: BarKind) => kind === 'key' || kind === 'words' || kind === 'password'
 const barKindOf = (one: Asked, mode: BoxMode): BarKind => (one.kind === 'password' ? 'password' : mode === 'reply' ? 'words' : 'key')
 const sendBoxReply = async ($: EngineInterface, id: string, text: string, isSure = false) => {
@@ -10680,8 +10645,6 @@ const agentStarted = ($: EngineInterface, toolUseId: string | undefined) => {
 if (toolUseId && waiting.some(one => one.id === toolUseId)) settle($, toolUseId)
 }
 const BLOCKED_ASK = 'Claude Code blocked this command. Run it anyway?'
-const BLOCKED_RELEASE_ASK = 'Claude Code blocked the release you allowed. Run it anyway?'
-const PRESS_ONLY = "Only your press on Allow runs it. Typing allow in the chat doesn't."
 const CC_REFUSALS: [string, string][] = [
 ['Permission for this action was denied by the Claude Code auto mode classifier', "Claude Code's auto mode blocked it"],
 ['Permission for this command was denied by a built-in Claude Code safety check', 'a built-in Claude Code safety check blocked it'],
@@ -10728,7 +10691,6 @@ const card = (await read($, todos)).find(one => one.id === top.id)
 if (card) await askAloud($, card, asked).catch(err => log($, `ask not told: ${String(err)}`))
 if (card) await askInChat($, card).catch(err => log($, `ask not shown in the chat: ${String(err)}`))
 }
-const CONNECTOR_ASK = 'Claude Code blocked this action. Let your tasks do it?'
 const TRY_AGAIN = 'Try again'
 const connectorRuleOf = (tool: string) => (/^mcp__[A-Za-z0-9_-]+__[A-Za-z0-9_-]+$/.test(tool) && !tool.startsWith('mcp__claudopus__') ? tool : '')
 const connectorInput = (call: Record<string, unknown>) => {
@@ -11280,15 +11242,34 @@ const files = [...new Set([...(await openablesOf($, rest).catch(() => new Map<st
 const card = (await read($, todos)).find(one => one.id === id)
 return { text, files, pictures, documents, isShort: Boolean(short), kept: saved ? `${reportPath(saved)}/report.md` : '', isAsking: isAsking && Boolean(card?.ask) && !(card && (await isWaitSaid($, card))) }
 }
-const reportsFor = async ($: EngineInterface, ids?: string[]): Promise<{ texts: string[]; plain: string; ids: string[] }> => {
-const given = (await read($, todos)).filter(one => one.reportForChat !== undefined && (!ids || ids.includes(one.id)))
+const reportsFor = async ($: EngineInterface, ids?: string[], isSent = false): Promise<{ texts: string[]; plain: string; ids: string[] }> => {
+const held = linesHeld()
+const given = (await read($, todos)).filter(one => one.reportForChat !== undefined && (!ids || ids.includes(one.id)) && !held.has(one.id))
 if (!given.length) return { texts: [], plain: '', ids: [] }
-await changeTodos($, list => list.map(one => (given.some(g => g.id === one.id) ? { ...one, reportForChat: undefined, reportGiven: true } : one)))
-await log($, `gave the chat the report${given.length === 1 ? '' : 's'} of ${given.map(one => one.id).join(', ')}${ids ? ' with the notice of the end' : ' with the next message'}`)
+if (!isSent) await resultsTaken($, given.map(one => one.id), ids ? 'with the notice of the end' : 'with the next message')
 const reports = await Promise.all(given.map(one => forChat($, one.id, one.reportForChat ?? '', true)))
 given.forEach((one, n) => resultGiven(one.id, reports[n]?.text ?? ''))
 const plain = reports.every(one => one.isShort && !one.files.length && !one.pictures.length && !one.documents.length) ? RESULTS_SAID(given.map((one, n) => ({ text: reports[n]?.text ?? '', asks: reports[n]?.isAsking ? titleOf(one) : '' }))) : ''
 return { texts: given.map((one, n) => named(REPORT_FOR_CHAT(titleOf(one), one.id, reports[n]?.text ?? '', reports[n]))), plain, ids: given.map(one => one.id) }
+}
+const resultsTaken = async ($: EngineInterface, ids: string[], how: string) => {
+const taken = (await read($, todos)).filter(one => one.reportForChat !== undefined && ids.includes(one.id)).map(one => one.id)
+if (!taken.length) return
+await changeTodos($, list => list.map(one => (taken.includes(one.id) ? { ...one, reportForChat: undefined, reportGiven: true } : one)))
+await log($, `gave the chat the report${taken.length === 1 ? '' : 's'} of ${taken.join(', ')} ${how}`)
+}
+let isUnsaidRead = false
+const resultsUnsaid = async ($: EngineInterface) => {
+if (isUnsaidRead || !dir || isOff) return
+isUnsaidRead = true
+const now = await nowOf($)
+const marks = resultMarks((await read($, todos)).filter(one => !one.parentId && !one.chat && !one.chatWas && one.reportGiven && one.answer && one.status === 'done' && now - (one.reportAt ?? 0) < 86_400_000))
+if (!marks.length) return
+const r = await runOn($, ['/usr/bin/grep', '-oF', ...marks.flatMap(one => ['-e', one.handed, ...(one.said ? ['-e', one.said] : [])]), await transcriptOf($, (await read($, me)).id)], { timeoutMs: 20_000 }).catch(() => undefined)
+const unsaid = r && r.exitCode <= 1 ? resultsNotIn(marks, r.stdout) : []
+if (!unsaid.length) return
+await changeTodos($, list => list.map(one => (unsaid.includes(one.id) ? { ...one, reportForChat: one.answer, reportGiven: undefined } : one)))
+await log($, `the chat never said the results of ${unsaid.join(', ')}: given again`)
 }
 const partsFor = async ($: EngineInterface) => {
 const given = (await read($, todos)).filter(one => one.partsForChat?.length)
@@ -11891,6 +11872,8 @@ cardsKept = undefined
 othersKept = undefined
 loadedVersion = undefined
 knownSeen = undefined
+isUnsaidRead = false
+resultsOnWay.clear()
 const begun = await next(e)
 const home = (await homeFolder($)) ?? ''
 dir = `${home}/.claude/claudopus`
@@ -12130,9 +12113,10 @@ const notices = noticesOf(e.text)
 if (handed.plain && !parts.length && notices.length && !e.text.replace(/<task-notification>[\s\S]*?<\/task-notification>/g, '').replace(NOTICE_HEADER, '').trim() && notices.every(one => /<status>completed<\/status>/.test(one) && isBareNotice(one.replace(/<\/?task-notification>/g, '')) && handed.ids.includes(/<task-id>([^<]+)<\/task-id>/.exec(one)?.[1] ?? ''))) resultsHeld.set(e.text, handed.plain)
 const cards = await ownCards($)
 const atWork = new Set(cards.filter(one => !one.chat && (one.parentId ? one.parentId !== HELPER || one.tookReport : one.status === 'working')).map(one => one.id))
-const quiet = quietNotices(e.text, atWork, new Set(cards.filter(one => one.reportGiven && !reports.length).map(one => one.id)))
-const held = cards.filter(one => !one.parentId && isHeld(one) && ids.includes(one.id))
-if (held.length) return next({ ...e, context: [...(e.context ?? []), ...held.map(one => named(STOPPED_BY_YOU(titleOf(one), one.id)))] })
+const held = linesHeld()
+const quiet = quietNotices(e.text, atWork, new Set(cards.filter(one => (one.reportGiven || held.has(one.id)) && !reports.length).map(one => one.id)))
+const stopped = cards.filter(one => !one.parentId && isHeld(one) && ids.includes(one.id))
+if (stopped.length) return next({ ...e, context: [...(e.context ?? []), ...stopped.map(one => named(STOPPED_BY_YOU(titleOf(one), one.id)))] })
 const ended = await chatCommandEnded($, e.text).catch(() => [] as string[])
 if (ended.length) return next({ ...e, context: [...(e.context ?? []), ...ended] })
 if (quiet.isQuiet && !reports.length) {
@@ -12153,6 +12137,7 @@ const from = programFrom(e.origin)
 if (from) await appendWords($, (await read($, me)).id, `## ${new Date().toISOString()} (${from})\n${e.text}\n\n`).catch(err => log($, `message not saved: ${String(err)}`))
 return next(e)
 }
+await resultsUnsaid($).catch(err => log($, `results not looked over: ${String(err)}`))
 const context = [...(e.context ?? []), ...(await partsFor($)), ...(await reportsFor($)).texts]
 const stillHeld = (await ownCards($)).filter(one => isHeld(one) && !one.parentId)
 if ((await ownCards($)).some(isHeld)) {
@@ -12205,9 +12190,16 @@ on('turn.start', async ($, e, next) => {
 const started = await next(e)
 if (e.agentId === undefined && e.text.includes(WAITS_NOW)) {
 waitsDue = false
-if (e.text.trim() === WAITS_NOW) quietTurns.add(e.turnId)
+if (!e.text.split(WAITS_NOW).join('').trim()) quietTurns.add(e.turnId)
 }
-if (e.agentId === undefined && e.text.trim() === RESULT_NOW) (resultDue ? resultTurns.set(e.turnId, resultDue) : quietTurns.add(e.turnId), (resultDue = ''))
+if (e.agentId === undefined && e.text.includes(RESULT_NOW)) {
+const lines = [...resultsOnWay].filter(([line]) => e.text.includes(line))
+const carried = handedIn(e.text).map(one => one.id)
+for (const [line, one] of resultsOnWay) if (lines.some(([l]) => l === line) || one.ids.some(id => carried.includes(id))) resultsOnWay.delete(line)
+await resultsTaken($, carried, 'in a line of its own')
+const says = resultTurnSays(e.text, lines, quietHeld)
+if (says) (quietTurns.delete(e.turnId), resultTurns.set(e.turnId, says))
+}
 if (e.agentId === undefined && resultsHeld.size) {
 let rest = e.text
 const said: string[] = []
@@ -12227,6 +12219,7 @@ const done = await next(e)
 if (wakes.length && e.agentId === undefined) await sendWakes($).catch(err => log($, `answer not sent: ${String(err)}`))
 if (!dir) return done
 if (e.agentId === undefined && !isOff) {
+resultSoon($)
 waitsAfterPictures.delete(e.turnId)
 if ((await waitsUnsaid($, await nowOf($)).catch(() => [])).length) (waitsDue = false, waitsSoon($))
 }
@@ -12650,7 +12643,6 @@ jobsLookedAt = 0
 void drawFresh($)
 }
 }
-const WATCHER_STOPPED = (what: string) => `Your command "${what}" was stopped: it only read the output of commands that have all ended. Don't start a command that only reads another's output: the end of a command of yours starts your next step by itself.`
 const watchersTried = new Set<string>()
 const endWatchers = async ($: EngineInterface, list: Todo[], now: number) => {
 const runsOf = (one: Todo) => (one.bg ?? []).filter(b => !b.isWatch).map(b => ({ id: b.id, cmd: b.cmd ?? '' }))

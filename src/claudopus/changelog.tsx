@@ -93,15 +93,6 @@ const closeScreen = async ($: EngineInterface, version: string) => {
   if (!isNewer(seenIn(await readOr($, seenPath())), version)) await writeSeen($, version)
   drawAgain($)
 }
-// The first sentence of a change, short: up to its first full stop, colon or semicolon, cut at a word near 110 characters
-const firstClause = (text: string) => {
-  const plain = text.replace(/`/g, '').replace(/\s+/g, ' ').trim()
-  const first = /^(.{20,}?[.;:])(\s|$)/.exec(plain)?.[1] ?? plain
-  if (first.length <= 110) return first.replace(/[.;:]$/, '')
-  // Too long: up to its last comma that fits, else the words that fit
-  const comma = first.slice(0, 110).lastIndexOf(',')
-  return comma > 40 ? first.slice(0, comma) : `${first.slice(0, 107).replace(/\s+\S*$/, '')}…`
-}
 // The note a chat shows once it moved to a newer version whose changes the person has not seen on this Mac: one quiet box in the
 // header, where the update's steps were, saying what it moved from and how many versions that covers, with What's new (the
 // Changelog tab) and Close, which marks it seen for every chat. Nothing in a copy a newer load of this chat replaced

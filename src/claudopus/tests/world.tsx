@@ -623,6 +623,13 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
       const sum = files.get(`${String(e.argv.at(-1))}.sum`) ?? '{"s":[],"u":[],"d":[]}'
       return new Promise(done => held.set(`jq:${String(e.argv.at(-1))}`, () => done(ok(sum)))) as never
     }
+    // grep -oF -e <words>... <file>: each of the words the file holds, as the look over a chat's transcript asks it (resultsUnsaid)
+    if (tool === '/usr/bin/grep' && rest[0] === '-oF') {
+      const text = files.get(String(rest.at(-1)))
+      if (text === undefined) return ok('', 2)
+      const found = rest.filter((_, n) => rest[n - 1] === '-e').filter(one => String(text).includes(one))
+      return ok(found.map(one => `${one}\n`).join(''), found.length ? 0 : 1)
+    }
     // grep handed a .env file for the names before each =, as the list of keys reads one: only what -o matches comes back
     if (tool === '/usr/bin/grep' && rest[0] === '-ohE') return ok((files.get(String(rest[2])) ?? '').split('\n').flatMap(line => line.match(/^\s*(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*\s*=/)?.[0] ?? []).map(one => `${one}\n`).join(''))
     const stdout = /jq(?:\.exe)?$/.test(tool ?? '')

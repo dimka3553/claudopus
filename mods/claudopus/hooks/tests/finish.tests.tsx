@@ -630,6 +630,13 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
       const sum = files.get(`${String(e.argv.at(-1))}.sum`) ?? '{"s":[],"u":[],"d":[]}'
       return new Promise(done => held.set(`jq:${String(e.argv.at(-1))}`, () => done(ok(sum)))) as never
     }
+    // grep -oF -e <words>... <file>: each of the words the file holds, as the look over a chat's transcript asks it (resultsUnsaid)
+    if (tool === '/usr/bin/grep' && rest[0] === '-oF') {
+      const text = files.get(String(rest.at(-1)))
+      if (text === undefined) return ok('', 2)
+      const found = rest.filter((_, n) => rest[n - 1] === '-e').filter(one => String(text).includes(one))
+      return ok(found.map(one => `${one}\n`).join(''), found.length ? 0 : 1)
+    }
     // grep handed a .env file for the names before each =, as the list of keys reads one: only what -o matches comes back
     if (tool === '/usr/bin/grep' && rest[0] === '-ohE') return ok((files.get(String(rest[2])) ?? '').split('\n').flatMap(line => line.match(/^\s*(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*\s*=/)?.[0] ?? []).map(one => `${one}\n`).join(''))
     const stdout = /jq(?:\.exe)?$/.test(tool ?? '')
@@ -1909,10 +1916,16 @@ test("a task's report whose notice of its end never comes goes to the chat with 
   }
   await $.agent.spawn({ ...spawn, description: 'Name the crab', prompt: 'name it' } as never)
   await ended('a2', 'hb6', 'Named it Clawd.')
-  expect(submitted).not.toContain(NOW)
+  expect(submitted.filter(text => text.startsWith(NOW))).toEqual([])
   await clock.advance(6000)
-  expect(await until(async () => submitted.includes(NOW) || undefined)).toBe(true)
-  await $.turn.start({ turnId: 'r1', text: NOW } as never)
+  const line = await until(async () => submitted.find(text => text.startsWith(NOW)))
+  // The line carries the result, which the person's message sent before the line's turn does not carry again
+  expect(line).toContain('Named it Clawd.')
+  expect(await withMessage()).not.toContain('Named it Clawd.')
+  // Claude Code joins it with Claudopus's line for a question into one message: that turn says the result, still with no model, once
+  // (4 Dec: such a joined turn said nothing, and the result was marked given)
+  const WAITS = 'From Claudopus: a task has a question, shown under this line with its buttons.'
+  await $.turn.start({ turnId: 'r1', text: `${WAITS}\n${line}` } as never)
   const said: string[] = []
   const before = stepped.length
   for await (const chunk of $.turn.step({ turnId: 'r1', index: 0, model: 'm', messageCount: 1 } as never)) if ((chunk as { kind?: string }).kind === 'text') said.push(String((chunk as { text?: string }).text))
@@ -1993,4 +2006,20 @@ test("a task's report whose notice of its end never comes goes to the chat with 
   expect(files.get(COPY)).toBe('<h1>Inky, Ink, Squirt</h1>')
   expect(((await $.tool.call({ tool: 'SendUserFile', tool_use_id: 's3', files: ['/repo/notes.md'], status: 'normal' } as never)) as { deny?: string }).deny).toBeUndefined()
   expect(files.has('/repo/.claudopus-files/repo/notes.md')).toBe(false)
+  // A result marked given that no turn of the chat's carried, as this chat's transcript shows, is given again once the chat starts
+  // again, at its next turn's end, once; one the transcript holds, given to the model or said as it came, is not
+  const { agentId: shrimp } = (await $.agent.spawn({ ...spawn, description: 'Name the shrimp', prompt: 'name it' } as never)) as { agentId: string }
+  await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'hb7', agentId: shrimp, message: 'Named the shrimp Shelly, after the shell.' } as never)
+  expect(await withMessage()).toContain('Named the shrimp Shelly')
+  files.set(`${HOME}/.claude/projects/-repo/engine-id.jsonl`, `{"attachment":{"content":["From Claudopus: the task \\"Name the squid\\" (a1) has finished, and its report follows."]}}\n{"message":{"content":[{"type":"text","text":"Named it Clawd."}]}}\n`)
+  await $.session.start(start)
+  await $.turn.complete({ answer: 'ok', durationMs: 1, isAborted: false, turnId: 't-chat', reason: 'answer' } as never)
+  await clock.advance(6000)
+  const again = await until(async () => submitted.find(text => text.startsWith(NOW) && text.includes('Shelly')))
+  expect(again).toBeDefined()
+  expect(again).not.toContain('Named it Inky.')
+  expect(again).not.toContain('Named it Clawd.')
+  await $.turn.complete({ answer: 'ok', durationMs: 1, isAborted: false, turnId: 't-chat2', reason: 'answer' } as never)
+  await clock.advance(6000)
+  expect(submitted.filter(text => text.includes('Shelly') && text.startsWith(NOW)).length).toBe(1)
 })

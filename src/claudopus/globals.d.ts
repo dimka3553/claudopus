@@ -511,6 +511,7 @@ declare global {
   export import withoutAnswered = M25.withoutAnswered
   export import WaitShown = M25.WaitShown
   export import ColourBuilder = M26.Builder
+  export import handedIn = M26.handedIn
   export import joinBits = M26.joinBits
   export import replyLinksIn = M26.linksIn
   export import PALETTE = M26.PALETTE
@@ -573,6 +574,9 @@ declare global {
   export import isQuietTurn = M31.isQuietTurn
   export import noticesOf = M31.noticesOf
   export import quietNotices = M31.quietNotices
+  export import resultMarks = M31.resultMarks
+  export import resultsNotIn = M31.resultsNotIn
+  export import resultTurnSays = M31.resultTurnSays
   export import RESULTS_SAID = M31.RESULTS_SAID
   export import chosenBy = M32.chosenBy
   export import GO_AHEAD_MODEL = M32.GO_AHEAD_MODEL
@@ -585,6 +589,19 @@ declare global {
   export import TYPED_TALK = M32.TYPED_TALK
   export import TYPED_WHICH_RELEASE = M32.TYPED_WHICH_RELEASE
   export import TYPED_WIDEST = M32.TYPED_WIDEST
+  export import diffCut = M33.diffCut
+  export import DIFF_OF = M33.DIFF_OF
+  export import firstClause = M33.firstClause
+  export import BOX_LOOKS_KEY = M33.BOX_LOOKS_KEY
+  export import WATCHER_STOPPED = M33.WATCHER_STOPPED
+  export import CATCH_UP_LOG = M33.CATCH_UP_LOG
+  export import CATCH_UP_START = M33.CATCH_UP_START
+  export import CATCH_UP_WINDOWS = M33.CATCH_UP_WINDOWS
+  export import BLOCKED_RELEASE_ASK = M33.BLOCKED_RELEASE_ASK
+  export import PRESS_ONLY = M33.PRESS_ONLY
+  export import CONNECTOR_ASK = M33.CONNECTOR_ASK
+  export import MOVED_SAID = M33.MOVED_SAID
+  export import UNREACHED = M33.UNREACHED
   export import againWhy = M33.againWhy
   export import CARRY_ON = M33.CARRY_ON
   export import carryDoc = M33.carryDoc

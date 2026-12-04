@@ -534,7 +534,6 @@ const installedAt = async ($: EngineInterface) => {
   await $.fs.write(`${dir}/installed.json`, JSON.stringify({ at })).catch(() => undefined)
   return at
 }
-const UNREACHED = 'Couldn’t reach the leaderboard. Try again in a minute.'
 // The board's calls, one at a time in the order made: a press never waits on a call it can't see, nor is dropped for one (on 0.2.261
 // a Join pressed while one was on its way did nothing at all)
 const boardInTurn = <T,>($: EngineInterface, call: () => Promise<T>): Promise<T> => {

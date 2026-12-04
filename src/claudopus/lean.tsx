@@ -216,17 +216,38 @@ const forChat = async ($: EngineInterface, id: string, report: string, isAsking 
 // The reports Claudopus took at a task's hand-back that the chat has not been given, for the tasks a notice names (or all), each
 // once: marked given, so a later notice of the same end repeats nothing (quietNotices). `plain`: the chat's reply to them when each
 // is a short result with no file or picture to send, which is passed on as it came: Claudopus gives it itself, with no model, at once, and the
-// line for the question it leaves under it (30 Nov: the question stood on the card well before the chat's model had retold it)
-const reportsFor = async ($: EngineInterface, ids?: string[]): Promise<{ texts: string[]; plain: string; ids: string[] }> => {
-  const given = (await read($, todos)).filter(one => one.reportForChat !== undefined && (!ids || ids.includes(one.id)))
+// line for the question it leaves under it (30 Nov: the question stood on the card well before the chat's model had retold it).
+// `isSent`: for Claudopus's own line (resultSoon), whose turn marks them given; a line on its way holds its results (resultsOnWay)
+const reportsFor = async ($: EngineInterface, ids?: string[], isSent = false): Promise<{ texts: string[]; plain: string; ids: string[] }> => {
+  const held = linesHeld()
+  const given = (await read($, todos)).filter(one => one.reportForChat !== undefined && (!ids || ids.includes(one.id)) && !held.has(one.id))
   if (!given.length) return { texts: [], plain: '', ids: [] }
-  await changeTodos($, list => list.map(one => (given.some(g => g.id === one.id) ? { ...one, reportForChat: undefined, reportGiven: true } : one)))
-  await log($, `gave the chat the report${given.length === 1 ? '' : 's'} of ${given.map(one => one.id).join(', ')}${ids ? ' with the notice of the end' : ' with the next message'}`)
+  if (!isSent) await resultsTaken($, given.map(one => one.id), ids ? 'with the notice of the end' : 'with the next message')
   // (each kept, so the chat's reply that passes it on is drawn in its task's box: colours.tsx)
   const reports = await Promise.all(given.map(one => forChat($, one.id, one.reportForChat ?? '', true)))
   given.forEach((one, n) => resultGiven(one.id, reports[n]?.text ?? ''))
   const plain = reports.every(one => one.isShort && !one.files.length && !one.pictures.length && !one.documents.length) ? RESULTS_SAID(given.map((one, n) => ({ text: reports[n]?.text ?? '', asks: reports[n]?.isAsking ? titleOf(one) : '' }))) : ''
   return { texts: given.map((one, n) => named(REPORT_FOR_CHAT(titleOf(one), one.id, reports[n]?.text ?? '', reports[n]))), plain, ids: given.map(one => one.id) }
+}
+const resultsTaken = async ($: EngineInterface, ids: string[], how: string) => {
+  const taken = (await read($, todos)).filter(one => one.reportForChat !== undefined && ids.includes(one.id)).map(one => one.id)
+  if (!taken.length) return
+  await changeTodos($, list => list.map(one => (taken.includes(one.id) ? { ...one, reportForChat: undefined, reportGiven: true } : one)))
+  await log($, `gave the chat the report${taken.length === 1 ? '' : 's'} of ${taken.join(', ')} ${how}`)
+}
+// A result marked given that this chat's transcript shows no turn carried is given again, once a load (resultMarks)
+let isUnsaidRead = false
+const resultsUnsaid = async ($: EngineInterface) => {
+  if (isUnsaidRead || !dir || isOff) return
+  isUnsaidRead = true
+  const now = await nowOf($)
+  const marks = resultMarks((await read($, todos)).filter(one => !one.parentId && !one.chat && !one.chatWas && one.reportGiven && one.answer && one.status === 'done' && now - (one.reportAt ?? 0) < 86_400_000))
+  if (!marks.length) return
+  const r = await runOn($, ['/usr/bin/grep', '-oF', ...marks.flatMap(one => ['-e', one.handed, ...(one.said ? ['-e', one.said] : [])]), await transcriptOf($, (await read($, me)).id)], { timeoutMs: 20_000 }).catch(() => undefined)
+  const unsaid = r && r.exitCode <= 1 ? resultsNotIn(marks, r.stdout) : []
+  if (!unsaid.length) return
+  await changeTodos($, list => list.map(one => (unsaid.includes(one.id) ? { ...one, reportForChat: one.answer, reportGiven: undefined } : one)))
+  await log($, `the chat never said the results of ${unsaid.join(', ')}: given again`)
 }
 // The parts of their results tasks handed in while at work that the chat has not been given, each once, the oldest first
 const partsFor = async ($: EngineInterface) => {

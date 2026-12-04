@@ -484,6 +484,72 @@ export const START_AGAIN = (name: string, title: string, id: string, why: string
 // What Free up space says of itself
 export const FREE_UP_ABOUT = 'Free up space removes what tasks left behind: temporary files, copies Chrome made of itself, browser profiles, scratch folders untouched for 2 days, code copies whose work is merged, packages of code copies idle for 2 days, and download caches. Pictures a result shows move into its folder first. Your CT data, photos, videos and Desktop are never touched.'
 
+export const MOVED_SAID = 'This moved as you pressed, so nothing was sent. Press again.'
+export const BOX_LOOKS_KEY = (where: string) => `That looks like the key itself. An answer in words is read by the task that asked. Save it as the key to keep it only in ${where}, or send it as an answer anyway.`
+// A command that only reads another's output (a tail or grep left going) outlives what it watches once no command of its task, the
+// task above it or the helpers under that one still goes, or once its task has ended: it is stopped then, and its task told while
+// it is at work. Never a watch that looks for something far away, which ends by itself when that is there
+export const WATCHER_STOPPED = (what: string) => `Your command "${what}" was stopped: it only read the output of commands that have all ended. Don't start a command that only reads another's output: the end of a command of yours starts your next step by itself.`
+// Its log is added to, and set aside once it passes a megabyte
+export const CATCH_UP_LOG = 'd=$1; shift; l="$d/caught/log.txt"; mkdir -p "$d/caught" || exit 1; [ -f "$l" ] && [ "$(wc -c < "$l")" -gt 1000000 ] && mv -f "$l" "$l.old"; '
+export const CATCH_UP_START = `${CATCH_UP_LOG}nohup /usr/bin/perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' nice -n 10 "$@" >> "$l" 2>&1 < /dev/null &`
+// (on Windows started apart by PowerShell, as the watcher is: startOnWindows)
+export const CATCH_UP_WINDOWS = `${CATCH_UP_LOG}exec nice -n 10 "$@" >> "$l" 2>&1 < /dev/null`
+// A release Claude Code blocked comes after the person's press that allowed it (the go-ahead's Release it, or the release's own
+// permission): Claude Code decides each command after that, and lets one it blocked run only on a press on that very command, so
+// the card says plainly why a second press is asked (25 Nov, Dima: "Why doesn't it just ask me to approve?"). The two are not made
+// one: a Release it press that ran the release itself would take every release out of Claude Code's own check
+export const BLOCKED_RELEASE_ASK = 'Claude Code blocked the release you allowed. Run it anyway?'
+// Said on its card: a typed allow in the chat answers other blocks, never this one (typed.tsx)
+export const PRESS_ONLY = "Only your press on Allow runs it. Typing allow in the chat doesn't."
+// A connector's tool Claude Code refused, such as a cost to confirm (21 Nov: Supabase's confirm_cost, refused six times after Dima's
+// yes on the card and once after his yes in the chat). Claude Code counts no yes that reaches a task through the panel or the chat
+// as the person's, and Claudopus does not call the tool in the task's place: only a rule in the person's own Claude Code settings,
+// which Claude Code reads before its classifier, lets it through. So the card asks once with the one command that adds that rule
+// (bin/allow-tool, which runs only at their terminal), Open in Terminal, and Try again, which tells the task to call it once more
+export const CONNECTOR_ASK = 'Claude Code blocked this action. Let your tasks do it?'
+export const UNREACHED = 'Couldn’t reach the leaderboard. Try again in a minute.'
+
+// A diff cut to fit: whole hunks while they fit, then the part of the next that fits, its header counted again so it still parses
+export const diffCut = (text: string, most: number) => {
+  const lines = text.split('\n')
+  const from = lines.findIndex(line => line.startsWith('@@'))
+  if (from < 0) return { source: '', isCut: false }
+  const out: string[] = []
+  let size = 0
+  let hunk: { at: number; old: number; now: number; oldFrom: string; nowFrom: string } | undefined
+  const close = () => {
+    if (hunk) out[hunk.at] = `@@ -${hunk.oldFrom},${hunk.old} +${hunk.nowFrom},${hunk.now} @@`
+  }
+  for (const line of lines.slice(from)) {
+    if (size + line.length + 1 > most) return (close(), { source: out.join('\n'), isCut: true })
+    size += line.length + 1
+    const head = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line)
+    if (head) {
+      close()
+      hunk = { at: out.length, old: 0, now: 0, oldFrom: head[1] ?? '1', nowFrom: head[2] ?? '1' }
+    } else if (hunk && line.startsWith(' ')) ((hunk.old += 1), (hunk.now += 1))
+    else if (hunk && line.startsWith('-')) hunk.old += 1
+    else if (hunk && line.startsWith('+')) hunk.now += 1
+    out.push(line)
+  }
+  close()
+  return { source: out.join('\n').replace(/\n+$/, ''), isCut: false }
+}
+// What changed in the file since the task began, against the repo as it stood then, as unified-diff hunks; a file that was not
+// there then, the file itself
+export const DIFF_OF =
+  'cd "$1" || exit 1; f=$3; base=$(git rev-list -1 --before="$2" HEAD 2>/dev/null); [ -n "$base" ] || base=4b825dc642cb6eb9a060e54bf8d69288fbee4904; if git cat-file -e "$base:$f" 2>/dev/null; then git diff --no-color --no-ext-diff -U3 "$base" -- "$f"; else echo NEW; fi; exit 0 # the changes tab'
+// The first sentence of a change, short: up to its first full stop, colon or semicolon, cut at a word near 110 characters
+export const firstClause = (text: string) => {
+  const plain = text.replace(/`/g, '').replace(/\s+/g, ' ').trim()
+  const first = /^(.{20,}?[.;:])(\s|$)/.exec(plain)?.[1] ?? plain
+  if (first.length <= 110) return first.replace(/[.;:]$/, '')
+  // Too long: up to its last comma that fits, else the words that fit
+  const comma = first.slice(0, 110).lastIndexOf(',')
+  return comma > 40 ? first.slice(0, comma) : `${first.slice(0, 107).replace(/\s+\S*$/, '')}…`
+}
+
 // ---- welcome.tsx ----
 // What the task is told that Bring in my old chats starts. On Windows python3 is often missing or only the Store's stand-in
 export const indexText = (root: string, dir: string, isWindows: boolean) =>

@@ -605,7 +605,6 @@ const MOVED_HOLD = 1500
 const isMovedUnder = (card: string) => pressedAt - (askMovedAt.get(card) ?? -Infinity) < MOVED_HOLD
 // The blocks a press was held back on, by block, with when the block came: it says so until it is pressed again or goes
 const movedPresses = new Map<string, number>()
-const MOVED_SAID = 'This moved as you pressed, so nothing was sent. Press again.'
 // The list as just drawn on the desktop: each card whose block moved is marked so from `at`
 // A card whose blocks were not on the list as last drawn came up under the pointer too (2 Dec: a task took its key's box off its card and
 // put a permission up in its place, and the person's press went to it). Only timed: the test kit presses a block as it comes
