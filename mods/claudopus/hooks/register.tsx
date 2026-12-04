@@ -2572,8 +2572,8 @@ return at >= moment.pressedAt && (moment.shownAt ? at - moment.shownAt < LINGER 
 const hasResult = (stage: Stage) => stage === 'delivered' || stage === 'done'
 const STAGE_WORD: Record<Stage, string> = { working: 'Working', waiting: 'Waiting', delivered: 'Delivered', done: 'Done', stopped: 'Stopped', failed: 'Failed', interrupted: 'Interrupted' }
 const stageColor = (stage: Stage) => ({ working: LIVE, waiting: NEEDS, delivered: DELIVERED, done: DONE, stopped: undefined, failed: 'error', interrupted: CUT })[stage]
-const stageLine = (stage: Stage, why = '', hasNote = false) =>
-stage === 'delivered' ? '◐ Delivered' : stage === 'done' ? '✓ Done' : stage === 'failed' ? `✕ Failed${why ? ` · ${why}` : ''}` : stage === 'interrupted' ? (why === WHY_UNREACHABLE ? `⏸ Interrupted · ${WHY_UNREACHABLE}` : hasNote ? '⏸ Interrupted' : `⏸ Interrupted · ${WHY_APP_CLOSED}`) : 'Stopped'
+const stageLine = (stage: Stage, why = '') =>
+stage === 'delivered' ? '◐ Delivered' : stage === 'done' ? '✓ Done' : stage === 'failed' ? `✕ Failed${why ? ` · ${why}` : ''}` : stage === 'interrupted' ? `⏸ Interrupted · ${why === WHY_UNREACHABLE ? why : WHY_APP_CLOSED}` : 'Stopped'
 const WHY_NO_RESULT = 'Ended without its result'
 const WHY_APP_CLOSED = 'The app closed while it worked'
 const WHY_UNREACHABLE = "Can't be reached any more"
@@ -13209,6 +13209,8 @@ return { pid, savedAt, cards: titles.map(([id, title]) => started(id, '', title,
 const QUIT_WINDOW = 60_000
 const cutOff = (one: Todo, now: number): Todo => ({ ...ended(one, 'failed', now), why: WHY_APP_CLOSED, running: undefined })
 const isInterrupted = (one: Pick<Todo, 'status' | 'why'>) => one.status === 'failed' && (one.why === WHY_APP_CLOSED || one.why === WHY_UNREACHABLE)
+const isAsking = (one: Todo) => Boolean(one.ask) && !isActingOnReply(one)
+const stillAsks = (one: Todo): Todo => ({ ...one, status: 'working', endedAt: 0, stoppedUnasked: undefined, bg: undefined, running: undefined })
 const lostEntry = (entry: Entry): Entry => {
 const { isUnread: _, ...rest } = entry
 return { ...rest, isLost: true }
@@ -13261,7 +13263,7 @@ await changeTodos($, list => {
 closed.length = 0
 const known = new Set(list.map(one => one.id))
 const added = kept.filter(one => !known.has(one.id)).map(one => ({ ...one, bg: undefined, running: undefined, stuckAt: undefined }))
-return capped([...list, ...added]).map(one => (one.chat || !(one.status === 'working' || isQuitStop(one)) || isLive(one.id) ? one : (closed.push(one.id), cutOff(one, now))))
+return capped([...list, ...added]).map(one => (one.chat || !(one.status === 'working' || isQuitStop(one)) || isLive(one.id) ? one : isAsking(one) ? stillAsks(one) : (closed.push(one.id), cutOff(one, now))))
 })
 if (closed.length) await log($, `the chat's process was replaced (${wasPid} to ${enginePid}) while work was at work: ${closed.join(', ')} ended with it`)
 } finally {
@@ -16194,12 +16196,12 @@ return there && pressOf(there) ? (
                     it last said */}
 {hasResult(stage(one)) || stage(one) === 'stopped' || stage(one) === 'failed' || stage(one) === 'interrupted' ? (
 <Box flexDirection="row" minWidth={0}>
-<Box flexShrink={stage(one) === 'failed' || (stage(one) === 'interrupted' && !noteOf(one)) ? 1 : 0} minWidth={0}>
+<Box flexShrink={stage(one) === 'failed' || stage(one) === 'interrupted' ? 1 : 0} minWidth={0}>
 <Text wrap="truncate-end" color={stageColor(stage(one))} dimColor={stage(one) === 'stopped'}>
-{stageLine(stage(one), one.why, Boolean(noteOf(one)))}
+{stageLine(stage(one), one.why)}
 </Text>
 </Box>
-{noteOf(one) ? <Box flexShrink={1} minWidth={0}><Text dimColor wrap="truncate-end">{` · ${cut(noteOf(one), room)}`}</Text></Box> : null}
+{noteOf(one) && stage(one) !== 'interrupted' ? <Box flexShrink={1} minWidth={0}><Text dimColor wrap="truncate-end">{` · ${cut(noteOf(one), room)}`}</Text></Box> : null}
 </Box>
 ) : (
 <Text wrap="wrap">{cut(noteOf(one), room) || stepNow(one) || (at - one.startedAt < 60_000 ? 'Starting' : 'Working')}</Text>
@@ -16231,7 +16233,7 @@ return there && pressOf(there) ? (
 const edge = (one: Todo, count: number, done: number, isDoing: boolean) => {
 const now: Stage = stage(one)
 if (now === 'stopped') return <Box width={1} flexShrink={0} />
-if (now !== 'working' || !count || e.surface === 'terminal') return <Box width={1} flexShrink={0} backgroundColor={isActingOnReply(one) ? LIVE : stageColor(now)} />
+if (now !== 'working' || !count || e.surface === 'terminal') return <Box width={1} flexShrink={0} backgroundColor={isActingOnReply(one) && now !== 'interrupted' ? LIVE : stageColor(now)} />
 const shade = (n: number) => (n < done ? LIVE : n === done && isDoing ? `${LIVE}AD` : `${LIVE}5C`)
 return count > EDGE_PARTS ? (
 <Box key={`edge-${one.id}`} width={1} flexShrink={0} flexDirection="column">

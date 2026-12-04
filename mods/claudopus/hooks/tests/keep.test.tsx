@@ -1095,15 +1095,17 @@ test("each chat's start gives its tasks the hour's prompt cache in the person's 
   expect(JSON.parse(files.get(settings) ?? '{}')).toEqual({ subagentPromptCacheTtl: '1h' })
 })
 
-test("after the chat's process was replaced, as when the app quits or drops the chat, every task comes back from the ledger: one that was at work, or stopped by no one as the process ended, is Interrupted with Carry on, never done; a question still waits and its answer carries it on; delivered and stopped by the person stay so; what Claude Code runs again stays at work; nothing starts by itself, and a reload in the same process cuts nothing", SLOW, async ($, on) => {
-  // a8 is run again by Claude Code itself in the new process
-  const { files, clock, resumed, submitted } = world(on, { agents: { a8: 'running' } })
+test("after the chat's process was replaced, as when the app quits or drops the chat, every task comes back from the ledger: one that was at work, or stopped by no one as the process ended, is Interrupted with Carry on, never done, its edge orange even while it acted on a reply; one that only waited on its question still waits, its buttons on it, and its answer goes to that same task; delivered and stopped by the person stay so; what Claude Code runs again stays at work; nothing starts by itself, and a reload in the same process cuts nothing", SLOW, async ($, on) => {
+  // a8 is run again by Claude Code itself in the new process; a9's run went with the old one
+  const { files, clock, resumed, submitted } = world(on, { agents: { a8: 'running' }, ended: new Set(['a9']) })
   const at = KEEP_NOW - 600_000
   const card = (id: string, title: string, more: object = {}) => ({ id, parentId: '', isFork: false, tokens: 0, title, words: '', items: [], entries: [], answer: '', startedAt: at - 60_000, endedAt: 0, status: 'working', model: 'claude-opus-5-5', ...more })
   const cards = [
     card('a7', 'Solve the cameras', { items: [{ text: 'Place the frames', state: 'done' }, { text: 'Write the report', state: 'doing' }], entries: [{ at, kind: 'note', text: 'I am writing the report.' }], worktree: '/work/rig-cams', branch: 'cams' }),
     card('a8', 'Train the splats'),
     card('a9', 'Clean the frames', { ask: { text: 'May I delete the 12 old frames?', choices: ['Delete them', 'Keep them'], from: 'a9', at } }),
+    // (cut off before, then answered in words, which carries it on)
+    card('a3', 'Sort the takes', { status: 'failed', why: 'The app closed while it worked', endedAt: at, up: true, ask: { text: 'Which take first?', from: 'a3', at, replied: { text: 'the best one', at, isWaking: true } } }),
     card('a5', 'Check the totals', { status: 'done', endedAt: at, up: true, reportAt: at, answer: 'March adds up.' }),
     card('a6', 'Draw the chart', { status: 'stopped', endedAt: at, up: true, byYou: { at } }),
     // (stopped by no one, as the app's quit stops every task, as the process ended)
@@ -1126,20 +1128,25 @@ test("after the chat's process was replaced, as when the app quits or drops the 
   // Another process wrote it and is gone: what was at work ended with it, and each card comes back whole
   lastProcess('3131')
   await $.session.start(start)
-  const now = await until(async () => ((await lines()).cut === 2 ? await lines() : undefined))
-  // (the one with a note of its own after it says Interrupted alone, so the note has the room)
-  expect(now?.said.filter(text => text.startsWith('⏸ Interrupted'))).toEqual(['⏸ Interrupted', '⏸ Interrupted · The app closed while it worked'])
+  const now = await until(async () => ((await lines()).cut === 3 ? await lines() : undefined))
+  // (each says why, never a note of its own from before the close)
+  expect(now?.said.filter(text => text.startsWith('⏸ Interrupted'))).toEqual(Array(3).fill('⏸ Interrupted · The app closed while it worked'))
+  expect(now?.said).not.toContain(' · I am writing the report.')
+  // (orange down its edge, a7, a3 and a4 alike)
+  const look = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
+  expect((await look.findAll({ type: 'Box' })).filter(one => one.props.width === 1 && one.props.backgroundColor === '#F0703C').length).toBe(3)
+  await look.unmount()
   // (a8, which Claude Code runs again, stays at work)
-  expect(now?.said).toEqual(expect.arrayContaining(['Solve the cameras', 'Fit the ears', 'May I delete the 12 old frames?', '◐ Delivered', 'Stopped', '1 waiting · 1 working', ' · 1 delivered', ' · 2 interrupted', 'Opus 5.5 · 1 of 2 to-dos done · 11m 31s']))
-  expect([now?.carry, now?.again, now?.said.some(text => text.startsWith('✓ Done'))]).toEqual([2, 1, false])
-  expect(files.get(`${MEMORY}/log.md`)).toContain("the chat's process was replaced (3131 to 4242) while work was at work: a7, a9, a4 ended with it")
+  expect(now?.said).toEqual(expect.arrayContaining(['Solve the cameras', 'Fit the ears', 'May I delete the 12 old frames?', '◐ Delivered', 'Stopped', '1 waiting · 1 working', ' · 1 delivered', ' · 3 interrupted', 'Opus 5.5 · 1 of 2 to-dos done · 11m 31s']))
+  expect([now?.carry, now?.again, now?.said.some(text => text.startsWith('✓ Done'))]).toEqual([3, 1, false])
+  expect(files.get(`${MEMORY}/log.md`)).toContain("the chat's process was replaced (3131 to 4242) while work was at work: a7, a4 ended with it")
   // Nothing starts it again by itself, and the chat is told to start nothing
   await clock.advance(91_000)
   expect([resumed, submitted.filter(line => /Carry on|again/.test(line))]).toEqual([[], []])
   // Loaded again in this process, the cards are as they were: cut off once, never a second time
   await $.session.start(start)
   await clock.advance(31_000)
-  expect((await lines()).cut).toBe(2)
+  expect((await lines()).cut).toBe(3)
 
   // Carry on: the chat is asked in the person's name to start a fresh task, told all the ledger holds in a file of its own
   let pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
@@ -1151,17 +1158,16 @@ test("after the chat's process was replaced, as when the app quits or drops the 
   // The fresh task takes its place: its to-dos and notes, and the cut-off card goes under Done
   await pane.unmount()
   const fresh = await $.agent.spawn({ ...spawn, description: 'Solve the cameras', prompt: `Carry on a task the Claude app's close cut off. Read ${carry} first.` } as never)
-  expect(await until(async () => ((await lines()).cut === 1 ? true : undefined))).toBe(true)
+  expect(await until(async () => ((await lines()).cut === 2 ? true : undefined))).toBe(true)
   pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   expect(await keyed(pane, `carry-small-a7`)).toBeUndefined()
   expect(await until(async () => pane.find({ type: 'Text', text: /Write the report/ }))).toBeDefined()
   expect(String(fresh.agentId)).not.toBe('a7')
 
-  // The question the other cut-off task asked still waits, and its answer carries it on with that answer
+  // The question of the task that waited on it is answered as ever: the answer starts that same task again, and no fresh one
   await pane.press({ key: (await pane.findAll({ type: 'Button' })).find(one => one.props.label === 'Delete them')?.key ?? '' })
-  expect(await until(async () => submitted.find(text => text.includes('pressed "Carry on" on "Clean the frames" (a9)')))).toBeDefined()
-  expect(files.get(`${LEDGER}/a9.carry.md`)).toContain('To "May I delete the 12 old frames?": Delete them')
-  expect(resumed).toEqual([])
+  expect(await until(async () => resumed.find(text => text.startsWith('a9: ') && text.includes('Delete them')))).toBeDefined()
+  expect([files.has(`${LEDGER}/a9.carry.md`), submitted.some(text => text.includes('(a9)'))]).toEqual([false, false])
   await pane.unmount()
 })
 

@@ -2,6 +2,10 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.380 · 4 December 2026
+- A task that was only waiting for your answer when the Claude app closed stays Waiting, with its question and buttons, and your answer starts that same task again, instead of showing it Interrupted
+- A task the app's close cut off mid-work is all orange and says "Interrupted · The app closed while it worked", never purple and never beside its old note
+
 ## 0.2.379 · 4 December 2026
 - Tasks' tests, builds, browser runs and renders now take their turn on your Mac: one at a time across every chat and task, waiting while the Mac is busy, at a low priority with few test processes at once, and on battery on the slow, low-power cores. Claudopus refuses one a task sends any other way, and every task's rules say how to send it
 - Claudopus's own tests run three files at a time here instead of every file at once, and a full test run goes to GitHub, so they no longer fill the Mac or fail under its load
