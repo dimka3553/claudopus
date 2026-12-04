@@ -1,0 +1,1 @@
+- Plans: you no longer type plans or to-dos in. New plan and Talk about this plan open the box above the chat, and what you say there starts a task that asks you what it needs, writes the plan and keeps improving it on each message. The plan says while Claude is on it.

@@ -309,7 +309,8 @@ declare global {
   export import planAsked = M13.asked
   export import planFollowed = M13.followed
   export import planLinkedTo = M13.linked
-  export import newPlan = M13.newPlan
+  export import PLAN_NEW = M13.PLAN_NEW
+  export import planBoxHead = M13.planBoxHead
   export import planLinkOf = M13.planLinkOf
   export import planOf = M13.planOf
   export import planPage = M13.planPage
@@ -317,9 +318,11 @@ declare global {
   export import PLANS_DIR = M13.PLANS_DIR
   export import planText = M13.planText
   export import plansView = M13.plansView
+  export import planWorkOf = M13.planWorkOf
   export import planStartText = M13.startText
+  export import planTalkText = M13.talkText
   export import planTicked = M13.ticked
-  export import planWithItem = M13.withItem
+  export import planWorked = M13.worked
   export import Plan = M13.Plan
   export import PlanActs = M13.PlanActs
   export import PlanLook = M13.PlanLook

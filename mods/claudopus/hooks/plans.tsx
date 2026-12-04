@@ -19,12 +19,13 @@ type Parts = { Box: Part; Text: Part; Button: Part; Markdown: Part; Input?: Part
 export type PlanItem = { id: string; text: string; group?: string; note?: string; detail?: string; sections?: string[]; you?: boolean; done?: boolean; byHand?: boolean; task?: string; chat?: string; state?: string; asked?: number }
 // A plan: its name, the folder and topic its tasks work in, the document with the details of each to-do, and its to-dos in order
 // (`about` is the whole idea of the plan, in Markdown, shown above its to-dos)
-export type Plan = { id: string; title: string; about?: string; folder?: string; topic?: string; doc?: string; made?: number; items: PlanItem[] }
+// (`planner` is the task the person talks the plan over with, as its to-dos' tasks are kept)
+export type Plan = { id: string; title: string; about?: string; folder?: string; topic?: string; doc?: string; made?: number; planner?: { task: string; chat: string; state: string }; items: PlanItem[] }
 export type PlanActs = {
   redraw: () => void
   open: (plan: string) => void
-  make: (title: string) => void
-  add: (plan: string, text: string) => void
+  // The box above the chat, opened to talk a plan over with Claude: a new one (no id) or this one
+  talk: (plan: string, surface: string) => void
   tick: (plan: string, item: string) => void
   start: (plan: string, item: string) => void
   drop: (plan: string) => void
@@ -48,20 +49,6 @@ export const planOf = (text: string): Plan | null => {
   }
 }
 export const planText = (plan: Plan) => `${JSON.stringify(plan, null, 1)}\n`
-// A new plan's id from its name, unlike any taken
-export const planIdOf = (title: string, taken: string[]) => {
-  const base = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'plan'
-  let id = base
-  for (let n = 2; taken.includes(id); n += 1) id = `${base}-${n}`
-  return id
-}
-export const newPlan = (title: string, taken: string[], now: number): Plan => ({ id: planIdOf(title, taken), title: title.trim(), made: now, items: [] })
-// A to-do added at the end, under the last heading
-export const withItem = (plan: Plan, text: string): Plan => {
-  const id = String(Math.max(0, ...plan.items.map(one => Number(one.id) || 0)) + 1)
-  const group = plan.items.at(-1)?.group
-  return { ...plan, items: [...plan.items, { id, text: text.trim(), ...(group ? { group } : {}) }] }
-}
 const itemDone = (one: PlanItem) => Boolean(one.done)
 // The person's tick: on or off, and theirs, so a state that comes later from the task decides again
 export const ticked = (plan: Plan, item: string): Plan => ({ ...plan, items: plan.items.map(one => (one.id === item ? { ...one, done: !itemDone(one), byHand: true } : one)) })
@@ -80,6 +67,24 @@ const DETAIL_SENT = 2000
 const cutTo = (text: string, most: number) => (text.length <= most ? text : `${text.slice(0, most - 1).trimEnd()}…`)
 export const startText = (plan: Plan, one: PlanItem, who: string) =>
   `From the Claudopus panel: ${who} pressed Start on a to-do of the plan "${plan.title}": "${one.text}". Start one task whose job is this to-do${one.note ? ` (${one.note})` : ''}${one.detail ? `. The to-do in full: ${cutTo(one.detail.replace(/\s+/g, ' '), DETAIL_SENT)}` : ''}${plan.folder ? `, working in ${plan.folder}` : ''}${plan.topic ? `, on the topic "${plan.topic}"` : ''}${plan.doc ? `. The plan's details are in ${plan.doc}` : ''}. Put this line in the task's instructions as it stands, so the plan follows the task: ${PLAN_LINE} ${plan.id}/${one.id}`
+// The person talks a plan over with Claude in the box above the chat, never typing its to-dos: a task asks them what it needs, then
+// writes the plan and keeps changing it on each message until it is settled, and its to-dos are then built by tasks of their own
+// (4 Dec, the person: "adding to-dos should be done by AI ... we can keep iterating the plan so that it keeps updating and improving")
+export const PLAN_NEW = 'plans-new'
+export const PLAN_WORK = 'Plan to work on:'
+export const planWorkOf = (prompt: string) => /Plan to work on:\s*([\w-]{1,80})/.exec(prompt)?.[1] ?? ''
+// The box's heading
+export const planBoxHead = (plan: Plan | undefined) => (plan ? `↳ About the plan “${cutTo(plan.title, 50)}”` : '↳ A new plan')
+// What the box sends the chat
+export const talkText = (plan: Plan | undefined, text: string, who: string, folder: string) => {
+  const keep = `It reads the plan file again just before each write and keeps what it did not mean to change, above all each to-do's id, tick and the task that took it on. It asks ${who} with the ask tool whenever it needs a decision, and changes the plan again on each message until ${who} says it is settled`
+  const shape = `the shape the task rules give: a title, the whole idea in about, the folder and topic its tasks work in, the document with the details if there is one, and to-dos under headings, each a short line with its detail in full, in the order they can be built, saying which can be built side by side`
+  return plan
+    ? `From the Claudopus panel: ${who} wrote about the plan "${plan.title}" (${folder}/${plan.id}.json): "${text}". If a task is already working on this plan, pass it to that task. Otherwise start one task that works on the plan with ${who}: it reads the plan file, answers, and changes the plan as they agree, in ${shape}. ${keep}. Put this line in the task's instructions as it stands: ${PLAN_WORK} ${plan.id}`
+    : `From the Claudopus panel: ${who} wants a new plan: "${text}". Start one task that works the plan out with ${who}: it asks what it needs to know, then writes the plan to ${folder}/<a short id>.json in ${shape}, and tells ${who} it is in the Plans tab. ${keep}. Put this line in the task's instructions as it stands: ${PLAN_WORK} ${PLAN_NEW}`
+}
+// The task that talks a plan over, linked to it as it starts
+export const worked = (plan: Plan, chat: string, task: string): Plan => ({ ...plan, planner: { task, chat, state: 'working' } })
 // A task started for a to-do: linked to it, at work
 export const linked = (plan: Plan, item: string, chat: string, task: string): Plan | null =>
   plan.items.some(one => one.id === item) ? { ...plan, items: plan.items.map(one => (one.id === item ? { ...one, task, chat, state: 'working', done: false, byHand: false, asked: undefined } : one)) } : null
@@ -94,7 +99,9 @@ export const followed = (plan: Plan, chat: string, tasks: { id: string; state: s
     const done = RESULT_STATES.has(task.state) ? true : task.state === 'working' || task.state === 'waiting' ? false : itemDone(one)
     return { ...one, state: task.state, done: one.byHand ? itemDone(one) : done }
   })
-  return isMoved ? { ...plan, items } : null
+  const talker = plan.planner && plan.planner.chat === chat ? tasks.find(t => t.id === plan.planner?.task) : undefined
+  const planner = plan.planner && talker && talker.state !== plan.planner.state ? { ...plan.planner, state: talker.state } : plan.planner
+  return isMoved || planner !== plan.planner ? { ...plan, items, ...(planner ? { planner } : {}) } : null
 }
 // How far a plan has got, in the panel's words
 export const planCounts = (plan: Plan) => {
@@ -109,7 +116,7 @@ export const planLine = (plan: Plan) => {
 
 // What the person picked, kept while the mod runs: the plan open, whether the box for a new plan is open, a removal asked about, and a
 // count of presses that makes each button new after one
-export const plansView = { open: '', item: '', isReading: false, isAboutOpen: false, isMaking: false, dropping: '', n: 0 }
+export const plansView = { open: '', item: '', isReading: false, isAboutOpen: false, dropping: '', talking: '', n: 0 }
 // A heading of the plan's document and what stands under it, up to the next heading as high or higher: `7` is `## 7. …`, never `7a`
 export const sectionOf = (doc: string, id: string) => {
   const lines = doc.split('\n')
@@ -144,7 +151,7 @@ const doneBar = (ui: Ui, plan: Plan, key: string) => {
 
 // Every plan, each a row that opens it, with New plan above them
 export const plansList = (ui: Ui, plans: Plan[], look: PlanLook, acts: PlanActs) => {
-  const { Box, Button, Text, Input } = ui as unknown as Parts
+  const { Box, Button, Text } = ui as unknown as Parts
   const isDesk = look.surface !== 'terminal'
   return (
     <Box key="plans" flexDirection="column" gap={1} paddingX={2} paddingTop={1}>
@@ -152,9 +159,8 @@ export const plansList = (ui: Ui, plans: Plan[], look: PlanLook, acts: PlanActs)
         <Box flexGrow={1} flexShrink={1} minWidth={0}>
           <Text bold>{`Plans ${plans.length}`}</Text>
         </Box>
-        {Input && isDesk ? <Button key={`plan-new-${plansView.n}`} label="New plan" plain dimColor={plansView.isMaking} onPress={pressed(acts, () => (plansView.isMaking = !plansView.isMaking))} /> : null}
+        <Button key={`plan-new-${plansView.n}`} label="New plan" onPress={(press: { surface: string }) => ((plansView.n += 1), acts.talk('', press.surface))} />
       </Box>
-      {Input && plansView.isMaking ? <Input key={`plan-name-${plansView.n}`} value="" placeholder="Name the plan" submitLabel="Make it" autoFocus onSubmit={(value: string) => (value.trim() ? pressed(acts, () => ((plansView.isMaking = false), acts.make(value)))() : undefined)} /> : null}
       {plans.map(plan => (
         <Box key={`plan-box-${plan.id}`} flexDirection="column" gap={isDesk ? 0.5 : 0} backgroundColor={FILL} paddingX={2} paddingY={1}>
           <Button key={`plan-row-${plan.id}-${plansView.n}`} plain hover={{ scope: `plan-row-${plan.id}`, underline: true }} onPress={pressed(acts, () => ((plansView.item = ''), (plansView.isReading = false), acts.open(plan.id)))}>
@@ -166,14 +172,14 @@ export const plansList = (ui: Ui, plans: Plan[], look: PlanLook, acts: PlanActs)
           </Box>
         </Box>
       ))}
-      {!plans.length ? <Text dimColor wrap="wrap">No plans yet. A plan is a list of to-dos you come back to, and Start on a to-do has Claude take it on as a task.</Text> : null}
+      {!plans.length ? <Text dimColor wrap="wrap">No plans yet. Press New plan and say what it's for: Claude asks what it needs and writes the plan with you. Start on a to-do then has Claude build it as a task.</Text> : null}
     </Box>
   )
 }
 
 // One plan: its to-dos under their headings, each with its tick, and Start, or the state of the task that took it on
 export const planPage = (ui: Ui, plan: Plan, look: PlanLook, acts: PlanActs) => {
-  const { Box, Button, Text, Markdown, Input } = ui as unknown as Parts
+  const { Box, Button, Text, Markdown } = ui as unknown as Parts
   const isDesk = look.surface !== 'terminal'
   const doc = look.doc ?? ''
   const readButton = plan.doc ? <Button key={`plan-read-${plansView.n}`} label="Read the whole plan" plain dimColor hover={{ scope: 'plan-read', underline: true }} onPress={pressed(acts, () => ((plansView.isReading = true), (plansView.item = '')))} /> : null
@@ -268,6 +274,10 @@ export const planPage = (ui: Ui, plan: Plan, look: PlanLook, acts: PlanActs) => 
         ) : null}
         {plan.about && /\n\s*\n\S/.test(plan.about.trim()) ? <Button key={`plan-about-${plansView.n}`} label={plansView.isAboutOpen ? 'Show less' : 'Show all of it'} plain dimColor hover={{ scope: 'plan-about', underline: true }} onPress={pressed(acts, () => (plansView.isAboutOpen = !plansView.isAboutOpen))} /> : null}
         {readButton}
+        <Box flexDirection="row" alignItems="center" gap={2} paddingTop={isDesk ? 0.5 : 0}>
+          <Button key={`plan-talk-${plansView.n}`} label="Talk about this plan" onPress={(press: { surface: string }) => ((plansView.n += 1), acts.talk(plan.id, press.surface))} />
+          {plan.planner && ['working', 'waiting'].includes(plan.planner.state) ? <Text color={look.colourOf(plan.planner.state)} wrap="truncate-end">{`Claude is on it · ${look.wordOf(plan.planner.state)}`}</Text> : null}
+        </Box>
       </Box>
       {groups.map((g, n) => (
         <Box key={`plan-group-${n}`} flexDirection="column" gap={isDesk ? 0.5 : 0}>
@@ -281,12 +291,7 @@ export const planPage = (ui: Ui, plan: Plan, look: PlanLook, acts: PlanActs) => 
       ))}
       {!plan.items.length ? (
         <Box paddingX={2}>
-          <Text dimColor wrap="wrap">No to-dos yet.</Text>
-        </Box>
-      ) : null}
-      {Input ? (
-        <Box flexDirection="column" paddingX={2}>
-          <Input key={`plan-add-${plan.id}-${plansView.n}`} value="" placeholder="Add a to-do" submitLabel="Add" onSubmit={(value: string) => (value.trim() ? pressed(acts, () => acts.add(plan.id, value))() : undefined)} />
+          <Text dimColor wrap="wrap">No to-dos yet. Talk about this plan, and Claude adds them.</Text>
         </Box>
       ) : null}
       <Box flexDirection="row" alignItems="center" gap={2} paddingX={2} paddingBottom={2}>

@@ -19,7 +19,7 @@ import { callerOf, drawingShape, keyShown } from './record'
 import { questionSvg } from './question-svg'
 import { brailleOf, colorOf, doubledCells, glyphCells, quadCells, TERM_OCTO, TERM_OCTO_HEAD, TINY } from './term-cells'
 import type { Cells } from './term-cells'
-import { asked as planAsked, followed as planFollowed, linked as planLinkedTo, newPlan, planLinkOf, planOf, planPage, plansList, PLANS_DIR, planText, plansView, startText as planStartText, ticked as planTicked, withItem as planWithItem } from './plans'
+import { asked as planAsked, followed as planFollowed, linked as planLinkedTo, PLAN_NEW, planBoxHead, planLinkOf, planOf, planPage, plansList, PLANS_DIR, planText, plansView, planWorkOf, startText as planStartText, talkText as planTalkText, ticked as planTicked, worked as planWorked } from './plans'
 import type { Plan, PlanActs, PlanLook } from './plans'
 import { DOWNLOAD_CMD, describedOf, endOf as runEndOf, expiresIn, leftSeconds, foldJobs, isKindSaid, labelOf, JOB_COLOR, JOB_GLYPH, JOB_HEAD, JOB_NOW, JOB_SHAPE, whyOf, logLines, endedName, JOB_LOOK, JOB_NEWS, JOB_TAIL, JOB_UNREAD, JOB_WORD, jobKindOf, JOBS_SHOWN, latestOf, tailOf, OUTPUT_LINES, portOf, SERVER_CMD } from './jobs'
 import { isOwnLongScript, plainOf, SILENT_AFTER, SILENT_WARN } from './jobs'
@@ -7928,7 +7928,7 @@ const repliesInBar = (surface: string) => barBoxes.has(surface)
 let barBoxAt = 0
 const BAR_BOX_HELD = 300_000
 const isBarBox = (element: string | undefined) => /^band-.*-reply-/.test(element ?? '')
-type BarKind = 'answer' | 'change' | 'key' | 'words' | 'password' | 'continue' | 'permission'
+type BarKind = 'answer' | 'change' | 'key' | 'words' | 'password' | 'continue' | 'permission' | 'plan'
 let barOpen: { kind: BarKind; id: string; mark: string } | undefined
 const isBarOpen = (kind: BarKind, id: string) => barOpen?.kind === kind && barOpen.id === id
 const barAskOf = (one: Todo): Ask | undefined => (isBarOpen('answer', one.id) ? (asksOf(one).find(ask => askMark(ask) === barOpen?.mark) ?? one.ask) : undefined)
@@ -15209,6 +15209,7 @@ if (open.kind === 'continue') {
 const r = kept.find(one => one.id === open.id)
 return r && { head: `↳ Message to “${cut(r.title, 50)}”`, task: r.agent, placeholder: 'Type your message', draft: barDraft(), attachTo: r.id, send: value => void (sent(r.id), (barOpen = undefined), redraw($), continueFrom($, r.id, value, takeAttached(r.id)).catch(err => log($, `message from a result not sent: ${String(err)}`))) }
 }
+if (open.kind === 'plan') return { head: plansView.talking, placeholder: 'Say what you want in the plan', draft: barDraft(), send: value => void (sent(open.id), (barOpen = undefined), redraw($), planTalk($, open.id, value).catch(err => log($, `plan message not sent: ${String(err)}`))) }
 const box = boxes.find(one => one.id === open.id)
 if (!box) return undefined
 const mode: BoxMode = open.kind === 'words' ? 'reply' : 'key'
@@ -15623,7 +15624,10 @@ return next
 const planLinked = async ($: EngineInterface, chat: string, task: string, prompt: string) => {
 const at = planLinkOf(prompt)
 if (at) await planChange($, at.plan, plan => planLinkedTo(plan, at.item, chat, task))
+const work = planWorkOf(prompt)
+if (work && work !== PLAN_NEW) await planChange($, work, plan => planWorked(plan, chat, task))
 }
+const planTalk = async ($: EngineInterface, id: string, text: string) => sendForPerson($, planTalkText(id === PLAN_NEW ? undefined : (planOf(await readOr($, planPath(id))) ?? undefined), text, who(true), `${dir}/${PLANS_DIR}`))
 const plansFollow = async ($: EngineInterface, chat: string, tasks: { id: string; state: string }[]) => {
 for (const plan of await plansRead($)) {
 const next = planFollowed(plan, chat, tasks)
@@ -15635,16 +15639,7 @@ const fail = (what: string) => (err: unknown) => log($, `plan ${what}: ${String(
 return {
 redraw: () => drawAgain($),
 open: id => ((plansView.open = id), drawAgain($)),
-make: title =>
-void plansRead($)
-.then(async plans => {
-const plan = newPlan(title, plans.map(one => one.id), await nowOf($))
-await planWrite($, plan)
-plansView.open = plan.id
-drawAgain($)
-})
-.catch(fail('not made')),
-add: (id, text) => void planChange($, id, plan => planWithItem(plan, text)).catch(fail('to-do not added')),
+talk: (id, surface) => void readOr($, planPath(id || PLAN_NEW)).then(text => ((plansView.talking = planBoxHead(planOf(text) ?? undefined)), openBar($, { kind: 'plan', id: id || PLAN_NEW }, surface))).catch(fail('box not opened')),
 tick: (id, item) => void planChange($, id, plan => planTicked(plan, item)).catch(fail('not ticked')),
 start: (id, item) =>
 void (async () => {
