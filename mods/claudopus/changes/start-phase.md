@@ -1,0 +1,1 @@
+- Start phase replaces Start next 4 side by side in a plan: one task builds the whole phase and works out itself which of its tasks can go side by side and which must wait, as you asked. Every task of the phase follows that one task.

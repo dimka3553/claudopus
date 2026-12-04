@@ -19,9 +19,11 @@ test("a plan file is taken only with ids that are safe in a file's name, and Sta
   const full = (detail: string) => startText({ ...plan, items: [{ id: '1', text: 'Fit it', detail }] }, '1', 'Sam')
   expect(full('Cards and\nreceipts.')).toContain('The task in full: Cards and receipts.')
   expect(full('x'.repeat(9000)).length).toBeLessThan(4600)
-  // Several started together: a task each, side by side, each with its own line, and the plan's file for their full words
+  // A phase started: one task for all of it, which works out itself what goes side by side, with one line naming every task
   const many = startText(plan, '1,2', 'Sam', '/m/plans')
-  for (const text of ['pressed Start on 2 tasks', 'side by side', 'Plan to-do: shop/1', 'Plan to-do: shop/2', '/m/plans/shop.json']) expect(many).toContain(text)
+  for (const text of ['pressed Start phase on "Phase 1"', 'Start one task whose job is the whole phase', 'works out itself', 'Plan to-do: shop/1,2', '/m/plans/shop.json']) expect(many).toContain(text)
+  expect(planLinkOf(many)).toEqual({ plan: 'shop', item: '1,2' })
+  expect((linked(plan, '1,2', 'chat-a', 't7') as Plan).items.map(one => one.task)).toEqual(['t7', 't7'])
   expect(asked(plan, '1,2', 5).items.map(one => one.asked)).toEqual([5, 5])
   expect(startText(plan, '9', 'Sam')).toBe('')
   // A heading of the plan's document is what stands under it, to the next heading as high: 7 is never 7a
