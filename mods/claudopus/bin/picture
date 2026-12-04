@@ -9,9 +9,15 @@
 //     --scale N        pixels per CSS pixel (2)
 //     --dark           the page as in dark mode
 //     --wait SEL|MS    also wait for SEL to be there, or MS milliseconds
-//     --click SEL      click the first part SEL matches before the picture (again for more, in turn); text=WORDS clicks the
-//                      smallest part whose text holds WORDS
 //     --cookie N=V     a cookie for the page, such as a signed-in session (again for more); N=@FILE takes the value from FILE
+//   Changes made to the page before its picture, in the order given, each as often as needed; SEL is a CSS selector or text=WORDS
+//   for the smallest part whose text holds WORDS, and its first match is changed. HTML is a file, - for the input, or HTML itself:
+//     --fill SEL HTML       what SEL holds becomes HTML        --replace SEL HTML   SEL itself becomes HTML
+//     --text SEL WORDS      what SEL holds becomes WORDS       --hide SEL           every match of SEL is hidden
+//     --css CSS             styles added, a file or CSS itself  --js JS             a script run in the page, a file or itself
+//     --click SEL           a click on SEL, as a person's
+//   So a mockup of a change is the real page with only the changed bits given, not a page typed out again
+//     --keep FILE.mhtml     keeps the page as drawn, styles and pictures in one file, to draw from again with no server or sign-in
 //   picture --beside OUT.png PIC PIC... [--labels 'Before|After'] [options]   side by side, each under its label: a PIC that
 //                                          is not a picture file (.png .jpg .webp .gif) is a page, drawn first with the options
 //   picture --list FILE|-                  one picture to a line (the words of one of the two above, # for a note), all drawn
@@ -46,9 +52,18 @@
     if (cur !== null) out.push(cur)
     return out
   }
+  // A file's text, the input's, or the words themselves when they are not a file's name
+  let input
+  const given = (v, base) => {
+    if (v === '-') return (input ??= fs.readFileSync(0, 'utf8'))
+    const f = path.resolve(base, v)
+    if (fs.existsSync(f) && fs.statSync(f).isFile()) return fs.readFileSync(f, 'utf8')
+    if (/^[^\s<>{};]+\.(html?|css|js|svg|txt)$/i.test(v)) throw new Error(`no file ${f}`)
+    return v
+  }
   const NUMBERS = { '--width': 'width', '--height': 'height', '--scale': 'scale' }
   const job = (args, base) => {
-    const j = { width: 1280, height: 800, scale: 2, dark: false, full: false, element: '', each: '', wait: '', labels: [], pics: [], clicks: [], cookies: [] }
+    const j = { width: 1280, height: 800, scale: 2, dark: false, full: false, element: '', each: '', wait: '', labels: [], pics: [], steps: [], cookies: [] }
     const rest = []
     for (let i = 0; i < args.length; i++) {
       const a = args[i]
@@ -59,7 +74,10 @@
       else if (a === '--beside') j.beside = true
       else if (a === '--element' || a === '--each' || a === '--wait') j[a.slice(2)] = value()
       else if (a === '--labels') j.labels = value().split('|')
-      else if (a === '--click') j.clicks.push(value())
+      else if (a === '--click' || a === '--hide') j.steps.push({ kind: a.slice(2), sel: value() })
+      else if (a === '--fill' || a === '--replace' || a === '--text') { const sel = value(); const v = value(); j.steps.push({ kind: a.slice(2), sel, value: a === '--text' ? v : given(v, base) }) }
+      else if (a === '--css' || a === '--js') j.steps.push({ kind: a.slice(2), value: given(value(), base) })
+      else if (a === '--keep') { j.keep = path.resolve(base, value()); if (!/\.mhtml$/i.test(j.keep)) throw new Error('--keep needs a file ending in .mhtml') }
       else if (a === '--cookie') {
         const [name, ...rest] = value().split('='); let v = rest.join('=')
         if (!name || !rest.length) throw new Error('--cookie needs NAME=VALUE')
@@ -101,7 +119,7 @@
       if (!jobs.length) throw new Error('the list has no pictures')
     } else jobs = [job(argv, process.cwd())]
   } catch (e) { fail(`${e.message}\n\n${usage()}`, 2) }
-  if (jobs[0].source === '-') jobs[0].html = stdin()
+  if (jobs[0].source === '-') { if (input !== undefined) fail('- is given twice: the page and a change cannot both come from the input', 2); jobs[0].html = stdin() }
 
   // ---- The browser ----
   const isMac = process.platform === 'darwin', isWin = process.platform === 'win32'
@@ -172,8 +190,14 @@
     function done() { clearTimeout(timer); clearTimeout(cap); listeners.delete(l); resolve() }
     listeners.add(l); settle()
   })
-  // Fonts ready and images loaded, those put off till scrolled to as well, for five seconds at most, then two frames drawn
-  const READY = `(document.querySelectorAll('img[loading=lazy]').forEach(i => { i.loading = 'eager' }), Promise.race([document.fonts.ready.then(() => Promise.all([...document.images].filter(i => !i.complete).map(i => new Promise(r => { i.addEventListener('load', r); i.addEventListener('error', r) })))), new Promise(r => setTimeout(r, 5000))])).then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))`
+  // Fonts ready and images loaded, those put off till scrolled to as well, for five seconds at most, then a frame drawn. Looked at
+  // from here, as a page kept as .mhtml runs no timers of its own
+  const pause = ms => new Promise(r => setTimeout(r, ms))
+  const ready = async s => {
+    await evaluate(s, `document.querySelectorAll('img[loading=lazy]').forEach(i => { i.loading = 'eager' })`)
+    for (const end = Date.now() + 5000; Date.now() < end;) { if (await evaluate(s, `document.fonts.status === 'loaded' && [...document.images].every(i => i.complete)`)) break; await pause(50) }
+    await pause(50)
+  }
   const pixels = file => { const b = fs.readFileSync(file); return b.slice(1, 4).toString() === 'PNG' ? `${b.readUInt32BE(16)}x${b.readUInt32BE(20)}` : '' }
   const quoted = text => JSON.stringify(text)
   const asData = file => `data:${/\.jpe?g$/i.test(file) ? 'image/jpeg' : /\.svg$/i.test(file) ? 'image/svg+xml' : /\.webp$/i.test(file) ? 'image/webp' : 'image/png'};base64,${fs.readFileSync(file).toString('base64')}`
@@ -208,27 +232,38 @@
     } else {
       const url = /^[a-z][a-z0-9+.-]*:/i.test(j.source) && !/^[a-z]:[\\/]/i.test(j.source) ? j.source : `file://${isWin ? '/' : ''}${j.source.replace(/\\/g, '/').split('/').map(encodeURIComponent).join('/').replace(/^([A-Za-z])%3A/, '$1:')}`
       const loaded = event(s, 'Page.loadEventFired', 30000, 'loading the page')
+      loaded.catch(() => {})
       const idle = /^https?:/i.test(url) ? quiet(s) : Promise.resolve()
       for (const c of j.cookies) if (!(await send('Network.setCookie', { ...c, url }, s)).success) throw new Error(`the cookie ${c.name} was not taken for ${url}`)
-      const went = await send('Page.navigate', { url }, s)
-      if (went.errorText) { loaded.catch(() => {}); throw new Error(`${url} did not open: ${went.errorText}`) }
+      const went = await within(30000, send('Page.navigate', { url }, s), 'opening the page')
+      if (went.errorText) { throw new Error(`${url} did not open: ${went.errorText}`) }
       await loaded
       await idle
     }
-    await within(15000, evaluate(s, READY), 'waiting for fonts and images')
-    if (j.beside) await evaluate(s, `Promise.all([...document.images].map(i => { i.style.width = (i.naturalWidth / ${j.scale}) + 'px' })).then(() => ${READY})`)
-    for (const click of j.clicks) {
-      const find = click.startsWith('text=') ? `[...document.querySelectorAll('body *')].filter(e => e.textContent.includes(${quoted(click.slice(5))})).sort((a, b) => a.textContent.length - b.textContent.length)[0]` : `document.querySelector(${quoted(click)})`
-      const at = await evaluate(s, `(() => { const e = ${find}; if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`)
-      if (!at) throw new Error(`nothing on the page to click matches ${click}`)
-      const idle = j.source && /^https?:/i.test(j.source) ? quiet(s) : Promise.resolve()
-      for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: type === 'mouseMoved' ? 0 : 1 }, s)
+    await ready(s)
+    if (j.beside) { await evaluate(s, `document.images.length && [...document.images].forEach(i => { i.style.width = (i.naturalWidth / ${j.scale}) + 'px' })`); await ready(s) }
+    const isHttp = j.source && /^https?:/i.test(j.source)
+    for (const step of j.steps) {
+      const find = step.sel?.startsWith('text=') ? `[...document.querySelectorAll('body *')].filter(e => e.textContent.includes(${quoted(step.sel.slice(5))})).sort((a, b) => a.textContent.length - b.textContent.length)[0]` : `document.querySelector(${quoted(step.sel ?? '')})`
+      const idle = isHttp ? quiet(s) : Promise.resolve()
+      if (step.kind === 'click') {
+        const at = await evaluate(s, `(() => { const e = ${find}; if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`)
+        if (!at) throw new Error(`nothing on the page to click matches ${step.sel}`)
+        for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: type === 'mouseMoved' ? 0 : 1 }, s)
+        await pause(300)
+      } else if (step.kind === 'css') await evaluate(s, `void document.head.appendChild(Object.assign(document.createElement('style'), { textContent: ${quoted(step.value)} }))`)
+      else if (step.kind === 'js') await evaluate(s, `(async () => { ${step.value}\n })()`)
+      else {
+        const change = { fill: 'e.innerHTML = v', replace: 'e.outerHTML = v', text: 'e.textContent = v', hide: `for (const one of ${step.sel.startsWith('text=') ? '[e]' : `document.querySelectorAll(${quoted(step.sel)})`}) one.style.setProperty('display', 'none', 'important')` }[step.kind]
+        const done = await evaluate(s, `(() => { const e = ${find}; if (!e) return false; const v = ${quoted(step.value ?? '')}; ${change}; return true })()`)
+        if (!done) throw new Error(`nothing on the page to ${step.kind} matches ${step.sel}`)
+      }
       await idle
-      await new Promise(r => setTimeout(r, 300))
-      await within(15000, evaluate(s, READY), 'waiting for fonts and images')
+      await ready(s)
     }
-    if (/^\d+$/.test(j.wait)) await new Promise(r => setTimeout(r, Number(j.wait)))
-    else if (j.wait) await within(15000, evaluate(s, `new Promise(r => { const look = () => document.querySelector(${quoted(j.wait)}) ? r() : setTimeout(look, 50); look() })`), `waiting for ${j.wait}`)
+    if (/^\d+$/.test(j.wait)) await pause(Number(j.wait))
+    else if (j.wait) { const end = Date.now() + 15000; while (!(await evaluate(s, `!!document.querySelector(${quoted(j.wait)})`))) { if (Date.now() > end) throw new Error(`waiting for ${j.wait} took over 15 s`); await pause(50) } }
+    if (j.keep) { const { data } = await send('Page.captureSnapshot', { format: 'mhtml' }, s); fs.mkdirSync(path.dirname(j.keep), { recursive: true }); fs.writeFileSync(j.keep, data); if (!silent) say(`kept ${j.keep}`) }
     const format = /\.png$/i.test(j.out) ? 'png' : 'jpeg'
     const shoot = async (file, clip) => {
       const { data } = await send('Page.captureScreenshot', { format, ...(format === 'jpeg' ? { quality: 90 } : {}), ...(clip ? { clip: { ...clip, scale: 1 }, captureBeyondViewport: true } : {}) }, s)

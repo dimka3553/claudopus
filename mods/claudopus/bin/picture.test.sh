@@ -47,7 +47,21 @@ for _ in $(seq 50); do [ -s "$tmp/port" ] && break; sleep 0.1; done
 printf '77' >"$tmp/size.txt"
 "$pic" "$tmp/c1.png" "http://127.0.0.1:$(cat "$tmp/port")/" --cookie size=64 --element '#w' --scale 1 >/dev/null 2>&1
 (cd "$tmp" && "$pic" c2.png "http://127.0.0.1:$(cat port)/" --cookie size=@size.txt --element '#w' --scale 1 >/dev/null 2>&1)
+# A page kept while served is drawn again, changed, once nothing serves it
+"$pic" "$tmp/k.png" "http://127.0.0.1:$(cat "$tmp/port")/" --cookie size=33 --keep "$tmp/kept.mhtml" >/dev/null 2>&1
 kill "$server" 2>/dev/null; wait "$server" 2>/dev/null
+"$pic" "$tmp/k2.png" "$tmp/kept.mhtml" --css '#w { height: 5px !important }' --element '#w' --scale 1 >/dev/null 2>&1
+[ "$(size "$tmp/k2.png")" = 33x5 ] && ok "--keep keeps a page to draw again with no server" || no "--keep: $(size "$tmp/k2.png") $(ls "$tmp")"
+
+# Only the changed bits are given, in turn: the real page is drawn with them
+printf '<i id="new" style="display:block;width:40px;height:10px;background:#000"></i>' >"$tmp/frag.html"
+(cd "$tmp" && "$pic" e1.png page.html --fill '#one' frag.html --element '#new' --scale 1 >/dev/null 2>&1)
+"$pic" "$tmp/e2.png" "$tmp/page.html" --replace '#one' '<p id="one" style="width:70px;height:7px;margin:0;background:#000"></p>' --element '#one' --scale 1 >/dev/null 2>&1
+"$pic" "$tmp/e3.png" "$tmp/click.html" --text 'text=Make it' 'Make it wider than this' --js "document.getElementById('box').style.width = document.getElementById('b').textContent.length + 'px'" --element '#box' --scale 1 >/dev/null 2>&1
+"$pic" "$tmp/e4.png" "$tmp/page.html" --hide .part --css '#mode { width: 90px }' --each 'body > div' --scale 1 >/dev/null 2>&1
+[ "$(size "$tmp/e1.png") $(size "$tmp/e2.png") $(size "$tmp/e3.png") $(size "$tmp/e4-1.png")" = "40x10 70x7 23x20 90x40" ] && ok "--fill, --replace, --text, --js, --hide and --css change the real page, in turn" || no "changes: $(size "$tmp/e1.png") $(size "$tmp/e2.png") $(size "$tmp/e3.png") $(size "$tmp/e4-1.png")"
+"$pic" "$tmp/e5.png" "$tmp/page.html" --fill '#none' '<b>x</b>' >"$tmp/e5.log" 2>&1
+[ $? = 1 ] && grep -q 'nothing on the page to fill matches #none' "$tmp/e5.log" && ok "a change with nothing to change says so" || no "a missing part: $(cat "$tmp/e5.log")"
 [ "$(size "$tmp/c1.png") $(size "$tmp/c2.png")" = "64x10 77x10" ] && ok "--cookie gives the page its cookie, from the words or a file" || no "--cookie: $(size "$tmp/c1.png") $(size "$tmp/c2.png")"
 
 "$pic" "$tmp/dark.png" "$tmp/page.html" --element '#mode' --dark --scale 1 >/dev/null 2>&1
