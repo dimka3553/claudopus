@@ -1,0 +1,2 @@
+- A task that was only waiting for your answer when the Claude app closed stays Waiting, with its question and buttons, and your answer starts that same task again, instead of showing it Interrupted
+- A task the app's close cut off mid-work is all orange and says "Interrupted · The app closed while it worked", never purple and never beside its old note
