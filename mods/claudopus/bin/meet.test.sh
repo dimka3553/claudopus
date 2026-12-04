@@ -3,8 +3,10 @@
 # answers only its own token, address and page; what the voice hands Claude reaches the task with what was said, and Claude's
 # words go back to the voice; what is said, decided and noted to build is kept in the meeting's folder; the board's commands
 # reach the page and its pages are kept, with no name escaping the meeting's pictures/ or board/; and the call ends on
-# `meet end`; the person in Claudopus's tile is served its manifest and the stills and clips it names, from its own folder alone.
-# The voice, the drawing and the person's playing are tried in a real window.
+# `meet end`; the person in Claudopus's tile is served its manifest and the stills and clips it names, from its own folder alone;
+# Claude's live browser opens only web addresses, acts on a real page as a person would, reaches the page only as frames under
+# the call's token, and closes with the screen or the call. The voice, the drawing, the order things come on screen and the
+# person's playing are tried in a real window.
 #   bash mods/claudopus/bin/meet.test.sh
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
@@ -63,6 +65,7 @@ said=$(MEET_SECRET=$tmp/secret-none OPENAI_API_KEY= "$here/meet" open nothing 2>
 check "with no key kept it opens nothing and says to ask for it with the key box, and where to get it" '[ $got = 3 ] && case $said in *"key box: key OPENAI_API_KEY, from https://platform.openai.com/api-keys"*) true ;; *) false ;; esac && [ ! -d "$MEET_HOME/meetings" ]'
 
 # What Meet leaves for the room to read itself: what the meeting is about, its plan, a topic, and Claudopus's other plans
+mkdir -p "$tmp/browser-tmp"
 room=$MEET_HOME/meetings/$(date +%Y-%m-%d)-plan-review
 mkdir -p "$room" "$MEET_HOME/plans" "$MEET_HOME/streams"
 printf '{"id": "shop", "title": "Seed shop", "topic": "Shop work", "phases": [{"name": "Phase 1", "about": "People can pay."}], "items": [{"id": "1", "text": "Fit the checkout", "group": "Phase 1", "state": "delivered", "detail": "Card and wallet payments."}, {"id": "2", "text": "Send the receipts", "group": "Phase 1"}]}' > "$MEET_HOME/plans/shop.json"
@@ -70,7 +73,7 @@ printf '{"id": "garden", "title": "Garden beds", "items": [{"id": "1", "text": "
 printf '{"kind": "todo", "about": "shop/2", "title": "Send the receipts", "plan": "%s"}' "$MEET_HOME/plans/shop.json" > "$room/about.json"
 printf '# Shop work\nReceipts go by email, decided 1 Dec.\n' > "$MEET_HOME/streams/shop-work.md"
 printf '# Topics\n- Shop work | /repo |  | building | The seed shop\n' > "$MEET_HOME/index.md"
-MEET_SECRET=$tmp/secret-kept OPENAI_API_KEY= "$here/meet" open "Plan review!" > "$tmp/log" 2>&1 & pids+=($!)
+MEET_SECRET=$tmp/secret-kept OPENAI_API_KEY= TMPDIR=$tmp/browser-tmp "$here/meet" open "Plan review!" > "$tmp/log" 2>&1 & pids+=($!)
 check "it opens a meeting's folder under meetings, dated and named" 'within "[ -f \"$room/room.json\" ]" 10'
 [ -f "$room/room.json" ] || { echo "meet open printed:"; sed 's/^/  /' "$tmp/log"; }
 check "the room gathers by itself what the meeting is about, its topic and the rest of Claudopus" 'grep -q "^>> \[to do\] Send the receipts" "$room/context.md" && grep -q "\[delivered\] Fit the checkout" "$room/context.md" && grep -q "Receipts go by email" "$room/context.md" && grep -q "Garden beds" "$room/context.md" && grep -q "^- Shop work" "$room/context.md"'
@@ -151,12 +154,24 @@ printf '{"chat": "c1", "cards": [{"id": "a1", "title": "Other work", "status": "
 curl -sN --max-time 4 "$base/events" > "$tmp/events2" & ev2=$!
 sleep 0.5
 check "a step Claude names shows in the room, with the steps before it, and is kept" '"$here/meet" doing "Reading the plan" | grep -q "shown in the room: Reading the plan" && "$here/meet" doing "$room" "Running the tests" >/dev/null && grep -q "Running the tests" "$room/work.md"'
-check "Claude's screen shows a picture from anywhere, copied into the meeting" '"$here/meet" screen "$tmp/shot.png" --title "The new card" | grep -q "shows The new card" && ls "$room/pictures" | grep -q "shot.png$"'
-check "a screen of nothing is refused" '! "$here/meet" screen "$room" nothing-at-all.png 2>/dev/null && ! "$here/meet" screen "../room.json" 2>/dev/null'
-check "Claude goes back to the board" '"$here/meet" screen --off | grep -q "back to the board"'
 wait $ev2
 check "the room shows the meeting's own card: its to-dos, note, commands and helpers, and no other task's" 'within "curl -s \"$base/state\" | grep -q \"Meeting: Plan review\"" 6 && curl -s "$base/state" | "${py[@]}" -c "import json,sys; c=json.load(sys.stdin)[\"card\"]; sys.exit(not (c[\"items\"][1] == {\"text\": \"Run the tests\", \"state\": \"doing\"} and c[\"note\"] == \"Halfway through the tests\" and c[\"jobs\"][0][\"what\"] == \"Test the receipts\" and c[\"jobs\"][0][\"total\"] == 6 and [h[\"title\"] for h in c[\"helpers\"]] == [\"Read the mailer\"]))" && grep -q "\"type\": \"card\"" "$tmp/events2"'
-check "the room hears each step, the screen and the way back" 'grep -q "\"type\": \"doing\"" "$tmp/events2" && grep -q "\"text\": \"Reading the plan\"" "$tmp/events2" && grep -q "\"title\": \"The new card\"" "$tmp/events2" && grep -q "\"off\": true" "$tmp/events2"'
+check "the room hears each step" 'grep -q "\"type\": \"doing\"" "$tmp/events2" && grep -q "\"text\": \"Reading the plan\"" "$tmp/events2"'
+
+# Claude's live browser: only under the call's token, only from the room's own page, and only for web addresses
+for q in "/browser/live" "/wrong$token/browser/live" "/${token%?}x/browser/live" "/$token/browser/live/../../room.json"; do
+  check "the browser's frames answer $q with nothing" '[ "$(code --path-as-is "http://127.0.0.1:$port$q")" = 404 ]'
+done
+check "with no browser open there are no frames" '[ "$(code "$base/browser/live")" = 404 ]'
+# what the room is asked to browse, posted as its own page does: browse URL ADDRESS [curl options]
+browse() { curl -s -o /dev/null -w '%{http_code}' -X POST "${@:3}" -d "$(printf '{"act": "browse", "url": "%s"}' "$1")" "$2"; }
+check "the browser takes nothing posted without the token or from another page" '[ "$(browse https://example.com "http://127.0.0.1:$port/browser/do")" = 404 ] && [ "$(browse https://example.com "$base/browser/do" -H "Origin: https://evil.example")" = 404 ] && [ "$(code -X POST -d "{\"id\": 1}" "http://127.0.0.1:$port/wrong$token/browser/go")" = 404 ]'
+for u in "file:///etc/hosts" "javascript:alert(1)" "data:text/html,hi" "chrome://version" "ftp://example.com/x" "http://" "https://exa mple.com" "about:blank"; do
+  check "meet browse refuses $u" 'case $("$here/meet" browse "$u" 2>&1) in "meet: "*) ! ls "$tmp/browser-tmp" | grep -q claudopus-meet-browser ;; *) false ;; esac'
+  check "the room refuses to browse $u" '[ "$(browse "$u" "$base/browser/do" -H "Origin: http://127.0.0.1:$port")" = 400 ]'
+done
+check "the browser doesn't open the meeting room itself" '[ "$(browse "http://127.0.0.1:$port/$token/" "$base/browser/do")" = 400 ] && [ "$(browse "http://localhost:$port/$token/state" "$base/browser/do")" = 400 ]'
+check "the room asks nothing of the page for an act it can't do" '[ "$(code -X POST -d "{\"act\": \"delete\"}" "$base/browser/do")" = 400 ] && [ "$(code -X POST -d "{\"id\": 999}" "$base/browser/go")" = 404 ]'
 
 # The board: its own built files under the token only, what Claude does on it reaching the page and the page's word coming
 # back, and the pages the page sends kept in the meeting's folder, with no name escaping pictures/ or board/
@@ -164,9 +179,10 @@ check "it serves the board's script, style and fonts" '[ "$(code "$base/board/bo
 for q in "/board/board.js" "/$token/board/../meet.py" "/$token/board/../board.py" "/$token/board/nothing.js" "/$token/board/" "/$token/pages/../room.json" "/$token/pages/page-0.png" "/$token/pages/page-1.png/../../room.json" "/x$token/pages/state"; do
   check "the board answers $q with nothing" '[ "$(code --path-as-is "http://127.0.0.1:$port$q")" = 404 ]'
 done
-# A stand-in for the page: takes the board's events and says what it did, or that a diagram is broken, and goes at the end
+# A stand-in for the page: takes the board's events and says what it did, or that a diagram is broken; for the browser, asks
+# the room to act in its turn and says what came of it; keeps what the browser showed it; and goes at the end
 "${py[@]}" -I -u - "$base/" "$port" "$tmp/board-events" <<'PY' > "$tmp/page.log" 2>&1 & pids+=($!)
-import json, sys, urllib.request
+import json, sys, urllib.error, urllib.request
 base, port, out = sys.argv[1], sys.argv[2], sys.argv[3]
 def did(e, ok, text):
     urllib.request.urlopen(urllib.request.Request(base + 'pages/did', data=json.dumps({'id': e['id'], 'ok': ok, 'text': text}).encode(), method='POST', headers={'Origin': 'http://127.0.0.1:' + port}))
@@ -180,16 +196,67 @@ with urllib.request.urlopen(base + 'events') as r:
         if e['type'] == 'end':
             urllib.request.urlopen(urllib.request.Request(base + 'gone', data=b'{}', method='POST', headers={'Origin': 'http://127.0.0.1:' + port}))
             break
+        if e['type'] == 'browser':
+            with open(out + '-browser', 'a') as f:
+                f.write(json.dumps(e) + '\n')
         if e['type'] != 'board':
             continue
         with open(out, 'a') as f:
             f.write(json.dumps(e) + '\n')
-        if e['do'] == 'draw' and 'broken' in (e.get('mermaid') or ''):
+        if e['do'] == 'browser':
+            req = urllib.request.Request(base + 'browser/go', data=json.dumps({'id': e['id'], 'w': 1100, 'h': 760}).encode(), method='POST', headers={'Origin': 'http://127.0.0.1:' + port})
+            try:
+                with urllib.request.urlopen(req, timeout=120) as g:
+                    did(e, True, json.load(g)['text'])
+            except urllib.error.HTTPError as g:
+                did(e, False, json.load(g)['error'])
+        elif e['do'] == 'screen':
+            did(e, True, 'back to the board' if e.get('off') else 'showing ' + e.get('title', ''))
+        elif e['do'] == 'draw' and 'broken' in (e.get('mermaid') or ''):
             did(e, False, 'Mermaid could not read the diagram: line 2')
         else:
             did(e, True, {'show': 'put %s on page 1 of the board' % e.get('name'), 'draw': 'drew 3 shapes and 2 arrows on page 1 of the board', 'point': 'pointed at "%s" on page 1 of the board' % e.get('words'), 'page': 'started page %s of the board' % e.get('page')}[e['do']])
 PY
 within 'grep -q listening "$tmp/page.log"' 10
+# Claude's screen: a picture, shown in its turn, and the way back to the board
+check "Claude's screen shows a picture from anywhere, copied into the meeting" '"$here/meet" screen "$tmp/shot.png" --title "The new card" | grep -q "shows The new card" && ls "$room/pictures" | grep -q "shot.png$"'
+check "a screen of nothing is refused" '! "$here/meet" screen "$room" nothing-at-all.png 2>/dev/null && ! "$here/meet" screen "../room.json" 2>/dev/null'
+check "Claude goes back to the board" '"$here/meet" screen --off | grep -q "back to the board"'
+check "the screen and the way back take their turn in the room" 'grep -q "\"do\": \"screen\", \"url\": \"pictures/.*shot.png\", \"title\": \"The new card\"" "$tmp/board-events" && grep -q "\"do\": \"screen\", \"off\": true" "$tmp/board-events"'
+check "with no page open, meet click says to open one first" 'case $("$here/meet" click text=Next 2>&1) in *"no page is open in the browser: open one with meet browse"*) true ;; *) false ;; esac'
+
+# Claude's live browser on a real page, where a headless browser is here
+if "$here/picture" --which >/dev/null 2>&1; then
+  mkdir -p "$tmp/site"
+  printf '<!doctype html><title>Test shop</title><h1>Welcome to the test shop</h1><p><a href="search.html">Next page</a></p><div style="height:3000px"></div><h2>Far down</h2><p>The end of the shop</p>' > "$tmp/site/index.html"
+  printf '<!doctype html><title>Search</title><h1>Search the shop</h1><form onsubmit="document.title = %s + q.value; return false"><input id="q" placeholder="Search words" oninput="document.title = %s + this.value"></form>' "'sent: '" "'typed: '" > "$tmp/site/search.html"
+  "${py[@]}" -I -u -m http.server 0 --bind 127.0.0.1 --directory "$tmp/site" > "$tmp/site.log" 2>&1 & pids+=($!)
+  within 'grep -q "port [0-9]" "$tmp/site.log"' 10
+  site=http://127.0.0.1:$(sed -n 's/.*port \([0-9]*\).*/\1/p' "$tmp/site.log" | head -1)
+  said=$("$here/meet" browse "$site/index.html" 2>&1)
+  check "meet browse opens the page in the room's browser, takes its turn, and says what is on screen" 'case $said in "opened $site/index.html · on \"Test shop\" $site/index.html · in view: Welcome to the test shop") true ;; *) false ;; esac && grep -q "\"do\": \"browser\", \"act\": \"browse\", \"title\": \"$site/index.html\"" "$tmp/board-events"'
+  [ "${said#opened}" = "$said" ] && echo "  meet browse said: $said"
+  check "the browser's profile is a folder of its own while it is open" 'ls "$tmp/browser-tmp" | grep -q "^claudopus-meet-browser-"'
+  curl -s --max-time 3 -D "$tmp/live.head" -o "$tmp/live.body" "$base/browser/live"
+  check "the page gets the browser's frames live, as pictures, under the call's token" 'grep -qi "^Content-Type: multipart/x-mixed-replace; boundary=frame" "$tmp/live.head" && "${py[@]}" -c "import sys; b = open(sys.argv[1], \"rb\").read(); sys.exit(not (b.startswith(b\"--frame\\r\\nContent-Type: image/jpeg\") and b\"\\xff\\xd8\\xff\" in b))" "$tmp/live.body"'
+  said=$("$here/meet" scroll down 2>&1)
+  check "meet scroll down scrolls a screen, as a wheel does, and says how far down it is" 'case $said in "scrolled down · on \"Test shop\" "*"% down the page"*) true ;; *) false ;; esac'
+  said=$("$here/meet" scroll "$room" "text=Far down" 2>&1)
+  check "meet scroll to words brings them into view" 'case $said in "scrolled to \"Far down\" · "*"in view: Far down"*) true ;; *) false ;; esac'
+  said=$("$here/meet" click "text=Next page" 2>&1)
+  echo "  meet click said: $said"
+  check "meet click glides the pointer to the link, clicks it, and says the page it opened" 'case $said in "clicked \"Next page\" · now on \"Search\" $site/search.html"*) true ;; *) false ;; esac'
+  check "the room sees the pointer glide and click" 'grep -q "\"pointer\": \[[0-9]*, [0-9]*\], \"ms\": [1-9]" "$tmp/board-events-browser" && grep -q "\"click\": \[" "$tmp/board-events-browser"'
+  said=$("$here/meet" type "#q" blue shoes --enter 2>&1)
+  echo "  meet type said: $said"
+  check "meet type types into the field and presses Enter" 'case $said in "typed \"blue shoes\" into \"Search words\", then pressed Enter · on \"sent: blue shoes\""*) true ;; *) false ;; esac'
+  check "meet click of nothing on the page says so" 'case $("$here/meet" click "text=No such words" 2>&1) in *"nothing on the page says \"No such words\""*) true ;; *) false ;; esac'
+  check "meet screen --off closes the browser, and nothing of it is left" '"$here/meet" screen --off | grep -q "back to the board" && within "! ls \"$tmp/browser-tmp\" | grep -q claudopus-meet-browser" 10 && ! pgrep -f "$tmp/browser-tmp" >/dev/null && [ "$(code "$base/browser/live")" = 404 ]'
+  check "after it closed, meet click says to open a page first" 'case $("$here/meet" click "text=Next page" 2>&1) in *"no page is open"*) true ;; *) false ;; esac'
+  "$here/meet" browse "$site/index.html" > /dev/null 2>&1
+else
+  echo "skip: no headless browser here, so the live browser is not tried"
+fi
 said=$("$here/meet" show "$room" "$here/../art/banner-light.png" 2>&1)
 shown=$(ls "$room/pictures" | grep -- '-banner-light\.png$' | head -1)
 check "meet show copies a picture from anywhere into pictures/ and puts it on the board" '[ -n "$shown" ] && cmp -s "$room/pictures/$shown" "$here/../art/banner-light.png" && [ "$said" = "put $shown on page 1 of the board" ] && grep -q "\"do\": \"show\", \"name\": \"$shown\"" "$tmp/board-events"'
@@ -228,6 +295,7 @@ check "the board's newest picture is what Claude is handed" '[ "$(cd "$here/../m
 "$here/meet" next "$room" > "$tmp/next2" 2>&1 & nx=$!
 sleep 0.3
 check "meet end ends the call" '"$here/meet" end "$room" | grep -q "ending" && within "! [ -f \"$room/room.json\" ]" 15 && within "grep -q \"the call ended\" \"$tmp/log\"" 5'
+check "the call's end closes the browser" '! pgrep -f "$tmp/browser-tmp" >/dev/null && ! ls "$tmp/browser-tmp" | grep -q claudopus-meet-browser'
 check "the task's watch ends with the call" 'within "! kill -0 $nx 2>/dev/null" 10 && grep -q "the call has ended" "$tmp/next2"'
 check "the room no longer answers" '[ "$(code "$base/state")" = 000 ]'
 check "nothing in the meeting's folder or the log holds the key" '! grep -rqF "$KEY" "$room" "$tmp/log" "$MEET_HOME"'

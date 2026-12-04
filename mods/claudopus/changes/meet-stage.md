@@ -1,0 +1,3 @@
+- In a meeting, the shared screen now shows one thing at a time, as a person presenting would: each picture, diagram, pointer or page stays up for a few seconds and until Claudopus has finished speaking, then the next comes, in order.
+- A new picture or diagram on the board brings the view to it alone, with the earlier ones still on the board a scroll away, and a diagram draws itself a shape at a time, each arrow once both its ends are there.
+- Claude can use a real web page live in a meeting: you watch its browser in place of the board, with its pointer moving, clicking and typing letter by letter, instead of only still pictures of pages.

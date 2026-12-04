@@ -40,17 +40,25 @@ def post(room, r, data):
         room.to_page('doing', text=text, steps=shown)
         return 200, {'shown': len(shown)}
     if r == 'screen':
+        # Shown in its turn, as everything that changes what the room shows (board.ask); going back to the board ends the
+        # live browser too
         if data.get('off'):
-            room.screen_now = None
-            room.to_page('screen', off=True)
-            return 200, {'off': True}
+            code, j = board.ask(room, 'screen', off=True)
+            if code == 200:
+                import browser
+                browser.close(room)
+                room.screen_now = None
+            return code, j
         name = board.shown_name(room, data.get('name'))
         if not name:
             return 404, {'error': 'no such picture in the meeting'}
         title = ' '.join(str(data.get('title') or '').split())[:120]
-        room.screen_now = dict(url='pictures/' + name, title=title)
-        room.to_page('screen', **room.screen_now)
-        return 200, {'name': name}
+        shown = dict(url='pictures/' + name, title=title)
+        code, j = board.ask(room, 'screen', **shown)
+        if code == 200:
+            room.screen_now = shown
+            j = dict(j, name=name)
+        return code, j
     return None
 
 
@@ -81,7 +89,7 @@ def command(what, rest, folder_of, find_open, call):
     folder = rest.pop(0) if rest and (len(rest) > 1 or off) and os.path.isdir(folder_of(rest[0])) else ''
     meeting, url, port = find_open(folder)
     if off:
-        code, j = call(url, port, 'screen', {'off': True})
+        code, j = call(url, port, 'screen', {'off': True}, wait=board.WAIT + 10)
         if code != 200:
             sys.exit('meet: ' + ((j or {}).get('error') or 'the room did not answer'))
         print('back to the board')
@@ -103,7 +111,7 @@ def command(what, rest, folder_of, find_open, call):
         title = title or os.path.basename(what_shown)
     else:
         name = os.path.basename(what_shown)
-    code, j = call(url, port, 'screen', {'name': name, 'title': title})
+    code, j = call(url, port, 'screen', {'name': name, 'title': title}, wait=board.WAIT + 10)
     if code != 200:
         sys.exit('meet: ' + ((j or {}).get('error') or 'the room did not answer'))
     print('your screen in the room shows %s' % (title or name))

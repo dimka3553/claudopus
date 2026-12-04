@@ -16,6 +16,7 @@ if ! "$pic" "$tmp/probe.png" - <<<'<p>hi</p>' >"$tmp/probe.log" 2>&1; then
   grep -q 'no headless browser here' "$tmp/probe.log" && { echo "skip: no headless browser here"; exit 0; }
   no "a first picture is drawn: $(cat "$tmp/probe.log")"; exit 1
 fi
+w=$("$pic" --which 2>&1) && [ -x "$w" ] && [ "$(ls -A "$tmp")" = "$(printf 'probe.log\nprobe.png')" ] && ok "--which says where its browser is, and draws nothing" || no "--which: $w"
 cat >"$tmp/page.html" <<'HTML'
 <!doctype html><style>body{margin:0} .part{width:200px;height:100px;background:#c63} #tall{width:50px;height:3000px}
 #mode{width:100px;height:40px;background:#36c} @media (prefers-color-scheme: dark) { #mode { width: 300px } }</style>
