@@ -233,10 +233,6 @@ const stopJob = async ($: EngineInterface, owner: string, job: Job) => {
     void drawFresh($)
   }
 }
-// A command that only reads another's output (a tail or grep left going) outlives what it watches once no command of its task, the
-// task above it or the helpers under that one still goes, or once its task has ended: it is stopped then, and its task told while
-// it is at work. Never a watch that looks for something far away, which ends by itself when that is there
-const WATCHER_STOPPED = (what: string) => `Your command "${what}" was stopped: it only read the output of commands that have all ended. Don't start a command that only reads another's output: the end of a command of yours starts your next step by itself.`
 const watchersTried = new Set<string>()
 const endWatchers = async ($: EngineInterface, list: Todo[], now: number) => {
   const runsOf = (one: Todo) => (one.bg ?? []).filter(b => !b.isWatch).map(b => ({ id: b.id, cmd: b.cmd ?? '' }))

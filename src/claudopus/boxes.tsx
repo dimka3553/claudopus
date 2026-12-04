@@ -60,9 +60,6 @@ const BOX_KEY = /^MII[A-Za-z0-9+/]{280,1400}={0,2}$/
 // The key each request was first seen with: a request whose key changed after that is drawn nowhere, so a key put in its place by
 // something else gets nothing typed for the runner
 const boxKeys = new Map<string, string>()
-// What was typed, sealed to the runner's key (RSA-OAEP, SHA-256) by openssl, which only the runner that asked can open: the value
-// on openssl's stdin, the key on a pipe of its own, so neither is ever in a file or a command line but the key, which is public
-const SEAL_FOR = 'PATH=/usr/bin:/bin; openssl pkeyutl -encrypt -pubin -keyform DER -inkey <(printf %s "$1" | openssl base64 -d -A) -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 | openssl base64 -A'
 const sealedFor = async ($: EngineInterface, key: string, value: string) => {
   const r = await runOn($, ['/bin/bash', '-c', isWindows ? SEAL_FOR_WINDOWS : SEAL_FOR, 'sh', key], { stdin: value, timeoutMs: 15_000 }).catch(() => undefined)
   const out = r?.exitCode === 0 ? r.stdout.trim() : ''
@@ -369,7 +366,6 @@ const keyWords = (text: string) =>
       return (/[A-Za-z]/.test(bare) && (bare.match(/\d/g)?.length ?? 0) >= 3) || (bare.length >= 32 && /[a-z]/.test(bare) && /[A-Z]/.test(bare))
     })
 const looksLikeKey = (text: string) => keyWords(text).length > 0
-const BOX_LOOKS_KEY = (where: string) => `That looks like the key itself. An answer in words is read by the task that asked. Save it as the key to keep it only in ${where}, or send it as an answer anyway.`
 // The kinds of the box above the chat that are a password or key box's (asking.tsx, barOpen)
 const isBoxKind = (kind: BarKind) => kind === 'key' || kind === 'words' || kind === 'password'
 // The box above the chat as a password or key block opens it: for the key or password itself, or for words in place of a key

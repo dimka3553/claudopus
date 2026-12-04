@@ -292,19 +292,24 @@ const waitsSaidIn = async ($: EngineInterface, text: string) => {
 // the chat is idle, without the task pausing first or the chat's model passing it on. Off the call that asked, as a prompt is
 // refused from inside a tool's hook; one line at a time, and none when a notice's turn said it first
 // (sent to be read bare: the engine's frame around a plugin's prompt tells the model to address it)
-// A result whose notice has not come moments after its task's turn ended is given the same way (RESULT_NOW): a short one is said
-// as it came, by the turn of that line, with no model (chat.tsx, turn.start); one with files or pictures to send goes to the chat's
-// model under the line. The mod's own hook on a message never sees a line the mod submits, so the line carries it
-let resultDue = ''
+// A result whose notice has not come moments after its task's turn ended is given the same way (RESULT_NOW), with the results under
+// the line, as the mod's own hook on a message never sees it: a turn of nothing else says short ones with no model (chat.tsx,
+// turn.start), any other goes to the chat's model. Marked given only as a turn carries the line; each line on its way, with them
+const resultLines = new Map<string, { ids: string[]; plain: string }>()
+const linesHeld = () => new Set([...resultLines.values()].flatMap(one => one.ids))
+let resultsSending: Promise<void> = Promise.resolve()
 const resultSoon = ($: EngineInterface) =>
-  $.clock.after(RESULT_WAIT, () =>
-    void (async () => {
-      const handed = await reportsFor($)
+  $.clock.after(RESULT_WAIT, () => {
+    resultsSending = resultsSending.then(async () => {
+      await resultsUnsaid($)
+      const handed = await reportsFor($, undefined, true)
       if (!handed.texts.length) return
-      if (handed.plain) resultDue = [resultDue, handed.plain].filter(Boolean).join('\n\n---\n\n')
-      await $.prompt.submit({ text: handed.plain ? RESULT_NOW : `${RESULT_NOW}\n\n${handed.texts.join('\n\n')}`, asUser: true })
-    })().catch(err => log($, `result not given to the chat: ${String(err)}`)),
-  )
+      const line = `${RESULT_NOW}\n\n${handed.texts.join('\n\n')}`
+      resultLines.set(line, { ids: handed.ids, plain: handed.plain })
+      await $.prompt.submit({ text: line, asUser: true }).catch((err: unknown) => (resultLines.delete(line), Promise.reject(err)))
+      await log($, `sent the chat a line of its own with the result${handed.ids.length === 1 ? '' : 's'} of ${handed.ids.join(', ')}`)
+    }).catch(err => log($, `result not given to the chat: ${String(err)}`))
+  })
 let waitsDue = false
 const waitsSoon = ($: EngineInterface) => {
   if (waitsDue) return

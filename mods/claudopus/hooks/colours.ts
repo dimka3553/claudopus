@@ -67,7 +67,7 @@ export const quoteFor = (index: Pick<ColourIndex, 'said'>, id: string, row?: num
 const NOTE_TO_ALL = 3
 
 /** The tasks a hand-off from Claudopus names: a task's part of its result, or its report, given to the chat to pass on. */
-const handedIn = (text: string) =>
+export const handedIn = (text: string) =>
   [...text.matchAll(/From Claudopus: the task "([^"\n]*)" \(([A-Za-z0-9_-]+)\) (?:is still working, and handed in this part of its result|has finished, and its report follows)/g)].map(m => ({ title: m[1] ?? '', id: m[2] ?? '' }))
 
 /** Twelve colours that read on a light and a dark chat alike. */

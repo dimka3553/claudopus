@@ -741,36 +741,6 @@ const diffOf = async ($: EngineInterface, id: string): Promise<DiffOf | undefine
   }
   return undefined
 }
-// What changed in the file since the task began, against the repo as it stood then, as unified-diff hunks; a file that was not
-// there then, the file itself
-const DIFF_OF =
-  'cd "$1" || exit 1; f=$3; base=$(git rev-list -1 --before="$2" HEAD 2>/dev/null); [ -n "$base" ] || base=4b825dc642cb6eb9a060e54bf8d69288fbee4904; if git cat-file -e "$base:$f" 2>/dev/null; then git diff --no-color --no-ext-diff -U3 "$base" -- "$f"; else echo NEW; fi; exit 0 # the changes tab'
-// A diff cut to fit: whole hunks while they fit, then the part of the next that fits, its header counted again so it still parses
-const diffCut = (text: string, most: number) => {
-  const lines = text.split('\n')
-  const from = lines.findIndex(line => line.startsWith('@@'))
-  if (from < 0) return { source: '', isCut: false }
-  const out: string[] = []
-  let size = 0
-  let hunk: { at: number; old: number; now: number; oldFrom: string; nowFrom: string } | undefined
-  const close = () => {
-    if (hunk) out[hunk.at] = `@@ -${hunk.oldFrom},${hunk.old} +${hunk.nowFrom},${hunk.now} @@`
-  }
-  for (const line of lines.slice(from)) {
-    if (size + line.length + 1 > most) return (close(), { source: out.join('\n'), isCut: true })
-    size += line.length + 1
-    const head = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line)
-    if (head) {
-      close()
-      hunk = { at: out.length, old: 0, now: 0, oldFrom: head[1] ?? '1', nowFrom: head[2] ?? '1' }
-    } else if (hunk && line.startsWith(' ')) ((hunk.old += 1), (hunk.now += 1))
-    else if (hunk && line.startsWith('-')) hunk.old += 1
-    else if (hunk && line.startsWith('+')) hunk.now += 1
-    out.push(line)
-  }
-  close()
-  return { source: out.join('\n').replace(/\n+$/, ''), isCut: false }
-}
 // What a tab last read, by the tab and the file as it stood, so a redraw reads nothing again
 const diffRead = new Map<string, { key: string; text: string; whole: string }>()
 const diffView = async ($: EngineInterface, ui: Ui, paneId: string) => {

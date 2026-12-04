@@ -174,6 +174,9 @@ const chatHooks = (on: On) => {
     loadedVersion = undefined
     // and takes nothing it knew of the person's settings and texts as sealed: the kept copy is checked again
     knownSeen = undefined
+    // and looks over the results given once more (resultsUnsaid)
+    isUnsaidRead = false
+    resultLines.clear()
     const begun = await next(e)
     const home = (await homeFolder($)) ?? ''
     dir = `${home}/.claude/claudopus`
@@ -505,9 +508,10 @@ const chatHooks = (on: On) => {
       const cards = await ownCards($)
       // (nor is such a notice of a helper: its result goes to its task, taken at its hand-back, and is never the chat's)
       const atWork = new Set(cards.filter(one => !one.chat && (one.parentId ? one.parentId !== HELPER || one.tookReport : one.status === 'working')).map(one => one.id))
-      const quiet = quietNotices(e.text, atWork, new Set(cards.filter(one => one.reportGiven && !reports.length).map(one => one.id)))
-      const held = cards.filter(one => !one.parentId && isHeld(one) && ids.includes(one.id))
-      if (held.length) return next({ ...e, context: [...(e.context ?? []), ...held.map(one => named(STOPPED_BY_YOU(titleOf(one), one.id)))] })
+      const held = linesHeld()
+      const quiet = quietNotices(e.text, atWork, new Set(cards.filter(one => (one.reportGiven || held.has(one.id)) && !reports.length).map(one => one.id)))
+      const stopped = cards.filter(one => !one.parentId && isHeld(one) && ids.includes(one.id))
+      if (stopped.length) return next({ ...e, context: [...(e.context ?? []), ...stopped.map(one => named(STOPPED_BY_YOU(titleOf(one), one.id)))] })
       // The chat's own command ended: how it ended and its last lines go with the notice
       const ended = await chatCommandEnded($, e.text).catch(() => [] as string[])
       if (ended.length) return next({ ...e, context: [...(e.context ?? []), ...ended] })
@@ -538,7 +542,8 @@ const chatHooks = (on: On) => {
       if (from) await appendWords($, (await read($, me)).id, `## ${new Date().toISOString()} (${from})\n${e.text}\n\n`).catch(err => log($, `message not saved: ${String(err)}`))
       return next(e)
     }
-    // A report Claudopus took whose notice never came goes with their message, so it is never left unsaid
+    // A report Claudopus took whose notice never came goes with their message, so it is never left unsaid (or never said: resultsUnsaid)
+    await resultsUnsaid($).catch(err => log($, `results not looked over: ${String(err)}`))
     const context = [...(e.context ?? []), ...(await partsFor($)), ...(await reportsFor($)).texts]
     // Their message lifts the hold on work they stopped: the chat is reminded it was stopped, and starts it again only if asked
     const stillHeld = (await ownCards($)).filter(one => isHeld(one) && !one.parentId)
@@ -610,10 +615,17 @@ const chatHooks = (on: On) => {
     // question's line, or with nothing when a notice's turn said it first
     if (e.agentId === undefined && e.text.includes(WAITS_NOW)) {
       waitsDue = false
-      if (e.text.trim() === WAITS_NOW) quietTurns.add(e.turnId)
+      if (!e.text.split(WAITS_NOW).join('').trim()) quietTurns.add(e.turnId)
     }
-    // and the turn of its line for a short result whose notice never came, with that result (colours.tsx, resultSoon)
-    if (e.agentId === undefined && e.text.trim() === RESULT_NOW) (resultDue ? resultTurns.set(e.turnId, resultDue) : quietTurns.add(e.turnId), (resultDue = ''))
+    // and the turn of its line for results whose notice never came (colours.tsx, resultSoon): given now
+    if (e.agentId === undefined && e.text.includes(RESULT_NOW)) {
+      const lines = [...resultLines].filter(([line]) => e.text.includes(line))
+      const carried = handedIn(e.text).map(one => one.id)
+      for (const [line, one] of resultLines) if (lines.some(([l]) => l === line) || one.ids.some(id => carried.includes(id))) resultLines.delete(line)
+      await resultsTaken($, carried, 'in a line of its own')
+      const says = resultTurnSays(e.text, lines, quietHeld)
+      if (says) (quietTurns.delete(e.turnId), resultTurns.set(e.turnId, says))
+    }
     if (e.agentId === undefined && resultsHeld.size) {
       let rest = e.text
       const said: string[] = []
@@ -637,6 +649,7 @@ const chatHooks = (on: On) => {
     // A question its line left to a turn of the model's, or that came while the turn ran, is said once the chat's turn ends: such a
     // line that went with the person's words was never said, and the next came only with the next question
     if (e.agentId === undefined && !isOff) {
+      resultSoon($)
       waitsAfterPictures.delete(e.turnId)
       if ((await waitsUnsaid($, await nowOf($)).catch(() => [])).length) (waitsDue = false, waitsSoon($))
     }

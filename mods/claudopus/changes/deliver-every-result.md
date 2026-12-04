@@ -1,0 +1,1 @@
+- A finished task's result now always shows in the main chat, once. Before, a result that arrived at the same moment as another task's question could be marked as delivered while the chat said nothing of it. A result the chat never showed, also from before this version or across a restart, is passed on at the chat's next turn.
