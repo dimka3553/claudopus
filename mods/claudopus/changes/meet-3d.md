@@ -1,0 +1,1 @@
+- In a meeting, Claudopus is the 3D octopus from claudopus.ai: it moves with its own voice as it speaks, turns to you as you speak, works its arms while it asks Claude and looks at the board when it shows something.

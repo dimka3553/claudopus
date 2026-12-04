@@ -345,6 +345,8 @@ const files = [
   // The page claudopus.ai serves with the current version, which every install reads to know when to update: made from plugin.json,
   // so it moves with each release pushed to main
   [join(here, '../../site/changelog.html'), changelogPage()],
+  // The 3D octopus of the site's front page and tour is the one the meeting room's tile uses, kept in the mod, which ships alone
+  [join(here, '../../site/octo3d.js'), `// Made by src/claudopus/build.mjs from mods/claudopus/meet/octo3d.js: change it there and build again, never this file.\n${read(join(hooks, '../meet/octo3d.js'))}`],
   // Last, and made only when its turn comes, once every file of the mod above is written
   [join(here, '../../site/version.json'), versionPage],
 ]
