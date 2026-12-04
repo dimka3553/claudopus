@@ -1,0 +1,50 @@
+#!/bin/bash
+# A meeting with Claudopus: a call window on this computer where you talk with a live voice, and the commands a task uses to
+# talk to it. The room is served on 127.0.0.1 under a token made for each call, so no other page can join.
+#
+#   meet open <folder or short name>        opens the call and runs until it ends. A short name opens
+#                                           ~/.claude/claudopus/meetings/<date>-<short name>/, which keeps everything the
+#                                           meeting reads and leaves: transcript.md, decisions.json, summary.md, pictures/
+#   meet join [folder]                      opens the call's window again, after it was closed (the call waits ten minutes)
+#   meet next [folder]                      waits for what the room has for the task (a question from the voice, or the
+#                                           call's end), prints it and ends: run it in the background as a watch
+#   meet say [folder] [--to ID] <words>     answers question ID, or with no ID has the voice pass the words on now
+#   meet end [folder]                       ends the call
+#   meet show [folder] <picture>            puts a picture on the board: a name in the meeting's pictures/, or a path to a
+#                                           picture anywhere, which is first copied there
+#   meet draw [folder] --mermaid <file or ->     draws a Mermaid diagram on the board as shapes, arrows and labels
+#   meet draw [folder] --elements <file or ->    draws Excalidraw elements (a list, or an .excalidraw file's JSON)
+#   meet point [folder] <words>             rings what the words name on the board for a few seconds: a label's words, a
+#                                           picture's name, or x,y in pixels of the newest picture of the board
+#   meet page [folder]                      keeps the page shown and starts a clean one
+#   Each prints one line of what it did, or fails with the reason. Whenever the board changed and the drawing stops, at each
+#   new page and at the end, the page shown is kept as board/page-<n>.png and board/page-<n>.excalidraw in the meeting's folder.
+#
+# The voice is OpenAI's, on the OpenAI key kept as OPENAI_API_KEY (bin/secret). Exit 3: no key is kept yet; ask for it with
+# the key box, then run meet open again. The key goes only to OpenAI, to make each session's short-lived secret: never to the
+# page, a file or a log. The model and voice are one setting, "meetVoice" in Claudopus's settings (config.json in its memory folder), such as
+# "gpt-realtime-2.1 marin" (the default) or "gpt-realtime-2.1-mini marin", which costs less.
+set -u
+[ $# -ge 1 ] || { sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+here=$(cd -P "$(dirname "$0")" && pwd)
+# Python 3, found as bin/pane-file finds it
+py='' pyargs=()
+for one in python3 python py; do
+  p=$(command -v "$one") || continue
+  if [ "$one" = py ]; then "$p" -3 -c 'import sys' >/dev/null 2>&1 && { py=$p pyargs=(-3); break; }
+  else "$p" -c 'import sys; sys.exit(sys.version_info[0] != 3)' >/dev/null 2>&1 && { py=$p; break; }; fi
+done
+[ -n "$py" ] || { echo "meet: needs python3" >&2; exit 1; }
+
+# The call needs the key: taken from the kept keys through bin/secret, which hides it in all this prints
+# (MEET_SECRET: a stand-in for bin/secret, for the tests)
+secret=${MEET_SECRET:-$here/secret}
+if [ "$1" = open ] && [ -z "${OPENAI_API_KEY:-}" ]; then
+  if [ -z "${MEET_THROUGH_SECRET:-}" ] && "$secret" --list 2>/dev/null | grep -qx OPENAI_API_KEY; then
+    export MEET_THROUGH_SECRET=1
+    exec "$secret" OPENAI_API_KEY here "$(printf '%q ' "$here/meet" "$@")"
+  fi
+  echo "meet: no OpenAI key is kept yet, so the call did not open. Ask for it with the key box: key OPENAI_API_KEY, from https://platform.openai.com/api-keys (press Create new secret key). A ChatGPT or Codex sign-in can't run the voice. Then run meet open again." >&2
+  exit 3
+fi
+exec "$py" ${pyargs[@]+"${pyargs[@]}"} -I -u "$here/../meet/meet.py" "$@"

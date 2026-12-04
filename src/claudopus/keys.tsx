@@ -190,9 +190,6 @@ const KEY_KEPT = (root: string, one: KeyEntry, asked: string, again: string) =>
 // three times, and the person never saw where to put it)
 const KEY_PASTE = /\b(?:paste|type|enter|put|copy|give|send|add|make|create|generate)\b/i
 const KEY_WORD = /\b(?:(?:api|access|secret|auth|personal) )?(?:key|token|secret|password|credentials?|pat)s?\b/i
-// What a task is told once its question for a key is on its card
-const KEY_ASK_SHOWN = (root: string, name: string, isSaved: boolean, beside?: string) =>
-  `Shown on your card as the box for ${name}: your question, what it is about, where to get it${isSaved ? `, that it replaces the ${name} saved now` : beside ? `, and that ${beside} stays saved beside it` : ''}, with Paste it, Don't give it and Answer in words. {Name} pastes it there; it never passes through you or the chat. Once it is saved you are told, and then you run your command through \`${runnerAt(root, 'secret')} ${name} here '<command using $${name}>'\`. Never wait for it with a command or a timer: with nothing else to do, end your step.`
 // A name the secret runner takes for a key (bin/secret, valid)
 // (and what Windows itself reads, in any case, as Windows does)
 const isKeyName = (name: string) =>

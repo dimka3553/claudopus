@@ -1,0 +1,197 @@
+#!/bin/bash
+# Tests bin/meet against a stand-in for OpenAI: the key reaches only OpenAI and never the page, a file or the log; the room
+# answers only its own token, address and page; what the voice hands Claude reaches the task with what was said, and Claude's
+# words go back to the voice; what is said, decided and noted to build is kept in the meeting's folder; the board's commands
+# reach the page and its pages are kept, with no name escaping the meeting's pictures/ or board/; and the call ends on
+# `meet end`. The voice and the drawing itself are tried in a real window.
+#   bash mods/claudopus/bin/meet.test.sh
+set -u
+here=$(cd "$(dirname "$0")" && pwd)
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/claudopus-meet-test.XXXXXX") || exit 1
+pids=()
+trap 'for p in ${pids[@]+"${pids[@]}"}; do kill $p 2>/dev/null; done; wait 2>/dev/null; rm -rf "$tmp"' EXIT
+fails=0
+ok() { printf 'ok   %s\n' "$1"; }
+no() { printf 'FAIL %s\n' "$1"; fails=$((fails + 1)); }
+check() { if eval "$2"; then ok "$1"; else no "$1"; fi; }
+within() { local n=0; while ! eval "$1"; do sleep 0.2; n=$((n + 1)); [ "$n" -ge $(($2 * 5)) ] && return 1; done; return 0; }
+py=()
+for one in python3 python; do command -v "$one" >/dev/null 2>&1 && "$one" -c 'import sys; sys.exit(sys.version_info[0] != 3)' >/dev/null 2>&1 && { py=("$one"); break; }; done
+[ ${#py[@]} = 0 ] && command -v py >/dev/null 2>&1 && py -3 -c 'import sys' >/dev/null 2>&1 && py=(py -3)
+[ ${#py[@]} = 0 ] && { echo "meet: no Python 3 here, so nothing is tested"; exit 1; }
+
+KEY=sk-test-$RANDOM$RANDOM-not-a-real-key
+export MEET_HOME=$tmp/home MEET_WINDOW=none
+mkdir -p "$MEET_HOME"
+printf '{"name": "Sam", "meetVoice": "gpt-live-1.1 vesper"}\n' > "$MEET_HOME/config.json"
+
+# The stand-in for OpenAI: keeps what it was sent, answers with a short-lived secret
+"${py[@]}" -I -u - "$tmp" <<'PY' > "$tmp/openai.log" 2>&1 & pids+=($!)
+import http.server, json, sys
+out = sys.argv[1]
+class H(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers.get('Content-Length') or 0))
+        with open(out + '/openai-got.json', 'w') as f:
+            json.dump({'path': self.path, 'auth': self.headers.get('Authorization'), 'body': json.loads(body)}, f)
+        b = json.dumps({'session': {'id': 'live_123'}, 'transport': {'type': 'webrtc', 'sdp': 'v=0 answer-from-openai'}}).encode()
+        self.send_response(201); self.send_header('Content-Type', 'application/json'); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
+s = http.server.HTTPServer(('127.0.0.1', 0), H)
+print('port', s.server_address[1], flush=True)
+s.serve_forever()
+PY
+within 'grep -q "^port" "$tmp/openai.log"' 10 || { echo "FAIL the stand-in for OpenAI did not start"; exit 1; }
+export MEET_OPENAI=http://127.0.0.1:$(awk '/^port/ {print $2}' "$tmp/openai.log")
+
+use=$("$here/meet" 2>&1); check "with nothing named it says how it is used" '[ $? = 2 ] && case $use in "A meeting with Claudopus:"*) true ;; *) false ;; esac'
+
+# No key kept: it says to ask with the key box and opens nothing; a kept key comes through bin/secret
+printf '#!/bin/bash\n[ "$1" = --list ] && exit 0\nexit 9\n' > "$tmp/secret-none"
+printf '#!/bin/bash\n[ "$1" = --list ] && { echo OPENAI_API_KEY; exit 0; }\nOPENAI_API_KEY=%s exec /bin/sh -c "$3"\n' "$KEY" > "$tmp/secret-kept"
+chmod +x "$tmp/secret-none" "$tmp/secret-kept"
+said=$(MEET_SECRET=$tmp/secret-none OPENAI_API_KEY= "$here/meet" open nothing 2>&1); got=$?
+check "with no key kept it opens nothing and says to ask for it with the key box, and where to get it" '[ $got = 3 ] && case $said in *"key box: key OPENAI_API_KEY, from https://platform.openai.com/api-keys"*) true ;; *) false ;; esac && [ ! -d "$MEET_HOME/meetings" ]'
+
+MEET_SECRET=$tmp/secret-kept OPENAI_API_KEY= "$here/meet" open "Plan review!" > "$tmp/log" 2>&1 & pids+=($!)
+room=$MEET_HOME/meetings/$(date +%Y-%m-%d)-plan-review
+check "it opens a meeting's folder under meetings, dated and named" 'within "[ -f \"$room/room.json\" ]" 10'
+check "it says where the meeting is kept and counts what is said" 'within "grep -q \"^progress: 0 lines of talk\" \"$tmp/log\"" 15 && grep -q "folder: $room" "$tmp/log"'
+port=$("${py[@]}" -c 'import json,sys; print(json.load(open(sys.argv[1]))["port"])' "$room/room.json")
+token=$("${py[@]}" -c 'import json,sys; print(json.load(open(sys.argv[1]))["token"])' "$room/room.json")
+base=http://127.0.0.1:$port/$token
+check "the call's address is the same port each time where it is free, so the microphone is allowed once" '[ "$port" -ge 47831 ] && [ "$port" -le 47839 ]'
+check "only you can read the call's token" '[ "$(ls -l "$room/room.json" | cut -c1-10)" = "-rw-------" ]'
+check "its token is long and random" '[ ${#token} -ge 30 ]'
+
+# Only this call's page, by this address
+code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+check "it serves the room's page, which may reach nothing but the room" 'curl -s -D - -o /dev/null "$base/" | grep -qi "^Content-Security-Policy: default-src .self.; connect-src .self.;"'
+check "it serves the page's script, style and art" '[ "$(code "$base/room.js")" = 200 ] && [ "$(code "$base/room.css")" = 200 ] && [ "$(code "$base/art/happy.svg")" = 200 ]'
+# The 3D Claudopus in its tile: the page loads both scripts, served as scripts under the token and nowhere else
+script() { curl -s -D - -o /dev/null "$base/$1" | grep -qi "^Content-Type: text/javascript" && grep -q "<script src=\"$1\"></script>" "$here/../meet/room.html"; }
+check "it serves the 3D Claudopus's scripts as scripts, and the page loads them" 'script octo3d.js && script tile.js'
+for q in "/" "/$token" "/wrong$token/" "/${token%?}x/" "/$token/art/../meet.py" "/$token/meet.py" "/$token/pictures/../room.json" "/$token/octo3d.js/" "/$token/art/tile.js" "/octo3d.js" "/wrong$token/tile.js"; do
+  check "it answers $q with nothing" '[ "$(code "http://127.0.0.1:$port$q")" = 404 ]'
+done
+check "it answers another Host with nothing" '[ "$(code -H "Host: evil.example" "$base/state")" = 404 ]'
+check "it takes nothing posted from another page" '[ "$(code -X POST -H "Origin: https://evil.example" -d "{}" "$base/end")" = 404 ]'
+said=$("$here/meet" show "$room" "$here/../art/banner-light.png" 2>&1); got=$?
+check "with no window open, meet show says so and how to open it, and copies nothing" '[ $got != 0 ] && case $said in *"window isn"*"meet join"*) true ;; *) false ;; esac && [ -z "$(ls "$room/pictures")" ]'
+
+# The session: the page's connection offer goes to OpenAI with the key, from the room; the page gets only OpenAI's answer
+s=$(curl -s -X POST -H "Origin: http://127.0.0.1:$port" -d '{"sdp": "v=0 offer-from-the-page"}' "$base/session")
+check "the page gets only OpenAI's answer to its connection" 'case $s in *'"'"'"sdp": "v=0 answer-from-openai"'"'"'*) true ;; *) false ;; esac && ! printf %s "$s" | grep -qF -- "$KEY"'
+check "the key goes to OpenAI with the page's offer, to start the session" '"${py[@]}" -c "import json,sys; g=json.load(open(sys.argv[1])); sys.exit(not (g[\"auth\"] == \"Bearer \" + sys.argv[2] and g[\"path\"] == \"/v1/live/sessions\" and g[\"body\"][\"transport\"] == {\"type\": \"webrtc\", \"sdp\": \"v=0 offer-from-the-page\"}))" "$tmp/openai-got.json" "$KEY"'
+check "the model and voice are the one setting, Claude does the thinking, and the voice greets first" '"${py[@]}" -c "import json,sys; s=json.load(open(sys.argv[1]))[\"body\"][\"session\"]; sys.exit(not (s[\"model\"] == \"gpt-live-1.1\" and s[\"audio\"][\"output\"][\"voice\"] == \"vesper\" and s[\"delegation\"] == {\"type\": \"client\"} and \"Sam\" in s[\"instructions\"] and \"Delegate to Claude\" in s[\"instructions\"] and \"Greet Sam now\" in s[\"input\"][0][\"content\"][0][\"text\"]))" "$tmp/openai-got.json"'
+check "no connection offer, no session" '[ "$(code -X POST -H "Origin: http://127.0.0.1:$port" -d "{}" "$base/session")" = 400 ]'
+
+# What is said, in the order it was said, and what is decided
+p() { curl -s -X POST -H "Origin: http://127.0.0.1:$port" -d "$2" "$base/$1"; }
+p line '{"seq": 1, "who": "claudopus", "text": "Hi Sam, shall we look at the plan?"}' >/dev/null
+p line '{"seq": 2, "who": "you", "text": "Yes, but first the colours."}' >/dev/null
+p line '{"seq": 0, "who": "you", "text": "Hello?"}' >/dev/null
+p line '{"seq": 1, "who": "claudopus", "text": "Hi Sam, shall we look at the plan?", "cut": true}' >/dev/null
+check "the transcript holds both sides in the order they spoke, and marks speech cut off" '[ "$(grep "^\*\*" "$room/transcript.md")" = "$(printf "**You:** Hello?\n**Claudopus:** Hi Sam, shall we look at the plan? (cut off)\n**You:** Yes, but first the colours.")" ]'
+curl -sN --max-time 3 "$base/events" > "$tmp/events" & ev=$!
+sleep 0.5
+check "while its window is open, room.json says so, for the panel" 'within "grep -q \"\\\"window\\\": \\\"open\\\"\" \"$room/room.json\"" 5 && [ "$(ls -l "$room/room.json" | cut -c1-10)" = "-rw-------" ]'
+check "Claude records a decision" '"$here/meet" decide "$room" "Colours" "Keep the green" "keep the green one" | grep -q "decided: Keep the green (1 so far)"'
+check "a decision is kept with your words and shows in the room at once" 'grep -q "keep the green one" "$room/decisions.json" && within "grep -q \"\\\"type\\\": \\\"decisions\\\"\" \"$tmp/events\"" 5'
+check "something to build is noted, kept and shown" '"$here/meet" todo "A Meet button on each plan" | grep -q "noted to build (1 so far)" && grep -q "A Meet button on each plan" "$room/todos.json"'
+
+# The voice hands Claude something: the task's watch ends with what was said last, and Claude's answer goes back to the voice
+"$here/meet" next "$room" > "$tmp/next" 2>&1 & nx=$!
+p delegate '{"id": "item_abc123"}' >/dev/null
+check "the task's watch ends with what the voice handed over and what was said last" 'within "! kill -0 $nx 2>/dev/null" 30 && grep -q "^question item_abc123:" "$tmp/next" && grep -q "^You: Yes, but first the colours." "$tmp/next"'
+check "with one meeting open the task need not name it" '"$here/meet" say --to item_abc123 "The trials come first." | grep -q "passed on to the voice, for item_abc123"'
+check "an answer to nothing handed over is refused" '! "$here/meet" say "$room" --to item_nothing "No." 2>/dev/null'
+check "Claude can let the voice know something without it being said" '"$here/meet" say --quiet "Recorded." | grep -q "given to the voice to know"'
+"$here/meet" say "$room" "The build passed." > /dev/null
+wait $ev
+check "once its window is closed, room.json says so, and the panel offers Join again" 'within "grep -q \"\\\"window\\\": \\\"closed\\\"\" \"$room/room.json\"" 10'
+check "Claude's words for the voice reach the room, as an answer, as news, or to know quietly" 'grep -q "\"text\": \"The trials come first.\", \"to\": \"item_abc123\", \"quiet\": false" "$tmp/events" && grep -q "\"text\": \"The build passed.\", \"to\": null, \"quiet\": false" "$tmp/events" && grep -q "\"text\": \"Recorded.\", \"to\": null, \"quiet\": true" "$tmp/events"'
+
+# A picture you show is kept in the meeting's folder
+printf '\x89PNG\r\n\x1a\nfake' > "$tmp/shot.png"
+pic=$(curl -s -X POST -H "Origin: http://127.0.0.1:$port" -H 'Content-Type: image/png' -H 'X-Name: my%20shot.png' --data-binary @"$tmp/shot.png" "$base/picture")
+name=$(printf '%s' "$pic" | "${py[@]}" -c 'import json,sys; print(json.load(sys.stdin)["name"])')
+check "a picture you show is kept in the folder's pictures and served back" '[ -f "$room/pictures/$name" ] && [ "$(code "$base/pictures/$name")" = 200 ]'
+check "a picture you show is handed to Claude to look at" '"$here/meet" next "$room" > "$tmp/next3" 2>&1 & n3=$!; p shown "{\"name\": \"$name\"}" >/dev/null; within "! kill -0 $n3 2>/dev/null" 30 && grep -q "^picture picture-$name: the person put .*plan-review/pictures/$name on the board" "$tmp/next3"'
+check "only a picture is taken" '[ "$(code -X POST -H "Content-Type: text/html" --data "<b>x</b>" "$base/picture")" = 400 ]'
+
+# The board: its own built files under the token only, what Claude does on it reaching the page and the page's word coming
+# back, and the pages the page sends kept in the meeting's folder, with no name escaping pictures/ or board/
+check "it serves the board's script, style and fonts" '[ "$(code "$base/board/board.js")" = 200 ] && [ "$(code "$base/board/board.css")" = 200 ] && [ "$(code "$base/board/$(cd "$here/../meet/board" && ls fonts/Excalifont/*.woff2 | head -1)")" = 200 ]'
+for q in "/board/board.js" "/$token/board/../meet.py" "/$token/board/../board.py" "/$token/board/nothing.js" "/$token/board/" "/$token/pages/../room.json" "/$token/pages/page-0.png" "/$token/pages/page-1.png/../../room.json" "/x$token/pages/state"; do
+  check "the board answers $q with nothing" '[ "$(code --path-as-is "http://127.0.0.1:$port$q")" = 404 ]'
+done
+# A stand-in for the page: takes the board's events and says what it did, or that a diagram is broken, and goes at the end
+"${py[@]}" -I -u - "$base/" "$port" "$tmp/board-events" <<'PY' > "$tmp/page.log" 2>&1 & pids+=($!)
+import json, sys, urllib.request
+base, port, out = sys.argv[1], sys.argv[2], sys.argv[3]
+def did(e, ok, text):
+    urllib.request.urlopen(urllib.request.Request(base + 'pages/did', data=json.dumps({'id': e['id'], 'ok': ok, 'text': text}).encode(), method='POST', headers={'Origin': 'http://127.0.0.1:' + port}))
+with urllib.request.urlopen(base + 'events') as r:
+    print('listening', flush=True)
+    for raw in r:
+        line = raw.decode().strip()
+        if not line.startswith('data: '):
+            continue
+        e = json.loads(line[6:])
+        if e['type'] == 'end':
+            urllib.request.urlopen(urllib.request.Request(base + 'gone', data=b'{}', method='POST', headers={'Origin': 'http://127.0.0.1:' + port}))
+            break
+        if e['type'] != 'board':
+            continue
+        with open(out, 'a') as f:
+            f.write(json.dumps(e) + '\n')
+        if e['do'] == 'draw' and 'broken' in (e.get('mermaid') or ''):
+            did(e, False, 'Mermaid could not read the diagram: line 2')
+        else:
+            did(e, True, {'show': 'put %s on page 1 of the board' % e.get('name'), 'draw': 'drew 3 shapes and 2 arrows on page 1 of the board', 'point': 'pointed at "%s" on page 1 of the board' % e.get('words'), 'page': 'started page %s of the board' % e.get('page')}[e['do']])
+PY
+within 'grep -q listening "$tmp/page.log"' 10
+said=$("$here/meet" show "$room" "$here/../art/banner-light.png" 2>&1)
+shown=$(ls "$room/pictures" | grep -- '-banner-light\.png$' | head -1)
+check "meet show copies a picture from anywhere into pictures/ and puts it on the board" '[ -n "$shown" ] && cmp -s "$room/pictures/$shown" "$here/../art/banner-light.png" && [ "$said" = "put $shown on page 1 of the board" ] && grep -q "\"do\": \"show\", \"name\": \"$shown\"" "$tmp/board-events"'
+check "meet show takes a name already in pictures/" '[ "$("$here/meet" show "$shown")" = "put $shown on page 1 of the board" ]'
+check "meet show takes nothing that isn't a picture, and copies nothing" '! "$here/meet" show "$room/room.json" 2>/dev/null && ! "$here/meet" show "$room/transcript.md" 2>/dev/null && ! "$here/meet" show /etc/hosts 2>/dev/null && [ "$(ls "$room/pictures" | wc -l | tr -d " ")" = 2 ]'
+check "meet show of a missing picture says so" 'case $("$here/meet" show nothing-here.png 2>&1) in *"no picture nothing-here.png"*) true ;; *) false ;; esac'
+for n in "../room.json" "../../$shown" "../pictures/$shown" ".hidden.png" "a/b.png" ""; do
+  check "the board shows no picture named \"$n\"" '[ "$(code -X POST -d "{\"name\": \"$n\"}" "$base/pages/show")" = 404 ]'
+done
+said=$(printf 'flowchart LR\n  A --> B\n' | "$here/meet" draw --mermaid -)
+check "meet draw --mermaid sends the diagram to the board and says what was drawn" '[ "$said" = "drew 3 shapes and 2 arrows on page 1 of the board" ] && grep -qF "flowchart LR\\n  A --> B" "$tmp/board-events"'
+said=$(printf 'flowchart\n broken\n' | "$here/meet" draw "$room" --mermaid - 2>&1); got=$?
+check "a diagram the board can't read fails with its reason" '[ $got != 0 ] && [ "$said" = "meet: Mermaid could not read the diagram: line 2" ]'
+printf '[{"type": "rectangle", "x": 0, "y": 0, "width": 90, "height": 40}]' > "$tmp/els.json"
+check "meet draw --elements sends Excalidraw elements" '"$here/meet" draw --elements "$tmp/els.json" >/dev/null && grep -qF "\"elements\": [{\"type\": \"rectangle\"" "$tmp/board-events"'
+check "elements that aren't JSON fail plainly, before reaching the board" 'case $(printf "[{" | "$here/meet" draw --elements - 2>&1) in "meet: the elements are not JSON"*) true ;; *) false ;; esac'
+check "meet point passes its words to the board" '[ "$("$here/meet" point "$room" the login box)" = "pointed at \"the login box\" on page 1 of the board" ]'
+check "the board numbers its pages from one" 'curl -s "$base/pages/state" | grep -q "\"pages\": 1,"'
+# A page the page sends is kept as a picture and a scene; nothing else is
+pngdata=$("${py[@]}" -c 'import base64,sys; print("data:image/png;base64," + base64.b64encode(open(sys.argv[1], "rb").read()).decode())' "$here/../art/banner-dark.png")
+printf '{"page": 1, "png": "%s", "scene": {"type": "excalidraw", "elements": [{"type": "text", "text": "hello"}]}}' "$pngdata" > "$tmp/save.json"
+check "a page of the board is kept as board/page-1.png and board/page-1.excalidraw" '[ "$(code -X POST -H "Origin: http://127.0.0.1:$port" --data-binary @"$tmp/save.json" "$base/pages/save")" = 200 ] && cmp -s "$room/board/page-1.png" "$here/../art/banner-dark.png" && grep -q hello "$room/board/page-1.excalidraw" && [ "$(code "$base/pages/page-1.excalidraw")" = 200 ]'
+printf '{"page": 1, "png": "data:image/png;base64,PGI+eDwvYj4=", "scene": {"elements": []}}' > "$tmp/save-html.json"
+printf '{"page": 7, "png": "%s", "scene": {"elements": []}}' "$pngdata" > "$tmp/save-7.json"
+printf '{"page": "../x", "png": "%s", "scene": {"elements": []}}' "$pngdata" > "$tmp/save-x.json"
+for f in html 7 x; do
+  check "a page is kept only as a picture, and only for a page the board has ($f)" '[ "$(code -X POST --data-binary @"$tmp/save-$f.json" "$base/pages/save")" = 400 ]'
+done
+check "nothing else is written in board/" '[ "$(ls "$room/board")" = "$(printf "page-1.excalidraw\npage-1.png")" ]'
+said=$("$here/meet" page)
+check "meet page starts page 2 and says where page 1 is kept" '[ "$said" = "started page 2 of the board · page 1 is kept as $room/board/page-1.png and page-1.excalidraw" ] && curl -s "$base/pages/state" | grep -q "\"pages\": 2,"'
+check "the board's newest picture is what Claude is handed" '[ "$(cd "$here/../meet" && "${py[@]}" -I -c "import sys; sys.path.insert(0, \".\"); import board; R = type(\"R\", (), {\"folder\": sys.argv[1]}); print(board.latest(R))" "$room")" = "$room/board/page-1.png" ]'
+
+# The end: the room, its token and the task's watch all end, and nothing kept holds the key
+"$here/meet" next "$room" > "$tmp/next2" 2>&1 & nx=$!
+sleep 0.3
+check "meet end ends the call" '"$here/meet" end "$room" | grep -q "ending" && within "! [ -f \"$room/room.json\" ]" 15 && within "grep -q \"the call ended\" \"$tmp/log\"" 5'
+check "the task's watch ends with the call" 'within "! kill -0 $nx 2>/dev/null" 10 && grep -q "the call has ended" "$tmp/next2"'
+check "the room no longer answers" '[ "$(code "$base/state")" = 000 ]'
+check "nothing in the meeting's folder or the log holds the key" '! grep -rqF "$KEY" "$room" "$tmp/log" "$MEET_HOME"'
+check "meet next with no meeting open says so" '! "$here/meet" next 2>/dev/null'
+
+[ $fails = 0 ] && echo "meet: all passed" || { echo "meet: $fails failed"; exit 1; }

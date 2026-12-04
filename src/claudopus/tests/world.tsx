@@ -416,6 +416,8 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
       return { value: { exitCode: (rest[0] === '--asks' ? options.app?.asks : options.app?.claudopus) ?? 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
     }
     if (tool === 'open') shown.push([...e.argv])
+    // The meeting room's own command, as Join again runs it
+    if (tool?.endsWith('/bin/meet')) return (own.push([...e.argv]), ok('the window is open again\n'))
     // Tailscale's file sending, where the test says this Mac has it: the devices it reaches, and what was sent
     if (tool === 'tailscale' || tool?.endsWith('/Tailscale')) {
       if (options.tailscale === undefined) return { value: { exitCode: 127, stdout: '', stderr: 'not found', isStdoutTruncated: false, isStderrTruncated: false } }

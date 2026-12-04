@@ -5,7 +5,7 @@
 const AGENT_HEAD =
   'You are an agent of Claude Code, working in the background on a task you are given. Use the tools you have to do it fully: no more than it asks, and not half done. Read files you know you need yourself; send calls that need nothing from each other together. Paths you give are absolute. When you are done, give your report: what was done, what you found, and what is not done or not checked, short, with the file paths that matter. Use no emojis.'
 // The panel's tools, which work keeps its card with, and the handback its report goes through
-const PANEL_TOOLS = ['mcp__claudopus__todo', 'mcp__claudopus__note', 'mcp__claudopus__report', 'mcp__claudopus__ask', 'mcp__claudopus__update', 'mcp__claudopus__recall']
+const PANEL_TOOLS = ['mcp__claudopus__todo', 'mcp__claudopus__note', 'mcp__claudopus__report', 'mcp__claudopus__ask', 'mcp__claudopus__update', 'mcp__claudopus__recall', 'mcp__claudopus__tell']
 const READ_TOOLS = ['Read', 'Grep', 'Glob', 'Bash', 'WebFetch', 'WebSearch', 'ToolSearch', 'SubagentHandback']
 // ToolSearch loads the ones among these the engine holds back until asked (Monitor, SendMessage, TaskStop and the like)
 const WORK_TOOLS = ['Bash', 'Read', 'Edit', 'Write', 'Grep', 'Glob', 'NotebookEdit', 'Agent', 'SendMessage', 'TaskStop', 'Monitor', 'WebFetch', 'WebSearch', 'ToolSearch', 'SubagentHandback', ...PANEL_TOOLS]
@@ -76,15 +76,6 @@ const isOneCommand = (command: string) => {
   if (/`|\$\(|<\(|>\(/.test(text)) return false
   const bare = text.replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, '""')
   return shellWords(text).length === 1 && !/[;&|<>]/.test(bare)
-}
-// What the chat's own command may not be: a file read or search, which the chat does with Read, Grep and Glob, one that names a saved
-// paste (the agent that needs it reads it), and a runner of the mod's (an admin command, a key, a release), which a task runs
-// The shape each of these passes in, told with a refusal of one that does not
-const CHAT_SHAPES: Record<string, string> = {
-  start: 'On Windows, a `start ""` the chat runs itself shows a page of a local server (http://localhost:3000), a folder, or a file that is only looked at (a picture, a PDF, a page, a text, a video), as `explorer.exe` does a folder or `explorer.exe /select,<file>` a file in Explorer; sent with `run_in_background: true`.',
-  open: 'An `open` the chat runs itself shows a page of a local server (http://localhost:3000), a folder, or a file that is only looked at (a picture, a PDF, a page, a text, a video), optionally in a named browser or viewer (`-a Vivaldi`), or shows a file in the Finder with `-R`; sent with `run_in_background: true`.',
-  curl: 'A `curl` the chat runs itself starts with -q (so it reads no curlrc) and is a plain GET or HEAD of a local address (localhost, 127.0.0.1, [::1]), its body printed or sent to /dev/null, never to a file: flags -s -S -f -I -i -k -v, -o /dev/null, -w with a format, -m; no -L, -X, -H, -d, -F, -T or -O; sent with `run_in_background: true`.',
-  preview_start: "The browser pane's `preview_start` runs in the chat only with a `url` of a local address (http://localhost:3000); one that starts a server by its name is a task's.",
 }
 // The browser pane's preview of a page of a local server, its list, its server's log and its tabs: shown, never a server started
 const isPaneShow = (e: { tool: string }) => {

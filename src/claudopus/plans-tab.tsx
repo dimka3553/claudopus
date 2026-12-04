@@ -12,7 +12,7 @@ const plansRead = async ($: EngineInterface) => {
 // often than a plan moves
 let plansHeld: { at: number; list: Plan[] } | undefined
 const plansFor = async ($: EngineInterface) => (plansHeld && Date.now() - plansHeld.at < 5000 ? plansHeld : (plansHeld = { at: Date.now(), list: await plansRead($) })).list
-const planLook = (surface: string, now: number, columns: number, doc = ''): PlanLook => ({ surface, now, columns, doc, words: STAGE_WORD, colourOf: stageColor as never })
+const planLook = (surface: string, now: number, columns: number, doc = '', meetOn: string[] = []): PlanLook => ({ surface, now, columns, doc, words: STAGE_WORD, colourOf: stageColor as never, isMeet: isMeeting, meetOn })
 const planWrite = async ($: EngineInterface, plan: Plan) => ((plansHeld = undefined), await runOn($, ['mkdir', '-p', `${dir}/${PLANS_DIR}`]), await $.fs.write(planPath(plan.id), planText(plan)))
 // A plan read afresh, changed, written back, and the tab drawn again
 const planChange = async ($: EngineInterface, id: string, change: (plan: Plan) => Plan | null) => {
@@ -29,11 +29,13 @@ const planLinked = async ($: EngineInterface, chat: string, task: string, prompt
   if (work && work !== PLAN_NEW) await planChange($, work, plan => planWorked(plan, chat, task))
 }
 // A task the panel starts itself, nothing said in the chat, through the mod's set-up of a starting task; its card shows `words`
-// as the person's. Where the app starts none, the chat is asked
+// as the person's. Where the app starts none, the chat is asked, when there is something to ask (with nothing, it gives back the
+// task's id, or none)
 const panelStart = async ($: EngineInterface, task: unknown, orSay: string, words = '') => {
   const r = await spawning($, task as never, ((e: never) => $.agent.spawn(planArgs(e))) as never)
   if (r?.agentId) await changeTodos($, all => all.map(one => (one.id === r.agentId ? { ...one, words } : one)))
-  else await sendForPerson($, orSay)
+  else if (orSay) await sendForPerson($, orSay)
+  return r?.agentId ?? ''
 }
 // What the box above the chat starts about a plan, or about one task of it (`<plan>/<task>`)
 const planTalk = async ($: EngineInterface, id: string, text: string) => {
@@ -46,7 +48,9 @@ const planTalk = async ($: EngineInterface, id: string, text: string) => {
 const planTab = async ($: EngineInterface, ui: Ui, e: { requestId?: string; surface: string; props: { bodyColumns?: number } }) => {
   const at = planAt(await plansFor($), e.requestId ?? '')
   if (!at) return <ui.Text dimColor>{PLAN_GONE}</ui.Text>
-  return planPage(ui, at.plan, planLook(e.surface, await nowOf($), e.props.bodyColumns ?? 0, at.plan.doc && (at.item || plansView.isReading) ? await readOr($, at.plan.doc) : ''), planActs($), at.item)
+  plansView.seen = at.plan.id
+  if (at.item) plansView.seenItem = `${at.plan.id}/${at.item}`
+  return planPage(ui, at.plan, planLook(e.surface, await nowOf($), e.props.bodyColumns ?? 0, at.plan.doc && (at.item || plansView.isReading) ? await readOr($, at.plan.doc) : '', await meetsOn($)), planActs($), at.item)
 }
 const plansFollow = async ($: EngineInterface, chat: string, tasks: { id: string; state: string }[]) => {
   for (const plan of await plansRead($)) {
@@ -69,6 +73,7 @@ const planActs = ($: EngineInterface): PlanActs => {
       })().catch(fail('to-do not started')),
     task: id => openWork($, id),
     done: (id, item, task) => void (dismiss($, task).catch(fail('card not marked done')), planChange($, id, plan => planTicked(plan, item)).catch(fail('not marked done'))),
+    meet: (kind, about) => void meetPlan($, kind, about).catch(fail('meeting not started')),
     drop: id => void runOn($, ['rm', '-f', planPath(id)]).then(() => ((plansHeld = undefined), drawAgain($), $.ui.close({ id: planPane(id, '') }))).catch(fail('not removed')),
   }
 }
@@ -78,4 +83,97 @@ const plansShown = async ($: EngineInterface, ui: Ui, surface: string, now: numb
   const look = planLook(surface, now, columns)
   const live = plansLive(ui, plans, look, planActs($))
   return { n: plans.length, live, ids: new Set(live.flatMap(one => [...one.ids])), node: plansPart(ui, plans, tasksView.filter, look, planActs($)) }
+}
+
+// ---- Meetings: Meet on a plan, a phase, a to-do or a delivered card, and one asked for in the chat (hooks/meetings.ts) ----
+
+// What the meetings now on are about, by their cards
+const meetsOn = async ($: EngineInterface) => (await ownCards($)).filter(one => one.meet && one.status === 'working').map(one => one.meet?.about ?? '')
+// A task's newest result file
+const resultFile = async ($: EngineInterface, task: string) => {
+  const r = (await ownReports($)).filter(one => one.agent === task).sort((a, b) => b.at - a.at)[0]
+  return r ? `${reportPath(r)}/report.md` : undefined
+}
+const meetTaskOf = async ($: EngineInterface, id: string, title: string, worktree?: string): Promise<MeetTask> => ({ id, title, result: await resultFile($, id), ...(worktree ? { worktree } : {}) })
+// A meeting about a plan, a phase of it (with each of its delivered tasks) or one task of it
+const planMeet = async ($: EngineInterface, plan: Plan, kind: 'plan' | 'phase' | 'todo', about: string): Promise<Meet | undefined> => {
+  const [, rest = ''] = about.split(/\/(.*)/s)
+  const file = planPath(plan.id)
+  if (kind === 'plan') return { kind, about: plan.id, title: plan.title, plan: file }
+  if (kind === 'todo') {
+    const one = plan.items.find(each => each.id === rest)
+    return one && { kind, about, title: one.text, plan: file }
+  }
+  const ones = plan.items.filter(one => (one.group ?? '') === rest && one.task && ['delivered', 'done'].includes(one.state ?? ''))
+  const cards = await ownCards($)
+  return { kind, about, title: rest || plan.title, plan: file, tasks: await Promise.all(ones.map(one => meetTaskOf($, one.task ?? '', one.text, cards.find(card => card.id === one.task)?.worktree))) }
+}
+// The meeting's own task, started at once with nothing said in the chat; its folder picked here, named after what it is about
+const meetBegin = async ($: EngineInterface, m: Meet, orSay: boolean) => {
+  const taken = (await $.fs.list(`${dir}/${MEETINGS_DIR}`).catch(() => [])).map(one => one.name)
+  const folder = meetFolder(dir, m.title, meetDay(await nowOf($)), taken)
+  await runOn($, ['mkdir', '-p', folder])
+  const task = meetTask(m, folder, `${pluginRoot($)}/roles/meeting.md`, who(true))
+  return { id: await panelStart($, task, orSay ? meetAsk(task, who(true)) : ''), task }
+}
+const meetPlan = async ($: EngineInterface, kind: 'plan' | 'phase' | 'todo', about: string) => {
+  const plan = planOf(await readOr($, planPath(about.split('/')[0] ?? '')))
+  const m = plan && (await planMeet($, plan, kind, about))
+  if (m) await meetBegin($, m, true)
+}
+const deliveryMeet = async ($: EngineInterface, card: Todo): Promise<Meet> => ({ kind: 'delivery', about: `task ${card.id}`, title: titleOf(card), tasks: [await meetTaskOf($, card.id, titleOf(card), card.worktree)] })
+// Meet on a delivered card
+const meetDelivery = async ($: EngineInterface, id: string) => {
+  const card = (await ownCards($)).find(one => one.id === id && !one.chat && !one.parentId)
+  if (card) await meetBegin($, await deliveryMeet($, card), true)
+}
+// A meeting the person asked for in the chat ("meet about the plan", "let's have a meeting about pricing"): started as a press would
+// start it, and the chat told so, to say it in one line; where the app starts none, the chat is told to start it
+const meetTyped = async ($: EngineInterface, text: string) => {
+  const asked = typedMeet(text)
+  if (!asked) return ''
+  const plans = await plansRead($)
+  const seenPlan = plansView.seen
+  const [itemPlan = '', seenItem = ''] = plansView.seenItem.split('/')
+  const words = asked.words
+  const plan = (words && namedBy(words, plans, one => one.title)) || plans.find(one => one.id === (asked.kind === 'todo' ? itemPlan : seenPlan)) || (asked.kind === 'plan' ? plans[0] : undefined)
+  const cards = (await ownCards($)).filter(one => !one.chat && !one.parentId && stageOf([], one) === 'delivered').sort((a, b) => (b.endedAt ?? 0) - (a.endedAt ?? 0))
+  const phases = [...new Set(plan?.items.map(one => one.group ?? '').filter(Boolean))]
+  const item = plan && ((words && namedBy(words, plan.items, one => one.text)) || (plan.id === itemPlan ? plan.items.find(one => one.id === seenItem) : undefined))
+  const card = (words && namedBy(words, cards, titleOf)) || cards[0]
+  const phase = (words && namedBy(words, phases, one => one)) || item?.group || phases[0]
+  const whole = plans.find(one => isNamedWhole(words, one.title))
+  const m =
+    asked.kind === 'plan' && plan ? await planMeet($, plan, 'plan', plan.id)
+    : asked.kind === 'phase' && phase && plan ? await planMeet($, plan, 'phase', `${plan.id}/${phase}`)
+    : asked.kind === 'todo' && plan && item ? await planMeet($, plan, 'todo', `${plan.id}/${item.id}`)
+    : asked.kind === 'task' && card ? await deliveryMeet($, card)
+    : asked.kind === 'idea' && whole ? await planMeet($, whole, 'plan', whole.id)
+    : asked.kind === 'idea' ? { kind: 'idea' as const, about: `idea: ${words.replace(/\s+/g, ' ')}`, title: words }
+    : undefined
+  if (!m) return ''
+  const r = await meetBegin($, m, false)
+  return r.id ? `Claudopus started the meeting about “${cut(m.title, 80)}” as a task of its own for this message, with its card in the panel. Say so in one line, and start nothing else for it.` : meetAsk(r.task, who(true))
+}
+// How each meeting's call stands, from room.json in its folder: read again each time its card is drawn, one read at a time, and the
+// card drawn again when it changed
+const meetRooms = new Map<string, { isReading: boolean; room?: Room }>()
+const meetRoom = ($: EngineInterface, folder: string) => {
+  const was = meetRooms.get(folder)
+  if (!was?.isReading) {
+    meetRooms.set(folder, { isReading: true, room: was?.room })
+    void readOr($, `${folder}/room.json`).then(text => {
+      const room = roomOf(text)
+      meetRooms.set(folder, { isReading: false, room })
+      if (JSON.stringify(room) !== JSON.stringify(was?.room)) drawAgain($)
+    })
+  }
+  return was?.room
+}
+// Join again: the panel runs the room's own command, which opens the call's window again, with nothing said to the task or the chat
+const meetJoin = async ($: EngineInterface, folder: string) => {
+  meetRooms.set(folder, { isReading: false, room: { window: 'opening' } })
+  drawAgain($)
+  const r = await runOn($, [`${pluginRoot($)}/bin/meet`, 'join', folder], { timeoutMs: 30_000 })
+  if (r.exitCode !== 0) await log($, `meeting window not opened again: ${cut(r.stderr || r.stdout, 200)}`)
 }

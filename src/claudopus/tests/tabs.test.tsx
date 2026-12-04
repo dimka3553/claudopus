@@ -928,3 +928,42 @@ test("Plans stand in the panel's own list under Planned, each with how far it ha
   await band.input({ key: (await until(() => box('plans-new')))?.key ?? '', text: 'Garden beds for spring' })
   expect(await until(async () => submitted.find(text => text.includes('wants a new plan: "Garden beds for spring"')))).toContain('Plan to work on: plans-new')
 })
+
+test("Meet on a plan, on a phase of it and on a task of it starts the meeting's own task at once, with nothing said in the chat and the lines its rules read; and so does a meeting asked for in the chat, a new idea's too", async ($, on) => {
+  const { files, opened, submitted, clock } = world(on)
+  const plan = { id: 'shop', title: 'Seed shop', folder: '/repo', phases: [{ name: 'Phase 1', about: 'People can pay.' }], items: [{ id: '1', text: 'Fit the checkout', group: 'Phase 1', task: 'a9', chat: 'other', state: 'delivered' }, { id: '2', text: 'Send the receipts', group: 'Phase 1' }] }
+  files.set(`${MEMORY}/plans/shop.json`, JSON.stringify(plan))
+  await $.session.start(start)
+  const tab = await $.ui.mount({ ...LIST, requestId: 'plan-shop', props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
+  // Meet stands beside Talk about this plan, and beside Start phase on each phase
+  expect((await until(() => keyed(tab, 'plan-meet-plan')))?.props.label).toBe('Meet')
+  expect((await keyed(tab, 'plan-meet-group-0'))?.props.label).toBe('Meet')
+  // (the panel's own start, which this world answers nothing, asks the chat to start it, with the same instructions)
+  const meeting = async (kind: string) => until(async () => submitted.find(text => text.includes(`Meeting: ${kind}`)))
+  const lines = (text: string | undefined) => (text ?? '').split('\n').filter(line => /^(Meeting|About|Folder|Rules|Plan|Task|Words to a task):/.test(line)).map(line => line.replace(/^(Folder: ).*\/meetings\/\d{4}-\d\d-\d\d-/, '$1…/').replace(/^(Rules: ).*\/roles\//, '$1…/').replace(/^(Words to a task: the tool \w+).*/, '$1'))
+  await pressed(tab, 'plan-meet-plan')
+  expect(lines(await meeting('plan'))).toEqual(['Meeting: plan', 'About: shop', 'Folder: …/seed-shop', 'Rules: …/meeting.md', `Plan: ${MEMORY}/plans/shop.json`])
+  await pressed(tab, 'plan-meet-group-0')
+  // (a phase's names each of its delivered tasks, and how the meeting's words reach one)
+  expect(lines(await meeting('phase'))).toEqual(['Meeting: phase', 'About: shop/Phase 1', 'Folder: …/phase-1', 'Rules: …/meeting.md', `Plan: ${MEMORY}/plans/shop.json`, 'Task: a9 · Fit the checkout', 'Words to a task: the tool mcp__claudopus__tell'])
+  // On a task of the plan, beside Ask about this task
+  await pressed(tab, 'plan-todo-2-l0')
+  expect(await until(async () => (opened.includes('plan-shop__2') ? true : undefined))).toBe(true)
+  const one = await $.ui.mount({ ...LIST, requestId: 'plan-shop__2', props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
+  await pressed(one, 'plan-meet-todo-2')
+  expect(lines(await meeting('todo'))).toEqual(['Meeting: todo', 'About: shop/2', 'Folder: …/send-the-receipts', 'Rules: …/meeting.md', `Plan: ${MEMORY}/plans/shop.json`])
+  // Once its task is up, the plan says the meeting is on in Meet's place (drawn once the panel is left alone)
+  await $.agent.spawn({ ...spawn, subagentType: 'claudopus:task', description: 'Meeting: Seed shop', prompt: (await meeting('plan')) ?? '' } as never)
+  await clock.advance(16_000)
+  expect(await until(async () => ((await keyed(tab, 'plan-meet-plan')) ? undefined : tab.find({ type: 'Text', text: 'Meeting on' })))).toBeDefined()
+  // Typed in the chat: "meet about the to-do" is the task whose tab was opened last; a meeting about something with no plan is an
+  // idea, whose result is a new plan; the chat is told what was started, or asked to start it where the app started none
+  for (const [typed, kind, about] of [['meet about the to-do', 'todo', 'shop/2'], ["Let's have a meeting about a garden shop", 'idea', 'idea: a garden shop']]) {
+    const was = submitted.length
+    const r = await $.prompt.submit({ text: typed ?? '', wait: false, origin: composer })
+    expect([typed, lines(r.context?.join('\n')).slice(0, 2)]).toEqual([typed, [`Meeting: ${kind}`, `About: ${about}`]])
+    expect(submitted.length).toBe(was)
+  }
+  // A message that only mentions a meeting starts none
+  expect((await $.prompt.submit({ text: 'how did the meeting about pricing go?', wait: false, origin: composer })).context?.join('\n')).not.toMatch(/^Folder: /m)
+})

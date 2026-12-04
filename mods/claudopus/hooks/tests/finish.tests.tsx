@@ -423,6 +423,8 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
       return { value: { exitCode: (rest[0] === '--asks' ? options.app?.asks : options.app?.claudopus) ?? 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
     }
     if (tool === 'open') shown.push([...e.argv])
+    // The meeting room's own command, as Join again runs it
+    if (tool?.endsWith('/bin/meet')) return (own.push([...e.argv]), ok('the window is open again\n'))
     // Tailscale's file sending, where the test says this Mac has it: the devices it reaches, and what was sent
     if (tool === 'tailscale' || tool?.endsWith('/Tailscale')) {
       if (options.tailscale === undefined) return { value: { exitCode: 127, stdout: '', stderr: 'not found', isStdoutTruncated: false, isStderrTruncated: false } }
@@ -1638,8 +1640,8 @@ test('a finished card in the middle of a dozen comes to the top at once, outline
   expect(await order()).toEqual(['Piece 9', ...others([7, 9])])
   expect(await doneLines()).toBe(1)
 
-  // A delivered card has two buttons at its bottom and nothing else to press but its title: Give feedback, filled, where the bar
-  // above the chat takes its box, and Mark as done; a failed one has Message and Dismiss, quiet, at its top right. Either way the
+  // A delivered card has three buttons at its bottom and nothing else to press but its title: Give feedback, filled, where the bar
+  // above the chat takes its box, Meet, which starts a meeting about it, and Mark as done; a failed one has Message and Dismiss, quiet, at its top right. Either way the
   // second puts it under Done at once and sends its task nothing
   const bar = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
   const onCard = async (id: string) => {
@@ -1653,13 +1655,13 @@ test('a finished card in the middle of a dozen comes to the top at once, outline
     walk(await list.find({ type: 'Box', key: `todo-${id}` }))
     return found
   }
-  for (const [id, reason, said, presses] of [['a8', 'answer', /^◐ Delivered/, [['Give feedback', undefined, undefined], ['Mark as done', undefined, undefined]]], ['a10', 'error', /^✕ Failed/, [['Message', true, true], ['Dismiss', true, true]]]] as const) {
+  for (const [id, reason, said, presses] of [['a8', 'answer', /^◐ Delivered/, [['Give feedback', undefined, undefined], ['Meet', undefined, undefined], ['Mark as done', undefined, undefined]]], ['a10', 'error', /^✕ Failed/, [['Message', true, true], ['Dismiss', true, true]]]] as const) {
     await end(id, reason)
     expect(await until(async () => ((await onCard(id)).some(one => one[0] === presses[1][0]) ? true : undefined))).toBe(true)
     expect(await list.find({ type: 'Text', text: said })).toBeDefined()
     // (a failed card also has its Start again)
     expect([id, (await onCard(id)).filter(one => one[0] !== 'Start again')]).toEqual([id, [[`Piece ${id.slice(1)}`, true, undefined], ['☆', true, true], ...presses]])
-    if (reason === 'answer') expect((await onCard(id)).length).toBe(4)
+    if (reason === 'answer') expect((await onCard(id)).length).toBe(5)
     const told = [appended.length, resumed.length, sent.length, submitted.length]
     const folded = await fold()
     await pressed(list, `dismiss-${id}`)

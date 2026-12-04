@@ -114,6 +114,7 @@ test("Config's Accounts band lists each Claude account with its chats, and Sync 
 test('Config lists each thing a person can set with what is in force, edits a text as their own copy, changes a setting and puts each back', async ($, on) => {
   const { files, shown, tabs } = world(on)
   files.set(`${MEMORY}/config.json`, JSON.stringify({ name: 'Sam', other: 1 }))
+  files.set(`${MEMORY}/plans/shop.json`, JSON.stringify({ id: 'shop', title: 'Seed shop', items: [{ id: '1', text: 'Fit the checkout', group: 'Phase 1' }] }))
   await $.session.start(start)
   const list = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
   await pressed(list, 'config-open')
@@ -122,7 +123,7 @@ test('Config lists each thing a person can set with what is in force, edits a te
   // What is rarely changed is under More, closed until pressed
   expect(await config.find({ type: 'Text', text: 'Chat rules' })).toBeUndefined()
   expect(await moreShown(config)).toBe(true)
-  for (const name of ['Your principles', 'Chat rules', 'Task rules', 'Your name', 'Background tasks', 'When a task ends', 'Most tasks', 'Simple tasks', 'Heavy tasks', 'Heavy commands', 'Admin commands', 'Update checks'])
+  for (const name of ['Your principles', 'Chat rules', 'Task rules', 'Your name', 'Background tasks', 'When a task ends', 'Most tasks', 'Simple tasks', 'Heavy tasks', 'Heavy commands', 'Admin commands', 'Update checks', 'Meetings', 'Voice'])
     expect(await config.find({ type: 'Text', text: name })).toBeDefined()
   // Only what differs from what shipped has a Reset: here the name
   expect((await config.findAll({ type: 'Button' })).filter(one => one.props.label === 'Reset').length).toBe(1)
@@ -154,6 +155,20 @@ test('Config lists each thing a person can set with what is in force, edits a te
   expect((await until(async () => config.find({ type: 'Select', key: 'config-alerts-pick' } as never)))?.props.value).toBe('none')
   await pressed(config, 'config-alerts-back')
   expect(JSON.parse(files.get(`${MEMORY}/config.json`) ?? '{}')).toEqual({ name: 'Sam', other: 1 })
+  // Meetings: Off takes every Meet button away, here a plan's; the voice is one of GPT Live's, by its name, the room's own as shipped
+  const plan = await $.ui.mount({ ...LIST, requestId: 'plan-shop', props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
+  expect(await until(() => keyed(plan, 'plan-meet-plan'))).toBeDefined()
+  await pressed(config, 'config-meetings-off')
+  expect(JSON.parse(files.get(`${MEMORY}/config.json`) ?? '{}')).toEqual({ name: 'Sam', other: 1, meetings: false })
+  expect(await until(async () => ((await keyed(plan, 'plan-meet-plan')) || (await keyed(plan, 'plan-meet-group-0')) ? undefined : true))).toBe(true)
+  const voice = await until(async () => config.find({ type: 'Select', key: 'config-meet-voice-pick' } as never))
+  expect([voice?.props.value, (voice?.props.options as { label: string }[]).map(one => one.label).slice(0, 3)]).toEqual(['gpt-live-1.1 marin', ['Marin', 'Cedar', 'Gleam']])
+  await config.select({ key: 'config-meet-voice-pick', value: 'gpt-live-1.1 vesper' })
+  expect(JSON.parse(files.get(`${MEMORY}/config.json`) ?? '{}')).toEqual({ name: 'Sam', other: 1, meetings: false, meetVoice: 'gpt-live-1.1 vesper' })
+  await pressed(config, 'config-meetings-on-back')
+  await pressed(config, 'config-meet-voice-back')
+  expect(JSON.parse(files.get(`${MEMORY}/config.json`) ?? '{}')).toEqual({ name: 'Sam', other: 1 })
+  expect(await until(() => keyed(plan, 'plan-meet-plan'))).toBeDefined()
   // Nothing in Config turns on updates that install by themselves, nor keeps an admin password
   expect(await config.find({ type: 'Text', text: 'Automatic updates' })).toBeUndefined()
   expect(await config.find({ type: 'Text', text: 'Admin password' })).toBeUndefined()

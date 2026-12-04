@@ -3,15 +3,6 @@
 
 // ---- What a task made ----
 
-// Each kind of file a tile is drawn for: how it is told by its name, its word for one and for several, and its badge
-const MADE_KINDS: { kind: MadeKind; test: RegExp; one: string; many: string; badge: string; color: string }[] = [
-  { kind: 'picture', test: /\.(png|jpe?g|gif|webp|svg|heic|heif|tiff?|bmp)$/i, one: 'picture', many: 'pictures', badge: 'IMG', color: '#3A78C9' },
-  { kind: 'video', test: /\.(mp4|mov|webm|m4v|mkv|avi)$/i, one: 'video', many: 'videos', badge: 'VID', color: '#8B5CF6' },
-  { kind: 'pdf', test: /\.pdf$/i, one: 'PDF', many: 'PDFs', badge: 'PDF', color: '#D0473E' },
-  { kind: 'sheet', test: /\.(xlsx?|csv|numbers)$/i, one: 'spreadsheet', many: 'spreadsheets', badge: 'XLS', color: '#23955A' },
-  { kind: 'doc', test: /\.(docx?|pages|pptx?|key|md|txt|html?)$/i, one: 'document', many: 'documents', badge: 'DOC', color: '#6B6A65' },
-  { kind: 'file', test: /^/, one: 'file', many: 'files', badge: '', color: '#6B6A65' },
-]
 const madeKind = (path: string) => MADE_KINDS.find(one => one.test.test(path)) ?? MADE_KINDS[MADE_KINDS.length - 1]!
 const madeKindOf = (kind: MadeKind) => MADE_KINDS.find(one => one.kind === kind) ?? MADE_KINDS[MADE_KINDS.length - 1]!
 // A document that is plain text is code when it sits in a repo and the result does not name it
@@ -92,15 +83,6 @@ const linksIn = (text: string) => [...new Set(text.split('\n').flatMap(line => l
 // A Claude artifact, published from Claude Code: shown by its title, and opened in the app's own artifact pane
 const ARTIFACT = /^https?:\/\/claude\.ai\/(public\/)?artifacts?\//i
 const isLink = (said: string) => /^https?:\/\//.test(said)
-const linkName = (link: string) => {
-  const [host = '', ...rest] = link.replace(/^https?:\/\//, '').replace(/[?#].*$/, '').replace(/\/$/, '').split('/')
-  // A pull request or an issue by its repo and number, "clipify #70", as it is spoken of; a published page as one
-  if (/^(www\.)?(github|gitlab)\.com$/.test(host) && /^(pull|issues|merge_requests)$/.test(rest.at(-2) ?? '') && /^\d+$/.test(rest.at(-1) ?? '')) return `${rest.at(-3) === '-' ? rest.at(-4) : rest[1]} #${rest.at(-1)}`
-  const last = rest.at(-1) ?? ''
-  // "os.example.com/reports/362" is "os report 362": the site's first word, the kind of page in the singular, and the page
-  const kind = rest.length > 1 ? (rest.at(-2) ?? '').replace(/(?<=\w{3})s$/, '') : ''
-  return last ? `${host.replace(/^www\./, '').split('.')[0]} ${kind ? `${kind} ` : ''}${last}`.slice(0, 40) : host.replace(/^www\./, '')
-}
 // What a task's words name as made: a result's files and links, and of the words a step ends with only its links
 const saidIn = (text: string, isResult: boolean) => [...(isResult ? namedPaths(text) : []), ...linksIn(text)]
 const SAID_KEPT = 300

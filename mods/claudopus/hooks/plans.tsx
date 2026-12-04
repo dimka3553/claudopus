@@ -37,11 +37,14 @@ export type PlanActs = {
   task: (task: string) => void
   // Mark as done on a delivered one: its card too, when it is this chat's
   done: (plan: string, item: string, task: string) => void
+  // A meeting about the plan (its id), a phase of it (`<plan>/<phase name>`) or one task of it (`<plan>/<task>`): meetings.ts
+  meet: (kind: 'plan' | 'phase' | 'todo', about: string) => void
 }
 // (`doc` is the text of the plan's document, read only while a to-do or the whole plan is open)
 // (`columns`: the pane's width in the app's cells, which sets how many letters a to-do's line holds)
 // (`words`: each stage in the panel's word for it)
-export type PlanLook = { surface: string; now: number; columns?: number; doc?: string; words: Record<string, string>; colourOf: (state: string) => string | undefined }
+// (`isMeet`: Config's Meetings is on, so Meet shows; `meetOn`: what meetings now on are about, each said in Meet's place)
+export type PlanLook = { surface: string; now: number; columns?: number; doc?: string; words: Record<string, string>; colourOf: (state: string) => string | undefined; isMeet?: boolean; meetOn?: readonly string[] }
 
 export const PLANS_DIR = 'plans'
 const SAFE_ID = /^[\w-]{1,80}$/
@@ -213,7 +216,9 @@ export const planLine = (plan: Plan) => {
 }
 // What the person picked, kept while the mod runs: the plan open, whether the box for a new plan is open, a removal asked about, and a
 // count of presses that makes each button new after one
-export const plansView = { isReading: false, isAboutOpen: false, dropping: '', talking: '', n: 0 }
+// (`seen`: the plan whose tab, or a task's tab of it, was drawn last, and `seenItem` the task, `<plan>/<task>`, whose tab was: what
+// "meet about the plan" and "meet about the to-do" typed in the chat mean)
+export const plansView = { isReading: false, isAboutOpen: false, dropping: '', talking: '', n: 0, seen: '', seenItem: '' }
 // A to-do's words in lines of at most `most` letters, broken between words (a word longer than a line is cut where it must)
 export const linesOf = (text: string, most: number) => {
   const lines: string[] = []
@@ -251,6 +256,13 @@ const backButton = (ui: Ui, label: string, acts: PlanActs, change: () => void) =
 }
 const FILL = '#80808024'
 const GREEN = '#5CB85C'
+// Meet, beside where the person already asks about it: it starts the meeting's task at once (plans-tab.tsx, meetStart). While a
+// meeting about the same thing is on, that is said in its place, and its card has Join again
+const meetButton = (ui: Ui, look: PlanLook, acts: PlanActs, kind: 'plan' | 'phase' | 'todo', about: string, key: string) => {
+  const { Button, Text } = ui as unknown as Parts
+  if (!look.isMeet) return null
+  return look.meetOn?.includes(about) ? <Text key={`plan-meet-${key}`} color={look.colourOf('working')}>Meeting on</Text> : <Button key={`plan-meet-${key}-${plansView.n}`} label="Meet" onPress={pressed(acts, () => acts.meet(kind, about))} />
+}
 
 // The bar of how far a plan has got, on the desktop: a part for each stage in its colour, in the order a task goes through them
 // from the right (done, delivered, waiting, working), the rest still planned
@@ -294,11 +306,14 @@ export const plansList = (ui: Ui, plans: Plan[], look: PlanLook, acts: PlanActs)
 // The tasks of a phase still planned that Claude can do, not asked for just now; and Start phase, which hands them all to one task,
 // where there are two or more
 const readyOf = (items: PlanItem[], now: number) => items.filter(one => itemStage(one) === 'planned' && !one.you && !(one.asked && now - one.asked < START_WAIT))
-const manyButton = (ui: Ui, plan: Plan, ready: PlanItem[], key: string, acts: PlanActs) => {
+// (and Meet, about the whole phase, beside it)
+const manyButton = (ui: Ui, plan: Plan, ready: PlanItem[], key: string, acts: PlanActs, look: PlanLook, phase: string) => {
   const { Box, Button } = ui as unknown as Parts
-  return ready.length > 1 ? (
-    <Box key={`plan-many-box-${key}`} flexDirection="row" paddingTop={0.5}>
-      <Button key={`plan-many-${plan.id}-${key}-${plansView.n}`} label="Start phase" onPress={pressed(acts, () => acts.start(plan.id, ready.map(one => one.id).join(',')))} />
+  const meet = meetButton(ui, look, acts, 'phase', `${plan.id}/${phase}`, key)
+  return ready.length > 1 || meet ? (
+    <Box key={`plan-many-box-${key}`} flexDirection="row" alignItems="center" gap={2} paddingTop={0.5}>
+      {ready.length > 1 ? <Button key={`plan-many-${plan.id}-${key}-${plansView.n}`} label="Start phase" onPress={pressed(acts, () => acts.start(plan.id, ready.map(one => one.id).join(',')))} /> : null}
+      {meet}
     </Box>
   ) : null
 }
@@ -410,8 +425,9 @@ export const planPage = (ui: Ui, plan: Plan, look: PlanLook, acts: PlanActs, ite
         {live(open)}
         {/* A question about this one task, or a change to it, said in the box above the chat (4 Dec, the person: "I should be able to
             ask things about a to-do") */}
-        <Box flexDirection="row">
+        <Box flexDirection="row" alignItems="center" gap={2}>
           <Button key={`plan-ask-${open.id}-${plansView.n}`} label="Ask about this task" onPress={(press: { surface: string }) => ((plansView.n += 1), acts.talk(`${plan.id}/${open.id}`, press.surface))} />
+          {meetButton(ui, look, acts, 'todo', `${plan.id}/${open.id}`, `todo-${open.id}`)}
         </Box>
         {open.detail ? <Markdown text={open.detail} /> : null}
         {(open.sections ?? []).map(id => {
@@ -469,6 +485,7 @@ export const planPage = (ui: Ui, plan: Plan, look: PlanLook, acts: PlanActs, ite
         {readButton}
         <Box flexDirection="row" alignItems="center" gap={2} paddingTop={isDesk ? 0.5 : 0}>
           <Button key={`plan-talk-${plansView.n}`} label="Talk about this plan" onPress={(press: { surface: string }) => ((plansView.n += 1), acts.talk(plan.id, press.surface))} />
+          {meetButton(ui, look, acts, 'plan', plan.id, 'plan')}
           {plan.planner && ['working', 'waiting'].includes(plan.planner.state) ? <Text color={look.colourOf(plan.planner.state)} wrap="truncate-end">{`Claude is on it · ${(look.words[plan.planner.state] ?? plan.planner.state)}`}</Text> : null}
         </Box>
       </Box>
@@ -483,7 +500,7 @@ export const planPage = (ui: Ui, plan: Plan, look: PlanLook, acts: PlanActs, ite
                 <Text dimColor>{`${g.items.filter(itemDone).length} of ${g.items.length}`}</Text>
               </Box>
               {plan.phases?.find(one => one.name === g.head)?.about ? <Text dimColor wrap="wrap">{plan.phases.find(one => one.name === g.head)?.about}</Text> : null}
-              {manyButton(ui, plan, readyOf(g.items, look.now), `group-${n}`, acts)}
+              {manyButton(ui, plan, readyOf(g.items, look.now), `group-${n}`, acts, look, g.head)}
             </Box>
           ) : null}
           {g.items.map(row)}

@@ -51,73 +51,8 @@ const crossAgo = (at: number, now: number) => {
   return minutes < 1 ? 'less than a minute ago' : minutes === 1 ? 'a minute ago' : `${minutes} minutes ago`
 }
 
-// A command as the shell reads it at its top: its heredocs' text left out, and what is quoted kept apart, so a `>` in quotes
-// (node -e "a > 1", awk '$3 > 100', a commit message) is no redirect. Each piece is a word's text and whether it was quoted
-const shellPieces = (command: string) => {
-  const lines = command.split('\n')
-  const kept: string[] = []
-  for (let i = 0; i < lines.length; i += 1) {
-    const line = lines[i] ?? ''
-    kept.push(line)
-    const tag = /<<-?\s*['"]?([A-Za-z_]\w*)['"]?/.exec(line)?.[1]
-    if (tag) while (i + 1 < lines.length && (lines[i + 1] ?? '').trim() !== tag) i += 1
-  }
-  const text = kept.join('\n')
-  // The text with every quoted stretch replaced by a mark of the same length, so places in it still line up with the command
-  let open = ''
-  let plain = ''
-  for (let i = 0; i < text.length; i += 1) {
-    const c = text[i] ?? ''
-    if (open) {
-      if (c === '\\' && open === '"') (plain += '__'), (i += 1)
-      else if (c === open) (open = ''), (plain += c)
-      else plain += '_'
-    } else if (c === '\\') (plain += '__'), (i += 1)
-    else if (c === '"' || c === "'") (open = c), (plain += c)
-    else plain += c
-  }
-  return { text, plain: open ? '' : plain }
-}
 
-// The folder a command runs in: the chat's, or the one a cd at its very start moves it to; '' when a cd or pushd elsewhere in it, or
-// a subshell, leaves that unsure
-const commandFolder = (command: string, home: string, from: string) => {
-  const { text, plain } = shellPieces(command)
-  if (!plain) return ''
-  const lead = /^\s*cd\s+("[^"]*"|'[^']*'|[^\s;&|()]+)\s*(?:&&|;)/.exec(text)
-  const rest = plain.slice(lead ? lead[0].length : 0)
-  if (/(?:^|[\s;&|(])(?:cd|pushd|popd)\b|\(/.test(rest)) return ''
-  const word = (lead?.[1] ?? '').replace(/^(["'])(.*)\1$/, '$2')
-  return lead ? (word.includes('$') ? '' : pathOf(word, home, from)) : from
-}
 
-// The files a command writes by its own redirects and tee, outside quotes, with the variables set in it read; a relative one only
-// where the folder it runs in is sure
-const writtenBy = (command: string, home: string, from: string): string[] => {
-  const { text, plain } = shellPieces(command)
-  if (!plain) return []
-  const at = commandFolder(command, home, from)
-  // (on Windows the profile is home by its own name too; a variable set in Git's bash keeps its case there, as in any bash)
-  const vars = new Map<string, string>([['HOME', home], ...(isWindows ? [['USERPROFILE', home] as [string, string]] : [])])
-  const bare = (word: string) => word.replace(/^(["'])(.*)\1$/, '$2')
-  for (const m of plain.matchAll(/(?:^|[\s;&|(])([A-Za-z_]\w*)=(\S*)/g)) {
-    const start = (m.index ?? 0) + m[0].indexOf('=') + 1
-    vars.set(m[1] ?? '', bare(text.slice(start, start + (m[2] ?? '').length).replace(/[;&|)]+$/, '')))
-  }
-  const expand = (word: string) => bare(word).replace(/\$\{?([A-Za-z_]\w*)\}?/g, (all, name: string) => vars.get(name) ?? all)
-  const words: string[] = []
-  // Each target found in the unquoted text, read from the command itself, quotes and all
-  const target = (m: RegExpMatchArray) => {
-    const start = (m.index ?? 0) + m[0].length - (m[1] ?? '').length
-    return text.slice(start, start + (m[1] ?? '').length)
-  }
-  for (const m of plain.matchAll(/(?<![<>=&\d-])\d?>>?\|?\s*("[^"]*"|'[^']*'|[^\s;&|<>()]+)/g)) words.push(target(m))
-  for (const m of plain.matchAll(/(?:^|[\s;&|(])tee\s+(?:-a\s+)?("[^"]*"|'[^']*'|[^\s;&|<>()]+)/g)) words.push(target(m))
-  return words
-    .map(expand)
-    .filter(word => word && !word.startsWith('&') && !word.startsWith('/dev/') && !(isWindows && /^nul$/i.test(word)) && !word.includes('$') && !word.includes('`') && ((isWindows ? isAbsPath(word) : word.startsWith('/')) || word.startsWith('~') || Boolean(at)))
-    .map(word => pathOf(word, home, at || from))
-}
 
 // The paths a call writes: a file tool's own, or a command's
 const crossPaths = (e: { tool: string }) => {

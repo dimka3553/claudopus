@@ -3,6 +3,7 @@
 // ~/.claude/claudopus, is the person's own and is used in its place, so an update of the mod, which replaces its own folder, never
 // touches it. The settings are config.json in the same folder. Put back removes the person's copy or key, kept beside it as .old
 import type { ElementTable } from 'claude-code'
+import { MEET_VOICES, meetVoiceOf } from './meetings'
 
 type Ui = ElementTable
 
@@ -33,7 +34,7 @@ export const MODEL_NAMES: Record<string, string> = { opus: 'Opus 5.5', sonnet: '
 // question; off as shipped
 // `taskColours`: false takes away the box of each chat reply about a task, in that task's colour with its name and Reply, and the
 // colour dot on its card; on as shipped. `replyLinks`: false takes away the list of a reply's links at its end; on as shipped
-export type Config = { name?: string; agents?: boolean; askPictures?: boolean; taskColours?: boolean; replyLinks?: boolean; sound?: boolean; notifications?: boolean; updates?: boolean; updateEvery?: number; skipVersion?: string; models?: Partial<Models>; lean?: Partial<Lean>; heavy?: string; admin?: string; adminSealed?: string; adminPassword?: string }
+export type Config = { name?: string; agents?: boolean; askPictures?: boolean; taskColours?: boolean; replyLinks?: boolean; sound?: boolean; notifications?: boolean; updates?: boolean; updateEvery?: number; skipVersion?: string; models?: Partial<Models>; lean?: Partial<Lean>; heavy?: string; admin?: string; adminSealed?: string; adminPassword?: string; meetings?: boolean; meetVoice?: string }
 
 // When Fable runs and when a second agent checks, each a choice in Config's Tasks band, the shipped one first. `lean` in config.json
 // holds only the ones changed; a key of a choice that was taken out (small, quick, start, checker, readers) is read as nothing. A job
@@ -391,8 +392,8 @@ export function configView(ui: Ui, shown: ConfigShown, acts: ConfigActs, band: B
   )
   // On and Off side by side, the one in force filled. `agents`, `taskColours` and `replyLinks` are on as shipped, so Off is written as
   // false and On takes the key out; `askPictures` is off as shipped, so On is written as true and Off takes the key out
-  const onOff = (key: 'agents' | 'askPictures' | 'taskColours' | 'replyLinks') => {
-    const isShippedOn = key === 'agents' || key === 'taskColours' || key === 'replyLinks'
+  const onOff = (key: 'agents' | 'askPictures' | 'taskColours' | 'replyLinks' | 'meetings') => {
+    const isShippedOn = key !== 'askPictures'
     const isOn = isShippedOn ? config[key] !== false : config[key] === true
     const setTo = (value: boolean) => (value === isShippedOn ? undefined : value)
     return (
@@ -522,6 +523,25 @@ export function configView(ui: Ui, shown: ConfigShown, acts: ConfigActs, band: B
             <Select key={`config-lean-${second.key}-pick`} options={second.options.map(option => ({ value: option.value, label: option.label }))} value={lean[second.key]} onSelect={value => acts.set('lean', value === LEAN_SHIPPED[second.key] ? undefined : value, second.key)} />,
             lean[second.key] !== LEAN_SHIPPED[second.key],
             () => acts.set('lean', undefined, second.key),
+          )}
+        </Box>,
+      )}
+      {/* Meetings: a call with Claudopus's live voice about a plan, a phase, a task or a result (hooks/meetings.ts). Off takes away
+          every Meet button and a meeting asked for in the chat; the voice is the room's (meet.py's setting) */}
+      {band(
+        ui,
+        'config-meetings',
+        'Meetings',
+        '',
+        <Box flexDirection="column" gap={1}>
+          {item('config-meetings-on', 'Meetings', 'Meet on a plan, a phase, a task or a delivered card starts a call where you talk it over with Claudopus. So does typing "meet about the plan" or "let\'s have a meeting about…" in the chat.', onOff('meetings'), config.meetings !== undefined, () => acts.set('meetings', undefined))}
+          {item(
+            'config-meet-voice',
+            'Voice',
+            'The voice that talks with you in a meeting.',
+            <Select key="config-meet-voice-pick" options={MEET_VOICES.map(one => ({ value: one.value, label: one.label }))} value={meetVoiceOf(config.meetVoice)} onSelect={value => acts.set('meetVoice', value === MEET_VOICES[0]?.value ? undefined : value)} />,
+            meetVoiceOf(config.meetVoice) !== MEET_VOICES[0]?.value,
+            () => acts.set('meetVoice', undefined),
           )}
         </Box>,
       )}

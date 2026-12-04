@@ -33,6 +33,9 @@ import * as M30 from '../../mods/claudopus/hooks/chat-looks'
 import * as M31 from '../../mods/claudopus/hooks/notices'
 import * as M32 from '../../mods/claudopus/hooks/typed-release'
 import * as M33 from '../../mods/claudopus/hooks/texts'
+import * as M34 from '../../mods/claudopus/hooks/shell'
+import * as M35 from '../../mods/claudopus/hooks/meetings'
+import * as M36 from '../../mods/claudopus/hooks/plain'
 
 declare global {
   export import atom = M0.atom
@@ -742,4 +745,68 @@ declare global {
   export import withShortRule = M33.withShortRule
   export import withoutSent = M33.withoutSent
   export import wordCountOf = M33.wordCountOf
+  export import adminCalls = M34.adminCalls
+  export import BOX_READERS = M34.BOX_READERS
+  export import BOX_WORDS = M34.BOX_WORDS
+  export import BOX_WRAPPERS = M34.BOX_WRAPPERS
+  export import CHANGING_GIT = M34.CHANGING_GIT
+  export import changesOf = M34.changesOf
+  export import commandAt = M34.commandAt
+  export import commandFolder = M34.commandFolder
+  export import filesRun = M34.filesRun
+  export import isAdminPath = M34.isAdminPath
+  export import isDetaching = M34.isDetaching
+  export import isPersonWait = M34.isPersonWait
+  export import KEYRING_PATH = M34.KEYRING_PATH
+  export import KEYRING_WORD = M34.KEYRING_WORD
+  export import releaseArgs = M34.releaseArgs
+  export import shellPieces = M34.shellPieces
+  export import writtenBy = M34.writtenBy
+  export import HOME_WORD = M34.HOME_WORD
+  export import isKeychainRead = M34.isKeychainRead
+  export import KEYCHAIN_READ = M34.KEYCHAIN_READ
+  export import KEYCHAIN_READ_WINDOWS = M34.KEYCHAIN_READ_WINDOWS
+  export import MEMORY_OWN = M34.MEMORY_OWN
+  export import MEMORY_PERSON = M34.MEMORY_PERSON
+  export import MEMORY_READERS = M34.MEMORY_READERS
+  export import namesBoxes = M34.namesBoxes
+  export import namesMemory = M34.namesMemory
+  export import pathOf = M34.pathOf
+  export import progName = M34.progName
+  export import pushesMain = M34.pushesMain
+  export import RUNNERS = M34.RUNNERS
+  export import runnerAt = M34.runnerAt
+  export import shellOs = M34.shellOs
+  export import shellWords = M34.shellWords
+  export import touchesBoxes = M34.touchesBoxes
+  export import WINDOWS_HOME_WORD = M34.WINDOWS_HOME_WORD
+  export import WINDOWS_RUNNERS = M34.WINDOWS_RUNNERS
+  export import windowsPath = M34.windowsPath
+  export import wordIs = M34.wordIs
+  export import writesMemory = M34.writesMemory
+  export import meetDay = M35.meetDay
+  export import isNamedWhole = M35.isNamedWhole
+  export import meetAsk = M35.meetAsk
+  export import meetFolder = M35.meetFolder
+  export import meetLinkOf = M35.meetLinkOf
+  export import MEETINGS_DIR = M35.MEETINGS_DIR
+  export import meetTask = M35.meetTask
+  export import namedBy = M35.namedBy
+  export import roomOf = M35.roomOf
+  export import TELL_REFUSED = M35.TELL_REFUSED
+  export import TELL_TOOL_SAID = M35.TELL_TOOL_SAID
+  export import typedMeet = M35.typedMeet
+  export import Meet = M35.Meet
+  export import MeetTask = M35.MeetTask
+  export import Room = M35.Room
+  export import AdminCall = M34.AdminCall
+  export import ReleaseCall = M34.ReleaseCall
+  export import CC_REFUSALS = M36.CC_REFUSALS
+  export import CHAT_SHAPES = M36.CHAT_SHAPES
+  export import hideKeys = M36.hideKeys
+  export import KEY_ASK_SHOWN = M36.KEY_ASK_SHOWN
+  export import linkName = M36.linkName
+  export import MADE_KINDS = M36.MADE_KINDS
+  export import personMeant = M36.personMeant
+  export import usageSign = M36.usageSign
 }

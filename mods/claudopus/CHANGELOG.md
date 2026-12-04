@@ -2,6 +2,17 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.383 · 4 December 2026
+- In a meeting, Claudopus is the 3D octopus from claudopus.ai: it moves with its own voice as it speaks, turns to you as you speak, works its arms while it asks Claude and looks at the board when it shows something.
+- The meeting room's board is a whiteboard now: you draw on it with a mouse or pen and paste or drop pictures on it, Claudopus puts pictures and diagrams there, points at things and sees what you draw, and each page is kept in the meeting's folder as a picture and a drawing.
+- Meet on a plan, on each phase of it, on a task of a plan and on a delivered card starts a meeting about it at once: a call where you talk it over with Claudopus's live voice. Nothing is written into the chat.
+- Typing "meet about the plan", "meet about the to-do" or "meet about the task" in the chat does the same, and "let's have a meeting about <an idea>" starts a meeting whose result is a new plan.
+- A meeting's card says the meeting is on, and has Join again when you closed its window: the call waits ten minutes for you.
+- In a meeting about a delivered task, what you say about the work goes to that task word for word and starts it again, and "that's fine" marks it done.
+- Config has a Meetings section: a switch that takes every Meet button away, and the voice that talks with you.
+- A meeting room: a call window where you talk with Claudopus's live voice, interrupt it, and see captions, what has been decided and the pictures you show. Everything said is kept as text in the meeting's folder. It runs on your own OpenAI key, asked for once.
+- In a meeting the voice is OpenAI's GPT Live, about five cents a minute of talk on your own key, and Claude does the thinking: the voice hands it every question about your project, and says its answer back. Claudopus prepares each meeting with an agenda of the questions it would otherwise guess at, and afterwards writes what you settled into the plan.
+
 ## 0.2.382 · 4 December 2026
 - A finished task's result now always shows in the main chat, once. Before, a result that arrived at the same moment as another task's question could be marked as delivered while the chat said nothing of it. A result the chat never showed, also from before this version or across a restart, is passed on at the chat's next turn.
 
