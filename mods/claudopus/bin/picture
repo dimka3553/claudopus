@@ -91,7 +91,7 @@
     if (j.beside) {
       if (rest.length < 3) throw new Error('--beside needs OUT and two pictures or more')
       j.out = at(rest[0]); j.pics = rest.slice(1).map(at)
-      for (const p of j.pics) if (!/^[a-z][a-z0-9+.-]*:/i.test(p) && !fs.existsSync(p)) throw new Error(`no file ${p}`)
+      for (const p of j.pics) if (!/^[a-z][a-z0-9+.-]*:/i.test(p) && !/\.(png|jpe?g|webp|gif)$/i.test(p) && !fs.existsSync(p)) throw new Error(`no file ${p}`)
       if (j.each) throw new Error('--beside takes --element, not --each')
     } else {
       if (rest.length !== 2) throw new Error('give OUT and SOURCE')
@@ -118,7 +118,7 @@
       })
       if (!jobs.length) throw new Error('the list has no pictures')
     } else jobs = [job(argv, process.cwd())]
-  } catch (e) { fail(`${e.message}\n\n${usage()}`, 2) }
+  } catch (e) { fail(isList ? `${e.message} (picture --help says how)` : `${e.message}\n\n${usage()}`, 2) }
   if (jobs[0].source === '-') { if (input !== undefined) fail('- is given twice: the page and a change cannot both come from the input', 2); jobs[0].html = stdin() }
 
   // ---- The browser ----
@@ -212,7 +212,7 @@
       try {
         const pics = []
         for (const [i, p] of j.pics.entries()) {
-          if (isPicture(p)) { pics.push(p); continue }
+          if (isPicture(p)) { if (!fs.existsSync(p)) throw new Error(`no picture ${p}`); pics.push(p); continue }
           const file = j.out.replace(/\.(png|jpe?g)$/i, `.part-${process.pid}-${i}.png`)
           made.push(file)
           const { browserContextId: own } = await send('Target.createBrowserContext', { disposeOnDetach: true })
