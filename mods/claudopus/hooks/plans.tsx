@@ -20,7 +20,8 @@ export type PlanItem = { id: string; text: string; group?: string; note?: string
 // A plan: its name, the folder and topic its tasks work in, the document with the details of each to-do, and its to-dos in order
 // (`about` is the whole idea of the plan, in Markdown, shown above its to-dos)
 // (`planner` is the task the person talks the plan over with, as its to-dos' tasks are kept)
-export type Plan = { id: string; title: string; about?: string; folder?: string; topic?: string; doc?: string; made?: number; planner?: { task: string; chat: string; state: string }; items: PlanItem[] }
+// (`phases` say what each heading achieves, by its name)
+export type Plan = { id: string; title: string; about?: string; phases?: { name: string; about?: string }[]; folder?: string; topic?: string; doc?: string; made?: number; planner?: { task: string; chat: string; state: string }; items: PlanItem[] }
 export type PlanActs = {
   redraw: () => void
   open: (plan: string) => void
@@ -63,7 +64,7 @@ export const planLinkOf = (prompt: string) => {
 }
 // What the panel sends the chat for a press on Start
 // (a to-do's full words go with it, up to this many characters; the plan's document holds the rest)
-const DETAIL_SENT = 2000
+const DETAIL_SENT = 4000
 const cutTo = (text: string, most: number) => (text.length <= most ? text : `${text.slice(0, most - 1).trimEnd()}…`)
 export const startText = (plan: Plan, one: PlanItem, who: string) =>
   `From the Claudopus panel: ${who} pressed Start on a to-do of the plan "${plan.title}": "${one.text}". Start one task whose job is this to-do${one.note ? ` (${one.note})` : ''}${one.detail ? `. The to-do in full: ${cutTo(one.detail.replace(/\s+/g, ' '), DETAIL_SENT)}` : ''}${plan.folder ? `, working in ${plan.folder}` : ''}${plan.topic ? `, on the topic "${plan.topic}"` : ''}${plan.doc ? `. The plan's details are in ${plan.doc}` : ''}. Put this line in the task's instructions as it stands, so the plan follows the task: ${PLAN_LINE} ${plan.id}/${one.id}`
@@ -78,7 +79,7 @@ export const planBoxHead = (plan: Plan | undefined) => (plan ? `↳ About the pl
 // What the box sends the chat
 export const talkText = (plan: Plan | undefined, text: string, who: string, folder: string) => {
   const keep = `It reads the plan file again just before each write and keeps what it did not mean to change, above all each to-do's id, tick and the task that took it on. It asks ${who} with the ask tool whenever it needs a decision, and changes the plan again on each message until ${who} says it is settled`
-  const shape = `the shape the task rules give: a title, the whole idea in about, the folder and topic its tasks work in, the document with the details if there is one, and to-dos under headings, each a short line with its detail in full, in the order they can be built, saying which can be built side by side`
+  const shape = `the shape the task rules give: a title, the whole idea kept short in about, the folder and topic its tasks work in, phases each with a line on what it achieves, and the to-dos under them in the order they can be built, each a short line with a detail that holds everything needed to do it (what, why, where, what it waits on, how to know it is done) without pointing at sections of another document, saying which can be built side by side`
   return plan
     ? `From the Claudopus panel: ${who} wrote about the plan "${plan.title}" (${folder}/${plan.id}.json): "${text}". If a task is already working on this plan, pass it to that task. Otherwise start one task that works on the plan with ${who}: it reads the plan file, answers, and changes the plan as they agree, in ${shape}. ${keep}. Put this line in the task's instructions as it stands: ${PLAN_WORK} ${plan.id}`
     : `From the Claudopus panel: ${who} wants a new plan: "${text}". Start one task that works the plan out with ${who}: it asks what it needs to know, then writes the plan to ${folder}/<a short id>.json in ${shape}, and tells ${who} it is in the Plans tab. ${keep}. Put this line in the task's instructions as it stands: ${PLAN_WORK} ${PLAN_NEW}`
@@ -128,6 +129,8 @@ export const sectionOf = (doc: string, id: string) => {
 }
 // The app draws no pane past 262,144 of its own characters: a longer document is shown up to here, its path said for the rest
 const DOC_MOST = 200_000
+// A plan's idea up to this long shows whole; a longer one its first paragraph, the rest a press away
+const ABOUT_WHOLE = 1600
 const pressed = (acts: PlanActs, change: () => void) => () => ((plansView.n += 1), change(), acts.redraw())
 // Back to the plan from a to-do or its whole document, or to every plan from the plan
 const backButton = (ui: Ui, label: string, acts: PlanActs, change: () => void) => {
@@ -269,10 +272,10 @@ export const planPage = (ui: Ui, plan: Plan, look: PlanLook, acts: PlanActs) => 
         {/* The idea's first paragraph, the rest a press away, so the to-dos stay near the top */}
         {plan.about ? (
           <Box flexDirection="column" paddingTop={isDesk ? 0.5 : 0}>
-            <Markdown text={plansView.isAboutOpen ? plan.about : (plan.about.split(/\n\s*\n/)[0] ?? '')} />
+            <Markdown text={plansView.isAboutOpen || plan.about.length <= ABOUT_WHOLE ? plan.about : (plan.about.split(/\n\s*\n/)[0] ?? '')} />
           </Box>
         ) : null}
-        {plan.about && /\n\s*\n\S/.test(plan.about.trim()) ? <Button key={`plan-about-${plansView.n}`} label={plansView.isAboutOpen ? 'Show less' : 'Show all of it'} plain dimColor hover={{ scope: 'plan-about', underline: true }} onPress={pressed(acts, () => (plansView.isAboutOpen = !plansView.isAboutOpen))} /> : null}
+        {plan.about && plan.about.length > ABOUT_WHOLE && /\n\s*\n\S/.test(plan.about.trim()) ? <Button key={`plan-about-${plansView.n}`} label={plansView.isAboutOpen ? 'Show less' : 'Show all of it'} plain dimColor hover={{ scope: 'plan-about', underline: true }} onPress={pressed(acts, () => (plansView.isAboutOpen = !plansView.isAboutOpen))} /> : null}
         {readButton}
         <Box flexDirection="row" alignItems="center" gap={2} paddingTop={isDesk ? 0.5 : 0}>
           <Button key={`plan-talk-${plansView.n}`} label="Talk about this plan" onPress={(press: { surface: string }) => ((plansView.n += 1), acts.talk(plan.id, press.surface))} />
@@ -282,8 +285,14 @@ export const planPage = (ui: Ui, plan: Plan, look: PlanLook, acts: PlanActs) => 
       {groups.map((g, n) => (
         <Box key={`plan-group-${n}`} flexDirection="column" gap={isDesk ? 0.5 : 0}>
           {g.head ? (
-            <Box backgroundColor={FILL} paddingX={2} paddingY={0.5}>
-              <Text bold wrap="truncate-end">{g.head}</Text>
+            <Box flexDirection="column" backgroundColor={FILL} paddingX={2} paddingY={0.5}>
+              <Box flexDirection="row" gap={2}>
+                <Box flexGrow={1} flexShrink={1} minWidth={0}>
+                  <Text bold wrap="wrap">{g.head}</Text>
+                </Box>
+                <Text dimColor>{`${g.items.filter(itemDone).length} of ${g.items.length}`}</Text>
+              </Box>
+              {plan.phases?.find(one => one.name === g.head)?.about ? <Text dimColor wrap="wrap">{plan.phases.find(one => one.name === g.head)?.about}</Text> : null}
             </Box>
           ) : null}
           {g.items.map(row)}

@@ -17,7 +17,7 @@ test("a plan file is taken only with ids that are safe in a file's name, and Sta
   expect(planLinkOf('Plan to-do: ../x/1')).toBeNull()
   // The to-do's full words go with it, cut short past a page
   expect(startText(plan, { id: '1', text: 'Fit it', detail: 'Cards and\nreceipts.' }, 'Sam')).toContain('The to-do in full: Cards and receipts.')
-  expect(startText(plan, { id: '1', text: 'Fit it', detail: 'x'.repeat(5000) }, 'Sam').length).toBeLessThan(2600)
+  expect(startText(plan, { id: '1', text: 'Fit it', detail: 'x'.repeat(9000) }, 'Sam').length).toBeLessThan(4600)
   // A heading of the plan's document is what stands under it, to the next heading as high: 7 is never 7a
   const doc = '# Plan\n## 7. Brands\nKept apart.\n### Tests\nEach read.\n## 7a. Admin\nPages.\n## 8. Stripe\nApp.'
   expect(sectionOf(doc, '7')).toEqual({ head: '7. Brands', body: 'Kept apart.\n### Tests\nEach read.' })
