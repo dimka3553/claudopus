@@ -52,10 +52,10 @@ const plansButton = ($: EngineInterface, ui: Ui, isKeyed = false) => (
     <ui.Button key={`plans-open-${presses}`} label="Plans" hotkey={isKeyed ? 'n' : undefined} plain={isKeyed ? true : undefined} onPress={() => void ((presses += 1), drawAgain($), front($, PLANS_PANE, 'Plans')).catch(err => log($, `plans not opened: ${String(err)}`))} />
   </ui.Box>
 )
-const plansTab = async ($: EngineInterface, ui: Ui, surface: string, rows: number) => {
+const plansTab = async ($: EngineInterface, ui: Ui, surface: string, rows: number, columns: number) => {
   const plans = await plansRead($)
   const plan = plans.find(one => one.id === plansView.open)
-  const look: PlanLook = { surface, now: await nowOf($), doc: plan?.doc && (plansView.item || plansView.isReading) ? await readOr($, plan.doc) : '', wordOf: state => STAGE_WORD[state as Stage] ?? state, colourOf: state => stageColor(state as Stage) }
+  const look: PlanLook = { surface, columns, now: await nowOf($), doc: plan?.doc && (plansView.item || plansView.isReading) ? await readOr($, plan.doc) : '', wordOf: state => STAGE_WORD[state as Stage] ?? state, colourOf: state => stageColor(state as Stage) }
   return (
     <ui.Box flexDirection="column" minHeight={rows}>
       {plan ? planPage(ui, plan, look, planActs($)) : plansList(ui, plans, look, planActs($))}

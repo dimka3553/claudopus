@@ -2,6 +2,9 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.366 · 4 December 2026
+- Plans: press a to-do's words to open it in full; the small arrow beside it is gone.
+
 ## 0.2.365 · 4 December 2026
 - Claudopus's own tests take a few minutes instead of ten to seventeen, so a change is ready for your go-ahead sooner: the longest groups of tests now run side by side, and GitHub spreads them over more machines.
 

@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { followed, linked, planLinkOf, planOf, planWorkOf, sectionOf, startText, talkText, ticked, worked } from './plans'
+import { followed, linesOf, linked, planLinkOf, planOf, planWorkOf, sectionOf, startText, talkText, ticked, worked } from './plans'
 import type { Plan } from './plans'
 
 const plan: Plan = { id: 'shop', title: 'Seed shop', folder: '/repo', topic: 'Shop', doc: '/repo/plan.md', items: [{ id: '1', text: 'Fit the checkout', group: 'Phase 1' }, { id: '2', text: 'Open the bank account', group: 'Only you', you: true }] }
@@ -28,6 +28,9 @@ test("a plan file is taken only with ids that are safe in a file's name, and Sta
   expect(talkText(plan, 'Add refunds', 'Sam', '/m/plans')).toContain('/m/plans/shop.json')
   expect(planWorkOf(talkText(undefined, 'A garden plan', 'Sam', '/m/plans'))).toBe('plans-new')
   expect(planWorkOf('Plan to work on: ../x')).toBe('')
+  // A to-do's words broken into lines between words, a word longer than a line cut where it must be
+  expect(linesOf(' Fit the  checkout for cards ', 12)).toEqual(['Fit the', 'checkout for', 'cards'])
+  expect(linesOf('Supercalifragilistic', 8)).toEqual(['Supercal', 'ifragili', 'stic'])
 })
 
 test("a to-do follows the state of the task that took it on: ticked once it is delivered, unticked when it goes back to work, and a tick of the person's own stays", () => {
