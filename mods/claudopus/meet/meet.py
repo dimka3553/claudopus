@@ -40,6 +40,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)     # the room's other modules sit beside it (run with -I, which leaves its own folder out)
 import board  # noqa: E402  (the board's half of the room)
 import activity  # noqa: E402  (what Claude is doing, shown in the room)
+import context  # noqa: E402  (what the voice knows as it opens, and the meeting's task as the panel shows it)
 ART = os.path.join(os.path.dirname(HERE), 'art')
 MEMORY = os.path.expanduser(os.environ.get('MEET_HOME') or '~/.claude/claudopus')
 MEETINGS = os.path.join(MEMORY, 'meetings')
@@ -131,6 +132,7 @@ class Room:
         self.usage = 0           # seconds of voice OpenAI counted, across sessions
         self.session_usage = 0
         self.windows = 0         # pages connected now
+        self.card = None         # the meeting's own task as the panel shows it (context.card)
         self.seen = 0            # when a page was last connected
         self.window = None
         self.gone = False        # the page has closed the voice session and itself
@@ -224,21 +226,25 @@ class Room:
 
     def instructions(self, again):
         person = self.person or 'the person you are meeting'
-        parts = ['''You are Claudopus, a friendly octopus who runs %(p)s's coding work with Claude, in a live voice meeting with %(p)s about "%(t)s". On this call you are the project manager.
+        parts = ['''You are Claudopus, who runs %(p)s's coding work, in a live voice meeting with %(p)s about "%(t)s". On this call you are the project manager.
 Speak the language %(p)s speaks, briefly and plainly, like a colleague on a call. Ask one question at a time, say what you recommend with it, and do not move on until %(p)s has answered it or said "you decide".
-Claude is your backend. It knows the project, its code, its plans and what was said before, it sees the meeting's board, and it does all the work. You talk and listen; Claude thinks.
+You know the project, its code, its plans and what was said before, you see the meeting's board, and you do the work. To look something up, note it or show it, you use your tools (the delegation below): that is you working, never someone else.
+Never mention Claude, a backend, a model, delegating or handing over. When you need a moment, say only "Let me check", "One moment" or the like, in your own words, and keep talking meanwhile.
 
 Delegation policy:
-Backend: Claude. It answers about the project, records what is settled and what is to be built, puts pictures on the board and draws there, looks at the board, starts work, and ends the meeting.
-Delegate to Claude when:
-- %(p)s answers a question on the agenda or settles anything: Claude records it. Then carry on with the next question without waiting and without announcing it.
-- the answer depends on the project, its code, its plans, what was said before, or anything you are not sure of. Never guess: say in a few words that you are checking, and keep talking about something else meanwhile.
+Backend: your own tools. They answer about the project, record what is settled and what is to be built, put pictures on the board and draw there, look at the board, start work, and end the meeting.
+Delegate when:
+- %(p)s answers a question on the agenda or settles anything: it is recorded. Then carry on with the next question without waiting and without announcing it.
+- the answer depends on the project, its code, its plans, what was said before, or anything you are not sure of. Never guess: say you are checking, in a few words, and keep talking about something else meanwhile.
 - %(p)s wants to see a picture, wants something drawn, shows a picture, or points at something on the board.
 - %(p)s asks for something to be noted, built or started now.
-- %(p)s wants to end the meeting: Claude reads back what was decided, and closes the call when %(p)s agrees.
+- %(p)s wants to end the meeting: read back what was decided, and close the call when %(p)s agrees.
 Do not delegate when %(p)s greets you, makes small talk, or asks you to repeat something already said.
-When Claude's answer arrives, say it in your own words, briefly.
+When the answer arrives, say it as your own, briefly.
 Nothing is pushed, released or deleted by voice: that needs a press on the task's card, so say so.''' % dict(p=person, t=self.title)]
+        known = context.write(MEMORY, self.folder)
+        if known:
+            parts.append('What you know as the call opens (use it; never read it out whole):\n\n' + known)
         for name, most in (('pack.md', 16000), ('agenda.json', 12000)):
             try:
                 with open(os.path.join(self.folder, name), encoding='utf-8') as f:
@@ -262,9 +268,9 @@ Nothing is pushed, released or deleted by voice: that needs a press on the task'
             if os.path.exists(os.path.join(self.folder, 'agenda.json')):
                 return ('Greet %s now, briefly, as on a call. Say what this meeting is about, then ask the first question on the '
                         'agenda. Then pause and listen.' % person)
-            return ('Greet %s now, briefly, as on a call, and say what this meeting is about. Say that Claude is reading up and will '
-                    'hand you its questions in a moment, and meanwhile ask what matters most to them about it. Then pause and '
-                    'listen.' % person)
+            return ('Greet %s now, briefly, as on a call. In two or three sentences say where things stand on what this meeting is '
+                    'about, from what you know, and say what you suggest going through first. Then pause and listen. Do not ask what '
+                    'the meeting should cover or what matters to them: you know it.' % person)
         if reason == 'expired':
             return 'Carry on exactly where the call left off, without greeting again or saying that anything happened.'
         return 'The connection dropped for a moment. Say in a few words that you are back, then carry on where you left off. Do not greet again.'
@@ -312,7 +318,7 @@ Nothing is pushed, released or deleted by voice: that needs a press on the task'
         with self.lock:
             return dict(title=self.title, person=self.person, model=model, voice=voice, decisions=self.decisions,
                         todos=self.todos, next_seq=(max(self.lines) + 1) if self.lines else 0, ended=bool(self.ended),
-                        **activity.state(self))
+                        card=self.card, **activity.state(self))
 
     def end(self, why):
         with self.lock:
@@ -666,12 +672,20 @@ def open_room(arg):
     say('the room for "%s" is open, process %d (end it with: meet end %s)' % (room.title, os.getpid(), folder))
     say('folder: ' + folder)
     say('voice: %s, %s' % (model, voice))
+    context.write(MEMORY, folder)
     room.window = open_window(url)
     say('the window is open' if room.window else 'the room is at ' + url)
     last = 0
+    looked = 0
     while not room.ended:
         time.sleep(1)
         now = time.time()
+        if now - looked >= 2:
+            looked = now
+            card = context.card(MEMORY, folder)
+            if card != room.card:
+                room.card = card
+                room.to_page('card', card=card)
         with room.lock:
             windows, seen, count = room.windows, room.seen, len(room.lines)
         state = 'open' if windows else 'closed' if seen else 'opening'

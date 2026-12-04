@@ -62,10 +62,18 @@ chmod +x "$tmp/secret-none" "$tmp/secret-kept"
 said=$(MEET_SECRET=$tmp/secret-none OPENAI_API_KEY= "$here/meet" open nothing 2>&1); got=$?
 check "with no key kept it opens nothing and says to ask for it with the key box, and where to get it" '[ $got = 3 ] && case $said in *"key box: key OPENAI_API_KEY, from https://platform.openai.com/api-keys"*) true ;; *) false ;; esac && [ ! -d "$MEET_HOME/meetings" ]'
 
-MEET_SECRET=$tmp/secret-kept OPENAI_API_KEY= "$here/meet" open "Plan review!" > "$tmp/log" 2>&1 & pids+=($!)
+# What Meet leaves for the room to read itself: what the meeting is about, its plan, a topic, and Claudopus's other plans
 room=$MEET_HOME/meetings/$(date +%Y-%m-%d)-plan-review
+mkdir -p "$room" "$MEET_HOME/plans" "$MEET_HOME/streams"
+printf '{"id": "shop", "title": "Seed shop", "topic": "Shop work", "phases": [{"name": "Phase 1", "about": "People can pay."}], "items": [{"id": "1", "text": "Fit the checkout", "group": "Phase 1", "state": "delivered", "detail": "Card and wallet payments."}, {"id": "2", "text": "Send the receipts", "group": "Phase 1"}]}' > "$MEET_HOME/plans/shop.json"
+printf '{"id": "garden", "title": "Garden beds", "items": [{"id": "1", "text": "Pick the soil"}]}' > "$MEET_HOME/plans/garden.json"
+printf '{"kind": "todo", "about": "shop/2", "title": "Send the receipts", "plan": "%s"}' "$MEET_HOME/plans/shop.json" > "$room/about.json"
+printf '# Shop work\nReceipts go by email, decided 1 Dec.\n' > "$MEET_HOME/streams/shop-work.md"
+printf '# Topics\n- Shop work | /repo |  | building | The seed shop\n' > "$MEET_HOME/index.md"
+MEET_SECRET=$tmp/secret-kept OPENAI_API_KEY= "$here/meet" open "Plan review!" > "$tmp/log" 2>&1 & pids+=($!)
 check "it opens a meeting's folder under meetings, dated and named" 'within "[ -f \"$room/room.json\" ]" 10'
 [ -f "$room/room.json" ] || { echo "meet open printed:"; sed 's/^/  /' "$tmp/log"; }
+check "the room gathers by itself what the meeting is about, its topic and the rest of Claudopus" 'grep -q "^>> \[to do\] Send the receipts" "$room/context.md" && grep -q "\[delivered\] Fit the checkout" "$room/context.md" && grep -q "Receipts go by email" "$room/context.md" && grep -q "Garden beds" "$room/context.md" && grep -q "^- Shop work" "$room/context.md"'
 check "it says where the meeting is kept and counts what is said" 'within "grep -q \"^progress: 0 lines of talk\" \"$tmp/log\"" 15 && grep -q "folder: $room" "$tmp/log"'
 port=$("${py[@]}" -c 'import json,sys; print(json.load(open(sys.argv[1]))["port"])' "$room/room.json")
 token=$("${py[@]}" -c 'import json,sys; print(json.load(open(sys.argv[1]))["token"])' "$room/room.json")
@@ -99,7 +107,7 @@ check "with no window open, meet show says so and how to open it, and copies not
 s=$(curl -s -X POST -H "Origin: http://127.0.0.1:$port" -d '{"sdp": "v=0 offer-from-the-page"}' "$base/session")
 check "the page gets only OpenAI's answer to its connection" 'case $s in *'"'"'"sdp": "v=0 answer-from-openai"'"'"'*) true ;; *) false ;; esac && ! printf %s "$s" | grep -qF -- "$KEY"'
 check "the key goes to OpenAI with the page's offer, to start the session" '"${py[@]}" -c "import json,sys; g=json.load(open(sys.argv[1])); sys.exit(not (g[\"auth\"] == \"Bearer \" + sys.argv[2] and g[\"path\"] == \"/v1/live/sessions\" and g[\"body\"][\"transport\"] == {\"type\": \"webrtc\", \"sdp\": \"v=0 offer-from-the-page\"}))" "$tmp/openai-got.json" "$KEY"'
-check "the model and voice are the one setting, Claude does the thinking, and the voice greets first" '"${py[@]}" -c "import json,sys; s=json.load(open(sys.argv[1]))[\"body\"][\"session\"]; sys.exit(not (s[\"model\"] == \"gpt-live-1.1\" and s[\"audio\"][\"output\"][\"voice\"] == \"vesper\" and s[\"delegation\"] == {\"type\": \"client\"} and \"Sam\" in s[\"instructions\"] and \"Delegate to Claude\" in s[\"instructions\"] and \"Greet Sam now\" in s[\"input\"][0][\"content\"][0][\"text\"]))" "$tmp/openai-got.json"'
+check "the model and voice are the one setting, the voice speaks as Claudopus, knows the meeting from the start, and greets first without asking what it is about" '"${py[@]}" -c "import json,sys; s=json.load(open(sys.argv[1]))[\"body\"][\"session\"]; i=s[\"instructions\"]; o=s[\"input\"][0][\"content\"][0][\"text\"]; sys.exit(not (s[\"model\"] == \"gpt-live-1.1\" and s[\"audio\"][\"output\"][\"voice\"] == \"vesper\" and s[\"delegation\"] == {\"type\": \"client\"} and \"Sam\" in i and \"Never mention Claude\" in i and \"Claude is your\" not in i and \"Send the receipts\" in i and \"Garden beds\" in i and \"Greet Sam now\" in o and \"Do not ask what the meeting should cover\" in o))" "$tmp/openai-got.json"'
 check "no connection offer, no session" '[ "$(code -X POST -H "Origin: http://127.0.0.1:$port" -d "{}" "$base/session")" = 400 ]'
 
 # What is said, in the order it was said, and what is decided
@@ -136,7 +144,10 @@ check "a picture you show is kept in the folder's pictures and served back" '[ -
 check "a picture you show is handed to Claude to look at" '"$here/meet" next "$room" > "$tmp/next3" 2>&1 & n3=$!; p shown "{\"name\": \"$name\"}" >/dev/null; within "! kill -0 $n3 2>/dev/null" 30 && grep -q "^picture picture-$name: the person put .*plan-review/pictures/$name on the board" "$tmp/next3"'
 check "only a picture is taken" '[ "$(code -X POST -H "Content-Type: text/html" --data "<b>x</b>" "$base/picture")" = 400 ]'
 
-# What Claude is doing: each step shows in the room and is kept, and its screen shows a picture of the meeting's, or one copied in
+# What Claude is doing: its card as the panel shows it (from the chat's file of its work, found by the meeting's folder), each step
+# it names, and its screen showing a picture of the meeting's, or one copied in
+mkdir -p "$MEET_HOME/live"
+printf '{"chat": "c1", "cards": [{"id": "a1", "title": "Other work", "status": "working", "items": []}, {"id": "m1", "title": "Meeting: Plan review", "status": "working", "meet": {"folder": "%s", "about": "shop/2"}, "items": [{"text": "Read the receipts code", "state": "done"}, {"text": "Run the tests", "state": "doing"}], "entries": [{"kind": "note", "text": "Halfway through the tests"}], "bg": [{"id": "j1", "what": "Test the receipts"}], "seenJobs": {"j1": {"latest": "progress: 3/6 tests", "done": 3, "total": 6}}}], "helpers": [{"id": "h1", "parentId": "m1", "title": "Read the mailer", "status": "working", "items": []}]}' "$room" > "$MEET_HOME/live/c1.json"
 curl -sN --max-time 4 "$base/events" > "$tmp/events2" & ev2=$!
 sleep 0.5
 check "a step Claude names shows in the room, with the steps before it, and is kept" '"$here/meet" doing "Reading the plan" | grep -q "shown in the room: Reading the plan" && "$here/meet" doing "$room" "Running the tests" >/dev/null && grep -q "Running the tests" "$room/work.md"'
@@ -144,6 +155,7 @@ check "Claude's screen shows a picture from anywhere, copied into the meeting" '
 check "a screen of nothing is refused" '! "$here/meet" screen "$room" nothing-at-all.png 2>/dev/null && ! "$here/meet" screen "../room.json" 2>/dev/null'
 check "Claude goes back to the board" '"$here/meet" screen --off | grep -q "back to the board"'
 wait $ev2
+check "the room shows the meeting's own card: its to-dos, note, commands and helpers, and no other task's" 'within "curl -s \"$base/state\" | grep -q \"Meeting: Plan review\"" 6 && curl -s "$base/state" | "${py[@]}" -c "import json,sys; c=json.load(sys.stdin)[\"card\"]; sys.exit(not (c[\"items\"][1] == {\"text\": \"Run the tests\", \"state\": \"doing\"} and c[\"note\"] == \"Halfway through the tests\" and c[\"jobs\"][0][\"what\"] == \"Test the receipts\" and c[\"jobs\"][0][\"total\"] == 6 and [h[\"title\"] for h in c[\"helpers\"]] == [\"Read the mailer\"]))" && grep -q "\"type\": \"card\"" "$tmp/events2"'
 check "the room hears each step, the screen and the way back" 'grep -q "\"type\": \"doing\"" "$tmp/events2" && grep -q "\"text\": \"Reading the plan\"" "$tmp/events2" && grep -q "\"title\": \"The new card\"" "$tmp/events2" && grep -q "\"off\": true" "$tmp/events2"'
 
 # The board: its own built files under the token only, what Claude does on it reaching the page and the page's word coming

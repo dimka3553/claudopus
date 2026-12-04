@@ -32,7 +32,7 @@ function octo(doing) {
   t.dataset.doing = doing
   tell('doing', doing)
   $('octo-art').src = 'art/' + ({ thinking: 'working', joining: 'wave', gone: 'wave' }[doing] || 'happy') + '.svg'
-  $('octo-doing').textContent = { joining: 'Joining', listening: 'Listening', speaking: 'Speaking', thinking: 'Asking Claude', working: 'Working', reading: 'Showing its screen', showing: 'Showing', gone: 'Left the call' }[doing] || ''
+  $('octo-doing').textContent = { joining: 'Joining', listening: 'Listening', speaking: 'Speaking', thinking: 'Thinking', working: 'Working', reading: 'Showing its screen', showing: 'Showing', gone: 'Left the call' }[doing] || ''
 }
 function mood() {
   if (ending) return octo('gone')
@@ -194,7 +194,51 @@ function step(text, steps) {
     li.append(t, w)
     ol.append(li)
   }
-  send({ type: 'session.thinking.append', delegation_id: null, content: 'Claude is now: ' + text + '. If there is a pause, you can say in a few words what Claude is doing.' })
+  send({ type: 'session.thinking.append', delegation_id: null, content: 'You are now: ' + text + '. If there is a pause, you can say in a few words what you are doing.' })
+  mood()
+}
+// The meeting's own task as Claudopus's panel shows it: its to-dos (the one under way marked), its note, its commands with how far
+// each has got, and its helpers; the voice hears what it is now doing, so it can say so in a pause
+let card = null, cardDoing = ''
+const STAGE = { working: 'Working', waiting: 'Waiting', delivered: 'Delivered', done: 'Done', stopped: 'Stopped', failed: 'Failed', interrupted: 'Interrupted' }
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }
+function cardView(c, small) {
+  const box = el('div', 'card' + (small ? ' helper' : '') + ' ' + (c.status || 'working'))
+  const items = c.items || []
+  const edge = el('div', 'edge')
+  for (const i of items.length ? items : [{ state: 'doing' }]) edge.append(el('span', i.state))
+  const body = el('div', 'body')
+  const at = items.findIndex(i => i.state === 'doing')
+  const head = el('div', 'head')
+  head.append(el('span', 'title', c.title || 'Claudopus'), el('span', 'stage', (STAGE[c.status] || c.status || '') + (at >= 0 ? ' · to-do ' + (at + 1) + ' of ' + items.length : '')))
+  body.append(head)
+  if (items.length && !small) {
+    const ul = el('ul', 'todos')
+    for (const i of items) { const li = el('li', i.state); li.append(el('i'), el('span', null, i.text)); ul.append(li) }
+    body.append(ul)
+  } else if (at >= 0) body.append(el('p', 'doing-now', items[at].text))
+  if (c.note) body.append(el('p', 'note', c.note))
+  for (const j of c.jobs || []) {
+    const row = el('div', 'job')
+    row.append(el('span', 'what', j.what || 'A command'))
+    const pct = j.pct != null ? j.pct : (j.total ? Math.round(100 * (j.done || 0) / j.total) : null)
+    if (pct != null) { const bar = el('span', 'bar'); const fill = el('span'); fill.style.width = Math.max(2, Math.min(100, pct)) + '%'; bar.append(fill); row.append(bar) }
+    if (j.latest) row.append(el('span', 'latest', j.latest))
+    body.append(row)
+  }
+  if (!small && (c.helpers || []).length) { const hs = el('div', 'helpers'); for (const h of c.helpers) hs.append(cardView(h, true)); body.append(hs) }
+  box.append(edge, body)
+  return box
+}
+function showCard(c) {
+  card = c
+  const host = $('work-card')
+  host.textContent = ''
+  host.hidden = !c
+  if (c) { host.append(cardView(c)); $('work').hidden = false }
+  const doing = c && ((c.items || []).find(i => i.state === 'doing') || {}).text || ''
+  if (doing && doing !== cardDoing) send({ type: 'session.thinking.append', delegation_id: null, content: 'You are now working on: ' + doing + '. If there is a pause, you can say in a few words what you are doing.' })
+  cardDoing = doing
   mood()
 }
 // Claude's screen: what it is looking at or built, shown in place of the board until it goes back or you press Back to the board
@@ -204,9 +248,9 @@ function screen(e) {
   $('main').classList.toggle('sharing', sharing)
   if (sharing) {
     $('screen-pic').src = e.url
-    $('screen-pic').alt = e.title || 'Claude\'s screen'
+    $('screen-pic').alt = e.title || 'Claudopus\'s screen'
     $('screen-title').textContent = e.title || ''
-    send({ type: 'session.thinking.append', delegation_id: null, content: 'Claude is showing its screen: ' + (e.title || 'a picture') + '.' })
+    send({ type: 'session.thinking.append', delegation_id: null, content: 'You are showing your screen: ' + (e.title || 'a picture') + '.' })
   }
   mood()
 }
@@ -224,7 +268,7 @@ function pass(text, to, quiet) {
 const boardWaits = []
 function show(file) { if (window.roomBoard) roomBoard.add(file) }
 function shownPicture(name) {
-  send({ type: 'session.thinking.append', delegation_id: null, content: 'The person just put a picture on the board. Claude is looking at it and will say what it sees; you cannot see it yourself.' })
+  send({ type: 'session.thinking.append', delegation_id: null, content: 'The person just put a picture on the board. What it shows reaches you in a moment; until then say you are looking at it.' })
   handed.add('picture-' + name)
   post('shown', { name })
   showing()
@@ -333,6 +377,7 @@ async function start() {
   decisions(room.decisions || [])
   todos(room.todos || [])
   if (room.steps && room.steps.length) step(room.steps[room.steps.length - 1].text, room.steps)
+  if (room.card) showCard(room.card)
   if (room.screen) screen(room.screen)
   const stream = new EventSource('events')
   stream.onmessage = m => {
@@ -343,6 +388,7 @@ async function start() {
     if (e.type === 'end') endSoon()
     if (e.type === 'board') { if (sharing) screen({ off: true }); window.roomBoard ? roomBoard.act(e) : boardWaits.push(e) }
     if (e.type === 'doing') step(e.text, e.steps)
+    if (e.type === 'card') showCard(e.card)
     if (e.type === 'screen') screen(e)
   }
   try {

@@ -127,6 +127,36 @@ button:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
 .work ol { list-style: none; padding: 0; }
 .work li { color: var(--soft); display: flex; gap: 8px; margin: 0 0 6px; }
 .work li time { font-family: var(--mono); color: var(--faint); flex: none; }
+/* The meeting's own task, as Claudopus's panel shows a card: a bar of its to-dos down the left, its stage, its to-dos with the
+   one under way marked, its note, its commands with how far they have got, its helpers beneath */
+.task { margin: 0 0 10px; }
+.card { display: flex; gap: 10px; background: #80808024; border-radius: 10px; padding: 10px 12px 10px 0; --stage: #8A63F0; }
+.card.waiting { --stage: #E5A50A; } .card.delivered { --stage: #4C9AFF; } .card.done { --stage: #3FB950; }
+.card.failed { --stage: #F85149; } .card.interrupted { --stage: #F0703C; } .card.stopped { --stage: var(--faint); }
+.card .edge { display: flex; flex-direction: column; gap: 3px; width: 4px; flex: none; }
+.card .edge span { flex: 1; border-radius: 0 2px 2px 0; background: color-mix(in srgb, var(--stage) 36%, transparent); }
+.card .edge span.done { background: var(--stage); } .card .edge span.doing { background: color-mix(in srgb, var(--stage) 68%, transparent); }
+.card .edge span.dropped { background: transparent; }
+.card .body { min-width: 0; flex: 1; }
+.card .head { display: flex; flex-direction: column; gap: 2px; margin: 0 0 6px; }
+.card .title { font-weight: 600; font-size: 14px; }
+.card .stage { font-size: 12px; color: var(--stage); }
+.card .todos { list-style: none; padding: 0; margin: 0 0 6px; }
+.card .todos li { display: flex; gap: 8px; align-items: baseline; color: var(--faint); font-size: 13px; margin: 0 0 4px; }
+.card .todos li i { flex: none; width: 12px; font-style: normal; text-align: center; }
+.card .todos li.open i::before { content: "○"; }
+.card .todos li.done i::before { content: "✓"; color: #3FB950; }
+.card .todos li.dropped { text-decoration: line-through; } .card .todos li.dropped i::before { content: "✕"; }
+.card .todos li.doing { color: var(--ink); } .card .todos li.doing i::before { content: "▸"; color: var(--stage); animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .35; } }
+.card .note, .card .doing-now { font-size: 12px; color: var(--soft); margin: 0 0 6px; }
+.card .job { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-size: 12px; margin: 0 0 6px; }
+.card .job .what { color: var(--ink); } .card .job .latest { grid-column: 1 / -1; color: var(--faint); font-family: var(--mono); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card .job .bar { align-self: center; width: 64px; height: 4px; border-radius: 2px; background: #80808040; overflow: hidden; }
+.card .job .bar span { display: block; height: 100%; background: var(--stage); }
+.card .helpers { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.card.helper { padding: 6px 8px 6px 0; background: #80808018; }
+.card.helper .title { font-size: 12px; }
 /* Claude's screen, shown in place of the board */
 .screen {
   background: var(--raised); border: 1px solid var(--line); border-radius: 12px; min-height: 0; overflow: hidden;
@@ -155,4 +185,4 @@ button:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
   /* the person's tile is taller than the octopus's: the page grows and scrolls rather than the board running under the buttons */
   body:has(#octo.person) { height: auto; min-height: 100%; }
 }
-@media (prefers-reduced-motion: reduce) { .ring { transition: none; } li.new { animation: none; } .work.busy .now::after { animation: none; content: "..."; } }
+@media (prefers-reduced-motion: reduce) { .ring { transition: none; } li.new { animation: none; } .card .todos li.doing i::before { animation: none; } .work.busy .now::after { animation: none; content: "..."; } }

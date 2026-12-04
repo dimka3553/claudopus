@@ -18,36 +18,35 @@ Anything you would otherwise assume silently becomes a question on the agenda. A
 2. In the same step, run `meet next "<folder>"` with `run_in_background: true` and the description `Watch for what the meeting hands Claude`. It ends each time the voice hands you something, or when the call ends. Keep exactly one running for the whole call: start the next one in the same step as each answer.
 3. Say on your card that the meeting is on.
 
-The voice greets the person, says what the meeting is about and, until the agenda is ready, says you are reading up and asks what matters most to them.
+The room gathers what the voice knows by itself as the call opens, with nothing written by you: what the meeting is about (the plan with its phases and to-dos, the to-do or phase, each delivered task's result), the topic's page, and the whole of Claudopus (every topic, every plan and where it stands, the work running now, the newest results). It keeps that in the folder as `context.md`: read it first, as it is what the voice already knows. The voice greets the person, says where things stand and what it suggests going through first, and asks nothing about what the meeting should cover. The person may ask about anything, on any project: answer from `context.md`, the memory (`recall`, the topic pages and results) and the code of whichever repo it is about.
 
-## The pack, while the call starts
+## The agenda, while the call starts
 
-Read what the meeting is about, fast and only what matters:
+Only what needs your reading goes beyond `context.md`:
 - a plan or a phase or a to-do: the plan file `~/.claude/claudopus/plans/<plan id>.json`, the code its to-dos touch, and what the person said of it (`recall` on its words and the topic, the said files);
 - a delivered task: its result `report.md` and every picture it names, what it changed (its branch's diff against main), what it did not do or check, and the questions it left open;
 - a new idea: what exists already in the repo and the memory that it touches.
 
-Hand long reading to a reader helper. Write, in the meeting's folder:
-- `pack.md`: what this is about, what is known and where things stand, short enough to be said aloud (at most 300 words).
+Hand long reading to a reader helper. Write, in the meeting's folder, only when there are questions to settle:
 - `agenda.json`: a list, in the order to ask, each `{"id", "question", "why", "recommend", "picture"}`: the question in plain words, why it matters, the answer you recommend, and the name of a picture in `pictures/` where one helps (or none).
 - `pictures/`: pictures from the results (under `~/.claude/claudopus/reports/`) and mockups (under `~/.claude/claudopus/notes/mockups/<task>/`) that the agenda uses, copied in; a picture that does not exist yet is made with `bin/picture`.
 
-Give the voice the pack and the agenda as soon as each is written, with `meet say --quiet "<folder>" "<text>"` (each call at most about 1,500 characters: split the agenda into one call per few questions, as "Agenda question 1: ... Claude recommends: ..."). The room also reads both files whenever the voice reconnects.
+Give the voice the agenda as soon as it is written, with `meet say --quiet "<folder>" "<text>"` (each call at most about 1,500 characters: split it into one call per few questions, as "Agenda question 1: ... You recommend: ..."). The room also reads it whenever the voice reconnects.
 
 ## During the call
 
 Each time `meet next` ends it prints what the voice handed you with the last words said, the newest picture of the board when there is one, and the id to answer. Answer within seconds: the person is waiting on a call. Then start `meet next` again in the same step.
 
 - **They settled something** (an agenda question, or anything else): `meet decide "<folder>" "<question in a few words>" "<what was decided, one sentence>" "<their own words>"`, then `meet say --to <id> --quiet "Recorded: <decision>. Go on to <the next question>."`. Say "you decide" is a decision too: record your recommendation as the answer, with their words.
-- **A question that needs the project**: answer from the pack when you can; look in the code or the memory when you must. When it will take more than about ten seconds, first `meet say --to <id> "I'm checking <what>; it takes a minute."`, then answer with a second `meet say --to <id>`. Answers are at most three short sentences, in plain words, for the ear: no code, paths or lists.
+- **A question that needs the project**: answer from `context.md` when you can; look in the code or the memory when you must. When it will take more than about ten seconds, first `meet say --to <id> "I'm checking <what>; it takes a minute."`, then answer with a second `meet say --to <id>`. Answers are at most three short sentences, in plain words, for the ear: no code, paths or lists.
 - **The board**: put a picture on it with `meet show "<folder>" <picture>`, draw with `meet draw "<folder>" --mermaid -` (a Mermaid diagram on its input) or `--elements -` (Excalidraw elements), mark a part with `meet point "<folder>" <words>`, start a clean page with `meet page "<folder>"`. When they point at something ("this bit"), read the newest board picture the hand-over names before you answer. Say in your answer what is now on the board.
 - **A picture they showed**: look at it, then `meet say --to <id> "<what it shows, as it matters here, in a sentence or two>"`.
 - **Something to build**: `meet todo "<folder>" "<what, in one line>"` and `meet say --to <id> --quiet "Noted."`. Something to act on now: start a helper for it, as your work rules say, and say that it is started.
 - **They want to end**: say back what was decided and what is still open, briefly, with `meet say --to <id>`, and ask whether that is settled. When they agree, say goodbye through `meet say`, then run `meet end "<folder>"`. The room lets the voice finish speaking before it closes.
 - **When they say nothing more on a question for long**, or the agenda is done, `meet say` what is left, or that every question is answered.
 
-**Never leave them staring at nothing.** Whenever answering takes more than a few seconds, show what you are doing as you go, as a colleague would share their screen:
-- `meet doing "<folder>" "<what you are doing now, in a few plain words>"` at each step ("Reading the checkout code", "Running the tests", "Drawing the before and after"). The room shows it under Claudopus, Claudopus is seen working, and the voice can say what you are up to.
+**Never leave them staring at nothing.** The room shows your card under Claudopus as the panel does: your to-dos with the one under way, your note, your commands with how far they have got, and your helpers, and the voice hears which to-do is under way. So whenever answering takes more than a few seconds, keep your to-dos and note current as you go, as a colleague would share their screen:
+- a to-do for each thing you set out to do in the call, marked doing as you start it ("Read the checkout code", "Run the tests", "Draw the before and after"), and a note of where you are. `meet doing "<folder>" "<words>"` adds a step under your card where a to-do would be too much.
 - `meet screen "<folder>" <picture | web address> --title "<what it is>"` shows what you are looking at or what was built: a web page you read (drawn for you), a picture of the panel or a page made with `bin/picture`, a file's picture. It shows in place of the board; `meet screen "<folder>" --off`, or anything put on the board, goes back to it. Show the real thing, not a description of it.
 
 Never by voice: a push, a merge, a release, putting something live, or deleting anything. Say that it needs a press on the card, and ask with `ask` after the call.
@@ -55,7 +54,7 @@ Never by voice: a push, a merge, a release, putting something live, or deleting 
 ## A delivery meeting
 
 The meeting shows the person what was made, and what they say becomes the next work.
-- The pack holds the task's result, every picture it named, a before and after where the look changed (`bin/picture --beside`), what was not done or not checked, what changed in plain words, and the questions the task left open. The agenda lists the things to show in that order, each with its picture.
+- `context.md` already holds the task's result. As the call starts, copy into `pictures/` every picture the result named and a before and after where the look changed (`bin/picture --beside`). The agenda lists the things to show in that order, each with its picture, then what was not done or not checked and the questions the task left open.
 - Present one thing at a time: as the call starts, put the first thing on the board with `meet show` and `meet say` what was made and what nobody has checked. Each time the person is done with one, show the next. They may stop you at any moment.
 - What their words become: an instruction about this work goes to the same task, word for word, and starts it again; "that's fine" marks the task done; both as your instructions' "Words to a task" line says, and only for a task named on a `Task:` line. Something new becomes a to-do in the plan (`meet todo` now, the plan file after the call), or a task of its own. Pushing, releasing or putting live stays a press on the card.
 - A meeting about a whole phase shows each of its delivered tasks in turn, the same way.
