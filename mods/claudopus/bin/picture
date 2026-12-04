@@ -9,7 +9,8 @@
 //     --scale N        pixels per CSS pixel (2)
 //     --dark           the page as in dark mode
 //     --wait SEL|MS    also wait for SEL to be there, or MS milliseconds
-//   picture --beside OUT.png PIC PIC... [--labels 'Before|After'] [--dark]   pictures side by side, each under its label
+//   picture --beside OUT.png PIC PIC... [--labels 'Before|After'] [options]   side by side, each under its label: a PIC that
+//                                          is not a picture file (.png .jpg .webp .gif) is a page, drawn first with the options
 //   picture --list FILE|-                  one picture to a line (the words of one of the two above, # for a note), all drawn
 //                                          with one browser; a line that fails is said and the rest still drawn
 // A page is drawn once it has loaded and its network has been quiet for a moment, its fonts ready. OUT ends in .png or .jpg.
@@ -62,7 +63,8 @@
     if (j.beside) {
       if (rest.length < 3) throw new Error('--beside needs OUT and two pictures or more')
       j.out = at(rest[0]); j.pics = rest.slice(1).map(at)
-      for (const p of j.pics) if (!fs.existsSync(p)) throw new Error(`no picture ${p}`)
+      for (const p of j.pics) if (!/^[a-z][a-z0-9+.-]*:/i.test(p) && !fs.existsSync(p)) throw new Error(`no file ${p}`)
+      if (j.each) throw new Error('--beside takes --element, not --each')
     } else {
       if (rest.length !== 2) throw new Error('give OUT and SOURCE')
       j.out = at(rest[0]); j.source = at(rest[1])
@@ -168,7 +170,24 @@
   const escaped = text => text.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
   const besideHtml = j => `<!doctype html><meta charset="utf-8"><body style="margin:0;background:${j.dark ? '#1f1e1d' : '#fff'};color:${j.dark ? '#e8e6dc' : '#1f1e1d'};font:600 15px/1.4 -apple-system,system-ui,sans-serif"><div id="row" style="display:inline-flex;gap:16px;padding:16px;align-items:flex-start">${j.pics.map((p, i) => `<figure style="margin:0;display:flex;flex-direction:column;gap:8px">${j.labels[i] ? `<figcaption>${escaped(j.labels[i])}</figcaption>` : ''}<img src="${asData(p)}" style="display:block;border:1px solid ${j.dark ? '#3e3e38' : '#ddd'}"></figure>`).join('')}</div>`
 
-  const draw = async (j, ctx) => {
+  const isPicture = p => /\.(png|jpe?g|webp|gif)$/i.test(p) && !/^[a-z][a-z0-9+.-]*:/i.test(p)
+  const draw = async (j, ctx, silent = false) => {
+    // Pages to put side by side are drawn first, each in a browser context of its own, into files removed once placed
+    if (j.beside && !j.drawn) {
+      const made = []
+      try {
+        const pics = []
+        for (const [i, p] of j.pics.entries()) {
+          if (isPicture(p)) { pics.push(p); continue }
+          const file = j.out.replace(/\.(png|jpe?g)$/i, `.part-${process.pid}-${i}.png`)
+          made.push(file)
+          const { browserContextId: own } = await send('Target.createBrowserContext', { disposeOnDetach: true })
+          try { await draw({ ...j, beside: false, source: p, out: file }, own, true) } finally { await send('Target.disposeBrowserContext', { browserContextId: own }).catch(() => {}) }
+          pics.push(file)
+        }
+        return await draw({ ...j, pics, drawn: true, element: '', full: false, wait: '', width: 1280, height: 800 }, ctx, silent)
+      } finally { for (const f of made) fs.rmSync(f, { force: true }) }
+    }
     const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId: ctx })
     const { sessionId: s } = await send('Target.attachToTarget', { targetId, flatten: true })
     await Promise.all([send('Page.enable', {}, s), send('Network.enable', {}, s), send('Emulation.setDeviceMetricsOverride', { width: j.width, height: j.height, deviceScaleFactor: j.scale, mobile: false }, s), ...(j.dark ? [send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] }, s)] : [])])
@@ -194,7 +213,7 @@
       const { data } = await send('Page.captureScreenshot', { format, ...(format === 'jpeg' ? { quality: 90 } : {}), ...(clip ? { clip: { ...clip, scale: 1 }, captureBeyondViewport: true } : {}) }, s)
       fs.mkdirSync(path.dirname(file), { recursive: true })
       fs.writeFileSync(file, Buffer.from(data, 'base64'))
-      say(`wrote ${file} ${pixels(file) || `${Math.round((clip?.width ?? j.width) * j.scale)}x${Math.round((clip?.height ?? j.height) * j.scale)}`}`)
+      if (!silent) say(`wrote ${file} ${pixels(file) || `${Math.round((clip?.width ?? j.width) * j.scale)}x${Math.round((clip?.height ?? j.height) * j.scale)}`}`)
     }
     const selector = j.beside ? '#row' : j.element || j.each
     if (selector) {

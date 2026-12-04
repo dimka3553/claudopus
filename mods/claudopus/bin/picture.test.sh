@@ -45,6 +45,10 @@ printf '<div id="x" style="width:120px;height:30px;background:#000"></div>' | "$
 w=$(size "$tmp/pair.png"); w=${w%x*}
 # each picture at its own size (400 and 240 at a scale of 2), with their borders, gap and margins between
 [ "${w:-0}" -ge 700 ] && [ "${w:-0}" -le 760 ] && ok "--beside puts pictures side by side at their own size" || no "--beside: $(size "$tmp/pair.png")"
+"$pic" --beside "$tmp/pages.png" "$tmp/page.html" "$tmp/page.html" --element '#mode' --dark --labels 'Before|After' >"$tmp/b.log" 2>&1
+w=$(size "$tmp/pages.png"); w=${w%x*}
+# two pages drawn first with the line's options (the dark part, 300 wide at a scale of 2), and nothing of them left behind
+[ "${w:-0}" -ge 1260 ] && [ "${w:-0}" -le 1320 ] && [ "$(grep -c '^wrote' "$tmp/b.log")" = 1 ] && ! ls "$tmp" | grep -q '\.part-' && ok "--beside draws pages first, with its options" || no "--beside pages: $(size "$tmp/pages.png") $(cat "$tmp/b.log") $(ls "$tmp")"
 
 cd "$tmp" && printf '# two and a fault\nl1.png page.html --element "#one" --scale 1\nl2.png page.html --element .nothing\nsub/l3.png page.html --element "#mode"\n' >list.txt
 "$pic" --list list.txt >"$tmp/l.log" 2>&1; rc=$?
