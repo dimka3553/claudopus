@@ -1,0 +1,1 @@
+- In a meeting, Claudopus shows as a person in a larger tile, whose lips follow what the voice says and who waves, listens, thinks, types, reads and shows as the call goes; where the pictures can't load, the 3D octopus shows as before.
