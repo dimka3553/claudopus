@@ -1,0 +1,1 @@
+- Work on Claudopus itself draws pictures of the panel from a short scene, in the Claude app's own look, with before and after side by side, instead of copying a drawing kit for each picture.
