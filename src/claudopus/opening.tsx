@@ -45,6 +45,20 @@ const openable = async ($: EngineInterface, path: string, home: string) => {
   return (await copyOpenable($, path, to)) ? to : ''
 }
 
+// The pictures of questions as the chat sends them: each that is a file here, as its copy that opens where it is outside the chat's
+// folder where one is made, else as it is (4 Dec: the chat sent a question's pictures from where its task made them, was refused,
+// and sent them only on a second try with the copies); one that is no file here is left out
+const picturesOpenable = async ($: EngineInterface, paths: readonly string[]) => {
+  const home = await homeOf($)
+  const shown: string[] = []
+  for (const path of new Set(paths)) {
+    if (!isAbsPath(path) || (await $.fs.stat(path).catch(() => undefined))?.kind !== 'file') continue
+    const opens = (isWithin(path, cwd) ? '' : await openable($, path, home).catch(() => '')) || path
+    if (!shown.includes(opens)) shown.push(opens)
+  }
+  return shown
+}
+
 // The files a SendUserFile call sends from outside the chat's folder are copied in, and the call is refused with the copies to
 // send instead: a call is never changed on its way, as auto mode refuses one a hook changed. A copy it sends is made again from
 // its file as that is now. Answers what the call is refused with, '' to let it run

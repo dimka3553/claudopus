@@ -2,6 +2,10 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.367 · 4 December 2026
+- When a task asks you a question with pictures, the chat now shows those pictures right above the question, in the same moment the question appears, and each one opens on a click.
+- A task's newer question no longer fails to show in the chat when an older question of the same task is already there, and a question that arrives while the chat is busy shows as soon as the chat's reply ends.
+
 ## 0.2.366 · 4 December 2026
 - Plans: press a to-do's words to open it in full; the small arrow beside it is gone.
 

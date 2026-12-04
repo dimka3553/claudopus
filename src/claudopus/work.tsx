@@ -384,6 +384,8 @@ const workHooks = (on: On) => {
     // A file sent from outside the chat's folder would not open on the person's click: it is copied in, to send instead
     const unopened = e.tool === 'SendUserFile' && dir && !isOff ? await sentOpenable($, e as never).catch(err => (void log($, `sent files not copied to open: ${String(err)}`), '')) : ''
     if (unopened) return (await dropGrants($, grants), { deny: unopened })
+    // (what the chat sent, so the pictures of a question the chat showed itself are not shown again with its line)
+    if (e.tool === 'SendUserFile' && e.agentId === undefined) for (const one of [(e as { files?: unknown }).files].flat()) if (typeof one === 'string') picturesSent.add(one)
     // Work sent a message works again once the message is on its way: what it reported before no longer makes a stop a finish
     let woken = ''
     // A heavy command of a piece of work waits its turn while the Mac is busy: refused at once with why and what it waits for
@@ -689,11 +691,34 @@ const workHooks = (on: On) => {
     // Unless a task of the chat's asks the person something not yet said in the chat: then the turn says so, a line for each such
     // card, drawn as its question with its buttons (colours.tsx, waitsToSay), still with no model asked
     // (and the turn of a notice of tasks' ends whose short results Claudopus passes on itself, with those: chatHooks' turn.start)
+    // A question with pictures has them shown first, by Claudopus's own SendUserFile call in that step, the copies that open, and
+    // its line in the step after (4 Dec, the person: "when a question is asked with pictures, please actually display the pictures
+    // in the main chat"; the chat was told to show them in its next reply, which a turn with no model never is)
+    const afterPictures = e.agentId === undefined && e.index > 0 ? waitsAfterPictures.get(e.turnId) : undefined
+    if (afterPictures !== undefined) {
+      waitsAfterPictures.delete(e.turnId)
+      yield { kind: 'text', index: 0, text: afterPictures }
+      yield { kind: 'stop', stopReason: 'end_turn', usage: null }
+      return { turnId: e.turnId, index: e.index, answer: afterPictures, toolUses: [], stopReason: 'end_turn', usage: null }
+    }
     const results = e.agentId === undefined && e.index === 0 ? resultTurns.get(e.turnId) : undefined
     if (results !== undefined || (e.agentId === undefined && e.index === 0 && quietTurns.has(e.turnId))) {
       resultTurns.delete(e.turnId)
       if (results) await waitsSaidIn($, results).catch(() => undefined)
-      const waits = dir && !isOff ? await waitsToSay($).catch(() => '') : ''
+      const { text: waits, pictures } = dir && !isOff ? await waitsToSay($).catch(() => ({ text: '', pictures: [] as string[] })) : { text: '', pictures: [] as string[] }
+      const shown = waits && pictures.length && canSendFiles ? (await picturesOpenable($, pictures).catch(() => [] as string[])).filter(one => !picturesSent.has(one)) : []
+      if (shown.length) {
+        waitsAfterPictures.set(e.turnId, waits)
+        for (const one of shown) picturesSent.add(one)
+        const input = { files: shown, status: 'normal', display: 'render' }
+        const call = `toolu_claudopus_pictures_${++picturesCalls}`
+        if (results) yield { kind: 'text', index: 0, text: results }
+        yield { kind: 'tool', index: results ? 1 : 0, id: call, name: 'SendUserFile' }
+        yield { kind: 'input', index: results ? 1 : 0, json: JSON.stringify(input) }
+        yield { kind: 'stop', stopReason: 'tool_use', usage: null }
+        await log($, `showed in the chat, with no model asked, the pictures of what waits for ${who()}: ${shown.length === 1 ? 'one' : shown.length}`)
+        return { turnId: e.turnId, index: e.index, answer: results ?? '', toolUses: [{ name: 'SendUserFile', input }], stopReason: 'tool_use', usage: null }
+      }
       const text = results ? [results, waits].filter(Boolean).join('\n\n') : waits || NO_ANSWER
       yield { kind: 'text', index: 0, text }
       yield { kind: 'stop', stopReason: 'end_turn', usage: null }

@@ -1770,14 +1770,53 @@ test("a chat's own thread may only read, run a single command in the background,
   await $.tool.call({ tool: 'mcp__claudopus__ask', tool_use_id: 'kw2', agentId: 'a2', text: 'Push the ears?', choices: ['Push them', 'Keep them'] } as never)
   await clock.advance(100)
   expect(await until(async () => submitted.filter(one => one === NOW).length === 2 || undefined)).toBe(true)
+  // (a turn of the model's that took that line along with the person's words leaves it unsaid: it is sent again as the turn ends)
+  expect((await turnOf(`${NOW}\nwhat changed?`)).isAsked).toBe(true)
+  await clock.advance(100)
+  expect(await until(async () => submitted.filter(one => one === NOW).length === 3 || undefined)).toBe(true)
   await $.tool.call({ tool: 'mcp__claudopus__note', tool_use_id: 'kn1', agentId: 'a1', text: 'Pushed', questions: ['Shade the nose too?'], choices: ['Shade it', 'Leave it'] } as never)
   await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'kh1', agentId: 'a1', message: 'The nose fix is pushed.' } as never)
+  // (the line that showed the card's earlier question, drawn again, does not take this newer one as said: 4 Dec, the person: "This
+  // question didn't appear in the main chat")
+  await (await $.ui.mount({ ...WAITS, requestId: 'waits-1', props: { text: `Two tasks are still building.\n\n${waits.said}`, isFirstOfReply: true } } as never)).unmount()
   expect(await quietly(withResult('a1', 'Agent "Fix the nose" finished', ENDED))).toEqual({ drop: undefined, text: withResult('a1', 'Agent "Fix the nose" finished', ENDED), isAsked: false, said: 'The nose fix is pushed.\n\n“Fix the nose” is waiting for you.\n\n“Shade the ears” is waiting for you.' })
   // Each is said once, in one place: the line that waited has nothing left to say, and a result does not say again a question the
   // chat showed as it was asked
   expect((await turnOf(NOW)).said).toBe('No response requested.')
   await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'kh2', agentId: 'a2', message: 'The ears wait for your go-ahead.' } as never)
   expect(await quietly(withResult('a2', 'Agent "Shade the ears" finished', ENDED))).toEqual({ drop: undefined, text: withResult('a2', 'Agent "Shade the ears" finished', ENDED), isAsked: false, said: 'The ears wait for your go-ahead.' })
+  // A question with pictures has them shown in the same turn, with no model asked: first Claudopus's own SendUserFile call of the
+  // copies that open from the chat's folder, then its line (4 Dec, the person: "when a question is asked with pictures, please
+  // actually display the pictures in the main chat"); where the engine has SendUserFile, and none the chat sent already
+  await $.tool.describe({ tool: 'SendUserFile', description: 'd', provider: { plugin: 'engine', tier: 'core' } } as never)
+  files.set(`${HOME}/mockups/a.png`, 'png')
+  files.set('/repo/shots/b.png', 'png')
+  await $.agent.spawn({ ...spawn, model: 'opus', prompt: 'EYES', description: 'Paint the eyes' } as never)
+  await $.tool.call({ tool: 'mcp__claudopus__ask', tool_use_id: 'kw3', agentId: 'a3', text: 'Which eyes?', choices: ['A', 'B'], pictures: [`${HOME}/mockups/a.png`, '/repo/shots/b.png', `${HOME}/gone.png`] } as never)
+  const pictured = 'turn-pictures'
+  await $.turn.start({ text: NOW, turnId: pictured })
+  const steps: { kind: string; text?: string; name?: string; json?: string }[][] = []
+  for (const index of [0, 1]) {
+    const chunks: { kind: string; text?: string; name?: string; json?: string }[] = []
+    for await (const c of $.turn.step({ turnId: pictured, index, model: 'claude-opus-5-5', messageCount: 2 })) chunks.push(c as never)
+    steps.push(chunks)
+  }
+  await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: pictured, reason: 'answer' } as never)
+  expect(steps[0]?.find(c => c.kind === 'tool')?.name).toBe('SendUserFile')
+  expect(JSON.parse(steps[0]?.find(c => c.kind === 'input')?.json ?? '{}')).toEqual({ files: ['/repo/.claudopus-files/mockups/a.png', '/repo/shots/b.png'], status: 'normal', display: 'render' })
+  expect(steps[0]?.some(c => c.kind === 'text')).toBe(false)
+  expect(steps[1]?.map(c => c.text ?? '').join('')).toBe('“Paint the eyes” is waiting for you.')
+  expect(files.get('/repo/.claudopus-files/mockups/a.png')).toBe('png')
+  // The chat's model is given the same copies, and shows them only where no call of this chat's has
+  const relayed = appended.find(line => line.includes('Which eyes?')) ?? ''
+  expect(relayed).toContain('pictures: /repo/.claudopus-files/mockups/a.png, /repo/shots/b.png)')
+  expect(relayed).toContain('only if no SendUserFile call in this chat has shown them since')
+  // (pictures shown already, by Claudopus or by the chat itself, are not shown again)
+  files.set(`${HOME}/mockups/c.png`, 'png')
+  files.set('/repo/.claudopus-files/mockups/c.png', 'png')
+  expect(((await $.tool.call({ tool: 'SendUserFile', tool_use_id: 'su1', files: ['/repo/.claudopus-files/mockups/c.png'], status: 'normal' } as never)) as { deny?: string }).deny).toBeUndefined()
+  await $.tool.call({ tool: 'mcp__claudopus__ask', tool_use_id: 'kw4', agentId: 'a3', text: 'Which brows?', choices: ['A', 'B'], pictures: [`${HOME}/mockups/a.png`, `${HOME}/mockups/c.png`] } as never)
+  expect((await turnOf(NOW)).said).toBe('“Paint the eyes” is waiting for you.')
   // The line that ends a quiet turn is drawn as nothing, on the desktop and in the terminal: an empty box with no text; any other
   // reply, and one that only holds that line among other words, is drawn as before
   const MSG = { plugin: 'claudopus', component: 'AssistantMessage' } as const

@@ -2216,7 +2216,7 @@ test('every ask also shows in the chat as the mod\'s notice, never as the person
   // An ask answered on the card, or withdrawn by the work, is told to the chat's model alone: the card shows it
   await clock.advance(10)
   expect(await until(async () => appended.some(line => line.includes('Claude asked the person') && line.includes('May I push it?')) || undefined)).toBe(true)
-  expect(appended.find(line => line.includes('Claude asked the person') && line.includes('May I push it?'))).toContain(`pictures: ${made[0]}`)
+  expect(appended.find(line => line.includes('Claude asked the person') && line.includes('May I push it?'))).toContain(`pictures: /repo/.claudopus-files${(made[0] ?? '').slice(HOME.length)}`)
   // Asked again the same, it keeps its one picture: none is drawn or opened again
   await $.tool.call({ tool: 'mcp__claudopus__ask', tool_use_id: 'k3b', agentId: 'a1', text: 'May I push it?', details: 'What goes out: the bluer logo.', choices: ['Push', 'Wait'] } as never)
   expect(made).toHaveLength(1)

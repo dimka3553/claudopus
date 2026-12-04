@@ -1368,7 +1368,9 @@ const askInChat = async ($: EngineInterface, one: Todo) => {
     const others = asks.filter(other => other !== ask).map(other => other.text)
     // The person sees the ask on its card, and is told by the panel's notification; the chat's model reads it in a row of its own,
     // with how to pass an answer on, which starts no turn and shows nothing in the chat
-    await $.session.append({ message: { type: 'user', content: [{ type: 'text', text: named(ASK_RELAY(one.id, titleOf(one), ask, answers, others)) }] } }).catch(err => (inChat.get(key) === askKey(ask) && inChat.delete(key), log($, `chat not told of an ask: ${String(err)}`)))
+    // (its pictures as the copies that open from the chat's folder, so a SendUserFile call of the chat's is not refused)
+    const pictures = ask.pictures?.length ? await picturesOpenable($, ask.pictures).catch(() => ask.pictures ?? []) : []
+    await $.session.append({ message: { type: 'user', content: [{ type: 'text', text: named(ASK_RELAY(one.id, titleOf(one), { ...ask, pictures }, answers, others)) }] } }).catch(err => (inChat.get(key) === askKey(ask) && inChat.delete(key), log($, `chat not told of an ask: ${String(err)}`)))
   }
   // and the person sees it in the chat at once, with its buttons, said by Claudopus itself (colours.tsx)
   waitsSoon($)
