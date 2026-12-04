@@ -2,6 +2,9 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.376 · 4 December 2026
+- A task's question in the chat now shows all of what it is about, and its whole question, with its buttons. Before, a long one was cut off with "The rest is in its Details".
+
 ## 0.2.375 · 4 December 2026
 - New plan and Talk about this plan start their task at once: what you say in the box no longer shows up as a message in the chat.
 - Each task of a plan has Ask about this task, which opens the box for a question about that one task, or a change to it.

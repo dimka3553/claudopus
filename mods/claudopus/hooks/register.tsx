@@ -4159,7 +4159,7 @@ const shown = (await waitsShownNow($)).get(shownKey) ?? (needs.length ? needs.ma
 for (const need of needs) if (shown.some(item => isAnswerTo(need, item))) waitsSaid.add(`${need.id}:${need.at}`)
 const drawn = shown.map((item, i) => {
 const open = needs.find(need => isAnswerTo(need, item))
-if (open) return { item, node: needBlock($, ui, open, { surface: e.surface }) }
+if (open) return { item, node: needBlock($, ui, open, { isWhole: true, surface: e.surface }) }
 const answer = waitAnswer(card, item, now)
 const said = answer?.line ?? item.said ?? '✓ Answered'
 return {

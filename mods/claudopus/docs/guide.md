@@ -64,7 +64,7 @@ When a chat moves to a newer version, the octopus in the panel's header turns bl
 
 ### When a task needs you
 
-- When Claude needs you, the task's card turns amber and rises to the top with what to do. Right under that, it says what the question is about (what a release changes, what a choice costs). Details shows all of it, and the small card shows up to about a screen.
+- When Claude needs you, the task's card turns amber and rises to the top with what to do. Right under that, it says what the question is about (what a release changes, what a choice costs). Details and the question in the chat show all of it, and the small card shows up to about a screen.
 - That way a question never points at an explanation still on its way in Claude's report. If Claude asks "as explained in the chat" without that explanation, Claudopus refuses the question and tells Claude to ask again with it. If Claude asks for a go-ahead with nothing under it, Claudopus says so back to Claude.
 - Claudopus cuts a question longer than 300 letters at a word, and shows the whole of it under the question.
 - Above the prompt, a question that has more says the rest is in the chat and on its card.

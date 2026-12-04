@@ -698,7 +698,10 @@ test("a chat's own thread may only read, run a single command in the background,
   // A task that paused on a question of its own has it said in the chat, still with no model asked: a line Claudopus draws as that
   // card's question with its buttons, the very block its card has, under what else the reply says, and a press answers it from
   // the chat (28 Nov: "can we have the buttons also show up in the main chat not just the panel"). It is said once
-  await $.tool.call({ tool: 'mcp__claudopus__ask', tool_use_id: 'kw1', agentId: 'a1', text: 'Push the nose fix?', choices: ['Push it', 'Keep it'] } as never)
+  // (what it is about longer than the small card shows: the chat shows it whole, never cut with where the rest is; 4 Dec, the
+  // person: "so the rest is in details is super annoying just show the whole thing")
+  const ABOUT = Array.from({ length: 60 }, (_, n) => `- Line ${n + 1} of what the nose fix changes.`).join('\n')
+  await $.tool.call({ tool: 'mcp__claudopus__ask', tool_use_id: 'kw1', agentId: 'a1', text: 'Push the nose fix?', details: ABOUT, choices: ['Push it', 'Keep it'] } as never)
   // It is said the moment it is asked, the task still at work: Claudopus submits a line of its own, whose turn it answers itself
   // with the question's line, and whose own row is drawn as nothing (29 Nov: "make these questions appear immediately as soon as
   // they appear inside of the subagent"). A notice that the task then paused has nothing left to say
@@ -721,6 +724,7 @@ test("a chat's own thread may only read, run a single command in the background,
   const drawnOwn = async (view: { find: (q: never) => Promise<unknown> }) => Boolean(await view.find({ type: 'Text', text: "the engine's own" } as never))
   const block = await $.ui.mount({ ...WAITS, requestId: 'waits-1', props: { text: `Two tasks are still building.\n\n${waits.said}`, isFirstOfReply: true } } as never)
   expect(await block.find({ type: 'Text', text: 'Push the nose fix?' })).toBeDefined()
+  expect([ABOUT.length > 1500, Boolean(await block.find({ type: 'Markdown', text: ABOUT })), Boolean(await block.find({ type: 'Markdown', text: /The rest is in its Details/ }))]).toEqual([true, true, false])
   expect(await drawnOwn(block as never)).toBe(true)
   expect((await block.findAll({ type: 'Button' })).map(b => b.props.label).filter(label => label === 'Push it' || label === 'Keep it')).toEqual(['Push it', 'Keep it'])
   await block.press({ key: (await block.findAll({ type: 'Button' })).find(b => b.props.label === 'Push it')?.key ?? '' })
