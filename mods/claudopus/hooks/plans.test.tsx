@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { followed, linked, planIdOf, planLinkOf, planOf, sectionOf, startText, ticked, withItem } from './plans'
+import { followed, linked, planLinkOf, planOf, planWorkOf, sectionOf, startText, talkText, ticked, worked } from './plans'
 import type { Plan } from './plans'
 
 const plan: Plan = { id: 'shop', title: 'Seed shop', folder: '/repo', topic: 'Shop', doc: '/repo/plan.md', items: [{ id: '1', text: 'Fit the checkout', group: 'Phase 1' }, { id: '2', text: 'Open the bank account', group: 'Only you', you: true }] }
@@ -17,15 +17,17 @@ test("a plan file is taken only with ids that are safe in a file's name, and Sta
   expect(planLinkOf('Plan to-do: ../x/1')).toBeNull()
   // The to-do's full words go with it, cut short past a page
   expect(startText(plan, { id: '1', text: 'Fit it', detail: 'Cards and\nreceipts.' }, 'Sam')).toContain('The to-do in full: Cards and receipts.')
-  expect(startText(plan, { id: '1', text: 'Fit it', detail: 'x'.repeat(5000) }, 'Sam').length).toBeLessThan(2600)
+  expect(startText(plan, { id: '1', text: 'Fit it', detail: 'x'.repeat(9000) }, 'Sam').length).toBeLessThan(4600)
   // A heading of the plan's document is what stands under it, to the next heading as high: 7 is never 7a
   const doc = '# Plan\n## 7. Brands\nKept apart.\n### Tests\nEach read.\n## 7a. Admin\nPages.\n## 8. Stripe\nApp.'
   expect(sectionOf(doc, '7')).toEqual({ head: '7. Brands', body: 'Kept apart.\n### Tests\nEach read.' })
   expect(sectionOf(doc, '7a')).toEqual({ head: '7a. Admin', body: 'Pages.' })
   expect(sectionOf(doc, '9')).toBeNull()
-  // A new plan's id is its name, unlike any taken; a to-do added goes under the last heading
-  expect(planIdOf('Seed shop!', ['seed-shop'])).toBe('seed-shop-2')
-  expect(withItem(plan, ' Pay the lawyer ').items.at(-1)).toEqual({ id: '3', text: 'Pay the lawyer', group: 'Only you' })
+  // Talking a plan over: the words go with the line that links the task back to the plan, a new plan's to none yet
+  expect(planWorkOf(talkText(plan, 'Add refunds', 'Sam', '/m/plans'))).toBe('shop')
+  expect(talkText(plan, 'Add refunds', 'Sam', '/m/plans')).toContain('/m/plans/shop.json')
+  expect(planWorkOf(talkText(undefined, 'A garden plan', 'Sam', '/m/plans'))).toBe('plans-new')
+  expect(planWorkOf('Plan to work on: ../x')).toBe('')
 })
 
 test("a to-do follows the state of the task that took it on: ticked once it is delivered, unticked when it goes back to work, and a tick of the person's own stays", () => {
@@ -39,6 +41,10 @@ test("a to-do follows the state of the task that took it on: ticked once it is d
   expect(delivered.items[0]).toMatchObject({ state: 'delivered', done: true })
   expect((followed(delivered, 'chat-a', [{ id: 't1', state: 'working' }]) as Plan).items[0]?.done).toBe(false)
   expect((followed(on, 'chat-a', [{ id: 't1', state: 'failed' }]) as Plan).items[0]?.done).toBe(false)
+  // The task that talks the plan over is followed the same way
+  const talked = worked(on, 'chat-a', 't9')
+  expect((followed(talked, 'chat-a', [{ id: 't9', state: 'waiting' }]) as Plan).planner).toEqual({ task: 't9', chat: 'chat-a', state: 'waiting' })
+  expect(followed(talked, 'chat-b', [{ id: 't9', state: 'waiting' }])).toBeNull()
   const mine = ticked(on, '1')
   expect((followed(mine, 'chat-a', [{ id: 't1', state: 'waiting' }]) as Plan).items[0]).toMatchObject({ state: 'waiting', done: true })
 })

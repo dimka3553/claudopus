@@ -2,6 +2,10 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.364 · 4 December 2026
+- Plans: you no longer type plans or to-dos in. New plan and Talk about this plan open the box above the chat, and what you say there starts a task that asks you what it needs, writes the plan and keeps improving it on each message. The plan says while Claude is on it.
+- Plans: a plan is a short idea, then phases that each say what they achieve and how much is done. Every to-do holds everything needed to do it, so you never look anything up elsewhere. The Clipify and FaceIQ plans are rewritten this way.
+
 ## 0.2.363 · 4 December 2026
 - Plans: press › beside a to-do to see it in full, with the parts of the plan's document it rests on. A plan now shows its whole idea above its to-dos, and Read the whole plan shows its document.
 

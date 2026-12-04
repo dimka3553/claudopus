@@ -20,7 +20,11 @@ const planChange = async ($: EngineInterface, id: string, change: (plan: Plan) =
 const planLinked = async ($: EngineInterface, chat: string, task: string, prompt: string) => {
   const at = planLinkOf(prompt)
   if (at) await planChange($, at.plan, plan => planLinkedTo(plan, at.item, chat, task))
+  const work = planWorkOf(prompt)
+  if (work && work !== PLAN_NEW) await planChange($, work, plan => planWorked(plan, chat, task))
 }
+// What the box above the chat sends about a plan
+const planTalk = async ($: EngineInterface, id: string, text: string) => sendForPerson($, planTalkText(id === PLAN_NEW ? undefined : (planOf(await readOr($, planPath(id))) ?? undefined), text, who(true), `${dir}/${PLANS_DIR}`))
 const plansFollow = async ($: EngineInterface, chat: string, tasks: { id: string; state: string }[]) => {
   for (const plan of await plansRead($)) {
     const next = planFollowed(plan, chat, tasks)
@@ -32,16 +36,7 @@ const planActs = ($: EngineInterface): PlanActs => {
   return {
     redraw: () => drawAgain($),
     open: id => ((plansView.open = id), drawAgain($)),
-    make: title =>
-      void plansRead($)
-        .then(async plans => {
-          const plan = newPlan(title, plans.map(one => one.id), await nowOf($))
-          await planWrite($, plan)
-          plansView.open = plan.id
-          drawAgain($)
-        })
-        .catch(fail('not made')),
-    add: (id, text) => void planChange($, id, plan => planWithItem(plan, text)).catch(fail('to-do not added')),
+    talk: (id, surface) => void readOr($, planPath(id || PLAN_NEW)).then(text => ((plansView.talking = planBoxHead(planOf(text) ?? undefined)), openBar($, { kind: 'plan', id: id || PLAN_NEW }, surface))).catch(fail('box not opened')),
     tick: (id, item) => void planChange($, id, plan => planTicked(plan, item)).catch(fail('not ticked')),
     start: (id, item) =>
       void (async () => {

@@ -1839,7 +1839,7 @@ test('the list too big for the app at a wide pane is drawn with less in it, ever
 
 test("Plans opens from its button beside Progress: each plan with how far it has got, a new one made by its name, and a to-do's Start has the chat start its task, which the to-do follows until it ticks itself once the task is delivered", async ($, on) => {
   const { files, opened, submitted, clock } = world(on)
-  const plan = { id: 'shop', title: 'Seed shop', about: 'Seeds sold to every garden.\n\nFirst the checkout, then the bank.', folder: '/repo', doc: '/repo/plan.md', items: [{ id: '1', text: 'Fit the checkout', group: 'Phase 1', detail: 'Cards, receipts and refunds.', sections: ['4'] }, { id: '2', text: 'Open the bank account', group: 'Only you', you: true }] }
+  const plan = { id: 'shop', title: 'Seed shop', about: `Seeds sold to every garden.\n\n${'First the checkout, then the bank. '.repeat(50).trim()}`, folder: '/repo', doc: '/repo/plan.md', phases: [{ name: 'Phase 1', about: 'People can pay.' }], items: [{ id: '1', text: 'Fit the checkout', group: 'Phase 1', detail: 'Cards, receipts and refunds.', sections: ['4'] }, { id: '2', text: 'Open the bank account', group: 'Only you', you: true }] }
   files.set(`${MEMORY}/plans/shop.json`, JSON.stringify(plan))
   files.set('/repo/plan.md', '# Seed shop\n## 4. Checkout\nStripe takes the cards.\n## 5. Bank\nLater.')
   const markdown = async () => (await tab.findAll({ type: 'Markdown' } as never)).map(one => String(one.props.text))
@@ -1854,7 +1854,8 @@ test("Plans opens from its button beside Progress: each plan with how far it has
   expect(await shows('Plans 1')).toBeDefined()
   expect(await shows('0 of 2 to-dos done')).toBeDefined()
   await pressed(tab, 'plan-row-shop')
-  for (const text of ['Seed shop', 'Phase 1', 'Fit the checkout', 'Only you', 'For you']) expect(await shows(text)).toBeDefined()
+  // (each phase says what it achieves and how much of it is done)
+  for (const text of ['Seed shop', 'Phase 1', 'People can pay.', '0 of 1', 'Fit the checkout', 'Only you', 'For you']) expect(await shows(text)).toBeDefined()
   // The plan says its whole idea above its to-dos; a to-do opens in full, with the part of the plan's document it rests on, and the
   // whole document is a press away
   expect(await markdown()).toEqual(['Seeds sold to every garden.'])
@@ -1881,14 +1882,26 @@ test("Plans opens from its button beside Progress: each plan with how far it has
   await clock.advance(21_000)
   expect(await until(async () => kept().items.find(one => one.id === '1' && one.done))).toMatchObject({ state: 'delivered' })
   expect(await shows('1 of 2 to-dos done')).toBeDefined()
-  // The person ticks what they did themselves, and makes a plan of their own by its name, then adds to it
+  // The person ticks what they did themselves. No to-do is typed in: the plan is talked over with Claude in the box above the chat,
+  // whose words have the chat start a task that changes the plan, which then says it is on it
   await pressed(tab, 'plan-tick-2')
   expect(await until(async () => kept().items.find(one => one.id === '2' && one.done))).toBeDefined()
+  expect((await tab.findAll({ type: 'Input' })).length).toBe(0)
+  const band = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
+  const box = async (id: string) => (await band.findAll({ type: 'Input' })).find(one => String(one.key).startsWith(`band-${id}-reply-plan-`))
+  await pressed(tab, 'plan-talk')
+  expect(await until(async () => band.find({ type: 'Text', text: '↳ About the plan “Seed shop”' }))).toBeDefined()
+  await band.input({ key: (await until(() => box('shop')))?.key ?? '', text: 'Add refunds before the bank' })
+  const talked = await until(async () => submitted.find(text => text.includes('"Add refunds before the bank"')))
+  expect(talked).toContain('Plan to work on: shop')
+  expect(talked).toContain(`${MEMORY}/plans/shop.json`)
+  await $.agent.spawn({ ...spawn, description: 'Work on the seed shop plan', prompt: `${talked}` } as never)
+  expect(await until(async () => (kept() as { planner?: { state: string } }).planner)).toMatchObject({ state: 'working' })
+  expect(await shows('Claude is on it · Working')).toBeDefined()
+  // A new plan the same way: said in the box, never named by hand
   await pressed(tab, 'plan-back')
   await pressed(tab, 'plan-new')
-  const box = async (start: string) => (await tab.findAll({ type: 'Input' })).find(one => String(one.key).startsWith(start))
-  await tab.input({ key: (await until(() => box('plan-name-')))?.key ?? '', text: 'Garden beds' })
-  expect(await until(async () => kept('garden-beds').title)).toBe('Garden beds')
-  await tab.input({ key: (await until(() => box('plan-add-garden-beds-')))?.key ?? '', text: 'Order the soil' })
-  expect(await until(async () => kept('garden-beds').items[0]?.text)).toBe('Order the soil')
+  expect(await until(async () => band.find({ type: 'Text', text: '↳ A new plan' }))).toBeDefined()
+  await band.input({ key: (await until(() => box('plans-new')))?.key ?? '', text: 'Garden beds for spring' })
+  expect(await until(async () => submitted.find(text => text.includes('wants a new plan: "Garden beds for spring"')))).toContain('Plan to work on: plans-new')
 })
