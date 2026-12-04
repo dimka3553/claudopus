@@ -19,7 +19,7 @@ import { callerOf, drawingShape, keyShown } from './record'
 import { questionSvg } from './question-svg'
 import { brailleOf, colorOf, doubledCells, glyphCells, quadCells, TERM_OCTO, TERM_OCTO_HEAD, TINY } from './term-cells'
 import type { Cells } from './term-cells'
-import { asked as planAsked, followed as planFollowed, linked as planLinkedTo, PLAN_NEW, planBoxHead, planLinkOf, planOf, plansPart, PLANS_DIR, planText, plansView, planWorkOf, startText as planStartText, talkText as planTalkText, ticked as planTicked, worked as planWorked } from './plans'
+import { asked as planAsked, followed as planFollowed, linked as planLinkedTo, PLAN_NEW, planBoxHead, planLinkOf, planOf, plansLive, plansPart, PLANS_DIR, planText, plansView, planWorkOf, startText as planStartText, talkText as planTalkText, ticked as planTicked, worked as planWorked } from './plans'
 import type { Plan, PlanActs, PlanLook } from './plans'
 import { DOWNLOAD_CMD, describedOf, endOf as runEndOf, expiresIn, leftSeconds, foldJobs, isKindSaid, labelOf, JOB_COLOR, JOB_GLYPH, JOB_HEAD, JOB_NOW, JOB_SHAPE, whyOf, logLines, endedName, JOB_LOOK, JOB_NEWS, JOB_TAIL, JOB_UNREAD, JOB_WORD, jobKindOf, JOBS_SHOWN, latestOf, tailOf, OUTPUT_LINES, portOf, SERVER_CMD } from './jobs'
 import { isOwnLongScript, plainOf, SILENT_AFTER, SILENT_WARN } from './jobs'
@@ -15640,7 +15640,7 @@ const planActs = ($: EngineInterface): PlanActs => {
 const fail = (what: string) => (err: unknown) => log($, `plan ${what}: ${String(err)}`)
 return {
 redraw: () => drawAgain($),
-open: id => ((plansView.open = id), drawAgain($)),
+open: id => ((plansView.open = id), id && (tasksView.filter = 'planned'), drawAgain($)),
 talk: (id, surface) => void readOr($, planPath(id || PLAN_NEW)).then(text => ((plansView.talking = planBoxHead(planOf(text) ?? undefined)), openBar($, { kind: 'plan', id: id || PLAN_NEW }, surface))).catch(fail('box not opened')),
 tick: (id, item) => void planChange($, id, plan => planTicked(plan, item)).catch(fail('not ticked')),
 start: (id, item) =>
@@ -15656,7 +15656,9 @@ drop: id => void runOn($, ['rm', '-f', planPath(id)]).then(() => ((plansHeld = u
 const plansShown = async ($: EngineInterface, ui: Ui, surface: string, now: number) => {
 const plans = await plansFor($)
 const plan = tasksView.filter === 'planned' ? plans.find(one => one.id === plansView.open) : undefined
-return { n: plans.length, node: plansPart(ui, plans, tasksView.filter, planLook(surface, now, plan?.doc && (plansView.item || plansView.isReading) ? await readOr($, plan.doc) : ''), planActs($)) }
+const look = planLook(surface, now)
+const live = plansLive(ui, plans, look, planActs($))
+return { n: plans.length, live, ids: new Set(live.flatMap(one => [...one.ids])), node: plansPart(ui, plans, tasksView.filter, planLook(surface, now, plan?.doc && (plansView.item || plansView.isReading) ? await readOr($, plan.doc) : ''), planActs($)) }
 }
 const backToPanel = async ($: EngineInterface, id: string) => {
 if (tabMoves.isPressing()) return tabMoves.handOver({ kind: 'back', id })
@@ -17430,7 +17432,8 @@ nameLine(ui, updated)
 ? big(alone, talked?.lines)
 : [
 ...(listedChats.length && (restHere.length || restFlows.length) ? [chatHead('this', 'This chat', selfName() ? `on ${selfName()}` : '')] : []),
-...[...restHere.filter(shows).map(one => (isHandedIn(one) ? { rank: 0, at: -one.endedAt, card: () => small(one) } : { rank: 1, at: begun(one), card: () => small(one) })), ...restFlows.filter(f => taskShows(f.status === 'working' ? 1 : 0, f.title)).map(f => ({ rank: 1, at: f.startedAt, card: () => flowSmall(f) }))].sort((a, b) => a.rank - b.rank || a.at - b.at).map(one => one.card()),
+...[...restHere.filter(one => shows(one) && !plans?.ids.has(one.id)).map(one => (isHandedIn(one) ? { rank: 0, at: -one.endedAt, card: () => small(one) } : { rank: 1, at: begun(one), card: () => small(one) })), ...restFlows.filter(f => taskShows(f.status === 'working' ? 1 : 0, f.title)).map(f => ({ rank: 1, at: f.startedAt, card: () => flowSmall(f) }))].sort((a, b) => a.rank - b.rank || a.at - b.at).map(one => one.card()),
+...(plans?.live ?? []).flatMap(g => (cards => (cards.length ? [g.head, ...cards.map(small)] : []))(restHere.filter(one => g.ids.has(one.id) && shows(one)))),
 ...listedChats.flatMap(c => {
 const handedIn = (one: Todo) => stageOf(shownOf(c), one) === 'delivered'
 const cards = shownOf(c).filter(one => !isUp(one) && shows(one)).sort((a, b) => Number(handedIn(b)) - Number(handedIn(a)) || (handedIn(a) ? b.endedAt - a.endedAt : begun(a) - begun(b)))

@@ -2238,7 +2238,9 @@ const panelHooks = (on: On) => {
               // What was delivered comes first, the newest on top, each in that place through its green moment once marked done; then
               // the rest, each in the place it began in (19 Nov, the person: "All of the delivered things go on top. The working
               // ones go underneath it. Needs you goes even above them")
-              ...[...restHere.filter(shows).map(one => (isHandedIn(one) ? { rank: 0, at: -one.endedAt, card: () => small(one) } : { rank: 1, at: begun(one), card: () => small(one) })), ...restFlows.filter(f => taskShows(f.status === 'working' ? 1 : 0, f.title)).map(f => ({ rank: 1, at: f.startedAt, card: () => flowSmall(f) }))].sort((a, b) => a.rank - b.rank || a.at - b.at).map(one => one.card()),
+              ...[...restHere.filter(one => shows(one) && !plans?.ids.has(one.id)).map(one => (isHandedIn(one) ? { rank: 0, at: -one.endedAt, card: () => small(one) } : { rank: 1, at: begun(one), card: () => small(one) })), ...restFlows.filter(f => taskShows(f.status === 'working' ? 1 : 0, f.title)).map(f => ({ rank: 1, at: f.startedAt, card: () => flowSmall(f) }))].sort((a, b) => a.rank - b.rank || a.at - b.at).map(one => one.card()),
+              // Then each plan with tasks up, its line over their cards (plans.tsx)
+              ...(plans?.live ?? []).flatMap(g => (cards => (cards.length ? [g.head, ...cards.map(small)] : []))(restHere.filter(one => g.ids.has(one.id) && shows(one)))),
               // Then each other chat under its name, with what is left of it once its asks are at the top
               ...listedChats.flatMap(c => {
                 // (what was delivered first there too, the newest on top)

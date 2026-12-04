@@ -39,7 +39,7 @@ const planActs = ($: EngineInterface): PlanActs => {
   const fail = (what: string) => (err: unknown) => log($, `plan ${what}: ${String(err)}`)
   return {
     redraw: () => drawAgain($),
-    open: id => ((plansView.open = id), drawAgain($)),
+    open: id => ((plansView.open = id), id && (tasksView.filter = 'planned'), drawAgain($)),
     talk: (id, surface) => void readOr($, planPath(id || PLAN_NEW)).then(text => ((plansView.talking = planBoxHead(planOf(text) ?? undefined)), openBar($, { kind: 'plan', id: id || PLAN_NEW }, surface))).catch(fail('box not opened')),
     tick: (id, item) => void planChange($, id, plan => planTicked(plan, item)).catch(fail('not ticked')),
     start: (id, item) =>
@@ -56,5 +56,7 @@ const planActs = ($: EngineInterface): PlanActs => {
 const plansShown = async ($: EngineInterface, ui: Ui, surface: string, now: number) => {
   const plans = await plansFor($)
   const plan = tasksView.filter === 'planned' ? plans.find(one => one.id === plansView.open) : undefined
-  return { n: plans.length, node: plansPart(ui, plans, tasksView.filter, planLook(surface, now, plan?.doc && (plansView.item || plansView.isReading) ? await readOr($, plan.doc) : ''), planActs($)) }
+  const look = planLook(surface, now)
+  const live = plansLive(ui, plans, look, planActs($))
+  return { n: plans.length, live, ids: new Set(live.flatMap(one => [...one.ids])), node: plansPart(ui, plans, tasksView.filter, planLook(surface, now, plan?.doc && (plansView.item || plansView.isReading) ? await readOr($, plan.doc) : ''), planActs($)) }
 }

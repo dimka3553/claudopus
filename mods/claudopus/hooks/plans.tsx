@@ -241,6 +241,32 @@ export const plansPart = (ui: Ui, plans: Plan[], filter: string, look: PlanLook,
   )
 }
 
+// Among the cards, a plan stands only while tasks of it are up, as one line over those cards: its name, which opens it under Plans,
+// how much of it is done, and its bar (4 Dec, the person: "I liked before the bar. It's just how it's positioned on the screen"). So
+// a task of a plan is found where every task is, under its plan's line, and the plan itself in one place, a press away
+export const plansLive = (ui: Ui, plans: Plan[], look: PlanLook, acts: PlanActs) => {
+  const { Box, Button, Text } = ui as unknown as Parts
+  const isDesk = look.surface !== 'terminal'
+  return plans
+    .map(plan => ({
+      ids: new Set(plan.items.filter(one => one.task && !one.done).map(one => one.task ?? '')),
+      head: (
+        <Box key={`plan-head-${plan.id}`} flexDirection="column" gap={isDesk ? 0.5 : 0} paddingX={2} paddingTop={1} flexShrink={0}>
+          <Box flexDirection="row" gap={2}>
+            <Box flexGrow={1} flexShrink={1} minWidth={0}>
+              <Button key={`plan-go-${plan.id}-${plansView.n}`} plain hover={{ scope: `plan-go-${plan.id}`, underline: true }} onPress={pressed(acts, () => ((plansView.item = ''), (plansView.isReading = false), acts.open(plan.id)))}>
+                <Text bold wrap="truncate-end">{`${plan.title} ›`}</Text>
+              </Button>
+            </Box>
+            <Text dimColor>{`${planCounts(plan).done} of ${plan.items.length} done`}</Text>
+          </Box>
+          {isDesk ? doneBar(ui, plan, `head-${plan.id}`, look) : null}
+        </Box>
+      ),
+    }))
+    .filter(one => one.ids.size)
+}
+
 // One plan: its tasks under their phases, each with the mark of its stage, and Start, or how the task that took it on stands
 export const planPage = (ui: Ui, plan: Plan, look: PlanLook, acts: PlanActs) => {
   const { Box, Button, Text, Markdown } = ui as unknown as Parts

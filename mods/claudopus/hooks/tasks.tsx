@@ -20,8 +20,8 @@ export type TaskFilter = 'all' | 'planned' | 'waiting' | 'delivered' | 'working'
 const STAR_TAB: [TaskFilter, string] = ['starred', '★']
 const TABS: [TaskFilter, string][] = [
   ['all', 'All'],
-  // What is planned and not yet started: the plans, whose tasks Start begins (plans.tsx); no card stands under it
-  ['planned', 'Planned'],
+  // The plans, whose tasks Start begins (plans.tsx): what is planned and not yet started. No card stands under it
+  ['planned', 'Plans'],
   ['waiting', 'Waiting for you'],
   ['delivered', 'Delivered'],
   ['working', 'Working'],
