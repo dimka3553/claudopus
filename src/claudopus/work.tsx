@@ -830,7 +830,8 @@ const workHooks = (on: On) => {
     return why ? { ...r, block: why } : r
   })
 
-  on('agent.spawn', async ($, asked, next) => {
+  // (kept by name too: a task the panel starts itself, plans-tab's Start, goes through it by hand, as a mod's own call passes its own hooks by)
+  on('agent.spawn', (spawnOwn = async ($, asked, next) => {
     agentStarted($, asked.tool_use_id)
     // Nothing starts again work the person stopped, whoever asks: the chat or a work
     if (dir && !isOff && !asked.workflow) {
@@ -916,7 +917,7 @@ const workHooks = (on: On) => {
     await sync($).catch(() => undefined)
 
     return r
-  })
+  }))
 
 }
 

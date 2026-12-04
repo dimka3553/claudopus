@@ -9,9 +9,11 @@ const plansRead = async ($: EngineInterface) => {
 }
 // The plans as the panel's list last read them, read again after a few seconds or a change made here: the list is drawn far more
 // often than a plan moves
+// The mod's own set-up of a starting task (work.tsx)
+let spawnOwn: (($: EngineInterface, asked: never, next: never) => Promise<{ agentId?: string }>) | undefined
 let plansHeld: { at: number; list: Plan[] } | undefined
 const plansFor = async ($: EngineInterface) => (plansHeld && Date.now() - plansHeld.at < 5000 ? plansHeld : (plansHeld = { at: Date.now(), list: await plansRead($) })).list
-const planLook = (surface: string, now: number, columns: number, doc = ''): PlanLook => ({ surface, now, columns, doc, wordOf: state => STAGE_WORD[state as Stage] ?? state, colourOf: state => stageColor(state as Stage) })
+const planLook = (surface: string, now: number, columns: number, doc = ''): PlanLook => ({ surface, now, columns, doc, words: STAGE_WORD, colourOf: stageColor as never })
 const planWrite = async ($: EngineInterface, plan: Plan) => ((plansHeld = undefined), await runOn($, ['mkdir', '-p', `${dir}/${PLANS_DIR}`]), await $.fs.write(planPath(plan.id), planText(plan)))
 // A plan read afresh, changed, written back, and the tab drawn again
 const planChange = async ($: EngineInterface, id: string, change: (plan: Plan) => Plan | null) => {
@@ -45,7 +47,13 @@ const planActs = ($: EngineInterface): PlanActs => {
     start: (id, item) =>
       void (async () => {
         const plan = await planChange($, id, plan => planAsked(plan, item, Date.now()))
-        if (plan) await sendForPerson($, planStartText(plan, item, who(true), `${dir}/${PLANS_DIR}`))
+        const task = plan && planStartTask(plan, item, who(true), `${dir}/${PLANS_DIR}`)
+        // (the panel starts the task itself; where the app can't, the chat is asked to, as before)
+        if (!plan || !task) return
+        // (through the mod's own set-up of a task as it starts, which gives it its rules, its card and its plan; the card shows
+        // none of the person's last words in the chat, which were about something else)
+        const r = await spawnOwn?.($, task as never, ((e: never) => $.agent.spawn(planArgs(e))) as never)
+        if (r?.agentId) await changeTodos($, all => all.map(one => (one.id === r.agentId ? { ...one, words: '' } : one)))
       })().catch(fail('to-do not started')),
     task: id => openWork($, id),
     done: (id, item, task) => void (dismiss($, task).catch(fail('card not marked done')), planChange($, id, plan => planTicked(plan, item)).catch(fail('not marked done'))),
@@ -56,7 +64,7 @@ const planActs = ($: EngineInterface): PlanActs => {
 const plansShown = async ($: EngineInterface, ui: Ui, surface: string, now: number, columns: number) => {
   const plans = await plansFor($)
   const plan = tasksView.filter === 'planned' ? plans.find(one => one.id === plansView.open) : undefined
-  const look = planLook(surface, now, columns)
+  const look = planLook(surface, now, columns, plan?.doc && (plansView.item || plansView.isReading) ? await readOr($, plan.doc) : '')
   const live = plansLive(ui, plans, look, planActs($))
-  return { n: plans.length, live, ids: new Set(live.flatMap(one => [...one.ids])), node: plansPart(ui, plans, tasksView.filter, planLook(surface, now, columns, plan?.doc && (plansView.item || plansView.isReading) ? await readOr($, plan.doc) : ''), planActs($)) }
+  return { n: plans.length, live, ids: new Set(live.flatMap(one => [...one.ids])), node: plansPart(ui, plans, tasksView.filter, look, planActs($)) }
 }

@@ -19,7 +19,7 @@ import { callerOf, drawingShape, keyShown } from './record'
 import { questionSvg } from './question-svg'
 import { brailleOf, colorOf, doubledCells, glyphCells, quadCells, TERM_OCTO, TERM_OCTO_HEAD, TINY } from './term-cells'
 import type { Cells } from './term-cells'
-import { asked as planAsked, followed as planFollowed, linked as planLinkedTo, PLAN_NEW, planBoxHead, planLinkOf, planOf, plansLive, plansPart, PLANS_DIR, planText, plansView, planWorkOf, startText as planStartText, talkText as planTalkText, ticked as planTicked, worked as planWorked } from './plans'
+import { asked as planAsked, followed as planFollowed, linked as planLinkedTo, PLAN_NEW, planBoxHead, planLinkOf, planOf, plansLive, plansPart, PLANS_DIR, planText, plansView, planWorkOf, spawnArgs as planArgs, startTask as planStartTask, talkText as planTalkText, ticked as planTicked, worked as planWorked } from './plans'
 import type { Plan, PlanActs, PlanLook } from './plans'
 import { DOWNLOAD_CMD, describedOf, endOf as runEndOf, expiresIn, leftSeconds, foldJobs, isKindSaid, labelOf, JOB_COLOR, JOB_GLYPH, JOB_HEAD, JOB_NOW, JOB_SHAPE, whyOf, logLines, endedName, JOB_LOOK, JOB_NEWS, JOB_TAIL, JOB_UNREAD, JOB_WORD, jobKindOf, JOBS_SHOWN, latestOf, tailOf, OUTPUT_LINES, portOf, SERVER_CMD } from './jobs'
 import { isOwnLongScript, plainOf, SILENT_AFTER, SILENT_WARN } from './jobs'
@@ -14670,7 +14670,7 @@ const why = stopRefused(await ownCards($), e.agent_id)
 if (why) await log($, `work ${e.agent_id} may not stop: to-dos are open and nothing of its own runs`)
 return why ? { ...r, block: why } : r
 })
-on('agent.spawn', async ($, asked, next) => {
+on('agent.spawn', (spawnOwn = async ($, asked, next) => {
 agentStarted($, asked.tool_use_id)
 if (dir && !isOff && !asked.workflow) {
 const held = heldFor(await ownCards($), asked.parentAgentId ?? helperCalls.get(asked.tool_use_id) ?? '', asked.resume?.agentId ?? '', asked.description ?? '', asked.resume ? '' : (asked.prompt ?? ''))
@@ -14732,7 +14732,7 @@ if (carried) await log($, `task ${id} carries on ${carried}, which the app's clo
 if (isOwn) await openList($)
 await sync($).catch(() => undefined)
 return r
-})
+}))
 }
 const commandHooks = (on: On) => {
 on('command.run', { command: 'claudopus' }, async $ => {
@@ -15642,9 +15642,10 @@ const plansRead = async ($: EngineInterface) => {
 const files = (await $.fs.list(`${dir}/${PLANS_DIR}`).catch(() => [])).filter(one => one.kind === 'file' && one.name.endsWith('.json'))
 return (await Promise.all(files.map(async one => planOf(await readOr($, `${dir}/${PLANS_DIR}/${one.name}`))))).filter((one): one is Plan => Boolean(one)).sort((a, b) => (b.made ?? 0) - (a.made ?? 0))
 }
+let spawnOwn: (($: EngineInterface, asked: never, next: never) => Promise<{ agentId?: string }>) | undefined
 let plansHeld: { at: number; list: Plan[] } | undefined
 const plansFor = async ($: EngineInterface) => (plansHeld && Date.now() - plansHeld.at < 5000 ? plansHeld : (plansHeld = { at: Date.now(), list: await plansRead($) })).list
-const planLook = (surface: string, now: number, columns: number, doc = ''): PlanLook => ({ surface, now, columns, doc, wordOf: state => STAGE_WORD[state as Stage] ?? state, colourOf: state => stageColor(state as Stage) })
+const planLook = (surface: string, now: number, columns: number, doc = ''): PlanLook => ({ surface, now, columns, doc, words: STAGE_WORD, colourOf: stageColor as never })
 const planWrite = async ($: EngineInterface, plan: Plan) => ((plansHeld = undefined), await runOn($, ['mkdir', '-p', `${dir}/${PLANS_DIR}`]), await $.fs.write(planPath(plan.id), planText(plan)))
 const planChange = async ($: EngineInterface, id: string, change: (plan: Plan) => Plan | null) => {
 const plan = planOf(await readOr($, planPath(id)))
@@ -15676,7 +15677,10 @@ tick: (id, item) => void planChange($, id, plan => planTicked(plan, item)).catch
 start: (id, item) =>
 void (async () => {
 const plan = await planChange($, id, plan => planAsked(plan, item, Date.now()))
-if (plan) await sendForPerson($, planStartText(plan, item, who(true), `${dir}/${PLANS_DIR}`))
+const task = plan && planStartTask(plan, item, who(true), `${dir}/${PLANS_DIR}`)
+if (!plan || !task) return
+const r = await spawnOwn?.($, task as never, ((e: never) => $.agent.spawn(planArgs(e))) as never)
+if (r?.agentId) await changeTodos($, all => all.map(one => (one.id === r.agentId ? { ...one, words: '' } : one)))
 })().catch(fail('to-do not started')),
 task: id => openWork($, id),
 done: (id, item, task) => void (dismiss($, task).catch(fail('card not marked done')), planChange($, id, plan => planTicked(plan, item)).catch(fail('not marked done'))),
@@ -15686,9 +15690,9 @@ drop: id => void runOn($, ['rm', '-f', planPath(id)]).then(() => ((plansHeld = u
 const plansShown = async ($: EngineInterface, ui: Ui, surface: string, now: number, columns: number) => {
 const plans = await plansFor($)
 const plan = tasksView.filter === 'planned' ? plans.find(one => one.id === plansView.open) : undefined
-const look = planLook(surface, now, columns)
+const look = planLook(surface, now, columns, plan?.doc && (plansView.item || plansView.isReading) ? await readOr($, plan.doc) : '')
 const live = plansLive(ui, plans, look, planActs($))
-return { n: plans.length, live, ids: new Set(live.flatMap(one => [...one.ids])), node: plansPart(ui, plans, tasksView.filter, planLook(surface, now, columns, plan?.doc && (plansView.item || plansView.isReading) ? await readOr($, plan.doc) : ''), planActs($)) }
+return { n: plans.length, live, ids: new Set(live.flatMap(one => [...one.ids])), node: plansPart(ui, plans, tasksView.filter, look, planActs($)) }
 }
 const backToPanel = async ($: EngineInterface, id: string) => {
 if (tabMoves.isPressing()) return tabMoves.handOver({ kind: 'back', id })
@@ -17328,6 +17332,7 @@ const restHere = shownWork.filter(one => !isUp(one))
 const kindOf = (one: Todo) => (isWaits(one) ? 2 : stage(one) === 'working' ? 1 : looksDelivered(one) ? 3 : 0)
 const shows = (one: Todo) => taskShows(kindOf(one), titleOf(one))
 const isHandedIn = (one: Todo) => stage(one) === 'delivered' || isDoneMoment(one, at)
+const planRank = (one: Todo) => (isWaits(one) ? 0 : isHandedIn(one) ? 1 : 2)
 const restFlows = shownFlows
 const begun = (one: Todo) => one.begunAt ?? one.startedAt
 const whatOf = (one: Todo) => (waiting2(one)[0] ? `${cut(titleOf(one), 40)}: ${oneLine(waiting2(one)[0]?.text ?? '')}` : '')
@@ -17355,7 +17360,7 @@ cardNeeds(one).filter(need => movedPresses.get(need.id) === need.at).length,
 const drawTop = () => {
 const now = new Map<string, string>()
 let above = outCard ? 'notice' : ''
-const nodes = top.filter(item => (item.card ? shows(item.card) : taskShows(2, item.what))).map(item => {
+const nodes = top.filter(item => (item.card ? shows(item.card) && !plans?.ids.has(item.card.id) : taskShows(2, item.what))).map(item => {
 const node = item.draw()
 if (item.card && cardNeeds(item.card).length) now.set(item.card.id, `${above}|${blocksSign(item.card, true)}${isDrawTimed ? cardNeeds(item.card).map(need => `|${need.id}@${need.at}`).join('') : ''}`)
 above += `|${item.sign()}`
@@ -17463,7 +17468,7 @@ nameLine(ui, updated)
 : [
 ...(listedChats.length && (restHere.length || restFlows.length) ? [chatHead('this', 'This chat', selfName() ? `on ${selfName()}` : '')] : []),
 ...[...restHere.filter(one => shows(one) && !plans?.ids.has(one.id)).map(one => (isHandedIn(one) ? { rank: 0, at: -one.endedAt, card: () => small(one) } : { rank: 1, at: begun(one), card: () => small(one) })), ...restFlows.filter(f => taskShows(f.status === 'working' ? 1 : 0, f.title)).map(f => ({ rank: 1, at: f.startedAt, card: () => flowSmall(f) }))].sort((a, b) => a.rank - b.rank || a.at - b.at).map(one => one.card()),
-...(plans?.live ?? []).flatMap(g => (cards => (cards.length ? [g.head, ...cards.map(small)] : []))(restHere.filter(one => g.ids.has(one.id) && shows(one)))),
+...(plans?.live ?? []).flatMap(g => (cards => (cards.length ? [g.head, ...cards.map(small)] : []))([...askCards, ...restHere].filter(one => g.ids.has(one.id) && shows(one)).sort((a, b) => planRank(a) - planRank(b) || b.endedAt - a.endedAt))),
 ...listedChats.flatMap(c => {
 const handedIn = (one: Todo) => stageOf(shownOf(c), one) === 'delivered'
 const cards = shownOf(c).filter(one => !isUp(one) && shows(one)).sort((a, b) => Number(handedIn(b)) - Number(handedIn(a)) || (handedIn(a) ? b.endedAt - a.endedAt : begun(a) - begun(b)))

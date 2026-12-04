@@ -863,12 +863,9 @@ test("Plans stand in the panel's own list under Planned, each with how far it ha
   // (only the person can do the second: it has no Start)
   expect(await keyed(tab, 'plan-start-2')).toBeUndefined()
   await pressed(tab, 'plan-start-1')
-  const asked = await until(async () => submitted.find(text => text.includes('"Fit the checkout so that cards')))
-  expect(asked).toContain('Plan to-do: shop/1')
-  expect(await shows('Starting')).toBeDefined()
-  // The chat starts the task with the line in its instructions: the to-do follows it
-  await $.agent.spawn({ ...spawn, description: 'Fit the checkout', prompt: `Fit the checkout in /repo.\nPlan to-do: shop/1` } as never)
+  // Start begins the task itself, named by the plan's task, with the line the plan follows it by, and says nothing in the chat
   expect(await until(async () => kept().items.find(one => one.task === 'a1'))).toMatchObject({ state: 'working' })
+  expect(submitted.filter(text => text.includes('Fit the checkout'))).toEqual([])
   // Among the cards the task stands under its plan's name and bar, which a plan with nothing up has not; the name opens the plan
   await pressed(pane, 'tasks-all')
   expect(await until(() => keyed(pane, 'plan-go-shop'))).toBeDefined()
@@ -881,6 +878,11 @@ test("Plans stand in the panel's own list under Planned, each with how far it ha
   // Delivered is not yet done: the task's line says the first line of its result, and Mark as done makes it Done
   expect(await until(async () => kept().items.find(one => one.id === '1' && one.state === 'delivered'))).toMatchObject({ done: false, result: 'Fitted: the checkout takes cards and the receipt is sent.' })
   expect(await shows('0 of 2 tasks done · 1 delivered')).toBeDefined()
+  // (delivered, its card stays in its plan among the cards, under the plan's line, and does not go to the top of the panel)
+  await pressed(pane, 'tasks-all')
+  expect(await until(async () => ((order => (order.length === 2 ? order : undefined))((await pane.findAll({ type: 'Box' })).filter(one => /^(plan-head-shop|todo-a1)$/.test(one.key ?? '')).map(one => one.key))))).toEqual(['plan-head-shop', 'todo-a1'])
+  await pressed(pane, 'plan-go-shop')
+  expect(await shows('People can pay.')).toBeDefined()
   expect((await until(() => keyed(tab, 'plan-task-1')))?.props.label).toBe('Fitted: the checkout takes cards and the receipt is sent.')
   await pressed(tab, 'plan-done-1')
   expect(await until(async () => kept().items.find(one => one.id === '1' && one.done))).toBeDefined()

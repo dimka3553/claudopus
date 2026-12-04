@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { asked, followed, itemStage, linesOf, linked, planLine, planLinkOf, planOf, planWorkOf, sectionOf, startText, talkText, ticked, worked } from './plans'
+import { asked, followed, itemStage, linesOf, linked, planLine, planLinkOf, planOf, planWorkOf, sectionOf, startTask, startText, talkText, ticked, worked } from './plans'
 import type { Plan } from './plans'
 
 const plan: Plan = { id: 'shop', title: 'Seed shop', folder: '/repo', topic: 'Shop', doc: '/repo/plan.md', items: [{ id: '1', text: 'Fit the checkout', group: 'Phase 1' }, { id: '2', text: 'Open the bank account', group: 'Only you', you: true }] }
@@ -24,6 +24,14 @@ test("a plan file is taken only with ids that are safe in a file's name, and Sta
   for (const text of ['pressed Start phase on "Phase 1"', 'Start one task whose job is the whole phase', 'works out itself', 'Plan to-do: shop/1,2', '/m/plans/shop.json']) expect(many).toContain(text)
   expect(planLinkOf(many)).toEqual({ plan: 'shop', item: '1,2' })
   expect((linked(plan, '1,2', 'chat-a', 't7') as Plan).items.map(one => one.task)).toEqual(['t7', 't7'])
+  // What the panel starts itself: Claudopus's own kind of task, its instructions the task in full and the line the plan follows it by
+  const one = startTask({ ...plan, items: [{ id: '1', text: 'Fit it', detail: 'Cards and\nreceipts.' }] }, '1', 'Sam', '/m/plans')
+  expect(one).toMatchObject({ subagentType: 'claudopus:task', description: 'Fit it' })
+  for (const text of ['Cards and\nreceipts.', 'Work in /repo, on the topic "Shop"', '/m/plans/shop.json', 'Plan to-do: shop/1']) expect(one?.prompt).toContain(text)
+  const phase = startTask(plan, '1,2', 'Sam', '/m/plans')
+  expect(phase?.description).toBe('Phase 1')
+  for (const text of ['the whole phase is your job', '- 1: Fit the checkout', 'helpers of your own', 'Plan to-do: shop/1,2']) expect(phase?.prompt).toContain(text)
+  expect(startTask(plan, '9', 'Sam', '/m/plans')).toBeNull()
   expect(asked(plan, '1,2', 5).items.map(one => one.asked)).toEqual([5, 5])
   expect(startText(plan, '9', 'Sam')).toBe('')
   // A heading of the plan's document is what stands under it, to the next heading as high: 7 is never 7a

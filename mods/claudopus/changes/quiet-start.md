@@ -1,0 +1,2 @@
+- Start and Start phase in a plan now begin the task at once, with no message from the panel in the chat, as you asked. The task's card names the plan's task, and its instructions are the task in full.
+- A plan's tasks stay in their plan among the cards: one that waits for you comes first under the plan's name, then what was delivered, then the rest. They no longer jump to the top of the panel or the bottom of the list.

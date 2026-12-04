@@ -2064,6 +2064,7 @@ const panelHooks = (on: On) => {
     const kindOf = (one: Todo) => (isWaits(one) ? 2 : stage(one) === 'working' ? 1 : looksDelivered(one) ? 3 : 0)
     const shows = (one: Todo) => taskShows(kindOf(one), titleOf(one))
     const isHandedIn = (one: Todo) => stage(one) === 'delivered' || isDoneMoment(one, at)
+    const planRank = (one: Todo) => (isWaits(one) ? 0 : isHandedIn(one) ? 1 : 2)
     // (a workflow in its green moment stays where it was: it is there only for two seconds)
     const restFlows = shownFlows
     // Each card keeps the place it began in: work started again (Release it on an ended ask) never moves to the end
@@ -2102,7 +2103,8 @@ const panelHooks = (on: On) => {
       const now = new Map<string, string>()
       // (with the notice of an update above them all, or none)
       let above = outCard ? 'notice' : ''
-      const nodes = top.filter(item => (item.card ? shows(item.card) : taskShows(2, item.what))).map(item => {
+      // (a card of a plan's task stands in its plan, below, whatever it waits for)
+      const nodes = top.filter(item => (item.card ? shows(item.card) && !plans?.ids.has(item.card.id) : taskShows(2, item.what))).map(item => {
         const node = item.draw()
         // (and, timed, which blocks they are: one that came up in the place of another took that press, 2 Dec)
         if (item.card && cardNeeds(item.card).length) now.set(item.card.id, `${above}|${blocksSign(item.card, true)}${isDrawTimed ? cardNeeds(item.card).map(need => `|${need.id}@${need.at}`).join('') : ''}`)
@@ -2239,8 +2241,11 @@ const panelHooks = (on: On) => {
               // the rest, each in the place it began in (19 Nov, the person: "All of the delivered things go on top. The working
               // ones go underneath it. Needs you goes even above them")
               ...[...restHere.filter(one => shows(one) && !plans?.ids.has(one.id)).map(one => (isHandedIn(one) ? { rank: 0, at: -one.endedAt, card: () => small(one) } : { rank: 1, at: begun(one), card: () => small(one) })), ...restFlows.filter(f => taskShows(f.status === 'working' ? 1 : 0, f.title)).map(f => ({ rank: 1, at: f.startedAt, card: () => flowSmall(f) }))].sort((a, b) => a.rank - b.rank || a.at - b.at).map(one => one.card()),
-              // Then each plan with tasks up, its line over their cards (plans.tsx)
-              ...(plans?.live ?? []).flatMap(g => (cards => (cards.length ? [g.head, ...cards.map(small)] : []))(restHere.filter(one => g.ids.has(one.id) && shows(one)))),
+              // Then each plan with tasks up, its line over their cards (plans.tsx): what waits first, then what was delivered, the
+              // newest on top, then the rest, so a task changing stage moves only within its plan (4 Dec, the person: "if a task is
+              // delivered inside of a plan, it should just go on top of that plan. Or if it's waiting for you ... at the top of the plan
+              // rather than at the top of the whole panel")
+              ...(plans?.live ?? []).flatMap(g => (cards => (cards.length ? [g.head, ...cards.map(small)] : []))([...askCards, ...restHere].filter(one => g.ids.has(one.id) && shows(one)).sort((a, b) => planRank(a) - planRank(b) || b.endedAt - a.endedAt))),
               // Then each other chat under its name, with what is left of it once its asks are at the top
               ...listedChats.flatMap(c => {
                 // (what was delivered first there too, the newest on top)
