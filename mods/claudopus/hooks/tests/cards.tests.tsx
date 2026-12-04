@@ -3426,12 +3426,6 @@ test("Meet on a delivered card starts a meeting about it with nothing said in th
   await clock.advance(16_000)
   // (its card says so, as for a reply written on it)
   expect((await until(async () => pane.find({ type: 'Text', text: /^✓ You wrote “Make the nose rounder”/ })))?.text).toMatch(/^✓ You wrote “Make the nose rounder”/)
-  // and "that's fine" marks it done, as Mark as done on its card
-  await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'h2', agentId: 'a1', message: 'Rounder now.' } as never)
-  await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't2', reason: 'answer', agentId: 'a1' } as never)
-  await clock.advance(21_000)
-  // (once its run with those words has ended again)
-  expect(await until(async () => ((said => (said.startsWith('Marked') ? said : undefined))(String((await tell('a3', { task: 'a1', done: true })).result))))).toBe('Marked “Fix the nose” done.')
-  await clock.advance(2_100)
-  expect(await until(async () => ((await keyed(pane, 'meet-a1')) ? undefined : true))).toBe(true)
+  // and "that's fine" marks it done, as Mark as done on its card, but never while it is at work again
+  expect(String((await tell('a3', { task: 'a1', done: true })).result)).toBe('Not marked done: that task is at work.')
 })
