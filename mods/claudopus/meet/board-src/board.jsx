@@ -236,6 +236,13 @@ function ring([x1, y1, x2, y2]) {
   markTimer = setTimeout(() => api.updateScene({ elements: api.getSceneElementsIncludingDeleted().filter(e => !isMark(e)), captureUpdate: CaptureUpdateAction.NEVER }), MARK_FOR)
 }
 
+// Labels are measured with the handwriting font Excalidraw draws them in: until it has loaded, they would be measured in
+// another, narrower font, and drawn cut off in boxes too small for them (Mermaid's reader also keeps what it measured)
+async function handwriting(text) {
+  const loaded = Promise.all(['Excalifont', 'Virgil'].map(f => document.fonts.load('20px ' + f, (text || '') + 'Aa')))
+  await Promise.race([loaded.catch(() => {}), new Promise(ok => setTimeout(ok, 5000))])
+}
+
 // What Claude does on the board, from the meet commands; each says in one plain line what it did
 const DO = {
   async show(e) {
@@ -250,7 +257,7 @@ const DO = {
     await newest()
     let els, files = []
     if (typeof e.mermaid === 'string') {
-      const { parseMermaidToExcalidraw } = await import('@excalidraw/mermaid-to-excalidraw')
+      const [{ parseMermaidToExcalidraw }] = await Promise.all([import('@excalidraw/mermaid-to-excalidraw'), handwriting(e.mermaid)])
       let got
       try { got = await parseMermaidToExcalidraw(e.mermaid, { themeVariables: { fontSize: '20px' } }) } catch (err) {
         throw new Error('Mermaid could not read the diagram: ' + String((err && err.message) || err).split('\n').filter(Boolean).slice(0, 2).join(' '))
@@ -258,6 +265,7 @@ const DO = {
       els = convertToExcalidrawElements(got.elements, { regenerateIds: true })
       files = Object.values(got.files || {})
     } else {
+      await handwriting(JSON.stringify(e.elements).slice(0, 20000))
       els = fromJSON(e.elements)
       files = Object.values(e.files || {}).filter(f => f && f.id && typeof f.dataURL === 'string' && f.dataURL.startsWith('data:image/'))
     }
