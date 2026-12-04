@@ -23,7 +23,7 @@ import { asked as planAsked, followed as planFollowed, linked as planLinkedTo, P
 import type { Plan, PlanActs, PlanLook, SpawnOwn } from './plans'
 import { DOWNLOAD_CMD, describedOf, endOf as runEndOf, expiresIn, leftSeconds, foldJobs, isKindSaid, labelOf, JOB_COLOR, JOB_GLYPH, JOB_HEAD, JOB_NOW, JOB_SHAPE, whyOf, logLines, endedName, JOB_LOOK, JOB_NEWS, JOB_TAIL, JOB_UNREAD, JOB_WORD, jobKindOf, JOBS_SHOWN, latestOf, tailOf, OUTPUT_LINES, portOf, SERVER_CMD } from './jobs'
 import { isOwnLongScript, plainOf, SILENT_AFTER, SILENT_WARN } from './jobs'
-import { doingOf, heavyOf, waitingOf, watcherOf } from './jobs'
+import { doingOf, heavyOf, isInTurn, TURN_SEND, waitingOf, watcherOf } from './jobs'
 import type { HeavyKind, WaitKind } from './jobs'
 import type { Job, JobKind } from './jobs'
 import type { TabMove } from './tabmoves'
@@ -12889,42 +12889,12 @@ void askNaming($, ask)
 }
 }
 }
-const HEAVY_RAMP = 20_000
-const heavyOpen = new Map<string, string>()
-const heavySeen = new Set<string>()
-let heavyLetAt = 0
-const keptCmd = (command: string) => oneLine(command).slice(0, 400)
-const heavyRuns = (list: Todo[]) => list.filter(one => !one.chat).flatMap(one => (one.bg ?? []).filter(run => run.cmd && heavySeen.has(run.cmd)).map(run => runWords(run.what, run.cmd)))
-const heavyRunning = (list: Todo[]) => heavyOpen.size + heavyRuns(list).length
-const isMacBusy = (f: UsageFigures | undefined, mode: HeavyMode) =>
-Boolean(f && ((f.load !== undefined && f.loadCores && f.load >= mode.load * f.loadCores) || (f.memTotal > 0 && f.memUsed / f.memTotal >= mode.memory)))
-const heavyRoom = (list: Todo[], f: UsageFigures | undefined, mode: HeavyMode, now: number) => {
-if (mode.value === 'never') return true
-const running = heavyRunning(list)
-if (!running) return true
-if (isMacBusy(f, mode)) return false
-return running < Math.max(2, Math.round((f?.loadCores ?? 8) / 4)) || now - heavyLetAt >= HEAVY_RAMP
-}
-const busyWords = (f: UsageFigures | undefined) =>
-!f ? 'busy' : [f.load !== undefined && f.loadCores ? `load ${Math.round(f.load)} on ${f.loadCores} cores` : '', f.memTotal ? `${gbText(f.memUsed)} of ${gbText(f.memTotal)} GB memory in use` : ''].filter(Boolean).join(', ')
-const HEAVY_HELD = (what: string, f: UsageFigures | undefined, running: string[], open: number) =>
-`Not run: the ${machineWord()} is busy (${busyWords(f)}), and "${what}" is a heavy command, so it waits for ${[...running.map(one => `"${one}"`), ...(open ? [open === 1 ? 'a heavy command now running' : `${open} heavy commands now running`] : [])].join(', ') || `the ${machineWord()} to have room`} to end. Do what does not need it, and send the same command again once one of those has ended, or the Mac has room.`
-const turnHeavy = async ($: EngineInterface, e: ToolCallInput): Promise<{ id?: string; deny?: string }> => {
-const input = e as { command?: unknown; description?: unknown; tool_use_id?: unknown }
-const command = String(input.command ?? '')
-if (!heavyOf(command, await scriptsRun($, command))) return {}
-const agent = e.agentId ?? ''
-const list = await ownCards($)
-if (!list.some(one => one.id === agent && !one.chat)) return {}
-const mode = heavyModeOf(await readConfig($, dir))
-if (mode.value === 'never') return {}
-const id = String(input.tool_use_id ?? '')
-heavySeen.add(keptCmd(command))
-await lookUsage($).catch(() => undefined)
-const now = await nowOf($)
-if (heavyRoom(list, usageNow(now), mode, now)) return (heavyOpen.set(id, agent), (heavyLetAt = now), { id })
-await log($, `work ${agent}'s heavy command refused while the ${machineWord()} is busy (${busyWords(usageNow(now))})`)
-return { deny: HEAVY_HELD(cut(oneLine(String(input.description ?? '')) || labelOf('', command), 120), usageNow(now), heavyRuns(list), heavyOpen.size) }
+const turnHeavy = async ($: EngineInterface, e: ToolCallInput): Promise<{ deny?: string }> => {
+const command = String((e as { command?: unknown }).command ?? '')
+const kind = isInTurn(command) ? '' : heavyOf(command, await scriptsRun($, command))
+if (!kind || !(await ownCards($)).some(one => one.id === e.agentId && !one.chat) || heavyModeOf(await readConfig($, dir)).value === 'never') return {}
+await log($, `work ${e.agentId}'s ${kind} refused outside its turn`)
+return { deny: TURN_SEND(kind, runnerAt(pluginRoot($), 'turn'), machineWord()) }
 }
 const TIDY_AFTER = 2 * 60_000
 const TIDY_EVERY = 10 * 60_000
@@ -14145,7 +14115,7 @@ return roots.some(root => path === root || path.startsWith(`${root}/`) || (isSea
 })
 }
 const workRules = async ($: EngineInterface) => {
-const work = named(fillModels((await inForce($, pluginRoot($), dir, 'roles/work.md')).text, models, lean)).replace(/\{(admin|secret|release|pane-file|picture)\}/g, (_, runner: string) => runnerAt(pluginRoot($), runner)).trim()
+const work = named(fillModels((await inForce($, pluginRoot($), dir, 'roles/work.md')).text, models, lean)).replace(/\{(admin|secret|release|pane-file|picture|turn)\}/g, (_, runner: string) => runnerAt(pluginRoot($), runner)).trim()
 const words = `- ${WORDS_LINE((await read($, me)).id)}. What ${who()} said of each area of Progress: ${dir}/progress/areas/<area id>.said.md`
 return `${workHead()}\n${words}\n${work}\n\n${named(PANEL_RULE)}`
 }
@@ -14401,11 +14371,7 @@ const refused = dir && !isOff && e.agentId !== undefined && asked.tool === 'Bash
 if (refused) return { deny: refused } as Awaited<ReturnType<typeof raw>>
 const held = dir && !isOff && e.agentId !== undefined && asked.tool === 'Bash' && !grants.length ? await turnHeavy($, asked) : {}
 if (held.deny) return { deny: held.deny } as Awaited<ReturnType<typeof raw>>
-try {
-return await nextHere(asked)
-} finally {
-if (held.id) heavyOpen.delete(held.id)
-}
+return nextHere(asked)
 }
 const nextHere = async (asked: typeof e) => {
 const call = asked
