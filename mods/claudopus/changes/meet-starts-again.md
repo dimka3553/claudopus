@@ -1,0 +1,1 @@
+- Meet starts its meeting at once with nothing written in the chat, even when you stopped an earlier meeting about the same thing: a press in the panel is your new request, so an old Stop never blocks it

@@ -62,7 +62,8 @@ export const meetTask = (m: Meet, folder: string, rules: string, who: string) =>
   description: cutTo(`Meeting: ${oneLine(m.title)}`, 60),
   prompt: `${who} asked for a meeting about ${MEET_WORD[m.kind]} “${oneLine(cutTo(m.title, 200))}”, and holding it is your job.\n\n${meetLines(m, folder, rules)}`,
 })
-// Where the app starts no task for the panel, the chat is asked to, with the same instructions
+// Where the app starts no task for a meeting asked for in the chat, the chat is told to, with the same instructions (a press on
+// Meet never writes in the chat)
 export const meetAsk = (task: { description: string; prompt: string }, who: string) =>
   `From the Claudopus panel: ${who} asked for a meeting. Start one task with subagent_type "claudopus:task", in the background, named "${task.description}", whose instructions are these lines as they stand:\n\n${task.prompt}`
 

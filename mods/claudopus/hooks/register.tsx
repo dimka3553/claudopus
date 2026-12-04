@@ -15232,9 +15232,14 @@ const work = planWorkOf(prompt)
 if (work && work !== PLAN_NEW) await planChange($, work, plan => planWorked(plan, chat, task))
 }
 const panelStart = async ($: EngineInterface, task: unknown, orSay: string, words = '') => {
+const asked = task as { description?: string; prompt?: string }
+const lifted = (await ownCards($)).filter(one => isHeld(one) && !one.parentId && isSameTask(one, asked.description ?? '', asked.prompt ?? '')).map(one => one.id)
+if (lifted.length) await changeTodos($, list => list.map(one => (lifted.includes(one.id) && one.byYou ? { ...one, byYou: { ...one.byYou, isLifted: true } } : one)))
 const r = await spawning($, task as never, ((e: never) => $.agent.spawn(planArgs(e))) as never)
 if (r?.agentId) await changeTodos($, all => all.map(one => (one.id === r.agentId ? { ...one, words } : one)))
+else if (r?.deny) await log($, `the panel's task "${cut(asked.description ?? '', 60)}" was refused: ${cut(r.deny, 200)}`)
 else if (orSay) await sendForPerson($, orSay)
+else await log($, `the app started no task for the panel's "${cut(asked.description ?? '', 60)}"`)
 return r?.agentId ?? ''
 }
 const planTalk = async ($: EngineInterface, id: string, text: string) => {
@@ -15299,22 +15304,22 @@ const ones = plan.items.filter(one => (one.group ?? '') === rest && one.task && 
 const cards = await ownCards($)
 return { kind, about, title: rest || plan.title, plan: file, tasks: await Promise.all(ones.map(one => meetTaskOf($, one.task ?? '', one.text, cards.find(card => card.id === one.task)?.worktree))) }
 }
-const meetBegin = async ($: EngineInterface, m: Meet, orSay: boolean) => {
+const meetBegin = async ($: EngineInterface, m: Meet) => {
 const taken = (await $.fs.list(`${dir}/${MEETINGS_DIR}`).catch(() => [])).map(one => one.name)
 const folder = meetFolder(dir, m.title, meetDay(await nowOf($)), taken)
 await runOn($, ['mkdir', '-p', folder])
 const task = meetTask(m, folder, `${pluginRoot($)}/roles/meeting.md`, who(true))
-return { id: await panelStart($, task, orSay ? meetAsk(task, who(true)) : ''), task }
+return { id: await panelStart($, task, ''), task }
 }
 const meetPlan = async ($: EngineInterface, kind: 'plan' | 'phase' | 'todo', about: string) => {
 const plan = planOf(await readOr($, planPath(about.split('/')[0] ?? '')))
 const m = plan && (await planMeet($, plan, kind, about))
-if (m) await meetBegin($, m, true)
+if (m) await meetBegin($, m)
 }
 const deliveryMeet = async ($: EngineInterface, card: Todo): Promise<Meet> => ({ kind: 'delivery', about: `task ${card.id}`, title: titleOf(card), tasks: [await meetTaskOf($, card.id, titleOf(card), card.worktree)] })
 const meetDelivery = async ($: EngineInterface, id: string) => {
 const card = (await ownCards($)).find(one => one.id === id && !one.chat && !one.parentId)
-if (card) await meetBegin($, await deliveryMeet($, card), true)
+if (card) await meetBegin($, await deliveryMeet($, card))
 }
 const meetTyped = async ($: EngineInterface, text: string) => {
 const asked = typedMeet(text)
@@ -15339,7 +15344,7 @@ asked.kind === 'plan' && plan ? await planMeet($, plan, 'plan', plan.id)
 : asked.kind === 'idea' ? { kind: 'idea' as const, about: `idea: ${words.replace(/\s+/g, ' ')}`, title: words }
 : undefined
 if (!m) return ''
-const r = await meetBegin($, m, false)
+const r = await meetBegin($, m)
 return r.id ? `Claudopus started the meeting about “${cut(m.title, 80)}” as a task of its own for this message, with its card in the panel. Say so in one line, and start nothing else for it.` : meetAsk(r.task, who(true))
 }
 const meetRooms = new Map<string, { isReading: boolean; room?: Room }>()

@@ -2368,17 +2368,17 @@ test("Meet on a delivered card starts a meeting about it with nothing said in th
   await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer', agentId: 'a1' } as never)
   await clock.advance(21_000)
   const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
-  // The press starts the meeting's own task, of Claudopus's kind, with the lines its rules read; where the app starts none for the
-  // panel, as in this test world, the chat is asked to, with those lines as they stand
+  // The press starts the meeting's own task, of Claudopus's kind, with the lines its rules read, and writes nothing in the chat,
+  // even where the app starts none for the panel, as in this test world
   await pressed(pane, 'meet-a1')
-  const asked = await until(async () => submitted.find(text => text.includes('Meeting: delivery')))
+  const asked = await until(async () => prompts.find(text => text.includes('Meeting: delivery')))
   for (const line of ['About: task a1', 'Task: a1 · Fix the nose', `Words to a task: the tool mcp__claudopus__tell`]) expect(asked).toContain(line)
   expect(asked).toMatch(/^Rules: .*\/roles\/meeting\.md$/m)
   const folder = /^Folder: (.+)$/m.exec(asked ?? '')?.[1] ?? ''
   expect(folder).toMatch(new RegExp(`^${MEMORY}/meetings/\\d{4}-\\d\\d-\\d\\d-fix-the-nose$`))
+  expect(submitted.filter(text => text.includes('meeting'))).toEqual([])
   // (its task is the third this world numbers: the panel's own start, which the world answers nothing, was the second)
-  const prompt = (asked ?? '').slice((asked ?? '').indexOf('\n\n') + 2)
-  await $.agent.spawn({ ...spawn, subagentType: 'claudopus:task', description: 'Meeting: Fix the nose', prompt } as never)
+  await $.agent.spawn({ ...spawn, subagentType: 'claudopus:task', description: 'Meeting: Fix the nose', prompt: asked } as never)
   // While the call is open its card says so; once its window is closed it says that too, with Join again
   // (drawn once the panel is left alone after the press)
   files.set(`${folder}/room.json`, JSON.stringify({ port: 47831, token: 't', window: 'open' }))
@@ -2395,6 +2395,14 @@ test("Meet on a delivered card starts a meeting about it with nothing said in th
   await clock.advance(16_000)
   expect((await until(async () => own.find(argv => argv[1] === 'join')))?.slice(1)).toEqual(['join', folder])
   expect(submitted.length).toBe(said)
+  // The person's Stop holds that meeting, but a new press on Meet is a new meeting they ask for: it starts, never refused for the
+  // old stop, and again with nothing in the chat
+  await pane.press({ key: 'stop-a3' })
+  const meetings = () => prompts.filter(text => text.includes('Meeting: delivery')).length
+  const before = meetings()
+  await pressed(pane, 'meet-a1')
+  expect(await until(async () => (meetings() > before ? true : undefined))).toBe(true)
+  expect(submitted.filter(text => text.includes('meeting'))).toEqual([])
   // The person's words in the meeting go to the delivered task, word for word, as their reply on its card would; only from the
   // meeting's task, and only to a task its instructions name
   const tell = (agentId: string | undefined, input: Record<string, unknown>) => $.tool.call({ tool: 'mcp__claudopus__tell', tool_use_id: `m${Math.random()}`, ...(agentId ? { agentId } : {}), ...input } as never) as Promise<{ result?: unknown }>
