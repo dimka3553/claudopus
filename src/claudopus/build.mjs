@@ -29,6 +29,28 @@ const TEST_PARTS = [
   'asking.test.tsx', 'welcome.test.tsx', 'sharing.test.tsx', 'prompts.test.tsx', 'macs.test.tsx', 'stuck.test.tsx', 'term-art.test.tsx', 'terminal-look.test.tsx', 'gate.test.tsx', 'security.test.tsx', 'steps.test.tsx', 'keep.test.tsx', 'keys.test.tsx', 'usage.test.tsx', 'updating.test.tsx', 'stop.test.tsx', 'hold.test.tsx', 'colours.test.tsx',
 ]
 
+// The areas whose tests take longest, each split into this many pieces: a piece is a process of its own, so the pieces run side by
+// side, here and on GitHub, where a long area's tests one after another were most of the whole run's time. Each piece runs its
+// share of the area's tests (world.tsx's PIECE), from a file of its own that loads the area's whole joined file, <area>.tests.tsx
+const PIECES = { 'cards.test.tsx': 8, 'asking.test.tsx': 6, 'finish.test.tsx': 5, 'tabs.test.tsx': 2, 'updating.test.tsx': 2, 'gate.test.tsx': 2, 'chat.test.tsx': 2, 'stuck.test.tsx': 2 }
+// How long each test took on GitHub's Mac, by name (node src/claudopus/share.mjs seconds <a check's log>): the longest first, each
+// test goes to the piece with the least so far; a test not listed counts as a second
+const SECONDS = existsSync(join(here, 'tests/seconds.json')) ? JSON.parse(readFileSync(join(here, 'tests/seconds.json'), 'utf8')) : {}
+const namesIn = text => [...text.matchAll(/^test\(\s*(['"])((?:\\.|(?!\1).)*)\1/gm)].map(m => m[2].replace(/\\(['"\\])/g, '$1'))
+const secondsOf = name => SECONDS[name] ?? 1
+const piecesOf = (names, count) => {
+  const load = Array(count).fill(0)
+  const of = {}
+  for (const name of [...names].sort((a, b) => secondsOf(b) - secondsOf(a) || a.localeCompare(b))) {
+    const to = load.indexOf(Math.min(...load))
+    of[name] = to
+    load[to] += secondsOf(name)
+  }
+  return { of, load }
+}
+// and about how long each joined test file takes, for share.mjs to spread them over GitHub's machines
+const fileSeconds = {}
+
 const read = path => readFileSync(path, 'utf8')
 // The import lines of imports.tsx, each whole, its comments left out
 const importsOf = path =>
@@ -291,10 +313,34 @@ const files = [
   [join(hooks, 'register.tsx'), shippable(commentLinesOut(joined(here, PARTS, 'It is the hooks module hooks.json names. Whole-line comments are only in the parts.')))],
   [join(here, 'globals.d.ts'), globalsOf(importsOf(join(here, 'imports.tsx')), m => (m.startsWith('./') ? `../../mods/claudopus/hooks/${m.slice(2)}` : m === '../types' ? '../../mods/claudopus/types' : m))],
   // Each area's tests are a file of their own, world.tsx's set-up joined before them, so the engine's plugin test runs them side by side
-  ...TEST_PARTS.filter(name => name !== 'world.tsx').map(name => [
-    join(TESTS_OUT, name),
-    joined(join(here, 'tests'), ['world.tsx', name], "Its tests run with the engine's plugin test.", TEST_PARTS).replace(/^(import .* from )'\.\/([^']+)'$/gm, "$1'../$2'"),
-  ]),
+  ...TEST_PARTS.filter(name => name !== 'world.tsx').flatMap(name => {
+    const text = joined(join(here, 'tests'), ['world.tsx', name], "Its tests run with the engine's plugin test.", TEST_PARTS).replace(/^(import .* from )'\.\/([^']+)'$/gm, "$1'../$2'")
+    const count = PIECES[name] ?? 1
+    const names = namesIn(read(join(here, 'tests', name)))
+    if (count === 1) return (fileSeconds[name] = Math.round(names.reduce((n, one) => n + secondsOf(one), 0))), [[join(TESTS_OUT, name), text]]
+    const area = name.replace(/\.test\.tsx$/, '')
+    const whole = `${area}.tests.tsx`
+    const { of, load } = piecesOf(names, count)
+    load.forEach((n, at) => (fileSeconds[at ? `${area}.${at + 1}.test.tsx` : name] = Math.round(n)))
+    const marked = 'const PIECE_OF: { readonly [name: string]: number } = {}'
+    if (!text.includes(marked)) throw new Error(`build.mjs: world.tsx has no ${marked}`)
+    return [
+      [join(TESTS_OUT, whole), text.replace("Its tests run with the engine's plugin test.", `Its tests run in ${count} pieces, ${area}.test.tsx and ${area}.<n>.test.tsx, with the engine's plugin test.`).replace(marked, () => `${marked.slice(0, -2)}${JSON.stringify(of)}`)],
+      // (the engine's test kit takes no import() in a test file: the piece is said by a module imported first, pieces/<n>-of-<count>.tsx)
+      ...Array.from({ length: count }, (_, n) => [
+        join(TESTS_OUT, n ? `${area}.${n + 1}.test.tsx` : name),
+        `${HEAD('src/claudopus/tests', `Piece ${n + 1} of ${count} of the ${area} tests, from ${whole}, in a process of its own.`)}import './pieces/${n + 1}-of-${count}'\nimport './${whole.replace(/\.tsx$/, '')}'\n`,
+      ]),
+    ]
+  }),
+  ...[...new Set(Object.values(PIECES))].flatMap(count =>
+    Array.from({ length: count }, (_, n) => [
+      join(TESTS_OUT, 'pieces', `${n + 1}-of-${count}.tsx`),
+      `${HEAD('src/claudopus/tests', `It tells the area's joined tests imported after it that they run as piece ${n + 1} of ${count} (world.tsx's PIECE).`)};(globalThis as { claudopusPiece?: readonly [number, number] }).claudopusPiece = [${n}, ${count}]\nexport {}\n`,
+    ]),
+  ),
+  // (made once every area above has said how long its files take)
+  [join(TESTS_OUT, 'pieces/seconds.json'), () => `${JSON.stringify(fileSeconds, null, 1)}\n`],
   [join(here, 'tests/globals.d.ts'), globalsOf(importsOf(join(here, 'tests/imports.tsx')), m => (m.startsWith('./') ? `../../../mods/claudopus/hooks/${m.slice(2)}` : m))],
   // The page claudopus.ai serves with the current version, which every install reads to know when to update: made from plugin.json,
   // so it moves with each release pushed to main
@@ -306,12 +352,12 @@ const files = [
 const isCheck = process.argv.includes('--check')
 const stale = []
 // The one joined test file of before, and an area's file whose part is gone, are stale: the build removes them
-const leftover = [join(hooks, 'register.test.tsx'), ...(existsSync(TESTS_OUT) ? readdirSync(TESTS_OUT).filter(name => !TEST_PARTS.includes(name)).map(name => join(TESTS_OUT, name)) : [])].filter(path => existsSync(path))
+const leftover = [join(hooks, 'register.test.tsx'), ...(existsSync(TESTS_OUT) ? readdirSync(TESTS_OUT, { recursive: true }).filter(name => /\.(tsx|json)$/.test(name) && !files.some(([path]) => path === join(TESTS_OUT, name))).map(name => join(TESTS_OUT, name)) : [])].filter(path => existsSync(path))
 for (const path of leftover) {
   stale.push(path)
   if (!isCheck) rmSync(path)
 }
-if (!isCheck) mkdirSync(TESTS_OUT, { recursive: true })
+if (!isCheck) mkdirSync(join(TESTS_OUT, 'pieces'), { recursive: true })
 for (const [path, made] of files) {
   const text = typeof made === 'function' ? made() : made
   let now = ''
