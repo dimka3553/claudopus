@@ -47,6 +47,7 @@ let captionTimer = 0
 function caption(who, text) {
   const c = $('captions')
   c.classList.remove('quiet')
+  c.dataset.who = who
   $('caption-who').textContent = who
   $('caption-text').textContent = text.length > 140 ? '…' + text.slice(-140) : text
   clearTimeout(captionTimer)
@@ -70,11 +71,13 @@ function decisions(items) {
     s.textContent = d.question
     return [b, s]
   }, 'no-decisions')
+  $('decisions-count').textContent = items.length || ''
   room.shown = true
 }
 function todos(items) {
   list($('todos'), items, t => [t.text], 'no-todos')
   $('todos-head').hidden = !items.length
+  $('todos-count').textContent = items.length || ''
 }
 function cover(text, button, action) {
   $('cover').hidden = !text
@@ -202,6 +205,19 @@ function step(text, steps) {
 let card = null, cardDoing = ''
 const STAGE = { working: 'Working', waiting: 'Waiting', delivered: 'Delivered', done: 'Done', stopped: 'Stopped', failed: 'Failed', interrupted: 'Interrupted' }
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }
+// One of the page's own icons (room.html draws them once), by name
+const SVG = 'http://www.w3.org/2000/svg'
+function icon(name, cls) {
+  const s = document.createElementNS(SVG, 'svg'), u = document.createElementNS(SVG, 'use')
+  s.setAttribute('class', 'ic' + (cls ? ' ' + cls : ''))
+  s.setAttribute('aria-hidden', 'true')
+  u.setAttribute('href', '#i-' + name)
+  s.append(u)
+  return s
+}
+// The mark of each stage and of each to-do; a ring moves round the to-do under way
+const STAGE_ICON = { working: 'dot', waiting: 'dot', delivered: 'half', done: 'check', stopped: 'square', failed: 'x', interrupted: 'pause' }
+const TODO_ICON = { open: 'open', doing: 'ring', done: 'check', dropped: 'x' }
 function cardView(c, small) {
   const box = el('div', 'card' + (small ? ' helper' : '') + ' ' + (c.status || 'working'))
   const items = c.items || []
@@ -210,11 +226,13 @@ function cardView(c, small) {
   const body = el('div', 'body')
   const at = items.findIndex(i => i.state === 'doing')
   const head = el('div', 'head')
-  head.append(el('span', 'title', c.title || 'Claudopus'), el('span', 'stage', (STAGE[c.status] || c.status || '') + (at >= 0 ? ' · to-do ' + (at + 1) + ' of ' + items.length : '')))
+  const line = el('span', 'stage', (STAGE[c.status] || c.status || '') + (at >= 0 ? ' · to-do ' + (at + 1) + ' of ' + items.length : ''))
+  line.prepend(icon(STAGE_ICON[c.status || 'working'] || 'dot'))
+  head.append(el('span', 'title', c.title || 'Claudopus'), line)
   body.append(head)
   if (items.length && !small) {
     const ul = el('ul', 'todos')
-    for (const i of items) { const li = el('li', i.state); li.append(el('i'), el('span', null, i.text)); ul.append(li) }
+    for (const i of items) { const li = el('li', i.state), mark = el('i'); mark.append(icon(TODO_ICON[i.state] || 'open', i.state === 'doing' ? 'spin' : '')); li.append(mark, el('span', null, i.text)); ul.append(li) }
     body.append(ul)
   } else if (at >= 0) body.append(el('p', 'doing-now', items[at].text))
   if (c.note) body.append(el('p', 'note', c.note))
@@ -506,7 +524,8 @@ $('mute').onclick = () => {
   muted = !muted
   if (micTrack) micTrack.enabled = !muted
   send({ type: muted ? 'session.input_audio.mute' : 'session.input_audio.unmute' })
-  $('mute').textContent = muted ? 'Unmute' : 'Mute'
+  $('mute-label').textContent = muted ? 'Unmute' : 'Mute'
+  $('mute').setAttribute('aria-pressed', String(muted))
   $('mute').classList.toggle('on', muted)
   $('you').classList.toggle('muted', muted)
   mood()

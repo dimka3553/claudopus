@@ -10,27 +10,62 @@
 <link rel="stylesheet" href="room.css">
 </head>
 <body>
+<!-- The room's icons, drawn once here and used by name (the page loads nothing from outside itself) -->
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+  <symbol id="i-mic-off" viewBox="0 0 24 24"><path d="M15 9.5V6a3 3 0 0 0-5.7-1.3M9 9v2a3 3 0 0 0 4.6 2.5M5 11a7 7 0 0 0 11.2 5.6M19 11a7 7 0 0 1-.6 2.8M12 18v3M4 4l16 16"/></symbol>
+  <symbol id="i-picture" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-4.5-4.5L7 20"/></symbol>
+  <symbol id="i-end" viewBox="0 0 24 24"><path transform="rotate(135 12 12)" d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></symbol>
+  <symbol id="i-board" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8.5 21l3.5-4 3.5 4M7.5 13l3-3.2 2.5 2.2 3.5-4"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+  <symbol id="i-screen" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-captions" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 11h4M14 11h3M7 15h7"/></symbol>
+  <symbol id="i-work" viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></symbol>
+  <symbol id="i-decided" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16 9.5"/></symbol>
+  <symbol id="i-build" viewBox="0 0 24 24"><rect x="4" y="4.5" width="5" height="5" rx="1.2"/><path d="M13 7h7M13 17h7M4.2 17l1.8 1.8 3.4-3.8"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-open" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></symbol>
+  <symbol id="i-ring" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" opacity=".28"/><path d="M12 4a8 8 0 0 1 8 8"/></symbol>
+  <symbol id="i-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-half" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 6.5v11M15 6.5v11"/></symbol>
+  <symbol id="i-square" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor" stroke="none"/></symbol>
+</svg>
 <header>
   <img class="mark" src="art/mark.svg" alt="">
   <h1 id="title">Meeting with Claudopus</h1>
-  <span class="clock" id="clock">0:00</span>
-  <span class="link" id="link">Connecting</span>
+  <div class="status">
+    <span class="link" id="link">Connecting</span>
+    <span class="time" title="How long the call has run"><svg class="ic"><use href="#i-clock"/></svg><span class="clock" id="clock">0:00</span></span>
+  </div>
 </header>
 <main id="main">
   <section class="tile octo" id="octo" data-doing="joining">
     <div class="stage"><div class="ring"></div><img id="octo-art" src="art/wave.svg" alt="Claudopus"></div>
-    <div class="name">Claudopus</div>
-    <div class="doing" id="octo-doing">Joining</div>
+    <div class="label">
+      <div class="name">Claudopus</div>
+      <div class="doing" id="octo-doing">Joining</div>
+    </div>
   </section>
   <section class="work" id="work" hidden aria-live="polite">
-    <h2>Claudopus's work</h2>
+    <h2><svg class="ic"><use href="#i-work"/></svg>Claudopus's work</h2>
     <div class="task" id="work-card" hidden></div>
     <p class="now" id="work-now"></p>
     <ol id="work-steps"></ol>
   </section>
-  <section class="board" id="board"></section>
+  <section class="board" id="board">
+    <div class="stage-bar"><span class="stage-what"><svg class="ic"><use href="#i-board"/></svg>Board</span></div>
+  </section>
   <section class="screen" id="screen" hidden>
-    <div class="screen-bar"><span>Claudopus's screen</span><span class="screen-title" id="screen-title"></span><button id="screen-back">Back to the board</button></div>
+    <div class="stage-bar screen-bar">
+      <span class="stage-what"><svg class="ic still-icon"><use href="#i-screen"/></svg><svg class="ic live-icon"><use href="#i-globe"/></svg>Claudopus's screen</span>
+      <span class="live-mark">Live</span>
+      <span class="screen-title" id="screen-title"></span>
+      <button id="screen-back"><svg class="ic"><use href="#i-back"/></svg>Back to the board</button>
+    </div>
     <div class="screen-view" id="screen-view"><img id="screen-pic" alt="">
       <div class="live" id="live" hidden>
         <img id="live-pic" alt="Claudopus's browser, live">
@@ -42,25 +77,34 @@
   <aside class="side">
     <section class="tile you" id="you">
       <div class="stage"><div class="ring"></div><div class="face" id="face">You</div></div>
-      <div class="name" id="you-name">You</div>
-      <div class="doing" id="you-doing"></div>
+      <div class="label">
+        <div class="name" id="you-name">You</div>
+        <div class="doing" id="you-doing"></div>
+      </div>
+      <span class="mic" aria-hidden="true"><svg class="ic mic-on"><use href="#i-mic"/></svg><svg class="ic mic-off"><use href="#i-mic-off"/></svg></span>
     </section>
     <section class="decided">
-      <h2>Decided</h2>
-      <ol id="decisions"></ol>
-      <p class="none" id="no-decisions">Nothing decided yet</p>
-      <h2 id="todos-head" hidden>To build</h2>
-      <ul id="todos"></ul>
-      <p class="none" id="no-todos" hidden></p>
+      <div class="group">
+        <h2><svg class="ic"><use href="#i-decided"/></svg>Decided<span class="count" id="decisions-count"></span></h2>
+        <ol id="decisions"></ol>
+        <p class="none" id="no-decisions">Nothing decided yet</p>
+      </div>
+      <div class="group build">
+        <h2 id="todos-head" hidden><svg class="ic"><use href="#i-build"/></svg>To build<span class="count" id="todos-count"></span></h2>
+        <ul id="todos"></ul>
+        <p class="none" id="no-todos" hidden></p>
+      </div>
     </section>
   </aside>
 </main>
-<div class="captions" id="captions"><b id="caption-who"></b><span id="caption-text">Captions show here when someone speaks</span></div>
+<div class="captions" id="captions"><p class="caption"><svg class="ic"><use href="#i-captions"/></svg><b id="caption-who"></b><span id="caption-text">Captions show here when someone speaks</span></p></div>
 <footer>
-  <button id="mute" disabled>Mute</button>
-  <button id="picture">Show a picture</button>
-  <input type="file" id="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
-  <button id="end" class="end">End</button>
+  <div class="dock">
+    <button id="mute" disabled aria-pressed="false"><svg class="ic mic-on"><use href="#i-mic"/></svg><svg class="ic mic-off"><use href="#i-mic-off"/></svg><span id="mute-label">Mute</span></button>
+    <button id="picture"><svg class="ic"><use href="#i-picture"/></svg>Show a picture</button>
+    <input type="file" id="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
+    <button id="end" class="end"><svg class="ic"><use href="#i-end"/></svg>End</button>
+  </div>
 </footer>
 <div class="cover" id="cover" hidden><div><p id="cover-text"></p><button id="cover-button" hidden></button></div></div>
 <audio id="voice" autoplay></audio>
