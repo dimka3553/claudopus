@@ -54,15 +54,8 @@ main { display: grid; grid-template-columns: minmax(180px, 240px) 1fr minmax(180
 .you.muted .doing { color: var(--coral-ink); }
 .you.muted .ring { opacity: 0.1; transform: none; }
 
-.board {
-  position: relative; background: var(--raised); border: 1px solid var(--line); border-radius: 12px;
-  display: grid; place-items: center; min-height: 0; overflow: hidden;
-}
-.board.over { border-color: var(--purple); }
-.board img { max-width: 100%; max-height: 100%; object-fit: contain; }
-.empty { text-align: center; color: var(--soft); padding: 24px; }
-.empty p { margin: 4px 0; }
-.empty .hint { font-size: 13px; color: var(--faint); }
+/* The board is Excalidraw (board/board.js), filling this */
+.board { position: relative; background: var(--raised); border: 1px solid var(--line); border-radius: 12px; min-height: 0; overflow: hidden; }
 
 .decided {
   background: var(--raised); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; overflow: auto; min-height: 0;

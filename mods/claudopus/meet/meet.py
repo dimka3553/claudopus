@@ -7,6 +7,13 @@
 #                                           end), prints it and ends
 #   meet say [folder] [--to ID] <words>     answers question ID, or with no ID has the voice pass Claude's words on now
 #   meet end [folder]                       ends the call
+#   meet show [folder] <picture>            puts a picture on the board: a name in the meeting's pictures/, or a path to a
+#                                           picture anywhere, which is first copied there
+#   meet draw [folder] --mermaid <file or ->     draws a Mermaid diagram on the board as shapes, arrows and labels
+#   meet draw [folder] --elements <file or ->    draws Excalidraw elements (a list, or an .excalidraw file's JSON)
+#   meet point [folder] <words>             rings what the words name on the board: a label's words, a picture's name, or
+#                                           x,y in pixels of the newest picture of the board
+#   meet page [folder]                      keeps the page shown and starts a clean one
 #
 # The OpenAI key comes in OPENAI_API_KEY (bin/meet takes it from bin/secret) and is taken out of the environment at once: it is
 # sent only to OpenAI, to make each session's short-lived secret, and never reaches the page, a file, a log or a program started.
@@ -19,6 +26,9 @@ if hasattr(sys.stdout, 'reconfigure'):
 
 KEY = os.environ.pop('OPENAI_API_KEY', '')
 HERE = os.path.dirname(os.path.abspath(__file__))
+# bin/meet runs this with python3 -I, which leaves this folder off the path: the board's half is beside it
+sys.path.insert(0, HERE)
+import board  # noqa: E402
 ART = os.path.join(os.path.dirname(HERE), 'art')
 MEMORY = os.path.expanduser(os.environ.get('MEET_HOME') or '~/.claude/claudopus')
 MEETINGS = os.path.join(MEMORY, 'meetings')
@@ -312,6 +322,9 @@ def serve(room):
             r = self.route()
             if r is None:
                 return self.nothing()
+            got = board.get(room, r)
+            if got:
+                return self.reply(*got)
             if r in PAGES:
                 with open(os.path.join(HERE, PAGES[r]), 'rb') as f:
                     data = f.read()
@@ -382,6 +395,9 @@ def serve(room):
             if r is None:
                 return self.nothing()
             try:
+                got = board.post(room, r, self.body)
+                if got:
+                    return self.reply(*got)
                 if r == 'picture':
                     return self.picture()
                 data = json.loads(self.body() or b'{}')
@@ -602,9 +618,12 @@ def call(url, port, what, data=None, wait=10):
 
 
 def main(argv):
-    if not argv or argv[0] not in ('open', 'join', 'next', 'say', 'end'):
-        sys.exit('usage: meet open <folder or short name> | join [folder] | next [folder] | say [folder] [--to ID] <words> | end [folder]')
+    if not argv or argv[0] not in ('open', 'join', 'next', 'say', 'end', 'show', 'draw', 'point', 'page'):
+        sys.exit('usage: meet open <folder or short name> | join [folder] | next [folder] | say [folder] [--to ID] <words> | end [folder]'
+                 ' | show [folder] <picture> | draw [folder] --mermaid|--elements <file or -> | point [folder] <words> | page [folder]')
     what, rest = argv[0], argv[1:]
+    if what in ('show', 'draw', 'point', 'page'):
+        return board.command(what, rest, folder_of, find_open, call)
     if what == 'open':
         return open_room(rest[0] if rest else '')
     if what == 'say':

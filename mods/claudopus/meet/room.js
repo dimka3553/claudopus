@@ -36,7 +36,6 @@ function mood() {
   if (!dc || dc.readyState !== 'open') return octo('joining')
   octo(Date.now() < showingUntil ? 'showing' : speaking ? 'speaking' : tools ? 'thinking' : 'listening')
   $('you-doing').textContent = muted ? 'Muted' : hearing ? 'Speaking' : ''
-  $('picture').disabled = active || !dc || dc.readyState !== 'open'
 }
 let captionWho = '', captionTimer = 0
 function caption(who, text) {
@@ -208,28 +207,11 @@ function pass(text) {
   respond()
 }
 
-// A picture you show: kept in the meeting's folder, put on the board, and given to the voice
-async function show(file) {
-  if (!file || !/^image\/(png|jpeg|gif|webp)$/.test(file.type)) return
-  if (active || !dc || dc.readyState !== 'open') return
-  $('picture').disabled = true
-  const r = await fetch('picture', { method: 'POST', headers: { 'Content-Type': file.type, 'X-Name': encodeURIComponent(file.name || 'picture') }, body: file })
-  if (!r.ok) return mood()
-  const { url } = await r.json()
-  const img = $('board-picture')
-  img.src = url
-  img.hidden = false
-  $('board-empty').hidden = true
-  await img.decode().catch(() => {})
-  const w = Math.min(1024, img.naturalWidth || 1024), h = Math.round((img.naturalHeight || w) * w / (img.naturalWidth || w))
-  const c = document.createElement('canvas')
-  c.width = w; c.height = h
-  c.getContext('2d').drawImage(img, 0, 0, w, h)
-  send({ type: 'conversation.item.create', item: { type: 'message', role: 'user', content: [
-    { type: 'input_image', image_url: c.toDataURL('image/jpeg', 0.8) },
-    { type: 'input_text', text: 'I am showing you this picture. Say briefly what you see, as it matters to this meeting.' }] } })
-  respond()
-}
+// A picture you show goes on the board (board/board.js), which keeps it in the meeting's pictures/ and then calls
+// shownPicture(name), as it does for a picture you paste or drop on the board. What Claudopus does on the board comes as
+// 'board' events, kept in boardWaits until the board has loaded
+const boardWaits = []
+function show(file) { if (window.roomBoard) roomBoard.add(file) }
 
 // The call: a session, connected again by itself when its hour is up or the connection drops
 async function connect(again, reason) {
@@ -310,6 +292,7 @@ async function finish(tell, why) {
   ending = true
   mood()
   link('Call ended')
+  if (window.roomBoard) await roomBoard.keep()
   try { pc && pc.close() } catch {}
   mic && mic.getTracks().forEach(t => t.stop())
   if (tell) await post('end', { why: why || 'ended' }).catch(() => {})
@@ -331,6 +314,7 @@ async function start() {
     if (e.type === 'decisions') decisions(e.decisions)
     if (e.type === 'say') pass(e.text)
     if (e.type === 'end') finish(false)
+    if (e.type === 'board') window.roomBoard ? roomBoard.act(e) : boardWaits.push(e)
   }
   try {
     mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
@@ -354,11 +338,6 @@ $('mute').onclick = () => {
 $('picture').onclick = () => $('file').click()
 $('file').onchange = () => { show($('file').files[0]); $('file').value = '' }
 $('end').onclick = () => finish(true, 'you ended the call')
-document.addEventListener('paste', e => { const f = [...(e.clipboardData && e.clipboardData.files || [])][0]; if (f) show(f) })
-const board = $('board')
-board.addEventListener('dragover', e => { e.preventDefault(); board.classList.add('over') })
-board.addEventListener('dragleave', () => board.classList.remove('over'))
-board.addEventListener('drop', e => { e.preventDefault(); board.classList.remove('over'); show(e.dataTransfer.files[0]) })
 window.addEventListener('pagehide', () => { if (!ending) navigator.sendBeacon('bye', '{}') })
 $('captions').classList.add('quiet')
 start()

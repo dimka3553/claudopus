@@ -1,7 +1,9 @@
 #!/bin/bash
 # Tests bin/meet against a stand-in for OpenAI: the key reaches only OpenAI and never the page, a file or the log; the room
 # answers only its own token, address and page; the voice's question reaches the task and its answer comes back; what is said
-# and decided is kept in the meeting's folder; and the call ends on `meet end`. The voice itself is tried in a real call.
+# and decided is kept in the meeting's folder; the board's commands reach the page and its pages are kept, with no name
+# escaping the meeting's pictures/ or board/; and the call ends on `meet end`. The voice and the drawing itself are tried in
+# a real window.
 #   bash mods/claudopus/bin/meet.test.sh
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
@@ -71,6 +73,8 @@ for q in "/" "/$token" "/wrong$token/" "/${token%?}x/" "/$token/art/../meet.py" 
 done
 check "it answers another Host with nothing" '[ "$(code -H "Host: evil.example" "$base/state")" = 404 ]'
 check "it takes nothing posted from another page" '[ "$(code -X POST -H "Origin: https://evil.example" -d "{}" "$base/end")" = 404 ]'
+said=$("$here/meet" show "$room" "$here/../art/banner-light.png" 2>&1); got=$?
+check "with no window open, meet show says so and how to open it, and copies nothing" '[ $got != 0 ] && case $said in *"window isn"*"meet join"*) true ;; *) false ;; esac && [ -z "$(ls "$room/pictures")" ]'
 
 # The session: the key goes to OpenAI only, the page gets the short-lived secret
 s=$(curl -s -X POST -H "Origin: http://127.0.0.1:$port" -d '{}' "$base/session")
@@ -108,6 +112,68 @@ pic=$(curl -s -X POST -H "Origin: http://127.0.0.1:$port" -H 'Content-Type: imag
 name=$(printf '%s' "$pic" | "${py[@]}" -c 'import json,sys; print(json.load(sys.stdin)["name"])')
 check "a picture you show is kept in the folder's pictures and served back" '[ -f "$room/pictures/$name" ] && [ "$(code "$base/pictures/$name")" = 200 ]'
 check "only a picture is taken" '[ "$(code -X POST -H "Content-Type: text/html" --data "<b>x</b>" "$base/picture")" = 400 ]'
+
+# The board: its own built files under the token only, what Claude does on it reaching the page and the page's word coming
+# back, and the pages the page sends kept in the meeting's folder, with no name escaping pictures/ or board/
+check "it serves the board's script, style and fonts" '[ "$(code "$base/board/board.js")" = 200 ] && [ "$(code "$base/board/board.css")" = 200 ] && [ "$(code "$base/board/$(cd "$here/../meet/board" && ls fonts/Excalifont/*.woff2 | head -1)")" = 200 ]'
+for q in "/board/board.js" "/$token/board/../meet.py" "/$token/board/../board.py" "/$token/board/nothing.js" "/$token/board/" "/$token/pages/../room.json" "/$token/pages/page-0.png" "/$token/pages/page-1.png/../../room.json" "/x$token/pages/state"; do
+  check "the board answers $q with nothing" '[ "$(code --path-as-is "http://127.0.0.1:$port$q")" = 404 ]'
+done
+# A stand-in for the page: takes the board's events and says what it did, or that a diagram is broken
+"${py[@]}" -I -u - "$base/" "$port" "$tmp/board-events" <<'PY' > "$tmp/page.log" 2>&1 & pids+=($!)
+import json, sys, urllib.request
+base, port, out = sys.argv[1], sys.argv[2], sys.argv[3]
+def did(e, ok, text):
+    urllib.request.urlopen(urllib.request.Request(base + 'pages/did', data=json.dumps({'id': e['id'], 'ok': ok, 'text': text}).encode(), method='POST', headers={'Origin': 'http://127.0.0.1:' + port}))
+with urllib.request.urlopen(base + 'events') as r:
+    print('listening', flush=True)
+    for raw in r:
+        line = raw.decode().strip()
+        if not line.startswith('data: '):
+            continue
+        e = json.loads(line[6:])
+        if e['type'] != 'board':
+            continue
+        with open(out, 'a') as f:
+            f.write(json.dumps(e) + '\n')
+        if e['do'] == 'draw' and 'broken' in (e.get('mermaid') or ''):
+            did(e, False, 'Mermaid could not read the diagram: line 2')
+        else:
+            did(e, True, {'show': 'put %s on page 1 of the board' % e.get('name'), 'draw': 'drew 3 shapes and 2 arrows on page 1 of the board', 'point': 'pointed at "%s" on page 1 of the board' % e.get('words'), 'page': 'started page %s of the board' % e.get('page')}[e['do']])
+PY
+within 'grep -q listening "$tmp/page.log"' 10
+said=$("$here/meet" show "$room" "$here/../art/banner-light.png" 2>&1)
+shown=$(ls "$room/pictures" | grep -- '-banner-light\.png$' | head -1)
+check "meet show copies a picture from anywhere into pictures/ and puts it on the board" '[ -n "$shown" ] && cmp -s "$room/pictures/$shown" "$here/../art/banner-light.png" && [ "$said" = "put $shown on page 1 of the board" ] && grep -q "\"do\": \"show\", \"name\": \"$shown\"" "$tmp/board-events"'
+check "meet show takes a name already in pictures/" '[ "$("$here/meet" show "$shown")" = "put $shown on page 1 of the board" ]'
+check "meet show takes nothing that isn't a picture, and copies nothing" '! "$here/meet" show "$room/room.json" 2>/dev/null && ! "$here/meet" show "$room/transcript.md" 2>/dev/null && ! "$here/meet" show /etc/hosts 2>/dev/null && [ "$(ls "$room/pictures" | wc -l | tr -d " ")" = 2 ]'
+check "meet show of a missing picture says so" 'case $("$here/meet" show nothing-here.png 2>&1) in *"no picture nothing-here.png"*) true ;; *) false ;; esac'
+for n in "../room.json" "../../$shown" "../pictures/$shown" ".hidden.png" "a/b.png" ""; do
+  check "the board shows no picture named \"$n\"" '[ "$(code -X POST -d "{\"name\": \"$n\"}" "$base/pages/show")" = 404 ]'
+done
+said=$(printf 'flowchart LR\n  A --> B\n' | "$here/meet" draw --mermaid -)
+check "meet draw --mermaid sends the diagram to the board and says what was drawn" '[ "$said" = "drew 3 shapes and 2 arrows on page 1 of the board" ] && grep -qF "flowchart LR\\n  A --> B" "$tmp/board-events"'
+said=$(printf 'flowchart\n broken\n' | "$here/meet" draw "$room" --mermaid - 2>&1); got=$?
+check "a diagram the board can't read fails with its reason" '[ $got != 0 ] && [ "$said" = "meet: Mermaid could not read the diagram: line 2" ]'
+printf '[{"type": "rectangle", "x": 0, "y": 0, "width": 90, "height": 40}]' > "$tmp/els.json"
+check "meet draw --elements sends Excalidraw elements" '"$here/meet" draw --elements "$tmp/els.json" >/dev/null && grep -qF "\"elements\": [{\"type\": \"rectangle\"" "$tmp/board-events"'
+check "elements that aren't JSON fail plainly, before reaching the board" 'case $(printf "[{" | "$here/meet" draw --elements - 2>&1) in "meet: the elements are not JSON"*) true ;; *) false ;; esac'
+check "meet point passes its words to the board" '[ "$("$here/meet" point "$room" the login box)" = "pointed at \"the login box\" on page 1 of the board" ]'
+check "the board numbers its pages from one" 'curl -s "$base/pages/state" | grep -q "\"pages\": 1,"'
+# A page the page sends is kept as a picture and a scene; nothing else is
+pngdata=$("${py[@]}" -c 'import base64,sys; print("data:image/png;base64," + base64.b64encode(open(sys.argv[1], "rb").read()).decode())' "$here/../art/banner-dark.png")
+printf '{"page": 1, "png": "%s", "scene": {"type": "excalidraw", "elements": [{"type": "text", "text": "hello"}]}}' "$pngdata" > "$tmp/save.json"
+check "a page of the board is kept as board/page-1.png and board/page-1.excalidraw" '[ "$(code -X POST -H "Origin: http://127.0.0.1:$port" --data-binary @"$tmp/save.json" "$base/pages/save")" = 200 ] && cmp -s "$room/board/page-1.png" "$here/../art/banner-dark.png" && grep -q hello "$room/board/page-1.excalidraw" && [ "$(code "$base/pages/page-1.excalidraw")" = 200 ]'
+printf '{"page": 1, "png": "data:image/png;base64,PGI+eDwvYj4=", "scene": {"elements": []}}' > "$tmp/save-html.json"
+printf '{"page": 7, "png": "%s", "scene": {"elements": []}}' "$pngdata" > "$tmp/save-7.json"
+printf '{"page": "../x", "png": "%s", "scene": {"elements": []}}' "$pngdata" > "$tmp/save-x.json"
+for f in html 7 x; do
+  check "a page is kept only as a picture, and only for a page the board has ($f)" '[ "$(code -X POST --data-binary @"$tmp/save-$f.json" "$base/pages/save")" = 400 ]'
+done
+check "nothing else is written in board/" '[ "$(ls "$room/board")" = "$(printf "page-1.excalidraw\npage-1.png")" ]'
+said=$("$here/meet" page)
+check "meet page starts page 2 and says where page 1 is kept" '[ "$said" = "started page 2 of the board · page 1 is kept as $room/board/page-1.png and page-1.excalidraw" ] && curl -s "$base/pages/state" | grep -q "\"pages\": 2,"'
+check "the board's newest picture is what Claude is handed" '[ "$(cd "$here/../meet" && "${py[@]}" -I -c "import sys; sys.path.insert(0, \".\"); import board; R = type(\"R\", (), {\"folder\": sys.argv[1]}); print(board.latest(R))" "$room")" = "$room/board/page-1.png" ]'
 
 # The end: the room, its token and the task's watch all end, and nothing kept holds the key
 "$here/meet" next "$room" > "$tmp/next2" 2>&1 & nx=$!

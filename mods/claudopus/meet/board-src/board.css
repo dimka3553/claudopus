@@ -1,0 +1,18 @@
+/* The board inside the room: Excalidraw fills #board, on the room's own colours */
+.board-app { position: absolute; inset: 0; }
+.board-app .excalidraw { --color-primary: #8A63F0; --color-primary-darker: #7650E0; --color-primary-darkest: #6A45D8; --color-primary-light: #E3DBFC; }
+.board-app .excalidraw.theme--dark { --color-primary: #A58BFA; --color-primary-darker: #B9A3FB; --color-primary-darkest: #CAB9FC; --color-primary-light: #3A2F5C; }
+/* Excalidraw's library, which would reach out to its website, isn't part of the room */
+.board-app .excalidraw .sidebar-trigger.default-sidebar-trigger { display: none; }
+.board-pages { display: flex; align-items: center; gap: 4px; font: 13px var(--sans, sans-serif); color: var(--soft, #777); pointer-events: auto; }
+.board-pages span { margin-right: 4px; }
+.board-pages button {
+  min-width: 28px; height: 28px; padding: 0 8px; border-radius: 8px; font: 600 13px var(--sans, sans-serif); cursor: pointer;
+  background: var(--raised, #eee); color: var(--soft, #555); border: 1px solid var(--line, #ccc);
+}
+.board-pages button:hover { color: var(--ink, #111); }
+.board-pages button.shown { color: var(--ink, #111); border-color: var(--purple, #8A63F0); box-shadow: inset 0 -2px 0 var(--purple, #8A63F0); }
+.board-hint {
+  position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none;
+  font-size: 15px; color: var(--faint, #999);
+}
