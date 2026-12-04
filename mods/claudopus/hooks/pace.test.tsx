@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { commandsOf, paceBatteryRoom, paceLookOf, paceOf, paceReserve, threadsOf } from './pace'
+import { commandsOf, paceBatteryRoom, paceLookOf, paceMainsRoom, paceOf, paceReserve, threadsOf } from './pace'
 
 // A Mac's processes as the look lists them: the app, its engine, a terminal's claude, another app, and Claude's commands, with the
 // threads ready to run of each (Safari's at full speed)
@@ -32,7 +32,7 @@ const lookOf = (cores: number, rows: string[], ready: Record<string, number>, sa
     ].join('\n'),
   )
 
-test("Claude's commands are what its engines started and the work they left running, and the oldest run at full speed while their ready threads fit in the cores left after everything else's and a reserve", async () => {
+test("Claude's commands are what its engines started and the work they left running, and the oldest run at full speed while their ready threads fit in the cores left after everything else's and a reserve, at most half the cores", async () => {
   expect([1, 4, 8, 18].map(paceReserve)).toEqual([1, 1, 2, 2])
   const rows = [
     ' 5001  5000  5000    10:00  31 /usr/bin/python3',
@@ -50,20 +50,21 @@ test("Claude's commands are what its engines started and the work they left runn
   ]
   expect(commandsOf(lookOf(10, rows, {}, 0)).map(p => p.pid).sort()).toEqual(['5000', '5001', '5002', '5003', '5004', '5005', '5006', '5007'])
   expect([4, 8, 10, 18].map(paceBatteryRoom)).toEqual([2, 2, 2, 4])
+  expect([4, 8, 10, 18].map(paceMainsRoom)).toEqual([2, 4, 5, 9])
   const cases: { ready: Record<string, number>; safari: number; before?: number; isBattery?: boolean; lower: string[]; lift: string[]; held: number; room: number }[] = [
-    // 10 cores less 2: 6, then 4 is past 8; 2 fits; ffmpeg's 3 does not and stays; the sleep counts a thread while it waits, and
-    // does not fit either
-    { ready: { 5001: 6, 5002: 4, 5003: 2, 5004: 3 }, safari: 0, lower: ['5002'], lift: [], held: 3, room: 8 },
+    // 10 cores less 2 is 8, but half of them is 5: 6 runs as the first, past it; 4 and 2 do not fit, ffmpeg's 3 does not and stays;
+    // the sleep counts a thread while it waits, and does not fit either
+    { ready: { 5001: 6, 5002: 4, 5003: 2, 5004: 3 }, safari: 0, lower: ['5002', '5003'], lift: [], held: 4, room: 5 },
     // with room, what waits comes out, even with nothing ready
-    { ready: {}, safari: 0, lower: [], lift: ['5004', '5005'], held: 0, room: 8 },
-    // 2, 2, 2 and ffmpeg's 2 fit in 8; the sleep's 1 does not
-    { ready: { 5001: 2, 5002: 2, 5003: 2, 5004: 2 }, safari: 0, lower: [], lift: ['5004'], held: 1, room: 8 },
+    { ready: {}, safari: 0, lower: [], lift: ['5004', '5005'], held: 0, room: 5 },
+    // 2 and 2 fit in 5; the third 2 and ffmpeg's 2 do not, the sleep's 1 does
+    { ready: { 5001: 2, 5002: 2, 5003: 2, 5004: 2 }, safari: 0, lower: ['5003'], lift: ['5005'], held: 2, room: 5 },
     // Safari's 4 ready at full speed leave 4: the first two, then nothing past them
     { ready: { 5001: 2, 5002: 2, 5003: 2, 5004: 2 }, safari: 4, lower: ['5003'], lift: [], held: 3, room: 4 },
     // a burst this look only, with nothing the look before, holds nothing back
-    { ready: { 5001: 2, 5002: 2, 5003: 2, 5004: 2 }, safari: 4, before: 0, lower: [], lift: ['5004'], held: 1, room: 8 },
+    { ready: { 5001: 2, 5002: 2, 5003: 2, 5004: 2 }, safari: 4, before: 0, lower: ['5003'], lift: ['5005'], held: 2, room: 5 },
     // and what was there the look before counts only as far as it still is
-    { ready: { 5001: 2, 5002: 2, 5003: 2, 5004: 2 }, safari: 0, before: 6, lower: [], lift: ['5004'], held: 1, room: 8 },
+    { ready: { 5001: 2, 5002: 2, 5003: 2, 5004: 2 }, safari: 0, before: 6, lower: ['5003'], lift: ['5005'], held: 2, room: 5 },
     // the first always runs, even past the room alone; the person's apps can take every core
     { ready: { 5001: 20, 5002: 1 }, safari: 12, lower: ['5002'], lift: [], held: 3, room: 1 },
     // on battery a few cores at most, with room to spare: past the first two threads everything waits, the test kit's files too

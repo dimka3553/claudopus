@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { heavyOf, commandName, describedOf, endOf, expiresIn, leftSeconds, foldJobs, isOutputEnded, isOwnLongScript, isWaitOnly, jobKindOf, labelOf, latestOf, plainOf, portOf, waitOf, waitingOf, watcherOf, whyOf, logLines, endedName, PLAIN_MOST, WHY_MOST, JOB_GLYPH, JOB_SHAPE } from './jobs'
+import { heavyOf, isInTurn, commandName, describedOf, endOf, expiresIn, leftSeconds, foldJobs, isOutputEnded, isOwnLongScript, isWaitOnly, jobKindOf, labelOf, latestOf, plainOf, portOf, waitOf, waitingOf, watcherOf, whyOf, logLines, endedName, PLAIN_MOST, WHY_MOST, JOB_GLYPH, JOB_SHAPE } from './jobs'
 import type { WaitKind } from './jobs'
 import type { Job } from './jobs'
 
@@ -481,7 +481,7 @@ test('how a run ended, from the last line the engine writes on its output: finis
   expect(isOutputEnded('frame 81/120\n')).toBe(false)
 })
 
-test("a heavy command is one whose own program drives a browser, builds or renders, or runs a script that drives a browser; never a server, a word another program reads, or the mod's own release and tests (16 Nov: ten tasks shot pages with Playwright and headless Chrome at once)", async () => {
+test("a heavy command is one whose own program drives a browser, builds, renders or runs tests, or runs a script that drives a browser; never a server, a word another program reads, or the mod's own release; one sent through the turn runner is told by what it runs", () => {
   const cases: [string, string[], string][] = [
     ['cd /w && node shoot.mjs http://localhost:3517 out.png', ["import { chromium } from '/w/node_modules/playwright/index.mjs'"], 'browser'],
     ['CHROME="/Users/x/Library/Caches/ms-playwright/chromium-1255/chrome-mac/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing" node .design/live/public.mjs', ['const browser = await chromium.launch({ executablePath: process.env.CHROME })'], 'browser'],
@@ -500,7 +500,28 @@ test("a heavy command is one whose own program drives a browser, builds or rende
     ['npm run dev -- -p 3517', [], ''],
     ['next dev -p 3517', [], ''],
     ['/Users/x/.claude/plugins/cache/claudopus/claudopus/0.2.1/bin/release', [], ''],
-    ['"$ENGINE" plugin test mods/claudopus && npm run build', [], ''],
+    ['"$ENGINE" plugin test mods/claudopus && npm run build', [], 'build'],
+    // test runs: a project's own script, a runner, the engine's test kit and Claudopus's own
+    ['cd app && npm test', [], 'test'],
+    ['pnpm run test:unit -- --run', [], 'test'],
+    ['npx vitest run src/a.test.ts', [], 'test'],
+    ['python3 -m pytest -x tests/', [], 'test'],
+    ['uv run pytest', [], 'test'],
+    ['go test ./...', [], 'test'],
+    ['"$ENGINE" plugin test mods/claudopus', [], 'test'],
+    ['cd /w && ENGINE="$X" node src/claudopus/guard.mjs area cards tabs', [], 'test'],
+    ['sh src/claudopus/test-all.sh --changed', [], ''],
+    ['node --test test/', [], 'test'],
+    ['bash mods/claudopus/bin/turn.test.sh', [], ''],
+    ['grep -n test package.json', [], ''],
+    ['npx vitest --version', [], ''],
+    ['node src/claudopus/guard.mjs changed', [], ''],
+    // through the turn runner: what it runs, quoted or not
+    ["cd /w && /p/mods/claudopus/bin/turn 'npm run build'", [], 'build'],
+    ['/p/bin/turn "cd /w && npm test" 2>&1 | tail -5', [], 'test'],
+    ['/p/bin/turn npx vitest run', [], 'test'],
+    ['cd /w && "/Users/a b/mods/claudopus/bin/turn" \'npm run build\'', [], 'build'],
+    ["/p/bin/turn 'echo hi'", [], ''],
     ['cd wt && npm run build && mods/claudopus/bin/release', [], ''],
     // what never ends to make room, and a look over in a moment
     ['npx webpack serve', [], ''],
@@ -519,4 +540,5 @@ test("a heavy command is one whose own program drives a browser, builds or rende
     ['/Applications/Google\\ Chrome.app/Contents/MacOS/Google\\ Chrome --headless --screenshot=a.png http://localhost:3000', [], 'browser'],
   ]
   for (const [cmd, scripts, kind] of cases) expect([cmd, heavyOf(cmd, scripts)]).toEqual([cmd, kind])
+  for (const [cmd, is] of [["cd /w && /p/bin/turn 'npm test'", true], ['/p/bin/turn npm test', true], ['npm test', false], ['bash /p/bin/turn.test.sh', false]] as const) expect([cmd, isInTurn(cmd)]).toEqual([cmd, is])
 })
