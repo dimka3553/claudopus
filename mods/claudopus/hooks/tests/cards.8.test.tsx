@@ -1,3 +1,3 @@
-// Made by src/claudopus/build.mjs from the parts in src/claudopus/tests: change them there and build again, never this file. Piece 8 of 8 of the cards tests: every 8th of them, from cards.tests.tsx, in a process of its own.
-import './pieces/8-of-8.tsx'
-import './cards.tests.tsx'
+// Made by src/claudopus/build.mjs from the parts in src/claudopus/tests: change them there and build again, never this file. Piece 8 of 8 of the cards tests, from cards.tests.tsx, in a process of its own.
+import './pieces/8-of-8'
+import './cards.tests'

@@ -60,7 +60,7 @@ jobs:
         run: sh mods/claudopus/notifier/check.sh
       - name: ImageMagick, which stands in for macOS's sips on Linux
         if: runner.os == 'Linux' && matrix.part == 'shell'
-        run: command -v convert || { sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick; }
+        run: command -v convert || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends imagemagick; }
       # Claude Code's public engine from npm, pinned to a version that passes every test: the mod's tests run in its test kit, and the
       # installers and the load check use it as a person's Claude Code. A piece of work runs the tests before its release with the
       # desktop app's engine (src/claudopus/test-all.sh)

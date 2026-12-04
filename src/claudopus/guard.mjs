@@ -170,7 +170,7 @@ if (verb === 'break') {
     const name = path.split('/').pop()
     const stem = name.replace(/\.(test\.)?(tsx?|sh|ps1)$/, '')
     // What the build makes, the test tools and what only GitHub or the site use: nothing to run here
-    if (/^mods\/claudopus\/hooks\/(register\.tsx|tests\/)|^src\/claudopus\/(globals\.d\.ts|tests\/globals\.d\.ts|guard\.mjs|share\.mjs|test-all\.sh)$|^mods\/claudopus\/(changes\/|CHANGELOG\.md|README\.md|LICENSE|docs\/|\.claude-plugin\/)/.test(path)) continue
+    if (/^mods\/claudopus\/hooks\/(register\.tsx|tests\/)|^src\/claudopus\/(globals\.d\.ts|tests\/globals\.d\.ts|guard\.mjs|share\.mjs|test-all\.sh|tests\/seconds\.json)$|^mods\/claudopus\/(changes\/|CHANGELOG\.md|README\.md|LICENSE|docs\/|\.claude-plugin\/)/.test(path)) continue
     // The roles a task and the chat are given, which the tests stand in for with words of their own, and the mod's imports, which
     // change with the parts that use them (the welcome's tests, always run, fail when the mod no longer loads)
     if (/^mods\/claudopus\/roles\/|^src\/claudopus\/imports\.tsx$/.test(path)) continue

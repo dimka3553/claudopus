@@ -16,13 +16,16 @@ const SLOW = { timeoutMs: 180_000 }
 // The test now running, for the world's clock (below): the tests of a file run one after another
 let driver: Parameters<TestBody>[0] | undefined
 // The tests of a long area run in pieces, each a process of its own beside the others (build.mjs's PIECES): a piece's file says
-// which it is and how many there are, and runs the area's nth test where n counted from 0 leaves that piece's number over
+// which it is and how many there are. The build gives each test of the area its piece, so the pieces take about as long as each
+// other (by src/claudopus/tests/seconds.json); a test it could not name, one a loop makes, goes by its place, the nth to piece n
 const PIECE = (globalThis as { claudopusPiece?: readonly [number, number] }).claudopusPiece ?? [0, 1]
+const PIECE_OF: { readonly [name: string]: number } = {}
 let declared = 0
 function test(name: string, body: TestBody): void
 function test(name: string, options: { timeoutMs?: number }, body: TestBody): void
 function test(name: string, options: TestBody | { timeoutMs?: number }, body?: TestBody) {
-  if (declared++ % PIECE[1] !== PIECE[0]) return
+  const at = declared++
+  if ((PIECE_OF[name] ?? at % PIECE[1]) !== PIECE[0]) return
   const run = (typeof options === 'function' ? options : body) as TestBody
   const kept: TestBody = ($, on) => ((driver = $), run($, on))
   if (typeof options === 'function') kitTest(name, SLOW, kept)

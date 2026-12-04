@@ -23,13 +23,16 @@ const SLOW = { timeoutMs: 180_000 }
 // The test now running, for the world's clock (below): the tests of a file run one after another
 let driver: Parameters<TestBody>[0] | undefined
 // The tests of a long area run in pieces, each a process of its own beside the others (build.mjs's PIECES): a piece's file says
-// which it is and how many there are, and runs the area's nth test where n counted from 0 leaves that piece's number over
+// which it is and how many there are. The build gives each test of the area its piece, so the pieces take about as long as each
+// other (by src/claudopus/tests/seconds.json); a test it could not name, one a loop makes, goes by its place, the nth to piece n
 const PIECE = (globalThis as { claudopusPiece?: readonly [number, number] }).claudopusPiece ?? [0, 1]
+const PIECE_OF: { readonly [name: string]: number } = {"work that gets nothing new back for 12 minutes is flagged on its card and told to the chat once, and nothing starts it again; news clears it, and a wait that only prints a new number is no news":0,"work with a command of its own running in the background, with a helper at work, asking the person something, or sent a message after a long rest is never flagged, however long nothing comes back; a task beside them with none of those is":1,"a helper whose step runs for a minute says what it is doing on its row, with its time, and no longer once the step ends":1,"a task may not stop with to-dos open, nothing of its own running and nothing waiting for the person: its stop is refused every time, naming them, with no count kept on its card; with a command of its own in the background, a helper at work or a question open, or where Claude Code says the stop follows a refused one, it stops; a server left for the person holds nothing; its result is refused every time while a to-do is open, and goes through once each is ticked or dropped (18 Nov: detached pictures failed at once, its long word of how far it had got was kept as its result, and nothing went on for three and a half hours)":0,"the log is added to, never rewritten whole, and the empty bytes earlier versions left in it are taken out":0}
 let declared = 0
 function test(name: string, body: TestBody): void
 function test(name: string, options: { timeoutMs?: number }, body: TestBody): void
 function test(name: string, options: TestBody | { timeoutMs?: number }, body?: TestBody) {
-  if (declared++ % PIECE[1] !== PIECE[0]) return
+  const at = declared++
+  if ((PIECE_OF[name] ?? at % PIECE[1]) !== PIECE[0]) return
   const run = (typeof options === 'function' ? options : body) as TestBody
   const kept: TestBody = ($, on) => ((driver = $), run($, on))
   if (typeof options === 'function') kitTest(name, SLOW, kept)
