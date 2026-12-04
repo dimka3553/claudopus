@@ -8,7 +8,12 @@ const plansRead = async ($: EngineInterface) => {
   const files = (await $.fs.list(`${dir}/${PLANS_DIR}`).catch(() => [])).filter(one => one.kind === 'file' && one.name.endsWith('.json'))
   return (await Promise.all(files.map(async one => planOf(await readOr($, `${dir}/${PLANS_DIR}/${one.name}`))))).filter((one): one is Plan => Boolean(one)).sort((a, b) => (b.made ?? 0) - (a.made ?? 0))
 }
-const planWrite = async ($: EngineInterface, plan: Plan) => (await runOn($, ['mkdir', '-p', `${dir}/${PLANS_DIR}`]), await $.fs.write(planPath(plan.id), planText(plan)))
+// The plans as the panel's list last read them, read again after a few seconds or a change made here: the list is drawn far more
+// often than a plan moves
+let plansHeld: { at: number; list: Plan[] } | undefined
+const plansFor = async ($: EngineInterface) => (plansHeld && Date.now() - plansHeld.at < 5000 ? plansHeld : (plansHeld = { at: Date.now(), list: await plansRead($) })).list
+const planLook = (surface: string, now: number, doc = ''): PlanLook => ({ surface, now, doc, wordOf: state => STAGE_WORD[state as Stage] ?? state, colourOf: state => stageColor(state as Stage) })
+const planWrite = async ($: EngineInterface, plan: Plan) => ((plansHeld = undefined), await runOn($, ['mkdir', '-p', `${dir}/${PLANS_DIR}`]), await $.fs.write(planPath(plan.id), planText(plan)))
 // A plan read afresh, changed, written back, and the tab drawn again
 const planChange = async ($: EngineInterface, id: string, change: (plan: Plan) => Plan | null) => {
   const plan = planOf(await readOr($, planPath(id)))
@@ -35,7 +40,7 @@ const planActs = ($: EngineInterface): PlanActs => {
   const fail = (what: string) => (err: unknown) => log($, `plan ${what}: ${String(err)}`)
   return {
     redraw: () => drawAgain($),
-    open: id => ((plansView.open = id), drawAgain($)),
+    open: id => ((plansView.open = id), drawAgain($), void (id ? front($, PLANS_PANE, 'Plans').catch(fail('not opened')) : 0)),
     talk: (id, surface) => void readOr($, planPath(id || PLAN_NEW)).then(text => ((plansView.talking = planBoxHead(planOf(text) ?? undefined)), openBar($, { kind: 'plan', id: id || PLAN_NEW }, surface))).catch(fail('box not opened')),
     tick: (id, item) => void planChange($, id, plan => planTicked(plan, item)).catch(fail('not ticked')),
     start: (id, item) =>
@@ -44,18 +49,15 @@ const planActs = ($: EngineInterface): PlanActs => {
         const one = plan?.items.find(each => each.id === item)
         if (plan && one) await sendForPerson($, planStartText(plan, one, who(true)))
       })().catch(fail('to-do not started')),
-    drop: id => void runOn($, ['rm', '-f', planPath(id)]).then(() => drawAgain($)).catch(fail('not removed')),
+    task: id => openWork($, id),
+    done: (id, item, task) => void (dismiss($, task).catch(fail('card not marked done')), planChange($, id, plan => planTicked(plan, item)).catch(fail('not marked done'))),
+    drop: id => void runOn($, ['rm', '-f', planPath(id)]).then(() => ((plansHeld = undefined), drawAgain($))).catch(fail('not removed')),
   }
 }
-const plansButton = ($: EngineInterface, ui: Ui, isKeyed = false) => (
-  <ui.Box key="plans-button" flexShrink={0}>
-    <ui.Button key={`plans-open-${presses}`} label="Plans" hotkey={isKeyed ? 'n' : undefined} plain={isKeyed ? true : undefined} onPress={() => void ((presses += 1), drawAgain($), front($, PLANS_PANE, 'Plans')).catch(err => log($, `plans not opened: ${String(err)}`))} />
-  </ui.Box>
-)
 const plansTab = async ($: EngineInterface, ui: Ui, surface: string, rows: number) => {
   const plans = await plansRead($)
   const plan = plans.find(one => one.id === plansView.open)
-  const look: PlanLook = { surface, now: await nowOf($), doc: plan?.doc && (plansView.item || plansView.isReading) ? await readOr($, plan.doc) : '', wordOf: state => STAGE_WORD[state as Stage] ?? state, colourOf: state => stageColor(state as Stage) }
+  const look = planLook(surface, await nowOf($), plan?.doc && (plansView.item || plansView.isReading) ? await readOr($, plan.doc) : '')
   return (
     <ui.Box flexDirection="column" minHeight={rows}>
       {plan ? planPage(ui, plan, look, planActs($)) : plansList(ui, plans, look, planActs($))}

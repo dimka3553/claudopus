@@ -2134,6 +2134,7 @@ const panelHooks = (on: On) => {
     // A letter for each header button, in the terminal alone, and only while the panel has no password box to type in: there the
     // letters are the person's words, never a press. An ask's reply box takes the keys itself (askFocused)
     const isKeyed = e.surface === 'terminal' && !boxes.length
+    const plans = alone ? [] : await plansFor($)
     keyed = isKeyed
     const versions = alone ? { version: '', installed: '', isWaiting: false } : await upKept($, 'v', () => versionsOf($))
     // Just moved to a newer version whose changes the person has not seen: one quiet line in the header, with What's new, until closed
@@ -2155,7 +2156,7 @@ const panelHooks = (on: On) => {
     const tasksCounts = () => {
       const up = [...askCards, ...restHere, ...listedChats.flatMap(c => shownOf(c).filter(one => !isUp(one)))]
       const n = (kind: number) => up.filter(one => kindOf(one) === kind).length
-      return { waiting: notices.length + n(2), delivered: n(3), working: n(1) + restFlows.filter(f => f.status === 'working').length, starred: starredCount() }
+      return { waiting: notices.length + n(2), delivered: n(3), working: n(1) + restFlows.filter(f => f.status === 'working').length, starred: starredCount(), planned: plans.length }
     }
     // A starred task whose name, state or result moved: its star says so, for when its card is gone
     if (paneId === LIST && !alone) for (const one of [...own, ...elsewhere]) if (isStarred(one.id)) void starAdd($, starMoved(starSeen(one), at)).catch(() => undefined)
@@ -2205,7 +2206,6 @@ const panelHooks = (on: On) => {
             <Box key="head-buttons" flexDirection="row" flexWrap="wrap" columnGap={isKeyed ? 2 : 1} rowGap={e.surface === 'terminal' ? 0 : 1}>
               {reportsButton($, ui, kept, isKeyed)}
               {progressButton($, ui, isKeyed)}
-              {plansButton($, ui, isKeyed)}
               {configButton($, ui, isKeyed)}
               {aboutButton($, ui, isKeyed)}
               {isInline && !e.props.isFocused ? <Text key="head-keys-short" dimColor>ctrl+x then Tab to use the keys</Text> : null}
@@ -2247,6 +2247,7 @@ const panelHooks = (on: On) => {
                 return cards.length ? [chatHead(`${c.host}-${c.chat}`, chatName(c), chatSide(c, selfName()), c), ...cards.map(one => small(one))] : []
               }),
             ]}
+        {!alone ? plansPart(ui, plans, tasksView.filter, planLook(e.surface, at), planActs($)) : null}
         {!alone ? finishedPart() : null}
       </Box>
     )

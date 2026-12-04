@@ -15,8 +15,10 @@ type Parts = { Box: Part; Text: Part; Button: Part; Markdown: Part; Input?: Part
 // One to-do: its words, the heading it stands under, what a task needs to know of it beyond its words, whether only the person can
 // do it (no Start), whether it is ticked (and whether by the person's own press), and the task that took it on: its id, its chat,
 // its state as that chat last saw it, and when Start was pressed while no task has it yet
+// (`now` is its task's last note, `todo` how many of the task's own to-dos are done, as `3 of 5`, and `result` the first line of what
+// it handed in, each as the task's chat last saw it)
 // (`detail` is the to-do in full, in Markdown, and `sections` the headings of the plan's document to show under it, as `7a`)
-export type PlanItem = { id: string; text: string; group?: string; note?: string; detail?: string; sections?: string[]; you?: boolean; done?: boolean; byHand?: boolean; task?: string; chat?: string; state?: string; asked?: number }
+export type PlanItem = { id: string; text: string; group?: string; note?: string; detail?: string; sections?: string[]; you?: boolean; done?: boolean; byHand?: boolean; task?: string; chat?: string; state?: string; asked?: number; now?: string; todo?: string; result?: string }
 // A plan: its name, the folder and topic its tasks work in, the document with the details of each to-do, and its to-dos in order
 // (`about` is the whole idea of the plan, in Markdown, shown above its to-dos)
 // (`planner` is the task the person talks the plan over with, as its to-dos' tasks are kept)
@@ -30,6 +32,10 @@ export type PlanActs = {
   tick: (plan: string, item: string) => void
   start: (plan: string, item: string) => void
   drop: (plan: string) => void
+  // The task that took a to-do on, opened in its Details
+  task: (task: string) => void
+  // Mark as done on a delivered one: its card too, when it is this chat's
+  done: (plan: string, item: string, task: string) => void
 }
 // (`doc` is the text of the plan's document, read only while a to-do or the whole plan is open)
 export type PlanLook = { surface: string; now: number; doc?: string; wordOf: (state: string) => string; colourOf: (state: string) => string | undefined }
@@ -39,6 +45,14 @@ const SAFE_ID = /^[\w-]{1,80}$/
 // A Start pressed whose task never linked (the chat left the line out, or started none) offers Start again after this long
 export const START_WAIT = 10 * 60_000
 const RESULT_STATES = new Set(['delivered', 'done'])
+// One life for every task, planned or not: a task of a plan is Planned until Start, then stands as its card does (Working, Waiting
+// for you, Delivered) and is Done once the person marks it done, on its card or here (4 Dec, the person: "It starts as a plan and
+// ends as something that was completed"). A task started straight from the chat only skips Planned
+export type ItemStage = 'planned' | 'working' | 'waiting' | 'delivered' | 'done' | 'stopped' | 'failed' | 'interrupted'
+export const itemStage = (one: PlanItem): ItemStage => (one.done ? 'done' : one.task && one.state ? (one.state as ItemStage) : 'planned')
+export const PLANNED_WORD = 'Planned'
+// A stage's mark, as a card's line begins with it
+const STAGE_MARK: Record<ItemStage, string> = { planned: '○', working: '●', waiting: '●', delivered: '◐', done: '✓', stopped: '○', failed: '✕', interrupted: '⏸' }
 
 export const planOf = (text: string): Plan | null => {
   try {
@@ -89,16 +103,27 @@ export const worked = (plan: Plan, chat: string, task: string): Plan => ({ ...pl
 // A task started for a to-do: linked to it, at work
 export const linked = (plan: Plan, item: string, chat: string, task: string): Plan | null =>
   plan.items.some(one => one.id === item) ? { ...plan, items: plan.items.map(one => (one.id === item ? { ...one, task, chat, state: 'working', done: false, byHand: false, asked: undefined } : one)) } : null
-// The states a chat's tasks stand in now, written into every to-do one of them took on; a to-do ticks once its task hands in its result
-// and unticks when it goes back to work, unless the person ticked it themselves. Null when nothing moved
-export const followed = (plan: Plan, chat: string, tasks: { id: string; state: string }[]): Plan | null => {
+// What a chat's tasks are now, written into every task of the plan one of them took on: its state, its last note, how many of its own
+// to-dos are done and the first line of its result. It is Done once the person marks its card done (the card then leaves the chat's
+// tasks) and goes back when the task works again, unless the person ticked it themselves. Null when nothing moved
+export type TaskSeen = { id: string; state: string; note?: string; card?: { answer?: string; items?: { state: string }[] } }
+const flat = (text: string, most: number) => cutTo(text.replace(/\s+/g, ' ').trim(), most)
+const seenOf = (t: TaskSeen) => {
+  const todos = (t.card?.items ?? []).filter(one => one.state !== 'dropped')
+  const first = (t.card?.answer ?? '').split('\n').find(line => line.trim() && line.trim() !== '---') ?? ''
+  return { now: flat(t.note ?? '', 160), todo: todos.length ? `${todos.filter(one => one.state === 'done').length} of ${todos.length}` : '', result: RESULT_STATES.has(t.state) ? flat(first.replace(/[*#`]/g, ''), 200) : '' }
+}
+export const followed = (plan: Plan, chat: string, tasks: TaskSeen[]): Plan | null => {
   let isMoved = false
   const items = plan.items.map(one => {
-    const task = one.chat === chat ? tasks.find(t => t.id === one.task) : undefined
-    if (!task || task.state === one.state) return one
+    if (one.chat !== chat || !one.task) return one
+    const task = tasks.find(t => t.id === one.task)
+    if (!task) return one.state === 'delivered' && !one.done ? ((isMoved = true), { ...one, state: 'done', done: true }) : one
+    const seen = seenOf(task)
+    if (task.state === one.state && seen.now === (one.now ?? '') && seen.todo === (one.todo ?? '') && seen.result === (one.result ?? '')) return one
     isMoved = true
-    const done = RESULT_STATES.has(task.state) ? true : task.state === 'working' || task.state === 'waiting' ? false : itemDone(one)
-    return { ...one, state: task.state, done: one.byHand ? itemDone(one) : done }
+    const done = task.state === 'done' ? true : ['working', 'waiting', 'delivered'].includes(task.state) ? false : itemDone(one)
+    return { ...one, state: task.state, ...seen, done: one.byHand ? itemDone(one) : done }
   })
   const talker = plan.planner && plan.planner.chat === chat ? tasks.find(t => t.id === plan.planner?.task) : undefined
   const planner = plan.planner && talker && talker.state !== plan.planner.state ? { ...plan.planner, state: talker.state } : plan.planner
@@ -106,14 +131,15 @@ export const followed = (plan: Plan, chat: string, tasks: { id: string; state: s
 }
 // How far a plan has got, in the panel's words
 export const planCounts = (plan: Plan) => {
-  const done = plan.items.filter(itemDone).length
-  const of = (state: string) => plan.items.filter(one => !itemDone(one) && one.state === state).length
-  return { done, all: plan.items.length, working: of('working'), waiting: of('waiting'), delivered: plan.items.filter(one => one.state === 'delivered').length }
+  const of = (stage: ItemStage) => plan.items.filter(one => itemStage(one) === stage).length
+  return { done: of('done'), all: plan.items.length, working: of('working'), waiting: of('waiting'), delivered: of('delivered') }
 }
 export const planLine = (plan: Plan) => {
   const c = planCounts(plan)
-  return [`${c.done} of ${c.all} to-dos done`, c.waiting ? `${c.waiting} waiting for you` : '', c.working ? `${c.working} working` : ''].filter(Boolean).join(' · ')
+  return [`${c.done} of ${c.all} tasks done`, c.delivered ? `${c.delivered} delivered` : '', c.waiting ? `${c.waiting} waiting for you` : '', c.working ? `${c.working} working` : ''].filter(Boolean).join(' · ')
 }
+// The tasks of a plan that Start would begin next: the first ones still Planned that Claude can do, in the plan's order
+export const planNext = (plan: Plan, most: number) => plan.items.filter(one => itemStage(one) === 'planned' && !one.you).slice(0, most)
 
 // What the person picked, kept while the mod runs: the plan open, whether the box for a new plan is open, a removal asked about, and a
 // count of presses that makes each button new after one
@@ -140,14 +166,15 @@ const backButton = (ui: Ui, label: string, acts: PlanActs, change: () => void) =
 const FILL = '#80808024'
 const GREEN = '#5CB85C'
 
-// The bar of how much is done, on the desktop
-const doneBar = (ui: Ui, plan: Plan, key: string) => {
+// The bar of how far a plan has got, on the desktop: a part for each stage in its colour, in the order a task goes through them
+// from the right (done, delivered, waiting for you, working), the rest still planned
+const doneBar = (ui: Ui, plan: Plan, key: string, look: PlanLook) => {
   const { Box } = ui as unknown as Parts
   const c = planCounts(plan)
+  const parts: [string, number, string | undefined][] = [['done', c.done, GREEN], ['delivered', c.delivered, look.colourOf('delivered')], ['waiting', c.waiting, look.colourOf('waiting')], ['working', c.working, look.colourOf('working')], ['planned', c.all - c.done - c.delivered - c.waiting - c.working, undefined]]
   return (
     <Box key={`plan-bar-${key}`} flexDirection="row" height={0.4} backgroundColor="#80808030">
-      {c.done ? <Box key="on" flexGrow={c.done} backgroundColor={GREEN} /> : null}
-      {c.all - c.done ? <Box key="off" flexGrow={c.all - c.done} /> : null}
+      {parts.map(([name, n, colour]) => (n > 0 ? <Box key={name} flexGrow={n} backgroundColor={colour} /> : null))}
     </Box>
   )
 }
@@ -171,16 +198,62 @@ export const plansList = (ui: Ui, plans: Plan[], look: PlanLook, acts: PlanActs)
           </Button>
           <Box flexDirection="column" gap={isDesk ? 0.5 : 0} paddingLeft={isDesk ? 'xs' : 0}>
             <Text dimColor wrap="truncate-end">{planLine(plan)}</Text>
-            {isDesk && plan.items.length ? doneBar(ui, plan, plan.id) : null}
+            {isDesk && plan.items.length ? doneBar(ui, plan, plan.id, look) : null}
           </Box>
         </Box>
       ))}
-      {!plans.length ? <Text dimColor wrap="wrap">No plans yet. Press New plan and say what it's for: Claude asks what it needs and writes the plan with you. Start on a to-do then has Claude build it as a task.</Text> : null}
+      {!plans.length ? <Text dimColor wrap="wrap">No plans yet. Press New plan and say what it's for: Claude asks what it needs and writes the plan with you. Start on one of its tasks then has Claude build it.</Text> : null}
     </Box>
   )
 }
 
-// One plan: its to-dos under their headings, each with its tick, and Start, or the state of the task that took it on
+// The plans in the panel's own list, under the cards (All) and alone (Planned): each plan in a box with how far it has got and the
+// tasks Start would begin next, so a task is planned, started and followed in one place; its name opens it whole. Nothing under any
+// other tab, and under All nothing while there is no plan
+export const plansPart = (ui: Ui, plans: Plan[], filter: string, look: PlanLook, acts: PlanActs) => {
+  const { Box, Button, Text } = ui as unknown as Parts
+  const isAlone = filter === 'planned'
+  if (!isAlone && (filter !== 'all' || !plans.length)) return null
+  const isDesk = look.surface !== 'terminal'
+  return (
+    <Box key="plans-part" flexDirection="column" gap={1} paddingX={2} paddingTop={1} flexShrink={0}>
+      <Box key="plans-head" flexDirection="row" alignItems="center" gap={2}>
+        <Box flexGrow={1} flexShrink={1} minWidth={0}>
+          <Text bold>{`${PLANNED_WORD}${plans.length ? ` · ${plans.length} ${plans.length === 1 ? 'plan' : 'plans'}` : ''}`}</Text>
+        </Box>
+        <Button key={`plan-new-${plansView.n}`} label="New plan" {...(isAlone ? {} : { plain: true, dimColor: true, hover: { scope: 'plan-new', underline: true } })} onPress={(press: { surface: string }) => ((plansView.n += 1), acts.talk('', press.surface))} />
+      </Box>
+      {plans.map(plan => {
+        const next = planNext(plan, isAlone ? 3 : 1)
+        const group = next[0]?.group ?? ''
+        return (
+          <Box key={`plan-box-${plan.id}`} flexDirection="column" gap={isDesk ? 0.5 : 0} backgroundColor={FILL} paddingX={2} paddingY={1}>
+            <Button key={`plan-row-${plan.id}-${plansView.n}`} plain hover={{ scope: `plan-row-${plan.id}`, underline: true }} onPress={pressed(acts, () => ((plansView.item = ''), (plansView.isReading = false), acts.open(plan.id)))}>
+              <Text bold wrap="truncate-end">{plan.title}</Text>
+            </Button>
+            <Box flexDirection="column" gap={isDesk ? 0.5 : 0} paddingLeft={isDesk ? 'xs' : 0}>
+              <Text dimColor wrap="wrap">{planLine(plan)}</Text>
+              {isDesk && plan.items.length ? doneBar(ui, plan, plan.id, look) : null}
+              {group ? <Text dimColor wrap="truncate-end">{`Next · ${group}`}</Text> : null}
+              {next.map(one => (
+                <Box key={`plan-next-${one.id}`} flexDirection="row" alignItems="flex-start" gap={1}>
+                  <Text dimColor>{STAGE_MARK.planned}</Text>
+                  <Box flexGrow={1} flexShrink={1} minWidth={0}>
+                    <Text wrap="wrap">{one.text}</Text>
+                  </Box>
+                  <Box flexShrink={0}>{one.asked && look.now - one.asked < START_WAIT ? <Text dimColor>Starting</Text> : <Button key={`plan-start-${plan.id}-${one.id}-${plansView.n}`} label="Start" onPress={pressed(acts, () => acts.start(plan.id, one.id))} />}</Box>
+                </Box>
+              ))}
+            </Box>
+          </Box>
+        )
+      })}
+      {!plans.length ? <Text dimColor wrap="wrap">Nothing planned yet. Press New plan and say what it's for: Claude asks what it needs and writes the plan with you. Start on one of its tasks then has Claude build it.</Text> : null}
+    </Box>
+  )
+}
+
+// One plan: its tasks under their phases, each with the mark of its stage, and Start, or how the task that took it on stands
 export const planPage = (ui: Ui, plan: Plan, look: PlanLook, acts: PlanActs) => {
   const { Box, Button, Text, Markdown } = ui as unknown as Parts
   const isDesk = look.surface !== 'terminal'
@@ -195,22 +268,35 @@ export const planPage = (ui: Ui, plan: Plan, look: PlanLook, acts: PlanActs) => 
         {doc.length > DOC_MOST ? <Text dimColor wrap="wrap">{`The rest is in ${plan.doc ?? ''}.`}</Text> : null}
       </Box>
     )
-  const side = (one: PlanItem) => {
-    const isAsked = Boolean(one.asked && look.now - one.asked < START_WAIT && !one.task)
-    if (isAsked) return <Text key="side" dimColor>Starting</Text>
-    if (one.state && one.task) {
-      const isOver = ['stopped', 'failed', 'interrupted'].includes(one.state)
-      return (
-        <Box key="side" flexDirection="row" gap={2} flexShrink={0}>
-          <Text color={look.colourOf(one.state)} dimColor={!look.colourOf(one.state)}>{look.wordOf(one.state)}</Text>
-          {isOver && !one.done ? <Button key={`plan-again-${one.id}-${plansView.n}`} label="Start again" plain dimColor hover={{ scope: `plan-again-${one.id}`, underline: true }} onPress={pressed(acts, () => acts.start(plan.id, one.id))} /> : null}
-        </Box>
-      )
-    }
-    if (one.done) return null
-    return one.you ? <Text key="side" dimColor>For you</Text> : <Button key={`plan-start-${one.id}-${plansView.n}`} label="Start" onPress={pressed(acts, () => acts.start(plan.id, one.id))} />
-  }
   const tick = (one: PlanItem) => <Button key={`plan-tick-${one.id}-${plansView.n}`} label={one.done ? '✓' : '○'} plain color={one.done ? GREEN : undefined} dimColor={!one.done} onPress={pressed(acts, () => acts.tick(plan.id, one.id))} />
+  // What stands at a task's right: Start while it is planned, then its stage in its colour, Mark as done once delivered
+  const side = (one: PlanItem) => {
+    const stage = itemStage(one)
+    const isAsked = Boolean(one.asked && look.now - one.asked < START_WAIT && !one.task)
+    if (stage === 'planned') return isAsked ? <Text key="side" dimColor>Starting</Text> : one.you ? <Text key="side" dimColor>For you</Text> : <Button key={`plan-start-${one.id}-${plansView.n}`} label="Start" onPress={pressed(acts, () => acts.start(plan.id, one.id))} />
+    if (stage === 'done') return <Text key="side" color={GREEN}>Done</Text>
+    if (stage === 'delivered') return <Button key={`plan-done-${one.id}-${plansView.n}`} label="Mark as done" onPress={pressed(acts, () => acts.done(plan.id, one.id, one.task ?? ''))} />
+    const isOver = ['stopped', 'failed', 'interrupted'].includes(stage)
+    return (
+      <Box key="side" flexDirection="row" gap={2} flexShrink={0}>
+        <Text color={look.colourOf(stage)} dimColor={!look.colourOf(stage)}>{look.wordOf(stage)}</Text>
+        {isOver ? <Button key={`plan-again-${one.id}-${plansView.n}`} label="Start again" plain dimColor hover={{ scope: `plan-again-${one.id}`, underline: true }} onPress={pressed(acts, () => acts.start(plan.id, one.id))} /> : null}
+      </Box>
+    )
+  }
+  // A task's mark: its stage's, in its colour; what only the person can do has their tick instead
+  const mark = (one: PlanItem) => {
+    const stage = itemStage(one)
+    const colour = stage === 'done' ? GREEN : stage === 'planned' ? undefined : look.colourOf(stage)
+    return one.you || !one.task ? tick(one) : <Text key="mark" color={colour} dimColor={!colour}>{STAGE_MARK[stage]}</Text>
+  }
+  // Under a task that was started, one line that opens its Details: what it does now, or the first line of its result
+  const live = (one: PlanItem) => {
+    const stage = itemStage(one)
+    if (!one.task || stage === 'planned') return null
+    const said = stage === 'delivered' || stage === 'done' ? (one.result ?? '') : [one.todo ? `${one.todo} to-dos` : '', one.now ?? ''].filter(Boolean).join(' · ')
+    return <Button key={`plan-task-${one.id}-${plansView.n}`} label={cutTo(said || 'Details', 110)} plain dimColor hover={{ scope: `plan-task-${one.id}`, underline: true }} onPress={pressed(acts, () => acts.task(one.task ?? ''))} />
+  }
   // A to-do opened: its words, what the task needs to know, its full description and the parts of the plan's document it rests on
   const open = plan.items.find(one => one.id === plansView.item)
   if (open)
@@ -226,6 +312,7 @@ export const planPage = (ui: Ui, plan: Plan, look: PlanLook, acts: PlanActs) => 
           <Box flexShrink={0}>{side(open)}</Box>
         </Box>
         {open.note ? <Text dimColor wrap="wrap">{open.note}</Text> : null}
+        {live(open)}
         {open.detail ? <Markdown text={open.detail} /> : null}
         {(open.sections ?? []).map(id => {
           const part = doc ? sectionOf(doc, id) : null
@@ -243,10 +330,11 @@ export const planPage = (ui: Ui, plan: Plan, look: PlanLook, acts: PlanActs) => 
     )
   const row = (one: PlanItem) => (
     <Box key={`plan-item-${one.id}`} flexDirection="row" alignItems="flex-start" gap={1} paddingX={2}>
-      {tick(one)}
+      {mark(one)}
       <Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
         <Text wrap="wrap" dimColor={one.done}>{one.text}</Text>
         {one.note && !one.done ? <Text dimColor wrap="truncate-end">{one.note}</Text> : null}
+        {live(one)}
       </Box>
       <Box flexShrink={0}>{side(one)}</Box>
       {/* (a button holds one line, so the to-do's words stay beside it, whole, and this opens it in full) */}
@@ -267,7 +355,7 @@ export const planPage = (ui: Ui, plan: Plan, look: PlanLook, acts: PlanActs) => 
         <Box flexDirection="column" gap={isDesk ? 0.5 : 0} paddingLeft={isDesk ? 'xs' : 0}>
           <Text bold wrap="wrap">{plan.title}</Text>
           <Text dimColor wrap="truncate-end">{planLine(plan)}</Text>
-          {isDesk && plan.items.length ? doneBar(ui, plan, 'open') : null}
+          {isDesk && plan.items.length ? doneBar(ui, plan, 'open', look) : null}
         </Box>
         {/* The idea's first paragraph, the rest a press away, so the to-dos stay near the top */}
         {plan.about ? (
@@ -300,7 +388,7 @@ export const planPage = (ui: Ui, plan: Plan, look: PlanLook, acts: PlanActs) => 
       ))}
       {!plan.items.length ? (
         <Box paddingX={2}>
-          <Text dimColor wrap="wrap">No to-dos yet. Talk about this plan, and Claude adds them.</Text>
+          <Text dimColor wrap="wrap">No tasks yet. Talk about this plan, and Claude adds them.</Text>
         </Box>
       ) : null}
       <Box flexDirection="row" alignItems="center" gap={2} paddingX={2} paddingBottom={2}>
