@@ -45,6 +45,9 @@ main { display: grid; grid-template-columns: minmax(180px, 240px) 1fr minmax(180
 .octo { --ring: var(--green); }
 .you { --ring: var(--purple); }
 .octo img { width: 96px; height: 96px; image-rendering: pixelated; }
+/* the 3D Claudopus (tile.js) over its ring, its arms reaching past it; the flat art stays for a browser with no WebGL 2 */
+.octo canvas.octo3d { position: absolute; left: 50%; top: 50%; width: 156px; height: 150px; transform: translate(-50%, -50%); pointer-events: none; }
+.octo.is-3d img { visibility: hidden; }
 .face {
   width: 104px; height: 104px; border-radius: 50%; display: grid; place-items: center;
   background: var(--ground); border: 1px solid var(--line); font-size: 40px; font-weight: 600; color: var(--purple-ink);
@@ -61,7 +64,8 @@ main { display: grid; grid-template-columns: minmax(180px, 240px) 1fr minmax(180
   background: var(--raised); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; overflow: auto; min-height: 0;
 }
 h2 { font-size: 13px; font-weight: 600; color: var(--soft); margin: 0 0 8px; }
-ol { margin: 0; padding-left: 18px; }
+ol, ul { margin: 0; padding-left: 18px; }
+#todos-head { margin-top: 14px; }
 li { margin: 0 0 8px; font-size: 13px; }
 li b { display: block; font-weight: 600; }
 li span { color: var(--soft); }

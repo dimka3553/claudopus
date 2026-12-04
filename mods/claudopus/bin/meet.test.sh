@@ -1,9 +1,9 @@
 #!/bin/bash
 # Tests bin/meet against a stand-in for OpenAI: the key reaches only OpenAI and never the page, a file or the log; the room
-# answers only its own token, address and page; the voice's question reaches the task and its answer comes back; what is said
-# and decided is kept in the meeting's folder; the board's commands reach the page and its pages are kept, with no name
-# escaping the meeting's pictures/ or board/; and the call ends on `meet end`. The voice and the drawing itself are tried in
-# a real window.
+# answers only its own token, address and page; what the voice hands Claude reaches the task with what was said, and Claude's
+# words go back to the voice; what is said, decided and noted to build is kept in the meeting's folder; the board's commands
+# reach the page and its pages are kept, with no name escaping the meeting's pictures/ or board/; and the call ends on
+# `meet end`. The voice and the drawing itself are tried in a real window.
 #   bash mods/claudopus/bin/meet.test.sh
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
@@ -23,7 +23,7 @@ for one in python3 python; do command -v "$one" >/dev/null 2>&1 && "$one" -c 'im
 KEY=sk-test-$RANDOM$RANDOM-not-a-real-key
 export MEET_HOME=$tmp/home MEET_WINDOW=none
 mkdir -p "$MEET_HOME"
-printf '{"name": "Sam", "meetVoice": "gpt-realtime-2.1-mini cedar"}\n' > "$MEET_HOME/config.json"
+printf '{"name": "Sam", "meetVoice": "gpt-live-1.1 vesper"}\n' > "$MEET_HOME/config.json"
 
 # The stand-in for OpenAI: keeps what it was sent, answers with a short-lived secret
 "${py[@]}" -I -u - "$tmp" <<'PY' > "$tmp/openai.log" 2>&1 & pids+=($!)
@@ -35,8 +35,8 @@ class H(http.server.BaseHTTPRequestHandler):
         body = self.rfile.read(int(self.headers.get('Content-Length') or 0))
         with open(out + '/openai-got.json', 'w') as f:
             json.dump({'path': self.path, 'auth': self.headers.get('Authorization'), 'body': json.loads(body)}, f)
-        b = json.dumps({'value': 'ek_short_lived_1234', 'expires_at': 1, 'session': {'model': json.loads(body)['session']['model']}}).encode()
-        self.send_response(200); self.send_header('Content-Type', 'application/json'); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
+        b = json.dumps({'session': {'id': 'live_123'}, 'transport': {'type': 'webrtc', 'sdp': 'v=0 answer-from-openai'}}).encode()
+        self.send_response(201); self.send_header('Content-Type', 'application/json'); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
 s = http.server.HTTPServer(('127.0.0.1', 0), H)
 print('port', s.server_address[1], flush=True)
 s.serve_forever()
@@ -66,9 +66,12 @@ check "its token is long and random" '[ ${#token} -ge 30 ]'
 
 # Only this call's page, by this address
 code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
-check "it serves the room's page with its own rules for what the page may reach" 'curl -s -D - -o /dev/null "$base/" | grep -qi "^Content-Security-Policy: default-src .self.; connect-src .self. $MEET_OPENAI"'
+check "it serves the room's page, which may reach nothing but the room" 'curl -s -D - -o /dev/null "$base/" | grep -qi "^Content-Security-Policy: default-src .self.; connect-src .self.;"'
 check "it serves the page's script, style and art" '[ "$(code "$base/room.js")" = 200 ] && [ "$(code "$base/room.css")" = 200 ] && [ "$(code "$base/art/happy.svg")" = 200 ]'
-for q in "/" "/$token" "/wrong$token/" "/${token%?}x/" "/$token/art/../meet.py" "/$token/meet.py" "/$token/pictures/../room.json"; do
+# The 3D Claudopus in its tile: the page loads both scripts, served as scripts under the token and nowhere else
+script() { curl -s -D - -o /dev/null "$base/$1" | grep -qi "^Content-Type: text/javascript" && grep -q "<script src=\"$1\"></script>" "$here/../meet/room.html"; }
+check "it serves the 3D Claudopus's scripts as scripts, and the page loads them" 'script octo3d.js && script tile.js'
+for q in "/" "/$token" "/wrong$token/" "/${token%?}x/" "/$token/art/../meet.py" "/$token/meet.py" "/$token/pictures/../room.json" "/$token/octo3d.js/" "/$token/art/tile.js" "/octo3d.js" "/wrong$token/tile.js"; do
   check "it answers $q with nothing" '[ "$(code "http://127.0.0.1:$port$q")" = 404 ]'
 done
 check "it answers another Host with nothing" '[ "$(code -H "Host: evil.example" "$base/state")" = 404 ]'
@@ -76,11 +79,12 @@ check "it takes nothing posted from another page" '[ "$(code -X POST -H "Origin:
 said=$("$here/meet" show "$room" "$here/../art/banner-light.png" 2>&1); got=$?
 check "with no window open, meet show says so and how to open it, and copies nothing" '[ $got != 0 ] && case $said in *"window isn"*"meet join"*) true ;; *) false ;; esac && [ -z "$(ls "$room/pictures")" ]'
 
-# The session: the key goes to OpenAI only, the page gets the short-lived secret
-s=$(curl -s -X POST -H "Origin: http://127.0.0.1:$port" -d '{}' "$base/session")
-check "the page gets only the short-lived secret and where to call" 'case $s in *ek_short_lived_1234*"/v1/realtime/calls"*) true ;; *) false ;; esac && ! printf %s "$s" | grep -qF -- "$KEY"'
-check "the key goes to OpenAI to make it" '"${py[@]}" -c "import json,sys; g=json.load(open(sys.argv[1])); sys.exit(not (g[\"auth\"] == \"Bearer \" + sys.argv[2] and g[\"path\"] == \"/v1/realtime/client_secrets\"))" "$tmp/openai-got.json" "$KEY"'
-check "the model and voice are the one setting, and your speech is written down" '"${py[@]}" -c "import json,sys; s=json.load(open(sys.argv[1]))[\"body\"][\"session\"]; sys.exit(not (s[\"model\"] == \"gpt-realtime-2.1-mini\" and s[\"audio\"][\"output\"][\"voice\"] == \"cedar\" and s[\"audio\"][\"input\"][\"transcription\"][\"model\"] and \"Sam\" in s[\"instructions\"] and {t[\"name\"] for t in s[\"tools\"]} >= {\"ask_claude\", \"decide\", \"end_meeting\"}))" "$tmp/openai-got.json"'
+# The session: the page's connection offer goes to OpenAI with the key, from the room; the page gets only OpenAI's answer
+s=$(curl -s -X POST -H "Origin: http://127.0.0.1:$port" -d '{"sdp": "v=0 offer-from-the-page"}' "$base/session")
+check "the page gets only OpenAI's answer to its connection" 'case $s in *'"'"'"sdp": "v=0 answer-from-openai"'"'"'*) true ;; *) false ;; esac && ! printf %s "$s" | grep -qF -- "$KEY"'
+check "the key goes to OpenAI with the page's offer, to start the session" '"${py[@]}" -c "import json,sys; g=json.load(open(sys.argv[1])); sys.exit(not (g[\"auth\"] == \"Bearer \" + sys.argv[2] and g[\"path\"] == \"/v1/live/sessions\" and g[\"body\"][\"transport\"] == {\"type\": \"webrtc\", \"sdp\": \"v=0 offer-from-the-page\"}))" "$tmp/openai-got.json" "$KEY"'
+check "the model and voice are the one setting, Claude does the thinking, and the voice greets first" '"${py[@]}" -c "import json,sys; s=json.load(open(sys.argv[1]))[\"body\"][\"session\"]; sys.exit(not (s[\"model\"] == \"gpt-live-1.1\" and s[\"audio\"][\"output\"][\"voice\"] == \"vesper\" and s[\"delegation\"] == {\"type\": \"client\"} and \"Sam\" in s[\"instructions\"] and \"Delegate to Claude\" in s[\"instructions\"] and \"Greet Sam now\" in s[\"input\"][0][\"content\"][0][\"text\"]))" "$tmp/openai-got.json"'
+check "no connection offer, no session" '[ "$(code -X POST -H "Origin: http://127.0.0.1:$port" -d "{}" "$base/session")" = 400 ]'
 
 # What is said, in the order it was said, and what is decided
 p() { curl -s -X POST -H "Origin: http://127.0.0.1:$port" -d "$2" "$base/$1"; }
@@ -91,26 +95,27 @@ p line '{"seq": 1, "who": "claudopus", "text": "Hi Sam, shall we look at the pla
 check "the transcript holds both sides in the order they spoke, and marks speech cut off" '[ "$(grep "^\*\*" "$room/transcript.md")" = "$(printf "**You:** Hello?\n**Claudopus:** Hi Sam, shall we look at the plan? (cut off)\n**You:** Yes, but first the colours.")" ]'
 curl -sN --max-time 3 "$base/events" > "$tmp/events" & ev=$!
 sleep 0.5
-p tool '{"name": "decide", "args": {"question": "Colours", "answer": "Keep the green", "words": "keep the green one"}}' >/dev/null
-check "a decision is kept and shows in the room at once" 'grep -q "Keep the green" "$room/decisions.json" && within "grep -q \"\\\"type\\\": \\\"decisions\\\"\" \"$tmp/events\"" 5'
+check "Claude records a decision" '"$here/meet" decide "$room" "Colours" "Keep the green" "keep the green one" | grep -q "decided: Keep the green (1 so far)"'
+check "a decision is kept with your words and shows in the room at once" 'grep -q "keep the green one" "$room/decisions.json" && within "grep -q \"\\\"type\\\": \\\"decisions\\\"\" \"$tmp/events\"" 5'
+check "something to build is noted, kept and shown" '"$here/meet" todo "A Meet button on each plan" | grep -q "noted to build (1 so far)" && grep -q "A Meet button on each plan" "$room/todos.json"'
 
-# The voice asks Claude: the task's watch ends with the question, and its answer goes back to the voice
+# The voice hands Claude something: the task's watch ends with what was said last, and Claude's answer goes back to the voice
 "$here/meet" next "$room" > "$tmp/next" 2>&1 & nx=$!
-p tool '{"name": "ask_claude", "args": {"question": "Which to-do is first?"}}' > "$tmp/answer" & ask=$!
-check "the task's watch ends with the voice's question" 'within "! kill -0 $nx 2>/dev/null" 30 && grep -q "^question 1: Which to-do is first?" "$tmp/next"'
-check "with one meeting open the task need not name it" '"$here/meet" say --to 1 "The trials come first." | grep -q "answered question 1"'
-wait $ask
-check "the answer goes back to the voice" 'grep -q "The trials come first" "$tmp/answer"'
-check "an answer to no question is refused" '! "$here/meet" say "$room" --to 7 "No." 2>/dev/null'
+p delegate '{"id": "item_abc123"}' >/dev/null
+check "the task's watch ends with what the voice handed over and what was said last" 'within "! kill -0 $nx 2>/dev/null" 30 && grep -q "^question item_abc123:" "$tmp/next" && grep -q "^You: Yes, but first the colours." "$tmp/next"'
+check "with one meeting open the task need not name it" '"$here/meet" say --to item_abc123 "The trials come first." | grep -q "passed on to the voice, for item_abc123"'
+check "an answer to nothing handed over is refused" '! "$here/meet" say "$room" --to item_nothing "No." 2>/dev/null'
+check "Claude can let the voice know something without it being said" '"$here/meet" say --quiet "Recorded." | grep -q "given to the voice to know"'
 "$here/meet" say "$room" "The build passed." > /dev/null
 wait $ev
-check "Claude's words for the voice to pass on now reach the room" 'grep -q "The build passed." "$tmp/events"'
+check "Claude's words for the voice reach the room, as an answer, as news, or to know quietly" 'grep -q "\"text\": \"The trials come first.\", \"to\": \"item_abc123\", \"quiet\": false" "$tmp/events" && grep -q "\"text\": \"The build passed.\", \"to\": null, \"quiet\": false" "$tmp/events" && grep -q "\"text\": \"Recorded.\", \"to\": null, \"quiet\": true" "$tmp/events"'
 
 # A picture you show is kept in the meeting's folder
 printf '\x89PNG\r\n\x1a\nfake' > "$tmp/shot.png"
 pic=$(curl -s -X POST -H "Origin: http://127.0.0.1:$port" -H 'Content-Type: image/png' -H 'X-Name: my%20shot.png' --data-binary @"$tmp/shot.png" "$base/picture")
 name=$(printf '%s' "$pic" | "${py[@]}" -c 'import json,sys; print(json.load(sys.stdin)["name"])')
 check "a picture you show is kept in the folder's pictures and served back" '[ -f "$room/pictures/$name" ] && [ "$(code "$base/pictures/$name")" = 200 ]'
+check "a picture you show is handed to Claude to look at" '"$here/meet" next "$room" > "$tmp/next3" 2>&1 & n3=$!; p shown "{\"name\": \"$name\"}" >/dev/null; within "! kill -0 $n3 2>/dev/null" 30 && grep -q "^picture picture-$name: the person put .*plan-review/pictures/$name on the board" "$tmp/next3"'
 check "only a picture is taken" '[ "$(code -X POST -H "Content-Type: text/html" --data "<b>x</b>" "$base/picture")" = 400 ]'
 
 # The board: its own built files under the token only, what Claude does on it reaching the page and the page's word coming
@@ -119,7 +124,7 @@ check "it serves the board's script, style and fonts" '[ "$(code "$base/board/bo
 for q in "/board/board.js" "/$token/board/../meet.py" "/$token/board/../board.py" "/$token/board/nothing.js" "/$token/board/" "/$token/pages/../room.json" "/$token/pages/page-0.png" "/$token/pages/page-1.png/../../room.json" "/x$token/pages/state"; do
   check "the board answers $q with nothing" '[ "$(code --path-as-is "http://127.0.0.1:$port$q")" = 404 ]'
 done
-# A stand-in for the page: takes the board's events and says what it did, or that a diagram is broken
+# A stand-in for the page: takes the board's events and says what it did, or that a diagram is broken, and goes at the end
 "${py[@]}" -I -u - "$base/" "$port" "$tmp/board-events" <<'PY' > "$tmp/page.log" 2>&1 & pids+=($!)
 import json, sys, urllib.request
 base, port, out = sys.argv[1], sys.argv[2], sys.argv[3]
@@ -132,6 +137,9 @@ with urllib.request.urlopen(base + 'events') as r:
         if not line.startswith('data: '):
             continue
         e = json.loads(line[6:])
+        if e['type'] == 'end':
+            urllib.request.urlopen(urllib.request.Request(base + 'gone', data=b'{}', method='POST', headers={'Origin': 'http://127.0.0.1:' + port}))
+            break
         if e['type'] != 'board':
             continue
         with open(out, 'a') as f:
@@ -178,7 +186,7 @@ check "the board's newest picture is what Claude is handed" '[ "$(cd "$here/../m
 # The end: the room, its token and the task's watch all end, and nothing kept holds the key
 "$here/meet" next "$room" > "$tmp/next2" 2>&1 & nx=$!
 sleep 0.3
-check "meet end ends the call" '"$here/meet" end "$room" | grep -q "ending" && within "! [ -f \"$room/room.json\" ]" 10 && within "grep -q \"the call ended\" \"$tmp/log\"" 5'
+check "meet end ends the call" '"$here/meet" end "$room" | grep -q "ending" && within "! [ -f \"$room/room.json\" ]" 15 && within "grep -q \"the call ended\" \"$tmp/log\"" 5'
 check "the task's watch ends with the call" 'within "! kill -0 $nx 2>/dev/null" 10 && grep -q "the call has ended" "$tmp/next2"'
 check "the room no longer answers" '[ "$(code "$base/state")" = 000 ]'
 check "nothing in the meeting's folder or the log holds the key" '! grep -rqF "$KEY" "$room" "$tmp/log" "$MEET_HOME"'
