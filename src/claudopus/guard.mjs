@@ -38,7 +38,8 @@ const copy = () => {
   return to
 }
 // The test file's area: hooks/tests/cards.test.tsx and src/claudopus/tests/cards.test.tsx are both cards
-const areaOf = path => path.split('/').pop().replace(/\.test\.tsx$/, '')
+// (and a piece of a long area, hooks/tests/cards.2.test.tsx, is cards too)
+const areaOf = path => path.split('/').pop().replace(/\.test\.tsx$/, '').replace(/\.\d+$/, '')
 // The engine's plugin test, saying how many tests have ended at least every 10 seconds, as it runs; what it printed comes back
 const engineTests = (dir, areas) =>
   new Promise((resolve, reject) => {
