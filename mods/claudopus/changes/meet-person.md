@@ -1,0 +1,1 @@
+- In a meeting, the room now shows what Claude is doing, step by step, and can show Claude's screen (a page it is looking at or a picture it made) in place of the whiteboard, so you never wait looking at nothing.
