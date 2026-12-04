@@ -414,6 +414,7 @@ def serve(room):
                 with room.lock:
                     room.windows -= 1
                     room.seen = time.time()
+                    room.lock.notify_all()
 
         def next(self):
             # The task's watch: the next of the room's events for it, or after 25 s nothing, and the command asks again

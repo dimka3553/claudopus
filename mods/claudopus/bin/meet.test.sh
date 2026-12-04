@@ -109,7 +109,7 @@ printf '\x89PNG\r\n\x1a\nfake' > "$tmp/shot.png"
 pic=$(curl -s -X POST -H "Origin: http://127.0.0.1:$port" -H 'Content-Type: image/png' -H 'X-Name: my%20shot.png' --data-binary @"$tmp/shot.png" "$base/picture")
 name=$(printf '%s' "$pic" | "${py[@]}" -c 'import json,sys; print(json.load(sys.stdin)["name"])')
 check "a picture you show is kept in the folder's pictures and served back" '[ -f "$room/pictures/$name" ] && [ "$(code "$base/pictures/$name")" = 200 ]'
-check "a picture you show is handed to Claude to look at" '"$here/meet" next "$room" > "$tmp/next3" 2>&1 & n3=$!; p shown "{\"name\": \"$name\"}" >/dev/null; within "! kill -0 $n3 2>/dev/null" 30 && grep -q "^picture picture-$name: the person put .*/plan-review/pictures/$name on the board" "$tmp/next3"'
+check "a picture you show is handed to Claude to look at" '"$here/meet" next "$room" > "$tmp/next3" 2>&1 & n3=$!; p shown "{\"name\": \"$name\"}" >/dev/null; within "! kill -0 $n3 2>/dev/null" 30 && grep -q "^picture picture-$name: the person put .*plan-review/pictures/$name on the board" "$tmp/next3"'
 check "only a picture is taken" '[ "$(code -X POST -H "Content-Type: text/html" --data "<b>x</b>" "$base/picture")" = 400 ]'
 
 # The end: the room, its token and the task's watch all end, and nothing kept holds the key
