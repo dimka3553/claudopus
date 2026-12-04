@@ -52,7 +52,7 @@ import { PAGE_ASK, PAGE_WAIT, pageAnswer, robotsRefusal } from './pages'
 import { CHAT_GH, CHAT_GIT, CHAT_LOOKS, CURL_LOCAL, isChatCurl, isChatOpen } from './chat-looks'
 import { HANDBACK_PRESS, isAfterHandback, isBareNotice, isQuietTurn, noticesOf, quietNotices, RESULTS_SAID } from './notices'
 import { chosenBy, GO_AHEAD_MODEL, GO_AHEAD_SYSTEM, GO_AHEAD_WAIT, goAheadPrompt, goAheadRead, TYPED_GO_AHEAD, TYPED_NOT_GIVEN, TYPED_TALK, TYPED_WHICH_RELEASE, TYPED_WIDEST } from './typed-release'
-import { NOTE_QUESTIONS, UPDATE_BRIEF, UPDATE_TOOL, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, ASK_RELAY, ASK_REPLIED, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf } from './texts'
+import { CARRY_ON, FREE_UP_ABOUT, START_AGAIN, RESULT_NOW, RESULT_WAIT, NOTE_QUESTIONS, UPDATE_BRIEF, UPDATE_TOOL, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, ASK_RELAY, ASK_REPLIED, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf } from './texts'
 const LIST = 'claudopus'
 const LIST_TITLE = 'Claudopus'
 const PANEL_ROWS = 24
@@ -2300,7 +2300,7 @@ if (!one || !((one.status === 'stopped' && one.byYou) || one.status === 'failed'
 pressedLine($, id, 'Start again')
 const target = one.parentId && one.parentId !== HELPER ? `the task "${titleOf((await read($, todos)).find(todo => todo.id === one.parentId) ?? one)}" (${one.parentId}), to start again its helper` : 'the task'
 const why = one.status === 'failed' ? `which had failed${one.why ? ` (${one.why.charAt(0).toLowerCase()}${one.why.slice(1)})` : ''}` : 'which they had stopped'
-await sendForPerson($, `From the Claudopus panel: ${who(true)} pressed "Start again" on "${titleOf(one)}" (${id}), ${why}. Start it again: send ${target} "${titleOf(one)}" (${id}) a message with SendMessage so it continues from where it stopped.`)
+await sendForPerson($, START_AGAIN(who(true), titleOf(one), id, why, target))
 }
 const choose = async ($: EngineInterface, id: string, model: string) => {
 await update($, view, v => ({ ...v, picking: '' }))
@@ -4096,6 +4096,16 @@ const now = await nowOf($)
 const titles = new Set(text.split('\n').map(line => WAITS_TITLE.exec(line.trim())?.[1]))
 for (const card of (await read($, todos)).filter(one => !one.parentId && !one.chat && titles.has(titleOf(one)))) for (const need of pressNeeds($, card, '', now)) waitsSaid.add(`${need.id}:${need.at}`)
 }
+let resultDue = ''
+const resultSoon = ($: EngineInterface) =>
+$.clock.after(RESULT_WAIT, () =>
+void (async () => {
+const handed = await reportsFor($)
+if (!handed.texts.length) return
+if (handed.plain) resultDue = [resultDue, handed.plain].filter(Boolean).join('\n\n---\n\n')
+await $.prompt.submit({ text: handed.plain ? RESULT_NOW : `${RESULT_NOW}\n\n${handed.texts.join('\n\n')}`, asUser: true })
+})().catch(err => log($, `result not given to the chat: ${String(err)}`)),
+)
 let waitsDue = false
 const waitsSoon = ($: EngineInterface) => {
 if (waitsDue) return
@@ -4378,7 +4388,7 @@ const linesShown = new Map<string, unknown>()
 const LINES_SHOWN = 200
 const memoryHooks = (on: On) => {
 on('ui.render', { component: 'UserMessage' }, async ($, e, next) => {
-if (isOff || e.props.origin.kind !== 'plugin' || e.props.text !== WAITS_NOW) return next(e)
+if (isOff || e.props.origin.kind !== 'plugin' || (e.props.text !== WAITS_NOW && !e.props.text.startsWith(RESULT_NOW))) return next(e)
 const { Box } = uiOf($, e)
 return <Box />
 })
@@ -12191,6 +12201,7 @@ if (e.agentId === undefined && e.text.includes(WAITS_NOW)) {
 waitsDue = false
 if (e.text.trim() === WAITS_NOW) quietTurns.add(e.turnId)
 }
+if (e.agentId === undefined && e.text.trim() === RESULT_NOW) (resultDue ? resultTurns.set(e.turnId, resultDue) : quietTurns.add(e.turnId), (resultDue = ''))
 if (e.agentId === undefined && resultsHeld.size) {
 let rest = e.text
 const said: string[] = []
@@ -12215,6 +12226,7 @@ if ((await waitsUnsaid($, await nowOf($)).catch(() => [])).length) (waitsDue = f
 }
 if (e.agentId !== undefined) {
 const id = e.agentId
+if (!isOff) resultSoon($)
 talkMoved(id)
 turnEnding.add(id)
 try {
@@ -13019,7 +13031,7 @@ details: [
 isDiskFull(d) ? `Tasks' downloads, installs, builds, renders and browser commands wait until more than ${stop} GB is free.` : `Below ${stop} GB, tasks' downloads, installs, builds, renders and browser commands wait.`,
 isWindows
 ? "Free up space isn't on Windows yet. Remove what tasks left behind yourself: their scratch folders, browser profiles and code copies whose work is merged."
-: 'Free up space removes what tasks left behind: temporary files, copies Chrome made of itself, browser profiles, scratch folders untouched for 2 days, code copies whose work is merged, packages of code copies idle for 2 days, and download caches. Pictures a result shows move into its folder first. Your CT data, photos, videos and Desktop are never touched.',
+: FREE_UP_ABOUT,
 ...(tidyLast?.big.length ? [`Your big new files, which only you can delete: ${tidyLast.big.map(bigLine).join('; ')}.`] : []),
 ].join('\n\n'),
 buttons: isFreeing || isWindows ? [] : [{ key: `disk-free-${tidyPressedAt}-${presses}`, label: 'Free up space', onPress: () => void freeSpace($).catch(err => log($, `space not freed: ${String(err)}`)) }],
@@ -13432,7 +13444,7 @@ await runOn($, ['mkdir', '-p', `${dir}/${LEDGER_DIR}/${chat}`])
 await $.fs.write(path, await carryText($, one, answer))
 const model = modelName(one.model ?? '')
 await log($, `carry on ${one.id}: the chat is asked to start a fresh task from ${path}`)
-await sendForPerson($, `From the Claudopus panel: ${who(true)} pressed "Carry on" on "${titleOf(one)}" (${one.id}), which ${one.why === WHY_UNREACHABLE ? "was cut off and can't be reached any more" : 'stopped when the Claude app closed'}${answer ? `, and answered what it asked` : ''}. Its run is gone, so start a fresh task for it now: the Agent tool with subagent_type "${one.kind === 'claudopus:quick' ? 'claudopus:quick' : 'claudopus:task'}"${model ? `, the model it ran on (${model})` : ''}, description "${titleOf(one)}", and as its prompt exactly: ${CARRY_PROMPT(path)}`)
+await sendForPerson($, CARRY_ON(who(true), titleOf(one), one.id, one.why === WHY_UNREACHABLE, Boolean(answer), one.kind === 'claudopus:quick', model, CARRY_PROMPT(path)))
 }
 const carriedFrom = (prompt: string) => /\/ledger\/[A-Za-z0-9-]+\/([\w-]+)\.carry\.md/.exec(prompt)?.[1] ?? ''
 const LEDGER_SHOWN = 3 * 24 * 3_600_000

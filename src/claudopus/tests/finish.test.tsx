@@ -860,7 +860,7 @@ test("a task's report whose notice of its end never comes goes to the chat with 
   const agents: Record<string, string> = {}
   const kinds: Record<string, string> = {}
   const talk: unknown[] = []
-  const { stepped, files } = world(on, { agents, kinds, talk })
+  const { stepped, files, submitted, submittedContext, clock } = world(on, { agents, kinds, talk })
   await $.session.start(start)
   await $.prompt.submit({ text: 'name the squid', wait: false, origin: composer })
   // A report whose notice never comes goes with the person's next message, once; a message to the task after its hand-back is a step
@@ -877,6 +877,29 @@ test("a task's report whose notice of its end never comes goes to the chat with 
   const withMessage = async () => ((await $.prompt.submit({ text: 'what did it name it?', wait: false, origin: { kind: 'composer' } } as never)) as { context?: string[] }).context?.join('\n') ?? ''
   expect(await withMessage()).toContain('  Named it Inky.')
   expect(await withMessage()).not.toContain('Named it Inky.')
+  // Nor does a result wait for that message: a task the panel started itself ends with no notice to the chat, so moments after its
+  // turn ends Claudopus submits a line of its own, whose turn it answers itself with the short result, once (4 Dec: "This should
+  // have appeared in the main chat"); one with a file to send goes to the chat's model under that line
+  const NOW = 'From Claudopus: a task has finished, and its result follows.'
+  const ended = async (id: string, hb: string, message: string) => {
+    await $.tool.call({ tool: 'SubagentHandback', tool_use_id: hb, agentId: id, message } as never)
+    await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: `t-${hb}`, reason: 'answer', agentId: id } as never)
+  }
+  await $.agent.spawn({ ...spawn, description: 'Name the crab', prompt: 'name it' } as never)
+  await ended('a2', 'hb6', 'Named it Clawd.')
+  expect(submitted).not.toContain(NOW)
+  await clock.advance(6000)
+  expect(await until(async () => submitted.includes(NOW) || undefined)).toBe(true)
+  await $.turn.start({ turnId: 'r1', text: NOW } as never)
+  const said: string[] = []
+  const before = stepped.length
+  for await (const chunk of $.turn.step({ turnId: 'r1', index: 0, model: 'm', messageCount: 1 } as never)) if ((chunk as { kind?: string }).kind === 'text') said.push(String((chunk as { text?: string }).text))
+  expect(said.join('')).toContain('Named it Clawd.')
+  expect(stepped.length).toBe(before)
+  await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't-again', reason: 'answer', agentId: 'a2' } as never)
+  await clock.advance(6000)
+  expect(submitted.filter(text => text.startsWith(NOW)).length).toBe(1)
+  expect(await withMessage()).not.toContain('Named it Clawd.')
 
   // The app's file pane opens only files inside the chat's folder: a file the report names elsewhere, on a line of its own with its
   // spaces, reaches the chat as its copy there, which git leaves out; a folder, a file inside the chat's folder and one gone stay.

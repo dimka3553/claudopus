@@ -1,0 +1,1 @@
+- A task you start from the panel, such as a plan's Start or a question about a plan, now brings its result and what it asks you to the main chat as soon as it finishes. Before, they stood only in the panel until your next message.
