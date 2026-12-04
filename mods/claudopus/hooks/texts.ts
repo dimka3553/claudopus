@@ -475,11 +475,6 @@ export const RESULT_NOW = 'From Claudopus: a task has finished, and its result f
 // How long after a task's turn ends its notice is given to come first
 export const RESULT_WAIT = 5000
 
-// ---- cards.tsx ----
-// What the chat is sent when the person presses Start again on a task that stopped
-// (where the panel can't start it again itself)
-export const START_AGAIN = (name: string, title: string, id: string, why: string, target: string) => `From the Claudopus panel: ${name} pressed "Start again" on "${title}" (${id}), ${why}. Start it again: send ${target} "${title}" (${id}) a message with SendMessage so it continues from where it stopped.`
-
 // ---- tidy.tsx ----
 // What Free up space says of itself
 export const FREE_UP_ABOUT = 'Free up space removes what tasks left behind: temporary files, copies Chrome made of itself, browser profiles, scratch folders untouched for 2 days, code copies whose work is merged, packages of code copies idle for 2 days, and download caches. Pictures a result shows move into its folder first. Your CT data, photos, videos and Desktop are never touched.'

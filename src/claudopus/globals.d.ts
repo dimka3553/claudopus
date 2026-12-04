@@ -611,7 +611,6 @@ declare global {
   export import indexText = M33.indexText
   export import CARRY_RESUME = M33.CARRY_RESUME
   export import FREE_UP_ABOUT = M33.FREE_UP_ABOUT
-  export import START_AGAIN = M33.START_AGAIN
   export import START_AGAIN_TOLD = M33.START_AGAIN_TOLD
   export import RESULT_NOW = M33.RESULT_NOW
   export import RESULT_WAIT = M33.RESULT_WAIT

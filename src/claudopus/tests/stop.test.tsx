@@ -73,6 +73,22 @@ test('a task the person stopped on its card stays stopped, grey, its helpers and
   await pane.unmount()
 })
 
+// The world's `unresumable`: Claude Code can't start that run again, as for a run a reload or a rewind left behind
+test("Start again on a stopped task whose run can't be started again carries it on in a fresh task, with nothing in the chat", async ($, on) => {
+  const { submitted } = world(on, { unresumable: new Set(['a1']) })
+  await $.session.start(start)
+  await $.prompt.submit({ text: 'fix the nose', wait: false, origin: composer })
+  await $.agent.spawn({ ...spawn, prompt: 'fix the nose' } as never)
+  const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
+  await pane.press({ key: 'stop-a1' })
+  await pressed(pane, 'again-small-a1')
+  // (the app is asked to start the fresh task itself; this world starts none for the panel, so only Carry on's own fall-back may
+  // follow, never the chat asked to start it again)
+  expect(await until(async () => prompts.find(text => text.includes('a1.carry.md')))).toBeDefined()
+  expect(submitted.filter(text => text.includes('Start again'))).toEqual([])
+  await pane.unmount()
+})
+
 test('a stop that was not the person\'s, by the chat or the engine, is not held', async ($, on) => {
   const { agents } = { agents: {} as Record<string, string> }
   world(on, { agents })
