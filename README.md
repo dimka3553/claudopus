@@ -134,7 +134,7 @@ The panel's header has these buttons (Results once there is a result):
 
 ### One release at a time
 
-Claudopus tells Claude to change a repo only in the task's own worktree and branch. A task reaches main only through one release command. The command waits its turn, numbers the version, builds, checks and pushes, and only after you press the go-ahead on the task's question (**Release it**, or what it is in your project, such as **Push it** or **Merge it**), or **Allow** on its card, or say so in the chat in plain words, such as "yes, push it". While a go-ahead waits, it stays above the chat with its button. Claudopus refuses a task's own push to main.
+Claudopus tells Claude to change a repo only in the task's own worktree and branch. A task reaches main only through one release command. The command waits its turn, numbers the version, builds, checks and pushes, and only after you press the go-ahead on the task's question (**Release it**, or what it is in your project, such as **Push it** or **Merge it**), or **Allow** on its card, or say so in the chat in plain words, such as "yes, push it". While a go-ahead waits, it stays above the chat with its button. Claudopus refuses a task's own push to main. Claude asks for the go-ahead only once the work you asked for is finished and usable: in a plan, once a whole phase is built, never after one of its to-dos while others are still to come.
 
 Every detail is in the [full guide](mods/claudopus/docs/guide.md#what-you-see).
 

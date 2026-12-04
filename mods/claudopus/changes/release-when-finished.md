@@ -1,0 +1,1 @@
+- A task asks you to release only once the work you asked for is finished and usable. A task that builds one to-do of a plan while other to-dos of its phase are still to be built keeps its work on its own branch and hands in with no release question; the task that finishes the phase brings in that work and asks once for the whole phase.
