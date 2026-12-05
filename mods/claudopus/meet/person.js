@@ -1,48 +1,56 @@
-// Claudopus as a person in its tile of the meeting room, played from a fixed set of stills and short clips (person/, served by
-// meet.py) in place of the 3D octopus, which tile.js shows as before where the set can't load: window.roomPerson tells it which.
-// It follows room.js's roomBus: 'doing' picks what plays, 'voice' is the sound the lips follow, 'words' the voice's own words,
-// timed, which give the mouth its shapes.
+// Claudopus as a person in its tile of the meeting room, played from a fixed set of recordings of her (person/, served by
+// meet.py) in place of the 3D octopus, which tile.js shows as before where the set can't load or the browser can't draw it:
+// window.roomPerson tells it which, and tells room.js how much later to play the voice so her lips meet it ({ lag }, ms).
+// It follows room.js's roomBus: 'doing' picks what plays, 'voice' is the sound her mouth follows.
 //
 // The set, person/manifest.json:
-//   { "width": 768, "height": 960, "fps": 25,
-//     "talk": { "shapes": { "rest", "mbp", "ai", "e", "o", "u", "fv", "l", "th", "cdg": <unit> },
-//               "moves": { "rest>ai": <clip>, "ai>o": <clip>, ... any pair: its first frame the one shape, its last the other } },
-//     "blink": <unit>, "idle": { "head": [<clips of small head movements, each starting and ending on the rest shape>] },
-//     "states": { "listening", "thinking", "working", "reading", "showing", "laughing", "waving": [<units>]
-//                 or { "loop": false, "units": [<units>] } } }
-// A unit is a still (.webp) or a clip (.webm, .mp4). Only talk's rest is needed: a missing shape shows rest, a missing state the
-// one nearest it, a unit that fails to load is left out, and "talk" may be the shapes alone.
+//   { "width": 640, "height": 800, "fps": 25, "rest": <still shown until the rest has loaded>,
+//     "talk": { "loop": <clip of her listening, her head moving a little, which runs on while she speaks>,
+//               "place": [[a, b, x, c, d, y], ...] for each frame of the loop, where the still's pixels lie in that frame,
+//               "gain": [[r, g, b], ...] for each frame of the loop, how its light differs from the still's,
+//               "shapes": <picture of her mouth shapes side by side, "cols" in a row, each "patch" [x, y, w, h] of the still
+//                         with "pad" pixels around it>, "mask": <picture: how much of a patch covers her face>,
+//               "names": [<one for each shape, the mouth at rest first>],
+//               "verts": [[[x, y], ...], ...] for each shape, where the points of her face lie in its patch,
+//               "tris": [[i, j, k], ...] the triangles between those points,
+//               "hear": <what mouth.js needs to tell the shapes from the voice's sound> },
+//     "states": { "thinking", "working", "reading", "showing", "waving": [<units>] or { "loop": false, "units": [<units>] } } }
+// A unit is a still (.webp) or a clip (.webm, .mp4). A missing state shows the one nearest it, else her listening; a unit that
+// fails to load is left out.
 //
-// What plays: joining and gone wave; listening cycles its units, blinks every few seconds and now and then moves its head;
-// speaking shows the mouth; thinking, working (typing), reading and showing their own. A state's stills change every 0.8 to
-// 1.5 s, cross-fading in 160 ms; its clips play through and on to the next, or, with "loop": false, play once in order and hold.
+// What plays: joining and gone wave; thinking, working (typing), reading and showing play their own clips (a state's stills
+// change every 0.8 to 1.5 s, cross-fading in 160 ms; its clips play through and on to the next, or, with "loop": false, play
+// once in order and hold). Listening and speaking are one picture: the loop of her listening, and on it her mouth.
 //
-// The lips: each piece of Claudopus's words (start and end in ms on the session's timeline) becomes mouth shapes from its letters,
-// spread over the piece's time. Where the voice starts after a silence, the phrase due nearest then is set to start now, which
-// keeps the session's timeline on this page's clock. While the voice is loud the shape due now shows, or one by how loud it is
-// where no words cover the moment; while it is quiet the mouth rests, whatever the words say. From one shape to the next it
-// plays the set's move between them, sped up or slowed to the time the words give, else cross-fades in 50 ms.
+// Her mouth: about fifteen real shapes of it, one for each group of sounds that look alike on the lips, cut from her recorded
+// speech. mouth.js hears in the voice's own sound, a hundred times a second, how much of each shape the moment is, and the
+// tile draws that mix: the points of her face moved to where the mix puts them, and the strongest shapes' pictures
+// stretched onto those points and blended, most of it the strongest one, so one shape turns into the next as a mouth
+// does rather than one picture fading into another. It is laid onto the loop where her face is in that frame, in that frame's light, only while she
+// speaks and a moment after; while she listens the loop shows as it was recorded.
 //
-// The live face (face.py): while the room says it is on ('face' on roomBus), listening and speaking show its frames, read from
-// face/live as they come and drawn on a canvas of their own, in place of the stills and the mouth; every other state plays its
-// recorded clips, and going between them cross-fades as any change does. When no frame has come for 1.5 s the tile goes back to
-// the recorded clips by itself, and to the frames once they come again.
-//
-// Light: stills and clips change by the browser's own opacity fades of stacked elements; the mouth's canvas is drawn only while
-// speaking or blinking, and only when what it shows changes; nothing runs while the window is hidden, and nothing after the
-// call ends. Moves are kept as small JPEGs and only the last few used are held decoded. With reduced motion there are no fades
-// or moves, and stills change half as often.
+// Light: one small WebGL canvas, drawn only while it shows and only when the loop's frame or the mouth changes; the hearing
+// is a few thousand multiplications a hundredth of a second, on the processor. Nothing runs while the window is hidden, and
+// nothing after the call ends. With reduced motion her head keeps still and only her mouth moves, with no fades between
+// states, and stills change half as often.
 ;(function () {
   'use strict'
   const tile = document.getElementById('octo')
   const stage = tile && tile.querySelector('.stage')
-  if (!stage || typeof roomBus === 'undefined') { window.roomPerson = Promise.resolve(false); return }
+  if (!stage || typeof roomBus === 'undefined' || !window.roomMouth) { window.roomPerson = Promise.resolve(false); return }
 
-  const SHAPES = ['rest', 'mbp', 'ai', 'e', 'o', 'u', 'fv', 'l', 'th', 'cdg']
-  const PLAYS = { joining: 'waving', gone: 'waving', listening: 'listening', thinking: 'thinking', working: 'working', reading: 'reading', showing: 'showing' }
-  const NEAR = { working: 'thinking', reading: 'showing', thinking: 'listening', showing: 'listening', waving: 'listening', laughing: 'listening' }
+  const PLAYS = { joining: 'waving', gone: 'waving', thinking: 'thinking', working: 'working', reading: 'reading', showing: 'showing' }
+  const NEAR = { working: 'thinking', reading: 'showing' }
   const CLIP = /\.(webm|mp4)$/i
-  const STATE_FADE = 160, MOUTH_FADE = 50, KEPT_MOVES = 16, MOST_FRAMES = 12
+  const STATE_FADE = 160
+  const WAIT = 30            // ms the voice waits beyond what the hearing needs: the sound's way to this script, in time for the next frame
+  const EARLY = 0.02         // s her mouth runs before the sound, a frame's way to the screen: lips that trail look wrong
+  // Her mouth is laid on as soon as the mix leaves the mouth at rest by this much, and taken off only once it has been at
+  // rest for HOLD ms: so it comes and goes while it shows her mouth at rest, as the loop under it does, and never as a
+  // speaking mouth half faded over her listening one
+  const SPOKEN = 0.03
+  const HOLD = 350
+  const TOPS = 3             // how many shapes' pictures are blended at once
   const calm = matchMedia('(prefers-reduced-motion: reduce)')
   const once = (el, what, ms) => new Promise((done, fail) => {
     const t = setTimeout(() => end(fail, new Error(what + ' timed out')), ms)
@@ -53,8 +61,8 @@
   const pick = list => list[Math.floor(Math.random() * list.length)]
 
   // The set: every unit fetched once and kept as a blob, stills decoded, clips played from their blob
-  let man = null, fps = 25
-  const set = { shapes: {}, moves: {}, blink: null, idle: [], states: {} }
+  let man = null, fps = 25, talk = null, rest = null
+  const set = { states: {} }
   const loading = {}
   function unit(name) {
     if (typeof name !== 'string' || !name) return Promise.reject(new Error('a unit with no name'))
@@ -72,17 +80,14 @@
     man = await r.json()
     if (!(man.width > 0 && man.height > 0)) throw new Error('the manifest has no size')
     fps = man.fps > 0 ? +man.fps : 25
-    const talk = man.talk || {}, shapes = talk.shapes || talk
-    set.shapes.rest = await unit(shapes.rest)
+    const t = man.talk
+    if (!t || !t.hear || !Array.isArray(t.verts) || !Array.isArray(t.place)) throw new Error('the manifest has no talk')
+    const [shapes, mask, loop] = await Promise.all([unit(t.shapes), unit(t.mask), unit(t.loop)])
+    if (!loop.clip || shapes.clip || mask.clip) throw new Error('the talk\'s files are of the wrong kind')
+    talk = talking(t, shapes.img, mask.img, loop.url)
     const tries = []
     const maybe = (name, then) => tries.push(unit(name).then(then, e => console.warn('person: left out', name, e.message)))
-    for (const s of SHAPES) if (s !== 'rest' && shapes[s]) maybe(shapes[s], u => { set.shapes[s] = u })
-    for (const [pair, name] of Object.entries(talk.moves || {})) {
-      const [a, b] = pair.split('>')
-      if (SHAPES.includes(a) && SHAPES.includes(b) && a !== b && CLIP.test(name)) maybe(name, u => { set.moves[pair] = u })
-    }
-    if (man.blink) maybe(man.blink, u => { set.blink = u })
-    for (const name of (man.idle && man.idle.head) || []) if (CLIP.test(name)) maybe(name, u => { set.idle.push(u) })
+    if (man.rest) maybe(man.rest, u => { rest = u.img || null })
     for (const [k, v] of Object.entries(man.states || {})) {
       const st = set.states[k] = { name: k, loop: !(v && v.loop === false), units: [] }
       ;(Array.isArray(v) ? v : (v && v.units) || []).forEach((name, i) => maybe(name, u => { st.units[i] = u }))
@@ -94,10 +99,11 @@
   let begun = false, stopped = false, doing = tile.dataset.doing || 'joining'
   window.roomPerson = Promise.race([load().then(() => true), new Promise(done => setTimeout(() => done(false), 10000))])
     .catch(e => { console.warn('person: the 3D Claudopus shows instead:', e.message); return false })
-    .then(ok => { if (ok) begin(); return ok })
+    .then(ok => { if (!ok) return false; begin(); return { lag: talk.lag } })
 
-  // The tile: a stack of the states' stills, two videos taking turns at the clips, and the mouth's canvas; one shows at a time
-  let box = null, canvas = null, g = null, top = null, z = 1
+  // The tile: her still underneath, a stack of the states' stills, two videos taking turns at the clips, and the canvas of
+  // her listening and speaking; one shows at a time
+  let box = null, top = null, z = 1
   const vids = []
   function put(el, fade) {
     if (el === top) return
@@ -128,77 +134,49 @@
     box = document.createElement('div')
     box.className = 'person-frames'
     box.setAttribute('aria-hidden', 'true')
+    // her still shows at once, under whatever plays first while it loads
+    if (rest) { rest.dataset.name = 'rest'; rest.style.opacity = '1'; box.append(rest) }
     for (const st of Object.values(set.states)) for (const u of st.units) if (u.img && !u.img.parentNode) { u.img.dataset.name = u.name; box.append(u.img) }
     for (let i = 0; i < 2; i++) {
       const v = document.createElement('video')
       v.muted = true; v.playsInline = true; v.preload = 'auto'; v.disablePictureInPicture = true
       vids.push(v); box.append(v)
     }
-    canvas = document.createElement('canvas')
-    canvas.dataset.name = 'mouth'
-    g = canvas.getContext('2d')
-    box.append(canvas)
-    liveCanvas = document.createElement('canvas')
-    liveCanvas.dataset.name = 'live'
-    lg = liveCanvas.getContext('2d')
-    box.append(liveCanvas)
+    box.append(talk.canvas)
     stage.append(box)
-    new ResizeObserver(size).observe(stage)
-    size()
+    new ResizeObserver(() => talk.size()).observe(stage)
+    talk.size()
     document.addEventListener('visibilitychange', () => {
       if (stopped) return
-      if (document.hidden) hush()
-      else enter(doing)
+      if (document.hidden) { hush(); talk.want(false) } else enter(doing)
     })
     calm.addEventListener('change', () => { if (!stopped && !document.hidden) enter(doing) })
-    // rest shows at once, under whatever plays first while it loads
-    still('rest')
-    put(canvas, 0)
     enter(doing)
-    faceWatch()
-    requestAnimationFrame(() => setTimeout(prepare, 300))
-  }
-  function size() {
-    const ratio = Math.min(window.devicePixelRatio || 1, 2)
-    const w = Math.round(stage.clientWidth * ratio), h = Math.round(stage.clientHeight * ratio)
-    if (!w || !h || (canvas.width === w && canvas.height === h)) return
-    canvas.width = w; canvas.height = h
-    liveCanvas.width = w; liveCanvas.height = h
-    drawn = ''
-    if (top === canvas && !talking) still(goal)
-    paintLive()
   }
 
   // What each state plays
-  let run = 0, timer = 0, blinkTimer = 0, ticket = 0, count = 0, last = null
+  let run = 0, timer = 0, ticket = 0, count = 0, last = null
   roomBus.addEventListener('doing', e => {
     doing = e.detail
     if (begun && !stopped) enter(doing)
   })
   function hush() {
     run++; ticket++
-    clearTimeout(timer); clearTimeout(blinkTimer); stopTalk()
+    clearTimeout(timer)
     for (const v of vids) v.pause()
   }
   function enter(d) {
     hush()
-    liveShown = false
     if (stopped || document.hidden) return
-    if (LIVE.includes(d) && fresh()) {
-      liveShown = true
-      ticket++
-      drawLive()
-      return put(liveCanvas, STATE_FADE)
-    }
-    if (d === 'speaking') return startTalk()
-    count = 0
-    step(stateOf(d))
-    if (d === 'listening') blinkSoon()
+    const st = stateOf(d)
+    talk.want(!st)
+    if (st) { count = 0; step(st) } else put(talk.canvas, STATE_FADE)
     // it waves goodbye, then nothing more runs
     if (d === 'gone') setTimeout(stop, 3500)
   }
+  // listening and speaking, and a state with nothing to play, are her listening and speaking
   function stateOf(d) {
-    let k = PLAYS[d] || 'listening'
+    let k = PLAYS[d]
     while (k && !(set.states[k] && set.states[k].units.length)) k = NEAR[k]
     return k ? set.states[k] : null
   }
@@ -207,22 +185,12 @@
   function step(st) {
     const r = run, next = () => { if (r === run) step(st) }
     count++
-    const listening = doing === 'listening'
-    // now and then, while listening, a small movement of the head
-    if (listening && set.idle.length && count > 1 && !calm.matches && Math.random() < 0.3) return playClip(pick(set.idle), STATE_FADE, false, next)
-    if (!st) {
-      ticket++
-      still('rest')
-      put(canvas, STATE_FADE)
-      if (listening && set.idle.length) later(pace() * 3, next)
-      return
-    }
     const n = st.units.length
     const u = !st.loop ? st.units[Math.min(count - 1, n - 1)]
       : st.name === 'waving' || n < 3 ? st.units[(count - 1) % n]
       : pick(st.units.filter(x => x !== last))
     last = u
-    const more = st.loop ? n > 1 || (listening && set.idle.length) : count < n
+    const more = st.loop ? n > 1 : count < n
     if (u.clip) return playClip(u, STATE_FADE, st.loop && !more, more ? next : null)
     ticket++
     put(u.img, STATE_FADE)
@@ -243,331 +211,235 @@
     }, () => { if (t === ticket && then) then() })
   }
 
-  // A blink every few seconds while listening, over a still, never over a clip that moves
-  function blinkSoon() {
-    clearTimeout(blinkTimer)
-    const r = run
-    blinkTimer = setTimeout(() => { if (r === run) blink() }, (2500 + Math.random() * 3500) * (calm.matches ? 1.5 : 1))
-  }
-  function blink() {
-    const b = set.blink
-    if (!b || (top && top.tagName === 'VIDEO') || (b.clip && !b.blobs)) return blinkSoon()
-    const back = top, t = ticket, r = run
-    const done = () => {
-      if (r === run && t === ticket && back && top === canvas) { if (back === canvas) { drawn = ''; still(goal) } else put(back, MOUTH_FADE) }
-      blinkSoon()
-    }
-    if (!b.clip) {
-      drawn = ''
-      draw('blink', b.img)
-      put(canvas, MOUTH_FADE)
-      return setTimeout(done, 140)
-    }
-    const e = framesOf(b), long = Math.max(120, b.blobs.length / fps * 1000), t0 = performance.now()
-    put(canvas, 0)
-    const frame = () => {
-      if (r !== run) return
-      const f = Math.min(1, (performance.now() - t0) / long)
-      if (e.bitmaps) draw('blink' + Math.round(f * (e.bitmaps.length - 1)), e.bitmaps[Math.round(f * (e.bitmaps.length - 1))])
-      if (f < 1) setTimeout(frame, 1000 / fps)
-      else done()
-    }
-    frame()
-  }
-
-  // The mouth's canvas, drawn only when what it shows changes
-  let drawn = ''
-  function draw(key, src, over, alpha) {
-    if (key === drawn || !src) return
-    try {
-      g.globalAlpha = 1
-      g.drawImage(src, 0, 0, canvas.width, canvas.height)
-      if (over) { g.globalAlpha = alpha; g.drawImage(over, 0, 0, canvas.width, canvas.height); g.globalAlpha = 1 }
-      drawn = key
-    } catch (e) { drawn = '' }
-  }
-  const shapeOf = s => { const u = set.shapes[s] || set.shapes.rest; return u.img || u.first || set.shapes.rest.img || set.shapes.rest.first }
-  function still(s) { draw('s' + s, shapeOf(s)) }
-
-  // Moves, and any blink or shape that is a clip, become frames once the tile shows: a JPEG each, the size the canvas draws them
-  async function prepare() {
-    if (stopped) return
-    const clips = Object.values(set.moves)
-    if (set.blink && set.blink.clip) clips.push(set.blink)
-    for (const s of SHAPES) if (set.shapes[s] && set.shapes[s].clip) clips.push(set.shapes[s])
-    if (!clips.length) return
-    const v = document.createElement('video')
-    v.muted = true; v.preload = 'auto'
-    const c = new OffscreenCanvas(canvas.width || man.width, canvas.height || man.height), cg = c.getContext('2d')
-    for (const u of [...new Set(clips)]) {
-      if (stopped) break
-      try {
-        v.src = u.url
-        await once(v, 'loadeddata', 4000)
-        const n = Number.isFinite(v.duration) && v.duration > 0 ? Math.max(1, Math.round(v.duration * fps)) : 1
-        const at = n <= MOST_FRAMES ? [...Array(n).keys()] : Array.from({ length: MOST_FRAMES }, (_, i) => Math.round(i * (n - 1) / (MOST_FRAMES - 1)))
-        const blobs = []
-        for (const i of at) {
-          v.currentTime = Math.max(0, Math.min((i + 0.5) / fps, v.duration - 0.5 / fps))
-          await once(v, 'seeked', 3000)
-          cg.drawImage(v, 0, 0, c.width, c.height)
-          blobs.push(await c.convertToBlob({ type: 'image/jpeg', quality: 0.9 }))
+  // Her hearing: the voice as it comes, before room.js holds it back, through mouth-hear.js to mouth.js, each answer set on
+  // the page's audio clock
+  let ear = null, source = null, fed = 0
+  function listen(t) {
+    const hear = roomMouth.hearing(t.hear), marks = roomMouth.track(t.hear)
+    const ctx = () => typeof audio !== 'undefined' && audio instanceof AudioContext ? audio : null
+    roomBus.addEventListener('voice', e => {
+      const c = ctx()
+      if (stopped || !e.detail || !c || !c.audioWorklet) return
+      ear = ear || c.audioWorklet.addModule('mouth-hear.js').then(() => {
+        const node = new AudioWorkletNode(c, 'mouth-hear'), none = c.createGain()
+        none.gain.value = 0
+        node.connect(none); none.connect(c.destination)
+        node.port.onmessage = m => {
+          const pcm = new Float32Array(m.data.pcm)
+          fed += pcm.length
+          for (const got of hear.feed(pcm)) marks.add(m.data.end - (fed - got.at) / hear.rate, got.mix)
         }
-        u.blobs = blobs
-        if (SHAPES.some(s => set.shapes[s] === u)) u.first = await createImageBitmap(blobs[0])
-      } catch (e) { console.warn('person: left out', u.name, e.message) }
-    }
-    v.removeAttribute('src'); v.load()
-    tile.dataset.prepared = 'yes'
-  }
-  // the last few moves played are kept decoded; a move not decoded yet holds its first frame, which is the shape it leaves
-  const decoded = new Map()
-  function framesOf(u) {
-    let e = decoded.get(u.name)
-    if (e) { decoded.delete(u.name); decoded.set(u.name, e); return e }
-    e = { bitmaps: null }
-    decoded.set(u.name, e)
-    Promise.all(u.blobs.map(b => createImageBitmap(b))).then(bs => { if (decoded.get(u.name) === e) e.bitmaps = bs; else bs.forEach(b => b.close()) }, () => {})
-    for (const [k, old] of decoded) {
-      if (decoded.size <= KEPT_MOVES) break
-      decoded.delete(k)
-      if (old.bitmaps) old.bitmaps.forEach(b => b.close())
-    }
-    return e
+        return node
+      })
+      ear.then(node => {
+        try { if (source) source.disconnect() } catch (err) {}
+        source = c.createMediaStreamSource(e.detail)
+        source.connect(node)
+      }).catch(err => { ear = null; console.warn('person: her mouth can\'t hear the voice:', err.message) })
+    })
+    // the voice is held back by how late an answer comes, how long it is steadied over, and how early her mouth runs
+    const steady = t.hear.steady > 0 ? t.hear.steady / 1000 : 0
+    const lag = Math.round((hear.ahead / hear.rate + steady + EARLY) * 1000) + WAIT
+    // the mix for the sound that is coming out of the speakers now, or none while nothing was heard
+    return { lag, shapes: hear.shapes, now(into) { const c = ctx(); return c ? marks.at(c.currentTime - (c.outputLatency || 0) - lag / 1000 + steady + EARLY, into) : null } }
   }
 
-  // The voice's loudness, from the stream room.js passes on 'voice', with the AudioContext room.js already runs where it can
-  let analyser = null, source = null, samples = null, own = null
-  roomBus.addEventListener('voice', e => {
-    if (stopped || !e.detail) return
-    try {
-      const ctx = typeof audio !== 'undefined' && audio instanceof AudioContext ? audio : own || (own = new AudioContext())
-      if (source) source.disconnect()
-      if (!analyser || analyser.context !== ctx) { analyser = ctx.createAnalyser(); analyser.fftSize = 512; samples = new Uint8Array(analyser.fftSize) }
-      source = ctx.createMediaStreamSource(e.detail)
-      source.connect(analyser)
-    } catch (err) { analyser = null }
-  })
-  function loudness() {
-    if (!analyser) return 0
-    analyser.getByteTimeDomainData(samples)
-    let sum = 0
-    for (let i = 0; i < samples.length; i++) { const v = samples[i] - 128; sum += v * v }
-    return Math.min(1, Math.sqrt(sum / samples.length) / 128 * 5)
-  }
-
-  // Letters to mouth shapes: pairs first, a word's silent last e left out, the same shape twice in a row once
-  const PAIR = { th: 'th', sh: 'cdg', ch: 'cdg', ee: 'e', oo: 'u', ou: 'o', ph: 'fv', wh: 'u', qu: 'u', ck: 'cdg', ng: 'cdg', gh: null }
-  const ONE = { a: 'ai', i: 'ai', e: 'e', y: 'e', o: 'o', u: 'u', w: 'u', q: 'u', r: 'o', m: 'mbp', b: 'mbp', p: 'mbp', f: 'fv', v: 'fv',
-    l: 'l', t: 'l', d: 'l', n: 'l', c: 'cdg', g: 'cdg', k: 'cdg', j: 'cdg', s: 'cdg', x: 'cdg', z: 'cdg' }
-  const WEIGHT = { ai: 1.3, e: 1.3, o: 1.3, u: 1.3, mbp: 1, fv: 1, l: 0.8, th: 0.8, cdg: 0.8 }
-  // what goes first when there is too little time for every shape: the least seen
-  const KEEP = { cdg: 0, l: 1, th: 2, e: 3, u: 4, o: 4, ai: 5, fv: 5, mbp: 6 }
-  function shapesOf(text) {
-    const out = []
-    const add = s => { if (!out.length || out[out.length - 1] !== s) out.push(s) }
-    for (const word of text.toLowerCase().replace(/['’]/g, '').split(/[^a-z0-9]+/)) {
-      for (let i = 0; i < word.length; i++) {
-        const c = word[i], two = PAIR[word.substr(i, 2)]
-        if (c >= '0' && c <= '9') { add('ai'); continue }
-        if (two !== undefined) { if (two) add(two); i++; continue }
-        if (c === 'e' && i === word.length - 1 && word.length > 3 && !/[aeiouy]/.test(word[i - 1])) continue
-        if (ONE[c]) add(ONE[c])
+  // Her listening and speaking: the loop's frame, and on it her mouth as the mix of its shapes
+  function talking(t, shapesImg, maskImg, loopUrl) {
+    const [px, py, pw, ph] = t.patch, W = man.width, H = man.height, pad = t.pad || 0, cols = t.cols || t.verts.length
+    const n = t.verts.length, nv = t.verts[0].length, frames = t.place.length
+    if (!(pw > 0 && ph > 0 && n > 0 && nv > 2 && frames > 0)) throw new Error('the talk is not whole')
+    const hears = listen(t)
+    if (hears.shapes !== n) throw new Error('the hearing knows other shapes than the pictures show')
+    const canvas = document.createElement('canvas')
+    canvas.dataset.name = 'talk'
+    const gl = canvas.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'low-power' })
+    if (!gl) throw new Error('this browser can\'t draw her (no WebGL)')
+    function program(vs, fs) {
+      const p = gl.createProgram()
+      for (const [kind, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, 'precision mediump float;' + fs]]) {
+        const s = gl.createShader(kind)
+        gl.shaderSource(s, src); gl.compileShader(s)
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) || 'a shader failed')
+        gl.attachShader(p, s)
       }
+      // every program's points come in the same two places
+      gl.bindAttribLocation(p, 0, 'at'); gl.bindAttribLocation(p, 1, 'from')
+      gl.linkProgram(p)
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || 'a program failed')
+      return p
     }
-    return out
-  }
-  function thin(shapes, ms) {
-    while (shapes.length > 1 && ms / shapes.length < 55) {
-      let worst = 0
-      shapes.forEach((s, i) => { if (KEEP[s] < KEEP[shapes[worst]]) worst = i })
-      shapes.splice(worst, 1)
-      for (let i = shapes.length - 1; i > 0; i--) if (shapes[i] === shapes[i - 1]) shapes.splice(i, 1)
+    function texture(src, w, h) {
+      const x = gl.createTexture()
+      gl.bindTexture(gl.TEXTURE_2D, x)
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v)
+      if (src) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src)
+      else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+      return x
     }
-    return shapes
-  }
+    // a shape's picture stretched onto the mix's points, into a patch of its own, twice the patch's size
+    const mixes = program(
+      'attribute vec2 at, from; uniform vec2 size; varying vec2 uv; void main() { uv = from; gl_Position = vec4(at / size * 2.0 - 1.0, 0.0, 1.0); }',
+      'uniform sampler2D shapes; uniform float share; varying vec2 uv; void main() { gl_FragColor = vec4(texture2D(shapes, uv).rgb, share); }')
+    // the loop's frame over the whole tile
+    const whole = program(
+      'attribute vec2 at; varying vec2 uv; void main() { uv = vec2(at.x * 0.5 + 0.5, 0.5 - at.y * 0.5); gl_Position = vec4(at, 0.0, 1.0); }',
+      'uniform sampler2D frame; varying vec2 uv; void main() { gl_FragColor = vec4(texture2D(frame, uv).rgb, 1.0); }')
+    // the patch laid where her face is in the frame, in the frame's light, as far as the mask covers it
+    const lays = program(
+      'attribute vec2 at; uniform vec4 patch; uniform vec3 across, down; uniform vec2 size; varying vec2 uv;' +
+      'void main() { uv = (at - patch.xy) / patch.zw; vec3 p = vec3(at, 1.0); gl_Position = vec4(dot(across, p) / size.x * 2.0 - 1.0, 1.0 - dot(down, p) / size.y * 2.0, 0.0, 1.0); }',
+      'uniform sampler2D mix, mask; uniform vec3 gain; uniform float on; varying vec2 uv; void main() { gl_FragColor = vec4(texture2D(mix, uv).rgb * gain, texture2D(mask, uv).r * on); }')
+    const texShapes = texture(shapesImg), texMask = texture(maskImg), texFrame = texture(null, 2, 2), texMix = texture(null, pw * 2, ph * 2)
+    const fbo = gl.createFramebuffer()
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texMix, 0)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    const buffer = (kind, data, how) => { const b = gl.createBuffer(); gl.bindBuffer(kind, b); gl.bufferData(kind, data, how || gl.STATIC_DRAW); return b }
+    // each shape's points, as places in its patch and as places in the picture of all the shapes
+    const points = t.verts.map(v => Float32Array.from(v.flat()))
+    const cw = pw + 2 * pad, ch = ph + 2 * pad, from = new Float32Array(n * nv * 2)
+    points.forEach((p, s) => {
+      const x0 = (s % cols) * cw + pad, y0 = Math.floor(s / cols) * ch + pad
+      for (let i = 0; i < nv; i++) { from[(s * nv + i) * 2] = (x0 + p[i * 2]) / shapesImg.naturalWidth; from[(s * nv + i) * 2 + 1] = (y0 + p[i * 2 + 1]) / shapesImg.naturalHeight }
+    })
+    const tris = Uint16Array.from(t.tris.flat())
+    const bufFrom = buffer(gl.ARRAY_BUFFER, from), bufTris = buffer(gl.ELEMENT_ARRAY_BUFFER, tris)
+    const at = new Float32Array(nv * 2), bufAt = buffer(gl.ARRAY_BUFFER, at, gl.DYNAMIC_DRAW)
+    const bufWhole = buffer(gl.ARRAY_BUFFER, Float32Array.of(-1, -1, 1, -1, -1, 1, 1, 1))
+    const bufPatch = buffer(gl.ARRAY_BUFFER, Float32Array.of(px, py, px + pw, py, px, py + ph, px + pw, py + ph))
+    const loc = (p, names) => Object.fromEntries(names.map(k => [k, gl.getUniformLocation(p, k)]))
+    const M = loc(mixes, ['size', 'shapes', 'share']), F = loc(whole, ['frame'])
+    const L = loc(lays, ['patch', 'across', 'down', 'size', 'mix', 'mask', 'gain', 'on'])
+    const AT = 0, FROM = 1
+    gl.enableVertexAttribArray(AT)
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
 
-  // The words, as shapes on the session's timeline; offset turns it into this page's clock
-  let queue = [], lastEnd = 0, lastText = '', offset = null, onsetAt = -1e9, aligned = true, everAligned = false
-  roomBus.addEventListener('words', e => {
-    const w = e.detail || {}
-    if (w.who !== 'claudopus' || typeof w.delta !== 'string' || stopped) return
-    const now = performance.now()
-    let start = Number(w.start), end = Number(w.end)
-    if (!Number.isFinite(start) || (start === 0 && lastEnd > 0)) start = lastEnd
-    const shapes = shapesOf(w.delta)
-    const lead = !lastEnd || start - lastEnd >= 150 || /[.,!?;:]\s*$/.test(lastText)
-    lastText = w.delta
-    if (!shapes.length) return
-    const weight = shapes.reduce((a, s) => a + WEIGHT[s], 0)
-    if (!(end > start)) end = start + weight * 70
-    thin(shapes, end - start)
-    const total = shapes.reduce((a, s) => a + WEIGHT[s], 0)
-    // a piece takes over from what was guessed past its start
-    queue = queue.filter(v => v.at < start)
-    let at = start
-    shapes.forEach((s, i) => { const len = (end - start) * WEIGHT[s] / total; queue.push({ at, len, shape: s, lead: lead && i === 0 }); at += len })
-    lastEnd = Math.max(lastEnd, end)
-    align()
-    if (offset === null) offset = now - start
-  })
-  // Where the voice starts after a silence, the phrase nearest then starts now: within 1.5 s the first time, then 0.7 s
-  function align() {
-    if (aligned || performance.now() - onsetAt > 1500) return
-    let best = null, gap = everAligned ? 700 : 1500
-    for (const v of queue) {
-      if (!v.lead || v.said) continue
-      const d = offset === null ? 0 : Math.abs(offset + v.at - onsetAt)
-      if (d < gap || (offset === null && !best)) { best = v; gap = d }
+    // the loop: a video of its own, its frames taken as they show
+    const video = document.createElement('video')
+    video.muted = true; video.playsInline = true; video.loop = true; video.preload = 'auto'; video.disablePictureInPicture = true
+    video.src = loopUrl
+    let frame = -1, fresh = false, wanted = false, raf = 0, off = 0, seen = -1
+    function take(k) {
+      if (video.readyState < 2) return
+      gl.bindTexture(gl.TEXTURE_2D, texFrame)
+      try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video) } catch (e) { return }
+      frame = ((k % frames) + frames) % frames
+      fresh = true
     }
-    if (!best) return
-    offset = onsetAt - best.at
-    aligned = everAligned = true
-  }
+    const calls = typeof video.requestVideoFrameCallback === 'function'
+    function came(now, meta) {
+      take(Math.round(meta.mediaTime * fps))
+      if (!ended) video.requestVideoFrameCallback(came)
+    }
+    if (calls) video.requestVideoFrameCallback(came)
+    video.addEventListener('loadeddata', () => { if (frame < 0) { take(0); draw() } })
 
-  // Speaking: every 20 ms the shape due now, by the words while the voice is loud, rest while it is quiet
-  let talking = false, talkTimer = 0, goal = 'rest', from = 'rest', t0 = 0, dur = 0, move = null
-  let loudAt = -1e9, quietFrom = -1e9, wasLoud = false, guessed = '', guessedAt = 0
-  function startTalk() {
-    talking = true
-    ticket++
-    from = goal = 'rest'; move = null; dur = 0; drawn = ''
-    wasLoud = false; quietFrom = -1e9
-    still('rest')
-    tile.dataset.mouth = 'rest'
-    put(canvas, STATE_FADE)
-    tick()
-  }
-  function stopTalk() { talking = false; clearTimeout(talkTimer); talkTimer = 0 }
-  function tick() {
-    talkTimer = 0
-    if (!talking || stopped || document.hidden) return
-    const now = performance.now(), want = due(now)
-    if (want.shape !== goal) change(want.shape, want.slot, now)
-    paint(now)
-    talkTimer = setTimeout(tick, 20)
-  }
-  function due(now) {
-    const level = loudness()
-    if (level > 0.06) loudAt = now
-    const loud = now - loudAt < 60
-    if (loud && !wasLoud && now - quietFrom >= 250) { onsetAt = now; aligned = false; align() }
-    if (!loud && wasLoud) quietFrom = now
-    wasLoud = loud
-    if (!loud) return { shape: 'rest', slot: 120 }
-    if (offset !== null) {
-      const t = now - offset
-      while (queue.length && queue[0].at + queue[0].len < t - 3000) queue.shift()
-      for (const v of queue) if (v.at <= t && t < v.at + v.len) { v.said = true; return { shape: v.shape, slot: v.len } }
-    }
-    // no words for this moment: a shape by how loud it is, held a little so it doesn't flicker
-    const s = level > 0.5 ? 'ai' : level > 0.25 ? 'e' : 'cdg'
-    if (s !== guessed && now - guessedAt > 90) { guessed = s; guessedAt = now }
-    return { shape: guessed || s, slot: 100 }
-  }
-  function change(to, slot, now) {
-    from = goal
-    goal = to
-    t0 = now
-    tile.dataset.mouth = to
-    const m = !calm.matches && set.moves[from + '>' + to]
-    move = m && m.blobs ? framesOf(m) : null
-    dur = calm.matches ? 0 : move ? Math.max(40, Math.min(300, slot * 0.75)) : MOUTH_FADE
-  }
-  function paint(now) {
-    const f = dur ? Math.min(1, (now - t0) / dur) : 1
-    if (f >= 1) return still(goal)
-    if (move) {
-      const b = move.bitmaps
-      if (!b) return still(from)
-      const i = Math.round(f * (b.length - 1))
-      return draw('m' + from + '>' + goal + i, b[i])
-    }
-    draw('f' + from + '>' + goal + Math.round(f * 6), shapeOf(from), shapeOf(goal), Math.round(f * 6) / 6)
-  }
-
-  // The live face's frames: one JPEG after another from face/live (multipart, each part with its Content-Length), the newest kept
-  // and drawn while the tile shows them, one decoded at a time; a stream that ends is asked for again while the face is on
-  const LIVE = ['listening', 'speaking'], STALE = 1500
-  let faceOn = false, liveCanvas = null, lg = null, liveShown = false, liveAt = -1e9, liveAbort = null, liveTimer = 0
-  let newest = null, decoding = false, liveBitmap = null
-  roomBus.addEventListener('face', e => {
-    faceOn = !!(e.detail && e.detail.on)
-    if (begun && !stopped) faceWatch()
-  })
-  const fresh = () => performance.now() - liveAt < STALE
-  function faceWatch() {
-    if (faceOn && !liveAbort) readFrames()
-    if (!faceOn && liveAbort) { liveAbort.abort(); liveAbort = null }
-    if (!liveTimer) liveTimer = setInterval(liveCheck, 300)
-  }
-  // the frames came or stopped: the tile changes to what it should show
-  function liveCheck() {
-    if (stopped || document.hidden) return
-    if ((LIVE.includes(doing) && fresh()) !== liveShown) enter(doing)
-  }
-  async function readFrames() {
-    const ctl = new AbortController()
-    liveAbort = ctl
-    try {
-      const r = await fetch('face/live?' + Date.now(), { signal: ctl.signal, cache: 'no-store' })
-      if (!r.ok || !r.body) throw new Error('no frames: ' + r.status)
-      const reader = r.body.getReader(), text = new TextDecoder()
-      let buf = new Uint8Array(0)
-      for (;;) {
-        const { value, done } = await reader.read()
-        if (done) break
-        const more = new Uint8Array(buf.length + value.length)
-        more.set(buf); more.set(value, buf.length); buf = more
-        for (;;) {
-          let head = -1
-          for (let i = 0; i + 3 < Math.min(buf.length, 600); i++) if (buf[i] === 13 && buf[i + 1] === 10 && buf[i + 2] === 13 && buf[i + 3] === 10) { head = i; break }
-          if (head < 0) break
-          const m = /content-length:\s*(\d+)/i.exec(text.decode(buf.subarray(0, head))), at = head + 4
-          if (!m) { buf = buf.subarray(at); continue }
-          if (buf.length < at + Number(m[1])) break
-          gotFrame(buf.slice(at, at + Number(m[1])))
-          buf = buf.subarray(at + Number(m[1]))
-        }
+    // the mouth: the mix eased on and off, the points where the mix puts them, the strongest shapes
+    const mix = new Float32Array(n), order = [...Array(n).keys()]
+    let on = 0, spoke = -1e9, then = 0, drawn = '', ended = false
+    function draw() {
+      const now = performance.now(), dt = Math.min(100, now - then)
+      then = now
+      const m = hears.now(mix)
+      if (!m) { mix.fill(0); mix[0] = 1 }
+      if (1 - mix[0] > SPOKEN) spoke = now
+      const goal = now - spoke < HOLD ? 1 : 0
+      // (once it is there it stays: eased the wrong way it would show half through, every other frame)
+      if (goal > on) on = Math.min(1, on + dt / 50)
+      else if (goal < on) on = Math.max(0, on - dt / 200)
+      if (frame < 0 || !canvas.width) return
+      order.sort((a, b) => mix[b] - mix[a])
+      const tops = order.slice(0, TOPS).filter((s, k) => !k || mix[s] > 0.05)
+      const key = on <= 0 ? 'off' : on.toFixed(2) + tops.map(s => s + ':' + mix[s].toFixed(3)).join(' ')
+      if (!fresh && key === drawn) return
+      fresh = false; drawn = key
+      const leads = (on > 0 ? t.names[tops[0]] : t.names[0]) || ''
+      if (tile.dataset.mouth !== leads) tile.dataset.mouth = leads
+      if (on > 0) {
+        at.fill(0)
+        for (let s = 0; s < n; s++) { const w = mix[s], p = points[s]; if (w > 0.002) for (let i = 0; i < at.length; i++) at[i] += w * p[i] }
+        let sum = 0
+        for (let s = 0; s < n; s++) if (mix[s] > 0.002) sum += mix[s]
+        for (let i = 0; i < at.length; i++) at[i] /= sum
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fbo)
+        gl.viewport(0, 0, pw * 2, ph * 2)
+        gl.useProgram(mixes)
+        gl.bindBuffer(gl.ARRAY_BUFFER, bufAt); gl.bufferData(gl.ARRAY_BUFFER, at, gl.DYNAMIC_DRAW)
+        gl.vertexAttribPointer(AT, 2, gl.FLOAT, false, 0, 0)
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bufTris)
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texShapes)
+        gl.uniform1i(M.shapes, 0); gl.uniform2f(M.size, pw, ph)
+        gl.enableVertexAttribArray(FROM)
+        // the points follow the whole mix; the pictures lean hard to its strongest shape (each by the fourth power of
+        // its share), so a weaker shape's creases and teeth don't show through as a ghost, and one picture still
+        // passes into the next without a jump as the shares cross
+        let share = 0
+        tops.forEach((s, k) => {
+          const lean = Math.pow(mix[s], 4)
+          share += lean
+          if (k) gl.enable(gl.BLEND); else gl.disable(gl.BLEND)
+          gl.uniform1f(M.share, k ? lean / share : 1)
+          gl.bindBuffer(gl.ARRAY_BUFFER, bufFrom); gl.vertexAttribPointer(FROM, 2, gl.FLOAT, false, 0, s * nv * 8)
+          gl.drawElements(gl.TRIANGLES, tris.length, gl.UNSIGNED_SHORT, 0)
+        })
+        gl.disableVertexAttribArray(FROM)
       }
-    } catch (e) { if (e.name !== 'AbortError') console.warn('person: the live face:', e.message) }
-    if (liveAbort !== ctl) return
-    liveAbort = null
-    setTimeout(() => { if (faceOn && !stopped && !liveAbort) readFrames() }, 2000)
-  }
-  function gotFrame(bytes) {
-    const was = fresh()
-    liveAt = performance.now()
-    newest = bytes
-    if (!was) liveCheck()
-    drawLive()
-  }
-  function drawLive() {
-    if (decoding || !newest || !liveShown || document.hidden) return
-    const bytes = newest
-    newest = null
-    decoding = true
-    createImageBitmap(new Blob([bytes], { type: 'image/jpeg' })).then(b => {
-      if (liveBitmap) liveBitmap.close()
-      liveBitmap = b
-      paintLive()
-    }, () => {}).finally(() => { decoding = false; drawLive() })
-  }
-  // the frame fills the tile, cut at its sides or top and bottom where its shape differs
-  function paintLive() {
-    const b = liveBitmap
-    if (!b || !liveCanvas || !liveCanvas.width) return
-    const s = Math.max(liveCanvas.width / b.width, liveCanvas.height / b.height), w = b.width * s, h = b.height * s
-    lg.drawImage(b, (liveCanvas.width - w) / 2, (liveCanvas.height - h) / 2, w, h)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+      gl.viewport(0, 0, canvas.width, canvas.height)
+      gl.disable(gl.BLEND)
+      gl.useProgram(whole)
+      gl.bindBuffer(gl.ARRAY_BUFFER, bufWhole); gl.vertexAttribPointer(AT, 2, gl.FLOAT, false, 0, 0)
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texFrame); gl.uniform1i(F.frame, 0)
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+      if (on <= 0) return
+      const p = t.place[frame], g = (t.gain && t.gain[frame]) || [1, 1, 1]
+      gl.enable(gl.BLEND)
+      gl.useProgram(lays)
+      gl.bindBuffer(gl.ARRAY_BUFFER, bufPatch); gl.vertexAttribPointer(AT, 2, gl.FLOAT, false, 0, 0)
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texMix); gl.uniform1i(L.mix, 0)
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texMask); gl.uniform1i(L.mask, 1)
+      gl.activeTexture(gl.TEXTURE0)
+      gl.uniform4f(L.patch, px, py, pw, ph); gl.uniform2f(L.size, W, H)
+      gl.uniform3f(L.across, p[0], p[1], p[2]); gl.uniform3f(L.down, p[3], p[4], p[5])
+      gl.uniform3f(L.gain, g[0], g[1], g[2]); gl.uniform1f(L.on, on)
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+    }
+    function tick() {
+      raf = 0
+      if (ended || document.hidden || (!wanted && performance.now() > off)) return video.pause()
+      // where the browser doesn't say when a frame of the loop shows, the loop's own clock does
+      if (!calls && video.currentTime !== seen) { seen = video.currentTime; take(Math.floor(seen * fps)) }
+      draw()
+      raf = requestAnimationFrame(tick)
+    }
+    return {
+      canvas, lag: hears.lag,
+      // while another state's clip covers her, she goes on a moment under its fade, then rests
+      want(yes) {
+        wanted = !!yes
+        if (!yes) { off = performance.now() + STATE_FADE + 200; return }
+        if (calm.matches) video.pause(); else video.play().catch(() => {})
+        if (!raf) raf = requestAnimationFrame(tick)
+      },
+      size() {
+        const ratio = Math.min(window.devicePixelRatio || 1, 2)
+        const w = Math.round(stage.clientWidth * ratio), h = Math.round(stage.clientHeight * ratio)
+        if (!w || !h || (canvas.width === w && canvas.height === h)) return
+        canvas.width = w; canvas.height = h
+        drawn = ''
+        draw()
+      },
+      end() { ended = true; wanted = false; cancelAnimationFrame(raf); video.pause() },
+    }
   }
 
   // The end of the call: nothing more runs
   function stop() {
     stopped = true
     hush()
-    clearInterval(liveTimer)
-    if (liveAbort) { liveAbort.abort(); liveAbort = null }
-    try { if (source) source.disconnect(); if (own) own.close() } catch (e) {}
-    source = analyser = null
+    talk.end()
+    try { if (source) source.disconnect() } catch (e) {}
+    source = null
   }
 })()

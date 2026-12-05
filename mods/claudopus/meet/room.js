@@ -9,8 +9,7 @@ const post = (what, data) => fetch(what, { method: 'POST', headers: { 'Content-T
 // What the room is doing, for the tile and the board, on roomBus: 'doing' with one of joining, listening, speaking, thinking
 // (Claude was handed something), working (and has said what it is doing), reading (and shows its screen), showing, gone; 'voice'
 // with the stream of Claudopus's voice once it arrives; 'words' with each piece of what is said, { who, delta, start, end } (ms
-// on the session's timeline); 'sees' with a picture of the board as a data URL; 'face' with { on, lag } as the live face comes
-// and goes (face.py)
+// on the session's timeline); 'sees' with a picture of the board as a data URL
 const roomBus = new EventTarget()
 const tell = (kind, detail) => roomBus.dispatchEvent(new CustomEvent(kind, { detail }))
 // Claudopus looks towards the board for a few seconds when a picture lands there or it draws
@@ -39,20 +38,66 @@ function mood() {
   if (ending) return octo('gone')
   if (!started) return octo('joining')
   const busy = handed.size > 0
-  $('work').classList.toggle('busy', busy && !!$('work-now').textContent)
+  $('work').classList.toggle('busy', busy)
   octo(Date.now() < showingUntil ? 'showing' : speaking ? 'speaking' : busy && sharing ? 'reading' : busy && Date.now() - lastStep < 60000 ? 'working' : busy ? 'thinking' : 'listening')
   $('you-doing').textContent = muted ? 'Muted' : hearing ? 'Speaking' : ''
   $('picture').disabled = !started
 }
-let captionTimer = 0
-function caption(who, text) {
-  const c = $('captions')
-  c.classList.remove('quiet')
-  c.dataset.who = who
-  $('caption-who').textContent = who
-  $('caption-text').textContent = text.length > 140 ? '…' + text.slice(-140) : text
-  clearTimeout(captionTimer)
-  captionTimer = setTimeout(() => { $('caption-who').textContent = ''; $('caption-text').textContent = '' }, 6000)
+// The middle of the room shows the talk by default: both sides, in order, as it is said, and woven in, what Claudopus's work
+// gives the voice to say or to know, so you see what it draws on. A picture or diagram put on the board, or Claudopus's screen,
+// takes its place while it is shown, and the talk comes back after: when the screen goes back, when the board starts a clean
+// page, or once nothing new has come to the board for a minute and nothing waits to be shown. Board opens the board for you,
+// and it stays until you press Talk
+const BACK_TO_TALK = 60000
+let onBoard = false, boardMine = false, backTimer = 0
+function middle(board, mine) {
+  onBoard = board
+  boardMine = board && !!mine
+  $('board').classList.toggle('talking', !board)
+  $('show-talk').setAttribute('aria-pressed', String(!board))
+  $('show-board').setAttribute('aria-pressed', String(board))
+  clearTimeout(backTimer)
+  if (board && !boardMine) backTimer = setTimeout(backToTalk, BACK_TO_TALK)
+  if (!board) { const t = $('talk'); t.scrollTop = t.scrollHeight }
+}
+function backToTalk() {
+  if (!onBoard || boardMine || ending) return
+  if (stage.length || staging || speaking) { backTimer = setTimeout(backToTalk, 2000); return }
+  middle(false)
+}
+// Something new on the board (a page kept after a change) keeps it up a minute more
+roomBus.addEventListener('sees', () => { if (onBoard && !boardMine) { clearTimeout(backTimer); backTimer = setTimeout(backToTalk, BACK_TO_TALK) } })
+// The talk follows the newest line, unless you scrolled up to read
+function follow(change) {
+  const t = $('talk'), near = t.scrollHeight - t.scrollTop - t.clientHeight < 60
+  change()
+  $('talk-none').hidden = $('talk-lines').children.length > 0
+  if (near) t.scrollTop = t.scrollHeight
+}
+const talkLines = new Map()   // seq: its line in the talk
+function talkLine(seq, who, text) {
+  follow(() => {
+    let li = talkLines.get(seq)
+    if (!li) {
+      li = el('li', 'by-' + who)
+      li.append(el('b', null, who === 'you' ? 'You' : 'Claudopus'), el('span'))
+      talkLines.set(seq, li)
+      $('talk-lines').append(li)
+    }
+    li.lastChild.textContent = text
+  })
+}
+// What Claudopus's work gives the voice: a few lines of it, the whole on a press
+function talkNote(text) {
+  follow(() => {
+    const li = el('li', 'note'), head = el('b', null, 'From Claudopus\'s work')
+    head.prepend(icon('work'))
+    const words = el('span', null, text)
+    li.append(head, words)
+    li.title = 'Show all of it'
+    li.onclick = () => { if (!getSelection().toString()) li.classList.toggle('open') }
+    $('talk-lines').append(li)
+  })
 }
 function list(ol, items, show, none) {
   const had = ol.children.length
@@ -132,7 +177,7 @@ function words(who, delta, start, end) {
   now.text += delta
   now.end = Math.max(now.end, end || start)
   lastWho = who
-  caption(who === 'you' ? 'You' : 'Claudopus', now.text.trim())
+  talkLine(now.seq, who, now.text.trim())
   keep(who)
 }
 const keeping = {}
@@ -158,7 +203,7 @@ function onEvent(e) {
       mood()
       break
     case 'session.input_transcript.delta': words('you', e.delta || '', e.start_ms || 0, e.end_ms); break
-    case 'session.output_transcript.delta': faceWords(e); heardLater(() => words('claudopus', e.delta || '', e.start_ms || 0, e.end_ms)); break
+    case 'session.output_transcript.delta': heardLater(() => words('claudopus', e.delta || '', e.start_ms || 0, e.end_ms)); break
     case 'session.delegation.created': {
       // OpenAI sends no words with it: the server hands Claude what was said last, so the words said so far go first
       const id = e.delegation && e.delegation.id
@@ -184,28 +229,14 @@ function onEvent(e) {
 }
 
 // Claude's words: said by the voice in its own words, or given to it to know without saying them
-// What Claude is doing: each step it names shows under the tile, and the voice knows it, so it can say what Claude is up to
+// What Claude is doing: each step it names (meet doing) shows in its work below as any other step, and the voice knows it, so it
+// can say what Claude is up to
 let lastStep = 0, sharing = false
-function step(text, steps) {
+function step(text) {
   lastStep = Date.now()
-  $('work').hidden = false
-  $('work-now').textContent = text
-  const ol = $('work-steps')
-  ol.textContent = ''
-  for (const one of (steps || []).slice(0, -1).reverse()) {
-    const li = document.createElement('li'), t = document.createElement('time'), w = document.createElement('span')
-    t.textContent = one.at
-    w.textContent = one.text
-    li.append(t, w)
-    ol.append(li)
-  }
   send({ type: 'session.thinking.append', delegation_id: null, content: 'You are now: ' + text + '. If there is a pause, you can say in a few words what you are doing.' })
   mood()
 }
-// The meeting's own task as Claudopus's panel shows it: its to-dos (the one under way marked), its note, its commands with how far
-// each has got, and its helpers; the voice hears what it is now doing, so it can say so in a pause
-let card = null, cardDoing = ''
-const STAGE = { working: 'Working', waiting: 'Waiting', delivered: 'Delivered', done: 'Done', stopped: 'Stopped', failed: 'Failed', interrupted: 'Interrupted' }
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }
 // One of the page's own icons (room.html draws them once), by name
 const SVG = 'http://www.w3.org/2000/svg'
@@ -217,103 +248,107 @@ function icon(name, cls) {
   s.append(u)
   return s
 }
-// The mark of each stage and of each to-do; a ring moves round the to-do under way
+// The meeting's own task: its title, its stage and the to-do under way over its work, and the voice hears what it is now doing,
+// so it can say so in a pause; its commands' progress shows on the steps that started them
+let card = null, cardDoing = ''
+const STAGE = { working: 'Working', waiting: 'Waiting', delivered: 'Delivered', done: 'Done', stopped: 'Stopped', failed: 'Failed', interrupted: 'Interrupted' }
 const STAGE_ICON = { working: 'dot', waiting: 'dot', delivered: 'half', done: 'check', stopped: 'square', failed: 'x', interrupted: 'pause' }
 const TODO_ICON = { open: 'open', doing: 'ring', done: 'check', dropped: 'x' }
-function cardView(c, small) {
-  const box = el('div', 'card' + (small ? ' helper' : '') + ' ' + (c.status || 'working'))
-  const items = c.items || []
-  const edge = el('div', 'edge')
-  for (const i of items.length ? items : [{ state: 'doing' }]) edge.append(el('span', i.state))
-  const body = el('div', 'body')
-  const at = items.findIndex(i => i.state === 'doing')
-  const head = el('div', 'head')
-  const line = el('span', 'stage', (STAGE[c.status] || c.status || '') + (at >= 0 ? ' · to-do ' + (at + 1) + ' of ' + items.length : ''))
-  line.prepend(icon(STAGE_ICON[c.status || 'working'] || 'dot'))
-  head.append(el('span', 'title', c.title || 'Claudopus'), line)
-  body.append(head)
-  if (items.length && !small) {
-    const ul = el('ul', 'todos')
-    for (const i of items) { const li = el('li', i.state), mark = el('i'); mark.append(icon(TODO_ICON[i.state] || 'open', i.state === 'doing' ? 'spin' : '')); li.append(mark, el('span', null, i.text)); ul.append(li) }
-    body.append(ul)
-  } else if (at >= 0) body.append(el('p', 'doing-now', items[at].text))
-  if (c.note) body.append(el('p', 'note', c.note))
-  for (const j of c.jobs || []) {
-    const row = el('div', 'job')
-    row.append(el('span', 'what', j.what || 'A command'))
-    const pct = j.pct != null ? j.pct : (j.total ? Math.round(100 * (j.done || 0) / j.total) : null)
-    if (pct != null) { const bar = el('span', 'bar'); const fill = el('span'); fill.style.width = Math.max(2, Math.min(100, pct)) + '%'; bar.append(fill); row.append(bar) }
-    if (j.latest) row.append(el('span', 'latest', j.latest))
-    body.append(row)
-  }
-  if (!small && (c.helpers || []).length) { const hs = el('div', 'helpers'); for (const h of c.helpers) hs.append(cardView(h, true)); body.append(hs) }
-  box.append(edge, body)
-  return box
-}
 function showCard(c) {
   card = c
-  const host = $('work-card')
-  host.textContent = ''
-  host.hidden = !c
-  if (c) { host.append(cardView(c)); $('work').hidden = false }
+  const line = $('work-task')
+  line.textContent = ''
+  line.hidden = !c
+  if (c) {
+    const items = c.items || [], at = items.findIndex(i => i.state === 'doing')
+    line.className = 'task-line ' + (c.status || 'working')
+    const stage = el('span', 'stage', STAGE[c.status] || c.status || '')
+    stage.prepend(icon(STAGE_ICON[c.status || 'working'] || 'dot'))
+    line.append(stage, el('span', 'title', c.title || 'Claudopus'))
+    if (at >= 0) line.append(el('span', 'todo', 'To-do ' + (at + 1) + ' of ' + items.length + ' · ' + items[at].text))
+    $('work').hidden = false
+  }
+  // (once the task has ended nothing of it runs any more)
+  const ended = c && !['working', 'waiting'].includes(c.status || 'working')
+  for (const [n, v] of shown) {
+    if (ended && v.s.running) { const s = Object.assign({}, v.s, { running: false }), li = stepView(s); v.li.replaceWith(li); shown.set(n, { li, s }) }
+    else if (v.s.job) progress(v.li, v.s)
+  }
   const doing = c && ((c.items || []).find(i => i.state === 'doing') || {}).text || ''
   if (doing && doing !== cardDoing) send({ type: 'session.thinking.append', delegation_id: null, content: 'You are now working on: ' + doing + '. If there is a pause, you can say in a few words what you are doing.' })
   cardDoing = doing
   mood()
 }
-// Claude's screen: what it is looking at or built, shown in place of the board until it goes back or you press Back to the board:
-// a picture, or its live browser (e.live), whose frames come from the room as they change, with its pointer drawn over them
-let liveOn = false
-function screen(e) {
-  sharing = !e.off
-  $('screen').hidden = !sharing
-  $('main').classList.toggle('sharing', sharing)
-  const wasLive = liveOn
-  liveOn = sharing && !!e.live
-  $('screen-view').classList.toggle('is-live', liveOn)
-  $('live').hidden = !liveOn
-  $('screen-pic').hidden = liveOn
-  if (!liveOn && wasLive) $('live-pic').removeAttribute('src')
-  if (liveOn && !wasLive) {
-    $('live-wait').hidden = false
-    $('live-wait').textContent = 'Opening ' + (e.title || 'the page')
+// Its work as its chat reads (stream.py): each step in order as it happens, what it read, searched, ran and drew, its thinking
+// and its words between them, what it gave the voice to say, its helpers' steps among them under their names, the earlier ones
+// kept above. The list follows the newest step unless you scrolled up to read, and Newest brings you back
+const STEP_ICON = { Bash: 'run', Read: 'file', Edit: 'pen', MultiEdit: 'pen', Write: 'pen', NotebookEdit: 'pen', Grep: 'search', Glob: 'search', WebSearch: 'search', WebFetch: 'globe', Agent: 'helper' }
+const KIND_ICON = { thought: 'think', said: 'say', answer: 'voice', told: 'told' }
+const LEAD = { thought: 'Thinking', answer: 'Said in the call' }
+const STEPS_KEPT = 600
+const shown = new Map()   // a step's n: { li, s }
+function progress(li, s) {
+  const j = card && (card.jobs || []).find(one => one.id === s.job)
+  let row = li.querySelector('.job')
+  if (!j || !s.running) { if (row) row.remove(); return }
+  if (!row) { row = el('div', 'job'); li.querySelector('.what').append(row) }
+  row.textContent = ''
+  const pct = j.pct != null ? j.pct : (j.total ? Math.round(100 * (j.done || 0) / j.total) : null)
+  if (pct != null) { const bar = el('span', 'bar'), fill = el('span'); fill.style.width = Math.max(2, Math.min(100, pct)) + '%'; bar.append(fill); row.append(bar) }
+  if (j.latest) row.append(el('span', 'latest', j.latest))
+}
+function stepView(s) {
+  const li = el('li', [s.kind, s.by ? 'helper-step' : '', s.running ? 'running' : '', s.failed ? 'failed' : '', s.first ? 'first' : ''].filter(Boolean).join(' '))
+  li.dataset.n = s.n
+  const mark = el('i')
+  mark.append(s.running ? icon('ring', 'spin') : icon(s.kind === 'step' ? (STEP_ICON[s.tool] || 'run') : s.kind === 'todo' ? (TODO_ICON[s.state] || 'open') : KIND_ICON[s.kind] || 'dot'))
+  const what = el('div', 'what')
+  const head = el('div', 'head')
+  if (s.by) head.append(el('span', 'by', s.by))
+  const lead = s.kind === 'told' ? (s.first ? 'What Claudopus was asked' : 'Sent to Claudopus') : LEAD[s.kind]
+  if (lead) head.append(el('span', 'lead', lead))
+  if (head.childNodes.length) { head.append(el('time', null, s.at)); what.append(head) }
+  const text = el('p', 'text', s.text)
+  if (!head.childNodes.length) text.append(el('time', null, s.at))
+  what.append(text)
+  if (s.kind === 'told' || s.kind === 'thought' || s.kind === 'said') {
+    text.classList.add('clamp')
+    text.title = 'Show all'
+    text.onclick = () => text.classList.toggle('clamp')
   }
-  if (liveOn && e.size) browserEvent({ size: e.size })
-  if (sharing) {
-    if (!liveOn) {
-      $('screen-pic').src = e.url
-      $('screen-pic').alt = e.title || 'Claudopus\'s screen'
-    }
-    if (!liveOn || !wasLive) $('screen-title').textContent = e.title || ''
-    if (!liveOn || !wasLive) send({ type: 'session.thinking.append', delegation_id: null, content: liveOn ? 'You are showing your browser live: ' + (e.title || 'a web page') + '.' : 'You are showing your screen: ' + (e.title || 'a picture') + '.' })
+  if (s.detail) { const d = el('code', 'detail', s.detail); d.onclick = () => d.classList.toggle('whole'); what.append(d) }
+  if (s.out) {
+    const out = el('details', 'out'), sum = el('summary', null, s.failed ? 'Failed' : 'Output')
+    out.append(sum, el('pre', null, s.out))
+    what.append(out)
   }
+  li.append(mark, what)
+  if (s.job) progress(li, s)
+  return li
+}
+function showSteps(steps, dropped) {
+  const list = $('stream')
+  const following = list.scrollHeight - list.scrollTop - list.clientHeight < 48
+  let added = false
+  for (const s of steps || []) {
+    const v = stepView(s), had = shown.get(s.n)
+    if (had) {
+      // (an output opened to read stays open as it changes)
+      if (had.li.querySelector('details[open]') && v.querySelector('details')) v.querySelector('details').open = true
+      had.li.replaceWith(v)
+    } else { list.append(v); added = true }
+    shown.set(s.n, { li: v, s })
+  }
+  while (list.children.length > STEPS_KEPT) { shown.delete(Number(list.firstElementChild.dataset.n)); list.firstElementChild.remove() }
+  list.classList.toggle('cut', !!dropped)
+  if (!shown.size) return
+  $('work').hidden = false
+  if (added) lastStep = Date.now()
+  if (following) list.scrollTop = list.scrollHeight
+  else if (added) $('to-newest').hidden = false
   mood()
 }
-// What Claude's browser is doing: its size, where its pointer glides and clicks, and the page it is on
-let liveSize = [1024, 700]
-function browserEvent(e) {
-  if (e.size) {
-    liveSize = e.size
-    $('live').style.setProperty('--aspect', String(e.size[0] / e.size[1]))
-    // the browser is open now: its frames are asked for once, and again if they stop
-    if (liveOn && !$('live-pic').getAttribute('src')) $('live-pic').src = 'browser/live?' + Date.now()
-  }
-  if (e.pointer) {
-    const p = $('pointer')
-    p.style.setProperty('--glide', (e.ms || 0) + 'ms')
-    p.style.left = (100 * e.pointer[0] / liveSize[0]) + '%'
-    p.style.top = (100 * e.pointer[1] / liveSize[1]) + '%'
-  }
-  if (e.click) {
-    const r = document.createElement('div')
-    r.className = 'ripple'
-    r.style.left = (100 * e.click[0] / liveSize[0]) + '%'
-    r.style.top = (100 * e.click[1] / liveSize[1]) + '%'
-    $('live').append(r)
-    setTimeout(() => r.remove(), 700)
-  }
-  if (e.page && liveOn) $('screen-title').textContent = e.page.title ? e.page.title + ' · ' + e.page.url : e.page.url
-}
+// Claudopus's screen, shown in place of the talk and the board, is its computer: desk.js (screen, browserEvent, showSlides, bringFront)
 
 // The shared screen, as a person presents: one thing at a time. Everything that changes what you see (a picture or a diagram on
 // the board, a ring round something, Claude's screen, a step in its browser) comes as a 'board' event and waits its turn here,
@@ -344,11 +379,14 @@ async function boardReady() {
 }
 async function perform(e) {
   if (e.do === 'screen') {
+    if (!e.off) await bringFront('still')
     screen(e.off ? { off: true } : e)
-    return e.off ? 'back to the board' : 'showing ' + (e.title || 'a picture')
+    return e.off ? 'back to the talk' : 'showing ' + (e.title || 'a picture')
   }
+  if (e.do === 'slides') return await showSlides(e)
   if (e.do === 'browser') {
-    screen({ live: true, title: e.title })
+    await bringFront('live')
+    screen({ live: true, opening: e.act === 'browse' ? e.title : '' })
     const area = $('screen-view').getBoundingClientRect()
     const r = await post('browser/go', { id: e.id, w: Math.round(area.width), h: Math.round(area.height) })
     const j = await r.json().catch(() => ({}))
@@ -356,10 +394,14 @@ async function perform(e) {
     if (!r.ok) throw new Error(j.error || 'the browser did not answer')
     return j.text
   }
-  // The board's: shown in place of Claude's screen, whose browser stays open out of sight
+  // The board's: shown in place of the talk and of Claude's screen, whose browser stays open out of sight; a clean page brings
+  // the talk back
   if (sharing) screen({ off: true })
   await boardReady()
-  return await roomBoard.run(e)
+  if (e.do !== 'page') middle(true)
+  const did = await roomBoard.run(e)
+  if (e.do === 'page') middle(false)
+  return did
 }
 async function runStage() {
   staging = true
@@ -377,9 +419,10 @@ async function runStage() {
 
 function pass(text, to, quiet) {
   if (to) { handed.delete(to); mood() }
+  talkNote(text)
   if (!quiet) sayingSoon = Date.now() + 2500   // what is shown next waits for the voice to say this
   for (let i = 0; i < text.length; i += SAY_MOST) {
-    send({ type: quiet ? 'session.thinking.append' : 'session.commentary.append', delegation_id: to && !to.startsWith('picture-') ? to : null, content: text.slice(i, i + SAY_MOST) })
+    send({ type: quiet ? 'session.thinking.append' : 'session.commentary.append', delegation_id: to && !/^(picture|choice)-/.test(to) ? to : null, content: text.slice(i, i + SAY_MOST) })
   }
 }
 
@@ -387,18 +430,18 @@ function pass(text, to, quiet) {
 // shownPicture(name), as it does for a picture you paste or drop on the board; Claude sees it, the voice cannot
 function show(file) { if (window.roomBoard) roomBoard.add(file) }
 function shownPicture(name) {
+  middle(true, true)
   send({ type: 'session.thinking.append', delegation_id: null, content: 'The person just put a picture on the board. What it shows reaches you in a moment; until then say you are looking at it.' })
   handed.add('picture-' + name)
   post('shown', { name })
   showing()
 }
 
-// Claudopus's voice: played as it comes, or, while the live face is on, as late as the face's frames run behind it (face.py), so
-// lips and sound meet; its words in the captions and whether it is speaking move by the same delay. The page passes the voice
-// to the face as it comes, 16 kHz in chunks of 100 ms (face-hear.js), while it speaks, and says when it stops; and its words
-// as soon as they come
-const LAG_MOST = 5000      // ms the voice may be held back for the face
-let face = { on: false, lag: 0 }, voiceIn = null, voiceDelay = null, voiceSrc = null, delayed = false
+// Claudopus's voice: played as it comes, or, where the tile shows Claudopus as a person, as much later as her mouth needs to
+// hear a sound before it shows it (person.js says how long, in window.roomPerson), so lips and sound meet; its words in the
+// talk and whether it is speaking move by the same delay
+const LAG_MOST = 1000      // ms the voice may be held back for her mouth
+let lips = 0, voiceIn = null, voiceDelay = null, voiceSrc = null, delayed = false
 function voiceCame(stream) {
   const out = $('voice')
   out.srcObject = stream
@@ -416,57 +459,21 @@ function voiceCame(stream) {
   voiceSrc.connect(voiceIn)
   route()
   tell('voice', stream)
-}
-// Each piece of the voice reaches the face 100 ms after it began (it is sent in chunks of 100 ms), and its frames take about
-// 40 ms more to come back and show: both are added to the face's own lag. The face is on only where the tile shows Claudopus as
-// a person (person.js)
-const SENT_WAIT = 140
-function faceSays(f) {
-  const lag = f.on ? Math.max(0, Math.min(LAG_MOST, Number(f.lag) || 0)) + SENT_WAIT : 0
-  Promise.resolve(window.roomPerson).then(shown => {
-    face = { on: !!f.on && !!shown, lag: shown ? lag : 0 }
-    tell('face', face)
+  Promise.resolve(window.roomPerson).then(person => {
+    lips = Math.max(0, Math.min(LAG_MOST, Number(person && person.lag) || 0))
     route()
   })
 }
-// The voice goes on through the delay: to the speakers in place of its own element while the face is on (the element stays
-// muted, which keeps the sound flowing to the page's audio), and, with no delay, only to the meter while it is off
+// The voice goes on through the delay: to the speakers in place of its own element while her mouth follows it (the element
+// stays muted, which keeps the sound flowing to the page's audio), and, with no delay, only to the meter otherwise
 function route() {
   if (!voiceDelay) return
   const out = $('voice')
-  voiceDelay.delayTime.setValueAtTime(face.on ? face.lag / 1000 : 0, audio.currentTime)
-  if (face.on && !delayed) { voiceDelay.connect(audio.destination); out.muted = true; delayed = true }
-  if (!face.on && delayed) { out.muted = false; voiceDelay.disconnect(audio.destination); delayed = false }
-  if (face.on) hearSoon()
+  voiceDelay.delayTime.setValueAtTime(lips / 1000, audio.currentTime)
+  if (lips && !delayed) { voiceDelay.connect(audio.destination); out.muted = true; delayed = true }
+  if (!lips && delayed) { out.muted = false; voiceDelay.disconnect(audio.destination); delayed = false }
 }
-function heardLater(f) { if (face.on && face.lag) setTimeout(f, face.lag); else f() }
-let ear = null, saying = false, quietFor = 0, feeding = Promise.resolve()
-function hearSoon() {
-  if (ear || !audio || !voiceIn) return
-  ear = audio.audioWorklet.addModule('face-hear.js').then(() => {
-    const node = new AudioWorkletNode(audio, 'face-hear'), none = audio.createGain()
-    none.gain.value = 0
-    voiceIn.connect(node); node.connect(none); none.connect(audio.destination)
-    node.port.onmessage = m => heard(m.data)
-  }).catch(err => { console.warn('live face: the voice can\'t reach it:', err.message) })
-}
-function heard({ pcm, loud }) {
-  if (!face.on || ending) { saying = false; return }
-  if (loud) { saying = true; quietFor = 0 } else if (saying && (quietFor += 100) >= 500) { saying = false; return feed(new ArrayBuffer(0)) }
-  if (saying) feed(pcm)
-}
-// Claudopus's words reach the face as soon as they come, with their own times on the session's timeline, so it can shape the
-// lips before the sound it is held back with; one post after another, in order
-let wording = Promise.resolve()
-function faceWords(e) {
-  if (!face.on || ending || !e.delta) return
-  const body = JSON.stringify({ delta: e.delta, start: e.start_ms == null ? null : e.start_ms, end: e.end_ms == null ? null : e.end_ms })
-  wording = wording.then(() => fetch('face/words', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body })).catch(() => {})
-}
-// one post after another, so the face hears the voice in order
-function feed(pcm) {
-  feeding = feeding.then(() => fetch('face/hear', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: pcm })).catch(() => {})
-}
+function heardLater(f) { if (lips) setTimeout(f, lips); else f() }
 
 // The call: a session, connected again by itself when it expires or the connection drops, carrying what was said over
 async function connect(again, reason) {
@@ -564,10 +571,11 @@ async function start() {
   if (room.person) { $('you-name').textContent = room.person; $('face').textContent = room.person.trim()[0].toUpperCase() }
   decisions(room.decisions || [])
   todos(room.todos || [])
+  for (const t of room.talk || []) t.note ? talkNote(t.note) : talkLine(t.seq, t.who, t.text)
   if (room.steps && room.steps.length) step(room.steps[room.steps.length - 1].text, room.steps)
   if (room.card) showCard(room.card)
+  if (room.stream && room.stream.length) showSteps(room.stream, room.stream_dropped)
   if (room.screen) screen(room.screen)
-  if (room.face) faceSays(room.face)
   const stream = new EventSource('events')
   stream.onmessage = m => {
     const e = JSON.parse(m.data)
@@ -577,10 +585,10 @@ async function start() {
     if (e.type === 'end') endSoon()
     if (e.type === 'board') onStage(e)
     if (e.type === 'browser') browserEvent(e)
-    if (e.type === 'doing') step(e.text, e.steps)
+    if (e.type === 'doing') step(e.text)
+    if (e.type === 'stream') showSteps(e.steps, e.dropped)
     if (e.type === 'card') showCard(e.card)
     if (e.type === 'screen') screen(e)
-    if (e.type === 'face') faceSays(e)
   }
   try {
     mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
@@ -604,11 +612,10 @@ $('mute').onclick = () => {
   mood()
 }
 $('picture').onclick = () => $('file').click()
-// Back to the board ends Claude's live browser too
-$('live-pic').onload = () => { $('live-wait').hidden = true }
-$('live-pic').onerror = () => { $('live-pic').removeAttribute('src'); if (liveOn) setTimeout(() => browserEvent({ size: liveSize }), 1500) }
-$('screen-back').onclick = () => { screen({ off: true }); post('screen/back').catch(() => {}) }
+$('show-talk').onclick = () => middle(false)
+$('show-board').onclick = () => middle(true, true)
+$('stream').onscroll = () => { const l = $('stream'); if (l.scrollHeight - l.scrollTop - l.clientHeight < 48) $('to-newest').hidden = true }
+$('to-newest').onclick = () => { const l = $('stream'); l.scrollTop = l.scrollHeight; $('to-newest').hidden = true }
 $('file').onchange = () => { show($('file').files[0]); $('file').value = '' }
 $('end').onclick = () => finish(true, 'you ended the call')
-$('captions').classList.add('quiet')
 start()

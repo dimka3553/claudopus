@@ -1,4 +1,4 @@
-"""build.py STILL SOUND_DIR VIDEO_DIR IDLE_DIR DICT OUT_DIR: makes the recorded face's set from the corpus takes.
+"""build.py STILL SOUND_DIR VIDEO_DIR IDLE_DIR DICT OUT_DIR: makes the set of her recorded speech from the corpus takes.
 
 Every spoken take (VIDEO_DIR/<name>.mp4 with SOUND_DIR/<name>.json, ElevenLabs' timed letters) is laid back onto the still
 frame by frame (MediaPipe's face mesh, a similarity move on the steady points of the face, smoothed over time), and only the
@@ -7,7 +7,7 @@ phones, timed within the word ElevenLabs timed) and the mouth's shape from the l
 a few numbers of how it looks) for the costs of joining one piece of speech to another. The listening takes (IDLE_DIR's
 listen-1 and listen-2) become the loop her head moves in, each frame with where her face is in it.
 
-OUT_DIR gets the set face_recorded.py plays:
+OUT_DIR gets the set (../talk/ cuts her mouth shapes from it and teaches the page's hearing with it):
   mouth.mp4     every patch, take after take (H.264)
   idle.mp4      the listening loop's frames, whole
   index.npz     per frame: take, features; per phone: phone, take, start, end, word; per idle frame: where the face is
@@ -124,7 +124,7 @@ def mouth_numbers(L):
     return np.array([inner, outer, width, jaw, outer / max(width, 1e-3) * FACE_W]) / FACE_W
 
 
-# The dictionary: phones without stress; a word not in it is said by letter rules (face_recorded.py has the same rules)
+# The dictionary: phones without stress; a word not in it is said by letter rules (words.py)
 cmu = {}
 for line in open(DICT, encoding='utf-8', errors='replace'):
     p = line.split('#')[0].split()
@@ -132,16 +132,16 @@ for line in open(DICT, encoding='utf-8', errors='replace'):
         w = p[0].split('(')[0].lower()
         if w not in cmu:
             cmu[w] = [re.sub(r'\d', '', x) for x in p[1:]]
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'mods', 'claudopus', 'meet'))
-import face_recorded as fr  # noqa: E402  (the face's own word rules: words, numbers, letters, phone timing)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import words as rules  # noqa: E402  (the word rules: words, numbers, letters, phone timing)
 
 def label(name, ti, n_frames, units, words):
-    """The take's phones, timed as the face times the words it is given (face_recorded.phones_timed), pauses as sil"""
+    """The take's phones, timed by the word rules (words.phones_timed), pauses as sil"""
     al = json.load(open(os.path.join(SOUND, name + '.json')))
-    ws = fr.words_of(al['characters'], al['character_start_times_seconds'], al['character_end_times_seconds'])
+    ws = rules.words_of(al['characters'], al['character_start_times_seconds'], al['character_end_times_seconds'])
     first = len(units)
     units.append(['sil', ti, 0.0, ws[0][1], -1, 0, 0])
-    for p, a0, a1, text, k, n in fr.phones_timed(ws, cmu):
+    for p, a0, a1, text, k, n in rules.phones_timed(ws, cmu):
         if k == 0 and p != 'sil':
             words.append(text)
         units.append([p, ti, a0, a1, len(words) - 1 if p != 'sil' else -1, k, n])

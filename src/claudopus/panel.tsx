@@ -743,8 +743,8 @@ const panelHooks = (on: On) => {
                 {canChange(one) && 'Input' in table && repliesInBar(e.surface) ? (
                   <Button key={`change-${one.id}-${presses}`} label={isBarOpen('change', one.id) ? 'Close' : one.questions?.length ? 'Reply' : 'Give feedback'} variant={isBarOpen('change', one.id) ? undefined : 'primary'} onPress={press => openBar($, isBarOpen('change', one.id) ? undefined : { kind: 'change', id: one.id }, press.surface)} />
                 ) : null}
-                {/* Meet, about what it delivered: a meeting's task of its own (plans-tab.tsx) */}
-                {canDismiss(one) && isMeeting && !one.meet ? <Button key={`meet-${one.id}-${presses}`} label="Meet" onPress={() => void ((presses += 1), meetDelivery($, one.id).catch(err => log($, `meeting not started: ${String(err)}`)))} /> : null}
+                {/* Meet, about what it delivered: the box above the chat for what the meeting is for, then a meeting's task of its own (plans-tab.tsx) */}
+                {canDismiss(one) && isMeeting && !one.meet ? <Button key={`meet-${one.id}-${presses}`} label={meetBoxOn() === `task ${one.id}` ? 'Close' : 'Meet'} onPress={press => void ((presses += 1), meetDelivery($, one.id, press.surface).catch(err => log($, `meeting not started: ${String(err)}`)))} /> : null}
                 {canDismiss(one) ? <Button key={`dismiss-${one.id}-${presses}`} label="Mark as done" onPress={() => void ((presses += 1), dismiss($, one.id).catch(err => log($, `card not marked done: ${String(err)}`)))} /> : null}
               </Box>
             ) : null}

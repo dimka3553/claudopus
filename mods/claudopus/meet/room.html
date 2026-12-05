@@ -8,6 +8,7 @@
 <link rel="icon" href="art/mark.svg">
 <link rel="stylesheet" href="board/board.css">
 <link rel="stylesheet" href="room.css">
+<link rel="stylesheet" href="desk.css">
 </head>
 <body>
 <!-- The room's icons, drawn once here and used by name (the page loads nothing from outside itself) -->
@@ -15,11 +16,14 @@
   <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
   <symbol id="i-mic-off" viewBox="0 0 24 24"><path d="M15 9.5V6a3 3 0 0 0-5.7-1.3M9 9v2a3 3 0 0 0 4.6 2.5M5 11a7 7 0 0 0 11.2 5.6M19 11a7 7 0 0 1-.6 2.8M12 18v3M4 4l16 16"/></symbol>
   <symbol id="i-picture" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-4.5-4.5L7 20"/></symbol>
-  <symbol id="i-end" viewBox="0 0 24 24"><path transform="rotate(135 12 12)" d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></symbol>
+  <symbol id="i-end" viewBox="0 0 24 24"><path d="M12 8.6c-4.2 0-7.5 1.4-9.6 3.4a1.3 1.3 0 0 0 0 1.85l2.05 2.05a1.3 1.3 0 0 0 1.7.12l2.1-1.55a1.3 1.3 0 0 0 .53-1.05v-2.05C9.9 11 10.9 10.9 12 10.9s2.1.1 3.22.47v2.05a1.3 1.3 0 0 0 .53 1.05l2.1 1.55a1.3 1.3 0 0 0 1.7-.12l2.05-2.05a1.3 1.3 0 0 0 0-1.85C19.5 10 16.2 8.6 12 8.6z"/></symbol>
   <symbol id="i-board" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8.5 21l3.5-4 3.5 4M7.5 13l3-3.2 2.5 2.2 3.5-4"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
   <symbol id="i-screen" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
   <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></symbol>
+  <symbol id="i-slides" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M7.5 8.5h6M7.5 11.5h9M12 16v4M8.5 20h7"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></symbol>
   <symbol id="i-captions" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 11h4M14 11h3M7 15h7"/></symbol>
   <symbol id="i-work" viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></symbol>
@@ -32,6 +36,16 @@
   <symbol id="i-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-half" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 6.5v11M15 6.5v11"/></symbol>
+  <symbol id="i-run" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M7 10l3 2.5L7 15M12.5 15H17"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h4"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16zM13.5 6.5l4 4"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></symbol>
+  <symbol id="i-helper" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M16 6.5a3 3 0 0 1 0 5.5M17.5 14.5c1.6.6 2.7 2.2 3 4.5"/></symbol>
+  <symbol id="i-think" viewBox="0 0 24 24"><path d="M12 4a6 6 0 0 0-3.5 10.9V17h7v-2.1A6 6 0 0 0 12 4zM9.5 20.5h5"/></symbol>
+  <symbol id="i-say" viewBox="0 0 24 24"><path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 17h-7l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 5 5z"/></symbol>
+  <symbol id="i-voice" viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></symbol>
+  <symbol id="i-told" viewBox="0 0 24 24"><path d="M4 6h16v10H8l-4 3.5zM8 10h8M8 13h5"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
   <symbol id="i-square" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor" stroke="none"/></symbol>
 </svg>
 <header>
@@ -50,29 +64,59 @@
       <div class="doing" id="octo-doing">Joining</div>
     </div>
   </section>
-  <section class="work" id="work" hidden aria-live="polite">
+  <section class="work" id="work" hidden>
     <h2><svg class="ic"><use href="#i-work"/></svg>Claudopus's work</h2>
-    <div class="task" id="work-card" hidden></div>
-    <p class="now" id="work-now"></p>
-    <ol id="work-steps"></ol>
+    <p class="task-line" id="work-task" hidden></p>
+    <ol class="stream" id="stream" role="log" aria-label="Every step of Claudopus's work, oldest first"></ol>
+    <button class="to-newest" id="to-newest" hidden><svg class="ic"><use href="#i-down"/></svg>Newest</button>
   </section>
-  <section class="board" id="board">
-    <div class="stage-bar"><span class="stage-what"><svg class="ic"><use href="#i-board"/></svg>Board</span></div>
-  </section>
-  <section class="screen" id="screen" hidden>
-    <div class="stage-bar screen-bar">
-      <span class="stage-what"><svg class="ic still-icon"><use href="#i-screen"/></svg><svg class="ic live-icon"><use href="#i-globe"/></svg>Claudopus's screen</span>
-      <span class="live-mark">Live</span>
-      <span class="screen-title" id="screen-title"></span>
-      <button id="screen-back"><svg class="ic"><use href="#i-back"/></svg>Back to the board</button>
-    </div>
-    <div class="screen-view" id="screen-view"><img id="screen-pic" alt="">
-      <div class="live" id="live" hidden>
-        <img id="live-pic" alt="Claudopus's browser, live">
-        <p class="live-wait" id="live-wait"></p>
-        <div class="pointer" id="pointer"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M4 2.5 L4 19.5 L8.6 15.4 L11.6 22 L14.6 20.7 L11.7 14.2 L18 14 Z" fill="#fff" stroke="#111" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
+  <section class="board talking" id="board">
+    <div class="stage-bar">
+      <div class="stage-pick" role="group" aria-label="What the middle shows">
+        <button id="show-talk" aria-pressed="true"><svg class="ic"><use href="#i-captions"/></svg>Talk</button>
+        <button id="show-board" aria-pressed="false"><svg class="ic"><use href="#i-board"/></svg>Board</button>
       </div>
     </div>
+    <div class="talk" id="talk" aria-live="polite">
+      <ol id="talk-lines"></ol>
+      <p class="none" id="talk-none">What you both say shows here as it's said</p>
+    </div>
+  </section>
+  <!-- Claudopus's computer, as it shares its screen: what is open on it in the bar (slides, its browser, a picture), the one in
+       front in a window under it, and its pointer over all of it (desk.js) -->
+  <section class="screen" id="screen" hidden>
+    <div class="stage-bar screen-bar">
+      <span class="stage-what"><svg class="ic"><use href="#i-screen"/></svg>Claudopus's computer</span>
+      <nav class="apps" id="apps" aria-label="Open on Claudopus's computer">
+        <button data-app="slides" aria-pressed="false" hidden><svg class="ic"><use href="#i-slides"/></svg>Slides</button>
+        <button data-app="live" aria-pressed="false" hidden><svg class="ic"><use href="#i-globe"/></svg>Browser</button>
+        <button data-app="still" aria-pressed="false" hidden><svg class="ic"><use href="#i-picture"/></svg>Picture</button>
+      </nav>
+      <button id="screen-back"><svg class="ic"><use href="#i-back"/></svg>Back to the talk</button>
+    </div>
+    <div class="desk">
+      <div class="win">
+        <div class="win-bar">
+          <span class="win-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="win-nav" aria-hidden="true"><svg class="ic"><use href="#i-prev"/></svg><svg class="ic"><use href="#i-next"/></svg></span>
+          <span class="win-name"><svg class="ic"><use href="#i-globe"/></svg><span id="screen-title"></span><span class="win-url" id="screen-url"></span></span>
+          <span class="live-mark">Live</span>
+          <span class="win-turn">
+            <button id="deck-back" aria-label="The slide before"><svg class="ic"><use href="#i-prev"/></svg></button>
+            <span id="deck-count"></span>
+            <button id="deck-next" aria-label="The next slide"><svg class="ic"><use href="#i-next"/></svg></button>
+          </span>
+        </div>
+        <div class="screen-view" id="screen-view"><img id="screen-pic" alt="">
+          <div class="live" id="live" hidden>
+            <img id="live-pic" alt="Claudopus's browser, live">
+            <p class="live-wait" id="live-wait"></p>
+          </div>
+          <div class="deck" id="deck" hidden></div>
+        </div>
+      </div>
+    </div>
+    <div class="pointer" id="pointer"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M4 2.5 L4 19.5 L8.6 15.4 L11.6 22 L14.6 20.7 L11.7 14.2 L18 14 Z" fill="#fff" stroke="#111" stroke-width="1.6" stroke-linejoin="round"/></svg><span class="pointer-tag" id="pointer-tag"></span></div>
   </section>
   <aside class="side">
     <section class="tile you" id="you">
@@ -97,19 +141,20 @@
     </section>
   </aside>
 </main>
-<div class="captions" id="captions"><p class="caption"><svg class="ic"><use href="#i-captions"/></svg><b id="caption-who"></b><span id="caption-text">Captions show here when someone speaks</span></p></div>
 <footer>
   <div class="dock">
     <button id="mute" disabled aria-pressed="false"><svg class="ic mic-on"><use href="#i-mic"/></svg><svg class="ic mic-off"><use href="#i-mic-off"/></svg><span id="mute-label">Mute</span></button>
     <button id="picture"><svg class="ic"><use href="#i-picture"/></svg>Show a picture</button>
     <input type="file" id="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
-    <button id="end" class="end"><svg class="ic"><use href="#i-end"/></svg>End</button>
+    <button id="end" class="end" aria-label="End call" title="End call"><svg class="ic" aria-hidden="true"><use href="#i-end"/></svg></button>
   </div>
 </footer>
 <div class="cover" id="cover" hidden><div><p id="cover-text"></p><button id="cover-button" hidden></button></div></div>
 <audio id="voice" autoplay></audio>
+<script src="desk.js"></script>
 <script src="room.js"></script>
 <script src="octo3d.js"></script>
+<script src="mouth.js"></script>
 <script src="person.js"></script>
 <script src="tile.js"></script>
 <script type="module" src="board/board.js"></script>

@@ -69,7 +69,9 @@ const waitMarker = async ($: EngineInterface, ui: Ui, surface: string, placed?: 
 // barKeyTyped while the box is open, for its Send button. `said`: what went wrong with what was last sent from it
 // `message`: the task a message goes to, whose box has the message's own row under it (messageFoot): its files, Attach, Send now
 // and Send, as at the bottom of its Details
-type BarBox = { head: string; task?: string; placeholder: string; draft?: string; secret?: string; said?: string; extra?: JSX.Element | null; message?: Todo; attachTo?: string; send: (value: string) => void }
+// `start`: the big button's word, where it is not Send, and the box sends even with nothing typed (Meet's: left empty, the meeting
+// starts as it is)
+type BarBox = { head: string; task?: string; placeholder: string; draft?: string; secret?: string; said?: string; extra?: JSX.Element | null; message?: Todo; attachTo?: string; start?: string; send: (value: string) => void }
 // The card the box was opened on by Message, while it works or has finished and asks nothing: asking, its box goes
 const changeTarget = (cards: Todo[]) => (barOpen?.kind === 'change' ? cards.find(one => one.id === barOpen?.id && canChange(asPressed(one))) : undefined)
 // What the open box is for, as it stands now; none once that is answered, gone or no longer open to it, and the box goes with it
@@ -112,6 +114,11 @@ const barBoxOf = ($: EngineInterface, ui: Ui, cards: Todo[], kept: Report[]): Ba
   }
   // A plan talked over with Claude (plans-tab)
   if (open.kind === 'plan') return { head: plansView.talking, placeholder: 'Say what you want in the plan', draft: barDraft(), send: value => void (sent(open.id), (barOpen = undefined), redraw($), planTalk($, open.id, value).catch(err => log($, `plan message not sent: ${String(err)}`))) }
+  // What a meeting is for, written as Meet was pressed (plans-tab.tsx, meetOpen)
+  if (open.kind === 'meet') {
+    const held = meetHeld?.id === open.id ? meetHeld : undefined
+    return held && { head: `↳ Meeting about “${cut(held.m.title, 50)}”`, placeholder: 'What should the meeting cover? Leave it empty to start as it is', draft: barDraft(), start: 'Start', send: value => void (sent(open.id), (barOpen = undefined), (meetHeld = undefined), redraw($), meetBegin($, value.trim() ? { ...held.m, context: value.trim() } : held.m).catch(err => log($, `meeting not started: ${String(err)}`))) }
+  }
   const box = boxes.find(one => one.id === open.id)
   if (!box) return undefined
   const mode: BoxMode = open.kind === 'words' ? 'reply' : 'key'
@@ -141,7 +148,7 @@ const barBox = ($: EngineInterface, ui: Ui, box: BarBox) => {
   const takes = box.attachTo ?? box.message?.id
   const send = (typed: string) => {
     const value = takes ? withoutPastes(takes, typed) : typed
-    void ((value.trim() || (box.attachTo && attached.get(box.attachTo)?.length)) && box.send(value))
+    void ((value.trim() || (box.attachTo && attached.get(box.attachTo)?.length) || box.start) && box.send(value))
   }
   return (
     <ui.Box key="band-box" flexDirection="column" flexShrink={0} width="100%">
@@ -181,7 +188,7 @@ const barBox = ($: EngineInterface, ui: Ui, box: BarBox) => {
         {box.attachTo ? <ui.Box flexDirection="row" alignItems="center" gap={1} flexShrink={0}>{attachButtons($, ui, box.attachTo, 'band-box')}</ui.Box> : null}
         <ui.Box flexGrow={1} flexShrink={1} minWidth={0} />
         <ui.Box flexDirection="row" alignItems="center" gap={1} flexShrink={0}>
-          <ui.Button key={`band-box-send-${presses}-${boxPresses}`} label="Send" variant="primary" onPress={() => send(typed())} />
+          <ui.Button key={`band-box-send-${presses}-${boxPresses}`} label={box.start ?? 'Send'} variant="primary" onPress={() => send(typed())} />
           <ui.Button key={`band-box-close-${presses}-${boxPresses}`} label="Close" plain dimColor onPress={press => openBar($, undefined, press.surface)} />
         </ui.Box>
       </ui.Box>}

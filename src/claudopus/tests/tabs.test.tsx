@@ -1009,7 +1009,7 @@ test("Plans stand in the panel's own list under Planned, each with how far it ha
   expect(keys.filter(key => key.startsWith('plan-many-farm-')).map(key => key.split('-')[4])).toEqual(['0'])
 })
 
-test("Meet on a plan, on a phase of it and on a task of it starts the meeting's own task at once, with nothing said in the chat and the lines its rules read; and so does a meeting asked for in the chat, a new idea's too", async ($, on) => {
+test("Meet on a plan, on a phase of it and on a task of it opens the box above the chat for what the meeting should cover, whose Start or Enter starts the meeting's own task with those words, or as it is when empty, with nothing said in the chat and the lines its rules read; and a meeting asked for in the chat starts at once, a new idea's too", async ($, on) => {
   const { files, opened, submitted, clock } = world(on)
   const plan = { id: 'shop', title: 'Seed shop', folder: '/repo', phases: [{ name: 'Phase 1', about: 'People can pay.' }], items: [{ id: '1', text: 'Fit the checkout', group: 'Phase 1', task: 'a9', chat: 'other', state: 'delivered' }, { id: '2', text: 'Send the receipts', group: 'Phase 1' }] }
   files.set(`${MEMORY}/plans/shop.json`, JSON.stringify(plan))
@@ -1022,19 +1022,37 @@ test("Meet on a plan, on a phase of it and on a task of it starts the meeting's 
   // none for the panel, as in this world)
   const meeting = async (kind: string) => until(async () => prompts.find(text => text.includes(`Meeting: ${kind}`)))
   const lines = (text: string | undefined) => (text ?? '').split('\n').filter(line => /^(Meeting|About|Folder|Rules|Plan|Task|Words to a task):/.test(line)).map(line => line.replace(/^(Folder: ).*\/meetings\/\d{4}-\d\d-\d\d-/, '$1…/').replace(/^(Rules: ).*\/roles\//, '$1…/').replace(/^(Words to a task: the tool \w+).*/, '$1'))
+  // The press opens the box above the chat, as a reply's, and starts nothing yet; Meet says Close while it is open. What is written
+  // there reaches the meeting's instructions, on one line, and the folder the room reads as the call opens
+  const band = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
+  const box = async () => (await band.findAll({ type: 'Input' })).find(one => /^band-meet-.*-reply-meet-/.test(String(one.key)))
   await pressed(tab, 'plan-meet-plan')
+  expect(await until(async () => band.find({ type: 'Text', text: '↳ Meeting about “Seed shop”' }))).toBeDefined()
+  expect(await until(async () => ((await keyed(tab, 'plan-meet-plan'))?.props.label === 'Close' ? true : undefined))).toBe(true)
+  expect(prompts.some(text => text.includes('Meeting: plan'))).toBe(false)
+  await band.input({ key: (await until(box))?.key ?? '', text: 'Whether refunds\ncome before the bank' })
   expect(lines(await meeting('plan'))).toEqual(['Meeting: plan', 'About: shop', 'Folder: …/seed-shop', 'Rules: …/meeting.md', `Plan: ${MEMORY}/plans/shop.json`])
+  expect((await meeting('plan'))?.split('\n')).toContain('Wants: Whether refunds come before the bank')
+  const planAbout = [...files.entries()].find(([path]) => /\/meetings\/\d{4}-\d\d-\d\d-seed-shop\/about\.json$/.test(path))?.[1]
+  expect(JSON.parse(planAbout ?? '{}').context).toBe('Whether refunds\ncome before the bank')
+  expect(await until(async () => ((await box()) ? undefined : true))).toBe(true)
+  // Left empty, Start starts it as it is
   await pressed(tab, 'plan-meet-group-0')
+  expect(await until(async () => band.find({ type: 'Text', text: '↳ Meeting about “Phase 1”' }))).toBeDefined()
+  await band.press({ key: (await band.findAll({ type: 'Button' })).find(one => String(one.key).startsWith('band-box-send-'))?.key ?? 'band-box-send' })
   // (a phase's names each of its delivered tasks, and how the meeting's words reach one)
   expect(lines(await meeting('phase'))).toEqual(['Meeting: phase', 'About: shop/Phase 1', 'Folder: …/phase-1', 'Rules: …/meeting.md', `Plan: ${MEMORY}/plans/shop.json`, 'Task: a9 · Fit the checkout', 'Words to a task: the tool mcp__claudopus__tell'])
   // (and its folder holds what it is about, for the room to read as the call opens)
   const about = [...files.entries()].find(([path]) => /\/meetings\/\d{4}-\d\d-\d\d-phase-1\/about\.json$/.test(path))?.[1]
   expect(JSON.parse(about ?? '{}')).toEqual({ kind: 'phase', about: 'shop/Phase 1', title: 'Phase 1', plan: `${MEMORY}/plans/shop.json`, tasks: [{ id: 'a9', title: 'Fit the checkout' }] })
+  expect(await meeting('phase')).not.toMatch(/^Wants:/m)
   // On a task of the plan, beside Ask about this task
   await pressed(tab, 'plan-todo-2-l0')
   expect(await until(async () => (opened.includes('plan-shop__2') ? true : undefined))).toBe(true)
   const one = await $.ui.mount({ ...LIST, requestId: 'plan-shop__2', props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
+  // (and Enter in the empty box starts it too)
   await pressed(one, 'plan-meet-todo-2')
+  await band.input({ key: (await until(box))?.key ?? '', text: '' })
   expect(lines(await meeting('todo'))).toEqual(['Meeting: todo', 'About: shop/2', 'Folder: …/send-the-receipts', 'Rules: …/meeting.md', `Plan: ${MEMORY}/plans/shop.json`])
   expect(submitted.filter(text => /meeting/i.test(text))).toEqual([])
   // Once its task is up, the plan says the meeting is on in Meet's place (drawn once the panel is left alone)

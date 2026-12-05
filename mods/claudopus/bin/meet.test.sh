@@ -5,8 +5,9 @@
 # reach the page and its pages are kept, with no name escaping the meeting's pictures/ or board/; and the call ends on
 # `meet end`; the person in Claudopus's tile is served its manifest and the stills and clips it names, from its own folder alone;
 # Claude's live browser opens only web addresses, acts on a real page as a person would, reaches the page only as frames under
-# the call's token, and closes with the screen or the call; the live face starts and stops with the call, its frames reach the
-# page only under the call's token, the voice and Claudopus's words reach it only from the room's own page, and the room goes on when it stops. The
+# the call's token, says what its hand is doing, and closes with the screen or the call; a deck of slides is shown a slide at a
+# time, refused with what to do when it holds too much, and a press on one of its ways to go reaches the task; the live face
+# the last versions installed in the memory folder is removed as a call opens, and a face folder of any other kind stays. The
 # voice, the drawing, the order things come on screen and the person's playing are tried in a real window.
 #   bash mods/claudopus/bin/meet.test.sh
 set -u
@@ -32,12 +33,9 @@ shown() { if [ -n "$windows" ]; then cygpath -w "$1"; else printf '%s\n' "$1"; f
 skip() { printf 'skip: %s\n' "$1"; }
 if command -v pgrep >/dev/null 2>&1; then
   running() { pgrep -f -- "$1" >/dev/null; }
-  stop9() { pkill -9 -f -- "$1"; }
 else
   procs() { powershell.exe -NoProfile -NonInteractive -Command "Get-CimInstance Win32_Process | Where-Object { \$_.ProcessId -ne \$PID -and \$_.CommandLine -match '$1' } | ForEach-Object { \$_.ProcessId }" | tr -d '\r'; }
   running() { [ -n "$(procs "$1")" ]; }
-  # (taskkill /F ends it with code 1, where a signal 9 ends it on macOS and Linux)
-  stop9() { local p ps; ps=$(procs "$1"); [ -n "$ps" ] || return 1; for p in $ps; do taskkill //F //PID "$p" >/dev/null || return 1; done; }
 fi
 
 KEY=sk-test-$RANDOM$RANDOM-not-a-real-key
@@ -53,13 +51,10 @@ printf 'unnamed' > "$MEET_PERSON/other.webp"; printf 'text' > "$MEET_PERSON/note
 MSYS=winsymlinks:nativestrict ln -s "$tmp/outside.webp" "$MEET_PERSON/link.webp" 2>/dev/null || ln -s "$tmp/outside.webp" "$MEET_PERSON/link.webp"
 printf '{"width": 768, "height": 960, "talk": {"shapes": {"rest": "talk-rest.webp"}, "moves": {"rest>ai": "move.webm"}}, "states": {"listening": ["listen.mp4", "../outside.webp", "link.webp", "notes.txt", ".hidden.webp"]}}' > "$MEET_PERSON/manifest.json"
 printf 'hidden' > "$MEET_PERSON/.hidden.webp"
-# A live face: the stand-in for a model (meet/face_standin.py), installed as face.py says, in a folder of its own; found
-# among the commands by its folder, under this test's own
-face=$tmp/face face2=$tmp/face2
-mkdir -p "$face" "$face2"
-for f in "$face" "$face2"; do
-  printf '{"model": "stand-in", "python": "%s", "script": "%s", "set": "."}' "$(inside "$(command -v "${py[0]}")")" "$(inside "$here/../meet/face_standin.py")" > "$f/manifest.json"
-done
+# The live face the last versions installed (its own Python, her recorded speech), which the call removes as it opens
+mkdir -p "$MEET_HOME/face/venv/bin" "$MEET_HOME/face/set"
+printf '{"model": "recorded", "python": "venv/bin/python", "script": "run.py", "set": "set"}' > "$MEET_HOME/face/manifest.json"
+printf 'python' > "$MEET_HOME/face/venv/bin/python"; printf 'mp4' > "$MEET_HOME/face/set/mouth.mp4"; printf 'run' > "$MEET_HOME/face/run.py"
 
 # The stand-in for OpenAI: keeps what it was sent, answers with a short-lived secret
 "${py[@]}" -I -u - "$tmp" <<'PY' > "$tmp/openai.log" 2>&1 & pids+=($!)
@@ -95,13 +90,14 @@ room=$MEET_HOME/meetings/$(date +%Y-%m-%d)-plan-review
 mkdir -p "$room" "$MEET_HOME/plans" "$MEET_HOME/streams"
 printf '{"id": "shop", "title": "Seed shop", "topic": "Shop work", "phases": [{"name": "Phase 1", "about": "People can pay."}], "items": [{"id": "1", "text": "Fit the checkout", "group": "Phase 1", "state": "delivered", "detail": "Card and wallet payments."}, {"id": "2", "text": "Send the receipts", "group": "Phase 1"}]}' > "$MEET_HOME/plans/shop.json"
 printf '{"id": "garden", "title": "Garden beds", "items": [{"id": "1", "text": "Pick the soil"}]}' > "$MEET_HOME/plans/garden.json"
-printf '{"kind": "todo", "about": "shop/2", "title": "Send the receipts", "plan": "%s"}' "$(inside "$MEET_HOME/plans/shop.json")" > "$room/about.json"
+printf '{"kind": "todo", "about": "shop/2", "title": "Send the receipts", "plan": "%s", "context": "Which receipts\\nneed a VAT line"}' "$(inside "$MEET_HOME/plans/shop.json")" > "$room/about.json"
 printf '# Shop work\nReceipts go by email, decided 1 Dec.\n' > "$MEET_HOME/streams/shop-work.md"
 printf '# Topics\n- Shop work | /repo |  | building | The seed shop\n' > "$MEET_HOME/index.md"
-MEET_FACE=$face MEET_SECRET=$tmp/secret-kept OPENAI_API_KEY= TMPDIR=$tmp/browser-tmp "$here/meet" open "Plan review!" > "$tmp/log" 2>&1 & pids+=($!)
+MEET_SECRET=$tmp/secret-kept OPENAI_API_KEY= TMPDIR=$tmp/browser-tmp "$here/meet" open "Plan review!" > "$tmp/log" 2>&1 & pids+=($!)
 check "it opens a meeting's folder under meetings, dated and named" 'within "[ -f \"$room/room.json\" ]" 10'
 [ -f "$room/room.json" ] || { echo "meet open printed:"; sed 's/^/  /' "$tmp/log"; }
-check "the room gathers by itself what the meeting is about, its topic and the rest of Claudopus" 'grep -q "^>> \[to do\] Send the receipts" "$room/context.md" && grep -q "\[delivered\] Fit the checkout" "$room/context.md" && grep -q "Receipts go by email" "$room/context.md" && grep -q "Garden beds" "$room/context.md" && grep -q "^- Shop work" "$room/context.md"'
+check "the room gathers by itself what the meeting is about, what the person wrote as they pressed Meet, its topic and the rest of Claudopus" 'grep -q "in their own words as they pressed Meet: \"Which receipts need a VAT line\"" "$room/context.md" && grep -q "^>> \[to do\] Send the receipts" "$room/context.md" && grep -q "\[delivered\] Fit the checkout" "$room/context.md" && grep -q "Receipts go by email" "$room/context.md" && grep -q "Garden beds" "$room/context.md" && grep -q "^- Shop work" "$room/context.md"'
+check "as the call opens, the old live face is removed, and the log says so in plain words" 'within "! [ -e \"$MEET_HOME/face\" ]" 10 && within "grep -qxF \"meet: the old live face was removed from $(shown "$MEET_HOME/face") to free disk space: the room now draws her mouth itself\" \"$tmp/log\"" 5'
 check "it says where the meeting is kept and counts what is said" 'within "grep -q \"^progress: 0 lines of talk\" \"$tmp/log\"" 15 && grep -qF "folder: $(shown "$room")" "$tmp/log"'
 port=$("${py[@]}" -c 'import json,sys; print(json.load(open(sys.argv[1]))["port"])' "$room/room.json")
 token=$("${py[@]}" -c 'import json,sys; print(json.load(open(sys.argv[1]))["token"])' "$room/room.json")
@@ -123,7 +119,28 @@ check "it serves the page's script, style and art" '[ "$(code "$base/room.js")" 
 # The 3D Claudopus in its tile: the page loads both scripts, served as scripts under the token and nowhere else
 script() { curl -s -D - -o /dev/null "$base/$1" | grep -qi "^Content-Type: text/javascript" && grep -q "<script src=\"$1\"></script>" "$here/../meet/room.html"; }
 check "it serves the 3D Claudopus's scripts as scripts, and the page loads them" 'script octo3d.js && script tile.js'
-check "it serves the person's script as a script, and the page loads it before the 3D Claudopus's" 'script person.js && [ "$(grep -o "src=\"[a-z0-9]*\.js\"" "$here/../meet/room.html" | tr "\n" " ")" = "src=\"room.js\" src=\"octo3d.js\" src=\"person.js\" src=\"tile.js\" " ]'
+check "it serves the person's scripts as scripts, and the page loads the computer's before the room's, and her mouth, then her, after the 3D Claudopus's" 'script mouth.js && script person.js && script desk.js && [ "$(grep -o "src=\"[a-z0-9]*\.js\"" "$here/../meet/room.html" | tr "\n" " ")" = "src=\"desk.js\" src=\"room.js\" src=\"octo3d.js\" src=\"mouth.js\" src=\"person.js\" src=\"tile.js\" " ]'
+check "it serves her mouth's hearing (an audio worklet person.js loads, not a page script) as a script" 'curl -s -D - -o /dev/null "$base/mouth-hear.js" | grep -qi "^Content-Type: text/javascript" && grep -q "addModule(.mouth-hear.js.)" "$here/../meet/person.js"'
+talk=$here/../../../src/person/talk
+if command -v node >/dev/null 2>&1; then
+  check "her mouth hears a second of her own sound as it was taught, rests in silence, and keeps its answers on a clock" 'node "$talk/check.mjs" "$here/../meet/mouth.js" "$here/../meet/person/manifest.json" "$talk/check.json"'
+else
+  skip "her mouth hears a second of her own sound as it was taught: no node here"
+fi
+check "the person's own set holds every file its manifest names and nothing else, a shape for each sound the hearing knows, and stays a few megabytes" '"${py[@]}" -c "
+import json, os, sys
+d = sys.argv[1]
+m = json.load(open(os.path.join(d, \"manifest.json\"), encoding=\"utf-8\"))
+names = set()
+def walk(v):
+    if isinstance(v, str): names.add(v)
+    elif isinstance(v, dict): [walk(x) for x in v.values()]
+    elif isinstance(v, list): [walk(x) for x in v]
+walk({k: v for k, v in m.items() if k != \"talk\"}); t = m[\"talk\"]; walk([t[\"loop\"], t[\"shapes\"], t[\"mask\"]])
+there = set(os.listdir(d)) - {\"manifest.json\"}
+size = sum(os.path.getsize(os.path.join(d, f)) for f in os.listdir(d))
+ok = names == there and len(t[\"names\"]) == len(t[\"verts\"]) == t[\"hear\"][\"layers\"][-1][\"rows\"] and 12 <= len(t[\"names\"]) <= 18 and len(t[\"place\"]) == len(t[\"gain\"]) > 0 and size < 5 << 20
+sys.exit(not ok)" "$here/../meet/person"'
 kind() { [ "$(curl -s -D - -o "$tmp/got" "$base/person/$1" | tr -d '\r' | awk -F': ' 'tolower($1) == "content-type" {print $2}')" = "$2" ] && cmp -s "$tmp/got" "$MEET_PERSON/$1"; }
 check "it serves the person's manifest, and each still and clip it names as what it is" 'kind manifest.json application/json && kind talk-rest.webp image/webp && kind move.webm video/webm && kind listen.mp4 video/mp4'
 for q in "/person/manifest.json" "/wrong$token/person/talk-rest.webp" "/$token/person/" "/$token/person/other.webp" "/$token/person/notes.txt" "/$token/person/link.webp" "/$token/person/.hidden.webp" "/$token/person/..%2Foutside.webp" "/$token/person/%2E%2E%2Foutside.webp" "/$token/person/../outside.webp" "/$token/person/../meet.py" "/$token/person/../room.json" "/$token/person/talk-rest.webp/" "/$token/person/%2Fetc%2Fhosts"; do
@@ -138,25 +155,6 @@ done
 check "it answers another Host with nothing" '[ "$(code -H "Host: evil.example" "$base/state")" = 404 ]'
 check "it takes nothing posted from another page" '[ "$(code -X POST -H "Origin: https://evil.example" -d "{}" "$base/end")" = 404 ]'
 
-# The live face: started as the call opens, its frames only under the call's token, the voice only from the room's own page
-check "the room starts the live face as the call opens, and the page hears how far behind the voice it runs" 'within "grep -q \"^meet: the live face is on (stand-in), 300 ms behind the voice\" \"$tmp/log\"" 15 && curl -s "$base/state" | grep -q "\"face\": {\"on\": true, \"lag\": 300}"'
-curl -s --max-time 2 -D "$tmp/face.head" -o "$tmp/face.body" "$base/face/live"
-check "the page gets the face's frames live, as pictures, under the call's token" 'grep -qi "^Content-Type: multipart/x-mixed-replace; boundary=frame" "$tmp/face.head" && "${py[@]}" -c "import sys; b = open(sys.argv[1], \"rb\").read(); sys.exit(not (b.startswith(b\"--frame\\r\\nContent-Type: image/jpeg\\r\\nX-Frame: \") and b.count(b\"\\xff\\xd8\\xff\") >= 20))" "$tmp/face.body"'
-for q in "/face/live" "/wrong$token/face/live" "/$near/face/live" "/$token/face/live/../../room.json" "/$token/face/hear"; do
-  check "the face answers $q with nothing" '[ "$(code --path-as-is --max-time 2 "http://127.0.0.1:$port$q")" = 404 ]'
-done
-check "the face's frames answer another Host with nothing" '[ "$(code --max-time 2 -H "Host: evil.example" "$base/face/live")" = 404 ]'
-# the voice as the page posts it: 100 ms of a tone, 16-bit at 16 kHz; and more than two seconds of it
-"${py[@]}" -c 'import math, struct, sys; sys.stdout.buffer.write(struct.pack("<1600h", *[int(8000 * math.sin(i / 5)) for i in range(1600)]))' > "$tmp/tone.pcm"
-for i in $(seq 21); do cat "$tmp/tone.pcm"; done > "$tmp/long.pcm"
-hear() { curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/octet-stream' --data-binary @"$1" "${@:2}"; }
-mine="Origin: http://127.0.0.1:$port"
-check "the face takes the voice only from the room's own page, under the call's token, and two seconds at most" '[ "$(hear "$tmp/tone.pcm" "http://127.0.0.1:$port/face/hear" -H "$mine")" = 404 ] && [ "$(hear "$tmp/tone.pcm" "http://127.0.0.1:$port/wrong$token/face/hear" -H "$mine")" = 404 ] && [ "$(hear "$tmp/tone.pcm" "$base/face/hear" -H "Origin: https://evil.example")" = 404 ] && [ "$(hear "$tmp/tone.pcm" "$base/face/hear")" = 403 ] && [ "$(hear "$tmp/long.pcm" "$base/face/hear" -H "$mine")" = 400 ] && sleep 0.5 && [ ! -s "$face/heard.log" ]'
-check "the voice the page posts reaches the face, and so does a pause" '[ "$(hear "$tmp/tone.pcm" "$base/face/hear" -H "$mine")" = 200 ] && [ "$(code -X POST -H "$mine" --data-binary "" "$base/face/hear")" = 200 ] && within "grep -q \"^pause\" \"$face/heard.log\"" 5 && [ "$(cut -d" " -f1-2 "$face/heard.log" | tr "\n" ,)" = "chunk 3200,pause," ]'
-# Claudopus's words as the page posts them, with their times on the session's timeline
-words() { curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' --data-binary "$1" "${@:2}"; }
-hello='{"delta": " Hello there", "start": 120, "end": 480}'
-check "Claudopus's words reach the face with their times, only from the room's own page and only as words" '[ "$(words "$hello" "$base/face/words")" = 403 ] && [ "$(words "$hello" "$base/face/words" -H "Origin: https://evil.example")" = 404 ] && [ "$(words "{\"start\": 1}" "$base/face/words" -H "$mine")" = 400 ] && [ "$(words "not words" "$base/face/words" -H "$mine")" = 400 ] && [ "$(words "$hello" "$base/face/words" -H "$mine")" = 200 ] && within "grep -qx \"words 120 480  Hello there\" \"$face/heard.log\"" 5 && [ "$(grep -c "^words" "$face/heard.log")" = 1 ]'
 said=$("$here/meet" show "$room" "$here/../art/banner-light.png" 2>&1); got=$?
 check "with no window open, meet show says so and how to open it, and copies nothing" '[ $got != 0 ] && case $said in *"window isn"*"meet join"*) true ;; *) false ;; esac && [ -z "$(ls "$room/pictures")" ]'
 
@@ -187,12 +185,14 @@ check "something to build is noted, kept and shown" '"$here/meet" todo "A Meet b
 p delegate '{"id": "item_abc123"}' >/dev/null
 check "the task's watch ends with what the voice handed over and what was said last" 'within "! kill -0 $nx 2>/dev/null" 30 && grep -q "^question item_abc123:" "$tmp/next" && grep -q "^You: Yes, but first the colours." "$tmp/next"'
 check "with one meeting open the task need not name it" '"$here/meet" say --to item_abc123 "The trials come first." | grep -q "passed on to the voice, for item_abc123"'
+p line '{"seq": 3, "who": "you", "text": "Fine, trials first."}' >/dev/null
 check "an answer to nothing handed over is refused" '! "$here/meet" say "$room" --to item_nothing "No." 2>/dev/null'
 check "Claude can let the voice know something without it being said" '"$here/meet" say --quiet "Recorded." | grep -q "given to the voice to know"'
 "$here/meet" say "$room" "The build passed." > /dev/null
 within 'grep -q "The build passed" "$tmp/events"' 10; kill $ev 2>/dev/null; wait $ev 2>/dev/null
 check "once its window is closed, room.json says so, and the panel offers Join again" 'within "grep -q \"\\\"window\\\": \\\"closed\\\"\" \"$room/room.json\"" 10'
 check "Claude's words for the voice reach the room, as an answer, as news, or to know quietly" 'grep -q "\"text\": \"The trials come first.\", \"to\": \"item_abc123\", \"quiet\": false" "$tmp/events" && grep -q "\"text\": \"The build passed.\", \"to\": null, \"quiet\": false" "$tmp/events" && grep -q "\"text\": \"Recorded.\", \"to\": null, \"quiet\": true" "$tmp/events"'
+check "the room's talk holds both sides in order, with what the voice was given woven in after the line it followed, for a window opened again" 'curl -s "$base/state" | "${py[@]}" -c "import json,sys; t=json.load(sys.stdin)[\"talk\"]; sys.exit(not ([x.get(\"note\") or x[\"who\"] + \": \" + x[\"text\"] for x in t] == [\"you: Hello?\", \"claudopus: Hi Sam, shall we look at the plan?\", \"you: Yes, but first the colours.\", \"The trials come first.\", \"you: Fine, trials first.\", \"Recorded.\", \"The build passed.\"]))"'
 
 # A picture you show is kept in the meeting's folder
 printf '\x89PNG\r\n\x1a\nfake' > "$tmp/shot.png"
@@ -207,11 +207,31 @@ check "only a picture is taken" '[ "$(code -X POST -H "Content-Type: text/html" 
 curl -sN "$base/events" > "$tmp/events2" & ev2=$!
 sleep 0.5
 mkdir -p "$MEET_HOME/live"
-printf '{"chat": "c1", "cards": [{"id": "a1", "title": "Other work", "status": "working", "items": []}, {"id": "m1", "title": "Meeting: Plan review", "status": "working", "meet": {"folder": "%s", "about": "shop/2"}, "items": [{"text": "Read the receipts code", "state": "done"}, {"text": "Run the tests", "state": "doing"}], "entries": [{"kind": "note", "text": "Halfway through the tests"}], "bg": [{"id": "j1", "what": "Test the receipts"}], "seenJobs": {"j1": {"latest": "progress: 3/6 tests", "done": 3, "total": 6}}}], "helpers": [{"id": "h1", "parentId": "m1", "title": "Read the mailer", "status": "working", "items": []}]}' "$(inside "$room")" > "$MEET_HOME/live/c1.json"
+# The task's own work, as its chat reads, from the record Claude Code keeps of it and of its helper (beside the memory's folder,
+# under projects/), the long rows of each call to the model left out, and a row still being written read only once it is whole
+work=$tmp/projects/-work-seed-shop/c1/subagents
+mkdir -p "$work"
+cat > "$work/agent-m1.jsonl" <<'ROWS'
+{"type": "user", "timestamp": "2026-12-05T10:00:00.000Z", "message": {"role": "user", "content": "Meeting: plan\nAbout: shop/2<system-reminder>for the model alone</system-reminder>"}}
+{"type":"api-request","params":{"messages":[{"role":"user","content":"Not part of the chat"}]}}
+{"type": "assistant", "timestamp": "2026-12-05T10:00:05.000Z", "message": {"role": "assistant", "content": [{"type": "thinking", "thinking": "The receipts code comes first."}, {"type": "thinking", "thinking": "", "signature": "x"}, {"type": "text", "text": "Reading the plan."}, {"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "grep -rn receipt src", "description": "Search the receipts code"}}]}}
+{"type": "user", "timestamp": "2026-12-05T10:00:06.000Z", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1", "content": "src/mail.py: send_receipt"}]}}
+{"type": "assistant", "timestamp": "2026-12-05T10:00:20.000Z", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t2", "name": "Bash", "input": {"command": "M=/x/bin/meet; \"$M\" decide \"/f\" \"Receipts\" \"By email\" \"yes\"; \"$M\" say --to item_1 --quiet \"Receipts go by email.\"", "description": "Record the decision"}}]}}
+ROWS
+cat > "$work/agent-h1.jsonl" <<'ROWS'
+{"type": "user", "timestamp": "2026-12-05T10:00:07.000Z", "message": {"role": "user", "content": "Read the mailer and say how it sends"}}
+{"type": "assistant", "timestamp": "2026-12-05T10:00:10.000Z", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t3", "name": "Read", "input": {"file_path": "/work/seed-shop/src/mail.py"}}]}}
+ROWS
+printf '%s' '{"type": "assistant", "timestamp": "2026-12-05T10:00:30.000Z", "message": {"role": "assistant", "content": [{"type": "text", "text": "Found where receipts are' >> "$work/agent-m1.jsonl"
+printf '{"chat": "c1", "folder": "/work/seed-shop", "cards": [{"id": "a1", "title": "Other work", "status": "working", "items": []}, {"id": "m1", "title": "Meeting: Plan review", "status": "working", "meet": {"folder": "%s", "about": "shop/2"}, "items": [{"text": "Read the receipts code", "state": "done"}, {"text": "Run the tests", "state": "doing"}], "entries": [{"kind": "note", "text": "Halfway through the tests"}], "bg": [{"id": "j1", "what": "Test the receipts"}], "seenJobs": {"j1": {"latest": "progress: 3/6 tests", "done": 3, "total": 6}}}], "helpers": [{"id": "h1", "parentId": "m1", "title": "Read the mailer", "status": "working", "items": []}]}' "$(inside "$room")" > "$MEET_HOME/live/c1.json"
 check "a step Claude names shows in the room, with the steps before it, and is kept" '"$here/meet" doing "Reading the plan" | grep -q "shown in the room: Reading the plan" && "$here/meet" doing "$room" "Running the tests" >/dev/null && grep -q "Running the tests" "$room/work.md"'
-within 'grep -q "\"type\": \"card\"" "$tmp/events2" && grep -q "Running the tests" "$tmp/events2"' 10; kill $ev2 2>/dev/null; wait $ev2 2>/dev/null
-check "the room shows the meeting's own card: its to-dos, note, commands and helpers, and no other task's" 'within "curl -s \"$base/state\" | grep -q \"Meeting: Plan review\"" 6 && curl -s "$base/state" | "${py[@]}" -c "import json,sys; c=json.load(sys.stdin)[\"card\"]; sys.exit(not (c[\"items\"][1] == {\"text\": \"Run the tests\", \"state\": \"doing\"} and c[\"note\"] == \"Halfway through the tests\" and c[\"jobs\"][0][\"what\"] == \"Test the receipts\" and c[\"jobs\"][0][\"total\"] == 6 and [h[\"title\"] for h in c[\"helpers\"]] == [\"Read the mailer\"]))" && grep -q "\"type\": \"card\"" "$tmp/events2"'
+within 'grep -q "\"type\": \"card\"" "$tmp/events2" && grep -q "Running the tests" "$tmp/events2"' 10
+check "the room knows the meeting's own card: its to-dos, note, commands and helpers, and no other task's" 'within "curl -s \"$base/state\" | grep -q \"Meeting: Plan review\"" 6 && curl -s "$base/state" | "${py[@]}" -c "import json,sys; c=json.load(sys.stdin)[\"card\"]; sys.exit(not (c[\"items\"][1] == {\"text\": \"Run the tests\", \"state\": \"doing\"} and c[\"note\"] == \"Halfway through the tests\" and c[\"jobs\"][0][\"what\"] == \"Test the receipts\" and c[\"jobs\"][0][\"total\"] == 6 and [h[\"title\"] for h in c[\"helpers\"]] == [\"Read the mailer\"]))" && grep -q "\"type\": \"card\"" "$tmp/events2"'
+check "the room shows the task's own work as its chat reads: what it was asked, its thinking, words and commands with what they gave back, what it gave the voice to say, and its helper's steps under its name, in order" 'within "curl -s \"$base/state\" | grep -q \"Read mail.py\"" 10 && curl -s "$base/state" | "${py[@]}" -c "import json,sys; w=json.load(sys.stdin)[\"stream\"]; got=[(s[\"kind\"], s[\"text\"], s.get(\"by\", \"\")) for s in w]; sys.exit(not (got == [(\"told\", \"Meeting: plan\\nAbout: shop/2\", \"\"), (\"thought\", \"The receipts code comes first.\", \"\"), (\"said\", \"Reading the plan.\", \"\"), (\"step\", \"Search the receipts code\", \"\"), (\"step\", \"Read mail.py\", \"Read the mailer\"), (\"step\", \"Record the decision\", \"\"), (\"answer\", \"Receipts go by email.\", \"\")] and w[3][\"out\"] == \"src/mail.py: send_receipt\" and \"running\" not in w[3] and w[3][\"detail\"] == \"grep -rn receipt src\" and w[5][\"running\"] and [s[\"n\"] for s in w] == sorted(s[\"n\"] for s in w)))"'
+printf '%s\n%s\n' ' sent."}]}}' '{"type": "user", "timestamp": "2026-12-05T10:00:31.000Z", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t2", "content": "recorded"}]}}' >> "$work/agent-m1.jsonl"
+check "each new step reaches the room as it happens, and a step that changes is sent again as itself" 'within "grep -q \"Found where receipts are sent.\" \"$tmp/events2\"" 10 && grep "\"type\": \"stream\"" "$tmp/events2" | tail -1 | "${py[@]}" -c "import json,sys; e=json.loads(sys.stdin.read()[6:]); got=[(s[\"kind\"], s[\"text\"], s.get(\"running\", False)) for s in e[\"steps\"]]; sys.exit(not (got == [(\"step\", \"Record the decision\", False), (\"said\", \"Found where receipts are sent.\", False)]))"'
 check "the room hears each step" 'grep -q "\"type\": \"doing\"" "$tmp/events2" && grep -q "\"text\": \"Reading the plan\"" "$tmp/events2"'
+kill $ev2 2>/dev/null; wait $ev2 2>/dev/null
 
 # Claude's live browser: only under the call's token, only from the room's own page, and only for web addresses
 for q in "/browser/live" "/wrong$token/browser/live" "/$near/browser/live" "/$token/browser/live/../../room.json"; do
@@ -266,18 +286,59 @@ with urllib.request.urlopen(base + 'events') as r:
             except urllib.error.HTTPError as g:
                 did(e, False, json.load(g)['error'])
         elif e['do'] == 'screen':
-            did(e, True, 'back to the board' if e.get('off') else 'showing ' + e.get('title', ''))
+            did(e, True, 'back to the talk' if e.get('off') else 'showing ' + e.get('title', ''))
+        elif e['do'] == 'slides':
+            did(e, True, 'shown')
         elif e['do'] == 'draw' and 'broken' in (e.get('mermaid') or ''):
             did(e, False, 'Mermaid could not read the diagram: line 2')
         else:
             did(e, True, {'show': 'put %s on page 1 of the board' % e.get('name'), 'draw': 'drew 3 shapes and 2 arrows on page 1 of the board', 'point': 'pointed at "%s" on page 1 of the board' % e.get('words'), 'page': 'started page %s of the board' % e.get('page')}[e['do']])
 PY
 within 'grep -q listening "$tmp/page.log"' 10
-# Claude's screen: a picture, shown in its turn, and the way back to the board
+# Claude's screen: a picture, shown in its turn, and the way back to the talk
 check "Claude's screen shows a picture from anywhere, copied into the meeting" '"$here/meet" screen "$tmp/shot.png" --title "The new card" | grep -q "shows The new card" && ls "$room/pictures" | grep -q "shot.png$"'
 check "a screen of nothing is refused" '! "$here/meet" screen "$room" nothing-at-all.png 2>/dev/null && ! "$here/meet" screen "../room.json" 2>/dev/null'
-check "Claude goes back to the board" '"$here/meet" screen --off | grep -q "back to the board"'
+check "Claude goes back to the talk" '"$here/meet" screen --off | grep -q "back to the talk"'
 check "the screen and the way back take their turn in the room" 'grep -q "\"do\": \"screen\", \"url\": \"pictures/.*shot.png\", \"title\": \"The new card\"" "$tmp/board-events" && grep -q "\"do\": \"screen\", \"off\": true" "$tmp/board-events"'
+
+# Slides: a deck Claude presents on its screen a slide at a time, each said in words for the task and the voice; a deck that
+# holds too much or names what the meeting does not have is refused with what to do; and a press on Choose this reaches the task
+check "with no deck open, meet slide says to open one first" 'case $("$here/meet" slide next 2>&1) in "meet: no slides are open: open a deck with meet slides"*) true ;; *) false ;; esac'
+cat > "$tmp/deck.json" <<JSON
+{"title": "How receipts go out", "slides": [
+  {"title": "Where receipts stand", "points": ["The checkout is delivered", "Receipts are next"], "picture": "$(inside "$tmp/shot.png")", "say": "Here is where receipts stand."},
+  {"title": "Two ways to send them", "options": [{"name": "A: by email", "facts": {"Cost": "Nothing"}, "for": ["Decided on 1 Dec"], "recommend": true}, {"name": "B: by post", "against": ["Slow"]}], "ask": "Email, or post?"},
+  {"title": "What I recommend", "recommend": "Send them by email", "why": ["It was decided on 1 Dec"]}]}
+JSON
+said=$("$here/meet" slides "$tmp/deck.json" 2>&1)
+check "meet slides opens the deck at its first slide in its turn, copies its picture in, keeps the deck and says what is on screen" 'case $said in "slide 1 of 3 is on your screen: \"Where receipts stand\" · Points: The checkout is delivered; Receipts are next · A picture · the voice is saying its words · the next is \"Two ways to send them\"") true ;; *) false ;; esac && grep -q "\"do\": \"slides\"" "$tmp/board-events" && grep -q "\"at\": 0, \"opened\": true" "$tmp/board-events" && grep -q "\"name\": \"[0-9]*-shot.png\"" "$room/slides/deck-1.json"'
+[ "${said#slide 1}" = "$said" ] && echo "  meet slides said: $said"
+check "a window opened now is shown the slide" 'curl -s "$base/state" | "${py[@]}" -c "import json,sys; s=json.load(sys.stdin)[\"screen\"]; sys.exit(not (s[\"at\"] == 0 and s[\"slides\"][\"title\"] == \"How receipts go out\"))"'
+said=$("$here/meet" slide next 2>&1)
+check "meet slide next turns to the next slide and says its ways to go, the one recommended and what it asks" 'case $said in "slide 2 of 3 is on your screen: \"Two ways to send them\" · Option \"A: by email\" (the one you recommend): Cost: Nothing; for it: Decided on 1 Dec · Option \"B: by post\": against it: Slow · It asks: Email, or post? · the next is \"What I recommend\"") true ;; *) false ;; esac'
+[ "${said#slide 2}" = "$said" ] && echo "  meet slide next said: $said"
+check "the slides turn back, to a numbered slide, and no further than the last" '"$here/meet" slide back | grep -q "^slide 1 of 3" && "$here/meet" slide "$room" 3 | grep -q "^slide 3 of 3 .*that is the last slide" && case $("$here/meet" slide next 2>&1) in "meet: slide 3 was the last."*) true ;; *) false ;; esac && ! "$here/meet" slide 9 2>/dev/null'
+while IFS='|' read -r bad why; do
+  check "a deck is refused with what to do: $why" 'case $(printf "%s" "$bad" | "$here/meet" slides - 2>&1) in "meet: "*"$why"*) true ;; *) false ;; esac'
+done <<'DECKS'
+[{"title": "x", "points": ["1", "2", "3", "4", "5", "6", "7"]}]|a slide holds at most 6
+[{"title": "x", "kind": "big"}]|which a slide does not have
+[{"title": "x", "picture": "nothing-here.png"}]|names a picture the meeting does not have
+[{"title": "x", "picture": "../room.json"}]|names a picture the meeting does not have
+[{"text": "no title"}]|slide 1 needs a title
+[{"title": "x", "options": [{"name": "only one"}]}]|two to four ways to go
+[{"title": "x", "options": [{"name": "a", "recommend": true}, {"name": "b", "recommend": true}]}]|recommend one
+{"slides": []}|at least one slide
+not a deck|the deck is not JSON
+DECKS
+check "a refused deck leaves the slides as they were" 'curl -s "$base/state" | grep -q "\"at\": 2}" && [ "$(ls "$room/slides")" = deck-1.json ]'
+"$here/meet" next "$room" > "$tmp/next4" 2>&1 & n4=$!
+chose=$(p slides/chose '{"slide": 1, "option": 0}')
+check "a press on Choose this reaches the task as the person's choice, with what the screen shows, and its answer goes back" 'within "! kill -0 $n4 2>/dev/null" 30 && grep -q "^choice choice-1: the person pressed \"A: by email\" on your slide \"Two ways to send them\"" "$tmp/next4" && grep -q "^Your screen in the room now: slide 3 of 3, \"What I recommend\"" "$tmp/next4" && case $chose in *"\"id\": \"choice-1\""*) true ;; *) false ;; esac && "$here/meet" say --to choice-1 --quiet "Recorded." | grep -q "for choice-1"'
+none='{"slide": 2, "option": 0}' far='{"slide": 9, "option": 0}'
+check "a press on a way to go the slide does not have is refused" '[ "$(code -X POST -d "$none" "$base/slides/chose")" = 404 ] && [ "$(code -X POST -d "$far" "$base/slides/chose")" = 404 ] && [ "$(code -X POST -d "{\"at\": 9}" "$base/slides/turn")" = 404 ]'
+check "the slides you turn yourself are where the room's next turn starts" '[ "$(code -X POST -d "{\"at\": 0}" "$base/slides/turn")" = 200 ] && "$here/meet" slide next | grep -q "^slide 2 of 3"'
+"$here/meet" screen --off > /dev/null
 check "with no page open, meet click says to open one first" 'case $("$here/meet" click text=Next 2>&1) in *"no page is open in the browser: open one with meet browse"*) true ;; *) false ;; esac'
 
 # Claude's live browser on a real page, where a headless browser is here
@@ -305,11 +366,13 @@ elif "$here/picture" --which >/dev/null 2>&1; then
   echo "  meet click said: $said"
   check "meet click glides the pointer to the link, clicks it, and says the page it opened" 'case $said in "clicked \"Next page\" · now on \"Search\" $site/search.html"*) true ;; *) false ;; esac'
   check "the room sees the pointer glide and click" 'grep -q "\"pointer\": \[[0-9]*, [0-9]*\], \"ms\": [1-9]" "$tmp/board-events-browser" && grep -q "\"click\": \[" "$tmp/board-events-browser"'
+  check "the room hears what the hand is doing, and that it is done" 'grep -q "\"doing\": \"Clicking .*Next page" "$tmp/board-events-browser" && grep -q "\"doing\": \"Scrolling down\"" "$tmp/board-events-browser" && grep -q "\"doing\": \"\"" "$tmp/board-events-browser"'
   said=$("$here/meet" type "#q" blue shoes --enter 2>&1)
   echo "  meet type said: $said"
   check "meet type types into the field and presses Enter" 'case $said in "typed \"blue shoes\" into \"Search words\", then pressed Enter · on \"sent: blue shoes\""*) true ;; *) false ;; esac'
+  check "the room is given the letters to show as they are typed" 'grep -q "\"typing\": \"blue shoes\", \"each\": [0-9]" "$tmp/board-events-browser" && grep -q "\"doing\": \"Pressing Enter\"" "$tmp/board-events-browser"'
   check "meet click of nothing on the page says so" 'case $("$here/meet" click "text=No such words" 2>&1) in *"nothing on the page says \"No such words\""*) true ;; *) false ;; esac'
-  check "meet screen --off closes the browser, and nothing of it is left" '"$here/meet" screen --off | grep -q "back to the board" && within "! ls \"$tmp/browser-tmp\" | grep -q claudopus-meet-browser" 10 && ! running "$tmp/browser-tmp" && [ "$(code "$base/browser/live")" = 404 ]'
+  check "meet screen --off closes the browser, and nothing of it is left" '"$here/meet" screen --off | grep -q "back to the talk" && within "! ls \"$tmp/browser-tmp\" | grep -q claudopus-meet-browser" 10 && ! running "$tmp/browser-tmp" && [ "$(code "$base/browser/live")" = 404 ]'
   check "after it closed, meet click says to open a page first" 'case $("$here/meet" click "text=Next page" 2>&1) in *"no page is open"*) true ;; *) false ;; esac'
   "$here/meet" browse "$site/index.html" > /dev/null 2>&1
 else
@@ -358,25 +421,14 @@ check "the task's watch ends with the call" 'within "! kill -0 $nx 2>/dev/null" 
 check "the room no longer answers" '[ "$(code "$base/state")" = 000 ]'
 check "nothing in the meeting's folder or the log holds the key" '! grep -rqF "$KEY" "$room" "$tmp/log" "$MEET_HOME"'
 check "meet next with no meeting open says so" '! "$here/meet" next 2>/dev/null'
-check "the call's end stops the live face" 'running "--set .*${tmp##*/}[/\\\\]face2?[/\\\\]\\."; [ $? = 1 ]'
 
-# The live face stopping on its own: the room says so, the page is told and goes back to the recorded clips, and the call goes on
-room2=$MEET_HOME/meetings/$(date +%Y-%m-%d)-face-trial
-MEET_FACE=$face2 MEET_SECRET=$tmp/secret-kept OPENAI_API_KEY= "$here/meet" open "Face trial" > "$tmp/log2" 2>&1 & pids+=($!)
-within '[ -f "$room2/room.json" ] && grep -q "live face is on" "$tmp/log2"' 20
-port2=$("${py[@]}" -c 'import json,sys; print(json.load(open(sys.argv[1]))["port"])' "$room2/room.json")
-base2=http://127.0.0.1:$port2/$("${py[@]}" -c 'import json,sys; print(json.load(open(sys.argv[1]))["token"])' "$room2/room.json")
-curl -sN "$base2/events" > "$tmp/events3" & ev3=$!
-sleep 0.5
-check "the live face runs as a command of its own" 'stop9 "--set .*${tmp##*/}[/\\\\]face2[/\\\\]\\."'
-[ -n "$windows" ] && killed='code 1' || killed='signal 9'
-check "when the live face stops, the room says so in its log, and that the tile plays its recorded clips" 'within "grep -q \"^meet: the live face stopped (it ended with $killed), so the tile plays its recorded clips\" \"$tmp/log2\"" 10'
-within 'grep -q "\"on\": false" "$tmp/events3"' 10; kill $ev3 2>/dev/null; wait $ev3 2>/dev/null
-check "the page is told the live face is off, and gets no more of it" 'grep -q "\"type\": \"face\"" "$tmp/events3" && grep -q "\"on\": false" "$tmp/events3" && curl -s "$base2/state" | grep -q "\"face\": {\"on\": false, \"lag\": 0}" && [ "$(code --max-time 2 "$base2/face/live")" = 404 ] && [ "$(hear "$tmp/tone.pcm" "$base2/face/hear" -H "Origin: http://127.0.0.1:$port2")" = 409 ] && [ "$(words "$hello" "$base2/face/words" -H "Origin: http://127.0.0.1:$port2")" = 409 ]'
-check "the call goes on without the live face" '"$here/meet" say "$room2" "Still here." | grep -q "passed on to the voice" && "$here/meet" end "$room2" | grep -q "ending" && within "! [ -f \"$room2/room.json\" ]" 15'
-
-said=$(MEET_FACE=$tmp/no-face "$here/meet" face setup musetalk 2>&1)
-check "meet face setup says what it would install and where, and installs nothing" 'case $said in "The live face with MuseTalk"*"would go in "*[/\\]no-face:*"manifest.json"*"Installed now: no live face is installed."*) true ;; *) false ;; esac && [ ! -e "$tmp/no-face" ]'
-check "meet face setup says which face is installed, and takes only the models it knows" 'MEET_FACE=$face "$here/meet" face setup | grep -q "^Installed now: stand-in, in .*[/\\\\]face\." && ! "$here/meet" face setup other 2>/dev/null'
+# A face folder of any other kind stays as it is
+home2=$tmp/home2 room2=$tmp/home2/meetings/$(date +%Y-%m-%d)-other-face
+mkdir -p "$home2/face"
+printf '{"model": "musetalk", "python": "venv/bin/python", "script": "run.py"}' > "$home2/face/manifest.json"
+MEET_HOME=$home2 MEET_SECRET=$tmp/secret-kept OPENAI_API_KEY= "$here/meet" open "Other face" > "$tmp/log2" 2>&1 & pids+=($!)
+within 'grep -q "^meet: the room is at" "$tmp/log2"' 20; sleep 1
+check "a face folder of another kind stays as it is, and the log says nothing of it" '[ -f "$home2/face/manifest.json" ] && grep -q "^meet: the room is at" "$tmp/log2" && ! grep -q "live face" "$tmp/log2"'
+MEET_HOME=$home2 "$here/meet" end "$room2" > /dev/null 2>&1; within '! [ -f "$room2/room.json" ]' 15
 
 [ $fails = 0 ] && echo "meet: all passed" || { echo "meet: $fails failed"; exit 1; }
