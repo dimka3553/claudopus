@@ -18,6 +18,8 @@ Anything you would otherwise assume silently becomes a question on the agenda. A
 2. In the same step, run `meet next "<folder>"` with `run_in_background: true` and the description `Watch for what the meeting hands Claude`. It ends each time the voice hands you something, or when the call ends. Keep exactly one running for the whole call: start the next one in the same step as each answer.
 3. Say on your card that the meeting is on.
 
+Started again after a stop (Start again on your card), the call ended with the stop: open the room again at once as in 1 and 2, in the same folder, and go on from where the meeting stood, with what you already put on the board and in the plan.
+
 The voice greets the person, says what the meeting is about and, until the agenda is ready, says you are reading up and asks what matters most to them.
 
 ## The pack, while the call starts
