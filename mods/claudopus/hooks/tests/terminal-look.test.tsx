@@ -661,7 +661,10 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
               ? '  1 0 /sbin/launchd\n500 1 /Users/sam/Library/claude.app/Contents/MacOS/claude\n600 500 /bin/zsh\n700 600 /usr/local/bin/node\n635 1 /System/ControlCenter\n'
               : tool === 'ps'
                 ? '700 node /repo/node_modules/.bin/next dev -p 3100\n635 /System/ControlCenter\n'
-                : ''
+                : tool === 'stat'
+                  ? // A folder's birth in seconds, as a test lays it as born:<folder>
+                    (files.get(`born:${String(rest.at(-1))}`) ?? '')
+                  : ''
     return { value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
   }
   on('tool.register', (_, e) => ({ value: { tool: `mcp__claudopus__${e.name}` } }))

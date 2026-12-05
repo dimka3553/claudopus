@@ -326,7 +326,7 @@ test('the Progress tab opens from its button beside Results: one month\'s chart 
   expect(await until(async () => ((await texts()).includes('November 2023') ? true : undefined))).toBe(true)
 })
 
-test('the leaderboard is sent the work in the records where Claude Code keeps them, CLAUDE_CONFIG_DIR when it is set, and a chat whose records were not found is looked for again a day later', async ($, on) => {
+test('the leaderboard is sent the work in the records where Claude Code keeps them, CLAUDE_CONFIG_DIR when it is set, since the memory folder was made, and a chat whose records were not found is looked for again a day later', async ($, on) => {
   const { files, boarded, clock } = world(on, { env: { CLAUDE_CONFIG_DIR: `${HOME}/.claude-3` } })
   const M = 60_000
   const now = 1_700_000_000_000
@@ -337,13 +337,17 @@ test('the leaderboard is sent the work in the records where Claude Code keeps th
   at('-repo', 'engine-id', 100)
   at('-elsewhere', 'other-chat', 200)
   for (const id of ['other-chat', 'late-chat']) files.set(`${MEMORY}/finished/${id}.json`, '[]')
-  files.set(`${MEMORY}/installed.json`, JSON.stringify({ at: now - 60 * M }))
+  // The install date a load wrote as it could read neither it nor the memory folder (4 Dec 2026): later than the folder's birth, so
+  // the board dropped all the work before it. The folder's birth wins, and is written back
+  files.set(`${MEMORY}/installed.json`, JSON.stringify({ at: now }))
+  files.set(`born:${MEMORY}`, `${(now - 60 * M) / 1000}\n`)
   files.set(`${MEMORY}/leaderboard.json`, JSON.stringify({ name: 'valchy', token: 'secret-1', isPublic: true, sentAt: 0 }))
   files.set('board:lb_send', '"ok"\n200')
   await $.session.start(start)
   const tokens = () => boarded.filter(one => one.fn === 'lb_send').map(one => (one.body.p_stats as Record<string, { tokens?: number }>).all?.tokens).filter(n => n !== undefined)
   await clock.advance(4 * M)
   expect(await until(async () => tokens().at(-1))).toBe(300)
+  expect(JSON.parse(files.get(`${MEMORY}/installed.json`) ?? '{}')).toEqual({ at: now - 60 * M })
   // A chat whose records were nowhere when it was looked for comes to count once they are there, with no Stats tab open: a look the
   // leaderboard makes every few minutes looks for them again once the last was a day ago
   at('-elsewhere', 'late-chat', 400)
@@ -480,6 +484,71 @@ test('the Leaderboard tab shows the board and is where you join with a username 
   const pushes = sends().length
   await clock.advance(10 * M)
   expect(sends().length).toBe(pushes)
+})
+
+test('another Mac or Claude account links to a name already on the board with a code made there, and from then on sends its own work, which the board adds to that row; it leaves the stats and timeline settings to the account that joined, and Off unlinks only it', async ($, on) => {
+  const { files, boarded, clock } = world(on)
+  const M = 60_000
+  const now = 1_700_000_000_000
+  const chat = `${HOME}/.claude/projects/-repo`
+  files.set(`${chat}/engine-id.jsonl`, '{}')
+  files.set(`${chat}/engine-id.jsonl.sum`, JSON.stringify({ s: [[now - 30 * M, now]], u: [['m1', 'claude-opus-5-5', now - M, 0, 0, 10, 20, 0, 70, 100]], d: [] }))
+  files.set(`${MEMORY}/installed.json`, JSON.stringify({ at: now - 60 * M }))
+  files.set('board:lb_board', '[]\n200')
+  await $.session.start(start)
+  const stats = await $.ui.mount({ ...LIST, requestId: 'progress', props: { ...LIST.props, title: 'Progress', bodyColumns: 80 }, surface: 'desktop' } as never)
+  await pressed(stats, 'progress-shows-Leaderboard')
+  const said = (text: RegExp) => until(async () => stats.find({ type: 'Text', text }))
+  const linkField = async () => (await until(async () => (await stats.findAll({ type: 'Input' })).find(one => String(one.key).startsWith('board-link'))))?.key ?? ''
+  const sends = () => boarded.filter(one => one.fn === 'lb_send')
+  // Beside Join, a box for a code made on the account already on the board; anything but 8 letters and digits is refused here
+  expect(await said(/^Your other Macs or Claude accounts add to the same row/)).toBeDefined()
+  await stats.input({ key: await linkField(), text: 'dima' })
+  expect(await said(/^A code is 8 letters and digits/)).toBeDefined()
+  expect(boarded.filter(one => one.fn !== 'lb_board')).toEqual([])
+  // A code the board doesn't know, or one used already or too old
+  files.set('board:lb_link', 'null\n200')
+  await stats.input({ key: await linkField(), text: 'abcd-efgh' })
+  expect(await said(/^That code is wrong, used already or more than 30 minutes old/)).toBeDefined()
+  // Linked: the name and its own secret are kept; the person's stats are public and their timeline private, so none is sent
+  files.set('board:lb_link', `${JSON.stringify({ name: 'dima', token: 'secret-2', is_public: true, timeline_public: false })}\n200`)
+  files.set('board:lb_send', '"ok private"\n200')
+  await stats.input({ key: await linkField(), text: 'WXYZ-2345' })
+  expect(await said(/^✓ This account is linked to dima/)).toBeDefined()
+  const link = boarded.filter(one => one.fn === 'lb_link').at(-1)
+  expect(link?.body.p_code).toBe('WXYZ-2345')
+  expect(Object.keys(link?.body.p_stats as object).filter(key => !['today', 'd7', 'd30', 'all'].includes(key))).toEqual([])
+  expect(JSON.parse(files.get(`${MEMORY}/leaderboard.json`) ?? '{}')).toMatchObject({ name: 'dima', token: 'secret-2', isLinked: true, isPublic: true, isTimelinePublic: false })
+  const first = await until(async () => sends().find(one => one.body.p_token === 'secret-2'))
+  expect(first?.body).toMatchObject({ p_was: null, p_timeline: false })
+  expect((first?.body.p_stats as Record<string, { tokens?: number }>).all?.tokens).toBe(200)
+  // Whether the stats and the timeline are public is not this account's to switch
+  expect(await said(/^Linked to this name$/)).toBeDefined()
+  expect(await said(/^This account’s work is added to dima’s other accounts/)).toBeDefined()
+  expect((await stats.findAll({ type: 'Button' })).filter(one => /^board-(stats|timeline)-switch/.test(String(one.key)))).toEqual([])
+  // The person makes their timeline public on the account that joined: the board answers this one's next send with ok, and
+  // the send after carries its timeline
+  files.set('board:lb_send', '"ok"\n200')
+  files.set(`${chat}/engine-id.jsonl.sum`, JSON.stringify({ s: [[now - 30 * M, now]], u: [['m1', 'claude-opus-5-5', now - M, 0, 0, 10, 20, 0, 70, 100], ['m2', 'claude-opus-5-5', now, 0, 0, 0, 0, 0, 0, 100]], d: [] }))
+  files.set(`mtime:${chat}/engine-id.jsonl`, '5')
+  await clock.advance(4 * M)
+  expect(await until(async () => (JSON.parse(files.get(`${MEMORY}/leaderboard.json`) ?? '{}').isTimelinePublic === true ? true : undefined))).toBe(true)
+  await clock.advance(4 * M)
+  expect(await until(async () => sends().find(one => one.body.p_timeline === true && 'timeline' in (one.body.p_stats as object)))).toBeDefined()
+  // This account, too, makes a code that links yet another, shown with a Copy until it is 30 minutes old
+  files.set('board:lb_link_code', '"QRST-6789"\n200')
+  await pressed(stats, 'board-code')
+  expect(await said(/enter QRST-6789 under Link to your name/)).toBeDefined()
+  expect(boarded.filter(one => one.fn === 'lb_link_code')).toEqual([{ fn: 'lb_link_code', body: { p_token: 'secret-2' } }])
+  const copy = async () => (await stats.findAll({ type: 'Button' })).find(one => String(one.key).startsWith('board-copy'))
+  expect((await until(copy))?.props.label).toBe('⧉ QRST-6789')
+  await clock.advance(31 * M)
+  expect(await until(async () => ((await copy()) ? undefined : true))).toBe(true)
+  // Off unlinks only this account
+  files.set('board:lb_leave', 'true\n200')
+  await pressed(stats, 'board-on-switch-Off')
+  expect(await said(/^✓ This account is no longer linked to dima/)).toBeDefined()
+  expect(files.get(`${MEMORY}/leaderboard.json`)).toBe('{}')
 })
 
 test('Stats draws whatever the history: the timeline of 240 pieces of work at once, each busy a minute in ten, in one drawing the app takes, and the rest of the tab as ever', async ($, on) => {

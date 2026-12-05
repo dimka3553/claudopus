@@ -115,6 +115,7 @@ When a chat moves to a newer version, the octopus in the panel's header turns bl
   - what the tokens would cost at API prices, and what the memory holds.
 - Stats keeps what it has added up, by chat, by day and by month, so it opens at once and reads a record again only when it changes. All time keeps counting work whose records Claude Code has since cleared.
 - Once you have joined the leaderboard, Claudopus sends it only the figures that changed, and of your timeline only its newest tasks.
+- Work on several Macs or Claude accounts counts as one row on the leaderboard: press Link another account in the Leaderboard tab, and enter the code it shows on the other Mac or account, in the box under Join. Accounts on one Mac that share Claude Code's folder are counted together already.
 - Memory, in Config, opens Finder at the folder where Claudopus saves what it remembers.
 - About, beside Config, waves hello once. It says what Claudopus is and shows its version and Claude Code's, the website, the licence and the GitHub repo.
 - `/servers` shows the local servers running on your machine and which chat started each.
