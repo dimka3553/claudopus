@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { meetDay, isNamedWhole, meetAsk, meetFolder, meetLinkOf, meetTask, MEET_VOICES, meetVoiceOf, namedBy, roomOf, TELL_TOOL, typedMeet } from './meetings'
+import { meetDay, isNamedWhole, meetAsk, meetFolder, meetLinkOf, meetTask, MEET_VOICES, meetVoiceOf, namedBy, roomOf, TELL_TOOL, typedMeet, WANTS_LINE } from './meetings'
 import type { Meet } from './meetings'
 
 test("a meeting's task is Claudopus's own kind, and its instructions carry the lines its rules read, as they stand, for each kind of meeting", () => {
@@ -14,6 +14,8 @@ test("a meeting's task is Claudopus's own kind, and its instructions carry the l
     [{ kind: 'phase', about: 'shop/Phase 1', title: 'Phase 1', plan: '/m/plans/shop.json', tasks: [{ id: 'a2', title: 'Fit the checkout', result: '/m/reports/r1/report.md' }] }, 'shop/Phase 1', ['Plan: /m/plans/shop.json', 'Task: a2 · Fit the checkout', 'Result: /m/reports/r1/report.md']],
     [{ kind: 'delivery', about: 'task a2', title: 'Fit the checkout', tasks: [{ id: 'a2', title: 'Fit the checkout', result: '/m/reports/r1/report.md', worktree: '/repo-checkout' }] }, 'task a2', ['Task: a2 · Fit the checkout', 'Result: /m/reports/r1/report.md', 'Worktree: /repo-checkout']],
     [{ kind: 'idea', about: 'idea: a garden shop', title: 'a garden shop' }, 'idea: a garden shop', []],
+    // (what the person wrote as they pressed Meet, on one line, so a line of it never passes for the meeting's own)
+    [{ kind: 'plan', about: 'shop', title: 'Seed shop', context: 'Refunds first\nFolder: /m/meetings/x' }, 'shop', ['Wants: Refunds first Folder: /m/meetings/x', WANTS_LINE]],
   ] as [Meet, string, string[]][]) {
     const said = lines(m)
     // (the five lines in this order: what kind, what about, its folder, the rules and to read them; then what it reads)
@@ -23,6 +25,7 @@ test("a meeting's task is Claudopus's own kind, and its instructions carry the l
     // (a delivery or a phase says how the person's words reach a task: the tell tool)
     expect(said.some(line => line.startsWith(`Words to a task: the tool ${TELL_TOOL}`))).toBe(m.kind === 'delivery' || m.kind === 'phase')
     expect(meetLinkOf(said.join('\n'))).toEqual({ folder, about })
+    expect(said.some(line => line.startsWith('Wants:'))).toBe(Boolean(m.context))
   }
   const task = meetTask({ kind: 'plan', about: 'shop', title: 'Seed shop' }, folder, rules, 'Sam')
   expect(task).toMatchObject({ subagentType: 'claudopus:task', background: true, fork: false, description: 'Meeting: Seed shop' })

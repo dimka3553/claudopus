@@ -12,7 +12,7 @@ const plansRead = async ($: EngineInterface) => {
 // often than a plan moves
 let plansHeld: { at: number; list: Plan[] } | undefined
 const plansFor = async ($: EngineInterface) => (plansHeld && Date.now() - plansHeld.at < 5000 ? plansHeld : (plansHeld = { at: Date.now(), list: await plansRead($) })).list
-const planLook = (surface: string, now: number, columns: number, doc = '', meetOn: string[] = []): PlanLook => ({ surface, now, columns, doc, words: STAGE_WORD, colourOf: stageColor as never, isMeet: isMeeting, meetOn })
+const planLook = (surface: string, now: number, columns: number, doc = '', meetOn: string[] = []): PlanLook => ({ surface, now, columns, doc, words: STAGE_WORD, colourOf: stageColor as never, isMeet: isMeeting, meetOn, meetBox: meetBoxOn() })
 const planWrite = async ($: EngineInterface, plan: Plan) => ((plansHeld = undefined), await runOn($, ['mkdir', '-p', `${dir}/${PLANS_DIR}`]), await $.fs.write(planPath(plan.id), planText(plan)))
 // A plan read afresh, changed, written back, and the tab drawn again
 const planChange = async ($: EngineInterface, id: string, change: (plan: Plan) => Plan | null) => {
@@ -79,7 +79,7 @@ const planActs = ($: EngineInterface): PlanActs => {
       })().catch(fail('to-do not started')),
     task: id => openWork($, id),
     done: (id, item, task) => void (dismiss($, task).catch(fail('card not marked done')), planChange($, id, plan => planTicked(plan, item)).catch(fail('not marked done'))),
-    meet: (kind, about) => void meetPlan($, kind, about).catch(fail('meeting not started')),
+    meet: (kind, about, surface) => void meetPlan($, kind, about, surface).catch(fail('meeting not started')),
     drop: id => void runOn($, ['rm', '-f', planPath(id)]).then(() => ((plansHeld = undefined), drawAgain($), $.ui.close({ id: planPane(id, '') }))).catch(fail('not removed')),
   }
 }
@@ -124,16 +124,29 @@ const meetBegin = async ($: EngineInterface, m: Meet) => {
   const task = meetTask(m, folder, `${pluginRoot($)}/roles/meeting.md`, who(true))
   return { id: await panelStart($, task, ''), task }
 }
-const meetPlan = async ($: EngineInterface, kind: 'plan' | 'phase' | 'todo', about: string) => {
+// Meet pressed: the box above the chat opens for what the person wants the meeting for, styled as a reply's, and its Start (or
+// Enter) starts the meeting with those words, which it is prepared for; left empty, it starts as it is (band.tsx). Pressed again
+// while that box is open, it closes it. Where the bar draws no box (the terminal, a folded bar) the press starts it at once
+let meetHeld: { id: string; m: Meet } | undefined
+const meetBoxId = (about: string) => `meet-${about.replace(/[^\w-]+/g, '-')}`
+// What the meeting whose box is open is about, none while the box is closed or open for something else
+const meetBoxOn = () => (meetHeld && isBarOpen('meet', meetHeld.id) ? meetHeld.m.about : '')
+const meetOpen = async ($: EngineInterface, m: Meet | undefined, surface: string) => {
+  if (!m) return
+  if (meetBoxOn() === m.about) return void openBar($, undefined, surface)
+  if (!repliesInBar(surface)) return void (await meetBegin($, m))
+  meetHeld = { id: meetBoxId(m.about), m }
+  openBar($, { kind: 'meet', id: meetHeld.id }, surface)
+}
+const meetPlan = async ($: EngineInterface, kind: 'plan' | 'phase' | 'todo', about: string, surface: string) => {
   const plan = planOf(await readOr($, planPath(about.split('/')[0] ?? '')))
-  const m = plan && (await planMeet($, plan, kind, about))
-  if (m) await meetBegin($, m)
+  await meetOpen($, plan ? await planMeet($, plan, kind, about) : undefined, surface)
 }
 const deliveryMeet = async ($: EngineInterface, card: Todo): Promise<Meet> => ({ kind: 'delivery', about: `task ${card.id}`, title: titleOf(card), tasks: [await meetTaskOf($, card.id, titleOf(card), card.worktree)] })
 // Meet on a delivered card
-const meetDelivery = async ($: EngineInterface, id: string) => {
+const meetDelivery = async ($: EngineInterface, id: string, surface: string) => {
   const card = (await ownCards($)).find(one => one.id === id && !one.chat && !one.parentId)
-  if (card) await meetBegin($, await deliveryMeet($, card))
+  if (card) await meetOpen($, await deliveryMeet($, card), surface)
 }
 // A meeting the person asked for in the chat ("meet about the plan", "let's have a meeting about pricing"): started as a press would
 // start it, and the chat told so, to say it in one line; where the app starts none, the chat is told to start it

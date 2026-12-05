@@ -2360,7 +2360,7 @@ test('Done lists every task that ever finished, from every result and not only t
   await pressed(pane, 'tasks-all')
 })
 
-test("Meet on a delivered card starts a meeting about it with nothing said in the chat; the meeting's card says the call is on, with Join again once its window is closed, which opens it again with nothing said; and the meeting's words start the delivered task again, or mark it done", async ($, on) => {
+test("Meet on a delivered card opens the box above the chat for what the meeting should cover, and its Start starts a meeting about it with nothing said in the chat; the meeting's card says the call is on, with Join again once its window is closed, which opens it again with nothing said; and the meeting's words start the delivered task again, or mark it done", async ($, on) => {
   const { files, own, submitted, clock } = world(on)
   await $.session.start(start)
   await $.agent.spawn({ ...spawn, prompt: 'Fix the nose in /repo' } as never)
@@ -2368,9 +2368,13 @@ test("Meet on a delivered card starts a meeting about it with nothing said in th
   await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer', agentId: 'a1' } as never)
   await clock.advance(21_000)
   const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
-  // The press starts the meeting's own task, of Claudopus's kind, with the lines its rules read, and writes nothing in the chat,
-  // even where the app starts none for the panel, as in this test world
+  // The press opens the box above the chat; its Start starts the meeting's own task, of Claudopus's kind, with the lines its rules
+  // read, and writes nothing in the chat, even where the app starts none for the panel, as in this test world
+  const band = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
   await pressed(pane, 'meet-a1')
+  expect(await until(async () => band.find({ type: 'Text', text: '↳ Meeting about “Fix the nose”' }))).toBeDefined()
+  expect(await until(async () => ((await keyed(pane, 'meet-a1'))?.props.label === 'Close' ? true : undefined))).toBe(true)
+  await band.press({ key: (await band.findAll({ type: 'Button' })).find(one => String(one.key).startsWith('band-box-send-'))?.key ?? 'band-box-send' })
   const asked = await until(async () => prompts.find(text => text.includes('Meeting: delivery')))
   for (const line of ['About: task a1', 'Task: a1 · Fix the nose', `Words to a task: the tool mcp__claudopus__tell`]) expect(asked).toContain(line)
   expect(asked).toMatch(/^Rules: .*\/roles\/meeting\.md$/m)
@@ -2401,6 +2405,8 @@ test("Meet on a delivered card starts a meeting about it with nothing said in th
   const meetings = () => prompts.filter(text => text.includes('Meeting: delivery')).length
   const before = meetings()
   await pressed(pane, 'meet-a1')
+  await until(async () => band.find({ type: 'Text', text: '↳ Meeting about “Fix the nose”' }))
+  await band.press({ key: (await band.findAll({ type: 'Button' })).find(one => String(one.key).startsWith('band-box-send-'))?.key ?? 'band-box-send' })
   expect(await until(async () => (meetings() > before ? true : undefined))).toBe(true)
   expect(submitted.filter(text => text.includes('meeting'))).toEqual([])
   // The person's words in the meeting go to the delivered task, word for word, as their reply on its card would; only from the

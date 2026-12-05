@@ -82,6 +82,10 @@ def this_meeting(root, folder):
     out = ['What this meeting is about: %s "%s".' % ({'plan': 'the plan', 'phase': 'a phase of the plan', 'todo': 'one to-do of the plan',
                                                        'delivery': 'work that was delivered', 'idea': 'a new idea'}.get(kind, kind),
                                                       about.get('title', ''))]
+    # (what the person wrote as they pressed Meet: the meeting is prepared for it, and the voice starts from it)
+    wants = ' '.join(str(about.get('context') or '').split())
+    if wants:
+        out.append('What the person wants from this meeting, in their own words as they pressed Meet: "%s". Start from that.' % _cut(wants, 2000))
     plan = _json(about.get('plan') or '') if about.get('plan') else None
     if isinstance(plan, dict):
         rest = what.split('/', 1)[1] if '/' in what else ''
