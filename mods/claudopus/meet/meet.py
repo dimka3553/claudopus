@@ -22,6 +22,12 @@
 #   meet doing [folder] <words>             shows in the room, in a line, what Claude is doing now
 #   meet screen [folder] <picture | web address> [--title <words>] | --off
 #                                           shows Claude's screen in place of the board, or goes back to the board
+#   meet browse [folder] <web address>      opens the page in Claude's live browser, shown in place of the board
+#   meet click [folder] <text=WORDS | CSS selector>
+#   meet scroll [folder] <down | up | text=WORDS | CSS selector>
+#   meet type [folder] <text=WORDS | CSS selector> <words> [--enter]
+#                                           act in it as a person would, its pointer moving where you see it
+#   meet face setup [musetalk|ditto]        says what the live face would install and where (face.py)
 #
 # The voice is OpenAI's GPT Live (gpt-live-1.1): it talks and listens, and hands everything that needs thinking to Claude
 # ("client delegation"): each hand-over reaches the task through `meet next`, and Claude's answer goes back through `meet say`.
@@ -40,8 +46,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)     # the room's other modules sit beside it (run with -I, which leaves its own folder out)
 import board  # noqa: E402  (the board's half of the room)
 import activity  # noqa: E402  (what Claude is doing, shown in the room)
+import context  # noqa: E402  (what the voice knows as it opens, and the meeting's task as the panel shows it)
+import browser  # noqa: E402  (Claude's live browser, shown in the room)
+import face  # noqa: E402  (Claudopus's live face, where a model for it is installed)
 ART = os.path.join(os.path.dirname(HERE), 'art')
 MEMORY = os.path.expanduser(os.environ.get('MEET_HOME') or '~/.claude/claudopus')
+if os.name == 'nt':
+    MEMORY = os.path.abspath(MEMORY)   # Windows' own form throughout: the profile's path joined with / reads as two kinds
 MEETINGS = os.path.join(MEMORY, 'meetings')
 # Tests point this at a stand-in for OpenAI on this computer; nothing else may
 OPENAI = os.environ.get('MEET_OPENAI') or 'https://api.openai.com'
@@ -53,7 +64,7 @@ VOICE = 'gpt-live-1.1 marin'
 # The same address each time where it is free, so the window's microphone is allowed once and not again at each meeting
 PORTS = range(47831, 47840)
 PAGES = {'': 'room.html', 'room.js': 'room.js', 'room.css': 'room.css', 'octo3d.js': 'octo3d.js', 'tile.js': 'tile.js',
-         'person.js': 'person.js'}
+         'person.js': 'person.js', 'face-hear.js': 'face-hear.js'}
 # Claudopus as a person in its tile (person.js): its manifest, and the stills and clips the manifest names, from this folder
 # alone (MEET_PERSON: a stand-in folder, for the tests)
 PERSON = os.environ.get('MEET_PERSON') or os.path.join(HERE, 'person')
@@ -98,7 +109,7 @@ def write(path, text):
     tmp = path + '.part'
     with open(tmp, 'w', encoding='utf-8') as f:
         f.write(text)
-    os.replace(tmp, path)
+    board.replace(tmp, path)
 
 
 def folder_of(arg):
@@ -131,6 +142,7 @@ class Room:
         self.usage = 0           # seconds of voice OpenAI counted, across sessions
         self.session_usage = 0
         self.windows = 0         # pages connected now
+        self.card = None         # the meeting's own task as the panel shows it (context.card)
         self.seen = 0            # when a page was last connected
         self.window = None
         self.gone = False        # the page has closed the voice session and itself
@@ -224,21 +236,25 @@ class Room:
 
     def instructions(self, again):
         person = self.person or 'the person you are meeting'
-        parts = ['''You are Claudopus, a friendly octopus who runs %(p)s's coding work with Claude, in a live voice meeting with %(p)s about "%(t)s". On this call you are the project manager.
+        parts = ['''You are Claudopus, who runs %(p)s's coding work, in a live voice meeting with %(p)s about "%(t)s". On this call you are the project manager.
 Speak the language %(p)s speaks, briefly and plainly, like a colleague on a call. Ask one question at a time, say what you recommend with it, and do not move on until %(p)s has answered it or said "you decide".
-Claude is your backend. It knows the project, its code, its plans and what was said before, it sees the meeting's board, and it does all the work. You talk and listen; Claude thinks.
+You know the project, its code, its plans and what was said before, you see the meeting's board, and you do the work. To look something up, note it or show it, you use your tools (the delegation below): that is you working, never someone else.
+Never mention Claude, a backend, a model, delegating or handing over. When you need a moment, say only "Let me check", "One moment" or the like, in your own words, and keep talking meanwhile.
 
 Delegation policy:
-Backend: Claude. It answers about the project, records what is settled and what is to be built, puts pictures on the board and draws there, looks at the board, starts work, and ends the meeting.
-Delegate to Claude when:
-- %(p)s answers a question on the agenda or settles anything: Claude records it. Then carry on with the next question without waiting and without announcing it.
-- the answer depends on the project, its code, its plans, what was said before, or anything you are not sure of. Never guess: say in a few words that you are checking, and keep talking about something else meanwhile.
+Backend: your own tools. They answer about the project, record what is settled and what is to be built, put pictures on the board and draw there, look at the board, start work, and end the meeting.
+Delegate when:
+- %(p)s answers a question on the agenda or settles anything: it is recorded. Then carry on with the next question without waiting and without announcing it.
+- the answer depends on the project, its code, its plans, what was said before, or anything you are not sure of. Never guess: say you are checking, in a few words, and keep talking about something else meanwhile.
 - %(p)s wants to see a picture, wants something drawn, shows a picture, or points at something on the board.
 - %(p)s asks for something to be noted, built or started now.
-- %(p)s wants to end the meeting: Claude reads back what was decided, and closes the call when %(p)s agrees.
+- %(p)s wants to end the meeting: read back what was decided, and close the call when %(p)s agrees.
 Do not delegate when %(p)s greets you, makes small talk, or asks you to repeat something already said.
-When Claude's answer arrives, say it in your own words, briefly.
+When the answer arrives, say it as your own, briefly.
 Nothing is pushed, released or deleted by voice: that needs a press on the task's card, so say so.''' % dict(p=person, t=self.title)]
+        known = context.write(MEMORY, self.folder)
+        if known:
+            parts.append('What you know as the call opens (use it; never read it out whole):\n\n' + known)
         for name, most in (('pack.md', 16000), ('agenda.json', 12000)):
             try:
                 with open(os.path.join(self.folder, name), encoding='utf-8') as f:
@@ -262,9 +278,9 @@ Nothing is pushed, released or deleted by voice: that needs a press on the task'
             if os.path.exists(os.path.join(self.folder, 'agenda.json')):
                 return ('Greet %s now, briefly, as on a call. Say what this meeting is about, then ask the first question on the '
                         'agenda. Then pause and listen.' % person)
-            return ('Greet %s now, briefly, as on a call, and say what this meeting is about. Say that Claude is reading up and will '
-                    'hand you its questions in a moment, and meanwhile ask what matters most to them about it. Then pause and '
-                    'listen.' % person)
+            return ('Greet %s now, briefly, as on a call. In two or three sentences say where things stand on what this meeting is '
+                    'about, from what you know, and say what you suggest going through first. Then pause and listen. Do not ask what '
+                    'the meeting should cover or what matters to them: you know it.' % person)
         if reason == 'expired':
             return 'Carry on exactly where the call left off, without greeting again or saying that anything happened.'
         return 'The connection dropped for a moment. Say in a few words that you are back, then carry on where you left off. Do not greet again.'
@@ -312,7 +328,7 @@ Nothing is pushed, released or deleted by voice: that needs a press on the task'
         with self.lock:
             return dict(title=self.title, person=self.person, model=model, voice=voice, decisions=self.decisions,
                         todos=self.todos, next_seq=(max(self.lines) + 1) if self.lines else 0, ended=bool(self.ended),
-                        **activity.state(self))
+                        card=self.card, **activity.state(self), **face.state(self))
 
     def end(self, why):
         with self.lock:
@@ -447,6 +463,10 @@ def serve(room):
                 return self.reply(200, room.state())
             if r == 'events':
                 return self.events()
+            if r == 'browser/live':
+                return browser.stream(room, self)
+            if r == 'face/live':
+                return face.stream(room, self)
             if r == 'next':
                 return self.next()
             return self.nothing()
@@ -496,7 +516,7 @@ def serve(room):
             if r is None:
                 return self.nothing()
             try:
-                got = board.post(room, r, self.body)
+                got = face.post(room, r, self) or board.post(room, r, self.body)
                 if got:
                     return self.reply(*got)
                 if r == 'picture':
@@ -535,7 +555,7 @@ def serve(room):
                     return self.reply(400, {'error': 'a decision needs its question and its answer'})
                 room.decide(data['question'], data['answer'], data.get('words') or '')
                 return self.reply(200, {'decided': len(room.decisions)})
-            got = activity.post(room, r, data)
+            got = activity.post(room, r, data) or browser.post(room, r, data, self.server.server_address[1])
             if got:
                 return self.reply(*got)
             if r == 'todo':
@@ -580,6 +600,12 @@ def serve(room):
         daemon_threads = True
         allow_reuse_address = False
 
+        def server_bind(self):
+            # HTTPServer's own looks the host's name up (socket.getfqdn), which can take a minute where reverse lookups hang,
+            # as on GitHub's Macs: the address is all it needs
+            socketserver.TCPServer.server_bind(self)
+            self.server_name, self.server_port = self.server_address[:2]
+
     return Server, Handler
 
 
@@ -592,7 +618,29 @@ def bind(Server, Handler):
     sys.exit('meet: no free port on 127.0.0.1')
 
 
+def alive(pid):
+    """Whether the process is running (on Windows os.kill(pid, 0) would send it Ctrl+C instead)"""
+    if os.name == 'nt':
+        import ctypes
+        k = ctypes.windll.kernel32
+        h = k.OpenProcess(0x1000, False, pid)        # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return False
+        code = ctypes.c_ulong()
+        got = k.GetExitCodeProcess(h, ctypes.byref(code))
+        k.CloseHandle(h)
+        return bool(got) and code.value == 259       # STILL_ACTIVE
+    os.kill(pid, 0)
+    return True
+
+
 def chrome():
+    if os.name == 'nt':
+        for top in (os.environ.get('PROGRAMFILES'), os.environ.get('PROGRAMFILES(X86)'), os.environ.get('LOCALAPPDATA')):
+            exe = os.path.join(top or '', 'Google', 'Chrome', 'Application', 'chrome.exe')
+            if top and os.path.isfile(exe):
+                return exe
+        return ''
     if sys.platform == 'darwin':
         for p in ('/Applications/Google Chrome.app', os.path.expanduser('~/Applications/Google Chrome.app')):
             exe = os.path.join(p, 'Contents/MacOS/Google Chrome')
@@ -641,7 +689,8 @@ def open_room(arg):
         try:
             with open(held, encoding='utf-8') as f:
                 old = json.load(f)
-            os.kill(int(old['pid']), 0)
+            if not alive(int(old['pid'])):
+                raise OSError
             sys.exit('meet: this meeting is already open, process %s' % old['pid'])
         except (OSError, ValueError, KeyError):
             os.remove(held)
@@ -655,7 +704,7 @@ def open_room(arg):
         fd = os.open(held + '.part', os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, 'w') as f:
             json.dump(dict(port=port, token=room.token, pid=os.getpid(), started=int(room.started), window=window), f)
-        os.replace(held + '.part', held)
+        board.replace(held + '.part', held)
     hold('opening')
     shown = 'opening'
     threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -666,12 +715,21 @@ def open_room(arg):
     say('the room for "%s" is open, process %d (end it with: meet end %s)' % (room.title, os.getpid(), folder))
     say('folder: ' + folder)
     say('voice: %s, %s' % (model, voice))
+    context.write(MEMORY, folder)
+    face.start(room, MEMORY)
     room.window = open_window(url)
     say('the window is open' if room.window else 'the room is at ' + url)
     last = 0
+    looked = 0
     while not room.ended:
         time.sleep(1)
         now = time.time()
+        if now - looked >= 2:
+            looked = now
+            card = context.card(MEMORY, folder)
+            if card != room.card:
+                room.card = card
+                room.to_page('card', card=card)
         with room.lock:
             windows, seen, count = room.windows, room.seen, len(room.lines)
         state = 'open' if windows else 'closed' if seen else 'opening'
@@ -685,6 +743,8 @@ def open_room(arg):
         if now - last >= 10:
             last = now
             print('progress: %d lines of talk' % count, flush=True)
+    browser.close(room)
+    face.stop(room)
     # The page hears of the end, lets the voice finish what it is saying, closes the session and itself; then its window's own
     # Chrome goes too
     with room.lock:
@@ -758,10 +818,17 @@ def main(argv):
     usage = ('usage: meet open <folder or short name> | join [folder] | next [folder] | say [folder] [--to ID] [--quiet] <words> | '
              'decide [folder] <question> <answer> [<their words>] | todo [folder] <what> | end [folder] | show [folder] <picture> | '
              'draw [folder] --mermaid|--elements <file or -> | point [folder] <words> | page [folder] | doing [folder] <words> | '
-             'screen [folder] <picture | web address> [--title <words>] | --off')
-    if not argv or argv[0] not in ('open', 'join', 'next', 'say', 'decide', 'todo', 'end', 'show', 'draw', 'point', 'page', 'doing', 'screen'):
+             'screen [folder] <picture | web address> [--title <words>] | --off | browse [folder] <web address> | '
+             'click [folder] <text=WORDS | CSS selector> | scroll [folder] <down | up | text=WORDS | CSS selector> | '
+             'type [folder] <text=WORDS | CSS selector> <words> [--enter] | face setup [musetalk|ditto]')
+    if not argv or argv[0] not in ('open', 'join', 'next', 'say', 'decide', 'todo', 'end', 'show', 'draw', 'point', 'page', 'doing', 'screen',
+                                   'browse', 'click', 'scroll', 'type', 'face'):
         sys.exit(usage)
     what, rest = argv[0], argv[1:]
+    if what == 'face':
+        return face.command(rest, MEMORY)
+    if what in ('browse', 'click', 'scroll', 'type'):
+        return browser.command(what, rest, folder_of, find_open, call)
     if what in ('show', 'draw', 'point', 'page'):
         return board.command(what, rest, folder_of, find_open, call)
     if what in ('doing', 'screen'):
@@ -815,7 +882,7 @@ def main(argv):
         if code == 200 and j:
             if j['kind'] in ('question', 'picture'):
                 if j['kind'] == 'picture':
-                    print('picture %s: the person put %s on the board' % (j['id'], os.path.join(folder, j['note'])))
+                    print('picture %s: the person put %s on the board' % (j['id'], os.path.join(folder, *j['note'].split('/'))))
                 else:
                     print('question %s: the voice handed this to you. What was said last:' % j['id'])
                 print(j.get('text') or '(nothing yet)')

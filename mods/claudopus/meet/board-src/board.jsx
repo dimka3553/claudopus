@@ -1,5 +1,7 @@
 // The meeting room's whiteboard: Excalidraw in the room's #board, its pages, and what Claude does on it through the meet
-// commands (show, draw, point, page), which reach it as 'board' events from room.js. Whenever the board changed and the
+// commands (show, draw, point, page), which room.js runs here in their turn (roomBoard.run). Each new picture or diagram goes
+// clear of what is on the page, the view glides to it alone, and a diagram is drawn a shape at a time, as by hand, each arrow
+// once both its ends are there. Whenever the board changed and the
 // drawing stops for two seconds, at each new page and at the call's end, a picture of the page and its scene go to the room's
 // server, which keeps them in the meeting's folder for Claude to read; each picture also goes on roomBus as 'sees'.
 import './asset-path.js'
@@ -14,9 +16,15 @@ const IDLE = 2000       // how long the drawing stops before the page is kept
 const BIGGEST = 2000    // the longest side of a page's picture, in pixels
 const MARK = '#2f9e44'  // Claudopus's ring when it points
 const MARK_FOR = 15000
+const GAP = 120         // the least space between two things on a page
+const INSET = { top: 84, bottom: 84, side: 40 }   // what Excalidraw's tools and the pages row cover of the view, in pixels
+const ZOOM_MOST = 1.2, ZOOM_LEAST = 0.2
+const GLIDE = 650       // ms the view takes to glide to a new thing
+const DRAWING = 3600    // ms a diagram takes to draw, about
+const STROKE_LEAST = 160, STROKE_MOST = 650   // ms between one shape and the next
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 let api = null, ready = false, loading = false
-const waiting = []
 const kept = new Map()        // file id: the picture's name in the meeting's pictures/, once kept there
 const savedVersion = {}
 let keptPages = new Set()     // the pages the meeting's folder has
@@ -35,7 +43,7 @@ function setView(p) {
 const postJSON = (what, data) => fetch(what, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
 // room.js's own: Claudopus looks at the board, and the voice hears of a picture you showed
 const told = name => { try { typeof shownPicture === 'function' && shownPicture(name) } catch (e) { console.warn(e) } }
-const looks = () => { if (typeof showing === 'function') showing() }
+const looks = ms => { if (typeof showing === 'function') showing(ms) }
 
 const isMark = e => e.customData && e.customData.marker
 const live = () => api.getSceneElements().filter(e => !isMark(e))
@@ -120,20 +128,130 @@ function keepPasted() {
   }
 }
 
-// New things go beside what is on the page, and the view shows the page
-function add(newEls, files) {
-  if (files && files.length) { files.forEach(f => kept.has(f.id) || kept.set(f.id, 'kept')); api.addFiles(files) }
+// The view: a camera over the page. Where the middle of the free part of the view is, in pixels, and the zoom that fits w by h
+// in it
+const pause = ms => new Promise(ok => setTimeout(ok, ms))
+function middle() {
+  const s = api.getAppState()
+  return { s, sx: s.width / 2, sy: INSET.top + (s.height - INSET.top - INSET.bottom) / 2 }
+}
+function fit(w, h) {
+  const { s } = middle()
+  const aw = s.width - 2 * INSET.side, ah = s.height - INSET.top - INSET.bottom
+  return Math.max(ZOOM_LEAST, Math.min(ZOOM_MOST, aw / Math.max(w, 1), ah / Math.max(h, 1)))
+}
+// Glides the view to show the bounds alone, filling the free part of the view; timed by the clock, so it ends even while the
+// window is out of sight
+async function look([x1, y1, x2, y2], ms = GLIDE) {
+  const { s, sx, sy } = middle()
+  const z1 = fit(x2 - x1, y2 - y1), z0 = s.zoom.value
+  const c0 = { x: sx / z0 - s.scrollX, y: sy / z0 - s.scrollY }, c1 = { x: (x1 + x2) / 2, y: (y1 + y2) / 2 }
+  const at = k => {
+    const z = z0 * (z1 / z0) ** k, x = c0.x + (c1.x - c0.x) * k, y = c0.y + (c1.y - c0.y) * k
+    api.updateScene({ appState: { zoom: { value: z }, scrollX: sx / z - x, scrollY: sy / z - y }, captureUpdate: CaptureUpdateAction.NEVER })
+  }
+  if (calm() || !ms) return at(1)
+  const t0 = Date.now()
+  for (let f = 0; f < 1;) {
+    await pause(16)
+    f = Math.min(1, (Date.now() - t0) / ms)
+    at(f < 0.5 ? 2 * f * f : 1 - (-2 * f + 2) ** 2 / 2)
+  }
+}
+
+// New things go clear of what is on the page: far enough that the view fitted to them shows nothing else, beside what is
+// there, or under it once the page is wide, so the page stays about as tall as it is wide. The earlier things stay on the page,
+// a scroll away
+function place(newEls) {
+  const [nx1, ny1, nx2, ny2] = getCommonBounds(newEls), w = nx2 - nx1, h = ny2 - ny1
   const old = live()
-  const [nx, ny] = getCommonBounds(newEls)
-  let dx = -nx, dy = -ny
-  // to the right of what is there, or under it once the page is wide, so the page stays about as tall as it is wide
+  let x = 0, y = 0
   if (old.length) {
     const [minX, minY, maxX, maxY] = getCommonBounds(old)
-    if (maxX - minX > 1.6 * (maxY - minY)) { dx = minX - nx; dy = maxY + 120 - ny } else { dx = maxX + 120 - nx; dy = minY - ny }
+    const { sx, sy } = middle(), z = fit(w, h)
+    if (maxX - minX > 1.6 * (maxY - minY)) { x = minX; y = maxY + Math.max(GAP, sy / z - h / 2 + GAP / 2) }
+    else { x = maxX + Math.max(GAP, sx / z - w / 2 + GAP / 2); y = minY }
   }
-  const moved = newEls.map(e => ({ ...e, x: e.x + dx, y: e.y + dy }))
-  api.updateScene({ elements: [...api.getSceneElementsIncludingDeleted(), ...moved], captureUpdate: CaptureUpdateAction.IMMEDIATELY })
-  api.scrollToContent(live(), { fitToContent: true, animate: true, duration: 400 })
+  return newEls.map(e => ({ ...e, x: e.x + x - nx1, y: e.y + y - ny1 }))
+}
+
+// The order a hand draws in: each shape, picture or free label with the words in it, and each arrow, with its words, as soon
+// as both its ends are there; arrows bound to nothing come last
+function strokes(els) {
+  const ids = new Set(els.map(e => e.id))
+  const inside = id => els.filter(t => t.type === 'text' && t.containerId === id).map(t => t.id)
+  const ends = a => [a.startBinding && a.startBinding.elementId, a.endBinding && a.endBinding.elementId].filter(id => id && ids.has(id))
+  const out = [], drawn = new Set(), arrows = els.filter(e => e.type === 'arrow')
+  const arrowsReady = () => {
+    for (const a of arrows) {
+      if (drawn.has(a.id) || !ends(a).length || !ends(a).every(id => drawn.has(id))) continue
+      drawn.add(a.id)
+      out.push([a.id, ...inside(a.id)])
+    }
+  }
+  for (const e of els) {
+    if (e.type === 'arrow' || (e.type === 'text' && e.containerId && ids.has(e.containerId))) continue
+    drawn.add(e.id)
+    out.push([e.id, ...inside(e.id)])
+    arrowsReady()
+  }
+  for (const a of arrows) if (!drawn.has(a.id)) out.push([a.id, ...inside(a.id)])
+  return out
+}
+// An arrow drawn as far as f of its length
+function partway(a, f) {
+  const p = a.points || []
+  if (p.length < 2 || f >= 1) return a
+  const lens = p.slice(1).map((q, i) => Math.hypot(q[0] - p[i][0], q[1] - p[i][1]))
+  let left = lens.reduce((t, l) => t + l, 0) * Math.max(f, 0.02)
+  const out = [p[0]]
+  for (let i = 1; i < p.length; i++) {
+    const l = lens[i - 1]
+    if (left >= l) { out.push(p[i]); left -= l; continue }
+    const k = l ? left / l : 0
+    out.push([p[i - 1][0] + (p[i][0] - p[i - 1][0]) * k, p[i - 1][1] + (p[i][1] - p[i - 1][1]) * k])
+    break
+  }
+  return { ...a, points: out }
+}
+// Draws the new things a stroke at a time, then puts them as they are, one step of the board's history
+async function drawIn(els) {
+  const mine = new Set(els.map(e => e.id)), now = new Map()
+  let bump = 0
+  const put = how => {
+    const others = api.getSceneElementsIncludingDeleted().filter(e => !mine.has(e.id))
+    api.updateScene({ elements: [...others, ...els.filter(e => now.has(e.id)).map(e => now.get(e.id))], captureUpdate: how })
+  }
+  if (!calm()) {
+    const steps = strokes(els), byId = new Map(els.map(e => [e.id, e]))
+    const each = Math.max(STROKE_LEAST, Math.min(STROKE_MOST, DRAWING / steps.length))
+    const stroke = Math.min(each * 0.8, 420)
+    for (const step of steps) {
+      const t0 = Date.now()
+      for (let f = 0; f < 1;) {
+        f = Math.min(1, (Date.now() - t0) / stroke)
+        bump++
+        for (const id of step) {
+          const e = byId.get(id)
+          const drawn = e.type === 'arrow' ? partway(e, f) : { ...e, opacity: Math.round(e.opacity * (0.15 + 0.85 * f)) }
+          now.set(id, { ...drawn, version: e.version + bump, versionNonce: Math.floor(Math.random() * 2 ** 31) })
+        }
+        put(CaptureUpdateAction.EVENTUALLY)
+        if (f < 1) await pause(33)
+      }
+      await pause(Math.max(0, each - (Date.now() - t0)))
+    }
+  }
+  bump++
+  for (const e of els) now.set(e.id, { ...e, version: e.version + bump, versionNonce: Math.floor(Math.random() * 2 ** 31) })
+  put(CaptureUpdateAction.IMMEDIATELY)
+}
+// New things: placed clear of the rest, the view brought to them alone, then drawn in
+async function add(newEls, files) {
+  if (files && files.length) { files.forEach(f => kept.has(f.id) || kept.set(f.id, 'kept')); api.addFiles(files) }
+  const moved = place(newEls)
+  await look(getCommonBounds(moved))
+  await drawIn(moved)
   return moved
 }
 const readAs = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(blob) })
@@ -144,7 +262,7 @@ async function addPicture(name, blob) {
   const id = 'picture-' + name
   kept.set(id, name)
   const [el] = convertToExcalidrawElements([{ type: 'image', fileId: id, x: 0, y: 0, width: w * k, height: h * k }])
-  return add([{ ...el, customData: { picture: name } }], [{ id, dataURL: await readAs(blob), mimeType: blob.type, created: Date.now() }])
+  return await add([{ ...el, customData: { picture: name } }], [{ id, dataURL: await readAs(blob), mimeType: blob.type, created: Date.now() }])
 }
 
 // Pages: the server numbers them; an old page shows again from what the meeting's folder keeps of it
@@ -249,8 +367,8 @@ const DO = {
     await newest()
     const r = await fetch('pictures/' + encodeURIComponent(e.name))
     if (!r.ok) throw new Error('the room could not find ' + e.name)
+    looks(GLIDE + 4000)
     await addPicture(e.name, await r.blob())
-    looks()
     return 'put ' + e.name + ' on ' + where()
   },
   async draw(e) {
@@ -270,8 +388,8 @@ const DO = {
       files = Object.values(e.files || {}).filter(f => f && f.id && typeof f.dataURL === 'string' && f.dataURL.startsWith('data:image/'))
     }
     if (!els.length) throw new Error('the diagram has nothing to draw')
-    add(els, files)
-    looks()
+    looks(GLIDE + DRAWING + 4000)
+    await add(els, files)
     return 'drew ' + counted(els) + ' on ' + where()
   },
   async point(e) {
@@ -299,11 +417,10 @@ const DO = {
     return 'started page ' + e.page + ' of the board'
   },
 }
-async function act(e) {
-  if (!ready) return waiting.push(e)
-  let ok = true, text
-  try { text = await (DO[e.do] || (() => { throw new Error('the board can\'t ' + e.do) }))(e) } catch (err) { ok = false; text = String((err && err.message) || err) }
-  postJSON('pages/did', { id: e.id, ok, text }).catch(() => {})
+// One of them, in its turn (room.js's stage, which tells the room's server what was done): what it did, in a line, or an error
+async function run(e) {
+  if (!DO[e.do]) throw new Error('the board can\'t ' + e.do)
+  return await DO[e.do](e)
 }
 
 // A picture you show with Show a picture: kept in the meeting's pictures/, then put on the page shown
@@ -323,8 +440,6 @@ async function start() {
   setView({ pages })
   await open(pages)
   ready = true
-  if (typeof boardWaits !== 'undefined') waiting.push(...boardWaits.splice(0))
-  waiting.splice(0).forEach(act)
 }
 
 function Pages() {
@@ -367,7 +482,7 @@ function Board() {
   )
 }
 
-window.roomBoard = { act, add: addFile, keep }
+window.roomBoard = { run, ready: () => ready, add: addFile, keep }
 const host = document.getElementById('board')
 const mount = document.createElement('div')
 mount.className = 'board-app'
