@@ -1193,7 +1193,10 @@ test('the stop button of a to-do stops its work, and its card stays among the ca
 test("work that finishes comes to the top, outlined for two seconds, and stays there over what works, the newest first, blue and Delivered, until the person marks it done: two at once, through an hour and another task's end, one ended while the panel was closed; delivered, its only presses are at its bottom, Give feedback and Mark as done; marked done, it is green where it stood for two seconds from the first drawing that shows it, with the happy octopus and the sound, its shape and presses kept, then under Done; a message to it makes the same card work again, and delivered again when it hands in, what its last note left open listed on it with Reply", async ($, on) => {
   const agents: Record<string, string> = {}
   const kinds: Record<string, string> = {}
-  const { clock, played } = world(on, { agents, kinds, art: true })
+  const { clock, played, files } = world(on, { agents, kinds, art: true })
+  // A result kept for the first task only: its card alone offers View report
+  files.set(`${MEMORY}/reports/r-a1/meta.json`, JSON.stringify({ id: 'r-a1', title: 'Fix the nose', subject: 'S', at: 1_600_000_000_000, chat: 'Heads', chatId: 'c', folder: '/repo', gist: '', files: [], agent: 'a1' }))
+  files.set(`${MEMORY}/reports/r-a1/report.md`, 'The nostril is closed.\n')
   // (a drawing that reads the model before slowUntil takes until then)
   let slowUntil = 0
   on('session.model', async () => {
@@ -1215,7 +1218,7 @@ test("work that finishes comes to the top, outlined for two seconds, and stays t
   // The cards drawn done: each line's colour, and each green edge
   const dones = async (of: Pane) => [(await of.findAll({ type: 'Text', text: '◐ Delivered' })).map(one => one.props.color), (await of.findAll({ type: 'Box' })).filter(b => b.props.width === 1 && b.props.backgroundColor === '#4C9AFF').length]
   // What a card offers beside its title
-  const offered = async (of: Pane, id: string) => (await of.findAll({ type: 'Button' })).filter(b => new RegExp(`^(stop|change|again-small|meet|dismiss)-${id}(-\\d+)?$`).test(String(b.key))).map(b => b.props.label)
+  const offered = async (of: Pane, id: string) => (await of.findAll({ type: 'Button' })).filter(b => new RegExp(`^(stop|change|again-small|meet|view-report|dismiss)-${id}(-\\d+)?$`).test(String(b.key))).map(b => b.props.label)
   const head = async (of: Pane) => (await of.findAll({ type: 'Text' })).filter(one => /working|\d waiting|^Nothing|^Just|delivered$/.test(one.text)).map(one => one.text).join('')
   const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
 
@@ -1245,7 +1248,8 @@ test("work that finishes comes to the top, outlined for two seconds, and stays t
   // A delivered card's line is the last it wrote; its presses are Give feedback, Meet and Mark as done, at its bottom, and nothing
   // else: no Stop, no Start again, no Message or Dismiss beside its title
   expect((await again.find({ type: 'Text', text: /^ · The nostril/ }))?.text).toBe(' · The nostril is closed on both sides.')
-  for (const id of ['a1', 'a2', 'a3']) expect([id, await offered(again, id)]).toEqual([id, ['Give feedback', 'Meet', 'Mark as done']])
+  for (const id of ['a2', 'a3']) expect([id, await offered(again, id)]).toEqual([id, ['Give feedback', 'Meet', 'Mark as done']])
+  expect(await offered(again, 'a1')).toEqual(['Give feedback', 'Meet', 'View report', 'Mark as done'])
   expect((await again.findAll({ type: 'Button' })).map(b => String(b.props.label)).filter(label => label === 'Message' || label === 'Dismiss')).toEqual([])
   expect(await again.find({ type: 'Text', text: /^Result ready/ })).toBeUndefined()
 

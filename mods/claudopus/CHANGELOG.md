@@ -2,6 +2,9 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.392 · 5 December 2026
+- Delivered task cards that have a saved result now show a View report button, which opens the full report.
+
 ## 0.2.391 · 5 December 2026
 - In a meeting, the button that ends the call is a wide red pill with a phone handset lying flat, as in Google Meet, in place of a tilted phone beside the word End.
 - In a meeting Claudopus now shares its screen as a colleague shares their computer: a bar names what is open on it (its slides, its browser, a picture), the one in front fills a window, and you can press a name to bring another to the front.
