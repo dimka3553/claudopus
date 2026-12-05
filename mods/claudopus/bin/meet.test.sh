@@ -6,7 +6,7 @@
 # `meet end`; the person in Claudopus's tile is served its manifest and the stills and clips it names, from its own folder alone;
 # Claude's live browser opens only web addresses, acts on a real page as a person would, reaches the page only as frames under
 # the call's token, and closes with the screen or the call; the live face starts and stops with the call, its frames reach the
-# page only under the call's token, the voice reaches it only from the room's own page, and the room goes on when it stops. The
+# page only under the call's token, the voice and Claudopus's words reach it only from the room's own page, and the room goes on when it stops. The
 # voice, the drawing, the order things come on screen and the person's playing are tried in a real window.
 #   bash mods/claudopus/bin/meet.test.sh
 set -u
@@ -153,6 +153,10 @@ hear() { curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: applic
 mine="Origin: http://127.0.0.1:$port"
 check "the face takes the voice only from the room's own page, under the call's token, and two seconds at most" '[ "$(hear "$tmp/tone.pcm" "http://127.0.0.1:$port/face/hear" -H "$mine")" = 404 ] && [ "$(hear "$tmp/tone.pcm" "http://127.0.0.1:$port/wrong$token/face/hear" -H "$mine")" = 404 ] && [ "$(hear "$tmp/tone.pcm" "$base/face/hear" -H "Origin: https://evil.example")" = 404 ] && [ "$(hear "$tmp/tone.pcm" "$base/face/hear")" = 403 ] && [ "$(hear "$tmp/long.pcm" "$base/face/hear" -H "$mine")" = 400 ] && sleep 0.5 && [ ! -s "$face/heard.log" ]'
 check "the voice the page posts reaches the face, and so does a pause" '[ "$(hear "$tmp/tone.pcm" "$base/face/hear" -H "$mine")" = 200 ] && [ "$(code -X POST -H "$mine" --data-binary "" "$base/face/hear")" = 200 ] && within "grep -q \"^pause\" \"$face/heard.log\"" 5 && [ "$(cut -d" " -f1-2 "$face/heard.log" | tr "\n" ,)" = "chunk 3200,pause," ]'
+# Claudopus's words as the page posts them, with their times on the session's timeline
+words() { curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' --data-binary "$1" "${@:2}"; }
+hello='{"delta": " Hello there", "start": 120, "end": 480}'
+check "Claudopus's words reach the face with their times, only from the room's own page and only as words" '[ "$(words "$hello" "$base/face/words")" = 403 ] && [ "$(words "$hello" "$base/face/words" -H "Origin: https://evil.example")" = 404 ] && [ "$(words "{\"start\": 1}" "$base/face/words" -H "$mine")" = 400 ] && [ "$(words "not words" "$base/face/words" -H "$mine")" = 400 ] && [ "$(words "$hello" "$base/face/words" -H "$mine")" = 200 ] && within "grep -qx \"words 120 480  Hello there\" \"$face/heard.log\"" 5 && [ "$(grep -c "^words" "$face/heard.log")" = 1 ]'
 said=$("$here/meet" show "$room" "$here/../art/banner-light.png" 2>&1); got=$?
 check "with no window open, meet show says so and how to open it, and copies nothing" '[ $got != 0 ] && case $said in *"window isn"*"meet join"*) true ;; *) false ;; esac && [ -z "$(ls "$room/pictures")" ]'
 
@@ -368,7 +372,7 @@ check "the live face runs as a command of its own" 'stop9 "--set .*${tmp##*/}[/\
 [ -n "$windows" ] && killed='code 1' || killed='signal 9'
 check "when the live face stops, the room says so in its log, and that the tile plays its recorded clips" 'within "grep -q \"^meet: the live face stopped (it ended with $killed), so the tile plays its recorded clips\" \"$tmp/log2\"" 10'
 within 'grep -q "\"on\": false" "$tmp/events3"' 10; kill $ev3 2>/dev/null; wait $ev3 2>/dev/null
-check "the page is told the live face is off, and gets no more of it" 'grep -q "\"type\": \"face\"" "$tmp/events3" && grep -q "\"on\": false" "$tmp/events3" && curl -s "$base2/state" | grep -q "\"face\": {\"on\": false, \"lag\": 0}" && [ "$(code --max-time 2 "$base2/face/live")" = 404 ] && [ "$(hear "$tmp/tone.pcm" "$base2/face/hear" -H "Origin: http://127.0.0.1:$port2")" = 409 ]'
+check "the page is told the live face is off, and gets no more of it" 'grep -q "\"type\": \"face\"" "$tmp/events3" && grep -q "\"on\": false" "$tmp/events3" && curl -s "$base2/state" | grep -q "\"face\": {\"on\": false, \"lag\": 0}" && [ "$(code --max-time 2 "$base2/face/live")" = 404 ] && [ "$(hear "$tmp/tone.pcm" "$base2/face/hear" -H "Origin: http://127.0.0.1:$port2")" = 409 ] && [ "$(words "$hello" "$base2/face/words" -H "Origin: http://127.0.0.1:$port2")" = 409 ]'
 check "the call goes on without the live face" '"$here/meet" say "$room2" "Still here." | grep -q "passed on to the voice" && "$here/meet" end "$room2" | grep -q "ending" && within "! [ -f \"$room2/room.json\" ]" 15'
 
 said=$(MEET_FACE=$tmp/no-face "$here/meet" face setup musetalk 2>&1)

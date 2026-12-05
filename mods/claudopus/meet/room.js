@@ -158,7 +158,7 @@ function onEvent(e) {
       mood()
       break
     case 'session.input_transcript.delta': words('you', e.delta || '', e.start_ms || 0, e.end_ms); break
-    case 'session.output_transcript.delta': heardLater(() => words('claudopus', e.delta || '', e.start_ms || 0, e.end_ms)); break
+    case 'session.output_transcript.delta': faceWords(e); heardLater(() => words('claudopus', e.delta || '', e.start_ms || 0, e.end_ms)); break
     case 'session.delegation.created': {
       // OpenAI sends no words with it: the server hands Claude what was said last, so the words said so far go first
       const id = e.delegation && e.delegation.id
@@ -395,7 +395,8 @@ function shownPicture(name) {
 
 // Claudopus's voice: played as it comes, or, while the live face is on, as late as the face's frames run behind it (face.py), so
 // lips and sound meet; its words in the captions and whether it is speaking move by the same delay. The page passes the voice
-// to the face as it comes, 16 kHz in chunks of 100 ms (face-hear.js), while it speaks, and says when it stops
+// to the face as it comes, 16 kHz in chunks of 100 ms (face-hear.js), while it speaks, and says when it stops; and its words
+// as soon as they come
 const LAG_MOST = 5000      // ms the voice may be held back for the face
 let face = { on: false, lag: 0 }, voiceIn = null, voiceDelay = null, voiceSrc = null, delayed = false
 function voiceCame(stream) {
@@ -453,6 +454,14 @@ function heard({ pcm, loud }) {
   if (!face.on || ending) { saying = false; return }
   if (loud) { saying = true; quietFor = 0 } else if (saying && (quietFor += 100) >= 500) { saying = false; return feed(new ArrayBuffer(0)) }
   if (saying) feed(pcm)
+}
+// Claudopus's words reach the face as soon as they come, with their own times on the session's timeline, so it can shape the
+// lips before the sound it is held back with; one post after another, in order
+let wording = Promise.resolve()
+function faceWords(e) {
+  if (!face.on || ending || !e.delta) return
+  const body = JSON.stringify({ delta: e.delta, start: e.start_ms == null ? null : e.start_ms, end: e.end_ms == null ? null : e.end_ms })
+  wording = wording.then(() => fetch('face/words', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body })).catch(() => {})
 }
 // one post after another, so the face hears the voice in order
 function feed(pcm) {

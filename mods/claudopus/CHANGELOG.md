@@ -2,6 +2,9 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.389 · 5 December 2026
+- In a meeting, Claudopus's person now speaks as one smooth video made from real recordings of her, on your computer's processor alone: her recorded speech (about 20 MB) installs by itself during your first meeting, and from then on she says each sentence by joining the pieces of it she recorded, her lips on the words and her head moving as she listens and speaks.
+
 ## 0.2.388 · 5 December 2026
 - A plan shows each phase once, in the plan's own order, even when to-dos of a phase were added at the end; a phase put off shows Later, after the others, with no Start phase.
 - Meetings, talks about a plan and points added to one now change the plan in place: new to-dos go into the phase they belong to, a phase set aside is taken out, and one put off is marked Later, instead of a second copy of a phase being added at the end.

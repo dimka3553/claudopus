@@ -28,6 +28,7 @@
 #                                           closes with meet screen --off, Back to the board, or the call's end
 #   meet face setup [musetalk|ditto]        says what the live face would install and where; the room starts it with each
 #                                           call once it is installed, and plays the recorded clips where it isn't
+#   meet face setup recorded                installs the recorded face: her speech recorded once, played on the CPU alone
 #   Everything that changes what the room shows takes its turn, each thing on screen a while, and the command returns once
 #   it is shown. Each prints one line of what it did, or fails with the reason. Whenever the board changed and the drawing
 #   stops, at each new page and at the end, the page shown is kept as board/page-<n>.png and board/page-<n>.excalidraw in
@@ -38,7 +39,7 @@
 # page, a file or a log. The model and voice are one setting, "meetVoice" in Claudopus's settings (config.json in its memory folder), such as
 # "gpt-realtime-2.1 marin" (the default) or "gpt-realtime-2.1-mini marin", which costs less.
 set -u
-[ $# -ge 1 ] || { sed -n '2,39p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+[ $# -ge 1 ] || { sed -n '2,40p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 here=$(cd -P "$(dirname "$0")" && pwd)
 # Python 3, found as bin/pane-file finds it
 py='' pyargs=()
