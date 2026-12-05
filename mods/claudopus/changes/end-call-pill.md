@@ -1,0 +1,1 @@
+- In a meeting, the button that ends the call is a wide red pill with a phone handset lying flat, as in Google Meet, in place of a tilted phone beside the word End.
