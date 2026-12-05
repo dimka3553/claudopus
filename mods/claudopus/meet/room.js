@@ -39,7 +39,7 @@ function mood() {
   if (ending) return octo('gone')
   if (!started) return octo('joining')
   const busy = handed.size > 0
-  $('work').classList.toggle('busy', busy && !!$('work-now').textContent)
+  $('work').classList.toggle('busy', busy)
   octo(Date.now() < showingUntil ? 'showing' : speaking ? 'speaking' : busy && sharing ? 'reading' : busy && Date.now() - lastStep < 60000 ? 'working' : busy ? 'thinking' : 'listening')
   $('you-doing').textContent = muted ? 'Muted' : hearing ? 'Speaking' : ''
   $('picture').disabled = !started
@@ -184,28 +184,14 @@ function onEvent(e) {
 }
 
 // Claude's words: said by the voice in its own words, or given to it to know without saying them
-// What Claude is doing: each step it names shows under the tile, and the voice knows it, so it can say what Claude is up to
+// What Claude is doing: each step it names (meet doing) shows in its work below as any other step, and the voice knows it, so it
+// can say what Claude is up to
 let lastStep = 0, sharing = false
-function step(text, steps) {
+function step(text) {
   lastStep = Date.now()
-  $('work').hidden = false
-  $('work-now').textContent = text
-  const ol = $('work-steps')
-  ol.textContent = ''
-  for (const one of (steps || []).slice(0, -1).reverse()) {
-    const li = document.createElement('li'), t = document.createElement('time'), w = document.createElement('span')
-    t.textContent = one.at
-    w.textContent = one.text
-    li.append(t, w)
-    ol.append(li)
-  }
   send({ type: 'session.thinking.append', delegation_id: null, content: 'You are now: ' + text + '. If there is a pause, you can say in a few words what you are doing.' })
   mood()
 }
-// The meeting's own task as Claudopus's panel shows it: its to-dos (the one under way marked), its note, its commands with how far
-// each has got, and its helpers; the voice hears what it is now doing, so it can say so in a pause
-let card = null, cardDoing = ''
-const STAGE = { working: 'Working', waiting: 'Waiting', delivered: 'Delivered', done: 'Done', stopped: 'Stopped', failed: 'Failed', interrupted: 'Interrupted' }
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }
 // One of the page's own icons (room.html draws them once), by name
 const SVG = 'http://www.w3.org/2000/svg'
@@ -217,48 +203,104 @@ function icon(name, cls) {
   s.append(u)
   return s
 }
-// The mark of each stage and of each to-do; a ring moves round the to-do under way
+// The meeting's own task: its title, its stage and the to-do under way over its work, and the voice hears what it is now doing,
+// so it can say so in a pause; its commands' progress shows on the steps that started them
+let card = null, cardDoing = ''
+const STAGE = { working: 'Working', waiting: 'Waiting', delivered: 'Delivered', done: 'Done', stopped: 'Stopped', failed: 'Failed', interrupted: 'Interrupted' }
 const STAGE_ICON = { working: 'dot', waiting: 'dot', delivered: 'half', done: 'check', stopped: 'square', failed: 'x', interrupted: 'pause' }
 const TODO_ICON = { open: 'open', doing: 'ring', done: 'check', dropped: 'x' }
-function cardView(c, small) {
-  const box = el('div', 'card' + (small ? ' helper' : '') + ' ' + (c.status || 'working'))
-  const items = c.items || []
-  const edge = el('div', 'edge')
-  for (const i of items.length ? items : [{ state: 'doing' }]) edge.append(el('span', i.state))
-  const body = el('div', 'body')
-  const at = items.findIndex(i => i.state === 'doing')
-  const head = el('div', 'head')
-  const line = el('span', 'stage', (STAGE[c.status] || c.status || '') + (at >= 0 ? ' · to-do ' + (at + 1) + ' of ' + items.length : ''))
-  line.prepend(icon(STAGE_ICON[c.status || 'working'] || 'dot'))
-  head.append(el('span', 'title', c.title || 'Claudopus'), line)
-  body.append(head)
-  if (items.length && !small) {
-    const ul = el('ul', 'todos')
-    for (const i of items) { const li = el('li', i.state), mark = el('i'); mark.append(icon(TODO_ICON[i.state] || 'open', i.state === 'doing' ? 'spin' : '')); li.append(mark, el('span', null, i.text)); ul.append(li) }
-    body.append(ul)
-  } else if (at >= 0) body.append(el('p', 'doing-now', items[at].text))
-  if (c.note) body.append(el('p', 'note', c.note))
-  for (const j of c.jobs || []) {
-    const row = el('div', 'job')
-    row.append(el('span', 'what', j.what || 'A command'))
-    const pct = j.pct != null ? j.pct : (j.total ? Math.round(100 * (j.done || 0) / j.total) : null)
-    if (pct != null) { const bar = el('span', 'bar'); const fill = el('span'); fill.style.width = Math.max(2, Math.min(100, pct)) + '%'; bar.append(fill); row.append(bar) }
-    if (j.latest) row.append(el('span', 'latest', j.latest))
-    body.append(row)
-  }
-  if (!small && (c.helpers || []).length) { const hs = el('div', 'helpers'); for (const h of c.helpers) hs.append(cardView(h, true)); body.append(hs) }
-  box.append(edge, body)
-  return box
-}
 function showCard(c) {
   card = c
-  const host = $('work-card')
-  host.textContent = ''
-  host.hidden = !c
-  if (c) { host.append(cardView(c)); $('work').hidden = false }
+  const line = $('work-task')
+  line.textContent = ''
+  line.hidden = !c
+  if (c) {
+    const items = c.items || [], at = items.findIndex(i => i.state === 'doing')
+    line.className = 'task-line ' + (c.status || 'working')
+    const stage = el('span', 'stage', STAGE[c.status] || c.status || '')
+    stage.prepend(icon(STAGE_ICON[c.status || 'working'] || 'dot'))
+    line.append(stage, el('span', 'title', c.title || 'Claudopus'))
+    if (at >= 0) line.append(el('span', 'todo', 'To-do ' + (at + 1) + ' of ' + items.length + ' · ' + items[at].text))
+    $('work').hidden = false
+  }
+  // (once the task has ended nothing of it runs any more)
+  const ended = c && !['working', 'waiting'].includes(c.status || 'working')
+  for (const [n, v] of shown) {
+    if (ended && v.s.running) { const s = Object.assign({}, v.s, { running: false }), li = stepView(s); v.li.replaceWith(li); shown.set(n, { li, s }) }
+    else if (v.s.job) progress(v.li, v.s)
+  }
   const doing = c && ((c.items || []).find(i => i.state === 'doing') || {}).text || ''
   if (doing && doing !== cardDoing) send({ type: 'session.thinking.append', delegation_id: null, content: 'You are now working on: ' + doing + '. If there is a pause, you can say in a few words what you are doing.' })
   cardDoing = doing
+  mood()
+}
+// Its work as its chat reads (stream.py): each step in order as it happens, what it read, searched, ran and drew, its thinking
+// and its words between them, what it gave the voice to say, its helpers' steps among them under their names, the earlier ones
+// kept above. The list follows the newest step unless you scrolled up to read, and Newest brings you back
+const STEP_ICON = { Bash: 'run', Read: 'file', Edit: 'pen', MultiEdit: 'pen', Write: 'pen', NotebookEdit: 'pen', Grep: 'search', Glob: 'search', WebSearch: 'search', WebFetch: 'globe', Agent: 'helper' }
+const KIND_ICON = { thought: 'think', said: 'say', answer: 'voice', told: 'told' }
+const LEAD = { thought: 'Thinking', answer: 'Said in the call' }
+const STEPS_KEPT = 600
+const shown = new Map()   // a step's n: { li, s }
+function progress(li, s) {
+  const j = card && (card.jobs || []).find(one => one.id === s.job)
+  let row = li.querySelector('.job')
+  if (!j || !s.running) { if (row) row.remove(); return }
+  if (!row) { row = el('div', 'job'); li.querySelector('.what').append(row) }
+  row.textContent = ''
+  const pct = j.pct != null ? j.pct : (j.total ? Math.round(100 * (j.done || 0) / j.total) : null)
+  if (pct != null) { const bar = el('span', 'bar'), fill = el('span'); fill.style.width = Math.max(2, Math.min(100, pct)) + '%'; bar.append(fill); row.append(bar) }
+  if (j.latest) row.append(el('span', 'latest', j.latest))
+}
+function stepView(s) {
+  const li = el('li', [s.kind, s.by ? 'helper-step' : '', s.running ? 'running' : '', s.failed ? 'failed' : '', s.first ? 'first' : ''].filter(Boolean).join(' '))
+  li.dataset.n = s.n
+  const mark = el('i')
+  mark.append(s.running ? icon('ring', 'spin') : icon(s.kind === 'step' ? (STEP_ICON[s.tool] || 'run') : s.kind === 'todo' ? (TODO_ICON[s.state] || 'open') : KIND_ICON[s.kind] || 'dot'))
+  const what = el('div', 'what')
+  const head = el('div', 'head')
+  if (s.by) head.append(el('span', 'by', s.by))
+  const lead = s.kind === 'told' ? (s.first ? 'What Claudopus was asked' : 'Sent to Claudopus') : LEAD[s.kind]
+  if (lead) head.append(el('span', 'lead', lead))
+  if (head.childNodes.length) { head.append(el('time', null, s.at)); what.append(head) }
+  const text = el('p', 'text', s.text)
+  if (!head.childNodes.length) text.append(el('time', null, s.at))
+  what.append(text)
+  if (s.kind === 'told' || s.kind === 'thought' || s.kind === 'said') {
+    text.classList.add('clamp')
+    text.title = 'Show all'
+    text.onclick = () => text.classList.toggle('clamp')
+  }
+  if (s.detail) { const d = el('code', 'detail', s.detail); d.onclick = () => d.classList.toggle('whole'); what.append(d) }
+  if (s.out) {
+    const out = el('details', 'out'), sum = el('summary', null, s.failed ? 'Failed' : 'Output')
+    out.append(sum, el('pre', null, s.out))
+    what.append(out)
+  }
+  li.append(mark, what)
+  if (s.job) progress(li, s)
+  return li
+}
+function showSteps(steps, dropped) {
+  const list = $('stream')
+  const following = list.scrollHeight - list.scrollTop - list.clientHeight < 48
+  let added = false
+  for (const s of steps || []) {
+    const v = stepView(s), had = shown.get(s.n)
+    if (had) {
+      // (an output opened to read stays open as it changes)
+      if (had.li.querySelector('details[open]') && v.querySelector('details')) v.querySelector('details').open = true
+      had.li.replaceWith(v)
+    } else { list.append(v); added = true }
+    shown.set(s.n, { li: v, s })
+  }
+  while (list.children.length > STEPS_KEPT) { shown.delete(Number(list.firstElementChild.dataset.n)); list.firstElementChild.remove() }
+  list.classList.toggle('cut', !!dropped)
+  if (!shown.size) return
+  $('work').hidden = false
+  if (added) lastStep = Date.now()
+  if (following) list.scrollTop = list.scrollHeight
+  else if (added) $('to-newest').hidden = false
   mood()
 }
 // Claude's screen: what it is looking at or built, shown in place of the board until it goes back or you press Back to the board:
@@ -564,8 +606,8 @@ async function start() {
   if (room.person) { $('you-name').textContent = room.person; $('face').textContent = room.person.trim()[0].toUpperCase() }
   decisions(room.decisions || [])
   todos(room.todos || [])
-  if (room.steps && room.steps.length) step(room.steps[room.steps.length - 1].text, room.steps)
   if (room.card) showCard(room.card)
+  if (room.stream && room.stream.length) showSteps(room.stream, room.stream_dropped)
   if (room.screen) screen(room.screen)
   if (room.face) faceSays(room.face)
   const stream = new EventSource('events')
@@ -577,7 +619,8 @@ async function start() {
     if (e.type === 'end') endSoon()
     if (e.type === 'board') onStage(e)
     if (e.type === 'browser') browserEvent(e)
-    if (e.type === 'doing') step(e.text, e.steps)
+    if (e.type === 'doing') step(e.text)
+    if (e.type === 'stream') showSteps(e.steps, e.dropped)
     if (e.type === 'card') showCard(e.card)
     if (e.type === 'screen') screen(e)
     if (e.type === 'face') faceSays(e)
@@ -608,6 +651,8 @@ $('picture').onclick = () => $('file').click()
 $('live-pic').onload = () => { $('live-wait').hidden = true }
 $('live-pic').onerror = () => { $('live-pic').removeAttribute('src'); if (liveOn) setTimeout(() => browserEvent({ size: liveSize }), 1500) }
 $('screen-back').onclick = () => { screen({ off: true }); post('screen/back').catch(() => {}) }
+$('stream').onscroll = () => { const l = $('stream'); if (l.scrollHeight - l.scrollTop - l.clientHeight < 48) $('to-newest').hidden = true }
+$('to-newest').onclick = () => { const l = $('stream'); l.scrollTop = l.scrollHeight; $('to-newest').hidden = true }
 $('file').onchange = () => { show($('file').files[0]); $('file').value = '' }
 $('end').onclick = () => finish(true, 'you ended the call')
 $('captions').classList.add('quiet')

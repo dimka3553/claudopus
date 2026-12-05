@@ -1,0 +1,1 @@
+- Meetings: the room shows Claudopus's work as a live list of every step, as its own chat reads: what it reads, searches, runs and draws, the thinking and words it writes between them, what it gives the voice to say, and its helpers' steps, with the earlier steps kept above, in place of the task's card

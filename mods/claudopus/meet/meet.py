@@ -48,6 +48,7 @@ sys.path.insert(0, HERE)     # the room's other modules sit beside it (run with 
 import board  # noqa: E402  (the board's half of the room)
 import activity  # noqa: E402  (what Claude is doing, shown in the room)
 import context  # noqa: E402  (what the voice knows as it opens, and the meeting's task as the panel shows it)
+import stream  # noqa: E402  (the meeting's task at work, every step as its chat reads, shown in the room)
 import browser  # noqa: E402  (Claude's live browser, shown in the room)
 import face  # noqa: E402  (Claudopus's live face, where a model for it is installed)
 ART = os.path.join(os.path.dirname(HERE), 'art')
@@ -329,7 +330,7 @@ Nothing is pushed, released or deleted by voice: that needs a press on the task'
         with self.lock:
             return dict(title=self.title, person=self.person, model=model, voice=voice, decisions=self.decisions,
                         todos=self.todos, next_seq=(max(self.lines) + 1) if self.lines else 0, ended=bool(self.ended),
-                        card=self.card, **activity.state(self), **face.state(self))
+                        card=self.card, **activity.state(self), **stream.state(self), **face.state(self))
 
     def end(self, why):
         with self.lock:
@@ -725,6 +726,7 @@ def open_room(arg):
     while not room.ended:
         time.sleep(1)
         now = time.time()
+        stream.follow(room, MEMORY)
         if now - looked >= 2:
             looked = now
             face.again(room, MEMORY)

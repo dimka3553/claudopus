@@ -5,7 +5,7 @@
 # Kept in the meeting's folder as context.md, so the meeting's task reads the same.
 #
 # And the meeting's own task as Claudopus's panel shows it (its to-dos, its note, its commands and its helpers), read from the
-# file each chat keeps of its work (live/<chat>.json), found by the meeting's folder on its card.
+# file each chat keeps of its work (live/<chat>.json), found by the meeting's folder on its card; its steps are stream.py's.
 import glob, json, os, re, time
 
 PARTS = (('this', 30000), ('topic', 8000), ('topics', 6000), ('plans', 14000), ('running', 5000), ('results', 7000))
@@ -150,27 +150,36 @@ def write(root, folder):
     return text
 
 
-def card(root, folder):
-    """The meeting's own task as the panel shows it, or None while no chat lists it"""
+def task(root, folder):
+    """The chat's file of its work that lists the meeting's own task, and that task's card: (live, card), or None"""
     want = os.path.realpath(folder)
     for path in glob.glob(os.path.join(root, 'live', '*.json')):
         s = _json(path) or {}
         cards = (s.get('cards') or []) + (s.get('ended') or [])
         mine = next((c for c in cards if isinstance(c.get('meet'), dict) and os.path.realpath(c['meet'].get('folder', '')) == want), None)
-        if not mine:
-            continue
-        def view(c):
-            seen = c.get('seenJobs') or {}
-            jobs = []
-            for j in c.get('bg') or []:
-                k = seen.get(j.get('id'), {})
-                jobs.append({'what': j.get('what') or '', 'latest': k.get('now') or k.get('latest') or '',
-                             'done': k.get('done'), 'total': k.get('total'), 'pct': k.get('pct'), 'watch': bool(j.get('isWatch'))})
-            note = next((e.get('text') for e in reversed(c.get('entries') or []) if e.get('kind') == 'note'), '')
-            return {'id': c.get('id'), 'title': c.get('title') or c.get('description') or '', 'status': c.get('status') or '',
-                    'items': [{'text': i.get('text', ''), 'state': i.get('state', 'open')} for i in c.get('items') or []],
-                    'note': note, 'jobs': jobs}
-        out = view(mine)
-        out['helpers'] = [view(h) for h in s.get('helpers') or [] if h.get('parentId') == mine.get('id')]
-        return out
+        if mine:
+            return s, mine
     return None
+
+
+def card(root, folder):
+    """The meeting's own task as the panel shows it, or None while no chat lists it"""
+    found = task(root, folder)
+    if not found:
+        return None
+    s, mine = found
+
+    def view(c):
+        seen = c.get('seenJobs') or {}
+        jobs = []
+        for j in c.get('bg') or []:
+            k = seen.get(j.get('id'), {})
+            jobs.append({'id': j.get('id') or '', 'what': j.get('what') or '', 'latest': k.get('now') or k.get('latest') or '',
+                         'done': k.get('done'), 'total': k.get('total'), 'pct': k.get('pct'), 'watch': bool(j.get('isWatch'))})
+        note = next((e.get('text') for e in reversed(c.get('entries') or []) if e.get('kind') == 'note'), '')
+        return {'id': c.get('id'), 'title': c.get('title') or c.get('description') or '', 'status': c.get('status') or '',
+                'items': [{'text': i.get('text', ''), 'state': i.get('state', 'open')} for i in c.get('items') or []],
+                'note': note, 'jobs': jobs}
+    out = view(mine)
+    out['helpers'] = [view(h) for h in s.get('helpers') or [] if h.get('parentId') == mine.get('id')]
+    return out
