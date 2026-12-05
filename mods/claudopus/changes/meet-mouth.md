@@ -1,0 +1,3 @@
+- In a meeting, her mouth now follows the sounds she says. The call window hears the voice itself and blends about fifteen real shapes of her mouth, from closed lips to wide open, on her moving head. It no longer joins recorded words, which looked jagged because the pieces came from a head that tipped and turned.
+- Nothing installs for it any more: the shapes come with Claudopus and are drawn on your computer's processor. The 285 MB that the last two versions installed for her speech is removed at your next meeting.
+- The voice plays about a fifth of a second later than it arrives, less than half the wait before, so her lips and the sound meet.

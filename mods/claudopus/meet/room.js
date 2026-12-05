@@ -9,8 +9,7 @@ const post = (what, data) => fetch(what, { method: 'POST', headers: { 'Content-T
 // What the room is doing, for the tile and the board, on roomBus: 'doing' with one of joining, listening, speaking, thinking
 // (Claude was handed something), working (and has said what it is doing), reading (and shows its screen), showing, gone; 'voice'
 // with the stream of Claudopus's voice once it arrives; 'words' with each piece of what is said, { who, delta, start, end } (ms
-// on the session's timeline); 'sees' with a picture of the board as a data URL; 'face' with { on, lag } as the live face comes
-// and goes (face.py)
+// on the session's timeline); 'sees' with a picture of the board as a data URL
 const roomBus = new EventTarget()
 const tell = (kind, detail) => roomBus.dispatchEvent(new CustomEvent(kind, { detail }))
 // Claudopus looks towards the board for a few seconds when a picture lands there or it draws
@@ -158,7 +157,7 @@ function onEvent(e) {
       mood()
       break
     case 'session.input_transcript.delta': words('you', e.delta || '', e.start_ms || 0, e.end_ms); break
-    case 'session.output_transcript.delta': faceWords(e); heardLater(() => words('claudopus', e.delta || '', e.start_ms || 0, e.end_ms)); break
+    case 'session.output_transcript.delta': heardLater(() => words('claudopus', e.delta || '', e.start_ms || 0, e.end_ms)); break
     case 'session.delegation.created': {
       // OpenAI sends no words with it: the server hands Claude what was said last, so the words said so far go first
       const id = e.delegation && e.delegation.id
@@ -393,12 +392,11 @@ function shownPicture(name) {
   showing()
 }
 
-// Claudopus's voice: played as it comes, or, while the live face is on, as late as the face's frames run behind it (face.py), so
-// lips and sound meet; its words in the captions and whether it is speaking move by the same delay. The page passes the voice
-// to the face as it comes, 16 kHz in chunks of 100 ms (face-hear.js), while it speaks, and says when it stops; and its words
-// as soon as they come
-const LAG_MOST = 5000      // ms the voice may be held back for the face
-let face = { on: false, lag: 0 }, voiceIn = null, voiceDelay = null, voiceSrc = null, delayed = false
+// Claudopus's voice: played as it comes, or, where the tile shows Claudopus as a person, as much later as her mouth needs to
+// hear a sound before it shows it (person.js says how long, in window.roomPerson), so lips and sound meet; its words in the
+// captions and whether it is speaking move by the same delay
+const LAG_MOST = 1000      // ms the voice may be held back for her mouth
+let lips = 0, voiceIn = null, voiceDelay = null, voiceSrc = null, delayed = false
 function voiceCame(stream) {
   const out = $('voice')
   out.srcObject = stream
@@ -416,57 +414,21 @@ function voiceCame(stream) {
   voiceSrc.connect(voiceIn)
   route()
   tell('voice', stream)
-}
-// Each piece of the voice reaches the face 100 ms after it began (it is sent in chunks of 100 ms), and its frames take about
-// 40 ms more to come back and show: both are added to the face's own lag. The face is on only where the tile shows Claudopus as
-// a person (person.js)
-const SENT_WAIT = 140
-function faceSays(f) {
-  const lag = f.on ? Math.max(0, Math.min(LAG_MOST, Number(f.lag) || 0)) + SENT_WAIT : 0
-  Promise.resolve(window.roomPerson).then(shown => {
-    face = { on: !!f.on && !!shown, lag: shown ? lag : 0 }
-    tell('face', face)
+  Promise.resolve(window.roomPerson).then(person => {
+    lips = Math.max(0, Math.min(LAG_MOST, Number(person && person.lag) || 0))
     route()
   })
 }
-// The voice goes on through the delay: to the speakers in place of its own element while the face is on (the element stays
-// muted, which keeps the sound flowing to the page's audio), and, with no delay, only to the meter while it is off
+// The voice goes on through the delay: to the speakers in place of its own element while her mouth follows it (the element
+// stays muted, which keeps the sound flowing to the page's audio), and, with no delay, only to the meter otherwise
 function route() {
   if (!voiceDelay) return
   const out = $('voice')
-  voiceDelay.delayTime.setValueAtTime(face.on ? face.lag / 1000 : 0, audio.currentTime)
-  if (face.on && !delayed) { voiceDelay.connect(audio.destination); out.muted = true; delayed = true }
-  if (!face.on && delayed) { out.muted = false; voiceDelay.disconnect(audio.destination); delayed = false }
-  if (face.on) hearSoon()
+  voiceDelay.delayTime.setValueAtTime(lips / 1000, audio.currentTime)
+  if (lips && !delayed) { voiceDelay.connect(audio.destination); out.muted = true; delayed = true }
+  if (!lips && delayed) { out.muted = false; voiceDelay.disconnect(audio.destination); delayed = false }
 }
-function heardLater(f) { if (face.on && face.lag) setTimeout(f, face.lag); else f() }
-let ear = null, saying = false, quietFor = 0, feeding = Promise.resolve()
-function hearSoon() {
-  if (ear || !audio || !voiceIn) return
-  ear = audio.audioWorklet.addModule('face-hear.js').then(() => {
-    const node = new AudioWorkletNode(audio, 'face-hear'), none = audio.createGain()
-    none.gain.value = 0
-    voiceIn.connect(node); node.connect(none); none.connect(audio.destination)
-    node.port.onmessage = m => heard(m.data)
-  }).catch(err => { console.warn('live face: the voice can\'t reach it:', err.message) })
-}
-function heard({ pcm, loud }) {
-  if (!face.on || ending) { saying = false; return }
-  if (loud) { saying = true; quietFor = 0 } else if (saying && (quietFor += 100) >= 500) { saying = false; return feed(new ArrayBuffer(0)) }
-  if (saying) feed(pcm)
-}
-// Claudopus's words reach the face as soon as they come, with their own times on the session's timeline, so it can shape the
-// lips before the sound it is held back with; one post after another, in order
-let wording = Promise.resolve()
-function faceWords(e) {
-  if (!face.on || ending || !e.delta) return
-  const body = JSON.stringify({ delta: e.delta, start: e.start_ms == null ? null : e.start_ms, end: e.end_ms == null ? null : e.end_ms })
-  wording = wording.then(() => fetch('face/words', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body })).catch(() => {})
-}
-// one post after another, so the face hears the voice in order
-function feed(pcm) {
-  feeding = feeding.then(() => fetch('face/hear', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: pcm })).catch(() => {})
-}
+function heardLater(f) { if (lips) setTimeout(f, lips); else f() }
 
 // The call: a session, connected again by itself when it expires or the connection drops, carrying what was said over
 async function connect(again, reason) {
@@ -567,7 +529,6 @@ async function start() {
   if (room.steps && room.steps.length) step(room.steps[room.steps.length - 1].text, room.steps)
   if (room.card) showCard(room.card)
   if (room.screen) screen(room.screen)
-  if (room.face) faceSays(room.face)
   const stream = new EventSource('events')
   stream.onmessage = m => {
     const e = JSON.parse(m.data)
@@ -580,7 +541,6 @@ async function start() {
     if (e.type === 'doing') step(e.text, e.steps)
     if (e.type === 'card') showCard(e.card)
     if (e.type === 'screen') screen(e)
-    if (e.type === 'face') faceSays(e)
   }
   try {
     mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })

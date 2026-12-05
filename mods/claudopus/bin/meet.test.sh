@@ -5,9 +5,9 @@
 # reach the page and its pages are kept, with no name escaping the meeting's pictures/ or board/; and the call ends on
 # `meet end`; the person in Claudopus's tile is served its manifest and the stills and clips it names, from its own folder alone;
 # Claude's live browser opens only web addresses, acts on a real page as a person would, reaches the page only as frames under
-# the call's token, and closes with the screen or the call; the live face starts and stops with the call, its frames reach the
-# page only under the call's token, the voice and Claudopus's words reach it only from the room's own page, and the room goes on when it stops. The
-# voice, the drawing, the order things come on screen and the person's playing are tried in a real window.
+# the call's token, and closes with the screen or the call; the live face the last versions installed in the memory folder is
+# removed as a call opens, and a face folder of any other kind stays. The voice, the drawing, the order things come on screen
+# and the person's playing are tried in a real window.
 #   bash mods/claudopus/bin/meet.test.sh
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
@@ -32,12 +32,9 @@ shown() { if [ -n "$windows" ]; then cygpath -w "$1"; else printf '%s\n' "$1"; f
 skip() { printf 'skip: %s\n' "$1"; }
 if command -v pgrep >/dev/null 2>&1; then
   running() { pgrep -f -- "$1" >/dev/null; }
-  stop9() { pkill -9 -f -- "$1"; }
 else
   procs() { powershell.exe -NoProfile -NonInteractive -Command "Get-CimInstance Win32_Process | Where-Object { \$_.ProcessId -ne \$PID -and \$_.CommandLine -match '$1' } | ForEach-Object { \$_.ProcessId }" | tr -d '\r'; }
   running() { [ -n "$(procs "$1")" ]; }
-  # (taskkill /F ends it with code 1, where a signal 9 ends it on macOS and Linux)
-  stop9() { local p ps; ps=$(procs "$1"); [ -n "$ps" ] || return 1; for p in $ps; do taskkill //F //PID "$p" >/dev/null || return 1; done; }
 fi
 
 KEY=sk-test-$RANDOM$RANDOM-not-a-real-key
@@ -53,13 +50,10 @@ printf 'unnamed' > "$MEET_PERSON/other.webp"; printf 'text' > "$MEET_PERSON/note
 MSYS=winsymlinks:nativestrict ln -s "$tmp/outside.webp" "$MEET_PERSON/link.webp" 2>/dev/null || ln -s "$tmp/outside.webp" "$MEET_PERSON/link.webp"
 printf '{"width": 768, "height": 960, "talk": {"shapes": {"rest": "talk-rest.webp"}, "moves": {"rest>ai": "move.webm"}}, "states": {"listening": ["listen.mp4", "../outside.webp", "link.webp", "notes.txt", ".hidden.webp"]}}' > "$MEET_PERSON/manifest.json"
 printf 'hidden' > "$MEET_PERSON/.hidden.webp"
-# A live face: the stand-in for a model (meet/face_standin.py), installed as face.py says, in a folder of its own; found
-# among the commands by its folder, under this test's own
-face=$tmp/face face2=$tmp/face2
-mkdir -p "$face" "$face2"
-for f in "$face" "$face2"; do
-  printf '{"model": "stand-in", "python": "%s", "script": "%s", "set": "."}' "$(inside "$(command -v "${py[0]}")")" "$(inside "$here/../meet/face_standin.py")" > "$f/manifest.json"
-done
+# The live face the last versions installed (its own Python, her recorded speech), which the call removes as it opens
+mkdir -p "$MEET_HOME/face/venv/bin" "$MEET_HOME/face/set"
+printf '{"model": "recorded", "python": "venv/bin/python", "script": "run.py", "set": "set"}' > "$MEET_HOME/face/manifest.json"
+printf 'python' > "$MEET_HOME/face/venv/bin/python"; printf 'mp4' > "$MEET_HOME/face/set/mouth.mp4"; printf 'run' > "$MEET_HOME/face/run.py"
 
 # The stand-in for OpenAI: keeps what it was sent, answers with a short-lived secret
 "${py[@]}" -I -u - "$tmp" <<'PY' > "$tmp/openai.log" 2>&1 & pids+=($!)
@@ -98,10 +92,11 @@ printf '{"id": "garden", "title": "Garden beds", "items": [{"id": "1", "text": "
 printf '{"kind": "todo", "about": "shop/2", "title": "Send the receipts", "plan": "%s"}' "$(inside "$MEET_HOME/plans/shop.json")" > "$room/about.json"
 printf '# Shop work\nReceipts go by email, decided 1 Dec.\n' > "$MEET_HOME/streams/shop-work.md"
 printf '# Topics\n- Shop work | /repo |  | building | The seed shop\n' > "$MEET_HOME/index.md"
-MEET_FACE=$face MEET_SECRET=$tmp/secret-kept OPENAI_API_KEY= TMPDIR=$tmp/browser-tmp "$here/meet" open "Plan review!" > "$tmp/log" 2>&1 & pids+=($!)
+MEET_SECRET=$tmp/secret-kept OPENAI_API_KEY= TMPDIR=$tmp/browser-tmp "$here/meet" open "Plan review!" > "$tmp/log" 2>&1 & pids+=($!)
 check "it opens a meeting's folder under meetings, dated and named" 'within "[ -f \"$room/room.json\" ]" 10'
 [ -f "$room/room.json" ] || { echo "meet open printed:"; sed 's/^/  /' "$tmp/log"; }
 check "the room gathers by itself what the meeting is about, its topic and the rest of Claudopus" 'grep -q "^>> \[to do\] Send the receipts" "$room/context.md" && grep -q "\[delivered\] Fit the checkout" "$room/context.md" && grep -q "Receipts go by email" "$room/context.md" && grep -q "Garden beds" "$room/context.md" && grep -q "^- Shop work" "$room/context.md"'
+check "as the call opens, the old live face is removed, and the log says so in plain words" 'within "! [ -e \"$MEET_HOME/face\" ]" 10 && within "grep -qxF \"meet: the old live face was removed from $(shown "$MEET_HOME/face") to free disk space: the room now draws her mouth itself\" \"$tmp/log\"" 5'
 check "it says where the meeting is kept and counts what is said" 'within "grep -q \"^progress: 0 lines of talk\" \"$tmp/log\"" 15 && grep -qF "folder: $(shown "$room")" "$tmp/log"'
 port=$("${py[@]}" -c 'import json,sys; print(json.load(open(sys.argv[1]))["port"])' "$room/room.json")
 token=$("${py[@]}" -c 'import json,sys; print(json.load(open(sys.argv[1]))["token"])' "$room/room.json")
@@ -123,7 +118,28 @@ check "it serves the page's script, style and art" '[ "$(code "$base/room.js")" 
 # The 3D Claudopus in its tile: the page loads both scripts, served as scripts under the token and nowhere else
 script() { curl -s -D - -o /dev/null "$base/$1" | grep -qi "^Content-Type: text/javascript" && grep -q "<script src=\"$1\"></script>" "$here/../meet/room.html"; }
 check "it serves the 3D Claudopus's scripts as scripts, and the page loads them" 'script octo3d.js && script tile.js'
-check "it serves the person's script as a script, and the page loads it before the 3D Claudopus's" 'script person.js && [ "$(grep -o "src=\"[a-z0-9]*\.js\"" "$here/../meet/room.html" | tr "\n" " ")" = "src=\"room.js\" src=\"octo3d.js\" src=\"person.js\" src=\"tile.js\" " ]'
+check "it serves the person's scripts as scripts, and the page loads her mouth, then her, before the 3D Claudopus's" 'script mouth.js && script person.js && [ "$(grep -o "src=\"[a-z0-9]*\.js\"" "$here/../meet/room.html" | tr "\n" " ")" = "src=\"room.js\" src=\"octo3d.js\" src=\"mouth.js\" src=\"person.js\" src=\"tile.js\" " ]'
+check "it serves her mouth's hearing (an audio worklet person.js loads, not a page script) as a script" 'curl -s -D - -o /dev/null "$base/mouth-hear.js" | grep -qi "^Content-Type: text/javascript" && grep -q "addModule(.mouth-hear.js.)" "$here/../meet/person.js"'
+talk=$here/../../../src/person/talk
+if command -v node >/dev/null 2>&1; then
+  check "her mouth hears a second of her own sound as it was taught, rests in silence, and keeps its answers on a clock" 'node "$talk/check.mjs" "$here/../meet/mouth.js" "$here/../meet/person/manifest.json" "$talk/check.json"'
+else
+  skip "her mouth hears a second of her own sound as it was taught: no node here"
+fi
+check "the person's own set holds every file its manifest names and nothing else, a shape for each sound the hearing knows, and stays a few megabytes" '"${py[@]}" -c "
+import json, os, sys
+d = sys.argv[1]
+m = json.load(open(os.path.join(d, \"manifest.json\"), encoding=\"utf-8\"))
+names = set()
+def walk(v):
+    if isinstance(v, str): names.add(v)
+    elif isinstance(v, dict): [walk(x) for x in v.values()]
+    elif isinstance(v, list): [walk(x) for x in v]
+walk({k: v for k, v in m.items() if k != \"talk\"}); t = m[\"talk\"]; walk([t[\"loop\"], t[\"shapes\"], t[\"mask\"]])
+there = set(os.listdir(d)) - {\"manifest.json\"}
+size = sum(os.path.getsize(os.path.join(d, f)) for f in os.listdir(d))
+ok = names == there and len(t[\"names\"]) == len(t[\"verts\"]) == t[\"hear\"][\"layers\"][-1][\"rows\"] and 12 <= len(t[\"names\"]) <= 18 and len(t[\"place\"]) == len(t[\"gain\"]) > 0 and size < 5 << 20
+sys.exit(not ok)" "$here/../meet/person"'
 kind() { [ "$(curl -s -D - -o "$tmp/got" "$base/person/$1" | tr -d '\r' | awk -F': ' 'tolower($1) == "content-type" {print $2}')" = "$2" ] && cmp -s "$tmp/got" "$MEET_PERSON/$1"; }
 check "it serves the person's manifest, and each still and clip it names as what it is" 'kind manifest.json application/json && kind talk-rest.webp image/webp && kind move.webm video/webm && kind listen.mp4 video/mp4'
 for q in "/person/manifest.json" "/wrong$token/person/talk-rest.webp" "/$token/person/" "/$token/person/other.webp" "/$token/person/notes.txt" "/$token/person/link.webp" "/$token/person/.hidden.webp" "/$token/person/..%2Foutside.webp" "/$token/person/%2E%2E%2Foutside.webp" "/$token/person/../outside.webp" "/$token/person/../meet.py" "/$token/person/../room.json" "/$token/person/talk-rest.webp/" "/$token/person/%2Fetc%2Fhosts"; do
@@ -138,25 +154,6 @@ done
 check "it answers another Host with nothing" '[ "$(code -H "Host: evil.example" "$base/state")" = 404 ]'
 check "it takes nothing posted from another page" '[ "$(code -X POST -H "Origin: https://evil.example" -d "{}" "$base/end")" = 404 ]'
 
-# The live face: started as the call opens, its frames only under the call's token, the voice only from the room's own page
-check "the room starts the live face as the call opens, and the page hears how far behind the voice it runs" 'within "grep -q \"^meet: the live face is on (stand-in), 300 ms behind the voice\" \"$tmp/log\"" 15 && curl -s "$base/state" | grep -q "\"face\": {\"on\": true, \"lag\": 300}"'
-curl -s --max-time 2 -D "$tmp/face.head" -o "$tmp/face.body" "$base/face/live"
-check "the page gets the face's frames live, as pictures, under the call's token" 'grep -qi "^Content-Type: multipart/x-mixed-replace; boundary=frame" "$tmp/face.head" && "${py[@]}" -c "import sys; b = open(sys.argv[1], \"rb\").read(); sys.exit(not (b.startswith(b\"--frame\\r\\nContent-Type: image/jpeg\\r\\nX-Frame: \") and b.count(b\"\\xff\\xd8\\xff\") >= 20))" "$tmp/face.body"'
-for q in "/face/live" "/wrong$token/face/live" "/$near/face/live" "/$token/face/live/../../room.json" "/$token/face/hear"; do
-  check "the face answers $q with nothing" '[ "$(code --path-as-is --max-time 2 "http://127.0.0.1:$port$q")" = 404 ]'
-done
-check "the face's frames answer another Host with nothing" '[ "$(code --max-time 2 -H "Host: evil.example" "$base/face/live")" = 404 ]'
-# the voice as the page posts it: 100 ms of a tone, 16-bit at 16 kHz; and more than two seconds of it
-"${py[@]}" -c 'import math, struct, sys; sys.stdout.buffer.write(struct.pack("<1600h", *[int(8000 * math.sin(i / 5)) for i in range(1600)]))' > "$tmp/tone.pcm"
-for i in $(seq 21); do cat "$tmp/tone.pcm"; done > "$tmp/long.pcm"
-hear() { curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/octet-stream' --data-binary @"$1" "${@:2}"; }
-mine="Origin: http://127.0.0.1:$port"
-check "the face takes the voice only from the room's own page, under the call's token, and two seconds at most" '[ "$(hear "$tmp/tone.pcm" "http://127.0.0.1:$port/face/hear" -H "$mine")" = 404 ] && [ "$(hear "$tmp/tone.pcm" "http://127.0.0.1:$port/wrong$token/face/hear" -H "$mine")" = 404 ] && [ "$(hear "$tmp/tone.pcm" "$base/face/hear" -H "Origin: https://evil.example")" = 404 ] && [ "$(hear "$tmp/tone.pcm" "$base/face/hear")" = 403 ] && [ "$(hear "$tmp/long.pcm" "$base/face/hear" -H "$mine")" = 400 ] && sleep 0.5 && [ ! -s "$face/heard.log" ]'
-check "the voice the page posts reaches the face, and so does a pause" '[ "$(hear "$tmp/tone.pcm" "$base/face/hear" -H "$mine")" = 200 ] && [ "$(code -X POST -H "$mine" --data-binary "" "$base/face/hear")" = 200 ] && within "grep -q \"^pause\" \"$face/heard.log\"" 5 && [ "$(cut -d" " -f1-2 "$face/heard.log" | tr "\n" ,)" = "chunk 3200,pause," ]'
-# Claudopus's words as the page posts them, with their times on the session's timeline
-words() { curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' --data-binary "$1" "${@:2}"; }
-hello='{"delta": " Hello there", "start": 120, "end": 480}'
-check "Claudopus's words reach the face with their times, only from the room's own page and only as words" '[ "$(words "$hello" "$base/face/words")" = 403 ] && [ "$(words "$hello" "$base/face/words" -H "Origin: https://evil.example")" = 404 ] && [ "$(words "{\"start\": 1}" "$base/face/words" -H "$mine")" = 400 ] && [ "$(words "not words" "$base/face/words" -H "$mine")" = 400 ] && [ "$(words "$hello" "$base/face/words" -H "$mine")" = 200 ] && within "grep -qx \"words 120 480  Hello there\" \"$face/heard.log\"" 5 && [ "$(grep -c "^words" "$face/heard.log")" = 1 ]'
 said=$("$here/meet" show "$room" "$here/../art/banner-light.png" 2>&1); got=$?
 check "with no window open, meet show says so and how to open it, and copies nothing" '[ $got != 0 ] && case $said in *"window isn"*"meet join"*) true ;; *) false ;; esac && [ -z "$(ls "$room/pictures")" ]'
 
@@ -358,25 +355,14 @@ check "the task's watch ends with the call" 'within "! kill -0 $nx 2>/dev/null" 
 check "the room no longer answers" '[ "$(code "$base/state")" = 000 ]'
 check "nothing in the meeting's folder or the log holds the key" '! grep -rqF "$KEY" "$room" "$tmp/log" "$MEET_HOME"'
 check "meet next with no meeting open says so" '! "$here/meet" next 2>/dev/null'
-check "the call's end stops the live face" 'running "--set .*${tmp##*/}[/\\\\]face2?[/\\\\]\\."; [ $? = 1 ]'
 
-# The live face stopping on its own: the room says so, the page is told and goes back to the recorded clips, and the call goes on
-room2=$MEET_HOME/meetings/$(date +%Y-%m-%d)-face-trial
-MEET_FACE=$face2 MEET_SECRET=$tmp/secret-kept OPENAI_API_KEY= "$here/meet" open "Face trial" > "$tmp/log2" 2>&1 & pids+=($!)
-within '[ -f "$room2/room.json" ] && grep -q "live face is on" "$tmp/log2"' 20
-port2=$("${py[@]}" -c 'import json,sys; print(json.load(open(sys.argv[1]))["port"])' "$room2/room.json")
-base2=http://127.0.0.1:$port2/$("${py[@]}" -c 'import json,sys; print(json.load(open(sys.argv[1]))["token"])' "$room2/room.json")
-curl -sN "$base2/events" > "$tmp/events3" & ev3=$!
-sleep 0.5
-check "the live face runs as a command of its own" 'stop9 "--set .*${tmp##*/}[/\\\\]face2[/\\\\]\\."'
-[ -n "$windows" ] && killed='code 1' || killed='signal 9'
-check "when the live face stops, the room says so in its log, and that the tile plays its recorded clips" 'within "grep -q \"^meet: the live face stopped (it ended with $killed), so the tile plays its recorded clips\" \"$tmp/log2\"" 10'
-within 'grep -q "\"on\": false" "$tmp/events3"' 10; kill $ev3 2>/dev/null; wait $ev3 2>/dev/null
-check "the page is told the live face is off, and gets no more of it" 'grep -q "\"type\": \"face\"" "$tmp/events3" && grep -q "\"on\": false" "$tmp/events3" && curl -s "$base2/state" | grep -q "\"face\": {\"on\": false, \"lag\": 0}" && [ "$(code --max-time 2 "$base2/face/live")" = 404 ] && [ "$(hear "$tmp/tone.pcm" "$base2/face/hear" -H "Origin: http://127.0.0.1:$port2")" = 409 ] && [ "$(words "$hello" "$base2/face/words" -H "Origin: http://127.0.0.1:$port2")" = 409 ]'
-check "the call goes on without the live face" '"$here/meet" say "$room2" "Still here." | grep -q "passed on to the voice" && "$here/meet" end "$room2" | grep -q "ending" && within "! [ -f \"$room2/room.json\" ]" 15'
-
-said=$(MEET_FACE=$tmp/no-face "$here/meet" face setup musetalk 2>&1)
-check "meet face setup says what it would install and where, and installs nothing" 'case $said in "The live face with MuseTalk"*"would go in "*[/\\]no-face:*"manifest.json"*"Installed now: no live face is installed."*) true ;; *) false ;; esac && [ ! -e "$tmp/no-face" ]'
-check "meet face setup says which face is installed, and takes only the models it knows" 'MEET_FACE=$face "$here/meet" face setup | grep -q "^Installed now: stand-in, in .*[/\\\\]face\." && ! "$here/meet" face setup other 2>/dev/null'
+# A face folder of any other kind stays as it is
+home2=$tmp/home2 room2=$tmp/home2/meetings/$(date +%Y-%m-%d)-other-face
+mkdir -p "$home2/face"
+printf '{"model": "musetalk", "python": "venv/bin/python", "script": "run.py"}' > "$home2/face/manifest.json"
+MEET_HOME=$home2 MEET_SECRET=$tmp/secret-kept OPENAI_API_KEY= "$here/meet" open "Other face" > "$tmp/log2" 2>&1 & pids+=($!)
+within 'grep -q "^meet: the room is at" "$tmp/log2"' 20; sleep 1
+check "a face folder of another kind stays as it is, and the log says nothing of it" '[ -f "$home2/face/manifest.json" ] && grep -q "^meet: the room is at" "$tmp/log2" && ! grep -q "live face" "$tmp/log2"'
+MEET_HOME=$home2 "$here/meet" end "$room2" > /dev/null 2>&1; within '! [ -f "$room2/room.json" ]' 15
 
 [ $fails = 0 ] && echo "meet: all passed" || { echo "meet: $fails failed"; exit 1; }
