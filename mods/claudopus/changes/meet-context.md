@@ -1,0 +1,1 @@
+- Meet on a plan, a phase, a to-do or a delivered task first opens the box above the chat, where you write what the meeting should cover; Start (or Enter) starts it, and the meeting is prepared for what you wrote. Left empty, it starts as before.

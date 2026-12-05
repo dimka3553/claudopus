@@ -16,7 +16,8 @@ export type MeetKind = 'plan' | 'todo' | 'phase' | 'delivery' | 'idea'
 // A delivered task a meeting is about: its id, its words, its result file and its worktree, when known
 export type MeetTask = { id: string; title: string; result?: string; worktree?: string }
 // What a meeting is about: `about` as its rules read it, `title` what its folder and card are named after, `plan` the plan's file
-export type Meet = { kind: MeetKind; about: string; title: string; plan?: string; tasks?: MeetTask[] }
+// (`context`: what the person wrote in the box Meet opens, for the meeting to be prepared for; none when they left it empty)
+export type Meet = { kind: MeetKind; about: string; title: string; plan?: string; tasks?: MeetTask[]; context?: string }
 // How a meeting task sends the person's words to a delivered task, which starts it again with them, as their reply on its card would
 export const TELL_TOOL = 'mcp__claudopus__tell'
 export const TELL_LINE = `the tool ${TELL_TOOL}, with \`task\` the task's id and \`words\` the person's words as they said them: it starts that task again with exactly those words, as their reply on its card would. When they say a task is fine, the same tool with \`task\` and \`done: true\` and no words marks it done, as Mark as done on its card`
@@ -41,6 +42,10 @@ export const meetDay = (at: number) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
+// What the person wrote in the box Meet opens (5 Dec, the person: "have it include a textbox above the chat like a reply where you can
+// provide the context of what meeting you want for it to prepare it before you start"): the meeting is prepared for it first
+export const MEET_CONTEXT_MOST = 2000
+export const WANTS_LINE = 'Prepare the meeting for what `Wants:` says, in the words they wrote as they pressed Meet: the agenda, the demo and what goes on the screen start from it, and the voice already has it from context.md as the call opens.'
 // The lines the meeting's rules read, as they stand
 export const meetLines = (m: Meet, folder: string, rules: string) =>
   [
@@ -49,6 +54,8 @@ export const meetLines = (m: Meet, folder: string, rules: string) =>
     `Folder: ${folder}`,
     `Rules: ${rules}`,
     'Read the rules file first and follow it: it says how to open the call, prepare the meeting, answer during it and write what comes of it.',
+    // (what the person wrote as they pressed Meet, on one line, so it can never pass for one of the lines above)
+    ...(m.context?.trim() ? [`Wants: ${oneLine(cutTo(m.context.trim(), MEET_CONTEXT_MOST))}`, WANTS_LINE] : []),
     ...(m.plan ? [`Plan: ${m.plan}`] : []),
     ...(m.tasks ?? []).flatMap(t => [`Task: ${t.id} · ${oneLine(cutTo(t.title, 120))}`, ...(t.result ? [`Result: ${t.result}`] : []), ...(t.worktree ? [`Worktree: ${t.worktree}`] : [])]),
     ...(m.kind === 'delivery' || m.kind === 'phase' ? [`Words to a task: ${TELL_LINE}`] : []),

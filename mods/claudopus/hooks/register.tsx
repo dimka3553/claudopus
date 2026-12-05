@@ -7701,7 +7701,7 @@ const repliesInBar = (surface: string) => barBoxes.has(surface)
 let barBoxAt = 0
 const BAR_BOX_HELD = 300_000
 const isBarBox = (element: string | undefined) => /^band-.*-reply-/.test(element ?? '')
-type BarKind = 'answer' | 'change' | 'key' | 'words' | 'password' | 'continue' | 'permission' | 'plan'
+type BarKind = 'answer' | 'change' | 'key' | 'words' | 'password' | 'continue' | 'permission' | 'plan' | 'meet'
 let barOpen: { kind: BarKind; id: string; mark: string } | undefined
 const isBarOpen = (kind: BarKind, id: string) => barOpen?.kind === kind && barOpen.id === id
 const barAskOf = (one: Todo): Ask | undefined => (isBarOpen('answer', one.id) ? (asksOf(one).find(ask => askMark(ask) === barOpen?.mark) ?? one.ask) : undefined)
@@ -14816,7 +14816,7 @@ onPress={() => ((presses += 1), void (recordEvent($, 'scroll-call', { to: 'start
 </ui.Box>
 )
 }
-type BarBox = { head: string; task?: string; placeholder: string; draft?: string; secret?: string; said?: string; extra?: JSX.Element | null; message?: Todo; attachTo?: string; send: (value: string) => void }
+type BarBox = { head: string; task?: string; placeholder: string; draft?: string; secret?: string; said?: string; extra?: JSX.Element | null; message?: Todo; attachTo?: string; start?: string; send: (value: string) => void }
 const changeTarget = (cards: Todo[]) => (barOpen?.kind === 'change' ? cards.find(one => one.id === barOpen?.id && canChange(asPressed(one))) : undefined)
 const barBoxOf = ($: EngineInterface, ui: Ui, cards: Todo[], kept: Report[]): BarBox | undefined => {
 const open = barOpen
@@ -14853,6 +14853,10 @@ const r = kept.find(one => one.id === open.id)
 return r && { head: `↳ Message to “${cut(r.title, 50)}”`, task: r.agent, placeholder: 'Type your message', draft: barDraft(), attachTo: r.id, send: value => void (sent(r.id), (barOpen = undefined), redraw($), continueFrom($, r.id, value, takeAttached(r.id)).catch(err => log($, `message from a result not sent: ${String(err)}`))) }
 }
 if (open.kind === 'plan') return { head: plansView.talking, placeholder: 'Say what you want in the plan', draft: barDraft(), send: value => void (sent(open.id), (barOpen = undefined), redraw($), planTalk($, open.id, value).catch(err => log($, `plan message not sent: ${String(err)}`))) }
+if (open.kind === 'meet') {
+const held = meetHeld?.id === open.id ? meetHeld : undefined
+return held && { head: `↳ Meeting about “${cut(held.m.title, 50)}”`, placeholder: 'What should the meeting cover? Leave it empty to start as it is', draft: barDraft(), start: 'Start', send: value => void (sent(open.id), (barOpen = undefined), (meetHeld = undefined), redraw($), meetBegin($, value.trim() ? { ...held.m, context: value.trim() } : held.m).catch(err => log($, `meeting not started: ${String(err)}`))) }
+}
 const box = boxes.find(one => one.id === open.id)
 if (!box) return undefined
 const mode: BoxMode = open.kind === 'words' ? 'reply' : 'key'
@@ -14879,7 +14883,7 @@ const typed = () => (box.draft ? (drafts.get(box.draft) ?? '') : box.secret ? (b
 const takes = box.attachTo ?? box.message?.id
 const send = (typed: string) => {
 const value = takes ? withoutPastes(takes, typed) : typed
-void ((value.trim() || (box.attachTo && attached.get(box.attachTo)?.length)) && box.send(value))
+void ((value.trim() || (box.attachTo && attached.get(box.attachTo)?.length) || box.start) && box.send(value))
 }
 return (
 <ui.Box key="band-box" flexDirection="column" flexShrink={0} width="100%">
@@ -14918,7 +14922,7 @@ onSubmit={send}
 {box.attachTo ? <ui.Box flexDirection="row" alignItems="center" gap={1} flexShrink={0}>{attachButtons($, ui, box.attachTo, 'band-box')}</ui.Box> : null}
 <ui.Box flexGrow={1} flexShrink={1} minWidth={0} />
 <ui.Box flexDirection="row" alignItems="center" gap={1} flexShrink={0}>
-<ui.Button key={`band-box-send-${presses}-${boxPresses}`} label="Send" variant="primary" onPress={() => send(typed())} />
+<ui.Button key={`band-box-send-${presses}-${boxPresses}`} label={box.start ?? 'Send'} variant="primary" onPress={() => send(typed())} />
 <ui.Button key={`band-box-close-${presses}-${boxPresses}`} label="Close" plain dimColor onPress={press => openBar($, undefined, press.surface)} />
 </ui.Box>
 </ui.Box>}
@@ -15257,7 +15261,7 @@ return (await Promise.all(files.map(async one => planOf(await readOr($, `${dir}/
 }
 let plansHeld: { at: number; list: Plan[] } | undefined
 const plansFor = async ($: EngineInterface) => (plansHeld && Date.now() - plansHeld.at < 5000 ? plansHeld : (plansHeld = { at: Date.now(), list: await plansRead($) })).list
-const planLook = (surface: string, now: number, columns: number, doc = '', meetOn: string[] = []): PlanLook => ({ surface, now, columns, doc, words: STAGE_WORD, colourOf: stageColor as never, isMeet: isMeeting, meetOn })
+const planLook = (surface: string, now: number, columns: number, doc = '', meetOn: string[] = []): PlanLook => ({ surface, now, columns, doc, words: STAGE_WORD, colourOf: stageColor as never, isMeet: isMeeting, meetOn, meetBox: meetBoxOn() })
 const planWrite = async ($: EngineInterface, plan: Plan) => ((plansHeld = undefined), await runOn($, ['mkdir', '-p', `${dir}/${PLANS_DIR}`]), await $.fs.write(planPath(plan.id), planText(plan)))
 const planChange = async ($: EngineInterface, id: string, change: (plan: Plan) => Plan | null) => {
 const plan = planOf(await readOr($, planPath(id)))
@@ -15317,7 +15321,7 @@ if (plan && task) await panelStart($, task, planStartText(plan, item, who(true),
 })().catch(fail('to-do not started')),
 task: id => openWork($, id),
 done: (id, item, task) => void (dismiss($, task).catch(fail('card not marked done')), planChange($, id, plan => planTicked(plan, item)).catch(fail('not marked done'))),
-meet: (kind, about) => void meetPlan($, kind, about).catch(fail('meeting not started')),
+meet: (kind, about, surface) => void meetPlan($, kind, about, surface).catch(fail('meeting not started')),
 drop: id => void runOn($, ['rm', '-f', planPath(id)]).then(() => ((plansHeld = undefined), drawAgain($), $.ui.close({ id: planPane(id, '') }))).catch(fail('not removed')),
 }
 }
@@ -15353,15 +15357,24 @@ await $.fs.write(`${folder}/about.json`, JSON.stringify(m)).catch(err => log($, 
 const task = meetTask(m, folder, `${pluginRoot($)}/roles/meeting.md`, who(true))
 return { id: await panelStart($, task, ''), task }
 }
-const meetPlan = async ($: EngineInterface, kind: 'plan' | 'phase' | 'todo', about: string) => {
+let meetHeld: { id: string; m: Meet } | undefined
+const meetBoxId = (about: string) => `meet-${about.replace(/[^\w-]+/g, '-')}`
+const meetBoxOn = () => (meetHeld && isBarOpen('meet', meetHeld.id) ? meetHeld.m.about : '')
+const meetOpen = async ($: EngineInterface, m: Meet | undefined, surface: string) => {
+if (!m) return
+if (meetBoxOn() === m.about) return void openBar($, undefined, surface)
+if (!repliesInBar(surface)) return void (await meetBegin($, m))
+meetHeld = { id: meetBoxId(m.about), m }
+openBar($, { kind: 'meet', id: meetHeld.id }, surface)
+}
+const meetPlan = async ($: EngineInterface, kind: 'plan' | 'phase' | 'todo', about: string, surface: string) => {
 const plan = planOf(await readOr($, planPath(about.split('/')[0] ?? '')))
-const m = plan && (await planMeet($, plan, kind, about))
-if (m) await meetBegin($, m)
+await meetOpen($, plan ? await planMeet($, plan, kind, about) : undefined, surface)
 }
 const deliveryMeet = async ($: EngineInterface, card: Todo): Promise<Meet> => ({ kind: 'delivery', about: `task ${card.id}`, title: titleOf(card), tasks: [await meetTaskOf($, card.id, titleOf(card), card.worktree)] })
-const meetDelivery = async ($: EngineInterface, id: string) => {
+const meetDelivery = async ($: EngineInterface, id: string, surface: string) => {
 const card = (await ownCards($)).find(one => one.id === id && !one.chat && !one.parentId)
-if (card) await meetBegin($, await deliveryMeet($, card))
+if (card) await meetOpen($, await deliveryMeet($, card), surface)
 }
 const meetTyped = async ($: EngineInterface, text: string) => {
 const asked = typedMeet(text)
@@ -15951,7 +15964,7 @@ return there && pressOf(there) ? (
 {canChange(one) && 'Input' in table && repliesInBar(e.surface) ? (
 <Button key={`change-${one.id}-${presses}`} label={isBarOpen('change', one.id) ? 'Close' : one.questions?.length ? 'Reply' : 'Give feedback'} variant={isBarOpen('change', one.id) ? undefined : 'primary'} onPress={press => openBar($, isBarOpen('change', one.id) ? undefined : { kind: 'change', id: one.id }, press.surface)} />
 ) : null}
-{canDismiss(one) && isMeeting && !one.meet ? <Button key={`meet-${one.id}-${presses}`} label="Meet" onPress={() => void ((presses += 1), meetDelivery($, one.id).catch(err => log($, `meeting not started: ${String(err)}`)))} /> : null}
+{canDismiss(one) && isMeeting && !one.meet ? <Button key={`meet-${one.id}-${presses}`} label={meetBoxOn() === `task ${one.id}` ? 'Close' : 'Meet'} onPress={press => void ((presses += 1), meetDelivery($, one.id, press.surface).catch(err => log($, `meeting not started: ${String(err)}`)))} /> : null}
 {canDismiss(one) ? <Button key={`dismiss-${one.id}-${presses}`} label="Mark as done" onPress={() => void ((presses += 1), dismiss($, one.id).catch(err => log($, `card not marked done: ${String(err)}`)))} /> : null}
 </Box>
 ) : null}

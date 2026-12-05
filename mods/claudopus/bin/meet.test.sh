@@ -95,13 +95,13 @@ room=$MEET_HOME/meetings/$(date +%Y-%m-%d)-plan-review
 mkdir -p "$room" "$MEET_HOME/plans" "$MEET_HOME/streams"
 printf '{"id": "shop", "title": "Seed shop", "topic": "Shop work", "phases": [{"name": "Phase 1", "about": "People can pay."}], "items": [{"id": "1", "text": "Fit the checkout", "group": "Phase 1", "state": "delivered", "detail": "Card and wallet payments."}, {"id": "2", "text": "Send the receipts", "group": "Phase 1"}]}' > "$MEET_HOME/plans/shop.json"
 printf '{"id": "garden", "title": "Garden beds", "items": [{"id": "1", "text": "Pick the soil"}]}' > "$MEET_HOME/plans/garden.json"
-printf '{"kind": "todo", "about": "shop/2", "title": "Send the receipts", "plan": "%s"}' "$(inside "$MEET_HOME/plans/shop.json")" > "$room/about.json"
+printf '{"kind": "todo", "about": "shop/2", "title": "Send the receipts", "plan": "%s", "context": "Which receipts\\nneed a VAT line"}' "$(inside "$MEET_HOME/plans/shop.json")" > "$room/about.json"
 printf '# Shop work\nReceipts go by email, decided 1 Dec.\n' > "$MEET_HOME/streams/shop-work.md"
 printf '# Topics\n- Shop work | /repo |  | building | The seed shop\n' > "$MEET_HOME/index.md"
 MEET_FACE=$face MEET_SECRET=$tmp/secret-kept OPENAI_API_KEY= TMPDIR=$tmp/browser-tmp "$here/meet" open "Plan review!" > "$tmp/log" 2>&1 & pids+=($!)
 check "it opens a meeting's folder under meetings, dated and named" 'within "[ -f \"$room/room.json\" ]" 10'
 [ -f "$room/room.json" ] || { echo "meet open printed:"; sed 's/^/  /' "$tmp/log"; }
-check "the room gathers by itself what the meeting is about, its topic and the rest of Claudopus" 'grep -q "^>> \[to do\] Send the receipts" "$room/context.md" && grep -q "\[delivered\] Fit the checkout" "$room/context.md" && grep -q "Receipts go by email" "$room/context.md" && grep -q "Garden beds" "$room/context.md" && grep -q "^- Shop work" "$room/context.md"'
+check "the room gathers by itself what the meeting is about, what the person wrote as they pressed Meet, its topic and the rest of Claudopus" 'grep -q "in their own words as they pressed Meet: \"Which receipts need a VAT line\"" "$room/context.md" && grep -q "^>> \[to do\] Send the receipts" "$room/context.md" && grep -q "\[delivered\] Fit the checkout" "$room/context.md" && grep -q "Receipts go by email" "$room/context.md" && grep -q "Garden beds" "$room/context.md" && grep -q "^- Shop work" "$room/context.md"'
 check "it says where the meeting is kept and counts what is said" 'within "grep -q \"^progress: 0 lines of talk\" \"$tmp/log\"" 15 && grep -qF "folder: $(shown "$room")" "$tmp/log"'
 port=$("${py[@]}" -c 'import json,sys; print(json.load(open(sys.argv[1]))["port"])' "$room/room.json")
 token=$("${py[@]}" -c 'import json,sys; print(json.load(open(sys.argv[1]))["token"])' "$room/room.json")
