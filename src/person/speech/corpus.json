@@ -1,0 +1,102 @@
+{
+ "voice": "EXAVITQu4vr4xnSDxMaL",
+ "prompt": "A woman on a video call, sitting at her desk, talking naturally to the people in the meeting while looking straight into the camera. She keeps her head and shoulders still and steady; her mouth moves clearly with every word. Calm, friendly, natural blinking.",
+ "takes": [
+  {
+   "name": "speech-01",
+   "text": "Hi everyone, thanks for joining. Okay, so let me start with where we are. Last week we finished the first part of the plan, and most of it went well. There were a few things that took longer than we thought, mostly the parts that depend on other teams. I think the best thing to do today is look at what is left, decide what comes next, and make sure everyone knows who is doing what. Does that sound good? Great. Let me share my screen for a moment."
+  },
+  {
+   "name": "speech-02",
+   "text": "Right, so here is the list. The first item is the new page for the website. The design is ready, and the copy is almost done. We still need pictures, and someone has to check the numbers on the pricing table. The second item is the report for the board. That one is due on Friday, the twelfth. The third is the move to the new server, which we planned for the end of the month. Hmm, let me check the date. Yes, the thirtieth. Any questions so far?"
+  },
+  {
+   "name": "speech-03",
+   "text": "Let me read the numbers out loud. We had one thousand two hundred and forty new users in October, up from nine hundred and eighty in September. That is about twenty six percent more. Revenue was forty seven thousand dollars, and costs were thirty one thousand, so we kept around sixteen thousand. Zero, one, two, three, four, five, six, seven, eight, nine, ten. Eleven, twelve, thirteen, fifteen, twenty, fifty, a hundred, a million. The first, the second, the third, and the last one."
+  },
+  {
+   "name": "speech-04",
+   "text": "Okay. Sure. Right. Yes, exactly. No, not yet. Hmm, good question. Let me think about that. Well, it depends. I mean, it could work. So, basically, yes. Oh, I see what you mean. Got it. Of course. Absolutely. Maybe later. That makes sense. Thank you. You're welcome. Sorry, could you say that again? I didn't quite catch it. One moment, please. Let me check. Okay, I found it. Alright, here we go. Interesting. Really? Wow, that's great news. Fair enough."
+  },
+  {
+   "name": "speech-05",
+   "text": "What do you think about the second option? I like it, but I'm not sure it will be ready in time. If we choose it, we would have to give up something else, probably the work on the mobile app. On the other hand, the first option is easier, and we could still change our minds after a few weeks. Personally, I would go with the first one for now, and come back to the other idea when we have more time and more people. Would anyone like to add something before we decide?"
+  },
+  {
+   "name": "speech-06",
+   "text": "Let me explain how it works. When a person signs up, they get an email with a link. They open the link, choose a password, and land on the home page. From there they can create a project, invite their friends, and start working right away. Every change is saved automatically, so nothing is lost if the computer turns off. If something goes wrong, they can always go back to an earlier version. It's simple, it's quick, and people seem to love it."
+  },
+  {
+   "name": "speech-07",
+   "text": "There is one problem I want to talk about. Some people told us the page loads very slowly, especially in the morning, when a lot of users come in at the same time. We looked into it yesterday. The main reason is that every request goes to the same small machine, which cannot keep up. The fix is not hard. We can spread the load over three machines and keep a copy of the most common answers in memory. It should be done by Thursday, and then we will measure it again."
+  },
+  {
+   "name": "speech-08",
+   "text": "Before we go on, a quick note about time. We have about twenty minutes left, so let's keep each topic short. Sarah will talk about the budget, then Michael has a short update on hiring, and at the end I'd like five minutes for open questions. If we run out of time, we can always meet again tomorrow afternoon, or on Monday morning. Please write down anything you want to bring up, so we don't forget it. Okay, Sarah, over to you whenever you're ready."
+  },
+  {
+   "name": "speech-09",
+   "text": "The stale smell of old beer lingers. It takes heat to bring out the odor. A cold dip restores health and zest. The cup cracked and spilled its contents. Pour the soup into the cup. A pot of tea helps to pass the evening. Smoky fires lack flame and heat. The soft cushion broke the man's fall. The salt breeze came across from the sea. The girl at the booth sold fifty bonds. The quick brown fox jumps over the lazy dog. We view the vivid waves of the vast ocean."
+  },
+  {
+   "name": "speech-10",
+   "text": "Looking ahead, I see three big goals for next year. First, we want to reach more people in Europe and Asia, which means the product has to work in other languages. Second, we need to make the whole thing faster and cheaper to run. And third, we want to build a small team that only works on quality, testing every new feature before it goes out. None of this will be easy, but I believe we can do it if we keep our focus and don't try to do everything at once."
+  },
+  {
+   "name": "speech-11",
+   "text": "I really enjoyed working on this with all of you. Honestly, it was one of the best projects I've been part of. Not everything went perfectly, of course. We made some mistakes early on, and we learned from them. I think the most important lesson is to talk to each other sooner. Whenever someone was stuck, the answer was usually just one conversation away. So, thank you, and please keep sharing your ideas, even the small ones. They often turn out to matter the most."
+  },
+  {
+   "name": "speech-12",
+   "text": "Now for the technical part. The data comes in through the main service, which checks it and writes it to the database. Another process reads the new records every few seconds and builds the reports. We found that this second step was using far too much memory, because it loaded the entire table each time. The new version only reads the rows that changed since the last run. In our tests, it uses about a tenth of the memory and finishes in under a minute."
+  },
+  {
+   "name": "speech-13",
+   "text": "I hear what you're saying, and I partly agree. The risk is real. But I would look at it from a different angle. If we wait until everything is perfect, we will never ship anything at all. What if we start with a small group of users, watch what they do, and fix the problems as they come up? That way we learn quickly, and the cost of a mistake stays low. Does that address your concern, or is there something else that worries you?"
+  },
+  {
+   "name": "speech-14",
+   "text": "Let me sum up what we decided today. One, the new page goes live next Tuesday, with the pictures we chose. Two, the report for the board will be ready on Friday, and I will send a draft to everyone on Wednesday evening. Three, we move to the new servers at the end of the month, and James is in charge of that. Four, we look again at the second option in January. Did I miss anything? No? Perfect. I'll write it all down and share it after the call."
+  },
+  {
+   "name": "speech-15",
+   "text": "Alright, I think that's everything for today. Thanks again for your time, and for all the good questions. If you think of anything else later, just send me a message, or leave a note in the shared document. I'll be around all afternoon. Have a great rest of your week, enjoy the weekend, and see you all next Monday at the same time. Bye for now. Take care. Oh, and happy birthday to Emma, by the way. Bye bye!"
+  },
+  {
+   "name": "speech-16",
+   "text": "Yesterday I walked to the office instead of taking the car. The weather was nice, a little cold, but bright and clear. On the way I stopped at a small shop and bought coffee and some fruit. While I was waiting, I started thinking about our problem with the old system, and suddenly the answer seemed obvious. Sometimes you need to step away from the screen to see things clearly. By the time I got to my desk, I had already written half of the plan in my head."
+  },
+  {
+   "name": "speech-17",
+   "text": "Could you show me where that number comes from? Thanks. And how often do we update it, every day or every week? Every hour? Oh, okay, that's better than I expected. Who else uses this table? Only the sales team and the support team, right? Then I think we can change the format without breaking anything. Let me write that down. Is there a reason we never did this before? I suppose nobody had the time. Well, now we do, so let's go for it."
+  },
+  {
+   "name": "speech-18",
+   "text": "There are a few other things to mention. The office will be closed on the twenty fifth, so plan your work around it. The new laptops have arrived, and you can pick yours up from the front desk any time this week. Also, a reminder to fill in the short survey about our tools. It only takes three or four minutes, and it really helps us understand what is working and what isn't. Finally, if you haven't met Daniel yet, he joined us on Monday as a designer. Welcome, Daniel!"
+  },
+  {
+   "name": "speech-19",
+   "text": "Here is a short story from my first job. The manager asked me to research the history of our family business and review the values behind it. I found old photos, a camera, a map of the coast, and a journal full of numbers. It was a major journey through the past. The program ended with a small celebration at the church hall, where we shared food, music, and a lot of laughter. Honestly, it changed my whole view of the company and the people in it."
+  },
+  {
+   "name": "speech-20",
+   "text": "Our customers keep asking for two things: better search and a simpler way to pay. Last quarter, support received almost four hundred messages about search alone. People want to type a few words and find the right file immediately. As for payment, many small companies would rather pay once a year than every month. I suggest we offer both options and see which one people prefer. We could also give a small discount for the yearly plan, maybe ten or fifteen percent."
+  },
+  {
+   "name": "speech-21",
+   "text": "Michael, how is hiring going? We interviewed six candidates for the engineering role this week. Two of them were very strong, and one already has an offer from another company, so we need to move fast. For the design role, we haven't found the right person yet. The pay we can offer is a bit below the market, which makes it harder. I'd suggest we focus on people early in their career who are eager to learn and grow with us."
+  },
+  {
+   "name": "speech-22",
+   "text": "A short word about security. Please turn on two step login for every account, if you haven't done it already. Never share passwords in chat or email, and use the password manager instead. Last month a few people received fake messages that looked like they came from our bank. If something seems strange, don't click the link. Just forward it to the security team and delete it. It's better to ask a silly question than to fix a serious problem later."
+  },
+  {
+   "name": "speech-23",
+   "text": "Hmm, let me think. If the file is bigger than the limit, the upload stops halfway, and the user sees an empty error. That's confusing. We could split the file into smaller pieces and send them one by one, so a broken connection only loses a single piece. Or we could just raise the limit, which is quicker but only moves the problem. I'd go with the pieces. It takes a little longer to build, but it solves the issue properly."
+  },
+  {
+   "name": "speech-24",
+   "text": "By the way, how was everyone's weekend? Mine was quiet. We visited my parents in the country, went for a long walk by the river, and cooked a huge dinner together. My father still grows his own vegetables, so we had fresh tomatoes, beans, and potatoes from the garden. On Sunday it rained the whole day, so I stayed inside, read a book, and watched an old movie. Pretty relaxing, honestly. Anyway, let's get back to work."
+  }
+ ]
+}

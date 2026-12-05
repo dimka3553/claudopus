@@ -5,8 +5,8 @@
 # frame, so frames that stop show.
 #   <python> face_standin.py --set <folder>
 # It writes "ready 300" on stderr after half a second, and a line for each message it is fed in <folder>/heard.log
-# ("chunk <bytes> <loudness>", or "pause").
-import collections, math, os, struct, sys, threading, time
+# ("chunk <bytes> <loudness>", "pause", or "words <start> <end> <the words>" for a message of words).
+import collections, json, math, os, struct, sys, threading, time
 
 LAG = 0.3
 FPS = 25
@@ -109,6 +109,14 @@ def main():
             if len(head) < 4:
                 os._exit(0)             # the call has ended
             n = struct.unpack('<I', head)[0]
+            if n & 0x80000000:
+                try:
+                    m = json.loads(inp.read(n & 0x7fffffff).decode('utf-8'))
+                except ValueError:
+                    m = None
+                if isinstance(m, dict) and m.get('type') == 'words':
+                    log.write('words %s %s %s\n' % (m.get('start'), m.get('end'), m.get('delta')))
+                continue
             pcm = inp.read(n) if n else b''
             now = time.time()
             if not n:

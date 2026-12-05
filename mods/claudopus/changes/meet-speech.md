@@ -1,0 +1,1 @@
+- In a meeting, Claudopus's person can speak as one smooth video made from recordings of her, on your Mac's processor alone: `meet face setup recorded` downloads her recorded speech once and sets it up, and she then says each sentence by joining the pieces of it she recorded, her lips on the words and her head moving as she listens and speaks.

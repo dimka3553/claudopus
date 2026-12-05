@@ -3,6 +3,8 @@
 # frames stop). The model is a command of its own the room starts as the call opens and stops as it ends, over pipes, no port.
 #
 #   meet face setup [musetalk|ditto]    says what it would install and where; it installs nothing yet
+#   meet face setup recorded            installs the recorded face (face_recorded.py): her speech recorded once, played on
+#                                       the CPU alone; its set is downloaded once, into the face folder
 #
 # Where it is installed: the memory folder's face/ (~/.claude/claudopus/face/; MEET_FACE names another folder, for the tests):
 #   manifest.json   {"model": "musetalk", "python": "venv/bin/python", "script": "run.py", "set": "set"}
@@ -21,7 +23,12 @@
 #             to say why it stopped
 #   stdin     messages [u32 little-endian length][int16 little-endian mono PCM at 16 kHz]: Claudopus's voice, in order, as it
 #             is heard, in chunks of about 100 ms, sent only while it speaks; a length of 0 means the speech paused. Between
-#             messages there is silence, counted by its own clock. stdin closing means the call has ended: it exits
+#             messages there is silence, counted by its own clock. stdin closing means the call has ended: it exits.
+#             A length with its top bit set (0x80000000) is a message of its own: the rest of the length is how many bytes
+#             of UTF-8 JSON follow. {"type": "words", "delta": "<text>", "start": <ms>, "end": <ms or null>} is a piece of
+#             Claudopus's words as the voice sends them, start and end on the voice session's own timeline (not the face's
+#             clock: the face sets them against the sound), passed on as soon as the page has them, which is often before
+#             the sound. A face skips the messages it has no use for
 #   stdout    a steady 25 frames a second, each [u32 little-endian frame number][u32 little-endian length][JPEG], showing her
 #             listening (idle) while no speech comes and speaking as it does
 # The room gives it up for the rest of the call, and the tile goes back to the recorded clips, when it ends, writes something
@@ -29,13 +36,20 @@
 #
 # The room's page reaches it under the call's token only: face/live, its newest frames one JPEG after another
 # (multipart/x-mixed-replace, as browser/live), and face/hear, a POST of the voice's PCM (the bytes alone; none for a pause),
-# taken only from the room's own page.
+# taken only from the room's own page; and face/words, a POST of a piece of Claudopus's words as JSON ({delta, start, end}),
+# from the room's own page alone too.
 import json, os, queue, re, shutil, signal, struct, subprocess, sys, threading, time
 
 QUIET = 60                  # seconds it may say nothing before it is given up
 LAG_MOST = 5000             # ms of lag the room takes from it
 FRAME_MOST = 8 << 20        # bytes in one frame
 HEAR_MOST = 2 * 16000 * 2   # bytes of sound in one post: two seconds
+WORDS_MOST = 4096           # bytes of one post of words
+DELTA_MOST = 1000           # characters in one piece of words
+# Where the recorded face's set is hosted: a .tar.gz of the set's folder, and its SHA-256 (to fill in once it is hosted;
+# MEET_FACE_FROM names another place, a web address or a file, and then no SHA-256 is asked)
+RECORDED_FROM = ''
+RECORDED_SHA256 = ''
 WAITING_MOST = 50           # messages waiting for it before more are dropped
 MODELS = {
     'musetalk': dict(name='MuseTalk 1.5', source='https://github.com/TMElyralab/MuseTalk', size='about 5 GB', parts=[
@@ -52,6 +66,13 @@ MODELS = {
                                'Core ML model'),
         ('set/', 'her picture (person/rest.webp), its face and motion prepared once'),
         ('run.py', 'the face script: reads the voice on stdin, writes frames on stdout (face.py says how)')]),
+    'recorded': dict(name='her recorded speech', source='face_recorded.py, with this plugin',
+                     size='a download of about 19 MB, about 290 MB once set up', parts=[
+        ('venv/', 'Python 3 with NumPy and OpenCV (opencv-python-headless) alone'),
+        ('set/', 'eleven minutes of her speech recorded once: the lower face of every frame (mouth.mp4), her listening '
+                 'loop (idle.mp4), what each frame says (index.npz, meta.json), the pronunciation dictionary (dict.txt.gz), '
+                 'and the frames made quick to read (*.bin)'),
+        ('run.py', 'the face script, face_recorded.py: picks and joins pieces of her speech for the words, on the CPU')]),
 }
 
 
@@ -172,6 +193,17 @@ class Face:
             if time.time() - self.heard_at > QUIET:
                 return self.give_up('it said nothing for %d s' % QUIET)
 
+    def words(self, delta, start, end):
+        """Passes a piece of Claudopus's words on; False when the face is off"""
+        if not self.on:
+            return False
+        body = json.dumps(dict(type='words', delta=delta, start=start, end=end)).encode()
+        try:
+            self.waiting.put_nowait(struct.pack('<I', len(body) | 0x80000000) + body)
+        except queue.Full:
+            pass
+        return True
+
     def hear(self, pcm):
         """Passes a chunk of the voice on, or a pause for no bytes; False when the face is off"""
         if not self.on:
@@ -290,10 +322,12 @@ def stream(room, h):
 
 def post(room, r, h):
     """face/hear: the voice's PCM from the room's own page, passed to the face; (code, reply), or None for another route"""
-    if r != 'face/hear':
+    if r not in ('face/hear', 'face/words'):
         return None
     if h.headers.get('Origin') != 'http://127.0.0.1:%d' % h.server.server_address[1]:
         return 403, {'error': "only the room's page feeds the live face"}
+    if r == 'face/words':
+        return post_words(room, h)
     try:
         n = int(h.headers.get('Content-Length') or 0)
     except ValueError:
@@ -307,10 +341,114 @@ def post(room, r, h):
     return 200, {}
 
 
+def post_words(room, h):
+    """face/words: a piece of Claudopus's words from the room's own page, passed to the face"""
+    try:
+        n = int(h.headers.get('Content-Length') or 0)
+    except ValueError:
+        n = -1
+    if not 0 < n <= WORDS_MOST:
+        return 400, {'error': 'words as JSON, at most %d bytes' % WORDS_MOST}
+    try:
+        data = json.loads(h.rfile.read(n).decode('utf-8'))
+    except (ValueError, UnicodeDecodeError):
+        return 400, {'error': 'not understood'}
+    delta = data.get('delta') if isinstance(data, dict) else None
+    if not isinstance(delta, str) or not delta or len(delta) > DELTA_MOST:
+        return 400, {'error': 'no words'}
+
+    def num(v):
+        return v if isinstance(v, (int, float)) and not isinstance(v, bool) and v == v and abs(v) < 1e12 else None
+    f = live(room)
+    if not f or not f.words(delta, num(data.get('start')), num(data.get('end'))):
+        return 409, {'error': 'the live face is off'}
+    return 200, {}
+
+
+def install_recorded(memory):
+    """meet face setup recorded: the set downloaded once, a Python of its own with NumPy and OpenCV, the face script, the
+    set's frames made quick to read, and the manifest last, so the room starts it only once all of it is there"""
+    import hashlib, tarfile, tempfile, urllib.request
+    home = folder(memory)
+    src = os.environ.get('MEET_FACE_FROM') or RECORDED_FROM
+    if not src:
+        sys.exit("meet: the recorded face's set isn't hosted yet, so nothing was installed")
+    os.makedirs(home, exist_ok=True)
+    work = tempfile.mkdtemp(prefix='setup-', dir=home)
+    try:
+        if os.path.exists(os.path.join(home, 'manifest.json')):
+            os.remove(os.path.join(home, 'manifest.json'))
+        got = os.path.join(work, 'set.tar.gz')
+        print('progress: downloading her recorded speech', flush=True)
+        if os.path.isfile(src):
+            shutil.copyfile(src, got)
+        else:
+            with urllib.request.urlopen(src, timeout=60) as r, open(got, 'wb') as fh:
+                total, done, shown = int(r.headers.get('Content-Length') or 0), 0, 0
+                while True:
+                    part = r.read(1 << 20)
+                    if not part:
+                        break
+                    fh.write(part)
+                    done += len(part)
+                    if total and done * 10 // total > shown:
+                        shown = done * 10 // total
+                        print('progress: %d of %d MB downloaded' % (done >> 20, total >> 20), flush=True)
+        if not os.environ.get('MEET_FACE_FROM') and RECORDED_SHA256:
+            h = hashlib.sha256()
+            with open(got, 'rb') as fh:
+                for part in iter(lambda: fh.read(1 << 20), b''):
+                    h.update(part)
+            if h.hexdigest() != RECORDED_SHA256:
+                sys.exit("meet: the recorded face's set didn't arrive whole, so nothing was installed")
+        new = os.path.join(work, 'set')
+        os.makedirs(new)
+        with tarfile.open(got, 'r:gz') as t:
+            for m in t.getmembers():
+                name = os.path.basename(m.name)
+                if m.isdir():
+                    continue
+                if not m.isfile() or not re.match(r'^[\w.-]+$', name) or name.startswith('.'):
+                    sys.exit("meet: the recorded face's set holds something that isn't a plain file, so nothing was installed")
+                with t.extractfile(m) as fi, open(os.path.join(new, name), 'wb') as fo:
+                    shutil.copyfileobj(fi, fo)
+        for need in ('mouth.mp4', 'idle.mp4', 'index.npz', 'meta.json', 'mask.png', 'dict.txt.gz'):
+            if not os.path.isfile(os.path.join(new, need)):
+                sys.exit("meet: the recorded face's set has no %s, so nothing was installed" % need)
+        venv = os.path.join(home, 'venv')
+        py = os.path.join(venv, 'Scripts' if os.name == 'nt' else 'bin', 'python.exe' if os.name == 'nt' else 'python')
+        if not os.path.isfile(py):
+            print('progress: making its Python', flush=True)
+            subprocess.run([sys.executable, '-m', 'venv', venv], check=True)
+        print('progress: installing NumPy and OpenCV into it', flush=True)
+        subprocess.run([py, '-m', 'pip', 'install', '--disable-pip-version-check', '-q', 'numpy', 'opencv-python-headless'],
+                       check=True)
+        shutil.copyfile(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'face_recorded.py'), os.path.join(home, 'run.py'))
+        print('progress: making her frames quick to read', flush=True)
+        subprocess.run([py, os.path.join(home, 'run.py'), '--prepare', new], check=True)
+        old = os.path.join(home, 'set')
+        if os.path.isdir(old):
+            shutil.rmtree(old)
+        os.replace(new, old)
+        with open(os.path.join(home, 'manifest.json'), 'w', encoding='utf-8') as fh:
+            json.dump(dict(model='recorded', python=os.path.relpath(py, home), script='run.py', set='set'), fh)
+    except subprocess.CalledProcessError as e:
+        sys.exit('meet: the recorded face didn\'t install (%s ended with code %d)' % (os.path.basename(str(e.cmd[0])), e.returncode))
+    except OSError as e:
+        sys.exit('meet: the recorded face didn\'t install (%s)' % (e.strerror or e))
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    size = sum(os.path.getsize(os.path.join(dp, f)) for dp, _, fs in os.walk(home) for f in fs)
+    print('The recorded face is installed in %s (%d MB in all). The room starts it with each call.' % (home, size >> 20))
+
+
 def command(rest, memory):
-    """meet face setup [musetalk|ditto]: what it would install and where; nothing is installed yet"""
+    """meet face setup [musetalk|ditto]: what it would install and where, installing nothing; meet face setup recorded
+    installs the recorded face"""
     if not rest or rest[0] != 'setup' or len(rest) > 2 or (len(rest) == 2 and rest[1] not in MODELS):
         sys.exit('usage: meet face setup [%s]' % '|'.join(MODELS))
+    if rest[1:] == ['recorded']:
+        return install_recorded(memory)
     names = [rest[1]] if len(rest) == 2 else list(MODELS)
     home = folder(memory)
     for name in names:
@@ -322,4 +460,5 @@ def command(rest, memory):
         print()
     how, why = installed(memory)
     print('Installed now: ' + ('%s, in %s' % (how['model'], home) if how else why) + '.')
-    print("Nothing was installed: the setup comes once the model is chosen. The room starts the face where the manifest is.")
+    print("Nothing was installed: meet face setup recorded installs the recorded face; the others' setup comes once one is "
+          "chosen. The room starts the face where the manifest is.")
