@@ -223,10 +223,20 @@ class Chromium:
         shutil.rmtree(self.profile, ignore_errors=True)
 
 
+def picture():
+    """The command that runs bin/picture: itself, or on Windows, which runs no script by its first line, Node with it"""
+    if os.name == 'nt':
+        node = shutil.which('node')
+        if not node:
+            raise OSError('no Node.js')
+        return [node, PICTURE]
+    return [PICTURE]
+
+
 def find():
     """Where the browser is, as bin/picture finds its own"""
     try:
-        got = subprocess.run([PICTURE, '--which'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=30)
+        got = subprocess.run(picture() + ['--which'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=30)
     except (OSError, subprocess.TimeoutExpired):
         raise Failed('the live browser needs Node.js, as bin/picture does')
     path = (got.stdout.strip().splitlines() or [''])[-1]
@@ -284,6 +294,8 @@ class Live:
         self.fresh = threading.Condition()
         self.frame, self.frames, self.closed = None, 0, False
         self.pointer = (w / 2, h / 2)
+        if os.name == 'nt':
+            raise Failed(NOT_HERE)       # its pipe is the child's descriptors 3 and 4, which Python can't hand on there
         exe = find()
         flags = ['--no-first-run', '--no-default-browser-check', '--mute-audio', '--disable-background-networking',
                  '--disable-extensions', '--disable-sync', '--disable-component-update', '--disable-default-apps',

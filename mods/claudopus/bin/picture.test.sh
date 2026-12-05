@@ -7,6 +7,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/claudopus-picture-test.XXXXXX") && tmp=$(cd "$tmp" && pwd) || exit 1
 trap 'rm -rf "$tmp"' EXIT
 pic=$here/picture
+# a path as picture prints it: on Windows (Git's bash) in Windows' own form
+case $(uname -s) in MINGW* | MSYS* | CYGWIN*) shown() { cygpath -w "$1"; } ;; *) shown() { printf '%s\n' "$1"; } ;; esac
 fails=0
 ok() { printf 'ok   %s\n' "$1"; }
 no() { printf 'FAIL %s\n' "$1"; fails=$((fails + 1)); }
@@ -25,7 +27,7 @@ HTML
 
 "$pic" "$tmp/one.png" "$tmp/page.html" --element '#one' >"$tmp/a.log" 2>&1
 [ "$(size "$tmp/one.png")" = 400x200 ] && ok "--element draws only that part, at twice its size" || no "--element: $(size "$tmp/one.png") $(cat "$tmp/a.log")"
-grep -q "^wrote $tmp/one.png 400x200$" "$tmp/a.log" && ok "it says what it wrote and how big" || no "it says what it wrote: $(cat "$tmp/a.log")"
+grep -qxF "wrote $(shown "$tmp/one.png") 400x200" "$tmp/a.log" && ok "it says what it wrote and how big" || no "it says what it wrote: $(cat "$tmp/a.log")"
 
 "$pic" "$tmp/part.png" "$tmp/page.html" --each .part --scale 1 >/dev/null 2>&1
 [ "$(size "$tmp/part-1.png") $(size "$tmp/part-3.png")" = "200x100 200x100" ] && [ ! -e "$tmp/part-4.png" ] && ok "--each draws each part, numbered" || no "--each: $(ls "$tmp")"

@@ -63,6 +63,8 @@
     if (/^[^\s<>{};]+\.(html?|css|js|svg|txt)$/i.test(v)) throw new Error(`no file ${f}`)
     return v
   }
+  // A web address, not a file: a scheme first, and not a Windows drive (C:\ or C:/)
+  const isUrl = p => /^[a-z][a-z0-9+.-]*:/i.test(p) && !/^[a-z]:[\\/]/i.test(p)
   const NUMBERS = { '--width': 'width', '--height': 'height', '--scale': 'scale' }
   const job = (args, base) => {
     const j = { width: 1280, height: 800, scale: 2, dark: false, full: false, element: '', each: '', wait: '', labels: [], pics: [], steps: [], cookies: [] }
@@ -89,17 +91,17 @@
       else if (a.startsWith('--')) throw new Error(`no option ${a}`)
       else rest.push(a)
     }
-    const at = p => (/^[a-z][a-z0-9+.-]*:/i.test(p) && !/^[a-z]:[\\/]/i.test(p)) || p === '-' ? p : path.resolve(base, p)
+    const at = p => isUrl(p) || p === '-' ? p : path.resolve(base, p)
     if (j.beside) {
       if (rest.length < 3) throw new Error('--beside needs OUT and two pictures or more')
       j.out = at(rest[0]); j.pics = rest.slice(1).map(at)
-      for (const p of j.pics) if (!/^[a-z][a-z0-9+.-]*:/i.test(p) && !/\.(png|jpe?g|webp|gif)$/i.test(p) && !fs.existsSync(p)) throw new Error(`no file ${p}`)
+      for (const p of j.pics) if (!isUrl(p) && !/\.(png|jpe?g|webp|gif)$/i.test(p) && !fs.existsSync(p)) throw new Error(`no file ${p}`)
       if (j.each) throw new Error('--beside takes --element, not --each')
     } else {
       if (rest.length !== 2) throw new Error('give OUT and SOURCE')
       j.out = at(rest[0]); j.source = at(rest[1])
       if (j.element && j.each) throw new Error('--element or --each, not both')
-      if (!/^[a-z][a-z0-9+.-]*:/i.test(j.source) && j.source !== '-' && !fs.existsSync(j.source)) throw new Error(`no file ${j.source}`)
+      if (!isUrl(j.source) && j.source !== '-' && !fs.existsSync(j.source)) throw new Error(`no file ${j.source}`)
     }
     if (!/\.(png|jpe?g)$/i.test(j.out)) throw new Error('OUT ends in .png or .jpg')
     return j
@@ -147,14 +149,15 @@
   }
   const found = browser()
   if (!found) fail('no headless browser here. Install Playwright\'s own, once: npx playwright install chromium-headless-shell', 127)
-  if (which) { say(found.bin); process.exit(0) }
+  if (which) { say(isWin ? path.normalize(found.bin) : found.bin); process.exit(0) }
   const profile = path.join(path.dirname(jobs[0].out), `.picture-profile-${process.pid}`)
   fs.mkdirSync(path.dirname(jobs[0].out), { recursive: true })
   const flags = ['--remote-debugging-pipe', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--mute-audio', '--disable-background-networking', '--disable-extensions', '--disable-sync', '--disable-component-update', '--disable-default-apps', '--force-color-profile=srgb', ...(found.shell ? [] : ['--headless=new']), ...(process.platform === 'linux' ? ['--no-sandbox'] : []), 'about:blank']
   const child = spawn(found.bin, flags, { stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] })
   let said = ''
   child.stderr.on('data', d => { said = (said + d).slice(-2000) })
-  const tidy = () => { try { child.kill('SIGKILL') } catch {} try { fs.rmSync(profile, { recursive: true, force: true }) } catch {} }
+  // (on Windows a browser's files stay locked for a moment after it ends: removed again until they are free)
+  const tidy = () => { try { child.kill('SIGKILL') } catch {} try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }) } catch {} }
   for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { tidy(); process.exit(1) })
   let gone = false
   const ended = new Promise(resolve => child.on('exit', () => { gone = true; resolve() }))
@@ -209,7 +212,7 @@
   const escaped = text => text.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
   const besideHtml = j => `<!doctype html><meta charset="utf-8"><body style="margin:0;background:${j.dark ? '#1f1e1d' : '#fff'};color:${j.dark ? '#e8e6dc' : '#1f1e1d'};font:600 15px/1.4 -apple-system,system-ui,sans-serif"><div id="row" style="display:inline-flex;gap:16px;padding:16px;align-items:flex-start">${j.pics.map((p, i) => `<figure style="margin:0;display:flex;flex-direction:column;gap:8px">${j.labels[i] ? `<figcaption>${escaped(j.labels[i])}</figcaption>` : ''}<img src="${asData(p)}" style="display:block;border:1px solid ${j.dark ? '#3e3e38' : '#ddd'}"></figure>`).join('')}</div>`
 
-  const isPicture = p => /\.(png|jpe?g|webp|gif)$/i.test(p) && !/^[a-z][a-z0-9+.-]*:/i.test(p)
+  const isPicture = p => /\.(png|jpe?g|webp|gif)$/i.test(p) && !isUrl(p)
   const draw = async (j, ctx, silent = false) => {
     // Pages to put side by side are drawn first, each in a browser context of its own, into files removed once placed
     if (j.beside && !j.drawn) {
@@ -235,7 +238,7 @@
       const { frameTree } = await send('Page.getFrameTree', {}, s)
       await send('Page.setDocumentContent', { frameId: frameTree.frame.id, html }, s)
     } else {
-      const url = /^[a-z][a-z0-9+.-]*:/i.test(j.source) && !/^[a-z]:[\\/]/i.test(j.source) ? j.source : `file://${isWin ? '/' : ''}${j.source.replace(/\\/g, '/').split('/').map(encodeURIComponent).join('/').replace(/^([A-Za-z])%3A/, '$1:')}`
+      const url = isUrl(j.source) ? j.source : `file://${isWin ? '/' : ''}${j.source.replace(/\\/g, '/').split('/').map(encodeURIComponent).join('/').replace(/^([A-Za-z])%3A/, '$1:')}`
       const loaded = event(s, 'Page.loadEventFired', 30000, 'loading the page')
       loaded.catch(() => {})
       const idle = /^https?:/i.test(url) ? quiet(s) : Promise.resolve()

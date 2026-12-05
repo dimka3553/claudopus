@@ -51,6 +51,8 @@ import browser  # noqa: E402  (Claude's live browser, shown in the room)
 import face  # noqa: E402  (Claudopus's live face, where a model for it is installed)
 ART = os.path.join(os.path.dirname(HERE), 'art')
 MEMORY = os.path.expanduser(os.environ.get('MEET_HOME') or '~/.claude/claudopus')
+if os.name == 'nt':
+    MEMORY = os.path.abspath(MEMORY)   # Windows' own form throughout: the profile's path joined with / reads as two kinds
 MEETINGS = os.path.join(MEMORY, 'meetings')
 # Tests point this at a stand-in for OpenAI on this computer; nothing else may
 OPENAI = os.environ.get('MEET_OPENAI') or 'https://api.openai.com'
@@ -107,7 +109,7 @@ def write(path, text):
     tmp = path + '.part'
     with open(tmp, 'w', encoding='utf-8') as f:
         f.write(text)
-    os.replace(tmp, path)
+    board.replace(tmp, path)
 
 
 def folder_of(arg):
@@ -616,7 +618,29 @@ def bind(Server, Handler):
     sys.exit('meet: no free port on 127.0.0.1')
 
 
+def alive(pid):
+    """Whether the process is running (on Windows os.kill(pid, 0) would send it Ctrl+C instead)"""
+    if os.name == 'nt':
+        import ctypes
+        k = ctypes.windll.kernel32
+        h = k.OpenProcess(0x1000, False, pid)        # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return False
+        code = ctypes.c_ulong()
+        got = k.GetExitCodeProcess(h, ctypes.byref(code))
+        k.CloseHandle(h)
+        return bool(got) and code.value == 259       # STILL_ACTIVE
+    os.kill(pid, 0)
+    return True
+
+
 def chrome():
+    if os.name == 'nt':
+        for top in (os.environ.get('PROGRAMFILES'), os.environ.get('PROGRAMFILES(X86)'), os.environ.get('LOCALAPPDATA')):
+            exe = os.path.join(top or '', 'Google', 'Chrome', 'Application', 'chrome.exe')
+            if top and os.path.isfile(exe):
+                return exe
+        return ''
     if sys.platform == 'darwin':
         for p in ('/Applications/Google Chrome.app', os.path.expanduser('~/Applications/Google Chrome.app')):
             exe = os.path.join(p, 'Contents/MacOS/Google Chrome')
@@ -665,7 +689,8 @@ def open_room(arg):
         try:
             with open(held, encoding='utf-8') as f:
                 old = json.load(f)
-            os.kill(int(old['pid']), 0)
+            if not alive(int(old['pid'])):
+                raise OSError
             sys.exit('meet: this meeting is already open, process %s' % old['pid'])
         except (OSError, ValueError, KeyError):
             os.remove(held)
@@ -679,7 +704,7 @@ def open_room(arg):
         fd = os.open(held + '.part', os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, 'w') as f:
             json.dump(dict(port=port, token=room.token, pid=os.getpid(), started=int(room.started), window=window), f)
-        os.replace(held + '.part', held)
+        board.replace(held + '.part', held)
     hold('opening')
     shown = 'opening'
     threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -857,7 +882,7 @@ def main(argv):
         if code == 200 and j:
             if j['kind'] in ('question', 'picture'):
                 if j['kind'] == 'picture':
-                    print('picture %s: the person put %s on the board' % (j['id'], os.path.join(folder, j['note'])))
+                    print('picture %s: the person put %s on the board' % (j['id'], os.path.join(folder, *j['note'].split('/'))))
                 else:
                     print('question %s: the voice handed this to you. What was said last:' % j['id'])
                 print(j.get('text') or '(nothing yet)')

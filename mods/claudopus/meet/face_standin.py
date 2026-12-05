@@ -98,7 +98,7 @@ def face(mouth, blink, tick):
 def main():
     args = sys.argv[1:]
     where = args[args.index('--set') + 1] if '--set' in args and args.index('--set') + 1 < len(args) else '.'
-    log = open(os.path.join(where, 'heard.log'), 'a', buffering=1)
+    log = open(os.path.join(where, 'heard.log'), 'a', buffering=1, newline='\n')
     loud = collections.deque()     # (when it was heard, how loud) for each 40 ms of sound
     lock = threading.Lock()
 

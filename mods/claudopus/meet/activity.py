@@ -11,8 +11,6 @@ import json, os, re, subprocess, sys, time
 
 import board
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-PICTURE = os.path.join(os.path.dirname(HERE), 'bin', 'picture')
 DOING_MOST = 200
 KEPT = 8               # steps the room shows
 
@@ -101,8 +99,12 @@ def command(what, rest, folder_of, find_open, call):
         name = time.strftime('%H%M%S') + '-screen.png'
         os.makedirs(os.path.join(meeting, 'pictures'), exist_ok=True)
         out = os.path.join(meeting, 'pictures', name)
-        drawn = subprocess.run([PICTURE, out, what_shown, '--width', '1280'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                               text=True, timeout=90)
+        import browser
+        try:
+            drawn = subprocess.run(browser.picture() + [out, what_shown, '--width', '1280'], stdout=subprocess.PIPE,
+                                   stderr=subprocess.STDOUT, text=True, timeout=90)
+        except OSError:
+            sys.exit('meet: the page could not be drawn: it needs Node.js, as bin/picture does')
         if drawn.returncode != 0 or not os.path.isfile(out):
             sys.exit('meet: the page could not be drawn: ' + (drawn.stdout.strip().splitlines() or ['no reason given'])[-1])
         title = title or what_shown

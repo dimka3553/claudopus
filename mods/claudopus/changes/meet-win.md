@@ -1,0 +1,3 @@
+- On Windows, a meeting now knows what it's about from the start (its plan, its topic and the rest of Claudopus), shows its task's card, plays the live face where one is set up, and gives Claude its folders in Windows' own form.
+- On Windows, pictures of pages side by side now come out at their own size, a page that isn't there says so, and the picture's browser leaves nothing behind.
+- A meeting and a file put into the browser pane no longer take a minute to start on a Mac whose network is slow to look up its own name.
