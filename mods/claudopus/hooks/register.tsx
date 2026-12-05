@@ -15307,6 +15307,7 @@ const meetBegin = async ($: EngineInterface, m: Meet) => {
 const taken = (await $.fs.list(`${dir}/${MEETINGS_DIR}`).catch(() => [])).map(one => one.name)
 const folder = meetFolder(dir, m.title, meetDay(await nowOf($)), taken)
 await runOn($, ['mkdir', '-p', folder])
+await $.fs.write(`${folder}/about.json`, JSON.stringify(m)).catch(err => log($, `meeting's about.json not written: ${String(err)}`))
 const task = meetTask(m, folder, `${pluginRoot($)}/roles/meeting.md`, who(true))
 return { id: await panelStart($, task, ''), task }
 }
