@@ -1854,13 +1854,16 @@ test("Plans stand in the panel's own list under Planned, each with how far it ha
   const plan = { id: 'shop', title: 'Seed shop', about: `Seeds sold to every garden.\n\n${'First the checkout, then the bank. '.repeat(50).trim()}`, folder: '/repo', doc: '/repo/plan.md', phases: [{ name: 'Phase 1', about: 'People can pay.' }], items: [{ id: '1', text: 'Fit the checkout so that cards, receipts and refunds all work from the first day the shop opens', group: 'Phase 1', detail: 'Cards, receipts and refunds.', sections: ['4'] }, { id: '2', text: 'Open the bank account', group: 'Only you', you: true }] }
   files.set(`${MEMORY}/plans/shop.json`, JSON.stringify(plan))
   files.set('/repo/plan.md', '# Seed shop\n## 4. Checkout\nStripe takes the cards.\n## 5. Bank\nLater.')
+  // Each phase is drawn once, in the order the plan names them, however its to-dos lie in the file (5 Dec: to-dos of Phase 1 added
+  // at the end drew Phase 1 a second time, under Phase 3); one put off says Later, comes after the rest, and has no Start phase
+  files.set(`${MEMORY}/plans/farm.json`, JSON.stringify({ id: 'farm', title: 'Farm', phases: [{ name: 'Sell', later: true }, { name: 'Sow' }, { name: 'Only you' }], items: [{ id: '1', text: 'Dig the beds', group: 'Sow' }, { id: '2', text: 'Open a stall', group: 'Sell' }, { id: '3', text: 'Build a till', group: 'Sell' }, { id: 'o1', text: 'Buy seeds', group: 'Only you', you: true }, { id: '4', text: 'Plant the seeds', group: 'Sow' }] }))
   const markdown = async (from = tab) => (await from.findAll({ type: 'Markdown' } as never)).map(one => String(one.props.text))
   const kept = (id = 'shop') => JSON.parse(files.get(`${MEMORY}/plans/${id}.json`) ?? '{}') as { title?: string; items: { id: string; text: string; task?: string; state?: string; done?: boolean; result?: string }[] }
   await $.session.start(start)
   const pane = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
   // (no button in the header and no tab of their own: the plans are in the list under Planned, and nothing of them under All)
   expect(await keyed(pane, 'plans-open')).toBeUndefined()
-  expect((await keyed(pane, 'tasks-planned'))?.props.label).toBe('Planned 1')
+  expect((await keyed(pane, 'tasks-planned'))?.props.label).toBe('Planned 2')
   expect(await keyed(pane, 'plan-row-shop')).toBeUndefined()
   await pressed(pane, 'tasks-planned')
   // (no title over the plans: the filter says what they are)
@@ -1960,9 +1963,6 @@ test("Plans stand in the panel's own list under Planned, each with how far it ha
   expect(await until(async () => band.find({ type: 'Text', text: '↳ A new plan' }))).toBeDefined()
   await band.input({ key: (await until(() => box('plans-new')))?.key ?? '', text: 'Garden beds for spring' })
   expect(await until(async () => submitted.find(text => text.includes('wants a new plan: "Garden beds for spring"')))).toContain('Plan to work on: plans-new')
-  // Each phase is drawn once, in the order the plan names them, however its to-dos lie in the file (5 Dec: to-dos of Phase 1 added
-  // at the end drew Phase 1 a second time, under Phase 3); one put off says Later, comes after the rest, and has no Start phase
-  files.set(`${MEMORY}/plans/farm.json`, JSON.stringify({ id: 'farm', title: 'Farm', phases: [{ name: 'Sell', later: true }, { name: 'Sow' }, { name: 'Only you' }], items: [{ id: '1', text: 'Dig the beds', group: 'Sow' }, { id: '2', text: 'Open a stall', group: 'Sell' }, { id: '3', text: 'Build a till', group: 'Sell' }, { id: 'o1', text: 'Buy seeds', group: 'Only you', you: true }, { id: '4', text: 'Plant the seeds', group: 'Sow' }] }))
   const farm = await $.ui.mount({ ...LIST, requestId: 'plan-farm', props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
   const heads = async () => (await farm.findAll({ type: 'Text' })).map(one => String(one.props.children ?? one.text ?? '')).filter(text => ['Sow', 'Sell', 'Only you', 'Later'].includes(text))
   expect(await until(async () => ((found => (found.length ? found : undefined))(await heads())))).toEqual(['Sow', 'Only you', 'Sell', 'Later'])
