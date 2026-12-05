@@ -958,6 +958,9 @@ test("Meet on a plan, on a phase of it and on a task of it starts the meeting's 
   await pressed(tab, 'plan-meet-group-0')
   // (a phase's names each of its delivered tasks, and how the meeting's words reach one)
   expect(lines(await meeting('phase'))).toEqual(['Meeting: phase', 'About: shop/Phase 1', 'Folder: …/phase-1', 'Rules: …/meeting.md', `Plan: ${MEMORY}/plans/shop.json`, 'Task: a9 · Fit the checkout', 'Words to a task: the tool mcp__claudopus__tell'])
+  // (and its folder holds what it is about, for the room to read as the call opens)
+  const about = [...files.entries()].find(([path]) => /\/meetings\/\d{4}-\d\d-\d\d-phase-1\/about\.json$/.test(path))?.[1]
+  expect(JSON.parse(about ?? '{}')).toEqual({ kind: 'phase', about: 'shop/Phase 1', title: 'Phase 1', plan: `${MEMORY}/plans/shop.json`, tasks: [{ id: 'a9', title: 'Fit the checkout' }] })
   // On a task of the plan, beside Ask about this task
   await pressed(tab, 'plan-todo-2-l0')
   expect(await until(async () => (opened.includes('plan-shop__2') ? true : undefined))).toBe(true)

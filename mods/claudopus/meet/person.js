@@ -23,6 +23,11 @@
 // where no words cover the moment; while it is quiet the mouth rests, whatever the words say. From one shape to the next it
 // plays the set's move between them, sped up or slowed to the time the words give, else cross-fades in 50 ms.
 //
+// The live face (face.py): while the room says it is on ('face' on roomBus), listening and speaking show its frames, read from
+// face/live as they come and drawn on a canvas of their own, in place of the stills and the mouth; every other state plays its
+// recorded clips, and going between them cross-fades as any change does. When no frame has come for 1.5 s the tile goes back to
+// the recorded clips by itself, and to the frames once they come again.
+//
 // Light: stills and clips change by the browser's own opacity fades of stacked elements; the mouth's canvas is drawn only while
 // speaking or blinking, and only when what it shows changes; nothing runs while the window is hidden, and nothing after the
 // call ends. Moves are kept as small JPEGs and only the last few used are held decoded. With reduced motion there are no fades
@@ -133,6 +138,10 @@
     canvas.dataset.name = 'mouth'
     g = canvas.getContext('2d')
     box.append(canvas)
+    liveCanvas = document.createElement('canvas')
+    liveCanvas.dataset.name = 'live'
+    lg = liveCanvas.getContext('2d')
+    box.append(liveCanvas)
     stage.append(box)
     new ResizeObserver(size).observe(stage)
     size()
@@ -146,6 +155,7 @@
     still('rest')
     put(canvas, 0)
     enter(doing)
+    faceWatch()
     requestAnimationFrame(() => setTimeout(prepare, 300))
   }
   function size() {
@@ -153,8 +163,10 @@
     const w = Math.round(stage.clientWidth * ratio), h = Math.round(stage.clientHeight * ratio)
     if (!w || !h || (canvas.width === w && canvas.height === h)) return
     canvas.width = w; canvas.height = h
+    liveCanvas.width = w; liveCanvas.height = h
     drawn = ''
     if (top === canvas && !talking) still(goal)
+    paintLive()
   }
 
   // What each state plays
@@ -170,7 +182,14 @@
   }
   function enter(d) {
     hush()
+    liveShown = false
     if (stopped || document.hidden) return
+    if (LIVE.includes(d) && fresh()) {
+      liveShown = true
+      ticket++
+      drawLive()
+      return put(liveCanvas, STATE_FADE)
+    }
     if (d === 'speaking') return startTalk()
     count = 0
     step(stateOf(d))
@@ -467,10 +486,87 @@
     draw('f' + from + '>' + goal + Math.round(f * 6), shapeOf(from), shapeOf(goal), Math.round(f * 6) / 6)
   }
 
+  // The live face's frames: one JPEG after another from face/live (multipart, each part with its Content-Length), the newest kept
+  // and drawn while the tile shows them, one decoded at a time; a stream that ends is asked for again while the face is on
+  const LIVE = ['listening', 'speaking'], STALE = 1500
+  let faceOn = false, liveCanvas = null, lg = null, liveShown = false, liveAt = -1e9, liveAbort = null, liveTimer = 0
+  let newest = null, decoding = false, liveBitmap = null
+  roomBus.addEventListener('face', e => {
+    faceOn = !!(e.detail && e.detail.on)
+    if (begun && !stopped) faceWatch()
+  })
+  const fresh = () => performance.now() - liveAt < STALE
+  function faceWatch() {
+    if (faceOn && !liveAbort) readFrames()
+    if (!faceOn && liveAbort) { liveAbort.abort(); liveAbort = null }
+    if (!liveTimer) liveTimer = setInterval(liveCheck, 300)
+  }
+  // the frames came or stopped: the tile changes to what it should show
+  function liveCheck() {
+    if (stopped || document.hidden) return
+    if ((LIVE.includes(doing) && fresh()) !== liveShown) enter(doing)
+  }
+  async function readFrames() {
+    const ctl = new AbortController()
+    liveAbort = ctl
+    try {
+      const r = await fetch('face/live?' + Date.now(), { signal: ctl.signal, cache: 'no-store' })
+      if (!r.ok || !r.body) throw new Error('no frames: ' + r.status)
+      const reader = r.body.getReader(), text = new TextDecoder()
+      let buf = new Uint8Array(0)
+      for (;;) {
+        const { value, done } = await reader.read()
+        if (done) break
+        const more = new Uint8Array(buf.length + value.length)
+        more.set(buf); more.set(value, buf.length); buf = more
+        for (;;) {
+          let head = -1
+          for (let i = 0; i + 3 < Math.min(buf.length, 600); i++) if (buf[i] === 13 && buf[i + 1] === 10 && buf[i + 2] === 13 && buf[i + 3] === 10) { head = i; break }
+          if (head < 0) break
+          const m = /content-length:\s*(\d+)/i.exec(text.decode(buf.subarray(0, head))), at = head + 4
+          if (!m) { buf = buf.subarray(at); continue }
+          if (buf.length < at + Number(m[1])) break
+          gotFrame(buf.slice(at, at + Number(m[1])))
+          buf = buf.subarray(at + Number(m[1]))
+        }
+      }
+    } catch (e) { if (e.name !== 'AbortError') console.warn('person: the live face:', e.message) }
+    if (liveAbort !== ctl) return
+    liveAbort = null
+    setTimeout(() => { if (faceOn && !stopped && !liveAbort) readFrames() }, 2000)
+  }
+  function gotFrame(bytes) {
+    const was = fresh()
+    liveAt = performance.now()
+    newest = bytes
+    if (!was) liveCheck()
+    drawLive()
+  }
+  function drawLive() {
+    if (decoding || !newest || !liveShown || document.hidden) return
+    const bytes = newest
+    newest = null
+    decoding = true
+    createImageBitmap(new Blob([bytes], { type: 'image/jpeg' })).then(b => {
+      if (liveBitmap) liveBitmap.close()
+      liveBitmap = b
+      paintLive()
+    }, () => {}).finally(() => { decoding = false; drawLive() })
+  }
+  // the frame fills the tile, cut at its sides or top and bottom where its shape differs
+  function paintLive() {
+    const b = liveBitmap
+    if (!b || !liveCanvas || !liveCanvas.width) return
+    const s = Math.max(liveCanvas.width / b.width, liveCanvas.height / b.height), w = b.width * s, h = b.height * s
+    lg.drawImage(b, (liveCanvas.width - w) / 2, (liveCanvas.height - h) / 2, w, h)
+  }
+
   // The end of the call: nothing more runs
   function stop() {
     stopped = true
     hush()
+    clearInterval(liveTimer)
+    if (liveAbort) { liveAbort.abort(); liveAbort = null }
     try { if (source) source.disconnect(); if (own) own.close() } catch (e) {}
     source = analyser = null
   }
