@@ -482,8 +482,12 @@ const BOARD_SITE = 'https://claudopus.ai/leaderboard'
 const BOARD_API = 'https://wezffxcyofkyhoowwjwi.supabase.co/rest/v1/rpc'
 const BOARD_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
 const BOARD_EVERY = 3 * 60_000
-type BoardFile = { name?: string; token?: string; isPublic?: boolean; isTimelinePublic?: boolean; sentAt?: number }
-const boardNow: { file: BoardFile; said: string; isBusy: boolean; waiting: number; turn: Promise<unknown> } = { file: {}, said: '', isBusy: false, waiting: 0, turn: Promise.resolve() }
+// `isLinked`: this account was linked with a code to a name another account joined as (lb_link), and its figures are added to that
+// row; whether the stats and the timeline are public is then that account's to say, and the board tells this one (pushBoard)
+type BoardFile = { name?: string; token?: string; isPublic?: boolean; isTimelinePublic?: boolean; isLinked?: boolean; sentAt?: number }
+// `code`: the last code made here to link another account, shown with a Copy until it is 30 minutes old
+const boardNow: { file: BoardFile; said: string; isBusy: boolean; waiting: number; turn: Promise<unknown>; code: { text: string; at: number } } = { file: {}, said: '', isBusy: false, waiting: 0, turn: Promise.resolve(), code: { text: '', at: 0 } }
+const LINK_FOR = 30 * 60_000
 const boardPath = () => `${dir}/leaderboard.json`
 const boardLoad = async ($: EngineInterface) => (boardNow.file = parsed<BoardFile>(await readOr($, boardPath()), {}))
 const boardSave = async ($: EngineInterface, file: BoardFile) => {
@@ -523,15 +527,21 @@ const boardFigures = async ($: EngineInterface, isTimelinePublic: boolean, isHel
     got.kept.months.set(older, monthPieces(await monthRead($, dir, got.all, older)))
   }
 }
-// When Claudopus was first installed on this Mac, kept in installed.json: the first time asked, the memory folder's own birth (it is
-// made by the first load), else now. The board counts nothing from before it
+// When Claudopus was first installed on this Mac, kept in installed.json: the memory folder's own birth (it is made by the first load),
+// or the file's when that is earlier, as for a folder made again. Never later than the folder's birth: on 4 Dec 2026 a load that read
+// neither the file nor the folder wrote the time of that load, and the board and Progress dropped all the work before it. When
+// neither can be read, now, and nothing is written, so the next ask looks again. Asked once a load. The board counts nothing from before it
+let installedKnown = { dir: '', at: 0 }
 const installedAt = async ($: EngineInterface) => {
+  if (installedKnown.dir === dir && installedKnown.at > 0) return installedKnown.at
   const kept = parsed<{ at?: number }>(await readOr($, `${dir}/installed.json`), {}).at
-  if (typeof kept === 'number' && kept > 0) return kept
   const born = await runOn($, isLinux || isWindows ? ['stat', '-c', '%W', dir] : ['stat', '-f', '%B', dir], { timeoutMs: 5000 }).catch(() => undefined)
-  const seconds = Number(born?.stdout.trim())
-  const at = seconds > 0 ? seconds * 1000 : await nowOf($)
-  await $.fs.write(`${dir}/installed.json`, JSON.stringify({ at })).catch(() => undefined)
+  const seconds = born?.exitCode === 0 ? Number(born.stdout.trim()) : 0
+  const known = [typeof kept === 'number' ? kept : 0, seconds > 0 ? seconds * 1000 : 0].filter(at => at > 0)
+  if (!known.length) return await nowOf($)
+  const at = Math.min(...known)
+  if (at !== kept) await $.fs.write(`${dir}/installed.json`, JSON.stringify({ at })).catch(() => undefined)
+  installedKnown = { dir, at }
   return at
 }
 // The board's calls, one at a time in the order made: a press never waits on a call it can't see, nor is dropped for one (on 0.2.261
@@ -563,7 +573,7 @@ const joinBoard = ($: EngineInterface, name: string) => {
   return boardAct($, `Joining as ${name}…`, async () => {
     if (boardNow.file.token) return boardNow.said
     const r = await boardCall($, 'lb_join', { p_name: name, p_public: false, p_stats: (await boardFigures($, false, true)) ?? {} })
-    if (r.status === 409) return `Someone already has the username ${name}. Choose another.`
+    if (r.status === 409) return `Someone already has the username ${name}. Choose another, or if it is yours from another account or Mac, link this one with a code made there.`
     if (!r.ok || typeof r.body !== 'string') return UNREACHED
     await boardSave($, { name, token: r.body, isPublic: false, sentAt: await nowOf($) })
     await $.fs.write(boardSentPath(), '{}').catch(() => undefined)
@@ -574,20 +584,53 @@ const joinBoard = ($: EngineInterface, name: string) => {
     return joined
   })
 }
+// Linking: an account already on the board makes a code; another account, or another Mac, enters it instead of joining, and from then on
+// sends its own figures with a secret of its own, which the board adds to the same row. Each account counts from its own install
+const linkCode = ($: EngineInterface) =>
+  boardAct($, 'Making a code to link another account…', async () => {
+    const r = await boardCall($, 'lb_link_code', { p_token: boardNow.file.token ?? '' })
+    if (!r.ok) return UNREACHED
+    if (typeof r.body !== 'string') return (await boardSave($, {}), await $.fs.write(boardSentPath(), '{}').catch(() => undefined), 'You’re no longer on the leaderboard. Choose a username to join again.')
+    const made = r.body
+    boardNow.code = { text: made, at: await nowOf($) }
+    $.clock.after(LINK_FOR, () => void (boardNow.code.text === made && ((boardNow.code = { text: '', at: 0 }), drawAgain($))))
+    return `✓ On your other account or Mac, open Progress, then Leaderboard, and enter ${r.body} under Link to your name. It works once, within 30 minutes.`
+  })
+const linkBoard = ($: EngineInterface, code: string) => {
+  if (code.replace(/[^A-Za-z0-9]/g, '').length !== 8) return void ((boardNow.said = 'A code is 8 letters and digits, such as ABCD-EFGH: press Link another account on the account already on the board to make one.'), drawAgain($))
+  return boardAct($, 'Linking this account…', async () => {
+    if (boardNow.file.token) return boardNow.said
+    const r = await boardCall($, 'lb_link', { p_code: code, p_stats: (await boardFigures($, false, true)) ?? {} })
+    if (!r.ok) return UNREACHED
+    const got = (r.body ?? {}) as { name?: unknown; token?: unknown; is_public?: unknown; timeline_public?: unknown }
+    if (typeof got.name !== 'string' || typeof got.token !== 'string') return 'That code is wrong, used already or more than 30 minutes old. Make a new one on the account already on the board.'
+    const file: BoardFile = { name: got.name, token: got.token, isPublic: got.is_public === true, isTimelinePublic: got.timeline_public === true, isLinked: true, sentAt: await nowOf($) }
+    await boardSave($, file)
+    await $.fs.write(boardSentPath(), '{}').catch(() => undefined)
+    const linked = `✓ This account is linked to ${got.name}. Its work is added to theirs on the board.`
+    ;((boardNow.said = linked), drawAgain($))
+    void readBoard($, true).catch(() => undefined)
+    await pushBoard($, Boolean(file.isPublic), timelineShown(file))
+    return linked
+  })
+}
 const leaveBoard = ($: EngineInterface) =>
-  boardAct($, 'Taking you off the leaderboard…', async () => {
+  boardAct($, boardNow.file.isLinked ? 'Unlinking this account…' : 'Taking you off the leaderboard…', async () => {
+    const { name, isLinked } = boardNow.file
     const r = await boardCall($, 'lb_leave', { p_token: boardNow.file.token ?? '' })
     if (!r.ok) return 'Couldn’t reach the leaderboard, so you’re still on it. Press Leave again in a minute.'
     await boardSave($, {})
     await $.fs.write(boardSentPath(), '{}').catch(() => undefined)
-    return '✓ You left the leaderboard. Your figures are gone from it.'
+    boardNow.code = { text: '', at: 0 }
+    return isLinked ? `✓ This account is no longer linked to ${name}. Its work is gone from the board; your other accounts stay on it.` : '✓ You left the leaderboard. Your figures are gone from it.'
   })
 // Whether the timeline is public: as the stats are, for a file from before it had a switch of its own
 const timelineShown = (file: BoardFile) => Boolean(file.isTimelinePublic ?? file.isPublic)
 // Sends the board what changed since it was last sent (boardDelta), and whether the stats and the timeline are public; nothing at
 // all when nothing did. What the board then holds is kept in leaderboard-sent.json with the mark it was sent under: the board
 // takes a change only on top of that mark, and asks for everything ('full') when it holds something else, as after a send from
-// an older Claudopus or one whose answer was lost. A secret the board no longer knows (left from another Mac) clears this one too
+// an older Claudopus or one whose answer was lost. A secret the board no longer knows (left from another Mac) clears this one too.
+// A linked account is told 'ok private' while the person's timeline is private: it then sends none, and one again once it is public
 const boardSentPath = () => `${dir}/leaderboard-sent.json`
 const pushBoard = async ($: EngineInterface, isPublic: boolean, isTimelinePublic: boolean) => {
   const file = boardNow.file
@@ -596,17 +639,19 @@ const pushBoard = async ($: EngineInterface, isPublic: boolean, isTimelinePublic
   const sent = parsed<{ rev?: string; stats?: BoardSent }>(await statsText($, boardSentPath()), {})
   const send = async (was: BoardSent | undefined) => {
     const changed = boardDelta(was, figures)
-    if (was && !Object.keys(changed).length && Boolean(file.isPublic) === isPublic && timelineShown(file) === isTimelinePublic) return 'ok'
+    if (was && !Object.keys(changed).length && Boolean(file.isPublic) === isPublic && timelineShown(file) === isTimelinePublic) return 'same'
     const rev = `${(await nowOf($)).toString(36)}-${Math.floor(Math.random() * 1e9).toString(36)}`
     const r = await boardCall($, 'lb_send', { p_token: file.token ?? '', p_public: isPublic, p_timeline: isTimelinePublic, p_was: was ? (sent.rev ?? '') : null, p_now: rev, p_stats: changed })
-    if (r.ok && r.body === 'ok') await $.fs.write(boardSentPath(), JSON.stringify({ rev, stats: figures })).catch(() => undefined)
+    // What the board then holds: of a timeline it would not keep, nothing
+    const held = r.body === 'ok private' ? { ...figures, timeline: undefined } : figures
+    if (r.ok && (r.body === 'ok' || r.body === 'ok private')) await $.fs.write(boardSentPath(), JSON.stringify({ rev, stats: held })).catch(() => undefined)
     return r.ok ? r.body : undefined
   }
   const first = await send(sent.rev && sent.stats ? sent.stats : undefined)
   const said = first === 'full' ? await send(undefined) : first
   if (said === 'gone') return (await boardSave($, {}), await $.fs.write(boardSentPath(), '{}').catch(() => undefined), 'gone' as const)
-  if (said !== 'ok') return 'failed' as const
-  await boardSave($, { ...file, isPublic, isTimelinePublic, sentAt: await nowOf($) })
+  if (said !== 'ok' && said !== 'ok private' && said !== 'same') return 'failed' as const
+  await boardSave($, { ...file, isPublic, isTimelinePublic: file.isLinked && said !== 'same' ? said === 'ok' : isTimelinePublic, sentAt: await nowOf($) })
   return 'sent' as const
 }
 const publicBoard = ($: EngineInterface, what: 'stats' | 'timeline', isPublic: boolean) =>
@@ -666,4 +711,10 @@ const boardShown = ($: EngineInterface): BoardShown => ({
   setPublic: isPublic => void publicBoard($, 'stats', isPublic),
   setTimelinePublic: isPublic => void publicBoard($, 'timeline', isPublic),
   open: () => void openSite($).catch(err => log($, `leaderboard not opened: ${String(err)}`)),
+  isLinked: Boolean(boardNow.file.isLinked),
+  code: boardNow.file.token ? boardNow.code.text : '',
+  isCodeCopied: copiedKey === 'board-code',
+  makeCode: () => void linkCode($),
+  copyCode: surface => copyAsk($, 'board-code', boardNow.code.text, surface as RenderSurface),
+  link: code => void linkBoard($, code),
 })

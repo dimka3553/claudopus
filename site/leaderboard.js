@@ -138,7 +138,7 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
     }).join('')
     return `<div class="lb-scroll"><table class="lb-table"><thead><tr><th>#</th><th>Username</th>${head('work', 'Time of work')}${head('clock', 'Time on the clock')}${head('efficiency', 'Efficiency')}<th>Favourite model</th>${head('tokens', 'Tokens')}${head('cost', 'API cost')}<th class="num">Tasks done</th></tr></thead><tbody>${body}</tbody></table></div>
 <p class="lb-count">${total === 1 ? '1 person' : count(total) + ' people'} on the board</p>
-<ul class="lb-notes note"><li>Time of work: how long Claude's tasks and their helpers worked, each added up.</li><li>Efficiency: how much work got done for each hour on the clock.</li><li>Favourite model: the model that used the most tokens.</li><li>API cost: what the same use would cost at Anthropic's list prices.</li></ul>`
+<ul class="lb-notes note"><li>Time of work: how long Claude's tasks and their helpers worked, each added up, over all of a person's linked Macs and Claude accounts.</li><li>Efficiency: how much work got done for each hour on the clock.</li><li>Favourite model: the model that used the most tokens.</li><li>API cost: what the same use would cost at Anthropic's list prices.</li></ul>`
   }
 
   const person = p => {
@@ -151,7 +151,7 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
     title.textContent = p.name
     document.title = p.name + ' on the Claudopus leaderboard'
     const s = (p.stats || {})[range] || {}, r = (p.ranks || {})[range]
-    const rank = `<p class="lb-rankline">${r ? '#' + r + ' of ' + count(p.total) : 'Not ranked'} · ${RANGES[range]}</p>`
+    const rank = `<p class="lb-rankline">${r ? '#' + r + ' of ' + count(p.total) : 'Not ranked'} · ${RANGES[range]}${p.accounts > 1 ? ' · ' + count(p.accounts) + ' accounts added up' : ''}</p>`
     const tiles = `<ul class="lb-tiles">${[
       tile('Time of work', hours(s.work)),
       tile('Time on the clock', hours(s.clock)),

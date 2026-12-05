@@ -860,6 +860,14 @@ export type BoardShown = {
   setPublic: (isPublic: boolean) => void
   setTimelinePublic: (isPublic: boolean) => void
   open: () => void
+  // Your other accounts: this one linked to a name another joined as, a code made here to link another (until it is 30 minutes old),
+  // whether its Copy was just pressed, making one, copying it, and linking this account with one made elsewhere
+  isLinked: boolean
+  code: string
+  isCodeCopied: boolean
+  makeCode: () => void
+  copyCode: (surface: string) => void
+  link: (code: string) => void
 }
 export const NAME_RULE = /^[A-Za-z0-9_-]{3,20}$/
 
@@ -959,6 +967,7 @@ const tile = (ui: Ui, key: string, value: string, label: string, wraps = false) 
 // What everyone sees of a person on the board, and what Leave does, in the words of the joining and the You bands
 const BOARD_SHOWN = 'Your username, time of work, time on the clock, efficiency, favourite model, tokens and API cost'
 const BOARD_OFF = 'Off deletes your username and stats from the board at once'
+const BOARD_ACCOUNTS = 'Your other Macs or Claude accounts add to the same row: press Link another account and enter its code there'
 // The first three places in gold, silver and bronze
 const MEDALS = ['#E3B341', '#B9BCC2', '#C98A55']
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`
@@ -1043,9 +1052,15 @@ export function boardView(ui: Ui, b: BoardShown, surface: string) {
               <ui.Input key={`board-name-${view.presses}`} placeholder="Choose a username: 3 to 20 letters, digits, - or _" submitLabel="Join" onSubmit={value => b.join(value.trim())} />
             </Box>
           ) : null}
+          {'Input' in ui ? (
+            <Box key="board-link-field" width="100%" flexDirection="column">
+              <ui.Input key={`board-link-${view.presses}`} placeholder="Or link this account to your name: the code from Link another account" submitLabel="Link" onSubmit={value => b.link(value.trim())} />
+            </Box>
+          ) : null}
           {said}
           <Box flexDirection="column" flexShrink={0}>
             {fact(ui, 'board-join-shown', 'Shown', BOARD_SHOWN)}
+            {fact(ui, 'board-join-accounts', 'Accounts', BOARD_ACCOUNTS)}
             {fact(ui, 'board-join-never', 'Never sent', 'Chat titles, your words or Claude’s, files and folders')}
             {fact(ui, 'board-join-sent', 'Sent', 'As you join, then every 3 minutes while Claude Code is open, and only what changed')}
             {fact(ui, 'board-join-public', 'Public', 'Your stats and your timeline stay private until you switch each on. The timeline never has task names')}
@@ -1060,18 +1075,21 @@ export function boardView(ui: Ui, b: BoardShown, surface: string) {
         b.isBusy ? 'Sending…' : place,
         <Box flexDirection="column" gap={1}>
           <Box flexDirection="column" flexShrink={0} gap={1}>
-            {toggle(ui, 'board-on', 'On the leaderboard', ['Off', 'On'], true, isOn => void (isOn || b.leave()))}
-            {toggle(ui, 'board-stats', 'Your stats', ['Private', 'Public'], b.isPublic, b.setPublic)}
-            {toggle(ui, 'board-timeline', 'Your timeline', ['Private', 'Public'], b.isTimelinePublic, b.setTimelinePublic)}
+            {toggle(ui, 'board-on', b.isLinked ? 'Linked to this name' : 'On the leaderboard', ['Off', 'On'], true, isOn => void (isOn || b.leave()))}
+            {b.isLinked ? null : toggle(ui, 'board-stats', 'Your stats', ['Private', 'Public'], b.isPublic, b.setPublic)}
+            {b.isLinked ? null : toggle(ui, 'board-timeline', 'Your timeline', ['Private', 'Public'], b.isTimelinePublic, b.setTimelinePublic)}
           </Box>
           <Box flexDirection="column" flexShrink={0}>
             {fact(ui, 'board-shown', 'Shown', `${BOARD_SHOWN}${b.isPublic ? ', and a breakdown by model' : ''}${b.isTimelinePublic ? ', and a timeline with no task names' : ''}`)}
             {fact(ui, 'board-sent', 'Sent', 'Every 3 minutes while Claude Code is open')}
-            {fact(ui, 'board-off', 'Off', BOARD_OFF)}
+            {fact(ui, 'board-accounts', 'Accounts', b.isLinked ? `This account’s work is added to ${b.name}’s other accounts. Stats and timeline are made public or private on the account that joined` : BOARD_ACCOUNTS)}
+            {fact(ui, 'board-off', 'Off', b.isLinked ? 'Off unlinks this account and takes its work off the board; your other accounts stay' : BOARD_OFF)}
           </Box>
           {said}
-          <Box flexShrink={0}>
+          <Box flexDirection="row" flexWrap="wrap" gap={2} flexShrink={0}>
             <ui.Button key={`board-mine-${view.presses}`} label="Open my page" plain onPress={() => b.openPerson(b.name)} />
+            <ui.Button key={`board-code-${view.presses}`} label="Link another account" plain dimColor onPress={b.makeCode} />
+            {b.code ? <ui.Button key={`board-copy-${view.presses}`} label={b.isCodeCopied ? '✓ Copied' : `⧉ ${b.code}`} plain onPress={press => b.copyCode(press.surface)} /> : null}
           </Box>
         </Box>,
       )
