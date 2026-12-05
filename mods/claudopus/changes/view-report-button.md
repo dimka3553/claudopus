@@ -1,0 +1,1 @@
+- Delivered task cards that have a saved result now show a View report button, which opens the full report.
