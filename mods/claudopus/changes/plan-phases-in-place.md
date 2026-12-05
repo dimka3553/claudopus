@@ -1,2 +1,3 @@
 - A plan shows each phase once, in the plan's own order, even when to-dos of a phase were added at the end; a phase put off shows Later, after the others, with no Start phase.
 - Meetings, talks about a plan and points added to one now change the plan in place: new to-dos go into the phase they belong to, a phase set aside is taken out, and one put off is marked Later, instead of a second copy of a phase being added at the end.
+- In a meeting, Claudopus asks where each new thing goes in the plan, which phase and in what order, whenever that isn't plain, and says it back before the meeting ends.
