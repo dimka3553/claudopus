@@ -1,5 +1,5 @@
 # Claude's live browser in the meeting: one headless Chromium the room owns, started on first use and closed when the call ends
-# or Claude's screen goes back to the board, shown live in place of the board with a pointer that moves as a person's would.
+# or Claude's screen goes back to the talk, shown live in place of the talk with a pointer that moves as a person's would.
 #
 #   meet browse [folder] <web address>                   opens the address, http:// or https:// only
 #   meet click [folder] <text=WORDS | CSS selector>      the pointer glides to what it names, then clicks it
@@ -581,7 +581,7 @@ def post(room, r, data, port):
         except Failed as e:
             return 422, {'error': str(e)}
     if r == 'screen/back':
-        # You pressed Back to the board: the browser closes
+        # You pressed Back to the talk: the browser closes
         close(room)
         room.screen_now = None
         return 200, {}

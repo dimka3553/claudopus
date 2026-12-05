@@ -56,15 +56,24 @@
     <p class="now" id="work-now"></p>
     <ol id="work-steps"></ol>
   </section>
-  <section class="board" id="board">
-    <div class="stage-bar"><span class="stage-what"><svg class="ic"><use href="#i-board"/></svg>Board</span></div>
+  <section class="board talking" id="board">
+    <div class="stage-bar">
+      <div class="stage-pick" role="group" aria-label="What the middle shows">
+        <button id="show-talk" aria-pressed="true"><svg class="ic"><use href="#i-captions"/></svg>Talk</button>
+        <button id="show-board" aria-pressed="false"><svg class="ic"><use href="#i-board"/></svg>Board</button>
+      </div>
+    </div>
+    <div class="talk" id="talk" aria-live="polite">
+      <ol id="talk-lines"></ol>
+      <p class="none" id="talk-none">What you both say shows here as it's said</p>
+    </div>
   </section>
   <section class="screen" id="screen" hidden>
     <div class="stage-bar screen-bar">
       <span class="stage-what"><svg class="ic still-icon"><use href="#i-screen"/></svg><svg class="ic live-icon"><use href="#i-globe"/></svg>Claudopus's screen</span>
       <span class="live-mark">Live</span>
       <span class="screen-title" id="screen-title"></span>
-      <button id="screen-back"><svg class="ic"><use href="#i-back"/></svg>Back to the board</button>
+      <button id="screen-back"><svg class="ic"><use href="#i-back"/></svg>Back to the talk</button>
     </div>
     <div class="screen-view" id="screen-view"><img id="screen-pic" alt="">
       <div class="live" id="live" hidden>
@@ -97,7 +106,6 @@
     </section>
   </aside>
 </main>
-<div class="captions" id="captions"><p class="caption"><svg class="ic"><use href="#i-captions"/></svg><b id="caption-who"></b><span id="caption-text">Captions show here when someone speaks</span></p></div>
 <footer>
   <div class="dock">
     <button id="mute" disabled aria-pressed="false"><svg class="ic mic-on"><use href="#i-mic"/></svg><svg class="ic mic-off"><use href="#i-mic-off"/></svg><span id="mute-label">Mute</span></button>

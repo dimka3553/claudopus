@@ -21,7 +21,7 @@
 #   meet page [folder]                      keeps the page shown and starts a clean one
 #   meet doing [folder] <words>             shows in the room, in a line, what Claude is doing now
 #   meet screen [folder] <picture | web address> [--title <words>] | --off
-#                                           shows Claude's screen in place of the board, or goes back to the board
+#                                           shows Claude's screen in place of the talk, or goes back to the talk
 #   meet browse [folder] <web address>      opens the page in Claude's live browser, shown in place of the board
 #   meet click [folder] <text=WORDS | CSS selector>
 #   meet scroll [folder] <down | up | text=WORDS | CSS selector>
@@ -133,6 +133,7 @@ class Room:
         self.ended = ''
         self.ended_at = 0
         self.lines = {}          # seq: {who, text, cut}
+        self.notes = []          # what Claude gave the voice to say or know, after which line: {after, text}, for the talk
         self.earlier = ''
         self.decisions = []
         self.page_events = []    # what the page is sent, in order
@@ -189,6 +190,22 @@ class Room:
                        for _, l in sorted(self.lines.items()))
         write(os.path.join(self.folder, 'transcript.md'), head + said)
 
+    def tell_voice(self, text, to=None, quiet=False):
+        # Claude's words for the voice go to the page, and are kept in the room so a window opened again shows them in the talk
+        with self.lock:
+            self.notes.append(dict(after=max(self.lines) if self.lines else -1, text=text))
+        self.to_page('say', text=text, to=to, quiet=bool(quiet))
+
+    def talk(self):
+        # The talk as the page shows it: each line said, and woven in after the line it followed, what the voice was given
+        with self.lock:
+            notes, out = list(self.notes), []
+            for seq, l in sorted(self.lines.items()):
+                while notes and notes[0]['after'] < seq:
+                    out.append(dict(note=notes.pop(0)['text']))
+                out.append(dict(seq=seq, who='you' if l['who'] == 'You' else 'claudopus', text=l['text']))
+        return out + [dict(note=n['text']) for n in notes]
+
     def decide(self, question, answer, words):
         with self.lock:
             self.decisions.append(dict(question=str(question), answer=str(answer), words=str(words or ''),
@@ -232,7 +249,7 @@ class Room:
             if not q:
                 return False
             q['answered'] = True
-        self.to_page('say', text=text, to=str(did), quiet=bool(quiet))
+        self.tell_voice(text, str(did), quiet)
         return True
 
     def instructions(self, again):
@@ -329,7 +346,7 @@ Nothing is pushed, released or deleted by voice: that needs a press on the task'
         with self.lock:
             return dict(title=self.title, person=self.person, model=model, voice=voice, decisions=self.decisions,
                         todos=self.todos, next_seq=(max(self.lines) + 1) if self.lines else 0, ended=bool(self.ended),
-                        card=self.card, **activity.state(self), **face.state(self))
+                        card=self.card, talk=self.talk(), **activity.state(self), **face.state(self))
 
     def end(self, why):
         with self.lock:
@@ -572,7 +589,7 @@ def serve(room):
                     if not room.answer(data.get('to'), text, data.get('quiet')):
                         return self.reply(404, {'error': 'the voice handed over nothing as %s' % data.get('to')})
                     return self.reply(200, {'said': 'answer'})
-                room.to_page('say', text=text, to=None, quiet=bool(data.get('quiet')))
+                room.tell_voice(text, None, data.get('quiet'))
                 return self.reply(200, {'said': 'now'})
             if r == 'end':
                 room.end(str(data.get('why') or 'ended'))

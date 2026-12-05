@@ -1,0 +1,2 @@
+- In a meeting, the middle of the room shows the talk by default: what you and Claudopus say, live and in order, with what Claudopus's work gives its voice set in between, so you see what it draws on. It replaces the captions at the bottom.
+- Pictures, diagrams, Claudopus's browser and its screen still take the middle while they're shown, and the talk comes back after; Talk and Board over it switch between the two yourself.

@@ -44,15 +44,61 @@ function mood() {
   $('you-doing').textContent = muted ? 'Muted' : hearing ? 'Speaking' : ''
   $('picture').disabled = !started
 }
-let captionTimer = 0
-function caption(who, text) {
-  const c = $('captions')
-  c.classList.remove('quiet')
-  c.dataset.who = who
-  $('caption-who').textContent = who
-  $('caption-text').textContent = text.length > 140 ? '…' + text.slice(-140) : text
-  clearTimeout(captionTimer)
-  captionTimer = setTimeout(() => { $('caption-who').textContent = ''; $('caption-text').textContent = '' }, 6000)
+// The middle of the room shows the talk by default: both sides, in order, as it is said, and woven in, what Claudopus's work
+// gives the voice to say or to know, so you see what it draws on. A picture or diagram put on the board, or Claudopus's screen,
+// takes its place while it is shown, and the talk comes back after: when the screen goes back, when the board starts a clean
+// page, or once nothing new has come to the board for a minute and nothing waits to be shown. Board opens the board for you,
+// and it stays until you press Talk
+const BACK_TO_TALK = 60000
+let onBoard = false, boardMine = false, backTimer = 0
+function middle(board, mine) {
+  onBoard = board
+  boardMine = board && !!mine
+  $('board').classList.toggle('talking', !board)
+  $('show-talk').setAttribute('aria-pressed', String(!board))
+  $('show-board').setAttribute('aria-pressed', String(board))
+  clearTimeout(backTimer)
+  if (board && !boardMine) backTimer = setTimeout(backToTalk, BACK_TO_TALK)
+  if (!board) { const t = $('talk'); t.scrollTop = t.scrollHeight }
+}
+function backToTalk() {
+  if (!onBoard || boardMine || ending) return
+  if (stage.length || staging || speaking) { backTimer = setTimeout(backToTalk, 2000); return }
+  middle(false)
+}
+// Something new on the board (a page kept after a change) keeps it up a minute more
+roomBus.addEventListener('sees', () => { if (onBoard && !boardMine) { clearTimeout(backTimer); backTimer = setTimeout(backToTalk, BACK_TO_TALK) } })
+// The talk follows the newest line, unless you scrolled up to read
+function follow(change) {
+  const t = $('talk'), near = t.scrollHeight - t.scrollTop - t.clientHeight < 60
+  change()
+  $('talk-none').hidden = $('talk-lines').children.length > 0
+  if (near) t.scrollTop = t.scrollHeight
+}
+const talkLines = new Map()   // seq: its line in the talk
+function talkLine(seq, who, text) {
+  follow(() => {
+    let li = talkLines.get(seq)
+    if (!li) {
+      li = el('li', 'by-' + who)
+      li.append(el('b', null, who === 'you' ? 'You' : 'Claudopus'), el('span'))
+      talkLines.set(seq, li)
+      $('talk-lines').append(li)
+    }
+    li.lastChild.textContent = text
+  })
+}
+// What Claudopus's work gives the voice: a few lines of it, the whole on a press
+function talkNote(text) {
+  follow(() => {
+    const li = el('li', 'note'), head = el('b', null, 'From Claudopus\'s work')
+    head.prepend(icon('work'))
+    const words = el('span', null, text)
+    li.append(head, words)
+    li.title = 'Show all of it'
+    li.onclick = () => { if (!getSelection().toString()) li.classList.toggle('open') }
+    $('talk-lines').append(li)
+  })
 }
 function list(ol, items, show, none) {
   const had = ol.children.length
@@ -132,7 +178,7 @@ function words(who, delta, start, end) {
   now.text += delta
   now.end = Math.max(now.end, end || start)
   lastWho = who
-  caption(who === 'you' ? 'You' : 'Claudopus', now.text.trim())
+  talkLine(now.seq, who, now.text.trim())
   keep(who)
 }
 const keeping = {}
@@ -261,7 +307,8 @@ function showCard(c) {
   cardDoing = doing
   mood()
 }
-// Claude's screen: what it is looking at or built, shown in place of the board until it goes back or you press Back to the board:
+// Claude's screen: what it is looking at or built, shown in place of the talk and the board until it goes back or you press Back
+// to the talk, which brings the talk back:
 // a picture, or its live browser (e.live), whose frames come from the room as they change, with its pointer drawn over them
 let liveOn = false
 function screen(e) {
@@ -274,6 +321,7 @@ function screen(e) {
   $('live').hidden = !liveOn
   $('screen-pic').hidden = liveOn
   if (!liveOn && wasLive) $('live-pic').removeAttribute('src')
+  if (!sharing) middle(false)
   if (liveOn && !wasLive) {
     $('live-wait').hidden = false
     $('live-wait').textContent = 'Opening ' + (e.title || 'the page')
@@ -345,7 +393,7 @@ async function boardReady() {
 async function perform(e) {
   if (e.do === 'screen') {
     screen(e.off ? { off: true } : e)
-    return e.off ? 'back to the board' : 'showing ' + (e.title || 'a picture')
+    return e.off ? 'back to the talk' : 'showing ' + (e.title || 'a picture')
   }
   if (e.do === 'browser') {
     screen({ live: true, title: e.title })
@@ -356,10 +404,14 @@ async function perform(e) {
     if (!r.ok) throw new Error(j.error || 'the browser did not answer')
     return j.text
   }
-  // The board's: shown in place of Claude's screen, whose browser stays open out of sight
+  // The board's: shown in place of the talk and of Claude's screen, whose browser stays open out of sight; a clean page brings
+  // the talk back
   if (sharing) screen({ off: true })
   await boardReady()
-  return await roomBoard.run(e)
+  if (e.do !== 'page') middle(true)
+  const did = await roomBoard.run(e)
+  if (e.do === 'page') middle(false)
+  return did
 }
 async function runStage() {
   staging = true
@@ -377,6 +429,7 @@ async function runStage() {
 
 function pass(text, to, quiet) {
   if (to) { handed.delete(to); mood() }
+  talkNote(text)
   if (!quiet) sayingSoon = Date.now() + 2500   // what is shown next waits for the voice to say this
   for (let i = 0; i < text.length; i += SAY_MOST) {
     send({ type: quiet ? 'session.thinking.append' : 'session.commentary.append', delegation_id: to && !to.startsWith('picture-') ? to : null, content: text.slice(i, i + SAY_MOST) })
@@ -387,6 +440,7 @@ function pass(text, to, quiet) {
 // shownPicture(name), as it does for a picture you paste or drop on the board; Claude sees it, the voice cannot
 function show(file) { if (window.roomBoard) roomBoard.add(file) }
 function shownPicture(name) {
+  middle(true, true)
   send({ type: 'session.thinking.append', delegation_id: null, content: 'The person just put a picture on the board. What it shows reaches you in a moment; until then say you are looking at it.' })
   handed.add('picture-' + name)
   post('shown', { name })
@@ -394,7 +448,7 @@ function shownPicture(name) {
 }
 
 // Claudopus's voice: played as it comes, or, while the live face is on, as late as the face's frames run behind it (face.py), so
-// lips and sound meet; its words in the captions and whether it is speaking move by the same delay. The page passes the voice
+// lips and sound meet; its words in the talk and whether it is speaking move by the same delay. The page passes the voice
 // to the face as it comes, 16 kHz in chunks of 100 ms (face-hear.js), while it speaks, and says when it stops; and its words
 // as soon as they come
 const LAG_MOST = 5000      // ms the voice may be held back for the face
@@ -564,6 +618,7 @@ async function start() {
   if (room.person) { $('you-name').textContent = room.person; $('face').textContent = room.person.trim()[0].toUpperCase() }
   decisions(room.decisions || [])
   todos(room.todos || [])
+  for (const t of room.talk || []) t.note ? talkNote(t.note) : talkLine(t.seq, t.who, t.text)
   if (room.steps && room.steps.length) step(room.steps[room.steps.length - 1].text, room.steps)
   if (room.card) showCard(room.card)
   if (room.screen) screen(room.screen)
@@ -604,11 +659,12 @@ $('mute').onclick = () => {
   mood()
 }
 $('picture').onclick = () => $('file').click()
-// Back to the board ends Claude's live browser too
+$('show-talk').onclick = () => middle(false)
+$('show-board').onclick = () => middle(true, true)
+// Back to the talk ends Claude's live browser too
 $('live-pic').onload = () => { $('live-wait').hidden = true }
 $('live-pic').onerror = () => { $('live-pic').removeAttribute('src'); if (liveOn) setTimeout(() => browserEvent({ size: liveSize }), 1500) }
 $('screen-back').onclick = () => { screen({ off: true }); post('screen/back').catch(() => {}) }
 $('file').onchange = () => { show($('file').files[0]); $('file').value = '' }
 $('end').onclick = () => finish(true, 'you ended the call')
-$('captions').classList.add('quiet')
 start()

@@ -6,7 +6,7 @@
 #   meet screen [folder] <picture | web address> [--title <words>]
 #                                               shows Claude's screen: a picture in the meeting's pictures/, a picture file from
 #                                               anywhere (copied in), or a web page, drawn as a picture first
-#   meet screen [folder] --off                  back to the board
+#   meet screen [folder] --off                  back to the talk
 import json, os, re, subprocess, sys, time
 
 import board
@@ -38,7 +38,7 @@ def post(room, r, data):
         room.to_page('doing', text=text, steps=shown)
         return 200, {'shown': len(shown)}
     if r == 'screen':
-        # Shown in its turn, as everything that changes what the room shows (board.ask); going back to the board ends the
+        # Shown in its turn, as everything that changes what the room shows (board.ask); going back to the talk ends the
         # live browser too
         if data.get('off'):
             code, j = board.ask(room, 'screen', off=True)
@@ -90,7 +90,7 @@ def command(what, rest, folder_of, find_open, call):
         code, j = call(url, port, 'screen', {'off': True}, wait=board.WAIT + 10)
         if code != 200:
             sys.exit('meet: ' + ((j or {}).get('error') or 'the room did not answer'))
-        print('back to the board')
+        print('back to the talk')
         return
     if len(rest) != 1:
         sys.exit('usage: meet screen [folder] <picture | web address> [--title <words>] | meet screen [folder] --off')

@@ -50,15 +50,16 @@ Each time `meet next` ends it prints what the voice handed you with the last wor
 **Never leave them staring at nothing.** The room shows your card under Claudopus as the panel does: your to-dos with the one under way, your note, your commands with how far they have got, and your helpers, and the voice hears which to-do is under way. So whenever answering takes more than a few seconds, keep your to-dos and note current as you go, as a colleague would share their screen:
 - a to-do for each thing you set out to do in the call, marked doing as you start it ("Read the checkout code", "Run the tests", "Draw the before and after"), and a note of where you are. `meet doing "<folder>" "<words>"` adds a step under your card where a to-do would be too much.
 - `meet browse "<folder>" <web address>` opens a page in your live browser, which they watch in place of the board; `meet click "<folder>" text=<words>` (or a CSS selector), `meet scroll "<folder>" down` (`up`, or `text=<words>` to bring something into view) and `meet type "<folder>" <selector or text=words> <words> [--enter]` use it as a person would: they see the pointer move to it, the click and the letters typed. Each prints what is now on screen; read it before the next. Prefer this to still pictures of a page: open the real page and walk through it.
-- `meet screen "<folder>" <picture | web address> --title "<what it is>"` shows a still: a picture of the panel or a page made with `bin/picture`, a file's picture. It shows in place of the board; `meet screen "<folder>" --off` goes back to it and closes the browser, and anything put on the board shows the board again. Show the real thing, not a description of it.
+- `meet screen "<folder>" <picture | web address> --title "<what it is>"` shows a still: a picture of the panel or a page made with `bin/picture`, a file's picture. It shows in place of the talk; `meet screen "<folder>" --off` goes back to the talk and closes the browser, and anything put on the board shows the board. Show the real thing, not a description of it.
 
 ## Present like a person
 
-The person watches one screen, as on a call with someone sharing theirs. Use it the way that person would:
+The person watches one screen, as on a call with someone sharing theirs. By default it shows the talk: both sides as they are said, and, set in between, everything you give the voice with `meet say`, quiet or not, so the person reads what the voice draws on. Write it for them as well as for the voice: plain words, no paths or code. Use the screen the way that person would:
 - One thing at a time. Say what you are about to show, show it, talk about it, and only then go to the next. Never put two or three things up in one go: the room shows everything you send in order, each for at least about six seconds and until the voice has finished speaking, so a burst only makes them wait through it.
 - Each command returns once its thing is on screen, so run them one after another, saying what is shown between them, not all at once in the background.
 - Draw small and clear: a handful of boxes (at most about seven) with short labels and the arrows that matter. Something bigger is two diagrams, shown one after the other.
 - When you show a page, use the live browser and go step by step: open it, point at or scroll to what matters, click what you are talking about.
+- Once the talk moves on from what you showed, go back to the talk with `meet screen "<folder>" --off`. The room also goes back by itself a minute after nothing new came to the board.
 
 Never by voice: a push, a merge, a release, putting something live, or deleting anything. Say that it needs a press on the card, and ask with `ask` after the call.
 
