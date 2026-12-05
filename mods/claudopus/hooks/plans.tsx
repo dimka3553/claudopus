@@ -22,8 +22,10 @@ export type PlanItem = { id: string; text: string; group?: string; note?: string
 // A plan: its name, the folder and topic its tasks work in, the document with the details of each to-do, and its to-dos in order
 // (`about` is the whole idea of the plan, in Markdown, shown above its to-dos)
 // (`planner` is the task the person talks the plan over with, as its to-dos' tasks are kept)
-// (`phases` say what each heading achieves, by its name)
-export type Plan = { id: string; title: string; about?: string; phases?: { name: string; about?: string }[]; folder?: string; topic?: string; doc?: string; made?: number; planner?: { task: string; chat: string; state: string }; items: PlanItem[] }
+// (`phases` say what each heading achieves, by its name, in the order they are built; `later` marks one put off, drawn after the
+// rest with no Start phase)
+export type PlanPhase = { name: string; about?: string; later?: boolean }
+export type Plan = { id: string; title: string; about?: string; phases?: PlanPhase[]; folder?: string; topic?: string; doc?: string; made?: number; planner?: { task: string; chat: string; state: string }; items: PlanItem[] }
 export type PlanActs = {
   redraw: () => void
   // A plan, or one task of it, opened in a tab of its own, named `title`
@@ -151,9 +153,12 @@ export const planBoxHead = (plan: Plan | undefined, item = '') => {
   const one = plan?.items.find(each => each.id === item)
   return one ? `↳ About the task “${cutTo(one.text, 50)}”` : plan ? `↳ About the plan “${cutTo(plan.title, 50)}”` : '↳ A new plan'
 }
+// How a plan is changed, by a talk, a meeting or words added to it (5 Dec, the person, of points added as a second Phase 1 at the
+// end: "when we have a meeting, the plan should be adjusted properly"): in place, phase by phase
+export const IN_PLACE = 'Change the plan in place: what was decided goes into the detail of each to-do it touches, a new to-do goes into the phase it belongs to, after that phase\'s last to-do, never into a second phase of the same name or one added at the end, a phase set aside comes out with its to-dos (said in one line of about), and one put off gets "later": true'
 // What the box sends the chat
 export const talkText = (plan: Plan | undefined, text: string, who: string, folder: string) => {
-  const keep = `It reads the plan file again just before each write and keeps what it did not mean to change, above all each to-do's id, tick and the task that took it on. It asks ${who} with the ask tool whenever it needs a decision, and changes the plan again on each message until ${who} says it is settled`
+  const keep = `${IN_PLACE}. It reads the plan file again just before each write and keeps what it did not mean to change, above all each to-do's id, tick and the task that took it on. It asks ${who} with the ask tool whenever it needs a decision, and changes the plan again on each message until ${who} says it is settled`
   const shape = `the shape the task rules give: a title, the whole idea kept short in about, the folder and topic its tasks work in, phases each with a line on what it achieves, and the to-dos under them in the order they can be built, each a short line with a detail that holds everything needed to do it (what, why, where, what it waits on, how to know it is done) without pointing at sections of another document, saying which can be built side by side`
   return plan
     ? `From the Claudopus panel: ${who} wrote about the plan "${plan.title}" (${folder}/${plan.id}.json): "${text}". If a task is already working on this plan, pass it to that task. Otherwise start one task that works on the plan with ${who}: it reads the plan file, answers, and changes the plan as they agree, in ${shape}. ${keep}. Put this line in the task's instructions as it stands: ${PLAN_WORK} ${plan.id}`
@@ -164,7 +169,7 @@ export const talkText = (plan: Plan | undefined, text: string, who: string, fold
 // about one task of it and changes that task as they agree
 export const talkTask = (plan: Plan | undefined, item: string, text: string, who: string, folder: string) => {
   const one = plan?.items.find(each => each.id === item)
-  const keep = `Read the plan file again just before each write and keep what you did not mean to change, above all each task's id, tick and the task that took it on. Ask ${who} with the ask tool whenever you need a decision, and change the plan again on each message until ${who} says it is settled.`
+  const keep = `${IN_PLACE}. Read the plan file again just before each write and keep what you did not mean to change, above all each task's id, tick and the task that took it on. Ask ${who} with the ask tool whenever you need a decision, and change the plan again on each message until ${who} says it is settled.`
   const shape = `the shape the task rules give: a title, the whole idea kept short in about, the folder and topic its tasks work in, phases each with a line on what it achieves, and the tasks under them in the order they can be built, each a short line with a detail that holds everything needed to do it (what, why, where, what it waits on, how to know it is done) without pointing at sections of another document`
   const file = plan ? `${folder}/${plan.id}.json` : ''
   const prompt = one
@@ -317,6 +322,21 @@ const manyButton = (ui: Ui, plan: Plan, ready: PlanItem[], key: string, acts: Pl
     </Box>
   ) : null
 }
+// A plan's to-dos under their phases: each phase once, however its to-dos lie in the file, in the order the plan names its phases,
+// those put off after the rest, then any heading it does not name, as its to-dos first come (5 Dec, the person, of to-dos added at
+// the end that drew Phase 1 a second time under Phase 3: "Why did the plan add another phase 1 after already having phase 3?")
+export const phasesOf = (plan: Plan) => {
+  const groups: { head: string; phase?: PlanPhase; items: PlanItem[] }[] = []
+  for (const one of plan.items) {
+    const head = one.group ?? ''
+    const known = groups.find(g => g.head === head)
+    if (known) known.items.push(one)
+    else groups.push({ head, phase: plan.phases?.find(p => p.name === head), items: [one] })
+  }
+  const named = (plan.phases ?? []).map(p => p.name)
+  const rank = (g: (typeof groups)[number]) => (g.phase?.later ? named.length : 0) + (named.includes(g.head) ? named.indexOf(g.head) : named.length * 2)
+  return groups.map((g, n) => ({ g, n })).sort((a, b) => rank(a.g) - rank(b.g) || a.n - b.n).map(one => one.g)
+}
 // The plans in the panel's own list, under Planned alone: every plan as one row, and the one opened by its name whole in their
 // place, so a plan has one look and one place (4 Dec, the person, of a plan drawn small beside its task's card as well: "Why is
 // there planned, which has the plan, and then the task that has a small plan?"). All keeps to the cards
@@ -460,12 +480,7 @@ export const planPage = (ui: Ui, plan: Plan, look: PlanLook, acts: PlanActs, ite
       <Box flexShrink={0}>{side(one)}</Box>
     </Box>
   )
-  const groups: { head: string; items: PlanItem[] }[] = []
-  for (const one of plan.items) {
-    const last = groups.at(-1)
-    if (last && last.head === (one.group ?? '')) last.items.push(one)
-    else groups.push({ head: one.group ?? '', items: [one] })
-  }
+  const groups = phasesOf(plan)
   const isDropping = plansView.dropping === plan.id
   return (
     <Box key={`plan-${plan.id}`} flexDirection="column" gap={1} paddingTop={1}>
@@ -497,10 +512,11 @@ export const planPage = (ui: Ui, plan: Plan, look: PlanLook, acts: PlanActs, ite
                 <Box flexGrow={1} flexShrink={1} minWidth={0}>
                   <Text bold wrap="wrap">{g.head}</Text>
                 </Box>
+                {g.phase?.later ? <Text dimColor>Later</Text> : null}
                 <Text dimColor>{`${g.items.filter(itemDone).length} of ${g.items.length}`}</Text>
               </Box>
-              {plan.phases?.find(one => one.name === g.head)?.about ? <Text dimColor wrap="wrap">{plan.phases.find(one => one.name === g.head)?.about}</Text> : null}
-              {manyButton(ui, plan, readyOf(g.items, look.now), `group-${n}`, acts, look, g.head)}
+              {g.phase?.about ? <Text dimColor wrap="wrap">{g.phase.about}</Text> : null}
+              {manyButton(ui, plan, g.phase?.later ? [] : readyOf(g.items, look.now), `group-${n}`, acts, look, g.head)}
             </Box>
           ) : null}
           {g.items.map(row)}

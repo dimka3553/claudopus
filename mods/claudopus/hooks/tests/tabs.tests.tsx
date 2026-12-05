@@ -1942,6 +1942,8 @@ test("Plans stand in the panel's own list under Planned, each with how far it ha
   const talked = await until(async () => submitted.find(text => text.includes('"Add refunds before the bank"')))
   expect(talked).toContain('Plan to work on: shop')
   expect(talked).toContain(`${MEMORY}/plans/shop.json`)
+  // (changed in place: a new to-do goes into its phase, never into a second phase of the same name added at the end)
+  expect(talked).toContain('never into a second phase of the same name')
   await $.agent.spawn({ ...spawn, description: 'Work on the seed shop plan', prompt: `${talked}` } as never)
   expect(await until(async () => (kept() as { planner?: { state: string } }).planner)).toMatchObject({ state: 'working' })
   expect(await shows('Claude is on it · Working')).toBeDefined()
@@ -1958,6 +1960,15 @@ test("Plans stand in the panel's own list under Planned, each with how far it ha
   expect(await until(async () => band.find({ type: 'Text', text: '↳ A new plan' }))).toBeDefined()
   await band.input({ key: (await until(() => box('plans-new')))?.key ?? '', text: 'Garden beds for spring' })
   expect(await until(async () => submitted.find(text => text.includes('wants a new plan: "Garden beds for spring"')))).toContain('Plan to work on: plans-new')
+  // Each phase is drawn once, in the order the plan names them, however its to-dos lie in the file (5 Dec: to-dos of Phase 1 added
+  // at the end drew Phase 1 a second time, under Phase 3); one put off says Later, comes after the rest, and has no Start phase
+  files.set(`${MEMORY}/plans/farm.json`, JSON.stringify({ id: 'farm', title: 'Farm', phases: [{ name: 'Sell', later: true }, { name: 'Sow' }, { name: 'Only you' }], items: [{ id: '1', text: 'Dig the beds', group: 'Sow' }, { id: '2', text: 'Open a stall', group: 'Sell' }, { id: '3', text: 'Build a till', group: 'Sell' }, { id: 'o1', text: 'Buy seeds', group: 'Only you', you: true }, { id: '4', text: 'Plant the seeds', group: 'Sow' }] }))
+  const farm = await $.ui.mount({ ...LIST, requestId: 'plan-farm', props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
+  const heads = async () => (await farm.findAll({ type: 'Text' })).map(one => String(one.props.children ?? one.text ?? '')).filter(text => ['Sow', 'Sell', 'Only you', 'Later'].includes(text))
+  expect(await until(async () => ((found => (found.length ? found : undefined))(await heads())))).toEqual(['Sow', 'Only you', 'Sell', 'Later'])
+  const keys = (await farm.findAll({ type: 'Button' })).map(one => one.key ?? '')
+  expect(keys.filter(key => /^plan-todo-\d-l0-/.test(key)).map(key => key.split('-')[2])).toEqual(['1', '4', '2', '3'])
+  expect(keys.filter(key => key.startsWith('plan-many-farm-')).map(key => key.split('-')[4])).toEqual(['0'])
 })
 
 test("Meet on a plan, on a phase of it and on a task of it starts the meeting's own task at once, with nothing said in the chat and the lines its rules read; and so does a meeting asked for in the chat, a new idea's too", async ($, on) => {
