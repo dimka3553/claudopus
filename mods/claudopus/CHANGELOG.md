@@ -2,6 +2,30 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.388 · 5 December 2026
+- A plan shows each phase once, in the plan's own order, even when to-dos of a phase were added at the end; a phase put off shows Later, after the others, with no Start phase.
+- Meetings, talks about a plan and points added to one now change the plan in place: new to-dos go into the phase they belong to, a phase set aside is taken out, and one put off is marked Later, instead of a second copy of a phase being added at the end.
+- In a meeting, Claudopus asks where each new thing goes in the plan, which phase and in what order, whenever that isn't plain, and says it back before the meeting ends.
+
+## 0.2.387 · 5 December 2026
+- A meeting starts already knowing what it is about and the rest of your Claudopus work (every plan and where it stands, the topics, what is running, the newest results), gathered by the room itself, so Claudopus greets you with where things stand instead of asking what to talk about, and you can ask it about anything.
+- In a meeting Claudopus speaks as itself: it says "Let me check" and never mentions Claude.
+- In a meeting, the work Claudopus does while you talk shows as its card does in the panel: its to-dos with the one under way, its note, its commands with how far they have got, and its helpers.
+- The meeting room has a new look: icons on its buttons (Mute, Show a picture, End, Back to the board), a header that shows how the call stands and how long it has run, and a bar over the middle that says what is on it, the board or Claudopus's screen, with Live while you watch its browser.
+- Claudopus's work reads at a glance in a meeting: each to-do has its mark, a ring moves round the one under way, and its commands and helpers stand apart.
+- What was decided and what is to be built are two lists in a meeting, each with its count, the newest decision on top.
+- Captions in a meeting show on up to two lines with the speaker's name, and in a narrow window the buttons and captions stay in reach while you scroll, with you and what was decided beside Claudopus.
+- In a meeting, the shared screen now shows one thing at a time, as a person presenting would: each picture, diagram, pointer or page stays up for a few seconds and until Claudopus has finished speaking, then the next comes, in order.
+- A new picture or diagram on the board brings the view to it alone, with the earlier ones still on the board a scroll away, and a diagram draws itself a shape at a time, each arrow once both its ends are there.
+- Claudopus can use a real web page live in a meeting: you watch its browser in place of the board, with its pointer moving, clicking and typing letter by letter, instead of only still pictures of pages.
+- On Windows, a meeting now knows what it's about from the start (its plan, its topic and the rest of Claudopus), shows its task's card, and gives Claude its folders in Windows' own form.
+- On Windows, pictures of pages side by side now come out at their own size, a page that isn't there says so, and the picture's browser leaves nothing behind.
+- A meeting and a file put into the browser pane no longer take a minute to start on a Mac whose network is slow to look up its own name.
+
+## 0.2.386 · 5 December 2026
+- Start again on a task you stopped never writes in the chat: where its run can't be started again, a fresh task carries it on
+- Start again on a meeting you stopped opens its call again
+
 ## 0.2.385 · 4 December 2026
 - Meet starts its meeting at once with nothing written in the chat, even when you stopped an earlier meeting about the same thing: a press in the panel is your new request, so an old Stop never blocks it
 

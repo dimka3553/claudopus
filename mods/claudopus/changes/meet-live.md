@@ -1,3 +1,0 @@
-- A meeting starts already knowing what it is about and the rest of your Claudopus work (every plan and where it stands, the topics, what is running, the newest results), gathered by the room itself, so Claudopus greets you with where things stand instead of asking what to talk about, and you can ask it about anything.
-- In a meeting Claudopus speaks as itself: it says "Let me check" and never mentions Claude.
-- In a meeting, the work Claudopus does while you talk shows as its card does in the panel: its to-dos with the one under way, its note, its commands with how far they have got, and its helpers.

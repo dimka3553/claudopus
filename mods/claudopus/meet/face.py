@@ -51,6 +51,8 @@ DELTA_MOST = 1000           # characters in one piece of words
 RECORDED_FROM = 'https://github.com/dimka3553/claudopus/releases/download/face-set-1/recorded-set.tar.gz'
 RECORDED_SHA256 = 'aed1a1953485afc6f23f9bc4ffe22e31723e10dc7b9d0220057e84cb22a574fc'
 WAITING_MOST = 50           # messages waiting for it before more are dropped
+# The command runs in a process group of its own, so the room's own signals never reach it
+GROUP = dict(creationflags=subprocess.CREATE_NEW_PROCESS_GROUP) if os.name == 'nt' else dict(start_new_session=True)
 MODELS = {
     'musetalk': dict(name='MuseTalk 1.5', source='https://github.com/TMElyralab/MuseTalk', size='about 5 GB', parts=[
         ('venv/', 'Python 3.10 with PyTorch (Metal), diffusers, transformers, OpenCV and the rest of MuseTalk\'s requirements'),
@@ -102,6 +104,8 @@ def installed(memory):
         return p if os.path.isabs(p) else os.path.join(home, p)
     py = str(m.get('python') or '')
     py = path(py) if ('/' in py or os.sep in py) else (shutil.which(py) or '') if py else ''
+    if py and os.name == 'nt' and not os.path.isfile(py) and os.path.isfile(py + '.exe'):
+        py += '.exe'
     if not py or not os.path.isfile(py) or not os.access(py, os.X_OK):
         return None, "the live face's Python isn't there"
     script = path(m.get('script') or '')
@@ -122,7 +126,7 @@ class Face:
         self.heard_at, self.last_words, self.dropped = time.time(), '', False
         self.waiting = queue.Queue(WAITING_MOST)
         self.p = subprocess.Popen(how['cmd'], cwd=how['cwd'], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                  stderr=subprocess.PIPE, start_new_session=True)
+                                  stderr=subprocess.PIPE, **GROUP)
         for run in (self._out, self._err, self._in, self._watch):
             threading.Thread(target=run, daemon=True).start()
 
@@ -239,7 +243,7 @@ class Face:
                     os.killpg(self.p.pid, getattr(signal, sig))
                     os.killpg(self.p.pid, signal.SIGCONT)      # a stopped command takes its signal only once it goes on
                 else:
-                    self.p.kill()
+                    self.p.terminate() if sig == 'SIGTERM' else self.p.kill()
             except (OSError, AttributeError):
                 pass
             try:

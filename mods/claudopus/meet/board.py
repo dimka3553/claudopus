@@ -39,6 +39,19 @@ def _files():
 APP_FILES = _files()
 
 
+def replace(part, path):
+    """os.replace, which on Windows fails while another process has the file open (a command reading room.json, a page
+    being served): tried again for a second or so there"""
+    for _ in range(40):
+        try:
+            return os.replace(part, path)
+        except PermissionError:
+            if os.name != 'nt':
+                raise
+            time.sleep(0.05)
+    os.replace(part, path)
+
+
 def picture_kind(head):
     if head.startswith(b'\x89PNG\r\n\x1a\n'):
         return 'image/png', '.png'
@@ -155,10 +168,10 @@ def save(room, data):
     stem = os.path.join(d, 'page-%d' % page)
     with open(stem + '.excalidraw.part', 'w', encoding='utf-8') as f:
         json.dump(scene, f, ensure_ascii=False)
-    os.replace(stem + '.excalidraw.part', stem + '.excalidraw')
+    replace(stem + '.excalidraw.part', stem + '.excalidraw')
     with open(stem + '.png.part', 'wb') as f:
         f.write(raw)
-    os.replace(stem + '.png.part', stem + '.png')
+    replace(stem + '.png.part', stem + '.png')
     return 200, {'png': stem + '.png'}
 
 

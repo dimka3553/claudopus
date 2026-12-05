@@ -1,4 +1,0 @@
-- The meeting room has a new look: icons on its buttons (Mute, Show a picture, End, Back to the board), a header that shows how the call stands and how long it has run, and a bar over the middle that says what is on it, the board or Claudopus's screen, with Live while you watch its browser.
-- Claudopus's work reads at a glance in a meeting: each to-do has its mark, a ring moves round the one under way, and its commands and helpers stand apart.
-- What was decided and what is to be built are two lists in a meeting, each with its count, the newest decision on top.
-- Captions in a meeting show on up to two lines with the speaker's name, and in a narrow window the buttons and captions stay in reach while you scroll, with you and what was decided beside Claudopus.
