@@ -19,13 +19,13 @@
 #   meet page [folder]                      keeps the page shown and starts a clean one
 #   meet doing [folder] <words>             shows in the room, in a line, what Claude is doing now
 #   meet screen [folder] <picture | web address> [--title <words>] | --off
-#                                           shows Claude's screen in place of the board, or goes back to the board
-#   meet browse [folder] <web address>      opens the page in Claude's live browser, shown in place of the board
+#                                           shows Claude's screen in place of the talk, or goes back to the talk
+#   meet browse [folder] <web address>      opens the page in Claude's live browser, shown in place of the talk
 #   meet click [folder] <text=WORDS | CSS selector>
 #   meet scroll [folder] <down | up | text=WORDS | CSS selector>
 #   meet type [folder] <text=WORDS | CSS selector> <words> [--enter]
 #                                           act in it as a person would, its pointer moving where you see it; the browser
-#                                           closes with meet screen --off, Back to the board, or the call's end
+#                                           closes with meet screen --off, Back to the talk, or the call's end
 #   meet face setup [musetalk|ditto]        says what the live face would install and where; the room starts it with each
 #                                           call once it is installed, and plays the recorded clips where it isn't
 #   meet face setup recorded                installs the recorded face: her speech recorded once, played on the CPU alone

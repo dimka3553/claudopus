@@ -187,12 +187,14 @@ check "something to build is noted, kept and shown" '"$here/meet" todo "A Meet b
 p delegate '{"id": "item_abc123"}' >/dev/null
 check "the task's watch ends with what the voice handed over and what was said last" 'within "! kill -0 $nx 2>/dev/null" 30 && grep -q "^question item_abc123:" "$tmp/next" && grep -q "^You: Yes, but first the colours." "$tmp/next"'
 check "with one meeting open the task need not name it" '"$here/meet" say --to item_abc123 "The trials come first." | grep -q "passed on to the voice, for item_abc123"'
+p line '{"seq": 3, "who": "you", "text": "Fine, trials first."}' >/dev/null
 check "an answer to nothing handed over is refused" '! "$here/meet" say "$room" --to item_nothing "No." 2>/dev/null'
 check "Claude can let the voice know something without it being said" '"$here/meet" say --quiet "Recorded." | grep -q "given to the voice to know"'
 "$here/meet" say "$room" "The build passed." > /dev/null
 within 'grep -q "The build passed" "$tmp/events"' 10; kill $ev 2>/dev/null; wait $ev 2>/dev/null
 check "once its window is closed, room.json says so, and the panel offers Join again" 'within "grep -q \"\\\"window\\\": \\\"closed\\\"\" \"$room/room.json\"" 10'
 check "Claude's words for the voice reach the room, as an answer, as news, or to know quietly" 'grep -q "\"text\": \"The trials come first.\", \"to\": \"item_abc123\", \"quiet\": false" "$tmp/events" && grep -q "\"text\": \"The build passed.\", \"to\": null, \"quiet\": false" "$tmp/events" && grep -q "\"text\": \"Recorded.\", \"to\": null, \"quiet\": true" "$tmp/events"'
+check "the room's talk holds both sides in order, with what the voice was given woven in after the line it followed, for a window opened again" 'curl -s "$base/state" | "${py[@]}" -c "import json,sys; t=json.load(sys.stdin)[\"talk\"]; sys.exit(not ([x.get(\"note\") or x[\"who\"] + \": \" + x[\"text\"] for x in t] == [\"you: Hello?\", \"claudopus: Hi Sam, shall we look at the plan?\", \"you: Yes, but first the colours.\", \"The trials come first.\", \"you: Fine, trials first.\", \"Recorded.\", \"The build passed.\"]))"'
 
 # A picture you show is kept in the meeting's folder
 printf '\x89PNG\r\n\x1a\nfake' > "$tmp/shot.png"
@@ -266,17 +268,17 @@ with urllib.request.urlopen(base + 'events') as r:
             except urllib.error.HTTPError as g:
                 did(e, False, json.load(g)['error'])
         elif e['do'] == 'screen':
-            did(e, True, 'back to the board' if e.get('off') else 'showing ' + e.get('title', ''))
+            did(e, True, 'back to the talk' if e.get('off') else 'showing ' + e.get('title', ''))
         elif e['do'] == 'draw' and 'broken' in (e.get('mermaid') or ''):
             did(e, False, 'Mermaid could not read the diagram: line 2')
         else:
             did(e, True, {'show': 'put %s on page 1 of the board' % e.get('name'), 'draw': 'drew 3 shapes and 2 arrows on page 1 of the board', 'point': 'pointed at "%s" on page 1 of the board' % e.get('words'), 'page': 'started page %s of the board' % e.get('page')}[e['do']])
 PY
 within 'grep -q listening "$tmp/page.log"' 10
-# Claude's screen: a picture, shown in its turn, and the way back to the board
+# Claude's screen: a picture, shown in its turn, and the way back to the talk
 check "Claude's screen shows a picture from anywhere, copied into the meeting" '"$here/meet" screen "$tmp/shot.png" --title "The new card" | grep -q "shows The new card" && ls "$room/pictures" | grep -q "shot.png$"'
 check "a screen of nothing is refused" '! "$here/meet" screen "$room" nothing-at-all.png 2>/dev/null && ! "$here/meet" screen "../room.json" 2>/dev/null'
-check "Claude goes back to the board" '"$here/meet" screen --off | grep -q "back to the board"'
+check "Claude goes back to the talk" '"$here/meet" screen --off | grep -q "back to the talk"'
 check "the screen and the way back take their turn in the room" 'grep -q "\"do\": \"screen\", \"url\": \"pictures/.*shot.png\", \"title\": \"The new card\"" "$tmp/board-events" && grep -q "\"do\": \"screen\", \"off\": true" "$tmp/board-events"'
 check "with no page open, meet click says to open one first" 'case $("$here/meet" click text=Next 2>&1) in *"no page is open in the browser: open one with meet browse"*) true ;; *) false ;; esac'
 
@@ -309,7 +311,7 @@ elif "$here/picture" --which >/dev/null 2>&1; then
   echo "  meet type said: $said"
   check "meet type types into the field and presses Enter" 'case $said in "typed \"blue shoes\" into \"Search words\", then pressed Enter · on \"sent: blue shoes\""*) true ;; *) false ;; esac'
   check "meet click of nothing on the page says so" 'case $("$here/meet" click "text=No such words" 2>&1) in *"nothing on the page says \"No such words\""*) true ;; *) false ;; esac'
-  check "meet screen --off closes the browser, and nothing of it is left" '"$here/meet" screen --off | grep -q "back to the board" && within "! ls \"$tmp/browser-tmp\" | grep -q claudopus-meet-browser" 10 && ! running "$tmp/browser-tmp" && [ "$(code "$base/browser/live")" = 404 ]'
+  check "meet screen --off closes the browser, and nothing of it is left" '"$here/meet" screen --off | grep -q "back to the talk" && within "! ls \"$tmp/browser-tmp\" | grep -q claudopus-meet-browser" 10 && ! running "$tmp/browser-tmp" && [ "$(code "$base/browser/live")" = 404 ]'
   check "after it closed, meet click says to open a page first" 'case $("$here/meet" click "text=Next page" 2>&1) in *"no page is open"*) true ;; *) false ;; esac'
   "$here/meet" browse "$site/index.html" > /dev/null 2>&1
 else
