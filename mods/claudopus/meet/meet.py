@@ -696,6 +696,7 @@ def open_room(arg):
         now = time.time()
         if now - looked >= 2:
             looked = now
+            face.again(room, MEMORY)
             card = context.card(MEMORY, folder)
             if card != room.card:
                 room.card = card

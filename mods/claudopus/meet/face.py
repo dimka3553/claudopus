@@ -46,10 +46,10 @@ FRAME_MOST = 8 << 20        # bytes in one frame
 HEAR_MOST = 2 * 16000 * 2   # bytes of sound in one post: two seconds
 WORDS_MOST = 4096           # bytes of one post of words
 DELTA_MOST = 1000           # characters in one piece of words
-# Where the recorded face's set is hosted: a .tar.gz of the set's folder, and its SHA-256 (to fill in once it is hosted;
+# Where the recorded face's set is hosted: a .tar.gz of the set's folder, and its SHA-256 (a release of its own in the repo, not a version;
 # MEET_FACE_FROM names another place, a web address or a file, and then no SHA-256 is asked)
-RECORDED_FROM = ''
-RECORDED_SHA256 = ''
+RECORDED_FROM = 'https://github.com/dimka3553/claudopus/releases/download/face-set-1/recorded-set.tar.gz'
+RECORDED_SHA256 = 'aed1a1953485afc6f23f9bc4ffe22e31723e10dc7b9d0220057e84cb22a574fc'
 WAITING_MOST = 50           # messages waiting for it before more are dropped
 MODELS = {
     'musetalk': dict(name='MuseTalk 1.5', source='https://github.com/TMElyralab/MuseTalk', size='about 5 GB', parts=[
@@ -265,12 +265,56 @@ def live(room):
     return f if f and f.on else None
 
 
+def _installing(memory):
+    """Whether the recorded face is being installed now, by the process its pid file names"""
+    try:
+        with open(os.path.join(folder(memory), 'installing.pid'), encoding='utf-8') as fh:
+            pid = int(fh.read().strip() or 0)
+    except (OSError, ValueError):
+        return False
+    if os.name == 'nt':
+        out = subprocess.run(['tasklist', '/FI', 'PID eq %d' % pid, '/NH'], capture_output=True, text=True).stdout
+        return str(pid) in out
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def install_soon(memory):
+    """With no face installed, the recorded one installs by itself, once, in the background, as the first call opens (never
+    where MEET_HOME or MEET_FACE point the room elsewhere, as in the tests): the call meanwhile plays the recorded clips, and
+    the room starts the face as soon as it is there (again)"""
+    if os.environ.get('MEET_HOME') or os.environ.get('MEET_FACE') or not RECORDED_FROM or _installing(memory):
+        return False
+    home = folder(memory)
+    os.makedirs(home, exist_ok=True)
+    log = open(os.path.join(home, 'setup.log'), 'w', encoding='utf-8')
+    how = dict(start_new_session=True) if os.name != 'nt' else dict(creationflags=subprocess.CREATE_NEW_PROCESS_GROUP | 0x08000000)
+    p = subprocess.Popen([sys.executable, '-I', '-u', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'meet.py'),
+                          'face', 'setup', 'recorded'], stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, **how)
+    with open(os.path.join(home, 'installing.pid'), 'w', encoding='utf-8') as fh:
+        fh.write(str(p.pid))
+    say("her recorded speech is being installed (about 20 MB to download, once); the tile plays its recorded clips until then")
+    return True
+
+
+def again(room, memory):
+    """Each few seconds of the call: a face that was being installed as it opened starts once it is there"""
+    if getattr(room, 'face', None) is None and getattr(room, 'face_waits', False) and installed(memory)[0]:
+        room.face_waits = False
+        start(room, memory)
+
+
 def start(room, memory):
     """As the call opens: starts the face where one is installed, or says in the log why not"""
     room.face = None
     how, why = installed(memory)
     if not how:
-        say(why + ', so the tile plays its recorded clips')
+        room.face_waits = install_soon(memory) or _installing(memory)
+        if not room.face_waits:
+            say(why + ', so the tile plays its recorded clips')
         return
     try:
         room.face = Face(room, how)
@@ -438,6 +482,10 @@ def install_recorded(memory):
         sys.exit('meet: the recorded face didn\'t install (%s)' % (e.strerror or e))
     finally:
         shutil.rmtree(work, ignore_errors=True)
+        try:
+            os.remove(os.path.join(home, 'installing.pid'))
+        except OSError:
+            pass
     size = sum(os.path.getsize(os.path.join(dp, f)) for dp, _, fs in os.walk(home) for f in fs)
     print('The recorded face is installed in %s (%d MB in all). The room starts it with each call.' % (home, size >> 20))
 
