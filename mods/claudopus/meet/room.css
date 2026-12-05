@@ -191,7 +191,7 @@ li.new { animation: arrive 1.4s var(--ease); }
 .captions.quiet .caption { background: none; border-color: transparent; color: var(--faint); font-size: var(--t-m); }
 .captions.quiet .caption .ic { display: inline-block; }
 
-/* The call's buttons, in one dock: an icon and a verb each, End apart in red */
+/* The call's buttons, in one dock: an icon and a verb each, and End apart as a wide red pill with a flat handset and no words, the same in light and dark */
 body > footer { display: flex; justify-content: center; }
 .dock { display: flex; align-items: center; gap: var(--s2); padding: 6px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--lift); }
 .dock button, .screen-bar button, .cover button {
@@ -206,7 +206,8 @@ body > footer { display: flex; justify-content: center; }
 .dock button:disabled { opacity: 0.45; cursor: default; }
 .dock button.on { background: color-mix(in srgb, var(--coral) 20%, var(--panel)); color: var(--coral-ink); border-color: color-mix(in srgb, var(--coral) 45%, transparent); }
 .dock button.on:hover:not(:disabled) { background: color-mix(in srgb, var(--coral) 30%, var(--panel)); }
-.dock button.end { background: #E5484D; color: #fff; margin-left: var(--s2); }
+.dock button.end { width: 72px; height: 48px; padding: 0; background: #E5484D; color: #fff; margin-left: var(--s2); }
+.dock button.end .ic { width: 30px; height: 30px; fill: currentColor; stroke: none; }
 .dock button.end:hover:not(:disabled) { background: #F2555A; }
 #mute { min-width: 112px; }
 
@@ -316,7 +317,7 @@ body > footer { display: flex; justify-content: center; }
   /* the person's tile is taller than the octopus's: the page grows and scrolls rather than the board running under the buttons */
   body:has(#octo.person) { height: auto; min-height: 100%; }
   /* the captions and the buttons stay in reach while the page scrolls */
-  .captions { position: sticky; bottom: 68px; z-index: 5; pointer-events: none; }
+  .captions { position: sticky; bottom: 76px; z-index: 5; pointer-events: none; }
   .captions:not(.quiet) .caption { box-shadow: var(--lift); }
   body > footer { position: sticky; bottom: var(--s3); z-index: 5; }
 }

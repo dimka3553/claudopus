@@ -15,7 +15,7 @@
   <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
   <symbol id="i-mic-off" viewBox="0 0 24 24"><path d="M15 9.5V6a3 3 0 0 0-5.7-1.3M9 9v2a3 3 0 0 0 4.6 2.5M5 11a7 7 0 0 0 11.2 5.6M19 11a7 7 0 0 1-.6 2.8M12 18v3M4 4l16 16"/></symbol>
   <symbol id="i-picture" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-4.5-4.5L7 20"/></symbol>
-  <symbol id="i-end" viewBox="0 0 24 24"><path transform="rotate(135 12 12)" d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></symbol>
+  <symbol id="i-end" viewBox="0 0 24 24"><path d="M12 8.6c-4.2 0-7.5 1.4-9.6 3.4a1.3 1.3 0 0 0 0 1.85l2.05 2.05a1.3 1.3 0 0 0 1.7.12l2.1-1.55a1.3 1.3 0 0 0 .53-1.05v-2.05C9.9 11 10.9 10.9 12 10.9s2.1.1 3.22.47v2.05a1.3 1.3 0 0 0 .53 1.05l2.1 1.55a1.3 1.3 0 0 0 1.7-.12l2.05-2.05a1.3 1.3 0 0 0 0-1.85C19.5 10 16.2 8.6 12 8.6z"/></symbol>
   <symbol id="i-board" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8.5 21l3.5-4 3.5 4M7.5 13l3-3.2 2.5 2.2 3.5-4"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
   <symbol id="i-screen" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
@@ -103,7 +103,7 @@
     <button id="mute" disabled aria-pressed="false"><svg class="ic mic-on"><use href="#i-mic"/></svg><svg class="ic mic-off"><use href="#i-mic-off"/></svg><span id="mute-label">Mute</span></button>
     <button id="picture"><svg class="ic"><use href="#i-picture"/></svg>Show a picture</button>
     <input type="file" id="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
-    <button id="end" class="end"><svg class="ic"><use href="#i-end"/></svg>End</button>
+    <button id="end" class="end" aria-label="End call" title="End call"><svg class="ic" aria-hidden="true"><use href="#i-end"/></svg></button>
   </div>
 </footer>
 <div class="cover" id="cover" hidden><div><p id="cover-text"></p><button id="cover-button" hidden></button></div></div>
