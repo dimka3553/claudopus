@@ -27,7 +27,8 @@
 #   meet scroll [folder] <down | up | text=WORDS | CSS selector>
 #   meet type [folder] <text=WORDS | CSS selector> <words> [--enter]
 #                                           act in it as a person would, its pointer moving where you see it
-#   meet face setup [musetalk|ditto]        says what the live face would install and where (face.py)
+#   meet face setup [musetalk|ditto|recorded]  says what the live face would install and where, or installs the recorded
+#                                           face (face.py)
 #
 # The voice is OpenAI's GPT Live (gpt-live-1.1): it talks and listens, and hands everything that needs thinking to Claude
 # ("client delegation"): each hand-over reaches the task through `meet next`, and Claude's answer goes back through `meet say`.
@@ -726,6 +727,7 @@ def open_room(arg):
         now = time.time()
         if now - looked >= 2:
             looked = now
+            face.again(room, MEMORY)
             card = context.card(MEMORY, folder)
             if card != room.card:
                 room.card = card
@@ -820,7 +822,7 @@ def main(argv):
              'draw [folder] --mermaid|--elements <file or -> | point [folder] <words> | page [folder] | doing [folder] <words> | '
              'screen [folder] <picture | web address> [--title <words>] | --off | browse [folder] <web address> | '
              'click [folder] <text=WORDS | CSS selector> | scroll [folder] <down | up | text=WORDS | CSS selector> | '
-             'type [folder] <text=WORDS | CSS selector> <words> [--enter] | face setup [musetalk|ditto]')
+             'type [folder] <text=WORDS | CSS selector> <words> [--enter] | face setup [musetalk|ditto|recorded]')
     if not argv or argv[0] not in ('open', 'join', 'next', 'say', 'decide', 'todo', 'end', 'show', 'draw', 'point', 'page', 'doing', 'screen',
                                    'browse', 'click', 'scroll', 'type', 'face'):
         sys.exit(usage)
