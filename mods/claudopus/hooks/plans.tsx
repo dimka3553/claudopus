@@ -155,7 +155,7 @@ export const planBoxHead = (plan: Plan | undefined, item = '') => {
 }
 // How a plan is changed, by a talk, a meeting or words added to it (5 Dec, the person, of points added as a second Phase 1 at the
 // end: "when we have a meeting, the plan should be adjusted properly"): in place, phase by phase
-export const IN_PLACE = 'Change the plan in place: what was decided goes into the detail of each to-do it touches, a new to-do goes into the phase it belongs to, after that phase\'s last to-do, never into a second phase of the same name or one added at the end, a phase set aside comes out with its to-dos (said in one line of about), and one put off gets "later": true'
+export const IN_PLACE = 'Change the plan in place: what was decided goes into the detail of each to-do it touches, a new to-do goes into the phase it belongs to (a change to what a phase builds is that phase\'s), after that phase\'s last to-do, never into a second phase of the same name or one added at the end, a phase set aside comes out with its to-dos (said in one line of about), and one put off gets "later": true'
 // What the box sends the chat
 export const talkText = (plan: Plan | undefined, text: string, who: string, folder: string) => {
   const keep = `${IN_PLACE}. It reads the plan file again just before each write and keeps what it did not mean to change, above all each to-do's id, tick and the task that took it on. It asks ${who} with the ask tool whenever it needs a decision, and changes the plan again on each message until ${who} says it is settled`
