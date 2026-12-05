@@ -303,6 +303,9 @@ const panelHooks = (on: On) => {
     const helpersThere = helpersOf(otherChats)
     const chat = lit.me
     const at = await nowOf($)
+    // The results kept: a card with one shows View report beside its other presses
+    const resultsKept = await ownReports($, lit).catch(() => [] as Report[])
+    const resultOf = (one: Todo) => resultsKept.filter(r => r.agent === one.id).sort((a, b) => b.at - a.at)[0]
     // A card marked done begins its green moment once this drawing, the first to show it, is made (beginDoneMoment)
     if (paneId === LIST) doneDrawn.push(...own.filter(one => isDoneMoment(one, at)))
     const working = own.filter(one => one.status === 'working').sort((a, b) => a.startedAt - b.startedAt)
@@ -738,13 +741,14 @@ const panelHooks = (on: On) => {
             {/* Marked done, its presses go at once, the choice made: an empty row of their height holds the card's shape through its
                 green moment (19 Nov, the person: "As soon as I click a button, the buttons should immediately disappear") */}
             {isMarkedNow ? <Box key={`delivered-${one.id}`} height={1} /> : null}
-            {!isMarkedNow && looksDelivered(one) && (canDismiss(one) || (canChange(one) && 'Input' in table && repliesInBar(e.surface))) ? (
+            {!isMarkedNow && looksDelivered(one) && (canDismiss(one) || resultOf(one) || (canChange(one) && 'Input' in table && repliesInBar(e.surface))) ? (
               <Box key={`delivered-${one.id}`} flexDirection="row" flexWrap="wrap" gap={1} paddingLeft={lead}>
                 {canChange(one) && 'Input' in table && repliesInBar(e.surface) ? (
                   <Button key={`change-${one.id}-${presses}`} label={isBarOpen('change', one.id) ? 'Close' : one.questions?.length ? 'Reply' : 'Give feedback'} variant={isBarOpen('change', one.id) ? undefined : 'primary'} onPress={press => openBar($, isBarOpen('change', one.id) ? undefined : { kind: 'change', id: one.id }, press.surface)} />
                 ) : null}
                 {/* Meet, about what it delivered: the box above the chat for what the meeting is for, then a meeting's task of its own (plans-tab.tsx) */}
                 {canDismiss(one) && isMeeting && !one.meet ? <Button key={`meet-${one.id}-${presses}`} label={meetBoxOn() === `task ${one.id}` ? 'Close' : 'Meet'} onPress={press => void ((presses += 1), meetDelivery($, one.id, press.surface).catch(err => log($, `meeting not started: ${String(err)}`)))} /> : null}
+                {resultOf(one) ? <Button key={`view-report-${one.id}-${presses}`} label="View report" onPress={() => openReport($, resultOf(one)?.id ?? '')} /> : null}
                 {canDismiss(one) ? <Button key={`dismiss-${one.id}-${presses}`} label="Mark as done" onPress={() => void ((presses += 1), dismiss($, one.id).catch(err => log($, `card not marked done: ${String(err)}`)))} /> : null}
               </Box>
             ) : null}
