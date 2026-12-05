@@ -1,0 +1,3 @@
+- Leaderboard: your row counts your work since Claudopus was installed again. Since 4 Dec a reload that could not read the install date had made the board, and Progress, count only work after that reload.
+- Leaderboard: work on another Mac, or a Claude account that keeps Claude Code's records apart, adds to your own row. Press Link another account in the Leaderboard tab, and enter the code it shows on the other Mac or account, in the box under Join. Every range, your page on claudopus.ai and its link preview add all your accounts up, timeline too.
+- Leaderboard: a linked account has no public or private switches of its own (the account that joined decides), and switching it off unlinks only that account.
