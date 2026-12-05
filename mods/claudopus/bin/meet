@@ -20,6 +20,10 @@
 #   meet doing [folder] <words>             shows in the room, in a line, what Claude is doing now
 #   meet screen [folder] <picture | web address> [--title <words>] | --off
 #                                           shows Claude's screen in place of the talk, or goes back to the talk
+#   meet slides [folder] <deck.json or ->   opens a few slides on Claude's screen, at the first: a deck is JSON,
+#                                           {"title", "slides": [{"title", "text", "points", "picture", "pictures",
+#                                           "options", "recommend", "why", "ask", "say"}]} (meet/slides.py says what each is)
+#   meet slide [folder] next | back | <n>   turns to that slide
 #   meet browse [folder] <web address>      opens the page in Claude's live browser, shown in place of the talk
 #   meet click [folder] <text=WORDS | CSS selector>
 #   meet scroll [folder] <down | up | text=WORDS | CSS selector>
@@ -39,7 +43,7 @@
 # page, a file or a log. The model and voice are one setting, "meetVoice" in Claudopus's settings (config.json in its memory folder), such as
 # "gpt-realtime-2.1 marin" (the default) or "gpt-realtime-2.1-mini marin", which costs less.
 set -u
-[ $# -ge 1 ] || { sed -n '2,40p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+[ $# -ge 1 ] || { sed -n '2,44p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 here=$(cd -P "$(dirname "$0")" && pwd)
 # Python 3, found as bin/pane-file finds it
 py='' pyargs=()

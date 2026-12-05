@@ -8,6 +8,7 @@
 <link rel="icon" href="art/mark.svg">
 <link rel="stylesheet" href="board/board.css">
 <link rel="stylesheet" href="room.css">
+<link rel="stylesheet" href="desk.css">
 </head>
 <body>
 <!-- The room's icons, drawn once here and used by name (the page loads nothing from outside itself) -->
@@ -20,6 +21,9 @@
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
   <symbol id="i-screen" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
   <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></symbol>
+  <symbol id="i-slides" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M7.5 8.5h6M7.5 11.5h9M12 16v4M8.5 20h7"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></symbol>
   <symbol id="i-captions" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 11h4M14 11h3M7 15h7"/></symbol>
   <symbol id="i-work" viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></symbol>
@@ -78,20 +82,41 @@
       <p class="none" id="talk-none">What you both say shows here as it's said</p>
     </div>
   </section>
+  <!-- Claudopus's computer, as it shares its screen: what is open on it in the bar (slides, its browser, a picture), the one in
+       front in a window under it, and its pointer over all of it (desk.js) -->
   <section class="screen" id="screen" hidden>
     <div class="stage-bar screen-bar">
-      <span class="stage-what"><svg class="ic still-icon"><use href="#i-screen"/></svg><svg class="ic live-icon"><use href="#i-globe"/></svg>Claudopus's screen</span>
-      <span class="live-mark">Live</span>
-      <span class="screen-title" id="screen-title"></span>
+      <span class="stage-what"><svg class="ic"><use href="#i-screen"/></svg>Claudopus's computer</span>
+      <nav class="apps" id="apps" aria-label="Open on Claudopus's computer">
+        <button data-app="slides" aria-pressed="false" hidden><svg class="ic"><use href="#i-slides"/></svg>Slides</button>
+        <button data-app="live" aria-pressed="false" hidden><svg class="ic"><use href="#i-globe"/></svg>Browser</button>
+        <button data-app="still" aria-pressed="false" hidden><svg class="ic"><use href="#i-picture"/></svg>Picture</button>
+      </nav>
       <button id="screen-back"><svg class="ic"><use href="#i-back"/></svg>Back to the talk</button>
     </div>
-    <div class="screen-view" id="screen-view"><img id="screen-pic" alt="">
-      <div class="live" id="live" hidden>
-        <img id="live-pic" alt="Claudopus's browser, live">
-        <p class="live-wait" id="live-wait"></p>
-        <div class="pointer" id="pointer"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M4 2.5 L4 19.5 L8.6 15.4 L11.6 22 L14.6 20.7 L11.7 14.2 L18 14 Z" fill="#fff" stroke="#111" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
+    <div class="desk">
+      <div class="win">
+        <div class="win-bar">
+          <span class="win-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="win-nav" aria-hidden="true"><svg class="ic"><use href="#i-prev"/></svg><svg class="ic"><use href="#i-next"/></svg></span>
+          <span class="win-name"><svg class="ic"><use href="#i-globe"/></svg><span id="screen-title"></span><span class="win-url" id="screen-url"></span></span>
+          <span class="live-mark">Live</span>
+          <span class="win-turn">
+            <button id="deck-back" aria-label="The slide before"><svg class="ic"><use href="#i-prev"/></svg></button>
+            <span id="deck-count"></span>
+            <button id="deck-next" aria-label="The next slide"><svg class="ic"><use href="#i-next"/></svg></button>
+          </span>
+        </div>
+        <div class="screen-view" id="screen-view"><img id="screen-pic" alt="">
+          <div class="live" id="live" hidden>
+            <img id="live-pic" alt="Claudopus's browser, live">
+            <p class="live-wait" id="live-wait"></p>
+          </div>
+          <div class="deck" id="deck" hidden></div>
+        </div>
       </div>
     </div>
+    <div class="pointer" id="pointer"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M4 2.5 L4 19.5 L8.6 15.4 L11.6 22 L14.6 20.7 L11.7 14.2 L18 14 Z" fill="#fff" stroke="#111" stroke-width="1.6" stroke-linejoin="round"/></svg><span class="pointer-tag" id="pointer-tag"></span></div>
   </section>
   <aside class="side">
     <section class="tile you" id="you">
@@ -126,6 +151,7 @@
 </footer>
 <div class="cover" id="cover" hidden><div><p id="cover-text"></p><button id="cover-button" hidden></button></div></div>
 <audio id="voice" autoplay></audio>
+<script src="desk.js"></script>
 <script src="room.js"></script>
 <script src="octo3d.js"></script>
 <script src="person.js"></script>
