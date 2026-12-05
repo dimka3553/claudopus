@@ -22,6 +22,8 @@
 #   meet doing [folder] <words>             shows in the room, in a line, what Claude is doing now
 #   meet screen [folder] <picture | web address> [--title <words>] | --off
 #                                           shows Claude's screen in place of the board, or goes back to the board
+#   meet slides [folder] <deck.json or ->   opens a deck of slides on Claude's screen, at its first (slides.py)
+#   meet slide [folder] next | back | <n>   turns to that slide
 #   meet browse [folder] <web address>      opens the page in Claude's live browser, shown in place of the board
 #   meet click [folder] <text=WORDS | CSS selector>
 #   meet scroll [folder] <down | up | text=WORDS | CSS selector>
@@ -49,6 +51,7 @@ import board  # noqa: E402  (the board's half of the room)
 import activity  # noqa: E402  (what Claude is doing, shown in the room)
 import context  # noqa: E402  (what the voice knows as it opens, and the meeting's task as the panel shows it)
 import browser  # noqa: E402  (Claude's live browser, shown in the room)
+import slides  # noqa: E402  (the slides Claude presents on its screen)
 import face  # noqa: E402  (Claudopus's live face, where a model for it is installed)
 ART = os.path.join(os.path.dirname(HERE), 'art')
 MEMORY = os.path.expanduser(os.environ.get('MEET_HOME') or '~/.claude/claudopus')
@@ -65,7 +68,7 @@ VOICE = 'gpt-live-1.1 marin'
 # The same address each time where it is free, so the window's microphone is allowed once and not again at each meeting
 PORTS = range(47831, 47840)
 PAGES = {'': 'room.html', 'room.js': 'room.js', 'room.css': 'room.css', 'octo3d.js': 'octo3d.js', 'tile.js': 'tile.js',
-         'person.js': 'person.js', 'face-hear.js': 'face-hear.js'}
+         'person.js': 'person.js', 'face-hear.js': 'face-hear.js', 'desk.js': 'desk.js', 'desk.css': 'desk.css'}
 # Claudopus as a person in its tile (person.js): its manifest, and the stills and clips the manifest names, from this folder
 # alone (MEET_PERSON: a stand-in folder, for the tests)
 PERSON = os.environ.get('MEET_PERSON') or os.path.join(HERE, 'person')
@@ -223,8 +226,9 @@ class Room:
             self.questions[did] = dict(answered=False)
         text = self.recent()
         board_pic = self.board_now()
-        self.to_task(kind, id=did, text=text, board=board_pic, note=str(note or ''))
-        say('the voice hands Claude %s' % ('a picture' if kind == 'picture' else 'a question'))
+        self.to_task(kind, id=did, text=text, board=board_pic, note=str(note or ''), screen=slides.now(self))
+        say('the person chose an option on a slide' if kind == 'choice' else
+            'the voice hands Claude %s' % ('a picture' if kind == 'picture' else 'a question'))
 
     def answer(self, did, text, quiet=False):
         with self.lock:
@@ -239,15 +243,15 @@ class Room:
         person = self.person or 'the person you are meeting'
         parts = ['''You are Claudopus, who runs %(p)s's coding work, in a live voice meeting with %(p)s about "%(t)s". On this call you are the project manager.
 Speak the language %(p)s speaks, briefly and plainly, like a colleague on a call. Ask one question at a time, say what you recommend with it, and do not move on until %(p)s has answered it or said "you decide".
-You know the project, its code, its plans and what was said before, you see the meeting's board, and you do the work. To look something up, note it or show it, you use your tools (the delegation below): that is you working, never someone else.
+You know the project, its code, its plans and what was said before, you see the meeting's board, and you do the work. You have your own computer on the call, and %(p)s sees its screen when you share it: slides you made for the question at hand, your browser as you use it, a picture. When you are told what is on your screen, talk %(p)s through it as a colleague presents their own slide, in your own words and never word for word, and say which way you would go. To look something up, note it or show it, you use your tools (the delegation below): that is you working, never someone else.
 Never mention Claude, a backend, a model, delegating or handing over. When you need a moment, say only "Let me check", "One moment" or the like, in your own words, and keep talking meanwhile.
 
 Delegation policy:
-Backend: your own tools. They answer about the project, record what is settled and what is to be built, put pictures on the board and draw there, look at the board, start work, and end the meeting.
+Backend: your own tools. They answer about the project, record what is settled and what is to be built, put pictures on the board and draw there, look at the board, present slides and show pages and demos in your browser on your screen, start work, and end the meeting.
 Delegate when:
 - %(p)s answers a question on the agenda or settles anything: it is recorded. Then carry on with the next question without waiting and without announcing it.
 - the answer depends on the project, its code, its plans, what was said before, or anything you are not sure of. Never guess: say you are checking, in a few words, and keep talking about something else meanwhile.
-- %(p)s wants to see a picture, wants something drawn, shows a picture, or points at something on the board.
+- %(p)s wants to see a picture, a page, a demo or the options set side by side, wants something drawn, shows a picture, or points at something on the board or your screen.
 - %(p)s asks for something to be noted, built or started now.
 - %(p)s wants to end the meeting: read back what was decided, and close the call when %(p)s agrees.
 Do not delegate when %(p)s greets you, makes small talk, or asks you to repeat something already said.
@@ -556,6 +560,9 @@ def serve(room):
                     return self.reply(400, {'error': 'a decision needs its question and its answer'})
                 room.decide(data['question'], data['answer'], data.get('words') or '')
                 return self.reply(200, {'decided': len(room.decisions)})
+            got = slides.post(room, r, data)
+            if got:
+                return self.reply(*got)
             got = activity.post(room, r, data) or browser.post(room, r, data, self.server.server_address[1])
             if got:
                 return self.reply(*got)
@@ -820,11 +827,12 @@ def main(argv):
     usage = ('usage: meet open <folder or short name> | join [folder] | next [folder] | say [folder] [--to ID] [--quiet] <words> | '
              'decide [folder] <question> <answer> [<their words>] | todo [folder] <what> | end [folder] | show [folder] <picture> | '
              'draw [folder] --mermaid|--elements <file or -> | point [folder] <words> | page [folder] | doing [folder] <words> | '
-             'screen [folder] <picture | web address> [--title <words>] | --off | browse [folder] <web address> | '
+             'screen [folder] <picture | web address> [--title <words>] | --off | slides [folder] <deck.json or -> | '
+             'slide [folder] next | back | <number> | browse [folder] <web address> | '
              'click [folder] <text=WORDS | CSS selector> | scroll [folder] <down | up | text=WORDS | CSS selector> | '
              'type [folder] <text=WORDS | CSS selector> <words> [--enter] | face setup [musetalk|ditto|recorded]')
     if not argv or argv[0] not in ('open', 'join', 'next', 'say', 'decide', 'todo', 'end', 'show', 'draw', 'point', 'page', 'doing', 'screen',
-                                   'browse', 'click', 'scroll', 'type', 'face'):
+                                   'slides', 'slide', 'browse', 'click', 'scroll', 'type', 'face'):
         sys.exit(usage)
     what, rest = argv[0], argv[1:]
     if what == 'face':
@@ -835,6 +843,8 @@ def main(argv):
         return board.command(what, rest, folder_of, find_open, call)
     if what in ('doing', 'screen'):
         return activity.command(what, rest, folder_of, find_open, call)
+    if what in ('slides', 'slide'):
+        return slides.command(what, rest, folder_of, find_open, call)
     if what == 'open':
         return open_room(rest[0] if rest else '')
     if what == 'say':
@@ -882,13 +892,17 @@ def main(argv):
     while True:
         code, j = call(url, port, 'next', wait=40)
         if code == 200 and j:
-            if j['kind'] in ('question', 'picture'):
-                if j['kind'] == 'picture':
+            if j['kind'] in ('question', 'picture', 'choice'):
+                if j['kind'] == 'choice':
+                    print('choice %s: the person %s. Record it with meet decide, then answer. What was said last:' % (j['id'], j['note']))
+                elif j['kind'] == 'picture':
                     print('picture %s: the person put %s on the board' % (j['id'], os.path.join(folder, *j['note'].split('/'))))
                 else:
                     print('question %s: the voice handed this to you. What was said last:' % j['id'])
                 print(j.get('text') or '(nothing yet)')
-                if j.get('board'):
+                if j.get('screen'):
+                    print('Your screen in the room now: %s' % j['screen'])
+                elif j.get('board'):
                     print('The board now: %s' % j['board'])
                 print('The whole conversation: %s' % os.path.join(folder, 'transcript.md'))
                 print('Answer it with: meet say --to %s <words> (or --quiet to let the voice know without saying it)' % j['id'])

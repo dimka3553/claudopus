@@ -1,0 +1,4 @@
+- In a meeting Claudopus now shares its screen as a colleague shares their computer: a bar names what is open on it (its slides, its browser, a picture), the one in front fills a window, and you can press a name to bring another to the front.
+- Claudopus can present a few slides made for the question at hand, one at a time, saying each as it comes up: where things stand, the ways to go side by side with the same facts on each and the one it recommends marked, then its recommendation and the question it asks you. Press Choose this under a way to go and your choice is recorded, or turn the slides yourself with the arrows.
+- A demo in Claudopus's browser is plainer to follow: a larger pointer over the whole screen, a ring where it clicks, and beside it what its hand is doing ("Clicking “Pay now”") with each letter as it types.
+- While Claudopus shares its screen, the screen gets more of the window.

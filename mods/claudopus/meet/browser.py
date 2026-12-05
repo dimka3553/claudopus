@@ -279,7 +279,7 @@ FIND = r'''((sel, words, field) => {
   window.__meetAt = e
   if (!e) return null
   const say = String(e.innerText || e.value || e.getAttribute('aria-label') || e.getAttribute('placeholder') || e.getAttribute('title') || e.getAttribute('name') || e.tagName).replace(/\s+/g, ' ').trim().slice(0, 60)
-  return { say, tag: e.tagName.toLowerCase() }
+  return { say, tag: e.tagName.toLowerCase(), hidden: e.type === 'password' }
 })'''
 WHERE = r'''(() => { const e = window.__meetAt; if (!e || !e.isConnected) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + Math.min(r.height / 2, 40), top: r.top, bottom: r.bottom, h: innerHeight, w: innerWidth } })()'''
 
@@ -375,6 +375,10 @@ class Live:
             self.c.wait_for('Page.loadEventFired', since, self.s, 15)
         time.sleep(0.4)
 
+    def doing(self, words=''):
+        """What the hand is doing now, shown beside the pointer in the room: a few words, or none once it is done"""
+        self.room.to_page('browser', doing=words)
+
     def glide(self, x, y):
         """The pointer glides to x, y as a hand moves it: the room's page draws it, the page under it feels it pass"""
         x0, y0 = self.pointer
@@ -429,6 +433,7 @@ class Live:
 
     # The acts
     def browse(self, url):
+        self.doing('Opening ' + (urllib.parse.urlsplit(url).netloc or url))
         since = self.c.mark()
         went = self.c.send('Page.navigate', {'url': url}, self.s, OPEN_WAIT)
         if went.get('errorText'):
@@ -439,6 +444,7 @@ class Live:
 
     def click(self, what):
         found = self.target_of(what)
+        self.doing('Clicking \u201c%s\u201d' % found['say'])
         at = self.into_view()
         self.glide(at['x'], at['y'])
         since = self.c.mark()
@@ -448,6 +454,7 @@ class Live:
 
     def scroll(self, how):
         if how in ('down', 'up'):
+            self.doing('Scrolling ' + how)
             w, h = self.size
             x, y = self.pointer
             if not (w * 0.15 < x < w * 0.85 and h * 0.15 < y < h * 0.85):
@@ -462,12 +469,14 @@ class Live:
             moved = self.seen().get('down') != before
             return ('scrolled %s · ' % how if moved else 'already at the %s · ' % ('bottom' if how == 'down' else 'top')) + self.line()
         found = self.target_of(how)
+        self.doing('Scrolling to \u201c%s\u201d' % found['say'])
         at = self.into_view()
         self.glide(at['x'], at['y'])
         return 'scrolled to "%s" · %s' % (found['say'], self.line())
 
     def type(self, what, words, enter):
         found = self.target_of(what, field=True)
+        self.doing('Clicking into \u201c%s\u201d' % found['say'])
         at = self.into_view()
         self.glide(at['x'], at['y'])
         self.press(at['x'], at['y'])
@@ -475,6 +484,8 @@ class Live:
         # What the field held is chosen, so the words take its place, as a person selects it before typing
         self.js('(() => { const e = window.__meetAt; if (e && e.select) e.select() })()')
         each = min(0.11, max(0.035, 2.5 / max(1, len(words))))
+        # the room shows the letters beside the pointer as they are typed, or dots where the field hides them
+        self.room.to_page('browser', typing=('\u2022' * min(len(words), 12)) if found.get('hidden') else words[:80], each=round(each * 1000))
         for ch in words:
             self.c.send('Input.dispatchKeyEvent', {'type': 'keyDown', 'text': ch, 'unmodifiedText': ch, 'key': ch}, self.s)
             self.c.send('Input.dispatchKeyEvent', {'type': 'keyUp', 'key': ch}, self.s)
@@ -482,6 +493,7 @@ class Live:
         said = 'typed "%s" into "%s"' % (words if len(words) <= 60 else words[:57] + '...', found['say'])
         if enter:
             time.sleep(0.25)
+            self.doing('Pressing Enter')
             since = self.c.mark()
             key = {'key': 'Enter', 'code': 'Enter', 'windowsVirtualKeyCode': 13, 'nativeVirtualKeyCode': 13}
             self.c.send('Input.dispatchKeyEvent', dict(key, type='keyDown', text='\r'), self.s)
@@ -523,14 +535,17 @@ def run(room, job, w, h):
         room.browser = b
     room.to_page('browser', size=list(b.size), pointer=[round(b.pointer[0]), round(b.pointer[1])], ms=0)
     with b.lock:
-        if act == 'browse':
-            text = b.browse(job['url'])
-        elif act == 'click':
-            text = b.click(job['target'])
-        elif act == 'scroll':
-            text = b.scroll(job['target'])
-        else:
-            text = b.type(job['target'], job['words'], job.get('enter'))
+        try:
+            if act == 'browse':
+                text = b.browse(job['url'])
+            elif act == 'click':
+                text = b.click(job['target'])
+            elif act == 'scroll':
+                text = b.scroll(job['target'])
+            else:
+                text = b.type(job['target'], job['words'], job.get('enter'))
+        finally:
+            b.doing()
     s = b.seen()
     room.screen_now = dict(live=True, title=s.get('title') or s.get('url') or '', size=list(b.size))
     return text

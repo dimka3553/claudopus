@@ -1,0 +1,167 @@
+/* Claudopus's computer, shared in place of the board (desk.js): a bar naming what is open on it, the one in front in a window,
+   one pointer over it all. It uses room.css's colours, sizes and steps. */
+.screen { display: grid; grid-template-rows: auto 1fr; }
+/* while it shares its screen, the screen has the room: Claudopus and what was decided give up some width */
+@media (min-width: 861px) {
+  main.sharing:has(#octo.person) { grid-template-columns: clamp(200px, 19vw, 280px) 1fr minmax(208px, 248px); }
+}
+
+/* The bar: what is open, the one in front marked; a press brings another to the front */
+.apps { display: flex; align-items: center; gap: var(--s1); min-width: 0; padding-left: var(--s3); border-left: 1px solid var(--line); }
+.screen-bar .apps button {
+  height: 30px; padding: 0 var(--s3); gap: 6px; font-size: var(--t-s); background: transparent; color: var(--soft); border: 1px solid transparent;
+}
+.screen-bar .apps button .ic { width: 15px; height: 15px; }
+.screen-bar .apps button[aria-pressed="true"] { background: var(--inset); color: var(--ink); border-color: var(--line); cursor: default; }
+.screen-bar .apps button[aria-pressed="true"] .ic { color: var(--purple-ink); }
+#screen-back { margin-left: auto; height: 30px; padding: 0 var(--s3); font-size: var(--t-s); flex: none; }
+#screen-back .ic { width: 15px; height: 15px; }
+
+/* The window in front, on the screen's ground: its bar, then what it shows */
+.desk { min-height: 0; min-width: 0; padding: var(--s3); background: var(--ground); display: grid; }
+.win {
+  min-height: 0; min-width: 0; display: grid; grid-template-rows: auto 1fr; background: var(--panel); border: 1px solid var(--line-strong);
+  border-radius: 10px; overflow: hidden; box-shadow: var(--lift);
+}
+.win-bar {
+  display: flex; align-items: center; gap: var(--s3); height: 36px; padding: 0 var(--s2) 0 var(--s3); min-width: 0;
+  border-bottom: 1px solid var(--line); background: var(--inset); font-size: var(--t-s);
+}
+.win-dots { display: inline-flex; gap: 6px; flex: none; }
+.win-dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--line-strong); }
+.win-nav { display: none; gap: 2px; color: var(--faint); flex: none; }
+.win-name { display: inline-flex; align-items: center; gap: var(--s2); min-width: 0; flex: 0 1 auto; font-weight: 600; }
+.win-name > .ic { display: none; width: 14px; height: 14px; color: var(--faint); }
+#screen-title, .win-url { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.win-url { color: var(--soft); font-weight: 400; }
+.win-url:empty, #screen-title:empty { display: none; }
+.win-turn { display: none; margin-left: auto; align-items: center; gap: 2px; color: var(--soft); font-variant-numeric: tabular-nums; flex: none; }
+.win-turn button {
+  width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: inherit; cursor: pointer;
+  display: grid; place-items: center;
+}
+.win-turn button:hover:not(:disabled) { background: var(--line); color: var(--ink); }
+.win-turn button:disabled { opacity: .35; cursor: default; }
+#deck-count { padding: 0 var(--s1); }
+#screen[data-app="slides"] .win-turn { display: inline-flex; }
+/* the browser's bar: back and forward, then the page's name and address where a browser has them */
+#screen[data-app="live"] .win-nav { display: inline-flex; }
+#screen[data-app="live"] .win-name {
+  flex: 1 1 auto; height: 24px; padding: 0 10px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); font-weight: 400;
+}
+#screen[data-app="live"] .win-name > .ic { display: block; }
+#screen[data-app="live"] #screen-title { font-weight: 600; flex: 0 1 auto; max-width: 50%; }
+.live-mark { display: none; }
+#screen[data-app="live"] .live-mark {
+  display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 var(--s2); border-radius: 999px; flex: none;
+  background: color-mix(in srgb, var(--coral) 18%, transparent); color: var(--coral-ink); font-size: var(--t-xs); font-weight: 600; letter-spacing: .02em;
+}
+.live-mark::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: breathe 1.4s ease-in-out infinite; }
+
+/* What the window shows: a picture, the browser's frames fitted whole, or a slide */
+.screen-view { position: relative; min-height: 0; min-width: 0; overflow: auto; display: grid; place-items: start center; background: var(--ground); }
+#screen-pic { max-width: 100%; height: auto; display: block; }
+.screen-view.is-live { place-items: center; overflow: hidden; container-type: size; }
+.live { position: relative; width: min(100cqw, calc(100cqh * var(--aspect, 1.46))); aspect-ratio: var(--aspect, 1.46); background: #fff; }
+.live img { width: 100%; height: 100%; display: block; object-fit: contain; }
+.live-wait { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; background: var(--ground); color: var(--soft); font-size: var(--t-m); }
+
+/* The pointer, over the whole screen, at rest in its lower corner: it glides as it moves, a ring where it presses, and beside it what the hand is doing */
+.pointer {
+  position: absolute; left: calc(100% - 64px); top: calc(100% - 50px); width: 0; height: 0; pointer-events: none; z-index: 4;
+  transition: left var(--glide, 0ms) cubic-bezier(.45, 0, .55, 1), top var(--glide, 0ms) cubic-bezier(.45, 0, .55, 1);
+}
+.pointer svg { position: absolute; left: -4px; top: -2px; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .5)); transform-origin: 4px 2px; transition: transform 90ms; }
+.pointer.down svg { transform: scale(.84); }
+.pointer-tag {
+  position: absolute; left: 20px; top: 26px; max-width: 300px; padding: 4px 10px; border-radius: 999px; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; background: var(--purple); color: #fff; font: 600 var(--t-s)/1.4 var(--sans); box-shadow: 0 2px 10px rgba(0, 0, 0, .35);
+  opacity: 0; transition: opacity 160ms;
+}
+.pointer-tag.on { opacity: 1; }
+.pointer.flip .pointer-tag { left: auto; right: 6px; }
+.ripple {
+  position: absolute; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; pointer-events: none; z-index: 3;
+  border: 3px solid var(--purple); background: color-mix(in srgb, var(--purple) 25%, transparent); animation: ripple 650ms ease-out forwards;
+}
+@keyframes ripple { from { transform: scale(.4); opacity: 1; } to { transform: scale(1.7); opacity: 0; } }
+
+/* A slide: its heading, one thing under it, and at its foot the question you are asked. Its type follows the window's width,
+   and --fit sets a full slide smaller (desk.js) */
+.deck { position: absolute; inset: 0; container-type: size; background: var(--panel); }
+.slide {
+  --fs: clamp(11.5px, 1.9cqw, 19px); font-size: calc(var(--fs) * var(--fit, 1)); line-height: 1.4; height: 100%; overflow: hidden;
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 1.1em; padding: 1.7em 2em 1.3em;
+}
+.slide h3 { margin: 0; font-size: 1.75em; line-height: 1.15; font-weight: 700; letter-spacing: -.02em; text-wrap: balance; }
+.slide .lead { margin: .55em 0 0; font-size: 1.08em; color: var(--soft); max-width: 46em; text-wrap: pretty; }
+.slide ul, .slide dl, .slide dd, .slide figure { margin: 0; padding: 0; list-style: none; }
+.slide-body { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 1em; overflow: hidden; }
+.points { display: grid; gap: .65em; font-size: 1.12em; }
+.points li { position: relative; padding-left: 1.3em; }
+.points li::before { content: ""; position: absolute; left: .15em; top: .5em; width: .42em; height: .42em; border-radius: 50%; background: var(--purple); }
+.pics { flex: 1 1 0; min-height: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .9em; }
+.pics figure { min-height: 0; min-width: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: .4em; }
+.pics img { max-width: 100%; max-height: 100%; min-height: 0; justify-self: center; align-self: start; border-radius: var(--r-s); border: 1px solid var(--line); }
+.pics figcaption { font-size: .85em; font-weight: 600; color: var(--soft); text-align: center; }
+.caption-line { margin: 0; font-size: .9em; color: var(--soft); }
+.points-and-pictures .slide-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); grid-template-rows: auto minmax(0, 1fr); align-items: start; gap: .6em 1.6em; }
+.points-and-pictures .points { grid-column: 1; grid-row: 1 / 3; }
+.points-and-pictures .caption-line { grid-column: 2; grid-row: 1; }
+.points-and-pictures .pics { grid-column: 2; grid-row: 1 / 3; height: 100%; }
+.points-and-pictures.captioned .pics { grid-row: 2; }
+
+/* The ways to go, side by side in rows that line up: name, what it is, its facts, what speaks for it and against it, and its
+   button; the one Claudopus would take is marked */
+.options { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); grid-template-rows: auto auto auto auto 1fr auto; column-gap: .8em; }
+.option {
+  position: relative; grid-row: span 6; display: grid; grid-template-rows: subgrid; row-gap: .6em; min-width: 0; padding: 1.05em 1em .9em;
+  background: var(--inset); border: 1px solid var(--line); border-radius: var(--r-m);
+}
+.option h4 { margin: 0; font-size: 1.12em; line-height: 1.25; font-weight: 700; }
+.option .about { margin: 0; color: var(--soft); font-size: .95em; }
+.option .about:empty, .option ul:empty, .facts:empty { display: none; }
+.facts { display: grid; gap: .25em; padding: .55em 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: .92em; }
+.facts div { display: flex; justify-content: space-between; gap: .8em; }
+.facts dt { color: var(--faint); flex: none; }
+.facts dd { font-weight: 600; text-align: right; min-width: 0; }
+.for, .against, .why { display: grid; gap: .35em; align-content: start; font-size: .93em; }
+.for li, .against li, .why li { display: flex; gap: .45em; align-items: flex-start; }
+.slide li .ic { width: 1.05em; height: 1.05em; margin-top: .17em; stroke-width: 2.4; flex: none; }
+.for .ic, .why .ic { color: var(--green-ink); }
+.against .ic { color: var(--coral-ink); }
+.option.recommended { border-color: var(--purple); background: color-mix(in srgb, var(--purple) 9%, var(--inset)); box-shadow: 0 0 0 1px var(--purple); }
+.badge {
+  position: absolute; top: -.85em; right: .8em; height: 1.7em; padding: 0 .7em; border-radius: 999px; background: var(--purple); color: #fff;
+  font-size: .78em; font-weight: 700; line-height: 1.7em; white-space: nowrap;
+}
+.with-options .slide-body { overflow: visible; padding-top: .5em; }
+.choose {
+  display: inline-flex; align-items: center; justify-content: center; gap: .4em; height: 2.5em; padding: 0 1em; border-radius: 999px; cursor: pointer;
+  font: 600 .95em var(--sans); background: var(--panel); color: var(--ink); border: 1px solid var(--line-strong);
+  transition: background var(--beat), color var(--beat), border-color var(--beat), transform 80ms;
+}
+.choose:hover { border-color: var(--purple); color: var(--purple-ink); }
+.choose:active { transform: scale(.97); }
+.choose:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+.option.recommended .choose { background: var(--purple); color: #fff; border-color: transparent; }
+.option.recommended .choose:hover { background: #7B54E4; color: #fff; }
+.choose .ic { width: 1.1em; height: 1.1em; stroke-width: 2.6; }
+.option.chosen { border-color: var(--green); box-shadow: 0 0 0 1px var(--green); background: color-mix(in srgb, var(--green) 9%, var(--inset)); }
+.option.chosen .choose, .option.chosen .choose:hover { background: var(--green); color: #fff; border-color: transparent; cursor: default; }
+.options:has(.chosen) .option:not(.chosen) { opacity: .62; }
+
+/* What Claudopus recommends, and the question it asks you */
+.recommend { padding: .9em 1.15em; border-left: 3px solid var(--purple); border-radius: 0 var(--r-m) var(--r-m) 0; background: color-mix(in srgb, var(--purple) 9%, var(--panel)); }
+.recommend b { display: block; font-size: .82em; color: var(--purple-ink); margin: 0 0 .25em; }
+.recommend p { margin: 0; font-size: 1.15em; font-weight: 600; line-height: 1.3; text-wrap: pretty; }
+.recommend .why { margin-top: .7em; color: var(--soft); }
+.slide footer:empty { display: none; }
+.ask { margin: 0; display: flex; align-items: baseline; gap: .8em; padding: .75em 1.1em; border-radius: var(--r-m); background: var(--inset); border: 1px solid var(--line); font-size: 1.05em; font-weight: 600; }
+.ask b { flex: none; font-size: .78em; color: var(--purple-ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pointer, .pointer svg, .pointer-tag, .choose { transition: none; }
+  .ripple { animation-duration: 1ms; }
+  .live-mark::before { animation: none !important; }
+}

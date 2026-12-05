@@ -261,59 +261,7 @@ function showCard(c) {
   cardDoing = doing
   mood()
 }
-// Claude's screen: what it is looking at or built, shown in place of the board until it goes back or you press Back to the board:
-// a picture, or its live browser (e.live), whose frames come from the room as they change, with its pointer drawn over them
-let liveOn = false
-function screen(e) {
-  sharing = !e.off
-  $('screen').hidden = !sharing
-  $('main').classList.toggle('sharing', sharing)
-  const wasLive = liveOn
-  liveOn = sharing && !!e.live
-  $('screen-view').classList.toggle('is-live', liveOn)
-  $('live').hidden = !liveOn
-  $('screen-pic').hidden = liveOn
-  if (!liveOn && wasLive) $('live-pic').removeAttribute('src')
-  if (liveOn && !wasLive) {
-    $('live-wait').hidden = false
-    $('live-wait').textContent = 'Opening ' + (e.title || 'the page')
-  }
-  if (liveOn && e.size) browserEvent({ size: e.size })
-  if (sharing) {
-    if (!liveOn) {
-      $('screen-pic').src = e.url
-      $('screen-pic').alt = e.title || 'Claudopus\'s screen'
-    }
-    if (!liveOn || !wasLive) $('screen-title').textContent = e.title || ''
-    if (!liveOn || !wasLive) send({ type: 'session.thinking.append', delegation_id: null, content: liveOn ? 'You are showing your browser live: ' + (e.title || 'a web page') + '.' : 'You are showing your screen: ' + (e.title || 'a picture') + '.' })
-  }
-  mood()
-}
-// What Claude's browser is doing: its size, where its pointer glides and clicks, and the page it is on
-let liveSize = [1024, 700]
-function browserEvent(e) {
-  if (e.size) {
-    liveSize = e.size
-    $('live').style.setProperty('--aspect', String(e.size[0] / e.size[1]))
-    // the browser is open now: its frames are asked for once, and again if they stop
-    if (liveOn && !$('live-pic').getAttribute('src')) $('live-pic').src = 'browser/live?' + Date.now()
-  }
-  if (e.pointer) {
-    const p = $('pointer')
-    p.style.setProperty('--glide', (e.ms || 0) + 'ms')
-    p.style.left = (100 * e.pointer[0] / liveSize[0]) + '%'
-    p.style.top = (100 * e.pointer[1] / liveSize[1]) + '%'
-  }
-  if (e.click) {
-    const r = document.createElement('div')
-    r.className = 'ripple'
-    r.style.left = (100 * e.click[0] / liveSize[0]) + '%'
-    r.style.top = (100 * e.click[1] / liveSize[1]) + '%'
-    $('live').append(r)
-    setTimeout(() => r.remove(), 700)
-  }
-  if (e.page && liveOn) $('screen-title').textContent = e.page.title ? e.page.title + ' · ' + e.page.url : e.page.url
-}
+// Claudopus's screen, shown in place of the board, is its computer: desk.js (screen, browserEvent, showSlides, bringFront)
 
 // The shared screen, as a person presents: one thing at a time. Everything that changes what you see (a picture or a diagram on
 // the board, a ring round something, Claude's screen, a step in its browser) comes as a 'board' event and waits its turn here,
@@ -344,11 +292,14 @@ async function boardReady() {
 }
 async function perform(e) {
   if (e.do === 'screen') {
+    if (!e.off) await bringFront('still')
     screen(e.off ? { off: true } : e)
     return e.off ? 'back to the board' : 'showing ' + (e.title || 'a picture')
   }
+  if (e.do === 'slides') return await showSlides(e)
   if (e.do === 'browser') {
-    screen({ live: true, title: e.title })
+    await bringFront('live')
+    screen({ live: true, opening: e.act === 'browse' ? e.title : '' })
     const area = $('screen-view').getBoundingClientRect()
     const r = await post('browser/go', { id: e.id, w: Math.round(area.width), h: Math.round(area.height) })
     const j = await r.json().catch(() => ({}))
@@ -379,7 +330,7 @@ function pass(text, to, quiet) {
   if (to) { handed.delete(to); mood() }
   if (!quiet) sayingSoon = Date.now() + 2500   // what is shown next waits for the voice to say this
   for (let i = 0; i < text.length; i += SAY_MOST) {
-    send({ type: quiet ? 'session.thinking.append' : 'session.commentary.append', delegation_id: to && !to.startsWith('picture-') ? to : null, content: text.slice(i, i + SAY_MOST) })
+    send({ type: quiet ? 'session.thinking.append' : 'session.commentary.append', delegation_id: to && !/^(picture|choice)-/.test(to) ? to : null, content: text.slice(i, i + SAY_MOST) })
   }
 }
 
@@ -604,10 +555,6 @@ $('mute').onclick = () => {
   mood()
 }
 $('picture').onclick = () => $('file').click()
-// Back to the board ends Claude's live browser too
-$('live-pic').onload = () => { $('live-wait').hidden = true }
-$('live-pic').onerror = () => { $('live-pic').removeAttribute('src'); if (liveOn) setTimeout(() => browserEvent({ size: liveSize }), 1500) }
-$('screen-back').onclick = () => { screen({ off: true }); post('screen/back').catch(() => {}) }
 $('file').onchange = () => { show($('file').files[0]); $('file').value = '' }
 $('end').onclick = () => finish(true, 'you ended the call')
 $('captions').classList.add('quiet')
