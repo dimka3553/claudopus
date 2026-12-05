@@ -32,6 +32,16 @@
   <symbol id="i-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-half" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 6.5v11M15 6.5v11"/></symbol>
+  <symbol id="i-run" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M7 10l3 2.5L7 15M12.5 15H17"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h4"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16zM13.5 6.5l4 4"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></symbol>
+  <symbol id="i-helper" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M16 6.5a3 3 0 0 1 0 5.5M17.5 14.5c1.6.6 2.7 2.2 3 4.5"/></symbol>
+  <symbol id="i-think" viewBox="0 0 24 24"><path d="M12 4a6 6 0 0 0-3.5 10.9V17h7v-2.1A6 6 0 0 0 12 4zM9.5 20.5h5"/></symbol>
+  <symbol id="i-say" viewBox="0 0 24 24"><path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 17h-7l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 5 5z"/></symbol>
+  <symbol id="i-voice" viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></symbol>
+  <symbol id="i-told" viewBox="0 0 24 24"><path d="M4 6h16v10H8l-4 3.5zM8 10h8M8 13h5"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
   <symbol id="i-square" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor" stroke="none"/></symbol>
 </svg>
 <header>
@@ -50,11 +60,11 @@
       <div class="doing" id="octo-doing">Joining</div>
     </div>
   </section>
-  <section class="work" id="work" hidden aria-live="polite">
+  <section class="work" id="work" hidden>
     <h2><svg class="ic"><use href="#i-work"/></svg>Claudopus's work</h2>
-    <div class="task" id="work-card" hidden></div>
-    <p class="now" id="work-now"></p>
-    <ol id="work-steps"></ol>
+    <p class="task-line" id="work-task" hidden></p>
+    <ol class="stream" id="stream" role="log" aria-label="Every step of Claudopus's work, oldest first"></ol>
+    <button class="to-newest" id="to-newest" hidden><svg class="ic"><use href="#i-down"/></svg>Newest</button>
   </section>
   <section class="board talking" id="board">
     <div class="stage-bar">
