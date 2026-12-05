@@ -18,6 +18,8 @@ Anything you would otherwise assume silently becomes a question on the agenda. A
 2. In the same step, run `meet next "<folder>"` with `run_in_background: true` and the description `Watch for what the meeting hands Claude`. It ends each time the voice hands you something, or when the call ends. Keep exactly one running for the whole call: start the next one in the same step as each answer.
 3. Say on your card that the meeting is on.
 
+Started again after a stop (Start again on your card), the call ended with the stop: open the room again at once as in 1 and 2, in the same folder, and go on from where the meeting stood, with what you already put on the board and in the plan.
+
 The room gathers what the voice knows by itself as the call opens, with nothing written by you: what the meeting is about (the plan with its phases and to-dos, the to-do or phase, each delivered task's result), the topic's page, and the whole of Claudopus (every topic, every plan and where it stands, the work running now, the newest results). It keeps that in the folder as `context.md`: read it first, as it is what the voice already knows. The voice greets the person, says where things stand and what it suggests going through first, and asks nothing about what the meeting should cover. The person may ask about anything, on any project: answer from `context.md`, the memory (`recall`, the topic pages and results) and the code of whichever repo it is about.
 
 ## The agenda, while the call starts

@@ -2,6 +2,10 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.386 · 5 December 2026
+- Start again on a task you stopped never writes in the chat: where its run can't be started again, a fresh task carries it on
+- Start again on a meeting you stopped opens its call again
+
 ## 0.2.385 · 4 December 2026
 - Meet starts its meeting at once with nothing written in the chat, even when you stopped an earlier meeting about the same thing: a press in the panel is your new request, so an old Stop never blocks it
 

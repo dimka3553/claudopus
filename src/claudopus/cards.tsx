@@ -525,7 +525,6 @@ const startAgainNow = async ($: EngineInterface, id: string) => {
   if (!one || !((one.status === 'stopped' && one.byYou) || one.status === 'failed')) return
   pressedLine($, id, 'Start again')
   const above = one.parentId && one.parentId !== HELPER ? list.find(todo => todo.id === one.parentId) : undefined
-  const target = above ? `the task "${titleOf(above)}" (${one.parentId}), to start again its helper` : 'the task'
   const why = againWhy(one.status === 'failed', one.why)
   await changeTodos($, all => all.map(todo => ((todo.id === id || todo.id === above?.id) && todo.byYou ? { ...todo, byYou: { ...todo.byYou, isLifted: true } } : todo)))
   const to = above?.id ?? id
@@ -533,7 +532,8 @@ const startAgainNow = async ($: EngineInterface, id: string) => {
   const text = named(START_AGAIN_TOLD(why, above ? { title: titleOf(one), id } : undefined))
   // (to work at work, written in; else sent as an answer is, from the press's own hook: sendWakes)
   if ((await read($, todos)).some(todo => todo.id === to && todo.status === 'working')) return void (await tell($, to, text))
-  wakes.push({ target: to, text, answers: [], orElse: () => sendForPerson($, START_AGAIN(who(true), titleOf(one), id, why, target)) })
+  // (where Claude Code can't start its run again, a fresh task carries it on from what it left, as Carry on does: never the chat)
+  wakes.push({ target: to, text, answers: [], orElse: async () => carryFresh($, above ?? one, '', (await read($, me)).id) })
   if (await isInHook($)) await sendWakes($)
 }
 
