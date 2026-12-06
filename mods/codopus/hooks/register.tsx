@@ -3896,6 +3896,7 @@ shown.set(key, list)
 for (const old of [...shown.keys()].slice(0, Math.max(0, shown.size - WAITS_KEPT))) shown.delete(old)
 $.clock.after(0, () => void update($, waitsKept, () => Object.fromEntries(waitsShown ?? shown)).catch(err => log($, `what the chat showed of a question not kept: ${String(err)}`)))
 }
+export const WITHDRAWN_LINE = '✓ Withdrawn by the task · no answer needed'
 const waitAnswer = (card: Todo, item: WaitShown, now: number): { line: string; isKept: boolean } | undefined => {
 const was = item.isAsk ? card.answered?.find(one => isAnswerTo(one, item)) : undefined
 if (was) return { line: answeredLine(was.said, was.isPress), isKept: true }
@@ -3938,7 +3939,7 @@ const drawn = shown.map((item, i) => {
 const open = needs.find(need => isAnswerTo(need, item))
 if (open) return { item, node: needBlock($, ui, open, { isWhole: true, surface: e.surface }) }
 const answer = waitAnswer(card, item, now)
-const said = answer?.line ?? item.said ?? '✓ Answered'
+const said = answer?.line ?? item.said ?? (item.isAsk ? WITHDRAWN_LINE : '✓ Answered')
 return {
 item: answer?.isKept && item.said !== answer.line ? { ...item, said: answer.line } : item,
 node: answeredBlock(ui, `waits-answered-${n}-${i}`, NEED_LABEL[item.kind], item.text, said),

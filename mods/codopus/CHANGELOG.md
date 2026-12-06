@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.398 · 6 December 2026
+- A question a task took back now reads "Withdrawn by the task · no answer needed" in the chat instead of "Answered".
+
 ## 0.2.397 · 6 December 2026
 - A task that is still working no longer puts anything into the chat: no part of its result and no pictures. Its result comes once, when it has finished. Pictures it makes along the way are saved with its results in the Results tab, to look at when you wish. What it needs you to see or decide before then comes as a question.
 - A reply that passes on a finished task's result says "Finished" after the task's name, so a result is never mistaken for something else.
