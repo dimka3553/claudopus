@@ -1,0 +1,1 @@
+- A question a task took back now reads "Withdrawn by the task · no answer needed" in the chat instead of "Answered".
