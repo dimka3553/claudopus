@@ -1,0 +1,1 @@
+- A reply that passes on a part of a result from a task still at work no longer says "Part · still working"; its Result and Reply buttons stay.
