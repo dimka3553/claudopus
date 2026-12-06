@@ -173,7 +173,7 @@ merge() {
   for f in "$1"/* "$1"/.[!.]*; do
     [ -e "$f" ] || [ -L "$f" ] || continue; b=\${f##*/}
     if [ ! -e "$2/$b" ] && [ ! -L "$2/$b" ]; then mv "$f" "$2/$b"
-    elif [ -d "$f" ] && [ ! -L "$f" ] && [ -d "$2/$b" ] && [ ! -L "$2/$b" ]; then merge "$f" "$2/$b"; rmdir "$f" 2>/dev/null; fi
+    elif [ -d "$f" ] && [ ! -L "$f" ] && [ -d "$2/$b" ] && [ ! -L "$2/$b" ]; then (merge "$f" "$2/$b"); rmdir "$f" 2>/dev/null; fi
   done
 }
 if [ -d "$o" ] && [ ! -L "$o" ]; then
