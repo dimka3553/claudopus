@@ -188,7 +188,7 @@ export const ANSWER_BYTES = 16_000
 export const answerFault = (answer: Answer | undefined, now: number, ask: { refused?: unknown } | undefined, isTwice: boolean) =>
   !answer ? 'it could not be read' : answer.card.startsWith('prompt:') ? 'a prompt is answered only in its own chat' : now - answer.at > ANSWER_KEPT || answer.at - now > ANSWER_SKEW ? 'it is not of now' : isTwice ? 'it came twice' : !ask ? `its question is gone from ${answer.card}` : ask.refused ? 'a permission is allowed only in its own chat' : ''
 // The command that leaves an answer for a chat on another Mac, run there by sh: written under another name, then renamed
-export const answerDrop = (chat: string, name: string) => `sh -c 'm=$HOME/.claude/codopus; [ -d "$m" ] || [ ! -d "$HOME/.claude/claudopus" ] || m=$HOME/.claude/claudopus; d=$m/${LIVE_DIR}/${ANSWERS}/${chat} && mkdir -p $d && cat > $d/${name}.part && mv -f $d/${name}.part $d/${name}.json'`
+export const answerDrop = (chat: string, name: string) => `d=~/.claude/codopus/${LIVE_DIR}/${ANSWERS}/${chat} && mkdir -p $d && cat > $d/${name}.part && mv -f $d/${name}.part $d/${name}.json`
 // What a card of another chat says where its question is not answered here: a permission is allowed only in its own chat, and a
 // task the app's close cut off is carried on from there. One of a chat that is closed can also be let go here (`canDismiss`): on
 // 1 Dec a test chat's question sat on the panel with no chat left to open and nothing to press
@@ -292,7 +292,7 @@ export const pushHead = (text: string): { from: string; you: string } | undefine
 export const trip = (from: string, acks: readonly string[]) => {
   const out = `$L/${OUTBOX}/${from}`
   const put = acks.filter(isAnswerName)
-  return `sh -c 'm=$HOME/.claude/codopus; [ -d "$m" ] || [ ! -d "$HOME/.claude/claudopus" ] || m=$HOME/.claude/claudopus; L=$m/${LIVE_DIR}; mkdir -p $L/${PUSHED} ${out}; cat > $L/${PUSHED}/${from}.$$.part && mv -f $L/${PUSHED}/${from}.$$.part $L/${PUSHED}/${from}.json; cd ${out} && { ${put.length ? `rm -f ${put.join(' ')}; ` : ''}find . -name "*.json" -mmin +60 -exec rm -f {} +; }; cd; date +%s; ${OFF_LOOK} for f in $(find $L -maxdepth 1 -name "*.json" -mmin -3 2>/dev/null); do echo ${MARK}; tr -d "\\n" < "$f"; echo; done; for f in $(find ${out} -maxdepth 1 -name "*.json" 2>/dev/null); do echo ${ANSWER_MARK}; basename "$f"; tr -d "\\n" < "$f"; echo; done'`
+  return `sh -c 'L=$HOME/.claude/codopus/${LIVE_DIR}; mkdir -p $L/${PUSHED} ${out}; cat > $L/${PUSHED}/${from}.$$.part && mv -f $L/${PUSHED}/${from}.$$.part $L/${PUSHED}/${from}.json; cd ${out} && { ${put.length ? `rm -f ${put.join(' ')}; ` : ''}find . -name "*.json" -mmin +60 -exec rm -f {} +; }; cd; date +%s; ${OFF_LOOK} for f in $(find $L -maxdepth 1 -name "*.json" -mmin -3 2>/dev/null); do echo ${MARK}; tr -d "\\n" < "$f"; echo; done; for f in $(find ${out} -maxdepth 1 -name "*.json" 2>/dev/null); do echo ${ANSWER_MARK}; basename "$f"; tr -d "\\n" < "$f"; echo; done'`
 }
 // ---- Chats running without Codopus. The Claude app runs a chat on another Mac over SSH with that Mac's own install, unless it
 // decided once that the install "didn't load there": from then until the app quits it hands every new chat there its own copy,
@@ -357,7 +357,7 @@ export const OPEN_MARK = '---claudopus-open---'
 // The command that takes them there, run by sh: its clock in seconds, then each press, every file moved aside before it is read so
 // two chats taking at once never take one twice
 export const openTake = (from: string) =>
-  `sh -c 'm=$HOME/.claude/codopus; [ -d "$m" ] || [ ! -d "$HOME/.claude/claudopus" ] || m=$HOME/.claude/claudopus; cd $m/${LIVE_DIR}/${OUTBOX}/${from} 2>/dev/null || exit 0; find . -name "o-*" -mmin +60 -exec rm -f {} + 2>/dev/null; date +%s; for f in o-*.json; do [ -f "$f" ] && mv "$f" "$f.$$" 2>/dev/null && { echo ${OPEN_MARK}; tr -d "\\n" < "$f.$$"; echo; rm -f "$f.$$"; }; done'`
+  `sh -c 'cd $HOME/.claude/codopus/${LIVE_DIR}/${OUTBOX}/${from} 2>/dev/null || exit 0; find . -name "o-*" -mmin +60 -exec rm -f {} + 2>/dev/null; date +%s; for f in o-*.json; do [ -f "$f" ] && mv "$f" "$f.$$" 2>/dev/null && { echo ${OPEN_MARK}; tr -d "\\n" < "$f.$$"; echo; rm -f "$f.$$"; }; done'`
 // The chats those presses name, each once, as far as they were pressed within OPEN_KEPT by that Mac's clock
 export const opensOf = (text: string): string[] => {
   const [head = '', ...parts] = text.split(`${OPEN_MARK}\n`)

@@ -9503,7 +9503,7 @@ else
   d=$HOME/.local/share
   f=$d/claudopus/keyring/${GATE_SERVICE}
   key() { [ -f "$f/$acct" ] && cat "$f/$acct" 2>/dev/null; }
-  keep() { (umask 077; mkdir -p "$f" && chmod 700 "$d/codopus" "$d/claudopus/keyring" "$f" && printf '%s' "$1" >"$f/.$acct.new" && mv -f "$f/.$acct.new" "$f/$acct"); }
+  keep() { (umask 077; mkdir -p "$f" && chmod 700 "$d/claudopus" "$d/claudopus/keyring" "$f" && printf '%s' "$1" >"$f/.$acct.new" && mv -f "$f/.$acct.new" "$f/$acct"); }
 fi
 k=$(key)
 if [ "$mode" = has ]; then [ -n "$k" ] && exit 0; exit 3; fi

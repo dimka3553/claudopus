@@ -93,7 +93,7 @@ export const starsUnion = (mine: string, theirs: string) => {
 }
 // One trip to the other Mac: this Mac's lines go in on stdin and are added there to its own, each once, and its file as it then
 // stands comes back
-export const STARS_TRIP = `sh -c 'm=$HOME/.claude/codopus; [ -d "$m" ] || [ ! -d "$HOME/.claude/claudopus" ] || m=$HOME/.claude/claudopus; f=$m/${STARS_FILE}; mkdir -p "\${f%/*}" && t=$f.$$ && cat > "$t" && touch "$f" && cat "$f" "$t" | awk "NF && !s[\\$0]++" > "$t.u" && mv -f "$t.u" "$f"; rm -f "$t" "$t.u"; cat "$f"'`
+export const STARS_TRIP = `sh -c 'f=$HOME/.claude/codopus/${STARS_FILE}; mkdir -p "\${f%/*}" && t=$f.$$ && cat > "$t" && touch "$f" && cat "$f" "$t" | awk "NF && !s[\\$0]++" > "$t.u" && mv -f "$t.u" "$f"; rm -f "$t" "$t.u"; cat "$f"'`
 
 // ---- The rows of a list: a card the panel draws (`draw`), or a task no card is kept for, drawn here from its result or its star ----
 export type TaskItem = { at: number; id: string; title: string; draw?: () => JSXEl | null; line?: string; report?: string }

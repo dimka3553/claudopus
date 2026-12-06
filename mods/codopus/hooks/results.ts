@@ -14,7 +14,7 @@ export const isHome = (one: string) => /^(?:\/|[A-Za-z]:\/)[A-Za-z0-9._/-]{1,200
 
 const RESULT_MARK = '---claudopus-result---'
 // What one look there answers: its home, then each result as its folder's name, its meta.json's checksum and its meta.json on one line
-export const RESULTS_LOOK = `sh -c 'echo $HOME; m=$HOME/.claude/codopus; [ -d "$m" ] || [ ! -d "$HOME/.claude/claudopus" ] || m=$HOME/.claude/claudopus; R=$m/reports; [ -d "$R" ] || exit 0; cd "$R" && for d in *; do [ -f "$d/meta.json" ] || continue; echo ${RESULT_MARK}; echo "$d"; cksum < "$d/meta.json"; tr -d "\\n" < "$d/meta.json"; echo; done'`
+export const RESULTS_LOOK = `sh -c 'echo $HOME; R=$HOME/.claude/codopus/reports; [ -d "$R" ] || exit 0; cd "$R" && for d in *; do [ -f "$d/meta.json" ] || continue; echo ${RESULT_MARK}; echo "$d"; cksum < "$d/meta.json"; tr -d "\\n" < "$d/meta.json"; echo; done'`
 export type Theirs = { home: string; results: Map<string, { sum: string; text: string }> }
 export const resultsOf = (out: string): Theirs | undefined => {
   const [head = '', ...parts] = out.split(`${RESULT_MARK}\n`)
@@ -84,7 +84,7 @@ export const parsedMeta = (text: string): Marked => {
 // never taken as whole
 export const PULL = 'set -o pipefail; S=$1; M=$2; C=$3; ssh -o BatchMode=yes -o ConnectTimeout=5 -- "$M" "$C" | tar xf - -C "$S"'
 // It ends with an empty _end, kept in _sync there; no -- before the names, which isResultId keeps from starting with a dash
-export const pullThere = (ids: readonly string[]) => `sh -c 'm=$HOME/.claude/codopus; [ -d "$m" ] || [ ! -d "$HOME/.claude/claudopus" ] || m=$HOME/.claude/claudopus; cd $m/reports && mkdir -p _sync && : > _sync/_end && COPYFILE_DISABLE=1 tar cf - ${ids.filter(isResultId).join(' ')} -C _sync _end'`
+export const pullThere = (ids: readonly string[]) => `cd ~/.claude/codopus/reports && mkdir -p _sync && : > _sync/_end && COPYFILE_DISABLE=1 tar cf - ${ids.filter(isResultId).join(' ')} -C _sync _end`
 // The stream ends with an empty _end, so the other end knows it got all of it even where a cut falls between two files
 export const PUSH = 'set -o pipefail; S=$1; M=$2; C=$3; shift 3; cd "$S" && : > _end && COPYFILE_DISABLE=1 tar cf - -- "$@" _end | ssh -o BatchMode=yes -o ConnectTimeout=5 -- "$M" "$C"'
 // A folder goes in place only when no folder has its name, under a claim only one chat can take at a time (mkdir), so two chats
@@ -92,7 +92,7 @@ export const PUSH = 'set -o pipefail; S=$1; M=$2; C=$3; shift 3; cd "$S" && : > 
 export const PLACE = 'mkdir "$3" 2>/dev/null || exit 4; if [ -e "$2" ]; then s=6; else mv "$1" "$2"; s=$?; fi; rmdir "$3"; exit $s'
 // There, the same for each folder handed over with its meta.json, once the whole stream is in, _end and all; what was handed and not put
 // in place goes with its own folder, and what a cut-off sync left there over an hour ago goes first, as here
-export const PUSH_THERE = `sh -c 'm=$HOME/.claude/codopus; [ -d "$m" ] || [ ! -d "$HOME/.claude/claudopus" ] || m=$HOME/.claude/claudopus; R=$m/reports; mkdir -p "$R/_sync" && find "$R/_sync" -mindepth 1 -maxdepth 1 -mmin +60 -exec rm -rf {} +; T=$R/_sync/in.$$; mkdir -p "$T" && tar xf - -C "$T" && [ -f "$T/_end" ] || { rm -rf "$T"; exit 5; }; rm -f "$T/_end"; for d in "$T"/*; do [ -f "$d/meta.json" ] || continue; n=$(basename "$d"); C=$R/_sync/claim-$n; mkdir "$C" 2>/dev/null || continue; [ -e "$R/$n" ] || mv "$d" "$R/$n"; rmdir "$C"; done; rm -rf "$T"'`
+export const PUSH_THERE = `sh -c 'R=$HOME/.claude/codopus/reports; mkdir -p "$R/_sync" && find "$R/_sync" -mindepth 1 -maxdepth 1 -mmin +60 -exec rm -rf {} +; T=$R/_sync/in.$$; mkdir -p "$T" && tar xf - -C "$T" && [ -f "$T/_end" ] || { rm -rf "$T"; exit 5; }; rm -f "$T/_end"; for d in "$T"/*; do [ -f "$d/meta.json" ] || continue; n=$(basename "$d"); C=$R/_sync/claim-$n; mkdir "$C" 2>/dev/null || continue; [ -e "$R/$n" ] || mv "$d" "$R/$n"; rmdir "$C"; done; rm -rf "$T"'`
 // What a result's archive was on both Macs when last made the same, and what a side now says: a side that had it put away then and
 // has it no longer, with no bring back as late, was brought back there by a version that keeps no time for it: just after that archive,
 // so a later put away on the other Mac still wins
@@ -100,4 +100,4 @@ export const broughtBackBy = <T extends Marked>(one: T, wasArchived: number): T 
   wasArchived && !at(one.archived) && at(one.broughtBack) < wasArchived ? { ...one, broughtBack: wasArchived + 1 } : one
 // Writes a result's marks there only when its meta.json is still what was read, so a press there since is never undone
 export const markThere = (id: string, sum: string) =>
-  `sh -c 'm=$HOME/.claude/codopus; [ -d "$m" ] || [ ! -d "$HOME/.claude/claudopus" ] || m=$HOME/.claude/claudopus; f=$m/reports/${id}/meta.json; [ "$(cksum < "$f")" = "${sum}" ] || exit 3; cat > "$f.part" && mv -f "$f.part" "$f"'`
+  `sh -c 'f=$HOME/.claude/codopus/reports/${id}/meta.json; [ "$(cksum < "$f")" = "${sum}" ] || exit 3; cat > "$f.part" && mv -f "$f.part" "$f"'`

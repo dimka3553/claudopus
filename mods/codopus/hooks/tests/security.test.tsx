@@ -1717,14 +1717,14 @@ test("F-007 · on Windows the saved keys are never read: their files by any spel
   let n = 0
   const deny = async (input: Record<string, unknown>) => ((await $.tool.call({ tool_use_id: `wk${(n += 1)}`, agentId: 'w1', ...input } as never)) as { deny?: string }).deny
   for (const command of [
-    'cat "C:\\Users\\sam\\.local\\share\\codopus\\keyring\\claudopus-secret\\API_KEY"',
+    'cat "C:\\Users\\sam\\.local\\share\\claudopus\\keyring\\claudopus-secret\\API_KEY"',
     'powershell -c "[Security.Cryptography.ProtectedData]::Unprotect($b, $null, \'CurrentUser\')"',
     'cmdkey //list',
     'powershell -c "Get-StoredCredential -Target github"',
   ])
     expect(await deny({ tool: 'Bash', command })).toContain('never read')
   for (const [tool, field, path] of [
-    ['Read', 'file_path', 'C:\\Users\\sam\\.local\\share\\codopus\\keyring\\claudopus-secret\\API_KEY'],
+    ['Read', 'file_path', 'C:\\Users\\sam\\.local\\share\\claudopus\\keyring\\claudopus-secret\\API_KEY'],
     ['Grep', 'path', '/c/Users/sam/.local'],
     ['Grep', 'path', 'C:/Users/sam/.local/share'],
     ['Glob', 'path', 'c:\\users\\sam\\.local'],
