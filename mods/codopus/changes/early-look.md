@@ -1,3 +1,3 @@
-- A task that is still working no longer puts anything into the chat: no part of its result and no pictures. Its result comes once, when it has finished. What it needs you to see or decide before then comes as a question.
+- A task that is still working no longer puts anything into the chat: no part of its result and no pictures. Its result comes once, when it has finished. Pictures it makes along the way are saved with its results in the Results tab, to look at when you wish. What it needs you to see or decide before then comes as a question.
 - A reply that passes on a finished task's result says "Finished" after the task's name, so a result is never mistaken for something else.
 - A result no longer ends in a bare "See it:". Where its pictures are shown instead of their file names, the line says so: "See it: 3 pictures, shown with this reply".
