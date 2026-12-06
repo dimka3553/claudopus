@@ -16,6 +16,8 @@ const COPIES_KEPT = 40
 const REPORT_CHARS = 40_000
 // A shorter answer with no picture is a confirmation, not a report worth coming back to
 const REPORT_LEAST = 500
+// How much of the person's message a result keeps with it
+const ASKED_KEPT = 4000
 // The panel draws a picture as a small copy inside an Svg, one at a time: one drawing holds 100,000 characters
 const THUMB_BYTES = 36_000
 const THUMB_SIZES = ['640', '480', '360']
@@ -282,6 +284,9 @@ const saveReport = async ($: EngineInterface, card: Todo, text: string, isPart =
     agent: one.id,
     mark: marked,
     ...(one.from ? { from: one.from } : {}),
+    // What the person asked, in their own words (6 Dec, the person: "I don't really remember even what I asked"): of 40 results
+    // read that day, 11 never said it, and none kept the words themselves
+    ...(one.words.trim() ? { asked: cut(one.words.trim(), ASKED_KEPT) } : {}),
   }
   await $.fs.write(`${dir}/reports/${id}/meta.json`, `${JSON.stringify(report, null, 2)}\n`)
   await reportChanged($, id)

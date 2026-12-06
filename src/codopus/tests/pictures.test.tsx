@@ -360,7 +360,7 @@ test("what a task made is on its card under its title, side by side, and as tile
   // it only cites is none, though its address says "releases" (27 Nov: a card showed one cited page and not the board it named)
   const board = '/Users/me/Email board/board.html'
   files.set(board, 'x')
-  await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'hb', agentId: 'a1', message: `The report is made: ${pdf}. The fix is in /repo/src/app.ts.\n\n---\n\nReport added: https://os.example.com/reports/9\nSee the guide at https://docs.example.com/guide\n\nThe board is unchanged:\n\n${board}\n\nSources:\n- [State AG: settlement with Meta](https://ag.example.gov/news/releases/settlement-meta)` } as never)
+  await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'hb', agentId: 'a1', message: `The report is made: ${pdf}. The fix is in /repo/src/app.ts.\nSee it: nothing to see beyond the PDF.\nTry it: open the PDF.\nWhere it is: only on this computer\nNot done: nothing\nYour move: nothing\n\n---\n\nReport added: https://os.example.com/reports/9\nSee the guide at https://docs.example.com/guide\n\nThe board is unchanged:\n\n${board}\n\nSources:\n- [State AG: settlement with Meta](https://ag.example.gov/news/releases/settlement-meta)` } as never)
   await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't2', reason: 'answer', agentId: 'a1' } as never)
   await until(async () => (await keyed(pane, 'made-a1-link-0-open')) || undefined)
   const madeShown = async () => (await pane.findAll({ type: 'Button' })).filter(one => String(one.key).startsWith('made-a1-')).map(one => String(one.props.label))

@@ -261,6 +261,8 @@ export type Report = {
   question?: string
   // The report the work that wrote this one was started from
   from?: string
+  // What the person asked, in their own words: the message its task was started for, kept so the result says it without the task
+  asked?: string
   // When the person put it away: it leaves the list and the chat's note, and nothing in it waits; its text stays
   archived?: number
   // When they last brought it back: another Mac's marks follow the later of the two

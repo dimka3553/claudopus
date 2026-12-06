@@ -628,6 +628,16 @@ const workHooks = (on: On) => {
         await log($, `work ${agent}'s hand-back refused once: ${wordCountOf(given)} words with no short result at its start`)
         return { deny: named(NOT_HANDED_LONG(wordCountOf(given), false)) }
       }
+      // One of work that changed code has its parts, the picture among them: asked for again, once, as the short result is
+      const head = shortOf(given)?.head
+      if (dir && !isOff && asker && !asker.parentId && !asker.flagged && !flowAgents.has(agent) && head && !partsAsked.has(agent)) {
+        const missing = partsMissing(head)
+        if (missing.length && (await listMade($, asker, given).then(made => Boolean(made.code?.count)).catch(() => false))) {
+          partsAsked.add(agent)
+          await log($, `work ${agent}'s hand-back refused once: its short result leaves out ${missing.join(', ')}`)
+          return { deny: named(NOT_HANDED_PARTS(missing)) }
+        }
+      }
       const report = withShortRule(given)
       // A task's report goes to the chat as its own reply, not in Claude Code's box (REPORT_TAKEN): Codopus answers the hand-back
       // itself, keeps the report as one that went through, and gives it to the chat with Claude Code's notice that the task ended
@@ -645,6 +655,7 @@ const workHooks = (on: On) => {
       if (dir && !isOff && taken && !taken.parentId && !flowAgents.has(agent)) {
         handedBack.set(agent, report)
         longAsked.delete(agent)
+        partsAsked.delete(agent)
         const now = await nowOf($)
         // (one a safety check ended hands in only word of that: it failed, and says so)
         await changeTodos($, list => list.map(one => (one.id !== agent ? one : { ...(one.flagged ? { ...ended(one, 'failed', now), why: WHY_FLAGGED } : { ...ended(one, 'done', now), reportAt: now }), answer: report.slice(0, ANSWER_CHARS) || one.answer, reportForChat: report, reportGiven: undefined, tookReport: String(e.tool_use_id) })))

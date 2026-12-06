@@ -681,6 +681,8 @@ declare global {
   export import NO_WAIT = M33.NO_WAIT
   export import NOT_HANDED_HELPERS = M33.NOT_HANDED_HELPERS
   export import NOT_HANDED_LONG = M33.NOT_HANDED_LONG
+  export import NOT_HANDED_PARTS = M33.NOT_HANDED_PARTS
+  export import partsMissing = M33.partsMissing
   export import NOT_HANDED_RUNS = M33.NOT_HANDED_RUNS
   export import NOT_HANDED_TODOS = M33.NOT_HANDED_TODOS
   export import NOT_PASSING = M33.NOT_PASSING
