@@ -100,9 +100,11 @@ const startOne = (plan: Plan, one: PlanItem, who: string) =>
 const startMany = (plan: Plan, ones: PlanItem[], who: string, folder: string) =>
   `From the Claudopus panel: ${who} pressed Start phase on "${ones[0]?.group ?? ''}" of the plan "${plan.title}" (${folder}/${plan.id}.json, where each task's full words are its detail). Start one task whose job is the whole phase, these tasks of it:\n${ones.map(one => `- ${one.id}: "${one.text}"`).join('\n')}\nIt reads each one's full words in the plan's file and works out itself which of them wait on another and which can be built side by side: it builds those side by side with helpers of its own, each in a worktree of its own, and the rest in the order they need, with one to-do for each task of the phase${plan.folder ? `, working in ${plan.folder}` : ''}${plan.topic ? `, on the topic "${plan.topic}"` : ''}. Give it this as it stands: ${releaseLine(plan, ones, who)} Put this line in the task's instructions as it stands, so the plan follows the task: ${PLAN_LINE} ${plan.id}/${ones.map(one => one.id).join(',')}`
 // When the task may ask to release (4 Dec, the person, of a task that asked to release the meeting room after one to-do of its plan:
-// "it asks to release even tho its not even finished"): a phase is what makes a plan's work usable, so a task whose phase still has
-// to-dos to build keeps its work on its branch and hands in, and the one that finishes the phase brings in the others' branches and
-// asks for all of it. A plan with no phases is one whole
+// "it asks to release even tho its not even finished"): a phase is what makes a plan's work usable. Yet built work is never left on
+// its branch with nothing asked (5 Dec, the person: "no pushing at all doesn't make sense because the work is going to be lost",
+// "if it's part of a plan, we have to conditionally decide whether to push or not"): a task whose phase still has to-dos to build
+// asks for main only when its piece works by itself, and else for staging or for its branch saved to the remote; the one that
+// finishes the phase brings in the others' branches and asks for what is not yet on main. A plan with no phases is one whole
 const releaseLine = (plan: Plan, ones: PlanItem[], who: string) => {
   const ids = new Set(ones.map(one => one.id))
   const groups = new Set(ones.map(one => one.group ?? ''))
@@ -112,7 +114,7 @@ const releaseLine = (plan: Plan, ones: PlanItem[], who: string) => {
   const whole = named.length ? `the phase ${named.map(one => `"${one}"`).join(' and ')}` : 'the plan'
   const others = rest.length ? ` merge into your branch the branches of its other to-dos not yet on main (named on the topic's page, or found with recall), build and test, then` : ''
   return left.length
-    ? `Releasing: ${whole} is what makes this usable for ${who}, and these of its to-dos are still to be built: ${left.map(one => `${one.id} (${one.text})`).join('; ')}. So when yours is built, do not ask ${who} to release, push or merge it: commit on your branch, name that branch and its worktree in your report and your topic's update, and hand in with no release question. Before you hand in, read the plan's file again: if every other to-do of it is delivered or done by then, yours finishes it, so${others || ' then'} ask to release the whole of it.`
+    ? `Releasing: ${whole} is what makes this usable for ${who}, and these of its to-dos are still to be built: ${left.map(one => `${one.id} (${one.text})`).join('; ')}. So when yours is built and tested, decide where it can go and ask ${who} for that once, never handing in with nothing asked: if it works by itself and breaks or half-shows nothing where ${who} uses it, ask to put it on main as your rules say, the question saying it is one piece and what is still to come; if not, leave main alone and ask to put it on the project's staging where it has one, or else to save your branch to the remote as a branch, and say what it waits for. Commit on your branch, and name that branch, its worktree and where the work is now in your report and your topic's update. Before you hand in, read the plan's file again: if every other to-do of it is delivered or done by then, yours finishes it, so${others || ' then'} ask to release what of it is not yet on main.`
     : `Releasing: yours finishes ${whole}, so once it is built and tested,${others} ask ${who} to release the whole of it as your rules say.`
 }
 export const startText = (plan: Plan, item: string, who: string, folder = '') => {

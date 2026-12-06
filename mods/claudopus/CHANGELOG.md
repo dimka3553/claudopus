@@ -2,6 +2,9 @@
 
 What changed in each version of Claudopus, newest first.
 
+## 0.2.393 · 6 December 2026
+- A finished piece of a plan no longer stays unpushed with nothing asked. It asks to go on main when it works by itself; otherwise it asks to go on staging, or to have its branch saved, and says what it waits for.
+
 ## 0.2.392 · 5 December 2026
 - Delivered task cards that have a saved result now show a View report button, which opens the full report.
 
