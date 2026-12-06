@@ -768,7 +768,7 @@ test('a finished card that left a server running stays at the top after its mome
   expect(await order()).toEqual(['Piece 3', 'Piece 1', 'Piece 2', 'Piece 4'])
 })
 
-test('a task hands in a finished part of its result while it works on: its card keeps working with its to-dos and helper, the part is kept as a result of its own and given to the chat once, in a message of its own; its last report still ends it', async ($, on) => {
+test('a task keeps a finished part of its result while it works on: its card keeps working with its to-dos and helper, the part is kept as a result of its own and nothing of it goes into the chat; its last report still ends it', async ($, on) => {
   const agents: Record<string, string> = {}
   const kinds: Record<string, string> = {}
   const parents: Record<string, string> = {}
@@ -784,32 +784,25 @@ test('a task hands in a finished part of its result while it works on: its card 
   const reportsOf = () => [...files.keys()].filter(path => path.startsWith(`${MEMORY}/reports/`) && path.endsWith('/report.md'))
   const part = 'The beard research is done: short beards fit the films best.'
   const taken = (await $.tool.call({ tool: 'mcp__codopus__report', tool_use_id: 'r1', agentId: 'a1', message: part } as never)) as { result?: string }
-  expect(taken.result).toContain('your task goes on')
+  expect(taken.result).toContain('Your task goes on')
   // A helper's result goes to its task, never to the chat
   expect(((await $.tool.call({ tool: 'mcp__codopus__report', tool_use_id: 'r2', agentId: 'a2', message: 'Half a jaw.' } as never)) as { result?: string }).result).toContain('you are a helper')
-  // Kept at once as a result of its own, however short. The task tells the chat itself, as Claude Code draws a message Codopus
-  // submits as the person's own, and its message carries the part
+  // Kept at once as a result of its own, however short, and out of the chat: the task is told to send the chat no message about
+  // it, and nothing on its card is held for the chat (6 Dec, the person: "No need for early looks. It's just confusing")
   expect(await until(async () => (reportsOf().length === 1 ? reportsOf() : undefined))).toHaveLength(1)
   expect(files.get(reportsOf()[0] ?? '')).toBe(`${part}\n`)
-  const notice = 'The task "Beards and jawline" handed in a part of its result, and is still working on the rest.'
-  expect(taken.result).toContain(`SendMessage (load it with ToolSearch if needed) with to "main" and this message, exactly:\n${notice}\n`)
+  expect(taken.result).toContain('It is not shown in the chat')
+  expect(taken.result).not.toContain('SendMessage')
   await clock.advance(1000)
-  const told = ((await $.prompt.submit({ text: `<agent-message from="a1">\n${notice}\n</agent-message>`, wait: false, origin: { kind: 'peer' }, isMeta: true } as never)) as { context?: string[] }).context?.join('\n') ?? ''
-  expect(told).toContain(`is still working, and handed in this part of its result`)
-  expect(told).toContain(`  ${part}`)
-  // and the card keeps it as given, so the chat's reply that passes it on is drawn in this task's box after a reload too
-  expect(await until(async () => ([...files.values()].some(text => text.includes('"partsGiven"') && text.includes(part)) ? true : undefined))).toBe(true)
-  // Codopus sends the chat nothing of its own for a part, however long it waits (Claude Code draws such a message as the
-  // person's): parts whose task never told the chat go with the next message, all at once
+  expect([...files.values()].some(text => text.includes('"partsForChat"'))).toBe(false)
+  // The chat's next message carries no part, of this task or of another
   await $.agent.spawn({ ...spawn, description: 'Ears', prompt: 'look into them' } as never)
   ;((agents.a3 = 'running'), (kinds.a3 = 'general-purpose'))
   await $.tool.call({ tool: 'mcp__codopus__report', tool_use_id: 'r3', agentId: 'a1', message: 'The chin research is done.' } as never)
   await $.tool.call({ tool: 'mcp__codopus__report', tool_use_id: 'r4', agentId: 'a3', message: 'The ear research is done.' } as never)
   await clock.advance(10 * 60_000)
   const both = ((await $.prompt.submit({ text: 'and the chin and ears?', wait: false, origin: composer } as never)) as { context?: string[] }).context?.join('\n') ?? ''
-  expect(both).toContain('  The chin research is done.')
-  expect(both).toContain('  The ear research is done.')
-  expect(both).not.toContain(part)
+  for (const one of [part, 'The chin research is done.', 'The ear research is done.', 'handed in this part']) expect(both).not.toContain(one)
   expect(submitted.filter(text => text.includes('handed in a part') && !text.startsWith('<agent-message'))).toEqual([])
   // The card still works, its to-do and helper with it, and the part is never given again, nor is Codopus's own message sent
   const list = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 140 }, surface: 'terminal' } as never)
@@ -978,11 +971,13 @@ test("a task's report whose notice of its end never comes goes to the chat with 
   await $.agent.spawn({ ...spawn, description: 'Shoot the coupons', prompt: 'shoot them' } as never)
   agents.a5 = 'waiting'
   kinds.a5 = 'general-purpose'
-  await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'hb-a5', agentId: 'a5', message: `Coupons before and after, in 3 screenshots.\n/repo/.claudopus-files/shots/\n\n---\n\nThe mockup:\n- ${HOME}/Documents/mock.webp\nThe set:\n${HOME}/data/faces` } as never)
+  await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'hb-a5', agentId: 'a5', message: `Coupons before and after, in 3 screenshots.\nSee it:\n/repo/.claudopus-files/shots/\n\n---\n\nThe mockup:\n- ${HOME}/Documents/mock.webp\nThe set:\n${HOME}/data/faces` } as never)
   const shown = await withMessage()
   expect(shown).toContain('It names 3 pictures, which the person sees only when you show them here')
   expect(shown).toContain('display "render"), these files in this order: /repo/.claudopus-files/shots/2-before.png, /repo/.claudopus-files/shots/10-after.png, /repo/.claudopus-files/Documents/mock.webp.')
   expect(shown).not.toContain('faces/0.jpg')
+  // (the label the pictures' folder stood under says what is shown, never left bare)
+  expect(shown).toContain('  See it: 2 pictures, shown with this reply')
   expect(files.get('/repo/.claudopus-files/Documents/mock.webp')).toBe('webp')
   // A file sent from outside the chat's folder is copied in, and the call refused with the copy to send instead, never changed on its
   // way; the copy sent goes, made again from its file as that is now; a file inside the chat's folder goes as it is

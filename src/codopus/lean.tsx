@@ -240,7 +240,8 @@ const resultsUnsaid = async ($: EngineInterface) => {
   await changeTodos($, list => list.map(one => (unsaid.includes(one.id) ? { ...one, reportForChat: one.answer, reportGiven: undefined } : one)))
   await log($, `the chat never said the results of ${unsaid.join(', ')}: given again`)
 }
-// The parts of their results tasks handed in while at work that the chat has not been given, each once, the oldest first
+// The parts of their results tasks handed in while at work that the chat has not been given, each once, the oldest first: only
+// those a card still holds from before parts stopped going to the chat (tools.tsx, the report tool)
 const partsFor = async ($: EngineInterface) => {
   const given = (await read($, todos)).filter(one => one.partsForChat?.length)
   if (!given.length) return []

@@ -2,6 +2,11 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.397 · 6 December 2026
+- A task that is still working no longer puts anything into the chat: no part of its result and no pictures. Its result comes once, when it has finished. Pictures it makes along the way are saved with its results in the Results tab, to look at when you wish. What it needs you to see or decide before then comes as a question.
+- A reply that passes on a finished task's result says "Finished" after the task's name, so a result is never mistaken for something else.
+- A result no longer ends in a bare "See it:". Where its pictures are shown instead of their file names, the line says so: "See it: 3 pictures, shown with this reply".
+
 ## 0.2.396 · 6 December 2026
 - A result now opens with what you asked, in your own words, so you never have to remember the request.
 - A task that changes something you can see takes a picture before it starts and after it is built, and shows the two side by side. The picture is drawn in the result itself, and Previous and Next go through the rest.

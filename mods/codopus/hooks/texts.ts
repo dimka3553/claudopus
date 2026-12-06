@@ -94,7 +94,7 @@ export const MAY_NOT_STOP = (items: string[]) =>
 export const NOT_HANDED_TODOS = (items: string[]) =>
   `Not handed in: ${items.length === 1 ? 'a to-do is' : `${items.length} to-dos are`} still open: ${quotedItems(items)}. Tick it, drop it, or ask: tick each one that is done, drop each one that will not be done and say why in your result, and put what only {name} can do or decide to them with the \`ask\` tool before you finish.`
 export const NOT_HANDED_HELPERS = (helpers: string[]) =>
-  `Not handed in: ${helpers.length === 1 ? 'a helper of yours is' : `${helpers.length} helpers of yours are`} still at work: ${quotedItems(helpers)}. ${helpers.length === 1 ? 'Its result comes' : 'Their results come'} to you as ${helpers.length === 1 ? 'it ends' : 'each ends'}: carry on with what needs nothing from ${helpers.length === 1 ? 'it' : 'them'}, or end your step until then. What is finished already, {name} can have now: hand it in with the \`report\` tool, which does not end your task. One you no longer need: tell it with SendMessage to hand in what it has now.`
+  `Not handed in: ${helpers.length === 1 ? 'a helper of yours is' : `${helpers.length} helpers of yours are`} still at work: ${quotedItems(helpers)}. ${helpers.length === 1 ? 'Its result comes' : 'Their results come'} to you as ${helpers.length === 1 ? 'it ends' : 'each ends'}: carry on with what needs nothing from ${helpers.length === 1 ? 'it' : 'them'}, or end your step until then. One you no longer need: tell it with SendMessage to hand in what it has now.`
 export const NOT_HANDED_RUNS = (runs: string[]) =>
   `Not handed in: ${runs.length === 1 ? 'a command of yours' : `${runs.length} commands of yours`} still ${runs.length === 1 ? 'runs' : 'run'}: ${quotedItems(runs)}. Hand in your result once ${runs.length === 1 ? 'it has' : 'they have'} ended, or stop ${runs.length === 1 ? 'it' : 'them'} with TaskStop; only a server {name} uses may stay, started with a description that begins with Serve and named in your result.`
 // A task's report reaches the person once, as the chat's own reply: Claude Code shows a hand-back to the chat in a box of its own,
@@ -105,8 +105,11 @@ export const REPORT_TAKEN = 'Report delivered to your caller: Codopus gives it t
 // A helper's result goes only to the task that started it, never into the chat: Codopus takes it at the helper's hand-back, as
 // it takes a task's, and gives it to that task as a message. What the helper is told, and what its task reads
 export const HELPER_REPORT_TAKEN = 'Report delivered to the task that started you. Your work is done: end your step now, writing nothing more.'
-export const PART_TAKEN = (notice: string) =>
-  `Kept as a result of its own. Tell the chat now, so it shows the part to {name}: call SendMessage (load it with ToolSearch if needed) with to "main" and this message, exactly:\n${notice}\nCodopus gives the chat the part with it, and sends the chat nothing itself, as Claude Code would show a message of Codopus's as {name}'s own. Then your task goes on, with its helpers and commands: carry on with the rest, hand in each further finished part the same way, and end with SubagentHandback as before, whose report covers what came after this one without repeating it.`
+// (kept, and not shown in the chat: a part's reply and its pictures, from a task still at work, read as random pictures and as a
+// task that had ended, 6 Dec, the person: "why did it randomy send images while not finished", then "No need for early looks. It's
+// just confusing". The chat shows a task's result once, when it has finished)
+export const PART_TAKEN =
+  'Kept as a result of its own, with the pictures it names, in the Results tab, where {name} can look at it later. It is not shown in the chat: {name} sees a task\'s result there once, when it has finished, so your last report stands alone and says what this part holds, never pointing at it. Send the chat no message about it. What {name} must see or decide before you go on goes to them as a question, with the `ask` tool. Your task goes on, with its helpers and commands: carry on with the rest, and end with SubagentHandback as before.'
 export const PART_FROM_HELPER = 'Not handed in: you are a helper, and your result goes to the task that started you. Hand it in with SubagentHandback when your part is done, or tell that task what is finished with SendMessage.'
 export const PART_SENT = (title: string) => `The task "${title}" handed in a part of its result, and is still working on the rest.`
 export const PART_FOR_CHAT = (title: string, id: string, report: string, shown: Shown = { isShort: false, kept: '' }) =>
@@ -193,17 +196,33 @@ export const DOCUMENTS_SENT = (documents: string[] = []) =>
 // open): a line that is only the path of one, or of the folder they are in, is left out, and a path of one written in a sentence
 // becomes its name, as a path of the chat's own folder for copies broke where the app drew it (3 Dec: ".codopus" drawn as a
 // file's name, "-files/Downloads/..." as words). Never left empty: the names of what is sent, then
+const SHOWN_PICTURE = /\.(?:png|jpe?g|gif|webp)$/i
 export const withoutSent = (text: string, sent: string[]) => {
   if (!sent.length) return text
   const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1)
-  const isSent = (path: string) => sent.some(one => one === path || one.startsWith(`${path.replace(/\/+$/, '')}/`))
-  const kept = text.split('\n').filter(line => { const [path] = lonePaths(line); return !(path && isSent(path)) }).join('\n')
-  const named = [...sent].sort((a, b) => b.length - a.length).reduce((out, one) => out.split(`\`${one}\``).join(nameOf(one)).split(one).join(nameOf(one)), kept)
+  const under = (path: string) => sent.filter(one => one === path || one.startsWith(`${path.replace(/\/+$/, '')}/`))
+  // (each as its name, counted once: a file is given both as its copy that opens and as the file it was copied from)
+  const said = (paths: string[]) => {
+    const names = [...new Set(paths.flatMap(under).map(nameOf))]
+    const isPictures = names.every(name => SHOWN_PICTURE.test(name))
+    return `${names.length} ${isPictures ? 'picture' : 'file'}${names.length === 1 ? '' : 's'}, ${isPictures ? 'shown' : 'sent'} with this reply`
+  }
+  // A label whose lines under it were left out says what stood there, never left bare (6 Dec: a reply that ended in "See it:" with
+  // nothing after it, its three pictures' paths left out)
+  const lines: string[] = []
+  const left = new Map<number, string[]>()
+  for (const line of text.split('\n')) {
+    const [path] = lonePaths(line)
+    if (!path || !under(path).length) { lines.push(line); continue }
+    const above = lines.findLastIndex(one => one.trim())
+    if (above >= 0 && /:\s*$/.test(lines[above] ?? '')) left.set(above, [...(left.get(above) ?? []), path])
+  }
+  for (const [at, paths] of left) lines[at] = `${(lines[at] ?? '').replace(/\s+$/, '')} ${said(paths)}`
+  const named = [...sent].sort((a, b) => b.length - a.length).reduce((out, one) => out.split(`\`${one}\``).join(nameOf(one)).split(one).join(nameOf(one)), lines.join('\n'))
   return named.replace(/\n{3,}/g, '\n\n').trim() || sent.map(nameOf).join('\n')
 }
 // Which pictures to show of the paths a result names: each picture file, and those in each folder by name, unless it holds more
 // than `most`, as a set of data does; `copy` gives the one that opens, '' for none
-const SHOWN_PICTURE = /\.(?:png|jpe?g|gif|webp)$/i
 export const lonePaths = (text: string) => text.split('\n').map(line => line.trim().replace(/^(?:[-*]\s+)?`?/, '').replace(/`$/, '').replace(/[.:]$/, '').replace(/[\\/]$/, '')).filter(line => /^(?:\/|[A-Za-z]:[\\/])/.test(line) && !line.includes('`'))
 export const picturesToShow = async (paths: string[], most: number, kindOf: (path: string) => Promise<string>, namesIn: (folder: string) => Promise<string[]>, copy: (path: string) => Promise<string>) => {
   const shown: string[] = []

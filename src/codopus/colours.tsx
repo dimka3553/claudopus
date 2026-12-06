@@ -470,8 +470,11 @@ const withTaskBox = async ($: EngineInterface, e: { requestId: string; surface: 
   }
   // A box's head: its task's dot and name, which opens its Details; on a result, Result, which opens the whole of it; Reply
   // (`tag`: which stretch of the reply it heads, where it has several)
+  // and a result says in words that its task finished, as its colour alone told nobody (6 Dec, the person, of a reply under Claude
+  // Code's own "took 5m 11s" row that was no result: "said failed without a result")
+  const stateOf = (id: string, kind: Kind, tag: string) => (kind === 'result' ? <Text key={`task-state-${tag}${id}`} dimColor>✓ Finished</Text> : null)
   const headOf = (id: string, kind: Kind, tag = '') => (
-    <Box key={`task-${tag}${id}`} flexDirection="row" columnGap={2}>
+    <Box key={`task-${tag}${id}`} flexDirection="row" flexWrap="wrap" columnGap={2}>
       {/* The dot outside the button, as the app draws a button's words in its own colour */}
       <Box key={`task-name-${id}`} flexDirection="row">
         <Text color={colourOfTask(id)}>● </Text>
@@ -479,6 +482,7 @@ const withTaskBox = async ($: EngineInterface, e: { requestId: string; surface: 
           <Text bold>{cut(titleOfTask(id), 60)}</Text>
         </Button>
       </Box>
+      {stateOf(id, kind, tag)}
       {kind === 'other' ? null : <Button key={`task-result-${tag}${id}-${presses}`} label="Result" plain hover={{ scope: `task-result-${tag}${id}`, underline: true }} onPress={() => void openResultOf($, id).catch(err => log($, `result not opened: ${String(err)}`))} />}
       <Button key={`task-reply-${tag}${id}-${presses}`} label="Reply" plain dimColor hover={{ scope: `task-reply-${tag}${id}`, underline: true }} onPress={press => void replyToTask($, id, press.surface).catch(err => log($, `reply box not opened: ${String(err)}`))} />
     </Box>

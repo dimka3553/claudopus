@@ -3997,14 +3997,16 @@ const edgeOf = (kind: Kind, id?: string) => {
 const card = cards.find(one => one.id === id)
 return (card ? stageColor(stageOf(cards, card)) : kind === 'result' ? DELIVERED : kind === 'part' ? LIVE : undefined) ?? QUIET_EDGE
 }
+const stateOf = (id: string, kind: Kind, tag: string) => (kind === 'result' ? <Text key={`task-state-${tag}${id}`} dimColor>✓ Finished</Text> : null)
 const headOf = (id: string, kind: Kind, tag = '') => (
-<Box key={`task-${tag}${id}`} flexDirection="row" columnGap={2}>
+<Box key={`task-${tag}${id}`} flexDirection="row" flexWrap="wrap" columnGap={2}>
 <Box key={`task-name-${id}`} flexDirection="row">
 <Text color={colourOfTask(id)}>● </Text>
 <Button key={`task-open-${tag}${id}-${presses}`} plain hover={{ scope: `task-open-${tag}${id}`, underline: true }} onPress={() => openWork($, id)}>
 <Text bold>{cut(titleOfTask(id), 60)}</Text>
 </Button>
 </Box>
+{stateOf(id, kind, tag)}
 {kind === 'other' ? null : <Button key={`task-result-${tag}${id}-${presses}`} label="Result" plain hover={{ scope: `task-result-${tag}${id}`, underline: true }} onPress={() => void openResultOf($, id).catch(err => log($, `result not opened: ${String(err)}`))} />}
 <Button key={`task-reply-${tag}${id}-${presses}`} label="Reply" plain dimColor hover={{ scope: `task-reply-${tag}${id}`, underline: true }} onPress={press => void replyToTask($, id, press.surface).catch(err => log($, `reply box not opened: ${String(err)}`))} />
 </Box>
@@ -11734,9 +11736,9 @@ isDeferred: false,
 await $.tool.register({
 name: 'report',
 description: named(
-"For background tasks: hands {name} a report on a part that is finished, which they can look at or act on now, while you go on with the rest. It reaches {name} in the chat and is kept as a result of its own; your task, its helpers and commands carry on, and its card stays at work. Use it each time such a part is finished; SubagentHandback still hands in the last report, which ends the task. Write it as you write your report: its short result first, then a line of `---` and the rest.",
+"For background tasks: keeps a part that is finished early (research that is done, pictures of what is built so far, each named by its full path) as a result of its own in the Results tab, where {name} can look at it and its pictures later, while you go on with the rest. It is not shown in the chat, which shows {name} your result once, when you have finished; what {name} must see or decide now goes with `ask`. Your last report, through SubagentHandback, stands alone and says what the part holds. Write its short result first, then a line of `---` and the rest.",
 ),
-inputSchema: { type: 'object', properties: { message: { type: 'string', description: named('The report on what is finished, as {name} reads it in the chat') } }, required: ['message'] },
+inputSchema: { type: 'object', properties: { message: { type: 'string', description: named('The report on what is finished, as {name} reads it in the Results tab') } }, required: ['message'] },
 isDeferred: false,
 })
 await $.tool.register({
@@ -14706,10 +14708,9 @@ if (!shortOf(text) && !longAsked.has(`${card.id}:part`)) {
 longAsked.add(`${card.id}:part`)
 return { result: named(NOT_HANDED_LONG(wordCountOf(text), true)) }
 }
-await changeTodos($, list => list.map(one => (one.id === card.id ? { ...one, partsForChat: [...(one.partsForChat ?? []), text].slice(-PARTS_KEPT) } : one)))
 await saveReport($, card, text, true).catch(err => log($, `part of ${card.id}'s result not kept: ${String(err)}`))
-await log($, `part of ${card.id}'s result taken, for the chat to give now`)
-return { result: named(PART_TAKEN(PART_SENT(titleOf(card)))) }
+await log($, `part of ${card.id}'s result kept, out of the chat`)
+return { result: named(PART_TAKEN) }
 })
 on('tool.call', { tool: 'mcp__codopus__note' }, async ($, e) => {
 const input = e as unknown as { text?: string; decision?: boolean; task?: string; questions?: unknown; choices?: unknown }
