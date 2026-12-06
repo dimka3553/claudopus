@@ -1171,7 +1171,8 @@ test("with Task colours on, as it comes, a reply about a task sits in a box with
   await $.tool.call({ tool: 'mcp__codopus__report', tool_use_id: 'p1', agentId: 'a2', message: PART } as never)
   await $.prompt.submit({ text: '<agent-message from="a2">\nThe task "Make the price page" handed in a part of its result, and is still working on the rest.\n</agent-message>', wait: false, origin: { kind: 'peer' }, isMeta: true } as never)
   const part = await $.ui.mount({ ...MSG, requestId: 'msg_p1', props: { text: PART, isFirstOfReply: true }, surface: 'desktop' } as never)
-  expect(await until(async () => part.find({ type: 'Text', text: 'Part · still working' }))).toBeDefined()
+  expect(await until(async () => part.find({ type: 'Text', text: 'Result' }))).toBeDefined()
+  expect(await part.find({ type: 'Text', text: 'Part · still working' })).toBeUndefined()
   expect(await edgeOf(part)).toBe('#8A63F0')
   await part.unmount()
   // Two results passed on in one reply, a line of dashes between them, stand in a box each, under their own task's name
