@@ -1,24 +1,24 @@
-# Installs Claudopus for Claude Code on Windows and switches it on, in one line in PowerShell:
-#   irm https://www.claudopus.ai/install.ps1 | iex
+# Installs Codopus for Claude Code on Windows and switches it on, in one line in PowerShell:
+#   irm https://www.codopus.ai/install.ps1 | iex
 # The same steps as install.sh on a Mac or Linux: it finds Claude Code (the Claude desktop app's own copy, or `claude` in a
 # terminal), makes sure git is there (Claude Code fetches the marketplace with it; it offers Git for Windows through winget and
-# carries on once it is in) and jq (for Stats and the memory, the same way), then runs Claude Code's own steps: add the claudopus marketplace from GitHub (dimka3553/claudopus),
-# install claudopus@claudopus for you (user scope) and switch it on. Claude Code merges both into %USERPROFILE%\.claude\settings.json
+# carries on once it is in) and jq (for Stats and the memory, the same way), then runs Claude Code's own steps: add the codopus marketplace from GitHub (dimka3553/codopus),
+# install codopus@codopus for you (user scope) and switch it on. Claude Code merges both into %USERPROFILE%\.claude\settings.json
 # and keeps everything else in it. It then sets subagentPromptCacheTtl to "1h" there, so tasks and their helpers keep their prompt
-# cache an hour, as the chat does, unless the file already holds a value for it. Running it again brings Claudopus up to date.
+# cache an hour, as the chat does, unless the file already holds a value for it. Running it again brings Codopus up to date.
 # The whole script is one script block run on its last line, so a download cut off half way runs nothing; it never closes the
 # PowerShell window it runs in, as `exit` would under iex.
 
 & {
   $ErrorActionPreference = 'Stop'
-  $repo = if ($env:CLAUDOPUS_SOURCE) { $env:CLAUDOPUS_SOURCE } else { 'dimka3553/claudopus' }
-  $plugin = 'claudopus@claudopus'
+  $repo = if ($env:CODOPUS_SOURCE) { $env:CODOPUS_SOURCE } elseif ($env:CLAUDOPUS_SOURCE) { $env:CLAUDOPUS_SOURCE } else { 'dimka3553/codopus' }
+  $plugin = 'codopus@codopus'
   $userHome = if ($env:USERPROFILE) { $env:USERPROFILE } else { $HOME }
   $config = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { Join-Path $userHome '.claude' }
   $settings = Join-Path $config 'settings.json'
 
   function Say([string]$text) { Write-Host $text }
-  function Stop([string]$text) { Write-Host ''; Write-Host "Claudopus is not installed: $text" -ForegroundColor Red; throw 'Claudopus is not installed' }
+  function Stop([string]$text) { Write-Host ''; Write-Host "Codopus is not installed: $text" -ForegroundColor Red; throw 'Codopus is not installed' }
 
   # A version folder's name as a version, so 2.1.10 sorts after 2.1.9; a name that is no version sorts first
   function VersionOf([string]$name) { $v = $null; if ([version]::TryParse(($name -replace '[^0-9.].*$', ''), [ref]$v)) { $v } else { [version]'0.0' } }
@@ -58,21 +58,21 @@
   AddGitToPath
   if (-not (HasGit)) {
     if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
-      Stop "Claude Code needs Git for Windows to fetch Claudopus. Install it from https://git-scm.com/download/win, then paste this line again."
+      Stop "Claude Code needs Git for Windows to fetch Codopus. Install it from https://git-scm.com/download/win, then paste this line again."
     }
-    Say 'Claude Code needs Git for Windows to fetch Claudopus. Installing it now; Windows may ask you to allow it.'
+    Say 'Claude Code needs Git for Windows to fetch Codopus. Installing it now; Windows may ask you to allow it.'
     & winget install --id Git.Git --exact --source winget --silent --accept-package-agreements --accept-source-agreements | Out-Host
     AddGitToPath
     if (-not (HasGit)) { Stop "Git for Windows did not install. Install it from https://git-scm.com/download/win, then paste this line again." }
     Say 'Git for Windows is in.'
   }
 
-  # jq: Claudopus reads Claude Code's chat records with it, for Stats and the memory. Asked of winget as Git is; without it
-  # Claudopus still installs and runs, and says where it is missing
+  # jq: Codopus reads Claude Code's chat records with it, for Stats and the memory. Asked of winget as Git is; without it
+  # Codopus still installs and runs, and says where it is missing
   $wingetLinks = Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Links'
   if (-not (Get-Command jq -CommandType Application -ErrorAction SilentlyContinue) -and -not (Test-Path -LiteralPath (Join-Path $wingetLinks 'jq.exe'))) {
     if (Get-Command winget -ErrorAction SilentlyContinue) {
-      Say 'Installing jq, which Claudopus reads your chats with for Stats and its memory...'
+      Say 'Installing jq, which Codopus reads your chats with for Stats and its memory...'
       & winget install --id jqlang.jq --exact --source winget --silent --accept-package-agreements --accept-source-agreements | Out-Null
     }
     if (-not (Get-Command jq -CommandType Application -ErrorAction SilentlyContinue) -and -not (Test-Path -LiteralPath (Join-Path $wingetLinks 'jq.exe'))) {
@@ -89,16 +89,19 @@
   }
 
   $ErrorActionPreference = 'Continue'
-  Say 'Adding the Claudopus marketplace from GitHub...'
+  Say 'Adding the Codopus marketplace from GitHub...'
   if (-not (Run plugin marketplace add $repo)) { Stop 'Claude Code could not add the marketplace (its words are above).' }
-  if (-not (Run plugin marketplace update claudopus)) { Stop 'Claude Code could not fetch the newest Claudopus (its words are above).' }
-  Say 'Installing Claudopus...'
+  if (-not (Run plugin marketplace update codopus)) { Stop 'Claude Code could not fetch the newest Codopus (its words are above).' }
+  Say 'Installing Codopus...'
   if (-not (Run plugin install $plugin --scope user)) { Stop 'Claude Code could not install it (its words are above).' }
   $null = Run plugin update $plugin --scope user
   $null = & $engine plugin enable $plugin --scope user 2>&1
+  # Codopus was called Claudopus: a copy installed under the old name goes, so only one runs (Codopus moves its memory as it loads)
+  $null = & $engine plugin uninstall claudopus@claudopus --scope user 2>&1
+  $null = & $engine plugin marketplace remove claudopus 2>&1
 
   $text = if (Test-Path -LiteralPath $settings) { [IO.File]::ReadAllText($settings) } else { '' }
-  if ($text -notmatch '"claudopus@claudopus"\s*:\s*true') { Stop "Claude Code installed it but did not switch it on in $settings." }
+  if ($text -notmatch '"codopus@codopus"\s*:\s*true') { Stop "Claude Code installed it but did not switch it on in $settings." }
 
   # Tasks keep their prompt cache an hour, as the chat does: with Claude Code's 5 minutes, a task that waits longer on a command or
   # a helper pays to read its whole context again. The key goes in as text after the opening brace, so every other byte of the
@@ -110,7 +113,7 @@
       $at = $text.IndexOf('{')
       $after = $text.Substring(0, $at + 1) + "`n  `"subagentPromptCacheTtl`": `"1h`"," + $text.Substring($at + 1)
       if ((($after | ConvertFrom-Json).subagentPromptCacheTtl) -eq '1h') {
-        $tmp = "$settings.claudopus-tmp"
+        $tmp = "$settings.codopus-tmp"
         [IO.File]::WriteAllText($tmp, $after, (New-Object Text.UTF8Encoding $false))
         Move-Item -LiteralPath $tmp -Destination $settings -Force
         $cache = 'set'
@@ -121,13 +124,13 @@
   $version = ''
   try {
     $installed = [IO.File]::ReadAllText((Join-Path $config 'plugins\installed_plugins.json'))
-    $m = [regex]::Matches($installed, '[\\/]cache[\\/]+claudopus[\\/]+claudopus[\\/]+([^"\\/]+)"')
+    $m = [regex]::Matches($installed, '[\\/]cache[\\/]+codopus[\\/]+codopus[\\/]+([^"\\/]+)"')
     if ($m.Count) { $version = $m[$m.Count - 1].Groups[1].Value }
   } catch { }
 
   Say ''
-  Say ("Claudopus " + $(if ($version) { "$version " } else { '' }) + 'is installed and on, in every chat.')
+  Say ("Codopus " + $(if ($version) { "$version " } else { '' }) + 'is installed and on, in every chat.')
   if ($cache -eq 'set') { Say "Tasks keep their prompt cache for an hour, as the chat does (subagentPromptCacheTtl in $settings)." }
   Say 'In the Claude app, open a new chat in the Code tab. In a chat that is already open, type /reload-plugins.'
-  Say 'In a terminal, start claude. The Claudopus panel opens with a welcome; /claudopus opens it again.'
+  Say 'In a terminal, start claude. The Codopus panel opens with a welcome; /codopus opens it again.'
 }

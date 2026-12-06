@@ -1,15 +1,15 @@
-# How Claudopus's release (mods/claudopus/bin/release) puts work on main here: the only way to main
-NAME=Claudopus
-VERSION_FILE=mods/claudopus/.claude-plugin/plugin.json
-DERIVED="mods/claudopus/hooks/register.tsx mods/claudopus/hooks/tests/*.test.tsx mods/claudopus/hooks/tests/*.tests.tsx mods/claudopus/hooks/tests/pieces/* src/claudopus/globals.d.ts src/claudopus/tests/globals.d.ts site/version.json site/changelog.html site/octo3d.js"
-BUILD="node src/claudopus/build.mjs"
+# How Codopus's release (mods/codopus/bin/release) puts work on main here: the only way to main
+NAME=Codopus
+VERSION_FILE=mods/codopus/.claude-plugin/plugin.json
+DERIVED="mods/codopus/hooks/register.tsx mods/codopus/hooks/tests/*.test.tsx mods/codopus/hooks/tests/*.tests.tsx mods/codopus/hooks/tests/pieces/* src/codopus/globals.d.ts src/codopus/tests/globals.d.ts site/version.json site/latest.json mods/claudopus/.claude-plugin/plugin.json mods/claudopus/hooks/hooks.json mods/claudopus/bin/* site/changelog.html site/octo3d.js"
+BUILD="node src/codopus/build.mjs"
 ENGINE=${CLAUDE_CODE_EXECPATH:-claude}
 # A release goes out seconds after the person's press: it waits for no full test run, here or on GitHub. Before it pushes it
 # makes sure only that the joined files match their parts, the notification apps their checksums, that the mod still loads and
 # works in the test kit (the welcome's tests, a few seconds, which fail when the mod throws as it loads), and that the mod and the
 # marketplace pass the strict validation (which type checks every part): about ten seconds in all. The tests that touch the work's
-# changes run before the press, in the work's own worktree (src/claudopus/test-all.sh --changed), and every test on GitHub on each push of main
+# changes run before the press, in the work's own worktree (src/codopus/test-all.sh --changed), and every test on GitHub on each push of main
 # (.github/workflows/check.yml), after the release, never holding it
-CHECK="node src/claudopus/build.mjs --check && sh mods/claudopus/notifier/check.sh && ENGINE='$ENGINE' node src/claudopus/guard.mjs area welcome && '$ENGINE' plugin validate --strict mods/claudopus && '$ENGINE' plugin validate --strict ."
+CHECK="node src/codopus/build.mjs --check && sh mods/codopus/notifier/check.sh && ENGINE='$ENGINE' node src/codopus/guard.mjs area welcome && '$ENGINE' plugin validate --strict mods/codopus && '$ENGINE' plugin validate --strict ."
 # Every version is made a GitHub release marked latest, with its changelog entry, so the repo page and its badge name it
-GITHUB_RELEASE="node src/claudopus/build.mjs --notes"
+GITHUB_RELEASE="node src/codopus/build.mjs --notes"

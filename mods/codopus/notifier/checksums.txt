@@ -1,0 +1,17 @@
+# SHA-256 of each file of the two apps and of what they are built from, written by build.sh; check.sh compares them.
+# Built with swift-driver version: 1.168.6 Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1), macOS SDK 27.2.
+# The same compiler and SDK give the same bytes; another gives another program, so a rebuild is compared with that in mind.
+4b793496676d12c017310bd726d7b7d1814508266061ff9edee3fc30f8d1e815  Codopus.app/Contents/Info.plist
+05bf2a4c5824068d1ca6370ae675accaa248d8a331cc6ea84fdc4aec20955ea4  Codopus.app/Contents/MacOS/Codopus
+da7174839400fe2298af167e9aec15aee9e42c935fdb15a1e66e638bfed6df65  Codopus.app/Contents/Resources/Codopus.icns
+03062be9709f1d84f7f3d5965cd224c561db182faaeb597366357dd6c99c8a7d  Codopus.app/Contents/_CodeSignature/CodeResources
+541b470c1474c440b2c7e5a46421b7ebc62b5d6bd0aa1d8beb58a72921a87e9f  CodopusAsks.app/Contents/Info.plist
+4bdfa67f03e1e4769a4d2f51a19f457c6f249ea092af0c4b8e13ff3f663ed49e  CodopusAsks.app/Contents/MacOS/Codopus
+20a1dcb4cabf14bf5deab0fd7dd42c9bd4e908d46060f69a220a97c73441dc25  CodopusAsks.app/Contents/Resources/Codopus.icns
+9325203943691bc2b28ab3e869c047bde65df343dc127bb58059073bdd08cef9  CodopusAsks.app/Contents/Resources/needs-you.wav
+67aabf95ae9058547f1396e1f75a443c5be0cdd70ff0f9b48d72f1270b925669  CodopusAsks.app/Contents/_CodeSignature/CodeResources
+0ec47c5402b218f7f129d71dc64d6ec599ec8f912d5faa7c4855522db3768723  main.swift
+1cea65ef44ad7bda1bf79c1cc4e03ccf309ca2537f83008a80fb90b5d2d9ee4f  icon.swift
+c34c1a491ac19bccbbb0ce1fa66c1c73d53d891accfeeece56d34212c3935afa  sound.py
+812db41a35132b2cdd6d7ae9b63060b1dfc65463088a06314eb6ef906c587086  Info.plist
+33de1ed9464212512a52dc187a19f9b21f7b86653fa8a8d9f765a455365db39b  ../.claude-plugin/icon.png

@@ -1,6 +1,6 @@
--- The leaderboard on claudopus.ai: its own Supabase project. Only people who joined from Claudopus's Stats are here.
+-- The leaderboard on codopus.ai: its own Supabase project. Only people who joined from Codopus's Stats are here.
 -- The table sits in a schema the API does not serve; the website and the mod reach it only through the lb_* functions below,
--- with the project's publishable key. Joining returns a secret that only that person's Claudopus keeps: it sends their figures
+-- with the project's publishable key. Joining returns a secret that only that person's Codopus keeps: it sends their figures
 -- and takes them off the board. Only its hash is stored.
 
 create extension if not exists pgcrypto with schema extensions;
@@ -154,7 +154,7 @@ create or replace function leaderboard.score(s jsonb, sort text) returns numeric
     else leaderboard.num(s->'work') end
 $$;
 
--- Only the four ranges and the timeline are kept, and no more than 100,000 characters of them: the timeline Claudopus sends is
+-- Only the four ranges and the timeline are kept, and no more than 100,000 characters of them: the timeline Codopus sends is
 -- at most 40,000, which the database writes out as up to 60,000. (Until 21 Nov the limit was 64 KB as the database holds numbers
 -- in memory, four times their size as text, so a timeline of some 850 tasks was refused, and that person's figures with it)
 create or replace function leaderboard.fits(stats jsonb) returns boolean language sql immutable set search_path = '' as $$
@@ -181,7 +181,7 @@ exception when unique_violation then
   raise exception 'taken' using errcode = '23505';
 end $$;
 
--- New figures, whether the stats are public, and whether the timeline is (a Claudopus before 0.2.261 sends no p_timeline: its
+-- New figures, whether the stats are public, and whether the timeline is (a Codopus before 0.2.261 sends no p_timeline: its
 -- timeline goes with its stats); a private timeline is never kept. False when the secret is no one's (they left, or it was never theirs)
 drop function if exists public.lb_push(text, boolean, jsonb);
 create or replace function public.lb_push(p_token text, p_public boolean, p_stats jsonb, p_timeline boolean default null) returns boolean
@@ -216,10 +216,10 @@ begin
   return s || jsonb_build_object('rev', left(coalesce(p_now, ''), 40));
 end $$;
 
--- What changed since an account's figures were last sent (Claudopus 0.2.265 on): only the ranges whose figures did, and of the
+-- What changed since an account's figures were last sent (Codopus 0.2.265 on): only the ranges whose figures did, and of the
 -- timeline only its end (`line`: of the tasks kept here, `drop` from the start go, the `keep` after them stay, and `add` follow).
 -- p_was is the mark the sender believes the board holds for them, p_now the mark it holds once this is taken; null p_was replaces
--- everything. 'ok': taken. 'full': the board holds something else (an older Claudopus sent since, or an answer was lost), so the
+-- everything. 'ok': taken. 'full': the board holds something else (an older Codopus sent since, or an answer was lost), so the
 -- sender sends everything. 'gone': the secret is no one's. A private timeline is never kept.
 -- From a linked account: its own figures, and whether its stats and timeline are public is the person's, set from the account that
 -- joined; it answers 'ok private' when the person's timeline is private, so that account stops sending one

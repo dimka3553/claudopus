@@ -1,6 +1,6 @@
 // The leaderboard's link previews: a 1200×630 picture of the board's top five (no name), or of one person (?name=): their hours of
 // work, time on the clock, efficiency, favourite model, API cost and tasks, and, when their timeline is public, their timeline
-// as Stats draws it, with no task names. claudopus.ai/og/leaderboard.png and /og/leaderboard/<name> are rewrites to here
+// as Stats draws it, with no task names. codopus.ai/og/leaderboard.png and /og/leaderboard/<name> are rewrites to here
 import React from 'https://esm.sh/react@18.2.0'
 import { ImageResponse } from 'https://deno.land/x/og_edge@0.0.6/mod.ts'
 
@@ -25,7 +25,7 @@ const loadFonts = async () =>
     })),
   ))
 // The 3D octopus, as the site keeps it; else as the repo has it (main, or the branch that added it, before its release)
-const OCTOPUS = ['https://www.claudopus.ai/og-octopus.png', 'https://raw.githubusercontent.com/dimka3553/claudopus/main/site/og-octopus.png', 'https://raw.githubusercontent.com/dimka3553/claudopus/leaderboard-cards/site/og-octopus.png']
+const OCTOPUS = ['https://www.codopus.ai/og-octopus.png', 'https://raw.githubusercontent.com/dimka3553/codopus/main/site/og-octopus.png', 'https://raw.githubusercontent.com/dimka3553/codopus/leaderboard-cards/site/og-octopus.png']
 let octopus: string | null | undefined
 const loadOctopus = async () => {
   if (octopus !== undefined) return octopus
@@ -87,7 +87,7 @@ const timelineBars = (line: any, rg: string, W: number, H: number) => {
 const frame = (children: unknown[], octo: string | null) =>
   h('div', { style: { width: 1200, height: 630, display: 'flex', flexDirection: 'column', background: BG, color: INK, fontFamily: 'Inter', padding: '56px 64px', position: 'relative' } },
     octo ? h('img', { src: octo, width: 230, height: 230, style: { position: 'absolute', right: 44, top: 22 } }) : null,
-    h('div', { style: { display: 'flex', alignItems: 'center', fontSize: 26, color: SOFT } }, h('span', { style: { color: PURPLE, fontWeight: 700, marginRight: 12 } }, 'Claudopus'), 'leaderboard · claudopus.ai'),
+    h('div', { style: { display: 'flex', alignItems: 'center', fontSize: 26, color: SOFT } }, h('span', { style: { color: PURPLE, fontWeight: 700, marginRight: 12 } }, 'Codopus'), 'leaderboard · codopus.ai'),
     ...children)
 
 const stat = (value: string, label: string, big = true) =>

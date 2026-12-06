@@ -1,5 +1,5 @@
 name: Something is wrong
-description: Claudopus did something it should not, or did not do something it should
+description: Codopus did something it should not, or did not do something it should
 labels: [bug]
 body:
   - type: textarea
@@ -12,7 +12,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: Claudopus version
+      label: Codopus version
       description: Shown in the panel's About tab.
       placeholder: "0.2.50"
     validations:

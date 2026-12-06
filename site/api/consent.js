@@ -1,4 +1,4 @@
-// claudopus.ai/api/consent: whether the visitor's country asks for a yes before analytics cookies, from the country Vercel
+// codopus.ai/api/consent: whether the visitor's country asks for a yes before analytics cookies, from the country Vercel
 // gives each request. consent.js shows the banner only on { ask: true }; elsewhere Clarity loads without asking.
 // The EU and EEA with the EU's outer regions (French overseas departments, Saint Martin, Åland), the UK with Gibraltar and
 // the Crown dependencies, Switzerland, and Turkey, whose cookie rules also ask first. An unknown country asks too.

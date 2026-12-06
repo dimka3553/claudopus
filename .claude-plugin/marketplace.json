@@ -1,6 +1,18 @@
 {
-  "name": "claudopus",
-  "description": "Claudopus: Claude Code, with eight arms. One chat runs many tasks at once, with a panel beside it showing each one. macOS, Windows and Linux",
-  "owner": { "name": "dimka3553" },
-  "plugins": [{ "name": "claudopus", "source": "./mods/claudopus" }]
+  "name": "codopus",
+  "description": "Codopus: Claude Code, with eight arms. One chat runs many tasks at once, with a panel beside it showing each one. macOS, Windows and Linux",
+  "owner": {
+    "name": "dimka3553"
+  },
+  "plugins": [
+    {
+      "name": "codopus",
+      "source": "./mods/codopus"
+    },
+    {
+      "name": "claudopus",
+      "source": "./mods/claudopus",
+      "description": "Claudopus is now called Codopus: this installs Codopus in its place. Install codopus instead."
+    }
+  ]
 }

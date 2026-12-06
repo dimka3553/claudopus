@@ -1,0 +1,3 @@
+- Claudopus is now called Codopus, and its site is codopus.ai. Your copy moves over by itself when you update: Codopus is installed in its place, and your memory, plans, results, settings, keys and leaderboard name all come with it.
+- Your memory folder is now ~/.claude/codopus. The old ~/.claude/claudopus stays as a link to it, so every path written before still works.
+- /claudopus still opens the panel, as /codopus does, and every claudopus.ai page sends you to the same page on codopus.ai.

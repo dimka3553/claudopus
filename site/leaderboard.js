@@ -1,4 +1,4 @@
-// claudopus.ai/leaderboard: the board, and one person's stats at /leaderboard/<name>. Plain script, no build step.
+// codopus.ai/leaderboard: the board, and one person's stats at /leaderboard/<name>. Plain script, no build step.
 const LB_URL = 'https://wezffxcyofkyhoowwjwi.supabase.co'
 const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
 
@@ -53,7 +53,7 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
     return m ? m[1][0].toUpperCase() + m[1].slice(1) + (m[2] ? ' ' + m[2] + (m[3] ? '.' + m[3] : '') : '') : String(id)
   }
 
-  // ---- the timeline, as Stats draws it in Claudopus: a row for each task and helper at work at once, each stretch in its model's colour, quiet
+  // ---- the timeline, as Stats draws it in Codopus: a row for each task and helper at work at once, each stretch in its model's colour, quiet
   // gaps over half an hour squeezed to a narrow break. It never names a task: the board is sent stretches and models only ----
   const COLORS = [[/opus/, '#8A63F0'], [/sonnet/, '#2FA39A'], [/fable|mythos/, '#D0479A'], [/haiku/, '#7F8C9E']]
   const colorOf = id => (COLORS.find(([re]) => re.test(String(id))) || [0, '#9A9A9A'])[1]
@@ -123,7 +123,7 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
   const board = rows => {
     title.textContent = 'Leaderboard'
     lead.hidden = false
-    document.title = 'Claudopus leaderboard: how long Claude tasks worked'
+    document.title = 'Codopus leaderboard: how long Claude tasks worked'
     if (!rows.length) return `<div class="lb-empty"><h2>Nobody has joined yet.</h2><p class="soft">Be the first: <a href="#join">here is how to join</a>.</p></div>`
     const total = rows[0].total || rows.length
     const head = (key, label) => key
@@ -145,11 +145,11 @@ const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
     lead.hidden = true
     if (!p) {
       title.textContent = who
-      document.title = 'Claudopus leaderboard'
+      document.title = 'Codopus leaderboard'
       return `<div class="lb-empty"><h2>Nobody on the board is called ${esc(who)}.</h2><p><a href="${esc(boardLink())}">See the leaderboard</a></p></div>`
     }
     title.textContent = p.name
-    document.title = p.name + ' on the Claudopus leaderboard'
+    document.title = p.name + ' on the Codopus leaderboard'
     const s = (p.stats || {})[range] || {}, r = (p.ranks || {})[range]
     const rank = `<p class="lb-rankline">${r ? '#' + r + ' of ' + count(p.total) : 'Not ranked'} · ${RANGES[range]}${p.accounts > 1 ? ' · ' + count(p.accounts) + ' accounts added up' : ''}</p>`
     const tiles = `<ul class="lb-tiles">${[
