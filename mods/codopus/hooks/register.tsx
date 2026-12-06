@@ -14394,13 +14394,13 @@ return why ? { ...r, block: why } : r
 })
 on('agent.spawn', spawning)
 }
-const commandHooks = (on: On) => {
-const openPanel = async ($: EngineInterface) => {
+const panelOpened = async ($: EngineInterface) => {
 const opened = await showPanel($)
 return { text: opened.isPlaced ? 'Codopus opened its panel.' : nowhere('Codopus') }
 }
-on('command.run', { command: 'codopus' }, openPanel)
-on('command.run', { command: 'claudopus' }, openPanel)
+const commandHooks = (on: On) => {
+on('command.run', { command: 'codopus' }, async $ => panelOpened($))
+on('command.run', { command: 'claudopus' }, async $ => panelOpened($))
 on('ui.focus', async ($, e, next) => {
 const pressesAt = pressNo
 const isInBarBox = e.plugin === 'codopus' && isBarBox(e.element)

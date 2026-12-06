@@ -1,14 +1,15 @@
 // The /codopus (and /claudopus) and /servers commands, and the panel's focus and close
 
+const panelOpened = async ($: EngineInterface) => {
+  const opened = await showPanel($)
+  return { text: opened.isPlaced ? 'Codopus opened its panel.' : nowhere('Codopus') }
+}
+
 const commandHooks = (on: On) => {
 
-  const openPanel = async ($: EngineInterface) => {
-    const opened = await showPanel($)
-    return { text: opened.isPlaced ? 'Codopus opened its panel.' : nowhere('Codopus') }
-  }
-  on('command.run', { command: 'codopus' }, openPanel)
+  on('command.run', { command: 'codopus' }, async $ => panelOpened($))
   // and by its name before Codopus, which people still type
-  on('command.run', { command: 'claudopus' }, openPanel)
+  on('command.run', { command: 'claudopus' }, async $ => panelOpened($))
 
   // A box the person moves the focus into holds the panel's drawing, so nothing is drawn under them as they start typing; the focus
   // moved by them anywhere else, or out of the pane, lets it go

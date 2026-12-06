@@ -85,7 +85,7 @@ case $what in
   delete) [ -f "$file" ] || [ -L "$file" ] || exit 1; exec rm -f -- "$file" ;;
   set)
     IFS= read -r value || [ -n "$value" ] || exit 1
-    mkdir -p -- "$root/$service" && chmod 700 -- "$data/codopus" "$root" "$root/$service" || exit 1
+    mkdir -p -- "$root/$service" && chmod 700 -- "$data/claudopus" "$root" "$root/$service" || exit 1
     tmp=$(mktemp "$root/$service/.new.XXXXXX") || exit 1
     printf '%s' "$value" >"$tmp" && mv -f -- "$tmp" "$file" || { rm -f -- "$tmp"; exit 1; }
     unset value
