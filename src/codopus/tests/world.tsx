@@ -532,6 +532,8 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     if (tool === 'sh' && String(rest[1]).includes('git diff --numstat')) return ok(files.get(`git:numstat:${String(rest[3])}`) ?? files.get('git:numstat') ?? '')
     // What changed in one file, as the test lays git:diff:<the file in its repo>; a file it lays none for is new
     if (tool === 'sh' && String(rest[1]).includes('# the changes tab')) return ok(files.get(`git:diff:${String(rest.at(-1))}`) ?? 'NEW\n')
+    // The move of the memory folder from its name before Codopus (chat.tsx, MEMORY_MOVE): nothing to move in the fake world
+    if (tool === 'sh' && String(rest[1]).includes('export MSYS=winsymlinks')) return ok()
     if (tool === 'sh' || tool === 'bash') {
       sshed.push([String(rest[1]), String(rest.slice(3).join(' '))])
       // A stream cut short lays half of what it carried and fails

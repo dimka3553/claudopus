@@ -539,6 +539,8 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     if (tool === 'sh' && String(rest[1]).includes('git diff --numstat')) return ok(files.get(`git:numstat:${String(rest[3])}`) ?? files.get('git:numstat') ?? '')
     // What changed in one file, as the test lays git:diff:<the file in its repo>; a file it lays none for is new
     if (tool === 'sh' && String(rest[1]).includes('# the changes tab')) return ok(files.get(`git:diff:${String(rest.at(-1))}`) ?? 'NEW\n')
+    // The move of the memory folder from its name before Codopus (chat.tsx, MEMORY_MOVE): nothing to move in the fake world
+    if (tool === 'sh' && String(rest[1]).includes('export MSYS=winsymlinks')) return ok()
     if (tool === 'sh' || tool === 'bash') {
       sshed.push([String(rest[1]), String(rest.slice(3).join(' '))])
       // A stream cut short lays half of what it carried and fails
@@ -1345,7 +1347,7 @@ test('work never writes into the boxes folder or reads the boxes\' keychain serv
   // Reading the service, with or without the value
   await refused('security find-generic-password -s claudopus-box -a 0f1e2d3c-4b5a-4987-a654-3210fedcba98')
   await refused("/usr/bin/security find-generic-password -s 'claudopus-box' -a x -w")
-  await refused('security find-generic-password -s codopus-b* -a x')
+  await refused('security find-generic-password -s claudopus-b* -a x')
   // Another language's program handed the code inline: a helper's call
   await refused(`python3 -c "import subprocess; subprocess.run(['security','find-generic-password','-s','claudopus-box','-a','x'])"`)
   await refused(`node -e "require('fs').writeFileSync(require('os').homedir() + '/.claude/codopus/boxes/a.json', '{}')"`)

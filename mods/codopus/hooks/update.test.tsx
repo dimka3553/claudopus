@@ -42,7 +42,7 @@ test('versions compare by their numbers', async () => {
 })
 
 test('the version page on codopus.ai is read as one version, anything else as none', async () => {
-  expect(VERSION_PAGE).toBe('https://www.codopus.ai/version.json')
+  expect(VERSION_PAGE).toBe('https://www.codopus.ai/latest.json')
   expect(versionOnPage('{"version":"0.2.32"}\n')).toBe('0.2.32')
   expect(versionOnPage('{"version":"1.0.0-beta.1"}')).toBe('1.0.0-beta.1')
   expect(versionOnPage('<!doctype html><title>404</title>')).toBeUndefined()
