@@ -1,0 +1,1 @@
+- A finished piece of a plan no longer stays unpushed with nothing asked. It asks to go on main when it works by itself; otherwise it asks to go on staging, or to have its branch saved, and says what it waits for.
