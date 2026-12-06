@@ -1,0 +1,3 @@
+- A result now opens with what you asked, in your own words, so you never have to remember the request.
+- A task that changes something you can see takes a picture before it starts and after it is built, and shows the two side by side. The picture is drawn in the result itself, and Previous and Next go through the rest.
+- A result of a task that changed files has the same parts every time: what you have now, See it, Try it, Where it is, Not done, Your move. A task that leaves one out is asked for it before its result reaches you.

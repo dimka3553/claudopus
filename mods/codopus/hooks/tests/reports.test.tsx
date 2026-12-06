@@ -1037,7 +1037,8 @@ const appKeeps = (before: unknown, after: unknown) => {
 // Results: kept, listed, opened, changed, put away and brought back, and rounds of one work
 
 test('finished work leaves a result for good that asks nothing: its pictures copied, listed under Results, opened, changed from the one box above the chat by its own task, named to the chat, and its card dismissed', async ($, on) => {
-  const { files, submitted, clock, copied, opened, resumed, kindTools } = world(on)
+  // (its picture's small copy can be read and measured, so the result draws it)
+  const { files, submitted, clock, copied, opened, resumed, kindTools } = world(on, { sips: argv => (argv.includes('-g') ? 'pixelWidth: 160\npixelHeight: 120\n' : undefined), bytes: path => (path.includes('/thumbs/') ? 'AAAA' : undefined) })
   // A write of the cards held until the test lets it land (below, a Dismiss)
   let isWriteHeld = false
   let writeHeld: (() => void) | undefined
@@ -1125,9 +1126,12 @@ test('finished work leaves a result for good that asks nothing: its pictures cop
   await until(async () => opened.includes(id) || undefined)
   const one = await $.ui.mount({ ...LIST, requestId: id, props: { ...LIST.props, title: 'Weekly revenue', bodyColumns: 80 }, surface: 'desktop' } as never)
   const heads = (await one.findAll({ type: 'Text' })).filter(text => text.props.bold).map(text => text.text)
-  // What its task made is right under its title, as tiles; its pictures are among them, so no Pictures part repeats them. Nothing
-  // in it waits: no part of questions, and no answer to press
-  expect(heads).toEqual(['Weekly revenue', 'Files', 'Summary', 'In full', 'Follow-up'])
+  // It opens with what the person asked, in their own words, kept with the result. What its task made is under that, as tiles, and
+  // its picture is drawn in the result itself too, where it is seen without a press. Nothing in it waits: no part of questions,
+  // and no answer to press
+  expect(heads).toEqual(['Weekly revenue', 'You asked', 'Files', 'Summary', 'Pictures', 'In full', 'Follow-up'])
+  expect((JSON.parse(files.get(metaPath ?? '') ?? '{}') as { asked?: string }).asked).toBe('how is revenue doing')
+  expect(await one.find({ type: 'Text', text: '“how is revenue doing”' })).toBeDefined()
   expect((await one.findAll({ type: 'Button' })).filter(b => /^report-say-/.test(b.key ?? '') || ['Yes', 'No', 'Not now', 'Answer in words'].includes(String(b.props.label)))).toEqual([])
   expect((await one.findAll({ type: 'Svg' })).map(svg => String(svg.props.alt))).toContain('revenue')
   expect((await one.find({ type: 'Markdown', text: /Revenue rose 12%/ }))?.props.text).toBe(`${report}\n`)

@@ -52,7 +52,7 @@ import { PAGE_ASK, PAGE_WAIT, pageAnswer, robotsRefusal } from './pages'
 import { CHAT_GH, CHAT_GIT, CHAT_LOOKS, CURL_LOCAL, isChatCurl, isChatOpen } from './chat-looks'
 import { HANDBACK_PRESS, isAfterHandback, isBareNotice, isQuietTurn, noticesOf, quietNotices, resultMarks, resultsNotIn, resultTurnSays, RESULTS_SAID } from './notices'
 import { chosenBy, GO_AHEAD_MODEL, GO_AHEAD_SYSTEM, GO_AHEAD_WAIT, goAheadPrompt, goAheadRead, TYPED_GO_AHEAD, TYPED_NOT_GIVEN, TYPED_TALK, TYPED_WHICH_RELEASE, TYPED_WIDEST } from './typed-release'
-import { diffCut, DIFF_OF, firstClause, BOX_LOOKS_KEY, WATCHER_STOPPED, CATCH_UP_LOG, CATCH_UP_START, CATCH_UP_WINDOWS, BLOCKED_RELEASE_ASK, PRESS_ONLY, CONNECTOR_ASK, MOVED_SAID, UNREACHED, againWhy, CARRY_ON, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, NOTE_QUESTIONS, UPDATE_BRIEF, UPDATE_TOOL, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, ASK_RELAY, ASK_REPLIED, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf } from './texts'
+import { diffCut, DIFF_OF, firstClause, BOX_LOOKS_KEY, WATCHER_STOPPED, CATCH_UP_LOG, CATCH_UP_START, CATCH_UP_WINDOWS, BLOCKED_RELEASE_ASK, PRESS_ONLY, CONNECTOR_ASK, MOVED_SAID, UNREACHED, againWhy, CARRY_ON, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, NOTE_QUESTIONS, UPDATE_BRIEF, UPDATE_TOOL, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, ASK_RELAY, ASK_REPLIED, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED_PARTS, partsMissing, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf } from './texts'
 import { adminCalls, BOX_READERS, BOX_WORDS, BOX_WRAPPERS, CHANGING_GIT, changesOf, commandAt, commandFolder, filesRun, isAdminPath, isDetaching, isPersonWait, KEYRING_PATH, KEYRING_WORD, releaseArgs, shellPieces, writtenBy, HOME_WORD, isKeychainRead, KEYCHAIN_READ, KEYCHAIN_READ_WINDOWS, MEMORY_OWN, MEMORY_PERSON, MEMORY_READERS, namesBoxes, namesMemory, pathOf, progName, pushesMain, RUNNERS, runnerAt, shellOs, shellWords, touchesBoxes, WINDOWS_HOME_WORD, WINDOWS_RUNNERS, windowsPath, wordIs, writesMemory } from './shell'
 import { meetDay, isNamedWhole, meetAsk, meetFolder, meetLinkOf, MEETINGS_DIR, meetTask, namedBy, roomOf, TELL_REFUSED, TELL_TOOL_SAID, typedMeet } from './meetings'
 import type { Meet, MeetTask, Room } from './meetings'
@@ -1697,6 +1697,7 @@ const resumed = (one: Todo, at: number): Todo => ({ ...withAsks(one, asksOf(one)
 const stoppedAs = (one: Todo): Todo['status'] => (hasReport(one) ? 'done' : 'stopped')
 const handedBack = new Map<string, string>()
 const longAsked = new Set<string>()
+const partsAsked = new Set<string>()
 const stoppedHere = new Set<string>()
 const noteAsked = new Map<string, number>()
 const isHeld = (one: Todo | undefined) => Boolean(one?.byYou && !one.byYou.isLifted)
@@ -2793,6 +2794,7 @@ const TEMP = /^\/(private\/)?(tmp|var\/folders)\/|^[A-Za-z]:\/(?:tmp|Users\/[^/]
 const COPIES_KEPT = 40
 const REPORT_CHARS = 40_000
 const REPORT_LEAST = 500
+const ASKED_KEPT = 4000
 const THUMB_BYTES = 36_000
 const THUMB_SIZES = ['640', '480', '360']
 const RASTER = /\.(png|jpe?g|gif|webp)$/i
@@ -3002,6 +3004,7 @@ files,
 agent: one.id,
 mark: marked,
 ...(one.from ? { from: one.from } : {}),
+...(one.words.trim() ? { asked: cut(one.words.trim(), ASKED_KEPT) } : {}),
 }
 await $.fs.write(`${dir}/reports/${id}/meta.json`, `${JSON.stringify(report, null, 2)}\n`)
 await reportChanged($, id)
@@ -3511,6 +3514,7 @@ return (
 )
 }
 type Thumb = { source: string; width: number; height: number } | null
+const ASKED_SHOWN = 600
 const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: Report[], now: number, at: number, thumb: Thumb, height = 0, files: FilesMade = { made: [] }, surface = '') => {
 const { Box, Button, Markdown, Text } = ui
 const table = ui as Ui & { Svg?: (props: { key?: string; source: string; alt: string; width?: number; height?: number }) => JSX.Element }
@@ -3524,6 +3528,7 @@ const pane = paneOf(r)
 const gen = drawingMark(pane, [presses, height, r, repliesInBar(surface), isBarOpen('continue', r.id), mark(text), at, JSON.stringify(files), [...openPiles].join(), facesMade, thumb?.source.length ?? 0, ...pictures.map(one => pictureSaid.get(one.path) ?? null), dated(r.at, now), 'isTerminal' in ui, ...kin.map(one => `${one.id}|${one.title}|${dated(one.at, now)}|${how(one)}`)])
 const hasTiles = !('isTerminal' in ui) && Boolean(table.Svg) && (files.made.length > 0 || Boolean(files.code))
 const show = (to: number) => void ((presses += 1), hasTiles ? void showPicture($, pictures[to]?.path ?? '', pane, '') : (pictureAt.set(pane, to), redraw($)))
+const step = (to: number) => void ((presses += 1), pictureAt.set(pane, to), redraw($))
 return (
 <Box key={`report-${r.id}`} flexDirection="column" gap={1} flexGrow={1}>
 <Box key="report-head" flexDirection="row" alignItems="flex-start" gap={2} backgroundColor={FILL} paddingX={2} paddingY={1} flexShrink={0}>
@@ -3533,6 +3538,7 @@ return (
 </Box>
 <Button key={`report-archive-${gen}`} label={r.archived ? 'Bring back' : 'Archive'} onPress={() => archiveReport($, r, !r.archived)} />
 </Box>
+{r.asked ? band(ui, 'report-asked', 'You asked', '', <Text dimColor wrap="wrap">{`“${quoted(r.asked, ASKED_SHOWN)}”`}</Text>) : null}
 {hasTiles ? band(ui, 'report-files', 'Files', '', madeTiles($, ui, files, pane, `report-files-${r.id}`, r.id, undefined, `-${gen}`) ?? <Box />) : null}
 {waitsOf(r).length
 ? band(
@@ -3556,7 +3562,7 @@ ui,
 <Text wrap="wrap">{r.gist}</Text>,
 )
 : null}
-{pictures.length && !hasTiles
+{pictures.length && (!hasTiles || Boolean(thumb))
 ? band(
 ui,
 'report-pictures',
@@ -3580,8 +3586,8 @@ ui,
 <Text dimColor wrap="wrap">{thumb && table.Svg ? (pictures[at]?.file ?? '') : (pictures[at]?.path ?? '')}</Text>
 {pictures.length > 1 ? (
 <Box flexDirection="row" flexWrap="wrap" alignItems="center" gap={1}>
-<Button key={`report-prev-${gen}`} label="Previous" onPress={() => show((at + pictures.length - 1) % pictures.length)} />
-<Button key={`report-next-${gen}`} label="Next" onPress={() => show((at + 1) % pictures.length)} />
+<Button key={`report-prev-${gen}`} label="Previous" onPress={() => step((at + pictures.length - 1) % pictures.length)} />
+<Button key={`report-next-${gen}`} label="Next" onPress={() => step((at + 1) % pictures.length)} />
 </Box>
 ) : null}
 </Box>
@@ -14185,6 +14191,15 @@ longAsked.add(agent)
 await log($, `work ${agent}'s hand-back refused once: ${wordCountOf(given)} words with no short result at its start`)
 return { deny: named(NOT_HANDED_LONG(wordCountOf(given), false)) }
 }
+const head = shortOf(given)?.head
+if (dir && !isOff && asker && !asker.parentId && !asker.flagged && !flowAgents.has(agent) && head && !partsAsked.has(agent)) {
+const missing = partsMissing(head)
+if (missing.length && (await listMade($, asker, given).then(made => Boolean(made.code?.count)).catch(() => false))) {
+partsAsked.add(agent)
+await log($, `work ${agent}'s hand-back refused once: its short result leaves out ${missing.join(', ')}`)
+return { deny: named(NOT_HANDED_PARTS(missing)) }
+}
+}
 const report = withShortRule(given)
 const taken = (await ownCards($)).find(one => one.id === agent)
 if (dir && !isOff && taken && !taken.parentId && !taken.flagged && !flowAgents.has(agent) && (taken.reportGiven || taken.reportForChat === report) && taken.answer === (report.slice(0, ANSWER_CHARS) || taken.answer)) {
@@ -14198,6 +14213,7 @@ return { result: { success: true, message: named(REPORT_TAKEN) } } as never
 if (dir && !isOff && taken && !taken.parentId && !flowAgents.has(agent)) {
 handedBack.set(agent, report)
 longAsked.delete(agent)
+partsAsked.delete(agent)
 const now = await nowOf($)
 await changeTodos($, list => list.map(one => (one.id !== agent ? one : { ...(one.flagged ? { ...ended(one, 'failed', now), why: WHY_FLAGGED } : { ...ended(one, 'done', now), reportAt: now }), answer: report.slice(0, ANSWER_CHARS) || one.answer, reportForChat: report, reportGiven: undefined, tookReport: String(e.tool_use_id) })))
 let card = (await ownCards($)).find(one => one.id === agent)

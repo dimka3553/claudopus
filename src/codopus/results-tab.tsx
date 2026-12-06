@@ -387,6 +387,8 @@ const reportsView = ($: EngineInterface, ui: Ui, all: Report[], now: number, lin
 // A report opened in its own pane: what it is and when; the question it waits on, with its answers; what it found; its pictures,
 // with the one press that opens them all; the report itself; then how to carry on from it, and the other rounds of its work
 type Thumb = { source: string; width: number; height: number } | null
+// How much of what the person asked a result shows at its top
+const ASKED_SHOWN = 600
 const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: Report[], now: number, at: number, thumb: Thumb, height = 0, files: FilesMade = { made: [] }, surface = '') => {
   const { Box, Button, Markdown, Text } = ui
   const table = ui as Ui & { Svg?: (props: { key?: string; source: string; alt: string; width?: number; height?: number }) => JSX.Element }
@@ -403,6 +405,9 @@ const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: 
   // Where pictures can be drawn, what the task made is tiles under the title, its pictures among them; the terminal keeps its rows
   const hasTiles = !('isTerminal' in ui) && Boolean(table.Svg) && (files.made.length > 0 || Boolean(files.code))
   const show = (to: number) => void ((presses += 1), hasTiles ? void showPicture($, pictures[to]?.path ?? '', pane, '') : (pictureAt.set(pane, to), redraw($)))
+  // The picture drawn in the result itself: Previous and Next change it in place (6 Dec, the person: "reports should also contain
+  // images properly, where you can actually see them inside the reports"), beside the tiles, whose press opens one in its own pane
+  const step = (to: number) => void ((presses += 1), pictureAt.set(pane, to), redraw($))
   return (
     <Box key={`report-${r.id}`} flexDirection="column" gap={1} flexGrow={1}>
       {/* Archive at the head's right: pressed, the tab closes; one archived says so, with Bring back */}
@@ -413,6 +418,8 @@ const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: 
         </Box>
         <Button key={`report-archive-${gen}`} label={r.archived ? 'Bring back' : 'Archive'} onPress={() => archiveReport($, r, !r.archived)} />
       </Box>
+      {/* What the person asked, in their own words, before anything the task says of it */}
+      {r.asked ? band(ui, 'report-asked', 'You asked', '', <Text dimColor wrap="wrap">{`“${quoted(r.asked, ASKED_SHOWN)}”`}</Text>) : null}
       {/* What its task made, right under its title: tiles side by side, each a press that opens it */}
       {hasTiles ? band(ui, 'report-files', 'Files', '', madeTiles($, ui, files, pane, `report-files-${r.id}`, r.id, undefined, `-${gen}`) ?? <Box />) : null}
       {/* A result kept from before that still lists questions: its lines, as text, with nothing to press */}
@@ -438,7 +445,7 @@ const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: 
             <Text wrap="wrap">{r.gist}</Text>,
           )
         : null}
-      {pictures.length && !hasTiles
+      {pictures.length && (!hasTiles || Boolean(thumb))
         ? band(
             ui,
             'report-pictures',
@@ -463,8 +470,8 @@ const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: 
               <Text dimColor wrap="wrap">{thumb && table.Svg ? (pictures[at]?.file ?? '') : (pictures[at]?.path ?? '')}</Text>
               {pictures.length > 1 ? (
                 <Box flexDirection="row" flexWrap="wrap" alignItems="center" gap={1}>
-                  <Button key={`report-prev-${gen}`} label="Previous" onPress={() => show((at + pictures.length - 1) % pictures.length)} />
-                  <Button key={`report-next-${gen}`} label="Next" onPress={() => show((at + 1) % pictures.length)} />
+                  <Button key={`report-prev-${gen}`} label="Previous" onPress={() => step((at + pictures.length - 1) % pictures.length)} />
+                  <Button key={`report-next-${gen}`} label="Next" onPress={() => step((at + 1) % pictures.length)} />
                 </Box>
               ) : null}
             </Box>

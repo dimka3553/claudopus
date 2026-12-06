@@ -53,6 +53,8 @@ const stoppedAs = (one: Todo): Todo['status'] => (hasReport(one) ? 'done' : 'sto
 const handedBack = new Map<string, string>()
 // The tasks whose long report, or long part (`<id>:part`), was asked for again with its short result first: once each (rules.tsx, shortOf)
 const longAsked = new Set<string>()
+// and those asked once for the parts of a result that changed code
+const partsAsked = new Set<string>()
 // Work stopped by the chat or the panel
 const stoppedHere = new Set<string>()
 // When each task was last asked to say on its card what it does now (NOTE_STALE), for this load

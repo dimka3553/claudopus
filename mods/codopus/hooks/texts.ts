@@ -156,6 +156,22 @@ export const withShortRule = (report: string) => {
 export const wordCountOf = (text: string) => text.split(/\s+/).filter(Boolean).length
 export const NOT_HANDED_LONG = (words: number, isPart: boolean) =>
   `Not handed in: ${isPart ? 'this part' : 'your report'} is ${words} words long and does not begin with its short result. The chat shows {name} only the short result, and the rest stays one press away in the saved result. Begin with the answer to what {name} asked, in full and with the facts themselves, in plain words: at most five short lines where that holds it, up to twenty where the question needs more (details, the exact changes, what someone said, a before and after), with no table, heading, commit, branch or list of files: what changed, whether it is live, and what {name} has to do, or that nothing is needed. Then an empty line, a line holding only \`---\`, and the rest as you wrote it, without saying the short result again. Hand it in again so.`
+// A result of work that changed files shows what was made, in the same parts each time (6 Dec, the person: reports "should give me a
+// full insight for me to make a good decision on what was actually created"; of 40 results read that day none had a before and
+// after, 23 did not say where to look, and all used the code's words): after what the person has now, five lines by their labels
+export const PARTS = ['See it:', 'Try it:', 'Where it is:', 'Not done:', 'Your move:'] as const
+const SHOWN = /\.(?:png|jpe?g|gif|webp|svg|mp4|mov|webm|pdf)\b/i
+export const partsMissing = (head: string): string[] => {
+  const lines = head.split('\n').map(line => line.replace(/^[\s>*_-]+/, '').toLowerCase())
+  const at = (label: string) => lines.findIndex(line => line.startsWith(label.toLowerCase()))
+  const missing: string[] = PARTS.filter(label => at(label) < 0)
+  const see = at('See it:')
+  // (what is seen is a picture named by its path, or the words that nothing is)
+  if (see >= 0 && !SHOWN.test(head) && !/nothing to see/i.test(lines[see] ?? '')) missing.unshift('a picture under `See it:`')
+  return missing
+}
+export const NOT_HANDED_PARTS = (missing: string[]) =>
+  `Not handed in: your task changed files, and its short result leaves out ${missing.map(one => (one.startsWith('a ') ? one : `\`${one}\``)).join(', ')}. {name} reads only the short result, often long after asking, and cannot tell what was made from words about the work. After the line or lines that say what {name} has now that they did not have before, in the words of someone using it and never of the code, give these five lines, each beginning with its label: \`See it:\` then the before and after picture's full path on a line of its own under it, or \`nothing to see\` and the one fact that shows it works; \`Try it:\` the link, page or button and the exact words to look for there, or why it cannot be tried yet; \`Where it is:\` live, on staging, saved as a branch, or only on this computer; \`Not done:\` what is not done or not checked, or \`nothing\`; \`Your move:\` what {name} has to do or decide, or \`nothing\`. Hand it in again so.`
 // What the chat is told to do with what it is given: `isShort`, the short result alone, passed on as it came; else a long report
 // with none, which the chat tells in a few lines. `kept`: the file the whole result is in
 export type Shown = { isShort: boolean; kept: string; isAsking?: boolean; files?: string[]; pictures?: string[]; documents?: string[] }

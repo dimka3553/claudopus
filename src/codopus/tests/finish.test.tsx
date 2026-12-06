@@ -854,6 +854,26 @@ test('a task hands in a finished part of its result while it works on: its card 
   const whole = ((await $.prompt.submit({ text: '<task-notification>\n<task-id>a4</task-id>\n<status>completed</status>\n<summary>Agent "Chin" finished</summary>\n</task-notification>', wait: false, origin: { kind: 'task-notification' } } as never)) as { context?: string[] }).context?.join('\n') ?? ''
   expect(whole).toContain(' its result now in the report\'s own words, first the full answer to what the person asked')
   expect(whole).toContain('It holds at every angle')
+  // A result of work that changed code shows what was made, in the same parts each time: one that leaves them out, or names no
+  // picture under See it, is asked for again, once, and told which; one that has them goes through at once. The answers above,
+  // of tasks that changed nothing, were never asked for them
+  ;(files.set('/repo/src/ears.ts', 'x'), files.set('mtime:/repo/src/ears.ts', '9999999999999'), files.set('git:top', '/repo'), files.set('git:numstat', '12\t3\tsrc/ears.ts\n'))
+  const parts = (see: string) => ['The ears sit on the head in every film now.', see, 'Try it: open any film and look at the ears.', 'Where it is: only on this computer', 'Not done: nothing', 'Your move: nothing'].join('\n')
+  const builds = async (id: string, title: string) => {
+    await $.agent.spawn({ ...spawn, description: title, prompt: 'fix them' } as never)
+    ;((agents[id] = 'running'), (kinds[id] = 'general-purpose'))
+    await $.tool.call({ tool: 'Write', tool_use_id: `w-${id}`, agentId: id, file_path: '/repo/src/ears.ts', content: 'x' } as never)
+  }
+  const hands = async (id: string, n: number, message: string) => ((await $.tool.call({ tool: 'SubagentHandback', tool_use_id: `hp-${id}-${n}`, agentId: id, message } as never)) as { deny?: string }).deny
+  await builds('a5', 'Ears')
+  expect(await hands('a5', 1, 'The ears sit on the head now.\nIt is not live yet.')).toContain('its short result leaves out `See it:`, `Try it:`, `Where it is:`, `Not done:`, `Your move:`.')
+  expect(await hands('a5', 2, 'The ears sit on the head now.\nIt is not live yet.')).toBeUndefined()
+  await builds('a6', 'Ears again')
+  expect(await hands('a6', 1, parts('See it:'))).toContain('its short result leaves out a picture under `See it:`.')
+  await builds('a7', 'Ears, shown')
+  expect(await hands('a7', 1, parts('See it:\n/repo/out/ears-before-after.png'))).toBeUndefined()
+  await builds('a8', 'Ears, unseen')
+  expect(await hands('a8', 1, parts('See it: nothing to see; all 47 films pass the ear check.'))).toBeUndefined()
 })
 
 test("a task's report whose notice of its end never comes goes to the chat with the person's next message, once; a message to the task after its hand-back is a step of its own; a file it names or the chat sends from outside the chat's folder reaches the person as a copy inside it, which their click opens", async ($, on) => {
