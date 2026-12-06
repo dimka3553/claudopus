@@ -186,23 +186,25 @@ const chatCommandEnded = async ($: EngineInterface, text: string): Promise<strin
 // What the chat is given of a result: its short result alone where it begins with one (shortOf), else the whole, for the chat to
 // tell in a few lines; each file it names given as a copy in the chat's folder, which the person's click opens (opening.tsx); and
 // the file the whole result is kept in, once it is saved
-const forChat = async ($: EngineInterface, id: string, report: string, isAsking = false) => {
+// (`isPart`: a part from a task still at work, whose pictures stay in its saved result and are not shown in the chat: texts.ts, PICTURES_HELD)
+const forChat = async ($: EngineInterface, id: string, report: string, isAsking = false, isPart = false) => {
   const short = shortOf(report)
   const given = short?.head ?? report
   const saved = (await ownReports($).catch(() => [] as Report[])).find(r => r.agent === id)
   // The files the rest of it names that the person can open, where its short result names none: the chat sends the one that is
   // the result itself (texts.ts, SHOWN_SHORT)
   const rest = short?.rest && !pathsWritten(given).length ? short.rest : ''
-  const pictures = await picturesNamed($, report).catch(() => [] as string[])
+  const pictured = await picturesNamed($, report).catch(() => [] as string[])
+  const [pictures, held] = isPart ? [[] as string[], pictured] : [pictured, [] as string[]]
   // The documents it names, sent as file cards, whose paths, as the pictures', are left out of what the chat passes on (withoutSent)
-  const documents = (await documentsNamed($, given).catch(() => [] as string[])).filter(one => !pictures.includes(one))
+  const documents = (await documentsNamed($, given).catch(() => [] as string[])).filter(one => !pictured.includes(one))
   const opened = await withOpenables($, given).catch(() => given)
-  const text = withoutSent(opened, await withOriginals($, [...pictures, ...documents]).catch(() => [...pictures, ...documents]))
-  const files = [...new Set([...(await openablesOf($, rest).catch(() => new Map<string, string>())).values(), ...pathsWritten(rest).map(one => one.path).filter(path => isWithin(path, cwd))])].filter(one => !pictures.includes(one)).slice(0, 5)
+  const text = withoutSent(opened, await withOriginals($, [...pictures, ...documents]).catch(() => [...pictures, ...documents]), await withOriginals($, held).catch(() => held))
+  const files = [...new Set([...(await openablesOf($, rest).catch(() => new Map<string, string>())).values(), ...pathsWritten(rest).map(one => one.path).filter(path => isWithin(path, cwd))])].filter(one => !pictured.includes(one)).slice(0, 5)
   // (a card that still asks the person something has that said under its result, drawn with its buttons: colours.tsx)
   // (not one the chat showed already, as it was asked: said once, in one place)
   const card = (await read($, todos)).find(one => one.id === id)
-  return { text, files, pictures, documents, isShort: Boolean(short), kept: saved ? `${reportPath(saved)}/report.md` : '', isAsking: isAsking && Boolean(card?.ask) && !(card && (await isWaitSaid($, card))) }
+  return { text, files, pictures, documents, held: held.length, isShort: Boolean(short), kept: saved ? `${reportPath(saved)}/report.md` : '', isAsking: isAsking && Boolean(card?.ask) && !(card && (await isWaitSaid($, card))) }
 }
 // The reports Codopus took at a task's hand-back that the chat has not been given, for the tasks a notice names (or all), each
 // once: marked given, so a later notice of the same end repeats nothing (quietNotices). `plain`: the chat's reply to them when each
@@ -246,7 +248,7 @@ const partsFor = async ($: EngineInterface) => {
   if (!given.length) return []
   await changeTodos($, list => list.map(one => (given.some(g => g.id === one.id) ? { ...one, partsForChat: undefined } : one)))
   await log($, `gave the chat the parts of the results of ${given.map(one => one.id).join(', ')}`)
-  const parts = await Promise.all(given.map(one => Promise.all((one.partsForChat ?? []).map(part => forChat($, one.id, part)))))
+  const parts = await Promise.all(given.map(one => Promise.all((one.partsForChat ?? []).map(part => forChat($, one.id, part, false, true)))))
   given.forEach((one, n) => (parts[n] ?? []).forEach(part => resultGiven(one.id, part.text, true)))
   await changeTodos($, list => list.map(one => { const n = given.findIndex(g => g.id === one.id); return n < 0 ? one : { ...one, partsGiven: [...(one.partsGiven ?? []), ...(parts[n] ?? []).map(part => part.text.slice(0, 20_000))].slice(-3) } }))
   return given.flatMap((one, n) => (parts[n] ?? []).map(part => named(PART_FOR_CHAT(titleOf(one), one.id, part.text, part))))

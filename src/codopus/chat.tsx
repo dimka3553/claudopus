@@ -369,7 +369,7 @@ const chatHooks = (on: On) => {
     await $.tool.register({
       name: 'report',
       description: named(
-        "For background tasks: hands {name} a report on a part that is finished, which they can look at or act on now, while you go on with the rest. It reaches {name} in the chat and is kept as a result of its own; your task, its helpers and commands carry on, and its card stays at work. Use it each time such a part is finished; SubagentHandback still hands in the last report, which ends the task. Write it as you write your report: its short result first, then a line of `---` and the rest.",
+        "For background tasks: hands {name} a report on a part that is finished, which they can look at or act on now, while you go on with the rest. It reaches {name} in the chat, headed as an early look from a task still working, and is kept as a result of its own; your task, its helpers and commands carry on, and its card stays at work. Pictures it names stay in its result and are not shown in the chat: a picture {name} must judge now goes with `ask` and its `pictures`. Use it each time such a part is finished; SubagentHandback still hands in the last report, which ends the task. Write its short result first, what is ready now and what you are still building, then a line of `---` and the rest.",
       ),
       inputSchema: { type: 'object', properties: { message: { type: 'string', description: named('The report on what is finished, as {name} reads it in the chat') } }, required: ['message'] },
       isDeferred: false,

@@ -801,14 +801,23 @@ test('a task hands in a finished part of its result while it works on: its card 
   expect(await until(async () => ([...files.values()].some(text => text.includes('"partsGiven"') && text.includes(part)) ? true : undefined))).toBe(true)
   // Codopus sends the chat nothing of its own for a part, however long it waits (Claude Code draws such a message as the
   // person's): parts whose task never told the chat go with the next message, all at once
+  const CHIN = '/repo/out/chin-before-after.png'
+  files.set(CHIN, 'png')
   await $.agent.spawn({ ...spawn, description: 'Ears', prompt: 'look into them' } as never)
   ;((agents.a3 = 'running'), (kinds.a3 = 'general-purpose'))
-  await $.tool.call({ tool: 'mcp__codopus__report', tool_use_id: 'r3', agentId: 'a1', message: 'The chin research is done.' } as never)
+  await $.tool.call({ tool: 'mcp__codopus__report', tool_use_id: 'r3', agentId: 'a1', message: `The chin research is done.\nSee it:\n${CHIN}` } as never)
   await $.tool.call({ tool: 'mcp__codopus__report', tool_use_id: 'r4', agentId: 'a3', message: 'The ear research is done.' } as never)
   await clock.advance(10 * 60_000)
   const both = ((await $.prompt.submit({ text: 'and the chin and ears?', wait: false, origin: composer } as never)) as { context?: string[] }).context?.join('\n') ?? ''
   expect(both).toContain('  The chin research is done.')
   expect(both).toContain('  The ear research is done.')
+  // A part's pictures stay in its result while its task works: the chat is told to show none, and the label they stood under says
+  // where they are, never left bare (6 Dec: three pictures of half-built pages in the chat over a reply ending in "See it:")
+  expect(both).toContain('It names a picture, which stays in its result')
+  expect(both).toContain('  See it: 1 picture, under Result on this reply')
+  expect(both).toContain('The task has not finished')
+  expect(both).not.toContain('display "render"')
+  expect(both).not.toContain(CHIN)
   expect(both).not.toContain(part)
   expect(submitted.filter(text => text.includes('handed in a part') && !text.startsWith('<agent-message'))).toEqual([])
   // The card still works, its to-do and helper with it, and the part is never given again, nor is Codopus's own message sent
@@ -978,11 +987,13 @@ test("a task's report whose notice of its end never comes goes to the chat with 
   await $.agent.spawn({ ...spawn, description: 'Shoot the coupons', prompt: 'shoot them' } as never)
   agents.a5 = 'waiting'
   kinds.a5 = 'general-purpose'
-  await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'hb-a5', agentId: 'a5', message: `Coupons before and after, in 3 screenshots.\n/repo/.claudopus-files/shots/\n\n---\n\nThe mockup:\n- ${HOME}/Documents/mock.webp\nThe set:\n${HOME}/data/faces` } as never)
+  await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'hb-a5', agentId: 'a5', message: `Coupons before and after, in 3 screenshots.\nSee it:\n/repo/.claudopus-files/shots/\n\n---\n\nThe mockup:\n- ${HOME}/Documents/mock.webp\nThe set:\n${HOME}/data/faces` } as never)
   const shown = await withMessage()
   expect(shown).toContain('It names 3 pictures, which the person sees only when you show them here')
   expect(shown).toContain('display "render"), these files in this order: /repo/.claudopus-files/shots/2-before.png, /repo/.claudopus-files/shots/10-after.png, /repo/.claudopus-files/Documents/mock.webp.')
   expect(shown).not.toContain('faces/0.jpg')
+  // (the label the pictures' folder stood under says what is shown, never left bare)
+  expect(shown).toContain('  See it: 2 pictures, shown with this reply')
   expect(files.get('/repo/.claudopus-files/Documents/mock.webp')).toBe('webp')
   // A file sent from outside the chat's folder is copied in, and the call refused with the copy to send instead, never changed on its
   // way; the copy sent goes, made again from its file as that is now; a file inside the chat's folder goes as it is

@@ -1,0 +1,3 @@
+- A reply that passes on something from a task still at work now says so after the task's name: "Still working · early look". A finished task's result says "Finished", so you can tell the two apart at a glance.
+- A task still at work no longer drops its pictures into the chat. They are one press away, under Result on its reply; a picture you must judge before the task goes on comes with its question, and the finished result shows its pictures as before.
+- A result no longer ends in a bare "See it:". Where its pictures are shown instead of their file names, the line says so: "See it: 3 pictures, shown with this reply".
