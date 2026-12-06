@@ -1168,17 +1168,6 @@ test("with Task colours on, as it comes, a reply about a task sits in a box with
   const dots = async () => new Set((await list.findAll({ type: 'Text', text: '● ' })).map(one => one.props.color))
   expect(await until(async () => ((await dots()).size === 2 ? true : undefined))).toBe(true)
 
-  // A part handed in by a task still at work has a working card's purple edge and says after its name that the task still works
-  // and this is an early look, in plain words (6 Dec: "Part · still working" told the person nothing, and no label at all read as done)
-  const PART = 'The price page has its three plans laid out, and the yearly switch works.'
-  await $.tool.call({ tool: 'mcp__codopus__report', tool_use_id: 'p1', agentId: 'a2', message: PART } as never)
-  await $.prompt.submit({ text: '<agent-message from="a2">\nThe task "Make the price page" handed in a part of its result, and is still working on the rest.\n</agent-message>', wait: false, origin: { kind: 'peer' }, isMeta: true } as never)
-  const part = await $.ui.mount({ ...MSG, requestId: 'msg_p1', props: { text: PART, isFirstOfReply: true }, surface: 'desktop' } as never)
-  expect(await until(async () => (await keyed(part, 'task-result-a2')) ?? undefined)).toBeDefined()
-  expect(await part.find({ type: 'Text', text: '◐ Still working · early look' })).toBeDefined()
-  expect(await part.find({ type: 'Text', text: '✓ Finished' })).toBeUndefined()
-  expect(await edgeOf(part)).toBe('#8A63F0')
-  await part.unmount()
   // Two results passed on in one reply, a line of dashes between them, stand in a box each, under their own task's name
   const PRICE = 'The price page is live with its three plans, and nothing is needed from you.'
   await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'h2', agentId: 'a2', message: `${PRICE}\n\n---\n\n${'Each plan has its own row of what it holds. '.repeat(30)}` } as never)

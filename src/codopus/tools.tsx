@@ -310,10 +310,10 @@ const toolHooks = (on: On) => {
     return { result: `Shown on your card with ${details ? 'what it is about under it, ' : ''}${shown}, and shown in the chat as a notice from the panel${details ? ' with what it is about' : ''}, where ${who()} can answer it too.${seen}${missing}${long}${tooLong}${bare}${plain}${leftOut}${released}${beside} It stays until ${who()} answers; the answer comes back to you as a message the moment it is given, at your next step or to you paused. Never wait for it with a command or a timer: with nothing else to do, end your step. Ask again if the answer leaves something waiting. Clear it with empty text only once you have seen it done.${terminal}` }
   })
 
-  // A task hands the person a part of its result that is finished while it goes on with the rest (20 Nov: "allow subagents to have
-  // multiple reports and then also to report without finishing a task"): kept as a result of its own, and given to the chat with the
-  // message the task sends it (PART_TAKEN), or with any message or notice that comes first. Codopus submits nothing for it, as
-  // Claude Code draws a plugin's message as the person's own (21 Nov: "This still gets sent as me"). Nothing on the card ends
+  // A task keeps a part of its result that is finished while it goes on with the rest (20 Nov: "allow subagents to have multiple
+  // reports and then also to report without finishing a task"): a result of its own in the Results tab, and nothing in the chat,
+  // which shows a task's result once, when it has finished (6 Dec, the person: "No need for early looks. It's just confusing").
+  // Nothing on the card ends
   on('tool.call', { tool: 'mcp__codopus__report' }, async ($, e) => {
     const text = withShortRule(String((e as unknown as { message?: unknown }).message ?? '').trim())
     if (e.agentId === undefined) return { result: `Only a background task hands in a part of its result; the chat tells ${who()} in its reply.` }
@@ -327,10 +327,9 @@ const toolHooks = (on: On) => {
       longAsked.add(`${card.id}:part`)
       return { result: named(NOT_HANDED_LONG(wordCountOf(text), true)) }
     }
-    await changeTodos($, list => list.map(one => (one.id === card.id ? { ...one, partsForChat: [...(one.partsForChat ?? []), text].slice(-PARTS_KEPT) } : one)))
     await saveReport($, card, text, true).catch(err => log($, `part of ${card.id}'s result not kept: ${String(err)}`))
-    await log($, `part of ${card.id}'s result taken, for the chat to give now`)
-    return { result: named(PART_TAKEN(PART_SENT(titleOf(card)))) }
+    await log($, `part of ${card.id}'s result kept, out of the chat`)
+    return { result: named(PART_TAKEN) }
   })
 
   // The work writes its own log, on purpose, in plain words: what it starts and what it decides

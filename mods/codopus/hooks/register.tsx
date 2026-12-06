@@ -3997,12 +3997,7 @@ const edgeOf = (kind: Kind, id?: string) => {
 const card = cards.find(one => one.id === id)
 return (card ? stageColor(stageOf(cards, card)) : kind === 'result' ? DELIVERED : kind === 'part' ? LIVE : undefined) ?? QUIET_EDGE
 }
-const stateOf = (id: string, kind: Kind, tag: string) => {
-if (kind === 'other') return null
-const card = cards.find(one => one.id === id)
-const isWorking = !card || stageOf(cards, card) === 'working'
-return kind === 'result' ? <Text key={`task-state-${tag}${id}`} dimColor>✓ Finished</Text> : isWorking ? <Text key={`task-state-${tag}${id}`} color={LIVE}>◐ Still working · early look</Text> : <Text key={`task-state-${tag}${id}`} dimColor>Early look</Text>
-}
+const stateOf = (id: string, kind: Kind, tag: string) => (kind === 'result' ? <Text key={`task-state-${tag}${id}`} dimColor>✓ Finished</Text> : null)
 const headOf = (id: string, kind: Kind, tag = '') => (
 <Box key={`task-${tag}${id}`} flexDirection="row" flexWrap="wrap" columnGap={2}>
 <Box key={`task-name-${id}`} flexDirection="row">
@@ -10942,19 +10937,18 @@ told.push(`Your command "${run.description || cut(oneLine(run.command), 80)}" ${
 }
 return told
 }
-const forChat = async ($: EngineInterface, id: string, report: string, isAsking = false, isPart = false) => {
+const forChat = async ($: EngineInterface, id: string, report: string, isAsking = false) => {
 const short = shortOf(report)
 const given = short?.head ?? report
 const saved = (await ownReports($).catch(() => [] as Report[])).find(r => r.agent === id)
 const rest = short?.rest && !pathsWritten(given).length ? short.rest : ''
-const pictured = await picturesNamed($, report).catch(() => [] as string[])
-const [pictures, held] = isPart ? [[] as string[], pictured] : [pictured, [] as string[]]
-const documents = (await documentsNamed($, given).catch(() => [] as string[])).filter(one => !pictured.includes(one))
+const pictures = await picturesNamed($, report).catch(() => [] as string[])
+const documents = (await documentsNamed($, given).catch(() => [] as string[])).filter(one => !pictures.includes(one))
 const opened = await withOpenables($, given).catch(() => given)
-const text = withoutSent(opened, await withOriginals($, [...pictures, ...documents]).catch(() => [...pictures, ...documents]), await withOriginals($, held).catch(() => held))
-const files = [...new Set([...(await openablesOf($, rest).catch(() => new Map<string, string>())).values(), ...pathsWritten(rest).map(one => one.path).filter(path => isWithin(path, cwd))])].filter(one => !pictured.includes(one)).slice(0, 5)
+const text = withoutSent(opened, await withOriginals($, [...pictures, ...documents]).catch(() => [...pictures, ...documents]))
+const files = [...new Set([...(await openablesOf($, rest).catch(() => new Map<string, string>())).values(), ...pathsWritten(rest).map(one => one.path).filter(path => isWithin(path, cwd))])].filter(one => !pictures.includes(one)).slice(0, 5)
 const card = (await read($, todos)).find(one => one.id === id)
-return { text, files, pictures, documents, held: held.length, isShort: Boolean(short), kept: saved ? `${reportPath(saved)}/report.md` : '', isAsking: isAsking && Boolean(card?.ask) && !(card && (await isWaitSaid($, card))) }
+return { text, files, pictures, documents, isShort: Boolean(short), kept: saved ? `${reportPath(saved)}/report.md` : '', isAsking: isAsking && Boolean(card?.ask) && !(card && (await isWaitSaid($, card))) }
 }
 const reportsFor = async ($: EngineInterface, ids?: string[], isSent = false): Promise<{ texts: string[]; plain: string; ids: string[] }> => {
 const held = linesHeld()
@@ -10990,7 +10984,7 @@ const given = (await read($, todos)).filter(one => one.partsForChat?.length)
 if (!given.length) return []
 await changeTodos($, list => list.map(one => (given.some(g => g.id === one.id) ? { ...one, partsForChat: undefined } : one)))
 await log($, `gave the chat the parts of the results of ${given.map(one => one.id).join(', ')}`)
-const parts = await Promise.all(given.map(one => Promise.all((one.partsForChat ?? []).map(part => forChat($, one.id, part, false, true)))))
+const parts = await Promise.all(given.map(one => Promise.all((one.partsForChat ?? []).map(part => forChat($, one.id, part)))))
 given.forEach((one, n) => (parts[n] ?? []).forEach(part => resultGiven(one.id, part.text, true)))
 await changeTodos($, list => list.map(one => { const n = given.findIndex(g => g.id === one.id); return n < 0 ? one : { ...one, partsGiven: [...(one.partsGiven ?? []), ...(parts[n] ?? []).map(part => part.text.slice(0, 20_000))].slice(-3) } }))
 return given.flatMap((one, n) => (parts[n] ?? []).map(part => named(PART_FOR_CHAT(titleOf(one), one.id, part.text, part))))
@@ -11742,9 +11736,9 @@ isDeferred: false,
 await $.tool.register({
 name: 'report',
 description: named(
-"For background tasks: hands {name} a report on a part that is finished, which they can look at or act on now, while you go on with the rest. It reaches {name} in the chat, headed as an early look from a task still working, and is kept as a result of its own; your task, its helpers and commands carry on, and its card stays at work. Pictures it names stay in its result and are not shown in the chat: a picture {name} must judge now goes with `ask` and its `pictures`. Use it each time such a part is finished; SubagentHandback still hands in the last report, which ends the task. Write its short result first, what is ready now and what you are still building, then a line of `---` and the rest.",
+"For background tasks: keeps a part that is finished early (research that is done) as a result of its own in the Results tab, while you go on with the rest. It is not shown in the chat, which shows {name} your result once, when you have finished; what {name} must see or decide now goes with `ask`. Your last report, through SubagentHandback, stands alone and says what the part holds. Write its short result first, then a line of `---` and the rest.",
 ),
-inputSchema: { type: 'object', properties: { message: { type: 'string', description: named('The report on what is finished, as {name} reads it in the chat') } }, required: ['message'] },
+inputSchema: { type: 'object', properties: { message: { type: 'string', description: named('The report on what is finished, as {name} reads it in the Results tab') } }, required: ['message'] },
 isDeferred: false,
 })
 await $.tool.register({
@@ -14714,10 +14708,9 @@ if (!shortOf(text) && !longAsked.has(`${card.id}:part`)) {
 longAsked.add(`${card.id}:part`)
 return { result: named(NOT_HANDED_LONG(wordCountOf(text), true)) }
 }
-await changeTodos($, list => list.map(one => (one.id === card.id ? { ...one, partsForChat: [...(one.partsForChat ?? []), text].slice(-PARTS_KEPT) } : one)))
 await saveReport($, card, text, true).catch(err => log($, `part of ${card.id}'s result not kept: ${String(err)}`))
-await log($, `part of ${card.id}'s result taken, for the chat to give now`)
-return { result: named(PART_TAKEN(PART_SENT(titleOf(card)))) }
+await log($, `part of ${card.id}'s result kept, out of the chat`)
+return { result: named(PART_TAKEN) }
 })
 on('tool.call', { tool: 'mcp__codopus__note' }, async ($, e) => {
 const input = e as unknown as { text?: string; decision?: boolean; task?: string; questions?: unknown; choices?: unknown }

@@ -470,15 +470,9 @@ const withTaskBox = async ($: EngineInterface, e: { requestId: string; surface: 
   }
   // A box's head: its task's dot and name, which opens its Details; on a result, Result, which opens the whole of it; Reply
   // (`tag`: which stretch of the reply it heads, where it has several)
-  // and what the reply is, said in words, as its colour alone told nobody: a part from a task still at work is an early look, and
-  // says so for as long as its task works; a result says its task finished (6 Dec, the person, of a part's reply under Claude
-  // Code's own "took 5m 11s" row: "why did it randomy send images while not finished and said failed without a result")
-  const stateOf = (id: string, kind: Kind, tag: string) => {
-    if (kind === 'other') return null
-    const card = cards.find(one => one.id === id)
-    const isWorking = !card || stageOf(cards, card) === 'working'
-    return kind === 'result' ? <Text key={`task-state-${tag}${id}`} dimColor>✓ Finished</Text> : isWorking ? <Text key={`task-state-${tag}${id}`} color={LIVE}>◐ Still working · early look</Text> : <Text key={`task-state-${tag}${id}`} dimColor>Early look</Text>
-  }
+  // and a result says in words that its task finished, as its colour alone told nobody (6 Dec, the person, of a reply under Claude
+  // Code's own "took 5m 11s" row that was no result: "said failed without a result")
+  const stateOf = (id: string, kind: Kind, tag: string) => (kind === 'result' ? <Text key={`task-state-${tag}${id}`} dimColor>✓ Finished</Text> : null)
   const headOf = (id: string, kind: Kind, tag = '') => (
     <Box key={`task-${tag}${id}`} flexDirection="row" flexWrap="wrap" columnGap={2}>
       {/* The dot outside the button, as the app draws a button's words in its own colour */}
