@@ -152,8 +152,9 @@ const MOMENT = /\s(?:-version|-h|-help|--help|-codecs|-formats|-encoders|-decode
 const TEST_STEP =
   /^(?:(?:npx|pnpm(?: exec| dlx)?|bunx|yarn|uv\s+run|poetry\s+run)\s+(?:-\S+\s+)*)?(?:(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:test|t)(?::\S+)?(?:\s|$)|vitest\b(?!\s+(?:--version|list)\b)|jest\b|mocha\b|ava\b|pytest\b|py\.test\b|python3?\s+-m\s+(?:pytest|unittest)\b|tox\b|nox\b|go\s+test\b|cargo\s+(?:test|nextest)\b|swift\s+test\b|xcodebuild\b.*\stest\b|playwright\s+test\b|cypress\s+run\b|rspec\b|phpunit\b|deno\s+test\b|node\s+(?:\S+\s+)*--test\b|turbo\s+(?:run\s+)?test\b|nx\s+(?:run-many\s+.*)?test\b|\S+\s+plugin\s+test\b|node\s+\S*guard\.mjs\s+(?:area|all|break|new)\b)/
 const MOD_OWN = /(?:^|\/)bin\/release\b/
-// The turn runner as a command's own program, by its path as written, with what it is given: '<command>', "<command>" or words
-const TURN = /(^|[\s;&|(])(?:"[^"]*[\\/]bin[\\/]turn"|(?:[^\s;&|(]*[\\/])?bin[\\/]turn)\s+(?:'([^']*)'|"((?:\\.|[^"\\])*)")?/g
+// The turn runner as a command's own program, by its path as written, with the lane it is given (--light, --heavy or --cloud) and
+// what it is given: '<command>', "<command>" or words
+const TURN = /(^|[\s;&|(])(?:"[^"]*[\\/]bin[\\/]turn"|(?:[^\s;&|(]*[\\/])?bin[\\/]turn)(?:\s+--(?:light|heavy|cloud)\b)*\s+(?:'([^']*)'|"((?:\\.|[^"\\])*)")?/g
 export const isInTurn = (cmd: string) => new RegExp(TURN.source).test(cmd)
 export const heavyOf = (cmd: string, scripts: string[] = []): HeavyKind | '' => {
   // The release anywhere in it, by its path as written: it runs builds and tests of its own and is never held
@@ -175,7 +176,7 @@ export const heavyOf = (cmd: string, scripts: string[] = []): HeavyKind | '' => 
 // What a task is told when it sends a heavy command any way but through the turn runner, `turn` its path
 const HEAVY_WORDS: Record<HeavyKind, string> = { browser: 'browser run', build: 'build', render: 'render', test: 'test run' }
 export const TURN_SEND = (kind: HeavyKind, turn: string, machine: string) =>
-  `Not run: a ${HEAVY_WORDS[kind]} runs on this ${machine} only in its turn, one heavy command at a time across every task, so tasks never pile them up. Send the same command as \`${turn} '<command>'\` with \`run_in_background: true\`: it waits for any other heavy command to end, and while the ${machine} is busy, then runs it at a low priority with few workers (on battery on the slow, low-power cores). Give a test runner few workers too (\`--maxWorkers=2\`, \`--workers=2\`, \`-n 2\`). A full test suite runs on GitHub Actions or in the cloud where the project has them; here only the tests of what you changed.`
+  `Not run: a ${HEAVY_WORDS[kind]} runs on this ${machine} only in its turn, one heavy command at a time across every task, so tasks never pile them up. Send the same command as \`${turn} '<command>'\` with \`run_in_background: true\`: it waits for any other heavy command to end, and while the ${machine} is busy, then runs it at a low priority with few workers (on battery on the slow, low-power cores); a command it has seen to be quick or to mostly wait runs at once in its light lane, and \`${turn} --cloud '<command>'\` runs it on the cloud machine where one is set up. Give a test runner few workers too (\`--maxWorkers=2\`, \`--workers=2\`, \`-n 2\`). A full test suite runs on GitHub Actions or in the cloud where the project has them; here only the tests of what you changed.`
 
 // The port a server listens on, from its command or what it wrote
 export const portOf = (text: string) =>
