@@ -479,7 +479,6 @@ const withTaskBox = async ($: EngineInterface, e: { requestId: string; surface: 
           <Text bold>{cut(titleOfTask(id), 60)}</Text>
         </Button>
       </Box>
-      {kind === 'part' ? <Text key={`task-part-${id}`} color={edgeOf(kind, id)}>{cards.find(one => one.id === id)?.status === 'working' ? 'Part · still working' : 'Part'}</Text> : null}
       {kind === 'other' ? null : <Button key={`task-result-${tag}${id}-${presses}`} label="Result" plain hover={{ scope: `task-result-${tag}${id}`, underline: true }} onPress={() => void openResultOf($, id).catch(err => log($, `result not opened: ${String(err)}`))} />}
       <Button key={`task-reply-${tag}${id}-${presses}`} label="Reply" plain dimColor hover={{ scope: `task-reply-${tag}${id}`, underline: true }} onPress={press => void replyToTask($, id, press.surface).catch(err => log($, `reply box not opened: ${String(err)}`))} />
     </Box>

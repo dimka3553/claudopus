@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.395 · 6 December 2026
+- A reply that passes on a part of a result from a task still at work no longer says "Part · still working"; its Result and Reply buttons stay.
+
 ## 0.2.394 · 6 December 2026
 - Claudopus is now called Codopus, and its site is codopus.ai. Your copy moves over by itself when you update: Codopus is installed in its place, and your memory, plans, results, settings, keys and leaderboard name all come with it.
 - Your memory folder is now ~/.claude/codopus. The old ~/.claude/claudopus stays as a link to it, so every path written before still works.
