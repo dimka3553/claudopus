@@ -339,6 +339,7 @@ const keepWaitsShown = ($: EngineInterface, key: string, list: WaitShown[]) => {
 }
 // What the person answered to a question a line of the chat showed, as its grey line: from the card, which keeps its answered
 // questions, else from the press just made on that card (a permission's, or an answer still on its way); nothing when not known
+export const WITHDRAWN_LINE = '✓ Withdrawn by the task · no answer needed'
 const waitAnswer = (card: Todo, item: WaitShown, now: number): { line: string; isKept: boolean } | undefined => {
   const was = item.isAsk ? card.answered?.find(one => isAnswerTo(one, item)) : undefined
   if (was) return { line: answeredLine(was.said, was.isPress), isKept: true }
@@ -396,7 +397,8 @@ const waitsIn = async ($: EngineInterface, e: { requestId: string; surface: stri
       // person: "so the rest is in details is super annoying just show the whole thing")
       if (open) return { item, node: needBlock($, ui, open, { isWhole: true, surface: e.surface }) }
       const answer = waitAnswer(card, item, now)
-      const said = answer?.line ?? item.said ?? '✓ Answered'
+      // A task's own question that is neither open nor kept as answered was withdrawn by the task: it never reads "Answered"
+      const said = answer?.line ?? item.said ?? (item.isAsk ? WITHDRAWN_LINE : '✓ Answered')
       return {
         item: answer?.isKept && item.said !== answer.line ? { ...item, said: answer.line } : item,
         node: answeredBlock(ui, `waits-answered-${n}-${i}`, NEED_LABEL[item.kind], item.text, said),

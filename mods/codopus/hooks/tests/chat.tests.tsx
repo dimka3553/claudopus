@@ -1839,6 +1839,18 @@ test("a chat's own thread may only read, run a single command in the background,
   expect(((await $.tool.call({ tool: 'SendUserFile', tool_use_id: 'su1', files: ['/repo/.claudopus-files/mockups/c.png'], status: 'normal' } as never)) as { deny?: string }).deny).toBeUndefined()
   await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'kw4', agentId: 'a3', text: 'Which brows?', choices: ['A', 'B'], pictures: [`${HOME}/mockups/a.png`, `${HOME}/mockups/c.png`] } as never)
   expect((await turnOf(NOW)).said).toBe('“Paint the eyes” is waiting for you.')
+  // A question the task took back is not drawn as answered: 6 Dec, the person: "i just didnt answer to one of them but it says answered"
+  await $.agent.spawn({ ...spawn, model: 'opus', prompt: 'LIPS', description: 'Paint the lips' } as never)
+  await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'kw5', agentId: 'a4', text: 'Which lips?', choices: ['A', 'B'] } as never)
+  const lips = { ...WAITS, requestId: 'waits-lips', props: { text: '“Paint the lips” is waiting for you.', isFirstOfReply: true } } as never
+  const open = await $.ui.mount(lips)
+  expect(await until(async () => open.find({ type: 'Text', text: 'Which lips?' }))).toBeDefined()
+  await open.unmount()
+  await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'kw6', agentId: 'a4', text: '' } as never)
+  const taken = await $.ui.mount(lips)
+  expect(await until(async () => taken.find({ type: 'Text', text: '✓ Withdrawn by the task · no answer needed' }))).toBeDefined()
+  expect([Boolean(await taken.find({ type: 'Text', text: '✓ Answered' })), (await taken.findAll({ type: 'Button' })).some(b => b.props.label === 'A')]).toEqual([false, false])
+  await taken.unmount()
   // The line that ends a quiet turn is drawn as nothing, on the desktop and in the terminal: an empty box with no text; any other
   // reply, and one that only holds that line among other words, is drawn as before
   const MSG = { plugin: 'codopus', component: 'AssistantMessage' } as const
