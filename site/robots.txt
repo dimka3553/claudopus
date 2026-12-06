@@ -26,4 +26,4 @@ User-agent: MistralAI-User
 Allow: /
 Disallow: /design-system.html
 
-Sitemap: https://www.claudopus.ai/sitemap.xml
+Sitemap: https://www.codopus.ai/sitemap.xml

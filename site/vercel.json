@@ -30,6 +30,28 @@
   ],
   "redirects": [
     {
+      "source": "/:path((?!version\\.json$).*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "claudopus.ai"
+        }
+      ],
+      "destination": "https://www.codopus.ai/:path",
+      "permanent": true
+    },
+    {
+      "source": "/:path((?!version\\.json$).*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.claudopus.ai"
+        }
+      ],
+      "destination": "https://www.codopus.ai/:path",
+      "permanent": true
+    },
+    {
       "source": "/claudopus.mp4",
       "destination": "/tour.mp4",
       "permanent": false

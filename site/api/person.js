@@ -1,11 +1,11 @@
-// claudopus.ai/leaderboard/<name>: the leaderboard page with link-preview tags made for that person, so a link sent anywhere shows
+// codopus.ai/leaderboard/<name>: the leaderboard page with link-preview tags made for that person, so a link sent anywhere shows
 // their picture (their figures, and their timeline when public) and a line of their stats. The page itself is leaderboard.html as is
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const LB_URL = 'https://wezffxcyofkyhoowwjwi.supabase.co'
 const LB_KEY = 'sb_publishable_uUNtBu-IkFqW09L45yy4ig_Ap9KqT-U'
-const SITE = 'https://www.claudopus.ai'
+const SITE = 'https://www.codopus.ai'
 
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const num = v => (typeof v === 'number' && isFinite(v) ? v : 0)
@@ -50,8 +50,8 @@ export default async function handler(req, res) {
   // never the board's own tags, which would read as the whole board
   if (person || (ok && person === undefined)) {
     const who = person ? person.name : name
-    const title = `${who} on the Claudopus leaderboard`
-    let said = `${who}'s Claudopus stats: how long their Claude tasks worked, and how many ran at once.`
+    const title = `${who} on the Codopus leaderboard`
+    let said = `${who}'s Codopus stats: how long their Claude tasks worked, and how many ran at once.`
     if (person) {
       const f = person.stats?.d7 ?? {}
       const times = num(f.clock) > 0 ? `${(num(f.work) / num(f.clock)).toFixed(2)}×` : ''
@@ -68,7 +68,7 @@ export default async function handler(req, res) {
     set('property', 'og:description', said)
     set('property', 'og:url', url)
     set('property', 'og:image', image)
-    set('property', 'og:image:alt', `${who}'s Claudopus stats: ${said}`)
+    set('property', 'og:image:alt', `${who}'s Codopus stats: ${said}`)
     set('name', 'twitter:title', title)
     set('name', 'twitter:description', said)
     set('name', 'twitter:image', image)

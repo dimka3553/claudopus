@@ -1,5 +1,5 @@
-/* claudopus.ai: one stylesheet for every page. The tokens come first (see design-system.html). */
-/* ---- Claudopus design system: tokens (see design-system.html) ---- */
+/* codopus.ai: one stylesheet for every page. The tokens come first (see design-system.html). */
+/* ---- Codopus design system: tokens (see design-system.html) ---- */
 :root{
   color-scheme:dark;
   /* one cell is the unit of everything: the octopus, the corners, the spacing */
@@ -268,7 +268,7 @@ figure .note{margin-top:var(--s4)}
 .lane .wait b{position:relative;padding:0 var(--s2);background:var(--ground);font:400 var(--t-note)/1.6 var(--mono);color:var(--coral-ink)}
 .lane .work{background:var(--purple)}
 .lane.alone .work{background:var(--soft)}
-/* each lane says where on the clock it is done: far along alone, a third of the way with Claudopus */
+/* each lane says where on the clock it is done: far along alone, a third of the way with Codopus */
 .lane .end{position:relative;height:var(--s6);margin:var(--s3) 0 0 calc(var(--label) + var(--s3));font:700 var(--t-small)/var(--s6) var(--sans)}
 .lane .fin{position:absolute;top:0;left:calc(var(--at)*1%);padding:0 var(--s3);border-left:var(--cell) solid;white-space:nowrap}
 .lane.alone .fin{left:auto;right:calc((100 - var(--at))*1%);border-left:0;border-right:var(--cell) solid;color:var(--coral-ink)}

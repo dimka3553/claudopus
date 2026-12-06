@@ -1,16 +1,16 @@
-// claudopus.ai: the cookie choice, and Microsoft Clarity. Its own styles come with it, so any page that has the design system's
+// codopus.ai: the cookie choice, and Microsoft Clarity. Its own styles come with it, so any page that has the design system's
 // tokens can load it with one script line. Where the visitor's country asks for a yes first (api/consent.js says), the banner
 // shows and only Accept loads Clarity; Decline, or no choice yet, loads nothing from it. Elsewhere no banner shows and Clarity
 // loads, until the footer's Cookies link is used to decline.
 (() => {
   const CLARITY = 'zf37u6fd0e'
-  const KEY = 'claudopus-cookies'
+  const KEY = 'codopus-cookies'
   // each copy key counts as its own event in Clarity, named by the line it copies
   const COPY = {
-    '/plugin marketplace add dimka3553/claudopus': 'copy_marketplace_add',
-    '/plugin install claudopus@claudopus': 'copy_install',
-    '/claudopus': 'copy_open_panel',
-    'curl -fsSL https://www.claudopus.ai/install.sh | sh': 'copy_install_line',
+    '/plugin marketplace add dimka3553/codopus': 'copy_marketplace_add',
+    '/plugin install codopus@codopus': 'copy_install',
+    '/codopus': 'copy_open_panel',
+    'curl -fsSL https://www.codopus.ai/install.sh | sh': 'copy_install_line',
   }
 
   const load = () => { try { return localStorage.getItem(KEY) } catch { return null } }
@@ -91,7 +91,7 @@
   box.querySelector('.no').addEventListener('click', () => decide('decline'))
   document.addEventListener('click', e => { const link = e.target.closest?.('[data-cookies]'); if (link) { e.preventDefault(); show(link) } })
   box.addEventListener('keydown', e => { if (e.key === 'Escape' && (choice || ask === false)) { box.hidden = true; room(); opener?.focus({ preventScroll: true }); opener = null } })
-  window.claudopusCookies = { get: () => choice, asks: () => ask, set: decide, show: () => show() }
+  window.codopusCookies = { get: () => choice, asks: () => ask, set: decide, show: () => show() }
 
   const where = async () => {
     if (ask === null) {

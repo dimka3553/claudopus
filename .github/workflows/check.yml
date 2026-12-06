@@ -15,9 +15,9 @@ on:
 permissions:
   contents: read
 jobs:
-  # Every check on Linux, a Mac and Windows: Claudopus runs on all three. On Windows every step runs in Git's bash, as Claude
+  # Every check on Linux, a Mac and Windows: Codopus runs on all three. On Windows every step runs in Git's bash, as Claude
   # Code's own commands do there. Each system's checks are spread over machines that run at once: the shell tests, the installers
-  # and the small checks on one, the mod's tests in four shares on the others (src/claudopus/share.mjs), as one machine doing it
+  # and the small checks on one, the mod's tests in four shares on the others (src/codopus/share.mjs), as one machine doing it
   # all took 8 minutes on Linux and 17 on Windows (4 Dec)
   check:
     strategy:
@@ -44,26 +44,26 @@ jobs:
         with:
           node-version: 22
       - name: The shipped hooks file matches its parts
-        run: node src/claudopus/build.mjs --check
+        run: node src/codopus/build.mjs --check
       - name: The manifests are valid JSON
         if: matrix.part == 'shell'
         run: |
-          for f in .claude-plugin/marketplace.json mods/claudopus/.claude-plugin/plugin.json site/version.json; do
+          for f in .claude-plugin/marketplace.json mods/codopus/.claude-plugin/plugin.json site/version.json; do
             jq empty "$f"
           done
       - name: The site's version matches the plugin's
         if: matrix.part == 'shell'
         run: |
-          test "$(jq -r .version mods/claudopus/.claude-plugin/plugin.json)" = "$(jq -r .version site/version.json)"
+          test "$(jq -r .version mods/codopus/.claude-plugin/plugin.json)" = "$(jq -r .version site/version.json)"
       - name: The committed notification apps match their recorded checksums
         if: matrix.part == 'shell'
-        run: sh mods/claudopus/notifier/check.sh
+        run: sh mods/codopus/notifier/check.sh
       - name: ImageMagick, which stands in for macOS's sips on Linux
         if: runner.os == 'Linux' && matrix.part == 'shell'
         run: command -v convert || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends imagemagick; }
       # Claude Code's public engine from npm, pinned to a version that passes every test: the mod's tests run in its test kit, and the
       # installers and the load check use it as a person's Claude Code. A piece of work runs the tests before its release with the
-      # desktop app's engine (src/claudopus/test-all.sh)
+      # desktop app's engine (src/codopus/test-all.sh)
       - name: Claude Code from npm
         run: npm install -g --silent @anthropic-ai/claude-code@2.1.325 && claude --version
       # The one-line installer for Windows, in Windows PowerShell and PowerShell 7
@@ -71,10 +71,10 @@ jobs:
         if: runner.os == 'Windows' && matrix.part == 'shell'
         shell: pwsh
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File mods/claudopus/bin/install.test.ps1
+          powershell -NoProfile -ExecutionPolicy Bypass -File mods/codopus/bin/install.test.ps1
           if ($LASTEXITCODE) { exit 1 }
       # The shell tests side by side, as most of their time is waiting: the admin runner's gate holds (a keychain of its own on a Mac,
-      # bin/keyring's files on Linux), the keeper goes on with a chat's work, the watcher brings Claudopus back in a chat where Claude
+      # bin/keyring's files on Linux), the keeper goes on with a chat's work, the watcher brings Codopus back in a chat where Claude
       # switched it off, what stands in on Linux for a Mac's own tools works, and the installers and the load check work. (On Windows
       # they ran one after another while the mod's tests ran beside them, whose processes left them too little time; now they have
       # their machine to themselves there too)
@@ -83,7 +83,7 @@ jobs:
         run: |
           o=$(mktemp -d); r=0
           for t in admin revive linux run-it pane-file meet picture catch-up tidy allow-tool install load; do
-            { bash mods/claudopus/bin/$t.test.sh >"$o/$t" 2>&1 && echo 0 || echo 1; } >"$o/$t.rc" &
+            { bash mods/codopus/bin/$t.test.sh >"$o/$t" 2>&1 && echo 0 || echo 1; } >"$o/$t.rc" &
           done
           wait
           for t in admin revive linux run-it pane-file meet picture catch-up tidy allow-tool install load; do
@@ -94,4 +94,4 @@ jobs:
       # This machine's share of the mod's tests, in Claude Code's own test kit
       - name: The mod's tests pass
         if: matrix.part != 'shell'
-        run: node src/claudopus/share.mjs ${{ matrix.part }} 4 && claude plugin test mods/claudopus
+        run: node src/codopus/share.mjs ${{ matrix.part }} 4 && claude plugin test mods/codopus

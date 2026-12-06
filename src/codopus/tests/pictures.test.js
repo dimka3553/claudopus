@@ -1,0 +1,376 @@
+"use strict";
+// Pictures a piece of work made, in its chat
+test("the pictures a work made are in its chat where it made them: drawn small where the panel can, opened whole in the Mac's own viewer on a press, a gone one named", async ($, on) => {
+    const svg = '/tmp/work/chart.svg';
+    const talk = [
+        { role: 'user', text: 'Draw the chart.', toolUses: [] },
+        {
+            role: 'assistant',
+            text: 'Drawing it.',
+            toolUses: [
+                { tool_use_id: 'u1', tool: 'Write', input: { file_path: svg, content: '<svg/>' } },
+                { tool_use_id: 'u2', tool: 'Bash', input: { command: 'sips -g pixelWidth /tmp/old/before.png', description: 'Measure the old one' }, text: 'pixelWidth: 10' },
+                { tool_use_id: 'u4', tool: 'Read', input: { file_path: '/tmp/old/before.png' } },
+            ],
+        },
+        { role: 'assistant', text: 'Here it is.', toolUses: [{ tool_use_id: 'u3', tool: 'SendUserFile', input: { files: ['/tmp/work/gone.png'], status: 'normal' } }] },
+    ];
+    const { files, logged, shown } = world(on, { talk });
+    files.set(svg, '<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>');
+    files.set('/tmp/old/before.png', 'old');
+    await $.session.start(start);
+    await $.prompt.submit({ text: 'draw the chart', wait: false, origin: composer });
+    await $.agent.spawn({ ...spawn, prompt: 'Draw the chart.' });
+    for (const surface of ['terminal', 'desktop']) {
+        const pane = await $.ui.mount({ ...LIST, surface });
+        await pressed(pane, 'open-a1');
+        const tab = await $.ui.mount({ ...LIST, requestId: 'work-a1', surface });
+        const labels = (await tab.findAll({ type: 'Button' })).map(one => String(one.props.label));
+        // The picture it wrote, under the run of steps that made it, whether that run is open or not
+        expect(labels.filter(label => label.includes('chart.svg'))).toEqual([surface === 'terminal' ? '⤢ Open: chart.svg' : '⤢ Open large: chart.svg']);
+        const svgs = (await tab.findAll({ type: 'Svg' })).filter(one => String(one.props.alt).startsWith('Picture:'));
+        expect(svgs.map(one => String(one.props.source).slice(0, 4))).toEqual(surface === 'terminal' ? [] : ['<svg']);
+        // One it sent that is gone is named, with nothing to press; one a command or a read only looked at, made before the work, is no picture of it
+        expect((await tab.find({ type: 'Text', text: /^Picture: gone\.png/ }))?.text).toBe('Picture: gone.png · no longer available');
+        expect(labels.some(label => label.includes('before.png'))).toBe(false);
+        // Pressed, it opens whole in a window of its own, the panel left as it was; each press opens it again
+        shown.length = 0;
+        const was = (await keyed(tab, 'pic-open-1-0'))?.key;
+        await pressed(tab, 'pic-open-1-0');
+        expect(shown).toEqual([['open', svg]]);
+        // A new key, as every press gives, so the app does not hold the view on the row last pressed
+        expect((await keyed(tab, 'pic-open-1-0'))?.key).not.toBe(was);
+        await pressed(tab, 'pic-open-1-0');
+        expect(shown).toEqual([['open', svg], ['open', svg]]);
+        await tab.unmount();
+        await pane.unmount();
+    }
+    expect(logged).toEqual([]);
+});
+test("in a chat the app runs on another Mac over ssh, a picture's row in Details draws it large in that tab, no tab opened, closed or opened again, and Back brings the Details again", async ($, on) => {
+    const svg = '/tmp/work/chart.svg';
+    const talk = [
+        { role: 'user', text: 'Draw the chart.', toolUses: [] },
+        { role: 'assistant', text: 'Drawing it.', toolUses: [{ tool_use_id: 'u1', tool: 'Write', input: { file_path: svg, content: '<svg/>' } }] },
+    ];
+    const { files, logged, shown, opened, closed } = world(on, { talk, env: { CLAUDE_SSH_DAEMON_CHILD: '1' } });
+    files.set(svg, '<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600"/>');
+    await $.session.start(start);
+    await $.prompt.submit({ text: 'draw the chart', wait: false, origin: composer });
+    await $.agent.spawn({ ...spawn, prompt: 'Draw the chart.' });
+    const pane = await $.ui.mount({ ...LIST, surface: 'desktop' });
+    await pressed(pane, 'open-a1');
+    const tab = await $.ui.mount({ ...LIST, requestId: 'work-a1', surface: 'desktop' });
+    shown.length = 0;
+    const openedBefore = [...opened];
+    const closedBefore = [...closed];
+    await pressed(tab, 'pic-open-1-0');
+    expect(shown.filter(one => one[0] === 'open')).toEqual([]);
+    expect(opened).toEqual(openedBefore);
+    expect(closed).toEqual(closedBefore);
+    const svgs = await tab.findAll({ type: 'Svg' });
+    expect(svgs.map(one => String(one.props.alt))).toEqual(['Picture: chart.svg']);
+    expect(String(svgs[0]?.props.source)).toContain('width="1200"');
+    const labels = (await tab.findAll({ type: 'Button' })).map(one => String(one.props.label));
+    expect(labels).toEqual(['← Back to Details', '← Back to Details']);
+    await pressed(tab, 'pic-back-top');
+    expect((await tab.findAll({ type: 'Button' })).map(one => String(one.props.label))).toContain('⤢ Open large: chart.svg');
+    expect(opened).toEqual(openedBefore);
+    expect(closed).toEqual(closedBefore);
+    await tab.unmount();
+    await pane.unmount();
+    expect(logged).toEqual([]);
+});
+// The most characters the app draws in one tab (its renderer throws a larger drawing away whole)
+const APP_DRAWING_CHARS = 262144;
+// How many characters a tab's drawing holds, as the app counts them before it draws one: its texts, labels and pictures' sources
+const drawnChars = async (tab) => (await tab.findAll({ type: 'Svg' })).reduce((sum, one) => sum + String(one.props.source).length + String(one.props.alt ?? '').length, 0) +
+    (await tab.findAll({ type: 'Text' })).reduce((sum, one) => sum + String(one.text ?? '').length, 0) +
+    (await tab.findAll({ type: 'Button' })).reduce((sum, one) => sum + String(one.props.label ?? '').length, 0);
+test("in a chat the app runs on another Mac over ssh, a large screenshot opened large fits in one drawing the app accepts: smaller or narrower until it does, drawn whole", async ($, on) => {
+    const png = '/tmp/work/shot.png';
+    const talk = [
+        { role: 'user', text: 'Shoot.', toolUses: [] },
+        { role: 'assistant', text: 'Shot.', toolUses: [{ tool_use_id: 'u1', tool: 'SendUserFile', input: { files: [png], status: 'normal' } }] },
+    ];
+    // A 2300 × 2300 screenshot: as JPEG at quality 70 its base64 is about 0.156 characters a pixel, at 55 about 0.12, as the real one measured
+    let wide = 2300;
+    let cut = { rows: 0, quality: 70 };
+    const sips = (argv) => {
+        const line = argv.join(' ');
+        if (line.includes('hasAlpha'))
+            return 'pixelWidth: 2300\npixelHeight: 2300\nhasAlpha: no';
+        if (line.startsWith('sips --resampleWidth '))
+            wide = Number(argv[2]);
+        if (line.startsWith('sips -c '))
+            cut = { rows: Number(argv[2]), quality: Number(argv[argv.indexOf('formatOptions') + 1]) };
+        if (line.startsWith('sips -g pixelHeight') && line.includes('-band.'))
+            return `pixelHeight: ${cut.rows}`;
+        if (line.startsWith('sips -g pixelHeight'))
+            return `pixelHeight: ${wide}`;
+        return line.startsWith('sips -g') ? undefined : '';
+    };
+    const bytes = (path) => (path.includes('-band.') ? 'A'.repeat(Math.round(wide * cut.rows * (cut.quality >= 70 ? 0.156 : 0.12))) : undefined);
+    const { files, logged } = world(on, { talk, env: { CLAUDE_SSH_DAEMON_CHILD: '1' }, sips, bytes });
+    files.set(png, 'png');
+    await $.session.start(start);
+    await $.prompt.submit({ text: 'shoot', wait: false, origin: composer });
+    await $.agent.spawn({ ...spawn, prompt: 'Shoot.' });
+    const pane = await $.ui.mount({ ...LIST, surface: 'desktop' });
+    await pressed(pane, 'open-a1');
+    const tab = await $.ui.mount({ ...LIST, requestId: 'work-a1', surface: 'desktop' });
+    await pressed(tab, 'pic-open-1-0');
+    // The copy is made out of the drawing, which is drawn again once it is ready
+    await until(async () => (await tab.findAll({ type: 'Svg' })).length || undefined);
+    const svgs = await tab.findAll({ type: 'Svg' });
+    expect(svgs.length).toBeGreaterThan(0);
+    // The bands, one under the other, are the whole picture at one width
+    const widths = new Set(svgs.map(one => Number(/width="(\d+)"/.exec(String(one.props.source))?.[1])));
+    expect(widths.size).toBe(1);
+    const width = [...widths][0] ?? 0;
+    expect(svgs.reduce((sum, one) => sum + Number(/height="(\d+)"/.exec(String(one.props.source))?.[1] ?? 0), 0)).toBe(width);
+    // 2000 wide would be about 620000 characters, which the app throws away whole; this is the widest that fits
+    expect(width).toBe(1000);
+    expect(await drawnChars(tab)).toBeLessThan(APP_DRAWING_CHARS);
+    await tab.unmount();
+    await pane.unmount();
+    expect(logged).toEqual([]);
+});
+test("a Details tab's small pictures together stay under what the app draws in one tab; one past that is a row that opens it", async ($, on) => {
+    const shots = [1, 2, 3, 4, 5, 6].map(n => `/tmp/work/shot-${n}.png`);
+    const talk = [
+        { role: 'user', text: 'Shoot.', toolUses: [] },
+        ...shots.map((path, n) => ({ role: 'assistant', text: `Shot ${n + 1}.`, toolUses: [{ tool_use_id: `u${n}`, tool: 'SendUserFile', input: { files: [path], status: 'normal' } }] })),
+    ];
+    // Each small copy as large as one may be: 36000 bytes, 48000 characters of base64
+    const sips = (argv) => (argv.join(' ').startsWith('sips -g') ? 'pixelWidth: 360\npixelHeight: 240' : '');
+    const bytes = (path) => (path.includes('/thumbs/') ? 'A'.repeat(48000) : undefined);
+    const { files, logged } = world(on, { talk, sips, bytes });
+    for (const path of shots)
+        files.set(path, 'png');
+    await $.session.start(start);
+    await $.prompt.submit({ text: 'shoot', wait: false, origin: composer });
+    await $.agent.spawn({ ...spawn, prompt: 'Shoot.' });
+    const pane = await $.ui.mount({ ...LIST, surface: 'desktop' });
+    await pressed(pane, 'open-a1');
+    const tab = await $.ui.mount({ ...LIST, requestId: 'work-a1', surface: 'desktop' });
+    const small = (await tab.findAll({ type: 'Svg' })).filter(one => String(one.props.alt).startsWith('Picture:'));
+    // Three fit; the other three are rows that open them
+    expect(small.length).toBe(3);
+    expect((await tab.findAll({ type: 'Button' })).filter(one => String(one.props.label).startsWith('⤢')).length).toBe(6);
+    expect(await drawnChars(tab)).toBeLessThan(APP_DRAWING_CHARS);
+    await tab.unmount();
+    await pane.unmount();
+    expect(logged).toEqual([]);
+});
+test("an ask's pictures are drawn small on its card, in the list and in Details, each with a row that opens it large; together they stay under what the app draws in one drawing; the terminal has the rows alone", async ($, on) => {
+    const shots = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(n => `/w/designs/${n}.png`);
+    // Each small copy as made, 600 wide
+    const sips = (argv) => (argv.join(' ').startsWith('sips -g') ? 'pixelWidth: 600\npixelHeight: 375' : '');
+    // Each ask copy as large as one may be, 25000 bytes; the chat's own copies, of the same pictures it sent, as large as theirs may be
+    const bytes = (path) => (path.includes('/thumbs/ask-') ? 'A'.repeat(33400) : path.includes('/thumbs/') ? 'A'.repeat(48000) : undefined);
+    const talk = [
+        { role: 'user', text: 'Draw the designs.', toolUses: [] },
+        { role: 'assistant', text: 'Here they are.', toolUses: [{ tool_use_id: 'u1', tool: 'SendUserFile', input: { files: shots, status: 'normal' } }] },
+    ];
+    const { files, logged, shown } = world(on, { sips, bytes, talk });
+    for (const path of shots)
+        files.set(path, 'png');
+    await $.session.start(start);
+    await $.prompt.submit({ text: 'pick a design', wait: false, origin: composer });
+    await $.agent.spawn({ ...spawn, description: 'Pick a design', prompt: 'Draw the designs.' });
+    await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k1', agentId: 'a1', text: 'Pick one of the designs', details: 'Each picture is one design.', choices: ['A', 'B'], pictures: shots });
+    const list = await $.ui.mount({ ...LIST, surface: 'desktop' });
+    // Made out of the drawing, which is drawn again once they are
+    await until(async () => (await list.findAll({ type: 'Svg' })).some(one => String(one.props.alt).startsWith('Picture:')) || undefined);
+    const small = (await list.findAll({ type: 'Svg' })).filter(one => String(one.props.alt).startsWith('Picture:'));
+    // Four fit in what every ask's pictures may take; the rest are rows that open them
+    expect(small.map(one => String(one.props.alt))).toEqual(['Picture: a.png', 'Picture: b.png', 'Picture: c.png', 'Picture: d.png']);
+    // Each drawn at most 300 across, from a copy twice as wide
+    expect(small.map(one => [one.props.width, one.props.height])).toEqual(Array(4).fill([300, 188]));
+    const rows = (await list.findAll({ type: 'Button' })).map(one => String(one.props.label)).filter(label => label.startsWith('⤢'));
+    expect(rows).toEqual(['⤢ Open large: a.png', '⤢ Open large: b.png', '⤢ Open large: c.png', '⤢ Open large: d.png', '⤢ Open: e.png', '⤢ Open: f.png', '⤢ Open: g.png']);
+    expect(await drawnChars(list)).toBeLessThan(APP_DRAWING_CHARS);
+    // Pressed, one opens whole in the Mac's own viewer
+    shown.length = 0;
+    await list.press({ key: (await list.findAll({ type: 'Button' })).find(one => one.props.label === '⤢ Open large: b.png')?.key ?? '' });
+    expect(shown).toEqual([['open', '/w/designs/b.png']]);
+    // In Details too, under what it is about
+    await pressed(list, 'open-a1');
+    const tab = await $.ui.mount({ ...LIST, requestId: 'work-a1', surface: 'desktop' });
+    const drawnIn = async () => (await tab.findAll({ type: 'Svg' })).map(one => String(one.props.alt)).filter(alt => alt.startsWith('Picture:'));
+    // Once the chat's own small copies are read: its newest three fill what the tab keeps for pictures, and of the ask's the first
+    // alone still fits; the rest are rows that open them
+    await until(async () => (await drawnIn()).includes('Picture: g.png') || undefined);
+    expect((await drawnIn()).sort()).toEqual(['Picture: a.png', 'Picture: e.png', 'Picture: f.png', 'Picture: g.png']);
+    expect(await drawnChars(tab)).toBeLessThan(APP_DRAWING_CHARS);
+    await tab.unmount();
+    await list.unmount();
+    // The terminal draws no pictures: a row each that opens it
+    const term = await $.ui.mount({ ...LIST, surface: 'terminal' });
+    expect((await term.findAll({ type: 'Svg' })).filter(one => String(one.props.alt).startsWith('Picture:'))).toEqual([]);
+    expect((await term.findAll({ type: 'Button' })).map(one => String(one.props.label)).filter(label => label.startsWith('⤢')).length).toBe(7);
+    expect(await term.find({ type: 'Text', text: /Making its pictures small/ })).toBeUndefined();
+    await term.unmount();
+    // Only the ask's notice in the chat is logged: nothing failed
+    expect(logged.filter(line => !line.startsWith('"Pick a design" has a question for you'))).toEqual([]);
+});
+test("what a task made is on its card under its title, side by side, and as tiles under the title in its Details: a file opens on a press, three of a kind are one stack that opens out, and the files it changed in a repo are a table by kind, an icon and a bar each, each shown in the app's Files pane on a press, or where it can't, what changed in it opens in a tab of the panel", async ($, on) => {
+    const { files, shown, logged, tabs, viewed } = world(on, {});
+    const NEW = '9999999999999';
+    const pdf = '/Users/me/out/vat-report.pdf';
+    const shots = ['/Users/me/out/a.png', '/Users/me/out/b.png', '/Users/me/out/c.png'];
+    for (const path of [pdf, ...shots, '/repo/src/app.ts', '/repo/README.md', '/tmp/work/scratch.png'])
+        (files.set(path, 'x'), files.set(`mtime:${path}`, NEW));
+    // One that was there before the task began is not of its making
+    files.set('/Users/me/out/old.pdf', 'x');
+    files.set('git:top', '/repo');
+    files.set('git:numstat', '12\t3\tsrc/app.ts\n40\t0\tREADME.md\tnew\n');
+    files.set('git:diff:src/app.ts', 'diff --git a/src/app.ts b/src/app.ts\n--- a/src/app.ts\n+++ b/src/app.ts\n@@ -1,2 +1,2 @@\n-const a = 1\n+const a = 2\n same()\n');
+    await $.session.start(start);
+    await $.prompt.submit({ text: 'make the report', wait: false, origin: composer });
+    await $.agent.spawn({ ...spawn, prompt: 'Make the report.' });
+    await $.tool.call({ tool: 'Write', tool_use_id: 'w1', agentId: 'a1', file_path: '/repo/src/app.ts', content: 'x' });
+    await $.tool.call({ tool: 'Write', tool_use_id: 'w2', agentId: 'a1', file_path: '/tmp/work/scratch.png', content: 'x' });
+    await $.tool.call({ tool: 'Write', tool_use_id: 'w3', agentId: 'a1', file_path: '/repo/README.md', content: 'x' });
+    await $.tool.call({ tool: 'Bash', tool_use_id: 'b1', agentId: 'a1', command: `render ${[pdf, ...shots, '/Users/me/out/old.pdf'].join(' ')}`, description: 'Run the render of the report' });
+    const pane = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' });
+    // While it still works: its files right under its title, each an icon and a word or two
+    await until(async () => (await keyed(pane, 'made-a1-pdf-0-open')) || undefined);
+    const chips = (await pane.findAll({ type: 'Button' })).filter(one => String(one.key).startsWith('made-a1-')).map(one => String(one.props.label));
+    expect(chips).toEqual(['3 pictures', 'vat-report', '2 changed files']);
+    // Each has its icon, which the app draws only with words of its own (it drops a picture whose alt is blank)
+    const icons = (await pane.findAll({ type: 'Svg' })).filter(svg => svg.props.width === 18);
+    expect(icons.map(svg => String(svg.props.alt).trim())).toEqual(['Picture', 'PDF', 'Code']);
+    // its changed files' counts drawn at the size of the button beside them
+    expect((await pane.findAll({ type: 'Svg' })).map(one => String(one.props.alt)).filter(alt => alt.includes('added'))).toEqual(['52 added, 3 removed']);
+    expect((await pane.findAll({ type: 'Text' })).some(one => /\/Users\/me|\/repo\/src|scratch|old/.test(String(one.text)))).toBe(false);
+    // Its changed files are a count that opens its Details (19 Nov: "1 code file" could not be pressed)
+    await pressed(pane, 'made-a1-code-open');
+    expect(await until(async () => tabs.find(one => one.startsWith('work-a1')))).toBeDefined();
+    // A file opens on a press, as the system opens it
+    await pressed(pane, 'made-a1-pdf-0-open');
+    expect(shown).toEqual([['open', pdf]]);
+    // In its Details: the same things as tiles, right under the title and above everything else
+    const tab = await $.ui.mount({ ...LIST, requestId: 'work-a1', props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' });
+    await until(async () => (await keyed(tab, 'files-a1-pile-picture-open')) || undefined);
+    const bold = (await tab.findAll({ type: 'Text' })).filter(text => text.props.bold).map(text => text.text);
+    expect(bold[1]).toBe('Files');
+    const tiles = async () => (await tab.findAll({ type: 'Svg' })).filter(svg => svg.props.width === 96).map(svg => String(svg.props.alt));
+    expect(await tiles()).toEqual(['3 pictures', 'vat-report']);
+    // A stack opens out into a tile for each of its files, and folds again
+    await pressed(tab, 'files-a1-pile-picture-open');
+    await until(async () => ((await tiles()).includes('a') ? true : undefined));
+    expect(await tiles()).toEqual(['a', 'b', 'c', 'vat-report']);
+    await pressed(tab, 'files-a1-fewer');
+    await until(async () => ((await tiles()).includes('3 pictures') ? true : undefined));
+    // Under the tiles, the files it changed in its repo, by kind, the most changed first, under a line for the folder each is in (the
+    // repo's own name for one at its top): an icon, its name, and its counts and bar, as long as its lines changed against the most
+    // changed; never a folder outside the repo
+    const texts = async (in_) => (await in_.findAll({ type: 'Text' })).map(one => String(one.text));
+    const drawn = async (in_) => (await in_.findAll({ type: 'Svg' })).filter(svg => svg.props.width !== 96).map(svg => String(svg.props.alt));
+    expect(await drawn(tab)).toEqual(['Code · 1 file', '12 added, 3 removed', 'src', 'TS file', '12 added, 3 removed', 'Documents · 1 file', '40 added, 0 removed', 'repo', 'MD file', 'new, 40 added, 0 removed']);
+    // Every word but a file's name (a button, which the app draws at 14 pixels) is drawn at 14 pixels too, so the list reads at one
+    // size (19 Nov: "why is some text big and some text small"); none is a Text of the app's own 16
+    const sources = (await tab.findAll({ type: 'Svg' })).filter(svg => /^(Code|Documents) · |^src$|^repo$|added/.test(String(svg.props.alt))).map(svg => String(svg.props.source));
+    expect(sources.every(source => source.includes('font-size="14"'))).toBe(true);
+    expect((await texts(tab)).filter(text => /^(Code|Documents|src|repo|new)$|^[+−]\d/.test(text))).toEqual([]);
+    // The counts and bars stand at the same places in every row, so they line up down the list (19 Nov: "it all doesn't align")
+    const rowCounts = sources.filter(source => source.includes('<g transform'));
+    expect(rowCounts.map(source => /<text x="(\d+)"[^>]*fill="#57AB5A"/.exec(source)?.[1])).toEqual(['70', '70']);
+    expect(rowCounts[1]).toContain('width="64" height="8" rx="2" fill="#57AB5A"');
+    expect(rowCounts[0]).toMatch(/width="(\d+)" height="8" rx="2" fill="#57AB5A".*fill="#E5534B"/);
+    // Each file has an icon with its ending, in its language's colour (19 Nov: "add icons to the files")
+    const fileIcons = (await tab.findAll({ type: 'Svg' })).filter(svg => svg.props.width === 16);
+    expect(String(fileIcons[0]?.props.source)).toContain('#3178C6');
+    const rows = (await tab.findAll({ type: 'Button' })).filter(one => /^(app\.ts|README\.md)$/.test(String(one.props.label)));
+    expect(rows.map(one => String(one.props.label))).toEqual(['app.ts', 'README.md']);
+    expect([...(await texts(tab)), ...(await drawn(tab))].some(text => /\/Users\/me|\/repo\//.test(text))).toBe(false);
+    // A press on a file shows it in the app's own Files pane beside the chat, and opens no tab of the panel (19 Nov: "it shouldn't open
+    // within the tab itself")
+    await tab.press({ key: rows[0]?.key ?? '' });
+    expect(await until(async () => viewed[0])).toEqual({ pane: 'file', path: '/repo/src/app.ts' });
+    expect(tabs.some(one => one.startsWith('diff-'))).toBe(false);
+    // Where the app won't show it, what changed in it opens in a tab of the panel named after it, drawn by Claude Code as a diff
+    files.set('ccd_view:refused', 'The file is outside the folders this session can open.');
+    await tab.press({ key: (await tab.findAll({ type: 'Button' })).find(one => one.props.label === 'app.ts')?.key ?? '' });
+    const diffTab = await until(async () => tabs.find(one => /^diff-.*: app\.ts$/.test(one)));
+    const diff = await $.ui.mount({ ...LIST, requestId: String(diffTab).split(':')[0], props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' });
+    const code = async () => (await diff.findAll({ type: 'Code' })).map(one => ({ source: String(one.props.source), format: one.props.format, startLine: one.props.startLine }));
+    expect(await until(async () => (await code())[0])).toEqual({ source: '@@ -1,2 +1,2 @@\n-const a = 1\n+const a = 2\n same()', format: 'diff', startLine: undefined });
+    expect(await texts(diff)).toEqual(expect.arrayContaining(['app.ts', 'src ·', '+12', '−3', 'of the task “Fix the nose”']));
+    expect((await diff.findAll({ type: 'Button' })).map(one => String(one.props.label))).toEqual(['Details', 'Whole file']);
+    // Whole file draws the file itself, numbered, and Changes goes back
+    await diff.press({ key: (await diff.findAll({ type: 'Button' })).find(one => one.props.label === 'Whole file')?.key ?? '' });
+    expect(await until(async () => (await code()).find(one => one.startLine === 1))).toEqual({ source: 'x', format: undefined, startLine: 1 });
+    await diff.unmount();
+    // A file new since the task began is drawn whole, with nothing to switch
+    await tab.press({ key: (await tab.findAll({ type: 'Button' })).find(one => one.props.label === 'README.md')?.key ?? '' });
+    const newTab = await until(async () => tabs.find(one => /^diff-.*: README\.md$/.test(one)));
+    const fresh = await $.ui.mount({ ...LIST, requestId: String(newTab).split(':')[0], props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' });
+    expect(await until(async () => (await fresh.findAll({ type: 'Code' }))[0]?.props.startLine)).toBe(1);
+    expect(await texts(fresh)).toContain('new ·');
+    expect((await fresh.findAll({ type: 'Button' })).map(one => String(one.props.label))).toEqual(['Details']);
+    await fresh.unmount();
+    await tab.unmount();
+    // A terminal draws each bar in cells: added, removed, then the track
+    const term = await $.ui.mount({ ...LIST, requestId: 'work-a1', props: { ...LIST.props, bodyColumns: 80 }, surface: 'terminal' });
+    await until(async () => ((await texts(term)).includes('■■■■■■') ? true : undefined));
+    expect((await texts(term)).filter(text => /^[■·]+$/.test(text))).toEqual(['■■■', '■', '··', '■■■■■■']);
+    await term.unmount();
+    // Done: what its result names joins in, but a code file it names stays in the count, and only a link it says it made is a thing
+    await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'hb', agentId: 'a1', message: `The report is made: ${pdf}. The fix is in /repo/src/app.ts.\n\nReport added: https://os.example.com/reports/9\nSee the guide at https://docs.example.com/guide` });
+    await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't2', reason: 'answer', agentId: 'a1' });
+    await until(async () => (await keyed(pane, 'made-a1-link-0-open')) || undefined);
+    const madeShown = async () => (await pane.findAll({ type: 'Button' })).filter(one => String(one.key).startsWith('made-a1-')).map(one => String(one.props.label));
+    expect(await madeShown()).toEqual(['3 pictures', 'vat-report', 'os report 9 ↗', '2 changed files']);
+    // Started again, it changes a file in a worktree of its own and opens a pull request, and its next result names that only by its
+    // number: what its first result named stays, and the pull request is there from what the command printed (19 Nov: a card started
+    // again showed only "3 changed files" of seven pull requests, a published page and a document)
+    files.set('git:top:/wt/s6/src', '/wt/s6');
+    files.set('/wt/s6/src/drop.ts', 'x');
+    files.set('mtime:/wt/s6/src/drop.ts', NEW);
+    files.set('git:numstat:/wt/s6', '7\t0\tsrc/drop.ts\tnew\n');
+    await $.tool.call({ tool: 'Write', tool_use_id: 'w4', agentId: 'a1', file_path: '/wt/s6/src/drop.ts', content: 'x' });
+    files.set('stdout:gh pr create --fill', 'Creating pull request for s6 into main in acme/web\n\nhttps://github.com/acme/web/pull/284\n');
+    await $.tool.call({ tool: 'Bash', tool_use_id: 'b2', agentId: 'a1', command: 'gh pr create --fill', description: 'Open the pull request' });
+    await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'hb2', agentId: 'a1', message: 'The fix is in pull request #284.' });
+    await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't3', reason: 'answer', agentId: 'a1' });
+    await until(async () => ((await madeShown()).includes('web #284 ↗') ? true : undefined));
+    expect(await madeShown()).toEqual(['3 pictures', 'vat-report', 'os report 9 ↗', 'web #284 ↗', '3 changed files']);
+    // Started a third time: its worktree is taken away once merged, a step ends with words of its own, and its result lists pull
+    // requests in a table and a published page with no word saying it made them. The file it changed there stays with its count, and
+    // a page it only cites is still no thing it made
+    files.delete('/wt/s6/src/drop.ts');
+    files.delete('git:numstat:/wt/s6');
+    await $.tool.call({ tool: 'Bash', tool_use_id: 'b3', agentId: 'a1', command: 'npm test', description: 'Test the upgrades' });
+    await $.turn.complete({ answer: 'Watching https://github.com/acme/web/pull/285 build.', durationMs: 1, isAborted: false, turnId: 't4', reason: 'answer', agentId: 'a1' });
+    // It publishes a Claude artifact with Claude Code's Artifact tool, and only reads another (20 Nov: "Claude artifacts are not
+    // visible here")
+    files.set('result:Artifact:publish', JSON.stringify({ url: 'https://claude.ai/artifact/NP6UV', title: 'Review Tracker', artifact_id: 'a-1', seq: 2 }));
+    await $.tool.call({ tool: 'Artifact', tool_use_id: 'ar1', agentId: 'a1', action: 'publish', url: 'https://claude.ai/artifact/NP6UV', file_path: '/tmp/work/tracker.html' });
+    files.set('result:Artifact:read', JSON.stringify({ read: { url: 'https://claude.ai/artifact/SOMEONE', title: 'Their Page' } }));
+    await $.tool.call({ tool: 'Artifact', tool_use_id: 'ar2', agentId: 'a1', action: 'read', url: 'https://claude.ai/artifact/SOMEONE' });
+    await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'hb3', agentId: 'a1', message: 'Two upgrades are open.\n\n| App | Pull request |\n|---|---|\n| Main app | https://github.com/acme/web/pull/285 |\n| Clipify | https://github.com/acme/clipify/pull/70 |\n\nTracker page: https://claude.ai/artifact/NP6UV\nSee https://docs.example.com/guide\nTo see the flaw live today: https://shop.example.com/api/validate?redirect=/x' });
+    await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't5', reason: 'answer', agentId: 'a1' });
+    await until(async () => ((await madeShown()).includes('clipify #70 ↗') ? true : undefined));
+    // The artifact comes first, by the title it was published under, with an icon of its own; an address to try a flaw on is no
+    // thing it made
+    expect(await madeShown()).toEqual(['Review Tracker', '3 pictures', 'vat-report', 'os report 9 ↗', 'web #284 ↗', 'web #285 ↗', 'clipify #70 ↗', '3 changed files']);
+    expect((await pane.findAll({ type: 'Svg' })).filter(svg => svg.props.width === 18).map(svg => String(svg.props.alt).trim())[0]).toBe('Artifact');
+    // It opens in the app's own artifact pane beside the chat, and in the browser where the app won't show it
+    files.delete('ccd_view:refused');
+    const opened = shown.length;
+    await pressed(pane, 'made-a1-artifact-0-open');
+    expect(await until(async () => (viewed.at(-1)?.pane === 'artifact' ? viewed.at(-1) : undefined))).toEqual({ pane: 'artifact' });
+    expect(shown.length).toBe(opened);
+    files.set('ccd_view:refused', 'No artifact pane here.');
+    await pressed(pane, 'made-a1-artifact-0-open');
+    expect(await until(async () => (shown.at(-1)?.[1] === 'https://claude.ai/artifact/NP6UV' ? shown.at(-1) : undefined))).toEqual(['open', 'https://claude.ai/artifact/NP6UV']);
+    files.delete('ccd_view:refused');
+    // A link opens on a press, as the system opens it
+    await pressed(pane, 'made-a1-link-3-open');
+    expect(shown.at(-1)).toEqual(['open', 'https://github.com/acme/clipify/pull/70']);
+    await pane.unmount();
+    expect(logged).toEqual([]);
+});

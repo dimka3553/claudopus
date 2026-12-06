@@ -1,6 +1,6 @@
-# Claudopus's person in a meeting
+# Codopus's person in a meeting
 
-How `mods/claudopus/meet/person/` was made, once: one still (`still.png`), recorded as an AI avatar, then cut into the pieces
+How `mods/codopus/meet/person/` was made, once: one still (`still.png`), recorded as an AI avatar, then cut into the pieces
 `meet/person.js` plays. Each step is a script run with Python 3 and OpenCV, NumPy and MediaPipe 0.10:
 
 1. `say.py SOUND_DIR` (`ELEVENLABS_API_KEY`): the sound of every take in `takes.json`, speech with each letter's timing, and

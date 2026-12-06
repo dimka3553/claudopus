@@ -1,4 +1,4 @@
-// claudopus.ai: what moves on the pages. Every part looks for its own element and does nothing where it is missing.
+// codopus.ai: what moves on the pages. Every part looks for its own element and does nothing where it is missing.
 (() => {
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)]
   const still = matchMedia('(prefers-reduced-motion: reduce)')

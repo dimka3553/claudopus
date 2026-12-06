@@ -1,6 +1,6 @@
 # Her mouth as she speaks: the shapes and the hearing
 
-How the "talk" part of `mods/claudopus/meet/person/` was made, once, from the set of her recorded speech (`../speech/`,
+How the "talk" part of `mods/codopus/meet/person/` was made, once, from the set of her recorded speech (`../speech/`,
 which holds every frame's lower face laid onto the still, and the sound and phone of each). The room's page draws her mouth
 itself (`meet/person.js`, `meet/mouth.js`): about fifteen real shapes of it, blended by what the voice sounds like at each
 moment. Python 3 with OpenCV, NumPy, SciPy and MediaPipe 0.10; PyTorch for `train.py`; ffmpeg.

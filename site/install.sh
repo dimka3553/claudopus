@@ -1,23 +1,23 @@
 #!/bin/sh
-# Installs Claudopus for Claude Code and switches it on, in one line in Terminal:
-#   curl -fsSL https://www.claudopus.ai/install.sh | sh
+# Installs Codopus for Claude Code and switches it on, in one line in Terminal:
+#   curl -fsSL https://www.codopus.ai/install.sh | sh
 # It finds Claude Code (the Claude desktop app's own copy, or `claude` in a terminal), makes sure git is there (on a Mac,
 # Apple's command line tools, which it offers to install and waits for), then runs Claude Code's own steps: add the
-# claudopus marketplace from GitHub (dimka3553/claudopus), install claudopus@claudopus for you (user scope) and switch it on.
+# codopus marketplace from GitHub (dimka3553/codopus), install codopus@codopus for you (user scope) and switch it on.
 # Claude Code merges both into ~/.claude/settings.json and keeps everything else in it. It then sets subagentPromptCacheTtl to
 # "1h" there, so tasks and their helpers keep their prompt cache an hour, as the chat does, unless the file already holds a value
-# for it (Claudopus itself does the same as each chat starts, for an install made without this script). Running it again brings Claudopus
+# for it (Codopus itself does the same as each chat starts, for an install made without this script). Running it again brings Codopus
 # up to date. The whole script is one function called on its last line, so a download cut off half way runs nothing, and
 # every command reads nothing from the pipe the script itself comes through.
 
 main() {
-  REPO=${CLAUDOPUS_SOURCE:-dimka3553/claudopus}
-  PLUGIN=claudopus@claudopus
+  REPO=${CODOPUS_SOURCE:-${CLAUDOPUS_SOURCE:-dimka3553/codopus}}
+  PLUGIN=codopus@codopus
   CONFIG="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
   APP_ENGINES="$HOME/Library/Application Support/Claude/claude-code"
 
   say() { printf '%s\n' "$*"; }
-  stop() { printf '\nClaudopus is not installed: %s\n' "$*" >&2; exit 1; }
+  stop() { printf '\nCodopus is not installed: %s\n' "$*" >&2; exit 1; }
 
   # Claude Code: the newest copy the desktop app keeps, else `claude` on the PATH or where its installers put it
   ENGINE=""
@@ -41,7 +41,7 @@ Install the Claude app from https://claude.ai/download, open its Code tab once, 
     git_path=$(command -v git 2>/dev/null)
     if [ -z "$git_path" ] || [ "$git_path" = /usr/bin/git ]; then
       if ! xcode-select -p >/dev/null 2>&1; then
-        say "Claude Code needs Apple's command line tools (they include git) to fetch Claudopus."
+        say "Claude Code needs Apple's command line tools (they include git) to fetch Codopus."
         say "A box opens now: press Install there. This waits until they are in, then carries on."
         xcode-select --install </dev/null >/dev/null 2>&1
         waited=0
@@ -59,7 +59,7 @@ Then paste this line again."
       export PATH
     fi
   elif ! command -v git >/dev/null 2>&1; then
-    stop "Claude Code needs git to fetch Claudopus. Install git (on Ubuntu or Debian: sudo apt install git), then paste this line again."
+    stop "Claude Code needs git to fetch Codopus. Install git (on Ubuntu or Debian: sudo apt install git), then paste this line again."
   fi
 
   # task_cache <settings file>: subagentPromptCacheTtl set to "1h" with the system's own JSON (JavaScript on macOS, Python
@@ -106,26 +106,29 @@ PY
     return 1
   }
 
-  say "Adding the Claudopus marketplace from GitHub..."
+  say "Adding the Codopus marketplace from GitHub..."
   run plugin marketplace add "$REPO" || stop "Claude Code could not add the marketplace (its words are above)."
-  run plugin marketplace update claudopus || stop "Claude Code could not fetch the newest Claudopus (its words are above)."
-  say "Installing Claudopus..."
+  run plugin marketplace update codopus || stop "Claude Code could not fetch the newest Codopus (its words are above)."
+  say "Installing Codopus..."
   run plugin install "$PLUGIN" --scope user || stop "Claude Code could not install it (its words are above)."
   run plugin update "$PLUGIN" --scope user || true
   run plugin enable "$PLUGIN" --scope user >/dev/null 2>&1 || true
+  # Codopus was called Claudopus: a copy installed under the old name goes, so only one runs (Codopus moves its memory as it loads)
+  run plugin uninstall claudopus@claudopus --scope user >/dev/null 2>&1 || true
+  run plugin marketplace remove claudopus >/dev/null 2>&1 || true
 
-  grep -q '"claudopus@claudopus": *true' "$CONFIG/settings.json" 2>/dev/null ||
+  grep -q '"codopus@codopus": *true' "$CONFIG/settings.json" 2>/dev/null ||
     stop "Claude Code installed it but did not switch it on in $CONFIG/settings.json."
   # Tasks keep their prompt cache an hour, as the chat does: with Claude Code's 5 minutes, a task that waits longer on a command
   # or a helper pays to read its whole context again
   cache=$(task_cache "$CONFIG/settings.json" 2>/dev/null)
-  version=$(sed -n 's|.*/cache/claudopus/claudopus/\([^"/]*\)".*|\1|p' "$CONFIG/plugins/installed_plugins.json" 2>/dev/null | tail -n 1)
+  version=$(sed -n 's|.*/cache/codopus/codopus/\([^"/]*\)".*|\1|p' "$CONFIG/plugins/installed_plugins.json" 2>/dev/null | tail -n 1)
 
   say ""
-  say "Claudopus ${version:+$version }is installed and on, in every chat."
+  say "Codopus ${version:+$version }is installed and on, in every chat."
   [ "$cache" = set ] && say "Tasks keep their prompt cache for an hour, as the chat does (subagentPromptCacheTtl in $CONFIG/settings.json)."
   say "In the Claude app, open a new chat in the Code tab. In a chat that is already open, type /reload-plugins."
-  say "In a terminal, start claude. The Claudopus panel opens with a welcome; /claudopus opens it again."
+  say "In a terminal, start claude. The Codopus panel opens with a welcome; /codopus opens it again."
 }
 
 main "$@"

@@ -1,4 +1,4 @@
 .vercel
 .env*
-mods/claudopus/.claude-plugin/types
+mods/codopus/.claude-plugin/types
 __pycache__/
