@@ -107,11 +107,14 @@ child=$!
 set +m
 
 # The processor seconds of every process in a group, with those of the children they have ended (macOS's ps -S)
+# (nothing where ps cannot list them so, as on Windows, where a command never gives up its place)
 group_cpu() {
-  ps -A $([ "$(uname -s)" = Darwin ] && echo -S) -o pgid= -o time= 2>/dev/null | awk -v g="$1" '
+  local all
+  all=$(ps -A $([ "$(uname -s)" = Darwin ] && echo -S) -o pgid= -o time= 2>/dev/null) && [ -n "$all" ] || return 0
+  awk -v g="$1" '
     $1 == g { t = $2; d = 0; if (i = index(t, "-")) { d = substr(t, 1, i - 1); t = substr(t, i + 1) }
               n = split(t, p, ":"); v = 0; for (j = 1; j <= n; j++) v = v * 60 + p[j]; s += d * 86400 + v }
-    END { printf "%.2f", s }'
+    END { printf "%.2f", s }' <<<"$all"
 }
 in_words() { [ "$1" -ge 120 ] && echo "$(($1 / 60)) minutes" || echo "$1 seconds"; }
 # Lets go of its place once the command looks hung; the command itself is never stopped here
@@ -121,6 +124,7 @@ watch_turn() {
     [ "$(cat "$mine/pid" 2>/dev/null)" = $$ ] || return 0
     size=$(perl -e 'print +(stat STDOUT)[7] // 0' 2>/dev/null)
     cpu=$(group_cpu "$child")
+    [ -n "$cpu" ] || return 0
     if [ "$size" = "$last_size" ] && awk -v a="$last_cpu" -v b="$cpu" -v e="$every" 'BEGIN { exit !(b >= a && b - a < e / 20) }'; then
       quiet=$((quiet + every))
     else quiet=0; fi

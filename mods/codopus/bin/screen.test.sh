@@ -1,0 +1,86 @@
+#!/bin/bash
+# Tests bin/screen, a task's own screen. Everywhere: what it says to wrong words, and off a Mac that it is a Mac's. On a Mac
+# that lets it take pictures and has a browser for it (screen check), the real thing, out of sight: a screen is made, its browser
+# opened on it, clicked and typed in, its picture taken; the person's window opens (without coming to the front) and with their
+# hands on it the task's are refused and theirs go through, until it is taken back; the person's own app in front is never the
+# screen's browser; stop closes the browser and removes the screen; and a screen whose program is killed outright still has its
+# browser closed and its files cleared.
+set -u
+here=$(cd "$(dirname "$0")" && pwd)
+screen="$here/screen"
+tmp=$(mktemp -d /tmp/codopus-screen-test.XXXXXX)
+failed=0
+pids=""
+trap 'for p in $pids; do kill "$p" 2>/dev/null; done; rm -rf "$tmp"' EXIT
+ok() { if eval "$2"; then echo "ok - $1"; else echo "NOT OK - $1"; failed=1; fi; }
+pause() { perl -e 'select(undef, undef, undef, $ARGV[0])' "$1"; }
+# until SECONDS 'test': waits for the test to hold
+until_() { local n=0; while ! eval "$2"; do n=$((n + 1)); [ "$n" -gt $(($1 * 5)) ] && return 1; pause 0.2; done; }
+export CODOPUS_SCREENS_DIR="$tmp/screens" CODOPUS_SCREEN_QUIET=1
+
+out=$("$screen" 2>&1); code=$?
+if [ "$(uname -s)" != Darwin ]; then
+  ok 'off a Mac it says a screen is made on a Mac only' '[ "$code" = 69 ] && echo "$out" | grep -q "on a Mac only"'
+  exit $failed
+fi
+ok 'with nothing asked it says how it is used' '[ "$code" = 2 ] && echo "$out" | grep -q "screen NAME start"'
+out=$("$screen" 'no such name!' shot "$tmp/x.png" 2>&1); code=$?
+ok 'a name that is no name is refused' '[ "$code" = 2 ]'
+out=$("$screen" nobody shot "$tmp/x.png" 2>&1); code=$?
+ok 'a screen that is not there says so, and how to start it' '[ "$code" = 4 ] && echo "$out" | grep -q "screen nobody start"'
+out=$("$screen" nobody dance 2>&1); code=$?
+ok 'a thing it does not do is refused' '[ "$code" = 2 ]'
+
+if [ -n "${CI:-}" ] || ! "$screen" check >/dev/null 2>&1; then
+  echo "ok - the real screen is not tried here: this Mac does not let it take pictures, or has no browser for it"
+  exit $failed
+fi
+
+cat > "$tmp/page.html" <<'HTML'
+<!doctype html><meta charset=utf-8><title>screen test</title>
+<style>body{margin:0}#i,#b{display:block;width:100%;height:150px;font:40px system-ui;box-sizing:border-box}</style>
+<input id=i><button id=b onclick="document.title='pressed:'+i.value">Button</button>
+HTML
+"$screen" t start --size 1024x700 > "$tmp/log" 2>&1 &
+daemon=$!; pids="$pids $daemon"
+ok 'a screen starts and says it is ready' 'until_ 15 "[ -f \"$tmp/screens/t.json\" ]" && grep -q "Its own screen is ready, 1024 x 700" "$tmp/log"'
+out=$("$screen" t start 2>&1); code=$?
+ok 'a second screen of the same name is refused' '[ "$code" = 5 ]'
+ok 'the screen is listed' '"$screen" list | grep -q "^t	1024x700	task$"'
+out=$("$screen" t browser "file://$tmp/page.html" 2>&1); code=$?
+ok 'its browser opens on it, and says where Playwright can join' '[ "$code" = 0 ] && echo "$out" | grep -q "connectOverCDP(.http://127.0.0.1:"'
+browser=$(tail -1 "$tmp/screens/t.pids")
+ok 'its browser has a window on the screen' 'until_ 10 "\"$screen\" t windows | grep -q \"size\""'
+ok 'the person keeps their own app in front' '! "$screen" person | grep -Eq "front (Google Chrome for Testing|Chromium|screen)$"'
+# the page's field is at the top of the page: where the page begins on the screen is its window's place plus the browser's bars
+read -r wx wy < <("$screen" t windows | sed -n 's/.* at \([0-9]*\),\([0-9]*\) size.*/\1 \2/p' | head -1)
+bars=$("$screen" t js 'outerHeight - innerHeight')
+x=$((wx + 200)); field=$((wy + bars + 75)); button=$((wy + bars + 225))
+"$screen" t click "$x" "$field" >/dev/null
+"$screen" t type 'typed by the task' >/dev/null
+ok 'a click and typing reach the page' '[ "$("$screen" t js "i.value")" = "typed by the task" ]'
+"$screen" t key cmd+a >/dev/null; "$screen" t type 'again' >/dev/null; "$screen" t key tab enter >/dev/null
+ok 'keys reach the page: select all, type over, tab to the button, enter' '[ "$("$screen" t js "document.title")" = "pressed:again" ]'
+out=$("$screen" t shot "$tmp/shot.png" 2>&1)
+ok 'a picture of the screen is written at its size' 'echo "$out" | grep -q "shot.png 1024x700$" && [ "$(sips -g pixelWidth "$tmp/shot.png" | tail -1 | tr -dc 0-9)" = 1024 ]'
+# the person's window, their hands on it: the task's are refused, theirs go through the window, until the task takes it back
+"$screen" t view --control --title 'Test' >/dev/null
+out=$("$screen" t click 10 10 2>&1); code=$?
+ok 'while the person has the screen the task is refused and told to carry on once it is handed back' '[ "$code" = 3 ] && echo "$out" | grep -q "screen t wait"'
+"$screen" t hand "$x" "$field" >/dev/null; "$screen" t hand key cmd+a >/dev/null; "$screen" t hand type 'by hand' >/dev/null
+"$screen" t back >/dev/null
+ok 'the person'"'"'s own click and keys in their window reach the page' '[ "$("$screen" t js "i.value")" = "by hand" ]'
+ok 'taken back, the task goes on' '"$screen" t click "$x" "$button" >/dev/null && [ "$("$screen" t js "document.title")" = "pressed:by hand" ]'
+ok 'the person still has their own app in front' '! "$screen" person | grep -Eq "front (Google Chrome for Testing|Chromium|screen)$"'
+"$screen" t stop >/dev/null
+ok 'stop closes its browser and removes the screen and its files' 'until_ 10 "! kill -0 $browser 2>/dev/null && ! kill -0 $daemon 2>/dev/null" && [ ! -e "$tmp/screens/t.json" ] && grep -q "The screen is removed" "$tmp/log"'
+
+# killed outright: its browser is closed all the same, and nothing of it is left
+"$screen" k start --size 800x600 > "$tmp/log2" 2>&1 &
+daemon=$!; pids="$pids $daemon"
+until_ 15 '[ -f "$tmp/screens/k.json" ]'; "$screen" k browser about:blank >/dev/null 2>&1
+browser=$(tail -1 "$tmp/screens/k.pids" 2>/dev/null); pids="$pids $browser"
+kill -9 "$daemon"
+ok 'a screen killed outright has its browser closed and its files cleared' '[ -n "$browser" ] && until_ 10 "! kill -0 $browser 2>/dev/null && [ ! -e \"$tmp/screens/k.json\" ] && [ ! -e \"$tmp/screens/k.pids\" ]"'
+[ "$failed" = 0 ] && echo "all passed"
+exit $failed
