@@ -36,6 +36,7 @@ import * as M33 from '../../mods/codopus/hooks/texts'
 import * as M34 from '../../mods/codopus/hooks/shell'
 import * as M35 from '../../mods/codopus/hooks/meetings'
 import * as M36 from '../../mods/codopus/hooks/plain'
+import * as M37 from '../../mods/codopus/hooks/screen'
 
 declare global {
   export import atom = M0.atom
@@ -810,4 +811,11 @@ declare global {
   export import MADE_KINDS = M36.MADE_KINDS
   export import personMeant = M36.personMeant
   export import usageSign = M36.usageSign
+  export import SCREEN_ASKED = M37.SCREEN_ASKED
+  export import SCREEN_LINE = M37.SCREEN_LINE
+  export import SCREEN_MISSING = M37.SCREEN_MISSING
+  export import screenOf = M37.screenOf
+  export import screenStop = M37.screenStop
+  export import screenView = M37.screenView
+  export import VIEW_SCREEN = M37.VIEW_SCREEN
 }
