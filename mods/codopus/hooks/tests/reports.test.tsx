@@ -1759,13 +1759,16 @@ test('a result that says what you have, where it is and how to see it opens with
     { role: 'user', text: '<task-notification>\n<task-id>a1</task-id>\n<status>completed</status>\n<summary>Agent "Pricing page" finished</summary>\n</task-notification>', toolUses: [] },
     { role: 'assistant', text: SHORT, uuid: 'r1', toolUses: [] },
   ]
-  const { files, clock, resumed, opened, mcps: mcp } = world(on, { talk, sips: argv => (argv.includes('-g') ? 'pixelWidth: 400\npixelHeight: 300\nhasAlpha: no\n' : undefined), bytes: path => (/thumbs\/|-band\./.test(path) ? 'AAAA' : undefined) })
+  const { files, clock, resumed, appended, opened, mcps: mcp } = world(on, { talk, sips: argv => (argv.includes('-g') ? 'pixelWidth: 400\npixelHeight: 300\nhasAlpha: no\n' : undefined), bytes: path => (/thumbs\/|-band\./.test(path) ? 'AAAA' : undefined) })
   files.set('/private/tmp/s/scratchpad/pricing.png', 'PNG')
   await $.session.start(start)
   await $.prompt.submit({ text: ASKED, wait: false, origin: composer })
   await $.agent.spawn({ ...spawn, description: 'Pricing page', prompt: ASKED } as never)
   // It asks for the go-ahead to push before it hands in
-  await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'q1', agentId: 'a1', text: 'Push the pricing page to main?', choices: ['Push it'], release: '/repo-wt' } as never)
+  files.set('/repo/wt/.release', 'mods/codopus/bin/release')
+  files.set('git:top', '/repo/wt')
+  files.set('git:branch', 'pricing')
+  await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'q1', agentId: 'a1', text: 'Push the pricing page to main?', choices: ['Push it'], release: '/repo/wt' } as never)
   await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'h1', agentId: 'a1', message: REPORT } as never)
   await $.turn.complete({ agentId: 'a1', answer: REPORT, durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' })
   await clock.advance(10)
@@ -1801,5 +1804,5 @@ test('a result that says what you have, where it is and how to see it opens with
   expect(await until(async () => one.find({ type: 'Text', text: 'The whole result' }))).toBeDefined()
   // Push it presses the go-ahead its task asks for: the release is allowed and the task told, as the press on its card does
   await pressed(one, (await one.findAll({ type: 'Button' })).find(b => /^glance-push-/.test(b.key ?? ''))?.key ?? '')
-  expect(await until(async () => resumed.find(line => line.startsWith('a1: ') && line.includes('pressed "Push it"')))).toContain('Push the pricing page to main?')
+  expect(await until(async () => [...resumed, ...appended].find(line => line.startsWith('a1: ') && line.includes('pressed "Push it" in answer to your question')))).toContain('Push the pricing page to main?')
 })
