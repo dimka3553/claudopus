@@ -2,6 +2,10 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.414 · 7 December 2026
+- Where a result is now says exactly where: "Live · Codopus 0.2.413", "On staging · staging.clipify.app/pricing", "In a pull request · pull request #7", or the branch's name, instead of a bare "Live"
+- Tasks are told to name the version, the site's address, the pull request or the branch when they say where their work is
+
 ## 0.2.413 · 7 December 2026
 - A task's own screen now runs your Google Chrome as a normal Chrome, with no remote control, so Google's sign-in and captchas accept it: Google no longer says "Couldn't sign you in".
 - Take control now brings the task's windows onto your screen, so your own mouse, keyboard and Touch ID work on them (a captcha, a passkey, moving a window), and Hand back puts them back on its screen.

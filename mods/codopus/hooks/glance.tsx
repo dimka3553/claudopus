@@ -138,9 +138,37 @@ const plain = (text: string) => text.replace(/[*_`]/g, '')
 // What In full holds where the whole result is not drawn under it (the chat): the labelled lines but the place, then the rest
 export const glanceRest = (g: Glance, rest = g.rest) =>
   [g.seeSaid && !g.see.length ? `See it: ${g.seeSaid}` : '', g.tryIt && g.target ? `Try it: ${g.tryIt}` : '', isNothing(g.notDone) ? '' : `Not done: ${g.notDone}`, isNothing(g.yourMove) ? '' : `Your move: ${g.yourMove}`, rest].filter(Boolean).join('\n\n')
-const placeChip = (ui: Ui, key: string, place: Place, where: string, mac: string) => {
+// What names the place, from the words that say where it is (7 Dec, the person, of a bare "Live": "it should explain, maybe version,
+// branch, website where applicable"): the version with what it is a version of, the pull request or the site's address, the branch;
+// else the address Try it opens; else the first part of those words after the place itself, unless that says only the place again
+const DETAIL_MOST = 60
+const ADDRESS = /\b(?:[a-z0-9-]+\.)+(?:app|com|ai|io|dev|net|org|co|so|sh|xyz)\b(?:\/[^\s`'"()<>,;]*)?/i
+const BARE_PLACE = /^(?:it is |it's )?(?:live|released|deployed|pushed|merged|published|on staging|staging|in a pull request|saved as a branch|only on (?:this|your|my) (?:computer|mac|pc|machine)|only here)\b[\s,:-]*(?:(?:released |deployed )?as\b\s*)?/i
+const NOT_NAMES = /^(?:As|In|At|On|Version|Released|Live|Deployed|Is|It)$/
+const shortOf = (said: string) => (said.length > DETAIL_MOST ? `${said.slice(0, DETAIL_MOST - 1)}…` : said)
+const hostOf = (link: string) => link.replace(/^https?:\/\//, '').replace(/[/.]+$/, '')
+export const placeDetail = (where: string, place: Place = placeOf(where), link = '', mac = 'this Mac') => {
   const one = where.replace(/\s+/g, ' ').trim()
-  const words = placeWords(place, mac) || (isNothing(one) ? '' : one.length > 60 ? `${one.slice(0, 59)}…` : one)
+  const version = /(?:\b([A-Z][\w-]+) +)?(?:\bversion +|\bv)?(\d+\.\d+\.\d+)\b/.exec(one)
+  const pr = /\/pull\/(\d+)|\bpull request #(\d+)/i.exec(one)
+  const address = hostOf(LINK.exec(one)?.[0] ?? '') || ADDRESS.exec(one)?.[0]
+  const branch = /\bbranch(?: called| named)? +`?([\w./-]*[-/_\d][\w./-]*)`?/i.exec(one)?.[1]?.replace(/[.,;:]+$/, '')
+  const named = [
+    version ? `${version[1] && !NOT_NAMES.test(version[1]) ? version[1] : 'version'} ${version[2]}` : '',
+    pr ? `pull request #${pr[1] ?? pr[2]}` : (address ?? ''),
+    branch && !version ? (place === 'branch' ? branch : `branch ${branch}`) : '',
+  ].filter(Boolean)
+  if (named.length) return shortOf(named.join(' · '))
+  if (/^https?:\/\//.test(link) && (place === 'live' || place === 'staging' || place === 'pr')) return shortOf(hostOf(link))
+  const first = (one.split(/[.;,](?:\s|$)/)[0] ?? '').replace(BARE_PLACE, '').trim()
+  const isSame = !/\w{3,}/.test(first) || /^(?:(?:on|in) (?:your|my|this) (?:mac|computer|pc|machine)|live|on staging|staging|here)$/i.test(first)
+  return isSame ? '' : shortOf(first)
+}
+const placeChip = (ui: Ui, key: string, place: Place, where: string, mac: string, link = '') => {
+  const one = where.replace(/\s+/g, ' ').trim()
+  const bare = placeWords(place, mac)
+  const detail = isNothing(one) ? '' : placeDetail(one, place, link, mac)
+  const words = bare ? (detail ? `${bare} · ${detail}` : bare) : isNothing(one) ? '' : shortOf(one)
   return words ? (
     <ui.Box key={key} flexDirection="row" backgroundColor={`${PLACE_COLOURS[place]}26`} paddingX={1} flexShrink={0}>
       <ui.Text color={PLACE_COLOURS[place]}>{`● ${words}`}</ui.Text>
@@ -170,7 +198,7 @@ export const glanceDrawn = (ui: Ui, key: string, g: Glance, pic: GlancePic, acts
         </Box>
       ) : (
         <Box key="glance-place" flexDirection="row" flexWrap="wrap" gap={1}>
-          {placeChip(ui, 'glance-chip', g.place, g.where, mac)}
+          {placeChip(ui, 'glance-chip', g.place, g.where, mac, g.target)}
         </Box>
       )}
       {g.files.length || (g.see.length && !hasSvg) ? (
