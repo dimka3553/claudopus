@@ -746,7 +746,7 @@ declare global {
   export import withoutSent = M33.withoutSent
   export import wordCountOf = M33.wordCountOf
   export import TALK_TURN = M33.TALK_TURN
-  export import TALK_NEEDS_KEY = M33.TALK_NEEDS_KEY
+  export import TALK_KEY_TASK = M33.TALK_KEY_TASK
   export import TALK_START = M33.TALK_START
   export import adminCalls = M34.adminCalls
   export import BOX_READERS = M34.BOX_READERS

@@ -56,11 +56,11 @@ const talkEnd = async ($: EngineInterface) => {
 
 // What the window hands over, one at a time, for as long as the talk is open. Until its server answers (it writes room.json as it
 // starts) the watch looks again every half second, for twenty seconds at most; a window that could not open for want of the voice's
-// key says so in its log (bin/meet's exit 3), and the chat is told
+// key says so in its log (bin/meet's exit 3), and a task that asks for it starts
 const talkListen = async ($: EngineInterface, one: Talking) => {
   const gone = () => void (talking === one && ((talking = undefined), drawAgain($)))
   for (let n = 0; talking === one && !(await $.fs.exists(`${one.folder}/room.json`).catch(() => false)); n += 1) {
-    if (/no OpenAI key/.test(await readOr($, `${one.folder}/talk.log`))) return void (gone(), await $.prompt.submit({ text: named(TALK_NEEDS_KEY) }).catch(() => undefined))
+    if (/no OpenAI key/.test(await readOr($, `${one.folder}/talk.log`))) return void (gone(), await panelStart($, { ...TALK_KEY_TASK, prompt: named(TALK_KEY_TASK.prompt) }).catch(err => log($, `key task not started: ${String(err)}`)))
     if (n >= 40) return void (gone(), await log($, `talk window did not open: ${cut(await readOr($, `${one.folder}/talk.log`), 200)}`))
     await $.clock.sleep(500)
   }

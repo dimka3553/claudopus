@@ -598,8 +598,15 @@ export const indexText = (root: string, dir: string, isWindows: boolean) =>
 // the answer comes first, short and for the ear; what to read or see comes after it, in the chat and the panel beside it
 export const TALK_TURN = (about: string) =>
   `From Codopus: {Name} said this aloud, in the talking window over this chat, and the voice says your reply back to them. Do what it asks as you would for any message of theirs, at once: start tasks, change plans, answer, show. Begin your reply with the answer in one to three short plain sentences for the ear, with no list, path, code or link before it; anything to read or look at goes after it, in this chat. Never say you are checking with anyone. What they decide about a plan goes into the plan's file now, in place, as your rules say: never a second phase of a name it has, and never a phase added at the end for something that belongs in one it has. When they ask to see an idea or a change, show it in the real Codopus or on the real page (a picture of the real panel or page, before and after), never a sketch.${about ? `\n${about}` : ''}`
-// The window could not open: the voice needs OpenAI's key, kept by the key box (bin/meet's exit 3)
-export const TALK_NEEDS_KEY = 'From Codopus: {Name} pressed Talk, but the talking window needs an OpenAI key, kept under the name OPENAI_API_KEY, and none is kept yet. Start one task with subagent_type "codopus:task", in the background, named "Keep the OpenAI key for Talk", whose only job is to ask for it with the key box (`ask` with `key` OPENAI_API_KEY and `from` "https://platform.openai.com/api-keys, press Create new secret key"), saying it is for the voice of Talk, billed by OpenAI to that key, and that a ChatGPT plan or a Codex sign-in does not cover it; once it is kept, it reports that Talk is ready. Say in one line that Talk needs the key and the task asks for it.'
+// The window could not open: the voice needs OpenAI's key (bin/meet's exit 3). Talk starts this task at once, with nothing written
+// in the chat, and its only job is that key, through the box on its card
+export const TALK_KEY_TASK = {
+  fork: false,
+  background: true,
+  subagentType: 'codopus:task',
+  description: 'Keep the OpenAI key for Talk',
+  prompt: '{Name} pressed Talk, but the talking window needs an OpenAI key, kept under the name OPENAI_API_KEY, and none is kept yet. Your only job: ask for it with the `ask` tool, `key` OPENAI_API_KEY and `from` "https://platform.openai.com/api-keys, press Create new secret key", saying in `details` that it is for the voice of Talk, that OpenAI bills that key directly, and that a ChatGPT plan or a Codex sign-in does not cover it. Once it is kept, report that Talk is ready: pressing it again opens the window.',
+}
 // The talking window's own process, started apart from the chat's so it is never cut off by a command's time limit: its output goes
 // to the log named first, and it ends with the call
 export const TALK_START = `l="$1"; shift; nohup /usr/bin/perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' "$@" >> "$l" 2>&1 < /dev/null &`
