@@ -1,0 +1,3 @@
+- A task's own screen now runs your Google Chrome as a normal Chrome, with no remote control, so Google's sign-in and captchas accept it: Google no longer says "Couldn't sign you in".
+- Take control now brings the task's windows onto your screen, so your own mouse, keyboard and Touch ID work on them (a captcha, a passkey, moving a window), and Hand back puts them back on its screen.
+- A task presses links, buttons and fields on its screen through accessibility and types through the keyboard, so your pointer and the app you're in stay yours.
