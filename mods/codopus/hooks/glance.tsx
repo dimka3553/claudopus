@@ -90,15 +90,15 @@ export const glanceOf = (text: string): Glance | undefined => {
   const files = head.map(line => PATH_ALONE.exec(line)?.[1] ?? '').filter(Boolean)
   const kept = head.filter(line => !PATH_ALONE.test(line))
   const bullets = kept.filter(line => /^\s*[-*]\s+\S/.test(line))
-  const changes =
-    bullets.length >= 2
-      ? bullets.map(line => {
-          const body = line.replace(/^\s*[-*]\s+/, '').trim()
-          const m = /\s*[(\[]([^()[\]]+)[)\]]\s*\.?$/.exec(body)
-          const where = m && placeOf(m[1] ?? '') ? (m[1] ?? '').trim() : ''
-          return { text: where && m ? body.slice(0, m.index).trim() : body, place: placeOf(where), where }
-        })
-      : []
+  // (a list counts as changes only where its lines end with where each went, as tasks write them: a list of findings, a tax note or
+  // a recommendation is no change, 7 Dec: five such lines stood as "5 changes", each under its own tag)
+  const rows = bullets.map(line => {
+    const body = line.replace(/^\s*[-*]\s+/, '').trim()
+    const m = /\s*[(\[]([^()[\]]+)[)\]]\s*\.?$/.exec(body)
+    const where = m && placeOf(m[1] ?? '') ? (m[1] ?? '').trim() : ''
+    return { text: where && m ? body.slice(0, m.index).trim() : body, place: placeOf(where), where }
+  })
+  const changes = rows.length >= 2 && rows.filter(row => row.where).length >= 2 ? rows : []
   const lead = (changes.length ? kept.filter(line => !/^\s*[-*]\s+\S/.test(line)) : kept).join('\n').trim()
   const seeLines = parts.get('See it') ?? []
   const see = seeLines.map(firstPath).filter(path => PICTURE.test(path))
@@ -201,19 +201,30 @@ export type GlanceActs = { onTry?: (surface: string) => void; push?: { label: st
 export const glanceDrawn = (ui: Ui, key: string, g: Glance, pic: GlancePic, acts: GlanceActs, gen: string, mac: string) => {
   const { Box, Button, Markdown, Text } = ui
   const many = g.changes.length > 1
+  const leadLines = g.lead.split('\n')
+  const listAt = leadLines.findIndex(line => /^\s*[-*]\s+\S/.test(line))
+  const leadHead = (listAt > 0 ? leadLines.slice(0, listAt) : leadLines).join('\n').trim()
+  const leadList = listAt > 0 ? leadLines.slice(listAt).join('\n').trim() : ''
+  // whether the changes went to more than one place, each then with its own
+  const isSpread = new Set(g.changes.map(one => `${one.place || g.place}|${placeDetail(one.where || g.where, one.place || g.place)}`)).size > 1
   const hasSvg = 'Svg' in ui
   return (
     <Box key={`glance-${key}`} flexDirection="column" gap={1} width="100%">
       {many ? <Text key="glance-count" bold size="heading" wrap="wrap">{`${g.changes.length} changes`}</Text> : null}
-      {g.lead ? many ? <Markdown key="glance-lead" text={g.lead} /> : <Text key="glance-lead" bold size="heading" wrap="wrap">{plain(g.lead)}</Text> : null}
+      {g.lead ? many ? <Markdown key="glance-lead" text={g.lead} /> : <Text key="glance-lead" bold size="heading" wrap="wrap">{plain(leadHead)}</Text> : null}
+      {/* a list under the answer, as findings or notes, is drawn as a list, not in bold */}
+      {!many && leadList ? <Markdown key="glance-lead-list" text={leadList} /> : null}
       {many ? (
         <Box key="glance-changes" flexDirection="column" gap={1}>
           {g.changes.map((one, n) => (
             <Box key={`glance-change-${n}`} flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={2}>
               <Text wrap="wrap">{plain(one.text)}</Text>
-              {placeChip(ui, `glance-change-place-${n}`, one.place || g.place, one.where || g.where, mac, '', acts.onOpen)}
+              {isSpread ? placeChip(ui, `glance-change-place-${n}`, one.place || g.place, one.where || g.where, mac, '', acts.onOpen) : null}
             </Box>
           ))}
+          {/* every change in the one place: that place once, under them (7 Dec, the person: "no need for multiple live things unless
+              there are actually multiple deployments") */}
+          {isSpread ? null : placeChip(ui, 'glance-chip', g.place || g.changes[0]?.place || '', g.where || g.changes[0]?.where || '', mac, g.target, acts.onOpen)}
         </Box>
       ) : (
         <Box key="glance-place" flexDirection="row" flexWrap="wrap" gap={1}>
