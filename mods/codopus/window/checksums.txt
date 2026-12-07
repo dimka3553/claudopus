@@ -1,0 +1,10 @@
+# SHA-256 of the talking window's app and of what it is built from, written by build.sh; check.sh compares them.
+# Built with swift-driver version: 1.168.6 Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1), macOS SDK 27.2.
+# The same compiler and SDK give the same bytes; another gives another program, so a rebuild is compared with that in mind.
+cf3c97651efb16fe204e5f47c3ae2cb4a4d625758589b89c1f9c09cafba94bad  CodopusTalk.app/Contents/Info.plist
+70d6a6c71c2061e485966db6fb309b250eee074e405afa445d7d379e1700f90b  CodopusTalk.app/Contents/MacOS/CodopusTalk
+da7174839400fe2298af167e9aec15aee9e42c935fdb15a1e66e638bfed6df65  CodopusTalk.app/Contents/Resources/Codopus.icns
+03062be9709f1d84f7f3d5965cd224c561db182faaeb597366357dd6c99c8a7d  CodopusTalk.app/Contents/_CodeSignature/CodeResources
+d3b0e0b3a34024ed11b74832e30e8de1de556238546ab325eeaa38a541e925fd  main.swift
+cf3c97651efb16fe204e5f47c3ae2cb4a4d625758589b89c1f9c09cafba94bad  Info.plist
+c9447924a65589c720f2879ee0dbbda00dd472a164172808c411e53ad68901a6  build.sh

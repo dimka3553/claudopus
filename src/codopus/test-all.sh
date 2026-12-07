@@ -12,7 +12,7 @@
 # before a release: GitHub runs every test again after main is pushed
 cd "$(dirname "$0")/../.." || exit 1
 ENGINE=${ENGINE:-${CLAUDE_CODE_EXECPATH:-claude}}
-node src/codopus/build.mjs --check && sh mods/codopus/notifier/check.sh && sh mods/codopus/screen/check.sh || exit 1
+node src/codopus/build.mjs --check && sh mods/codopus/notifier/check.sh && sh mods/codopus/screen/check.sh && sh mods/codopus/window/check.sh || exit 1
 if [ "${1:-}" = --changed ]; then
   shift; from=; case "${1:-}" in ''|--here) ;; *) from=$1; shift ;; esac
   picked=$(node src/codopus/guard.mjs changed $from) || exit 1

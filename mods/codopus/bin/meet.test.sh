@@ -445,7 +445,7 @@ tp() { curl -s -X POST -H "Origin: http://127.0.0.1:$tport" -d "$2" "$tbase/$1";
 if [ -n "$windows" ]; then
   skip "the talk window's size and place: the stand-in for Chrome is a shell script, which Windows doesn't run"
 else
-  check "the talk window is small, 400 by 600, toward the bottom right of the screen, left of the panel" 'within "[ -s \"$tmp/chrome-args\" ]" 5 && grep -q -- "--app=$tbase/ .*--window-size=400,600 --window-position=810,416" "$tmp/chrome-args"'
+  check "the talk window is small, 380 by 680, toward the bottom right of the screen, left of the panel" 'within "[ -s \"$tmp/chrome-args\" ]" 5 && grep -q -- "--app=$tbase/ .*--window-size=380,680 --window-position=830,336" "$tmp/chrome-args"'
 fi
 check "the talk window is told it is a talk, and shows the chat's tasks working or waiting, and no other" 'curl -s "$tbase/state" | "${py[@]}" -c "import json,sys; s=json.load(sys.stdin); sys.exit(not (s[\"talk_mode\"] is True and [(t[\"title\"], t[\"status\"], t[\"doing\"]) for t in s[\"tasks\"]] == [(\"Fit the receipts\", \"working\", \"To-do 2 of 2 · Send them\"), (\"Pick a colour\", \"waiting\", \"Green or blue?\")]))"'
 check "the talk window follows the chat's own work: what the person said, the tasks it started and what it read" 'within "curl -s \"$tbase/state\" | grep -q \"Read plan.json\"" 10 && curl -s "$tbase/state" | "${py[@]}" -c "import json,sys; w=json.load(sys.stdin)[\"stream\"]; sys.exit(not ([(s[\"kind\"], s[\"text\"]) for s in w] == [(\"told\", \"What is left on my plan?\"), (\"step\", \"Started a task: Fit the receipts\"), (\"step\", \"Read plan.json\")]))"'
@@ -468,7 +468,7 @@ long=$("${py[@]}" -c 'print(" ".join("Sentence %d of a long answer the chat wrot
 "$here/meet" say "$talkdir" --to d1 "$long" > /dev/null
 check "a long answer reaches the voice as its start only, cut at a sentence's end, so it says the gist" 'within "grep -q \"\\\"to\\\": \\\"d1\\\"\" \"$tmp/talk-events\"" 5 && grep "\"to\": \"d1\"" "$tmp/talk-events" | "${py[@]}" -c "import json,sys; t=json.loads(sys.stdin.read()[6:])[\"text\"]; sys.exit(not (len(t) <= 1500 and t.endswith(\"paths.\") and t.startswith(\"Sentence 0 \")))"'
 said=$(env "${talkwin[@]}" MEET_SECRET=$tmp/secret-kept OPENAI_API_KEY= "$here/meet" open "$talkdir" --talk --chat c9 2>&1); got=$?
-check "Talk pressed while the call is on opens its window again, and refuses nothing" '[ $got = 0 ] && case $said in *"its window is open again"*) true ;; *) false ;; esac && { [ -n "$windows" ] || [ "$(grep -c -- "--window-size=400,600" "$tmp/chrome-args")" = 2 ]; }'
+check "Talk pressed while the call is on opens its window again, and refuses nothing" '[ $got = 0 ] && case $said in *"its window is open again"*) true ;; *) false ;; esac && { [ -n "$windows" ] || [ "$(grep -c -- "--window-size=380,680" "$tmp/chrome-args")" = 2 ]; }'
 "$here/meet" next "$talkdir" --json > "$tmp/talk-next" 2>&1 & tnx=$!
 kill $tev 2>/dev/null; wait $tev 2>/dev/null
 check "a closed talk window ends the call within about 20 s, and meet next --json says so" 'within "! [ -f \"$talkdir/room.json\" ]" 25 && within "! kill -0 $tnx 2>/dev/null" 5 && [ "$(cat "$tmp/talk-next")" = "{\"kind\": \"ended\", \"why\": \"the window was closed\"}" ]'
