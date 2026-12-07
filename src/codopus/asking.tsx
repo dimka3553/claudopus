@@ -506,8 +506,6 @@ const ANSWER_SHOWN = 60_000
 // An ask's question is one line of at most ASK_TEXT letters; what it is about, its details, is kept whole up to ASK_DETAILS
 const ASK_TEXT = 300
 const ASK_DETAILS = 12_000
-// How much of what an ask is about the small card shows; Details shows it whole, as do the chat's notice and its question box
-const DETAILS_ON_CARD = 1500
 const sentReplies = new Map<string, Sent>()
 // An answer on its way, by the work it was written into: that work's next step reads it, and the card it belongs to says so
 const pending = new Map<string, string>()

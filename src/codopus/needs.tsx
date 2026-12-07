@@ -46,7 +46,7 @@ const askNeed = ($: EngineInterface, card: Todo, surface: string, now: number, a
   const sent = sentReplies.get(card.id)
   const isOwnLine = !sent || sent.ask === ask.text || Boolean(ask.replied) || (!sent.ask && Boolean(card.ask && isSameAsk(card.ask, ask)))
   const line = isOwnLine ? sentLine(one, now) : ''
-  const base = { id, at: ask.at, text: ask.text, ...(ask.details ? { details: ask.details } : {}), ...(ask.copy ? { command: ask.copy } : {}), card: one, ...(line ? { line, wholeLine: sentLine(one, now, Infinity) } : {}) }
+  const base = { id, at: ask.at, text: ask.text, ...(ask.asked ? { asked: ask.asked } : {}), ...(ask.details ? { details: ask.details } : {}), ...(ask.copy ? { command: ask.copy } : {}), card: one, ...(line ? { line, wholeLine: sentLine(one, now, Infinity) } : {}) }
   // Another chat's question is answered here as there; a permission is allowed only there, and a task cut off is carried on there
   const elsewhere = one.chat && (ask.refused || isInterrupted(one)) ? elsewhereOf(one.chat, Boolean(ask.refused), canDismissThere(card)) : ''
   const inBar = repliesInBar(surface)
@@ -256,13 +256,13 @@ const needsOf = ($: EngineInterface, one: Todo, surface: string, now: number, ca
   const own = one.chat ? [] : [...waiting.filter(p => p.card === one.id).map(p => promptNeed($, p, undefined, true)), ...boxes.filter(box => box.card === one.id).map(box => boxNeed($, box, surface, canFocus && box === firstBox()))]
   const gates = (one.admins ?? []).filter(gate => !gatePressed.has(gate.id)).map(gate => gateNeed($, gate, one.chat ? '' : one.id, Boolean(one.chat), '', surface))
   const asked = askedOf(one)
-  return [...asks, ...gates, ...own].map(need => (asked ? { ...need, asked } : need)).sort((a, b) => a.at - b.at)
+  return [...asks, ...gates, ...own].map(need => (asked && !need.asked ? { ...need, asked } : need)).sort((a, b) => a.at - b.at)
 }
-// The words the person started a task with (6 Dec, the person: a question should open with them, as a result does under You
-// asked): a helper's are its task's
+// The words a question comes from: the newest the person sent its task before it asked (Ask.asked), else the task's own
+const saidLast = (id: string) => cut((quoteFor(colourIndex, id) ?? '').trim(), 4000)
 const askedOf = (one: Todo) => {
   const top = one.parentId ? cardsKept?.find(card => card.id === topOf(cardsKept ?? [], one.id)) : one
-  return (top ?? one).words.trim()
+  return saidLast((top ?? one).id) || (top ?? one).words.trim()
 }
 // How much of them a block shows, cut as a result cuts them: about two lines in the chat, and two rows of a card's room
 const ASKED_IN_CHAT = 120
@@ -286,13 +286,13 @@ const blockRowsOf = (need: Need, room: number) => {
   const lines = (text: string, each = per) => text.split('\n').reduce((n, line) => n + Math.max(1, Math.ceil(line.length / each)), 0)
   // In the desktop app's pixels, measured on its own renderer (19 Nov): a line of text BLOCK_LINE, a gap between parts BLOCK_GAP, a
   // row of buttons BLOCK_BUTTONS, the outline and its padding BLOCK_EDGE; a row of the card is BLOCK_ROW
-  const details = need.details ? lines(need.details.length <= DETAILS_ON_CARD ? need.details : `${cut(need.details, DETAILS_ON_CARD)}\n\nThe rest is in its Details.`) * BLOCK_LINE : 0
+  const details = need.details ? lines(need.details) * BLOCK_LINE : 0
   const pictures = Math.ceil((need.card?.ask?.pictures?.length ?? 0) / 2) * (ASK_PIC_TALL + BLOCK_LINE + 8)
   const command = need.command ? lines(need.command) * BLOCK_LINE + 16 : 0
   // (the row of values to copy, reckoned as two rows of buttons)
   const pastes = pasteValues(needWords(need)).some(value => value !== need.command) ? 2 * BLOCK_BUTTONS : 0
   const buttons = need.buttons.length ? Math.ceil(need.buttons.reduce((n, button) => n + button.label.length + 6, 0) / (per * 1.4)) * BLOCK_BUTTONS : 0
-  const parts = [need.asked ? lines(askedLine(need, room)) * BLOCK_LINE : 0, BLOCK_LINE, lines(cut(need.text, Math.round(room * 1.6)), Math.floor(per * 0.9)) * BLOCK_LINE, details, pictures, command, pastes, need.where ? lines(need.where) * BLOCK_LINE : 0, need.said ? lines(need.said) * BLOCK_LINE : 0, need.card?.ask?.screen ? BLOCK_BUTTONS : 0, buttons, need.line ? BLOCK_LINE : 0].filter(Boolean)
+  const parts = [need.asked ? lines(askedLine(need, room)) * BLOCK_LINE : 0, BLOCK_LINE, lines(need.text, Math.floor(per * 0.9)) * BLOCK_LINE, details, pictures, command, pastes, need.where ? lines(need.where) * BLOCK_LINE : 0, need.said ? lines(need.said) * BLOCK_LINE : 0, need.card?.ask?.screen ? BLOCK_BUTTONS : 0, buttons, need.line ? BLOCK_LINE : 0].filter(Boolean)
   return Math.ceil((parts.reduce((n, part) => n + part, 0) + (parts.length - 1) * BLOCK_GAP + BLOCK_EDGE) / BLOCK_ROW)
 }
 // What a block says, where its values to copy are looked for: its question and what it is about
@@ -319,12 +319,11 @@ const needBlock = ($: EngineInterface, ui: Ui, need: Need, opts: { isWhole?: boo
       {/* What the person started its task with, quiet, as a result opens with it */}
       {need.asked && !opts.isCompact ? <ui.Text key={`${need.id}-asked`} dimColor wrap="wrap">{askedLine(need, opts.room)}</ui.Text> : null}
       <ui.Text dimColor wrap="truncate-end">{`${NEED_LABEL[need.kind]}${need.from ? ` · ${need.from}` : ''}`}</ui.Text>
-      {/* Whole in Details; on the small card cut at a word, with a mark, where the card has no room for it */}
-      <ui.Text wrap="wrap" color={need.isActing ? LIVE : NEEDS} bold>{withLinks(Link, isWhole ? need.text : cut(need.text, Math.round(room * 1.6)), `${need.id}-text`, need.text)}</ui.Text>
-      {/* What it is about, under its question: whole in Details and in the chat, and on the small card up to DETAILS_ON_CARD */}
+      <ui.Text wrap="wrap" color={need.isActing ? LIVE : NEEDS} bold>{withLinks(Link, need.text, `${need.id}-text`, need.text)}</ui.Text>
+      {/* What it is about, whole everywhere */}
       {need.details ? (
         <ui.Box key={`${need.id}-details`} flexDirection="column" minWidth={0}>
-          <ui.Markdown text={isWhole || need.details.length <= DETAILS_ON_CARD ? need.details : `${cut(need.details, DETAILS_ON_CARD)}\n\nThe rest is in its Details.`} />
+          <ui.Markdown text={need.details} />
         </ui.Box>
       ) : null}
       {opts.pictures ?? null}

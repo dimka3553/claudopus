@@ -1,0 +1,2 @@
+- Every question a task puts on its card now comes with what it is about: what is being decided, why it is asked now, the figures that matter, and what each button does. Codopus checks each question as the task asks it, and sends one without this back to the task to fill in, so none reaches you as one line and two buttons. This holds for the questions a task leaves as it finishes too, which had no room for it before.
+- "You asked" over a question now quotes the newest message you sent that task before it asked, not the words a long task was started with hours earlier.

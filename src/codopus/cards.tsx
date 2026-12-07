@@ -31,22 +31,22 @@ const ended = (one: Todo, status: Todo['status'], at: number): Todo => {
 // answer in my own words. Just like all the other release cards"). An answer starts the task again with it, as on any ended card.
 // Its buttons are the ones the task gave; a single question that reads as yes or no has Yes and No; else only Answer in words.
 // A card that still has a question of its own keeps its result's lines as they were
-const YES_NO = ['Yes', 'No']
 // A result's question on a card at work again: answered by the message that started it (a card resumed by 0.2.243 kept it, yellow)
 const isStaleResultAsk = (one: Todo) => one.status === 'working' && Boolean(one.ask?.isResult) && !one.ask?.replied
 const resultAsk = (one: Todo, at: number): Todo => {
   const asked = one.questions ?? []
   if (one.parentId || one.chat || one.status !== 'done' || !one.up || one.closedAt || !asked.length || one.ask) return one
   const [first = ''] = asked
-  const isYesNo = asked.length === 1 && !/^(?:which|what|how|where|when|who|whom|whose|why)\b/i.test(first) && !/\bor\b/i.test(first)
-  const choices = one.questionChoices?.length ? one.questionChoices : isYesNo ? YES_NO : []
+  const choices = resultChoices(asked, one.questionChoices ?? [])
   const text = asked.length === 1 ? cut(first, ASK_TEXT) : `It asks ${asked.length} things`
-  const details = asked.length === 1 ? (text === first ? '' : first) : asked.map((line, n) => `${n + 1}. ${line}`).join('\n')
-  return { ...one, questions: undefined, questionChoices: undefined, ask: { text, ...(details ? { details } : {}), ...(choices.length ? { choices } : {}), from: one.id, at, isResult: true } }
+  // (what they are about, as the task gave it with them, under the question)
+  const details = [asked.length === 1 ? (text === first ? '' : first) : asked.map((line, n) => `${n + 1}. ${line}`).join('\n'), one.questionDetails ?? ''].filter(Boolean).join('\n\n')
+  const from = saidLast(one.id)
+  return { ...one, questions: undefined, questionChoices: undefined, questionDetails: undefined, ask: { text, ...(details ? { details } : {}), ...(from ? { asked: from } : {}), ...(choices.length ? { choices } : {}), from: one.id, at, isResult: true } }
 }
 // Work that is sent a message goes on under its id: its card is back as it was, and the time it lay ended is not counted as work.
 // What its result still asked goes: the message is the person's answer to it, and the card works, never yellow (isStaleResultAsk)
-const resumed = (one: Todo, at: number): Todo => ({ ...withAsks(one, asksOf(one).filter(ask => ask.replied?.isWaking || !ask.isResult).map(ask => (ask.replied?.isWaking ? { ...ask, replied: { text: ask.replied.text, at: ask.replied.at } } : ask))), byYou: undefined, stoppedUnasked: undefined, begunAt: one.begunAt ?? one.startedAt, status: 'working', startedAt: one.endedAt ? at - (one.endedAt - one.startedAt) : one.startedAt || at, endedAt: 0, why: undefined, reportAt: undefined, stuckAt: undefined, stuckTold: undefined, closedAt: undefined, place: undefined, questions: undefined, newAt: at })
+const resumed = (one: Todo, at: number): Todo => ({ ...withAsks(one, asksOf(one).filter(ask => ask.replied?.isWaking || !ask.isResult).map(ask => (ask.replied?.isWaking ? { ...ask, replied: { text: ask.replied.text, at: ask.replied.at } } : ask))), byYou: undefined, stoppedUnasked: undefined, begunAt: one.begunAt ?? one.startedAt, status: 'working', startedAt: one.endedAt ? at - (one.endedAt - one.startedAt) : one.startedAt || at, endedAt: 0, why: undefined, reportAt: undefined, stuckAt: undefined, stuckTold: undefined, closedAt: undefined, place: undefined, questions: undefined, questionDetails: undefined, newAt: at })
 // How work that is stopped ends: done when its result was already received, stopped otherwise
 const stoppedAs = (one: Todo): Todo['status'] => (hasReport(one) ? 'done' : 'stopped')
 // Work that called SubagentHandback in the turn now ending: what it ends that turn with is its report

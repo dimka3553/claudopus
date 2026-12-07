@@ -1303,13 +1303,15 @@ test("work that finishes comes to the top, outlined for two seconds, and stays t
   // any question is, amber at the top with what waits, counted as waiting, with the buttons the task gave and Answer in words
   // (20 Nov, the person: "'Delivered' should only mean after it's already been deployed or the task has actually completed"; "The
   // answer is 'yes, release,' 'no, don't release,' or answer in my own words. Just like all the other release cards")
-  await $.tool.call({ tool: 'mcp__codopus__note', tool_use_id: 'n3', agentId: 'a3', text: 'The eyes are shaded.', questions: ['Release the shaded eyes?'], choices: ['Release it', "Don't release"] } as never)
+  await $.tool.call({ tool: 'mcp__codopus__note', tool_use_id: 'n3', agentId: 'a3', text: 'The eyes are shaded.', questions: ['Release the shaded eyes?'], details: 'Both eyes are shaded now.\n\nRelease it: I push the shading.', choices: ['Release it', "Don't release"] } as never)
   expect(await again.find({ type: 'Text', text: 'Release the shaded eyes?' })).toBeUndefined()
   agents.a3 = 'completed'
   await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'h3', agentId: 'a3', message: 'The eyes are shaded.' } as never)
   const ambers = async () => (await again.findAll({ type: 'Box' })).filter(b => b.props.width === 1 && b.props.backgroundColor === '#E5A50A').length
   const answers = async () => (await again.findAll({ type: 'Button' })).map(b => String(b.props.label)).filter(label => /^(?:Release it|Don't release|Answer in words|Reply)$/.test(label))
   expect(await until(async () => ((await ambers()) ? true : undefined))).toBe(true)
+  // (with what it is about, as the task gave it with its note, under it)
+  expect(await again.find({ type: 'Markdown', text: 'Both eyes are shaded now.\n\nRelease it: I push the shading.' })).toBeDefined()
   expect([await titles(again), await dones(again), await ambers(), await head(again), await answers(), (await again.find({ type: 'Text', text: 'Release the shaded eyes?' }))?.props.color, await fold(again)]).toEqual([['Draw the eyes', 'Release the shaded eyes?', 'Check the ears'], [['#4C9AFF'], 1], 1, '1 waiting · 1 delivered', ['Release it', "Don't release", 'Answer in words'], '#E5A50A', 1])
   // A press answers it: the task is started again with the answer, its card at work, nothing left to answer
   const release = await until(async () => (await again.findAll({ type: 'Button' })).find(b => b.props.label === 'Release it'))
