@@ -19,7 +19,8 @@ export const VIEW_SCREEN = 'View screen'
 export const screenView = (runner: string, name: string, title: string, isTheirs: boolean) => [runner, name, 'view', ...(isTheirs ? ['--control'] : []), '--title', title]
 // What waits for the person to hand it back, and what that counts as on the question: the window's own button
 export const screenWait = (runner: string, name: string) => [runner, name, 'wait']
-export const SCREEN_WAIT_MS = 6 * 60 * 60_000
+export const SCREEN_WAIT_MS = 600_000
+export const SCREEN_WAITS = 36
 export const HANDED_BACK = 'Hand back'
 export const screenStop = (runner: string, name: string) => [runner, name, 'stop']
 

@@ -62,7 +62,7 @@ import { glanceActsOf, glanceDrawn, glanceOf, glanceRest } from './glance'
 import { drawingFits, drawingSize, FIT_CHARS, FIT_DEEP, FIT_PARTS, sizeSaid } from './fit'
 import type { Glance, GlanceActs, GlancePic } from './glance'
 import { CC_REFUSALS, CHAT_SHAPES, hideKeys, KEY_ASK_SHOWN, linkName, MADE_KINDS, personMeant, usageSign } from './plain'
-import { NO_VIEW, opensView, SCREEN_ASKED, SCREEN_LINE, SCREEN_MISSING, screenOf, screenStop, screenView, screenWait, SCREEN_WAIT_MS, HANDED_BACK, VIEW_SCREEN } from './screen'
+import { NO_VIEW, opensView, SCREEN_ASKED, SCREEN_LINE, SCREEN_MISSING, screenOf, screenStop, screenView, screenWait, SCREEN_WAIT_MS, SCREEN_WAITS, HANDED_BACK, VIEW_SCREEN } from './screen'
 const LIST = 'codopus'
 const LIST_TITLE = 'Codopus'
 const PANEL_ROWS = 24
@@ -11383,10 +11383,14 @@ const screenHandedBack = async ($: EngineInterface, one: Todo, ask: Ask, name: s
 if (screenWaits.has(name)) return
 screenWaits.add(name)
 try {
-const r = await runOn($, screenWait(`${pluginRoot($)}/bin/screen`, name), { timeoutMs: SCREEN_WAIT_MS })
-if (r.exitCode !== 0) return
+for (let n = 0; n < SCREEN_WAITS; n++) {
+const at = Date.now()
+const r = await runOn($, screenWait(`${pluginRoot($)}/bin/screen`, name), { timeoutMs: SCREEN_WAIT_MS }).catch(() => undefined)
 const card = (await read($, todos)).find(other => other.id === one.id)
-if (card && hasAsk(card, ask)) await answerAsk($, askView(card, ask), HANDED_BACK)
+if (!card || !hasAsk(card, ask)) return
+if (r?.exitCode === 0) return void (await answerAsk($, askView(card, ask), HANDED_BACK))
+if (Date.now() - at < SCREEN_WAIT_MS - 30_000) return
+}
 } finally {
 screenWaits.delete(name)
 }

@@ -867,6 +867,7 @@ declare global {
   export import screenView = M40.screenView
   export import screenWait = M40.screenWait
   export import SCREEN_WAIT_MS = M40.SCREEN_WAIT_MS
+  export import SCREEN_WAITS = M40.SCREEN_WAITS
   export import HANDED_BACK = M40.HANDED_BACK
   export import VIEW_SCREEN = M40.VIEW_SCREEN
 }

@@ -15,10 +15,15 @@ const screenHandedBack = async ($: EngineInterface, one: Todo, ask: Ask, name: s
   if (screenWaits.has(name)) return
   screenWaits.add(name)
   try {
-    const r = await runOn($, screenWait(`${pluginRoot($)}/bin/screen`, name), { timeoutMs: SCREEN_WAIT_MS })
-    if (r.exitCode !== 0) return
-    const card = (await read($, todos)).find(other => other.id === one.id)
-    if (card && hasAsk(card, ask)) await answerAsk($, askView(card, ask), HANDED_BACK)
+    // (a run lasts ten minutes at most, so the wait is run again while the question stands; one that fails sooner ends it)
+    for (let n = 0; n < SCREEN_WAITS; n++) {
+      const at = Date.now()
+      const r = await runOn($, screenWait(`${pluginRoot($)}/bin/screen`, name), { timeoutMs: SCREEN_WAIT_MS }).catch(() => undefined)
+      const card = (await read($, todos)).find(other => other.id === one.id)
+      if (!card || !hasAsk(card, ask)) return
+      if (r?.exitCode === 0) return void (await answerAsk($, askView(card, ask), HANDED_BACK))
+      if (Date.now() - at < SCREEN_WAIT_MS - 30_000) return
+    }
   } finally {
     screenWaits.delete(name)
   }

@@ -66,19 +66,20 @@ out=$("$screen" t shot "$tmp/shot.png" 2>&1)
 ok 'a picture of the screen is written at its size' 'echo "$out" | grep -q "shot.png 1024x700$" && [ "$(sips -g pixelWidth "$tmp/shot.png" | tail -1 | tr -dc 0-9)" = 1024 ]'
 # their hands on it: the task's are refused, its windows stay on its screen, and the person's click on their window's picture and
 # their typing reach the page
-where() { "$screen" t windows | grep -m1 " size "; }
-before=$(where)
+where() { "$screen" t windows | grep -m1 " size " | sed 's/.* at /at /'; }
 "$screen" t js 'i.value=""; document.title="screen test"' >/dev/null
+before=$(where)
 "$screen" t view --control --title 'Test' >/dev/null
 out=$("$screen" t click 10 10 2>&1); code=$?
 ok 'while the person has the screen the task is refused and told to carry on once it is handed back' '[ "$code" = 3 ] && echo "$out" | grep -q "screen t wait"'
 ok 'the person'"'"'s window is open over their display, and the browser'"'"'s window stays where it was on the task'"'"'s screen' '"$screen" t info | grep -q "the person has it, the person'"'"'s window is open" && [ "$(where)" = "$before" ]'
+until_ 5 '"$screen" t info | grep -q "its picture at"'
 read -r pw ph < <("$screen" t info | sed -n 's/.*its picture at .* size \([0-9]*\)x\([0-9]*\)$/\1 \2/p')
 px=$((x * pw / 1024)); py=$((field * ph / 700))
 out=$("$screen" t person-click "$px" "$py" 2>&1)
 typed=$("$screen" t person-type 'typed by the person' 2>&1)
 "$screen" t back >/dev/null
-ok 'the person'"'"'s click on their window and their typing reach the page' 'echo "$out" | grep -q "clicked at" && echo "$typed" | grep -q "^typed$" && [ "$("$screen" t js "i.value")" = "typed by the person" ]'
+ok 'the person'"'"'s click on their window and their typing reach the page' 'echo "$out" | grep -q "clicked at" && echo "$typed" | grep -q "^typed$" && until_ 5 "[ \"\$(\"$screen\" t js i.value)\" = \"typed by the person\" ]"'
 ok 'handed back, the browser'"'"'s window has not moved and the task goes on' '[ "$(where)" = "$before" ] && "$screen" t click "$x" "$button" >/dev/null && [ "$("$screen" t js "document.title")" = "pressed:typed by the person:true" ]'
 ok 'the person'"'"'s own app is in front again' 'until_ 3 "! \"$screen\" person | grep -Eq \"front screen$|front-pid $browser$\""'
 "$screen" t stop >/dev/null
