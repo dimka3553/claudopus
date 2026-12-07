@@ -488,8 +488,9 @@ export const UPDATE_BRIEF = 'The whole short page a fresh task reads first, at m
 // ---- keep.tsx ----
 // What the chat is sent when the person presses Carry on on a task whose run is gone
 // What a task the app's close cut off is told as Carry on, or an answer to what it asked, starts it again in its own run, with all it knew
-export const CARRY_RESUME = (when: string, answer: string) =>
-  `The Claude app closed while you worked, at ${when} UTC, and that stopped you. {Name} pressed Carry on: go on from where you stopped. The commands and helpers you had running ended with the app, so check what they left half done before you build on it, and do not do again what you finished.${answer ? `\n\n{Name}'s answer to what you asked: ${answer}` : ''}`
+// (isSelf: Codopus carries it on by itself as the chat comes back, keep.tsx noteClosed)
+export const CARRY_RESUME = (when: string, answer: string, isSelf = false) =>
+  `The Claude app closed while you worked, at ${when} UTC, and that stopped you. ${isSelf ? 'Codopus carries you on by itself now that the chat is back' : '{Name} pressed Carry on'}: go on from where you stopped. The commands and helpers you had running ended with the app, so check what they left half done before you build on it, and do not do again what you finished.${answer ? `\n\n{Name}'s answer to what you asked: ${answer}` : ''}`
 // Why a task Start again starts was not at work
 export const againWhy = (isFailed: boolean, why = '') => (isFailed ? `which had failed${why ? ` (${why.charAt(0).toLowerCase()}${why.slice(1)})` : ''}` : 'which they had stopped')
 // What a task, or the task above a helper, is told as Start again starts it again in its own run

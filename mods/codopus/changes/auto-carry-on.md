@@ -1,0 +1,1 @@
+- After Claude's engine for a chat stops and starts again, as it did this morning when it could not read a message with a picture, the tasks it cut off carry on by themselves once the chat answers again, with no Carry on to press; one cut off again within half an hour waits for your Carry on instead.
