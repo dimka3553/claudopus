@@ -1440,7 +1440,7 @@ test("a task's heavy command (its tests, a build, a browser it drives, a render)
   const bash = async (id: string, agentId: string, command: string) =>
     ((await $.tool.call({ tool: 'Bash', tool_use_id: id, agentId, command, description: 'Take the page shots', run_in_background: true } as never)) as { deny?: string }).deny
   const shot = 'cd /w && npx playwright screenshot http://localhost:3000 a.png'
-  const SEND = /^Not run: a (browser run|test run|build) runs on this Mac only in its turn, one heavy command at a time across every task, .* Send the same command as `(\S*mods\/codopus\/bin\/turn) '<command>'` with `run_in_background: true`/
+  const SEND = /^Not run: a (browser run|test run|build) runs on this Mac only in its turn, a few heavy commands at a time across every task, .* Send the same command as `(\S*mods\/codopus\/bin\/turn) '<command>'` with `run_in_background: true`/
   const refused = await bash('s1', 'a1', shot)
   expect(refused).toMatch(SEND)
   const turn = SEND.exec(refused ?? '')?.[2] ?? ''

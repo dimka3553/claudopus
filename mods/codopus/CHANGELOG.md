@@ -2,6 +2,10 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.401 · 7 December 2026
+- A task's tests, builds and browser runs no longer wait in a line behind each other: a few run at once on your Mac (a third of its cores' worth), each with few workers at a low priority, so one starts right away unless that many already run. A busy Mac no longer makes them wait either: they run on the slow, low-power cores instead.
+- A command that hangs no longer holds up anyone's tests: once it has printed nothing and used almost no processor for three minutes, it gives up its place and keeps going. On 6 Dec one stuck check held the line for ten hours.
+
 ## 0.2.400 · 7 December 2026
 - A task's card goes under Done only when you press Mark as done or Dismiss. A task that can't be reached any more stays up with its result and Carry on.
 - Mark as done never loses what a task built. If its branch was only on this Mac, Codopus pushes it to GitHub as a branch of its own, never to main, and commits nothing for you.

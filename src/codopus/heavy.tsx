@@ -1,5 +1,5 @@
 // Heavy commands take their turn on the Mac: a task's test run, build, browser it drives or render runs only through the mod's turn
-// runner (bin/turn), which lets one run at a time across every chat and task, waits while the Mac is busy, and runs it at a low
+// runner (bin/turn), which runs a few at once across every chat and task, lets go of a hung one's place, and runs each at a low
 // priority with few workers. One sent any other way is refused at once with how to send it. On 16 Nov ten tasks each drove headless
 // browsers on one Mac at once, on 15 Nov its load average reached 204 on 18 cores, and on 4 Dec three tasks' test runs at once had
 // it at 102, with tests failing under that load. What counts as heavy is heavyOf in hooks/jobs.ts; the person's setting `heavy`
