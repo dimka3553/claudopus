@@ -496,7 +496,23 @@ const withTaskBox = async ($: EngineInterface, e: { requestId: string; surface: 
     const words = (quoteFor(colourIndex, id, row) ?? cards.find(one => one.id === id)?.words ?? '').trim()
     return words ? quoteOf($, ui, `${mark(e.requestId)}-${tag}${id}`, words) : null
   }
+  // A result that says what the person has, where it is and how to see it opens with that: its answer in bold, where it is, its
+  // picture large (`isPictured`: in one box of the reply only, as two large pictures are more than the app draws at once), Try it,
+  // Push it, Ask about it, and In full folded with the rest of what its task wrote, of which the chat was given only the short part
+  const kept = (await ownReports($).catch(() => [] as Report[])).filter(r => ids.includes(r.agent) || bits.some(bit => bit.id === r.agent))
+  const glanceBox = async (id: string, said: string, tag: string, isPictured: boolean) => {
+    const g = glanceOf(said)
+    if (!g) return null
+    const card = cards.find(one => one.id === id)
+    const r = kept.find(one => one.agent === id)
+    const pic = isPictured && 'Svg' in ui ? await glancePic($, g, r) : undefined
+    const rest = glanceRest(g, g.rest || (card?.answer ? (glanceOf(card.answer)?.rest ?? '') : ''))
+    const onAsk = (surface: string) => void replyToTask($, id, surface).catch(err => log($, `reply box not opened: ${String(err)}`))
+    const key = `${mark(e.requestId)}-${tag}${id}`
+    return glanceDrawn(ui, key, g, pic, glanceActs($, g, key, id, card, card?.made ?? r?.made, onAsk, r?.id, rest ? <Markdown key="glance-rest" text={rest} /> : undefined), String(presses), thisMac())
+  }
   // Several results in one reply: each in a box of its own, under its own task's name, with what the chat said around them plain
+  const bitBoxes = bits.length ? await Promise.all(bits.map((bit, n) => (bit.id && !bit.isPart ? glanceBox(bit.id, bit.text, `${n}-`, false) : null))) : []
   if (bits.length)
     return (
       <Box key={`task-boxes-${mark(e.requestId)}`} flexDirection="column" gap={1}>
@@ -507,7 +523,7 @@ const withTaskBox = async ($: EngineInterface, e: { requestId: string; surface: 
                 {headOf(bit.id, bit.isPart ? 'part' : 'result', `${n}-`)}
               </Box>
               {quoteOn(bit.id, `${n}-`)}
-              <Markdown key={`task-bit-${n}`} text={bit.text} />
+              {bitBoxes[n] ?? <Markdown key={`task-bit-${n}`} text={bit.text} />}
               {bits.findIndex(one => one.id === bit.id) === n ? waitsDrawn(ui, inBox(bit.id), true) : null}
             </Box>
           ) : (
@@ -521,6 +537,7 @@ const withTaskBox = async ($: EngineInterface, e: { requestId: string; surface: 
   const kind: Kind = isResult ? (isPart ? 'part' : 'result') : 'other'
   // A second reply of its turn about the same task carries on under the first: its box has no name and no quote again
   const isMore = kind === 'other' && Boolean(colourIndex.more?.[e.requestId] ?? colourIndex.more?.[hash])
+  const glanced = kind === 'result' && ids.length === 1 ? await glanceBox(first, e.props.text, '', true) : null
   const box = (
     <Box key={`task-box-${mark(e.requestId)}`} flexDirection="column" borderStyle="round" borderColor={edgeOf(kind, first)} paddingX={1} gap={1}>
       {isMore ? null : (
@@ -529,7 +546,7 @@ const withTaskBox = async ($: EngineInterface, e: { requestId: string; surface: 
         </Box>
       )}
       {isMore ? null : quoteOn(first)}
-      {reply}
+      {glanced ?? reply}
       {waitsDrawn(ui, waits.filter(one => ids.includes(one.id)), true)}
       {links}
     </Box>

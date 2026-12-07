@@ -384,13 +384,68 @@ const reportsView = ($: EngineInterface, ui: Ui, all: Report[], now: number, lin
   )
 }
 
+// ---- A result at a glance (glance.tsx): its answer first, in the chat's Result box and at the top of its page ----
+
+// Push it: the go-ahead its task asks for now, pressed as on its card; else the task is told to
+const releaseAsk = (card?: Todo) => (card && needsPerson(card) ? asksOf(card).find(ask => ask.release && ask.choices?.[0]) : undefined)
+const pushResult = async ($: EngineInterface, agent: string, report = '') => {
+  presses += 1
+  const card = (await read($, todos)).find(one => one.id === agent)
+  const ask = releaseAsk(card)
+  if (card && ask?.choices?.[0]) return answerAsk($, card, ask.choices[0])
+  const r = (await ownReports($)).find(one => (report ? one.id === report : one.agent === agent))
+  if (r) return continueFrom($, r.id, 'Push it')
+  if (card && canChange(card)) return changeTask($, agent, 'Push it')
+}
+// Try it: a page in the browser beside the chat (a server on this Mac in its preview), else the system's; a file as files open
+const tryResult = async ($: EngineInterface, target: string, surface: string) => {
+  presses += 1
+  if (/^https?:\/\//i.test(target)) {
+    if (surface !== 'terminal' && !isRunFromAfar) {
+      const shown = await $.mcp.call('Claude_Browser', CURL_LOCAL.test(target) ? 'preview_start' : 'navigate', { url: target }).catch(err => ({ isError: true, content: [{ type: 'text', text: String(err) }] }) as McpToolResult)
+      if (!shown.isError) return
+      await log($, `${target} not opened beside the chat: ${cut(textOf(shown), 160)}`)
+    }
+  } else if (RASTER.test(target) || /\.svg$/i.test(target)) return showPicture($, target, '', '', surface as RenderSurface)
+  const opened = await openOn($, target)
+  if (opened.exitCode !== 0) await log($, `${target} not opened: ${opened.stderr}`)
+}
+// Its first picture under See it, from the copy its result kept, drawn large; nothing while that is made, drawn again once ready
+const glancePic = async ($: EngineInterface, g: Glance, r?: Report): Promise<GlancePic> => {
+  for (const path of g.see) {
+    const kept = r?.files.find(file => fileName(file) === fileName(path))
+    const at = kept && r ? `${reportPath(r)}/${kept}` : path
+    const stat = await $.fs.stat(at).catch(() => undefined)
+    if (stat?.kind !== 'file') continue
+    const large = largeOf($, at, `${at}:${stat.mtimeMs}:${stat.size}`)
+    return large ? { bands: large.bands, alt: fileName(at) } : undefined
+  }
+  return undefined
+}
+// Opened folds of In full, by where they are drawn
+const glanceOpen = new Set<string>()
+// Its presses (glanceActsOf)
+const glanceActs = ($: EngineInterface, g: Glance, key: string, agent: string, card: Todo | undefined, made: FilesMade | undefined, onAsk: (surface: string) => void, report = '', full?: JSX.Element): GlanceActs => {
+  const fail = (err: unknown) => void log($, `result press failed: ${String(err)}`)
+  return glanceActsOf(g, releaseAsk(card)?.choices?.[0], Boolean(made?.code?.count), Boolean(agent), glanceOpen.has(key), full, {
+    open: (target, surface) => void tryResult($, target, surface).catch(fail),
+    push: () => void pushResult($, agent, report).catch(fail),
+    ask: onAsk,
+    fold: () => void ((presses += 1), glanceOpen.has(key) ? glanceOpen.delete(key) : glanceOpen.add(key), redraw($)),
+  })
+}
+
 // A report opened in its own pane: what it is and when; the question it waits on, with its answers; what it found; its pictures,
 // with the one press that opens them all; the report itself; then how to carry on from it, and the other rounds of its work
 type Thumb = { source: string; width: number; height: number } | null
 // How much of what the person asked a result shows at its top
 const ASKED_SHOWN = 600
-const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: Report[], now: number, at: number, thumb: Thumb, height = 0, files: FilesMade = { made: [] }, surface = '') => {
+const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: Report[], now: number, at: number, thumb: Thumb, height = 0, files: FilesMade = { made: [] }, surface = '', glance: { pic?: GlancePic; card?: Todo } = {}) => {
   const { Box, Button, Markdown, Text } = ui
+  // A result that says what the person has, where it is and how to see it opens with that, the rest folded under In full
+  const g = glanceOf(text)
+  const fullKey = `page-${r.id}`
+  const isFull = !g || glanceOpen.has(fullKey)
   const table = ui as Ui & { Svg?: (props: { key?: string; source: string; alt: string; width?: number; height?: number }) => JSX.Element }
   // The other rounds of its work first, as the list shows them as one row; then what it started from or started, and the subject's others
   const rounds = (entriesOf(list.filter(one => Boolean(one.archived) === Boolean(r.archived))).find(entry => entry.some(one => one.id === r.id)) ?? []).filter(one => one.id !== r.id)
@@ -401,7 +456,7 @@ const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: 
     [one.id === r.from ? 'this result came from it' : one.from === r.id ? 'came from this result' : rounds.includes(one) ? (one.at < r.at ? 'earlier result' : 'later result') : '', one.archived ? 'archived' : ''].filter(Boolean).join(' · ')
   const pane = paneOf(r)
   // As in the list: each key carries a mark of what this drawing shows, so the app never keeps a button whose handle is gone
-  const gen = drawingMark(pane, [presses, height, r, repliesInBar(surface), isBarOpen('continue', r.id), mark(text), at, JSON.stringify(files), [...openPiles].join(), facesMade, thumb?.source.length ?? 0, ...pictures.map(one => pictureSaid.get(one.path) ?? null), dated(r.at, now), 'isTerminal' in ui, ...kin.map(one => `${one.id}|${one.title}|${dated(one.at, now)}|${how(one)}`)])
+  const gen = drawingMark(pane, [presses, height, r, isFull, glance.pic?.bands.length ?? 0, releaseAsk(glance.card)?.at ?? 0, repliesInBar(surface), isBarOpen('continue', r.id), mark(text), at, JSON.stringify(files), [...openPiles].join(), facesMade, thumb?.source.length ?? 0, ...pictures.map(one => pictureSaid.get(one.path) ?? null), dated(r.at, now), 'isTerminal' in ui, ...kin.map(one => `${one.id}|${one.title}|${dated(one.at, now)}|${how(one)}`)])
   // Where pictures can be drawn, what the task made is tiles under the title, its pictures among them; the terminal keeps its rows
   const hasTiles = !('isTerminal' in ui) && Boolean(table.Svg) && (files.made.length > 0 || Boolean(files.code))
   const show = (to: number) => void ((presses += 1), hasTiles ? void showPicture($, pictures[to]?.path ?? '', pane, '') : (pictureAt.set(pane, to), redraw($)))
@@ -418,12 +473,30 @@ const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: 
         </Box>
         <Button key={`report-archive-${gen}`} label={r.archived ? 'Bring back' : 'Archive'} onPress={() => archiveReport($, r, !r.archived)} />
       </Box>
-      {/* What the person asked, in their own words, before anything the task says of it */}
-      {r.asked ? band(ui, 'report-asked', 'You asked', '', <Text dimColor wrap="wrap">{`“${quoted(r.asked, ASKED_SHOWN)}”`}</Text>) : null}
+      {/* What the person asked, in their own words, before anything the task says of it; then the answer, where it is, its picture
+          and what can be done with it */}
+      {r.asked || g
+        ? band(
+            ui,
+            'report-asked',
+            r.asked ? 'You asked' : 'Result',
+            '',
+            <Box flexDirection="column" gap={1}>
+              {r.asked ? <Text dimColor wrap="wrap">{`“${quoted(r.asked, ASKED_SHOWN)}”`}</Text> : null}
+              {g ? glanceDrawn(ui, fullKey, g, glance.pic, glanceActs($, g, fullKey, r.agent, glance.card, r.made ?? files, to => (repliesInBar(to) ? openBar($, isBarOpen('continue', r.id) ? undefined : { kind: 'continue', id: r.id }, to) : undefined), r.id), gen, thisMac()) : null}
+            </Box>,
+          )
+        : null}
+      {/* The rest of it, folded under In full */}
+      {g ? (
+        <Box key="report-fold" flexDirection="column" backgroundColor={FILL} paddingX={2} paddingY={1} flexShrink={0}>
+          <Button key={`report-fold-${gen}`} label={`${isFull ? '▾' : '▸'} In full`} plain onPress={() => void ((presses += 1), isFull ? glanceOpen.delete(fullKey) : glanceOpen.add(fullKey), redraw($))} />
+        </Box>
+      ) : null}
       {/* What its task made, right under its title: tiles side by side, each a press that opens it */}
-      {hasTiles ? band(ui, 'report-files', 'Files', '', madeTiles($, ui, files, pane, `report-files-${r.id}`, r.id, undefined, `-${gen}`) ?? <Box />) : null}
+      {isFull && hasTiles ? band(ui, 'report-files', 'Files', '', madeTiles($, ui, files, pane, `report-files-${r.id}`, r.id, undefined, `-${gen}`) ?? <Box />) : null}
       {/* A result kept from before that still lists questions: its lines, as text, with nothing to press */}
-      {waitsOf(r).length
+      {isFull && waitsOf(r).length
         ? band(
             ui,
             'report-ask',
@@ -436,16 +509,8 @@ const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: 
             </Box>,
           )
         : null}
-      {r.gist
-        ? band(
-            ui,
-            'report-finding',
-            'Summary',
-            '',
-            <Text wrap="wrap">{r.gist}</Text>,
-          )
-        : null}
-      {pictures.length && (!hasTiles || Boolean(thumb))
+      {/* (no Summary: it said again the first lines of the whole result) */}
+      {isFull && pictures.length && (!hasTiles || Boolean(thumb))
         ? band(
             ui,
             'report-pictures',
@@ -478,10 +543,10 @@ const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: 
             ),
           )
         : null}
-      {band(
+      {isFull ? band(
         ui,
         'report-text',
-        'In full',
+        g ? 'The whole result' : 'In full',
         '',
         // A link it names never leaves the app: one of its pictures is shown above, anything else stays as text
         <Box flexDirection="column" alignItems="flex-start" gap={1}>
@@ -496,7 +561,7 @@ const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: 
           {/* Each value in it to paste elsewhere, such as a link, a path or an id, is copied with one press */}
           {pasteRow($, ui, `report-${r.id}`, text, '', 80, 8)}
         </Box>,
-      )}
+      ) : null}
       {band(
         ui,
         'report-carry',

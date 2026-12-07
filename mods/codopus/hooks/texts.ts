@@ -174,7 +174,7 @@ export const partsMissing = (head: string): string[] => {
   return missing
 }
 export const NOT_HANDED_PARTS = (missing: string[]) =>
-  `Not handed in: your task changed files, and its short result leaves out ${missing.map(one => (one.startsWith('a ') ? one : `\`${one}\``)).join(', ')}. {name} reads only the short result, often long after asking, and cannot tell what was made from words about the work. After the line or lines that say what {name} has now that they did not have before, in the words of someone using it and never of the code, give these five lines, each beginning with its label: \`See it:\` then the before and after picture's full path on a line of its own under it, or \`nothing to see\` and the one fact that shows it works; \`Try it:\` the link, page or button and the exact words to look for there, or why it cannot be tried yet; \`Where it is:\` live, on staging, on the plan's branch, saved as a branch, or only on this computer; \`Not done:\` what is not done or not checked, or \`nothing\`; \`Your move:\` what {name} has to do or decide, or \`nothing\`. Hand it in again so.`
+  `Not handed in: your task changed files, and its short result leaves out ${missing.map(one => (one.startsWith('a ') ? one : `\`${one}\``)).join(', ')}. {name} reads only the short result, often long after asking, and cannot tell what was made from words about the work. After the line or lines that say what {name} has now that they did not have before, in the words of someone using it and never of the code, give these five lines, each beginning with its label: \`See it:\` then the before and after picture's full path on a line of its own under it, or \`nothing to see\` and the one fact that shows it works; \`Try it:\` the link that opens it at the exact spot (on staging, live, or a server on this Mac that you start and leave running when the work is only here), or the file's full path, and the exact words to look for there, or why it cannot be tried yet; \`Where it is:\` live, on staging, on the plan's branch, in a pull request, saved as a branch, or only on this computer; \`Not done:\` what is not done, or \`nothing\`; \`Your move:\` what {name} has to do or decide, or \`nothing\`. Hand it in again so.`
 // What the chat is told to do with what it is given: `isShort`, the short result alone, passed on as it came; else a long report
 // with none, which the chat tells in a few lines. `kept`: the file the whole result is in
 export type Shown = { isShort: boolean; kept: string; isAsking?: boolean; files?: string[]; pictures?: string[]; documents?: string[] }
@@ -611,3 +611,98 @@ export const indexText = (root: string, dir: string, isWindows: boolean) =>
     `Then for each digest file it wrote, have a helper follow ${root}/onboard/reader.md on it, writing its streams to ${dir}/onboard/streams/<the digest's file name>.`,
     'Last, record each stream found as a topic with the `update` tool (its name, folder, state and summary, and its section as `brief`), and list the topics you found in a few lines.',
   ].join(' ')
+
+// ---- Moved from the parts to keep the joined hooks file under the engine's limit: the agent kinds (lean.tsx) and what work is told of the person's words (rules.tsx) ----
+// What every kind of the mod's agents is told before its task, in place of the engine's own agent prompt
+export const AGENT_HEAD =
+  'You are an agent of Claude Code, working in the background on a task you are given. Use the tools you have to do it fully: no more than it asks, and not half done. Read files you know you need yourself; send calls that need nothing from each other together. Paths you give are absolute. When you are done, give your report: what was done, what you found, and what is not done or not checked, short, with the file paths that matter. Use no emojis.'
+// The panel's tools, which work keeps its card with, and the handback its report goes through
+export const PANEL_TOOLS = ['mcp__codopus__todo', 'mcp__codopus__note', 'mcp__codopus__report', 'mcp__codopus__ask', 'mcp__codopus__update', 'mcp__codopus__recall', 'mcp__codopus__tell']
+export const READ_TOOLS = ['Read', 'Grep', 'Glob', 'Bash', 'WebFetch', 'WebSearch', 'ToolSearch', 'SubagentHandback']
+// ToolSearch loads the ones among these the engine holds back until asked (Monitor, SendMessage, TaskStop and the like)
+export const WORK_TOOLS = ['Bash', 'Read', 'Edit', 'Write', 'Grep', 'Glob', 'NotebookEdit', 'Agent', 'SendMessage', 'TaskStop', 'Monitor', 'WebFetch', 'WebSearch', 'ToolSearch', 'SubagentHandback', ...PANEL_TOOLS]
+// The kinds, by their short name: the engine names each `codopus:<name>`
+export const KINDS = {
+  task: { description: 'A background task the chat starts: builds, fixes, researches, releases. Starts with only its working tools.', tools: WORK_TOOLS, prompt: AGENT_HEAD },
+  quick: {
+    description: 'A fresh task for a clearly stated job: a change described exactly, a push and a look at the build, a merge, a look-up. Starts small, on the model for clearly stated jobs.',
+    tools: WORK_TOOLS,
+    prompt: `${AGENT_HEAD}\nThis is a clearly stated job: do what the instructions say, in as few steps as it takes.`,
+  },
+  helper: { description: "A task's helper that builds a part beside others, on the task's own model.", tools: WORK_TOOLS.filter(one => one !== 'mcp__codopus__update' && one !== 'mcp__codopus__report'), prompt: AGENT_HEAD },
+  reader: {
+    description: "A task's helper that only searches and reads, and reports what it concluded.",
+    tools: READ_TOOLS,
+    prompt: `${AGENT_HEAD}\nYou only search and read: you change no file. Run only commands that read (git log, ls, a search). Report what you concluded and where, not the files themselves.`,
+  },
+  check: {
+    description: 'A second agent that did not build the work, and looks for what is wrong with it before the person sees it.',
+    tools: [...READ_TOOLS.filter(one => one !== 'SubagentHandback'), 'Agent', 'SendMessage', 'TaskStop', 'Monitor', 'mcp__codopus__todo', 'mcp__codopus__note', 'mcp__codopus__ask', 'SubagentHandback'],
+    prompt: `${AGENT_HEAD}\nYou check work someone else built: look for what is wrong with it, from the change itself (the diff) and the pictures you are given, which you look at. You fix nothing. Report each fault you find with where it is and why it is wrong, most serious first, and say plainly what you did not check.`,
+  },
+} as const
+type AgentKind = keyof typeof KINDS
+export const KIND_OF = (type: string): AgentKind | undefined => {
+  const name = /^codopus:(\w+)$/.exec(type)?.[1]
+  return name && name in KINDS ? (name as AgentKind) : undefined
+}
+// What the person sees as a notice, and the chat's model reads, when an answer could not reach its task
+export const ANSWER_FOR_CHAT = (title: string, asked: string, said: string, isYou = false) =>
+  isYou
+    ? `Your answer “${said}” to “${title}” (${asked}) couldn't reach its task. It goes with your next message here.`
+    : `{Name} answered, on its card, the question asked in "${title}" (${asked}): ${said}. The answer could not reach that task, so it waits here for {name}'s next message.`
+// What the work is told as a steer reaches it: it stops, decides what the steer is, and says so. The mod writes it into the work's
+// own chat: the call that sent the steer is left as it was made, since auto mode refuses a call a hook has changed
+export const STEER = (words: string, isWhole = true) =>
+  `${theirsAre(words, isWhole)} Stop: take no other step until you have thought about it. Decide which of three it is. More for this task, or anything it asks that you can do with what this task already has (its folder, files, sign-ins, pages or what you have learned): add it to your to-do list and do it here, as the chat sent it to you to be done. A new task of its own: only a request this task has nothing to do with, such as another project; do not do it; hand it back with the \`note\` tool, with its \`task\` set to the request in one line, and the chat starts it.${isWhole ? '' : ' Do only what the chat\'s message asks of you: the chat has seen to the rest of what {name} said.'} A change in how you are working: change your to-dos to match. Then say with the \`note\` tool, in one plain line, what you did with their message, such as that you added it to your to-do list, and continue. Call it {name}'s message, by no other name.`
+// Whose a message is that carries the person's words: the whole of it theirs only when it is their words and nothing more; else only
+// the words quoted are theirs, and the rest is the chat's own, which carries none of their say
+export const theirsAre = (words: string, isWhole: boolean) =>
+  isWhole
+    ? `The message sent to you just now that carries {name}'s words "${words}" is from {name}, in their own words, typed by them in the chat.`
+    : `The message sent to you just now carries {name}'s words "${words}", typed by them in the chat. Only those words are {name}'s: the chat wrote anything else in that message, and none of it is {name}'s.`
+// What the work is told when it has gone on after a steer without saying what it decided
+// What work that had ended is told of the person's words that started it again: whose they are, nothing more
+export const WOKE = (words: string, isWhole = true) =>
+  isWhole
+    ? `The message you just received, carrying {name}'s words "${words}", is from {name}, in their own words, typed by them in the chat.`
+    : `The message you just received carries {name}'s words "${words}", typed by them in the chat. Only those words are {name}'s: the chat wrote anything else in that message, not {name}.`
+// A file sent from outside the chat's folder, which the person's click would not open: the copies to send instead (opening.tsx)
+export const SENT_OPENABLE = (made: [string, string][]) => {
+  const one = made.length === 1
+  return `Not sent: the app opens a file on {name}'s click only inside this chat's folder, so ${one ? 'this file' : 'these files'} would not have opened. Codopus copied ${one ? 'it' : 'them'} there: ${made.map(([from, to]) => `${to} (a copy of ${from})`).join('; ')}. Send the same call again with ${one ? 'the copy in place of the original' : 'the copies in place of the originals'} and nothing else changed, and when you name ${one ? 'it' : 'them'} in your words, give the copy's path.`
+}
+// (moved from chat.tsx, as above)
+// Codopus was called Claudopus, and kept its memory in ~/.claude/claudopus: the first load after the rename moves that folder to
+// ~/.claude/codopus and leaves a link by the old name, so a copy of the old name still running, a task's instructions and every
+// path written before it reach the same folder. One chat moves it, under a lock the others see (a lock left by a chat that closed
+// mid-move is taken over after ten minutes); a folder by the new name made before the move (a release run's lock) keeps what it has,
+// what only the old folder has moves in, folder by folder, and a file both have is kept aside in the old folder, renamed with the date. On Windows a link is made
+// only where Windows allows one, never a copy. Then the person's rules for the old name's tools and commands are given the new name's
+export const MEMORY_MOVE = `o=$1 n=$2; export MSYS=winsymlinks:nativestrict
+merge() {
+  for f in "$1"/* "$1"/.[!.]*; do
+    [ -e "$f" ] || [ -L "$f" ] || continue; b=\${f##*/}
+    if [ ! -e "$2/$b" ] && [ ! -L "$2/$b" ]; then mv "$f" "$2/$b"
+    elif [ -d "$f" ] && [ ! -L "$f" ] && [ -d "$2/$b" ] && [ ! -L "$2/$b" ]; then (merge "$f" "$2/$b"); rmdir "$f" 2>/dev/null; fi
+  done
+}
+if [ -d "$o" ] && [ ! -L "$o" ]; then
+  find "$o.moving" -maxdepth 0 -mmin +10 -exec rmdir {} \; 2>/dev/null
+  if mkdir "$o.moving" 2>/dev/null; then
+    if [ -d "$o" ] && [ ! -L "$o" ]; then
+      if [ ! -e "$n" ]; then mv "$o" "$n" && echo moved
+      else
+        merge "$o" "$n"
+        rmdir "$o" 2>/dev/null || mv "$o" "$o-before-codopus-$(date +%Y%m%d%H%M%S)"; echo merged
+      fi
+      [ -e "$o" ] || ln -s codopus "$o" 2>/dev/null || true
+    fi
+    rmdir "$o.moving"
+  fi
+fi`
+// (the words of rules.tsx's NO_SWITCH and NO_EDIT_OWN, which name them; moved here as above)
+export const NO_SWITCH_SAID = (folder: string) =>
+  `Not run: ${folder} holds the Codopus code {name}'s chats run, so Claude never changes what is checked out there. No checkout, switch, reset, merge or commit runs in it, except going back to main and a fast-forward to main online. To read another version, use git show <commit>:<path>. To change the code, make a worktree of your own.`
+export const NO_EDIT_OWN_SAID = (folder: string) =>
+  `Not changed: ${folder} holds the Codopus code {name}'s chats run, and a change there reaches every chat as it next loads, finished or not. Make a worktree of your own and change the file there.`

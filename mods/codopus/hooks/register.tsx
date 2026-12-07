@@ -1,6 +1,6 @@
 import { atom, read, update } from 'claude-code'
 import type { ElementTable, EngineInterface, McpToolResult, On, RasterProps, Register, RenderSurface, Timer, ToolCallInput, ToolCallResult, SessionMessage, ToolUseSummary } from 'claude-code'
-import type { CodeFile, CodeMade, Entry, FilesMade, Flow, FlowAgent, Item, Link, Made, MadeKind, Me, PressRun, Prompt, Report, Server, Shared, Stream, Todo } from '../types'
+import type { CodeFile, CodeMade, Entry, FilesMade, Flow, FlowAgent, Item, Link, Made, MadeKind, Me, MadePlace, RepoPlace, PressRun, Prompt, Report, Server, Shared, Stream, Todo } from '../types'
 import { capOf, doing, endOf, firstFit, fitWords, FLOW, FLOW_PANE, flowPaneOf, journalOf, metaOf, roundsOf, rowsOf, SQUARE_COLOR, SQUARE_GLYPH, squaresBefore, squaresKept, squaresOf, squaresSvg, squaresWidth, stageOf as flowStageOf, titleOfFlow, withJournal } from './flows'
 import type { Round } from './flows'
 import { boardDelta, boardFrom, boardRange, boardView, CACHE_V, DAY, dayCells, dayNo, GAP, held, memoryHeld, monthFrom, monthName, monthNo, monthsKept, NAME_RULE, parsed, partOf, piecesIn, piecesKept, rangeFrom, RANGES, READ_EVERY, reading, rowPiece, showsSwitch, statsFrom, statsView, SUM_JQ, sumKept, svgFits, timelineOf, view as statsShown } from './stats'
@@ -40,6 +40,7 @@ import type { ProgressActs, ProgressData, ProgressLook, ProgressPictureRef, Prog
 import { answerJson, applyProgress, areasFrom, chatEventOf, asideLines, entriesFrom, ENTRIES_MOST, EVENT_CHARS, isAreaId, pickUpTask, pickUpText, PICK_UP_AGAIN, PICTURE_SYSTEM, pictureFrom, pictureOf, picturePrompt, PROGRESS_SYSTEM, progressLine, progressPrompt, progressThumb, STAR_SYSTEM, starOf, starPrompt, starsDue, monthKey, withStar, topicState, wordsIn } from './progress'
 import { HISTORY_MOST, PAGE_FRESH, PAGE_SYSTEM, factCalls, gainedSince, holdsStems, latestBlock, latestIn, listChanges, listKeys, liveFacts, pageBehind, recallStems, saidEntry, splitHistory, startTold, tidyTopics, topicsFor, topicsShown, withLatest, withoutLatest } from './topics'
 import { readsOnly } from './reads'
+import { groupPlace, isSettled, ownWord, PLACE_AGAIN, PLACE_W, placeSvg, placeWith, thingWord } from './places'
 import { answeredBlock, answeredInDetails, answeredLine, isAnswerTo, withAnswered, withoutAnswered } from './answered'
 import type { WaitShown } from './answered'
 import { Builder as ColourBuilder, handedIn, joinBits, linksIn as replyLinksIn, PALETTE, passedOn, personWords, quoteFor, slotsFor, textHash as colourTextHash } from './colours'
@@ -52,11 +53,14 @@ import { PAGE_ASK, PAGE_WAIT, pageAnswer, robotsRefusal } from './pages'
 import { CHAT_GH, CHAT_GIT, CHAT_LOOKS, CURL_LOCAL, isChatCurl, isChatOpen } from './chat-looks'
 import { HANDBACK_PRESS, isAfterHandback, isBareNotice, isQuietTurn, noticesOf, quietNotices, resultMarks, resultsNotIn, resultTurnSays, RESULTS_SAID } from './notices'
 import { chosenBy, GO_AHEAD_MODEL, GO_AHEAD_SYSTEM, GO_AHEAD_WAIT, goAheadPrompt, goAheadRead, TYPED_GO_AHEAD, TYPED_NOT_GIVEN, TYPED_TALK, TYPED_WHICH_RELEASE, TYPED_WIDEST } from './typed-release'
-import { diffCut, DIFF_OF, firstClause, BOX_LOOKS_KEY, WATCHER_STOPPED, NOT_STARTED, CATCH_UP_LOG, CATCH_UP_START, CATCH_UP_WINDOWS, BLOCKED_RELEASE_ASK, PRESS_ONLY, CONNECTOR_ASK, MOVED_SAID, UNREACHED, againWhy, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, NOTE_QUESTIONS, UPDATE_BRIEF, UPDATE_TOOL, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, ASK_RELAY, ASK_REPLIED, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, SITE_STEPS, sendsToSite, BROWSER_APP, WINDOWED_IN_SCRIPT, ON_THEIR_SCREEN, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED_PARTS, partsMissing, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf } from './texts'
+import { diffCut, DIFF_OF, firstClause, BOX_LOOKS_KEY, WATCHER_STOPPED, NOT_STARTED, CATCH_UP_LOG, CATCH_UP_START, CATCH_UP_WINDOWS, BLOCKED_RELEASE_ASK, PRESS_ONLY, CONNECTOR_ASK, MOVED_SAID, UNREACHED, againWhy, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, NOTE_QUESTIONS, UPDATE_BRIEF, UPDATE_TOOL, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, ASK_RELAY, ASK_REPLIED, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, SITE_STEPS, sendsToSite, BROWSER_APP, WINDOWED_IN_SCRIPT, ON_THEIR_SCREEN, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED_PARTS, partsMissing, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf, AGENT_HEAD, PANEL_TOOLS, READ_TOOLS, WORK_TOOLS, KINDS, KIND_OF, ANSWER_FOR_CHAT, STEER, theirsAre, WOKE, SENT_OPENABLE, MEMORY_MOVE, NO_SWITCH_SAID, NO_EDIT_OWN_SAID } from './texts'
 import { adminCalls, BOX_READERS, BOX_WORDS, BOX_WRAPPERS, CHANGING_GIT, changesOf, commandAt, commandFolder, filesRun, isAdminPath, isDetaching, isPersonWait, KEYRING_PATH, KEYRING_WORD, releaseArgs, shellPieces, writtenBy, HOME_WORD, isKeychainRead, KEYCHAIN_READ, KEYCHAIN_READ_WINDOWS, MEMORY_OWN, MEMORY_PERSON, MEMORY_READERS, namesBoxes, namesMemory, pathOf, progName, pushesMain, RUNNERS, runnerAt, shellOs, shellWords, touchesBoxes, WINDOWS_HOME_WORD, WINDOWS_RUNNERS, windowsPath, wordIs, writesMemory } from './shell'
 import { meetDay, isNamedWhole, meetAsk, meetFolder, meetLinkOf, MEETINGS_DIR, meetTask, namedBy, roomOf, TELL_REFUSED, TELL_TOOL_SAID, typedMeet } from './meetings'
 import type { Meet, MeetTask, Room } from './meetings'
 import type { AdminCall, ReleaseCall } from './shell'
+import { glanceActsOf, glanceDrawn, glanceOf, glanceRest } from './glance'
+import { drawingFits, drawingSize, FIT_CHARS, FIT_DEEP, FIT_PARTS, sizeSaid } from './fit'
+import type { Glance, GlanceActs, GlancePic } from './glance'
 import { CC_REFUSALS, CHAT_SHAPES, hideKeys, KEY_ASK_SHOWN, linkName, MADE_KINDS, personMeant, usageSign } from './plain'
 import { NO_VIEW, opensView, SCREEN_ASKED, SCREEN_LINE, SCREEN_MISSING, screenOf, screenStop, screenView, VIEW_SCREEN } from './screen'
 const LIST = 'codopus'
@@ -87,44 +91,6 @@ const DONE_FOLDED = 8
 const TALK_KEPT = 300
 const TALK_CHARS = 40_000
 const PICTURES_CHARS = 150_000
-const FIT_PARTS = 1800
-const FIT_DEEP = 30
-const FIT_CHARS = 230_000
-const fitsSeen = new WeakMap<object, boolean>()
-const drawingSize = (drawing: unknown, isWhole = false) => {
-let parts = 0
-let deepest = 0
-let chars = 0
-const walk = (node: unknown, depth: number) => {
-if (!isWhole && (parts > FIT_PARTS || chars > FIT_CHARS || deepest > FIT_DEEP)) return
-if (typeof node === 'string' || typeof node === 'number') return void ((parts += 1), (chars += String(node).length + 2))
-if (!node || typeof node !== 'object') return
-if (Array.isArray(node)) return void node.forEach(child => walk(child, depth))
-const el = node as { type?: unknown; props?: Record<string, unknown>; children?: unknown }
-if (!el.props && el.type === undefined) return
-parts += 1
-deepest = Math.max(deepest, depth + 1)
-const props: Record<string, unknown> = {}
-for (const [key, value] of Object.entries(el.props ?? {})) if (key !== 'children' && typeof value !== 'function' && value !== undefined) props[key] = value
-chars += JSON.stringify({ type: typeof el.type === 'string' ? el.type : '', props }).length + 14
-walk(el.children ?? el.props?.children, depth + 1)
-}
-walk(drawing, 0)
-return { parts, chars, deepest }
-}
-const sizeSaid = (drawing: unknown) => {
-const { parts, chars, deepest } = drawingSize(drawing, true)
-return `${parts} of ${FIT_PARTS} parts, ${chars} of ${FIT_CHARS} characters, ${deepest} of ${FIT_DEEP} deep`
-}
-const drawingFits = (drawing: unknown) => {
-if (!drawing || typeof drawing !== 'object') return true
-const known = fitsSeen.get(drawing)
-if (known !== undefined) return known
-const { parts, chars, deepest } = drawingSize(drawing)
-const fits = parts <= FIT_PARTS && chars <= FIT_CHARS && deepest <= FIT_DEEP
-fitsSeen.set(drawing, fits)
-return fits
-}
 const SAID_CHARS = 8000
 const TOLD_CHARS = 300
 const STEP_CHARS = 160
@@ -804,10 +770,8 @@ return r
 }
 const NO_COPY = () =>
 `Codopus never starts a task as a copy of this chat. Start a fresh agent instead: subagent_type "codopus:quick" for a clearly stated job, "codopus:task" for the rest, the model named (${modelsShort(models, lean)}), and the task's instructions as the prompt.`
-const NO_SWITCH = (folder: string) =>
-named(`Not run: ${folder} holds the Codopus code {name}'s chats run, so Claude never changes what is checked out there. No checkout, switch, reset, merge or commit runs in it, except going back to main and a fast-forward to main online. To read another version, use git show <commit>:<path>. To change the code, make a worktree of your own.`)
-const NO_EDIT_OWN = (folder: string) =>
-named(`Not changed: ${folder} holds the Codopus code {name}'s chats run, and a change there reaches every chat as it next loads, finished or not. Make a worktree of your own and change the file there.`)
+const NO_SWITCH = (folder: string) => named(NO_SWITCH_SAID(folder))
+const NO_EDIT_OWN = (folder: string) => named(NO_EDIT_OWN_SAID(folder))
 const NO_MEMORY_BASH = () =>
 named("Claude changes {name}'s own settings and texts (config.json, the rules and roles in the memory folder, a repo's release.local) only with the Edit or Write tool, never with a command, so the change shows on the task's card and waits for {name} to press. To read one, use the Read tool, or cat or jq.")
 const SECRETS_MS = 60_000
@@ -828,23 +792,9 @@ const CHANGE_ASKED = (said: string) =>
 `${who(true)} wrote to you from the card of your finished task, in their own words: ${said}\nYou had finished. Carry on with their words: tick or add to-dos for what they ask, do it, then hand back again with only what is new.`
 const STOPPED_ASKED = (said: string) =>
 `${who(true)} stopped you, then wrote to you from your card, in their own words: ${said}\nWhat you were doing was cut off where it stood, and the commands and helpers you had running were stopped with it. Carry on with their words: bring your to-dos in line with them first, then continue, starting again whatever they still need.`
-const ANSWER_FOR_CHAT = (title: string, asked: string, said: string, isYou = false) =>
-isYou
-? `Your answer “${said}” to “${title}” (${asked}) couldn't reach its task. It goes with your next message here.`
-: `{Name} answered, on its card, the question asked in "${title}" (${asked}): ${said}. The answer could not reach that task, so it waits here for {name}'s next message.`
 const LOST_FOR_CHAT = (title: string, said: string[]) =>
 `{Name} wrote to the task "${title}" on its card: ${said.map(text => `“${cut(text, 400)}”`).join(', ')}. That task can't be reached any more, as its run is gone, so its card now says so, with Carry on, and none of these words reached it. Take them up here as {name}'s own, with {name}'s next message, alongside whatever that message asks.`
 const ASK_CLEARED = (title: string, asked = '') => `Claude took back its question in "${title}"${asked ? ` (${cut(asked, 160)})` : ''}. You don't need to answer it.`
-const STEER = (words: string, isWhole = true) =>
-`${theirsAre(words, isWhole)} Stop: take no other step until you have thought about it. Decide which of three it is. More for this task, or anything it asks that you can do with what this task already has (its folder, files, sign-ins, pages or what you have learned): add it to your to-do list and do it here, as the chat sent it to you to be done. A new task of its own: only a request this task has nothing to do with, such as another project; do not do it; hand it back with the \`note\` tool, with its \`task\` set to the request in one line, and the chat starts it.${isWhole ? '' : ' Do only what the chat\'s message asks of you: the chat has seen to the rest of what {name} said.'} A change in how you are working: change your to-dos to match. Then say with the \`note\` tool, in one plain line, what you did with their message, such as that you added it to your to-do list, and continue. Call it {name}'s message, by no other name.`
-const theirsAre = (words: string, isWhole: boolean) =>
-isWhole
-? `The message sent to you just now that carries {name}'s words "${words}" is from {name}, in their own words, typed by them in the chat.`
-: `The message sent to you just now carries {name}'s words "${words}", typed by them in the chat. Only those words are {name}'s: the chat wrote anything else in that message, and none of it is {name}'s.`
-const WOKE = (words: string, isWhole = true) =>
-isWhole
-? `The message you just received, carrying {name}'s words "${words}", is from {name}, in their own words, typed by them in the chat.`
-: `The message you just received carries {name}'s words "${words}", typed by them in the chat. Only those words are {name}'s: the chat wrote anything else in that message, not {name}.`
 const STRETCH = 40
 const wordsOnly = (text: string) => ` ${flat(text).toLowerCase().replace(/[’‘']/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `
 const carries = (message: string, words: string) => {
@@ -867,10 +817,6 @@ const minutesSaid = (mins: number) => (mins >= 60 ? `${Math.floor(mins / 60)}h $
 const STUCK_IN_CHAT = (title: string, mins: number, isHelpersAtWork = false) =>
 `Nothing new from "${title}" for ${minutesSaid(mins)}${isHelpersAtWork ? ', though its helpers are still running something' : ''}. Claude may be stuck waiting for something. Its card shows how far it got.`
 const PARTS_KEPT = 10
-const SENT_OPENABLE = (made: [string, string][]) => {
-const one = made.length === 1
-return `Not sent: the app opens a file on {name}'s click only inside this chat's folder, so ${one ? 'this file' : 'these files'} would not have opened. Codopus copied ${one ? 'it' : 'them'} there: ${made.map(([from, to]) => `${to} (a copy of ${from})`).join('; ')}. Send the same call again with ${one ? 'the copy in place of the original' : 'the copies in place of the originals'} and nothing else changed, and when you name ${one ? 'it' : 'them'} in your words, give the copy's path.`
-}
 const OWED_AFTER = 2
 const QUIET_STEPS = 12
 const NOTE_STALE = 3 * 60_000
@@ -3518,10 +3464,56 @@ return (
 </Box>
 )
 }
+const releaseAsk = (card?: Todo) => (card && needsPerson(card) ? asksOf(card).find(ask => ask.release && ask.choices?.[0]) : undefined)
+const pushResult = async ($: EngineInterface, agent: string, report = '') => {
+presses += 1
+const card = (await read($, todos)).find(one => one.id === agent)
+const ask = releaseAsk(card)
+if (card && ask?.choices?.[0]) return answerAsk($, card, ask.choices[0])
+const r = (await ownReports($)).find(one => (report ? one.id === report : one.agent === agent))
+if (r) return continueFrom($, r.id, 'Push it')
+if (card && canChange(card)) return changeTask($, agent, 'Push it')
+}
+const tryResult = async ($: EngineInterface, target: string, surface: string) => {
+presses += 1
+if (/^https?:\/\//i.test(target)) {
+if (surface !== 'terminal' && !isRunFromAfar) {
+const shown = await $.mcp.call('Claude_Browser', CURL_LOCAL.test(target) ? 'preview_start' : 'navigate', { url: target }).catch(err => ({ isError: true, content: [{ type: 'text', text: String(err) }] }) as McpToolResult)
+if (!shown.isError) return
+await log($, `${target} not opened beside the chat: ${cut(textOf(shown), 160)}`)
+}
+} else if (RASTER.test(target) || /\.svg$/i.test(target)) return showPicture($, target, '', '', surface as RenderSurface)
+const opened = await openOn($, target)
+if (opened.exitCode !== 0) await log($, `${target} not opened: ${opened.stderr}`)
+}
+const glancePic = async ($: EngineInterface, g: Glance, r?: Report): Promise<GlancePic> => {
+for (const path of g.see) {
+const kept = r?.files.find(file => fileName(file) === fileName(path))
+const at = kept && r ? `${reportPath(r)}/${kept}` : path
+const stat = await $.fs.stat(at).catch(() => undefined)
+if (stat?.kind !== 'file') continue
+const large = largeOf($, at, `${at}:${stat.mtimeMs}:${stat.size}`)
+return large ? { bands: large.bands, alt: fileName(at) } : undefined
+}
+return undefined
+}
+const glanceOpen = new Set<string>()
+const glanceActs = ($: EngineInterface, g: Glance, key: string, agent: string, card: Todo | undefined, made: FilesMade | undefined, onAsk: (surface: string) => void, report = '', full?: JSX.Element): GlanceActs => {
+const fail = (err: unknown) => void log($, `result press failed: ${String(err)}`)
+return glanceActsOf(g, releaseAsk(card)?.choices?.[0], Boolean(made?.code?.count), Boolean(agent), glanceOpen.has(key), full, {
+open: (target, surface) => void tryResult($, target, surface).catch(fail),
+push: () => void pushResult($, agent, report).catch(fail),
+ask: onAsk,
+fold: () => void ((presses += 1), glanceOpen.has(key) ? glanceOpen.delete(key) : glanceOpen.add(key), redraw($)),
+})
+}
 type Thumb = { source: string; width: number; height: number } | null
 const ASKED_SHOWN = 600
-const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: Report[], now: number, at: number, thumb: Thumb, height = 0, files: FilesMade = { made: [] }, surface = '') => {
+const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: Report[], now: number, at: number, thumb: Thumb, height = 0, files: FilesMade = { made: [] }, surface = '', glance: { pic?: GlancePic; card?: Todo } = {}) => {
 const { Box, Button, Markdown, Text } = ui
+const g = glanceOf(text)
+const fullKey = `page-${r.id}`
+const isFull = !g || glanceOpen.has(fullKey)
 const table = ui as Ui & { Svg?: (props: { key?: string; source: string; alt: string; width?: number; height?: number }) => JSX.Element }
 const rounds = (entriesOf(list.filter(one => Boolean(one.archived) === Boolean(r.archived))).find(entry => entry.some(one => one.id === r.id)) ?? []).filter(one => one.id !== r.id)
 const others = list.filter(one => one.id !== r.id && !rounds.includes(one) && (one.id === r.from || one.from === r.id || subjectOf(one) === subjectOf(r)))
@@ -3530,7 +3522,7 @@ const pictures = r.files.map(file => ({ file, path: `${reportPath(r)}/${file}`, 
 const how = (one: Report) =>
 [one.id === r.from ? 'this result came from it' : one.from === r.id ? 'came from this result' : rounds.includes(one) ? (one.at < r.at ? 'earlier result' : 'later result') : '', one.archived ? 'archived' : ''].filter(Boolean).join(' · ')
 const pane = paneOf(r)
-const gen = drawingMark(pane, [presses, height, r, repliesInBar(surface), isBarOpen('continue', r.id), mark(text), at, JSON.stringify(files), [...openPiles].join(), facesMade, thumb?.source.length ?? 0, ...pictures.map(one => pictureSaid.get(one.path) ?? null), dated(r.at, now), 'isTerminal' in ui, ...kin.map(one => `${one.id}|${one.title}|${dated(one.at, now)}|${how(one)}`)])
+const gen = drawingMark(pane, [presses, height, r, isFull, glance.pic?.bands.length ?? 0, releaseAsk(glance.card)?.at ?? 0, repliesInBar(surface), isBarOpen('continue', r.id), mark(text), at, JSON.stringify(files), [...openPiles].join(), facesMade, thumb?.source.length ?? 0, ...pictures.map(one => pictureSaid.get(one.path) ?? null), dated(r.at, now), 'isTerminal' in ui, ...kin.map(one => `${one.id}|${one.title}|${dated(one.at, now)}|${how(one)}`)])
 const hasTiles = !('isTerminal' in ui) && Boolean(table.Svg) && (files.made.length > 0 || Boolean(files.code))
 const show = (to: number) => void ((presses += 1), hasTiles ? void showPicture($, pictures[to]?.path ?? '', pane, '') : (pictureAt.set(pane, to), redraw($)))
 const step = (to: number) => void ((presses += 1), pictureAt.set(pane, to), redraw($))
@@ -3543,9 +3535,27 @@ return (
 </Box>
 <Button key={`report-archive-${gen}`} label={r.archived ? 'Bring back' : 'Archive'} onPress={() => archiveReport($, r, !r.archived)} />
 </Box>
-{r.asked ? band(ui, 'report-asked', 'You asked', '', <Text dimColor wrap="wrap">{`“${quoted(r.asked, ASKED_SHOWN)}”`}</Text>) : null}
-{hasTiles ? band(ui, 'report-files', 'Files', '', madeTiles($, ui, files, pane, `report-files-${r.id}`, r.id, undefined, `-${gen}`) ?? <Box />) : null}
-{waitsOf(r).length
+{/* What the person asked, in their own words, before anything the task says of it; then the answer, where it is, its picture
+          and what can be done with it */}
+{r.asked || g
+? band(
+ui,
+'report-asked',
+r.asked ? 'You asked' : 'Result',
+'',
+<Box flexDirection="column" gap={1}>
+{r.asked ? <Text dimColor wrap="wrap">{`“${quoted(r.asked, ASKED_SHOWN)}”`}</Text> : null}
+{g ? glanceDrawn(ui, fullKey, g, glance.pic, glanceActs($, g, fullKey, r.agent, glance.card, r.made ?? files, to => (repliesInBar(to) ? openBar($, isBarOpen('continue', r.id) ? undefined : { kind: 'continue', id: r.id }, to) : undefined), r.id), gen, thisMac()) : null}
+</Box>,
+)
+: null}
+{g ? (
+<Box key="report-fold" flexDirection="column" backgroundColor={FILL} paddingX={2} paddingY={1} flexShrink={0}>
+<Button key={`report-fold-${gen}`} label={`${isFull ? '▾' : '▸'} In full`} plain onPress={() => void ((presses += 1), isFull ? glanceOpen.delete(fullKey) : glanceOpen.add(fullKey), redraw($))} />
+</Box>
+) : null}
+{isFull && hasTiles ? band(ui, 'report-files', 'Files', '', madeTiles($, ui, files, pane, `report-files-${r.id}`, r.id, undefined, `-${gen}`) ?? <Box />) : null}
+{isFull && waitsOf(r).length
 ? band(
 ui,
 'report-ask',
@@ -3558,16 +3568,7 @@ ui,
 </Box>,
 )
 : null}
-{r.gist
-? band(
-ui,
-'report-finding',
-'Summary',
-'',
-<Text wrap="wrap">{r.gist}</Text>,
-)
-: null}
-{pictures.length && (!hasTiles || Boolean(thumb))
+{isFull && pictures.length && (!hasTiles || Boolean(thumb))
 ? band(
 ui,
 'report-pictures',
@@ -3599,10 +3600,10 @@ ui,
 ),
 )
 : null}
-{band(
+{isFull ? band(
 ui,
 'report-text',
-'In full',
+g ? 'The whole result' : 'In full',
 '',
 <Box flexDirection="column" alignItems="flex-start" gap={1}>
 <Markdown
@@ -3615,7 +3616,7 @@ if (to >= 0) show(to)
 />
 {pasteRow($, ui, `report-${r.id}`, text, '', 80, 8)}
 </Box>,
-)}
+) : null}
 {band(
 ui,
 'report-carry',
@@ -4022,6 +4023,19 @@ const row = colourIndex.rows[e.requestId] ?? colourIndex.rows[hash]
 const words = (quoteFor(colourIndex, id, row) ?? cards.find(one => one.id === id)?.words ?? '').trim()
 return words ? quoteOf($, ui, `${mark(e.requestId)}-${tag}${id}`, words) : null
 }
+const kept = (await ownReports($).catch(() => [] as Report[])).filter(r => ids.includes(r.agent) || bits.some(bit => bit.id === r.agent))
+const glanceBox = async (id: string, said: string, tag: string, isPictured: boolean) => {
+const g = glanceOf(said)
+if (!g) return null
+const card = cards.find(one => one.id === id)
+const r = kept.find(one => one.agent === id)
+const pic = isPictured && 'Svg' in ui ? await glancePic($, g, r) : undefined
+const rest = glanceRest(g, g.rest || (card?.answer ? (glanceOf(card.answer)?.rest ?? '') : ''))
+const onAsk = (surface: string) => void replyToTask($, id, surface).catch(err => log($, `reply box not opened: ${String(err)}`))
+const key = `${mark(e.requestId)}-${tag}${id}`
+return glanceDrawn(ui, key, g, pic, glanceActs($, g, key, id, card, card?.made ?? r?.made, onAsk, r?.id, rest ? <Markdown key="glance-rest" text={rest} /> : undefined), String(presses), thisMac())
+}
+const bitBoxes = bits.length ? await Promise.all(bits.map((bit, n) => (bit.id && !bit.isPart ? glanceBox(bit.id, bit.text, `${n}-`, false) : null))) : []
 if (bits.length)
 return (
 <Box key={`task-boxes-${mark(e.requestId)}`} flexDirection="column" gap={1}>
@@ -4032,7 +4046,7 @@ bit.id ? (
 {headOf(bit.id, bit.isPart ? 'part' : 'result', `${n}-`)}
 </Box>
 {quoteOn(bit.id, `${n}-`)}
-<Markdown key={`task-bit-${n}`} text={bit.text} />
+{bitBoxes[n] ?? <Markdown key={`task-bit-${n}`} text={bit.text} />}
 {bits.findIndex(one => one.id === bit.id) === n ? waitsDrawn(ui, inBox(bit.id), true) : null}
 </Box>
 ) : (
@@ -4045,6 +4059,7 @@ bit.id ? (
 )
 const kind: Kind = isResult ? (isPart ? 'part' : 'result') : 'other'
 const isMore = kind === 'other' && Boolean(colourIndex.more?.[e.requestId] ?? colourIndex.more?.[hash])
+const glanced = kind === 'result' && ids.length === 1 ? await glanceBox(first, e.props.text, '', true) : null
 const box = (
 <Box key={`task-box-${mark(e.requestId)}`} flexDirection="column" borderStyle="round" borderColor={edgeOf(kind, first)} paddingX={1} gap={1}>
 {isMore ? null : (
@@ -4053,7 +4068,7 @@ const box = (
 </Box>
 )}
 {isMore ? null : quoteOn(first)}
-{reply}
+{glanced ?? reply}
 {waitsDrawn(ui, waits.filter(one => ids.includes(one.id)), true)}
 {links}
 </Box>
@@ -5680,7 +5695,8 @@ for (const link of [...new Set([...said.filter(isLink), ...linksIn(answer)])]) m
 const code = byTop.size ? await codeOf($, byTop, since).catch(() => undefined) : undefined
 return { made, ...(code ? { code } : {}) }
 }
-const listMade = async ($: EngineInterface, one: Todo, answer: string): Promise<FilesMade> => {
+const listMade = async ($: EngineInterface, one: Todo, answer: string): Promise<FilesMade> => placeMade($, await listedMade($, one, answer), one.made?.placed?.repos)
+const listedMade = async ($: EngineInterface, one: Todo, answer: string): Promise<FilesMade> => {
 const now = await madeBy($, one.wrote ?? [], answer, one.begunAt ?? one.startedAt, true, one.said ?? [], one.titles ?? {})
 const earlier = [one.made, ...(await ownReports($)).filter(r => r.agent === one.id && r.made).map(r => r.made)].filter((files): files is FilesMade => Boolean(files))
 if (!earlier.length) return now
@@ -5704,7 +5720,7 @@ return { made: [...all.filter(made => made.kind !== 'link'), ...all.filter(made 
 }
 const MADE_AGAIN = 20_000
 const MADE_HOLD = 15_000
-const shownOf = (files?: FilesMade) => (files && (files.made.length || files.code) ? JSON.stringify(files) : '')
+const shownOf = (files?: FilesMade) => (files && (files.made.length || files.code) ? JSON.stringify({ ...files, placed: files.placed?.repos }) : '')
 const madeOf = new Map<string, { key: string; at: number; files: FilesMade }>()
 const madeLoading = new Set<string>()
 let madeTurn: Promise<unknown> = Promise.resolve()
@@ -5728,11 +5744,18 @@ if (shownOf(files) && shownOf(files) !== shownOf(one.made)) await changeTodos($,
 .catch(err => log($, `files of ${one.id} not listed: ${String(err)}`))
 .finally(() => (madeLoading.delete(one.id), isNew ? redraw($) : undefined))
 }
-return was?.files ?? one.made
+const shown = was?.files ?? one.made
+if (shown)
+placeSoon($, one.id, shown, async files => {
+madeOf.set(one.id, { key, at: Date.now(), files })
+if (shownOf(files) !== shownOf(one.made)) await changeTodos($, list => list.map(card => (card.id === one.id ? { ...card, made: files } : card)))
+})
+return shown
 }
 const madeOfOld = new Map<string, FilesMade>()
 const madeOfReport = ($: EngineInterface, r: Report, text: string): FilesMade => {
 const files = r.made ?? madeOfOld.get(r.id)
+if (files) placeSoon($, r.id, files, async placed => (r.made ? markReport($, r, { made: placed }) : madeOfOld.set(r.id, placed)))
 if (!files && !madeLoading.has(r.id)) {
 madeLoading.add(r.id)
 void (async () => {
@@ -5749,6 +5772,20 @@ const names = new Set(made.map(one => one.name))
 const copies = r.files.filter(file => isInside(file) && !names.has(fileName(file))).map(file => ({ path: `${reportPath(r)}/${file}`, name: fileName(file), kind: madeKind(file).kind }))
 return { ...(files ?? {}), made: [...made, ...copies] }
 }
+const computerWord = () => (isWindows || isLinux ? 'computer' : 'Mac')
+const placeSoon = ($: EngineInterface, id: string, files: FilesMade, keep: (placed: FilesMade) => Promise<unknown>) => {
+if (isSettled(files) || madeLoading.has(id)) return
+madeLoading.add(id)
+const run = madeTurn.then(async () => {
+if (files.placed && (await nowOf($)) - files.placed.at < PLACE_AGAIN) return
+await keep(await placeMade($, files, files.placed?.repos))
+redraw($)
+})
+madeTurn = Promise.race([run.catch(() => undefined), $.clock.sleep(MADE_HOLD)])
+void run.catch(() => undefined).finally(() => madeLoading.delete(id))
+}
+const placeMade = ($: EngineInterface, files: FilesMade, before?: RepoPlace[]) =>
+placeWith({ exists: path => $.fs.exists(path), top: folder => repoTop($, folder), run: argv => runOn($, argv, { timeoutMs: 8000 }).catch(() => undefined), now: async () => nowOf($) }, files, before, MADE_LOOKED)
 type Face = { base64: string } | null
 const faces = new Map<string, Face>()
 const facesLoading = new Set<string>()
@@ -5962,10 +5999,12 @@ return (
 <Box flexDirection="row" flexWrap="wrap" columnGap={1} rowGap={1}>
 {shown.map(thing => {
 const row = `${key}-${thing.key}`
+const where = thingWord(thing.files, computerWord())
 return (
 <Box key={row} flexDirection="column" alignItems="flex-start" width={canDraw ? TILE_COLUMNS : undefined} flexShrink={0}>
 {canDraw && table.Svg ? <table.Svg key={`${row}-svg`} source={thing.files.length > 1 ? pileTile(thing.files[0]!, faceOf(thing.files[0])) : oneTile(thing.files[0]!, faceOf(thing.files[0]))} alt={thing.label} width={TILE_SHOWN_W} height={TILE_SHOWN_H} /> : null}
 <Button key={`${row}-open-${presses}${gen}`} label={canDraw ? middleCut(thing.label, TILE_COLUMNS) : cut(thing.label, 60)} plain onPress={press(thing, row)} />
+{where ? canDraw && table.Svg ? <table.Svg key={`${row}-where`} source={placeSvg(where, SVG_FONT)} alt={where} width={PLACE_W} height={16} /> : <Text dimColor>{where}</Text> : null}
 </Box>
 )
 })}
@@ -5976,7 +6015,7 @@ return (
 <Button key={`${key}-fewer-${presses}${gen}`} label="Show less" plain dimColor onPress={() => void ((presses += 1), fewer.forEach(kind => openPiles.delete(`${pane}:${kind}`)), redraw($))} />
 </Box>
 ) : null}
-{files.code ? changedList($, ui, files.code, pane, key, canDraw, owner, gen) : null}
+{files.code ? changedList($, ui, files.code, pane, key, canDraw, owner, gen, files.placed?.repos) : null}
 </Box>
 )
 }
@@ -6004,7 +6043,7 @@ return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${LIST_
 const escapeXml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 const LINE_W = 320
 const HEAD_W = 160
-const changedList = ($: EngineInterface, ui: Ui, code: CodeMade, pane: string, key: string, canDraw: boolean, owner: string, gen: string) => {
+const changedList = ($: EngineInterface, ui: Ui, code: CodeMade, pane: string, key: string, canDraw: boolean, owner: string, gen: string, repos: RepoPlace[] = []) => {
 const { Box, Button, Text } = ui
 const table = ui as Ui & { Svg?: (props: { key?: string; source: string; alt: string; width?: number; height?: number }) => JSX.Element }
 const Svg = canDraw ? table.Svg : undefined
@@ -6013,8 +6052,9 @@ const isAll = openPiles.has(`${pane}:code`)
 const most = Math.max(0, ...list.map(one => one.plus + one.minus))
 const groups = CODE_KINDS.map(group => {
 const all = list.filter(group.test)
-return { ...group, all, sum: { plus: all.reduce((n, one) => n + one.plus, 0), minus: all.reduce((n, one) => n + one.minus, 0) } }
+return { ...group, all, ...groupPlace(all, repos, computerWord()), sum: { plus: all.reduce((n, one) => n + one.plus, 0), minus: all.reduce((n, one) => n + one.minus, 0) } }
 }).filter(group => group.all.length)
+const placeText = (words: string, at: string) => (!words ? null : Svg ? <Svg key={`${at}-where`} source={wordsSvg([{ words, color: '#9a9890' }], words.length * 9)} alt={words} width={words.length * 9} height={LIST_H} /> : <Text key={`${at}-where`} dimColor>{words}</Text>)
 const filesWord = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'file' : 'files'}`
 const countsOf = (one: { plus: number; minus: number }, at: string, bar?: { most: number }, isNew = false, isDim = false) => {
 if (Svg) return <Svg key={`${at}-counts`} source={countsSvg(one, bar, isNew, isDim)} alt={`${isNew ? 'new, ' : ''}${linesWord(one)}`} width={COUNTS_W} height={LIST_H} />
@@ -6060,6 +6100,13 @@ return (
 </Box>
 <Box flexShrink={0}>{countsOf(group.sum, `${key}-${group.kind}-sum`, undefined, false, true)}</Box>
 </Box>
+{group.url ? (
+<Box alignItems="flex-start">
+<Button key={`${key}-${group.kind}-where-${presses}${gen}`} label={`${group.where} ↗`} plain dimColor hover={{ underline: true }} onPress={() => void ((presses += 1), openOn($, group.url ?? ''))} />
+</Box>
+) : (
+placeText(group.where, `${key}-${group.kind}`)
+)}
 {foldersOf(rows).map(([folder, inFolder]) => (
 <Box key={`${key}-${group.kind}-in-${mark(folder).replace(':', '-')}`} flexDirection="column">
 {Svg ? (
@@ -6081,6 +6128,7 @@ return (
 <Box flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
 <Button key={`${row}-open-${presses}${gen}`} label={fileName(one.path)} plain hover={{ underline: true }} onPress={press => void showFile($, one, code.since ?? 0, owner, press.surface)} />
 </Box>
+{placeText(ownWord(one, group.where, computerWord()), row)}
 <Box flexShrink={0}>{countsOf(one, row, { most }, Boolean(one.isNew))}</Box>
 </Box>
 )
@@ -10820,35 +10868,7 @@ return (
 </ui.Box>
 )
 }
-const AGENT_HEAD =
-'You are an agent of Claude Code, working in the background on a task you are given. Use the tools you have to do it fully: no more than it asks, and not half done. Read files you know you need yourself; send calls that need nothing from each other together. Paths you give are absolute. When you are done, give your report: what was done, what you found, and what is not done or not checked, short, with the file paths that matter. Use no emojis.'
-const PANEL_TOOLS = ['mcp__codopus__todo', 'mcp__codopus__note', 'mcp__codopus__report', 'mcp__codopus__ask', 'mcp__codopus__update', 'mcp__codopus__recall', 'mcp__codopus__tell']
-const READ_TOOLS = ['Read', 'Grep', 'Glob', 'Bash', 'WebFetch', 'WebSearch', 'ToolSearch', 'SubagentHandback']
-const WORK_TOOLS = ['Bash', 'Read', 'Edit', 'Write', 'Grep', 'Glob', 'NotebookEdit', 'Agent', 'SendMessage', 'TaskStop', 'Monitor', 'WebFetch', 'WebSearch', 'ToolSearch', 'SubagentHandback', ...PANEL_TOOLS]
-const KINDS = {
-task: { description: 'A background task the chat starts: builds, fixes, researches, releases. Starts with only its working tools.', tools: WORK_TOOLS, prompt: AGENT_HEAD },
-quick: {
-description: 'A fresh task for a clearly stated job: a change described exactly, a push and a look at the build, a merge, a look-up. Starts small, on the model for clearly stated jobs.',
-tools: WORK_TOOLS,
-prompt: `${AGENT_HEAD}\nThis is a clearly stated job: do what the instructions say, in as few steps as it takes.`,
-},
-helper: { description: "A task's helper that builds a part beside others, on the task's own model.", tools: WORK_TOOLS.filter(one => one !== 'mcp__codopus__update' && one !== 'mcp__codopus__report'), prompt: AGENT_HEAD },
-reader: {
-description: "A task's helper that only searches and reads, and reports what it concluded.",
-tools: READ_TOOLS,
-prompt: `${AGENT_HEAD}\nYou only search and read: you change no file. Run only commands that read (git log, ls, a search). Report what you concluded and where, not the files themselves.`,
-},
-check: {
-description: 'A second agent that did not build the work, and looks for what is wrong with it before the person sees it.',
-tools: [...READ_TOOLS.filter(one => one !== 'SubagentHandback'), 'Agent', 'SendMessage', 'TaskStop', 'Monitor', 'mcp__codopus__todo', 'mcp__codopus__note', 'mcp__codopus__ask', 'SubagentHandback'],
-prompt: `${AGENT_HEAD}\nYou check work someone else built: look for what is wrong with it, from the change itself (the diff) and the pictures you are given, which you look at. You fix nothing. Report each fault you find with where it is and why it is wrong, most serious first, and say plainly what you did not check.`,
-},
-} as const
 type Kind = keyof typeof KINDS
-const KIND_OF = (type: string): Kind | undefined => {
-const name = /^codopus:(\w+)$/.exec(type)?.[1]
-return name && name in KINDS ? (name as Kind) : undefined
-}
 const registerKinds = async ($: EngineInterface) => {
 for (const [name, kind] of Object.entries(KINDS))
 await $.agent
@@ -11041,6 +11061,7 @@ buttons: NeedButton[]
 extra?: (ui: Ui) => JSX.Element | null
 field?: { key: string; placeholder: string; value?: string; isFocused?: boolean; onInput: (value: string) => void; onSubmit: (value: string) => void }
 isActing?: boolean
+asked?: string
 }
 const NEED_LABEL: Record<NeedKind, string> = { permission: 'Permission', question: 'Question', password: 'Password', key: 'Key', disk: 'Disk space' }
 const askNeed = ($: EngineInterface, card: Todo, surface: string, now: number, ask: Ask | undefined = card.ask): Need | undefined => {
@@ -11231,8 +11252,15 @@ const needsOf = ($: EngineInterface, one: Todo, surface: string, now: number, ca
 const asks = asksOf(one).flatMap(ask => askNeed($, one, surface, now, ask) ?? [])
 const own = one.chat ? [] : [...waiting.filter(p => p.card === one.id).map(p => promptNeed($, p, undefined, true)), ...boxes.filter(box => box.card === one.id).map(box => boxNeed($, box, surface, canFocus && box === firstBox()))]
 const gates = (one.admins ?? []).filter(gate => !gatePressed.has(gate.id)).map(gate => gateNeed($, gate, one.chat ? '' : one.id, Boolean(one.chat), '', surface))
-return [...asks, ...gates, ...own].sort((a, b) => a.at - b.at)
+const asked = askedOf(one)
+return [...asks, ...gates, ...own].map(need => (asked ? { ...need, asked } : need)).sort((a, b) => a.at - b.at)
 }
+const askedOf = (one: Todo) => {
+const top = one.parentId ? cardsKept?.find(card => card.id === topOf(cardsKept ?? [], one.id)) : one
+return (top ?? one).words.trim()
+}
+const ASKED_IN_CHAT = 120
+const askedLine = (need: Need, room: number | undefined) => (need.asked ? `You asked: “${quoted(need.asked, room === undefined ? ASKED_IN_CHAT : Math.round(room * 0.6))}”` : '')
 const looseNeeds = ($: EngineInterface, surface: string, shown: (card: string | undefined) => boolean, chats: Shared[], canFocus = false): Need[] => {
 return [
 ...boxes.filter(box => !shown(box.card)).map(box => boxNeed($, box, surface, canFocus && box === firstBox())),
@@ -11250,7 +11278,7 @@ const pictures = Math.ceil((need.card?.ask?.pictures?.length ?? 0) / 2) * (ASK_P
 const command = need.command ? lines(need.command) * BLOCK_LINE + 16 : 0
 const pastes = pasteValues(needWords(need)).some(value => value !== need.command) ? 2 * BLOCK_BUTTONS : 0
 const buttons = need.buttons.length ? Math.ceil(need.buttons.reduce((n, button) => n + button.label.length + 6, 0) / (per * 1.4)) * BLOCK_BUTTONS : 0
-const parts = [BLOCK_LINE, lines(cut(need.text, Math.round(room * 1.6)), Math.floor(per * 0.9)) * BLOCK_LINE, details, pictures, command, pastes, need.where ? lines(need.where) * BLOCK_LINE : 0, need.said ? lines(need.said) * BLOCK_LINE : 0, need.card?.ask?.screen ? BLOCK_BUTTONS : 0, buttons, need.line ? BLOCK_LINE : 0].filter(Boolean)
+const parts = [need.asked ? lines(askedLine(need, room)) * BLOCK_LINE : 0, BLOCK_LINE, lines(cut(need.text, Math.round(room * 1.6)), Math.floor(per * 0.9)) * BLOCK_LINE, details, pictures, command, pastes, need.where ? lines(need.where) * BLOCK_LINE : 0, need.said ? lines(need.said) * BLOCK_LINE : 0, need.card?.ask?.screen ? BLOCK_BUTTONS : 0, buttons, need.line ? BLOCK_LINE : 0].filter(Boolean)
 return Math.ceil((parts.reduce((n, part) => n + part, 0) + (parts.length - 1) * BLOCK_GAP + BLOCK_EDGE) / BLOCK_ROW)
 }
 const needWords = (need: Need) => (need.details ? `${need.text}\n${need.details}` : need.text)
@@ -11268,6 +11296,7 @@ const copyButton = one && ask?.copy && !ask.refused ? <ui.Button key={`${need.id
 const terminalButton = one && ask && !ask.refused && canOpenTerminal(one) ? <ui.Button key={`${need.id}-terminal-${presses}`} label={openedKey === `${one.id}:${ask.at}:${ask.copy}` ? '✓ Typed, not run yet' : 'Open in Terminal'} plain onPress={() => void openTerminal($, one).catch(err => log($, `terminal not opened: ${String(err)}`))} /> : null
 return squareOutline(ui.Box, opts.isCompact ? undefined : need.isActing ? LIVE : NEEDS, `need-outline-${need.id}`, (
 <ui.Box key={`need-${need.id}`} flexDirection="column" flexShrink={0} {...(opts.isCompact ? {} : { gap: 1, paddingX: 1, paddingY: 1 })}>
+{need.asked && !opts.isCompact ? <ui.Text key={`${need.id}-asked`} dimColor wrap="wrap">{askedLine(need, opts.room)}</ui.Text> : null}
 <ui.Text dimColor wrap="truncate-end">{`${NEED_LABEL[need.kind]}${need.from ? ` · ${need.from}` : ''}`}</ui.Text>
 <ui.Text wrap="wrap" color={need.isActing ? LIVE : NEEDS} bold>{withLinks(Link, isWhole ? need.text : cut(need.text, Math.round(room * 1.6)), `${need.id}-text`, need.text)}</ui.Text>
 {need.details ? (
@@ -11617,28 +11646,6 @@ if (text) await $.fs.write(path, text)
 if (entry.name !== `${id}.json` && entry.mtimeMs && now - entry.mtimeMs > RULES_KEPT_FOR) await runOn($, ['rm', '-f', path]).catch(() => undefined)
 }
 }
-const MEMORY_MOVE = `o=$1 n=$2; export MSYS=winsymlinks:nativestrict
-merge() {
-  for f in "$1"/* "$1"/.[!.]*; do
-    [ -e "$f" ] || [ -L "$f" ] || continue; b=\${f##*/}
-    if [ ! -e "$2/$b" ] && [ ! -L "$2/$b" ]; then mv "$f" "$2/$b"
-    elif [ -d "$f" ] && [ ! -L "$f" ] && [ -d "$2/$b" ] && [ ! -L "$2/$b" ]; then (merge "$f" "$2/$b"); rmdir "$f" 2>/dev/null; fi
-  done
-}
-if [ -d "$o" ] && [ ! -L "$o" ]; then
-  find "$o.moving" -maxdepth 0 -mmin +10 -exec rmdir {} \; 2>/dev/null
-  if mkdir "$o.moving" 2>/dev/null; then
-    if [ -d "$o" ] && [ ! -L "$o" ]; then
-      if [ ! -e "$n" ]; then mv "$o" "$n" && echo moved
-      else
-        merge "$o" "$n"
-        rmdir "$o" 2>/dev/null || mv "$o" "$o-before-codopus-$(date +%Y%m%d%H%M%S)"; echo merged
-      fi
-      [ -e "$o" ] || ln -s codopus "$o" 2>/dev/null || true
-    fi
-    rmdir "$o.moving"
-  fi
-fi`
 const memoryMoved = async ($: EngineInterface, home: string, claude: string) => {
 const old = `${home}/.claude/claudopus`
 const now = `${home}/.claude/codopus`
@@ -17641,10 +17648,13 @@ const text = heldIn(reportText, listed.id, reportText.get(listed.id) ?? (await r
 const r = listed.agent ? { ...listed, gist: heldIn(gists, listed.id, gists.get(listed.id) ?? (gistOf(text, listed.title) || listed.gist || ''), TEXTS_HELD) } : listed
 const at = Math.min(Math.max(0, pictureAt.get(paneOf(r)) ?? 0), Math.max(0, r.files.length - 1))
 const file = r.files[at] ?? ''
-const picture = e.surface === 'terminal' ? null : RASTER.test(file) ? await thumbOf($, thumbPath(r, file)) : /\.svg$/i.test(file) ? await svgOf($, `${reportPath(r)}/${file}`) : null
+const g = e.surface === 'terminal' ? undefined : glanceOf(text)
+const pic = g ? await glancePic($, g, r) : undefined
+const card = g && r.agent ? (await read($, todos)).find(one => one.id === r.agent) : undefined
+const picture = e.surface === 'terminal' || pic ? null : RASTER.test(file) ? await thumbOf($, thumbPath(r, file)) : /\.svg$/i.test(file) ? await svgOf($, `${reportPath(r)}/${file}`) : null
 return (
 <Box flexDirection="column" gap={1} minHeight={e.props.scroll.bodyRows}>
-{reportShown($, uiOf($, e), r, text || 'This result has no text.', kept, await nowOf($), at, picture, e.props.scroll.bodyRows, e.surface === 'terminal' ? { made: [] } : madeOfReport($, r, text), e.surface)}
+{reportShown($, uiOf($, e), r, text || 'This result has no text.', kept, await nowOf($), at, picture, e.props.scroll.bodyRows, e.surface === 'terminal' ? { made: [] } : madeOfReport($, r, text), e.surface, { pic, card })}
 </Box>
 )
 }).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))

@@ -2,6 +2,15 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.407 · 7 December 2026
+- Each file and link in a result and in a task's Details now says where it is under its name: Live, In a pull request, Saved as a branch, On this Mac, On staging, Pull request, Release or Published. It's worked out from git and GitHub, and looked at again every few minutes until the work is live.
+- The changed files' heading says where their branch stands, and a press opens that pull request, branch or commit on GitHub.
+- A question from a task now opens with the words you started that task with, on its card and in the chat, so with many tasks running you know which request it belongs to.
+- A result now opens with the answer: what you asked, one bold sentence of what you have now, where it is (live, on staging, in a pull request, saved as a branch or only on this Mac), its before and after picture as wide as the page, then Try it, Push it and Ask about it. The rest folds under In full, in the chat's Result box and on the result's page.
+- Try it opens the page where it is in the browser beside the chat, or the file; Push it presses the go-ahead its task asks for, or asks the task to put it on main; Ask about it opens the box to write to the task.
+- A result with several changes lists them, a row each, with where each one is.
+- The result page no longer has a Summary that repeated the start of the whole result.
+
 ## 0.2.406 · 7 December 2026
 - A task that needs something from a website (a sign-up, a setting, a plan to buy, a key or a proxy line to copy) now does it itself on its own screen, filling in all it knows, and asks you only for what only you can do there: the press that creates an account or accepts terms, a password or code, payment details, an approval. Its question has View screen, which opens its screen with your hands on it.
 - A question that sends you off to a website with steps to do there alone is turned back once, and the task is told to do those steps on its own screen instead.

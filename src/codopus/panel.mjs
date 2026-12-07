@@ -167,7 +167,10 @@ ${styles.map(s => `<link rel="stylesheet" href="/${s}">`).join('')}
 const add = n => { if (typeof n === 'string') return n; const o = { ...n, children: (n.children ?? []).map(add) }; if (!o.children.length) delete o.children; if (['Button', 'Input', 'Select'].includes(o.type)) o.press = { plugin: 'codopus', handle: 1 }; return o }
 const tree = await (await fetch('/tree/${encodeURIComponent(name)}.json')).json()
 __codopusDraw(document.getElementById('host'), add(tree), { handlers: new Proxy({}, { get: () => () => {} }), liftsHoverCards: true })
-// The picture ends where the drawing does, not at the pane's own height
+// The picture ends where the drawing does, not at the pane's own height, measured once its pictures have loaded
+const root0 = document.getElementById('host').shadowRoot ?? document.getElementById('host')
+await Promise.all([...root0.querySelectorAll('img')].map(img => (img.complete ? 0 : new Promise(done => ((img.onload = done), (img.onerror = done))))))
+await new Promise(done => requestAnimationFrame(() => done(0)))
 const frame = document.getElementById('frame'), host = document.getElementById('host'), root = host.shadowRoot ?? host
 let bottom = 0
 // (what shows: text and pictures, and boxes with a colour or a border of their own)
@@ -206,7 +209,7 @@ try {
   await new Promise(r => server.listen(0, '127.0.0.1', r))
   const port = server.address().port
   const q = s => `'${s.replace(/'/g, `'\\''`)}'`
-  const lines = [...trees.keys()].map(name => `${q(join(out, `${name}.png`))} ${q(`http://127.0.0.1:${port}/pane.html?t=${encodeURIComponent(name)}`)} --element '#frame' --width ${width + 64} --height 1000 --wait '#drawn'${isLight ? '' : ' --dark'}`)
+  const lines = [...trees.keys()].map(name => `${q(join(out, `${name}.png`))} ${q(`http://127.0.0.1:${port}/pane.html?t=${encodeURIComponent(name)}`)} --element '#frame' --width ${width + 64} --height 2400 --wait '#drawn'${isLight ? '' : ' --dark'}`)
   if (was) for (const name of now.keys()) if (was.has(name)) lines.push(`--beside ${q(join(out, `${name}-compare.png`))} ${q(join(out, `${name}-before.png`))} ${q(join(out, `${name}.png`))} --labels 'Before|After'${isLight ? '' : ' --dark'}`)
   await picture(lines.join('\n'))
   say(`Made ${lines.length} pictures in ${out}`)
