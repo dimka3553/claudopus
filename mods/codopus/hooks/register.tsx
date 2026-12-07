@@ -11714,7 +11714,7 @@ heldChat = id
 isEnded = false
 void startReviver($, id).catch(err => log($, `the watcher that brings Codopus back was not started: ${String(err)}`))
 await update($, me, m => ({ ...m, id, needsContext: m.id === id ? m.needsContext : true }))
-void appTitle($).then(title => title && update($, me, m => ({ ...m, title }))).catch(() => undefined)
+void appTitle($).then(title => (title ? update($, me, m => ({ ...m, title })) : undefined)).catch(() => undefined)
 void tidyKeptRules($, id).catch(err => log($, `kept rules not tidied: ${String(err)}`))
 await noteClosed($, id).catch(err => log($, `work the app closed on not looked for: ${String(err)}`))
 await lookRewound($, id).catch(err => log($, `rewind not looked for: ${String(err)}`))

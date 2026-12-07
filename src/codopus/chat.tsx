@@ -300,7 +300,7 @@ const chatHooks = (on: On) => {
     // The first load of a session sends the role text; a reload keeps what stands
     await update($, me, m => ({ ...m, id, needsContext: m.id === id ? m.needsContext : true }))
     // and its title, as the app says it, once the app has answered
-    void appTitle($).then(title => title && update($, me, m => ({ ...m, title }))).catch(() => undefined)
+    void appTitle($).then(title => (title ? update($, me, m => ({ ...m, title })) : undefined)).catch(() => undefined)
     void tidyKeptRules($, id).catch(err => log($, `kept rules not tidied: ${String(err)}`))
     // What was at work when this chat's process last ended is read before this load writes its own: it ended with that process
     await noteClosed($, id).catch(err => log($, `work the app closed on not looked for: ${String(err)}`))
