@@ -1345,6 +1345,79 @@ test("work that finishes comes to the top, outlined for two seconds, and stays t
   await band.unmount()
 })
 
+test("Mark as done never loses what its task built: in the background, never holding the press, Codopus looks where the branch its task made is, and the card under Done says it in one line, kept on it: on main; already saved on GitHub as a branch, whose page a press opens; only on this Mac, pushed to GitHub as a branch of its own, with what is not committed; never pushed to main; and where the push is refused, only on this Mac with the commits not pushed (6 Dec, the person: \"sometimes it doesn't push and I don't realize that it doesn't push and then it's lost\")", async ($, on) => {
+  let letPush = () => undefined as void
+  const push = new Promise<void>(done => void (letPush = done))
+  const { files, clock, shown } = world(on, { slow: what => (what.startsWith('run git -C /work/heads-a3 push') ? push : undefined) })
+  files.set('git:origin', 'git@github.com:sam/heads.git')
+  files.set('git:main', 'main1 main0')
+  files.set('git:ahead', '3')
+  await $.session.start(start)
+  const tasks = [['a1', 'Fix the nose', 'fix-nose'], ['a2', 'Fix the ears', 'fix-ears'], ['a3', 'Fix the eyes', 'fix-eyes'], ['a4', 'Fix the mouth', 'main'], ['a5', 'Fix the chin', 'fix-chin']] as const
+  for (const [id, title, branch] of tasks) {
+    await $.agent.spawn({ ...spawn, description: title, prompt: title } as never)
+    await $.tool.call({ tool: 'Bash', tool_use_id: `w-${id}`, agentId: id, command: `cd /work/heads && git worktree add -b ${branch} ../heads-${id} origin/main` } as never)
+    await $.tool.call({ tool: 'SubagentHandback', tool_use_id: `h-${id}`, agentId: id, message: `${title}: done, and the result is written.` } as never)
+    await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: `t-${id}`, reason: 'answer', agentId: id } as never)
+    files.set(`git:top:/work/heads-${id}`, `/work/heads-${id}`)
+  }
+  await clock.advance(3_000)
+  const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
+  type Ended = { id: string; closedAt?: number; place?: Record<string, unknown> }
+  const ended = (id: string) => (JSON.parse(files.get(`${MEMORY}/finished/engine-id.json`) ?? '[]') as Ended[]).find(one => one.id === id)
+  const placed = async (id: string) => until(async () => ended(id)?.place)
+  const markDone = async (id: string) => {
+    await until(async () => (await pane.findAll({ type: 'Button' })).find(b => b.props.label === 'Mark as done' && String(b.key).startsWith(`dismiss-${id}-`)))
+    await pressed(pane, `dismiss-${id}`)
+    await clock.advance(2_100)
+  }
+  // Its tip on main
+  files.set('git:tip', 'main1')
+  await markDone('a1')
+  expect(await placed('a1')).toMatchObject({ where: 'main', branch: 'fix-nose' })
+  // Its tip on a branch of GitHub already: nothing is pushed
+  files.set('git:tip', 'tip2')
+  files.set('git:remote', 'origin/HEAD\norigin/fix-ears\n')
+  await markDone('a2')
+  expect(await placed('a2')).toMatchObject({ where: 'online', branch: 'fix-ears', host: 'GitHub', page: 'https://github.com/sam/heads/tree/fix-ears' })
+  expect(files.has('git:pushed:/work/heads-a2')).toBe(false)
+  // Only on this Mac, with two files not committed: the card goes under Done at once, while the push is still on its way, and the
+  // branch is pushed to GitHub as itself; nothing is committed
+  files.set('git:tip', 'tip3')
+  files.set('git:remote', '')
+  files.set('git:status:/work/heads-a3', ' M src/eyes.ts\n?? src/lids.ts\n')
+  await markDone('a3')
+  expect(await until(async () => (ended('a3')?.closedAt ? true : undefined))).toBe(true)
+  expect(await until(async () => ((await pane.findAll({ type: 'Text' })).some(one => one.text === 'Fix the eyes') ? undefined : true))).toBe(true)
+  expect(ended('a3')?.place).toBeUndefined()
+  letPush()
+  expect(await placed('a3')).toMatchObject({ where: 'online', branch: 'fix-eyes', host: 'GitHub', files: 2 })
+  expect(files.get('git:pushed:/work/heads-a3')).toBe('push -u origin refs/heads/fix-eyes:refs/heads/fix-eyes')
+  expect([...files.keys()].filter(key => key.startsWith('git:commit'))).toEqual([])
+  // A worktree on main itself is never pushed
+  files.set('git:tip', 'tip4')
+  files.delete('git:status:/work/heads-a3')
+  await markDone('a4')
+  expect(await placed('a4')).toMatchObject({ where: 'mac', branch: 'main', commits: 3 })
+  expect(files.has('git:pushed:/work/heads-a4')).toBe(false)
+  // A push GitHub refuses leaves it only on this Mac, and says so
+  files.set('git:tip', 'tip5')
+  files.set('git:push:/work/heads-a5', 'refused')
+  await markDone('a5')
+  expect(await placed('a5')).toMatchObject({ where: 'mac', branch: 'fix-chin', commits: 3 })
+  expect(files.get('git:pushed:/work/heads-a5')).toBe('push -u origin refs/heads/fix-chin:refs/heads/fix-chin')
+  // Under Done each card says where its work is, and the branch's page opens from it
+  await pressed(pane, 'tasks-finished')
+  const lines = await until(async () => {
+    const texts = (await pane.findAll({ type: 'Text' })).map(one => String(one.text ?? ''))
+    return texts.includes('Only on this Mac · branch fix-chin, 3 commits not pushed') ? texts : undefined
+  })
+  expect(lines).toEqual(expect.arrayContaining(['On main', 'Saved on GitHub as branch fix-ears', 'Saved on GitHub as branch fix-eyes · 2 changed files not committed', 'Only on this Mac · branch main, 3 commits not pushed']))
+  await pressed(pane, 'place-open-a2')
+  expect(await until(async () => shown.find(argv => argv.includes('https://github.com/sam/heads/tree/fix-ears')))).toEqual(['open', 'https://github.com/sam/heads/tree/fix-ears'])
+  await pane.unmount()
+})
+
 // The world's `unresumable`: nothing sent to that agent is delivered, as for a run Claude Code no longer has
 test('a message to a done task whose run is gone starts nothing and adds no card: once the list of what runs is read again its card is Done as before', async ($, on) => {
   const { clock, resumed } = world(on, { agents: { a1: 'completed' }, kinds: { a1: 'general-purpose' }, unresumable: new Set(['a1']) })

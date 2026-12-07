@@ -309,7 +309,7 @@ test("a chat the app's rewind starts again under a new id has every card of the 
   expect(resumed).toEqual([])
 })
 
-test("a task no run is behind and Claude Code can't start again, as a rewind kept its card in the same process, ends Interrupted and says it can't be reached, never Working for good: one at work after nothing moved for 12 minutes, with Carry on; a delivered one at once when a message to it can't reach it, under Done with its result, the message marked as not reached and given to the chat", SLOW, async ($, on) => {
+test("a task no run is behind and Claude Code can't start again, as a rewind kept its card in the same process, ends Interrupted and says it can't be reached, never Working for good: one at work after nothing moved for 12 minutes, with Carry on; a delivered one at once when a message to it can't reach it, up among the cards with its result kept, never under Done until the person dismisses it, the message marked as not reached and given to the chat", SLOW, async ($, on) => {
   // (Claude Code has no loop for either and no record of them in this chat's folder)
   const { files, clock, appended } = world(on, { ended: new Set(['a1', 'a2']), unresumable: new Set(['a1', 'a2']) })
   files.set('session:id', 'chat-old')
@@ -334,7 +334,8 @@ test("a task no run is behind and Claude Code can't start again, as a rewind kep
     return all
   }
   expect(await until(async () => (kept('engine-id').tasks?.find(one => one.id === 'a1')?.state === 'working' ? true : undefined))).toBe(true)
-  // A message to the delivered one can't reach it: its card ends so at once, under Done with its result, and the chat has the words
+  // A message to the delivered one can't reach it: its card ends so at once, up among the cards with its result kept, and the chat
+  // has the words
   const view = await $.ui.mount({ ...LIST, requestId: 'work-a2', surface: 'desktop' } as never)
   const box = await until(async () => (await view.findAll({ type: 'Input' } as never)).find(one => /^details-a2-reply-change-/.test(one.key ?? '')))
   await view.input({ key: box?.key ?? '', text: 'Add April too' })
@@ -347,12 +348,15 @@ test("a task no run is behind and Claude Code can't start again, as a rewind kep
   await clock.advance(21_000)
   expect(await until(async () => (JSON.parse(files.get(`${MEMORY}/finished/engine-id.json`) ?? '[]') as Ended[]).find(one => one.id === 'a2')?.answer)).toContain('March adds up')
   expect(appended).toContainEqual(expect.stringContaining(`wrote to the task "Check the totals" on its card: “Add April too”. That task can't be reached any more`))
-  expect(await until(async () => (kept('engine-id').tasks?.some(one => one.id === 'a2') ? undefined : true))).toBe(true)
+  // (only the person's press puts it under Done: 6 Dec, the person, "done should be just when I click done")
+  expect(await until(async () => kept('engine-id').tasks?.find(one => one.id === 'a2' && one.state === 'interrupted'))).toBeDefined()
+  const cut = async () => (await texts()).filter(text => text === "⏸ Interrupted · Can't be reached any more").length
+  expect(await until(async () => ((await cut()) === 1 ? true : undefined))).toBe(true)
   // The one at work, with nothing moving under it, ends so once 12 minutes have passed with nothing new, never before
   await clock.advance(10 * 60_000)
-  expect((await texts()).some(text => text.startsWith('⏸ Interrupted'))).toBe(false)
+  expect(await cut()).toBe(1)
   await clock.advance(3 * 60_000)
-  expect(await until(async () => ((await texts()).includes("⏸ Interrupted · Can't be reached any more") ? true : undefined))).toBe(true)
+  expect(await until(async () => ((await cut()) === 2 ? true : undefined))).toBe(true)
   expect(kept('engine-id').tasks?.find(one => one.id === 'a1')?.state).toBe('interrupted')
 })
 
