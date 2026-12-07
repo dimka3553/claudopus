@@ -1,0 +1,9 @@
+#!/bin/sh
+# Claudopus is now Codopus: this runs Codopus's own cloud, from the same checkout, else from the newest Codopus Claude Code installed.
+# Made by src/codopus/build.mjs.
+here=$(cd "$(dirname "$0")" && pwd)
+for t in "$here/../../codopus/bin/cloud" $(ls -d "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/plugins/cache/*/codopus/*/bin/cloud 2>/dev/null | sort -V | tail -n 1); do
+  [ -x "$t" ] && exec "$t" "$@"
+done
+echo "Claudopus is now Codopus: type /reload-plugins, then run Codopus's cloud." >&2
+exit 127

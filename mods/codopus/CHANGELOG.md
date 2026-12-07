@@ -2,6 +2,24 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.404 · 7 December 2026
+- Stop on a task says Stopping the moment you press it, instead of showing nothing until the task and its helpers had stopped
+- The open and close panel icons above the chat turn as soon as you press them, and Refresh and Details no longer wait for one step after another before they show
+- After an update or a reload the panel shows sooner, and each task's files are there in its first drawing instead of appearing one card at a time
+- A quick command, or one that mostly waits on the network, no longer waits behind another task's long test suite: once Codopus has seen it run, it runs at once in a light lane beside the heavy one.
+- Long test suites can run on a cloud machine of your own instead of your Mac: a task sends them there with `--cloud`, and a test run Codopus has seen take minutes goes there by itself once a machine is set up. Its output comes back as it runs, the machine starts when needed and switches itself off after 20 minutes with nothing to do.
+- A key a task's command uses no longer shows in the Mac's list of running commands when the command runs in its turn: it stays in the command's environment only.
+
+## 0.2.403 · 7 December 2026
+- A plan has no tasks left for you: every task of it has Start, and the task does each step itself, with the browser or the computer, sending you to a page only when it truly cannot.
+- A task asks for a password, key or card only at the step that needs it, never up front, and carries on once you give it.
+- No button in the panel puts a message in the chat: Start, Start phase, Talk about this plan, Pick up again, Carry on, a reply on a finished result and Bring in old chats each start their task directly. If one ever doesn't start, the panel says so for a moment and you can press it again.
+
+## 0.2.402 · 7 December 2026
+- Carry on answers at once: the card shows its task at work the moment you press it, with "You pressed Carry on" under it, and a card already at work says so.
+- Pressing Carry on on one card after another works every time: before, a press could change every other card's Carry on button, so a quick second click was lost.
+- A task that was cut off when the app closed shows as working again as soon as it takes a step, however it was started again, instead of saying Interrupted while it works.
+
 ## 0.2.401 · 7 December 2026
 - A task's tests, builds and browser runs no longer wait in a line behind each other: a few run at once on your Mac (a third of its cores' worth), each with few workers at a low priority, so one starts right away unless that many already run. A busy Mac no longer makes them wait either: they run on the slow, low-power cores instead.
 - A command that hangs no longer holds up anyone's tests: once it has printed nothing and used almost no processor for three minutes, it gives up its place and keeps going. On 6 Dec one stuck check held the line for ten hours.

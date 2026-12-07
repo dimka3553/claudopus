@@ -30,8 +30,6 @@ const reportText = new Map<string, string>()
 let cwd = ''
 // A report the person's last message named: the work it starts was started from that report
 let fromReport = ''
-// What the mod itself sent the chat for the person, from a press on a report: it goes on as the person's own message
-const sentForPerson = new Set<string>()
 
 const reportsDir = () => `${dir}/reports`
 const reportPath = (r: Report) => `${reportsDir()}/${r.id}`
@@ -365,9 +363,3 @@ const reportsTold = (all: Report[], now: number, list = newestPerTask(all)) =>
         .join('\n')}`
     : ''
 
-// Sends the chat a message from the panel about what the person pressed or replied there: it starts work as a message of
-// theirs does, framed by the engine as the mod's and worded as the panel's, never as words the person typed
-const sendForPerson = async ($: EngineInterface, text: string) => {
-  sentForPerson.add(text)
-  await $.prompt.submit({ text }).catch(err => log($, `message from a report not sent: ${String(err)}`))
-}

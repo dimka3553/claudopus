@@ -484,6 +484,19 @@ const beginDoneMoment = ($: EngineInterface, one: Todo, at: number) => {
 const tell = ($: EngineInterface, id: string, text: string) =>
   $.session.append({ message: { type: 'user', content: [{ type: 'text', text }] }, agentId: id }).catch(async err => void (await log($, `work ${id} not told: ${String(err)}`)))
 
+// The cards whose Stop was pressed and whose stop has not landed: their Stop says Stopping from the press itself, in the press's own
+// drawing. The stop waited on Claude Code's own stop of the task, its helpers and its commands, one after another, before the
+// card moved at all, so a press on Stop showed nothing for seconds under load (6 Dec)
+const stoppingCards = new Set<string>()
+const stopPressed = ($: EngineInterface, id: string) => {
+  if (stoppingCards.has(id)) return
+  stoppingCards.add(id)
+  presses += 1
+  drawAgain($)
+  void stop($, id)
+    .catch(err => log($, `task ${id} not stopped: ${String(err)}`))
+    .finally(() => (stoppingCards.delete(id), drawAgain($)))
+}
 const stop = async ($: EngineInterface, id: string) => {
   if ((await read($, todos)).some(one => one.id === id && one.status === 'working')) pressed.add(id)
   const r = await $.tool.call({ tool: 'TaskStop', task_id: id }).catch(err => ({ deny: String(err) }))
@@ -605,10 +618,9 @@ const followPanel = async ($: EngineInterface) => {
 }
 
 // The panel asked for by the person, with /codopus or Open panel above the prompt: where it can be drawn, it is open in every chat from now on
+// (opened first, and what it keeps written beside it: two trips to Claude's engine came before the panel opened)
 const showPanel = async ($: EngineInterface) => {
-  await update($, me, one => ({ ...one, isListOpened: true }))
-  await update($, paneShown, () => true)
-  const opened = await $.ui.open({ id: LIST, title: LIST_TITLE, rows: PANEL_ROWS })
+  const [opened] = await Promise.all([$.ui.open({ id: LIST, title: LIST_TITLE, rows: PANEL_ROWS }), update($, me, one => ({ ...one, isListOpened: true })), update($, paneShown, () => true)])
   if (opened.isPlaced) await choosePanel($, true)
   // so the bar above the prompt offers Close panel
   drawAgain($)

@@ -18,7 +18,7 @@ const continueNow = async ($: EngineInterface, id: string, words: string, files:
   if (card) return changeTask($, card.id, words.trim(), files)
   const text = `${CONTINUE_FROM(r, await nowOf($), words.trim() || '(no words, only the files below)')}${filesNote(files)}`
   // (after the press's hook, which waits for this: a start from inside it waits on that hook for good)
-  void panelStart($, { fork: false, background: true, subagentType: 'codopus:task', description: cut(r.title, 60), prompt: named(`{Name} wrote in the panel on a result whose task has ended. ${text}`) }, text, words.trim()).catch(err => log($, `result not continued: ${String(err)}`))
+  void panelStart($, { fork: false, background: true, subagentType: 'codopus:task', description: cut(r.title, 60), prompt: named(`{Name} wrote in the panel on a result whose task has ended. ${text}`) }, words.trim()).catch(err => log($, `result not continued: ${String(err)}`))
 }
 // ---- Reports in panes of their own: the list as "Reports", and each report opened as a pane titled with its name ----
 
@@ -84,10 +84,10 @@ const frontAsked = async ($: EngineInterface, id: string, title: string) => {
   // says of none that it is shown, drawn or holding the keyboard, though the app draws them and one does hold it. There every
   // other tab of the mod may be the one pressed in, so each is closed and opened again, in the order they stand. Elsewhere a
   // roster that says nothing has nothing drawn, and is left alone
-  const before = await $.ui.panes()
+  // (both asked at once: each trip to Claude's engine came before the tab opened)
+  const [before, surfaces] = await Promise.all([$.ui.panes(), $.session.surfaces().catch(() => [] as string[])])
   // A terminal has one narrow row of tabs: every press opening a tab of its own crowded it past reading, and the panel, closed and
   // opened again to let go of the keys, moved along it. There the panel stays first and one other tab is open beside it at a time
-  const surfaces = await $.session.surfaces().catch(() => [])
   if (surfaces.length && surfaces.every(one => one === 'terminal')) {
     for (const pane of before) if (pane.id !== LIST && pane.id !== id) await $.ui.close({ id: pane.id }).catch(() => undefined)
     const list = before.find(pane => pane.id === LIST)
@@ -112,7 +112,7 @@ const frontAsked = async ($: EngineInterface, id: string, title: string) => {
   }
   // A tab open behind another is not shown, and opening it again would leave it behind: it is closed and opened again, which
   // brings it to the front (seen in the app on a press of Results and of one result)
-  const was = (await $.ui.panes()).find(pane => pane.id === id)
+  const was = (holding.length ? await $.ui.panes() : before).find(pane => pane.id === id)
   if (was && !was.isShown) await $.ui.close({ id }).catch(() => undefined)
   const opened = await $.ui.open({ id, title, focus: true })
   await listFirst($, id)

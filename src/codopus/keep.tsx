@@ -17,9 +17,14 @@ type LedgerTask = { id: string; title: string; state: Stage; note: string; trans
 type Ledger = { chat: string; title: string; folder: string; pid: string; savedAt: number; link?: Link; from?: string; tasks: LedgerTask[] }
 // What a card is kept with: all but what moves at every step and what a load reads afresh (its commands and their output)
 const LEDGER_ENTRIES = 30
+// What it made is kept too, its changed files cut to the first few (the card draws their count, and Details lists them afresh): left out,
+// a load drew each card without it and then added them one card at a time as each was listed again, so the panel came together
+// bit by bit over seconds (6 Dec)
+const LEDGER_MADE_FILES = 8
 const ledgerCard = (one: Todo): Todo => {
-  const { running: _running, bg: _bg, seenJobs: _seen, endedRuns: _runs, newAt: _new, stuckAt: _stuck, stuckTold: _told, quiet: _quiet, owes: _owes, steps: _steps, tokens: _tokens, made: _made, ...kept } = one
-  return { ...kept, tokens: 0, entries: one.entries.slice(-LEDGER_ENTRIES), answer: one.answer.slice(0, 4000) }
+  const { running: _running, bg: _bg, seenJobs: _seen, endedRuns: _runs, newAt: _new, stuckAt: _stuck, stuckTold: _told, quiet: _quiet, owes: _owes, steps: _steps, tokens: _tokens, made, ...kept } = one
+  const madeKept = made && (made.made.length || made.code) ? { ...made, ...(made.code ? { code: { ...made.code, files: made.code.files?.slice(0, LEDGER_MADE_FILES) } } : {}) } : undefined
+  return { ...kept, ...(madeKept ? { made: madeKept } : {}), tokens: 0, entries: one.entries.slice(-LEDGER_ENTRIES), answer: one.answer.slice(0, 4000) }
 }
 // The tasks the ledger holds: each one the panel still shows, and the helpers at work under them
 const ledgerTasks = (list: Todo[]) => {
@@ -481,9 +486,27 @@ const carryFresh = async ($: EngineInterface, one: Todo, answer: string, chat: s
   await log($, `carry on ${one.id}: a fresh task starts from ${path}`)
   // (after the press's hook: a start from inside it waits on that hook for good)
   carrying.add(one.id)
-  void panelStart($, { fork: false, background: true, subagentType: kind, description: titleOf(one), prompt: CARRY_PROMPT(path), ...(one.model ? { model: one.model } : {}) }, CARRY_ON(who(true), titleOf(one), one.id, one.why === WHY_UNREACHABLE, Boolean(answer), kind === 'codopus:quick', model, CARRY_PROMPT(path)), one.words ?? '')
+  void panelStart($, { fork: false, background: true, subagentType: kind, description: titleOf(one), prompt: CARRY_PROMPT(path), ...(one.model ? { model: one.model } : {}) }, one.words ?? '')
     .catch(err => log($, `carry on ${one.id}: ${String(err)}`))
     .finally(() => carrying.delete(one.id))
+}
+// The person's press on Carry on. Its card is drawn at work from the press itself (asPressed), with what they pressed under it,
+// before anything is awaited: the task's message went out within a tenth of a second, but its card said Interrupted until a
+// drawing made after it reached the app, seconds later under load, and pressing it again did nothing (7 Dec, the person: "I've
+// just been clicking Carry On on every single one, and once again, it seems to be non-responsive"). Its key never changes with
+// another press (presses), so a press on the next card's Carry on, still on screen, is never a button already gone: two of six
+// were, that morning ("ui_press not handled" in the app's log). Not resumed after CARRY_SHOWN, it says Interrupted again, with
+// Carry on. One already at work says so
+const CARRY_SHOWN = 60_000
+const carryPressed = new Set<string>()
+// (no new keys for the panel's other buttons, as other presses give them: the next card's Dismiss still answers too)
+const carryPress = ($: EngineInterface, id: string) => {
+  const one = cardsKept?.find(card => card.id === id)
+  if (one && !one.chat && !isInterrupted(one)) return void pressedLine($, id, 'Carry on', one.status === 'working' ? 'it is already at work' : '')
+  carryPressed.add(id)
+  pressedLine($, id, 'Carry on')
+  $.clock.after(CARRY_SHOWN, () => void (carryPressed.delete(id) && drawAgain($)))
+  void carryOn($, id).catch(err => log($, `carry on ${id}: ${String(err)}`))
 }
 // The task a fresh task's instructions carry on, by its id, from the carry file they name
 const carriedFrom = (prompt: string) => /\/ledger\/[A-Za-z0-9-]+\/([\w-]+)\.carry\.md/.exec(prompt)?.[1] ?? ''
