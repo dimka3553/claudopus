@@ -19,7 +19,7 @@
  "commands.test.tsx": 14,
  "servers.test.tsx": 2,
  "reports.test.tsx": 16,
- "pictures.test.tsx": 9,
+ "pictures.test.tsx": 10,
  "memory.test.tsx": 6,
  "workflows.test.tsx": 2,
  "tabs.test.tsx": 21,

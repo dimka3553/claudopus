@@ -1,0 +1,2 @@
+- Each file and link in a result and in a task's Details now says where it is under its name: Live, In a pull request, Saved as a branch, On this Mac, On staging, Pull request, Release or Published. It's worked out from git and GitHub, and looked at again every few minutes until the work is live.
+- The changed files' heading says where their branch stands, and a press opens that pull request, branch or commit on GitHub.

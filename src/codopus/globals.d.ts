@@ -64,6 +64,8 @@ declare global {
   export import Made = M1.Made
   export import MadeKind = M1.MadeKind
   export import Me = M1.Me
+  export import Place = M1.Place
+  export import RepoPlace = M1.RepoPlace
   export import PressRun = M1.PressRun
   export import Prompt = M1.Prompt
   export import Report = M1.Report

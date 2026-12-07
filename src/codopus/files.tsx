@@ -170,7 +170,9 @@ const madeBy = async ($: EngineInterface, wrote: string[], answer: string, since
 // What a task made in its whole life: listed now, with what it was listed with before (kept on its card and with each result it
 // gave) that the listing no longer finds. A thing of its own or a link stays; a changed file stays only once it is gone (its
 // worktree taken away once merged), with the lines it was counted with, as one still there that is no longer changed is not
-const listMade = async ($: EngineInterface, one: Todo, answer: string): Promise<FilesMade> => {
+// and where each thing is, from the repos' facts it was placed with before where its folder is gone
+const listMade = async ($: EngineInterface, one: Todo, answer: string): Promise<FilesMade> => placeMade($, await listedMade($, one, answer), one.made?.placed?.repos)
+const listedMade = async ($: EngineInterface, one: Todo, answer: string): Promise<FilesMade> => {
   const now = await madeBy($, one.wrote ?? [], answer, one.begunAt ?? one.startedAt, true, one.said ?? [], one.titles ?? {})
   const earlier = [one.made, ...(await ownReports($)).filter(r => r.agent === one.id && r.made).map(r => r.made)].filter((files): files is FilesMade => Boolean(files))
   if (!earlier.length) return now
@@ -201,7 +203,8 @@ const listMade = async ($: EngineInterface, one: Todo, answer: string): Promise<
 const MADE_AGAIN = 20_000
 const MADE_HOLD = 15_000
 // What a listing shows: nothing at all is the same as not listed yet
-const shownOf = (files?: FilesMade) => (files && (files.made.length || files.code) ? JSON.stringify(files) : '')
+// (when its places were last looked at is no change)
+const shownOf = (files?: FilesMade) => (files && (files.made.length || files.code) ? JSON.stringify({ ...files, placed: files.placed?.repos }) : '')
 const madeOf = new Map<string, { key: string; at: number; files: FilesMade }>()
 const madeLoading = new Set<string>()
 let madeTurn: Promise<unknown> = Promise.resolve()
@@ -229,14 +232,29 @@ const madeNow = ($: EngineInterface, one: Todo): FilesMade | undefined => {
       // The panel is drawn again only when what it shows changed
       .finally(() => (madeLoading.delete(one.id), isNew ? redraw($) : undefined))
   }
-  return was?.files ?? one.made
+  const shown = was?.files ?? one.made
+  if (shown)
+    placeSoon($, one.id, shown, async files => {
+      madeOf.set(one.id, { key, at: Date.now(), files })
+      if (shownOf(files) !== shownOf(one.made)) await changeTodos($, list => list.map(card => (card.id === one.id ? { ...card, made: files } : card)))
+    })
+  return shown
 }
 // What a result's pane draws: what its task made, kept with the result when it was saved. One saved before that is listed once, out
 // of the drawing (which writes nothing), from its task's card while that is kept and else from the paths its text names. A picture
 // the result kept a copy of stands in for one that is no longer where it was
 const madeOfOld = new Map<string, FilesMade>()
+const placedNow = new Map<string, FilesMade>()
 const madeOfReport = ($: EngineInterface, r: Report, text: string): FilesMade => {
-  const files = r.made ?? madeOfOld.get(r.id)
+  const mine = placedNow.get(r.id)
+  const files = mine && (mine.placed?.at ?? 0) >= (r.made?.placed?.at ?? 0) ? mine : (r.made ?? madeOfOld.get(r.id))
+  // Where its work is, kept in its meta.json
+  if (files)
+    placeSoon($, r.id, files, async placed => {
+      if (placedNow.size > 200) placedNow.delete(placedNow.keys().next().value ?? '')
+      placedNow.set(r.id, placed)
+      if (r.made) await markReport($, r, { made: placed })
+    })
   if (!files && !madeLoading.has(r.id)) {
     madeLoading.add(r.id)
     void (async () => {
@@ -253,6 +271,131 @@ const madeOfReport = ($: EngineInterface, r: Report, text: string): FilesMade =>
   const copies = r.files.filter(file => isInside(file) && !names.has(fileName(file))).map(file => ({ path: `${reportPath(r)}/${file}`, name: fileName(file), kind: madeKind(file).kind }))
   return { ...(files ?? {}), made: [...made, ...copies] }
 }
+
+// ---- Where each thing is ----
+
+// Worked out from facts, never from the task's words: a link by what it is, a file outside any repo is on this computer, and code or
+// a file in a repo by where its repo's branch stands: merged into main, in an open pull request, saved on the remote, or only here.
+// Looked at again every PLACE_AGAIN while any of it is not live yet
+const PLACE_AGAIN = 3 * 60_000
+const isOnline = (one: { kind: MadeKind }) => one.kind === 'link' || one.kind === 'artifact'
+const linkPlace = (link: string): Place =>
+  ARTIFACT.test(link) ? 'published' : /^https?:\/\/[^/]+\/[^/]+\/[^/]+\/(pull|-\/merge_requests)\/\d+/i.test(link) ? 'pull' : /^https?:\/\/[^/]+\/[^/]+\/[^/]+\/releases(\/|$)/i.test(link) ? 'release' : /staging/i.test(/^https?:\/\/([^/]+)/i.exec(link)?.[1] ?? '') ? 'staging' : 'live'
+const whereOf = (one: Made) => one.where ?? (isOnline(one) ? linkPlace(one.path) : undefined)
+// A link says what it is (a pull request, a release); a file says where it stands
+const PLACE_WORDS = { live: 'Live', pull: 'In a pull request', branch: 'Saved as a branch', release: 'Live', published: 'Published', staging: 'On staging' }
+const placeWord = (place?: Place, isLink = false) =>
+  !place ? '' : place === 'mac' ? (isWindows || isLinux ? 'On this computer' : 'On this Mac') : isLink && place === 'pull' ? 'Pull request' : isLink && place === 'release' ? 'Release' : PLACE_WORDS[place]
+// Placed again out of the drawing once due: the first time it is drawn, then while not all live at most every PLACE_AGAIN
+const placeSoon = ($: EngineInterface, id: string, files: FilesMade, keep: (placed: FilesMade) => Promise<unknown>) => {
+  if (!(files.made.length || files.code) || (files.placed && files.placed.repos.every(one => one.place === 'live')) || madeLoading.has(id)) return
+  madeLoading.add(id)
+  // (in turn with the listings, so a panel of many cards asks git of one at a time)
+  const run = madeTurn.then(async () => {
+    if (files.placed && (await nowOf($)) - files.placed.at < PLACE_AGAIN) return
+    const placed = await placeMade($, files, files.placed?.repos).catch(async () => ({ ...files, placed: { at: await nowOf($), repos: files.placed?.repos ?? [] } }))
+    await keep(placed)
+    redraw($)
+  })
+  madeTurn = Promise.race([run.catch(() => undefined), $.clock.sleep(MADE_HOLD)])
+  void run
+    .catch(err => log($, `places of ${id} not found: ${String(err)}`))
+    .finally(() => madeLoading.delete(id))
+}
+// One repo's facts: its tip and branch (or those given, for a repo whose worktree is gone, read in the repo itself), whether main
+// on the remote holds the tip, whether the branch on the remote does, and which of the files given are not committed
+const PLACE_FACTS = `# where the work is
+cd "$1" 2>/dev/null || exit 3; s=$2; b=$3; shift 3
+[ -n "$s" ] || s=$(git rev-parse -q --verify HEAD); [ -n "$b" ] || b=$(git symbolic-ref -q --short HEAD)
+echo "sha=$s"; echo "branch=$b"; echo "repo=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"; echo "origin=$(git remote get-url origin 2>/dev/null)"
+m=$(git symbolic-ref -q refs/remotes/origin/HEAD || echo refs/remotes/origin/main)
+[ -n "$s" ] && git merge-base --is-ancestor "$s" "$m" 2>/dev/null && echo live=1
+[ -n "$s" ] && [ -n "$b" ] && git merge-base --is-ancestor "$s" "refs/remotes/origin/$b" 2>/dev/null && echo pushed=1
+echo status=; [ $# -gt 0 ] && git status --porcelain -z --ignored --untracked-files=all -- "$@"; :`
+// A branch's pull requests, where gh is there (none where it is not): looked at once in PLACE_AGAIN
+const PULLS = `# its pull requests
+PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"; command -v gh >/dev/null || exit 127; cd "$1" && exec gh pr list --head "$2" --state all --limit 5 --json state,headRefOid,url`
+type Pull = { state?: string; headRefOid?: string; url?: string }
+const pullsOf = new Map<string, { at: number; pulls: Pull[] }>()
+const pullsFor = async ($: EngineInterface, folder: string, branch: string) => {
+  const was = pullsOf.get(`${folder}:${branch}`)
+  const now = await nowOf($)
+  if (was && now - was.at < PLACE_AGAIN) return was.pulls
+  const r = await runOn($, ['sh', '-c', PULLS, 'sh', folder, branch], { timeoutMs: 8000 }).catch(() => undefined)
+  const said = r?.exitCode === 0 ? parsedOr<unknown>(r.stdout, []) : []
+  const pulls = Array.isArray(said) ? (said as Pull[]) : []
+  if (pullsOf.size > 200) pullsOf.clear()
+  pullsOf.set(`${folder}:${branch}`, { at: now, pulls })
+  return pulls
+}
+const repoPlaceOf = async ($: EngineInterface, top: string, known: RepoPlace | undefined, paths: string[]) => {
+  const facts = (at: string, given: string[]) => runOn($, ['sh', '-c', PLACE_FACTS, 'sh', at, ...given], { timeoutMs: 8000 }).catch(() => undefined)
+  let r = await facts(top, ['', '', ...paths])
+  // (its folder gone, as a worktree is once merged: its repo is asked of the tip and branch it had)
+  const at = r?.exitCode === 3 && known?.repo ? known.repo : top
+  if (at !== top) r = await facts(at, [known?.sha ?? '', known?.branch ?? ''])
+  const [head = '', status = ''] = (r?.exitCode === 0 ? r.stdout : '').split('\nstatus=\n')
+  const fact: Record<string, string> = Object.fromEntries(rows(head).map(line => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]))
+  if (!('sha' in fact)) return undefined
+  const { sha = '', branch = '' } = fact
+  const site = /github\.com[:/]([^/\s]+\/[^/\s]+?)(\.git)?\/?$/i.exec(fact.origin ?? '')?.[1]
+  const pulls = fact.live || !branch ? [] : await pullsFor($, at, branch)
+  const pull = pulls.find(one => one.headRefOid === sha) ?? (fact.pushed ? pulls.find(one => one.state !== 'CLOSED') : undefined)
+  const place: Place = !sha ? 'mac' : fact.live || pull?.state === 'MERGED' ? 'live' : !fact.pushed && !pull ? 'mac' : pull?.state === 'OPEN' ? 'pull' : 'branch'
+  const url = pull?.url ?? (site && place === 'live' ? `https://github.com/${site}/commit/${sha}` : site && place === 'branch' ? `https://github.com/${site}/tree/${branch}` : undefined)
+  const repo: RepoPlace = { top, ...(fact.repo || known?.repo ? { repo: fact.repo || known?.repo } : {}), ...(branch ? { branch } : {}), ...(sha ? { sha } : {}), place, ...(url ? { url } : {}) }
+  return { repo, dirty: status.split('\0').filter(Boolean).map(one => one.slice(3)) }
+}
+// What a task made, each with where it is, and its repos' facts kept to look again from
+const placeMade = async ($: EngineInterface, files: FilesMade, before: RepoPlace[] = []): Promise<FilesMade> => {
+  const tops = new Map<string, string[]>()
+  const topOfCode = (one: CodeFile) => one.path.slice(0, one.path.length - one.inRepo.length - 1)
+  const add = (top: string, inRepo: string) => tops.set(top, [...(tops.get(top) ?? []), inRepo])
+  for (const one of files.code?.files ?? []) add(topOfCode(one), one.inRepo)
+  const madeTop = new Map<string, string>()
+  for (const one of files.made.slice(0, MADE_LOOKED)) {
+    if (isOnline(one) || !(await $.fs.exists(one.path).catch(() => false))) continue
+    const top = await repoTop($, one.path.slice(0, one.path.lastIndexOf('/')))
+    const isIn = Boolean(top) && one.path.startsWith(`${top}/`)
+    madeTop.set(one.path, isIn ? top : '')
+    if (isIn) add(top, one.path.slice(top.length + 1))
+  }
+  const repos: RepoPlace[] = []
+  const dirty = new Map<string, string[]>()
+  for (const [top, paths] of tops) {
+    const was = [...before, ...(files.placed?.repos ?? [])].filter(one => one.top === top).at(-1)
+    const found = await repoPlaceOf($, top, was, paths.slice(0, MADE_LOOKED)).catch(() => undefined)
+    if (found) (repos.push(found.repo), dirty.set(top, found.dirty))
+    else if (was) repos.push(was)
+  }
+  const at = (top: string, inRepo: string) => {
+    const repo = repos.find(one => one.top === top)
+    return repo && (dirty.get(top) ?? []).some(one => one === inRepo || (one.endsWith('/') && inRepo.startsWith(one))) ? 'mac' : repo?.place
+  }
+  const made = files.made.map(one => {
+    const top = madeTop.get(one.path)
+    const where = isOnline(one) ? linkPlace(one.path) : top === undefined ? one.where : top ? (at(top, one.path.slice(top.length + 1)) ?? one.where) : 'mac'
+    return where ? { ...one, where } : one
+  })
+  const code = files.code?.files ? { ...files.code, files: files.code.files.map(one => ({ ...one, where: at(topOfCode(one), one.inRepo) ?? one.where })) } : files.code
+  return { ...files, made, ...(code ? { code } : {}), placed: { at: await nowOf($), repos } }
+}
+// Where a result's work is as a whole, in a few words, or nothing where that is not known: its code and files in repos by the least
+// far along of them, else its links by what they are, else its files on this computer
+const placeOfWork = (files: FilesMade): string => {
+  const tops = (files.placed?.repos ?? []).map(one => `${one.top}/`)
+  const inRepos = [...(files.code?.files ?? []).map(one => one.where), ...files.made.filter(one => !isOnline(one) && tops.some(top => one.path.startsWith(top))).map(one => one.where)]
+  const most = (['mac', 'branch', 'pull', 'live'] as Place[]).find(place => inRepos.includes(place))
+  if (most) return placeWord(most)
+  const links = files.made.filter(isOnline).map(whereOf)
+  const link = (['release', 'pull', 'staging', 'published', 'live'] as Place[]).find(place => links.includes(place))
+  return link ? placeWord(link) : files.made.some(one => one.where === 'mac') ? placeWord('mac') : ''
+}
+// The words a tile or a row has under its name: one place for all its files, or none
+const PLACE_W = 104
+const placeSvg = (words: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="${PLACE_W}" height="16" viewBox="0 0 ${PLACE_W} 16"><text x="0" y="12" font-size="11" ${SVG_FONT} fill="#9a9890">${escapeXml(words)}</text></svg>`
+const oneWord = (words: string[]) => (new Set(words).size === 1 ? (words[0] ?? '') : '')
+const mostWord = (words: string[]) => words.slice().sort((a, b) => words.filter(one => one === b).length - words.filter(one => one === a).length)[0] ?? ''
 
 // ---- Their small copies ----
 
@@ -510,6 +653,7 @@ const madeTiles = ($: EngineInterface, ui: Ui, files: FilesMade, pane: string, k
     if (thing.files.length > 1) return void (openPiles.add(`${pane}:${thing.kind}`), redraw($))
     if (thing.files[0]) void openMade($, thing.files[0], pane, row, e.surface)
   }
+  const where = (thing: Thing) => oneWord(thing.files.map(one => placeWord(whereOf(one), isOnline(one))))
   const fewer = [...new Set(files.made.map(one => one.kind))].filter(kind => openPiles.has(`${pane}:${kind}`) && files.made.filter(one => one.kind === kind).length >= 3)
   return (
     <Box key={key} flexDirection="column" gap={1}>
@@ -520,6 +664,7 @@ const madeTiles = ($: EngineInterface, ui: Ui, files: FilesMade, pane: string, k
             <Box key={row} flexDirection="column" alignItems="flex-start" width={canDraw ? TILE_COLUMNS : undefined} flexShrink={0}>
               {canDraw && table.Svg ? <table.Svg key={`${row}-svg`} source={thing.files.length > 1 ? pileTile(thing.files[0]!, faceOf(thing.files[0])) : oneTile(thing.files[0]!, faceOf(thing.files[0]))} alt={thing.label} width={TILE_SHOWN_W} height={TILE_SHOWN_H} /> : null}
               <Button key={`${row}-open-${presses}${gen}`} label={canDraw ? middleCut(thing.label, TILE_COLUMNS) : cut(thing.label, 60)} plain onPress={press(thing, row)} />
+              {where(thing) ? canDraw && table.Svg ? <table.Svg key={`${row}-where`} source={placeSvg(where(thing))} alt={where(thing)} width={PLACE_W} height={16} /> : <Text dimColor>{where(thing)}</Text> : null}
             </Box>
           )
         })}
@@ -530,7 +675,7 @@ const madeTiles = ($: EngineInterface, ui: Ui, files: FilesMade, pane: string, k
           <Button key={`${key}-fewer-${presses}${gen}`} label="Show less" plain dimColor onPress={() => void ((presses += 1), fewer.forEach(kind => openPiles.delete(`${pane}:${kind}`)), redraw($))} />
         </Box>
       ) : null}
-      {files.code ? changedList($, ui, files.code, pane, key, canDraw, owner, gen) : null}
+      {files.code ? changedList($, ui, files.code, pane, key, canDraw, owner, gen, files.placed?.repos) : null}
     </Box>
   )
 }
@@ -568,7 +713,7 @@ const escapeXml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&
 // The widths of a folder's line and a kind's heading, in pixels: a folder's 44 characters at most, a heading's few words
 const LINE_W = 320
 const HEAD_W = 160
-const changedList = ($: EngineInterface, ui: Ui, code: CodeMade, pane: string, key: string, canDraw: boolean, owner: string, gen: string) => {
+const changedList = ($: EngineInterface, ui: Ui, code: CodeMade, pane: string, key: string, canDraw: boolean, owner: string, gen: string, repos: RepoPlace[] = []) => {
   const { Box, Button, Text } = ui
   const table = ui as Ui & { Svg?: (props: { key?: string; source: string; alt: string; width?: number; height?: number }) => JSX.Element }
   const Svg = canDraw ? table.Svg : undefined
@@ -577,8 +722,12 @@ const changedList = ($: EngineInterface, ui: Ui, code: CodeMade, pane: string, k
   const most = Math.max(0, ...list.map(one => one.plus + one.minus))
   const groups = CODE_KINDS.map(group => {
     const all = list.filter(group.test)
-    return { ...group, all, sum: { plus: all.reduce((n, one) => n + one.plus, 0), minus: all.reduce((n, one) => n + one.minus, 0) } }
+    const where = mostWord(all.map(one => placeWord(one.where)))
+    const url = repos.find(repo => all.some(one => placeWord(one.where) === where && one.path.startsWith(`${repo.top}/`) && placeWord(repo.place) === where))?.url
+    return { ...group, all, where, url, sum: { plus: all.reduce((n, one) => n + one.plus, 0), minus: all.reduce((n, one) => n + one.minus, 0) } }
   }).filter(group => group.all.length)
+  // Where a kind's files are, or one of them that is elsewhere, in grey at the list's size
+  const placeText = (words: string, at: string) => (!words ? null : Svg ? <Svg key={`${at}-where`} source={wordsSvg([{ words, color: '#9a9890' }], words.length * 9)} alt={words} width={words.length * 9} height={LIST_H} /> : <Text key={`${at}-where`} dimColor>{words}</Text>)
   const filesWord = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'file' : 'files'}`
   // The counts at a row's right: a picture where the app draws them, else words and cells
   const countsOf = (one: { plus: number; minus: number }, at: string, bar?: { most: number }, isNew = false, isDim = false) => {
@@ -625,6 +774,14 @@ const changedList = ($: EngineInterface, ui: Ui, code: CodeMade, pane: string, k
               </Box>
               <Box flexShrink={0}>{countsOf(group.sum, `${key}-${group.kind}-sum`, undefined, false, true)}</Box>
             </Box>
+            {/* (under it, where they are, a press opening that page) */}
+            {group.url ? (
+              <Box alignItems="flex-start">
+                <Button key={`${key}-${group.kind}-where-${presses}${gen}`} label={`${group.where} ↗`} plain dimColor hover={{ underline: true }} onPress={() => void ((presses += 1), openOn($, group.url ?? ''))} />
+              </Box>
+            ) : (
+              placeText(group.where, `${key}-${group.kind}`)
+            )}
             {foldersOf(rows).map(([folder, inFolder]) => (
               <Box key={`${key}-${group.kind}-in-${mark(folder).replace(':', '-')}`} flexDirection="column">
                 {Svg ? (
@@ -646,6 +803,7 @@ const changedList = ($: EngineInterface, ui: Ui, code: CodeMade, pane: string, k
                       <Box flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
                         <Button key={`${row}-open-${presses}${gen}`} label={fileName(one.path)} plain hover={{ underline: true }} onPress={press => void showFile($, one, code.since ?? 0, owner, press.surface)} />
                       </Box>
+                      {placeWord(one.where) !== group.where ? placeText(placeWord(one.where), row) : null}
                       <Box flexShrink={0}>{countsOf(one, row, { most }, Boolean(one.isNew))}</Box>
                     </Box>
                   )

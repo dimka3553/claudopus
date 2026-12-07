@@ -32,11 +32,16 @@ export type Item = { text: string; state: 'open' | 'doing' | 'done' | 'dropped' 
 // What a task made: a file or link of its own, by its kind (with the file's time when it was listed), and its code as a count of
 // files and lines, with each file it changed in a repo (its path, the part of it inside the repo, the lines added and removed, and
 // whether it is new since the task began) and the time it is counted from, in seconds
+// Each also says where it is (`where`): its repo's branch merged into main or a link to a page that is up (live), in an open pull
+// request (pull: a link to one too), a branch on the remote (branch), only on this computer (mac), a release's page, a published
+// Claude artifact, a staging address. `placed` keeps when that was worked out and each repo's facts, to look again from
 export type MadeKind = 'picture' | 'video' | 'pdf' | 'sheet' | 'doc' | 'file' | 'link' | 'artifact'
-export type Made = { path: string; name: string; kind: MadeKind; at?: number }
-export type CodeFile = { path: string; inRepo: string; plus: number; minus: number; isNew?: boolean }
+export type Place = 'live' | 'pull' | 'branch' | 'mac' | 'release' | 'published' | 'staging'
+export type Made = { path: string; name: string; kind: MadeKind; at?: number; where?: Place }
+export type CodeFile = { path: string; inRepo: string; plus: number; minus: number; isNew?: boolean; where?: Place }
 export type CodeMade = { count: number; plus: number; minus: number; files?: CodeFile[]; since?: number }
-export type FilesMade = { made: Made[]; code?: CodeMade }
+export type RepoPlace = { top: string; repo?: string; branch?: string; sha?: string; place: Place; url?: string }
+export type FilesMade = { made: Made[]; code?: CodeMade; placed?: { at: number; repos: RepoPlace[] } }
 
 // One thing the person asked for: a card in the panel, and the one piece of background work that does it
 export type Todo = {
