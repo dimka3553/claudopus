@@ -17,9 +17,14 @@ type LedgerTask = { id: string; title: string; state: Stage; note: string; trans
 type Ledger = { chat: string; title: string; folder: string; pid: string; savedAt: number; link?: Link; from?: string; tasks: LedgerTask[] }
 // What a card is kept with: all but what moves at every step and what a load reads afresh (its commands and their output)
 const LEDGER_ENTRIES = 30
+// What it made is kept too, its changed files cut to the first few (the card draws their count, and Details lists them afresh): left out,
+// a load drew each card without it and then added them one card at a time as each was listed again, so the panel came together
+// bit by bit over seconds (6 Dec)
+const LEDGER_MADE_FILES = 8
 const ledgerCard = (one: Todo): Todo => {
-  const { running: _running, bg: _bg, seenJobs: _seen, endedRuns: _runs, newAt: _new, stuckAt: _stuck, stuckTold: _told, quiet: _quiet, owes: _owes, steps: _steps, tokens: _tokens, made: _made, ...kept } = one
-  return { ...kept, tokens: 0, entries: one.entries.slice(-LEDGER_ENTRIES), answer: one.answer.slice(0, 4000) }
+  const { running: _running, bg: _bg, seenJobs: _seen, endedRuns: _runs, newAt: _new, stuckAt: _stuck, stuckTold: _told, quiet: _quiet, owes: _owes, steps: _steps, tokens: _tokens, made, ...kept } = one
+  const madeKept = made && (made.made.length || made.code) ? { ...made, ...(made.code ? { code: { ...made.code, files: made.code.files?.slice(0, LEDGER_MADE_FILES) } } : {}) } : undefined
+  return { ...kept, ...(madeKept ? { made: madeKept } : {}), tokens: 0, entries: one.entries.slice(-LEDGER_ENTRIES), answer: one.answer.slice(0, 4000) }
 }
 // The tasks the ledger holds: each one the panel still shows, and the helpers at work under them
 const ledgerTasks = (list: Todo[]) => {

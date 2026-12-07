@@ -522,6 +522,9 @@ test("a heavy command is one whose own program drives a browser, builds, renders
     ['/p/bin/turn npx vitest run', [], 'test'],
     ['cd /w && "/Users/a b/mods/codopus/bin/turn" \'npm run build\'', [], 'build'],
     ["/p/bin/turn 'echo hi'", [], ''],
+    // the lane it is given, then the command
+    ["/p/bin/turn --cloud 'npm run test:cross-brand'", [], 'test'],
+    ['/p/bin/turn --light --heavy "npm run build"', [], 'build'],
     ['cd wt && npm run build && mods/codopus/bin/release', [], ''],
     // what never ends to make room, and a look over in a moment
     ['npx webpack serve', [], ''],
@@ -540,5 +543,5 @@ test("a heavy command is one whose own program drives a browser, builds, renders
     ['/Applications/Google\\ Chrome.app/Contents/MacOS/Google\\ Chrome --headless --screenshot=a.png http://localhost:3000', [], 'browser'],
   ]
   for (const [cmd, scripts, kind] of cases) expect([cmd, heavyOf(cmd, scripts)]).toEqual([cmd, kind])
-  for (const [cmd, is] of [["cd /w && /p/bin/turn 'npm test'", true], ['/p/bin/turn npm test', true], ['npm test', false], ['bash /p/bin/turn.test.sh', false]] as const) expect([cmd, isInTurn(cmd)]).toEqual([cmd, is])
+  for (const [cmd, is] of [["cd /w && /p/bin/turn 'npm test'", true], ['/p/bin/turn npm test', true], ["/p/bin/turn --cloud 'npm test'", true], ['npm test', false], ['bash /p/bin/turn.test.sh', false]] as const) expect([cmd, isInTurn(cmd)]).toEqual([cmd, is])
 })
