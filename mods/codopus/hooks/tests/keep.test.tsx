@@ -758,6 +758,8 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     if (files.has(`result:${e.tool}:${action}`)) return { result: JSON.parse(files.get(`result:${e.tool}:${action}`) ?? '{}') } as never
     // A command prints what the test lays as stdout:<the command>
     if (e.tool === 'Bash' && files.has(`stdout:${command}`)) return { result: { stdout: files.get(`stdout:${command}`), stderr: '', interrupted: false } } as never
+    // (a stop the test holds, `stop <task>`, as Claude Code's own stop of a task with helpers and commands takes seconds under load)
+    if (e.tool === 'TaskStop') await options.slow?.(`stop ${String((e as { task_id?: string }).task_id)}`)
     if (e.tool === 'TaskStop') stopped.push(String((e as { task_id?: string }).task_id))
     if (e.tool === 'SendMessage') sent.push(String((e as { message?: string }).message))
     // A command that prints the key, as one could print it by mistake
@@ -1058,10 +1060,16 @@ test("every task is written to the chat's ledger as it changes, with the chat's 
   expect(files.get(`${LEDGER}/a1.brief.md`)).toBe('Solve the cameras with the new rig: Sam wants all 158 frames placed.')
   // It hands in its result, its to-do ticked: delivered, and still in the ledger for the person to look at
   await $.tool.call({ tool: 'mcp__codopus__todo', tool_use_id: 'd2', agentId: 'a1', item: 'Place the frames', state: 'done' } as never)
-  await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'h1', agentId: 'a1', message: 'Solved: all 158 frames placed, and the report is written with every number.' } as never)
+  await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'h1', agentId: 'a1', message: 'Solved: all 158 frames placed, and the report is written with every number.\n\nReport added: https://os.example.com/reports/9' } as never)
   await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer', agentId: 'a1' } as never)
   await clock.advance(21_000)
   expect(await until(async () => kept().tasks?.find(one => one.id === 'a1' && one.state === 'delivered'))).toBeDefined()
+  // with what it made, as the panel listed it, so a load draws its card whole at once: left out, each card's files came one card at a
+  // time after a load as they were listed again, and the panel came together bit by bit (6 Dec)
+  const list = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
+  const made = () => (kept().tasks?.find(one => one.id === 'a1')?.card as { made?: { made: { path: string }[] } } | undefined)?.made?.made.map(one => one.path)
+  expect(await until(async () => made()?.length ? made() : undefined)).toEqual(['https://os.example.com/reports/9'])
+  await list.unmount()
   expect(files.get(`${MEMORY}/log.md`) ?? '').not.toContain('keeper')
   expect([...files.keys()].filter(path => /\/keep\/engine-id\.(state|handover)$/.test(path))).toEqual([])
 })

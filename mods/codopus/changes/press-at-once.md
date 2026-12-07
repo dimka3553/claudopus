@@ -1,0 +1,3 @@
+- Stop on a task says Stopping the moment you press it, instead of showing nothing until the task and its helpers had stopped
+- The open and close panel icons above the chat turn as soon as you press them, and Refresh and Details no longer wait for one step after another before they show
+- After an update or a reload the panel shows sooner, and each task's files are there in its first drawing instead of appearing one card at a time
