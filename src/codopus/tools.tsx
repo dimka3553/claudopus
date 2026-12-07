@@ -338,6 +338,7 @@ const toolHooks = (on: On) => {
     if (!text) return { result: 'A note needs its text.' }
     if (e.agentId === undefined) return { result: "Only a background task keeps a log in the panel; the chat has none." }
     const about = cut(aboutOf(input.details), ASK_DETAILS)
+    if (asked?.length) await colourBuild($, false).catch(() => undefined)
     const lacks = asked?.length && !(await asksUnchecked($)) ? thinAsk(about, resultChoices(asked, answers)) : ''
     if (lacks) {
       return { result: named(ASK_THIN(lacks, resultChoices(asked ?? [], answers).length > 0, true)) }
