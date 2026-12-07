@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.408 · 7 December 2026
+- A task can no longer drive your own Chrome on your screen through Apple Events (running a page's script in your open tab): it works the site in Chrome on its own hidden screen instead.
+
 ## 0.2.407 · 7 December 2026
 - Each file and link in a result and in a task's Details now says where it is under its name: Live, In a pull request, Saved as a branch, On this Mac, On staging, Pull request, Release or Published. It's worked out from git and GitHub, and looked at again every few minutes until the work is live.
 - The changed files' heading says where their branch stands, and a press opens that pull request, branch or commit on GitHub.

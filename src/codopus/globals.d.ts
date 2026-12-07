@@ -654,6 +654,7 @@ declare global {
   export import sendsToSite = M34.sendsToSite
   export import BROWSER_APP = M34.BROWSER_APP
   export import WINDOWED_IN_SCRIPT = M34.WINDOWED_IN_SCRIPT
+  export import APPLE_EVENTS_BROWSER = M34.APPLE_EVENTS_BROWSER
   export import ON_THEIR_SCREEN = M34.ON_THEIR_SCREEN
   export import CLOUD_SILENT = M34.CLOUD_SILENT
   export import CODE_ICON = M34.CODE_ICON

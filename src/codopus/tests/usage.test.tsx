@@ -480,11 +480,16 @@ test("a disk nearly full says so at the top of the panel with Free up space and 
   expect(await bash('c6', 'open -a "Google Chrome" http://localhost:3000', 'Open the site')).toBeUndefined()
   // A browser driven with a window on the person's own screen is refused, for one on the task's own (7 Dec: Chrome for Testing
   // opened on the person's screen to sign them up); one with no window runs
-  const THEIRS = /^Not run: this opens a browser window on the person's own screen.*bin\/screen NAME start/
+  const THEIRS = /^Not run: this drives a browser on the person's own screen.*bin\/screen NAME start/
   expect(await bash('c7', '"/Users/me/Library/Caches/ms-playwright/chromium-1200/chrome-mac/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing" --remote-debugging-port=9333 --user-data-dir=/w/p https://example.com/signup', 'Open the sign-up page')).toMatch(THEIRS)
   expect(await bash('c8', 'open -na "Google Chrome" --args --remote-debugging-port=9333 https://example.com/signup', 'Open the sign-up page')).toMatch(THEIRS)
   files.set('/w/sign.cjs', "const puppeteer = require('puppeteer')\nconst b = await puppeteer.launch({ headless: false })")
   expect(await bash('c9', 'cd /w && node sign.cjs', 'Fill in the sign-up form')).toMatch(THEIRS)
+  // and the person's own Chrome driven through Apple Events, in a command or in the script it runs (7 Dec: a sign-up clicked
+  // through in the person's own Chrome window)
+  expect(await bash('c11', `osascript -e 'tell application "Google Chrome" to execute active tab of front window javascript "document.title"'`, 'Read the page')).toMatch(THEIRS)
+  files.set('/w/chrome.py', 'import subprocess\nsubprocess.run(["osascript", "-e", \'tell application "Google Chrome" to execute active tab of front window javascript "1"\'])')
+  expect(await bash('c12', 'cd /w && python3 chrome.py', 'Press Continue with Google')).toMatch(THEIRS)
   expect(await bash('c10', '"/Applications/Chromium.app/Contents/MacOS/Chromium" --headless=new --remote-debugging-port=9222', 'Start the browser')).toBeUndefined()
 })
 
