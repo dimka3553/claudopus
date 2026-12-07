@@ -37,6 +37,9 @@ test('several changes are a row each with where each is; a file named alone is a
   expect([g?.lead, g?.files, g?.see, g?.seeSaid, g?.target]).toEqual(['Two things changed:', ['/Users/sam/notes/plans.md'], [], 'nothing to see; 14 tests pass', '/Users/sam/notes/plans.md'])
   expect(glanceOf('Revenue rose 12%.\n\nNot done:\n- Sending it needs your go-ahead.')).toBeUndefined()
   expect(glanceOf('The rule is saved.')).toBeUndefined()
+  // A command named in Try it is no file to open: nothing for its button (7 Dec: "type /reload-plugins" made a button that opened nothing)
+  expect(glanceOf('Fixed.\nTry it: press Update, then type /reload-plugins in each chat.\nWhere it is: live')?.target).toBe('')
+  expect(glanceOf('Fixed.\nTry it: open ~/notes/plan.md\nWhere it is: live')?.target).toBe('~/notes/plan.md')
 })
 
 test('where it is reads as a place, what it is not left out, and only what is live has nothing left to push', () => {

@@ -3721,7 +3721,8 @@ const text = id ? await readOr($, `${dir}/words/${id}.said.md`) : ''
 const kept = text.slice(-60_000).split(/^## \S+.*$/m).slice(1).map(one => personWords(one)).filter(Boolean)
 personHeard = [...kept, ...personHeard].slice(-HEARD_KEPT)
 }
-const cardWords = (list: readonly Todo[]): CardWords[] => list.flatMap(one => (one.parentId || one.chat ? [] : (one.written ?? []).map(w => ({ id: one.id, ...w }))))
+const isPressWords = (one: Todo, text: string) => one.entries.some(entry => entry.kind === 'steer' && entry.text.startsWith(`${text} — to: `))
+const cardWords = (list: readonly Todo[]): CardWords[] => list.flatMap(one => (one.parentId || one.chat ? [] : (one.written ?? []).filter(w => !isPressWords(one, w.text)).map(w => ({ id: one.id, ...w }))))
 const WRITTEN_KEPT = 6
 const writtenOnCard = async ($: EngineInterface, id: string, text: string) => {
 if (!isColoured || !text.trim()) return

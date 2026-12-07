@@ -61,7 +61,10 @@ export const placeWords = (place: Place, mac = 'this Mac') =>
 // Whether a press can still put it on main: anything not live yet
 export const isPushable = (place: Place) => place !== 'live' && place !== ''
 
-const firstPath = (text: string) => PATH.exec(text)?.[1]?.replace(/[.:,;!?)]+$/, '') ?? ''
+// A file to open: a whole path, in a folder, never a command such as /reload-plugins (7 Dec: Try it opened nothing, as the
+// result's Try it said "type /reload-plugins")
+const FILE_LIKE = /^(?:~\/|[A-Za-z]:\/)[^/]|^\/[^/\s]+\/[^/\s]/
+const firstPath = (text: string) => [PATH.exec(text)?.[1]?.replace(/[.:,;!?)]+$/, '') ?? ''].find(path => FILE_LIKE.test(path)) ?? ''
 const firstLink = (text: string) => LINK.exec(text)?.[0]?.replace(/[.:,;!?)]+$/, '') ?? ''
 
 // The parts of a short result, or nothing for one with fewer than two of the labelled lines (an answer, an older result)
@@ -134,7 +137,7 @@ const nameOf = (path: string) => path.split('/').pop() ?? path
 const plain = (text: string) => text.replace(/[*_`]/g, '')
 // What In full holds where the whole result is not drawn under it (the chat): the labelled lines but the place, then the rest
 export const glanceRest = (g: Glance, rest = g.rest) =>
-  [g.seeSaid && !g.see.length ? `See it: ${g.seeSaid}` : '', g.tryIt ? `Try it: ${g.tryIt}` : '', isNothing(g.notDone) ? '' : `Not done: ${g.notDone}`, isNothing(g.yourMove) ? '' : `Your move: ${g.yourMove}`, rest].filter(Boolean).join('\n\n')
+  [g.seeSaid && !g.see.length ? `See it: ${g.seeSaid}` : '', g.tryIt && g.target ? `Try it: ${g.tryIt}` : '', isNothing(g.notDone) ? '' : `Not done: ${g.notDone}`, isNothing(g.yourMove) ? '' : `Your move: ${g.yourMove}`, rest].filter(Boolean).join('\n\n')
 const placeChip = (ui: Ui, key: string, place: Place, where: string, mac: string) => {
   const one = where.replace(/\s+/g, ' ').trim()
   const words = placeWords(place, mac) || (isNothing(one) ? '' : one.length > 60 ? `${one.slice(0, 59)}…` : one)
@@ -183,6 +186,10 @@ export const glanceDrawn = (ui: Ui, key: string, g: Glance, pic: GlancePic, acts
             <ui.Svg key={`glance-band-${n}`} source={source} alt={`Picture: ${pic.alt}${pic.bands.length > 1 ? `, part ${n + 1} of ${pic.bands.length}` : ''}`} />
           ))}
         </Box>
+      ) : null}
+      {/* With nothing for Try it to open, what it says stands in its place, and no button that does nothing */}
+      {!acts.onTry && !isNothing(g.tryIt) ? (
+        <Text key="glance-try-words" dimColor wrap="wrap">{`Try it: ${plain(g.tryIt)}`}</Text>
       ) : null}
       <Box key="glance-acts" flexDirection="row" flexWrap="wrap" gap={1}>
         {acts.onTry ? <Button key={`glance-try-${gen}`} label="Try it" onPress={press => acts.onTry?.(press.surface)} /> : null}

@@ -110,7 +110,10 @@ const readHeard = async ($: EngineInterface) => {
   personHeard = [...kept, ...personHeard].slice(-HEARD_KEPT)
 }
 // What the person wrote to each of this chat's tasks on their cards, as the transcript reader takes it
-const cardWords = (list: readonly Todo[]): CardWords[] => list.flatMap(one => (one.parentId || one.chat ? [] : (one.written ?? []).map(w => ({ id: one.id, ...w }))))
+// A button pressed on its question is no words of theirs: kept so before 0.2.411, it is told by the card's line for the press
+// ("Release it — to: the question"), and left out
+const isPressWords = (one: Todo, text: string) => one.entries.some(entry => entry.kind === 'steer' && entry.text.startsWith(`${text} — to: `))
+const cardWords = (list: readonly Todo[]): CardWords[] => list.flatMap(one => (one.parentId || one.chat ? [] : (one.written ?? []).filter(w => !isPressWords(one, w.text)).map(w => ({ id: one.id, ...w }))))
 // A message written on a card is kept with where the transcript stands as it goes, read to its end first, so a reply that comes
 // after it, and only such a reply, quotes it (27 Nov: a result quoted a chat message of the day's, not what was written on its card)
 const WRITTEN_KEPT = 6

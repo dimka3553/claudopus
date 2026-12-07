@@ -2,6 +2,10 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.412 · 7 December 2026
+- Try it on a result shows only when it opens something, such as a page or a file. When there is nothing to open, the result says in words how to try it, so no button does nothing
+- Results that saved a pressed button as your words, before 0.2.411, now quote your own words too
+
 ## 0.2.411 · 7 December 2026
 - A result in the chat now quotes the words you said or typed to its task, never a button you pressed on its question, such as Release it or Push it, so you can see what each result answers
 
