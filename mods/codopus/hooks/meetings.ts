@@ -13,6 +13,10 @@ import type { Plan, PlanItem } from './plans'
 // the talk is about nor give its reply back to the voice. The window's process starts apart (TALK_START), as no command time limit
 // may cut a talk; until its server answers (room.json) the watch looks every half second for twenty seconds, and a window that could
 // not open for want of the voice's key says so in its log (bin/meet's exit 3)
+// Parked (7 Dec, the person: "park for now the meeting feature keep it in code but remove all of its usage. its a nice demo but not
+// truly useful"): no Talk button, Config section or typed meeting opens it, and config.json's `meetings` no longer turns it on;
+// talking.tsx, this module, meet/ and window/ stay as they are, and false here brings every way in back
+export const TALK_PARKED = true
 export const MEETINGS_DIR = 'meetings'
 // The voice of a meeting (config.json's `meetVoice`, the model and the voice in one, as meet.py's setting() reads it), each shown by
 // the voice's name. The first is what the room uses with none set

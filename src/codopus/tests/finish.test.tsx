@@ -624,7 +624,7 @@ test('a finished card in the middle of a dozen comes to the top at once, outline
     walk(await list.find({ type: 'Box', key: `todo-${id}` }))
     return found
   }
-  for (const [id, reason, said, presses] of [['a8', 'answer', /^◐ Delivered/, [['Give feedback', undefined, undefined], ['🎙 Talk', undefined, undefined], ['Mark as done', undefined, undefined]]], ['a10', 'error', /^✕ Failed/, [['Message', true, true], ['Dismiss', true, true]]]] as const) {
+  for (const [id, reason, said, presses] of [['a8', 'answer', /^◐ Delivered/, [['Give feedback', undefined, undefined], ['Mark as done', undefined, undefined]]], ['a10', 'error', /^✕ Failed/, [['Message', true, true], ['Dismiss', true, true]]]] as const) {
     await end(id, reason)
     expect(await until(async () => ((await onCard(id)).some(one => one[0] === presses[1][0]) ? true : undefined))).toBe(true)
     expect(await list.find({ type: 'Text', text: said })).toBeDefined()
