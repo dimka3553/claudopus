@@ -86,15 +86,14 @@ const openItems = (one: Todo | undefined) => (one?.items ?? []).filter(item => i
 
 // Work that has ended, the oldest first, then work under way: what `capped` forgets first comes first
 const byEnd = (list: Todo[]) => [...list].sort((a, b) => (a.status === 'working' ? Infinity : a.endedAt) - (b.status === 'working' ? Infinity : b.endedAt) || 0)
-// The list is kept short, at KEPT tasks, by forgetting work that has ended, the oldest first; work under way, work still asking, and
-// an ended card still up, which the person never marked done or dismissed, are never forgotten: only their press puts a card under
-// Done (6 Dec, the person: "done should be just when I click done")
+// The list is kept short, at KEPT tasks, by forgetting work that has ended, the oldest first; work under way, and work still
+// asking, is never forgotten, and an ended card still up, which the person never dismissed, is forgotten only after every other
 // Helpers are not counted: each is kept as long as the work it runs under, and goes with it
 const staysUp = (one: Todo) => Boolean(one.up) && !one.parentId && !one.chat && one.status !== 'working' && !one.closedAt
 const capped = (list: Todo[]) => {
   const over = list.filter(one => !one.parentId).length - KEPT
   const spare = over > 0 ? list.filter(one => !one.parentId && one.status !== 'working' && !one.ask) : []
-  const gone = new Set(spare.filter(one => !staysUp(one)).slice(0, Math.max(0, over)))
+  const gone = new Set([...spare.filter(one => !staysUp(one)), ...spare.filter(staysUp)].slice(0, Math.max(0, over)))
   const kept = gone.size ? list.filter(one => !gone.has(one)) : list
   const tops = new Set(kept.filter(one => !one.parentId).map(one => one.id))
   const held = kept.some(one => one.parentId && one.status !== 'working' && !tops.has(topOf(kept, one.id))) ? kept.filter(one => !one.parentId || one.status === 'working' || tops.has(topOf(kept, one.id))) : kept

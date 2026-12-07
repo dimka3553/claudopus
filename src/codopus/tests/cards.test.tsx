@@ -591,7 +591,7 @@ test('work that takes many steps without touching its to-dos is reminded to brin
   expect(appended).toHaveLength(3)
 })
 
-test('work that ends in an error is kept as failed, saying why; a run that is over with nothing of its own running is failed too, "Ended without its result", with Start again, where Claude Code pressed it for a hand-back that never came, and done with its last words where it never did; time lying ended is not counted, and work under way is never forgotten; past 40 tasks, work that ended before cards stayed up and a dismissed card are forgotten, and an ended card never dismissed never is', SLOW, async ($, on) => {
+test('work that ends in an error is kept as failed, saying why; a run that is over with nothing of its own running is failed too, "Ended without its result", with Start again, where Claude Code pressed it for a hand-back that never came, and done with its last words where it never did; time lying ended is not counted, and work under way is never forgotten; past 40 tasks, work that ended before cards stayed up and a dismissed card are forgotten before an ended card never dismissed', SLOW, async ($, on) => {
   const agents: Record<string, string> = {}
   const kinds: Record<string, string> = {}
   const talk: unknown[] = []
@@ -675,14 +675,13 @@ test('work that ends in an error is kept as failed, saying why; a run that is ov
   for (let n = 0; n < 50; n += 1) newest = await other(n)
   const again = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   expect((await again.find({ type: 'Text', text: /Fix the nose/ }))?.text).toBe('Fix the nose')
-  // Past forty, only what was under Done is forgotten: the work that was only under Done went, though its end is the newest, and
-  // every card up, ended and never dismissed or at work, is kept, however many (6 Dec, the person: "done should be just when I
-  // click done"), the oldest too
+  // Forty are kept. The work that was only under Done went first, though its end is the newest: nothing is under Done,
+  // and every card left ended and was never dismissed, or is at work
   const cards = async () => (await again.findAll({ type: 'Text' })).filter(one => one.props.bold && /^(Other \d+|Fix the nose|Pressed.*|Never pressed.*)$/.test(one.text)).map(one => one.text).sort()
   const before = await cards()
-  expect([before.length, before.includes('Other 0'), await fold(again)]).toEqual([55, true, 0])
+  expect([before.length, await fold(again)]).toEqual([40, 0])
   // A dismissed card goes before any of them: the newest is dismissed, and as one more task ends it is the one forgotten, while
-  // every card still up is kept
+  // every card still up, the oldest too, is kept
   await pressed(again, `dismiss-${newest}`)
   await clock.advance(2_100)
   expect(await until(async () => (await fold(again)) || undefined)).toBe(1)

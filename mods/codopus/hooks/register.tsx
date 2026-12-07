@@ -1722,7 +1722,7 @@ const staysUp = (one: Todo) => Boolean(one.up) && !one.parentId && !one.chat && 
 const capped = (list: Todo[]) => {
 const over = list.filter(one => !one.parentId).length - KEPT
 const spare = over > 0 ? list.filter(one => !one.parentId && one.status !== 'working' && !one.ask) : []
-const gone = new Set(spare.filter(one => !staysUp(one)).slice(0, Math.max(0, over)))
+const gone = new Set([...spare.filter(one => !staysUp(one)), ...spare.filter(staysUp)].slice(0, Math.max(0, over)))
 const kept = gone.size ? list.filter(one => !gone.has(one)) : list
 const tops = new Set(kept.filter(one => !one.parentId).map(one => one.id))
 const held = kept.some(one => one.parentId && one.status !== 'working' && !tops.has(topOf(kept, one.id))) ? kept.filter(one => !one.parentId || one.status === 'working' || tops.has(topOf(kept, one.id))) : kept
