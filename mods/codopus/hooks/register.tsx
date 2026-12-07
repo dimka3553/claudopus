@@ -1,6 +1,6 @@
 import { atom, read, update } from 'claude-code'
 import type { ElementTable, EngineInterface, McpToolResult, On, RasterProps, Register, RenderSurface, Timer, ToolCallInput, ToolCallResult, SessionMessage, ToolUseSummary } from 'claude-code'
-import type { CodeFile, CodeMade, Entry, FilesMade, Flow, FlowAgent, Item, Link, Made, MadeKind, Me, PressRun, Prompt, Report, Server, Shared, Stream, Todo } from '../types'
+import type { CodeFile, CodeMade, Entry, FilesMade, Flow, FlowAgent, Item, Link, Made, MadeKind, Me, Place, RepoPlace, PressRun, Prompt, Report, Server, Shared, Stream, Todo } from '../types'
 import { capOf, doing, endOf, firstFit, fitWords, FLOW, FLOW_PANE, flowPaneOf, journalOf, metaOf, roundsOf, rowsOf, SQUARE_COLOR, SQUARE_GLYPH, squaresBefore, squaresKept, squaresOf, squaresSvg, squaresWidth, stageOf as flowStageOf, titleOfFlow, withJournal } from './flows'
 import type { Round } from './flows'
 import { boardDelta, boardFrom, boardRange, boardView, CACHE_V, DAY, dayCells, dayNo, GAP, held, memoryHeld, monthFrom, monthName, monthNo, monthsKept, NAME_RULE, parsed, partOf, piecesIn, piecesKept, rangeFrom, RANGES, READ_EVERY, reading, rowPiece, showsSwitch, statsFrom, statsView, SUM_JQ, sumKept, svgFits, timelineOf, view as statsShown } from './stats'
@@ -40,6 +40,7 @@ import type { ProgressActs, ProgressData, ProgressLook, ProgressPictureRef, Prog
 import { answerJson, applyProgress, areasFrom, chatEventOf, asideLines, entriesFrom, ENTRIES_MOST, EVENT_CHARS, isAreaId, pickUpTask, pickUpText, PICK_UP_AGAIN, PICTURE_SYSTEM, pictureFrom, pictureOf, picturePrompt, PROGRESS_SYSTEM, progressLine, progressPrompt, progressThumb, STAR_SYSTEM, starOf, starPrompt, starsDue, monthKey, withStar, topicState, wordsIn } from './progress'
 import { HISTORY_MOST, PAGE_FRESH, PAGE_SYSTEM, factCalls, gainedSince, holdsStems, latestBlock, latestIn, listChanges, listKeys, liveFacts, pageBehind, recallStems, saidEntry, splitHistory, startTold, tidyTopics, topicsFor, topicsShown, withLatest, withoutLatest } from './topics'
 import { readsOnly } from './reads'
+import { groupPlace, isSettled, ownWord, PLACE_AGAIN, PLACE_W, placeSvg, placeWith, thingWord } from './places'
 import { answeredBlock, answeredInDetails, answeredLine, isAnswerTo, withAnswered, withoutAnswered } from './answered'
 import type { WaitShown } from './answered'
 import { Builder as ColourBuilder, handedIn, joinBits, linksIn as replyLinksIn, PALETTE, passedOn, personWords, quoteFor, slotsFor, textHash as colourTextHash } from './colours'
@@ -5728,7 +5729,8 @@ for (const link of [...new Set([...said.filter(isLink), ...linksIn(answer)])]) m
 const code = byTop.size ? await codeOf($, byTop, since).catch(() => undefined) : undefined
 return { made, ...(code ? { code } : {}) }
 }
-const listMade = async ($: EngineInterface, one: Todo, answer: string): Promise<FilesMade> => {
+const listMade = async ($: EngineInterface, one: Todo, answer: string): Promise<FilesMade> => placeMade($, await listedMade($, one, answer), one.made?.placed?.repos)
+const listedMade = async ($: EngineInterface, one: Todo, answer: string): Promise<FilesMade> => {
 const now = await madeBy($, one.wrote ?? [], answer, one.begunAt ?? one.startedAt, true, one.said ?? [], one.titles ?? {})
 const earlier = [one.made, ...(await ownReports($)).filter(r => r.agent === one.id && r.made).map(r => r.made)].filter((files): files is FilesMade => Boolean(files))
 if (!earlier.length) return now
@@ -5752,7 +5754,7 @@ return { made: [...all.filter(made => made.kind !== 'link'), ...all.filter(made 
 }
 const MADE_AGAIN = 20_000
 const MADE_HOLD = 15_000
-const shownOf = (files?: FilesMade) => (files && (files.made.length || files.code) ? JSON.stringify(files) : '')
+const shownOf = (files?: FilesMade) => (files && (files.made.length || files.code) ? JSON.stringify({ ...files, placed: files.placed?.repos }) : '')
 const madeOf = new Map<string, { key: string; at: number; files: FilesMade }>()
 const madeLoading = new Set<string>()
 let madeTurn: Promise<unknown> = Promise.resolve()
@@ -5776,11 +5778,18 @@ if (shownOf(files) && shownOf(files) !== shownOf(one.made)) await changeTodos($,
 .catch(err => log($, `files of ${one.id} not listed: ${String(err)}`))
 .finally(() => (madeLoading.delete(one.id), isNew ? redraw($) : undefined))
 }
-return was?.files ?? one.made
+const shown = was?.files ?? one.made
+if (shown)
+placeSoon($, one.id, shown, async files => {
+madeOf.set(one.id, { key, at: Date.now(), files })
+if (shownOf(files) !== shownOf(one.made)) await changeTodos($, list => list.map(card => (card.id === one.id ? { ...card, made: files } : card)))
+})
+return shown
 }
 const madeOfOld = new Map<string, FilesMade>()
 const madeOfReport = ($: EngineInterface, r: Report, text: string): FilesMade => {
 const files = r.made ?? madeOfOld.get(r.id)
+if (files) placeSoon($, r.id, files, async placed => (r.made ? markReport($, r, { made: placed }) : madeOfOld.set(r.id, placed)))
 if (!files && !madeLoading.has(r.id)) {
 madeLoading.add(r.id)
 void (async () => {
@@ -5797,6 +5806,20 @@ const names = new Set(made.map(one => one.name))
 const copies = r.files.filter(file => isInside(file) && !names.has(fileName(file))).map(file => ({ path: `${reportPath(r)}/${file}`, name: fileName(file), kind: madeKind(file).kind }))
 return { ...(files ?? {}), made: [...made, ...copies] }
 }
+const computerWord = () => (isWindows || isLinux ? 'computer' : 'Mac')
+const placeSoon = ($: EngineInterface, id: string, files: FilesMade, keep: (placed: FilesMade) => Promise<unknown>) => {
+if (isSettled(files) || madeLoading.has(id)) return
+madeLoading.add(id)
+const run = madeTurn.then(async () => {
+if (files.placed && (await nowOf($)) - files.placed.at < PLACE_AGAIN) return
+await keep(await placeMade($, files, files.placed?.repos))
+redraw($)
+})
+madeTurn = Promise.race([run.catch(() => undefined), $.clock.sleep(MADE_HOLD)])
+void run.catch(() => undefined).finally(() => madeLoading.delete(id))
+}
+const placeMade = ($: EngineInterface, files: FilesMade, before?: RepoPlace[]) =>
+placeWith({ exists: path => $.fs.exists(path), top: folder => repoTop($, folder), run: argv => runOn($, argv, { timeoutMs: 8000 }).catch(() => undefined), now: async () => nowOf($) }, files, before, MADE_LOOKED)
 type Face = { base64: string } | null
 const faces = new Map<string, Face>()
 const facesLoading = new Set<string>()
@@ -6010,10 +6033,12 @@ return (
 <Box flexDirection="row" flexWrap="wrap" columnGap={1} rowGap={1}>
 {shown.map(thing => {
 const row = `${key}-${thing.key}`
+const where = thingWord(thing.files, computerWord())
 return (
 <Box key={row} flexDirection="column" alignItems="flex-start" width={canDraw ? TILE_COLUMNS : undefined} flexShrink={0}>
 {canDraw && table.Svg ? <table.Svg key={`${row}-svg`} source={thing.files.length > 1 ? pileTile(thing.files[0]!, faceOf(thing.files[0])) : oneTile(thing.files[0]!, faceOf(thing.files[0]))} alt={thing.label} width={TILE_SHOWN_W} height={TILE_SHOWN_H} /> : null}
 <Button key={`${row}-open-${presses}${gen}`} label={canDraw ? middleCut(thing.label, TILE_COLUMNS) : cut(thing.label, 60)} plain onPress={press(thing, row)} />
+{where ? canDraw && table.Svg ? <table.Svg key={`${row}-where`} source={placeSvg(where, SVG_FONT)} alt={where} width={PLACE_W} height={16} /> : <Text dimColor>{where}</Text> : null}
 </Box>
 )
 })}
@@ -6024,7 +6049,7 @@ return (
 <Button key={`${key}-fewer-${presses}${gen}`} label="Show less" plain dimColor onPress={() => void ((presses += 1), fewer.forEach(kind => openPiles.delete(`${pane}:${kind}`)), redraw($))} />
 </Box>
 ) : null}
-{files.code ? changedList($, ui, files.code, pane, key, canDraw, owner, gen) : null}
+{files.code ? changedList($, ui, files.code, pane, key, canDraw, owner, gen, files.placed?.repos) : null}
 </Box>
 )
 }
@@ -6052,7 +6077,7 @@ return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${LIST_
 const escapeXml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 const LINE_W = 320
 const HEAD_W = 160
-const changedList = ($: EngineInterface, ui: Ui, code: CodeMade, pane: string, key: string, canDraw: boolean, owner: string, gen: string) => {
+const changedList = ($: EngineInterface, ui: Ui, code: CodeMade, pane: string, key: string, canDraw: boolean, owner: string, gen: string, repos: RepoPlace[] = []) => {
 const { Box, Button, Text } = ui
 const table = ui as Ui & { Svg?: (props: { key?: string; source: string; alt: string; width?: number; height?: number }) => JSX.Element }
 const Svg = canDraw ? table.Svg : undefined
@@ -6061,8 +6086,9 @@ const isAll = openPiles.has(`${pane}:code`)
 const most = Math.max(0, ...list.map(one => one.plus + one.minus))
 const groups = CODE_KINDS.map(group => {
 const all = list.filter(group.test)
-return { ...group, all, sum: { plus: all.reduce((n, one) => n + one.plus, 0), minus: all.reduce((n, one) => n + one.minus, 0) } }
+return { ...group, all, ...groupPlace(all, repos, computerWord()), sum: { plus: all.reduce((n, one) => n + one.plus, 0), minus: all.reduce((n, one) => n + one.minus, 0) } }
 }).filter(group => group.all.length)
+const placeText = (words: string, at: string) => (!words ? null : Svg ? <Svg key={`${at}-where`} source={wordsSvg([{ words, color: '#9a9890' }], words.length * 9)} alt={words} width={words.length * 9} height={LIST_H} /> : <Text key={`${at}-where`} dimColor>{words}</Text>)
 const filesWord = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'file' : 'files'}`
 const countsOf = (one: { plus: number; minus: number }, at: string, bar?: { most: number }, isNew = false, isDim = false) => {
 if (Svg) return <Svg key={`${at}-counts`} source={countsSvg(one, bar, isNew, isDim)} alt={`${isNew ? 'new, ' : ''}${linesWord(one)}`} width={COUNTS_W} height={LIST_H} />
@@ -6108,6 +6134,13 @@ return (
 </Box>
 <Box flexShrink={0}>{countsOf(group.sum, `${key}-${group.kind}-sum`, undefined, false, true)}</Box>
 </Box>
+{group.url ? (
+<Box alignItems="flex-start">
+<Button key={`${key}-${group.kind}-where-${presses}${gen}`} label={`${group.where} ↗`} plain dimColor hover={{ underline: true }} onPress={() => void ((presses += 1), openOn($, group.url ?? ''))} />
+</Box>
+) : (
+placeText(group.where, `${key}-${group.kind}`)
+)}
 {foldersOf(rows).map(([folder, inFolder]) => (
 <Box key={`${key}-${group.kind}-in-${mark(folder).replace(':', '-')}`} flexDirection="column">
 {Svg ? (
@@ -6129,6 +6162,7 @@ return (
 <Box flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
 <Button key={`${row}-open-${presses}${gen}`} label={fileName(one.path)} plain hover={{ underline: true }} onPress={press => void showFile($, one, code.since ?? 0, owner, press.surface)} />
 </Box>
+{placeText(ownWord(one, group.where, computerWord()), row)}
 <Box flexShrink={0}>{countsOf(one, row, { most }, Boolean(one.isNew))}</Box>
 </Box>
 )

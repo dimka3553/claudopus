@@ -533,6 +533,10 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     // The lines a task added to and took from its files, as the test lays git:numstat
     // (git:numstat:<repo> for a repo of its own)
     if (tool === 'sh' && String(rest[1]).includes('git diff --numstat')) return ok(files.get(`git:numstat:${String(rest[3])}`) ?? files.get('git:numstat') ?? '')
+    // Where a repo's work is, as the test lays git:place:<repo> or git:place (its facts, then status= and the files not committed),
+    // and its branch's pull requests as git:prs (gh's JSON); none laid, gh is not there
+    if (tool === 'sh' && String(rest[1]).startsWith('# where the work is')) return ok(files.get(`git:place:${String(rest[3])}`) ?? files.get('git:place') ?? '')
+    if (tool === 'sh' && String(rest[1]).startsWith('# its pull requests')) return files.has('git:prs') ? ok(files.get('git:prs')) : ok('', 127)
     // What changed in one file, as the test lays git:diff:<the file in its repo>; a file it lays none for is new
     if (tool === 'sh' && String(rest[1]).includes('# the changes tab')) return ok(files.get(`git:diff:${String(rest.at(-1))}`) ?? 'NEW\n')
     // The move of the memory folder from its name before Codopus (chat.tsx, MEMORY_MOVE): nothing to move in the fake world
