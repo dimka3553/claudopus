@@ -1052,10 +1052,11 @@ test('a new person gets a welcome once: it opens the panel, names /codopus, and 
   const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   expect(await pane.find({ type: 'Text', text: 'Welcome to Codopus' })).toBeDefined()
   await pressed(pane, 'welcome-index')
-  const asked = await until(async () => submitted.find(text => text.startsWith('Bring in my old chats')))
+  const asked = await until(async () => prompts.find(text => text.includes('Bring in my old chats')))
   expect(asked).toContain('/onboard/extract.py" "/home/sam/.claude/codopus/onboard"')
   expect(asked).toContain('/onboard/reader.md')
   expect(asked).toContain('`update` tool')
+  expect(submitted.filter(text => text.includes('Bring in my old chats'))).toEqual([])
   expect(JSON.parse(files.get(`${MEMORY}/welcome.json`) ?? '{}').isOpen).toBe(false)
   expect(await until(async () => ((await pane.find({ type: 'Text', text: 'Welcome to Codopus' })) ? undefined : true))).toBe(true)
   await pane.unmount()
@@ -1080,7 +1081,7 @@ test('on a Windows PC the welcome comes the same, its memory in the profile and 
   // There python3 is often missing or only the Store's stand-in: the chat runs python, or py -3, and says how to get Python if neither runs
   const index = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   await pressed(index, 'welcome-index')
-  const asked = (await until(async () => submitted.find(text => text.startsWith('Bring in my old chats')))) ?? ''
+  const asked = (await until(async () => prompts.find(text => text.includes('Bring in my old chats')))) ?? ''
   expect(asked).toContain('Run python "')
   expect(asked).toContain('/onboard/extract.py" "C:/Users/sam/.claude/codopus/onboard" (or py -3 in its place)')
   expect(asked).toContain('winget install Python.Python.3.12')

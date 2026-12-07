@@ -497,9 +497,8 @@ export const START_AGAIN_TOLD = (why: string, helper?: { title: string; id: stri
   helper
     ? `{Name} pressed Start again in the panel on your helper "${helper.title}" (${helper.id}), ${why}. Start it again now: send it a message with SendMessage to "${helper.id}" so it continues from where it stopped.`
     : `{Name} pressed Start again in the panel on this task, ${why}. Carry on from where you stopped.`
-// Where the app starts no task for the panel, the chat is asked to, in the person's name
-export const CARRY_ON = (name: string, title: string, id: string, isCut: boolean, isAnswered: boolean, isQuick: boolean, model: string | undefined, prompt: string) =>
-  `From the Codopus panel: ${name} pressed "Carry on" on "${title}" (${id}), which ${isCut ? "was cut off and can't be reached any more" : 'stopped when the Claude app closed'}${isAnswered ? ', and answered what it asked' : ''}. Its run is gone, so start a fresh task for it now: the Agent tool with subagent_type "${isQuick ? 'codopus:quick' : 'codopus:task'}"${model ? `, the model it ran on (${model})` : ''}, description "${title}", and as its prompt exactly: ${prompt}`
+// A press that started no task, said for a moment at the top of the panel (nothing is said in the chat)
+export const NOT_STARTED = (title: string) => `“${title}” didn't start. Press it again.`
 
 // ---- colours.tsx ----
 // Codopus's own line for a result whose notice of the task's end has not come: a task the panel started itself (a plan's Start,

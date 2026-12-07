@@ -4,7 +4,11 @@
 // whose instructions carry the line `Plan to-do: <plan>/<to-do>`; the chat that started it links the task to the to-do as it starts
 // (its instructions are kept, keep.tsx saveBrief), and each time its ledger is saved writes the task's state into the plan, so the
 // to-do shows Working, Waiting or Delivered and ticks itself once the task hands in its result.
-// Pure: the plans-tab part (src/codopus/plans-tab.tsx) reads and writes the files and hands this what each press does
+// Pure: the plans-tab part (src/codopus/plans-tab.tsx) reads and writes the files and hands this what each press does.
+// Every to-do is one a task does itself, with the browser or the computer where it needs them: none is left for the person, and none is
+// there only to hand over a password, key or card, which the task that needs one asks for when it needs it (6 Dec, the person: "I don't
+// think anything should be for me in the plan ... So why wouldn't it just do everything", and "it shouldn't ask for passwords up front,
+// it should ask for passwords when it actually needs them"). A `you` an older plan's file still has is read as nothing
 import type { AgentSpawnInput, AgentSpawnResult, ElementTable, EngineInterface } from 'claude-code'
 
 type Ui = ElementTable
@@ -12,13 +16,13 @@ type JSXEl = ReturnType<Ui['Box']>
 type Part = (props: Record<string, unknown>) => JSXEl
 type Parts = { Box: Part; Text: Part; Button: Part; Markdown: Part; Input?: Part }
 
-// One to-do: its words, the heading it stands under, what a task needs to know of it beyond its words, whether only the person can
-// do it (no Start), whether it is ticked (and whether by the person's own press), and the task that took it on: its id, its chat,
-// its state as that chat last saw it, and when Start was pressed while no task has it yet
+// One to-do: its words, the heading it stands under, what a task needs to know of it beyond its words, whether it is ticked (and
+// whether by the person's own press), and the task that took it on: its id, its chat, its state as that chat last saw it, and when
+// Start was pressed while no task has it yet
 // (`now` is its task's last note, `todo` how many of the task's own to-dos are done, as `3 of 5`, and `result` the first line of what
 // it handed in, each as the task's chat last saw it)
 // (`detail` is the to-do in full, in Markdown, and `sections` the headings of the plan's document to show under it, as `7a`)
-export type PlanItem = { id: string; text: string; group?: string; note?: string; detail?: string; sections?: string[]; you?: boolean; done?: boolean; byHand?: boolean; task?: string; chat?: string; state?: string; asked?: number; now?: string; todo?: string; result?: string }
+export type PlanItem = { id: string; text: string; group?: string; note?: string; detail?: string; sections?: string[]; done?: boolean; byHand?: boolean; task?: string; chat?: string; state?: string; asked?: number; now?: string; todo?: string; result?: string }
 // A plan: its name, the folder and topic its tasks work in, the document with the details of each to-do, and its to-dos in order
 // (`about` is the whole idea of the plan, in Markdown, shown above its to-dos)
 // (`planner` is the task the person talks the plan over with, as its to-dos' tasks are kept)
@@ -76,29 +80,20 @@ export const planText = (plan: Plan) => `${JSON.stringify(plan, null, 1)}\n`
 const itemDone = (one: PlanItem) => Boolean(one.done)
 // The person's tick: on or off, and theirs, so a state that comes later from the task decides again
 export const ticked = (plan: Plan, item: string): Plan => ({ ...plan, items: plan.items.map(one => (one.id === item ? { ...one, done: !itemDone(one), byHand: true } : one)) })
-// Start pressed: said on the to-do until its task links, or START_WAIT passes
+// Start pressed: said on the to-do until its task links, or START_WAIT passes; with no time, Start pressed and no task started, so
+// Start stands again at once
 // (`item` is one task's id, or several with commas between them: Start pressed on them together)
-export const asked = (plan: Plan, item: string, now: number): Plan => ({ ...plan, items: plan.items.map(one => (item.split(',').includes(one.id) ? { ...one, asked: now } : one)) })
+export const asked = (plan: Plan, item: string, now: number | undefined): Plan => ({ ...plan, items: plan.items.map(one => (item.split(',').includes(one.id) ? { ...one, asked: now } : one)) })
 
-// The line the chat is asked to keep in the task's instructions, and finding it there (a phase's task names every task of the
-// plan it takes on, with commas between them)
+// The line the task's instructions carry, and finding it there (a phase's task names every task of the plan it takes on, with commas
+// between them)
 export const PLAN_LINE = 'Plan to-do:'
 export const planLinkOf = (prompt: string) => {
   const m = /Plan to-do:\s*([\w-]{1,80})\/([\w-]{1,80}(?:,[\w-]{1,80})*)/.exec(prompt)
   return m ? { plan: m[1] ?? '', item: m[2] ?? '' } : null
 }
-// What the panel sends the chat for a press on Start
-// (a to-do's full words go with it, up to this many characters; the plan's document holds the rest)
-const DETAIL_SENT = 4000
+// A text cut to at most `most` characters, ended by … where it was cut
 const cutTo = (text: string, most: number) => (text.length <= most ? text : `${text.slice(0, most - 1).trimEnd()}…`)
-const startOne = (plan: Plan, one: PlanItem, who: string) =>
-  `From the Codopus panel: ${who} pressed Start on a task of the plan "${plan.title}": "${one.text}". Start one task whose job is this${one.note ? ` (${one.note})` : ''}${one.detail ? `. The task in full: ${cutTo(one.detail.replace(/\s+/g, ' '), DETAIL_SENT)}` : ''}${plan.folder ? `, working in ${plan.folder}` : ''}${plan.topic ? `, on the topic "${plan.topic}"` : ''}${plan.doc ? `. The plan's details are in ${plan.doc}` : ''}. Give it this as it stands: ${releaseLine(plan, [one], who)} Put this line in the task's instructions as it stands, so the plan follows the task: ${PLAN_LINE} ${plan.id}/${one.id}`
-// A whole phase (4 Dec, the person, of a press that started the next four tasks side by side: "each phase can just be done, so we
-// can start the phase, and then the task itself figures out which of them can be done in parallel and which cannot"): one task
-// takes on every task of the phase still planned, reads their full words in the plan's file, and decides itself what goes side by
-// side, with helpers of its own, and what waits; each of them follows that one task
-const startMany = (plan: Plan, ones: PlanItem[], who: string, folder: string) =>
-  `From the Codopus panel: ${who} pressed Start phase on "${ones[0]?.group ?? ''}" of the plan "${plan.title}" (${folder}/${plan.id}.json, where each task's full words are its detail). Start one task whose job is the whole phase, these tasks of it:\n${ones.map(one => `- ${one.id}: "${one.text}"`).join('\n')}\nIt reads each one's full words in the plan's file and works out itself which of them wait on another and which can be built side by side: it builds those side by side with helpers of its own, each in a worktree of its own, and the rest in the order they need, with one to-do for each task of the phase${plan.folder ? `, working in ${plan.folder}` : ''}${plan.topic ? `, on the topic "${plan.topic}"` : ''}. Give it this as it stands: ${releaseLine(plan, ones, who)} Put this line in the task's instructions as it stands, so the plan follows the task: ${PLAN_LINE} ${plan.id}/${ones.map(one => one.id).join(',')}`
 // When the task may ask to release (4 Dec, the person, of a task that asked to release the meeting room after one to-do of its plan:
 // "it asks to release even tho its not even finished"): a phase is what makes a plan's work usable. Yet built work is never left on
 // its branch with nothing asked (5 Dec, the person: "no pushing at all doesn't make sense because the work is going to be lost",
@@ -108,7 +103,7 @@ const startMany = (plan: Plan, ones: PlanItem[], who: string, folder: string) =>
 const releaseLine = (plan: Plan, ones: PlanItem[], who: string) => {
   const ids = new Set(ones.map(one => one.id))
   const groups = new Set(ones.map(one => one.group ?? ''))
-  const rest = plan.items.filter(one => !ids.has(one.id) && !one.you && groups.has(one.group ?? ''))
+  const rest = plan.items.filter(one => !ids.has(one.id) && groups.has(one.group ?? ''))
   const left = rest.filter(one => !RESULT_STATES.has(itemStage(one)))
   const named = [...groups].filter(Boolean)
   const whole = named.length ? `the phase ${named.map(one => `"${one}"`).join(' and ')}` : 'the plan'
@@ -117,12 +112,9 @@ const releaseLine = (plan: Plan, ones: PlanItem[], who: string) => {
     ? `Releasing: ${whole} is what makes this usable for ${who}, and these of its to-dos are still to be built: ${left.map(one => `${one.id} (${one.text})`).join('; ')}. So when yours is built and tested, decide where it can go and ask ${who} for that once, never handing in with nothing asked: if it works by itself and breaks or half-shows nothing where ${who} uses it, ask to put it on main as your rules say, the question saying it is one piece and what is still to come; if not, leave main alone and ask to put it on the project's staging where it has one, or else to save your branch to the remote as a branch, and say what it waits for. Commit on your branch, and name that branch, its worktree and where the work is now in your report and your topic's update. Before you hand in, read the plan's file again: if every other to-do of it is delivered or done by then, yours finishes it, so${others || ' then'} ask to release what of it is not yet on main.`
     : `Releasing: yours finishes ${whole}, so once it is built and tested,${others} ask ${who} to release the whole of it as your rules say.`
 }
-export const startText = (plan: Plan, item: string, who: string, folder = '') => {
-  const ones = plan.items.filter(one => item.split(',').includes(one.id))
-  return ones.length > 1 ? startMany(plan, ones, who, folder) : ones[0] ? startOne(plan, ones[0], who) : ''
-}
 // Start begins the task itself, with no message in the chat (4 Dec, the person: "it shouldn't send a message from the codopus
-// plugin ... It should just start the task"): what the panel starts, a task of Codopus's own kind, named by the plan's task, its
+// plugin ... It should just start the task"; 6 Dec: "if I press a button, it shouldn't send a message", so not even where the app
+// starts none): what the panel starts, a task of Codopus's own kind, named by the plan's task, its
 // instructions the task in full with where it works and the line the plan follows it by. A phase's is one task for all of it
 // (the task's whole words go with it, up to this many characters; the plan's file holds them too)
 const DETAIL_GIVEN = 20_000
@@ -160,21 +152,13 @@ export const planBoxHead = (plan: Plan | undefined, item = '') => {
 // How a plan is changed, by a talk, a meeting or words added to it (5 Dec, the person, of points added as a second Phase 1 at the
 // end: "when we have a meeting, the plan should be adjusted properly"): in place, phase by phase
 export const IN_PLACE = 'Change the plan in place: what was decided goes into the detail of each to-do it touches, a new to-do goes into the phase it belongs to (a change to what a phase builds is that phase\'s), after that phase\'s last to-do, never into a second phase of the same name or one added at the end, a phase set aside comes out with its to-dos (said in one line of about), and one put off gets "later": true'
-// What the box sends the chat
-export const talkText = (plan: Plan | undefined, text: string, who: string, folder: string) => {
-  const keep = `${IN_PLACE}. It reads the plan file again just before each write and keeps what it did not mean to change, above all each to-do's id, tick and the task that took it on. It asks ${who} with the ask tool whenever it needs a decision, and changes the plan again on each message until ${who} says it is settled`
-  const shape = `the shape the task rules give: a title, the whole idea kept short in about, the folder and topic its tasks work in, phases each with a line on what it achieves, and the to-dos under them in the order they can be built, each a short line with a detail that holds everything needed to do it (what, why, where, what it waits on, how to know it is done) without pointing at sections of another document, saying which can be built side by side`
-  return plan
-    ? `From the Codopus panel: ${who} wrote about the plan "${plan.title}" (${folder}/${plan.id}.json): "${text}". If a task is already working on this plan, pass it to that task. Otherwise start one task that works on the plan with ${who}: it reads the plan file, answers, and changes the plan as they agree, in ${shape}. ${keep}. Put this line in the task's instructions as it stands: ${PLAN_WORK} ${plan.id}`
-    : `From the Codopus panel: ${who} wants a new plan: "${text}". Start one task that works the plan out with ${who}: it asks what it needs to know, then writes the plan to ${folder}/<a short id>.json in ${shape}, and tells ${who} it is in the Plans tab. ${keep}. Put this line in the task's instructions as it stands: ${PLAN_WORK} ${PLAN_NEW}`
-}
 // What the box starts itself, with no message in the chat (4 Dec, the person: "if I say talk about the plan, it should just
 // immediately start a task. There is no need to relay it in this chat"): a task that works on the plan with the person, or answers
 // about one task of it and changes that task as they agree
 export const talkTask = (plan: Plan | undefined, item: string, text: string, who: string, folder: string) => {
   const one = plan?.items.find(each => each.id === item)
   const keep = `${IN_PLACE}. Read the plan file again just before each write and keep what you did not mean to change, above all each task's id, tick and the task that took it on. Ask ${who} with the ask tool whenever you need a decision, and change the plan again on each message until ${who} says it is settled.`
-  const shape = `the shape the task rules give: a title, the whole idea kept short in about, the folder and topic its tasks work in, phases each with a line on what it achieves, and the tasks under them in the order they can be built, each a short line with a detail that holds everything needed to do it (what, why, where, what it waits on, how to know it is done) without pointing at sections of another document`
+  const shape = `the shape the task rules give: a title, the whole idea kept short in about, the folder and topic its tasks work in, phases each with a line on what it achieves, and the tasks under them in the order they can be built, each a short line with a detail that holds everything needed to do it (what, why, where, what it waits on, how to know it is done) without pointing at sections of another document. Every to-do is one a task does itself, with the browser or the computer where it needs them: none is left for ${who} to do, and none is there only to get a password, key or card from them, which the task that needs one asks for at the step that needs it`
   const file = plan ? `${folder}/${plan.id}.json` : ''
   const prompt = one
     ? `${who} wrote in the panel about one task of the plan "${plan?.title ?? ''}" (${file}), the task ${one.id}, "${one.text}": "${text}"\n\nThe task in full:\n${cutTo(one.detail ?? '', DETAIL_GIVEN)}\n\nAnswer what they ask about it, from the plan and from the code it names where that is needed. Where they ask for a change, change that task in the plan file. ${keep}\n${PLAN_WORK} ${plan?.id ?? ''}`
@@ -313,9 +297,9 @@ export const plansList = (ui: Ui, plans: Plan[], look: PlanLook, acts: PlanActs)
   )
 }
 
-// The tasks of a phase still planned that Claude can do, not asked for just now; and Start phase, which hands them all to one task,
+// The tasks of a phase still planned, not asked for just now; and Start phase, which hands them all to one task,
 // where there are two or more
-const readyOf = (items: PlanItem[], now: number) => items.filter(one => itemStage(one) === 'planned' && !one.you && !(one.asked && now - one.asked < START_WAIT))
+const readyOf = (items: PlanItem[], now: number) => items.filter(one => itemStage(one) === 'planned' && !(one.asked && now - one.asked < START_WAIT))
 // (and Meet, about the whole phase, beside it)
 const manyButton = (ui: Ui, plan: Plan, ready: PlanItem[], key: string, acts: PlanActs, look: PlanLook, phase: string) => {
   const { Box, Button } = ui as unknown as Parts
@@ -409,7 +393,7 @@ export const planPage = (ui: Ui, plan: Plan, look: PlanLook, acts: PlanActs, ite
   const side = (one: PlanItem) => {
     const stage = itemStage(one)
     const isAsked = Boolean(one.asked && look.now - one.asked < START_WAIT && !one.task)
-    if (stage === 'planned') return isAsked ? <Text key="side" dimColor>Starting</Text> : one.you ? <Text key="side" dimColor>For you</Text> : <Button key={`plan-start-${one.id}-${plansView.n}`} label="Start" onPress={pressed(acts, () => acts.start(plan.id, one.id))} />
+    if (stage === 'planned') return isAsked ? <Text key="side" dimColor>Starting</Text> : <Button key={`plan-start-${one.id}-${plansView.n}`} label="Start" onPress={pressed(acts, () => acts.start(plan.id, one.id))} />
     if (stage === 'done') return <Text key="side" color={GREEN}>Done</Text>
     if (stage === 'delivered') return <Button key={`plan-done-${one.id}-${plansView.n}`} label="Mark as done" onPress={pressed(acts, () => acts.done(plan.id, one.id, one.task ?? ''))} />
     const isOver = ['stopped', 'failed', 'interrupted'].includes(stage)
@@ -420,11 +404,11 @@ export const planPage = (ui: Ui, plan: Plan, look: PlanLook, acts: PlanActs, ite
       </Box>
     )
   }
-  // A task's mark: its stage's, in its colour; what only the person can do has their tick instead
+  // A task's mark: its stage's, in its colour; one not started yet has the person's tick, for what they did themselves
   const mark = (one: PlanItem) => {
     const stage = itemStage(one)
     const colour = stage === 'done' ? GREEN : stage === 'planned' ? undefined : look.colourOf(stage)
-    return one.you || !one.task ? tick(one) : <Text key="mark" color={colour} dimColor={!colour}>{STAGE_MARK[stage]}</Text>
+    return !one.task ? tick(one) : <Text key="mark" color={colour} dimColor={!colour}>{STAGE_MARK[stage]}</Text>
   }
   // Under a task that was started, one line that opens its Details: what it does now, or the first line of its result
   const live = (one: PlanItem) => {

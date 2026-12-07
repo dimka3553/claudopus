@@ -26,7 +26,7 @@ let driver: Parameters<TestBody>[0] | undefined
 // which it is and how many there are. The build gives each test of the area its piece, so the pieces take about as long as each
 // other (by src/codopus/tests/seconds.json); a test it could not name, one a loop makes, goes by its place, the nth to piece n
 const PIECE = (globalThis as { codopusPiece?: readonly [number, number] }).codopusPiece ?? [0, 1]
-const PIECE_OF: { readonly [name: string]: number } = {"Stats draws whatever the history: the timeline of 240 pieces of work at once, each busy a minute in ten, in one drawing the app takes, and the rest of the tab as ever":0,"the Leaderboard tab shows the board and is where you join with a username nobody has; nothing is sent before, then your sums go every few minutes, public or private, until you leave":1,"Stats keeps what it summed in files the engine reads whole, however much a chat did, and opened again adds nothing up twice: a transcript is summed again only once it changes":1,"the list too big for the app at a wide pane is drawn with less in it, every card still there, and the log says by how much":1,"on a Windows PC Stats reads the chat's records with the jq winget installed, its program given in a file":1,"a Details tab too big for the app is drawn with less in it, its ended commands folded; one too big even so says so, with the way back":0,"the Progress tab opens from its button beside Results: one month's chart under the north star whose rows are the areas, a square for each result, an earlier month a press away, an area opened with its timeline and no next steps, and nothing says anything waits":1,"a chat that moved to a newer version than the one whose changes were seen says so in one quiet note in the header, with What's new, until closed":0,"a first install starts the record of changes seen at its own version, and shows no update screen":1,"a tab left open as the mod loads, after an update or a reload, is drawn again if the app does not ask for it, and the log names the chat":0,"a tab opened but not asked for its drawing is drawn again within seconds, and one asked for costs nothing more":1,"About opens the changelog in a tab of its own, every version newest first, the one this chat runs marked":0,"About says what Codopus is, its version and the app's, and links the site, the code and its licence":1,"another Mac or Claude account links to a name already on the board with a code made there, and from then on sends its own work, which the board adds to that row; it leaves the stats and timeline settings to the account that joined, and Off unlinks only it":0,"Meet on a plan, on a phase of it and on a task of it opens the box above the chat for what the meeting should cover, whose Start or Enter starts the meeting's own task with those words, or as it is when empty, with nothing said in the chat and the lines its rules read; and a meeting asked for in the chat starts at once, a new idea's too":1,"Plans stand in the panel's own list under Planned, each with how far it has got; a plan and each task of it open in a tab of their own, and a task goes from Planned through its card's stages to Done once the person marks it done":0,"Stats opens from the switch at the top of Progress, beside its own page and the leaderboard, and adds up this chat's work from its records: tokens, work, time saved, cost":1,"the bar keeps its buttons whole on a row of their own under the header, wrapping in a narrow pane":0,"the Codopus tab stays first whichever tabs are opened, closed and opened again after it":1,"the header names the version this chat loaded beside Codopus, and a newer one the Mac has installed, on the same line":0,"the leaderboard is sent the work in the records where Claude Code keeps them, CLAUDE_CONFIG_DIR when it is set, since the memory folder was made, and a chat whose records were not found is looked for again a day later":1}
+const PIECE_OF: { readonly [name: string]: number } = {"Stats draws whatever the history: the timeline of 240 pieces of work at once, each busy a minute in ten, in one drawing the app takes, and the rest of the tab as ever":0,"the Leaderboard tab shows the board and is where you join with a username nobody has; nothing is sent before, then your sums go every few minutes, public or private, until you leave":1,"Stats keeps what it summed in files the engine reads whole, however much a chat did, and opened again adds nothing up twice: a transcript is summed again only once it changes":1,"the list too big for the app at a wide pane is drawn with less in it, every card still there, and the log says by how much":1,"on a Windows PC Stats reads the chat's records with the jq winget installed, its program given in a file":1,"a Details tab too big for the app is drawn with less in it, its ended commands folded; one too big even so says so, with the way back":0,"the Progress tab opens from its button beside Results: one month's chart under the north star whose rows are the areas, a square for each result, an earlier month a press away, an area opened with its timeline and no next steps, and nothing says anything waits":1,"a chat that moved to a newer version than the one whose changes were seen says so in one quiet note in the header, with What's new, until closed":0,"a first install starts the record of changes seen at its own version, and shows no update screen":1,"a tab left open as the mod loads, after an update or a reload, is drawn again if the app does not ask for it, and the log names the chat":0,"a tab opened but not asked for its drawing is drawn again within seconds, and one asked for costs nothing more":1,"About opens the changelog in a tab of its own, every version newest first, the one this chat runs marked":0,"About says what Codopus is, its version and the app's, and links the site, the code and its licence":1,"another Mac or Claude account links to a name already on the board with a code made there, and from then on sends its own work, which the board adds to that row; it leaves the stats and timeline settings to the account that joined, and Off unlinks only it":0,"Meet on a plan, on a phase of it and on a task of it opens the box above the chat for what the meeting should cover, whose Start or Enter starts the meeting's own task with those words, or as it is when empty, with nothing said in the chat and the lines its rules read; and a meeting asked for in the chat starts at once, a new idea's too":1,"Plans stand in the panel's own list under Planned, each with how far it has got; a plan and each task of it open in a tab of their own, every task of it has Start, a task goes from Planned through its card's stages to Done once the person marks it done, and no press puts a message in the chat":0,"Stats opens from the switch at the top of Progress, beside its own page and the leaderboard, and adds up this chat's work from its records: tokens, work, time saved, cost":1,"the bar keeps its buttons whole on a row of their own under the header, wrapping in a narrow pane":0,"the Codopus tab stays first whichever tabs are opened, closed and opened again after it":1,"the header names the version this chat loaded beside Codopus, and a newer one the Mac has installed, on the same line":0,"the leaderboard is sent the work in the records where Claude Code keeps them, CLAUDE_CONFIG_DIR when it is set, since the memory folder was made, and a chat whose records were not found is looked for again a day later":1}
 let declared = 0
 function test(name: string, body: TestBody): void
 function test(name: string, options: { timeoutMs?: number }, body: TestBody): void
@@ -1354,9 +1354,10 @@ test('the Progress tab opens from its button beside Results: one month\'s chart 
   // Nothing of what is next: no step, ticked, open or set aside
   for (const text of ['Next', 'Card form works on phones', 'Saved addresses show first', 'Seeds by post abroad']) expect(await texts()).not.toContain(text)
   expect((await tab.findAll({ type: 'Button' })).some(one => /next/i.test(String(one.props.label ?? '')))).toBe(false)
-  // Pick up again sends the chat the person's words naming what was set aside and its result
+  // Pick up again starts a task naming what was set aside and its result, with nothing said in the chat
   await tab.press({ key: String((await tab.findAll({ type: 'Button' })).find(one => one.props.label === 'Pick up again')?.key) })
-  expect(await until(async () => submitted.find(text => text.startsWith('Pick up again: Seed scanner tried in the shed (') && text.includes('/reports/r-scan/report.md')))).toBeDefined()
+  expect(await until(async () => prompts.find(text => text.includes('set aside earlier: Seed scanner tried in the shed.') && text.includes('/reports/r-scan/report.md')))).toBeDefined()
+  expect(submitted.filter(text => text.includes('Seed scanner'))).toEqual([])
   // Back to every area
   await pressed(tab, 'progress-back')
   expect(await until(async () => ((await texts()).includes('November 2023') ? true : undefined))).toBe(true)
@@ -1923,7 +1924,7 @@ test('the list too big for the app at a wide pane is drawn with less in it, ever
   expect((files.get(`${MEMORY}/log.md`) ?? '').match(/tab codopus drawn with less in it \(\d of 3\) to fit what the app draws \(whole: \d+ of 1800 parts, \d+ of 230000 characters, \d+ of 30 deep, 300 columns wide\)/)?.[0]).toBeDefined()
 })
 
-test("Plans stand in the panel's own list under Planned, each with how far it has got; a plan and each task of it open in a tab of their own, and a task goes from Planned through its card's stages to Done once the person marks it done", async ($, on) => {
+test("Plans stand in the panel's own list under Planned, each with how far it has got; a plan and each task of it open in a tab of their own, every task of it has Start, a task goes from Planned through its card's stages to Done once the person marks it done, and no press puts a message in the chat", async ($, on) => {
   const { files, opened, submitted, clock } = world(on)
   const plan = { id: 'shop', title: 'Seed shop', about: `Seeds sold to every garden.\n\n${'First the checkout, then the bank. '.repeat(50).trim()}`, folder: '/repo', doc: '/repo/plan.md', phases: [{ name: 'Phase 1', about: 'People can pay.' }], items: [{ id: '1', text: 'Fit the checkout so that cards, receipts and refunds all work from the first day the shop opens', group: 'Phase 1', detail: 'Cards, receipts and refunds.', sections: ['4'] }, { id: '2', text: 'Open the bank account', group: 'Only you', you: true }] }
   files.set(`${MEMORY}/plans/shop.json`, JSON.stringify(plan))
@@ -1952,7 +1953,7 @@ test("Plans stand in the panel's own list under Planned, each with how far it ha
   expect(await keyed(pane, 'plan-row-shop')).toBeDefined()
   expect(await keyed(tab, 'plan-back')).toBeUndefined()
   // (each phase says what it achieves and how much of it is done)
-  for (const text of ['Seed shop', 'Phase 1', 'People can pay.', '0 of 1', 'Only you', 'For you']) expect(await shows(text)).toBeDefined()
+  for (const text of ['Seed shop', 'Phase 1', 'People can pay.', '0 of 1', 'Only you']) expect(await shows(text)).toBeDefined()
   // A to-do's words are what opens it: a press on any of its lines, each a button as wide as the pane allows, whole together
   const lines = (await tab.findAll({ type: 'Button' })).filter(one => /^plan-todo-1-l\d+-/.test(one.key ?? '')).map(one => String(one.props.label))
   expect(lines.length).toBeGreaterThan(1)
@@ -1974,14 +1975,16 @@ test("Plans stand in the panel's own list under Planned, each with how far it ha
   expect(await until(async () => ((await markdown())[0]?.includes('## 5. Bank') ? true : undefined))).toBe(true)
   await pressed(tab, 'plan-back')
   await until(async () => ((await markdown())[0]?.startsWith('Seeds sold to every garden.') ? true : undefined))
-  // (only the person can do the second: it has no Start)
-  expect(await keyed(tab, 'plan-start-2')).toBeUndefined()
+  // (no task is left for the person: one an older plan's file marks as theirs has Start too, and a task does it)
+  expect(await keyed(tab, 'plan-start-2')).toBeDefined()
+  expect(await tab.find({ type: 'Text', text: 'For you' })).toBeUndefined()
   await pressed(tab, 'plan-start-1')
-  // Start begins the task itself, with nothing said in the chat; where the app starts none for the panel, as in this test world,
-  // the chat is asked to, with the line the plan follows the task by
-  const asked = await until(async () => submitted.find(text => text.includes('"Fit the checkout so that cards')))
+  // Start begins the task itself, with the line the plan follows it by and nothing said in the chat, even where the app starts none
+  // for the panel, as in this test world: the panel then says so for a moment, and Start stands again
+  const asked = await until(async () => prompts.find(text => text.includes('this is your job: Fit the checkout so that cards')))
   expect(asked).toContain('Plan to-do: shop/1')
-  expect(await shows('Starting')).toBeDefined()
+  expect(await until(async () => pane.find({ type: 'Text', text: /^“Fit the checkout so that cards.*” didn't start\. Press it again\.$/ }))).toBeDefined()
+  expect(await until(async () => (kept().items.find(one => one.id === '1' && !('asked' in one)) ? keyed(tab, 'plan-start-1') : undefined))).toBeDefined()
   // (its task is the second this world numbers: the panel's own start, which the world answers nothing, was the first)
   await $.agent.spawn({ ...spawn, description: 'Fit the checkout', prompt: `Fit the checkout in /repo.\nPlan to-do: shop/1` } as never)
   expect(await until(async () => kept().items.find(one => one.task === 'a2'))).toMatchObject({ state: 'working' })
@@ -2006,8 +2009,7 @@ test("Plans stand in the panel's own list under Planned, each with how far it ha
   expect(await until(async () => kept().items.find(one => one.id === '1' && one.done))).toBeDefined()
   expect(await shows('1 of 2 tasks done')).toBeDefined()
   // The person ticks what they did themselves. No to-do is typed in: the plan is talked over with Claude in the box above the chat,
-  // whose words start a task that changes the plan, with nothing said in the chat (where the app starts none for the panel, as in
-  // this test world, the chat is asked to); the plan then says Claude is on it
+  // whose words start a task that changes the plan, with nothing said in the chat; the plan then says Claude is on it
   await pressed(tab, 'plan-tick-2')
   expect(await until(async () => kept().items.find(one => one.id === '2' && one.done))).toBeDefined()
   expect((await tab.findAll({ type: 'Input' })).length).toBe(0)
@@ -2016,7 +2018,7 @@ test("Plans stand in the panel's own list under Planned, each with how far it ha
   await pressed(tab, 'plan-talk')
   expect(await until(async () => band.find({ type: 'Text', text: '↳ About the plan “Seed shop”' }))).toBeDefined()
   await band.input({ key: (await until(() => box('shop')))?.key ?? '', text: 'Add refunds before the bank' })
-  const talked = await until(async () => submitted.find(text => text.includes('"Add refunds before the bank"')))
+  const talked = await until(async () => prompts.find(text => text.includes('"Add refunds before the bank"')))
   expect(talked).toContain('Plan to work on: shop')
   expect(talked).toContain(`${MEMORY}/plans/shop.json`)
   // (changed in place: a new to-do goes into its phase, never into a second phase of the same name added at the end)
@@ -2028,15 +2030,16 @@ test("Plans stand in the panel's own list under Planned, each with how far it ha
   await pressed(one, 'plan-ask-1')
   expect(await until(async () => band.find({ type: 'Text', text: /^↳ About the task “Fit the checkout/ }))).toBeDefined()
   await band.input({ key: (await until(() => box('shop/1')))?.key ?? '', text: 'Which cards does it take?' })
-  const about = await until(async () => submitted.find(text => text.includes('Which cards does it take?')))
-  expect(about).toContain('About the task "Fit the checkout')
+  const about = await until(async () => prompts.find(text => text.includes('Which cards does it take?')))
+  expect(about).toContain('the task 1, "Fit the checkout')
   expect(about).toContain('Plan to work on: shop')
   // A new plan the same way: said in the box, never named by hand
   await pressed(pane, 'tasks-planned')
   await pressed(pane, 'plan-new')
   expect(await until(async () => band.find({ type: 'Text', text: '↳ A new plan' }))).toBeDefined()
   await band.input({ key: (await until(() => box('plans-new')))?.key ?? '', text: 'Garden beds for spring' })
-  expect(await until(async () => submitted.find(text => text.includes('wants a new plan: "Garden beds for spring"')))).toContain('Plan to work on: plans-new')
+  expect(await until(async () => prompts.find(text => text.includes('wants a new plan, said in the panel: "Garden beds for spring"')))).toContain('Plan to work on: plans-new')
+  expect(submitted.filter(text => /Plan to (?:do|work on):|in the panel/.test(text))).toEqual([])
   const farm = await $.ui.mount({ ...LIST, requestId: 'plan-farm', props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
   const heads = async () => (await farm.findAll({ type: 'Text' })).map(one => String(one.props.children ?? one.text ?? '')).filter(text => ['Sow', 'Sell', 'Only you', 'Later'].includes(text))
   expect(await until(async () => ((found => (found.length ? found : undefined))(await heads())))).toEqual(['Sow', 'Only you', 'Sell', 'Later'])

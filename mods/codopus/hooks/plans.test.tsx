@@ -1,28 +1,19 @@
 import { expect, test } from 'claude-code/testing'
 
-import { asked, followed, itemStage, linesOf, linked, planAt, planBoxHead, planLine, planLinkOf, planPane, planOf, planWorkOf, sectionOf, startTask, startText, talkTask, talkText, ticked, worked } from './plans'
+import { asked, followed, itemStage, linesOf, linked, planAt, planBoxHead, planLine, planLinkOf, planPane, planOf, planWorkOf, sectionOf, startTask, talkTask, ticked, worked } from './plans'
 import type { Plan } from './plans'
 
-const plan: Plan = { id: 'shop', title: 'Seed shop', folder: '/repo', topic: 'Shop', doc: '/repo/plan.md', items: [{ id: '1', text: 'Fit the checkout', group: 'Phase 1' }, { id: '2', text: 'Open the bank account', group: 'Only you', you: true }] }
+const plan: Plan = { id: 'shop', title: 'Seed shop', folder: '/repo', topic: 'Shop', doc: '/repo/plan.md', items: [{ id: '1', text: 'Fit the checkout', group: 'Phase 1' }, { id: '2', text: 'Open the bank account', group: 'Phase 1' }] }
 
-test("a plan file is taken only with ids that are safe in a file's name, and Start's message carries the line that links the task back to its to-do", () => {
+test("a plan file is taken only with ids that are safe in a file's name, and what Start starts carries the line that links the task back to its to-do", () => {
   expect(planOf(JSON.stringify(plan))?.items.length).toBe(2)
   for (const id of ['../keys', 'a/b', '']) expect(planOf(JSON.stringify({ ...plan, id }))).toBeNull()
   expect(planOf(JSON.stringify({ ...plan, items: [{ id: '../x', text: 'x' }, { id: '3', text: 'Ship it' }] }))?.items.map(one => one.id)).toEqual(['3'])
   expect(planOf('not json')).toBeNull()
-  const said = startText(plan, '1', 'Sam')
-  expect(said).toContain('"Fit the checkout"')
-  expect(said).toContain('working in /repo, on the topic "Shop"')
+  const said = startTask(plan, '1', 'Sam', '/m/plans')?.prompt ?? ''
   expect(planLinkOf(`Do the thing.\n${said.slice(said.indexOf('Plan to-do:'))}\nMore.`)).toEqual({ plan: 'shop', item: '1' })
   expect(planLinkOf('Plan to-do: ../x/1')).toBeNull()
-  // The to-do's full words go with it, cut short past a page
-  const full = (detail: string) => startText({ ...plan, items: [{ id: '1', text: 'Fit it', detail }] }, '1', 'Sam')
-  expect(full('Cards and\nreceipts.')).toContain('The task in full: Cards and receipts.')
-  expect(full('x'.repeat(9000)).length).toBeLessThan(4600)
-  // A phase started: one task for all of it, which works out itself what goes side by side, with one line naming every task
-  const many = startText(plan, '1,2', 'Sam', '/m/plans')
-  for (const text of ['pressed Start phase on "Phase 1"', 'Start one task whose job is the whole phase', 'works out itself', 'Plan to-do: shop/1,2', '/m/plans/shop.json']) expect(many).toContain(text)
-  expect(planLinkOf(many)).toEqual({ plan: 'shop', item: '1,2' })
+  expect(planLinkOf(startTask(plan, '1,2', 'Sam', '/m/plans')?.prompt ?? '')).toEqual({ plan: 'shop', item: '1,2' })
   expect((linked(plan, '1,2', 'chat-a', 't7') as Plan).items.map(one => one.task)).toEqual(['t7', 't7'])
   // What the panel starts itself: Codopus's own kind of task, its instructions the task in full and the line the plan follows it by
   const one = startTask({ ...plan, items: [{ id: '1', text: 'Fit it', detail: 'Cards and\nreceipts.' }] }, '1', 'Sam', '/m/plans')
@@ -32,32 +23,30 @@ test("a plan file is taken only with ids that are safe in a file's name, and Sta
   expect(phase?.description).toBe('Phase 1')
   for (const text of ['the whole phase is your job', '- 1: Fit the checkout', 'helpers of your own', 'Plan to-do: shop/1,2']) expect(phase?.prompt).toContain(text)
   // One to-do of a phase with others still to build never hands in with nothing asked: it asks for main only when it works by itself,
-  // and else for staging or for its branch saved (the person's own to-dos and delivered ones don't hold it); the last one, or a whole
-  // phase, asks for what is not yet on main
-  const meet: Plan = { ...plan, items: [{ id: '1', text: 'Try it', group: 'P1', task: 't1', state: 'delivered' }, { id: '2', text: 'Build the room', group: 'P1' }, { id: '3', text: 'Add the octopus', group: 'P1' }, { id: '4', text: 'Ship the app', group: 'P2' }, { id: 'o1', text: 'Give the key', group: 'P1', you: true }] }
-  for (const said of [startTask(meet, '2', 'Sam', '/m/plans')?.prompt, startText(meet, '2', 'Sam')]) {
-    for (const text of ['the phase "P1" is what makes this usable for Sam', '3 (Add the octopus)', 'ask Sam for that once, never handing in with nothing asked', 'if it works by itself and breaks or half-shows nothing', 'leave main alone and ask to put it on the project\'s staging', 'save your branch to the remote as a branch', 'read the plan\'s file again']) expect(said).toContain(text)
-    for (const text of ['1 (Try it)', 'Ship the app', 'Give the key']) expect(said).not.toContain(text)
-  }
-  for (const said of [startTask({ ...meet, items: meet.items.map(one => (one.id === '2' ? { ...one, task: 't2', state: 'delivered' } : one)) }, '3', 'Sam', '/m/plans')?.prompt, startTask(meet, '2,3', 'Sam', '/m/plans')?.prompt, startText(meet, '2,3', 'Sam', '/m/plans')]) {
+  // and else for staging or for its branch saved (delivered ones don't hold it); the last one, or a whole phase, asks for what is not
+  // yet on main
+  const meet: Plan = { ...plan, items: [{ id: '1', text: 'Try it', group: 'P1', task: 't1', state: 'delivered' }, { id: '2', text: 'Build the room', group: 'P1' }, { id: '3', text: 'Add the octopus', group: 'P1' }, { id: '4', text: 'Ship the app', group: 'P2' }] }
+  const said2 = startTask(meet, '2', 'Sam', '/m/plans')?.prompt
+  for (const text of ['the phase "P1" is what makes this usable for Sam', '3 (Add the octopus)', 'ask Sam for that once, never handing in with nothing asked', 'if it works by itself and breaks or half-shows nothing', 'leave main alone and ask to put it on the project\'s staging', 'save your branch to the remote as a branch', 'read the plan\'s file again']) expect(said2).toContain(text)
+  for (const text of ['1 (Try it)', 'Ship the app']) expect(said2).not.toContain(text)
+  for (const said of [startTask({ ...meet, items: meet.items.map(one => (one.id === '2' ? { ...one, task: 't2', state: 'delivered' } : one)) }, '3', 'Sam', '/m/plans')?.prompt, startTask(meet, '2,3', 'Sam', '/m/plans')?.prompt]) {
     expect(said).toContain('yours finishes the phase "P1", so once it is built and tested, merge into your branch the branches of its other to-dos')
     expect(said).not.toContain('leave main alone')
   }
   expect(startTask(meet, '4', 'Sam', '/m/plans')?.prompt).toContain('yours finishes the phase "P2", so once it is built and tested, ask Sam to release')
   expect(startTask(plan, '9', 'Sam', '/m/plans')).toBeNull()
   expect(asked(plan, '1,2', 5).items.map(one => one.asked)).toEqual([5, 5])
-  expect(startText(plan, '9', 'Sam')).toBe('')
   // A heading of the plan's document is what stands under it, to the next heading as high: 7 is never 7a
   const doc = '# Plan\n## 7. Brands\nKept apart.\n### Tests\nEach read.\n## 7a. Admin\nPages.\n## 8. Stripe\nApp.'
   expect(sectionOf(doc, '7')).toEqual({ head: '7. Brands', body: 'Kept apart.\n### Tests\nEach read.' })
   expect(sectionOf(doc, '7a')).toEqual({ head: '7a. Admin', body: 'Pages.' })
   expect(sectionOf(doc, '9')).toBeNull()
-  // Talking a plan over: the words go with the line that links the task back to the plan, a new plan's to none yet
-  expect(planWorkOf(talkText(plan, 'Add refunds', 'Sam', '/m/plans'))).toBe('shop')
-  expect(talkText(plan, 'Add refunds', 'Sam', '/m/plans')).toContain('/m/plans/shop.json')
-  expect(planWorkOf(talkText(undefined, 'A garden plan', 'Sam', '/m/plans'))).toBe('plans-new')
-  // What the box starts itself carries the same line, and a question about one task names that task and gives it in full
+  // Talking a plan over: what the box starts carries the line that links the task back to the plan, a new plan's to none yet, and a
+  // question about one task names that task and gives it in full. A plan it writes leaves nothing for the person, not even a password
+  // to hand over up front
   expect(planWorkOf(talkTask(plan, '', 'Add refunds', 'Sam', '/m/plans').prompt)).toBe('shop')
+  expect(talkTask(plan, '', 'Add refunds', 'Sam', '/m/plans').prompt).toContain('/m/plans/shop.json')
+  for (const one of [plan, undefined]) expect(talkTask(one, '', 'A garden plan', 'Sam', '/m/plans').prompt).toContain('none is left for Sam to do, and none is there only to get a password, key or card from them, which the task that needs one asks for at the step that needs it')
   expect(planWorkOf(talkTask(undefined, '', 'A garden plan', 'Sam', '/m/plans').prompt)).toBe('plans-new')
   const about = talkTask(plan, plan.items[0]?.id ?? '', 'Which cards?', 'Sam', '/m/plans')
   expect(about.prompt).toContain(`the task ${plan.items[0]?.id}, "${plan.items[0]?.text}": "Which cards?"`)

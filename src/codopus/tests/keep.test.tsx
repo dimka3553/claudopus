@@ -298,8 +298,9 @@ test("a chat the app's rewind starts again under a new id has every card of the 
   const carry = await until(async () => files.get(`${MEMORY}/ledger/engine-id/a1.carry.md`))
   for (const part of ['Solve the cameras with the new rig: all 158 frames placed.', `${HOME}/.claude/projects/-repo/chat-old/subagents/agent-a1.jsonl`]) expect(carry).toContain(part)
   // (its record is in the chat it came from, where Claude Code can't start it again: the panel starts a fresh task in its place,
-  // never a message to it; the kit starts no task for the panel, so the chat is asked instead)
-  expect(await until(async () => submitted.find(text => text.includes('pressed "Carry on" on "Solve the cameras" (a1)')))).toContain(`${MEMORY}/ledger/engine-id/a1.carry.md`)
+  // never a message to it, and says nothing in the chat, even where the app starts none for the panel, as in this kit)
+  expect(await until(async () => prompts.find(text => text.includes(`${MEMORY}/ledger/engine-id/a1.carry.md`)))).toBeDefined()
+  expect(submitted.filter(text => /Carry on|Solve the cameras/.test(text))).toEqual([])
   expect(resumed).toEqual([])
 })
 

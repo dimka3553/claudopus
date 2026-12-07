@@ -1510,15 +1510,27 @@ const answeredKept = (one: Todo, now: number) => {
 // panel for a block that belonged to no task (loosePressed). Drawn from the press itself, before anything is awaited
 let loosePressed: { text: string; at: number }[] = []
 const pressedLine = ($: EngineInterface, card: string, label: string, said = '', whole = '') => {
+  if (!card) return looseLine($, `✓ ${whole || `You pressed “${label}”`}${said ? ` · ${said}` : ''}`)
   const sent: Sent = { text: label, ask: '', to: 'pressed', at: Infinity, isCard: true, ...(said ? { said } : {}), ...(whole ? { whole } : {}) }
-  const loose = { text: `✓ ${whole || `You pressed “${label}”`}${said ? ` · ${said}` : ''}`, at: Infinity }
-  if (card) sentReplies.set(card, sent)
-  else loosePressed = [...loosePressed, loose].slice(-4)
+  sentReplies.set(card, sent)
   redraw($)
   void $.clock
     .now()
     .then(at => {
-      if (card && sentReplies.get(card) === sent) sentReplies.set(card, { ...sent, at })
+      if (sentReplies.get(card) === sent) sentReplies.set(card, { ...sent, at })
+      // Drawn again as its time ends, so it goes with nothing else to redraw the panel
+      $.clock.after(ANSWER_SHOWN + 50, () => drawAgain($))
+    })
+    .catch(() => undefined)
+}
+// One grey line at the top of the panel for a minute: a press on a block that belonged to no task, or a press that started nothing
+const looseLine = ($: EngineInterface, text: string) => {
+  const loose = { text, at: Infinity }
+  loosePressed = [...loosePressed, loose].slice(-4)
+  redraw($)
+  void $.clock
+    .now()
+    .then(at => {
       loosePressed = loosePressed.map(one => (one === loose ? { ...one, at } : one)).filter(one => at - one.at < ANSWER_SHOWN)
       // Drawn again as its time ends, so it goes with nothing else to redraw the panel
       $.clock.after(ANSWER_SHOWN + 50, () => drawAgain($))
