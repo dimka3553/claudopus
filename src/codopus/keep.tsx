@@ -142,8 +142,9 @@ const stillAsks = (one: Todo): Todo => ({ ...one, status: 'working', endedAt: 0,
 // A task that can no longer be reached: no run of this process is behind its card, and Claude Code can't start it again, as its
 // record is in the chat a rewind came from (27 Nov: a card brought over by a rewind, written to on its card, sat at Working for
 // hours while every message to it stayed "Not read yet", and the chat said each answer "could not reach that task"). Its card ends
-// Interrupted and says it can't be reached, with Carry on and its last result kept; one that had already handed in its result goes
-// under Done, as it had ended before. What the person wrote to it that it never read is marked so, and goes to the chat
+// Interrupted and says it can't be reached, with Carry on and its last result kept, up among the cards until the person dismisses it,
+// one that had already handed in its result too: only the person's press puts a card under Done (6 Dec, the person: "done should be
+// just when I click done"). What the person wrote to it that it never read is marked so, and goes to the chat
 const lostEntry = (entry: Entry): Entry => {
   const { isUnread: _, ...rest } = entry
   return { ...rest, isLost: true }
@@ -152,7 +153,6 @@ const unreachable = (one: Todo, now: number): Todo => ({
   ...ended(one, 'failed', now),
   why: WHY_UNREACHABLE,
   running: undefined,
-  ...(one.reportGiven || hasReport(one) || one.reportForChat ? { closedAt: now } : {}),
   entries: one.entries.map(entry => (entry.kind === 'steer' && entry.isUnread ? lostEntry(entry) : entry)),
 })
 // (`said`: words of an answer that did not reach it, beside those its card holds as unread; false for a card already ended so)
@@ -334,6 +334,86 @@ const noteWorktree = async ($: EngineInterface, agent: string, command: string) 
     const top = topOf(list, agent)
     return list.map(one => (one.id === top && !one.chat ? { ...one, worktree: found.worktree, ...(found.branch ? { branch: found.branch } : {}) } : one))
   })
+}
+// ---- Where a task's built work is, once the person marks it done ----
+
+// Mark as done never loses what a task built (6 Dec, the person: "sometimes it doesn't push and I don't realize that it doesn't push
+// and then it's lost", and "I might want to dismiss it, but then that kind of thing that was built still exists"). On the press, in
+// the background so the press waits on nothing, Codopus looks where the commits of the branch the task made are: on main (its tip
+// is in the remote's main), already on the remote (a branch there holds its tip), or only on this Mac, which it then pushes to the
+// remote as a branch of its own, never main or master, and never by force. It commits nothing: what is not committed stays in the
+// worktree, which bin/tidy never removes while anything in it is unsaved, nor a branch not merged. The card under Done says where,
+// kept on it (place), so a restart keeps it too
+type Place = NonNullable<Todo['place']>
+const placing = new Set<string>()
+const SAFE_BRANCH = /^(?![-/.])(?!.*\.\.)(?!.*\/\/)[\w./-]{1,200}$/
+const MAIN_BRANCH = /^(?:main|master)$/
+// The remote's page for a branch, where the remote is GitHub (an https or ssh address): github.com/<owner>/<repo>/tree/<branch>
+const branchPage = (url: string, branch: string) => {
+  const m = /github\.com[:/]([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/.exec(url.trim())
+  return m ? `https://github.com/${m[1]}/${m[2]}/tree/${branch.split('/').map(encodeURIComponent).join('/')}` : ''
+}
+// The remote as the person names it: GitHub, else its host
+const remoteName = (url: string) => (/github\.com[:/]/.test(url) ? 'GitHub' : (/^(?:[a-z+]+:\/\/)?(?:[^@/\s]+@)?([\w-]+(?:\.[\w-]+)+)[:/]/i.exec(url.trim())?.[1] ?? ''))
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
+// Its one line under Done: On main, Saved on GitHub as branch <name>, or Only on this Mac with what is not pushed; and the files
+// changed in its worktree that are not committed
+const placeLine = (p: Place) =>
+  [
+    p.where === 'main' ? 'On main' : p.where === 'online' ? `Saved on ${p.host || 'its remote'} as branch ${p.branch}` : `Only on ${thisMac()} · branch ${p.branch}${p.commits ? `, ${plural(p.commits, 'commit')} not pushed` : ''}`,
+    p.files ? `${plural(p.files, 'changed file')} not committed` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+const placeWork = async ($: EngineInterface, id: string) => {
+  const card = (cardsKept ?? (await read($, todos))).find(one => one.id === id)
+  if (!card || card.chat || card.parentId || !card.worktree || card.status === 'working' || !card.closedAt || placing.has(id)) return
+  placing.add(id)
+  try {
+    const run = (folder: string, args: string[], timeoutMs = 20_000) => runOn($, ['git', '-C', folder, ...args], { timeoutMs, env: { GIT_TERMINAL_PROMPT: '0' } }).catch(() => ({ exitCode: 1, stdout: '', stderr: '' }))
+    const out = async (folder: string, args: string[]) => {
+      const r = await run(folder, args)
+      return r.exitCode === 0 ? r.stdout.trim() : ''
+    }
+    const home = await homeFolder($)
+    const tree = card.worktree.startsWith('~/') ? `${home}${card.worktree.slice(1)}` : card.worktree
+    // (a worktree already taken away, as bin/tidy does once its branch is merged: its branch is looked for in the chat's folder)
+    const isThere = Boolean(await out(tree, ['rev-parse', '--show-toplevel']))
+    const folder = isThere ? tree : cwd
+    const branch = card.branch || (isThere ? await out(tree, ['rev-parse', '--abbrev-ref', 'HEAD']) : '')
+    if (!folder || branch === 'HEAD' || !SAFE_BRANCH.test(branch)) return
+    const tip = await out(folder, ['rev-parse', '--verify', '-q', `refs/heads/${branch}^{commit}`])
+    if (!tip) return
+    const files = isThere ? (await out(tree, ['status', '--porcelain', '--untracked-files=all'])).split('\n').filter(Boolean).length : 0
+    // (what the remote holds now; with no network, what it held when last fetched)
+    await run(folder, ['fetch', '--quiet', 'origin'], 60_000)
+    const main = (await out(folder, ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'])) || ((await out(folder, ['rev-parse', '--verify', '-q', 'refs/remotes/origin/master'])) ? 'origin/master' : 'origin/main')
+    const url = await out(folder, ['remote', 'get-url', 'origin'])
+    const online = (name: string): Omit<Place, 'at'> => ({ where: 'online', branch: name, ...(remoteName(url) ? { host: remoteName(url) } : {}), ...(branchPage(url, name) ? { page: branchPage(url, name) } : {}) })
+    const onMac = async (): Promise<Omit<Place, 'at'>> => ({ where: 'mac', branch, commits: Number(await out(folder, ['rev-list', '--count', tip, '--not', '--remotes'])) || 0 })
+    let place: Omit<Place, 'at'>
+    let pushed = ''
+    if ((await out(folder, ['merge-base', tip, main])) === tip) place = { where: 'main', branch }
+    else {
+      const holding = (await out(folder, ['branch', '-r', '--contains', tip, '--format=%(refname:short)'])).split('\n').map(name => name.trim()).filter(name => name.startsWith('origin/') && name !== 'origin/HEAD')
+      const there = holding.find(name => name === `origin/${branch}`) ?? holding[0]
+      if (there) place = online(there.slice('origin/'.length))
+      else if (url && !MAIN_BRANCH.test(branch) && main !== `origin/${branch}`) {
+        const r = await run(folder, ['push', '-u', 'origin', `refs/heads/${branch}:refs/heads/${branch}`], 120_000)
+        pushed = r.exitCode === 0 ? 'pushed' : `not pushed: ${oneLine(r.stderr ?? '').slice(0, 200)}`
+        place = r.exitCode === 0 ? online(branch) : await onMac()
+      } else place = await onMac()
+    }
+    const at = await nowOf($)
+    const kept: Place = { ...place, ...(files ? { files } : {}), at }
+    // (only while the card is still under Done: a task at work again says nothing of it)
+    await changeTodos($, list => list.map(one => (one.id === id && one.closedAt && one.status !== 'working' ? { ...one, place: kept } : one)))
+    await log($, `task ${id} marked done: branch ${branch} ${pushed ? `${pushed}, ` : ''}${placeLine(kept)}`)
+    redraw($)
+    await saveFinished($).catch(err => log($, `finished work not kept: ${String(err)}`))
+  } finally {
+    placing.delete(id)
+  }
 }
 // What a fresh task is told to carry on a task the app's close cut off: everything the ledger and the task's own record hold
 const carryText = async ($: EngineInterface, one: Todo, answer: string) => {

@@ -94,12 +94,13 @@ export const planLinkOf = (prompt: string) => {
 }
 // A text cut to at most `most` characters, ended by … where it was cut
 const cutTo = (text: string, most: number) => (text.length <= most ? text : `${text.slice(0, most - 1).trimEnd()}…`)
-// When the task may ask to release (4 Dec, the person, of a task that asked to release the meeting room after one to-do of its plan:
-// "it asks to release even tho its not even finished"): a phase is what makes a plan's work usable. Yet built work is never left on
-// its branch with nothing asked (5 Dec, the person: "no pushing at all doesn't make sense because the work is going to be lost",
-// "if it's part of a plan, we have to conditionally decide whether to push or not"): a task whose phase still has to-dos to build
-// asks for main only when its piece works by itself, and else for staging or for its branch saved to the remote; the one that
-// finishes the phase brings in the others' branches and asks for what is not yet on main. A plan with no phases is one whole
+// Where a plan's task puts its work (6 Dec, the person: "you should be pushing at the very least to the specific branches or to a
+// branch that is this plan", "if you do a set of tasks or like uh plan... there you don't really know when to push"): every plan has
+// a branch of its own on the remote, and each piece is pushed there once it is built and tested, with nothing asked, so no piece is
+// ever only on the Mac it was built on. Main is asked for once, where the plan is whole enough: the end of a phase, which the task
+// that finishes it asks for, bringing in what of the phase is not on the plan's branch yet. A plan with no phases is one whole.
+// (Before, a phase's piece asked where it could go: 0.2.393, which a task outside a plan still does when it is one step of more)
+export const planBranch = (plan: Pick<Plan, 'id'>) => `plan/${plan.id}`
 const releaseLine = (plan: Plan, ones: PlanItem[], who: string) => {
   const ids = new Set(ones.map(one => one.id))
   const groups = new Set(ones.map(one => one.group ?? ''))
@@ -107,10 +108,12 @@ const releaseLine = (plan: Plan, ones: PlanItem[], who: string) => {
   const left = rest.filter(one => !RESULT_STATES.has(itemStage(one)))
   const named = [...groups].filter(Boolean)
   const whole = named.length ? `the phase ${named.map(one => `"${one}"`).join(' and ')}` : 'the plan'
-  const others = rest.length ? ` merge into your branch the branches of its other to-dos not yet on main (named on the topic's page, or found with recall), build and test, then` : ''
+  const branch = planBranch(plan)
+  const push = `Releasing: the plan's own branch on GitHub is ${branch}: make your branch from it (from the newest main while it is not there yet), and once your work is built and tested, merge the newest ${branch} into your branch, build and test, and push it there (git push origin HEAD:${branch}), with nothing asked, so it is never only on this computer.`
+  const others = rest.length ? ` and the branches of its other to-dos not yet in it (named on the topic's page, or found with recall)` : ''
   return left.length
-    ? `Releasing: ${whole} is what makes this usable for ${who}, and these of its to-dos are still to be built: ${left.map(one => `${one.id} (${one.text})`).join('; ')}. So when yours is built and tested, decide where it can go and ask ${who} for that once, never handing in with nothing asked: if it works by itself and breaks or half-shows nothing where ${who} uses it, ask to put it on main as your rules say, the question saying it is one piece and what is still to come; if not, leave main alone and ask to put it on the project's staging where it has one, or else to save your branch to the remote as a branch, and say what it waits for. Commit on your branch, and name that branch, its worktree and where the work is now in your report and your topic's update. Before you hand in, read the plan's file again: if every other to-do of it is delivered or done by then, yours finishes it, so${others || ' then'} ask to release what of it is not yet on main.`
-    : `Releasing: yours finishes ${whole}, so once it is built and tested,${others} ask ${who} to release the whole of it as your rules say.`
+    ? `${push} ${whole[0]?.toUpperCase()}${whole.slice(1)} is what makes this usable for ${who}, and these of its to-dos are still to be built: ${left.map(one => `${one.id} (${one.text})`).join('; ')}. So ask nothing about main for your piece. Commit on your branch, and name that branch, ${branch}, its worktree and where the work is now in your report and your topic's update. Before you hand in, read the plan's file again: if every other to-do of it is delivered or done by then, yours finishes it, so merge into your branch ${branch}${others}, build and test, push it to ${branch}, then ask ${who} once to release ${whole} as your rules say.`
+    : `${push} Yours finishes ${whole}, so once it is built and tested, merge into your branch ${branch}${others}, build and test, push it to ${branch}, then ask ${who} once to release the whole of it as your rules say.`
 }
 // Start begins the task itself, with no message in the chat (4 Dec, the person: "it shouldn't send a message from the codopus
 // plugin ... It should just start the task"; 6 Dec: "if I press a button, it shouldn't send a message", so not even where the app
