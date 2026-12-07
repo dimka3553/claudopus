@@ -3,7 +3,7 @@
 // talks and listens; whatever needs thinking it hands over ("client delegation"), through the server, to the meeting's task or,
 // in talk mode, to the person's own chat, and the answer comes back here to be said. Everything said is kept by the server in
 // the meeting's folder. Talk mode (room.talk_mode) is a small window over the chat: Codopus's tile, what is being said now, Mute
-// and End, and under them the chat's work and its tasks.
+// and End, and under them the conversation so far (the work shows in the panel beside the chat).
 'use strict'
 const $ = id => document.getElementById(id)
 const post = (what, data) => fetch(what, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data || {}) })

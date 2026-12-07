@@ -5,7 +5,7 @@
 #   meet open <folder> --talk --chat <chat id> [--follow <the chat's transcript .jsonl>]
 #                                           talk mode: a small window over the person's own chat, which is the brain. Every
 #                                           hand-over reaches the chat through `meet next --json` with the person's own words;
-#                                           the window shows the chat's work and its tasks; a closed window ends the call in
+#                                           the window shows her face, subtitles and the conversation; a closed window ends the call in
 #                                           about 20 s, and the same command while the call is on opens its window again
 #   meet join [folder]                      opens the call's window again, after it was closed (the call waits ten minutes)
 #   meet next [folder]                      waits for what the room has for the task (a question from the voice, or the call's
