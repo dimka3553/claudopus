@@ -758,6 +758,8 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     if (files.has(`result:${e.tool}:${action}`)) return { result: JSON.parse(files.get(`result:${e.tool}:${action}`) ?? '{}') } as never
     // A command prints what the test lays as stdout:<the command>
     if (e.tool === 'Bash' && files.has(`stdout:${command}`)) return { result: { stdout: files.get(`stdout:${command}`), stderr: '', interrupted: false } } as never
+    // (a stop the test holds, `stop <task>`, as Claude Code's own stop of a task with helpers and commands takes seconds under load)
+    if (e.tool === 'TaskStop') await options.slow?.(`stop ${String((e as { task_id?: string }).task_id)}`)
     if (e.tool === 'TaskStop') stopped.push(String((e as { task_id?: string }).task_id))
     if (e.tool === 'SendMessage') sent.push(String((e as { message?: string }).message))
     // A command that prints the key, as one could print it by mistake
@@ -1040,7 +1042,10 @@ const appKeeps = (before: unknown, after: unknown) => {
 // The case of 15 Nov: a message sent by mistake started work, the person pressed Stop on its card, the engine's notice said it was
 // "stopped by Claude", and the chat sent it a message that started it again, twice
 test('a task the person stopped on its card stays stopped, grey, its helpers and commands stopped with it: the chat, a message, an answer and the mod start it again by no way, and only their word or their press on Start again does', SLOW, async ($, on) => {
-  const { stopped, resumed, sent, submitted, clock, files } = world(on)
+  // (Claude Code's stop of the task held until the test lets it go)
+  let letStop = () => undefined as void
+  const stopHeld = new Promise<void>(go => (letStop = go))
+  const { stopped, resumed, sent, submitted, clock, files } = world(on, { slow: what => (what === 'stop a1' ? stopHeld : undefined) })
   await $.session.start(start)
   await $.prompt.submit({ text: 'The bar above the input box just disappeared completely now.', wait: false, origin: composer })
   await $.agent.spawn({ ...spawn, description: 'Bar above the input box disappeared', prompt: 'Their words: "The bar above the input box just disappeared completely now."' } as never)
@@ -1050,8 +1055,11 @@ test('a task the person stopped on its card stays stopped, grey, its helpers and
   await $.tool.call({ tool: 'Bash', tool_use_id: 'c2', agentId: 'a2', command: '/p/mods/codopus/bin/turn npm test', description: 'Run the tests', run_in_background: true } as never)
   let pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   await pane.press({ key: 'stop-a1' })
+  // The press says so at once, in its own drawing, while Claude Code's stop is still under way
+  expect(await until(async () => ((await pane.findAll({ type: 'Button' })).find(one => one.key === 'stop-a1')?.props.label === 'Stopping' ? true : undefined))).toBe(true)
+  letStop()
   // The task, its helper and the commands of both are stopped
-  expect([...stopped].sort()).toEqual(['a1', 'a2', 'bg-c1', 'bg-c2'])
+  expect(await until(async () => (stopped.length === 4 ? [...stopped].sort() : undefined))).toEqual(['a1', 'a2', 'bg-c1', 'bg-c2'])
 
   // The engine's notice of the stop: the chat is told it was the person's
   const notice = '<task-notification>\n<task-id>a1</task-id>\n<status>killed</status>\n<summary>Agent "Bar above the input box disappeared" was stopped by Claude</summary>\n</task-notification>'
