@@ -281,7 +281,7 @@ test('asked once per piece of work: one Allow covers that work and its helpers u
   expect(sealedAs).toBeDefined()
   await $.agent.spawn({ ...spawn, description: 'Look at the file', prompt: 'look', parentAgentId: 'a1' } as never)
   await $.prompt.submit({ text: 'update the other Mac', wait: false, origin: composer })
-  await $.agent.spawn({ ...spawn, description: 'Update the other Mac', prompt: 'update the other Mac' } as never)
+  await $.agent.spawn({ ...spawn, description: 'Update the other Mac', prompt: 'update the other Mac\nPlan to-do: hosts/2' } as never)
   const first = bash('b1', `${ADMIN} here 'id -u'`)
   expect(await held('b1')).toBeDefined()
   // The same three buttons, and under the question what this Allow covers
@@ -408,7 +408,7 @@ test("another chat's panel shows an admin command that waits, with no button: on
   expect((await list.findAll({ type: 'Button' })).some(one => ['Allow', 'Always allow this command', "Don't allow"].includes(String(one.props.label)) || (one.key ?? '').startsWith('gate-'))).toBe(false)
 })
 
-test('a release nobody pressed for is asked, once, for its own branch, with Allow and Don\'t allow alone, saying what it puts on main: the 15 Nov run-progress-rows release, its output sent to a log, asked twice, first for a branch called ">"; and the 19 Nov release that said only its branch and folder; asked as a release only where the repo\'s .release names a VERSION_FILE, else as a push', async ($, on) => {
+test('a release nobody pressed for is asked, once, for its own branch, with Allow and Don\'t allow alone, saying what it puts on main: the 15 Nov run-progress-rows release, its output sent to a log, asked twice, first for a branch called ">"; and the 19 Nov release that said only its branch and folder; asked as a release only where the repo\'s .release names a VERSION_FILE, else as a push; and a task outside a plan, whose release goes through with nothing asked (6 Dec: "if you do a task... you kind of want to release it right away")', async ($, on) => {
   const { list, files, grants, holding, wake } = await gated($, on)
   files.set('git:top', '/repo/wt')
   files.set('git:branch', 'fix-it')
@@ -448,6 +448,17 @@ test('a release nobody pressed for is asked, once, for its own branch, with Allo
   expect(await list.find({ type: 'Text', text: 'Push fix-it to main?' })).toBeUndefined()
   await pressed(list, 'gate-rl4-r0-deny')
   expect((await versioned).deny).toBeTruthy()
+  // A task outside a plan: its grant is made with nothing asked, and the release runs
+  files.set(`${MEMORY}/ledger/engine-id/a1.brief.md`, 'fix the hosts file')
+  const before = grants().length
+  const alone = $.tool.call({ tool: 'Bash', tool_use_id: 'rl5', agentId: 'a1', command: 'hold xrl5; /plug/codopus/bin/release' } as never) as Promise<{ deny?: string }>
+  const run = await until(async () => holding.get('xrl5; /plug/codopus/bin/release'))
+  expect(run).toBeDefined()
+  expect(await keyed(list, 'gate-rl5-r0-once')).toBeUndefined()
+  expect(await list.find({ type: 'Text', text: 'Release fix-it to main?' })).toBeUndefined()
+  expect(grants().slice(before).map(path => (({ host, command }) => [host, command])(JSON.parse(files.get(path) ?? '{}')))).toEqual([['release', '/repo/wt\nfix-it']])
+  run?.('released')
+  expect((await alone).deny).toBeUndefined()
   wake()
 })
 
@@ -456,7 +467,7 @@ test("the press on a task's go-ahead for a release lets that task's next release
   files.set('git:top', '/repo/wt')
   files.set('git:branch', 'fix-it')
   files.set('/repo/wt/.release', 'main\n')
-  await $.agent.spawn({ ...spawn, description: 'Tidy the logs', prompt: 'tidy the logs' } as never)
+  await $.agent.spawn({ ...spawn, description: 'Tidy the logs', prompt: 'tidy the logs\nPlan to-do: hosts/2' } as never)
   let asks = 0
   const goAhead = async () => {
     const text = `Release the hosts fix, round ${(asks += 1)}?`
@@ -636,7 +647,7 @@ test('a gate answered on its card says what was pressed in that same card, in on
   expect(drawn.indexOf('Fix the hosts file')).toBeLessThan(drawn.indexOf(ALLOWED_LINE))
   expect(drawn.filter(one => one === ALLOWED_LINE).length).toBe(1)
   // Another work's gate comes in while the grey line is still said: its card, which waits, is drawn above the answered one
-  await $.agent.spawn({ ...spawn, description: 'Tidy the logs', prompt: 'tidy the logs' } as never)
+  await $.agent.spawn({ ...spawn, description: 'Tidy the logs', prompt: 'tidy the logs\nPlan to-do: hosts/2' } as never)
   const call2 = bash('b2', `${ADMIN} here 'id -u'`, 'a2')
   expect(await held('b2')).toBeDefined()
   const now = await textOrder(list)
@@ -680,8 +691,8 @@ test("in the terminal, an ask that comes in while one is typed in never takes th
   const { clock } = world(on)
   await $.session.start(start)
   await $.prompt.submit({ text: 'two things', wait: false, origin: composer })
-  await $.agent.spawn({ ...spawn, description: 'Hide the repo', prompt: 'make the repo private' } as never)
-  await $.agent.spawn({ ...spawn, description: 'Check the ears', prompt: 'check the ears' } as never)
+  await $.agent.spawn({ ...spawn, description: 'Hide the repo', prompt: 'make the repo private\nPlan to-do: hosts/2' } as never)
+  await $.agent.spawn({ ...spawn, description: 'Check the ears', prompt: 'check the ears\nPlan to-do: hosts/2' } as never)
   await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k1', agentId: 'a1', text: 'May I delete the old repo?', choices: ['Approve'] } as never)
   const list = await $.ui.mount({ ...LIST, surface: 'terminal' } as never)
   const focused = async () => (await list.findAll({ type: 'Input' } as never)).filter(one => one.props.autoFocus).map(one => (one.key ?? '').split('-reply')[0])
@@ -713,7 +724,7 @@ test("while a release waits, the line above the prompt always says so with its o
   files.set('/repo/wt/.release', 'mods/codopus/bin/release')
   files.set('git:top', '/repo/wt')
   files.set('git:branch', 'fix-it')
-  await $.agent.spawn({ ...spawn, description: 'Tidy the logs', prompt: 'tidy the logs' } as never)
+  await $.agent.spawn({ ...spawn, description: 'Tidy the logs', prompt: 'tidy the logs\nPlan to-do: hosts/2' } as never)
   await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k1', agentId: 'a1', text: 'Release the hosts fix?', choices: ['Release it', "Don't release"], release: '/repo/wt' } as never)
   expect(await until(async () => list.find({ type: 'Text', text: 'Release the hosts fix?' }))).toBeDefined()
   await clock.advance(1000)
@@ -749,7 +760,7 @@ test('in the terminal, a password box that comes while a reply is being typed le
   const w = world(on)
   await $.session.start(start)
   await $.prompt.submit({ text: 'two things', wait: false, origin: composer })
-  await $.agent.spawn({ ...spawn, description: 'Hide the repo', prompt: 'make the repo private' } as never)
+  await $.agent.spawn({ ...spawn, description: 'Hide the repo', prompt: 'make the repo private\nPlan to-do: hosts/2' } as never)
   await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k1', agentId: 'a1', text: 'May I delete the old repo?', choices: ['Approve'] } as never)
   const list = await $.ui.mount({ ...LIST, surface: 'terminal' } as never)
   const inputs = async () => (await list.findAll({ type: 'Input' } as never)).map(one => ({ key: one.key ?? '', focus: Boolean(one.props.autoFocus) }))
@@ -768,7 +779,7 @@ test('in the terminal, an ask that comes while a password is being typed leaves 
   const w = world(on)
   await $.session.start(start)
   await $.prompt.submit({ text: 'two things', wait: false, origin: composer })
-  await $.agent.spawn({ ...spawn, description: 'Hide the repo', prompt: 'make the repo private' } as never)
+  await $.agent.spawn({ ...spawn, description: 'Hide the repo', prompt: 'make the repo private\nPlan to-do: hosts/2' } as never)
   const list = await $.ui.mount({ ...LIST, surface: 'terminal' } as never)
   void w.keep($.tool.call({ tool: 'Bash', tool_use_id: 'run-1', agentId: 'a1', command: `hold /plug/codopus/bin/admin m4 'id -u'` } as never))
   const id = '9f1e2d3c-4b5a-4987-a654-3210fedcba98'
@@ -990,7 +1001,7 @@ test("a short answer the person types in the chat is their press on the newest b
 
   // Two tasks wait: a bare yes answers the newest, a name answers that task's
   await $.prompt.submit({ text: 'fix the nose', wait: false, origin: composer })
-  await $.agent.spawn({ ...spawn, description: 'Fix the nose', prompt: 'fix the nose' } as never)
+  await $.agent.spawn({ ...spawn, description: 'Fix the nose', prompt: 'fix the nose\nPlan to-do: hosts/3' } as never)
   const older = bash('t2', `${ADMIN} here 'id -u'`)
   expect(await held('t2')).toBeDefined()
   await clock.advance(1000)
