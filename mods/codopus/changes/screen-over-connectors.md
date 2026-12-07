@@ -1,0 +1,1 @@
+- For a service such as Stripe, a task uses a saved key where the service's API does the job, or else works in the service's real site on its own screen. It no longer leans on a connector, and never asks you to connect or reconnect one where a key or its screen would do.
