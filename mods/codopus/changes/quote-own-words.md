@@ -1,0 +1,1 @@
+- A result in the chat now quotes the words you said or typed to its task, never a button you pressed on its question, such as Release it or Push it, so you can see what each result answers

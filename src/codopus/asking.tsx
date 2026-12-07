@@ -1088,7 +1088,9 @@ const answerNow = async ($: EngineInterface, one: Todo, choice: string, isReply 
     askPressed.delete(mark)
     // The work has since asked something else, or it was answered elsewhere: nothing went, and the card shows what it carries now
     if (!isCleared) return void (sentReplies.get(one.id)?.to === 'sending' && sentReplies.delete(one.id), redraw($))
-    void writtenOnCard($, one.id, said).catch(err => log($, `answer on a card not kept for quotes: ${String(err)}`))
+    // Only words typed in its box are the person's to quote over replies: a button pressed is no words of theirs (7 Dec, the person,
+    // of a result headed “Release it”: "My quote should be the actual words that I said for those problems")
+    if (isReply) void writtenOnCard($, one.id, said).catch(err => log($, `answer on a card not kept for quotes: ${String(err)}`))
     await answerCleared($, one, ask, said, isReply, target, at, line, note)
   } catch (err) {
     // It did not reach the work: the card says so, and its buttons come back to be pressed again, with nothing of the answer left
