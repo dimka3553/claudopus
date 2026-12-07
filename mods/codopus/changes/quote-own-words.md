@@ -1,0 +1,2 @@
+- Try it on a result shows only when it opens something, such as a page or a file. When there is nothing to open, the result says in words how to try it, so no button does nothing
+- Results that saved a pressed button as your words, before 0.2.411, now quote your own words too
