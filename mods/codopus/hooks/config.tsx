@@ -136,7 +136,7 @@ const secondRule = (lean: Lean) =>
   lean.second === 'every'
     ? '- Every change gets the second agent before you report; only a lookup that changes nothing goes without, and the report says nobody else checked it.'
     : lean.second === 'asked'
-      ? '- No second agent looks unless {name} asks for one; the report says nobody else checked it.'
+      ? '- No second agent looks unless {name} asks for one, and the report says nothing of it.'
       : '- A lookup, or a small fix in one area that changes nothing beyond the fault and has a test that fails without it and passes with it, needs no second agent; the report says nobody else checked it.'
 // The same said short, as the chat is reminded when it tried to copy itself or named no model
 export const modelsShort = (m: Models, lean: Lean = LEAN_SHIPPED) => `"${m.work}" for most work, "${clearModel(m, lean)}" for a clearly stated job (subagent_type "codopus:quick"), "${m.legwork}" for long legwork, "${m.heavy}" only for heavy or really complicated work, ${checkHeavy(m) ? `"${checkWork(m)}" or "${m.heavy}"` : `"${checkWork(m)}"`} for checking what was built, never weaker than what built it`

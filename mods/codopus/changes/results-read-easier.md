@@ -1,0 +1,3 @@
+- A result now holds only lines that tell you something. Gone are "See it: 1 picture, shown with this reply", "Not done: nothing" and "Your move: nothing"; what is left for you to do stands in amber right under where the work is, and what is not done under the picture, instead of both being folded away.
+- "In full" holds only what you would ask next about what was made, each part under a short bold line. Tests, branches, worktrees and file sizes no longer go there: a task that writes them is sent back once.
+- A result has the same buttons as its task's card, under the same names: Give feedback (it was "Ask about it"), Talk and Mark as done, in the chat and on the result's page. An answer with nothing changed has them too.

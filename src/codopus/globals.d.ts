@@ -706,7 +706,10 @@ declare global {
   export import NO_WAIT = M34.NO_WAIT
   export import NOT_HANDED_HELPERS = M34.NOT_HANDED_HELPERS
   export import NOT_HANDED_LONG = M34.NOT_HANDED_LONG
-  export import NOT_HANDED_PARTS = M34.NOT_HANDED_PARTS
+  export import NOT_HANDED = M34.NOT_HANDED
+  export import notesIn = M34.notesIn
+  export import RUN_UNSEEN = M34.RUN_UNSEEN
+  export import SEAL_FOR = M34.SEAL_FOR
   export import partsMissing = M34.partsMissing
   export import sitesIn = M34.sitesIn
   export import siteUnknown = M34.siteUnknown
@@ -848,7 +851,9 @@ declare global {
   export import glanceActsOf = M37.glanceActsOf
   export import glanceDrawn = M37.glanceDrawn
   export import glanceOf = M37.glanceOf
+  export import glancePresses = M37.glancePresses
   export import glanceRest = M37.glanceRest
+  export import GLANCE_NONE = M37.GLANCE_NONE
   export import drawingFits = M38.drawingFits
   export import drawingSize = M38.drawingSize
   export import FIT_CHARS = M38.FIT_CHARS

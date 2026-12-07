@@ -847,11 +847,13 @@ test('a task keeps a finished part of its result while it works on: its card kee
   const whole = ((await $.prompt.submit({ text: '<task-notification>\n<task-id>a4</task-id>\n<status>completed</status>\n<summary>Agent "Chin" finished</summary>\n</task-notification>', wait: false, origin: { kind: 'task-notification' } } as never)) as { context?: string[] }).context?.join('\n') ?? ''
   expect(whole).toContain(' its result now in the report\'s own words, first the full answer to what the person asked')
   expect(whole).toContain('It holds at every angle')
-  // A result of work that changed code shows what was made, in the same parts each time: one that leaves them out, or names no
-  // picture under See it, is asked for again, once, and told which; one that has them goes through at once. The answers above,
+  // A result of work that changed code shows what was made: one that does not say where it is, or names no picture and does not
+  // say there is nothing to see, is asked for again, once, and told which; so is one that speaks of how the work was kept (7 Dec,
+  // the person, of a branch, a worktree and what the tests guard under a result); one with neither fault goes through at once,
+  // with no line that says nothing asked of it. The answers above,
   // of tasks that changed nothing, were never asked for them
   ;(files.set('/repo/src/ears.ts', 'x'), files.set('mtime:/repo/src/ears.ts', '9999999999999'), files.set('git:top', '/repo'), files.set('git:numstat', '12\t3\tsrc/ears.ts\n'))
-  const parts = (see: string) => ['The ears sit on the head in every film now.', see, 'Try it: open any film and look at the ears.', 'Where it is: only on this computer', 'Not done: nothing', 'Your move: nothing'].join('\n')
+  const parts = (see: string) => ['The ears sit on the head in every film now.', see, 'Where it is: only on this computer', 'Try it: open any film and look at the ears.'].join('\n')
   const builds = async (id: string, title: string) => {
     await $.agent.spawn({ ...spawn, description: title, prompt: 'fix them' } as never)
     ;((agents[id] = 'running'), (kinds[id] = 'general-purpose'))
@@ -859,18 +861,22 @@ test('a task keeps a finished part of its result while it works on: its card kee
   }
   const hands = async (id: string, n: number, message: string) => ((await $.tool.call({ tool: 'SubagentHandback', tool_use_id: `hp-${id}-${n}`, agentId: id, message } as never)) as { deny?: string }).deny
   await builds('a5', 'Ears')
-  expect(await hands('a5', 1, 'The ears sit on the head now.\nIt is not live yet.')).toContain('its short result leaves out `See it:`, `Try it:`, `Where it is:`, `Not done:`, `Your move:`.')
+  expect(await hands('a5', 1, 'The ears sit on the head now.\nIt is not live yet.')).toContain('its short result leaves out a picture, `Where it is:`.')
   expect(await hands('a5', 2, 'The ears sit on the head now.\nIt is not live yet.')).toBeUndefined()
   await builds('a6', 'Ears again')
-  expect(await hands('a6', 1, parts('See it:'))).toContain('its short result leaves out a picture under `See it:`.')
+  expect(await hands('a6', 1, parts('It looks right.'))).toContain('its short result leaves out a picture.')
   await builds('a7', 'Ears, shown')
-  expect(await hands('a7', 1, parts('See it:\n/repo/out/ears-before-after.png'))).toBeUndefined()
+  expect(await hands('a7', 1, parts('/repo/out/ears-before-after.png'))).toBeUndefined()
   await builds('a8', 'Ears, unseen')
-  expect(await hands('a8', 1, parts('See it: nothing to see; all 47 films pass the ear check.'))).toBeUndefined()
+  expect(await hands('a8', 1, parts('There is nothing to see: all 47 films pass the ear check.'))).toBeUndefined()
+  await builds('a11', 'Ears, with notes')
+  expect(await hands('a11', 1, `${parts('/repo/out/ears-before-after.png')}\n\n---\n\nWhat the tests guard: the ears.\n\nBranch ears, worktree /repo-ears.`)).toContain('your report speaks of a worktree, a branch, what the tests guard.')
+  await builds('a12', 'Ears, on a branch')
+  expect(await hands('a12', 1, parts('/repo/out/ears-before-after.png').replace('only on this computer', 'saved as a branch, ears-fix'))).toBeUndefined()
   // One that names a site its project knows by another domain of the same name, and never by that one, is asked again, once, and
   // told the site the project names (7 Dec: a result named clipify.so, where Clipify is live at clipify.app); the right one goes
   files.set('git:grep', 'https://www.clipify.app\nstaging.clipify.app\n')
-  const site = (link: string) => parts('See it: nothing to see; all 47 films pass the ear check.').replace('open any film', `open ${link}`).replace('only on this computer', 'live')
+  const site = (link: string) => parts('There is nothing to see: all 47 films pass the ear check.').replace('open any film', `open ${link}`).replace('only on this computer', 'live')
   await builds('a9', 'Ears, online')
   expect(await hands('a9', 1, site('https://clipify.so/films'))).toContain('names clipify.so, but the project, its files and its notes name clipify.app and never clipify.so.')
   expect(await hands('a9', 2, site('https://clipify.so/films'))).toBeUndefined()
@@ -985,8 +991,9 @@ test("a task's report whose notice of its end never comes goes to the chat with 
   expect(shown).toContain('It names 3 pictures, which the person sees only when you show them here')
   expect(shown).toContain('display "render"), these files in this order: /repo/.claudopus-files/shots/2-before.png, /repo/.claudopus-files/shots/10-after.png, /repo/.claudopus-files/Documents/mock.webp.')
   expect(shown).not.toContain('faces/0.jpg')
-  // (the label the pictures' folder stood under says what is shown, never left bare)
-  expect(shown).toContain('  See it: 2 pictures, shown with this reply')
+  // (the label the pictures' folder stood under goes with it, as the reply shows them: no line counts them)
+  expect(shown).not.toContain('See it')
+  expect(shown).not.toContain('shown with this reply')
   expect(files.get('/repo/.claudopus-files/Documents/mock.webp')).toBe('webp')
   // A file sent from outside the chat's folder is copied in, and the call refused with the copy to send instead, never changed on its
   // way; the copy sent goes, made again from its file as that is now; a file inside the chat's folder goes as it is

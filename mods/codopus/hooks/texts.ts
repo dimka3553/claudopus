@@ -159,20 +159,34 @@ export const withShortRule = (report: string) => {
 export const wordCountOf = (text: string) => text.split(/\s+/).filter(Boolean).length
 export const NOT_HANDED_LONG = (words: number, isPart: boolean) =>
   `Not handed in: ${isPart ? 'this part' : 'your report'} is ${words} words long and does not begin with its short result. The chat shows {name} only the short result, and the rest stays one press away in the saved result. Begin with the answer to what {name} asked, in full and with the facts themselves, in plain words: at most five short lines where that holds it, up to twenty where the question needs more (details, the exact changes, what someone said, a before and after), with no table, heading, commit, branch or list of files: what changed, whether it is live, and what {name} has to do, or that nothing is needed. Then an empty line, a line holding only \`---\`, and the rest as you wrote it, without saying the short result again. Hand it in again so.`
-// A result of work that changed files shows what was made, in the same parts each time (6 Dec, the person: reports "should give me a
-// full insight for me to make a good decision on what was actually created"; of 40 results read that day none had a before and
-// after, 23 did not say where to look, and all used the code's words): after what the person has now, five lines by their labels
-export const PARTS = ['See it:', 'Try it:', 'Where it is:', 'Not done:', 'Your move:'] as const
+// A result of work that changed files shows what was made (6 Dec, the person: reports "should give me a full insight for me to make
+// a good decision on what was actually created"; of 40 results read that day none had a before and after, 23 did not say where to
+// look, and all used the code's words): it says where it is, and names its picture or says there is nothing to see. No other line
+// is asked for, as one that says nothing is only in the way (7 Dec, the person, of "See it", "Not done: nothing" and "Your move:
+// nothing" on every result: "What the fuck is the point of that? I can see with my own eyes what I can see")
+export const PARTS = ['Where it is:'] as const
 const SHOWN = /\.(?:png|jpe?g|gif|webp|svg|mp4|mov|webm|pdf)\b/i
 export const partsMissing = (head: string): string[] => {
   const lines = head.split('\n').map(line => line.replace(/^[\s>*_-]+/, '').toLowerCase())
-  const at = (label: string) => lines.findIndex(line => line.startsWith(label.toLowerCase()))
-  const missing: string[] = PARTS.filter(label => at(label) < 0)
-  const see = at('See it:')
+  const missing: string[] = PARTS.filter(label => lines.findIndex(line => line.startsWith(label.toLowerCase())) < 0)
   // (what is seen is a picture named by its path, or the words that nothing is)
-  if (see >= 0 && !SHOWN.test(head) && !/nothing to see/i.test(lines[see] ?? '')) missing.unshift('a picture under `See it:`')
+  if (!SHOWN.test(head) && !/nothing to see/i.test(head)) missing.unshift('a picture')
   return missing
 }
+// What a result says that is of no use to the person reading it and belongs in the topic's history, for the task that works there
+// next (7 Dec, the person, of a result's rest that ended with what its tests guard, a file's size limit, a branch and a worktree:
+// "Just this context that is underneath, I'm not even sure"): each by what it is. `Where it is:` may name a branch
+const NOTES: [RegExp, string][] = [
+  [/\bworktrees?\b/i, 'a worktree'],
+  [/^\s*(?:[-*]\s+)?(?:\*\*)?branch(?:es)?\b/im, 'a branch'],
+  [/\b(?:what )?(?:the |its )?tests? (?:now )?guards?\b/i, 'what the tests guard'],
+]
+export const notesIn = (report: string): string[] => {
+  const said = report.split('\n').filter(line => !/^[\s>*_-]*where it is\s*:/i.test(line)).join('\n')
+  return NOTES.filter(([found]) => found.test(said)).map(([, name]) => name)
+}
+export const NOT_HANDED_NOTES = (found: string[]) =>
+  `Not handed in: your report speaks of ${found.join(', ')}. {name} reads a result to learn what they have and what is left for them, and none of that tells them either. Take out everything about how the work was done or kept (tests and what they guard, branches, worktrees, commits, files and their sizes or limits, what is running): what the next task there needs of it goes in \`add\` of the \`update\` tool, never in the report. A test that fails, or something left unchecked that {name} could trip over, is one plain line under \`Not done:\`, saying what it means for them. Hand it in again so.`
 // The sites a short result names, each with its domain and the name before it: clipify.so is clipify's (7 Dec: a result named
 // clipify.so, a site Clipify is not on, for clipify.app). Only web endings, so a file such as report.md is no site
 const SITE = /\b(?:https?:\/\/)?((?:[a-z0-9-]+\.)+(?:app|com|ai|io|dev|net|org|co|so|xyz|me|ua|uk|de|tv|gg|site|page|link|studio|tech|cloud|to|fm|ly|gl|is))\b/gi
@@ -186,9 +200,10 @@ export const siteUnknown = (named: { domain: string; name: string }[], known: st
   return named.flatMap(one => (knows.includes(one.domain) ? [] : [{ ...one, instead: knows.filter(other => other !== one.domain && other.split('.')[0] === one.name) }])).filter(one => one.instead.length)
 }
 export const NOT_HANDED_SITE = (wrong: { domain: string; instead: string[] }[]) =>
-  `Not handed in: your short result names ${wrong.map(one => `${one.domain}, but the project, its files and its notes name ${one.instead.join(' and ')} and never ${one.domain}`).join('; and ')}. Name the site the work is really on, as the project names it, and open it to check it is there. Use it in \`Try it:\` and \`Where it is:\`, then hand it in again.`
+  `Not handed in: your short result names ${wrong.map(one => `${one.domain}, but the project, its files and its notes name ${one.instead.join(' and ')} and never ${one.domain}`).join('; and ')}. Name the site the work is really on, as the project names it, and open it to check it is there. Use it wherever you name the site, then hand it in again.`
 export const NOT_HANDED_PARTS = (missing: string[]) =>
-  `Not handed in: your task changed files, and its short result leaves out ${missing.map(one => (one.startsWith('a ') ? one : `\`${one}\``)).join(', ')}. {name} reads only the short result, often long after asking, and cannot tell what was made from words about the work. After the line or lines that say what {name} has now that they did not have before, in the words of someone using it and never of the code, give these five lines, each beginning with its label: \`See it:\` then the before and after picture's full path on a line of its own under it, or \`nothing to see\` and the one fact that shows it works; \`Try it:\` the link that opens it at the exact spot (on staging, live, or a server on this Mac that you start and leave running when the work is only here), or the file's full path, and the exact words to look for there, or why it cannot be tried yet; \`Where it is:\` exactly where, with what names it: live with its version or its site's address as the project names it, opened to check it is there, on staging with its address, in a pull request with its link, on the plan's branch or saved as a branch with the branch's name, or only on this computer with its folder; \`Not done:\` what is not done, or \`nothing\`; \`Your move:\` what {name} has to do or decide, or \`nothing\`. Hand it in again so.`
+  `Not handed in: your task changed files, and its short result leaves out ${missing.map(one => (one.startsWith('a ') ? one : `\`${one}\``)).join(', ')}. {name} reads only the short result, often long after asking, and cannot tell what was made from words about the work. Begin with what {name} has now that they did not have before, in the words of someone using it and never of the code. Name the before and after picture by its full path on a line of its own, with no label over it; when the work shows nothing on a screen, say in those first lines that there is nothing to see and the one fact that shows it works. Then \`Where it is:\` exactly where, with what names it: live with its version or its site's address as the project names it, opened to check it is there, on staging with its address, in a pull request with its link, on the plan's branch or saved as a branch with the branch's name, or only on this computer with its folder. Add \`Try it:\`, \`For you to do:\` and \`Not done:\` only where each says something, and never a line that says nothing. Hand it in again so.`
+export const NOT_HANDED = (missing: string[], notes: string[]) => (missing.length ? NOT_HANDED_PARTS(missing) : NOT_HANDED_NOTES(notes))
 // What the chat is told to do with what it is given: `isShort`, the short result alone, passed on as it came; else a long report
 // with none, which the chat tells in a few lines. `kept`: the file the whole result is in
 export type Shown = { isShort: boolean; kept: string; isAsking?: boolean; files?: string[]; pictures?: string[]; documents?: string[] }
@@ -231,7 +246,8 @@ export const withoutSent = (text: string, sent: string[]) => {
     const above = lines.findLastIndex(one => one.trim())
     if (above >= 0 && /:\s*$/.test(lines[above] ?? '')) left.set(above, [...(left.get(above) ?? []), path])
   }
-  for (const [at, paths] of left) lines[at] = `${(lines[at] ?? '').replace(/\s+$/, '')} ${said(paths)}`
+  // (but `See it:`, which only stood over them: the reply shows them, and a line that counts them says nothing more, 7 Dec)
+  for (const [at, paths] of left) lines[at] = /^[\s>*_-]*see it\s*:\s*$/i.test(lines[at] ?? '') ? '' : `${(lines[at] ?? '').replace(/\s+$/, '')} ${said(paths)}`
   const named = [...sent].sort((a, b) => b.length - a.length).reduce((out, one) => out.split(`\`${one}\``).join(nameOf(one)).split(one).join(nameOf(one)), lines.join('\n'))
   return named.replace(/\n{3,}/g, '\n\n').trim() || sent.map(nameOf).join('\n')
 }
@@ -803,3 +819,9 @@ export const NO_SWITCH_SAID = (folder: string) =>
   `Not run: ${folder} holds the Codopus code {name}'s chats run, so Claude never changes what is checked out there. No checkout, switch, reset, merge or commit runs in it, except going back to main and a fast-forward to main online. To read another version, use git show <commit>:<path>. To change the code, make a worktree of your own.`
 export const NO_EDIT_OWN_SAID = (folder: string) =>
   `Not changed: ${folder} holds the Codopus code {name}'s chats run, and a change there reaches every chat as it next loads, finished or not. Make a worktree of your own and change the file there.`
+// (kept here, outside the joined hooks file, which is at the size the engine reads)
+// Nor one holding a character that is drawn otherwise than the shell reads it, or not at all: a control character but a line break
+// or tab, a direction mark or override, a zero-width or invisible one, a tag character
+export const RUN_UNSEEN = new RegExp('[\\u0000-\\u0008\\u000B-\\u001F\\u007F-\\u009F\\u00AD\\u034F\\u115F\\u1160\\u180E\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u206F\\u2800\\u3164\\uFEFF\\uFFA0\\uFFF9-\\uFFFB\\u{1D173}-\\u{1D17A}\\u{E0000}-\\u{E007F}]', 'u')
+// (the command that seals a key for another Mac, boxes.tsx; here for the same reason)
+export const SEAL_FOR = 'PATH=/usr/bin:/bin; openssl pkeyutl -encrypt -pubin -keyform DER -inkey <(printf %s "$1" | openssl base64 -d -A) -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 | openssl base64 -A'
