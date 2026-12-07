@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.416 · 7 December 2026
+- For a service such as Stripe, a task uses a saved key where the service's API does the job, or else works in the service's real site on its own screen. It no longer leans on a connector, and never asks you to connect or reconnect one where a key or its screen would do.
+
 ## 0.2.415 · 7 December 2026
 - View screen opens a window onto the task's screen in front of everything, a full-screen Claude too. Take control lets your own mouse and keyboard work that screen through the window, while its browser stays there instead of moving onto your desktop.
 - A question that needs you on the task's screen, such as a sign-in, shows only View screen. When you hand the screen back, the task gets that as your answer and carries on, with no "I'm signed in" button to press.
