@@ -143,9 +143,6 @@ const toolHooks = (on: On) => {
     return { result: items.map(item => `${item.state === 'done' ? '[x]' : item.state === 'dropped' ? '[dropped]' : item.state === 'doing' ? '[doing]' : '[ ]'} ${item.text}`).join('\n') }
   })
 
-  // (the tests' own switch, world.tsx)
-  const asksUnchecked = async ($: EngineInterface) => (await $.env.get('CODOPUS_ASKS').catch(() => undefined)) === 'bare'
-
   // Work that needs the person's hands now: its card stands out with the ask and its Copy, until they answer or the work clears it
   on('tool.call', { tool: 'mcp__codopus__ask' }, async ($, e) => {
     const input = e as unknown as { text?: unknown; details?: unknown; copy?: unknown; choices?: unknown; command?: unknown; cwd?: unknown; pictures?: unknown; release?: unknown; key?: unknown; from?: unknown; connector?: unknown; screen?: unknown }

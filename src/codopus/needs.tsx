@@ -259,6 +259,8 @@ const needsOf = ($: EngineInterface, one: Todo, surface: string, now: number, ca
   return [...asks, ...gates, ...own].map(need => (asked && !need.asked ? { ...need, asked } : need)).sort((a, b) => a.at - b.at)
 }
 // The words a question comes from: the newest the person sent its task before it asked (Ask.asked), else the task's own
+// (the tests' own switch, world.tsx: their questions are a line each)
+const asksUnchecked = async ($: EngineInterface) => (await $.env.get('CODOPUS_ASKS').catch(() => undefined)) === 'bare'
 const saidLast = (id: string) => cut((quoteFor(colourIndex, id) ?? '').trim(), 4000)
 const askedOf = (one: Todo) => {
   const top = one.parentId ? cardsKept?.find(card => card.id === topOf(cardsKept ?? [], one.id)) : one

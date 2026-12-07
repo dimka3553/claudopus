@@ -11265,6 +11265,7 @@ const gates = (one.admins ?? []).filter(gate => !gatePressed.has(gate.id)).map(g
 const asked = askedOf(one)
 return [...asks, ...gates, ...own].map(need => (asked && !need.asked ? { ...need, asked } : need)).sort((a, b) => a.at - b.at)
 }
+const asksUnchecked = async ($: EngineInterface) => (await $.env.get('CODOPUS_ASKS').catch(() => undefined)) === 'bare'
 const saidLast = (id: string) => cut((quoteFor(colourIndex, id) ?? '').trim(), 4000)
 const askedOf = (one: Todo) => {
 const top = one.parentId ? cardsKept?.find(card => card.id === topOf(cardsKept ?? [], one.id)) : one
@@ -14766,7 +14767,6 @@ return { ...one, items }
 }, true)
 return { result: items.map(item => `${item.state === 'done' ? '[x]' : item.state === 'dropped' ? '[dropped]' : item.state === 'doing' ? '[doing]' : '[ ]'} ${item.text}`).join('\n') }
 })
-const asksUnchecked = async ($: EngineInterface) => (await $.env.get('CODOPUS_ASKS').catch(() => undefined)) === 'bare'
 on('tool.call', { tool: 'mcp__codopus__ask' }, async ($, e) => {
 const input = e as unknown as { text?: unknown; details?: unknown; copy?: unknown; choices?: unknown; command?: unknown; cwd?: unknown; pictures?: unknown; release?: unknown; key?: unknown; from?: unknown; connector?: unknown; screen?: unknown }
 if (e.agentId === undefined) return { result: `Only a background task asks through the panel; the chat asks ${who()} in its reply.` }
