@@ -869,10 +869,6 @@ test('a task keeps a finished part of its result while it works on: its card kee
   expect(await hands('a7', 1, parts('/repo/out/ears-before-after.png'))).toBeUndefined()
   await builds('a8', 'Ears, unseen')
   expect(await hands('a8', 1, parts('There is nothing to see: all 47 films pass the ear check.'))).toBeUndefined()
-  await builds('a11', 'Ears, with notes')
-  expect(await hands('a11', 1, `${parts('/repo/out/ears-before-after.png')}\n\n---\n\nWhat the tests guard: the ears.\n\nBranch ears, worktree /repo-ears.`)).toContain('your report speaks of a worktree, a branch, what the tests guard.')
-  await builds('a12', 'Ears, on a branch')
-  expect(await hands('a12', 1, parts('/repo/out/ears-before-after.png').replace('only on this computer', 'saved as a branch, ears-fix'))).toBeUndefined()
   // One that names a site its project knows by another domain of the same name, and never by that one, is asked again, once, and
   // told the site the project names (7 Dec: a result named clipify.so, where Clipify is live at clipify.app); the right one goes
   files.set('git:grep', 'https://www.clipify.app\nstaging.clipify.app\n')
@@ -882,6 +878,11 @@ test('a task keeps a finished part of its result while it works on: its card kee
   expect(await hands('a9', 2, site('https://clipify.so/films'))).toBeUndefined()
   await builds('a10', 'Ears, online again')
   expect(await hands('a10', 1, site('https://clipify.app/films'))).toBeUndefined()
+  // One that speaks of how the work was kept is asked again, once; a branch that `Where it is:` names is where it is
+  await builds('a11', 'Ears, with notes')
+  expect(await hands('a11', 1, `${parts('/repo/out/ears-before-after.png')}\n\n---\n\nWhat the tests guard: the ears.\n\nBranch ears, worktree /repo-ears.`)).toContain('your report speaks of a worktree, a branch, what the tests guard.')
+  await builds('a12', 'Ears, on a branch')
+  expect(await hands('a12', 1, parts('/repo/out/ears-before-after.png').replace('only on this computer', 'saved as a branch, ears-fix'))).toBeUndefined()
 })
 
 test("a task's report whose notice of its end never comes goes to the chat with the person's next message, once; a message to the task after its hand-back is a step of its own; a file it names or the chat sends from outside the chat's folder reaches the person as a copy inside it, which their click opens", async ($, on) => {
