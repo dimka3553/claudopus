@@ -1,0 +1,3 @@
+- A task's card goes under Done only when you press Mark as done or Dismiss. A task that can't be reached any more stays up with its result and Carry on, and no card is dropped from the panel however many you leave up.
+- Mark as done never loses what a task built. If its branch was only on this Mac, Codopus pushes it to GitHub as a branch of its own, never to main, and commits nothing for you.
+- A done card whose task made a branch says where that work is: on main, saved on GitHub as a branch (a press opens it on GitHub), or only on this Mac, with how many commits aren't pushed and how many changed files aren't committed.
