@@ -1,5 +1,2 @@
-- Talk opens a small voice window over your chat, from the bar above the chat or beside a plan, a phase, a to-do or a delivered task: what you say goes into the chat as your own message, so it starts tasks, changes plans and shows things at once, and the voice says the gist of each reply back
-- The voice no longer says it is checking with Claude, says "let me check" at most once and then waits quietly, and answers once you have finished speaking
-- Talk just starts: no box to fill first and no meeting task, and closing the window ends it, so the next press opens a fresh one
 - On a Mac the talking window is Codopus's own small window that floats over every app, a full-screen Claude app's too, without taking the focus from it, so you see the chat while you talk
-- The talking window looks like a video call's own small window: her face, square and never stretched, with her name and what she is doing ("Working on it" while the chat works, not only "Listening"), what is being said in large type as subtitles, Mute and a round End, and your conversation so far under them; the work shows in the panel, not in the window
+- Her face in the talking window is square and never stretched, also while she speaks, with her name and what she is doing over its foot
