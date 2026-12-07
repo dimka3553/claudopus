@@ -2038,7 +2038,7 @@ test("a short answer the person types in the chat is their press on the newest b
 
   // Two tasks wait: a bare yes answers the newest, a name answers that task's
   await $.prompt.submit({ text: 'fix the nose', wait: false, origin: composer })
-  await $.agent.spawn({ ...spawn, description: 'Fix the nose', prompt: 'fix the nose' } as never)
+  await $.agent.spawn({ ...spawn, description: 'Fix the nose', prompt: 'fix the nose\nPlan to-do: hosts/3' } as never)
   const older = bash('t2', `${ADMIN} here 'id -u'`)
   expect(await held('t2')).toBeDefined()
   await clock.advance(1000)
