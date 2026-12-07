@@ -12,6 +12,12 @@
 # cargo, go, pytest-xdist, uv and vitest read; on battery, or when the computer stayed busy, on the Mac's slow, low-power cores
 # only. It ends with the command's exit code, and lets go of the turn however it ends. A command it runs that runs turn again runs
 # at once, in the turn it already holds. TURN_LOCKS names the folder of the turn (the tests give one of their own).
+#
+# A command that hangs never holds the turn for long: on 6 Dec a check that had done its work but never exited held it for ten
+# hours while sixteen commands of six tasks waited. Its turn is let go, and the command keeps running, once it has printed nothing
+# and used almost no processor (under a twentieth of one core) for TURN_IDLE seconds (300), or once it has held the turn for
+# TURN_HOLD_MAX seconds (2700), when it goes on at the lowest priority on the slow, low-power cores. It looks every TURN_CHECK
+# seconds (10) and says so in its output.
 set -u
 # The memory folder: ~/.claude/codopus, or ~/.claude/claudopus on a computer Codopus has not moved it on yet
 memory_dir=$HOME/.claude/codopus; [ -d "$memory_dir" ] || [ ! -d "$HOME/.claude/claudopus" ] || memory_dir=$HOME/.claude/claudopus
@@ -40,7 +46,9 @@ ticket="$q/queue/$stamp-$$"
 : >"$ticket"
 held=
 child=
+watcher=
 leave() {
+  [ -n "$watcher" ] && kill "$watcher" 2>/dev/null
   [ -n "$child" ] && kill -TERM -- "-$child" 2>/dev/null
   rm -f "$ticket"
   [ -n "$held" ] && [ "$(cat "$q/held/pid" 2>/dev/null)" = $$ ] && rm -rf "$q/held"
@@ -91,6 +99,44 @@ set -m
 "${low[@]}" "$@" &
 child=$!
 set +m
+
+# The processor seconds of every process in a group, with those of the children they have ended (macOS's ps -S)
+group_cpu() {
+  ps -A $([ "$(uname -s)" = Darwin ] && echo -S) -o pgid= -o time= 2>/dev/null | awk -v g="$1" '
+    $1 == g { t = $2; d = 0; if (i = index(t, "-")) { d = substr(t, 1, i - 1); t = substr(t, i + 1) }
+              n = split(t, p, ":"); v = 0; for (j = 1; j <= n; j++) v = v * 60 + p[j]; s += d * 86400 + v }
+    END { printf "%.2f", s }'
+}
+in_words() { [ "$1" -ge 120 ] && echo "$(($1 / 60)) minutes" || echo "$1 seconds"; }
+# Lets go of the turn once the command looks hung, or has held it too long; the command itself is never stopped here
+watch_turn() {
+  local every=${TURN_CHECK:-10} idle=${TURN_IDLE:-300} most=${TURN_HOLD_MAX:-2700} t=0 quiet=0 size cpu last_size=-1 last_cpu=-1 p
+  while sleep "$every"; do
+    t=$((t + every))
+    [ "$(cat "$q/held/pid" 2>/dev/null)" = $$ ] || return 0
+    size=$(perl -e 'print +(stat STDOUT)[7] // 0' 2>/dev/null)
+    cpu=$(group_cpu "$child")
+    if [ "$size" = "$last_size" ] && awk -v a="$last_cpu" -v b="$cpu" -v e="$every" 'BEGIN { exit !(b >= a && b - a < e / 20) }'; then
+      quiet=$((quiet + every))
+    else quiet=0; fi
+    last_size=$size last_cpu=$cpu
+    if [ $quiet -ge "$idle" ]; then
+      rm -rf "$q/held"
+      echo "It has printed nothing and used almost no processor for $(in_words "$idle"), so it may be stuck: it lets go of its turn so other tasks' commands run, and keeps running. Stop it if it is stuck."
+      return 0
+    elif [ $t -ge "$most" ]; then
+      rm -rf "$q/held"
+      if command -v taskpolicy >/dev/null; then
+        for p in $(ps -A -o pid= -o pgid= | awk -v g="$child" '$2 == g { print $1 }'); do taskpolicy -b -p "$p" 2>/dev/null; done
+      fi
+      echo "It has held the turn for $(in_words "$most"), so it lets go: other tasks' commands run now, and it goes on at the lowest priority on the slow, low-power cores."
+      return 0
+    fi
+  done
+}
+watch_turn &
+watcher=$!
 wait "$child"; rc=$?
 child=
+kill "$watcher" 2>/dev/null
 exit $rc

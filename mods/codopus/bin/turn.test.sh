@@ -44,5 +44,27 @@ kill -TERM $r; wait $r 2>/dev/null
 sleep 0.5
 [ ! -e "$TURN_LOCKS/turn/held" ] && ! pgrep -f "sleep 30; echo late" >/dev/null && ok "stopped, it stops its command and lets go of the turn" || no "stopped, it stops its command and lets go of the turn"
 
+# A command that hangs, printing nothing and using no processor, lets go of the turn and keeps running, and says so
+TURN_IDLE=3 TURN_CHECK=1 "$turn" "sleep 30; echo late >$tmp/late3" >"$tmp/hung.log" 2>&1 &
+r=$!
+within "[ -d $TURN_LOCKS/turn/held ]" 10
+out=$("$turn" 'echo next')
+[ "$out" != "${out%next}" ] && [ ! -e "$tmp/late3" ] && kill -0 $r 2>/dev/null && grep -q 'lets go of its turn' "$tmp/hung.log" && ok "a hung command lets go of the turn and keeps running" || no "a hung command lets go of the turn: $out / $(cat "$tmp/hung.log")"
+kill -TERM $r; wait $r 2>/dev/null
+
+# One that keeps printing, or keeps the processor busy, keeps its turn until it has held it TURN_HOLD_MAX seconds
+: >"$tmp/order3"
+for held in "for i in 1 2 3 4 5 6 7 8; do echo tick; sleep 0.5; done" "perl -e '1 while times < 4'"; do
+  TURN_IDLE=2 TURN_CHECK=1 "$turn" "$held; echo end >>$tmp/order3" >"$tmp/kept.log" 2>&1 &
+  within "[ -d $TURN_LOCKS/turn/held ]" 10
+  "$turn" "echo next >>$tmp/order3" >/dev/null 2>&1
+  wait
+done
+TURN_HOLD_MAX=2 TURN_CHECK=1 "$turn" "perl -e '1 while times < 5'; echo end >>$tmp/order3" >"$tmp/long.log" 2>&1 &
+within "[ -d $TURN_LOCKS/turn/held ]" 10
+"$turn" "echo next >>$tmp/order3" >/dev/null 2>&1
+wait
+[ "$(tr '\n' ' ' <"$tmp/order3")" = 'end next end next next end ' ] && grep -q 'held the turn for 2 seconds' "$tmp/long.log" && ok "a command that prints or works keeps its turn, until it has held it too long" || no "a working command keeps its turn: $(tr '\n' ' ' <"$tmp/order3") / $(cat "$tmp/long.log")"
+
 [ $fails = 0 ] && echo "every turn test passed" || echo "$fails turn tests failed"
 exit $fails

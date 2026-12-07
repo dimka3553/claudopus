@@ -1,0 +1,1 @@
+- A command that hangs no longer holds up every task's tests: once it has printed nothing and used almost no processor for five minutes, it lets the next task's command run and keeps going itself, and one that runs for 45 minutes lets the next one run too, going on at the lowest priority. On 6 Dec one stuck check held the queue for ten hours.
