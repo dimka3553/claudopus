@@ -175,7 +175,7 @@ export const heavyOf = (cmd: string, scripts: string[] = []): HeavyKind | '' => 
 // What a task is told when it sends a heavy command any way but through the turn runner, `turn` its path
 const HEAVY_WORDS: Record<HeavyKind, string> = { browser: 'browser run', build: 'build', render: 'render', test: 'test run' }
 export const TURN_SEND = (kind: HeavyKind, turn: string, machine: string) =>
-  `Not run: a ${HEAVY_WORDS[kind]} runs on this ${machine} only in its turn, one heavy command at a time across every task, so tasks never pile them up. Send the same command as \`${turn} '<command>'\` with \`run_in_background: true\`: it waits for any other heavy command to end, and while the ${machine} is busy, then runs it at a low priority with few workers (on battery on the slow, low-power cores). Give a test runner few workers too (\`--maxWorkers=2\`, \`--workers=2\`, \`-n 2\`). A full test suite runs on GitHub Actions or in the cloud where the project has them; here only the tests of what you changed.`
+  `Not run: a ${HEAVY_WORDS[kind]} runs on this ${machine} only in its turn, a few heavy commands at a time across every task, so tasks never pile them up. Send the same command as \`${turn} '<command>'\` with \`run_in_background: true\`: it runs at once while there is room, else waits for one to end, at a low priority with few workers (on battery, or while the ${machine} is busy, on the slow, low-power cores). Give a test runner few workers too (\`--maxWorkers=2\`, \`--workers=2\`, \`-n 2\`). A full test suite runs on GitHub Actions or in the cloud where the project has them; here only the tests of what you changed.`
 
 // The port a server listens on, from its command or what it wrote
 export const portOf = (text: string) =>
