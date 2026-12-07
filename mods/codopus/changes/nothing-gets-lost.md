@@ -1,0 +1,2 @@
+- A task of its own, outside a plan, now releases its work as soon as it is built and tested, without asking you first.
+- A plan's tasks now push each piece to the plan's own branch on GitHub as soon as it is built, so nothing is only on your Mac; you are asked once, when a phase is finished, whether it goes on main.
