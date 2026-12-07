@@ -64,9 +64,16 @@
       <div class="doing" id="octo-doing">Joining</div>
     </div>
   </section>
+  <!-- Talk mode: what is being said now, the last words of either side, and while Codopus works, its newest step -->
+  <section class="now" id="now" aria-live="polite">
+    <p class="said" id="now-said"></p>
+    <p class="step" id="now-step" hidden><svg class="ic"><use href="#i-work"/></svg><span id="now-step-text"></span></p>
+  </section>
   <section class="work" id="work" hidden>
     <h2><svg class="ic"><use href="#i-work"/></svg>Codopus's work</h2>
     <p class="task-line" id="work-task" hidden></p>
+    <ul class="tasks" id="tasks" aria-label="Tasks working or waiting" hidden></ul>
+    <p class="none" id="work-none">What Codopus does shows here as it works</p>
     <ol class="stream" id="stream" role="log" aria-label="Every step of Codopus's work, oldest first"></ol>
     <button class="to-newest" id="to-newest" hidden><svg class="ic"><use href="#i-down"/></svg>Newest</button>
   </section>

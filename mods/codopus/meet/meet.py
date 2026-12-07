@@ -2,12 +2,20 @@
 #
 #   meet open <folder or short name>        opens the call: serves the room on 127.0.0.1 under a token made for this call, opens
 #                                           its window and runs until the call ends
+#   meet open <folder> --talk --chat <chat id> [--follow <the chat's transcript .jsonl>]
+#                                           talk mode: a small window over the person's own chat, which is the brain. Every
+#                                           hand-over reaches the chat through `meet next --json` with the person's own words;
+#                                           the window shows the chat's work and its tasks; a closed window ends the call in
+#                                           about 20 s, and the same command while the call is on opens its window again
 #   meet join [folder]                      opens the call's window again, after it was closed (the call waits ten minutes)
 #   meet next [folder]                      waits for what the room has for the task (a question from the voice, or the call's
 #                                           end), prints it and ends
+#   meet next [folder] --json               one wait of up to 25 s, and one JSON line: {"kind": "question", "id", "said", "text"},
+#                                           {"kind": "ended", "why"} or {"kind": "none"}
 #   meet say [folder] [--to ID] [--quiet] <words>
-#                                           answers what the voice handed over as ID, or with no ID has the voice say Claude's
-#                                           words now; --quiet gives them to the voice to know without saying them
+#                                           answers what the voice handed over as ID, or with no ID has the voice say the
+#                                           words now; --quiet gives them to the voice to know without saying them; in talk mode
+#                                           only the start of a long answer goes, so the voice says its gist
 #   meet decide [folder] <question> <answer> [<their words>]
 #                                           records what was settled; it shows at once in the room's list
 #   meet todo [folder] <what to build>      notes something to be built; it shows in the same list
@@ -19,7 +27,7 @@
 #   meet point [folder] <words>             rings what the words name on the board: a label's words, a picture's name, or
 #                                           x,y in pixels of the newest picture of the board
 #   meet page [folder]                      keeps the page shown and starts a clean one
-#   meet doing [folder] <words>             shows in the room, in a line, what Claude is doing now
+#   meet doing [folder] <words>             shows in the room, in a line, what Codopus is doing now
 #   meet screen [folder] <picture | web address> [--title <words>] | --off
 #                                           shows Claude's screen in place of the talk, or goes back to the talk
 #   meet slides [folder] <deck.json or ->   opens a deck of slides on Claude's screen, at its first (slides.py)
@@ -46,7 +54,7 @@ KEY = os.environ.pop('OPENAI_API_KEY', '')
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)     # the room's other modules sit beside it (run with -I, which leaves its own folder out)
 import board  # noqa: E402  (the board's half of the room)
-import activity  # noqa: E402  (what Claude is doing, shown in the room)
+import activity  # noqa: E402  (what Codopus is doing, shown in the room)
 import context  # noqa: E402  (what the voice knows as it opens, and the meeting's task as the panel shows it)
 import stream  # noqa: E402  (the meeting's task at work, every step as its chat reads, shown in the room)
 import browser  # noqa: E402  (Claude's live browser, shown in the room)
@@ -75,6 +83,9 @@ ARTS = {'happy.svg', 'working.svg', 'wave.svg', 'mark.svg'}
 PICTURE_MOST = 25 * 1024 * 1024
 SAY_MOST = 1500        # characters in one piece of Claude's words for the voice: OpenAI takes at most 500 tokens at a time
 GONE = 600             # seconds with no window before the call ends by itself: until then Join again brings it back
+GONE_TALK = 15         # the same in talk mode, where pressing Talk again opens a new call (the window's close is noticed within 3 s)
+TALK_SIZE = (400, 600)  # the talk window, over the chat
+NEXT_WAIT = 25         # seconds `meet next` waits for the room before it asks again (--json: before it says none)
 
 
 def say(*a):
@@ -107,6 +118,16 @@ def setting():
     return model, voice
 
 
+def gist(text):
+    """The start of a long answer, cut at a sentence's end: in talk mode the voice says the gist of what the chat wrote for a
+    screen, not a page of it"""
+    if len(text) <= SAY_MOST:
+        return text
+    cut = text[:SAY_MOST]
+    end = max(cut.rfind('. '), cut.rfind('! '), cut.rfind('? '))
+    return cut[:end + 1] if end > SAY_MOST // 3 else cut.rsplit(' ', 1)[0] + ' ...'
+
+
 def write(path, text):
     tmp = path + '.part'
     with open(tmp, 'w', encoding='utf-8') as f:
@@ -124,8 +145,14 @@ def folder_of(arg):
 
 
 class Room:
-    def __init__(self, folder):
+    def __init__(self, folder, talk=False, chat='', follow=''):
         self.folder = folder
+        # Talk mode: the person's own chat is the brain, the window is small over it and shows that chat's work and tasks
+        self.talk = bool(talk)
+        self.chat = chat
+        self.follow_path = follow
+        self.said_upto = -1      # the last line of the person's words handed over (talk mode's `said`)
+        self.tasks = []          # the chat's tasks working or waiting now (context.tasks)
         self.title = re.sub(r'^\d{4}-\d{2}-\d{2}-', '', os.path.basename(folder)).replace('-', ' ').strip() or 'meeting'
         self.person = str(config().get('name') or '').strip()
         self.token = secrets.token_urlsafe(24)
@@ -197,7 +224,7 @@ class Room:
             self.notes.append(dict(after=max(self.lines) if self.lines else -1, text=text))
         self.to_page('say', text=text, to=to, quiet=bool(quiet))
 
-    def talk(self):
+    def talk_lines(self):
         # The talk as the page shows it: each line said, and woven in after the line it followed, what the voice was given
         with self.lock:
             notes, out = list(self.notes), []
@@ -233,17 +260,24 @@ class Room:
         return '\n'.join('%s: %s' % (l['who'], l['text']) for l in tail)
 
     def delegate(self, did, kind='question', note=''):
-        # The voice hands something to Claude: what was said last goes with it, as OpenAI sends no words of its own
+        # The voice hands something over: what was said last goes with it, as OpenAI sends no words of its own, and in talk mode
+        # the person's own words since the last hand-over, as they said them, for the chat to take as their message
         did = str(did)[:120]
         with self.lock:
             if did in self.questions:
                 return
             self.questions[did] = dict(answered=False)
+            said = ''
+            if self.talk and kind == 'question':
+                said = ' '.join(l['text'] for seq, l in sorted(self.lines.items()) if seq > self.said_upto and l['who'] == 'You')
+                if self.lines:
+                    self.said_upto = max(self.said_upto, max(self.lines))
         text = self.recent()
         board_pic = self.board_now()
-        self.to_task(kind, id=did, text=text, board=board_pic, note=str(note or ''), screen=slides.now(self))
+        extra = dict(said=said) if self.talk else {}
+        self.to_task(kind, id=did, text=text, board=board_pic, note=str(note or ''), screen=slides.now(self), **extra)
         say('the person chose an option on a slide' if kind == 'choice' else
-            'the voice hands Claude %s' % ('a picture' if kind == 'picture' else 'a question'))
+            'the voice hands over %s' % ('a picture' if kind == 'picture' else 'a question'))
 
     def answer(self, did, text, quiet=False):
         with self.lock:
@@ -251,21 +285,51 @@ class Room:
             if not q:
                 return False
             q['answered'] = True
+        if self.talk:
+            text = gist(text)
         self.tell_voice(text, str(did), quiet)
         return True
 
+    def talk_instructions(self, again):
+        p = self.person or 'the person'
+        parts = ['''You are Codopus, who runs %(p)s's coding work. %(p)s is talking with you by voice, in a small window over the place where they work with you, so everything you do shows on their screen beside this window.
+Speak the language %(p)s speaks, briefly and plainly, like a colleague.
+Everything %(p)s asks for, a question, a request, a change to a plan, something to see, to start or to stop, you hand over at once with your tools (the delegation below), as soon as they have finished saying it. Never answer it from your own knowledge and never guess, even when you think you know: only your tools know the project and its work. You answer yourself only greetings, thanks, and "say that again".
+When you hand something over, say one short acknowledgement, once, such as "Let me check." or "On it.", then stay quiet until the answer comes. Never fill the wait, never say again that you are checking, and never ask whether they are still there.
+The answer comes written for a screen: say only its gist, in your own words, in at most two or three short sentences. Never read out a list, a file name, a path, code or a link. Where the answer shows something on their screen, say it is on their screen.
+If %(p)s adds something while you wait, hand that over too, the same way.
+Never say Claude, chat, backend, model, delegating or handing over: it is all you, working.
+Nothing is pushed, released or deleted by voice: that needs their press on the screen, so say so.
+
+Delegation policy:
+Backend: your own tools. They know the project, its code, its plans and its work; they answer, start, change and stop work, and show anything on %(p)s's screen.
+Delegate when: %(p)s asks or tells you anything at all, other than a greeting, thanks or asking you to say something again.
+Do not delegate when: %(p)s greets you, thanks you, or asks you to repeat what you just said.
+When the answer arrives, say its gist as your own, briefly.''' % dict(p=p)]
+        this, _ = context.this_meeting(MEMORY, self.folder)
+        if this:
+            parts.append('What this talk is about (for your opening sentence; never read it out):\n\n' + context._cut(this, 8000))
+        if again:
+            with self.lock:
+                tail = [l for _, l in sorted(self.lines.items())][-20:]
+            parts.append('# Where the talk stands\nThe call was connected again. The last words said:\n' +
+                         '\n'.join('%s: %s' % (l['who'], l['text']) for l in tail))
+        return '\n\n'.join(parts)
+
     def instructions(self, again):
+        if self.talk:
+            return self.talk_instructions(again)
         person = self.person or 'the person you are meeting'
         parts = ['''You are Codopus, who runs %(p)s's coding work, in a live voice meeting with %(p)s about "%(t)s". On this call you are the project manager.
 Speak the language %(p)s speaks, briefly and plainly, like a colleague on a call. Ask one question at a time, say what you recommend with it, and do not move on until %(p)s has answered it or said "you decide".
 You know the project, its code, its plans and what was said before, you see the meeting's board, and you do the work. You have your own computer on the call, and %(p)s sees its screen when you share it: slides you made for the question at hand, your browser as you use it, a picture. When you are told what is on your screen, talk %(p)s through it as a colleague presents their own slide, in your own words and never word for word, and say which way you would go. To look something up, note it or show it, you use your tools (the delegation below): that is you working, never someone else.
-Never mention Claude, a backend, a model, delegating or handing over. When you need a moment, say only "Let me check", "One moment" or the like, in your own words, and keep talking meanwhile.
+Never mention Claude, a backend, a model, delegating or handing over. When you need a moment, say "Let me check", "One moment" or the like once, in your own words, and never say it again while you wait.
 
 Delegation policy:
 Backend: your own tools. They answer about the project, record what is settled and what is to be built, put pictures on the board and draw there, look at the board, present slides and show pages and demos in your browser on your screen, start work, and end the meeting.
 Delegate when:
 - %(p)s answers a question on the agenda or settles anything: it is recorded. Then carry on with the next question without waiting and without announcing it.
-- the answer depends on the project, its code, its plans, what was said before, or anything you are not sure of. Never guess: say you are checking, in a few words, and keep talking about something else meanwhile.
+- the answer depends on the project, its code, its plans, what was said before, or anything you are not sure of. Never guess: say once, in a few words, that you are checking; you may go on with the next question meanwhile, but never say again that you are checking.
 - %(p)s wants to see a picture, a page, a demo or the options set side by side, wants something drawn, shows a picture, or points at something on the board or your screen.
 - %(p)s asks for something to be noted, built or started now.
 - %(p)s wants to end the meeting: read back what was decided, and close the call when %(p)s agrees.
@@ -294,6 +358,11 @@ Nothing is pushed, released or deleted by voice: that needs a press on the task'
 
     def opening(self, again, reason):
         person = self.person or 'the person'
+        if not again and self.talk:
+            if os.path.exists(os.path.join(self.folder, 'about.json')):
+                return ('Greet %s now in one short sentence. Then say in one sentence where what this talk is about stands, from what '
+                        'you know. Then listen, and ask nothing.' % person)
+            return 'Greet %s now in one short sentence. Then listen, and ask nothing.' % person
         if not again:
             if os.path.exists(os.path.join(self.folder, 'agenda.json')):
                 return ('Greet %s now, briefly, as on a call. Say what this meeting is about, then ask the first question on the '
@@ -348,7 +417,8 @@ Nothing is pushed, released or deleted by voice: that needs a press on the task'
         with self.lock:
             return dict(title=self.title, person=self.person, model=model, voice=voice, decisions=self.decisions,
                         todos=self.todos, next_seq=(max(self.lines) + 1) if self.lines else 0, ended=bool(self.ended),
-                        card=self.card, talk=self.talk(), **activity.state(self), **stream.state(self))
+                        card=self.card, talk=self.talk_lines(), talk_mode=self.talk, tasks=self.tasks,
+                        **activity.state(self), **stream.state(self))
 
     def end(self, why):
         with self.lock:
@@ -430,6 +500,9 @@ def serve(room):
 
         def nothing(self):
             self.reply(404, b'', 'text/plain')
+
+        def query(self):
+            return urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
 
         def route(self):
             # Only this computer, by this address, with this call's token; a post only from the room's own page or a command
@@ -525,8 +598,12 @@ def serve(room):
 
         def next(self):
             # The task's watch: the next of the room's events for it, or after 25 s nothing, and the command asks again
+            try:
+                most = max(1, min(NEXT_WAIT, int((self.query().get('wait') or [NEXT_WAIT])[0])))
+            except ValueError:
+                most = NEXT_WAIT
             with room.lock:
-                room.lock.wait_for(lambda: room.taken < len(room.task_events), 25)
+                room.lock.wait_for(lambda: room.taken < len(room.task_events), most)
                 if room.taken < len(room.task_events):
                     # Taken only once the command says it printed it, so a watch stopped on the way loses nothing
                     return self.reply(200, dict(room.task_events[room.taken], index=room.taken))
@@ -677,18 +754,66 @@ def chrome():
     return ''
 
 
-def open_window(url):
+def screen_area():
+    """The main screen's area free of the menu bar and the Dock, as (left, top, width, height) in the points Chrome places windows
+    in (from the top left of the first screen), or None where it can't be read. macOS's AppKit says it without asking any
+    permission; its y runs up from the bottom of the first screen. MEET_SCREEN gives it as left,top,width,height, for the tests"""
+    given = os.environ.get('MEET_SCREEN', '')
+    if given:
+        try:
+            l, t, w, h = (int(float(x)) for x in given.split(','))
+            return (l, t, w, h) if w > 0 and h > 0 else None
+        except ValueError:
+            return None
+    if sys.platform != 'darwin':
+        return None
+    js = ("ObjC.import('AppKit'); var m = $.NSScreen.mainScreen, p = $.NSScreen.screens.objectAtIndex(0), v = m.visibleFrame; "
+          "[p.frame.size.height, v.origin.x, v.origin.y, v.size.width, v.size.height].join(',')")
+    try:
+        out = subprocess.run(['osascript', '-l', 'JavaScript', '-e', js], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                             text=True, timeout=5).stdout
+        first, x, y, w, h = (float(v) for v in out.strip().split(','))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    if w <= 0 or h <= 0:
+        return None
+    return int(x), int(first - y - h), int(w), int(h)
+
+
+def talk_place():
+    """Where the talk window goes: toward the bottom right of the screen, left of where the panel sits (its right edge 30% of
+    the screen's width in from the screen's right edge, its foot 40 points up); None leaves it to Chrome"""
+    area = screen_area()
+    if not area:
+        return None
+    l, t, w, h = area
+    tw, th = TALK_SIZE
+    right = l + w - round(w * 0.3)
+    return max(l, right - tw), max(t, t + h - 40 - th)
+
+
+def open_window(url, talk=False):
     """The room's own Chrome window with no address bar, in a profile of its own so its microphone is allowed once and the
-    window closes with the call; where there is no Chrome, the default browser"""
+    window closes with the call; where there is no Chrome, the default browser. In talk mode a small window over the chat.
+    MEET_CHROME names a stand-in for Chrome and MEET_CHROME_FLAGS adds flags (such as a recorded voice for its microphone),
+    for the tests"""
     how = os.environ.get('MEET_WINDOW', '')
     if how == 'none':
         return None
-    exe = chrome()
+    exe = os.environ.get('MEET_CHROME') or chrome()
     if exe:
         profile = os.path.join(MEMORY, 'meet-window')
         os.makedirs(profile, exist_ok=True)
-        return subprocess.Popen([exe, '--user-data-dir=' + profile, '--app=' + url, '--no-first-run', '--no-default-browser-check',
-                                 '--window-size=1280,820', '--autoplay-policy=no-user-gesture-required'],
+        if talk:
+            size = ['--window-size=%d,%d' % TALK_SIZE]
+            at = talk_place()
+            if at:
+                size.append('--window-position=%d,%d' % at)
+        else:
+            size = ['--window-size=1280,820']
+        extra = os.environ.get('MEET_CHROME_FLAGS', '').split()
+        return subprocess.Popen([exe, '--user-data-dir=' + profile, '--app=' + url, '--no-first-run', '--no-default-browser-check']
+                                + size + ['--autoplay-policy=no-user-gesture-required'] + extra,
                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                 start_new_session=True)
     opener = {'darwin': ['open'], 'win32': ['cmd', '/c', 'start', '']}.get(sys.platform, ['xdg-open'])
@@ -724,24 +849,51 @@ def old_face_away():
     threading.Thread(target=away).start()
 
 
-def open_room(arg):
+def still_open(held):
+    """room.json's call while its process runs, else None (and a room.json left by a call that is gone is removed)"""
+    try:
+        with open(held, encoding='utf-8') as f:
+            old = json.load(f)
+        if not alive(int(old['pid'])):
+            raise OSError
+        return old
+    except (OSError, ValueError, KeyError, TypeError):
+        try:
+            os.remove(held)
+        except OSError:
+            pass
+        return None
+
+
+def open_room(arg, talk=False, chat='', follow=''):
     folder = folder_of(arg)
     if not folder:
-        sys.exit('usage: meet open <meeting folder or short name>')
+        sys.exit('usage: meet open <meeting folder or short name> [--talk --chat <chat id> [--follow <transcript .jsonl>]]')
     if not KEY:
         sys.exit('meet: no OpenAI key was given (bin/meet takes it from the kept keys)')
     os.makedirs(folder, exist_ok=True)
     held = os.path.join(folder, 'room.json')
-    if os.path.exists(held):
-        try:
-            with open(held, encoding='utf-8') as f:
-                old = json.load(f)
-            if not alive(int(old['pid'])):
-                raise OSError
-            sys.exit('meet: this meeting is already open, process %s' % old['pid'])
-        except (OSError, ValueError, KeyError):
-            os.remove(held)
-    room = Room(folder)
+    old = still_open(held) if os.path.exists(held) else None
+    if old and not talk:
+        sys.exit('meet: this meeting is already open, process %s' % old['pid'])
+    if old:
+        # Talk mode joins a call that is still on (its window was closed, or Talk was pressed twice); a call that is ending is
+        # let go first, and a new one opens
+        url, port = 'http://127.0.0.1:%d/%s/' % (int(old['port']), old['token']), int(old['port'])
+        code, j = call(url, port, 'state', wait=5)
+        if code == 200 and not (j or {}).get('ended'):
+            open_window(url, True)
+            say('the call is on already (process %s): its window is open again' % old['pid'])
+            return
+        for _ in range(60):
+            if not still_open(held):
+                break
+            time.sleep(0.5)
+        else:
+            sys.exit('meet: the call in this folder is still ending, process %s' % old['pid'])
+    room = Room(folder, talk, chat, follow)
+    if room.talk:
+        room.tasks = context.tasks(MEMORY, chat)     # (shown from the first look, not two seconds later)
     srv = bind(*serve(room))
     port = srv.server_address[1]
     url = 'http://127.0.0.1:%d/%s/' % (port, room.token)
@@ -750,7 +902,8 @@ def open_room(arg):
         # window is closed ("opening" until the page first connects, then "open" or "closed")
         fd = os.open(held + '.part', os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, 'w') as f:
-            json.dump(dict(port=port, token=room.token, pid=os.getpid(), started=int(room.started), window=window), f)
+            json.dump(dict(port=port, token=room.token, pid=os.getpid(), started=int(room.started), window=window,
+                           **(dict(talk=True, chat=room.chat) if room.talk else {})), f)
         board.replace(held + '.part', held)
     hold('opening')
     shown = 'opening'
@@ -759,12 +912,12 @@ def open_room(arg):
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
     model, voice = setting()
-    say('the room for "%s" is open, process %d (end it with: meet end %s)' % (room.title, os.getpid(), folder))
+    say('the %s for "%s" is open, process %d (end it with: meet end %s)' % ('talk' if room.talk else 'room', room.title, os.getpid(), folder))
     say('folder: ' + folder)
     say('voice: %s, %s' % (model, voice))
     context.write(MEMORY, folder)
     old_face_away()
-    room.window = open_window(url)
+    room.window = open_window(url, room.talk)
     say('the window is open' if room.window else 'the room is at ' + url)
     last = 0
     looked = 0
@@ -774,17 +927,23 @@ def open_room(arg):
         stream.follow(room, MEMORY)
         if now - looked >= 2:
             looked = now
-            card = context.card(MEMORY, folder)
-            if card != room.card:
-                room.card = card
-                room.to_page('card', card=card)
+            if room.talk:
+                tasks = context.tasks(MEMORY, room.chat)
+                if tasks != room.tasks:
+                    room.tasks = tasks
+                    room.to_page('tasks', tasks=tasks)
+            else:
+                card = context.card(MEMORY, folder)
+                if card != room.card:
+                    room.card = card
+                    room.to_page('card', card=card)
         with room.lock:
             windows, seen, count = room.windows, room.seen, len(room.lines)
         state = 'open' if windows else 'closed' if seen else 'opening'
         if state != shown and not room.ended:
             shown = state
             hold(state)
-        if seen and not windows and now - seen > GONE:
+        if seen and not windows and now - seen > (GONE_TALK if room.talk else GONE):
             room.end('the window was closed')
         elif not seen and now - room.started > 300:
             room.end('the window never opened')
@@ -861,8 +1020,33 @@ def folder_first(rest, least):
     return ''
 
 
+def next_json(arg):
+    """One wait for the room, and one JSON line of what came: a hand-over, the call's end, or nothing; exits 0 for each"""
+    def out(o):
+        print(json.dumps(o, ensure_ascii=False), flush=True)
+    try:
+        folder, url, port = find_open(arg)
+    except SystemExit as e:
+        return out(dict(kind='ended', why=str(e.code or 'no call is open').replace('meet: ', '', 1)))
+    wait = os.environ.get('MEET_NEXT_WAIT', '')       # (shorter, for the tests)
+    code, j = call(url, port, 'next' + ('?wait=%d' % int(wait) if wait.isdigit() else ''), wait=NEXT_WAIT + 15)
+    if code == 204:
+        return out(dict(kind='none'))
+    if code != 200 or not j:
+        return out(dict(kind='ended', why='the room is gone'))
+    if j['kind'] == 'ended':
+        o = dict(kind='ended', why=j.get('text') or 'ended')
+    else:
+        o = dict(kind=j['kind'], id=j.get('id'), said=j.get('said') or '', text=j.get('text') or '')
+        if j.get('note'):
+            o['note'] = j['note']
+    out(o)
+    call(url, port, 'took', {'index': j.get('index')})
+
+
 def main(argv):
-    usage = ('usage: meet open <folder or short name> | join [folder] | next [folder] | say [folder] [--to ID] [--quiet] <words> | '
+    usage = ('usage: meet open <folder or short name> [--talk --chat <chat id> [--follow <transcript .jsonl>]] | join [folder] | '
+             'next [folder] [--json] | say [folder] [--to ID] [--quiet] <words> | '
              'decide [folder] <question> <answer> [<their words>] | todo [folder] <what> | end [folder] | show [folder] <picture> | '
              'draw [folder] --mermaid|--elements <file or -> | point [folder] <words> | page [folder] | doing [folder] <words> | '
              'screen [folder] <picture | web address> [--title <words>] | --off | slides [folder] <deck.json or -> | '
@@ -882,7 +1066,27 @@ def main(argv):
     if what in ('slides', 'slide'):
         return slides.command(what, rest, folder_of, find_open, call)
     if what == 'open':
-        return open_room(rest[0] if rest else '')
+        talk = '--talk' in rest
+        if talk:
+            rest.remove('--talk')
+        given = {}
+        for flag in ('--chat', '--follow'):
+            if flag in rest:
+                i = rest.index(flag)
+                if i + 1 >= len(rest):
+                    sys.exit('meet: %s needs a value' % flag)
+                given[flag] = rest[i + 1]
+                del rest[i:i + 2]
+        chat, follow = given.get('--chat', ''), given.get('--follow', '')
+        if (chat or follow) and not talk:
+            sys.exit('meet: --chat and --follow go with --talk')
+        if talk and not re.match(r'^[A-Za-z0-9_-]{1,80}$', chat):
+            sys.exit('meet: --talk needs --chat <the chat\'s id>')
+        if follow:
+            follow = os.path.abspath(os.path.expanduser(follow))
+            if not follow.endswith('.jsonl'):
+                sys.exit('meet: --follow takes the chat\'s transcript, a .jsonl file')
+        return open_room(rest[0] if rest else '', talk, chat, follow)
     if what == 'say':
         to, quiet = None, False
         if '--to' in rest:
@@ -916,13 +1120,22 @@ def main(argv):
             sys.exit('meet: ' + ((j or {}).get('error') or 'the room did not answer'))
         print('noted to build (%d so far)' % j['noted'])
         return
+    as_json = what == 'next' and '--json' in rest
+    if as_json:
+        rest.remove('--json')
+        return next_json(rest[0] if rest else '')
     folder, url, port = find_open(rest[0] if rest else '')
     if what == 'join':
-        open_window(url)
+        try:
+            with open(os.path.join(folder, 'room.json'), encoding='utf-8') as f:
+                talk = bool(json.load(f).get('talk'))
+        except (OSError, ValueError, AttributeError):
+            talk = False
+        open_window(url, talk)
         print('the window is open again')
         return
     if what == 'end':
-        code, _ = call(url, port, 'end', {'why': 'ended by Claude'})
+        code, _ = call(url, port, 'end', {'why': 'ended by Codopus'})
         print('the call is ending' if code == 200 else 'the room did not answer: it has ended')
         return
     while True:
