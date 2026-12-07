@@ -598,9 +598,7 @@ const chatHooks = (on: On) => {
         return next(e)
       }
     }
-    // A message the mod sent from a press or reply in the panel starts work as a message of the person's does
-    const isPressed = e.origin.kind === 'plugin' && sentForPerson.delete(e.text)
-    const isPerson = e.origin.kind === 'composer' || e.origin.kind === 'bridge' || isPressed
+    const isPerson = e.origin.kind === 'composer' || e.origin.kind === 'bridge'
     // The message a task sends the chat for a part of its result carries that part, as does Codopus's own, and any other of
     // either that comes first (a task's comes marked as no one's words, isMeta)
     if (dir && !isPerson && (e.origin.kind === 'plugin' || e.origin.kind === 'peer') && !isOff && !e.command) {
@@ -625,12 +623,12 @@ const chatHooks = (on: On) => {
       if (stillHeld.length) context.push(named(STOPPED_EARLIER(stillHeld.map(one => `"${titleOf(one)}" (${one.id})`))))
     }
     // A short answer typed by the person themselves, such as "allow" or "release it", is their press on the block it fits (typed.tsx)
-    if (!isOff && !isPressed) {
+    if (!isOff) {
       const typed = await typedAnswer($, e.text).catch(err => (void log($, `typed answer not taken: ${String(err)}`), undefined))
       if (typed) context.push(typed)
     }
     // A meeting asked for in so many words is started as Meet would start it (plans-tab.tsx)
-    if (!isOff && !isPressed && isMeeting) {
+    if (!isOff && isMeeting) {
       const met = await meetTyped($, e.text).catch(err => (void log($, `meeting not started: ${String(err)}`), ''))
       if (met) context.push(named(met))
     }
@@ -674,7 +672,7 @@ const chatHooks = (on: On) => {
     heardSaid(e.text)
     // A message that names a report starts work from it: that work's own report is kept linked to it
     fromReport = (await ownReports($)).find(r => text.includes(`${reportPath(r)}/`) || text.includes(`reports/${r.id}`))?.id ?? ''
-    const how = `${e.turnId ? ' (sent while Claude was working)' : ''}${e.origin.kind === 'bridge' ? ' (from the phone)' : ''}${isPressed ? ' (pressed or replied in the panel)' : ''}`
+    const how = `${e.turnId ? ' (sent while Claude was working)' : ''}${e.origin.kind === 'bridge' ? ' (from the phone)' : ''}`
     await appendWords($, m.id, `## ${new Date().toISOString()}${how}\n${text}\n\n`).catch(err => log($, `message not saved: ${String(err)}`))
     // and on their own, without Claude's replies, so a task reads what they said whole (a paste as its start and where it is)
     await appendTo($, `${dir}/words/${m.id}.said.md`, hideKeys(saidEntry(await $.clock.now(), how, pasted ? e.text : text, pasted))).catch(err => log($, `message not saved: ${String(err)}`))

@@ -463,7 +463,7 @@ const carryFresh = async ($: EngineInterface, one: Todo, answer: string, chat: s
   await log($, `carry on ${one.id}: a fresh task starts from ${path}`)
   // (after the press's hook: a start from inside it waits on that hook for good)
   carrying.add(one.id)
-  void panelStart($, { fork: false, background: true, subagentType: kind, description: titleOf(one), prompt: CARRY_PROMPT(path), ...(one.model ? { model: one.model } : {}) }, CARRY_ON(who(true), titleOf(one), one.id, one.why === WHY_UNREACHABLE, Boolean(answer), kind === 'codopus:quick', model, CARRY_PROMPT(path)), one.words ?? '')
+  void panelStart($, { fork: false, background: true, subagentType: kind, description: titleOf(one), prompt: CARRY_PROMPT(path), ...(one.model ? { model: one.model } : {}) }, one.words ?? '')
     .catch(err => log($, `carry on ${one.id}: ${String(err)}`))
     .finally(() => carrying.delete(one.id))
 }

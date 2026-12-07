@@ -2,6 +2,11 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.403 · 7 December 2026
+- A plan has no tasks left for you: every task of it has Start, and the task does each step itself, with the browser or the computer, sending you to a page only when it truly cannot.
+- A task asks for a password, key or card only at the step that needs it, never up front, and carries on once you give it.
+- No button in the panel puts a message in the chat: Start, Start phase, Talk about this plan, Pick up again, Carry on, a reply on a finished result and Bring in old chats each start their task directly. If one ever doesn't start, the panel says so for a moment and you can press it again.
+
 ## 0.2.402 · 7 December 2026
 - Carry on answers at once: the card shows its task at work the moment you press it, with "You pressed Carry on" under it, and a card already at work says so.
 - Pressing Carry on on one card after another works every time: before, a press could change every other card's Carry on button, so a quick second click was lost.
