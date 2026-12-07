@@ -3,7 +3,7 @@
 // ~/.claude/codopus, is the person's own and is used in its place, so an update of the mod, which replaces its own folder, never
 // touches it. The settings are config.json in the same folder. Put back removes the person's copy or key, kept beside it as .old
 import type { ElementTable } from 'claude-code'
-import { MEET_VOICES, meetVoiceOf } from './meetings'
+import { MEET_VOICES, meetVoiceOf, TALK_PARKED } from './meetings'
 
 type Ui = ElementTable
 
@@ -527,8 +527,9 @@ export function configView(ui: Ui, shown: ConfigShown, acts: ConfigActs, band: B
         </Box>,
       )}
       {/* Talk: a window over the chat where you talk with Codopus's live voice, about anything or a plan, a phase, a task or a result
-          (hooks/meetings.ts). Off takes away every Talk button and a meeting asked for in the chat; the voice is meet.py's setting */}
-      {band(
+          (hooks/meetings.ts). Off takes away every Talk button and a meeting asked for in the chat; the voice is meet.py's setting.
+          Not shown while Talk is parked (TALK_PARKED) */}
+      {TALK_PARKED ? null : band(
         ui,
         'config-meetings',
         'Talk',

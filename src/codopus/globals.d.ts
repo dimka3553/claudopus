@@ -837,6 +837,7 @@ declare global {
   export import meetDay = M36.meetDay
   export import meetFolder = M36.meetFolder
   export import MEETINGS_DIR = M36.MEETINGS_DIR
+  export import TALK_PARKED = M36.TALK_PARKED
   export import spokenOf = M36.spokenOf
   export import talkAbout = M36.talkAbout
   export import talkEventOf = M36.talkEventOf

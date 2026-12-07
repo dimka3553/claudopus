@@ -38,6 +38,8 @@ function test(name: string, options: TestBody | { timeoutMs?: number }, body?: T
   if (typeof options === 'function') kitTest(name, SLOW, kept)
   else kitTest(name, { ...SLOW, ...options }, kept)
 }
+// A test of a parked feature (Talk, meetings.ts's TALK_PARKED): kept and type checked as it was, never run, until the feature is back
+const parked = (_name: string, _body: TestBody) => undefined
 const MEMORY = `${HOME}/.claude/codopus`
 // This Mac's keychain, there unless a test takes it away as a home of a trial chat's own has none
 const KEYCHAIN = `${HOME}/Library/Keychains/login.keychain-db`
@@ -1201,8 +1203,10 @@ test('Config lists each thing a person can set with what is in force, edits a te
   // What is rarely changed is under More, closed until pressed
   expect(await config.find({ type: 'Text', text: 'Chat rules' })).toBeUndefined()
   expect(await moreShown(config)).toBe(true)
-  for (const name of ['Your principles', 'Chat rules', 'Task rules', 'Your name', 'Background tasks', 'When a task ends', 'Most tasks', 'Simple tasks', 'Heavy tasks', 'Heavy commands', 'Admin commands', 'Update checks', 'Talk', 'Voice'])
+  for (const name of ['Your principles', 'Chat rules', 'Task rules', 'Your name', 'Background tasks', 'When a task ends', 'Most tasks', 'Simple tasks', 'Heavy tasks', 'Heavy commands', 'Admin commands', 'Update checks'])
     expect(await config.find({ type: 'Text', text: name })).toBeDefined()
+  // (and no Talk section while Talk is parked)
+  expect([await config.find({ type: 'Text', text: 'Talk' }), await config.find({ type: 'Text', text: 'Voice' })].map(Boolean)).toEqual([false, false])
   // Only what differs from what shipped has a Reset: here the name
   expect((await config.findAll({ type: 'Button' })).filter(one => one.props.label === 'Reset').length).toBe(1)
   // Open file, beside Cancel while editing, makes the person's own copy from the shipped text and opens it in their editor
@@ -1233,6 +1237,25 @@ test('Config lists each thing a person can set with what is in force, edits a te
   expect((await until(async () => config.find({ type: 'Select', key: 'config-alerts-pick' } as never)))?.props.value).toBe('none')
   await pressed(config, 'config-alerts-back')
   expect(JSON.parse(files.get(`${MEMORY}/config.json`) ?? '{}')).toEqual({ name: 'Sam', other: 1 })
+  // Nothing in Config turns on updates that install by themselves, nor keeps an admin password
+  expect(await config.find({ type: 'Text', text: 'Automatic updates' })).toBeUndefined()
+  expect(await config.find({ type: 'Text', text: 'Admin password' })).toBeUndefined()
+  await config.input({ key: 'config-name-input', text: 'Alex' })
+  expect(JSON.parse(files.get(`${MEMORY}/config.json`) ?? '{}').name).toBe('Alex')
+  await pressed(config, 'config-name-back')
+  expect(JSON.parse(files.get(`${MEMORY}/config.json`) ?? '{}').name).toBeUndefined()
+})
+
+parked('Config\'s Talk turns every Talk button off and picks the voice', async ($, on) => {
+  const { files, tabs } = world(on)
+  files.set(`${MEMORY}/config.json`, JSON.stringify({ name: 'Sam', other: 1 }))
+  files.set(`${MEMORY}/plans/shop.json`, JSON.stringify({ id: 'shop', title: 'Seed shop', items: [{ id: '1', text: 'Fit the checkout', group: 'Phase 1' }] }))
+  await $.session.start(start)
+  const list = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
+  await pressed(list, 'config-open')
+  expect(await until(async () => tabs.find(tab => tab === 'config: Config'))).toBe('config: Config')
+  const config = await $.ui.mount({ ...LIST, requestId: 'config', props: { ...LIST.props, title: 'Config', bodyColumns: 70 }, surface: 'desktop' } as never)
+  expect(await moreShown(config)).toBe(true)
   // Talk: Off takes every Talk button away, here a plan's; the voice is one of GPT Live's, by its name, the window's own as shipped
   const plan = await $.ui.mount({ ...LIST, requestId: 'plan-shop', props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
   expect(await until(() => keyed(plan, 'plan-meet-plan'))).toBeDefined()
@@ -1247,13 +1270,6 @@ test('Config lists each thing a person can set with what is in force, edits a te
   await pressed(config, 'config-meet-voice-back')
   expect(JSON.parse(files.get(`${MEMORY}/config.json`) ?? '{}')).toEqual({ name: 'Sam', other: 1 })
   expect(await until(() => keyed(plan, 'plan-meet-plan'))).toBeDefined()
-  // Nothing in Config turns on updates that install by themselves, nor keeps an admin password
-  expect(await config.find({ type: 'Text', text: 'Automatic updates' })).toBeUndefined()
-  expect(await config.find({ type: 'Text', text: 'Admin password' })).toBeUndefined()
-  await config.input({ key: 'config-name-input', text: 'Alex' })
-  expect(JSON.parse(files.get(`${MEMORY}/config.json`) ?? '{}').name).toBe('Alex')
-  await pressed(config, 'config-name-back')
-  expect(JSON.parse(files.get(`${MEMORY}/config.json`) ?? '{}').name).toBeUndefined()
 })
 
 test('the model each kind of work runs on comes from Config, and the chat\'s and work\'s rules name it: a chat keeps the models it was first told, and a new chat is told the new ones', async ($, on) => {

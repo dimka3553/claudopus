@@ -17,8 +17,8 @@ test('what I ask for becomes a box in the panel, the panel opens once, and the c
     const band = await $.ui.mount({ ...BAND, surface } as never)
     // One short line, and never what a piece of work is doing: that is on its card
     expect(await band.find({ type: 'Text', text: /more$|Check the ears|Fix the nose/ })).toBeUndefined()
-    // and nothing to press but Talk and the refresh and open-panel icons at its right end on the desktop
-    expect((await band.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(surface === 'desktop' ? ['🎙 Talk', '↻', '⊞'] : [])
+    // and nothing to press but the refresh and open-panel icons at its right end on the desktop (Talk is parked)
+    expect((await band.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(surface === 'desktop' ? ['↻', '⊞'] : [])
     await band.unmount()
   }
 
@@ -196,7 +196,7 @@ test('a small card shows where the work is and a count of its to-dos; pressed, i
   expect((await pane.find({ type: 'Text', text: /delivered$/ }))?.props.color).toBe('#4C9AFF')
   expect((await pane.find({ type: 'Text', text: /delivered$/ }))?.text).toBe('1 delivered')
   // Its helper, ended in the same moment, stays in its card for the same pause
-  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['Progress', 'Config', 'About', 'All', 'Planned', 'Waiting', 'Delivered 1', 'Working', 'Done', '🔍', '★', 'Fix the nose', '☆', 'Search the docs', '🎙 Talk', 'Mark as done'])
+  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['Progress', 'Config', 'About', 'All', 'Planned', 'Waiting', 'Delivered 1', 'Working', 'Done', '🔍', '★', 'Fix the nose', '☆', 'Search the docs', 'Mark as done'])
   await clock.advance(1_000)
   expect(await pane.find({ type: 'Text', text: '◐ Delivered' })).toBeDefined()
   await clock.advance(1_100)
@@ -206,7 +206,7 @@ test('a small card shows where the work is and a count of its to-dos; pressed, i
   expect((await pane.find({ type: 'Text', text: '◐ Delivered' }))?.props.color).toBe('#4C9AFF')
   expect((await pane.find({ type: 'Text', text: /^ · I am reading/ }))?.text).toBe(' · I am reading how the other model draws outlines.')
   expect((await pane.find({ type: 'Text', text: /delivered$/ }))?.text).toBe('1 delivered')
-  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['Progress', 'Config', 'About', 'All', 'Planned', 'Waiting', 'Delivered 1', 'Working', 'Done', '🔍', '★', 'Fix the nose', '☆', '1 helper ended', '🎙 Talk', 'Mark as done'])
+  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['Progress', 'Config', 'About', 'All', 'Planned', 'Waiting', 'Delivered 1', 'Working', 'Done', '🔍', '★', 'Fix the nose', '☆', '1 helper ended', 'Mark as done'])
   // Starred first: its star is a line in the memory folder every account on this Mac shares
   await pressed(pane, 'star-a1')
   expect(await until(async () => ((await keyed(pane, 'star-a1'))?.props.label === '★' ? true : undefined))).toBe(true)
@@ -1246,11 +1246,11 @@ test("work that finishes comes to the top, outlined for two seconds, and stays t
   const again = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   expect([await titles(again), await dones(again), await fold(again)]).toEqual([['Check the ears', 'Draw the eyes', 'Fix the nose'], [['#4C9AFF', '#4C9AFF', '#4C9AFF'], 3], 0])
   expect(await head(again)).toBe('3 delivered')
-  // A delivered card's line is the last it wrote; its presses are Give feedback, Meet and Mark as done, at its bottom, and nothing
+  // A delivered card's line is the last it wrote; its presses are Give feedback and Mark as done (Talk is parked), at its bottom, and nothing
   // else: no Stop, no Start again, no Message or Dismiss beside its title
   expect((await again.find({ type: 'Text', text: /^ · The nostril/ }))?.text).toBe(' · The nostril is closed on both sides.')
-  for (const id of ['a2', 'a3']) expect([id, await offered(again, id)]).toEqual([id, ['Give feedback', '🎙 Talk', 'Mark as done']])
-  expect(await offered(again, 'a1')).toEqual(['Give feedback', '🎙 Talk', 'View report', 'Mark as done'])
+  for (const id of ['a2', 'a3']) expect([id, await offered(again, id)]).toEqual([id, ['Give feedback', 'Mark as done']])
+  expect(await offered(again, 'a1')).toEqual(['Give feedback', 'View report', 'Mark as done'])
   expect((await again.findAll({ type: 'Button' })).map(b => String(b.props.label)).filter(label => label === 'Message' || label === 'Dismiss')).toEqual([])
   expect(await again.find({ type: 'Text', text: /^Result ready/ })).toBeUndefined()
 
@@ -2440,7 +2440,7 @@ test('Done lists every task that ever finished, from every result and not only t
   await pressed(pane, 'tasks-all')
 })
 
-test("Talk on a delivered card opens the talking window over the chat at once, about that task and its result, with nothing said in the chat; pressed again after the talk ended, it just opens a new one", async ($, on) => {
+parked("Talk on a delivered card opens the talking window over the chat at once, about that task and its result, with nothing said in the chat; pressed again after the talk ended, it just opens a new one", async ($, on) => {
   const { files, own, submitted, clock } = world(on)
   await $.session.start(start)
   await $.agent.spawn({ ...spawn, prompt: 'Fix the nose in /repo' } as never)

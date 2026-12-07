@@ -730,7 +730,7 @@ export const TALK_START = `l="$1"; shift; nohup /usr/bin/perl -MPOSIX -e 'POSIX:
 export const AGENT_HEAD =
   'You are an agent of Claude Code, working in the background on a task you are given. Use the tools you have to do it fully: no more than it asks, and not half done. Read files you know you need yourself; send calls that need nothing from each other together. Paths you give are absolute. When you are done, give your report: what was done, what you found, and what is not done or not checked, short, with the file paths that matter. Use no emojis.'
 // The panel's tools, which work keeps its card with, and the handback its report goes through
-export const PANEL_TOOLS = ['mcp__codopus__todo', 'mcp__codopus__note', 'mcp__codopus__report', 'mcp__codopus__ask', 'mcp__codopus__update', 'mcp__codopus__recall', 'mcp__codopus__tell']
+export const PANEL_TOOLS = ['mcp__codopus__todo', 'mcp__codopus__note', 'mcp__codopus__report', 'mcp__codopus__ask', 'mcp__codopus__update', 'mcp__codopus__recall']
 export const READ_TOOLS = ['Read', 'Grep', 'Glob', 'Bash', 'WebFetch', 'WebSearch', 'ToolSearch', 'SubagentHandback']
 // ToolSearch loads the ones among these the engine holds back until asked (Monitor, SendMessage, TaskStop and the like)
 export const WORK_TOOLS = ['Bash', 'Read', 'Edit', 'Write', 'Grep', 'Glob', 'NotebookEdit', 'Agent', 'SendMessage', 'TaskStop', 'Monitor', 'WebFetch', 'WebSearch', 'ToolSearch', 'SubagentHandback', ...PANEL_TOOLS]

@@ -38,6 +38,8 @@ function test(name: string, options: TestBody | { timeoutMs?: number }, body?: T
   if (typeof options === 'function') kitTest(name, SLOW, kept)
   else kitTest(name, { ...SLOW, ...options }, kept)
 }
+// A test of a parked feature (Talk, meetings.ts's TALK_PARKED): kept and type checked as it was, never run, until the feature is back
+const parked = (_name: string, _body: TestBody) => undefined
 const MEMORY = `${HOME}/.claude/codopus`
 // This Mac's keychain, there unless a test takes it away as a home of a trial chat's own has none
 const KEYCHAIN = `${HOME}/Library/Keychains/login.keychain-db`
@@ -1169,7 +1171,7 @@ test("with Task colours on, as it comes, a reply about a task sits in a box with
   expect([await reply.find({ type: 'Text', text: '✓ Finished' }), await result.find({ type: 'Text', text: '✓ Finished' })].map(Boolean)).toEqual([false, true])
   // A result, an answer too, has the presses of its task's card under it, by the same names, and no second Reply in its head (7 Dec,
   // the person, of Ask about it on a result beside Give feedback on its card: "it should literally have the same buttons")
-  expect((await result.findAll({ type: 'Button' })).filter(b => /^(?:glance-(?:ask|talk|done)|task-reply)-/.test(b.key ?? '')).map(b => String(b.props.label))).toEqual(['Give feedback', '🎙 Talk', 'Mark as done'])
+  expect((await result.findAll({ type: 'Button' })).filter(b => /^(?:glance-(?:ask|talk|done)|task-reply)-/.test(b.key ?? '')).map(b => String(b.props.label))).toEqual(['Give feedback', 'Mark as done'])
   // What you write to it on its card, here in the box Reply on a reply about it opens, is what the next reply about it quotes
   const box = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
   await pressed(reply, `task-reply-${r.agentId}`)

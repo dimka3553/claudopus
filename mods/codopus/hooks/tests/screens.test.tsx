@@ -38,6 +38,8 @@ function test(name: string, options: TestBody | { timeoutMs?: number }, body?: T
   if (typeof options === 'function') kitTest(name, SLOW, kept)
   else kitTest(name, { ...SLOW, ...options }, kept)
 }
+// A test of a parked feature (Talk, meetings.ts's TALK_PARKED): kept and type checked as it was, never run, until the feature is back
+const parked = (_name: string, _body: TestBody) => undefined
 const MEMORY = `${HOME}/.claude/codopus`
 // This Mac's keychain, there unless a test takes it away as a home of a trial chat's own has none
 const KEYCHAIN = `${HOME}/Library/Keychains/login.keychain-db`

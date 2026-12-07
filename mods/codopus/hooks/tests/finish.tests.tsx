@@ -38,6 +38,8 @@ function test(name: string, options: TestBody | { timeoutMs?: number }, body?: T
   if (typeof options === 'function') kitTest(name, SLOW, kept)
   else kitTest(name, { ...SLOW, ...options }, kept)
 }
+// A test of a parked feature (Talk, meetings.ts's TALK_PARKED): kept and type checked as it was, never run, until the feature is back
+const parked = (_name: string, _body: TestBody) => undefined
 const MEMORY = `${HOME}/.claude/codopus`
 // This Mac's keychain, there unless a test takes it away as a home of a trial chat's own has none
 const KEYCHAIN = `${HOME}/Library/Keychains/login.keychain-db`
@@ -1702,13 +1704,13 @@ test('a finished card in the middle of a dozen comes to the top at once, outline
     walk(await list.find({ type: 'Box', key: `todo-${id}` }))
     return found
   }
-  for (const [id, reason, said, presses] of [['a8', 'answer', /^◐ Delivered/, [['Give feedback', undefined, undefined], ['🎙 Talk', undefined, undefined], ['Mark as done', undefined, undefined]]], ['a10', 'error', /^✕ Failed/, [['Message', true, true], ['Dismiss', true, true]]]] as const) {
+  for (const [id, reason, said, presses] of [['a8', 'answer', /^◐ Delivered/, [['Give feedback', undefined, undefined], ['Mark as done', undefined, undefined]]], ['a10', 'error', /^✕ Failed/, [['Message', true, true], ['Dismiss', true, true]]]] as const) {
     await end(id, reason)
     expect(await until(async () => ((await onCard(id)).some(one => one[0] === presses[1][0]) ? true : undefined))).toBe(true)
     expect(await list.find({ type: 'Text', text: said })).toBeDefined()
     // (a failed card also has its Start again)
     expect([id, (await onCard(id)).filter(one => one[0] !== 'Start again')]).toEqual([id, [[`Piece ${id.slice(1)}`, true, undefined], ['☆', true, true], ...presses]])
-    if (reason === 'answer') expect((await onCard(id)).length).toBe(5)
+    if (reason === 'answer') expect((await onCard(id)).length).toBe(4)
     const told = [appended.length, resumed.length, sent.length, submitted.length]
     const folded = await fold()
     await pressed(list, `dismiss-${id}`)

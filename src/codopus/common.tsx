@@ -455,7 +455,8 @@ let said = ''
 let heard: string[] = []
 // config.json can switch the handing-over off: every chat then does its own work again
 let isOff = false
-// Config's Meetings: off hides every Meet button and the meeting asked for in the chat (plans-tab.tsx)
+// Config's Meetings: off hides every Meet button and the meeting asked for in the chat (plans-tab.tsx); parked, it is always off
+// (meetings.ts, TALK_PARKED)
 let isMeeting = true
 // config.json can name the person the mod works for; without a name the texts say "the person"
 let person = ''
@@ -472,7 +473,7 @@ const loadSettings = async ($: EngineInterface) => {
   // Task colours and links at the end of replies, each on as shipped (colours.tsx)
   isColoured = config.taskColours !== false
   isLinked = config.replyLinks !== false
-  isMeeting = config.meetings !== false
+  isMeeting = !TALK_PARKED && config.meetings !== false
   // Admin passwords an earlier version kept leave the keychain as the mod loads: none is kept any more
   void forgetKeptPasswords($).catch(() => undefined)
   person = typeof config.name === 'string' ? config.name.trim() : ''

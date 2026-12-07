@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.420 · 7 December 2026
+- Talk, the voice window over your chat, is put away for now: there is no Talk button above the chat, on a delivered card, on a plan or under a result, no Talk section in Config, and typing "meet about…" in the chat no longer opens it. Its code stays in Codopus, so it can come back later.
+
 ## 0.2.419 · 7 December 2026
 - A result now holds only lines that tell you something. Gone are "See it: 1 picture, shown with this reply", "Not done: nothing" and "Your move: nothing"; what is left for you to do stands in amber right under where the work is, and what is not done under the picture, instead of both being folded away.
 - "In full" holds only what you would ask next about what was made, each part under a short bold line. Tests, branches, worktrees and file sizes no longer go there: a task that writes them is sent back once.
