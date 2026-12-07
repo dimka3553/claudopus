@@ -1,0 +1,1 @@
+- When a site sends a sign-in or verification code to your email, a task reads it from your Gmail itself and enters it on its own screen, instead of asking you for it.
