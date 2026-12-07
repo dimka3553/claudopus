@@ -156,6 +156,13 @@ func axValue<T>(_ el: AXUIElement, _ name: String) -> T? {
     guard AXUIElementCopyAttributeValue(el, name as CFString, &v) == .success else { return nil }
     return v as? T
 }
+/// Asks a browser to name its pages' parts to accessibility, as it does for a screen reader: both ways of asking, as Chrome
+/// builds a page's parts only for the second, though it answers the first
+func nameParts(_ pid: pid_t) {
+    let app = AXUIElementCreateApplication(pid)
+    AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+    AXUIElementSetAttributeValue(app, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
+}
 func axElement(_ el: AXUIElement, _ name: String) -> AXUIElement? {
     var v: CFTypeRef?
     guard AXUIElementCopyAttributeValue(el, name as CFString, &v) == .success, let v, CFGetTypeID(v) == AXUIElementGetTypeID() else { return nil }
@@ -595,7 +602,7 @@ enum Focus { case none, app(pid_t) }
             let a = try await launch(app, args: args, isNew: true, hides: false)
             browser = a
             // it names the parts of its pages to accessibility from the start, so the task's presses find them
-            Task { @MainActor in for _ in 0..<20 { try? await Task.sleep(nanoseconds: 250_000_000); if a.isTerminated { return }; AXUIElementSetAttributeValue(AXUIElementCreateApplication(a.processIdentifier), "AXManualAccessibility" as CFString, kCFBooleanTrue) } }
+            Task { @MainActor in for _ in 0..<20 { try? await Task.sleep(nanoseconds: 250_000_000); if a.isTerminated { return }; nameParts(a.processIdentifier) } }
             savePids(); save()
             // its window comes up on this screen; one that comes up elsewhere is brought here, and so is each window it opens later
             var shown = false
@@ -629,7 +636,7 @@ enum Focus { case none, app(pid_t) }
             for _ in 0..<8 {
                 try? await Task.sleep(nanoseconds: 400_000_000)
                 var hit: AXUIElement?
-                AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+                nameParts(b.processIdentifier)
                 AXUIElementCopyElementAtPosition(app, Float(at.x), Float(at.y), &hit)
             }
         }
@@ -814,34 +821,35 @@ enum Focus { case none, app(pid_t) }
     /// press; a field there gets the typing cursor. Nil when nothing there takes one.
     private func press(at g: CGPoint, in pid: pid_t, right: Bool, count: Int) -> String? {
         let app = AXUIElementCreateApplication(pid)
-        // a browser draws its own parts and names them only once it is asked to
-        if pid == browser?.processIdentifier { AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanTrue) }
-        var hit: AXUIElement?
-        // a page just opened names its parts a moment later: until then all there is is the page itself
-        for n in 0..<12 {
-            if AXUIElementCopyElementAtPosition(app, Float(g.x), Float(g.y), &hit) == .success, let h = hit,
-               !["AXWebArea", "AXWindow", "AXApplication"].contains(axValue(h, kAXRoleAttribute) ?? "") { break }
-            if n < 11 { usleep(250_000) }
-        }
-        guard var el = hit else { return nil }
+        // a browser draws its own parts and names them only once it is asked to, and a page a moment after that: until then all
+        // there is at the point is the page itself, so it is asked again for up to three seconds
+        if pid == browser?.processIdentifier { nameParts(pid) }
         let action = right ? "AXShowMenu" : kAXPressAction as String
-        for _ in 0..<12 {
-            let role: String = axValue(el, kAXRoleAttribute) ?? ""
-            if ["AXWebArea", "AXWindow", "AXApplication", "AXScrollArea", "AXSplitGroup"].contains(role) { return role == "AXWindow" ? pressWithin(el, at: g, action: action) : nil }
-            if !right, ["AXTextField", "AXTextArea", "AXComboBox", "AXSearchField", "AXSecureTextField"].contains(role) {
-                AXUIElementSetAttributeValue(el, kAXFocusedAttribute as CFString, kCFBooleanTrue)
-                return "put the typing cursor in a field"
+        for n in 0..<12 {
+            if n > 0 { usleep(250_000) }
+            var hit: AXUIElement?
+            guard AXUIElementCopyElementAtPosition(app, Float(g.x), Float(g.y), &hit) == .success, var el = hit else { continue }
+            for _ in 0..<12 {
+                let role: String = axValue(el, kAXRoleAttribute) ?? ""
+                if role == "AXWindow" { if let done = pressWithin(el, at: g, action: action) { return done }; break }
+                if ["AXWebArea", "AXApplication", "AXScrollArea", "AXSplitGroup"].contains(role) { break }
+                if !right, ["AXTextField", "AXTextArea", "AXComboBox", "AXSearchField", "AXSecureTextField"].contains(role) {
+                    AXUIElementSetAttributeValue(el, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+                    return "put the typing cursor in a field"
+                }
+                var names: CFArray?
+                AXUIElementCopyActionNames(el, &names)
+                if (names as? [String] ?? []).contains(action), AXUIElementPerformAction(el, action as CFString) == .success {
+                    for _ in 1..<max(count, 1) { usleep(60_000); AXUIElementPerformAction(el, action as CFString) }
+                    let label: String = [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute].lazy.compactMap { (k: String) -> String? in axValue(el, k) }.first { !$0.isEmpty } ?? ""
+                    let what = role.hasPrefix("AX") ? String(role.dropFirst(2)).lowercased() : "part"
+                    return "\(right ? "opened the menu of" : "pressed") \(what == "group" || what == "unknown" ? "the part" : what == "statictext" ? "the words" : what)\(label.isEmpty ? "" : " \"\(label.prefix(60))\"")"
+                }
+                guard let parent = axElement(el, kAXParentAttribute) else { break }
+                el = parent
             }
-            var names: CFArray?
-            AXUIElementCopyActionNames(el, &names)
-            if (names as? [String] ?? []).contains(action), AXUIElementPerformAction(el, action as CFString) == .success {
-                for _ in 1..<max(count, 1) { usleep(60_000); AXUIElementPerformAction(el, action as CFString) }
-                let label: String = [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute].lazy.compactMap { (k: String) -> String? in axValue(el, k) }.first { !$0.isEmpty } ?? ""
-                let what = role.hasPrefix("AX") ? String(role.dropFirst(2)).lowercased() : "part"
-                return "\(right ? "opened the menu of" : "pressed") \(what == "group" || what == "unknown" ? "the part" : what == "statictext" ? "the words" : what)\(label.isEmpty ? "" : " \"\(label.prefix(60))\"")"
-            }
-            guard let parent = axElement(el, kAXParentAttribute) else { return nil }
-            el = parent
+            // a Mac app's own window answers at once: only a browser's page is asked again
+            if pid != browser?.processIdentifier { return nil }
         }
         return nil
     }
