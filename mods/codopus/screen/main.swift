@@ -827,7 +827,7 @@ enum Focus { case none, app(pid_t) }
         let action = right ? "AXShowMenu" : kAXPressAction as String
         for _ in 0..<12 {
             let role: String = axValue(el, kAXRoleAttribute) ?? ""
-            if ["AXWebArea", "AXWindow", "AXApplication", "AXScrollArea", "AXSplitGroup"].contains(role) { return nil }
+            if ["AXWebArea", "AXWindow", "AXApplication", "AXScrollArea", "AXSplitGroup"].contains(role) { return role == "AXWindow" ? pressWithin(el, at: g, action: action) : nil }
             if !right, ["AXTextField", "AXTextArea", "AXComboBox", "AXSearchField", "AXSecureTextField"].contains(role) {
                 AXUIElementSetAttributeValue(el, kAXFocusedAttribute as CFString, kCFBooleanTrue)
                 return "put the typing cursor in a field"
@@ -840,11 +840,32 @@ enum Focus { case none, app(pid_t) }
                 let what = role.hasPrefix("AX") ? String(role.dropFirst(2)).lowercased() : "part"
                 return "\(right ? "opened the menu of" : "pressed") \(what == "group" || what == "unknown" ? "the part" : what == "statictext" ? "the words" : what)\(label.isEmpty ? "" : " \"\(label.prefix(60))\"")"
             }
-            var parent: CFTypeRef?
-            guard AXUIElementCopyAttributeValue(el, kAXParentAttribute as CFString, &parent) == .success, let parent, CFGetTypeID(parent) == AXUIElementGetTypeID() else { return nil }
-            el = parent as! AXUIElement
+            guard let parent = axElement(el, kAXParentAttribute) else { return nil }
+            el = parent
         }
         return nil
+    }
+
+    /// The smallest part of a window at a point that takes the press, looked for among all its parts but a page's: what a window
+    /// draws itself (a browser's tabs, its bubbles) is not always found by asking what is at the point.
+    private func pressWithin(_ window: AXUIElement, at g: CGPoint, action: String) -> String? {
+        var queue = [window], best: (AXUIElement, CGFloat)?, seen = 0
+        while !queue.isEmpty, seen < 3000 {
+            let el = queue.removeFirst(); seen += 1
+            let role: String = axValue(el, kAXRoleAttribute) ?? ""
+            if role == "AXWebArea" { continue }
+            if role != "AXWindow", let p = axPoint(el, kAXPositionAttribute), let z = axSize(el, kAXSizeAttribute), z.width > 0 {
+                guard CGRect(origin: p, size: z).contains(g) else { continue }
+                var names: CFArray?
+                AXUIElementCopyActionNames(el, &names)
+                if (names as? [String] ?? []).contains(action), best == nil || z.width * z.height < best!.1 { best = (el, z.width * z.height) }
+            }
+            queue += (axValue(el, kAXChildrenAttribute) as [AXUIElement]?) ?? []
+        }
+        guard let (el, _) = best, AXUIElementPerformAction(el, action as CFString) == .success else { return nil }
+        let label: String = [kAXTitleAttribute, kAXDescriptionAttribute].lazy.compactMap { (k: String) -> String? in axValue(el, k) }.first { !$0.isEmpty } ?? ""
+        let role: String = axValue(el, kAXRoleAttribute) ?? ""
+        return "\(action == "AXShowMenu" ? "opened the menu of" : "pressed") \(role == "AXRadioButton" || role == "AXTab" ? "tab" : role.hasPrefix("AX") ? String(role.dropFirst(2)).lowercased() : "part")\(label.isEmpty ? "" : " \"\(label.prefix(60))\"")"
     }
 
     /// One mouse step (mouseMoved, mousePressed, mouseReleased) at a point of the screen. While a button is down, the steps go to
