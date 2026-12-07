@@ -119,6 +119,8 @@ out2=$(TURN_CLOUD_SECONDS=1 TURN_LIGHT_SECONDS=0 "$turn" --heavy 'npm test' 2>&1
 grep -q 'Runs on the cloud machine' <<<"$out" && grep -qx 'state: running' <<<"$out" && grep -q 'heavy lane' <<<"$out2" && ! grep -q 'state:' <<<"$out2" && ok "a test run seen to be long goes to the cloud machine by itself, and --heavy keeps it here" || no "a long test run goes to the cloud machine: $out / $out2"
 cd "$here"
 
+# Where ps lists processes by group (not on Windows): a command that hangs gives up its place, one that works keeps it
+if ps -A -o pgid= -o time= >/dev/null 2>&1; then
 # A command that hangs, printing nothing and using no processor, lets go of the turn and keeps running, and says so
 TURN_IDLE=3 TURN_CHECK=1 "$turn" "sleep 30; echo late >$tmp/late3" >"$tmp/hung.log" 2>&1 &
 r=$!
@@ -136,6 +138,7 @@ for held in "for i in 1 2 3 4 5 6 7 8; do echo tick; sleep 0.5; done" "perl -e '
   wait
 done
 [ "$(tr '\n' ' ' <"$tmp/order3")" = 'end next end next ' ] && ok "a command that prints or works keeps its turn" || no "a working command keeps its turn: $(tr '\n' ' ' <"$tmp/order3")"
+fi
 
 # With places for two, two run at once and a third waits for one of them
 : >"$tmp/order4"
