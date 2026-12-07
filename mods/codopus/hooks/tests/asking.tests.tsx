@@ -1107,6 +1107,10 @@ test('work that needs the person\'s hands asks: its card stands out first with t
   expect((await list.find({ type: 'Text', text: 'Question' }))?.props.dimColor).toBe(true)
   const question = await list.find({ type: 'Text', text: 'Paste this code on the GitHub page that opened.' })
   expect([question?.props.color, question?.props.bold]).toEqual([AMBER, true])
+  // Over it, quiet, the words the person started its task with, as its result opens with them under You asked, so with many
+  // tasks at work they know which request it belongs to (6 Dec, the person: "Oh, yeah, it should, of course, do that")
+  const ASKED = 'You asked: “make the repo private”'
+  expect((await list.find({ type: 'Text', text: ASKED }))?.props.dimColor).toBe(true)
   // Nothing to press but its Copy and Answer in words, and nothing is typed inside the panel
   expect(await until(async () => ((await askButtons(list, 'a2')).includes('Answer in words') ? askButtons(list, 'a2') : undefined))).toEqual(['Copy', 'Answer in words'])
   expect(await list.findAll({ type: 'Input' } as never)).toEqual([])
@@ -1119,6 +1123,7 @@ test('work that needs the person\'s hands asks: its card stands out first with t
   const ears = await $.ui.mount({ ...LIST, requestId: 'work-a2', surface: 'desktop' } as never)
   expect((await ears.find({ type: 'Text', text: 'Paste this code on the GitHub page that opened.' }))?.props.color).toBe(AMBER)
   expect(await ears.find({ type: 'Text', text: 'Question' })).toBeDefined()
+  expect(await ears.find({ type: 'Text', text: ASKED })).toBeDefined()
   await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k2', agentId: 'a2', text: '' } as never)
   expect(await list.find({ type: 'Text', text: 'ABCD-1234' })).toBeUndefined()
   expect(await ears.find({ type: 'Text', text: 'Question' })).toBeUndefined()
@@ -1140,11 +1145,32 @@ test('work that needs the person\'s hands asks: its card stands out first with t
   expect(goAhead.result).toContain('the buttons Approve, Keep it and Answer in words')
   expect(goAhead.result).toContain('A choice that only leaves the question open (Not now, Later, Skip, Cancel) was left out')
   expect(await until(async () => ((await askButtons(ears, 'a2')).length ? askButtons(ears, 'a2') : undefined))).toEqual(['Approve', 'Keep it', 'Answer in words'])
+  // and in the chat, where it shows with its buttons, the same line opens it
+  const CHAT = { plugin: 'codopus', component: 'AssistantMessage', surface: 'desktop' } as const
+  const inChat = await $.ui.mount({ ...CHAT, requestId: 'asked-in-chat', props: { text: '“Check the ears” is waiting for you.', isFirstOfReply: true } } as never)
+  expect(await until(async () => inChat.find({ type: 'Text', text: 'May I delete the old repo?' }))).toBeDefined()
+  expect((await inChat.find({ type: 'Text', text: ASKED }))?.props.dimColor).toBe(true)
+  await inChat.unmount()
   const approve = (await ears.findAll({ type: 'Button' })).find(b => b.props.label === 'Approve')
   await ears.press({ key: approve?.key ?? '' })
   expect(await until(async () => appended.find(line => line.startsWith('a2: ') && line.includes('"Approve"')))).toContain('May I delete the old repo?')
   expect(await askButtons(list, 'a2')).toEqual([])
   expect((await until(async () => list.find({ type: 'Text', text: '✓ You answered “Approve”' })))?.props.dimColor).toBe(true)
+  // Long words are cut as a result cuts them, at a sentence's end or a word's, to about two lines; a task started with no words
+  // of the person's has no such line
+  const LONG = 'The sign-up email still goes out with the old logo and a broken link to the help page. Fix both and push it once the preview looks right. Also check the welcome email while you are there, and the reset one.'
+  await $.prompt.submit({ text: LONG, wait: false, origin: composer })
+  await $.agent.spawn({ ...spawn, description: 'Fix the sign-up email', prompt: 'fix the email' } as never)
+  await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k4', agentId: 'a3', text: 'Push the email fix?', choices: ['Push it'] } as never)
+  const emails = await $.ui.mount({ ...CHAT, requestId: 'asked-cut', props: { text: '“Fix the sign-up email” is waiting for you.', isFirstOfReply: true } } as never)
+  expect(await until(async () => emails.find({ type: 'Text', text: 'Push the email fix?' }))).toBeDefined()
+  const cutShort = (await emails.findAll({ type: 'Text' })).map(one => String(one.text ?? '')).filter(text => text.startsWith('You asked: '))
+  expect(cutShort).toEqual(['You asked: “The sign-up email still goes out with the old logo and a broken link to the help page. …”'])
+  await emails.unmount()
+  // (on the card, to the two rows its room holds)
+  const onCard = (await list.findAll({ type: 'Text' })).map(one => String(one.text ?? '')).find(text => text.startsWith('You asked: “The sign-up'))
+  expect([onCard?.endsWith(' …”'), (onCard?.length ?? 0) < 120]).toEqual([true, true])
+  await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k4b', agentId: 'a3', text: '' } as never)
   // Or an answer in the person's own words: Answer in words opens the one box above the chat, never one in the panel or Details.
   // One that is none of the ask's buttons, such as a question back, does not settle it: the ask stays with the reply under it
   await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k5', agentId: 'a2', text: 'Submit it to the plugin directory.', choices: ['Submitted'] } as never)

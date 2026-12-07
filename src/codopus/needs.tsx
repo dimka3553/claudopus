@@ -12,7 +12,8 @@ type NeedButton = { key: string; label: string; onPress: (press: { surface: stri
 // pictures, its Copy and its Open in Terminal. `where`: where it is answered when no press here answers it. `said`: what went wrong
 // with what was last typed for it. `field`: the one field it keeps where the bar above the chat draws none (the terminal).
 // `isActing`: a question or a permission the person answered in words, which its task is acting on: in the task's purple, with nothing to press,
-// drawn in Details alone (the small card folds it to the one grey line of the answer). `wholeLine`: that line uncut, for Details
+// drawn in Details alone (the small card folds it to the one grey line of the answer). `wholeLine`: that line uncut, for Details.
+// `asked`: the words the person started its task with, over the block, so with many tasks at work they know which request it is for
 type Need = {
   id: string
   kind: NeedKind
@@ -30,6 +31,7 @@ type Need = {
   extra?: (ui: Ui) => JSX.Element | null
   field?: { key: string; placeholder: string; value?: string; isFocused?: boolean; onInput: (value: string) => void; onSubmit: (value: string) => void }
   isActing?: boolean
+  asked?: string
 }
 const NEED_LABEL: Record<NeedKind, string> = { permission: 'Permission', question: 'Question', password: 'Password', key: 'Key', disk: 'Disk space' }
 
@@ -253,8 +255,18 @@ const needsOf = ($: EngineInterface, one: Todo, surface: string, now: number, ca
   const asks = asksOf(one).flatMap(ask => askNeed($, one, surface, now, ask) ?? [])
   const own = one.chat ? [] : [...waiting.filter(p => p.card === one.id).map(p => promptNeed($, p, undefined, true)), ...boxes.filter(box => box.card === one.id).map(box => boxNeed($, box, surface, canFocus && box === firstBox()))]
   const gates = (one.admins ?? []).filter(gate => !gatePressed.has(gate.id)).map(gate => gateNeed($, gate, one.chat ? '' : one.id, Boolean(one.chat), '', surface))
-  return [...asks, ...gates, ...own].sort((a, b) => a.at - b.at)
+  const asked = askedOf(one)
+  return [...asks, ...gates, ...own].map(need => (asked ? { ...need, asked } : need)).sort((a, b) => a.at - b.at)
 }
+// The words the person started a task with (6 Dec, the person: a question should open with them, as a result does under You
+// asked): a helper's are its task's
+const askedOf = (one: Todo) => {
+  const top = one.parentId ? cardsKept?.find(card => card.id === topOf(cardsKept ?? [], one.id)) : one
+  return (top ?? one).words.trim()
+}
+// How much of them a block shows, cut as a result cuts them: about two lines in the chat, and two rows of a card's room
+const ASKED_IN_CHAT = 120
+const askedLine = (need: Need, room: number | undefined) => (need.asked ? `You asked: “${quoted(need.asked, room === undefined ? ASKED_IN_CHAT : Math.round(room * 0.6))}”` : '')
 // The needs that belong to no card drawn here: the chat's own thread's, a task's whose card is not shown, and other chats' prompts
 const looseNeeds = ($: EngineInterface, surface: string, shown: (card: string | undefined) => boolean, chats: Shared[], canFocus = false): Need[] => {
   return [
@@ -280,7 +292,7 @@ const blockRowsOf = (need: Need, room: number) => {
   // (the row of values to copy, reckoned as two rows of buttons)
   const pastes = pasteValues(needWords(need)).some(value => value !== need.command) ? 2 * BLOCK_BUTTONS : 0
   const buttons = need.buttons.length ? Math.ceil(need.buttons.reduce((n, button) => n + button.label.length + 6, 0) / (per * 1.4)) * BLOCK_BUTTONS : 0
-  const parts = [BLOCK_LINE, lines(cut(need.text, Math.round(room * 1.6)), Math.floor(per * 0.9)) * BLOCK_LINE, details, pictures, command, pastes, need.where ? lines(need.where) * BLOCK_LINE : 0, need.said ? lines(need.said) * BLOCK_LINE : 0, buttons, need.line ? BLOCK_LINE : 0].filter(Boolean)
+  const parts = [need.asked ? lines(askedLine(need, room)) * BLOCK_LINE : 0, BLOCK_LINE, lines(cut(need.text, Math.round(room * 1.6)), Math.floor(per * 0.9)) * BLOCK_LINE, details, pictures, command, pastes, need.where ? lines(need.where) * BLOCK_LINE : 0, need.said ? lines(need.said) * BLOCK_LINE : 0, buttons, need.line ? BLOCK_LINE : 0].filter(Boolean)
   return Math.ceil((parts.reduce((n, part) => n + part, 0) + (parts.length - 1) * BLOCK_GAP + BLOCK_EDGE) / BLOCK_ROW)
 }
 // What a block says, where its values to copy are looked for: its question and what it is about
@@ -304,6 +316,8 @@ const needBlock = ($: EngineInterface, ui: Ui, need: Need, opts: { isWhole?: boo
   return squareOutline(ui.Box, opts.isCompact ? undefined : need.isActing ? LIVE : NEEDS, `need-outline-${need.id}`, (
     // (compact, in the terminal's bar above the prompt, which has a few rows: no outline and no gaps)
     <ui.Box key={`need-${need.id}`} flexDirection="column" flexShrink={0} {...(opts.isCompact ? {} : { gap: 1, paddingX: 1, paddingY: 1 })}>
+      {/* What the person started its task with, quiet, as a result opens with it */}
+      {need.asked && !opts.isCompact ? <ui.Text key={`${need.id}-asked`} dimColor wrap="wrap">{askedLine(need, opts.room)}</ui.Text> : null}
       <ui.Text dimColor wrap="truncate-end">{`${NEED_LABEL[need.kind]}${need.from ? ` · ${need.from}` : ''}`}</ui.Text>
       {/* Whole in Details; on the small card cut at a word, with a mark, where the card has no room for it */}
       <ui.Text wrap="wrap" color={need.isActing ? LIVE : NEEDS} bold>{withLinks(Link, isWhole ? need.text : cut(need.text, Math.round(room * 1.6)), `${need.id}-text`, need.text)}</ui.Text>
