@@ -2,6 +2,16 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.403 · 7 December 2026
+- A plan has no tasks left for you: every task of it has Start, and the task does each step itself, with the browser or the computer, sending you to a page only when it truly cannot.
+- A task asks for a password, key or card only at the step that needs it, never up front, and carries on once you give it.
+- No button in the panel puts a message in the chat: Start, Start phase, Talk about this plan, Pick up again, Carry on, a reply on a finished result and Bring in old chats each start their task directly. If one ever doesn't start, the panel says so for a moment and you can press it again.
+
+## 0.2.402 · 7 December 2026
+- Carry on answers at once: the card shows its task at work the moment you press it, with "You pressed Carry on" under it, and a card already at work says so.
+- Pressing Carry on on one card after another works every time: before, a press could change every other card's Carry on button, so a quick second click was lost.
+- A task that was cut off when the app closed shows as working again as soon as it takes a step, however it was started again, instead of saying Interrupted while it works.
+
 ## 0.2.401 · 7 December 2026
 - A task's tests, builds and browser runs no longer wait in a line behind each other: a few run at once on your Mac (a third of its cores' worth), each with few workers at a low priority, so one starts right away unless that many already run. A busy Mac no longer makes them wait either: they run on the slow, low-power cores instead.
 - A command that hangs no longer holds up anyone's tests: once it has printed nothing and used almost no processor for three minutes, it gives up its place and keeps going. On 6 Dec one stuck check held the line for ten hours.

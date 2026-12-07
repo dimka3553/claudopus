@@ -703,7 +703,9 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     appended.push(`${e.agentId}: ${(e.message.content[0] as { text?: string }).text ?? ''}`)
     return next(e)
   })
-  on('session.send', (_, e) => {
+  // (`slow`: `send <agent>` is held until the test lets it go, as a task's message is slow to go out on a Mac under load)
+  on('session.send', async (_, e) => {
+    await options.slow?.(`send ${e.to}`)
     if (options.unresumable?.has(e.to)) return { isDelivered: false, reason: 'no such agent' } as never
     // `unseen`: the agents a message started from a timer of the mod's, as the clock moved with no hook around it: the engine
     // leaves every hook of the mod out of such a run (seen in the kit: a hook of the mod's own answers its call from inside a hook,
@@ -867,9 +869,9 @@ const ownSet = (files: Map<string, string>, name: string, text: string) => {
   files.set(`${MEMORY}/admin-known.json`, JSON.stringify({ files: known, count, seal: fakeSeal(files.get('keychain:known') ?? '', `known\n${count}\n${JSON.stringify(known)}`) }))
   files.set(`${MEMORY}/${name}`, text)
 }
-// A button of the open card by its key less the count of presses the card adds to it
+// A button of the open card by its key less the count of presses the card adds to it, where it adds one
 const keyed = async (pane: { findAll: (q: { type: string }) => Promise<readonly { key: string | undefined; props: Record<string, unknown> }[]> }, base: string) =>
-  (await pane.findAll({ type: 'Button' })).find(one => new RegExp(`^${base}-\\d+$`).test(one.key ?? ''))
+  (await pane.findAll({ type: 'Button' })).find(one => new RegExp(`^${base}(?:-\\d+)?$`).test(one.key ?? ''))
 const pressed = async (pane: { press: (q: { key: string }) => Promise<unknown> } & Parameters<typeof keyed>[0], base: string) => pane.press({ key: (await keyed(pane, base))?.key ?? base })
 // How many tasks are under Done, as its heading says (`Done 2`, `Done 0` when none): read under its tab, the only place Done is
 // drawn, then All picked again, where the cards up are
@@ -1066,10 +1068,11 @@ test('a new person gets a welcome once: it opens the panel, names /codopus, and 
   const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   expect(await pane.find({ type: 'Text', text: 'Welcome to Codopus' })).toBeDefined()
   await pressed(pane, 'welcome-index')
-  const asked = await until(async () => submitted.find(text => text.startsWith('Bring in my old chats')))
+  const asked = await until(async () => prompts.find(text => text.includes('Bring in my old chats')))
   expect(asked).toContain('/onboard/extract.py" "/home/sam/.claude/codopus/onboard"')
   expect(asked).toContain('/onboard/reader.md')
   expect(asked).toContain('`update` tool')
+  expect(submitted.filter(text => text.includes('Bring in my old chats'))).toEqual([])
   expect(JSON.parse(files.get(`${MEMORY}/welcome.json`) ?? '{}').isOpen).toBe(false)
   expect(await until(async () => ((await pane.find({ type: 'Text', text: 'Welcome to Codopus' })) ? undefined : true))).toBe(true)
   await pane.unmount()
@@ -1094,7 +1097,7 @@ test('on a Windows PC the welcome comes the same, its memory in the profile and 
   // There python3 is often missing or only the Store's stand-in: the chat runs python, or py -3, and says how to get Python if neither runs
   const index = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   await pressed(index, 'welcome-index')
-  const asked = (await until(async () => submitted.find(text => text.startsWith('Bring in my old chats')))) ?? ''
+  const asked = (await until(async () => prompts.find(text => text.includes('Bring in my old chats')))) ?? ''
   expect(asked).toContain('Run python "')
   expect(asked).toContain('/onboard/extract.py" "C:/Users/sam/.claude/codopus/onboard" (or py -3 in its place)')
   expect(asked).toContain('winget install Python.Python.3.12')
