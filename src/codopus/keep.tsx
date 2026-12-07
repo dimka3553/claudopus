@@ -187,6 +187,14 @@ const cutUnreachable = async ($: EngineInterface, id: string, said: string[] = [
 // What Claude Code itself runs again in the new process is at work, and what had ended stays as it ended: a task the person or the
 // chat stopped stays stopped
 const AUTO_AGAIN = 30 * 60_000
+// What waits to be carried on so: from inside the hook at the end of the chat's turn (carrySelf, chat.tsx), as an answer is sent,
+// never while the chat starts, where carrying one on ended the whole test process
+const carryLater: string[] = []
+const carrySelf = async ($: EngineInterface) => {
+  const ids = carryLater.splice(0)
+  for (const one of ids) await carryOn($, one, '', true)
+  if (ids.length) await log($, `carried on by itself: ${ids.join(', ')}`)
+}
 const noteClosed = async ($: EngineInterface, id: string) => {
   ledgerSign = ''
   if (!dir) return void (isLedgerRead = true)
@@ -221,8 +229,8 @@ const noteClosed = async ($: EngineInterface, id: string) => {
     })
     if (closed.length) await log($, `the chat's process was replaced (${wasPid} to ${enginePid}) while work was at work: ${closed.join(', ')} ended with it`)
     if (held.length) await log($, `left for the person's Carry on: ${held.join(', ')} (cut off again within ${AUTO_AGAIN / 60_000} minutes of being carried on, or from a rewind)`)
-    for (const one of again) await carryOn($, one, '', true)
-    if (again.length) await log($, `carried on by itself: ${again.join(', ')}, from the end of the chat's next turn`)
+    carryLater.push(...again.filter(one => !carryLater.includes(one)))
+    if (again.length) await log($, `to carry on by itself from the end of the chat's next turn: ${again.join(', ')}`)
   } finally {
     isLedgerRead = true
   }

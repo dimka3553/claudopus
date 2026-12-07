@@ -1119,7 +1119,7 @@ test("each chat's start gives its tasks the hour's prompt cache in the person's 
   expect(JSON.parse(files.get(settings) ?? '{}')).toEqual({ subagentPromptCacheTtl: '1h' })
 })
 
-test("after the chat's process was replaced, as when the app quits or drops the chat, every task comes back from the ledger: one that was at work, or stopped by no one as the process ended, is Interrupted with Carry on, never done, its edge orange even while it acted on a reply; one that only waited on its question still waits, its buttons on it, and its answer goes to that same task; delivered and stopped by the person stay so; what Claude Code runs again stays at work; nothing starts by itself, and a reload in the same process cuts nothing", SLOW, async ($, on) => {
+test("after the chat's process was replaced, as when the app quits or drops the chat, every task comes back from the ledger: one that was at work, or stopped by no one as the process ended, is Interrupted, never done, its edge orange even while it acted on a reply, and goes on by itself in its own run from the end of the chat's next turn, unless it went on so less than half an hour before, when it waits for Carry on; one that only waited on its question still waits, its buttons on it, and its answer goes to that same task; delivered and stopped by the person stay so; what Claude Code runs again stays at work; the chat is told nothing, and a reload in the same process cuts nothing", SLOW, async ($, on) => {
   // a8 is run again by Claude Code itself in the new process; a9's run went with the old one
   const { files, clock, resumed, submitted } = world(on, { agents: { a8: 'running' }, ended: new Set(['a9']) })
   const at = KEEP_NOW - 600_000
@@ -1164,7 +1164,7 @@ test("after the chat's process was replaced, as when the app quits or drops the 
   expect(now?.said).toEqual(expect.arrayContaining(['Solve the cameras', 'Fit the ears', 'May I delete the 12 old frames?', '◐ Delivered', 'Stopped', '1 waiting · 1 working', ' · 1 delivered', ' · 3 interrupted', 'Opus 5.5 · 1 of 2 to-dos done · 11m 31s']))
   expect([now?.carry, now?.again, now?.said.some(text => text.startsWith('✓ Done'))]).toEqual([3, 1, false])
   expect(files.get(`${MEMORY}/log.md`)).toContain("the chat's process was replaced (3131 to 4242) while work was at work: a7, a4 ended with it")
-  // Nothing starts it again by itself, and the chat is told to start nothing
+  // Nothing goes before the chat's turn ends, and the chat is told to start nothing
   await clock.advance(91_000)
   expect([resumed, submitted.filter(line => /Carry on|again/.test(line))]).toEqual([[], []])
   // Loaded again in this process, the cards are as they were: cut off once, never a second time
@@ -1172,15 +1172,35 @@ test("after the chat's process was replaced, as when the app quits or drops the 
   await clock.advance(31_000)
   expect((await lines()).cut).toBe(3)
 
-  // Carry on: the task itself goes on in its own run, told the app's close stopped it; nothing is said in the chat
+  // The chat's turn ends: a7 and a4 go on by themselves in their own runs, told the app's close stopped them; a3, cut off before
+  // this process, waits for its answer as it did
+  await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't9', reason: 'answer' } as never)
+  expect(await until(async () => resumed.find(text => text.startsWith('a7: The Claude app closed while you worked')))).toContain('Codopus carries you on by itself now that the chat is back: go on from where you stopped')
+  expect(await until(async () => resumed.find(text => text.startsWith('a4: The Claude app closed while you worked')))).toBeDefined()
+  expect(await until(async () => ((await lines()).cut === 1 ? true : undefined))).toBe(true)
   let pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
+  expect(await keyed(pane, `carry-small-a7`)).toBeUndefined()
+  expect(await until(async () => pane.find({ type: 'Text', text: /Write the report/ }))).toBeDefined()
+  await pane.unmount()
+
+  // The process is replaced again within half an hour: what went on by itself is cut off and waits for Carry on this time
+  const ledgerNow = JSON.parse(files.get(`${LEDGER}.json`) ?? '{}') as object
+  files.set(`${LEDGER}.json`, JSON.stringify({ ...ledgerNow, pid: '3131' }))
+  await $.session.start(start)
+  expect(await until(async () => ((await lines()).cut === 3 ? true : undefined))).toBe(true)
+  expect(files.get(`${MEMORY}/log.md`)).toContain("left for the person's Carry on: a7, a4")
+  const before = resumed.length
+  await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't10', reason: 'answer' } as never)
+  await clock.advance(31_000)
+  expect(resumed.length).toBe(before)
+  // Carry on: the task itself goes on in its own run, told the person pressed it; nothing is said in the chat
+  pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   await pane.press({ key: (await keyed(pane, 'carry-small-a7'))?.key ?? '' })
-  expect(await until(async () => resumed.find(text => text.startsWith('a7: The Claude app closed while you worked')))).toContain('pressed Carry on: go on from where you stopped')
+  expect(await until(async () => resumed.slice(before).find(text => text.startsWith('a7: The Claude app closed while you worked')))).toContain('pressed Carry on: go on from where you stopped')
   await pane.unmount()
   expect(await until(async () => ((await lines()).cut === 2 ? true : undefined))).toBe(true)
   pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   expect(await keyed(pane, `carry-small-a7`)).toBeUndefined()
-  expect(await until(async () => pane.find({ type: 'Text', text: /Write the report/ }))).toBeDefined()
 
   // The question of the task that waited on it is answered as ever: the answer starts that same task again, and no fresh one
   await pane.press({ key: (await pane.findAll({ type: 'Button' })).find(one => one.props.label === 'Delete them')?.key ?? '' })

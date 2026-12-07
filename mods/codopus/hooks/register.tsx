@@ -12016,6 +12016,7 @@ return started
 })
 on('turn.complete', async ($, e, next) => {
 const done = await next(e)
+if (carryLater.length && e.agentId === undefined) await carrySelf($).catch(err => log($, `tasks not carried on: ${String(err)}`))
 if (wakes.length && e.agentId === undefined) await sendWakes($).catch(err => log($, `answer not sent: ${String(err)}`))
 if (!dir) return done
 if (e.agentId === undefined && !isOff) {
@@ -13041,6 +13042,13 @@ await tellChat($, named(LOST_FOR_CHAT(title, words)))
 redraw($)
 return true
 }
+const AUTO_AGAIN = 30 * 60_000
+const carryLater: string[] = []
+const carrySelf = async ($: EngineInterface) => {
+const ids = carryLater.splice(0)
+for (const one of ids) await carryOn($, one, '', true)
+if (ids.length) await log($, `carried on by itself: ${ids.join(', ')}`)
+}
 const noteClosed = async ($: EngineInterface, id: string) => {
 ledgerSign = ''
 if (!dir) return void (isLedgerRead = true)
@@ -13056,13 +13064,24 @@ const isQuitStop = (one: Todo) => one.status === 'stopped' && Boolean(one.stoppe
 const live = await $.agent.list().catch(() => [])
 const isLive = (one: string) => live.some(agent => agent.id === one && WORKING.includes(agent.status))
 const closed: string[] = []
+const again: string[] = []
+const held: string[] = []
+const isAgain = (one: Todo) => !one.parentId && !one.chatWas && !(one.carriedSelf && now - one.carriedSelf < AUTO_AGAIN)
+const cut = (one: Todo) => {
+closed.push(one.id)
+if (!one.parentId) (isAgain(one) ? again : held).push(one.id)
+return { ...cutOff(one, now), ...(isAgain(one) ? { carriedSelf: now } : {}) }
+}
 await changeTodos($, list => {
-closed.length = 0
+closed.length = again.length = held.length = 0
 const known = new Set(list.map(one => one.id))
 const added = kept.filter(one => !known.has(one.id)).map(one => ({ ...one, bg: undefined, running: undefined, stuckAt: undefined }))
-return capped([...list, ...added]).map(one => (one.chat || !(one.status === 'working' || isQuitStop(one)) || isLive(one.id) ? one : isAsking(one) ? stillAsks(one) : (closed.push(one.id), cutOff(one, now))))
+return capped([...list, ...added]).map(one => (one.chat || !(one.status === 'working' || isQuitStop(one)) || isLive(one.id) ? one : isAsking(one) ? stillAsks(one) : cut(one)))
 })
 if (closed.length) await log($, `the chat's process was replaced (${wasPid} to ${enginePid}) while work was at work: ${closed.join(', ')} ended with it`)
+if (held.length) await log($, `left for the person's Carry on: ${held.join(', ')} (cut off again within ${AUTO_AGAIN / 60_000} minutes of being carried on, or from a rewind)`)
+carryLater.push(...again.filter(one => !carryLater.includes(one)))
+if (again.length) await log($, `to carry on by itself from the end of the chat's next turn: ${again.join(', ')}`)
 } finally {
 isLedgerRead = true
 }
@@ -13237,16 +13256,16 @@ const worktree = one.worktree || asksOf(one).findLast(ask => ask.release)?.relea
 return named(carryDoc({ ...one, title: titleOf(one), model: one.model ? modelName(one.model) || one.model : '', cwd, worktree, transcript: `${await agentsFolder($, one.chatWas || chat)}/agent-${one.id}.jsonl`, brief: (await readOr($, ledgerPart(chat, one.id, 'brief'))).trim(), asks: one.ask ? asksOf(one) : [], answer }))
 }
 const carrying = new Set<string>()
-const carryOn = ($: EngineInterface, id: string, answer = '') => {
-const run = carryNow($, id, answer)
+const carryOn = ($: EngineInterface, id: string, answer = '', isSelf = false) => {
+const run = carryNow($, id, answer, isSelf)
 answersOnWay.add(run)
 void run.finally(() => answersOnWay.delete(run)).catch(() => undefined)
 return run
 }
-const carryNow = async ($: EngineInterface, id: string, answer: string) => {
+const carryNow = async ($: EngineInterface, id: string, answer: string, isSelf = false) => {
 const list = cardsKept ?? (await read($, todos))
 const one = list.find(card => card.id === topOf(list, id))
-if (one && !one.chat && isInterrupted(one) && !answer) pressedLine($, one.id, 'Carry on')
+if (one && !one.chat && isInterrupted(one) && !answer && !isSelf) pressedLine($, one.id, 'Carry on')
 const { id: chat } = await read($, me)
 if (!one || one.chat || !isInterrupted(one) || !dir || !SAFE_CHAT.test(chat) || carrying.has(one.id) || wakes.some(w => w.target === one.id)) return
 carrying.add(one.id)
@@ -13256,7 +13275,7 @@ carrying.delete(one.id)
 if (isLive) return wakeCard($, one.id)
 const fresh = () => carryFresh($, one, answer, chat)
 if (one.chatWas || one.why === WHY_UNREACHABLE) return fresh()
-wakes.push({ target: one.id, text: named(CARRY_RESUME(when, answer)), answers: [], orElse: fresh })
+wakes.push({ target: one.id, text: named(CARRY_RESUME(when, answer, isSelf)), answers: [], orElse: fresh })
 if (await isInHook($)) await sendWakes($)
 }
 const carryFresh = async ($: EngineInterface, one: Todo, answer: string, chat: string) => {
