@@ -43,16 +43,15 @@ export type PlanActs = {
   task: (task: string) => void
   // Mark as done on a delivered one: its card too, when it is this chat's
   done: (plan: string, item: string, task: string) => void
-  // A meeting about the plan (its id), a phase of it (`<plan>/<phase name>`) or one task of it (`<plan>/<task>`): meetings.ts. The
-  // press opens the box above the chat for what the meeting is for, or closes it when it is open for the same meeting
-  meet: (kind: 'plan' | 'phase' | 'todo', about: string, surface: string) => void
+  // Talk about the plan (its id), a phase of it (`<plan>/<phase name>`) or one task of it (`<plan>/<task>`): meetings.ts. The press
+  // opens the talking window over the chat about it, at once
+  meet: (kind: 'plan' | 'phase' | 'todo', about: string) => void
 }
 // (`doc` is the text of the plan's document, read only while a to-do or the whole plan is open)
 // (`columns`: the pane's width in the app's cells, which sets how many letters a to-do's line holds)
 // (`words`: each stage in the panel's word for it)
-// (`isMeet`: Config's Meetings is on, so Meet shows; `meetOn`: what meetings now on are about, each said in Meet's place;
-// `meetBox`: what the meeting whose box is open above the chat is about, whose Meet says Close)
-export type PlanLook = { surface: string; now: number; columns?: number; doc?: string; words: Record<string, string>; colourOf: (state: string) => string | undefined; isMeet?: boolean; meetOn?: readonly string[]; meetBox?: string }
+// (`isMeet`: Config's Talk is on, so Talk shows; `meetOn`: what the talk now open is about, said in its Talk's place)
+export type PlanLook = { surface: string; now: number; columns?: number; doc?: string; words: Record<string, string>; colourOf: (state: string) => string | undefined; isMeet?: boolean; meetOn?: readonly string[] }
 
 export const PLANS_DIR = 'plans'
 const SAFE_ID = /^[\w-]{1,80}$/
@@ -252,13 +251,12 @@ const backButton = (ui: Ui, label: string, acts: PlanActs, change: () => void) =
 }
 const FILL = '#80808024'
 const GREEN = '#5CB85C'
-// Meet, beside where the person already asks about it: it opens the box above the chat for what the meeting is for, whose Start
-// starts the meeting's task (plans-tab.tsx, meetOpen), and says Close while that box is open. While a meeting about the same thing
-// is on, that is said in its place, and its card has Join again
+// Talk, beside where the person already asks about it: it opens the talking window over the chat about it, at once (talking.tsx).
+// While a talk about the same thing is open, that is said in its place
 const meetButton = (ui: Ui, look: PlanLook, acts: PlanActs, kind: 'plan' | 'phase' | 'todo', about: string, key: string) => {
   const { Button, Text } = ui as unknown as Parts
   if (!look.isMeet) return null
-  return look.meetOn?.includes(about) ? <Text key={`plan-meet-${key}`} color={look.colourOf('working')}>Meeting on</Text> : <Button key={`plan-meet-${key}-${plansView.n}`} label={look.meetBox === about ? 'Close' : 'Meet'} onPress={(press: { surface: string }) => ((plansView.n += 1), acts.meet(kind, about, press.surface), acts.redraw())} />
+  return look.meetOn?.includes(about) ? <Text key={`plan-meet-${key}`} color={look.colourOf('working')}>● Talking</Text> : <Button key={`plan-meet-${key}-${plansView.n}`} label="🎙 Talk" onPress={() => ((plansView.n += 1), acts.meet(kind, about), acts.redraw())} />
 }
 
 // The bar of how far a plan has got, on the desktop: a part for each stage in its colour, in the order a task goes through them
@@ -303,7 +301,7 @@ export const plansList = (ui: Ui, plans: Plan[], look: PlanLook, acts: PlanActs)
 // The tasks of a phase still planned, not asked for just now; and Start phase, which hands them all to one task,
 // where there are two or more
 const readyOf = (items: PlanItem[], now: number) => items.filter(one => itemStage(one) === 'planned' && !(one.asked && now - one.asked < START_WAIT))
-// (and Meet, about the whole phase, beside it)
+// (and Talk, about the whole phase, beside it)
 const manyButton = (ui: Ui, plan: Plan, ready: PlanItem[], key: string, acts: PlanActs, look: PlanLook, phase: string) => {
   const { Box, Button } = ui as unknown as Parts
   const meet = meetButton(ui, look, acts, 'phase', `${plan.id}/${phase}`, key)

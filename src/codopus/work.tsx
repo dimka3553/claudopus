@@ -244,9 +244,7 @@ const spawning: SpawnOwn = async ($, asked, next) => {
     // (the cut-off card goes under Done, saying which task took it on)
     const list = was ? all.map(one => (one.id === was.id ? { ...one, closedAt: now, carriedTo: id, ask: undefined } : one)) : all
     // Its title is the few words the task was given; under it, the person's message as they wrote it
-    // (a meeting's task keeps its folder and what it is about: plans-tab.tsx)
-    const meet = isOwn && !e.resume ? meetLinkOf(e.prompt ?? '') : undefined
-    const made = { ...started(id, parentId, e.description ?? '', isOwn ? said : '', now, e.fork), ...(isOwn && from ? { from } : {}), ...(meet ? { meet } : {}), kind: e.fork ? 'fork' : (e.subagentType ?? '') }
+    const made = { ...started(id, parentId, e.description ?? '', isOwn ? said : '', now, e.fork), ...(isOwn && from ? { from } : {}), kind: e.fork ? 'fork' : (e.subagentType ?? '') }
     // (carrying one on, it goes on with that task's words, to-dos, notes, worktree and folder, in its place among the cards)
     const fresh = was
       ? { ...made, words: was.words || made.words, items: was.items, entries: [...was.entries, { at: now, kind: 'event' as const, text: 'Carried on after the app closed' }].slice(-ENTRIES_KEPT), begunAt: was.begunAt ?? was.startedAt, ...(was.worktree ? { worktree: was.worktree, ...(was.branch ? { branch: was.branch } : {}) } : {}), ...(was.scratch ? { scratch: was.scratch } : {}) }

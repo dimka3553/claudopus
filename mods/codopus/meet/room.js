@@ -1,7 +1,9 @@
 // The meeting room's page: a call with Codopus's voice, OpenAI's GPT Live over WebRTC. The page never holds a key: it hands
 // its connection offer to the room's server, which starts the session with OpenAI and gives back only OpenAI's answer. The voice
-// talks and listens; whatever needs thinking it hands to Claude ("client delegation"), through the server, and Claude's words
-// come back here to be said. Everything said is kept by the server in the meeting's folder.
+// talks and listens; whatever needs thinking it hands over ("client delegation"), through the server, to the meeting's task or,
+// in talk mode, to the person's own chat, and the answer comes back here to be said. Everything said is kept by the server in
+// the meeting's folder. Talk mode (room.talk_mode) is a small window over the chat: Codopus's tile, what is being said now, Mute
+// and End, and under them the conversation so far (the work shows in the panel beside the chat).
 'use strict'
 const $ = id => document.getElementById(id)
 const post = (what, data) => fetch(what, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data || {}) })
@@ -23,22 +25,36 @@ let pc = null, dc = null, mic = null, micTrack = null, started = false
 let speaking = false, hearing = false, muted = false
 const handed = new Set()   // what the voice handed Claude and Claude has not answered yet
 let startedAt = Date.now(), ending = false, reconnecting = false, tries = 0, closing = null, seconds = 0
+let talkMode = false
 
 // What shows
-function link(text, how) { const l = $('link'); l.textContent = text; l.className = 'link ' + (how || '') }
+function link(text, how) {
+  const l = $('link'); l.textContent = text; l.className = 'link ' + (how || '')
+  // (talk mode has no header: how the call stands shows in the line of what is said, until words come)
+  if (talkMode && (!lastWho || how === 'trouble')) { const n = $('now-said'); n.textContent = text; n.className = 'said status ' + (how || '') }
+}
 function octo(doing) {
   const t = $('octo'), was = t.dataset.doing
   if (was === doing) return
   t.dataset.doing = doing
   tell('doing', doing)
   $('octo-art').src = 'art/' + ({ thinking: 'working', joining: 'wave', gone: 'wave' }[doing] || 'happy') + '.svg'
-  $('octo-doing').textContent = { joining: 'Joining', listening: 'Listening', speaking: 'Speaking', thinking: 'Thinking', working: 'Working', reading: 'Showing its screen', showing: 'Showing', gone: 'Left the call' }[doing] || ''
+  $('octo-doing').textContent = { joining: 'Joining', listening: 'Listening', speaking: 'Speaking', thinking: 'Thinking', working: talkMode ? 'Working on it' : 'Working', reading: 'Showing its screen', showing: 'Showing', gone: 'Left the call' }[doing] || ''
 }
 function mood() {
   if (ending) return octo('gone')
   if (!started) return octo('joining')
   const busy = handed.size > 0
   $('work').classList.toggle('busy', busy)
+  if (talkMode) {
+    // The tile tells the truth: working on what was handed over until its answer comes, speaking while the voice speaks, and
+    // listening only when nothing is open; the newest step of the work shows with it while it works
+    octo(speaking ? 'speaking' : busy ? 'working' : 'listening')
+    $('now-step').hidden = !(busy && newest)
+    $('now-step-text').textContent = newest
+    $('you-doing').textContent = muted ? 'Muted' : hearing ? 'Speaking' : ''
+    return
+  }
   octo(Date.now() < showingUntil ? 'showing' : speaking ? 'speaking' : busy && sharing ? 'reading' : busy && Date.now() - lastStep < 60000 ? 'working' : busy ? 'thinking' : 'listening')
   $('you-doing').textContent = muted ? 'Muted' : hearing ? 'Speaking' : ''
   $('picture').disabled = !started
@@ -178,14 +194,47 @@ function words(who, delta, start, end) {
   now.end = Math.max(now.end, end || start)
   lastWho = who
   talkLine(now.seq, who, now.text.trim())
+  if (talkMode) saidNow(who, now.text.trim())
   keep(who)
+}
+// Talk mode's one line of what is being said now: the last words of either side
+const SAID_MOST = 150
+function saidNow(who, text) {
+  const n = $('now-said')
+  n.className = 'said by-' + who
+  n.textContent = ''
+  n.append(el('b', null, who === 'you' ? 'You' : 'Codopus'), el('span', null, text.length > SAID_MOST ? '…' + text.slice(-SAID_MOST).replace(/^\S*\s/, '') : text))
 }
 const keeping = {}
 function keep(who, atOnce) {
   clearTimeout(keeping[who])
-  const send = () => { const t = turns[who]; if (t && t.text.trim()) post('line', { seq: t.seq, who, text: t.text.trim() }) }
+  const send = () => { const t = turns[who]; if (t && t.text.trim()) return post('line', { seq: t.seq, who, text: t.text.trim() }).catch(() => {}) }
   if (atOnce) return send()
   keeping[who] = setTimeout(send, 700)
+}
+
+// When the person has finished, the voice answers: GPT Live sends no event for the end of their words, so once their words have
+// stopped coming for NUDGE_AFTER and the voice has neither spoken nor handed anything over since, it is told they are waiting
+const NUDGE_AFTER = 1500, STILL_LOUD_MOST = 3000
+let lastYouAt = 0, lastVoiceAt = 0, lastHandAt = 0, nudgeTimer = 0
+function armNudge() { clearTimeout(nudgeTimer); nudgeTimer = setTimeout(nudge, NUDGE_AFTER) }
+function nudge() {
+  if (ending || !started || muted) return
+  const since = lastYouAt
+  // (their microphone still loud: perhaps still speaking, so a moment more, but not for ever)
+  if (hearing && Date.now() - since < NUDGE_AFTER + STILL_LOUD_MOST) { nudgeTimer = setTimeout(nudge, 300); return }
+  if (speaking || lastVoiceAt > since - 1000 || lastHandAt > since - 3000) return
+  console.debug('voice: nudged to answer')
+  send({ type: 'session.instructions.append', delegation_id: null, content: 'The person has finished speaking and is waiting for you. Answer now: hand what they asked over with your tools at once, or reply if it was only a greeting or thanks.' })
+}
+
+// What the voice handed over goes to the server once the person's words have all come in, so their last words go with it
+async function handOver(id) {
+  const from = Date.now()
+  await wait(400)
+  while (Date.now() - lastYouAt < 700 && Date.now() - from < 3000) await wait(100)
+  await Promise.all([keep('you', true), keep('codopus', true)])
+  post('delegate', { id })
 }
 
 // The voice's events
@@ -202,15 +251,23 @@ function onEvent(e) {
       if (muted) send({ type: 'session.input_audio.mute' })
       mood()
       break
-    case 'session.input_transcript.delta': words('you', e.delta || '', e.start_ms || 0, e.end_ms); break
-    case 'session.output_transcript.delta': heardLater(() => words('codopus', e.delta || '', e.start_ms || 0, e.end_ms)); break
+    case 'session.input_transcript.delta':
+      lastYouAt = Date.now()
+      armNudge()
+      words('you', e.delta || '', e.start_ms || 0, e.end_ms)
+      break
+    case 'session.output_transcript.delta':
+      lastVoiceAt = Date.now()
+      heardLater(() => words('codopus', e.delta || '', e.start_ms || 0, e.end_ms))
+      break
     case 'session.delegation.created': {
-      // OpenAI sends no words with it: the server hands Claude what was said last, so the words said so far go first
+      // OpenAI sends no words with it: the server hands over what was said last, so the words said so far go first
       const id = e.delegation && e.delegation.id
       if (!id) break
       handed.add(id)
+      lastHandAt = Date.now()
       mood()
-      setTimeout(() => { keep('you', true); keep('codopus', true); setTimeout(() => post('delegate', { id }), 150) }, 400)
+      handOver(id)
       break
     }
     case 'session.usage.updated':
@@ -225,16 +282,18 @@ function onEvent(e) {
     case 'error':
       console.warn('voice:', e.error && (e.error.code || e.error.message))
       break
+    default:
+      console.debug('voice event:', e.type)
   }
 }
 
-// Claude's words: said by the voice in its own words, or given to it to know without saying them
-// What Claude is doing: each step it names (meet doing) shows in its work below as any other step, and the voice knows it, so it
-// can say what Claude is up to
-let lastStep = 0, sharing = false
+// The answer's words: said by the voice in its own words, or given to it to know without saying them
+// What Codopus is doing: each step it names (meet doing) shows in its work below as any other step, and the voice knows it
+// quietly, to say only when asked (an invitation to fill a pause had it say "let me check" again and again)
+let lastStep = 0, sharing = false, newest = ''
 function step(text) {
   lastStep = Date.now()
-  send({ type: 'session.thinking.append', delegation_id: null, content: 'You are now: ' + text + '. If there is a pause, you can say in a few words what you are doing.' })
+  send({ type: 'session.thinking.append', delegation_id: null, content: 'What you are doing now: ' + text + '. Do not say this unless you are asked.' })
   mood()
 }
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }
@@ -275,9 +334,22 @@ function showCard(c) {
     else if (v.s.job) progress(v.li, v.s)
   }
   const doing = c && ((c.items || []).find(i => i.state === 'doing') || {}).text || ''
-  if (doing && doing !== cardDoing) send({ type: 'session.thinking.append', delegation_id: null, content: 'You are now working on: ' + doing + '. If there is a pause, you can say in a few words what you are doing.' })
+  if (doing && doing !== cardDoing) send({ type: 'session.thinking.append', delegation_id: null, content: 'What you are working on now: ' + doing + '. Do not say this unless you are asked.' })
   cardDoing = doing
   mood()
+}
+// Talk mode: a line for each task of the chat working or waiting now, its stage in its colour, its title and its to-do under way
+function showTasks(list) {
+  const ul = $('tasks')
+  ul.textContent = ''
+  for (const t of list || []) {
+    const li = el('li', 'task-line ' + (t.status || 'working')), stage = el('span', 'stage', STAGE[t.status] || 'Working')
+    stage.prepend(icon('dot'))
+    li.append(stage, el('span', 'title', t.title || 'A task'))
+    if (t.doing) li.append(el('span', 'todo', t.doing))
+    ul.append(li)
+  }
+  ul.hidden = !ul.children.length
 }
 // Its work as its chat reads (stream.py): each step in order as it happens, what it read, searched, ran and drew, its thinking
 // and its words between them, what it gave the voice to say, its helpers' steps among them under their names, the earlier ones
@@ -305,7 +377,7 @@ function stepView(s) {
   const what = el('div', 'what')
   const head = el('div', 'head')
   if (s.by) head.append(el('span', 'by', s.by))
-  const lead = s.kind === 'told' ? (s.first ? 'What Codopus was asked' : 'Sent to Codopus') : LEAD[s.kind]
+  const lead = s.kind === 'told' ? (talkMode ? 'You' : s.first ? 'What Codopus was asked' : 'Sent to Codopus') : LEAD[s.kind]
   if (lead) head.append(el('span', 'lead', lead))
   if (head.childNodes.length) { head.append(el('time', null, s.at)); what.append(head) }
   const text = el('p', 'text', s.text)
@@ -342,6 +414,9 @@ function showSteps(steps, dropped) {
   while (list.children.length > STEPS_KEPT) { shown.delete(Number(list.firstElementChild.dataset.n)); list.firstElementChild.remove() }
   list.classList.toggle('cut', !!dropped)
   if (!shown.size) return
+  $('work-none').hidden = true
+  const last = [...shown.values()].pop().s
+  if (last.kind === 'step' || last.kind === 'said') newest = String(last.text || '').split('\n')[0].slice(0, 120)
   $('work').hidden = false
   if (added) lastStep = Date.now()
   if (following) list.scrollTop = list.scrollHeight
@@ -550,7 +625,7 @@ async function finish(told, why) {
   mic && mic.getTracks().forEach(t => t.stop())
   if (told) await post('end', { why: why || 'ended' }).catch(() => {})
   post('gone').catch(() => {})
-  cover('The call has ended. Everything said is kept in the meeting\'s folder.')
+  cover(talkMode ? 'The call has ended.' : 'The call has ended. Everything said is kept in the meeting\'s folder.')
   setTimeout(() => window.close(), 400)
 }
 // Claude ends the call once the voice has said goodbye
@@ -566,8 +641,11 @@ async function start() {
   try { room = await (await fetch('state')).json() } catch { return cover('The room isn\'t running any more.') }
   if (room.ended) return cover('This call has ended.')
   seq = room.next_seq || 0
+  talkMode = !!room.talk_mode
+  document.body.classList.toggle('talk', talkMode)
   $('title').textContent = 'Meeting · ' + room.title
-  document.title = room.title + ' · Codopus'
+  document.title = talkMode ? 'Talk · Codopus' : room.title + ' · Codopus'
+  if (talkMode) { $('work').hidden = false; showTasks(room.tasks); link($('link').textContent) }
   if (room.person) { $('you-name').textContent = room.person; $('face').textContent = room.person.trim()[0].toUpperCase() }
   decisions(room.decisions || [])
   todos(room.todos || [])
@@ -588,6 +666,7 @@ async function start() {
     if (e.type === 'doing') step(e.text)
     if (e.type === 'stream') showSteps(e.steps, e.dropped)
     if (e.type === 'card') showCard(e.card)
+    if (e.type === 'tasks') showTasks(e.tasks)
     if (e.type === 'screen') screen(e)
   }
   try {

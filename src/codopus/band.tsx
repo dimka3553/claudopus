@@ -69,8 +69,7 @@ const waitMarker = async ($: EngineInterface, ui: Ui, surface: string, placed?: 
 // barKeyTyped while the box is open, for its Send button. `said`: what went wrong with what was last sent from it
 // `message`: the task a message goes to, whose box has the message's own row under it (messageFoot): its files, Attach, Send now
 // and Send, as at the bottom of its Details
-// `start`: the big button's word, where it is not Send, and the box sends even with nothing typed (Meet's: left empty, the meeting
-// starts as it is)
+// `start`: the big button's word, where it is not Send, and the box sends even with nothing typed
 type BarBox = { head: string; task?: string; placeholder: string; draft?: string; secret?: string; said?: string; extra?: JSX.Element | null; message?: Todo; attachTo?: string; start?: string; send: (value: string) => void }
 // The card the box was opened on by Message, while it works or has finished and asks nothing: asking, its box goes
 const changeTarget = (cards: Todo[]) => (barOpen?.kind === 'change' ? cards.find(one => one.id === barOpen?.id && canChange(asPressed(one))) : undefined)
@@ -114,11 +113,6 @@ const barBoxOf = ($: EngineInterface, ui: Ui, cards: Todo[], kept: Report[]): Ba
   }
   // A plan talked over with Claude (plans-tab)
   if (open.kind === 'plan') return { head: plansView.talking, placeholder: 'Say what you want in the plan', draft: barDraft(), send: value => void (sent(open.id), (barOpen = undefined), redraw($), planTalk($, open.id, value).catch(err => log($, `plan message not sent: ${String(err)}`))) }
-  // What a meeting is for, written as Meet was pressed (plans-tab.tsx, meetOpen)
-  if (open.kind === 'meet') {
-    const held = meetHeld?.id === open.id ? meetHeld : undefined
-    return held && { head: `↳ Meeting about “${cut(held.m.title, 50)}”`, placeholder: 'What should the meeting cover? Leave it empty to start as it is', draft: barDraft(), start: 'Start', send: value => void (sent(open.id), (barOpen = undefined), (meetHeld = undefined), redraw($), meetBegin($, value.trim() ? { ...held.m, context: value.trim() } : held.m).catch(err => log($, `meeting not started: ${String(err)}`))) }
-  }
   const box = boxes.find(one => one.id === open.id)
   if (!box) return undefined
   const mode: BoxMode = open.kind === 'words' ? 'reply' : 'key'
@@ -277,6 +271,8 @@ const bandHooks = (on: On) => {
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     // A message that waits for a hook to start a task again goes from this drawing (sendHeld)
     if (heldSends.length) await sendHeld($).catch(err => log($, `message not sent: ${String(err)}`))
+    // and words said aloud in the talking window (talking.tsx)
+    if (talkHeld.length) await talkSendHeld($).catch(err => log($, `words said aloud not sent: ${String(err)}`))
     const drawBar = () => drawBarNow()
     if (e.surface !== 'desktop' || e.props.hasSurvey) return drawBar()
     const key = `bar|${e.requestId ?? ''}|${e.surface}|${e.props.bodyColumns}|${e.props.isCollapsed ? 1 : 0}`
@@ -424,7 +420,20 @@ const bandHooks = (on: On) => {
       return drawing
     }
     barHeld.delete(e.surface)
-    if (!working.length && !happy) return (await waitMarker($, ui, e.surface)) ?? next(e)
+    // With nothing at work, only Talk stands in it, at its right (talking.tsx)
+    if (!working.length && !happy) {
+      const marker = await waitMarker($, ui, e.surface)
+      const talk = talkControl($, ui, e.surface)
+      if (!talk) return marker ?? next(e)
+      return (
+        <Box flexDirection="column">
+          {marker}
+          <Box key="band-row" flexDirection="row" alignItems="center" justifyContent="flex-end" height={1} overflow="hidden">
+            {talk}
+          </Box>
+        </Box>
+      )
+    }
     // A narrow terminal seats no panel until it is asked for: the band says how
     const isPanelAway = e.surface === 'terminal' && !(await $.ui.panes().catch(() => [])).some(pane => pane.id === LIST && pane.isPlaced)
 
@@ -447,6 +456,7 @@ const bandHooks = (on: On) => {
               before it, which puts the panel back as it first opens (refreshPanel) */}
           {e.surface !== 'terminal' ? (
             <Box key="band-panel" flexGrow={1} flexShrink={0} flexDirection="row" justifyContent="flex-end" gap={1}>
+              {talkControl($, ui, e.surface)}
               <ui.Button key="band-refresh" label="↻" plain dimColor onPress={() => void refreshPanel($).catch(err => log($, `panel not refreshed: ${String(err)}`))} />
               <ui.Button key={`band-panel-${isListHere ? 'close' : 'open'}`} label={isListHere ? '⇥' : '⊞'} plain dimColor onPress={() => panelPress($, !isListHere)} />
             </Box>

@@ -130,6 +130,15 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
   const keychain: string[] = []
   // What was handed to Codopus.app, the mod's own notifier
   const own: string[][] = []
+  // The talking window: what was said aloud and not yet handed over, its watch waiting for it, and each window open until it ends
+  const talkHeard: string[] = []
+  const talkNexts: ((line: string) => void)[] = []
+  const talkEnds: (() => void)[] = []
+  const hear = (e: Record<string, unknown>) => {
+    const next = talkNexts.shift()
+    if (next) next(JSON.stringify(e))
+    else talkHeard.push(JSON.stringify(e))
+  }
   // What was handed to open: a folder shown in Finder
   const shown: string[][] = []
   // What was handed to Tailscale to send to another device
@@ -426,8 +435,18 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
       return { value: { exitCode: (rest[0] === '--asks' ? options.app?.asks : options.app?.codopus) ?? 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
     }
     if (tool === 'open') shown.push([...e.argv])
-    // The meeting room's own command, as Join again runs it
-    if (tool?.endsWith('/bin/meet')) return (own.push([...e.argv]), ok('the window is open again\n'))
+    // The talking window's own process, started apart (TALK_START): as bin/meet open, below
+    if (tool === '/bin/sh' && String(rest[4] ?? '').endsWith('/bin/meet') && rest[5] === 'open') return (own.push(rest.slice(4).map(String)), files.set(`${rest[6]}/room.json`, JSON.stringify({ port: 47831, token: 't', window: 'open', talk: true })), ok())
+    // The talking window's own command (bin/meet): open runs until end and writes room.json meanwhile; next --json hands over what
+    // the test says was said aloud (hear), waiting until then; join, say and end are kept with the rest of the mod's own
+    if (tool?.endsWith('/bin/meet')) {
+      own.push([...e.argv])
+      const folder = String(rest[1] ?? '')
+      if (rest[0] === 'open') return (files.set(`${folder}/room.json`, JSON.stringify({ port: 47831, token: 't', window: 'open', talk: true })), new Promise(done => talkEnds.push(() => (files.delete(`${folder}/room.json`), done(ok()))))) as never
+      if (rest[0] === 'end') return (files.delete(`${folder}/room.json`), talkEnds.splice(0).forEach(end => end()), talkNexts.splice(0).forEach(next => next('{"kind":"ended","why":"ended"}')), ok('the call is ending\n'))
+      if (rest[0] === 'next') return (talkHeard.length ? ok(`${talkHeard.shift()}\n`) : new Promise(done => talkNexts.push(line => done(ok(`${line}\n`))))) as never
+      return ok(rest[0] === 'join' ? 'the window is open again\n' : 'passed on to the voice\n')
+    }
     // Tailscale's file sending, where the test says this Mac has it: the devices it reaches, and what was sent
     if (tool === 'tailscale' || tool?.endsWith('/Tailscale')) {
       if (options.tailscale === undefined) return { value: { exitCode: 127, stdout: '', stderr: 'not found', isStdoutTruncated: false, isStderrTruncated: false } }
@@ -842,7 +861,7 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     return { messages: e.messages }
   })
 
-  return { windowsRuns, files, completed, pressRuns, titles, compacts, opened, tabs, viewed, stopped, killed, closed, logged, sent, appended, submitted, submittedContext, resumed, atHandback, resumedAtHandback, mcps, clock, copied, stepped, played, notified, osa, own, shown, dropped, terminals, sshed, events, held, keep, settle, keychain, admins, boarded, wake, gitRan, backgrounds, agentModels, asked, types, registered, kindTools }
+  return { hear, windowsRuns, files, completed, pressRuns, titles, compacts, opened, tabs, viewed, stopped, killed, closed, logged, sent, appended, submitted, submittedContext, resumed, atHandback, resumedAtHandback, mcps, clock, copied, stepped, played, notified, osa, own, shown, dropped, terminals, sshed, events, held, keep, settle, keychain, admins, boarded, wake, gitRan, backgrounds, agentModels, asked, types, registered, kindTools }
 }
 
 // A seal as the test world makes it: 64 hex digits from the key and the message, the same for the same two

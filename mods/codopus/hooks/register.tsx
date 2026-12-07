@@ -53,10 +53,10 @@ import { PAGE_ASK, PAGE_WAIT, pageAnswer, robotsRefusal } from './pages'
 import { CHAT_GH, CHAT_GIT, CHAT_LOOKS, CURL_LOCAL, isChatCurl, isChatOpen } from './chat-looks'
 import { HANDBACK_PRESS, isAfterHandback, isBareNotice, isQuietTurn, noticesOf, quietNotices, resultMarks, resultsNotIn, resultTurnSays, RESULTS_SAID } from './notices'
 import { chosenBy, GO_AHEAD_MODEL, GO_AHEAD_SYSTEM, GO_AHEAD_WAIT, goAheadPrompt, goAheadRead, TYPED_GO_AHEAD, TYPED_NOT_GIVEN, TYPED_TALK, TYPED_WHICH_RELEASE, TYPED_WIDEST } from './typed-release'
-import { diffCut, DIFF_OF, firstClause, BOX_LOOKS_KEY, WATCHER_STOPPED, NOT_STARTED, CATCH_UP_LOG, CATCH_UP_START, CATCH_UP_WINDOWS, BLOCKED_RELEASE_ASK, PRESS_ONLY, CONNECTOR_ASK, MOVED_SAID, UNREACHED, againWhy, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, NOTE_QUESTIONS, UPDATE_BRIEF, UPDATE_TOOL, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, ASK_RELAY, ASK_REPLIED, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, SITE_STEPS, sendsToSite, BROWSER_APP, WINDOWED_IN_SCRIPT, APPLE_EVENTS_BROWSER, ON_THEIR_SCREEN, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED_PARTS, partsMissing, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf, AGENT_HEAD, PANEL_TOOLS, READ_TOOLS, WORK_TOOLS, KINDS, KIND_OF, ANSWER_FOR_CHAT, STEER, theirsAre, WOKE, SENT_OPENABLE, MEMORY_MOVE, NO_SWITCH_SAID, NO_EDIT_OWN_SAID } from './texts'
+import { diffCut, DIFF_OF, firstClause, BOX_LOOKS_KEY, WATCHER_STOPPED, NOT_STARTED, CATCH_UP_LOG, CATCH_UP_START, CATCH_UP_WINDOWS, BLOCKED_RELEASE_ASK, PRESS_ONLY, CONNECTOR_ASK, MOVED_SAID, UNREACHED, againWhy, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, NOTE_QUESTIONS, UPDATE_BRIEF, UPDATE_TOOL, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, ASK_RELAY, ASK_REPLIED, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, SITE_STEPS, sendsToSite, BROWSER_APP, WINDOWED_IN_SCRIPT, APPLE_EVENTS_BROWSER, ON_THEIR_SCREEN, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED_PARTS, partsMissing, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf, AGENT_HEAD, PANEL_TOOLS, READ_TOOLS, WORK_TOOLS, KINDS, KIND_OF, ANSWER_FOR_CHAT, STEER, theirsAre, WOKE, SENT_OPENABLE, MEMORY_MOVE, NO_SWITCH_SAID, NO_EDIT_OWN_SAID, TALK_TURN, TALK_TYPED, TALK_KEY_TASK, TALK_START } from './texts'
 import { adminCalls, BOX_READERS, BOX_WORDS, BOX_WRAPPERS, CHANGING_GIT, changesOf, commandAt, commandFolder, filesRun, isAdminPath, isDetaching, isPersonWait, KEYRING_PATH, KEYRING_WORD, releaseArgs, shellPieces, writtenBy, HOME_WORD, isKeychainRead, KEYCHAIN_READ, KEYCHAIN_READ_WINDOWS, MEMORY_OWN, MEMORY_PERSON, MEMORY_READERS, namesBoxes, namesMemory, pathOf, progName, pushesMain, RUNNERS, runnerAt, shellOs, shellWords, touchesBoxes, WINDOWS_HOME_WORD, WINDOWS_RUNNERS, windowsPath, wordIs, writesMemory } from './shell'
-import { meetDay, isNamedWhole, meetAsk, meetFolder, meetLinkOf, MEETINGS_DIR, meetTask, namedBy, roomOf, TELL_REFUSED, TELL_TOOL_SAID, typedMeet } from './meetings'
-import type { Meet, MeetTask, Room } from './meetings'
+import { meetDay, meetFolder, MEETINGS_DIR, spokenOf, talkAbout, talkEventOf, talkTaken, TALK_SAID, typedMeet, typedPick } from './meetings'
+import type { Meet, MeetTask } from './meetings'
 import type { AdminCall, ReleaseCall } from './shell'
 import { glanceActsOf, glanceDrawn, glanceOf, glanceRest } from './glance'
 import { drawingFits, drawingSize, FIT_CHARS, FIT_DEEP, FIT_PARTS, sizeSaid } from './fit'
@@ -7770,7 +7770,7 @@ const repliesInBar = (surface: string) => barBoxes.has(surface)
 let barBoxAt = 0
 const BAR_BOX_HELD = 300_000
 const isBarBox = (element: string | undefined) => /^band-.*-reply-/.test(element ?? '')
-type BarKind = 'answer' | 'change' | 'key' | 'words' | 'password' | 'continue' | 'permission' | 'plan' | 'meet'
+type BarKind = 'answer' | 'change' | 'key' | 'words' | 'password' | 'continue' | 'permission' | 'plan'
 let barOpen: { kind: BarKind; id: string; mark: string } | undefined
 const isBarOpen = (kind: BarKind, id: string) => barOpen?.kind === kind && barOpen.id === id
 const barAskOf = (one: Todo): Ask | undefined => (isBarOpen('answer', one.id) ? (asksOf(one).find(ask => askMark(ask) === barOpen?.mark) ?? one.ask) : undefined)
@@ -11795,12 +11795,6 @@ inputSchema: { type: 'object', properties: { message: { type: 'string', descript
 isDeferred: false,
 }),
 $.tool.register({
-name: 'tell',
-description: TELL_TOOL_SAID,
-inputSchema: { type: 'object', properties: { task: { type: 'string', description: "The task's id, as your instructions name it" }, words: { type: 'string', description: "The person's words, as they said them" }, done: { type: 'boolean', description: 'True, with no words: the person said the task is fine, so it is marked done, as Mark as done on its card' } }, required: ['task'] },
-isDeferred: false,
-}),
-$.tool.register({
 name: 'ask',
 ...ASK_TOOL(named),
 isDeferred: false,
@@ -11942,7 +11936,7 @@ await log($, quiet.isRepeat ? 'let in the notice that repeats a report already g
 return next(e)
 }
 }
-const isPerson = e.origin.kind === 'composer' || e.origin.kind === 'bridge'
+const isPerson = e.origin.kind === 'composer' || e.origin.kind === 'bridge' || talkWaiting.has(e.text)
 if (dir && !isPerson && (e.origin.kind === 'plugin' || e.origin.kind === 'peer') && !isOff && !e.command) {
 const parts = await partsFor($)
 if (parts.length) e = { ...e, context: [...(e.context ?? []), ...parts] }
@@ -12000,7 +11994,9 @@ said = text
 heard = [...heard, text]
 heardSaid(e.text)
 fromReport = (await ownReports($)).find(r => text.includes(`${reportPath(r)}/`) || text.includes(`reports/${r.id}`))?.id ?? ''
-const how = `${e.turnId ? ' (sent while Claude was working)' : ''}${e.origin.kind === 'bridge' ? ' (from the phone)' : ''}`
+const spoken = talkContext(e.text)
+if (spoken) context.push(spoken)
+const how = `${e.turnId ? ' (sent while Claude was working)' : ''}${e.origin.kind === 'bridge' ? ' (from the phone)' : ''}${spoken ? ' (said aloud in a talk)' : ''}`
 await appendWords($, m.id, `## ${new Date().toISOString()}${how}\n${text}\n\n`).catch(err => log($, `message not saved: ${String(err)}`))
 await appendTo($, `${dir}/words/${m.id}.said.md`, hideKeys(saidEntry(await $.clock.now(), how, pasted ? e.text : text, pasted))).catch(err => log($, `message not saved: ${String(err)}`))
 queueSoon($, { kind: 'said', text })
@@ -12008,6 +12004,7 @@ return next(context.length ? { ...e, text, context } : { ...e, text })
 })
 on('turn.start', async ($, e, next) => {
 const started = await next(e)
+if (e.agentId === undefined && talkWaiting.size) talkTurnStarts(e.turnId, e.text)
 if (e.agentId === undefined && e.text.includes(WAITS_NOW)) {
 waitsDue = false
 if (!e.text.split(WAITS_NOW).join('').trim()) quietTurns.add(e.turnId)
@@ -12036,6 +12033,7 @@ return started
 })
 on('turn.complete', async ($, e, next) => {
 const done = await next(e)
+if (e.agentId === undefined && talkTurns.has(e.turnId)) void talkTurnEnds($, e.turnId, e.answer ?? '').catch(err => log($, `reply not said: ${String(err)}`))
 if (carryLater.length && e.agentId === undefined) await carrySelf($).catch(err => log($, `tasks not carried on: ${String(err)}`))
 if (wakes.length && e.agentId === undefined) await sendWakes($).catch(err => log($, `answer not sent: ${String(err)}`))
 if (!dir) return done
@@ -14033,8 +14031,7 @@ await changeTodos($, all => {
 const old = all.find(one => one.id === id)
 const was = carried ? all.find(one => one.id === carried && isInterrupted(one) && !one.closedAt) : undefined
 const list = was ? all.map(one => (one.id === was.id ? { ...one, closedAt: now, carriedTo: id, ask: undefined } : one)) : all
-const meet = isOwn && !e.resume ? meetLinkOf(e.prompt ?? '') : undefined
-const made = { ...started(id, parentId, e.description ?? '', isOwn ? said : '', now, e.fork), ...(isOwn && from ? { from } : {}), ...(meet ? { meet } : {}), kind: e.fork ? 'fork' : (e.subagentType ?? '') }
+const made = { ...started(id, parentId, e.description ?? '', isOwn ? said : '', now, e.fork), ...(isOwn && from ? { from } : {}), kind: e.fork ? 'fork' : (e.subagentType ?? '') }
 const fresh = was
 ? { ...made, words: was.words || made.words, items: was.items, entries: [...was.entries, { at: now, kind: 'event' as const, text: 'Carried on after the app closed' }].slice(-ENTRIES_KEPT), begunAt: was.begunAt ?? was.startedAt, ...(was.worktree ? { worktree: was.worktree, ...(was.branch ? { branch: was.branch } : {}) } : {}), ...(was.scratch ? { scratch: was.scratch } : {}) }
 : made
@@ -14674,20 +14671,6 @@ isLong ? `The page was not rewritten: \`brief\` was ${brief.length} characters, 
 ].filter(Boolean)
 return { result: `- ${[saved.name, saved.repo, saved.session, saved.state, saved.summary].join(' | ')}\n${said.join('\n')}` }
 })
-on('tool.call', { tool: 'mcp__codopus__tell' } as never, async ($, e) => {
-const input = e as unknown as { task?: unknown; words?: unknown; done?: unknown }
-const task = String(input.task ?? '').trim()
-const words = String(input.words ?? '').trim()
-const brief = e.agentId ? await readOr($, ledgerPart((await read($, me)).id, e.agentId, 'brief')) : ''
-if (!task || !meetLinkOf(brief) || !brief.includes(`\nTask: ${task} ·`)) return { result: TELL_REFUSED }
-const card = (await read($, todos)).find(one => one.id === task && !one.chat && !one.parentId)
-if (!card) return { result: `Not sent: no task ${task} of this chat can be reached.` }
-if (input.done === true) return card.status === 'working' ? { result: 'Not marked done: that task is at work.' } : (await dismiss($, task), { result: `Marked “${titleOf(card)}” done.` })
-if (!words) return { result: 'Not sent: give the words.' }
-await changeTask($, task, words)
-if (wakes.length) await sendWakes($)
-return { result: `Sent to “${titleOf(card)}”, which starts again with these words.` }
-})
 on('tool.call', { tool: 'mcp__codopus__recall' }, async ($, e) => {
 const input = e as unknown as { query?: string; area?: string }
 const query = input.query?.trim() ?? ''
@@ -15015,6 +14998,102 @@ isPacing = false
 runTo('paceWork', ranFrom)
 }
 }
+type Talking = { folder: string; about?: Meet }
+let talking: Talking | undefined
+const talkWaiting = new Map<string, string>()
+const talkTurns = new Map<string, string[]>()
+const TALK_LABEL = '🎙 Talk'
+let talkPresses = 0
+const meetBin = ($: EngineInterface) => `${pluginRoot($)}/bin/meet`
+const talkOpen = async ($: EngineInterface, about?: Meet) => {
+if (!dir) return
+const was = talking
+if (was) {
+if (about) was.about = about
+drawAgain($)
+const r = await runOn($, [meetBin($), 'join', was.folder], { timeoutMs: 30_000 }).catch(() => undefined)
+if (r?.exitCode === 0 || talking !== was) return
+talking = undefined
+}
+const taken = (await $.fs.list(`${dir}/${MEETINGS_DIR}`).catch(() => [])).map(one => one.name)
+const folder = meetFolder(dir, about ? about.title : 'talk', meetDay(await nowOf($)), taken)
+const one: Talking = { folder, ...(about ? { about } : {}) }
+talking = one
+drawAgain($)
+await runOn($, ['mkdir', '-p', folder])
+if (about) await $.fs.write(`${folder}/about.json`, JSON.stringify(about)).catch(err => log($, `talk's about.json not written: ${String(err)}`))
+const chat = (await read($, me)).id || (await $.session.id().catch(() => ''))
+const follow = chat ? await transcriptOf($, chat).catch(() => '') : ''
+const argv = [meetBin($), 'open', folder, '--talk', ...(chat ? ['--chat', chat] : []), ...(follow ? ['--follow', follow] : [])]
+const r = await runOn($, ['/bin/sh', '-c', TALK_START, 'sh', `${folder}/talk.log`, ...argv], { timeoutMs: 15_000 }).catch(err => ({ exitCode: 1, stdout: '', stderr: String(err) }))
+if (r.exitCode !== 0) return void (await log($, `talk not opened: ${cut(r.stderr, 200)}`), talking === one && ((talking = undefined), drawAgain($)))
+void talkListen($, one).catch(err => log($, `talk not heard: ${String(err)}`))
+}
+const talkEnd = async ($: EngineInterface) => {
+const one = talking
+if (!one) return
+talking = undefined
+drawAgain($)
+await runOn($, [meetBin($), 'end', one.folder], { timeoutMs: 30_000 }).catch(err => log($, `talk not ended: ${String(err)}`))
+}
+const talkListen = async ($: EngineInterface, one: Talking) => {
+const gone = () => void (talking === one && ((talking = undefined), drawAgain($)))
+for (let n = 0; talking === one && !(await $.fs.exists(`${one.folder}/room.json`).catch(() => false)); n += 1) {
+if (/no OpenAI key/.test(await readOr($, `${one.folder}/talk.log`))) return void (gone(), await panelStart($, { ...TALK_KEY_TASK, prompt: named(TALK_KEY_TASK.prompt) }).catch(err => log($, `key task not started: ${String(err)}`)))
+if (n >= 40) return void (gone(), await log($, `talk window did not open: ${cut(await readOr($, `${one.folder}/talk.log`), 200)}`))
+await $.clock.sleep(500)
+}
+while (talking === one) {
+const r = await runOn($, [meetBin($), 'next', one.folder, '--json'], { timeoutMs: 60_000 }).catch(() => undefined)
+if (talking !== one) return
+const e = talkEventOf(r?.stdout ?? '')
+if (e?.kind === 'question') await talkHeard($, one, e.id, e.said).catch(err => log($, `words said aloud not sent: ${String(err)}`))
+else if (e?.kind === 'ended') return gone()
+else if (!e) await $.clock.sleep(1000)
+}
+}
+const talkHeld: string[] = []
+const talkHeard = async ($: EngineInterface, one: Talking, id: string, said: string) => {
+if (!said) return void (await talkSay($, one, id, TALK_SAID.lost, true))
+talkWaiting.set(said, id)
+talkHeld.push(said)
+drawAgain($)
+}
+const talkSendHeld = async ($: EngineInterface) => {
+if (!talkHeld.length || !(await isInHook($))) return
+for (let said = talkHeld.shift(); said !== undefined; said = talkHeld.shift()) await $.prompt.submit({ text: said, asUser: true })
+}
+const talkSay = async ($: EngineInterface, one: Talking, id: string, text: string, isQuiet = false) => {
+const r = await runOn($, [meetBin($), 'say', one.folder, '--to', id, ...(isQuiet ? ['--quiet'] : []), text], { timeoutMs: 30_000 }).catch(() => undefined)
+if (r?.exitCode !== 0) await log($, `reply not said: ${cut(r?.stderr ?? '', 200)}`)
+}
+const talkTurnStarts = (turn: string, text: string) => {
+const ids = talkTaken(talkWaiting, text)
+if (ids.length) talkTurns.set(turn, [...(talkTurns.get(turn) ?? []), ...ids])
+}
+const talkTurnEnds = async ($: EngineInterface, turn: string, answer: string) => {
+const ids = talkTurns.get(turn)
+const one = talking
+if (!ids) return
+talkTurns.delete(turn)
+if (!one) return
+const [first, ...rest] = ids
+if (first) await talkSay($, one, first, spokenOf(answer) || TALK_SAID.done)
+for (const id of rest) await talkSay($, one, id, TALK_SAID.joined, true)
+}
+const talkContext = (text: string) => (talkWaiting.has(text) ? named(TALK_TURN(talking?.about ? talkAbout(talking.about) : '')) : '')
+const talkControl = ($: EngineInterface, ui: Ui, surface: string) => {
+if (surface === 'terminal' || !isMeeting || isOff || !dir) return null
+const { Box, Button, Text } = ui
+return talking ? (
+<Box key="band-talk" flexDirection="row" alignItems="center" gap={1} flexShrink={0}>
+<Text color={stageColor('working')}>● Talking</Text>
+<Button key={`band-talk-end-${talkPresses}`} label="End talk" plain dimColor onPress={() => void ((talkPresses += 1), talkEnd($).catch(err => log($, `talk not ended: ${String(err)}`)))} />
+</Box>
+) : (
+<Button key={`band-talk-${talkPresses}`} label={TALK_LABEL} plain onPress={() => void ((talkPresses += 1), talkOpen($).catch(err => log($, `talk not opened: ${String(err)}`)))} />
+)
+}
 let bandPick: { id: string; n: number } | undefined
 const BAND_PICK = 6000
 const isListPlaced = async ($: EngineInterface) => (await $.ui.panes().catch(() => [])).some(pane => pane.id === LIST && pane.isPlaced)
@@ -15096,10 +15175,6 @@ const r = kept.find(one => one.id === open.id)
 return r && { head: `↳ Message to “${cut(r.title, 50)}”`, task: r.agent, placeholder: 'Type your message', draft: barDraft(), attachTo: r.id, send: value => void (sent(r.id), (barOpen = undefined), redraw($), continueFrom($, r.id, value, takeAttached(r.id)).catch(err => log($, `message from a result not sent: ${String(err)}`))) }
 }
 if (open.kind === 'plan') return { head: plansView.talking, placeholder: 'Say what you want in the plan', draft: barDraft(), send: value => void (sent(open.id), (barOpen = undefined), redraw($), planTalk($, open.id, value).catch(err => log($, `plan message not sent: ${String(err)}`))) }
-if (open.kind === 'meet') {
-const held = meetHeld?.id === open.id ? meetHeld : undefined
-return held && { head: `↳ Meeting about “${cut(held.m.title, 50)}”`, placeholder: 'What should the meeting cover? Leave it empty to start as it is', draft: barDraft(), start: 'Start', send: value => void (sent(open.id), (barOpen = undefined), (meetHeld = undefined), redraw($), meetBegin($, value.trim() ? { ...held.m, context: value.trim() } : held.m).catch(err => log($, `meeting not started: ${String(err)}`))) }
-}
 const box = boxes.find(one => one.id === open.id)
 if (!box) return undefined
 const mode: BoxMode = open.kind === 'words' ? 'reply' : 'key'
@@ -15220,6 +15295,7 @@ void (isOpen ? showPanel($) : hidePanel($))
 const bandHooks = (on: On) => {
 on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
 if (heldSends.length) await sendHeld($).catch(err => log($, `message not sent: ${String(err)}`))
+if (talkHeld.length) await talkSendHeld($).catch(err => log($, `words said aloud not sent: ${String(err)}`))
 const drawBar = () => drawBarNow()
 if (e.surface !== 'desktop' || e.props.hasSurvey) return drawBar()
 const key = `bar|${e.requestId ?? ''}|${e.surface}|${e.props.bodyColumns}|${e.props.isCollapsed ? 1 : 0}`
@@ -15335,7 +15411,19 @@ settleBar($)
 return drawing
 }
 barHeld.delete(e.surface)
-if (!working.length && !happy) return (await waitMarker($, ui, e.surface)) ?? next(e)
+if (!working.length && !happy) {
+const marker = await waitMarker($, ui, e.surface)
+const talk = talkControl($, ui, e.surface)
+if (!talk) return marker ?? next(e)
+return (
+<Box flexDirection="column">
+{marker}
+<Box key="band-row" flexDirection="row" alignItems="center" justifyContent="flex-end" height={1} overflow="hidden">
+{talk}
+</Box>
+</Box>
+)
+}
 const isPanelAway = e.surface === 'terminal' && !(await $.ui.panes().catch(() => [])).some(pane => pane.id === LIST && pane.isPlaced)
 const [, isPlacedNow] = await Promise.all([read($, figuresAt), e.surface !== 'terminal' && isListPlaced($)])
 const isListHere = panelPressed ?? isPlacedNow
@@ -15353,6 +15441,7 @@ const row = (
               before it, which puts the panel back as it first opens (refreshPanel) */}
 {e.surface !== 'terminal' ? (
 <Box key="band-panel" flexGrow={1} flexShrink={0} flexDirection="row" justifyContent="flex-end" gap={1}>
+{talkControl($, ui, e.surface)}
 <ui.Button key="band-refresh" label="↻" plain dimColor onPress={() => void refreshPanel($).catch(err => log($, `panel not refreshed: ${String(err)}`))} />
 <ui.Button key={`band-panel-${isListHere ? 'close' : 'open'}`} label={isListHere ? '⇥' : '⊞'} plain dimColor onPress={() => panelPress($, !isListHere)} />
 </Box>
@@ -15513,7 +15602,7 @@ return (await Promise.all(files.map(async one => planOf(await readOr($, `${dir}/
 }
 let plansHeld: { at: number; list: Plan[] } | undefined
 const plansFor = async ($: EngineInterface) => (plansHeld && Date.now() - plansHeld.at < 5000 ? plansHeld : (plansHeld = { at: Date.now(), list: await plansRead($) })).list
-const planLook = (surface: string, now: number, columns: number, doc = '', meetOn: string[] = []): PlanLook => ({ surface, now, columns, doc, words: STAGE_WORD, colourOf: stageColor as never, isMeet: isMeeting, meetOn, meetBox: meetBoxOn() })
+const planLook = (surface: string, now: number, columns: number, doc = ''): PlanLook => ({ surface, now, columns, doc, words: STAGE_WORD, colourOf: stageColor as never, isMeet: isMeeting, meetOn: talking?.about ? [talking.about.about] : [] })
 const planWrite = async ($: EngineInterface, plan: Plan) => ((plansHeld = undefined), await runOn($, ['mkdir', '-p', `${dir}/${PLANS_DIR}`]), await $.fs.write(planPath(plan.id), planText(plan)))
 const planChange = async ($: EngineInterface, id: string, change: (plan: Plan) => Plan | null) => {
 const plan = planOf(await readOr($, planPath(id)))
@@ -15551,7 +15640,7 @@ const at = planAt(await plansFor($), e.requestId ?? '')
 if (!at) return <ui.Text dimColor>{PLAN_GONE}</ui.Text>
 plansView.seen = at.plan.id
 if (at.item) plansView.seenItem = `${at.plan.id}/${at.item}`
-return planPage(ui, at.plan, planLook(e.surface, await nowOf($), e.props.bodyColumns ?? 0, at.plan.doc && (at.item || plansView.isReading) ? await readOr($, at.plan.doc) : '', await meetsOn($)), planActs($), at.item)
+return planPage(ui, at.plan, planLook(e.surface, await nowOf($), e.props.bodyColumns ?? 0, at.plan.doc && (at.item || plansView.isReading) ? await readOr($, at.plan.doc) : ''), planActs($), at.item)
 }
 const plansFollow = async ($: EngineInterface, chat: string, tasks: { id: string; state: string }[]) => {
 for (const plan of await plansRead($)) {
@@ -15574,7 +15663,7 @@ if (plan && task && !(await panelStart($, task))) await planChange($, id, again 
 })().catch(fail('to-do not started')),
 task: id => openWork($, id),
 done: (id, item, task) => void (dismiss($, task).catch(fail('card not marked done')), planChange($, id, plan => planTicked(plan, item)).catch(fail('not marked done'))),
-meet: (kind, about, surface) => void meetPlan($, kind, about, surface).catch(fail('meeting not started')),
+meet: (kind, about) => void meetPlan($, kind, about).catch(fail('talk not opened')),
 drop: id => void runOn($, ['rm', '-f', planPath(id)]).then(() => ((plansHeld = undefined), drawAgain($), $.ui.close({ id: planPane(id, '') }))).catch(fail('not removed')),
 }
 }
@@ -15584,7 +15673,6 @@ const look = planLook(surface, now, columns)
 const live = plansLive(ui, plans, look, planActs($))
 return { n: plans.length, live, ids: new Set(live.flatMap(one => [...one.ids])), node: plansPart(ui, plans, tasksView.filter, look, planActs($)) }
 }
-const meetsOn = async ($: EngineInterface) => (await ownCards($)).filter(one => one.meet && one.status === 'working').map(one => one.meet?.about ?? '')
 const resultFile = async ($: EngineInterface, task: string) => {
 const r = (await ownReports($)).filter(one => one.agent === task).sort((a, b) => b.at - a.at)[0]
 return r ? `${reportPath(r)}/report.md` : undefined
@@ -15602,77 +15690,25 @@ const ones = plan.items.filter(one => (one.group ?? '') === rest && one.task && 
 const cards = await ownCards($)
 return { kind, about, title: rest || plan.title, plan: file, tasks: await Promise.all(ones.map(one => meetTaskOf($, one.task ?? '', one.text, cards.find(card => card.id === one.task)?.worktree))) }
 }
-const meetBegin = async ($: EngineInterface, m: Meet) => {
-const taken = (await $.fs.list(`${dir}/${MEETINGS_DIR}`).catch(() => [])).map(one => one.name)
-const folder = meetFolder(dir, m.title, meetDay(await nowOf($)), taken)
-await runOn($, ['mkdir', '-p', folder])
-await $.fs.write(`${folder}/about.json`, JSON.stringify(m)).catch(err => log($, `meeting's about.json not written: ${String(err)}`))
-const task = meetTask(m, folder, `${pluginRoot($)}/roles/meeting.md`, who(true))
-return { id: await panelStart($, task), task }
-}
-let meetHeld: { id: string; m: Meet } | undefined
-const meetBoxId = (about: string) => `meet-${about.replace(/[^\w-]+/g, '-')}`
-const meetBoxOn = () => (meetHeld && isBarOpen('meet', meetHeld.id) ? meetHeld.m.about : '')
-const meetOpen = async ($: EngineInterface, m: Meet | undefined, surface: string) => {
-if (!m) return
-if (meetBoxOn() === m.about) return void openBar($, undefined, surface)
-if (!repliesInBar(surface)) return void (await meetBegin($, m))
-meetHeld = { id: meetBoxId(m.about), m }
-openBar($, { kind: 'meet', id: meetHeld.id }, surface)
-}
-const meetPlan = async ($: EngineInterface, kind: 'plan' | 'phase' | 'todo', about: string, surface: string) => {
+const meetPlan = async ($: EngineInterface, kind: 'plan' | 'phase' | 'todo', about: string) => {
 const plan = planOf(await readOr($, planPath(about.split('/')[0] ?? '')))
-await meetOpen($, plan ? await planMeet($, plan, kind, about) : undefined, surface)
+const m = plan ? await planMeet($, plan, kind, about) : undefined
+if (m) await talkOpen($, m)
 }
 const deliveryMeet = async ($: EngineInterface, card: Todo): Promise<Meet> => ({ kind: 'delivery', about: `task ${card.id}`, title: titleOf(card), tasks: [await meetTaskOf($, card.id, titleOf(card), card.worktree)] })
-const meetDelivery = async ($: EngineInterface, id: string, surface: string) => {
+const meetDelivery = async ($: EngineInterface, id: string) => {
 const card = (await ownCards($)).find(one => one.id === id && !one.chat && !one.parentId)
-if (card) await meetOpen($, await deliveryMeet($, card), surface)
+if (card) await talkOpen($, await deliveryMeet($, card))
 }
 const meetTyped = async ($: EngineInterface, text: string) => {
 const asked = typedMeet(text)
 if (!asked) return ''
-const plans = await plansRead($)
-const seenPlan = plansView.seen
-const [itemPlan = '', seenItem = ''] = plansView.seenItem.split('/')
-const words = asked.words
-const plan = (words && namedBy(words, plans, one => one.title)) || plans.find(one => one.id === (asked.kind === 'todo' ? itemPlan : seenPlan)) || (asked.kind === 'plan' ? plans[0] : undefined)
 const cards = (await ownCards($)).filter(one => !one.chat && !one.parentId && stageOf([], one) === 'delivered').sort((a, b) => (b.endedAt ?? 0) - (a.endedAt ?? 0))
-const phases = [...new Set(plan?.items.map(one => one.group ?? '').filter(Boolean))]
-const item = plan && ((words && namedBy(words, plan.items, one => one.text)) || (plan.id === itemPlan ? plan.items.find(one => one.id === seenItem) : undefined))
-const card = (words && namedBy(words, cards, titleOf)) || cards[0]
-const phase = (words && namedBy(words, phases, one => one)) || item?.group || phases[0]
-const whole = plans.find(one => isNamedWhole(words, one.title))
-const m =
-asked.kind === 'plan' && plan ? await planMeet($, plan, 'plan', plan.id)
-: asked.kind === 'phase' && phase && plan ? await planMeet($, plan, 'phase', `${plan.id}/${phase}`)
-: asked.kind === 'todo' && plan && item ? await planMeet($, plan, 'todo', `${plan.id}/${item.id}`)
-: asked.kind === 'task' && card ? await deliveryMeet($, card)
-: asked.kind === 'idea' && whole ? await planMeet($, whole, 'plan', whole.id)
-: asked.kind === 'idea' ? { kind: 'idea' as const, about: `idea: ${words.replace(/\s+/g, ' ')}`, title: words }
-: undefined
+const t = typedPick(asked, await plansRead($), cards, titleOf, plansView.seen, plansView.seenItem)
+const m = !t ? undefined : 'card' in t ? await deliveryMeet($, t.card) : 'idea' in t ? t.idea : await planMeet($, t.plan, t.kind, t.about)
 if (!m) return ''
-const r = await meetBegin($, m)
-return r.id ? `Codopus started the meeting about “${cut(m.title, 80)}” as a task of its own for this message, with its card in the panel. Say so in one line, and start nothing else for it.` : meetAsk(r.task, who(true))
-}
-const meetRooms = new Map<string, { isReading: boolean; room?: Room }>()
-const meetRoom = ($: EngineInterface, folder: string) => {
-const was = meetRooms.get(folder)
-if (!was?.isReading) {
-meetRooms.set(folder, { isReading: true, room: was?.room })
-void readOr($, `${folder}/room.json`).then(text => {
-const room = roomOf(text)
-meetRooms.set(folder, { isReading: false, room })
-if (JSON.stringify(room) !== JSON.stringify(was?.room)) drawAgain($)
-})
-}
-return was?.room
-}
-const meetJoin = async ($: EngineInterface, folder: string) => {
-meetRooms.set(folder, { isReading: false, room: { window: 'opening' } })
-drawAgain($)
-const r = await runOn($, [`${pluginRoot($)}/bin/meet`, 'join', folder], { timeoutMs: 30_000 })
-if (r.exitCode !== 0) await log($, `meeting window not opened again: ${cut(r.stderr || r.stdout, 200)}`)
+await talkOpen($, m)
+return TALK_TYPED(cut(m.title, 80))
 }
 const backToPanel = async ($: EngineInterface, id: string) => {
 if (tabMoves.isPressing()) return tabMoves.handOver({ kind: 'back', id })
@@ -15803,6 +15839,7 @@ on('ui.render', { component: 'Pane' }, async ($, e, next) => {
 const paneId = e.requestId ?? ''
 if (paneId !== LIST && !paneId.startsWith(WORK_PANE) && !paneId.startsWith(FLOW_PANE)) return next(e)
 if (heldSends.length) await sendHeld($).catch(err => log($, `message not sent: ${String(err)}`))
+if (talkHeld.length) await talkSendHeld($).catch(err => log($, `words said aloud not sent: ${String(err)}`))
 if (paneId === LIST) ((listDrawing += 1), (listSurface = e.surface))
 if (paneId === LIST) await holdTest($)
 try {
@@ -16215,12 +16252,6 @@ return there && pressOf(there) ? (
 {/* Under Done, where what its task built is, in one line: on main, saved on GitHub as a branch (a press opens the
                 branch's page there), or only on this Mac with what is not pushed or committed (keep.tsx placeWork) */}
 {stage(one) === 'done' && one.place && !isMarkedNow ? placeRow(one, one.place) : null}
-{one.meet && !one.chat && one.status === 'working' && meetRoom($, one.meet.folder) ? (
-<Box key={`meet-${one.id}`} flexDirection="row" alignItems="center" gap={2} paddingLeft={lead}>
-<Text color={stageColor('working')} wrap="truncate-end">{meetRoom($, one.meet.folder)?.window === 'closed' ? 'Meeting on · window closed' : 'Meeting on'}</Text>
-{meetRoom($, one.meet.folder)?.window === 'closed' ? <Button key={`meet-join-${one.id}-${presses}`} label="Join again" variant="primary" onPress={() => void ((presses += 1), meetJoin($, one.meet?.folder ?? '').catch(err => log($, `meeting not joined: ${String(err)}`)))} /> : null}
-</Box>
-) : null}
 {!one.chat && one.status === 'working' && screenOf(one) ? (
 <Box key={`screen-${one.id}`} flexDirection="row" alignItems="center" gap={2} paddingLeft={lead}>
 <Text color={stageColor('working')} wrap="truncate-end">{SCREEN_LINE}</Text>
@@ -16241,7 +16272,7 @@ return there && pressOf(there) ? (
 {canChange(one) && 'Input' in table && repliesInBar(e.surface) ? (
 <Button key={`change-${one.id}-${presses}`} label={isBarOpen('change', one.id) ? 'Close' : one.questions?.length ? 'Reply' : 'Give feedback'} variant={isBarOpen('change', one.id) ? undefined : 'primary'} onPress={press => openBar($, isBarOpen('change', one.id) ? undefined : { kind: 'change', id: one.id }, press.surface)} />
 ) : null}
-{canDismiss(one) && isMeeting && !one.meet ? <Button key={`meet-${one.id}-${presses}`} label={meetBoxOn() === `task ${one.id}` ? 'Close' : 'Meet'} onPress={press => void ((presses += 1), meetDelivery($, one.id, press.surface).catch(err => log($, `meeting not started: ${String(err)}`)))} /> : null}
+{canDismiss(one) && isMeeting ? <Button key={`meet-${one.id}-${presses}`} label={TALK_LABEL} onPress={() => void ((presses += 1), meetDelivery($, one.id).catch(err => log($, `talk not opened: ${String(err)}`)))} /> : null}
 {resultOf(one) ? <Button key={`view-report-${one.id}-${presses}`} label="View report" onPress={() => openReport($, resultOf(one)?.id ?? '')} /> : null}
 {canDismiss(one) ? <Button key={`dismiss-${one.id}-${presses}`} label="Mark as done" onPress={() => void ((presses += 1), dismiss($, one.id).catch(err => log($, `card not marked done: ${String(err)}`)))} /> : null}
 </Box>

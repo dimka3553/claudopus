@@ -1012,64 +1012,70 @@ test("Plans stand in the panel's own list under Planned, each with how far it ha
   expect(keys.filter(key => key.startsWith('plan-many-farm-')).map(key => key.split('-')[4])).toEqual(['0'])
 })
 
-test("Meet on a plan, on a phase of it and on a task of it opens the box above the chat for what the meeting should cover, whose Start or Enter starts the meeting's own task with those words, or as it is when empty, with nothing said in the chat and the lines its rules read; and a meeting asked for in the chat starts at once, a new idea's too", async ($, on) => {
-  const { files, opened, submitted, clock } = world(on)
+test("Talk on a plan, a phase of it, a task of it and in the bar opens the talking window over the chat at once, about what it stood beside, with nothing said in the chat; a meeting asked for in the chat opens it too; and what is said aloud there comes into the chat as the person's own message, whose reply the voice says back", async ($, on) => {
+  const { files, opened, submitted, own, hear, clock } = world(on)
   const plan = { id: 'shop', title: 'Seed shop', folder: '/repo', phases: [{ name: 'Phase 1', about: 'People can pay.' }], items: [{ id: '1', text: 'Fit the checkout', group: 'Phase 1', task: 'a9', chat: 'other', state: 'delivered' }, { id: '2', text: 'Send the receipts', group: 'Phase 1' }] }
   files.set(`${MEMORY}/plans/shop.json`, JSON.stringify(plan))
   await $.session.start(start)
   const tab = await $.ui.mount({ ...LIST, requestId: 'plan-shop', props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
-  // Meet stands beside Talk about this plan, and beside Start phase on each phase
-  expect((await until(() => keyed(tab, 'plan-meet-plan')))?.props.label).toBe('Meet')
-  expect((await keyed(tab, 'plan-meet-group-0'))?.props.label).toBe('Meet')
-  // (the task each press starts, read as the app was asked to start it; nothing is written in the chat, even where the app starts
-  // none for the panel, as in this world)
-  const meeting = async (kind: string) => until(async () => prompts.find(text => text.includes(`Meeting: ${kind}`)))
-  const lines = (text: string | undefined) => (text ?? '').split('\n').filter(line => /^(Meeting|About|Folder|Rules|Plan|Task|Words to a task):/.test(line)).map(line => line.replace(/^(Folder: ).*\/meetings\/\d{4}-\d\d-\d\d-/, '$1…/').replace(/^(Rules: ).*\/roles\//, '$1…/').replace(/^(Words to a task: the tool \w+).*/, '$1'))
-  // The press opens the box above the chat, as a reply's, and starts nothing yet; Meet says Close while it is open. What is written
-  // there reaches the meeting's instructions, on one line, and the folder the room reads as the call opens
   const band = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
-  const box = async () => (await band.findAll({ type: 'Input' })).find(one => /^band-meet-.*-reply-meet-/.test(String(one.key)))
+  await clock.advance(1000)
+  // Talk stands beside Talk about this plan, beside Start phase on each phase, and in the bar above the chat with nothing at work
+  expect((await until(() => keyed(tab, 'plan-meet-plan')))?.props.label).toBe('🎙 Talk')
+  expect((await keyed(tab, 'plan-meet-group-0'))?.props.label).toBe('🎙 Talk')
+  expect((await until(() => keyed(band, 'band-talk')))?.props.label).toBe('🎙 Talk')
+  // (each window the mod opened, by its folder's name and what it was opened with)
+  const windows = () => own.filter(argv => String(argv[0]).endsWith('/bin/meet') && argv[1] === 'open').map(argv => [String(argv[2]).replace(/^.*\/meetings\/\d{4}-\d\d-\d\d-/, ''), ...argv.slice(3, 4)])
+  const aboutOf = (name: string) => JSON.parse([...files.entries()].find(([path]) => new RegExp(`/meetings/\\d{4}-\\d\\d-\\d\\d-${name}/about\\.json$`).test(path))?.[1] ?? '{}')
+  const ended = async () => (await pressed(band, 'band-talk-end'), ['ended', await until(async () => ((await keyed(band, 'band-talk')) ? true : undefined))])
+  // The press opens the window at once, about the plan, and the plan says it is talking in Talk's place; the bar, that a talk is on
   await pressed(tab, 'plan-meet-plan')
-  expect(await until(async () => band.find({ type: 'Text', text: '↳ Meeting about “Seed shop”' }))).toBeDefined()
-  expect(await until(async () => ((await keyed(tab, 'plan-meet-plan'))?.props.label === 'Close' ? true : undefined))).toBe(true)
-  expect(prompts.some(text => text.includes('Meeting: plan'))).toBe(false)
-  await band.input({ key: (await until(box))?.key ?? '', text: 'Whether refunds\ncome before the bank' })
-  expect(lines(await meeting('plan'))).toEqual(['Meeting: plan', 'About: shop', 'Folder: …/seed-shop', 'Rules: …/meeting.md', `Plan: ${MEMORY}/plans/shop.json`])
-  expect((await meeting('plan'))?.split('\n')).toContain('Wants: Whether refunds come before the bank')
-  const planAbout = [...files.entries()].find(([path]) => /\/meetings\/\d{4}-\d\d-\d\d-seed-shop\/about\.json$/.test(path))?.[1]
-  expect(JSON.parse(planAbout ?? '{}').context).toBe('Whether refunds\ncome before the bank')
-  expect(await until(async () => ((await box()) ? undefined : true))).toBe(true)
-  // Left empty, Start starts it as it is
+  expect(await until(async () => (windows().length === 1 ? windows() : undefined))).toEqual([['seed-shop', '--talk']])
+  expect(aboutOf('seed-shop')).toEqual({ kind: 'plan', about: 'shop', title: 'Seed shop', plan: `${MEMORY}/plans/shop.json` })
+  expect(await until(async () => tab.find({ type: 'Text', text: '● Talking' }))).toBeDefined()
+  expect(await until(async () => band.find({ type: 'Text', text: '● Talking' }))).toBeDefined()
+  // (pressed again while it is open, beside another thing, its window comes to the front and opens no second one)
   await pressed(tab, 'plan-meet-group-0')
-  expect(await until(async () => band.find({ type: 'Text', text: '↳ Meeting about “Phase 1”' }))).toBeDefined()
-  await band.press({ key: (await band.findAll({ type: 'Button' })).find(one => String(one.key).startsWith('band-box-send-'))?.key ?? 'band-box-send' })
-  // (a phase's names each of its delivered tasks, and how the meeting's words reach one)
-  expect(lines(await meeting('phase'))).toEqual(['Meeting: phase', 'About: shop/Phase 1', 'Folder: …/phase-1', 'Rules: …/meeting.md', `Plan: ${MEMORY}/plans/shop.json`, 'Task: a9 · Fit the checkout', 'Words to a task: the tool mcp__codopus__tell'])
-  // (and its folder holds what it is about, for the room to read as the call opens)
-  const about = [...files.entries()].find(([path]) => /\/meetings\/\d{4}-\d\d-\d\d-phase-1\/about\.json$/.test(path))?.[1]
-  expect(JSON.parse(about ?? '{}')).toEqual({ kind: 'phase', about: 'shop/Phase 1', title: 'Phase 1', plan: `${MEMORY}/plans/shop.json`, tasks: [{ id: 'a9', title: 'Fit the checkout' }] })
-  expect(await meeting('phase')).not.toMatch(/^Wants:/m)
+  expect(['joined', await until(async () => (own.some(argv => argv[1] === 'join') ? true : undefined))]).toEqual(['joined', true])
+  expect(windows()).toHaveLength(1)
+  // What is said aloud goes into the chat as the person's message, with what the talk is about; the turn's reply goes back to the
+  // voice, its gist only, under the id it was handed over with
+  hear({ kind: 'question', id: 'd1', said: 'What is left on this plan?', text: 'You: What is left on this plan?' })
+  // (they go into the chat from the bar's next drawing, a hook of the mod's own)
+  await clock.advance(1000)
+  expect(['into the chat', await until(async () => (submitted.includes('What is left on this plan?') ? true : undefined))]).toEqual(['into the chat', true])
+  // (as the app gives that message to the mod's own hooks, the person's: the chat is told it was said aloud, with what the talk is
+  // about, and it is kept with the person's words)
+  const heard = await $.prompt.submit({ text: 'What is left on this plan?', wait: false, origin: composer } as never)
+  expect(heard.context?.join('\n')).toMatch(/said this aloud, in the talking window over this chat/)
+  expect(heard.context?.join('\n')).toContain('It is about the phase “Phase 1” (shop/Phase 1).')
+  expect(files.get(`${MEMORY}/words/engine-id.said.md`)).toMatch(/\(said aloud in a talk\)\nWhat is left on this plan\?/)
+  await $.turn.start({ text: 'What is left on this plan?', turnId: 'talk-1' })
+  await $.turn.complete({ answer: 'Only **the receipts** are left; I started them.\n\n- Send the receipts\n\n/repo/plan.md', durationMs: 1, isAborted: false, turnId: 'talk-1', reason: 'answer' } as never)
+  expect(await until(async () => own.find(argv => argv[1] === 'say')?.slice(3))).toEqual(['--to', 'd1', 'Only the receipts are left; I started them.'])
+  // End talk ends it; the next Talk, in the bar, just starts a new one, about nothing in particular
+  expect(await ended()).toEqual(['ended', true])
+  await pressed(band, 'band-talk')
+  expect(await until(async () => (windows().length === 2 ? windows()[1] : undefined))).toEqual(['talk', '--talk'])
+  expect(await ended()).toEqual(['ended', true])
   // On a task of the plan, beside Ask about this task
   await pressed(tab, 'plan-todo-2-l0')
   expect(await until(async () => (opened.includes('plan-shop__2') ? true : undefined))).toBe(true)
   const one = await $.ui.mount({ ...LIST, requestId: 'plan-shop__2', props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
-  // (and Enter in the empty box starts it too)
   await pressed(one, 'plan-meet-todo-2')
-  await band.input({ key: (await until(box))?.key ?? '', text: '' })
-  expect(lines(await meeting('todo'))).toEqual(['Meeting: todo', 'About: shop/2', 'Folder: …/send-the-receipts', 'Rules: …/meeting.md', `Plan: ${MEMORY}/plans/shop.json`])
-  expect(submitted.filter(text => /meeting/i.test(text))).toEqual([])
-  // Once its task is up, the plan says the meeting is on in Meet's place (drawn once the panel is left alone)
-  await $.agent.spawn({ ...spawn, subagentType: 'codopus:task', description: 'Meeting: Seed shop', prompt: (await meeting('plan')) ?? '' } as never)
-  await clock.advance(16_000)
-  expect(await until(async () => ((await keyed(tab, 'plan-meet-plan')) ? undefined : tab.find({ type: 'Text', text: 'Meeting on' })))).toBeDefined()
-  // Typed in the chat: "meet about the to-do" is the task whose tab was opened last; a meeting about something with no plan is an
-  // idea, whose result is a new plan; the chat is told what was started, or asked to start it where the app started none
-  for (const [typed, kind, about] of [['meet about the to-do', 'todo', 'shop/2'], ["Let's have a meeting about a garden shop", 'idea', 'idea: a garden shop']]) {
+  expect(await until(async () => (windows().length === 3 ? windows()[2] : undefined))).toEqual(['send-the-receipts', '--talk'])
+  expect(aboutOf('send-the-receipts')).toMatchObject({ kind: 'todo', about: 'shop/2' })
+  expect(await ended()).toEqual(['ended', true])
+  // Typed in the chat, "meet about the to-do" opens it about the task whose tab was opened last, and an idea about the idea; the chat
+  // is told the window is open, and nothing is submitted for it
+  for (const [typed, name] of [['meet about the to-do', 'send-the-receipts'], ["Let's have a meeting about a garden shop", 'a-garden-shop']]) {
     const was = submitted.length
     const r = await $.prompt.submit({ text: typed ?? '', wait: false, origin: composer })
-    expect([typed, lines(r.context?.join('\n')).slice(0, 2)]).toEqual([typed, [`Meeting: ${kind}`, `About: ${about}`]])
-    expect(submitted.length).toBe(was)
+    expect(r.context?.join('\n')).toMatch(/Codopus opened the talking window over this chat/)
+    expect(windows().at(-1)?.[0]).toMatch(new RegExp(`^${name}`))
+    expect(submitted.slice(was).filter(text => !text.startsWith('From Codopus'))).toEqual([])
+    expect(await ended()).toEqual(['ended', true])
   }
-  // A message that only mentions a meeting starts none
-  expect((await $.prompt.submit({ text: 'how did the meeting about pricing go?', wait: false, origin: composer })).context?.join('\n')).not.toMatch(/^Folder: /m)
+  // A message that only mentions a meeting opens none
+  expect((await $.prompt.submit({ text: 'how did the meeting about pricing go?', wait: false, origin: composer })).context?.join('\n')).not.toMatch(/talking window/)
 })

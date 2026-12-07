@@ -526,19 +526,19 @@ export function configView(ui: Ui, shown: ConfigShown, acts: ConfigActs, band: B
           )}
         </Box>,
       )}
-      {/* Meetings: a call with Codopus's live voice about a plan, a phase, a task or a result (hooks/meetings.ts). Off takes away
-          every Meet button and a meeting asked for in the chat; the voice is the room's (meet.py's setting) */}
+      {/* Talk: a window over the chat where you talk with Codopus's live voice, about anything or a plan, a phase, a task or a result
+          (hooks/meetings.ts). Off takes away every Talk button and a meeting asked for in the chat; the voice is meet.py's setting */}
       {band(
         ui,
         'config-meetings',
-        'Meetings',
+        'Talk',
         '',
         <Box flexDirection="column" gap={1}>
-          {item('config-meetings-on', 'Meetings', 'Meet on a plan, a phase, a task or a delivered card starts a call where you talk it over with Codopus. So does typing "meet about the plan" or "let\'s have a meeting about…" in the chat.', onOff('meetings'), config.meetings !== undefined, () => acts.set('meetings', undefined))}
+          {item('config-meetings-on', 'Talk', 'Talk, above the chat and beside a plan, a phase, a task or a delivered card, opens a small window over your chat where you talk with Codopus: what you say goes into the chat. So does typing "meet about the plan" in the chat.', onOff('meetings'), config.meetings !== undefined, () => acts.set('meetings', undefined))}
           {item(
             'config-meet-voice',
             'Voice',
-            'The voice that talks with you in a meeting.',
+            'The voice that talks with you.',
             <Select key="config-meet-voice-pick" options={MEET_VOICES.map(one => ({ value: one.value, label: one.label }))} value={meetVoiceOf(config.meetVoice)} onSelect={value => acts.set('meetVoice', value === MEET_VOICES[0]?.value ? undefined : value)} />,
             meetVoiceOf(config.meetVoice) !== MEET_VOICES[0]?.value,
             () => acts.set('meetVoice', undefined),

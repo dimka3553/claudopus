@@ -17,6 +17,7 @@ DETAIL_MOST = 400     # characters of a command or what a tool was given
 OUT_MOST = 800        # characters of what a tool gave back
 READ_MOST = 8000000   # bytes of a record read at once
 LOOK_EVERY = 5        # seconds between looks for the task's record and its helpers'
+TALK_BACK = 200000    # bytes of a chat's record read back from its end as a talk opens: its last steps, not its whole history
 SKIPPED_TOOLS = ('ToolSearch',)
 MEET_VERBS = ('say', 'doing', 'show', 'draw', 'point', 'page', 'screen', 'browse', 'click', 'scroll', 'type', 'decide', 'todo', 'next',
               'open', 'end')
@@ -138,7 +139,8 @@ def step_of(tool, given):
 class Follow:
     """The records of the meeting's task and its helpers, read as they grow"""
 
-    def __init__(self):
+    def __init__(self, path=''):
+        self.path = path      # talk mode: the person's own chat's record, followed from near its end
         self.files = {}       # path: {'at': bytes read, 'by': helper title or '', 'told': whether its first message was seen}
         self.steps = []
         self.by_tool = {}     # tool_use_id: step
@@ -149,6 +151,8 @@ class Follow:
 
     def records(self, root, folder):
         """Where the meeting's task and its helpers keep their records: [(path, helper title or '')]"""
+        if self.path:
+            return [(self.path, '')] if os.path.isfile(self.path) else []
         found = context.task(root, folder)
         if not found:
             return []
@@ -194,6 +198,8 @@ class Follow:
                     self.add(dict(kind='said', text=_cut(_bare(b['text']), TEXT_MOST)), by, at, changed)
                 elif b.get('type') == 'tool_use' and b.get('name') not in SKIPPED_TOOLS:
                     s = step_of(b.get('name'), b.get('input') if isinstance(b.get('input'), dict) else {})
+                    if self.path and s.get('tool') == 'Agent':
+                        s['text'] = s['text'].replace('Started a helper: ', 'Started a task: ', 1)   # (a chat's helpers are its tasks)
                     if s['kind'] == 'step':
                         s['running'] = True
                     says = s.pop('says', [])
@@ -249,6 +255,20 @@ class Follow:
                     continue  # a helper's instructions: its start already shows as a step of the task
                 self.add(dict(kind='told', text=_cut(text, TEXT_MOST * 2 if first else TEXT_MOST), first=bool(first)), by, at, changed)
 
+    def start_near_end(self, path):
+        """Where a chat's record is read from: the start of a whole row about TALK_BACK bytes from its end"""
+        try:
+            size = os.path.getsize(path)
+            if size <= TALK_BACK:
+                return {'at': 0}
+            with open(path, 'rb') as h:
+                h.seek(size - TALK_BACK)
+                got = h.read(TALK_BACK)
+            nl = got.find(b'\n')
+            return {'at': size - TALK_BACK + nl + 1 if nl >= 0 else size}
+        except OSError:
+            return {'at': 0}
+
     def read(self, root, folder):
         """New and changed steps since the last read, in order"""
         now = time.time()
@@ -257,6 +277,8 @@ class Follow:
             for path, by in self.records(root, folder):
                 if path not in self.files:
                     self.files[path] = {'at': 0, 'by': by, 'told': False}
+                    if self.path:
+                        self.files[path].update(self.start_near_end(path), told=True)
         rows = []
         for path, f in self.files.items():
             try:
@@ -280,7 +302,7 @@ class Follow:
                     o = json.loads(line)
                 except ValueError:
                     continue
-                if o.get('type') in ('assistant', 'user'):
+                if o.get('type') in ('assistant', 'user') and not o.get('isMeta'):
                     rows.append((o.get('timestamp') or '', len(rows), o, f))
         changed = {}
         for _, _, o, f in sorted(rows, key=lambda r: (r[0], r[1])):
@@ -303,7 +325,9 @@ class Follow:
 def follow(room, root):
     """Reads what the meeting's task and its helpers did since the last look, and sends the page what is new or changed"""
     if not hasattr(room, 'work'):
-        room.work = Follow()
+        room.work = Follow(getattr(room, 'follow_path', '') if getattr(room, 'talk', False) else '')
+    if getattr(room, 'talk', False) and not room.work.path:
+        return []
     try:
         new = room.work.read(root, room.folder)
     except Exception as e:  # noqa: BLE001  (the call goes on without the stream)

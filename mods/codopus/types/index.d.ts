@@ -177,8 +177,6 @@ export type Todo = {
   // the remote as a branch (its name there, and its page where the remote is GitHub), or only on this Mac (`commits` its commits on
   // no remote). `files`: how many files in its worktree have changes not committed. `host`: the remote's name, as GitHub
   place?: { where: 'main' | 'online' | 'mac'; branch: string; host?: string; page?: string; commits?: number; files?: number; at: number }
-  // A meeting's task: its folder, which the panel picked and its instructions name, and what it is about (hooks/meetings.ts)
-  meet?: { folder: string; about: string }
   // Cut off by the app's close and carried on by a fresh task: that task's id. Its card is under Finished from then
   carriedTo?: string
   // Brought over from the chat this one is a rewind of: that chat's id, whose folder holds its transcript

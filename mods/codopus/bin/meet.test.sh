@@ -162,7 +162,7 @@ check "with no window open, meet show says so and how to open it, and copies not
 s=$(curl -s -X POST -H "Origin: http://127.0.0.1:$port" -d '{"sdp": "v=0 offer-from-the-page"}' "$base/session")
 check "the page gets only OpenAI's answer to its connection" 'case $s in *'"'"'"sdp": "v=0 answer-from-openai"'"'"'*) true ;; *) false ;; esac && ! printf %s "$s" | grep -qF -- "$KEY"'
 check "the key goes to OpenAI with the page's offer, to start the session" '"${py[@]}" -c "import json,sys; g=json.load(open(sys.argv[1])); sys.exit(not (g[\"auth\"] == \"Bearer \" + sys.argv[2] and g[\"path\"] == \"/v1/live/sessions\" and g[\"body\"][\"transport\"] == {\"type\": \"webrtc\", \"sdp\": \"v=0 offer-from-the-page\"}))" "$tmp/openai-got.json" "$KEY"'
-check "the model and voice are the one setting, the voice speaks as Codopus, knows the meeting from the start, and greets first without asking what it is about" '"${py[@]}" -c "import json,sys; s=json.load(open(sys.argv[1]))[\"body\"][\"session\"]; i=s[\"instructions\"]; o=s[\"input\"][0][\"content\"][0][\"text\"]; sys.exit(not (s[\"model\"] == \"gpt-live-1.1\" and s[\"audio\"][\"output\"][\"voice\"] == \"vesper\" and s[\"delegation\"] == {\"type\": \"client\"} and \"Sam\" in i and \"Never mention Claude\" in i and \"Claude is your\" not in i and \"Send the receipts\" in i and \"Garden beds\" in i and \"Greet Sam now\" in o and \"Do not ask what the meeting should cover\" in o))" "$tmp/openai-got.json"'
+check "the model and voice are the one setting, the voice speaks as Codopus, knows the meeting from the start, and greets first without asking what it is about" '"${py[@]}" -c "import json,sys; s=json.load(open(sys.argv[1]))[\"body\"][\"session\"]; i=s[\"instructions\"]; o=s[\"input\"][0][\"content\"][0][\"text\"]; sys.exit(not (s[\"model\"] == \"gpt-live-1.1\" and s[\"audio\"][\"output\"][\"voice\"] == \"vesper\" and s[\"delegation\"] == {\"type\": \"client\"} and \"Sam\" in i and \"Never mention Claude\" in i and \"never say it again while you wait\" in i and \"Claude is your\" not in i and \"Send the receipts\" in i and \"Garden beds\" in i and \"Greet Sam now\" in o and \"Do not ask what the meeting should cover\" in o))" "$tmp/openai-got.json"'
 check "no connection offer, no session" '[ "$(code -X POST -H "Origin: http://127.0.0.1:$port" -d "{}" "$base/session")" = 400 ]'
 
 # What is said, in the order it was said, and what is decided
@@ -421,6 +421,59 @@ check "the task's watch ends with the call" 'within "! kill -0 $nx 2>/dev/null" 
 check "the room no longer answers" '[ "$(code "$base/state")" = 000 ]'
 check "nothing in the meeting's folder or the log holds the key" '! grep -rqF "$KEY" "$room" "$tmp/log" "$MEET_HOME"'
 check "meet next with no meeting open says so" '! "$here/meet" next 2>/dev/null'
+
+# Talk mode: a small window over the person's own chat, which answers the voice: the window's size and place, the chat's work and
+# tasks in it, the person's own words with each hand-over, one JSON line from `meet next --json`, the gist of a long answer, the
+# same command joining a call that is on, and a closed window ending the call within about 20 s
+talkdir=$tmp/talk-c9 chatlog=$tmp/chat/c9.jsonl
+mkdir -p "$tmp/chat" "$MEET_HOME/live"
+cat > "$chatlog" <<'ROWS'
+{"type": "user", "timestamp": "2026-12-06T10:00:00.000Z", "message": {"role": "user", "content": "What is left on my plan?"}}
+{"type": "user", "isMeta": true, "timestamp": "2026-12-06T10:00:01.000Z", "message": {"role": "user", "content": "Caveat: for the model alone"}}
+{"type": "assistant", "timestamp": "2026-12-06T10:00:05.000Z", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "c1", "name": "Agent", "input": {"description": "Fit the receipts", "prompt": "Fit them"}}, {"type": "tool_use", "id": "c2", "name": "Read", "input": {"file_path": "/work/plan.json"}}]}}
+ROWS
+printf '{"chat": "c9", "cards": [{"id": "t1", "title": "Fit the receipts", "status": "working", "items": [{"text": "Read the code", "state": "done"}, {"text": "Send them", "state": "doing"}]}, {"id": "t2", "title": "Pick a colour", "status": "working", "ask": {"text": "Green or blue?"}}, {"id": "t3", "title": "Old work", "status": "delivered"}]}' > "$MEET_HOME/live/c9.json"
+printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s"\n' "$tmp/chrome-args" > "$tmp/chrome"; chmod +x "$tmp/chrome"
+if [ -n "$windows" ]; then talkwin=(MEET_WINDOW=none); else talkwin=(MEET_WINDOW= MEET_CHROME=$tmp/chrome MEET_SCREEN=0,33,1728,1023); fi
+env "${talkwin[@]}" MEET_SECRET=$tmp/secret-kept OPENAI_API_KEY= "$here/meet" open "$talkdir" --talk --chat c9 --follow "$(inside "$chatlog")" > "$tmp/talk.log" 2>&1 & pids+=($!)
+check "talk mode opens, and room.json says it is a talk" 'within "grep -q \"\\\"talk\\\": true\" \"$talkdir/room.json\" 2>/dev/null" 10'
+[ -f "$talkdir/room.json" ] || { echo "meet open --talk printed:"; sed 's/^/  /' "$tmp/talk.log"; }
+tport=$("${py[@]}" -c 'import json,sys; print(json.load(open(sys.argv[1]))["port"])' "$talkdir/room.json")
+ttoken=$("${py[@]}" -c 'import json,sys; print(json.load(open(sys.argv[1]))["token"])' "$talkdir/room.json")
+tbase=http://127.0.0.1:$tport/$ttoken
+tp() { curl -s -X POST -H "Origin: http://127.0.0.1:$tport" -d "$2" "$tbase/$1"; }
+if [ -n "$windows" ]; then
+  skip "the talk window's size and place: the stand-in for Chrome is a shell script, which Windows doesn't run"
+else
+  check "the talk window is small, 400 by 600, toward the bottom right of the screen, left of the panel" 'within "[ -s \"$tmp/chrome-args\" ]" 5 && grep -q -- "--app=$tbase/ .*--window-size=400,600 --window-position=810,416" "$tmp/chrome-args"'
+fi
+check "the talk window is told it is a talk, and shows the chat's tasks working or waiting, and no other" 'curl -s "$tbase/state" | "${py[@]}" -c "import json,sys; s=json.load(sys.stdin); sys.exit(not (s[\"talk_mode\"] is True and [(t[\"title\"], t[\"status\"], t[\"doing\"]) for t in s[\"tasks\"]] == [(\"Fit the receipts\", \"working\", \"To-do 2 of 2 · Send them\"), (\"Pick a colour\", \"waiting\", \"Green or blue?\")]))"'
+check "the talk window follows the chat's own work: what the person said, the tasks it started and what it read" 'within "curl -s \"$tbase/state\" | grep -q \"Read plan.json\"" 10 && curl -s "$tbase/state" | "${py[@]}" -c "import json,sys; w=json.load(sys.stdin)[\"stream\"]; sys.exit(not ([(s[\"kind\"], s[\"text\"]) for s in w] == [(\"told\", \"What is left on my plan?\"), (\"step\", \"Started a task: Fit the receipts\"), (\"step\", \"Read plan.json\")]))"'
+tp session '{"sdp": "v=0 offer-from-the-talk"}' > /dev/null
+check "in talk mode the voice is Codopus over the person's own chat: it hands everything over at once, acknowledges once and waits, says the gist, never says Claude, and opens with a short greeting" '"${py[@]}" -c "import json,sys; s=json.load(open(sys.argv[1]))[\"body\"][\"session\"]; i=s[\"instructions\"]; o=s[\"input\"][0][\"content\"][0][\"text\"]; sys.exit(not (\"you hand over at once\" in i and \"once, such as \\\"Let me check.\\\"\" in i and \"Never fill the wait\" in i and \"gist\" in i and i.count(\"Claude\") == 1 and \"Never say Claude, chat\" in i and \"Garden beds\" not in i and o == \"Greet Sam now in one short sentence. Then listen, and ask nothing.\"))" "$tmp/openai-got.json"'
+check "meet next --json says none when nothing came in time" '[ "$(MEET_NEXT_WAIT=1 "$here/meet" next "$talkdir" --json)" = "{\"kind\": \"none\"}" ]'
+tp line '{"seq": 0, "who": "you", "text": "What is left"}' >/dev/null
+tp line '{"seq": 1, "who": "codopus", "text": "Hi Sam."}' >/dev/null
+tp line '{"seq": 2, "who": "you", "text": "on my plan?"}' >/dev/null
+tp delegate '{"id": "d1"}' >/dev/null
+got=$("$here/meet" next "$talkdir" --json)
+check "a hand-over reaches the chat as one JSON line with the person's own words since the last one, and what was said last" 'printf "%s" "$got" | "${py[@]}" -c "import json,sys; j=json.loads(sys.stdin.read()); sys.exit(not (j[\"kind\"] == \"question\" and j[\"id\"] == \"d1\" and j[\"said\"] == \"What is left on my plan?\" and j[\"text\"].endswith(\"You: on my plan?\")))" && [ "$(printf "%s\n" "$got" | wc -l | tr -d " ")" = 1 ]'
+check "what meet next --json printed is taken, and not given again" '[ "$(MEET_NEXT_WAIT=1 "$here/meet" next "$talkdir" --json)" = "{\"kind\": \"none\"}" ]'
+tp line '{"seq": 3, "who": "you", "text": "And the colours?"}' >/dev/null
+tp delegate '{"id": "d2"}' >/dev/null
+check "the next hand-over carries only the words said since the last" '"$here/meet" next "$talkdir" --json | "${py[@]}" -c "import json,sys; j=json.loads(sys.stdin.read()); sys.exit(not (j[\"id\"] == \"d2\" and j[\"said\"] == \"And the colours?\"))"'
+curl -sN "$tbase/events" > "$tmp/talk-events" & tev=$!
+sleep 0.5
+long=$("${py[@]}" -c 'print(" ".join("Sentence %d of a long answer the chat wrote for a screen, with its lists and its paths." % n for n in range(60)))')
+"$here/meet" say "$talkdir" --to d1 "$long" > /dev/null
+check "a long answer reaches the voice as its start only, cut at a sentence's end, so it says the gist" 'within "grep -q \"\\\"to\\\": \\\"d1\\\"\" \"$tmp/talk-events\"" 5 && grep "\"to\": \"d1\"" "$tmp/talk-events" | "${py[@]}" -c "import json,sys; t=json.loads(sys.stdin.read()[6:])[\"text\"]; sys.exit(not (len(t) <= 1500 and t.endswith(\"paths.\") and t.startswith(\"Sentence 0 \")))"'
+said=$(env "${talkwin[@]}" MEET_SECRET=$tmp/secret-kept OPENAI_API_KEY= "$here/meet" open "$talkdir" --talk --chat c9 2>&1); got=$?
+check "Talk pressed while the call is on opens its window again, and refuses nothing" '[ $got = 0 ] && case $said in *"its window is open again"*) true ;; *) false ;; esac && { [ -n "$windows" ] || [ "$(grep -c -- "--window-size=400,600" "$tmp/chrome-args")" = 2 ]; }'
+"$here/meet" next "$talkdir" --json > "$tmp/talk-next" 2>&1 & tnx=$!
+kill $tev 2>/dev/null; wait $tev 2>/dev/null
+check "a closed talk window ends the call within about 20 s, and meet next --json says so" 'within "! [ -f \"$talkdir/room.json\" ]" 25 && within "! kill -0 $tnx 2>/dev/null" 5 && [ "$(cat "$tmp/talk-next")" = "{\"kind\": \"ended\", \"why\": \"the window was closed\"}" ]'
+check "meet next --json with no call open says it ended, and exits 0" '"$here/meet" next "$talkdir" --json | grep -q "^{\"kind\": \"ended\", \"why\": \"no meeting is open in"'
+check "the voice is told what Codopus is doing only to know, never as a cue to fill a pause" '! grep -q "If there is a pause" "$here/../meet/room.js" && [ "$(grep -c "Do not say this unless you are asked" "$here/../meet/room.js")" = 2 ]'
 
 # A face folder of any other kind stays as it is
 home2=$tmp/home2 room2=$tmp/home2/meetings/$(date +%Y-%m-%d)-other-face

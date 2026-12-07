@@ -354,12 +354,6 @@ const chatHooks = (on: On) => {
         isDeferred: false,
       }),
       $.tool.register({
-        name: 'tell',
-        description: TELL_TOOL_SAID,
-        inputSchema: { type: 'object', properties: { task: { type: 'string', description: "The task's id, as your instructions name it" }, words: { type: 'string', description: "The person's words, as they said them" }, done: { type: 'boolean', description: 'True, with no words: the person said the task is fine, so it is marked done, as Mark as done on its card' } }, required: ['task'] },
-        isDeferred: false,
-      }),
-      $.tool.register({
         name: 'ask',
         ...ASK_TOOL(named),
         isDeferred: false,
@@ -570,7 +564,8 @@ const chatHooks = (on: On) => {
         return next(e)
       }
     }
-    const isPerson = e.origin.kind === 'composer' || e.origin.kind === 'bridge'
+    // (and words said aloud in the talking window, which the mod puts into the chat as theirs: talking.tsx)
+    const isPerson = e.origin.kind === 'composer' || e.origin.kind === 'bridge' || talkWaiting.has(e.text)
     // The message a task sends the chat for a part of its result carries that part, as does Codopus's own, and any other of
     // either that comes first (a task's comes marked as no one's words, isMeta)
     if (dir && !isPerson && (e.origin.kind === 'plugin' || e.origin.kind === 'peer') && !isOff && !e.command) {
@@ -644,7 +639,9 @@ const chatHooks = (on: On) => {
     heardSaid(e.text)
     // A message that names a report starts work from it: that work's own report is kept linked to it
     fromReport = (await ownReports($)).find(r => text.includes(`${reportPath(r)}/`) || text.includes(`reports/${r.id}`))?.id ?? ''
-    const how = `${e.turnId ? ' (sent while Claude was working)' : ''}${e.origin.kind === 'bridge' ? ' (from the phone)' : ''}`
+    const spoken = talkContext(e.text)
+    if (spoken) context.push(spoken)
+    const how = `${e.turnId ? ' (sent while Claude was working)' : ''}${e.origin.kind === 'bridge' ? ' (from the phone)' : ''}${spoken ? ' (said aloud in a talk)' : ''}`
     await appendWords($, m.id, `## ${new Date().toISOString()}${how}\n${text}\n\n`).catch(err => log($, `message not saved: ${String(err)}`))
     // and on their own, without Claude's replies, so a task reads what they said whole (a paste as its start and where it is)
     await appendTo($, `${dir}/words/${m.id}.said.md`, hideKeys(saidEntry(await $.clock.now(), how, pasted ? e.text : text, pasted))).catch(err => log($, `message not saved: ${String(err)}`))
@@ -659,6 +656,8 @@ const chatHooks = (on: On) => {
   // more, the person's words or a notice with news, is the model's
   on('turn.start', async ($, e, next) => {
     const started = await next(e)
+    // Words said aloud in the talking window: the reply of the turn that carries them goes back to the voice (talking.tsx)
+    if (e.agentId === undefined && talkWaiting.size) talkTurnStarts(e.turnId, e.text)
     // So is the turn of Codopus's own line for a question a task just asked (colours.tsx, waitsSoon): answered with that
     // question's line, or with nothing when a notice's turn said it first
     if (e.agentId === undefined && e.text.includes(WAITS_NOW)) {
@@ -691,6 +690,7 @@ const chatHooks = (on: On) => {
 
   on('turn.complete', async ($, e, next) => {
     const done = await next(e)
+    if (e.agentId === undefined && talkTurns.has(e.turnId)) void talkTurnEnds($, e.turnId, e.answer ?? '').catch(err => log($, `reply not said: ${String(err)}`))
     // An answer waiting to start ended work again goes from inside this hook, at the end of any turn, the chat's own too (sendWakes)
     // (and the tasks the chat's process was replaced under are carried on, keep.tsx)
     if (carryLater.length && e.agentId === undefined) await carrySelf($).catch(err => log($, `tasks not carried on: ${String(err)}`))
