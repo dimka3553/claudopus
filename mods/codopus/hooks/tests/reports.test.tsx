@@ -613,6 +613,8 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
       if (on === undefined) return ok('', 128)
       return ok(`${on === 'worktree' ? `${folder}/../.git/worktrees/x` : `${folder}/.git`}\n${folder}/.git\n${folder}\n`)
     }
+    // git grep, as the test lays what it finds in git:grep
+    if (tool === 'git' && rest.includes('grep')) return ok(files.get('git:grep') ?? '', files.has('git:grep') ? 0 : 1)
     // git, asked where a worktree is and which branch it is on, as the test lays git:top and git:branch
     // (git:top:<folder> for a folder in a repo of its own)
     const topLaid = files.get(`git:top:${String(rest[rest.indexOf('-C') + 1])}`) ?? files.get('git:top')
@@ -1806,7 +1808,8 @@ test('a result that says what you have, where it is and how to see it opens with
   // In the chat's Result box: the answer in bold, where it is, the picture drawn large, and the three presses; the labelled lines and
   // the rest are folded under In full
   expect(lead?.props.bold).toBe(true)
-  expect(await reply.find({ type: 'Text', text: '● On staging' })).toBeDefined()
+  // where it is names its site, from the page Try it opens, and a press on it opens that page (7 Dec)
+  expect(await reply.find({ type: 'Text', text: '● On staging · staging.example.com/pricing ↗' })).toBeDefined()
   expect(await until(async () => (await reply.findAll({ type: 'Svg' })).find(svg => String(svg.props.alt).startsWith('Picture: pricing.png')))).toBeDefined()
   const labels = async (drawn: typeof reply) => (await drawn.findAll({ type: 'Button' })).filter(b => /^glance-(try|push|ask|fold)-/.test(b.key ?? '')).map(b => String(b.props.label))
   expect(await labels(reply)).toEqual(['Try it', 'Push it', 'Ask about it', '▸ In full'])
@@ -1817,6 +1820,8 @@ test('a result that says what you have, where it is and how to see it opens with
   // Try it opens the page where it is: beside the chat in the app's browser
   await pressed(reply, (await reply.findAll({ type: 'Button' })).find(b => /^glance-try-/.test(b.key ?? ''))?.key ?? '')
   expect(await until(async () => mcp.find(call => call.tool === 'navigate'))).toEqual({ server: 'Claude_Browser', tool: 'navigate', args: { url: 'https://staging.example.com/pricing' } })
+  await pressed(reply, (await reply.findAll({ type: 'Button' })).find(b => /^glance-chip-open/.test(b.key ?? ''))?.key ?? '')
+  expect(await until(async () => (mcp.filter(call => call.tool === 'navigate').length === 2 ? mcp.filter(call => call.tool === 'navigate').map(call => call.args) : undefined))).toEqual([{ url: 'https://staging.example.com/pricing' }, { url: 'https://staging.example.com/pricing' }])
   // Its page opens the same way, with what you asked above it and the whole result under In full
   // (opened from Result on the reply, as the person opens it)
   const id = `report-${[...files.keys()].find(path => path.startsWith(`${MEMORY}/reports/`) && path.endsWith('/meta.json'))?.split('/').slice(-2)[0]}`

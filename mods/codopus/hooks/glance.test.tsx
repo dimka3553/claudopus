@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { glanceOf, isPushable, placeDetail, placeOf } from './glance'
+import { glanceOf, isPushable, placeDetail, placeLinkOf, placeOf } from './glance'
 
 const PRICING = [
   'You now have four plans with checkout, and a pricing page where a brand moves a slider and sees what it would pay.',
@@ -69,4 +69,13 @@ test('where it is reads as a place, what it is not left out, and only what is li
     ['live on your Mac.', '', ''],
   ]
   expect(named.map(([where, link]) => placeDetail(where, placeOf(where), link))).toEqual(named.map(([, , said]) => said))
+  // and a press on it opens the page its words link to, the site they name (at Try it's page when that is on it), else Try it's page
+  const links: [string, string, string][] = [
+    ['in a pull request: https://github.com/acme/heads/pull/7', '', 'https://github.com/acme/heads/pull/7'],
+    ['live on clipify.app', 'https://clipify.app/dashboard/money', 'https://clipify.app/dashboard/money'],
+    ['live on clipify.app', 'https://other.example.com/x', 'https://clipify.app'],
+    ['on staging', 'https://staging.clipify.app/pricing', 'https://staging.clipify.app/pricing'],
+    ['live, released as Codopus 0.2.413.', '', ''],
+  ]
+  expect(links.map(([where, link]) => placeLinkOf(where, placeOf(where), link))).toEqual(links.map(([, , url]) => url))
 })

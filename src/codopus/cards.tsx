@@ -55,6 +55,20 @@ const handedBack = new Map<string, string>()
 const longAsked = new Set<string>()
 // and those asked once for the parts of a result that changed code
 const partsAsked = new Set<string>()
+// A hand-back whose sites were checked (siteWrong), once a result
+const siteChecked = new Set<string>()
+// The sites a short result names that its project knows by another domain of the same name (7 Dec: clipify.so for clipify.app),
+// from the project's files in its task's worktree, else its topic's folder, and its topic's page
+const siteWrong = async ($: EngineInterface, one: Todo, head: string) => {
+  const named = sitesIn(head)
+  if (!named.length) return []
+  const topic = (await readIndex($)).find(s => one.subject && slug(s.name) === slug(one.subject))
+  const folder = [one.worktree, topic?.repo, cwd].find(repo => repo && isAbsPath(repo)) ?? ''
+  const page = topic ? await readOr($, `${dir}/streams/${slug(topic.name)}.md`) : ''
+  const names = [...new Set(named.map(site => site.name))]
+  const found = folder ? await runOn($, ['git', '-C', folder, 'grep', '-h', '-o', '-I', '-i', '-E', `([a-z0-9-]+\\.)*(${names.join('|')})\\.[a-z]{2,}`]).then(r => r.stdout ?? '').catch(() => '') : ''
+  return siteUnknown(named, `${page}\n${found}`)
+}
 // and those told once to do a website's steps on a screen of their own, not send the person there (tools.tsx, sendsToSite)
 const siteAsked = new Set<string>()
 // Work stopped by the chat or the panel

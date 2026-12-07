@@ -164,14 +164,33 @@ export const placeDetail = (where: string, place: Place = placeOf(where), link =
   const isSame = !/\w{3,}/.test(first) || /^(?:(?:on|in) (?:your|my|this) (?:mac|computer|pc|machine)|live|on staging|staging|here)$/i.test(first)
   return isSame ? '' : shortOf(first)
 }
-const placeChip = (ui: Ui, key: string, place: Place, where: string, mac: string, link = '') => {
+// Where a press on the place opens: the page its words link to; else the site they name, at the page Try it opens when that is on
+// it; else, with no site named, the page Try it opens for what is live, on staging or in a pull request
+export const placeLinkOf = (where: string, place: Place, link = '') => {
+  const one = where.replace(/\s+/g, ' ').trim()
+  const own = LINK.exec(one)?.[0]?.replace(/[.,;:)]+$/, '')
+  if (own) return own
+  const address = ADDRESS.exec(one)?.[0]?.replace(/[.,;:)]+$/, '')
+  const isLink = /^https?:\/\//.test(link)
+  if (address) return isLink && hostOf(link).split('/')[0]?.endsWith(address.split('/')[0] ?? '') ? link : `https://${address}`
+  return isLink && (place === 'live' || place === 'staging' || place === 'pr') ? link : ''
+}
+const placeChip = (ui: Ui, key: string, place: Place, where: string, mac: string, link = '', onOpen?: (url: string, surface: string) => void) => {
   const one = where.replace(/\s+/g, ' ').trim()
   const bare = placeWords(place, mac)
   const detail = isNothing(one) ? '' : placeDetail(one, place, link, mac)
   const words = bare ? (detail ? `${bare} · ${detail}` : bare) : isNothing(one) ? '' : shortOf(one)
+  // (a press opens what it names, as the person asked of it: "would make sense for it to be clickable", 7 Dec)
+  const url = onOpen && !isNothing(one) ? placeLinkOf(one, place, link) : ''
   return words ? (
     <ui.Box key={key} flexDirection="row" backgroundColor={`${PLACE_COLOURS[place]}26`} paddingX={1} flexShrink={0}>
-      <ui.Text color={PLACE_COLOURS[place]}>{`● ${words}`}</ui.Text>
+      {url ? (
+        <ui.Button key={`${key}-open`} plain hover={{ underline: true }} onPress={press => onOpen?.(url, press.surface)}>
+          <ui.Text color={PLACE_COLOURS[place]}>{`● ${words} ↗`}</ui.Text>
+        </ui.Button>
+      ) : (
+        <ui.Text color={PLACE_COLOURS[place]}>{`● ${words}`}</ui.Text>
+      )}
     </ui.Box>
   ) : null
 }
@@ -192,13 +211,13 @@ export const glanceDrawn = (ui: Ui, key: string, g: Glance, pic: GlancePic, acts
           {g.changes.map((one, n) => (
             <Box key={`glance-change-${n}`} flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={2}>
               <Text wrap="wrap">{plain(one.text)}</Text>
-              {placeChip(ui, `glance-change-place-${n}`, one.place || g.place, one.where || g.where, mac)}
+              {placeChip(ui, `glance-change-place-${n}`, one.place || g.place, one.where || g.where, mac, '', acts.onOpen)}
             </Box>
           ))}
         </Box>
       ) : (
         <Box key="glance-place" flexDirection="row" flexWrap="wrap" gap={1}>
-          {placeChip(ui, 'glance-chip', g.place, g.where, mac, g.target)}
+          {placeChip(ui, 'glance-chip', g.place, g.where, mac, g.target, acts.onOpen)}
         </Box>
       )}
       {g.files.length || (g.see.length && !hasSvg) ? (

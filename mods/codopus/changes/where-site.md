@@ -1,0 +1,2 @@
+- The place under a result's answer opens what it names when you press it: the site, the exact page, or the pull request
+- A task can no longer hand in a result that names a site its project isn't on, such as clipify.so for clipify.app: it is sent back to name the site the project really uses

@@ -702,6 +702,9 @@ declare global {
   export import NOT_HANDED_LONG = M34.NOT_HANDED_LONG
   export import NOT_HANDED_PARTS = M34.NOT_HANDED_PARTS
   export import partsMissing = M34.partsMissing
+  export import sitesIn = M34.sitesIn
+  export import siteUnknown = M34.siteUnknown
+  export import NOT_HANDED_SITE = M34.NOT_HANDED_SITE
   export import NOT_HANDED_RUNS = M34.NOT_HANDED_RUNS
   export import NOT_HANDED_TODOS = M34.NOT_HANDED_TODOS
   export import NOT_PASSING = M34.NOT_PASSING
