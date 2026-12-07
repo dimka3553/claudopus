@@ -133,26 +133,10 @@ const meetDelivery = async ($: EngineInterface, id: string) => {
 const meetTyped = async ($: EngineInterface, text: string) => {
   const asked = typedMeet(text)
   if (!asked) return ''
-  const plans = await plansRead($)
-  const seenPlan = plansView.seen
-  const [itemPlan = '', seenItem = ''] = plansView.seenItem.split('/')
-  const words = asked.words
-  const plan = (words && namedBy(words, plans, one => one.title)) || plans.find(one => one.id === (asked.kind === 'todo' ? itemPlan : seenPlan)) || (asked.kind === 'plan' ? plans[0] : undefined)
   const cards = (await ownCards($)).filter(one => !one.chat && !one.parentId && stageOf([], one) === 'delivered').sort((a, b) => (b.endedAt ?? 0) - (a.endedAt ?? 0))
-  const phases = [...new Set(plan?.items.map(one => one.group ?? '').filter(Boolean))]
-  const item = plan && ((words && namedBy(words, plan.items, one => one.text)) || (plan.id === itemPlan ? plan.items.find(one => one.id === seenItem) : undefined))
-  const card = (words && namedBy(words, cards, titleOf)) || cards[0]
-  const phase = (words && namedBy(words, phases, one => one)) || item?.group || phases[0]
-  const whole = plans.find(one => isNamedWhole(words, one.title))
-  const m =
-    asked.kind === 'plan' && plan ? await planMeet($, plan, 'plan', plan.id)
-    : asked.kind === 'phase' && phase && plan ? await planMeet($, plan, 'phase', `${plan.id}/${phase}`)
-    : asked.kind === 'todo' && plan && item ? await planMeet($, plan, 'todo', `${plan.id}/${item.id}`)
-    : asked.kind === 'task' && card ? await deliveryMeet($, card)
-    : asked.kind === 'idea' && whole ? await planMeet($, whole, 'plan', whole.id)
-    : asked.kind === 'idea' ? { kind: 'idea' as const, about: `idea: ${words.replace(/\s+/g, ' ')}`, title: words }
-    : undefined
+  const t = typedPick(asked, await plansRead($), cards, titleOf, plansView.seen, plansView.seenItem)
+  const m = !t ? undefined : 'card' in t ? await deliveryMeet($, t.card) : 'idea' in t ? t.idea : await planMeet($, t.plan, t.kind, t.about)
   if (!m) return ''
   await talkOpen($, m)
-  return `Codopus opened the talking window over this chat, about “${cut(m.title, 80)}”: what {name} says there comes into this chat as their messages, and the voice says your replies back. Say so in one line, and start nothing for it.`
+  return TALK_TYPED(cut(m.title, 80))
 }

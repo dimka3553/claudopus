@@ -1,9 +1,18 @@
+import type { Plan, PlanItem } from './plans'
+
 // Talking with Codopus (6 Dec, the person: "the second one makes more sense, because if you could start the tasks immediately and
 // if you could have the context and know what's going on throughout, it would be the best"): no room and no meeting task. Talk, in
 // the bar above the chat or beside a plan, a phase, a to-do or a delivered card, opens a small voice window over the chat (bin/meet
 // open --talk, meet/meet.py); what the person says there goes into this chat as their message, and the chat's reply is said back by
 // the voice. A talk about a plan or a result keeps what it is about in its folder's about.json, which the voice reads as it opens.
 // Pure: talking.tsx runs the window and carries the words both ways; plans-tab.tsx and panel.tsx draw the buttons
+// talking.tsx: Talk opens the window at once, with nothing said in the chat and nothing asked first; pressed again while it is open,
+// the window comes to the front; End talk, or its window closed, ends it, and the next Talk just starts a new one. The person's words
+// go into the chat from inside a drawing of the bar or the panel, never from the watch that hears them: a message the mod sends with
+// no hook of its own around it runs with every hook of the mod left out (prompts.tsx, sendOwn), so its turn would neither carry what
+// the talk is about nor give its reply back to the voice. The window's process starts apart (TALK_START), as no command time limit
+// may cut a talk; until its server answers (room.json) the watch looks every half second for twenty seconds, and a window that could
+// not open for want of the voice's key says so in its log (bin/meet's exit 3)
 export const MEETINGS_DIR = 'meetings'
 // The voice of a meeting (config.json's `meetVoice`, the model and the voice in one, as meet.py's setting() reads it), each shown by
 // the voice's name. The first is what the room uses with none set
@@ -114,4 +123,33 @@ export const isNamedWhole = (words: string, name: string) => {
   const own = [...wordsOf(name)]
   const said = wordsOf(words)
   return own.length > 0 && own.every(word => said.has(word))
+}
+
+// What a meeting typed in the chat is about, of the plans and the delivered cards (newest first): the plan its words name, else the
+// one whose tab was seen last; the to-do, phase or card they name, else the one seen last or the first; an idea that names a plan
+// whole is that plan. `seenItem` is `<plan id>/<to-do id>`
+export type TypedPick<C> = { card: C } | { plan: Plan; kind: 'plan' | 'phase' | 'todo'; about: string } | { idea: Meet }
+export const typedPick = <C>(asked: MeetAsked, plans: Plan[], cards: C[], titleOf: (card: C) => string, seenPlan: string, seenItem: string): TypedPick<C> | undefined => {
+  const [itemPlan = '', itemId = ''] = seenItem.split('/')
+  const words = asked.words
+  const plan = (words && namedBy(words, plans, one => one.title)) || plans.find(one => one.id === (asked.kind === 'todo' ? itemPlan : seenPlan)) || (asked.kind === 'plan' ? plans[0] : undefined)
+  const phases = [...new Set(plan?.items.map(one => one.group ?? '').filter(Boolean))]
+  const item = plan && ((words && namedBy(words, plan.items, one => one.text)) || (plan.id === itemPlan ? plan.items.find(one => one.id === itemId) : undefined))
+  const card = (words && namedBy(words, cards, titleOf)) || cards[0]
+  const phase = (words && namedBy(words, phases, one => one)) || item?.group || phases[0]
+  const whole = plans.find(one => isNamedWhole(words, one.title))
+  if (asked.kind === 'plan') return plan && { plan, kind: 'plan', about: plan.id }
+  if (asked.kind === 'phase') return phase && plan ? { plan, kind: 'phase', about: `${plan.id}/${phase}` } : undefined
+  if (asked.kind === 'todo') return plan && item ? { plan, kind: 'todo', about: `${plan.id}/${item.id}` } : undefined
+  if (asked.kind === 'task') return card === undefined ? undefined : { card }
+  return whole ? { plan: whole, kind: 'plan', about: whole.id } : { idea: { kind: 'idea', about: `idea: ${words.replace(/\s+/g, ' ')}`, title: words } }
+}
+
+// What the voice says back when nothing came through, when a reply has nothing to say aloud, and to words answered with later ones
+export const TALK_SAID = { lost: 'Nothing of what they said came through: ask them to say it again.', done: 'It is done, and on their screen.', joined: 'Answered together with what they said next.' }
+// The ids of the words said aloud that a turn of the chat carries, taken off those still waiting
+export const talkTaken = (waiting: Map<string, string>, text: string) => {
+  const ids: string[] = []
+  for (const [said, id] of waiting) if (text.includes(said)) ids.push(id), waiting.delete(said)
+  return ids
 }

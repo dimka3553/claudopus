@@ -751,6 +751,7 @@ declare global {
   export import withoutSent = M33.withoutSent
   export import wordCountOf = M33.wordCountOf
   export import TALK_TURN = M33.TALK_TURN
+  export import TALK_TYPED = M33.TALK_TYPED
   export import TALK_KEY_TASK = M33.TALK_KEY_TASK
   export import TALK_START = M33.TALK_START
   export import adminCalls = M34.adminCalls
@@ -793,14 +794,15 @@ declare global {
   export import wordIs = M34.wordIs
   export import writesMemory = M34.writesMemory
   export import meetDay = M35.meetDay
-  export import isNamedWhole = M35.isNamedWhole
   export import meetFolder = M35.meetFolder
   export import MEETINGS_DIR = M35.MEETINGS_DIR
-  export import namedBy = M35.namedBy
   export import spokenOf = M35.spokenOf
   export import talkAbout = M35.talkAbout
   export import talkEventOf = M35.talkEventOf
+  export import talkTaken = M35.talkTaken
+  export import TALK_SAID = M35.TALK_SAID
   export import typedMeet = M35.typedMeet
+  export import typedPick = M35.typedPick
   export import Meet = M35.Meet
   export import MeetTask = M35.MeetTask
   export import AdminCall = M34.AdminCall

@@ -1,23 +1,18 @@
-// Talk: the voice window over this chat (6 Dec, the person: "if you could start the tasks immediately and if you could have the
-// context and know what's going on throughout, it would be the best"). Talk, in the bar above the chat or beside a plan, a phase, a
-// to-do or a delivered card, opens a small window over the chat (bin/meet open --talk) at once, with nothing said in the chat and
-// nothing asked first; what the person says there comes into this chat as their message (talkHeard), and the chat's reply goes back
-// to the voice, which says its gist (talkTurnEnds). Pressed again while it is open, the window comes to the front; End talk, or its
-// window closed, ends it, and the next Talk just starts a new one. Pure parts: hooks/meetings.ts
+// Talk: the voice window over this chat (how it works: hooks/meetings.ts)
 
-// The talk open now: its folder, what it is about when it was opened beside something
+// The talk open now, and what it is about
 type Talking = { folder: string; about?: Meet }
 let talking: Talking | undefined
-// Words said aloud on their way into the chat, by their text: the id the voice handed them over under
+// Words said aloud on their way into the chat: the id each was handed over under
 const talkWaiting = new Map<string, string>()
-// The chat's turns that carry words said aloud: the ids the turn's reply answers
+// The chat's turns carrying them: the ids each reply answers
 const talkTurns = new Map<string, string[]>()
 const TALK_LABEL = '🎙 Talk'
-// Presses on the bar's Talk and End talk, in their keys, so each press is a button of its own
+// Presses on the bar's Talk and End talk, in their keys
 let talkPresses = 0
 const meetBin = ($: EngineInterface) => `${pluginRoot($)}/bin/meet`
 
-// Talk pressed (or a meeting asked for in the chat): the window opens about what it was pressed beside, or comes to the front
+// Talk pressed: the window opens, about what it stood beside, or comes to the front
 const talkOpen = async ($: EngineInterface, about?: Meet) => {
   if (!dir) return
   const was = talking
@@ -35,9 +30,8 @@ const talkOpen = async ($: EngineInterface, about?: Meet) => {
   talking = one
   drawAgain($)
   await runOn($, ['mkdir', '-p', folder])
-  // what it is about, for the voice to read as the window opens, so it knows before it says a word
+  // (for the voice to know as it opens)
   if (about) await $.fs.write(`${folder}/about.json`, JSON.stringify(about)).catch(err => log($, `talk's about.json not written: ${String(err)}`))
-  // the window shows this chat's own steps as it works, and its tasks
   const chat = (await read($, me)).id || (await $.session.id().catch(() => ''))
   const follow = chat ? await transcriptOf($, chat).catch(() => '') : ''
   const argv = [meetBin($), 'open', folder, '--talk', ...(chat ? ['--chat', chat] : []), ...(follow ? ['--follow', follow] : [])]
@@ -54,9 +48,7 @@ const talkEnd = async ($: EngineInterface) => {
   await runOn($, [meetBin($), 'end', one.folder], { timeoutMs: 30_000 }).catch(err => log($, `talk not ended: ${String(err)}`))
 }
 
-// What the window hands over, one at a time, for as long as the talk is open. Until its server answers (it writes room.json as it
-// starts) the watch looks again every half second, for twenty seconds at most; a window that could not open for want of the voice's
-// key says so in its log (bin/meet's exit 3), and a task that asks for it starts
+// What the window hands over, one at a time, once its room.json is there; with no key, a task that asks for it starts
 const talkListen = async ($: EngineInterface, one: Talking) => {
   const gone = () => void (talking === one && ((talking = undefined), drawAgain($)))
   for (let n = 0; talking === one && !(await $.fs.exists(`${one.folder}/room.json`).catch(() => false)); n += 1) {
@@ -73,13 +65,10 @@ const talkListen = async ($: EngineInterface, one: Talking) => {
     else if (!e) await $.clock.sleep(1000)
   }
 }
-// Their words come into the chat as their own message, as if typed: the chat starts tasks, changes plans and shows things for them.
-// They go from inside a drawing of the bar (talkSendHeld), never from this watch: a message the mod sends with no hook of its own
-// around it runs with every hook of the mod left out (prompts.tsx, sendOwn), and its turn would neither carry what the talk is about
-// nor give its reply back to the voice
+// Their words go into the chat as theirs, from inside a drawing (talkSendHeld), never from this watch (meetings.ts says why)
 const talkHeld: string[] = []
 const talkHeard = async ($: EngineInterface, one: Talking, id: string, said: string) => {
-  if (!said) return void (await talkSay($, one, id, 'Nothing of what they said came through: ask them to say it again.', true))
+  if (!said) return void (await talkSay($, one, id, TALK_SAID.lost, true))
   talkWaiting.set(said, id)
   talkHeld.push(said)
   drawAgain($)
@@ -92,13 +81,11 @@ const talkSay = async ($: EngineInterface, one: Talking, id: string, text: strin
   const r = await runOn($, [meetBin($), 'say', one.folder, '--to', id, ...(isQuiet ? ['--quiet'] : []), text], { timeoutMs: 30_000 }).catch(() => undefined)
   if (r?.exitCode !== 0) await log($, `reply not said: ${cut(r?.stderr ?? '', 200)}`)
 }
-// The words said aloud that a turn of the chat's carries (chatHooks' turn.start)
 const talkTurnStarts = (turn: string, text: string) => {
-  const ids = [...talkWaiting].filter(([said]) => text.includes(said))
-  for (const [said] of ids) talkWaiting.delete(said)
-  if (ids.length) talkTurns.set(turn, [...(talkTurns.get(turn) ?? []), ...ids.map(([, id]) => id)])
+  const ids = talkTaken(talkWaiting, text)
+  if (ids.length) talkTurns.set(turn, [...(talkTurns.get(turn) ?? []), ...ids])
 }
-// That turn ended: its reply goes to the voice, which says its gist; words said while it ran, which went into it, are answered by it
+// Its reply goes to the voice, which says its gist
 const talkTurnEnds = async ($: EngineInterface, turn: string, answer: string) => {
   const ids = talkTurns.get(turn)
   const one = talking
@@ -106,13 +93,12 @@ const talkTurnEnds = async ($: EngineInterface, turn: string, answer: string) =>
   talkTurns.delete(turn)
   if (!one) return
   const [first, ...rest] = ids
-  if (first) await talkSay($, one, first, spokenOf(answer) || 'It is done, and on their screen.')
-  for (const id of rest) await talkSay($, one, id, 'Answered together with what they said next.', true)
+  if (first) await talkSay($, one, first, spokenOf(answer) || TALK_SAID.done)
+  for (const id of rest) await talkSay($, one, id, TALK_SAID.joined, true)
 }
-// The context a message said aloud goes into the chat with (chatHooks' prompt.submit)
 const talkContext = (text: string) => (talkWaiting.has(text) ? named(TALK_TURN(talking?.about ? talkAbout(talking.about) : '')) : '')
 
-// Talk in the bar above the chat, at its right on the desktop: Talk, or while a talk is open, that it is on and End talk
+// Talk at the right of the bar on the desktop, or Talking with End talk
 const talkControl = ($: EngineInterface, ui: Ui, surface: string) => {
   if (surface === 'terminal' || !isMeeting || isOff || !dir) return null
   const { Box, Button, Text } = ui
