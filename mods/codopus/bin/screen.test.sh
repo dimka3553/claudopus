@@ -2,8 +2,8 @@
 # Tests bin/screen, a task's own screen. Everywhere: what it says to wrong words, and off a Mac that it is a Mac's. On a Mac
 # that lets it take pictures and has a browser for it (screen check), the real thing, out of sight: a screen is made, its browser
 # opened on it as a normal browser with no remote debugging, its field and button pressed through accessibility and typed in,
-# its picture taken; with the person's hands on it the task's are refused and the screen's windows are on the person's own screen,
-# until it is taken back and they are on the task's screen again; the person's own app in front is never the screen's browser;
+# its picture taken; with the person's hands on it the task's are refused, the browser's window never leaves the screen, and the
+# person's click through their window and their typing reach the page, until they hand it back and their own app is in front again;
 # stop closes the browser and removes the screen; and a screen whose program is killed outright still has its browser closed and
 # its files cleared.
 set -u
@@ -64,15 +64,23 @@ ok 'a click and typing reach the page' '[ "$("$screen" t js "i.value")" = "typed
 ok 'keys reach the page as a person'"'"'s: select all, type over, tab to the button, enter' '[ "$("$screen" t js "document.title")" = "pressed:again:true" ]'
 out=$("$screen" t shot "$tmp/shot.png" 2>&1)
 ok 'a picture of the screen is written at its size' 'echo "$out" | grep -q "shot.png 1024x700$" && [ "$(sips -g pixelWidth "$tmp/shot.png" | tail -1 | tr -dc 0-9)" = 1024 ]'
-# their hands on it: the task's are refused and its windows are on the person's own screen, until the task takes it back
-onscreen() { "$screen" t windows | grep -q "size"; }
+# their hands on it: the task's are refused, its windows stay on its screen, and the person's click on their window's picture and
+# their typing reach the page
+where() { "$screen" t windows | grep -m1 " size "; }
+before=$(where)
+"$screen" t js 'i.value=""; document.title="screen test"' >/dev/null
 "$screen" t view --control --title 'Test' >/dev/null
 out=$("$screen" t click 10 10 2>&1); code=$?
 ok 'while the person has the screen the task is refused and told to carry on once it is handed back' '[ "$code" = 3 ] && echo "$out" | grep -q "screen t wait"'
-ok 'its windows are on the person'"'"'s own screen' '"$screen" t windows | grep -q "on the person'"'"'s screen" && "$screen" t info | grep -q "its windows on their screen"'
-"$screen" t back >/dev/null; "$screen" t js 'document.title="back"' >/dev/null
-ok 'taken back, its windows are on its screen again and the task goes on' 'until_ 5 onscreen && "$screen" t click "$x" "$button" >/dev/null && [ "$("$screen" t js "document.title")" = "pressed:again:true" ]'
-ok 'the person still has their own app in front' '! "$screen" person | grep -Eq "front screen$|front-pid $browser$"'
+ok 'the person'"'"'s window is open over their display, and the browser'"'"'s window stays where it was on the task'"'"'s screen' '"$screen" t info | grep -q "the person has it, the person'"'"'s window is open" && [ "$(where)" = "$before" ]'
+read -r pw ph < <("$screen" t info | sed -n 's/.*its picture at .* size \([0-9]*\)x\([0-9]*\)$/\1 \2/p')
+px=$((x * pw / 1024)); py=$((field * ph / 700))
+out=$("$screen" t person-click "$px" "$py" 2>&1)
+typed=$("$screen" t person-type 'typed by the person' 2>&1)
+"$screen" t back >/dev/null
+ok 'the person'"'"'s click on their window and their typing reach the page' 'echo "$out" | grep -q "clicked at" && echo "$typed" | grep -q "^typed$" && [ "$("$screen" t js "i.value")" = "typed by the person" ]'
+ok 'handed back, the browser'"'"'s window has not moved and the task goes on' '[ "$(where)" = "$before" ] && "$screen" t click "$x" "$button" >/dev/null && [ "$("$screen" t js "document.title")" = "pressed:typed by the person:true" ]'
+ok 'the person'"'"'s own app is in front again' 'until_ 3 "! \"$screen\" person | grep -Eq \"front screen$|front-pid $browser$\""'
 "$screen" t stop >/dev/null
 ok 'stop closes its browser and removes the screen and its files' 'until_ 10 "! kill -0 $browser 2>/dev/null && ! kill -0 $daemon 2>/dev/null" && [ ! -e "$tmp/screens/t.json" ] && grep -q "The screen is removed" "$tmp/log"'
 

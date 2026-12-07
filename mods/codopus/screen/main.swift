@@ -6,9 +6,9 @@
 // the clicks, keys and scrolls a mouse and keyboard would give it, sent to that app alone through the accessibility
 // interface, so the person's own mouse, keyboard and app in front stay theirs. The browser is a normal Google Chrome with a
 // profile of its own that keeps its sign-ins from task to task, started with no remote debugging and no automation switch, so
-// sites (Google's sign-in, captchas) see the browser it is. The person's window onto the screen (view) shows it live; taking
-// control brings the screen's windows onto the person's own screen for their own mouse and keyboard, and handing back puts
-// them back.
+// sites (Google's sign-in, captchas) see the browser it is. The person's window onto the screen (view) shows it live over
+// everything on their display, full-screen apps too; with control taken their clicks, scrolls and drags there are the Mac's own
+// at the matching point of the screen, and their keys go to the screen's app in front. Nothing ever leaves the screen.
 import AppKit
 import CoreGraphics
 import Darwin
@@ -184,7 +184,7 @@ func axSize(_ el: AXUIElement, _ name: String) -> CGSize? {
 @MainActor final class Glass: NSView {
     weak var screen: Screen?
     let dot = CALayer()
-    override var acceptsFirstResponder: Bool { true }
+    override var acceptsFirstResponder: Bool { false }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -218,7 +218,61 @@ func axSize(_ el: AXUIElement, _ name: String) -> CGSize? {
         let fade = CABasicAnimation(keyPath: "opacity"); fade.fromValue = 1; fade.toValue = 0; fade.duration = 1.6
         dot.opacity = 0; dot.add(fade, forKey: "fade")
     }
+    /// A point of this view, from its top left, for a point of the screen it shows.
+    func inView(_ p: CGPoint) -> CGPoint? {
+        guard let s = screen else { return nil }
+        let scale = min(bounds.width / s.size.width, bounds.height / s.size.height)
+        return CGPoint(x: (bounds.width - s.size.width * scale) / 2 + p.x * scale, y: (bounds.height - s.size.height * scale) / 2 + p.y * scale)
+    }
+    /// The screen's point for a point of this view given from its top left, as the test's person-click gives it.
+    func onScreen(top q: CGPoint) -> CGPoint? {
+        guard let s = screen else { return nil }
+        let scale = min(bounds.width / s.size.width, bounds.height / s.size.height)
+        let x = (q.x - (bounds.width - s.size.width * scale) / 2) / scale, y = (q.y - (bounds.height - s.size.height * scale) / 2) / scale
+        guard x >= 0, y >= 0, x < s.size.width, y < s.size.height else { return nil }
+        return CGPoint(x: x, y: y)
+    }
 
+    // The person's hands, while they have control: a press is played on the screen as it is let go (a click, or a drag along
+    // the way it went), so the Mac's own button is up again before the screen gets its press
+    private var path: [CGPoint] = []
+    private var isDown = false
+    override func mouseDown(with e: NSEvent) {
+        guard screen?.isPersons == true, let p = onScreen(e) else { return }
+        isDown = true; path = [p]
+    }
+    override func mouseDragged(with e: NSEvent) {
+        guard isDown, let p = onScreen(e) else { return }
+        if let l = path.last, hypot(p.x - l.x, p.y - l.y) >= 3 { path.append(p) }
+    }
+    override func mouseUp(with e: NSEvent) {
+        guard isDown, let s = screen, s.isPersons else { isDown = false; return }
+        isDown = false
+        if let p = onScreen(e), let l = path.last, p != l { path.append(p) }
+        guard let a = path.first, let b = path.last else { return }
+        if hypot(b.x - a.x, b.y - a.y) > 4 { s.personDrag(path) } else { s.personClick(a, right: false, count: max(e.clickCount, 1)) }
+        path = []
+    }
+    override func rightMouseDown(with e: NSEvent) {}
+    override func rightMouseUp(with e: NSEvent) {
+        guard let s = screen, s.isPersons, let p = onScreen(e) else { return }
+        s.personClick(p, right: true, count: 1)
+    }
+    override func scrollWheel(with e: NSEvent) {
+        guard let s = screen, s.isPersons, let p = onScreen(e) else { return }
+        s.personScroll(p, dx: e.scrollingDeltaX, dy: e.scrollingDeltaY, precise: e.hasPreciseScrollingDeltas)
+    }
+}
+
+/// The person's window onto the screen: it shows over every app and Space of their display, full-screen ones too, never
+/// becomes the window their keys go to, and never brings this program to the front, so their typing reaches the screen's app.
+final class PersonsPanel: NSPanel {
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+}
+/// A button that takes the first press on a window that is not in front.
+final class FirstButton: NSButton {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
 // MARK: - The screen
@@ -261,10 +315,9 @@ enum Focus { case none, app(pid_t) }
     private var button: NSButton?
     private var stream: SCStream?
     private var title = ""
-    private var bar: NSPanel?
-    private var barWord: NSTextField?
-    private var lent: [(window: AXUIElement, at: CGPoint)] = []
     private var frontBefore: NSRunningApplication?
+    private var forHands = false
+    private var wheel = CGPoint.zero
     private var pressedAt: (pid: pid_t, id: Int, frame: CGRect)?
 
     init(name: String, size: CGSize) { self.name = name; self.size = size }
@@ -311,8 +364,9 @@ enum Focus { case none, app(pid_t) }
             if ticks % 4 == 0 {
                 // whoever started it is gone: the task ended, so the screen goes too
                 if getppid() != parent { Task { @MainActor in await self.end() } }
-                if !self.isPersons { self.pullAll() }
-            } else if self.pulls > 0, !self.isPersons { self.pulls -= 1; self.pullAll() }
+                // its windows stay on it, the person's hands on it or not
+                self.pullAll()
+            } else if self.pulls > 0 { self.pulls -= 1; self.pullAll() }
         }
         watch.resume(); sources.append(watch)
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
@@ -371,7 +425,7 @@ enum Focus { case none, app(pid_t) }
     func end() async {
         if isEnding { return }
         isEnding = true
-        stopStream(); window?.orderOut(nil); bar?.orderOut(nil)
+        stopStream(); window?.orderOut(nil)
         // what is open here closes first, or it would land on the person's screen as this one goes
         browser?.terminate()
         for a in apps { a.terminate() }
@@ -424,8 +478,8 @@ enum Focus { case none, app(pid_t) }
     private func answer(_ req: [String: Any]) async -> [String: Any] {
         let verb = req["do"] as? String ?? ""
         func num(_ k: String) -> CGFloat { CGFloat((req[k] as? NSNumber)?.doubleValue ?? 0) }
-        let hands = ["click", "move", "drag", "scroll", "type", "key", "browser", "app", "js"]
-        if isPersons, hands.contains(verb) {
+        let handVerbs = ["click", "move", "drag", "scroll", "type", "key", "browser", "app", "js"]
+        if isPersons, handVerbs.contains(verb) {
             return ["ok": false, "code": 3, "text": "the person has this screen now. Carry on once they hand it back: `screen \(name) wait` ends then"]
         }
         do {
@@ -439,13 +493,17 @@ enum Focus { case none, app(pid_t) }
                 say("Took a picture of the screen")
                 return ["ok": true, "text": "wrote \(path) \(img.width)x\(img.height)"]
             case "windows":
-                if isPersons { return ["ok": true, "text": "its windows are on the person's screen while they have control"] }
                 pullAll()
                 let rows = windowsHere().filter { $0.layer == 0 }.map { "\($0.owner): \($0.name.isEmpty ? "a window" : $0.name) at \(Int($0.r.minX - bounds.minX)),\(Int($0.r.minY - bounds.minY)) size \(Int($0.r.width))x\(Int($0.r.height))" }
                 return ["ok": true, "text": rows.isEmpty ? "nothing is open on the screen" : rows.joined(separator: "\n")]
             case "info":
-                var t = "screen \(name): \(Int(size.width))x\(Int(size.height)), \(isPersons ? "the person has it, its windows on their screen" : "the task has it")\(window != nil ? ", the person's window is open" : "")"
+                var t = "screen \(name): \(Int(size.width))x\(Int(size.height)), \(isPersons ? "the person has it" : "the task has it")\(window != nil ? ", the person's window is open" : "")"
                 if let b = browser, !b.isTerminated { t += "\nbrowser: \(b.localizedName ?? "open")" }
+                if let w = window, let g = glass {
+                    let f = w.frame, top = NSScreen.screens.first?.frame.height ?? 0
+                    let at = g.convert(NSPoint(x: 0, y: g.bounds.height), to: nil), on = w.convertPoint(toScreen: at)
+                    t += "\nwindow: \(Int(f.minX)),\(Int(top - f.maxY)) size \(Int(f.width))x\(Int(f.height)), its picture at \(Int(on.x)),\(Int(top - on.y)) size \(Int(g.bounds.width))x\(Int(g.bounds.height))"
+                }
                 return ["ok": true, "text": t]
             case "click":
                 let p = CGPoint(x: num("x"), y: num("y"))
@@ -495,6 +553,25 @@ enum Focus { case none, app(pid_t) }
             case "back":
                 give(toPerson: false)
                 return ["ok": true, "text": "the task has the screen"]
+            case "person-click":
+                // for tests: a press of the person's at a point of their window's picture, from its top left, played as theirs is
+                guard isPersons, let g = glass, let p = g.onScreen(top: CGPoint(x: num("x"), y: num("y"))) else { throw Trouble("the person has no control, or that point is not on the picture") }
+                return ["ok": true, "text": personClick(p, right: req["right"] as? Bool == true, count: req["double"] as? Bool == true ? 2 : 1)]
+            case "person-type":
+                // for tests: the person's own keyboard, which types into the app in front; refused unless that is the screen's
+                guard isPersons else { throw Trouble("the person has no control") }
+                func mineInFront() -> Bool { let f = NSWorkspace.shared.frontmostApplication?.processIdentifier; return taskApps().contains { $0.processIdentifier == f } }
+                for _ in 0..<20 where !mineInFront() { try? await Task.sleep(nanoseconds: 100_000_000) }
+                for unit in (req["text"] as? String ?? "").utf16 {
+                    guard mineInFront() else { throw Trouble("the app in front is not the screen's") }
+                    for down in [true, false] {
+                        guard let e = CGEvent(keyboardEventSource: hands, virtualKey: 0, keyDown: down) else { continue }
+                        var c = unit; e.keyboardSetUnicodeString(stringLength: 1, unicodeString: &c)
+                        e.post(tap: .cghidEventTap)
+                    }
+                    try? await Task.sleep(nanoseconds: 10_000_000)
+                }
+                return ["ok": true, "text": "typed"]
             case "stop":
                 return ["ok": true, "text": "the screen is removed"]
             default:
@@ -971,156 +1048,175 @@ enum Focus { case none, app(pid_t) }
 
     // MARK: the person's window
 
-    /// Taking control brings the task's windows onto the person's own screen, in front, so their own mouse and keyboard work
-    /// them as any window of theirs: click, type, drag, move, size, a captcha. Handing back puts them where they were here.
-    /// (7 Dec: the person's clicks sent through their window onto the screen did not reach the browser, and no window moved.)
-    private func give(toPerson: Bool) {
+    /// Taking control leaves every window on the screen: the person works it through their window onto it, which shows over
+    /// everything on their display. Their clicks, scrolls and drags there are played at the matching point of the screen as
+    /// the Mac's own (an app takes those as a hand's, where one sent to it in the background was never delivered, 7 Dec), and
+    /// their keys go to the screen's app, which is put in front. Handing back puts their own app in front again.
+    /// (7 Dec: moving the windows to the person put them on another desktop when their Claude was full screen.)
+    func give(toPerson: Bool) {
         guard isPersons != toPerson else { return }
         isPersons = toPerson
-        if toPerson { lend() } else { takeBack() }
-        say(toPerson ? "The person took the screen: its windows are on their screen" : "The task has the screen back")
+        if toPerson {
+            let front = NSWorkspace.shared.frontmostApplication
+            if let front, front.processIdentifier != getpid(), !taskApps().contains(where: { $0.processIdentifier == front.processIdentifier }) { frontBefore = front }
+            // their keys go to the task's app at once: the one it last worked in
+            var to = browser
+            if case .app(let pid) = focus, let a = taskApps().first(where: { $0.processIdentifier == pid }) { to = a }
+            if env["CODOPUS_SCREEN_QUIET"] == nil, let to, !to.isTerminated { bringFront(to.processIdentifier) }
+        } else {
+            // the app they had in front before is in front again, where the screen's app still is
+            let mine = taskApps().map { $0.processIdentifier } + [getpid()]
+            if let f = frontBefore, !f.isTerminated, let now = NSWorkspace.shared.frontmostApplication, mine.contains(now.processIdentifier) { bringFront(f.processIdentifier, app: f) }
+        }
+        say(toPerson ? "The person took the screen" : "The task has the screen back")
         if !toPerson { for w in waiters { w(["ok": true, "text": "the person handed the screen back"]) }; waiters = [] }
         dress(); save()
+        // a window opened for their hands closes as they hand back; one opened to watch goes on watching
+        if !toPerson, forHands { window?.close() }
     }
 
     private func taskApps() -> [NSRunningApplication] { (apps + [browser].compactMap { $0 }).filter { !$0.isTerminated } }
 
-    /// The person's own screen, the one their pointer is on, as the Mac's top-left points: the part windows may take.
-    private func personsArea() -> CGRect {
+    /// An app put in front as a person's click would, so keys go to it: through accessibility, as the Mac refuses a program in
+    /// the background that asks to bring another forward (macOS 14).
+    private func bringFront(_ pid: pid_t, app: NSRunningApplication? = nil) {
+        if AXUIElementSetAttributeValue(AXUIElementCreateApplication(pid), kAXFrontmostAttribute as CFString, kCFBooleanTrue) != .success {
+            (app ?? NSRunningApplication(processIdentifier: pid))?.activate()
+        }
+    }
+
+    /// The person's hands, as the Mac's own: events from the hardware's side, which let the person's own mouse and keyboard
+    /// go on at once after each.
+    private lazy var hands: CGEventSource? = {
+        let s = CGEventSource(stateID: .hidSystemState)
+        s?.localEventsSuppressionInterval = 0
+        for st in [CGEventSuppressionState.eventSuppressionStateSuppressionInterval, .eventSuppressionStateRemoteMouseDrag] {
+            s?.setLocalEventsFilterDuringSuppressionState([.permitLocalMouseEvents, .permitLocalKeyboardEvents, .permitSystemDefinedEvents], state: st)
+        }
+        return s
+    }()
+    private func hid(_ t: CGEventType, _ g: CGPoint, _ btn: CGMouseButton = .left, count: Int = 1) {
+        guard let e = CGEvent(mouseEventSource: hands, mouseType: t, mouseCursorPosition: g, mouseButton: btn) else { return }
+        e.setIntegerValueField(.mouseEventClickState, value: Int64(count))
+        e.post(tap: .cghidEventTap)
+    }
+    /// Plays the person's hands on the screen and puts their pointer back where it was, over their window.
+    private func asPerson(at p: CGPoint, _ play: (CGPoint) -> Void) -> String? {
+        guard case .window(let pid, _, let g, let owner, _) = spot(p) else { return nil }
+        let back = CGEvent(source: nil)?.location ?? .zero
+        // the app under the press comes in front first, so the keys that follow reach it
+        if NSWorkspace.shared.frontmostApplication?.processIdentifier != pid { bringFront(pid) }
+        focus = .app(pid)
+        play(g)
+        usleep(25_000)
+        CGWarpMouseCursorPosition(back); CGAssociateMouseAndMouseCursorPosition(1)
+        return owner
+    }
+    @discardableResult func personClick(_ p: CGPoint, right: Bool, count: Int) -> String {
+        let owner = asPerson(at: p) { g in
+            let (down, up, btn): (CGEventType, CGEventType, CGMouseButton) = right ? (.rightMouseDown, .rightMouseUp, .right) : (.leftMouseDown, .leftMouseUp, .left)
+            hid(.mouseMoved, g)
+            usleep(15_000)
+            hid(down, g, btn, count: count); usleep(30_000); hid(up, g, btn, count: count)
+        }
+        guard let owner else { return "nothing is open there" }
+        say("The person clicked at \(Int(p.x)), \(Int(p.y)) in \(owner)")
+        return "clicked at \(Int(p.x)),\(Int(p.y)) in \(owner)"
+    }
+    func personDrag(_ points: [CGPoint]) {
+        guard let a = points.first, let b = points.last else { return }
+        let g0 = CGPoint(x: bounds.minX, y: bounds.minY)
+        _ = asPerson(at: a) { g in
+            hid(.mouseMoved, g); usleep(15_000)
+            hid(.leftMouseDown, g); usleep(30_000)
+            let step = max(1, points.count / 30)
+            for q in stride(from: 1, to: points.count, by: step).map({ points[$0] }) + [b] {
+                hid(.leftMouseDragged, CGPoint(x: g0.x + q.x, y: g0.y + q.y)); usleep(12_000)
+            }
+            hid(.leftMouseUp, CGPoint(x: g0.x + b.x, y: g0.y + b.y))
+        }
+    }
+    func personScroll(_ p: CGPoint, dx: CGFloat, dy: CGFloat, precise: Bool) {
+        // a trackpad's small steps add up until they make a whole one
+        wheel.x += dx; wheel.y += dy
+        let wx = Int32(wheel.x.rounded(.towardZero)), wy = Int32(wheel.y.rounded(.towardZero))
+        guard wx != 0 || wy != 0 else { return }
+        wheel.x -= CGFloat(wx); wheel.y -= CGFloat(wy)
+        _ = asPerson(at: p) { g in
+            CGWarpMouseCursorPosition(g)
+            guard let e = CGEvent(scrollWheelEvent2Source: hands, units: precise ? .pixel : .line, wheelCount: 2, wheel1: wy, wheel2: wx, wheel3: 0) else { return }
+            e.location = g
+            e.post(tap: .cghidEventTap)
+        }
+    }
+
+    /// The display the person's pointer is on, not this screen.
+    private func personsScreen() -> NSScreen? {
         let mouse = NSEvent.mouseLocation
         let theirs = NSScreen.screens.filter { ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value != id }
-        guard let scr = theirs.first(where: { NSMouseInRect(mouse, $0.frame, false) }) ?? theirs.first, let top = NSScreen.screens.first else { return CGDisplayBounds(CGMainDisplayID()) }
+        return theirs.first(where: { NSMouseInRect(mouse, $0.frame, false) }) ?? theirs.first
+    }
+    /// The window, about 80% of that display's room, in its middle, the screen's shape kept.
+    private func place(_ win: NSWindow, barHeight: CGFloat) {
+        guard let scr = personsScreen() else { return }
         let f = scr.visibleFrame
-        return CGRect(x: f.minX, y: top.frame.height - f.maxY, width: f.width, height: f.height)
-    }
-
-    private func lend() {
-        let area = personsArea(), b = bounds
-        // the whole screen's layout moves as one, centred on theirs, below the bar of the Hand back button
-        let dx = area.midX - b.midX, dy = area.minY + 56 - b.minY
-        lent = []
-        // moved, then looked at again: an app busy with a box of the Mac's own (a passkey's Touch ID) may let a window go only
-        // a moment later, so each that is still here is moved again, for up to three seconds (7 Dec: the first press moved none)
-        func move() -> Int {
-            var left = 0
-            for a in taskApps() {
-                guard let wins: [AXUIElement] = axValue(AXUIElementCreateApplication(a.processIdentifier), kAXWindowsAttribute) else { left += 1; continue }
-                for w in wins {
-                    guard let p = axPoint(w, kAXPositionAttribute), var s = axSize(w, kAXSizeAttribute), s.width > 80, s.height > 80, b.intersects(CGRect(origin: p, size: s)) else { continue }
-                    if !lent.contains(where: { CFEqual($0.window, w) }) { lent.append((w, CGPoint(x: p.x - b.minX, y: p.y - b.minY))) }
-                    var to = CGPoint(x: min(max(p.x + dx, area.minX), area.maxX - min(s.width, area.width)), y: min(max(p.y + dy, area.minY + 56), area.maxY - 80))
-                    if s.height > area.maxY - to.y { s.height = area.maxY - to.y; if let v = AXValueCreate(.cgSize, &s) { AXUIElementSetAttributeValue(w, kAXSizeAttribute as CFString, v) } }
-                    if let v = AXValueCreate(.cgPoint, &to) { AXUIElementSetAttributeValue(w, kAXPositionAttribute as CFString, v) }
-                    if let q = axPoint(w, kAXPositionAttribute), b.contains(q) { left += 1 }
-                }
-            }
-            return left
-        }
-        if move() > 0 {
-            Task { @MainActor in
-                for _ in 0..<12 {
-                    try? await Task.sleep(nanoseconds: 250_000_000)
-                    guard self.isPersons, move() > 0 else { return }
-                }
-                self.say("Some of its windows would not come to the person's screen")
-            }
-        }
-        showBar(over: area)
-        // their keys go to the task's app at once: the one it last worked in
-        var front = browser
-        if case .app(let pid) = focus, let a = taskApps().first(where: { $0.processIdentifier == pid }) { front = a }
-        if env["CODOPUS_SCREEN_QUIET"] == nil, let front, !front.isTerminated {
-            if let w = lent.first(where: { pidOf($0.window) == front.processIdentifier })?.window { AXUIElementPerformAction(w, kAXRaiseAction as CFString) }
-            NSApp.yieldActivation(to: front)
-            front.activate()
-        }
-    }
-
-    private func takeBack() {
-        let b = bounds
-        for (w, at) in lent {
-            var to = CGPoint(x: b.minX + at.x, y: b.minY + at.y)
-            if let v = AXValueCreate(.cgPoint, &to) { AXUIElementSetAttributeValue(w, kAXPositionAttribute as CFString, v) }
-        }
-        lent = []
-        pullAll(); pulls = 10
-        bar?.orderOut(nil)
-        // the app they had in front before is in front again, if the task's app still is
-        let mine = taskApps().map { $0.processIdentifier } + [getpid()]
-        if env["CODOPUS_SCREEN_QUIET"] == nil, let f = frontBefore, !f.isTerminated, let now = NSWorkspace.shared.frontmostApplication, mine.contains(now.processIdentifier) { f.activate() }
-        if window != nil { window?.orderFrontRegardless() }
-    }
-    private func pidOf(_ el: AXUIElement) -> pid_t { var p: pid_t = 0; AXUIElementGetPid(el, &p); return p }
-
-    /// A small bar at the top of the person's screen while they have control, with Hand back: it never takes their keys.
-    private func showBar(over area: CGRect) {
-        if bar == nil {
-            let w: CGFloat = 560, h: CGFloat = 44
-            let p = NSPanel(contentRect: NSRect(x: 0, y: 0, width: w, height: h), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-            p.level = .floating; p.hidesOnDeactivate = false; p.isReleasedWhenClosed = false; p.isMovableByWindowBackground = true
-            p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]; p.backgroundColor = .clear; p.hasShadow = true
-            let fx = NSVisualEffectView(frame: NSRect(x: 0, y: 0, width: w, height: h))
-            fx.material = .hudWindow; fx.blendingMode = .behindWindow; fx.state = .active; fx.wantsLayer = true; fx.layer?.cornerRadius = 12; fx.layer?.masksToBounds = true
-            let label = NSTextField(labelWithString: "")
-            label.frame = NSRect(x: 14, y: 13, width: w - 150, height: 18); label.font = .systemFont(ofSize: 13, weight: .medium); label.lineBreakMode = .byTruncatingTail
-            let b = NSButton(title: "Hand back", target: self, action: #selector(pressed)); b.bezelStyle = .rounded; b.bezelColor = .systemPurple; b.keyEquivalent = ""
-            b.frame = NSRect(x: w - 128, y: 7, width: 118, height: 30)
-            fx.addSubview(label); fx.addSubview(b); p.contentView = fx
-            bar = p; barWord = label
-        }
-        barWord?.stringValue = "You have control of \(title.isEmpty ? "the task" : "“\(title)”")'s windows. The task waits."
-        // the Mac's points have their origin at the bottom left
-        let top = NSScreen.screens.first?.frame.height ?? area.maxY
-        bar?.setFrameOrigin(NSPoint(x: area.midX - (bar?.frame.width ?? 0) / 2, y: top - area.minY - 50))
-        bar?.orderFrontRegardless()
+        let title = win.frame.height - win.contentLayoutRect.height
+        var w = f.width * 0.8, h = w * size.height / size.width + barHeight
+        if h + title > f.height * 0.8 { h = f.height * 0.8 - title; w = (h - barHeight) * size.width / size.height }
+        let frame = win.frameRect(forContentRect: NSRect(x: 0, y: 0, width: w.rounded(), height: h.rounded()))
+        win.setFrame(NSRect(x: (f.midX - frame.width / 2).rounded(), y: (f.midY - frame.height / 2).rounded(), width: frame.width, height: frame.height), display: true)
     }
 
     private func dress() {
-        word?.stringValue = isPersons ? "Its windows are on your screen. You have control." : "Watching. The task is working here."
+        word?.stringValue = isPersons ? "You have control. The task waits." : "Watching. The task is working here."
         button?.title = isPersons ? "Hand back" : "Take control"
         button?.bezelColor = isPersons ? .systemPurple : nil
         window?.title = (title.isEmpty ? "Task" : title) + " · its screen"
-        if isPersons { window?.orderOut(nil) }
     }
     @objc private func pressed() { give(toPerson: !isPersons) }
 
     private func view(control: Bool) async throws {
         let front = NSWorkspace.shared.frontmostApplication
         if front?.processIdentifier != getpid(), !taskApps().contains(where: { $0.processIdentifier == front?.processIdentifier }) { frontBefore = front }
-        // with control asked for, the task's windows come to the person at once: the window onto the screen is not needed
-        if control, window == nil { give(toPerson: true); save(); return }
+        let barHeight: CGFloat = 44
         if window == nil {
-            let barHeight: CGFloat = 40
-            let w: CGFloat = 720, h = (720 * size.height / size.width).rounded()
-            let win = NSPanel(contentRect: NSRect(x: 0, y: 0, width: w, height: h + barHeight), styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
-            win.isFloatingPanel = true; win.level = .floating; win.hidesOnDeactivate = false; win.isReleasedWhenClosed = false; win.delegate = self
+            forHands = control
+            let w: CGFloat = 960, h = (960 * size.height / size.width).rounded()
+            let win = PersonsPanel(contentRect: NSRect(x: 0, y: 0, width: w, height: h + barHeight), styleMask: [.titled, .closable, .resizable, .nonactivatingPanel], backing: .buffered, defer: false)
+            // over every Space of the person's display, a full-screen app's too, and over its windows
+            win.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+            win.level = .floating; win.isFloatingPanel = true; win.hidesOnDeactivate = false; win.isReleasedWhenClosed = false; win.delegate = self
+            win.becomesKeyOnlyIfNeeded = true
             win.contentAspectRatio = NSSize(width: w, height: h + barHeight)
             let content = NSView(frame: NSRect(x: 0, y: 0, width: w, height: h + barHeight))
             let g = Glass(frame: NSRect(x: 0, y: 0, width: w, height: h)); g.screen = self; g.autoresizingMask = [.width, .height]
-            let label = NSTextField(labelWithString: ""); label.frame = NSRect(x: 12, y: h + 11, width: w - 160, height: 18); label.autoresizingMask = [.width, .minYMargin]
-            label.font = .systemFont(ofSize: 13); label.textColor = .secondaryLabelColor; label.lineBreakMode = .byTruncatingTail
-            let b = NSButton(title: "Take control", target: self, action: #selector(pressed)); b.bezelStyle = .rounded
-            b.frame = NSRect(x: w - 140, y: h + 5, width: 130, height: 30); b.autoresizingMask = [.minXMargin, .minYMargin]
+            let label = NSTextField(labelWithString: ""); label.frame = NSRect(x: 14, y: h + 13, width: w - 170, height: 18); label.autoresizingMask = [.width, .minYMargin]
+            label.font = .systemFont(ofSize: 13, weight: .medium); label.lineBreakMode = .byTruncatingTail
+            let b = FirstButton(title: "Take control", target: self, action: #selector(pressed)); b.bezelStyle = .rounded; b.keyEquivalent = ""
+            b.frame = NSRect(x: w - 146, y: h + 7, width: 134, height: 30); b.autoresizingMask = [.minXMargin, .minYMargin]
             content.addSubview(g); content.addSubview(label); content.addSubview(b)
             win.contentView = content
-            if let main = NSScreen.screens.first(where: { ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == CGMainDisplayID() }) {
-                let f = main.visibleFrame
-                win.setFrameOrigin(NSPoint(x: f.maxX - win.frame.width - 24, y: f.maxY - win.frame.height - 24))
-            }
             window = win; glass = g; word = label; button = b
-            try await startStream()
+            place(win, barHeight: barHeight)
+            // with no picture there is no window: one half made would stand in the way of the next try
+            do { try await startStream() } catch { window = nil; glass = nil; word = nil; button = nil; forHands = false; win.delegate = nil; win.close(); throw error }
             say("The person is looking at the screen")
+        } else if let win = window, let scr = personsScreen(), win.screen != scr {
+            // opened again with the person on another display: it comes to them there
+            place(win, barHeight: barHeight)
         }
         if control { give(toPerson: true) }
         dress(); save()
-        if isPersons { return }
-        // CODOPUS_SCREEN_QUIET (tests): the window shows without coming to the front
-        if env["CODOPUS_SCREEN_QUIET"] != nil { window?.orderFrontRegardless() } else { NSApp.activate(ignoringOtherApps: true); window?.makeKeyAndOrderFront(nil) }
+        // in front of everything on their display, without this program or its window taking their keys
+        window?.orderFrontRegardless()
     }
     func windowWillClose(_ note: Notification) {
         stopStream()
         window = nil; glass = nil; word = nil; button = nil
         say("The person closed their window onto the screen")
+        // closing their window while they have control hands the screen back
+        if isPersons { forHands = false; give(toPerson: false) }
+        forHands = false
         save()
     }
 
@@ -1259,6 +1355,14 @@ case "app":
 case "view":
     let control = flag("--control"); let title = option("--title") ?? ""
     ask(name, ["do": "view", "control": control, "title": title])
+case "person-click":
+    // for tests: a press of the person's on their window's picture, X Y from its top left, played as a real one is
+    let right = flag("--right"), double = flag("--double"); let n = numbers(2)
+    ask(name, ["do": "person-click", "x": n[0], "y": n[1], "right": right, "double": double])
+case "person-type":
+    // for tests: the person's own keyboard, typing into the app in front, refused unless that app is the screen's
+    guard !rest.isEmpty else { fail("screen: person-type takes the words to type", 2) }
+    ask(name, ["do": "person-type", "text": rest.joined(separator: " ")])
 case "windows", "info", "wait", "back", "stop":
     ask(name, ["do": verb])
 default:
