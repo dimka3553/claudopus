@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { glanceOf, isPushable, placeOf } from './glance'
+import { glanceOf, isPushable, placeDetail, placeOf } from './glance'
 
 const PRICING = [
   'You now have four plans with checkout, and a pricing page where a brand moves a slider and sees what it would pay.',
@@ -55,4 +55,18 @@ test('where it is reads as a place, what it is not left out, and only what is li
   ]
   expect(cases.map(([words]) => placeOf(words))).toEqual(cases.map(([, place]) => place))
   expect((['live', 'staging', 'pr', 'branch', 'mac', ''] as const).map(isPushable)).toEqual([false, true, true, true, true, false])
+  // and says what names it, from those words, else from what Try it opens (7 Dec, the person, of a bare "Live": "it should explain,
+  // maybe version, branch, website where applicable")
+  const named: [string, string, string][] = [
+    ['live, released as Codopus 0.2.413.', '', 'Codopus 0.2.413'],
+    ['live on main as 0.2.399.', '', 'version 0.2.399'],
+    ['live on https://clipify.app/pricing', '', 'clipify.app/pricing'],
+    ['on staging', 'https://staging.clipify.app/pricing', 'staging.clipify.app/pricing'],
+    ['in a pull request: https://github.com/acme/heads/pull/7', '', 'pull request #7'],
+    ['saved as branch quote-own-words on GitHub', '', 'quote-own-words'],
+    ['live on main.', '', 'on main'],
+    ['only on this computer.', '', ''],
+    ['live on your Mac.', '', ''],
+  ]
+  expect(named.map(([where, link]) => placeDetail(where, placeOf(where), link))).toEqual(named.map(([, , said]) => said))
 })

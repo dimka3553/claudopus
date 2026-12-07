@@ -1,0 +1,2 @@
+- Where a result is now says exactly where: "Live · Codopus 0.2.413", "On staging · staging.clipify.app/pricing", "In a pull request · pull request #7", or the branch's name, instead of a bare "Live"
+- Tasks are told to name the version, the site's address, the pull request or the branch when they say where their work is
