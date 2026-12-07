@@ -84,7 +84,7 @@ PICTURE_MOST = 25 * 1024 * 1024
 SAY_MOST = 1500        # characters in one piece of Claude's words for the voice: OpenAI takes at most 500 tokens at a time
 GONE = 600             # seconds with no window before the call ends by itself: until then Join again brings it back
 GONE_TALK = 15         # the same in talk mode, where pressing Talk again opens a new call (the window's close is noticed within 3 s)
-TALK_SIZE = (400, 600)  # the talk window, over the chat
+TALK_SIZE = (380, 680)  # the talk window, over the chat
 NEXT_WAIT = 25         # seconds `meet next` waits for the room before it asks again (--json: before it says none)
 
 
@@ -794,12 +794,19 @@ def talk_place():
 
 def open_window(url, talk=False):
     """The room's own Chrome window with no address bar, in a profile of its own so its microphone is allowed once and the
-    window closes with the call; where there is no Chrome, the default browser. In talk mode a small window over the chat.
+    window closes with the call; where there is no Chrome, the default browser. In talk mode a small window over the chat: on a
+    Mac Codopus Talk, which floats over every app and Space, else Chrome's window placed toward the bottom right.
     MEET_CHROME names a stand-in for Chrome and MEET_CHROME_FLAGS adds flags (such as a recorded voice for its microphone),
     for the tests"""
     how = os.environ.get('MEET_WINDOW', '')
     if how == 'none':
         return None
+    # On a Mac the talk's window is Codopus Talk (window/main.swift): Chrome's window can't float over a full-screen Claude app,
+    # and opens on the desktop's Space instead, away from the chat
+    app = os.path.join(HERE, '..', 'window', 'CodopusTalk.app', 'Contents', 'MacOS', 'CodopusTalk')
+    if talk and sys.platform == 'darwin' and not os.environ.get('MEET_CHROME') and os.access(app, os.X_OK):
+        return subprocess.Popen([app, '--url', url, '--size', '%d,%d' % TALK_SIZE], stdin=subprocess.DEVNULL,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     exe = os.environ.get('MEET_CHROME') or chrome()
     if exe:
         profile = os.path.join(MEMORY, 'meet-window')

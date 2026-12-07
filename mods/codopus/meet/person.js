@@ -424,7 +424,10 @@
       },
       size() {
         const ratio = Math.min(window.devicePixelRatio || 1, 2)
-        const w = Math.round(stage.clientWidth * ratio), h = Math.round(stage.clientHeight * ratio)
+        // her own shape, as large as covers the stage: the page cuts it to the stage (object-fit), as it does her stills and clips,
+        // so a stage of another shape (talk mode's square) never stretches her
+        const wide = Math.max(stage.clientWidth, stage.clientHeight * W / H)
+        const w = Math.round(wide * ratio), h = Math.round(wide * H / W * ratio)
         if (!w || !h || (canvas.width === w && canvas.height === h)) return
         canvas.width = w; canvas.height = h
         drawn = ''
