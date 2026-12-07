@@ -592,6 +592,19 @@ const panelHooks = (on: On) => {
     // what it asked, and the row of its two presses, empty then, so nothing moves under the pointer and a second click lands on
     // nothing (19 Nov: the card shrank as its presses went, and the person's next click opened its helpers)
     const looksDelivered = (one: Todo) => stage(one) === 'delivered' || isDoneMoment(one, at)
+    // Where a done card's work is: grey, but for work only on this Mac, which stands out in the card's own colour of text
+    const placeRow = (one: Todo, p: Place) =>
+      p.page ? (
+        <Box key={`place-${one.id}`} flexDirection="row" minWidth={0}>
+          <Button key={`place-open-${one.id}-${presses}`} plain hover={{ scope: `place-${one.id}`, underline: true }} onPress={() => void openOn($, p.page ?? '').catch(err => log($, `branch page not opened: ${String(err)}`))}>
+            <Text dimColor wrap="wrap">{placeLine(p)}</Text>
+          </Button>
+        </Box>
+      ) : (
+        <Box key={`place-${one.id}`} flexDirection="row" minWidth={0} paddingLeft={lead}>
+          <Text dimColor={p.where !== 'mac'} wrap="wrap">{placeLine(p)}</Text>
+        </Box>
+      )
     const small = (one: Todo) => {
       // In the terminal, while the letters are keys, the first nine cards are numbered and the number opens the card's Details
       // A card in its moment at the top is not numbered, so the others keep their numbers through it
@@ -724,6 +737,9 @@ const panelHooks = (on: On) => {
               </Box>
             </Box>
             )}
+            {/* Under Done, where what its task built is, in one line: on main, saved on GitHub as a branch (a press opens the
+                branch's page there), or only on this Mac with what is not pushed or committed (keep.tsx placeWork) */}
+            {stage(one) === 'done' && one.place && !isMarkedNow ? placeRow(one, one.place) : null}
             {/* A meeting's call while it is open (its room.json), with Join again once its window is closed: plans-tab.tsx */}
             {one.meet && !one.chat && one.status === 'working' && meetRoom($, one.meet.folder) ? (
               <Box key={`meet-${one.id}`} flexDirection="row" alignItems="center" gap={2} paddingLeft={lead}>
