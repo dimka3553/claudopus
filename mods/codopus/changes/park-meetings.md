@@ -1,0 +1,1 @@
+- Talk, the voice window over your chat, is put away for now: there is no Talk button above the chat, on a delivered card, on a plan or under a result, no Talk section in Config, and typing "meet about…" in the chat no longer opens it. Its code stays in Codopus, so it can come back later.
