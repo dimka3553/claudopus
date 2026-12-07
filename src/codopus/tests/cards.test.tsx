@@ -1366,7 +1366,7 @@ test("Mark as done never loses what its task built: in the background, never hol
   const ended = (id: string) => (JSON.parse(files.get(`${MEMORY}/finished/engine-id.json`) ?? '[]') as Ended[]).find(one => one.id === id)
   const placed = async (id: string) => until(async () => ended(id)?.place)
   const markDone = async (id: string) => {
-    await until(async () => (await pane.findAll({ type: 'Button', label: 'Mark as done' })).find(b => String(b.key).startsWith(`dismiss-${id}-`)))
+    await until(async () => (await pane.findAll({ type: 'Button' })).find(b => b.props.label === 'Mark as done' && String(b.key).startsWith(`dismiss-${id}-`)))
     await pressed(pane, `dismiss-${id}`)
     await clock.advance(2_100)
   }
