@@ -652,6 +652,7 @@ declare global {
   export import CHROME_IN_SCRIPT = M34.CHROME_IN_SCRIPT
   export import SITE_STEPS = M34.SITE_STEPS
   export import sendsToSite = M34.sendsToSite
+  export import ASK_SHOWN = M34.ASK_SHOWN
   export import BROWSER_APP = M34.BROWSER_APP
   export import WINDOWED_IN_SCRIPT = M34.WINDOWED_IN_SCRIPT
   export import APPLE_EVENTS_BROWSER = M34.APPLE_EVENTS_BROWSER
@@ -864,5 +865,9 @@ declare global {
   export import screenOf = M40.screenOf
   export import screenStop = M40.screenStop
   export import screenView = M40.screenView
+  export import screenWait = M40.screenWait
+  export import SCREEN_WAIT_MS = M40.SCREEN_WAIT_MS
+  export import SCREEN_WAITS = M40.SCREEN_WAITS
+  export import HANDED_BACK = M40.HANDED_BACK
   export import VIEW_SCREEN = M40.VIEW_SCREEN
 }

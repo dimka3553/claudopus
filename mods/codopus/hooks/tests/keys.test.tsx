@@ -1317,7 +1317,7 @@ test("a password and a key a command waits for are each one block (its label, th
     { key: 'STRIPE_READ_TOKEN', asks: 'You paste a Stripe read token', saved: '', typed: '' },
     { key: 'STRIPE_API_KEY', asks: 'You paste a second Stripe key', saved: 'STRIPE_KEY stays saved as it is: this is a second key.', typed: 'words' },
   ]) {
-    const shown = await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: `own-${one.key}`, agentId: 'a1', text: one.asks, details: 'The saved one is refused.', from: 'https://dashboard.stripe.com/apikeys, then press Create secret key', key: one.key } as never)
+    const shown = await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: `own-${one.key}`, agentId: 'a1', text: one.asks, details: 'The saved one is refused.', from: 'https://dashboard.stripe.com/apikeys', key: one.key } as never)
     expect(shown.deny).toBeUndefined()
     expect(String(shown.result)).toContain(`Shown on your card as the box for ${one.key}`)
     const question = await until(async () => list.find({ type: 'Text', text: one.asks }))
@@ -1325,7 +1325,7 @@ test("a password and a key a command waits for are each one block (its label, th
     const id = String((await list.findAll({ type: 'Button' })).find(b => /^box-key-.+-paste-\d+$/.test(b.key ?? ''))?.key ?? '').replace(/^box-/, '').replace(/-paste-\d+$/, '')
     expect((await buttons(list, id)).map(b => b.props.label)).toEqual(['Paste it', "Don't give it", 'Answer in words'])
     const drawn = [...(await all(list)), ...(await list.findAll({ type: 'Markdown' } as never)).map(one => String(one.props.text ?? ''))].join('\n')
-    for (const line of ['The saved one is refused.', 'https://dashboard.stripe.com/apikeys, then press Create secret key', "It goes only into this Mac's keychain.", one.saved].filter(Boolean)) expect(drawn).toContain(line)
+    for (const line of ['The saved one is refused.', 'https://dashboard.stripe.com/apikeys', "It goes only into this Mac's keychain.", one.saved].filter(Boolean)) expect(drawn).toContain(line)
     if (!one.saved) expect(drawn).not.toMatch(/It replaces|stays saved as it is/)
     expect(drawn).not.toContain('Token is in')
     if (one.typed === 'words') {

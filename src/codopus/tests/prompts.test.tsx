@@ -375,7 +375,7 @@ test("a call Claude Code refuses a background task with no prompt, as auto mode 
   expect((await textsOf(list)).filter(one => one === BLOCKED)).toHaveLength(1)
   // Its empty question takes away only its own question: the permission and its key's box stay until the person answers them, and
   // the task is told so (2 Dec: a task took its key's box off the card, and the person saw an approval answer itself and ask again)
-  await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k1k', agentId: 'a1', text: 'You paste the notes token', key: 'NOTES_TOKEN', from: 'https://notes.example.com/tokens, then press New token' } as never)
+  await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k1k', agentId: 'a1', text: 'You paste the notes token', key: 'NOTES_TOKEN', from: 'https://notes.example.com/tokens' } as never)
   expect(await until(async () => list.find({ type: 'Text', text: 'You paste the notes token' }))).toBeDefined()
   const cleared = await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k2', agentId: 'a1', text: '' } as never)
   expect(String(cleared.result)).toContain("stays until the person answers it, and that answer comes to you as a message")

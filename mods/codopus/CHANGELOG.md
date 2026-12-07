@@ -2,6 +2,12 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.415 · 7 December 2026
+- View screen opens a window onto the task's screen in front of everything, a full-screen Claude too. Take control lets your own mouse and keyboard work that screen through the window, while its browser stays there instead of moving onto your desktop.
+- A question that needs you on the task's screen, such as a sign-in, shows only View screen. When you hand the screen back, the task gets that as your answer and carries on, with no "I'm signed in" button to press.
+- A task asks you one thing at a time: a new question takes the place of its earlier one, and the task asks that again once you have answered.
+- A task that would send you to a website to do something there, even one press such as turning on a setting in Stripe, does it on its own screen instead, every time while that screen runs, tasks started before this update too.
+
 ## 0.2.414 · 7 December 2026
 - Where a result is now says exactly where: "Live · Codopus 0.2.413", "On staging · staging.clipify.app/pricing", "In a pull request · pull request #7", or the branch's name, instead of a bare "Live"
 - Tasks are told to name the version, the site's address, the pull request or the branch when they say where their work is

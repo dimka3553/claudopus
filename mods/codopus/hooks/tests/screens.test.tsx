@@ -1078,25 +1078,27 @@ const appKeeps = (before: unknown, after: unknown) => {
 
 test("a task serving a screen of its own says so on its card with View screen, which opens the person's window onto it; a question asked with `screen` has View screen too, which opens that window with their hands on it, and without a screen the task is told to start one; and a screen left serving is stopped once its task is delivered", async ($, on) => {
   const ran: string[] = []
-  world(on, { slow: what => (/bin\/screen /.test(what) ? void ran.push(what.replace(/^run \S*bin\/screen /, '')) : undefined) })
+  const { appended } = world(on, { slow: what => (/bin\/screen /.test(what) ? void ran.push(what.replace(/^run \S*bin\/screen /, '')) : undefined) })
   await $.session.start(start)
   await $.agent.spawn({ ...spawn, prompt: 'Fix the nose in /repo' } as never)
   const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   const views = async () => (await pane.findAll({ type: 'Button' })).filter(one => one.props.label === 'View screen')
-  // One that asks for a go-ahead, or for a single press on a page, is shown at once
-  for (const [id, text, details] of [['w4', 'Buy the smallest pack on iproyal.com for about $7?', ''], ['w5', 'Create a key for the meeting voice?', 'At https://platform.openai.com/api-keys, press Create new secret key.']]) {
+  // A go-ahead that ends with its question is shown at once
+  for (const [id, text, details] of [['w4', 'Buy the smallest pack on iproyal.com for about $7?', ''], ['w5', 'Turn on Bank transfers for Clipify Labs in Stripe?', 'https://dashboard.stripe.com/settings/payment_methods']]) {
     expect(String((await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: id, agentId: 'a1', text, details, choices: ['Go ahead'] } as never)).result)).not.toContain('Not shown')
     await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: `${id}-clear`, agentId: 'a1', text: '' } as never)
   }
-  // A question that sends the person to a website to do its steps there alone, a key's `from` too, is turned back once, with how to
-  // do them on its own screen (7 Dec: the proxy key asked for with "go to the dashboard, sign up, buy the smallest pack"); asked
-  // again as it is, it is shown, as a task no screen can serve still needs it
-  const sendsAway = { tool: 'mcp__codopus__ask', agentId: 'a1', text: 'Paste the proxy line for the download service.', key: 'YT_PROXY_URL', from: 'Go to https://dashboard.iproyal.com, sign up, buy the smallest residential pack, pick sticky sessions and copy the proxy line.' }
-  const away = String((await $.tool.call({ ...sendsAway, tool_use_id: 'w1' } as never)).result)
+  // A question that sends the person to a website to do even one step there alone is turned back, with how to do it on its own
+  // screen, whatever rules the task started with (7 Dec: "Switch on Bank transfers ... open the link, find Bank transfers, press
+  // Turn on" got past a check that wanted two kinds of step). With no screen running, asked again as it is, it is shown, as a task
+  // whose screen will not start still needs it
+  const stripe = { tool: 'mcp__codopus__ask', agentId: 'a1', text: 'Switch on Bank transfers for Clipify Labs in Stripe: open the link, find Bank transfers, press Turn on.', details: 'Link: https://dashboard.stripe.com/acct_1/settings/payment_methods' }
+  const away = String((await $.tool.call({ ...stripe, tool_use_id: 'w1' } as never)).result)
   expect(away).toMatch(/^Not shown: this question sends the person to a website to do its steps there alone\. Do them yourself on a screen of your own: `\S*bin\/screen NAME start`/)
+  expect(away).toContain('A service the person names, such as Stripe, is opened there and set up by you')
   expect(away).toContain('bin/secret KEY --keep`')
-  expect(await pane.find({ type: 'Text', text: /Paste the proxy line/ })).toBeUndefined()
-  expect(String((await $.tool.call({ ...sendsAway, tool_use_id: 'w2' } as never)).result)).not.toContain('Not shown')
+  expect(await pane.find({ type: 'Text', text: /Switch on Bank transfers/ })).toBeUndefined()
+  expect(String((await $.tool.call({ ...stripe, tool_use_id: 'w2' } as never)).result)).not.toContain('Not shown')
   await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'w3', agentId: 'a1', text: '' } as never)
   // With no screen of its own, its card has no line and no button, and a question about one is told why it has none
   const early = await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k1', agentId: 'a1', text: 'Sign in to Google on my screen.', choices: ['I signed in'], screen: true } as never)
@@ -1105,15 +1107,26 @@ test("a task serving a screen of its own says so on its card with View screen, w
   // Serving one: the card says so, and View screen opens the window, to watch
   await $.tool.call({ tool: 'Bash', tool_use_id: 's1', agentId: 'a1', command: "'/mods/codopus/bin/screen' fix-the-nose start --size 1280x800", description: 'Serve its own screen', run_in_background: true } as never)
   expect((await until(async () => pane.find({ type: 'Text', text: 'Using its own screen' })))?.text).toBe('Using its own screen')
+  // With its screen running, a question that sends the person to a website, a key's `from` too, is turned back every time, naming
+  // that screen
+  const proxy = { tool: 'mcp__codopus__ask', agentId: 'a1', text: 'Paste the proxy line for the download service.', key: 'YT_PROXY_URL', from: 'Go to https://dashboard.iproyal.com, sign up, buy the smallest residential pack and copy the proxy line.' }
+  for (const id of ['w6', 'w7']) expect(String((await $.tool.call({ ...proxy, tool_use_id: id } as never)).result)).toMatch(/^Not shown: .*on your own screen, which is running: `\S*bin\/screen fix-the-nose browser URL`/)
   await pressed(pane, 'screen-view-a1')
   expect(await until(async () => ran.find(one => one.includes(' view ')))).toBe('fix-the-nose view --title Fix the nose')
-  // Asked again with its screen there: the question has the button too, a press opens the window with the person's hands on it
+  // Asked again with its screen there: the question has View screen and no buttons of its own (7 Dec: "instead of asking me, "Am
+  // I signed in?", it should show the "View Screen" button"), and a press opens the window with the person's hands on it
   const asked = await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k2', agentId: 'a1', text: 'Sign in to Google on my screen.', choices: ['I signed in'], screen: true } as never)
-  expect(asked.result).toContain('It has a View screen button')
+  expect(asked.result).toContain('It has a View screen button and no others')
+  expect(asked.result).toContain('Its buttons were left out')
   expect(asked.result).toContain('fix-the-nose back`')
   const onAsk = await until(async () => (await views()).find(one => !/^screen-view-a1-/.test(one.key ?? '')))
+  expect((await pane.findAll({ type: 'Button' })).some(one => one.props.label === 'I signed in')).toBe(false)
   await pane.press({ key: onAsk?.key ?? 'no View screen on the question' })
   expect(await until(async () => ran.find(one => one.includes('--control')))).toBe('fix-the-nose view --control --title Fix the nose')
+  // Handing the screen back is the answer: the task hears it at once, and the question goes
+  expect(await until(async () => ran.find(one => one.endsWith(' wait')))).toBe('fix-the-nose wait')
+  expect(await until(async () => appended.find(line => line.startsWith('a1: ') && line.includes('pressed "Hand back"')))).toContain('in answer to your question: Sign in to Google on my screen.')
+  expect(await until(async () => ((await views()).some(one => !/^screen-view-a1-/.test(one.key ?? ''))) ? undefined : true)).toBe(true)
   // Delivered with the screen still serving: it is stopped, once
   expect(ran.filter(one => one.endsWith(' stop'))).toEqual([])
   await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'h1', agentId: 'a1', message: 'Fixed the nose.' } as never)
