@@ -970,14 +970,30 @@ enum Focus { case none, app(pid_t) }
         // the whole screen's layout moves as one, centred on theirs, below the bar of the Hand back button
         let dx = area.midX - b.midX, dy = area.minY + 56 - b.minY
         lent = []
-        for a in taskApps() {
-            guard let wins: [AXUIElement] = axValue(AXUIElementCreateApplication(a.processIdentifier), kAXWindowsAttribute) else { continue }
-            for w in wins {
-                guard let p = axPoint(w, kAXPositionAttribute), var s = axSize(w, kAXSizeAttribute), b.intersects(CGRect(origin: p, size: s)) else { continue }
-                lent.append((w, CGPoint(x: p.x - b.minX, y: p.y - b.minY)))
-                var to = CGPoint(x: min(max(p.x + dx, area.minX), area.maxX - min(s.width, area.width)), y: min(max(p.y + dy, area.minY + 56), area.maxY - 80))
-                if s.height > area.maxY - to.y { s.height = area.maxY - to.y; if let v = AXValueCreate(.cgSize, &s) { AXUIElementSetAttributeValue(w, kAXSizeAttribute as CFString, v) } }
-                if let v = AXValueCreate(.cgPoint, &to) { AXUIElementSetAttributeValue(w, kAXPositionAttribute as CFString, v) }
+        // moved, then looked at again: an app busy with a box of the Mac's own (a passkey's Touch ID) may let a window go only
+        // a moment later, so each that is still here is moved again, for up to three seconds (7 Dec: the first press moved none)
+        func move() -> Int {
+            var left = 0
+            for a in taskApps() {
+                guard let wins: [AXUIElement] = axValue(AXUIElementCreateApplication(a.processIdentifier), kAXWindowsAttribute) else { left += 1; continue }
+                for w in wins {
+                    guard let p = axPoint(w, kAXPositionAttribute), var s = axSize(w, kAXSizeAttribute), s.width > 80, s.height > 80, b.intersects(CGRect(origin: p, size: s)) else { continue }
+                    if !lent.contains(where: { CFEqual($0.window, w) }) { lent.append((w, CGPoint(x: p.x - b.minX, y: p.y - b.minY))) }
+                    var to = CGPoint(x: min(max(p.x + dx, area.minX), area.maxX - min(s.width, area.width)), y: min(max(p.y + dy, area.minY + 56), area.maxY - 80))
+                    if s.height > area.maxY - to.y { s.height = area.maxY - to.y; if let v = AXValueCreate(.cgSize, &s) { AXUIElementSetAttributeValue(w, kAXSizeAttribute as CFString, v) } }
+                    if let v = AXValueCreate(.cgPoint, &to) { AXUIElementSetAttributeValue(w, kAXPositionAttribute as CFString, v) }
+                    if let q = axPoint(w, kAXPositionAttribute), b.contains(q) { left += 1 }
+                }
+            }
+            return left
+        }
+        if move() > 0 {
+            Task { @MainActor in
+                for _ in 0..<12 {
+                    try? await Task.sleep(nanoseconds: 250_000_000)
+                    guard self.isPersons, move() > 0 else { return }
+                }
+                self.say("Some of its windows would not come to the person's screen")
             }
         }
         showBar(over: area)
