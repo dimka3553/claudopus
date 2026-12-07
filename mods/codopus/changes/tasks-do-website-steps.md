@@ -1,0 +1,1 @@
+- A task can no longer drive your own Chrome on your screen through Apple Events (running a page's script in your open tab): it works the site in Chrome on its own hidden screen instead.

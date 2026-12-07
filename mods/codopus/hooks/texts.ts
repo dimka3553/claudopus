@@ -415,8 +415,11 @@ export const TIDY_START = `d=$1; shift; l="$d/tidy/log.txt"; mkdir -p "$d/tidy" 
 // up, when its own screen was there for it)
 export const BROWSER_APP = /\.app\/Contents\/MacOS\/|\bopen\s+(?:-\w+\s+)*-n?a\b/
 export const WINDOWED_IN_SCRIPT = /\bheadless\s*[:=]\s*(?:false|False)\b/
+// and the person's own browser driven through Apple Events: a page's script run in their open tab, on their screen (7 Dec: the proxy
+// task clicked through a sign-up in the person's own Chrome window with osascript)
+export const APPLE_EVENTS_BROWSER = /\bexecute\b[^\n]{0,80}\bjavascript\b|\bdo JavaScript\b/i
 export const ON_THEIR_SCREEN = (screen: string) =>
-  `Not run: this opens a browser window on {name}'s own screen, which takes their screen, mouse and windows. Work the site on a screen of your own instead: \`${screen} NAME start\` with \`run_in_background: true\`, then \`${screen} NAME browser URL\` opens {name}'s own Google Chrome there, keeping the sign-ins made in it from task to task, and Playwright or Puppeteer joins it at the address it prints (connectOverCDP). When only {name} can do a step there, ask with \`ask\` and \`screen: true\`.`
+  `Not run: this drives a browser on {name}'s own screen, which takes their screen, mouse and windows. Work the site on a screen of your own instead: \`${screen} NAME start\` with \`run_in_background: true\`, then \`${screen} NAME browser URL\` opens {name}'s own Google Chrome there, keeping the sign-ins made in it from task to task, and Playwright or Puppeteer joins it at the address it prints (connectOverCDP). When only {name} can do a step there, ask with \`ask\` and \`screen: true\`.`
 export const CHROME_IN_SCRIPT = /executablePath\s*[:=]\s*[^\n]*\/Google Chrome\.app\b|\bchannel\s*[:=]\s*['"]chrome(?:-beta|-dev|-canary)?['"]/
 
 // ---- crossing.tsx ----
