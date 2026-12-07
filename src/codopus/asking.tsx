@@ -242,7 +242,7 @@ const personSign = async ($: EngineInterface, lit: Lit) => {
   // a task their answer starts again. Without them, a drawing made between the press and its write was kept while they used the
   // panel, and the card stayed at the top with its buttons for 15 seconds after each move)
   // (a card marked done is green in its place for its two seconds, then under Done: both are drawn in the kept drawing too)
-  const own = [cards.filter(one => one.closedAt).map(one => one.id), [...dismissedNow.keys()], cards.filter(one => isDoneMoment(one, momentAt)).map(one => one.id)]
+  const own = [cards.filter(one => one.closedAt).map(one => one.id), [...dismissedNow.keys()], [...carryPressed], cards.filter(one => isDoneMoment(one, momentAt)).map(one => one.id)]
   return JSON.stringify([
     presses, pressedAt, asks, own, chats.map(c => [c.host, c.chat, c.prompts?.length ?? 0]), waiting.map(one => [one.agent, one.tool]), asked.length, [...promptWaits.keys()], [...promptHeld],
     [...gateHeld], [...gateWaits.keys()], [...gatePressed.keys()], looseGates.map(one => one.id), [...askPressed], [...undoneOffers.keys()], boxes.map(one => one.id), [...boxSaid], [...boxSent], boxPresses,
@@ -544,8 +544,9 @@ const pressedKey = (id: string, ask: { at: number; text: string }) => `${id}:${a
 // the newest under its to-dos, its Details lists them, and the chat keeps each where it was asked (29 Nov, the person: "the
 // question should still remain, so I know what I've answered to and what my answer was")
 // A card as the panel draws it: an ask or a gate already pressed is not drawn as still waiting. A card the person dismissed is
-// drawn asking nothing
-const asPressed = (given: Todo): Todo => {
+// drawn asking nothing. One whose Carry on was pressed is drawn at work from the press (carryPress)
+const asPressed = (cut: Todo): Todo => {
+  const given: Todo = carryPressed.has(cut.id) && !cut.chat && isInterrupted(cut) ? { ...cut, status: 'working', why: undefined, endedAt: 0 } : cut
   const closed = given.status !== 'working' && !given.closedAt && dismissedNow.has(given.id) ? { ...given, closedAt: dismissedNow.get(given.id) ?? (given.endedAt || 1) } : given
   const one: Todo = closed.closedAt && closed.ask ? { ...closed, ask: undefined } : closed
   const isAnswered = asksOf(one).some(ask => askPressed.has(pressedKey(one.id, ask)))
@@ -892,7 +893,7 @@ const messageFoot = ($: EngineInterface, ui: Ui, one: Todo, key: string, close: 
         {attachButtons($, ui, one.id, key)}
         {/* The sends keep together at the right, on the next line when the pane is narrow */}
         <ui.Box flexDirection="row" alignItems="center" gap={1} flexGrow={1} justifyContent="flex-end">
-          {isMidStep ? <ui.Button key={`${key}-stop-${presses}-${boxPresses}`} label="Stop" onPress={() => void ((presses += 1), stop($, one.id).catch(err => log($, `task ${one.id} not stopped: ${String(err)}`)))} /> : null}
+          {isMidStep ? <ui.Button key={`${key}-stop-${presses}-${boxPresses}`} label={stoppingCards.has(one.id) ? 'Stopping' : 'Stop'} onPress={() => stopPressed($, one.id)} /> : null}
           {isMidStep ? <ui.Button key={`${key}-now-${presses}-${boxPresses}`} label={SEND_NOW} onPress={() => sendMessageFrom($, one.id, typed(), true)} /> : null}
           <ui.Button key={`${key}-send-${presses}-${boxPresses}`} label="Send" variant="primary" onPress={() => sendMessageFrom($, one.id, typed(), false)} />
           {close}

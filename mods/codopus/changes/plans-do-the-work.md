@@ -1,3 +1,0 @@
-- A plan has no tasks left for you: every task of it has Start, and the task does each step itself, with the browser or the computer, sending you to a page only when it truly cannot.
-- A task asks for a password, key or card only at the step that needs it, never up front, and carries on once you give it.
-- No button in the panel puts a message in the chat: Start, Start phase, Talk about this plan, Pick up again, Carry on, a reply on a finished result and Bring in old chats each start their task directly. If one ever doesn't start, the panel says so for a moment and you can press it again.
