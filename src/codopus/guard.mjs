@@ -27,7 +27,7 @@
 //
 // Each runs at most a few test files at once (lanesOf, CODOPUS_TEST_PROCS), so break and all take several minutes; area and new
 // run only their files. ENGINE names the engine (the `claude` on the PATH when unset). Run them through the mod's bin/turn, which
-// lets one heavy run on the Mac at a time.
+// runs a few heavy commands on the Mac at once.
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
