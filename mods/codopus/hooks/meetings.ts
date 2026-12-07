@@ -66,7 +66,7 @@ export const talkEventOf = (text: string): TalkEvent | undefined => {
 export const TALK_SAY_MOST = 700
 export const spokenOf = (answer: string) => {
   const kept: string[] = []
-  for (const raw of answer.replace(/```[\s\S]*?(```|$)/g, '\n\n').split(/\n{2,}/)) {
+  for (const raw of answer.replace(/```[\s\S]*?(```|$)/g, '\n\n---\n\n').split(/\n{2,}/)) {
     const part = raw.trim()
     if (!part) continue
     if (/^(?:[-*+] |\d+[.)] |\||#|!\[|>|---)/.test(part) || /^\/(?:Users|private|tmp|var|home)\//.test(part)) {

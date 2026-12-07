@@ -52,7 +52,7 @@ import { PAGE_ASK, PAGE_WAIT, pageAnswer, robotsRefusal } from './pages'
 import { CHAT_GH, CHAT_GIT, CHAT_LOOKS, CURL_LOCAL, isChatCurl, isChatOpen } from './chat-looks'
 import { HANDBACK_PRESS, isAfterHandback, isBareNotice, isQuietTurn, noticesOf, quietNotices, resultMarks, resultsNotIn, resultTurnSays, RESULTS_SAID } from './notices'
 import { chosenBy, GO_AHEAD_MODEL, GO_AHEAD_SYSTEM, GO_AHEAD_WAIT, goAheadPrompt, goAheadRead, TYPED_GO_AHEAD, TYPED_NOT_GIVEN, TYPED_TALK, TYPED_WHICH_RELEASE, TYPED_WIDEST } from './typed-release'
-import { diffCut, DIFF_OF, firstClause, BOX_LOOKS_KEY, WATCHER_STOPPED, CATCH_UP_LOG, CATCH_UP_START, CATCH_UP_WINDOWS, BLOCKED_RELEASE_ASK, PRESS_ONLY, CONNECTOR_ASK, MOVED_SAID, UNREACHED, againWhy, CARRY_ON, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, NOTE_QUESTIONS, UPDATE_BRIEF, UPDATE_TOOL, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, ASK_RELAY, ASK_REPLIED, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED_PARTS, partsMissing, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf, TALK_TURN, TALK_NEEDS_KEY } from './texts'
+import { diffCut, DIFF_OF, firstClause, BOX_LOOKS_KEY, WATCHER_STOPPED, CATCH_UP_LOG, CATCH_UP_START, CATCH_UP_WINDOWS, BLOCKED_RELEASE_ASK, PRESS_ONLY, CONNECTOR_ASK, MOVED_SAID, UNREACHED, againWhy, CARRY_ON, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, NOTE_QUESTIONS, UPDATE_BRIEF, UPDATE_TOOL, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, ASK_RELAY, ASK_REPLIED, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED_PARTS, partsMissing, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf, TALK_TURN, TALK_NEEDS_KEY, TALK_START } from './texts'
 import { adminCalls, BOX_READERS, BOX_WORDS, BOX_WRAPPERS, CHANGING_GIT, changesOf, commandAt, commandFolder, filesRun, isAdminPath, isDetaching, isPersonWait, KEYRING_PATH, KEYRING_WORD, releaseArgs, shellPieces, writtenBy, HOME_WORD, isKeychainRead, KEYCHAIN_READ, KEYCHAIN_READ_WINDOWS, MEMORY_OWN, MEMORY_PERSON, MEMORY_READERS, namesBoxes, namesMemory, pathOf, progName, pushesMain, RUNNERS, runnerAt, shellOs, shellWords, touchesBoxes, WINDOWS_HOME_WORD, WINDOWS_RUNNERS, windowsPath, wordIs, writesMemory } from './shell'
 import { meetDay, isNamedWhole, meetFolder, MEETINGS_DIR, namedBy, spokenOf, talkAbout, talkEventOf, typedMeet } from './meetings'
 import type { Meet, MeetTask } from './meetings'
@@ -11944,7 +11944,7 @@ said = text
 heard = [...heard, text]
 heardSaid(e.text)
 fromReport = (await ownReports($)).find(r => text.includes(`${reportPath(r)}/`) || text.includes(`reports/${r.id}`))?.id ?? ''
-const spoken = isPressed ? talkContext(e.text) : ''
+const spoken = talkContext(e.text)
 if (spoken) context.push(spoken)
 const how = `${e.turnId ? ' (sent while Claude was working)' : ''}${e.origin.kind === 'bridge' ? ' (from the phone)' : ''}${spoken ? ' (said aloud in a talk)' : isPressed ? ' (pressed or replied in the panel)' : ''}`
 await appendWords($, m.id, `## ${new Date().toISOString()}${how}\n${text}\n\n`).catch(err => log($, `message not saved: ${String(err)}`))
@@ -14835,8 +14835,8 @@ type Talking = { folder: string; about?: Meet }
 let talking: Talking | undefined
 const talkWaiting = new Map<string, string>()
 const talkTurns = new Map<string, string[]>()
-const TALK_LONGEST = 6 * 3600_000
 const TALK_LABEL = '🎙 Talk'
+let talkPresses = 0
 const meetBin = ($: EngineInterface) => `${pluginRoot($)}/bin/meet`
 const talkOpen = async ($: EngineInterface, about?: Meet) => {
 if (!dir) return
@@ -14858,13 +14858,8 @@ if (about) await $.fs.write(`${folder}/about.json`, JSON.stringify(about)).catch
 const chat = (await read($, me)).id || (await $.session.id().catch(() => ''))
 const follow = chat ? await transcriptOf($, chat).catch(() => '') : ''
 const argv = [meetBin($), 'open', folder, '--talk', ...(chat ? ['--chat', chat] : []), ...(follow ? ['--follow', follow] : [])]
-void runOn($, argv, { timeoutMs: TALK_LONGEST })
-.then(async r => {
-if (r.exitCode === 3) await $.prompt.submit({ text: named(TALK_NEEDS_KEY) })
-else if (r.exitCode !== 0) await log($, `talk ended: ${cut(r.stderr || r.stdout, 200)}`)
-})
-.catch(err => log($, `talk not opened: ${String(err)}`))
-.finally(() => void (talking === one && ((talking = undefined), drawAgain($))))
+const r = await runOn($, ['/bin/sh', '-c', TALK_START, 'sh', `${folder}/talk.log`, ...argv], { timeoutMs: 15_000 }).catch(err => ({ exitCode: 1, stdout: '', stderr: String(err) }))
+if (r.exitCode !== 0) return void (await log($, `talk not opened: ${cut(r.stderr, 200)}`), talking === one && ((talking = undefined), drawAgain($)))
 void talkListen($, one).catch(err => log($, `talk not heard: ${String(err)}`))
 }
 const talkEnd = async ($: EngineInterface) => {
@@ -14875,22 +14870,32 @@ drawAgain($)
 await runOn($, [meetBin($), 'end', one.folder], { timeoutMs: 30_000 }).catch(err => log($, `talk not ended: ${String(err)}`))
 }
 const talkListen = async ($: EngineInterface, one: Talking) => {
-let misses = 0
+const gone = () => void (talking === one && ((talking = undefined), drawAgain($)))
+for (let n = 0; talking === one && !(await $.fs.exists(`${one.folder}/room.json`).catch(() => false)); n += 1) {
+if (/no OpenAI key/.test(await readOr($, `${one.folder}/talk.log`))) return void (gone(), await $.prompt.submit({ text: named(TALK_NEEDS_KEY) }).catch(() => undefined))
+if (n >= 40) return void (gone(), await log($, `talk window did not open: ${cut(await readOr($, `${one.folder}/talk.log`), 200)}`))
+await $.clock.sleep(500)
+}
 while (talking === one) {
 const r = await runOn($, [meetBin($), 'next', one.folder, '--json'], { timeoutMs: 60_000 }).catch(() => undefined)
 if (talking !== one) return
 const e = talkEventOf(r?.stdout ?? '')
-if (e) misses = 0
 if (e?.kind === 'question') await talkHeard($, one, e.id, e.said).catch(err => log($, `words said aloud not sent: ${String(err)}`))
-else if (e?.kind === 'ended' || (!e && (misses += 1) > 40)) return void (talking === one && ((talking = undefined), drawAgain($)))
-else if (!e) await $.clock.sleep(500)
+else if (e?.kind === 'ended') return gone()
+else if (!e) await $.clock.sleep(1000)
 }
 }
+const talkHeld: string[] = []
 const talkHeard = async ($: EngineInterface, one: Talking, id: string, said: string) => {
 if (!said) return void (await talkSay($, one, id, 'Nothing of what they said came through: ask them to say it again.', true))
 talkWaiting.set(said, id)
 sentForPerson.add(said)
-await $.prompt.submit({ text: said, asUser: true })
+talkHeld.push(said)
+drawAgain($)
+}
+const talkSendHeld = async ($: EngineInterface) => {
+if (!talkHeld.length || !(await isInHook($))) return
+for (let said = talkHeld.shift(); said !== undefined; said = talkHeld.shift()) await $.prompt.submit({ text: said, asUser: true })
 }
 const talkSay = async ($: EngineInterface, one: Talking, id: string, text: string, isQuiet = false) => {
 const r = await runOn($, [meetBin($), 'say', one.folder, '--to', id, ...(isQuiet ? ['--quiet'] : []), text], { timeoutMs: 30_000 }).catch(() => undefined)
@@ -14918,10 +14923,10 @@ const { Box, Button, Text } = ui
 return talking ? (
 <Box key="band-talk" flexDirection="row" alignItems="center" gap={1} flexShrink={0}>
 <Text color={stageColor('working')}>● Talking</Text>
-<Button key="band-talk-end" label="End talk" plain dimColor onPress={() => void talkEnd($).catch(err => log($, `talk not ended: ${String(err)}`))} />
+<Button key={`band-talk-end-${talkPresses}`} label="End talk" plain dimColor onPress={() => void ((talkPresses += 1), talkEnd($).catch(err => log($, `talk not ended: ${String(err)}`)))} />
 </Box>
 ) : (
-<Button key="band-talk" label={TALK_LABEL} plain onPress={() => void talkOpen($).catch(err => log($, `talk not opened: ${String(err)}`))} />
+<Button key={`band-talk-${talkPresses}`} label={TALK_LABEL} plain onPress={() => void ((talkPresses += 1), talkOpen($).catch(err => log($, `talk not opened: ${String(err)}`)))} />
 )
 }
 let bandPick: { id: string; n: number } | undefined
@@ -15117,6 +15122,7 @@ const BAND_TERM_MARK = 3
 const bandHooks = (on: On) => {
 on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
 if (heldSends.length) await sendHeld($).catch(err => log($, `message not sent: ${String(err)}`))
+if (talkHeld.length) await talkSendHeld($).catch(err => log($, `words said aloud not sent: ${String(err)}`))
 const drawBar = () => drawBarNow()
 if (e.surface !== 'desktop' || e.props.hasSurvey) return drawBar()
 const key = `bar|${e.requestId ?? ''}|${e.surface}|${e.props.bodyColumns}|${e.props.isCollapsed ? 1 : 0}`
@@ -15675,6 +15681,7 @@ on('ui.render', { component: 'Pane' }, async ($, e, next) => {
 const paneId = e.requestId ?? ''
 if (paneId !== LIST && !paneId.startsWith(WORK_PANE) && !paneId.startsWith(FLOW_PANE)) return next(e)
 if (heldSends.length) await sendHeld($).catch(err => log($, `message not sent: ${String(err)}`))
+if (talkHeld.length) await talkSendHeld($).catch(err => log($, `words said aloud not sent: ${String(err)}`))
 if (paneId === LIST) ((listDrawing += 1), (listSurface = e.surface))
 if (paneId === LIST) await holdTest($)
 try {

@@ -17,8 +17,8 @@ test('what I ask for becomes a box in the panel, the panel opens once, and the c
     const band = await $.ui.mount({ ...BAND, surface } as never)
     // One short line, and never what a piece of work is doing: that is on its card
     expect(await band.find({ type: 'Text', text: /more$|Check the ears|Fix the nose/ })).toBeUndefined()
-    // and nothing to press but the refresh and open-panel icons at its right end on the desktop
-    expect((await band.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(surface === 'desktop' ? ['↻', '⊞'] : [])
+    // and nothing to press but Talk and the refresh and open-panel icons at its right end on the desktop
+    expect((await band.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(surface === 'desktop' ? ['🎙 Talk', '↻', '⊞'] : [])
     await band.unmount()
   }
 

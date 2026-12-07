@@ -661,7 +661,7 @@ const chatHooks = (on: On) => {
     heardSaid(e.text)
     // A message that names a report starts work from it: that work's own report is kept linked to it
     fromReport = (await ownReports($)).find(r => text.includes(`${reportPath(r)}/`) || text.includes(`reports/${r.id}`))?.id ?? ''
-    const spoken = isPressed ? talkContext(e.text) : ''
+    const spoken = talkContext(e.text)
     if (spoken) context.push(spoken)
     const how = `${e.turnId ? ' (sent while Claude was working)' : ''}${e.origin.kind === 'bridge' ? ' (from the phone)' : ''}${spoken ? ' (said aloud in a talk)' : isPressed ? ' (pressed or replied in the panel)' : ''}`
     await appendWords($, m.id, `## ${new Date().toISOString()}${how}\n${text}\n\n`).catch(err => log($, `message not saved: ${String(err)}`))

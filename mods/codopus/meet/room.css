@@ -364,3 +364,13 @@ body.talk .work .stream { max-height: none; }
 .tasks { flex: none; list-style: none; margin: 0 0 var(--s2); padding: 0 var(--s1) var(--s2); border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: var(--s2); max-height: 30%; overflow: auto; }
 .tasks .task-line { margin: 0; padding: 0; border: 0; }
 .work > .none { margin: 0 var(--s1) var(--s3); }
+/* (her picture as large as the window allows beside her name, in its own shape, as her frames are drawn to it; the work under it
+   never overlaps itself: the tasks take what they need and the steps scroll in the rest) */
+body.talk .octo.person { flex-direction: row; align-items: center; gap: var(--s3); padding: var(--s2); }
+body.talk .octo.person .stage { width: 150px; height: auto; aspect-ratio: var(--aspect, 4 / 5); border-radius: var(--r-s); }
+body.talk .tasks { max-height: none; }
+body.talk .work .stream { flex: 1 1 0; min-height: 0; overflow: auto; }
+/* (the body carries the class talk, which the board's own .talk rule would otherwise set 44 px down from the top) */
+body.talk { position: relative; inset: auto; height: 100vh; box-sizing: border-box; }
+body.talk .octo.person { width: 100% !important; justify-self: stretch; }
+body.talk .octo.person .label { flex-direction: column; align-items: flex-start; justify-content: center; }

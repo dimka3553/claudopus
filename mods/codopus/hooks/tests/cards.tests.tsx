@@ -432,13 +432,15 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
       return { value: { exitCode: (rest[0] === '--asks' ? options.app?.asks : options.app?.codopus) ?? 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
     }
     if (tool === 'open') shown.push([...e.argv])
+    // The talking window's own process, started apart (TALK_START): as bin/meet open, below
+    if (tool === '/bin/sh' && String(rest[4] ?? '').endsWith('/bin/meet') && rest[5] === 'open') return (own.push(rest.slice(4).map(String)), files.set(`${rest[6]}/room.json`, JSON.stringify({ port: 47831, token: 't', window: 'open', talk: true })), ok())
     // The talking window's own command (bin/meet): open runs until end and writes room.json meanwhile; next --json hands over what
     // the test says was said aloud (hear), waiting until then; join, say and end are kept with the rest of the mod's own
     if (tool?.endsWith('/bin/meet')) {
       own.push([...e.argv])
       const folder = String(rest[1] ?? '')
       if (rest[0] === 'open') return (files.set(`${folder}/room.json`, JSON.stringify({ port: 47831, token: 't', window: 'open', talk: true })), new Promise(done => talkEnds.push(() => (files.delete(`${folder}/room.json`), done(ok()))))) as never
-      if (rest[0] === 'end') return (talkEnds.splice(0).forEach(end => end()), talkNexts.splice(0).forEach(next => next('{"kind":"ended","why":"ended"}')), ok('the call is ending\n'))
+      if (rest[0] === 'end') return (files.delete(`${folder}/room.json`), talkEnds.splice(0).forEach(end => end()), talkNexts.splice(0).forEach(next => next('{"kind":"ended","why":"ended"}')), ok('the call is ending\n'))
       if (rest[0] === 'next') return (talkHeard.length ? ok(`${talkHeard.shift()}\n`) : new Promise(done => talkNexts.push(line => done(ok(`${line}\n`))))) as never
       return ok(rest[0] === 'join' ? 'the window is open again\n' : 'passed on to the voice\n')
     }
@@ -1070,8 +1072,8 @@ test('what I ask for becomes a box in the panel, the panel opens once, and the c
     const band = await $.ui.mount({ ...BAND, surface } as never)
     // One short line, and never what a piece of work is doing: that is on its card
     expect(await band.find({ type: 'Text', text: /more$|Check the ears|Fix the nose/ })).toBeUndefined()
-    // and nothing to press but the refresh and open-panel icons at its right end on the desktop
-    expect((await band.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(surface === 'desktop' ? ['↻', '⊞'] : [])
+    // and nothing to press but Talk and the refresh and open-panel icons at its right end on the desktop
+    expect((await band.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(surface === 'desktop' ? ['🎙 Talk', '↻', '⊞'] : [])
     await band.unmount()
   }
 

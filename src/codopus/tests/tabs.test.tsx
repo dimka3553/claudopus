@@ -1010,12 +1010,13 @@ test("Plans stand in the panel's own list under Planned, each with how far it ha
 })
 
 test("Talk on a plan, a phase of it, a task of it and in the bar opens the talking window over the chat at once, about what it stood beside, with nothing said in the chat; a meeting asked for in the chat opens it too; and what is said aloud there comes into the chat as the person's own message, whose reply the voice says back", async ($, on) => {
-  const { files, opened, submitted, submittedContext, own, hear } = world(on)
+  const { files, opened, submitted, own, hear, clock } = world(on)
   const plan = { id: 'shop', title: 'Seed shop', folder: '/repo', phases: [{ name: 'Phase 1', about: 'People can pay.' }], items: [{ id: '1', text: 'Fit the checkout', group: 'Phase 1', task: 'a9', chat: 'other', state: 'delivered' }, { id: '2', text: 'Send the receipts', group: 'Phase 1' }] }
   files.set(`${MEMORY}/plans/shop.json`, JSON.stringify(plan))
   await $.session.start(start)
   const tab = await $.ui.mount({ ...LIST, requestId: 'plan-shop', props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
   const band = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
+  await clock.advance(1000)
   // Talk stands beside Talk about this plan, beside Start phase on each phase, and in the bar above the chat with nothing at work
   expect((await until(() => keyed(tab, 'plan-meet-plan')))?.props.label).toBe('🎙 Talk')
   expect((await keyed(tab, 'plan-meet-group-0'))?.props.label).toBe('🎙 Talk')
@@ -1023,7 +1024,7 @@ test("Talk on a plan, a phase of it, a task of it and in the bar opens the talki
   // (each window the mod opened, by its folder's name and what it was opened with)
   const windows = () => own.filter(argv => String(argv[0]).endsWith('/bin/meet') && argv[1] === 'open').map(argv => [String(argv[2]).replace(/^.*\/meetings\/\d{4}-\d\d-\d\d-/, ''), ...argv.slice(3, 4)])
   const aboutOf = (name: string) => JSON.parse([...files.entries()].find(([path]) => new RegExp(`/meetings/\\d{4}-\\d\\d-\\d\\d-${name}/about\\.json$`).test(path))?.[1] ?? '{}')
-  const ended = async () => (await pressed(band, 'band-talk-end'), until(async () => ((await keyed(band, 'band-talk')) ? true : undefined)))
+  const ended = async () => (await pressed(band, 'band-talk-end'), ['ended', await until(async () => ((await keyed(band, 'band-talk')) ? true : undefined))])
   // The press opens the window at once, about the plan, and the plan says it is talking in Talk's place; the bar, that a talk is on
   await pressed(tab, 'plan-meet-plan')
   expect(await until(async () => (windows().length === 1 ? windows() : undefined))).toEqual([['seed-shop', '--talk']])
@@ -1032,23 +1033,28 @@ test("Talk on a plan, a phase of it, a task of it and in the bar opens the talki
   expect(await until(async () => band.find({ type: 'Text', text: '● Talking' }))).toBeDefined()
   // (pressed again while it is open, beside another thing, its window comes to the front and opens no second one)
   await pressed(tab, 'plan-meet-group-0')
-  expect(await until(async () => (own.some(argv => argv[1] === 'join') ? true : undefined))).toBe(true)
+  expect(['joined', await until(async () => (own.some(argv => argv[1] === 'join') ? true : undefined))]).toEqual(['joined', true])
   expect(windows()).toHaveLength(1)
   // What is said aloud goes into the chat as the person's message, with what the talk is about; the turn's reply goes back to the
   // voice, its gist only, under the id it was handed over with
   hear({ kind: 'question', id: 'd1', said: 'What is left on this plan?', text: 'You: What is left on this plan?' })
-  expect(await until(async () => (submitted.includes('What is left on this plan?') ? true : undefined))).toBe(true)
-  const context = submittedContext[submitted.indexOf('What is left on this plan?')] ?? ''
-  expect(context).toMatch(/said this aloud, in the talking window over this chat/)
-  expect(context).toContain('It is about the phase “Phase 1” (shop/Phase 1).')
+  // (they go into the chat from the bar's next drawing, a hook of the mod's own)
+  await clock.advance(1000)
+  expect(['into the chat', await until(async () => (submitted.includes('What is left on this plan?') ? true : undefined))]).toEqual(['into the chat', true])
+  // (as the app gives that message to the mod's own hooks, the person's: the chat is told it was said aloud, with what the talk is
+  // about, and it is kept with the person's words)
+  const heard = await $.prompt.submit({ text: 'What is left on this plan?', wait: false, origin: composer } as never)
+  expect(heard.context?.join('\n')).toMatch(/said this aloud, in the talking window over this chat/)
+  expect(heard.context?.join('\n')).toContain('It is about the phase “Phase 1” (shop/Phase 1).')
+  expect(files.get(`${MEMORY}/words/engine-id.said.md`)).toMatch(/\(said aloud in a talk\)\nWhat is left on this plan\?/)
   await $.turn.start({ text: 'What is left on this plan?', turnId: 'talk-1' })
   await $.turn.complete({ answer: 'Only **the receipts** are left; I started them.\n\n- Send the receipts\n\n/repo/plan.md', durationMs: 1, isAborted: false, turnId: 'talk-1', reason: 'answer' } as never)
   expect(await until(async () => own.find(argv => argv[1] === 'say')?.slice(3))).toEqual(['--to', 'd1', 'Only the receipts are left; I started them.'])
   // End talk ends it; the next Talk, in the bar, just starts a new one, about nothing in particular
-  expect(await ended()).toBe(true)
+  expect(await ended()).toEqual(['ended', true])
   await pressed(band, 'band-talk')
   expect(await until(async () => (windows().length === 2 ? windows()[1] : undefined))).toEqual(['talk', '--talk'])
-  expect(await ended()).toBe(true)
+  expect(await ended()).toEqual(['ended', true])
   // On a task of the plan, beside Ask about this task
   await pressed(tab, 'plan-todo-2-l0')
   expect(await until(async () => (opened.includes('plan-shop__2') ? true : undefined))).toBe(true)
@@ -1056,7 +1062,7 @@ test("Talk on a plan, a phase of it, a task of it and in the bar opens the talki
   await pressed(one, 'plan-meet-todo-2')
   expect(await until(async () => (windows().length === 3 ? windows()[2] : undefined))).toEqual(['send-the-receipts', '--talk'])
   expect(aboutOf('send-the-receipts')).toMatchObject({ kind: 'todo', about: 'shop/2' })
-  expect(await ended()).toBe(true)
+  expect(await ended()).toEqual(['ended', true])
   // Typed in the chat, "meet about the to-do" opens it about the task whose tab was opened last, and an idea about the idea; the chat
   // is told the window is open, and nothing is submitted for it
   for (const [typed, name] of [['meet about the to-do', 'send-the-receipts'], ["Let's have a meeting about a garden shop", 'a-garden-shop']]) {
@@ -1065,7 +1071,7 @@ test("Talk on a plan, a phase of it, a task of it and in the bar opens the talki
     expect(r.context?.join('\n')).toMatch(/Codopus opened the talking window over this chat/)
     expect(windows().at(-1)?.[0]).toMatch(new RegExp(`^${name}`))
     expect(submitted.slice(was).filter(text => !text.startsWith('From Codopus'))).toEqual([])
-    expect(await ended()).toBe(true)
+    expect(await ended()).toEqual(['ended', true])
   }
   // A message that only mentions a meeting opens none
   expect((await $.prompt.submit({ text: 'how did the meeting about pricing go?', wait: false, origin: composer })).context?.join('\n')).not.toMatch(/talking window/)

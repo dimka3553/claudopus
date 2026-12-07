@@ -12,9 +12,9 @@ let talking: Talking | undefined
 const talkWaiting = new Map<string, string>()
 // The chat's turns that carry words said aloud: the ids the turn's reply answers
 const talkTurns = new Map<string, string[]>()
-// The longest a talk stays open
-const TALK_LONGEST = 6 * 3600_000
 const TALK_LABEL = '🎙 Talk'
+// Presses on the bar's Talk and End talk, in their keys, so each press is a button of its own
+let talkPresses = 0
 const meetBin = ($: EngineInterface) => `${pluginRoot($)}/bin/meet`
 
 // Talk pressed (or a meeting asked for in the chat): the window opens about what it was pressed beside, or comes to the front
@@ -41,13 +41,8 @@ const talkOpen = async ($: EngineInterface, about?: Meet) => {
   const chat = (await read($, me)).id || (await $.session.id().catch(() => ''))
   const follow = chat ? await transcriptOf($, chat).catch(() => '') : ''
   const argv = [meetBin($), 'open', folder, '--talk', ...(chat ? ['--chat', chat] : []), ...(follow ? ['--follow', follow] : [])]
-  void runOn($, argv, { timeoutMs: TALK_LONGEST })
-    .then(async r => {
-      if (r.exitCode === 3) await $.prompt.submit({ text: named(TALK_NEEDS_KEY) })
-      else if (r.exitCode !== 0) await log($, `talk ended: ${cut(r.stderr || r.stdout, 200)}`)
-    })
-    .catch(err => log($, `talk not opened: ${String(err)}`))
-    .finally(() => void (talking === one && ((talking = undefined), drawAgain($))))
+  const r = await runOn($, ['/bin/sh', '-c', TALK_START, 'sh', `${folder}/talk.log`, ...argv], { timeoutMs: 15_000 }).catch(err => ({ exitCode: 1, stdout: '', stderr: String(err) }))
+  if (r.exitCode !== 0) return void (await log($, `talk not opened: ${cut(r.stderr, 200)}`), talking === one && ((talking = undefined), drawAgain($)))
   void talkListen($, one).catch(err => log($, `talk not heard: ${String(err)}`))
 }
 // End talk: the voice finishes what it is saying and the window closes
@@ -59,26 +54,40 @@ const talkEnd = async ($: EngineInterface) => {
   await runOn($, [meetBin($), 'end', one.folder], { timeoutMs: 30_000 }).catch(err => log($, `talk not ended: ${String(err)}`))
 }
 
-// What the window hands over, one at a time, for as long as the talk is open; until its server answers (it writes room.json as it
-// starts), and should it stop answering, the watch tries again every half second, for at most twenty seconds in a row
+// What the window hands over, one at a time, for as long as the talk is open. Until its server answers (it writes room.json as it
+// starts) the watch looks again every half second, for twenty seconds at most; a window that could not open for want of the voice's
+// key says so in its log (bin/meet's exit 3), and the chat is told
 const talkListen = async ($: EngineInterface, one: Talking) => {
-  let misses = 0
+  const gone = () => void (talking === one && ((talking = undefined), drawAgain($)))
+  for (let n = 0; talking === one && !(await $.fs.exists(`${one.folder}/room.json`).catch(() => false)); n += 1) {
+    if (/no OpenAI key/.test(await readOr($, `${one.folder}/talk.log`))) return void (gone(), await $.prompt.submit({ text: named(TALK_NEEDS_KEY) }).catch(() => undefined))
+    if (n >= 40) return void (gone(), await log($, `talk window did not open: ${cut(await readOr($, `${one.folder}/talk.log`), 200)}`))
+    await $.clock.sleep(500)
+  }
   while (talking === one) {
     const r = await runOn($, [meetBin($), 'next', one.folder, '--json'], { timeoutMs: 60_000 }).catch(() => undefined)
     if (talking !== one) return
     const e = talkEventOf(r?.stdout ?? '')
-    if (e) misses = 0
     if (e?.kind === 'question') await talkHeard($, one, e.id, e.said).catch(err => log($, `words said aloud not sent: ${String(err)}`))
-    else if (e?.kind === 'ended' || (!e && (misses += 1) > 40)) return void (talking === one && ((talking = undefined), drawAgain($)))
-    else if (!e) await $.clock.sleep(500)
+    else if (e?.kind === 'ended') return gone()
+    else if (!e) await $.clock.sleep(1000)
   }
 }
-// Their words come into the chat as their own message, as if typed: the chat starts tasks, changes plans and shows things for them
+// Their words come into the chat as their own message, as if typed: the chat starts tasks, changes plans and shows things for them.
+// They go from inside a drawing of the bar (talkSendHeld), never from this watch: a message the mod sends with no hook of its own
+// around it runs with every hook of the mod left out (prompts.tsx, sendOwn), and its turn would neither carry what the talk is about
+// nor give its reply back to the voice
+const talkHeld: string[] = []
 const talkHeard = async ($: EngineInterface, one: Talking, id: string, said: string) => {
   if (!said) return void (await talkSay($, one, id, 'Nothing of what they said came through: ask them to say it again.', true))
   talkWaiting.set(said, id)
   sentForPerson.add(said)
-  await $.prompt.submit({ text: said, asUser: true })
+  talkHeld.push(said)
+  drawAgain($)
+}
+const talkSendHeld = async ($: EngineInterface) => {
+  if (!talkHeld.length || !(await isInHook($))) return
+  for (let said = talkHeld.shift(); said !== undefined; said = talkHeld.shift()) await $.prompt.submit({ text: said, asUser: true })
 }
 const talkSay = async ($: EngineInterface, one: Talking, id: string, text: string, isQuiet = false) => {
   const r = await runOn($, [meetBin($), 'say', one.folder, '--to', id, ...(isQuiet ? ['--quiet'] : []), text], { timeoutMs: 30_000 }).catch(() => undefined)
@@ -111,9 +120,9 @@ const talkControl = ($: EngineInterface, ui: Ui, surface: string) => {
   return talking ? (
     <Box key="band-talk" flexDirection="row" alignItems="center" gap={1} flexShrink={0}>
       <Text color={stageColor('working')}>● Talking</Text>
-      <Button key="band-talk-end" label="End talk" plain dimColor onPress={() => void talkEnd($).catch(err => log($, `talk not ended: ${String(err)}`))} />
+      <Button key={`band-talk-end-${talkPresses}`} label="End talk" plain dimColor onPress={() => void ((talkPresses += 1), talkEnd($).catch(err => log($, `talk not ended: ${String(err)}`)))} />
     </Box>
   ) : (
-    <Button key="band-talk" label={TALK_LABEL} plain onPress={() => void talkOpen($).catch(err => log($, `talk not opened: ${String(err)}`))} />
+    <Button key={`band-talk-${talkPresses}`} label={TALK_LABEL} plain onPress={() => void ((talkPresses += 1), talkOpen($).catch(err => log($, `talk not opened: ${String(err)}`)))} />
   )
 }
