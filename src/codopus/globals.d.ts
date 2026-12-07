@@ -37,6 +37,7 @@ import * as M34 from '../../mods/codopus/hooks/shell'
 import * as M35 from '../../mods/codopus/hooks/meetings'
 import * as M36 from '../../mods/codopus/hooks/glance'
 import * as M37 from '../../mods/codopus/hooks/plain'
+import * as M38 from '../../mods/codopus/hooks/screen'
 
 declare global {
   export import atom = M0.atom
@@ -747,6 +748,17 @@ declare global {
   export import withShortRule = M33.withShortRule
   export import withoutSent = M33.withoutSent
   export import wordCountOf = M33.wordCountOf
+  export import AGENT_HEAD = M33.AGENT_HEAD
+  export import PANEL_TOOLS = M33.PANEL_TOOLS
+  export import READ_TOOLS = M33.READ_TOOLS
+  export import WORK_TOOLS = M33.WORK_TOOLS
+  export import KINDS = M33.KINDS
+  export import KIND_OF = M33.KIND_OF
+  export import ANSWER_FOR_CHAT = M33.ANSWER_FOR_CHAT
+  export import STEER = M33.STEER
+  export import theirsAre = M33.theirsAre
+  export import WOKE = M33.WOKE
+  export import SENT_OPENABLE = M33.SENT_OPENABLE
   export import adminCalls = M34.adminCalls
   export import BOX_READERS = M34.BOX_READERS
   export import BOX_WORDS = M34.BOX_WORDS
@@ -818,4 +830,11 @@ declare global {
   export import MADE_KINDS = M37.MADE_KINDS
   export import personMeant = M37.personMeant
   export import usageSign = M37.usageSign
+  export import SCREEN_ASKED = M38.SCREEN_ASKED
+  export import SCREEN_LINE = M38.SCREEN_LINE
+  export import SCREEN_MISSING = M38.SCREEN_MISSING
+  export import screenOf = M38.screenOf
+  export import screenStop = M38.screenStop
+  export import screenView = M38.screenView
+  export import VIEW_SCREEN = M38.VIEW_SCREEN
 }

@@ -18,7 +18,7 @@ test("a plan file is taken only with ids that are safe in a file's name, and Sta
   // The to-do's full words go with it, cut short past a page
   const full = (detail: string) => startText({ ...plan, items: [{ id: '1', text: 'Fit it', detail }] }, '1', 'Sam')
   expect(full('Cards and\nreceipts.')).toContain('The task in full: Cards and receipts.')
-  expect(full('x'.repeat(9000)).length).toBeLessThan(4600)
+  expect(full('x'.repeat(9000)).length).toBeLessThan(4900)
   // A phase started: one task for all of it, which works out itself what goes side by side, with one line naming every task
   const many = startText(plan, '1,2', 'Sam', '/m/plans')
   for (const text of ['pressed Start phase on "Phase 1"', 'Start one task whose job is the whole phase', 'works out itself', 'Plan to-do: shop/1,2', '/m/plans/shop.json']) expect(many).toContain(text)
@@ -36,14 +36,15 @@ test("a plan file is taken only with ids that are safe in a file's name, and Sta
   // phase, asks for what is not yet on main
   const meet: Plan = { ...plan, items: [{ id: '1', text: 'Try it', group: 'P1', task: 't1', state: 'delivered' }, { id: '2', text: 'Build the room', group: 'P1' }, { id: '3', text: 'Add the octopus', group: 'P1' }, { id: '4', text: 'Ship the app', group: 'P2' }, { id: 'o1', text: 'Give the key', group: 'P1', you: true }] }
   for (const said of [startTask(meet, '2', 'Sam', '/m/plans')?.prompt, startText(meet, '2', 'Sam')]) {
-    for (const text of ['the phase "P1" is what makes this usable for Sam', '3 (Add the octopus)', 'ask Sam for that once, never handing in with nothing asked', 'if it works by itself and breaks or half-shows nothing', 'leave main alone and ask to put it on the project\'s staging', 'save your branch to the remote as a branch', 'read the plan\'s file again']) expect(said).toContain(text)
-    for (const text of ['1 (Try it)', 'Ship the app', 'Give the key']) expect(said).not.toContain(text)
+    for (const text of ['The phase "P1" is what makes this usable for Sam', '3 (Add the octopus)', "the plan's own branch on GitHub is plan/shop", 'push it there (git push origin HEAD:plan/shop), with nothing asked', 'ask nothing about main for your piece', 'read the plan\'s file again', 'then ask Sam once to release the phase "P1"']) expect(said).toContain(text)
+    for (const text of ['1 (Try it)', 'Ship the app', 'Give the key', 'staging', 'if it works by itself']) expect(said).not.toContain(text)
   }
   for (const said of [startTask({ ...meet, items: meet.items.map(one => (one.id === '2' ? { ...one, task: 't2', state: 'delivered' } : one)) }, '3', 'Sam', '/m/plans')?.prompt, startTask(meet, '2,3', 'Sam', '/m/plans')?.prompt, startText(meet, '2,3', 'Sam', '/m/plans')]) {
-    expect(said).toContain('yours finishes the phase "P1", so once it is built and tested, merge into your branch the branches of its other to-dos')
-    expect(said).not.toContain('leave main alone')
+    expect(said).toContain('Yours finishes the phase "P1", so once it is built and tested, merge into your branch plan/shop and the branches of its other to-dos')
+    expect(said).toContain('push it to plan/shop, then ask Sam once to release the whole of it')
+    expect(said).not.toContain('ask nothing about main')
   }
-  expect(startTask(meet, '4', 'Sam', '/m/plans')?.prompt).toContain('yours finishes the phase "P2", so once it is built and tested, ask Sam to release')
+  expect(startTask(meet, '4', 'Sam', '/m/plans')?.prompt).toContain('Yours finishes the phase "P2", so once it is built and tested, merge into your branch plan/shop, build and test, push it to plan/shop, then ask Sam once to release')
   expect(startTask(plan, '9', 'Sam', '/m/plans')).toBeNull()
   expect(asked(plan, '1,2', 5).items.map(one => one.asked)).toEqual([5, 5])
   expect(startText(plan, '9', 'Sam')).toBe('')

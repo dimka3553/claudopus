@@ -292,7 +292,7 @@ const blockRowsOf = (need: Need, room: number) => {
   // (the row of values to copy, reckoned as two rows of buttons)
   const pastes = pasteValues(needWords(need)).some(value => value !== need.command) ? 2 * BLOCK_BUTTONS : 0
   const buttons = need.buttons.length ? Math.ceil(need.buttons.reduce((n, button) => n + button.label.length + 6, 0) / (per * 1.4)) * BLOCK_BUTTONS : 0
-  const parts = [need.asked ? lines(askedLine(need, room)) * BLOCK_LINE : 0, BLOCK_LINE, lines(cut(need.text, Math.round(room * 1.6)), Math.floor(per * 0.9)) * BLOCK_LINE, details, pictures, command, pastes, need.where ? lines(need.where) * BLOCK_LINE : 0, need.said ? lines(need.said) * BLOCK_LINE : 0, buttons, need.line ? BLOCK_LINE : 0].filter(Boolean)
+  const parts = [need.asked ? lines(askedLine(need, room)) * BLOCK_LINE : 0, BLOCK_LINE, lines(cut(need.text, Math.round(room * 1.6)), Math.floor(per * 0.9)) * BLOCK_LINE, details, pictures, command, pastes, need.where ? lines(need.where) * BLOCK_LINE : 0, need.said ? lines(need.said) * BLOCK_LINE : 0, need.card?.ask?.screen ? BLOCK_BUTTONS : 0, buttons, need.line ? BLOCK_LINE : 0].filter(Boolean)
   return Math.ceil((parts.reduce((n, part) => n + part, 0) + (parts.length - 1) * BLOCK_GAP + BLOCK_EDGE) / BLOCK_ROW)
 }
 // What a block says, where its values to copy are looked for: its question and what it is about
@@ -350,6 +350,12 @@ const needBlock = ($: EngineInterface, ui: Ui, need: Need, opts: { isWhole?: boo
       {opts.isCompact ? null : pasteRow($, ui, need.id, needWords(need), need.command, room)}
       {need.where ? <ui.Text key={`${need.id}-where`} dimColor wrap="wrap">{need.where}</ui.Text> : null}
       {need.said ? <ui.Text key={`${need.id}-said`} color={NEEDS} wrap="wrap">{need.said}</ui.Text> : null}
+      {/* A question about the task's own screen opens the person's window onto it, their hands on it */}
+      {one && ask?.screen && !ask.refused && !one.chat && screenOf(one) ? (
+        <ui.Box key={`${need.id}-screen`} flexDirection="row">
+          <ui.Button key={`${need.id}-screen-${presses}`} label={VIEW_SCREEN} onPress={() => void ((presses += 1), viewScreen($, one, true).catch(err => log($, `screen not shown: ${String(err)}`)))} />
+        </ui.Box>
+      ) : null}
       {need.extra?.(ui) ?? null}
       {/* The one field a block keeps where the bar above the chat draws none */}
       {need.field && 'Input' in ui ? (

@@ -604,6 +604,15 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     if (tool === 'git' && rest.includes('fetch') && rest.includes('--no-tags')) return (files.set('git:fetched', String(rest[1])), ok())
     if (tool === 'git' && rest.includes('log') && rest.includes('--format=%s')) return ok(files.get('git:log') ?? '')
     if (tool === 'git' && rest.includes('diff') && rest.includes('--name-only')) return ok(files.get('git:diff') ?? '')
+    // and where a branch's work is, as Mark as done looks (keep.tsx placeWork): its remote as git:origin lays it, the remote branches
+    // holding its tip as git:remote does, its commits on no remote as git:ahead counts them, what its worktree has not committed as
+    // git:status:<folder> lays it, and its push, kept as git:pushed:<folder>, refused where git:push:<folder> is laid
+    const gitAt = String(rest[rest.indexOf('-C') + 1])
+    if (tool === 'git' && rest.includes('remote') && rest.includes('get-url')) return ok(files.has('git:origin') ? `${files.get('git:origin')}\n` : '', files.has('git:origin') ? 0 : 2)
+    if (tool === 'git' && rest.includes('branch') && rest.includes('--contains')) return ok(files.get('git:remote') ?? '')
+    if (tool === 'git' && rest.includes('rev-list') && rest.includes('--count')) return ok(`${files.get('git:ahead') ?? '0'}\n`)
+    if (tool === 'git' && rest.includes('status') && rest.includes('--porcelain')) return ok(files.get(`git:status:${gitAt}`) ?? '')
+    if (tool === 'git' && rest.includes('push')) return (files.set(`git:pushed:${gitAt}`, rest.slice(rest.indexOf('push')).join(' ')), ok('', files.has(`git:push:${gitAt}`) ? 1 : 0))
     // and a branch's tip as git:tip lays it, and main as the remote has it as git:main lays its commits, newest first: a commit's
     // merge base with main is the commit itself only when main holds it
     if (tool === 'git' && rest.includes('rev-parse') && rest.some(arg => String(arg).startsWith('refs/heads/'))) return ok(files.has('git:tip') ? `${files.get('git:tip')}\n` : '', files.has('git:tip') ? 0 : 1)
@@ -940,7 +949,8 @@ const gated = async ($: Parameters<TestBody>[0], on: On, config: Record<string, 
   w.files.set(`${MEMORY}/config.json`, JSON.stringify({ name: 'Sam', ...config }))
   await $.session.start(start)
   await $.prompt.submit({ text: 'fix the hosts file', wait: false, origin: composer })
-  await $.agent.spawn({ ...spawn, description: 'Fix the hosts file', prompt: 'fix the hosts file' } as never)
+  // (a plan's task, whose release waits for the press, as a task outside a plan's goes out with nothing asked)
+  await $.agent.spawn({ ...spawn, description: 'Fix the hosts file', prompt: 'fix the hosts file\nPlan to-do: hosts/1' } as never)
   const list = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
   const bash = (id: string, command: string, agentId = 'a1', more: Record<string, unknown> = {}) => $.tool.call({ tool: 'Bash', tool_use_id: id, command, agentId, ...more } as never)
   const labels = async () => (await list.findAll({ type: 'Button' })).map(one => String(one.props.label ?? ''))
@@ -1758,7 +1768,8 @@ test('a result that says what you have, where it is and how to see it opens with
   await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'q1', agentId: 'a1', text: 'Push the pricing page to main?', choices: ['Push it'], release: '/repo-wt' } as never)
   await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'h1', agentId: 'a1', message: REPORT } as never)
   await $.turn.complete({ agentId: 'a1', answer: REPORT, durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' })
-  await until(async () => [...files.keys()].find(path => path.startsWith(`${MEMORY}/reports/`) && path.endsWith('/meta.json')))
+  await clock.advance(10)
+  expect(await until(async () => [...files.keys()].find(path => path.startsWith(`${MEMORY}/reports/`) && path.endsWith('/meta.json')))).toBeDefined()
   const reply = await $.ui.mount({ plugin: 'codopus', component: 'AssistantMessage', requestId: 'r1', props: { text: SHORT, isFirstOfReply: true }, surface: 'desktop' } as never)
   const lead = await until(async () => reply.find({ type: 'Text', text: 'You now have four plans with checkout, and a pricing page with a slider.' }))
   for (let n = 0; n < 10; n++) await clock.advance(200)

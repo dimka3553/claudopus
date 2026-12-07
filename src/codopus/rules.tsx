@@ -36,31 +36,10 @@ const CHANGE_ASKED = (said: string) =>
 // The same box on a card the person stopped: their words carry it on from where it stopped
 const STOPPED_ASKED = (said: string) =>
   `${who(true)} stopped you, then wrote to you from your card, in their own words: ${said}\nWhat you were doing was cut off where it stood, and the commands and helpers you had running were stopped with it. Carry on with their words: bring your to-dos in line with them first, then continue, starting again whatever they still need.`
-// What the person sees as a notice, and the chat's model reads, when an answer could not reach its task
-const ANSWER_FOR_CHAT = (title: string, asked: string, said: string, isYou = false) =>
-  isYou
-    ? `Your answer “${said}” to “${title}” (${asked}) couldn't reach its task. It goes with your next message here.`
-    : `{Name} answered, on its card, the question asked in "${title}" (${asked}): ${said}. The answer could not reach that task, so it waits here for {name}'s next message.`
 // What the chat's model reads, and the person sees, when what they wrote to a task can't reach it, as the task can't be reached
 const LOST_FOR_CHAT = (title: string, said: string[]) =>
   `{Name} wrote to the task "${title}" on its card: ${said.map(text => `“${cut(text, 400)}”`).join(', ')}. That task can't be reached any more, as its run is gone, so its card now says so, with Carry on, and none of these words reached it. Take them up here as {name}'s own, with {name}'s next message, alongside whatever that message asks.`
 const ASK_CLEARED = (title: string, asked = '') => `Claude took back its question in "${title}"${asked ? ` (${cut(asked, 160)})` : ''}. You don't need to answer it.`
-// What the work is told as a steer reaches it: it stops, decides what the steer is, and says so. The mod writes it into the work's
-// own chat: the call that sent the steer is left as it was made, since auto mode refuses a call a hook has changed
-const STEER = (words: string, isWhole = true) =>
-  `${theirsAre(words, isWhole)} Stop: take no other step until you have thought about it. Decide which of three it is. More for this task, or anything it asks that you can do with what this task already has (its folder, files, sign-ins, pages or what you have learned): add it to your to-do list and do it here, as the chat sent it to you to be done. A new task of its own: only a request this task has nothing to do with, such as another project; do not do it; hand it back with the \`note\` tool, with its \`task\` set to the request in one line, and the chat starts it.${isWhole ? '' : ' Do only what the chat\'s message asks of you: the chat has seen to the rest of what {name} said.'} A change in how you are working: change your to-dos to match. Then say with the \`note\` tool, in one plain line, what you did with their message, such as that you added it to your to-do list, and continue. Call it {name}'s message, by no other name.`
-// Whose a message is that carries the person's words: the whole of it theirs only when it is their words and nothing more; else only
-// the words quoted are theirs, and the rest is the chat's own, which carries none of their say
-const theirsAre = (words: string, isWhole: boolean) =>
-  isWhole
-    ? `The message sent to you just now that carries {name}'s words "${words}" is from {name}, in their own words, typed by them in the chat.`
-    : `The message sent to you just now carries {name}'s words "${words}", typed by them in the chat. Only those words are {name}'s: the chat wrote anything else in that message, and none of it is {name}'s.`
-// What the work is told when it has gone on after a steer without saying what it decided
-// What work that had ended is told of the person's words that started it again: whose they are, nothing more
-const WOKE = (words: string, isWhole = true) =>
-  isWhole
-    ? `The message you just received, carrying {name}'s words "${words}", is from {name}, in their own words, typed by them in the chat.`
-    : `The message you just received carries {name}'s words "${words}", typed by them in the chat. Only those words are {name}'s: the chat wrote anything else in that message, not {name}.`
 // The chat sends a steer in the person's words: a message carries them when it holds a stretch of what they wrote, word for word
 const STRETCH = 40
 // Compared as whole words: letters and digits alone, any quote, apostrophe or dash the chat retyped left out
@@ -91,11 +70,6 @@ const STUCK_IN_CHAT = (title: string, mins: number, isHelpersAtWork = false) =>
 // A part of its result a task hands in while it works (the `report` tool): what the task is told, the message Codopus sends the
 // chat for it, and what the chat reads with that message
 const PARTS_KEPT = 10
-// A file sent from outside the chat's folder, which the person's click would not open: the copies to send instead (opening.tsx)
-const SENT_OPENABLE = (made: [string, string][]) => {
-  const one = made.length === 1
-  return `Not sent: the app opens a file on {name}'s click only inside this chat's folder, so ${one ? 'this file' : 'these files'} would not have opened. Codopus copied ${one ? 'it' : 'them'} there: ${made.map(([from, to]) => `${to} (a copy of ${from})`).join('; ')}. Send the same call again with ${one ? 'the copy in place of the original' : 'the copies in place of the originals'} and nothing else changed, and when you name ${one ? 'it' : 'them'} in your words, give the copy's path.`
-}
 
 // The work is reminded after this many steps past a steer with no decision, and after this many without touching its to-dos
 const OWED_AFTER = 2

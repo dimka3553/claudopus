@@ -12,7 +12,7 @@
 # before a release: GitHub runs every test again after main is pushed
 cd "$(dirname "$0")/../.." || exit 1
 ENGINE=${ENGINE:-${CLAUDE_CODE_EXECPATH:-claude}}
-node src/codopus/build.mjs --check && sh mods/codopus/notifier/check.sh || exit 1
+node src/codopus/build.mjs --check && sh mods/codopus/notifier/check.sh && sh mods/codopus/screen/check.sh || exit 1
 if [ "${1:-}" = --changed ]; then
   shift; from=; case "${1:-}" in ''|--here) ;; *) from=$1; shift ;; esac
   picked=$(node src/codopus/guard.mjs changed $from) || exit 1
@@ -67,9 +67,9 @@ o=$(mktemp -d)
 # Stopped partway, it stops the shell tests it started and leaves no folder behind
 trap 'kill $(jobs -p) 2>/dev/null; rm -rf "$o"' EXIT
 trap 'exit 1' INT TERM HUP
-for t in admin revive linux run-it pane-file meet picture catch-up tidy allow-tool install load turn; do { bash mods/codopus/bin/$t.test.sh >"$o/$t" 2>&1 && echo 0 || echo 1; } >"$o/$t.rc" & done
+for t in admin revive linux run-it pane-file meet picture screen catch-up tidy allow-tool install load turn; do { bash mods/codopus/bin/$t.test.sh >"$o/$t" 2>&1 && echo 0 || echo 1; } >"$o/$t.rc" & done
 { ENGINE="$ENGINE" mods/codopus/bin/turn node src/codopus/guard.mjs all && "$ENGINE" plugin validate --strict mods/codopus && "$ENGINE" plugin validate --strict .; } >"$o/mod" 2>&1; r=$?
 wait
-for t in admin revive linux run-it pane-file meet picture catch-up tidy allow-tool install load turn; do [ "$(cat "$o/$t.rc")" = 0 ] || { grep -E 'NOT OK|^FAIL|failed|FAILED' "$o/$t" | cut -c1-300 | head -4; echo "$t.test.sh failed"; r=1; }; done
+for t in admin revive linux run-it pane-file meet picture screen catch-up tidy allow-tool install load turn; do [ "$(cat "$o/$t.rc")" = 0 ] || { grep -E 'NOT OK|^FAIL|failed|FAILED' "$o/$t" | cut -c1-300 | head -4; echo "$t.test.sh failed"; r=1; }; done
 if [ $r != 0 ]; then grep -E -A8 'failed in every area|rror' "$o/mod" | cut -c1-300 | tail -10 | grep . || tail -8 "$o/mod"; else echo "every test and strict check passed"; fi
 rm -rf "$o"; exit $r

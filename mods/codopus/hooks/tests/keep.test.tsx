@@ -604,6 +604,15 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     if (tool === 'git' && rest.includes('fetch') && rest.includes('--no-tags')) return (files.set('git:fetched', String(rest[1])), ok())
     if (tool === 'git' && rest.includes('log') && rest.includes('--format=%s')) return ok(files.get('git:log') ?? '')
     if (tool === 'git' && rest.includes('diff') && rest.includes('--name-only')) return ok(files.get('git:diff') ?? '')
+    // and where a branch's work is, as Mark as done looks (keep.tsx placeWork): its remote as git:origin lays it, the remote branches
+    // holding its tip as git:remote does, its commits on no remote as git:ahead counts them, what its worktree has not committed as
+    // git:status:<folder> lays it, and its push, kept as git:pushed:<folder>, refused where git:push:<folder> is laid
+    const gitAt = String(rest[rest.indexOf('-C') + 1])
+    if (tool === 'git' && rest.includes('remote') && rest.includes('get-url')) return ok(files.has('git:origin') ? `${files.get('git:origin')}\n` : '', files.has('git:origin') ? 0 : 2)
+    if (tool === 'git' && rest.includes('branch') && rest.includes('--contains')) return ok(files.get('git:remote') ?? '')
+    if (tool === 'git' && rest.includes('rev-list') && rest.includes('--count')) return ok(`${files.get('git:ahead') ?? '0'}\n`)
+    if (tool === 'git' && rest.includes('status') && rest.includes('--porcelain')) return ok(files.get(`git:status:${gitAt}`) ?? '')
+    if (tool === 'git' && rest.includes('push')) return (files.set(`git:pushed:${gitAt}`, rest.slice(rest.indexOf('push')).join(' ')), ok('', files.has(`git:push:${gitAt}`) ? 1 : 0))
     // and a branch's tip as git:tip lays it, and main as the remote has it as git:main lays its commits, newest first: a commit's
     // merge base with main is the commit itself only when main holds it
     if (tool === 'git' && rest.includes('rev-parse') && rest.some(arg => String(arg).startsWith('refs/heads/'))) return ok(files.has('git:tip') ? `${files.get('git:tip')}\n` : '', files.has('git:tip') ? 0 : 1)
@@ -940,7 +949,8 @@ const gated = async ($: Parameters<TestBody>[0], on: On, config: Record<string, 
   w.files.set(`${MEMORY}/config.json`, JSON.stringify({ name: 'Sam', ...config }))
   await $.session.start(start)
   await $.prompt.submit({ text: 'fix the hosts file', wait: false, origin: composer })
-  await $.agent.spawn({ ...spawn, description: 'Fix the hosts file', prompt: 'fix the hosts file' } as never)
+  // (a plan's task, whose release waits for the press, as a task outside a plan's goes out with nothing asked)
+  await $.agent.spawn({ ...spawn, description: 'Fix the hosts file', prompt: 'fix the hosts file\nPlan to-do: hosts/1' } as never)
   const list = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
   const bash = (id: string, command: string, agentId = 'a1', more: Record<string, unknown> = {}) => $.tool.call({ tool: 'Bash', tool_use_id: id, command, agentId, ...more } as never)
   const labels = async () => (await list.findAll({ type: 'Button' })).map(one => String(one.props.label ?? ''))
@@ -1342,7 +1352,7 @@ test("a chat the app's rewind starts again under a new id has every card of the 
   expect(resumed).toEqual([])
 })
 
-test("a task no run is behind and Claude Code can't start again, as a rewind kept its card in the same process, ends Interrupted and says it can't be reached, never Working for good: one at work after nothing moved for 12 minutes, with Carry on; a delivered one at once when a message to it can't reach it, under Done with its result, the message marked as not reached and given to the chat", SLOW, async ($, on) => {
+test("a task no run is behind and Claude Code can't start again, as a rewind kept its card in the same process, ends Interrupted and says it can't be reached, never Working for good: one at work after nothing moved for 12 minutes, with Carry on; a delivered one at once when a message to it can't reach it, up among the cards with its result kept, never under Done until the person dismisses it, the message marked as not reached and given to the chat", SLOW, async ($, on) => {
   // (Claude Code has no loop for either and no record of them in this chat's folder)
   const { files, clock, appended } = world(on, { ended: new Set(['a1', 'a2']), unresumable: new Set(['a1', 'a2']) })
   files.set('session:id', 'chat-old')
@@ -1367,7 +1377,8 @@ test("a task no run is behind and Claude Code can't start again, as a rewind kep
     return all
   }
   expect(await until(async () => (kept('engine-id').tasks?.find(one => one.id === 'a1')?.state === 'working' ? true : undefined))).toBe(true)
-  // A message to the delivered one can't reach it: its card ends so at once, under Done with its result, and the chat has the words
+  // A message to the delivered one can't reach it: its card ends so at once, up among the cards with its result kept, and the chat
+  // has the words
   const view = await $.ui.mount({ ...LIST, requestId: 'work-a2', surface: 'desktop' } as never)
   const box = await until(async () => (await view.findAll({ type: 'Input' } as never)).find(one => /^details-a2-reply-change-/.test(one.key ?? '')))
   await view.input({ key: box?.key ?? '', text: 'Add April too' })
@@ -1380,12 +1391,15 @@ test("a task no run is behind and Claude Code can't start again, as a rewind kep
   await clock.advance(21_000)
   expect(await until(async () => (JSON.parse(files.get(`${MEMORY}/finished/engine-id.json`) ?? '[]') as Ended[]).find(one => one.id === 'a2')?.answer)).toContain('March adds up')
   expect(appended).toContainEqual(expect.stringContaining(`wrote to the task "Check the totals" on its card: “Add April too”. That task can't be reached any more`))
-  expect(await until(async () => (kept('engine-id').tasks?.some(one => one.id === 'a2') ? undefined : true))).toBe(true)
+  // (only the person's press puts it under Done: 6 Dec, the person, "done should be just when I click done")
+  expect(await until(async () => kept('engine-id').tasks?.find(one => one.id === 'a2' && one.state === 'interrupted'))).toBeDefined()
+  const cut = async () => (await texts()).filter(text => text === "⏸ Interrupted · Can't be reached any more").length
+  expect(await until(async () => ((await cut()) === 1 ? true : undefined))).toBe(true)
   // The one at work, with nothing moving under it, ends so once 12 minutes have passed with nothing new, never before
   await clock.advance(10 * 60_000)
-  expect((await texts()).some(text => text.startsWith('⏸ Interrupted'))).toBe(false)
+  expect(await cut()).toBe(1)
   await clock.advance(3 * 60_000)
-  expect(await until(async () => ((await texts()).includes("⏸ Interrupted · Can't be reached any more") ? true : undefined))).toBe(true)
+  expect(await until(async () => ((await cut()) === 2 ? true : undefined))).toBe(true)
   expect(kept('engine-id').tasks?.find(one => one.id === 'a1')?.state).toBe('interrupted')
 })
 

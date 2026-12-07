@@ -90,12 +90,12 @@ export type Todo = {
   // What it needs the person's own hands for now, said with the `ask` tool: what to do, and the exact text to copy for it. Its card
   // stands out with the ask in view until the work clears it or ends
   // `replied`: the person's reply in their own words that did not settle it; the ask stays while the work acts on it, with nothing to press or type, until the work clears it or asks again, or ends with it open, when every answer is back. `isWaking`: the work had ended and is being started again with the reply
-  // `isCommand`: `copy` is a command the person types in a terminal opened in `cwd`. `choices` are buttons the person answers with, sent back to `from`, the agent that asked (a helper's ask shows on its work's card). `pictures` are the picture files the ask is about, shown with it in the chat. `details` is what the ask is about, in full, shown with it on the card and in the chat. `release`: the worktree folder a press on its first choice allows one release run for. `refused`: Codopus's notice of a call Claude Code refused, whose answer tells the work to carry on without it and never starts ended work again
+  // `isCommand`: `copy` is a command the person types in a terminal opened in `cwd`. `choices` are buttons the person answers with, sent back to `from`, the agent that asked (a helper's ask shows on its work's card). `pictures` are the picture files the ask is about, shown with it in the chat. `details` is what the ask is about, in full, shown with it on the card and in the chat. `release`: the worktree folder a press on its first choice allows one release run for. `screen`: it is about the task's own screen (bin/screen), so it carries the press that opens the person's window onto it. `refused`: Codopus's notice of a call Claude Code refused, whose answer tells the work to carry on without it and never starts ended work again
   // A task's question for a key: drawn as the key's box, with its question, on the card at once (boxes.tsx)
   keyAsk?: { name: string; text: string; details: string; from: string; at: number }
   // The task's earlier questions for a key not answered yet, oldest first: each its own box on the card beside the newest (keyAsk)
   keyAsksBefore?: { name: string; text: string; details: string; from: string; at: number }[]
-  ask?: { text: string; details?: string; release?: string; copy?: string; isCommand?: boolean; cwd?: string; choices?: string[]; pictures?: string[]; from?: string; at: number; isResult?: boolean; refused?: boolean; rule?: string; replied?: { text: string; at: number; isWaking?: boolean }; talk?: Talk[] }
+  ask?: { text: string; details?: string; release?: string; copy?: string; isCommand?: boolean; cwd?: string; choices?: string[]; pictures?: string[]; screen?: boolean; from?: string; at: number; isResult?: boolean; refused?: boolean; rule?: string; replied?: { text: string; at: number; isWaking?: boolean }; talk?: Talk[] }
   // The questions asked before `ask` that are not answered yet, oldest first: every one stays on the card with its own buttons, box
   // or command until it is answered, and `ask` is always the newest of them (common.tsx, withAsks)
   asksBefore?: NonNullable<Todo['ask']>[]
@@ -168,6 +168,10 @@ export type Todo = {
   // The worktree its command made (`git worktree add`), and its branch: what a fresh task carrying it on is told is its own
   worktree?: string
   branch?: string
+  // Where that branch's work is, as Codopus found it once the person marked the card done (keep.tsx placeWork): on main, saved on
+  // the remote as a branch (its name there, and its page where the remote is GitHub), or only on this Mac (`commits` its commits on
+  // no remote). `files`: how many files in its worktree have changes not committed. `host`: the remote's name, as GitHub
+  place?: { where: 'main' | 'online' | 'mac'; branch: string; host?: string; page?: string; commits?: number; files?: number; at: number }
   // A meeting's task: its folder, which the panel picked and its instructions name, and what it is about (hooks/meetings.ts)
   meet?: { folder: string; about: string }
   // Cut off by the app's close and carried on by a fresh task: that task's id. Its card is under Finished from then

@@ -52,7 +52,7 @@ import { PAGE_ASK, PAGE_WAIT, pageAnswer, robotsRefusal } from './pages'
 import { CHAT_GH, CHAT_GIT, CHAT_LOOKS, CURL_LOCAL, isChatCurl, isChatOpen } from './chat-looks'
 import { HANDBACK_PRESS, isAfterHandback, isBareNotice, isQuietTurn, noticesOf, quietNotices, resultMarks, resultsNotIn, resultTurnSays, RESULTS_SAID } from './notices'
 import { chosenBy, GO_AHEAD_MODEL, GO_AHEAD_SYSTEM, GO_AHEAD_WAIT, goAheadPrompt, goAheadRead, TYPED_GO_AHEAD, TYPED_NOT_GIVEN, TYPED_TALK, TYPED_WHICH_RELEASE, TYPED_WIDEST } from './typed-release'
-import { diffCut, DIFF_OF, firstClause, BOX_LOOKS_KEY, WATCHER_STOPPED, CATCH_UP_LOG, CATCH_UP_START, CATCH_UP_WINDOWS, BLOCKED_RELEASE_ASK, PRESS_ONLY, CONNECTOR_ASK, MOVED_SAID, UNREACHED, againWhy, CARRY_ON, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, NOTE_QUESTIONS, UPDATE_BRIEF, UPDATE_TOOL, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, ASK_RELAY, ASK_REPLIED, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED_PARTS, partsMissing, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf } from './texts'
+import { diffCut, DIFF_OF, firstClause, BOX_LOOKS_KEY, WATCHER_STOPPED, CATCH_UP_LOG, CATCH_UP_START, CATCH_UP_WINDOWS, BLOCKED_RELEASE_ASK, PRESS_ONLY, CONNECTOR_ASK, MOVED_SAID, UNREACHED, againWhy, CARRY_ON, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, NOTE_QUESTIONS, UPDATE_BRIEF, UPDATE_TOOL, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, ASK_RELAY, ASK_REPLIED, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED_PARTS, partsMissing, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf, AGENT_HEAD, PANEL_TOOLS, READ_TOOLS, WORK_TOOLS, KINDS, KIND_OF, ANSWER_FOR_CHAT, STEER, theirsAre, WOKE, SENT_OPENABLE } from './texts'
 import { adminCalls, BOX_READERS, BOX_WORDS, BOX_WRAPPERS, CHANGING_GIT, changesOf, commandAt, commandFolder, filesRun, isAdminPath, isDetaching, isPersonWait, KEYRING_PATH, KEYRING_WORD, releaseArgs, shellPieces, writtenBy, HOME_WORD, isKeychainRead, KEYCHAIN_READ, KEYCHAIN_READ_WINDOWS, MEMORY_OWN, MEMORY_PERSON, MEMORY_READERS, namesBoxes, namesMemory, pathOf, progName, pushesMain, RUNNERS, runnerAt, shellOs, shellWords, touchesBoxes, WINDOWS_HOME_WORD, WINDOWS_RUNNERS, windowsPath, wordIs, writesMemory } from './shell'
 import { meetDay, isNamedWhole, meetAsk, meetFolder, meetLinkOf, MEETINGS_DIR, meetTask, namedBy, roomOf, TELL_REFUSED, TELL_TOOL_SAID, typedMeet } from './meetings'
 import type { Meet, MeetTask, Room } from './meetings'
@@ -60,6 +60,7 @@ import type { AdminCall, ReleaseCall } from './shell'
 import { glanceDrawn, glanceOf, glanceRest, isPushable } from './glance'
 import type { Glance, GlanceActs, GlancePic } from './glance'
 import { CC_REFUSALS, CHAT_SHAPES, hideKeys, KEY_ASK_SHOWN, linkName, MADE_KINDS, personMeant, usageSign } from './plain'
+import { SCREEN_ASKED, SCREEN_LINE, SCREEN_MISSING, screenOf, screenStop, screenView, VIEW_SCREEN } from './screen'
 const LIST = 'codopus'
 const LIST_TITLE = 'Codopus'
 const PANEL_ROWS = 24
@@ -829,23 +830,9 @@ const CHANGE_ASKED = (said: string) =>
 `${who(true)} wrote to you from the card of your finished task, in their own words: ${said}\nYou had finished. Carry on with their words: tick or add to-dos for what they ask, do it, then hand back again with only what is new.`
 const STOPPED_ASKED = (said: string) =>
 `${who(true)} stopped you, then wrote to you from your card, in their own words: ${said}\nWhat you were doing was cut off where it stood, and the commands and helpers you had running were stopped with it. Carry on with their words: bring your to-dos in line with them first, then continue, starting again whatever they still need.`
-const ANSWER_FOR_CHAT = (title: string, asked: string, said: string, isYou = false) =>
-isYou
-? `Your answer “${said}” to “${title}” (${asked}) couldn't reach its task. It goes with your next message here.`
-: `{Name} answered, on its card, the question asked in "${title}" (${asked}): ${said}. The answer could not reach that task, so it waits here for {name}'s next message.`
 const LOST_FOR_CHAT = (title: string, said: string[]) =>
 `{Name} wrote to the task "${title}" on its card: ${said.map(text => `“${cut(text, 400)}”`).join(', ')}. That task can't be reached any more, as its run is gone, so its card now says so, with Carry on, and none of these words reached it. Take them up here as {name}'s own, with {name}'s next message, alongside whatever that message asks.`
 const ASK_CLEARED = (title: string, asked = '') => `Claude took back its question in "${title}"${asked ? ` (${cut(asked, 160)})` : ''}. You don't need to answer it.`
-const STEER = (words: string, isWhole = true) =>
-`${theirsAre(words, isWhole)} Stop: take no other step until you have thought about it. Decide which of three it is. More for this task, or anything it asks that you can do with what this task already has (its folder, files, sign-ins, pages or what you have learned): add it to your to-do list and do it here, as the chat sent it to you to be done. A new task of its own: only a request this task has nothing to do with, such as another project; do not do it; hand it back with the \`note\` tool, with its \`task\` set to the request in one line, and the chat starts it.${isWhole ? '' : ' Do only what the chat\'s message asks of you: the chat has seen to the rest of what {name} said.'} A change in how you are working: change your to-dos to match. Then say with the \`note\` tool, in one plain line, what you did with their message, such as that you added it to your to-do list, and continue. Call it {name}'s message, by no other name.`
-const theirsAre = (words: string, isWhole: boolean) =>
-isWhole
-? `The message sent to you just now that carries {name}'s words "${words}" is from {name}, in their own words, typed by them in the chat.`
-: `The message sent to you just now carries {name}'s words "${words}", typed by them in the chat. Only those words are {name}'s: the chat wrote anything else in that message, and none of it is {name}'s.`
-const WOKE = (words: string, isWhole = true) =>
-isWhole
-? `The message you just received, carrying {name}'s words "${words}", is from {name}, in their own words, typed by them in the chat.`
-: `The message you just received carries {name}'s words "${words}", typed by them in the chat. Only those words are {name}'s: the chat wrote anything else in that message, not {name}.`
 const STRETCH = 40
 const wordsOnly = (text: string) => ` ${flat(text).toLowerCase().replace(/[’‘']/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `
 const carries = (message: string, words: string) => {
@@ -868,10 +855,6 @@ const minutesSaid = (mins: number) => (mins >= 60 ? `${Math.floor(mins / 60)}h $
 const STUCK_IN_CHAT = (title: string, mins: number, isHelpersAtWork = false) =>
 `Nothing new from "${title}" for ${minutesSaid(mins)}${isHelpersAtWork ? ', though its helpers are still running something' : ''}. Claude may be stuck waiting for something. Its card shows how far it got.`
 const PARTS_KEPT = 10
-const SENT_OPENABLE = (made: [string, string][]) => {
-const one = made.length === 1
-return `Not sent: the app opens a file on {name}'s click only inside this chat's folder, so ${one ? 'this file' : 'these files'} would not have opened. Codopus copied ${one ? 'it' : 'them'} there: ${made.map(([from, to]) => `${to} (a copy of ${from})`).join('; ')}. Send the same call again with ${one ? 'the copy in place of the original' : 'the copies in place of the originals'} and nothing else changed, and when you name ${one ? 'it' : 'them'} in your words, give the copy's path.`
-}
 const OWED_AFTER = 2
 const QUIET_STEPS = 12
 const NOTE_STALE = 3 * 60_000
@@ -1695,7 +1678,7 @@ const text = asked.length === 1 ? cut(first, ASK_TEXT) : `It asks ${asked.length
 const details = asked.length === 1 ? (text === first ? '' : first) : asked.map((line, n) => `${n + 1}. ${line}`).join('\n')
 return { ...one, questions: undefined, questionChoices: undefined, ask: { text, ...(details ? { details } : {}), ...(choices.length ? { choices } : {}), from: one.id, at, isResult: true } }
 }
-const resumed = (one: Todo, at: number): Todo => ({ ...withAsks(one, asksOf(one).filter(ask => ask.replied?.isWaking || !ask.isResult).map(ask => (ask.replied?.isWaking ? { ...ask, replied: { text: ask.replied.text, at: ask.replied.at } } : ask))), byYou: undefined, stoppedUnasked: undefined, begunAt: one.begunAt ?? one.startedAt, status: 'working', startedAt: one.endedAt ? at - (one.endedAt - one.startedAt) : one.startedAt || at, endedAt: 0, why: undefined, reportAt: undefined, stuckAt: undefined, stuckTold: undefined, closedAt: undefined, questions: undefined, newAt: at })
+const resumed = (one: Todo, at: number): Todo => ({ ...withAsks(one, asksOf(one).filter(ask => ask.replied?.isWaking || !ask.isResult).map(ask => (ask.replied?.isWaking ? { ...ask, replied: { text: ask.replied.text, at: ask.replied.at } } : ask))), byYou: undefined, stoppedUnasked: undefined, begunAt: one.begunAt ?? one.startedAt, status: 'working', startedAt: one.endedAt ? at - (one.endedAt - one.startedAt) : one.startedAt || at, endedAt: 0, why: undefined, reportAt: undefined, stuckAt: undefined, stuckTold: undefined, closedAt: undefined, place: undefined, questions: undefined, newAt: at })
 const stoppedAs = (one: Todo): Todo['status'] => (hasReport(one) ? 'done' : 'stopped')
 const handedBack = new Map<string, string>()
 const longAsked = new Set<string>()
@@ -2009,6 +1992,7 @@ redraw($)
 $.clock.after(DONE_UNSEEN + 20, () => void (drawAgain($), update($, tick, n => n + 1)))
 await changeTodos($, list => list.map(one => (one.id === id && one.status !== 'working' && !one.closedAt ? { ...one, closedAt: at, ask: undefined } : one))).finally(() => dismissedNow.delete(id))
 redraw($)
+void placeWork($, id).catch(err => log($, `where the work of ${id} is not looked at: ${String(err)}`))
 await saveFinished($).catch(err => log($, `finished work not kept: ${String(err)}`))
 }
 const beginDoneMoment = ($: EngineInterface, one: Todo, at: number) => {
@@ -2147,7 +2131,7 @@ const saveFinished = async ($: EngineInterface) => {
 const { id } = await read($, me)
 const all = await read($, todos)
 const ended = all.filter(one => one.status !== 'working' && (!one.parentId || all.some(top => top.id === topOf(all, one.id) && !top.parentId && top.status !== 'working')))
-const sign = ended.map(one => [one.id, one.status, one.endedAt, one.items.length, one.entries.length, one.answer.length, one.tokens, one.title, one.byYou ? `${one.byYou.at}${one.byYou.isLifted ? 'l' : ''}` : '', one.closedAt ?? ''].join(':')).join(',')
+const sign = ended.map(one => [one.id, one.status, one.endedAt, one.items.length, one.entries.length, one.answer.length, one.tokens, one.title, one.byYou ? `${one.byYou.at}${one.byYou.isLifted ? 'l' : ''}` : '', one.closedAt ?? '', one.place?.at ?? ''].join(':')).join(',')
 if (!id || !dir || !ended.length || sign === finishedSaved) return
 const old = JSON.parse((await readOr($, finishedPath(id))) || '[]') as Todo[]
 const kept = capped([...old.filter(one => !ended.some(card => card.id === one.id)), ...ended].sort((a, b) => a.endedAt - b.endedAt))
@@ -6498,6 +6482,7 @@ const standing = (stage: string, endedAt: number) => (stage === 'working' || sta
 const lookEnds = async ($: EngineInterface) => {
 const mine = await sessionName($)
 const list = await read($, todos)
+endScreens($, list)
 const cards = list.filter(one => !one.parentId)
 const runs = (await read($, flows)).filter(f => f.session === mine)
 const now = await nowOf($)
@@ -9921,6 +9906,11 @@ const main = (await git(['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'])
 for (const tip of tips) if ((await git(['merge-base', tip, main])) === tip) return true
 return false
 }
+const isTaskAlone = async ($: EngineInterface, card: Todo) => {
+if (card.chat || card.parentId) return false
+const brief = (await readOr($, ledgerPart((await read($, me)).id, card.id, 'brief'))) || (card.chatWas ? await readOr($, ledgerPart(card.chatWas, card.id, 'brief')) : '')
+return Boolean(brief.trim()) && !planLinkOf(brief)
+}
 const gateRelease = async ($: EngineInterface, e: ToolCallInput, next: { signal?: AbortSignal; budget?: { remainingMs: number } }): Promise<{ deny?: string; grants: string[] }> => {
 const calls = releaseCalls(String((e as { command?: unknown }).command ?? ''), pluginRoot($), cwd || dir.replace(/\/\.claude\/c(?:laud|od)opus$/, ''))
 if (!calls.length || !dir) return { grants: [] }
@@ -9947,7 +9937,9 @@ const tip = await git(['rev-parse', '--verify', '-q', `refs/heads/${branch}`])
 releaseAllowed.set(top, { ...allowed, tips: [...(allowed.tips ?? []), tip] })
 await log($, `release of ${branch} in ${name}: allowed by the press on its task's go-ahead${allowed.tips?.length ? ', run again as nothing went out before' : ''}`)
 }
-const said = isPressed ? 'once' : await holdGate($, next, { id, call: e.tool_use_id, kind: 'release', host: name, command: `${branch} from ${repo}`, folder: repo, branch, at: now, ...(/^\s*VERSION_FILE=\S/m.test(await readOr($, `${repo}/.release`).catch(() => '')) ? { isVersion: true } : {}), ...(e.agentId ? { from: e.agentId } : {}), ...(await releaseFacts(git, branch)), ...(call.title ? { reason: call.title } : {}) }, card ? top : '')
+const isAlone = !isPressed && Boolean(card) && (await isTaskAlone($, card as Todo))
+if (isAlone) await log($, `release of ${branch} in ${name}: let through with nothing asked, as its task is not part of a plan`)
+const said = isPressed || isAlone ? 'once' : await holdGate($, next, { id, call: e.tool_use_id, kind: 'release', host: name, command: `${branch} from ${repo}`, folder: repo, branch, at: now, ...(/^\s*VERSION_FILE=\S/m.test(await readOr($, `${repo}/.release`).catch(() => '')) ? { isVersion: true } : {}), ...(e.agentId ? { from: e.agentId } : {}), ...(await releaseFacts(git, branch)), ...(call.title ? { reason: call.title } : {}) }, card ? top : '')
 if (said !== 'once') {
 await dropGrants($, grants)
 const gate = { kind: 'release' as const }
@@ -10870,35 +10862,7 @@ return (
 </ui.Box>
 )
 }
-const AGENT_HEAD =
-'You are an agent of Claude Code, working in the background on a task you are given. Use the tools you have to do it fully: no more than it asks, and not half done. Read files you know you need yourself; send calls that need nothing from each other together. Paths you give are absolute. When you are done, give your report: what was done, what you found, and what is not done or not checked, short, with the file paths that matter. Use no emojis.'
-const PANEL_TOOLS = ['mcp__codopus__todo', 'mcp__codopus__note', 'mcp__codopus__report', 'mcp__codopus__ask', 'mcp__codopus__update', 'mcp__codopus__recall', 'mcp__codopus__tell']
-const READ_TOOLS = ['Read', 'Grep', 'Glob', 'Bash', 'WebFetch', 'WebSearch', 'ToolSearch', 'SubagentHandback']
-const WORK_TOOLS = ['Bash', 'Read', 'Edit', 'Write', 'Grep', 'Glob', 'NotebookEdit', 'Agent', 'SendMessage', 'TaskStop', 'Monitor', 'WebFetch', 'WebSearch', 'ToolSearch', 'SubagentHandback', ...PANEL_TOOLS]
-const KINDS = {
-task: { description: 'A background task the chat starts: builds, fixes, researches, releases. Starts with only its working tools.', tools: WORK_TOOLS, prompt: AGENT_HEAD },
-quick: {
-description: 'A fresh task for a clearly stated job: a change described exactly, a push and a look at the build, a merge, a look-up. Starts small, on the model for clearly stated jobs.',
-tools: WORK_TOOLS,
-prompt: `${AGENT_HEAD}\nThis is a clearly stated job: do what the instructions say, in as few steps as it takes.`,
-},
-helper: { description: "A task's helper that builds a part beside others, on the task's own model.", tools: WORK_TOOLS.filter(one => one !== 'mcp__codopus__update' && one !== 'mcp__codopus__report'), prompt: AGENT_HEAD },
-reader: {
-description: "A task's helper that only searches and reads, and reports what it concluded.",
-tools: READ_TOOLS,
-prompt: `${AGENT_HEAD}\nYou only search and read: you change no file. Run only commands that read (git log, ls, a search). Report what you concluded and where, not the files themselves.`,
-},
-check: {
-description: 'A second agent that did not build the work, and looks for what is wrong with it before the person sees it.',
-tools: [...READ_TOOLS.filter(one => one !== 'SubagentHandback'), 'Agent', 'SendMessage', 'TaskStop', 'Monitor', 'mcp__codopus__todo', 'mcp__codopus__note', 'mcp__codopus__ask', 'SubagentHandback'],
-prompt: `${AGENT_HEAD}\nYou check work someone else built: look for what is wrong with it, from the change itself (the diff) and the pictures you are given, which you look at. You fix nothing. Report each fault you find with where it is and why it is wrong, most serious first, and say plainly what you did not check.`,
-},
-} as const
 type Kind = keyof typeof KINDS
-const KIND_OF = (type: string): Kind | undefined => {
-const name = /^codopus:(\w+)$/.exec(type)?.[1]
-return name && name in KINDS ? (name as Kind) : undefined
-}
 const registerKinds = async ($: EngineInterface) => {
 for (const [name, kind] of Object.entries(KINDS))
 await $.agent
@@ -11308,7 +11272,7 @@ const pictures = Math.ceil((need.card?.ask?.pictures?.length ?? 0) / 2) * (ASK_P
 const command = need.command ? lines(need.command) * BLOCK_LINE + 16 : 0
 const pastes = pasteValues(needWords(need)).some(value => value !== need.command) ? 2 * BLOCK_BUTTONS : 0
 const buttons = need.buttons.length ? Math.ceil(need.buttons.reduce((n, button) => n + button.label.length + 6, 0) / (per * 1.4)) * BLOCK_BUTTONS : 0
-const parts = [need.asked ? lines(askedLine(need, room)) * BLOCK_LINE : 0, BLOCK_LINE, lines(cut(need.text, Math.round(room * 1.6)), Math.floor(per * 0.9)) * BLOCK_LINE, details, pictures, command, pastes, need.where ? lines(need.where) * BLOCK_LINE : 0, need.said ? lines(need.said) * BLOCK_LINE : 0, buttons, need.line ? BLOCK_LINE : 0].filter(Boolean)
+const parts = [need.asked ? lines(askedLine(need, room)) * BLOCK_LINE : 0, BLOCK_LINE, lines(cut(need.text, Math.round(room * 1.6)), Math.floor(per * 0.9)) * BLOCK_LINE, details, pictures, command, pastes, need.where ? lines(need.where) * BLOCK_LINE : 0, need.said ? lines(need.said) * BLOCK_LINE : 0, need.card?.ask?.screen ? BLOCK_BUTTONS : 0, buttons, need.line ? BLOCK_LINE : 0].filter(Boolean)
 return Math.ceil((parts.reduce((n, part) => n + part, 0) + (parts.length - 1) * BLOCK_GAP + BLOCK_EDGE) / BLOCK_ROW)
 }
 const needWords = (need: Need) => (need.details ? `${need.text}\n${need.details}` : need.text)
@@ -11354,6 +11318,11 @@ return squareOutline(ui.Box, opts.isCompact ? undefined : need.isActing ? LIVE :
 {opts.isCompact ? null : pasteRow($, ui, need.id, needWords(need), need.command, room)}
 {need.where ? <ui.Text key={`${need.id}-where`} dimColor wrap="wrap">{need.where}</ui.Text> : null}
 {need.said ? <ui.Text key={`${need.id}-said`} color={NEEDS} wrap="wrap">{need.said}</ui.Text> : null}
+{one && ask?.screen && !ask.refused && !one.chat && screenOf(one) ? (
+<ui.Box key={`${need.id}-screen`} flexDirection="row">
+<ui.Button key={`${need.id}-screen-${presses}`} label={VIEW_SCREEN} onPress={() => void ((presses += 1), viewScreen($, one, true).catch(err => log($, `screen not shown: ${String(err)}`)))} />
+</ui.Box>
+) : null}
 {need.extra?.(ui) ?? null}
 {need.field && 'Input' in ui ? (
 <ui.Box width="100%" flexDirection="column">
@@ -11394,6 +11363,21 @@ button.onPress(press)
 {need.line ? <ui.Text key={`${need.id}-sent`} dimColor wrap={isWhole ? 'wrap' : 'truncate-end'}>{isWhole ? (need.wholeLine ?? need.line) : need.line}</ui.Text> : null}
 </ui.Box>
 ))
+}
+const viewScreen = async ($: EngineInterface, one: Todo, isTheirs = false) => {
+const name = screenOf(one)
+if (!name) return
+const r = await runOn($, screenView(`${pluginRoot($)}/bin/screen`, name, titleOf(one), isTheirs), { timeoutMs: 30_000 })
+if (r.exitCode !== 0) await log($, `screen not shown: ${cut(r.stderr || r.stdout, 200)}`)
+}
+const screensEnded = new Set<string>()
+const endScreens = ($: EngineInterface, list: Todo[]) => {
+for (const one of list) {
+const name = one.status === 'working' || one.chat ? undefined : screenOf(one)
+if (!name || screensEnded.has(`${one.id}:${name}`)) continue
+screensEnded.add(`${one.id}:${name}`)
+void runOn($, screenStop(`${pluginRoot($)}/bin/screen`, name), { timeoutMs: 30_000 }).catch(err => log($, `screen not stopped: ${String(err)}`))
+}
 }
 const TYPED_MOST = 80
 const TYPED_YES =
@@ -13070,7 +13054,6 @@ const unreachable = (one: Todo, now: number): Todo => ({
 ...ended(one, 'failed', now),
 why: WHY_UNREACHABLE,
 running: undefined,
-...(one.reportGiven || hasReport(one) || one.reportForChat ? { closedAt: now } : {}),
 entries: one.entries.map(entry => (entry.kind === 'steer' && entry.isUnread ? lostEntry(entry) : entry)),
 })
 const cutUnreachable = async ($: EngineInterface, id: string, said: string[] = []) => {
@@ -13220,6 +13203,70 @@ await changeTodos($, list => {
 const top = topOf(list, agent)
 return list.map(one => (one.id === top && !one.chat ? { ...one, worktree: found.worktree, ...(found.branch ? { branch: found.branch } : {}) } : one))
 })
+}
+type Place = NonNullable<Todo['place']>
+const placing = new Set<string>()
+const SAFE_BRANCH = /^(?![-/.])(?!.*\.\.)(?!.*\/\/)[\w./-]{1,200}$/
+const MAIN_BRANCH = /^(?:main|master)$/
+const branchPage = (url: string, branch: string) => {
+const m = /github\.com[:/]([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/.exec(url.trim())
+return m ? `https://github.com/${m[1]}/${m[2]}/tree/${branch.split('/').map(encodeURIComponent).join('/')}` : ''
+}
+const remoteName = (url: string) => (/github\.com[:/]/.test(url) ? 'GitHub' : (/^(?:[a-z+]+:\/\/)?(?:[^@/\s]+@)?([\w-]+(?:\.[\w-]+)+)[:/]/i.exec(url.trim())?.[1] ?? ''))
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
+const placeLine = (p: Place) =>
+[
+p.where === 'main' ? 'On main' : p.where === 'online' ? `Saved on ${p.host || 'its remote'} as branch ${p.branch}` : `Only on ${thisMac()} · branch ${p.branch}${p.commits ? `, ${plural(p.commits, 'commit')} not pushed` : ''}`,
+p.files ? `${plural(p.files, 'changed file')} not committed` : '',
+]
+.filter(Boolean)
+.join(' · ')
+const placeWork = async ($: EngineInterface, id: string) => {
+const card = (cardsKept ?? (await read($, todos))).find(one => one.id === id)
+if (!card || card.chat || card.parentId || !card.worktree || card.status === 'working' || !card.closedAt || placing.has(id)) return
+placing.add(id)
+try {
+const run = (folder: string, args: string[], timeoutMs = 20_000) => runOn($, ['git', '-C', folder, ...args], { timeoutMs, env: { GIT_TERMINAL_PROMPT: '0' } }).catch(() => ({ exitCode: 1, stdout: '', stderr: '' }))
+const out = async (folder: string, args: string[]) => {
+const r = await run(folder, args)
+return r.exitCode === 0 ? r.stdout.trim() : ''
+}
+const home = await homeFolder($)
+const tree = card.worktree.startsWith('~/') ? `${home}${card.worktree.slice(1)}` : card.worktree
+const isThere = Boolean(await out(tree, ['rev-parse', '--show-toplevel']))
+const folder = isThere ? tree : cwd
+const branch = card.branch || (isThere ? await out(tree, ['rev-parse', '--abbrev-ref', 'HEAD']) : '')
+if (!folder || branch === 'HEAD' || !SAFE_BRANCH.test(branch)) return
+const tip = await out(folder, ['rev-parse', '--verify', '-q', `refs/heads/${branch}^{commit}`])
+if (!tip) return
+const files = isThere ? (await out(tree, ['status', '--porcelain', '--untracked-files=all'])).split('\n').filter(Boolean).length : 0
+await run(folder, ['fetch', '--quiet', 'origin'], 60_000)
+const main = (await out(folder, ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'])) || ((await out(folder, ['rev-parse', '--verify', '-q', 'refs/remotes/origin/master'])) ? 'origin/master' : 'origin/main')
+const url = await out(folder, ['remote', 'get-url', 'origin'])
+const online = (name: string): Omit<Place, 'at'> => ({ where: 'online', branch: name, ...(remoteName(url) ? { host: remoteName(url) } : {}), ...(branchPage(url, name) ? { page: branchPage(url, name) } : {}) })
+const onMac = async (): Promise<Omit<Place, 'at'>> => ({ where: 'mac', branch, commits: Number(await out(folder, ['rev-list', '--count', tip, '--not', '--remotes'])) || 0 })
+let place: Omit<Place, 'at'>
+let pushed = ''
+if ((await out(folder, ['merge-base', tip, main])) === tip) place = { where: 'main', branch }
+else {
+const holding = (await out(folder, ['branch', '-r', '--contains', tip, '--format=%(refname:short)'])).split('\n').map(name => name.trim()).filter(name => name.startsWith('origin/') && name !== 'origin/HEAD')
+const there = holding.find(name => name === `origin/${branch}`) ?? holding[0]
+if (there) place = online(there.slice('origin/'.length))
+else if (url && !MAIN_BRANCH.test(branch) && main !== `origin/${branch}`) {
+const r = await run(folder, ['push', '-u', 'origin', `refs/heads/${branch}:refs/heads/${branch}`], 120_000)
+pushed = r.exitCode === 0 ? 'pushed' : `not pushed: ${oneLine(r.stderr ?? '').slice(0, 200)}`
+place = r.exitCode === 0 ? online(branch) : await onMac()
+} else place = await onMac()
+}
+const at = await nowOf($)
+const kept: Place = { ...place, ...(files ? { files } : {}), at }
+await changeTodos($, list => list.map(one => (one.id === id && one.closedAt && one.status !== 'working' ? { ...one, place: kept } : one)))
+await log($, `task ${id} marked done: branch ${branch} ${pushed ? `${pushed}, ` : ''}${placeLine(kept)}`)
+redraw($)
+await saveFinished($).catch(err => log($, `finished work not kept: ${String(err)}`))
+} finally {
+placing.delete(id)
+}
 }
 const carryText = async ($: EngineInterface, one: Todo, answer: string) => {
 const { id: chat } = await read($, me)
@@ -13884,7 +13931,7 @@ return roots.some(root => path === root || path.startsWith(`${root}/`) || (isSea
 })
 }
 const workRules = async ($: EngineInterface) => {
-const work = named(fillModels((await inForce($, pluginRoot($), dir, 'roles/work.md')).text, models, lean)).replace(/\{(admin|secret|release|pane-file|picture|turn)\}/g, (_, runner: string) => runnerAt(pluginRoot($), runner)).trim()
+const work = named(fillModels((await inForce($, pluginRoot($), dir, 'roles/work.md')).text, models, lean)).replace(/\{(admin|secret|release|pane-file|picture|turn|screen)\}/g, (_, runner: string) => runnerAt(pluginRoot($), runner)).trim()
 const words = `- ${WORDS_LINE((await read($, me)).id)}. What ${who()} said of each area of Progress: ${dir}/progress/areas/<area id>.said.md`
 return `${workHead()}\n${words}\n${work}\n\n${named(PANEL_RULE)}`
 }
@@ -14671,7 +14718,7 @@ return { ...one, items }
 return { result: items.map(item => `${item.state === 'done' ? '[x]' : item.state === 'dropped' ? '[dropped]' : item.state === 'doing' ? '[doing]' : '[ ]'} ${item.text}`).join('\n') }
 })
 on('tool.call', { tool: 'mcp__codopus__ask' }, async ($, e) => {
-const input = e as unknown as { text?: unknown; details?: unknown; copy?: unknown; choices?: unknown; command?: unknown; cwd?: unknown; pictures?: unknown; release?: unknown; key?: unknown; from?: unknown; connector?: unknown }
+const input = e as unknown as { text?: unknown; details?: unknown; copy?: unknown; choices?: unknown; command?: unknown; cwd?: unknown; pictures?: unknown; release?: unknown; key?: unknown; from?: unknown; connector?: unknown; screen?: unknown }
 if (e.agentId === undefined) return { result: `Only a background task asks through the panel; the chat asks ${who()} in its reply.` }
 const connector = oneLine(typeof input.connector === 'string' ? input.connector : '').slice(0, 300)
 if (connector) {
@@ -14722,6 +14769,7 @@ for (const path of givenPics) if (isAbsPath(path) && (await $.fs.stat(path).catc
 const at = await nowOf($)
 const before = await read($, todos)
 const was = before.find(one => one.id === topOf(before, e.agentId ?? ''))?.ask
+const screenName = input.screen === true || input.screen === 'true' ? (screenOf(before.find(one => one.id === topOf(before, e.agentId ?? ''))) ?? '') : undefined
 const isSameAsk = Boolean(was && was.text === text && JSON.stringify(was.choices ?? []) === JSON.stringify(choices))
 const wantsPicture = Boolean(text && choices.length) && (await wantsQuestionPictures($).catch(() => false))
 let drawn = ''
@@ -14753,7 +14801,7 @@ let cleared: Ask[] = []
 await change($, asker, one => {
 if (!text) return ((cleared = asksOf(one).filter(ask => isOwnAsk(one, ask))), withAsks(one, asksOf(one).filter(ask => !isOwnAsk(one, ask))))
 const kept = asksOf(one).filter(ask => !ask.isResult && !(isOwnAsk(one, ask) && (ask.text === text || ask.replied)))
-return withAsks(one, [...kept, { text, ...(release ? { release } : {}), ...(details ? { details } : {}), ...(copy ? { copy } : {}), ...(command ? { isCommand: true, cwd: folder } : {}), ...(choices.length ? { choices } : {}), from: asker, ...(pictures.length ? { pictures } : {}), at }])
+return withAsks(one, [...kept, { text, ...(release ? { release } : {}), ...(details ? { details } : {}), ...(copy ? { copy } : {}), ...(command ? { isCommand: true, cwd: folder } : {}), ...(choices.length ? { choices } : {}), from: asker, ...(pictures.length ? { pictures } : {}), ...(screenName ? { screen: true } : {}), at }])
 })
 const list = await read($, todos)
 const card = list.find(one => one.id === topOf(list, asker))
@@ -14778,7 +14826,7 @@ const seen = drawn ? ` Codopus drew your question and its buttons as one picture
 const open = card ? asksOf(card).length : 1
 const beside = open > 1 ? ` Your card now holds ${open} open questions, this one with the ${open - 1 === 1 ? 'one' : `${open - 1}`} asked before it, each with its own answer, which comes to you naming its question. Put what belongs together into one question, and don't ask again one that is still open.` : ''
 const missing = lost ? ` ${lost} of the pictures given ${lost === 1 ? 'is' : 'are'} no picture file found here, by full path, and ${lost === 1 ? 'was' : 'were'} left out.` : ''
-return { result: `Shown on your card with ${details ? 'what it is about under it, ' : ''}${shown}, and shown in the chat as a notice from the panel${details ? ' with what it is about' : ''}, where ${who()} can answer it too.${seen}${missing}${long}${tooLong}${bare}${plain}${leftOut}${released}${beside} It stays until ${who()} answers; the answer comes back to you as a message the moment it is given, at your next step or to you paused. Never wait for it with a command or a timer: with nothing else to do, end your step. Ask again if the answer leaves something waiting. Clear it with empty text only once you have seen it done.${terminal}` }
+return { result: `Shown on your card with ${details ? 'what it is about under it, ' : ''}${shown}, and shown in the chat as a notice from the panel${details ? ' with what it is about' : ''}, where ${who()} can answer it too.${seen}${missing}${long}${tooLong}${bare}${plain}${leftOut}${released}${beside}${screenName ? SCREEN_ASKED(who(), runnerAt(pluginRoot($), 'screen'), screenName) : screenName === '' ? SCREEN_MISSING(runnerAt(pluginRoot($), 'screen')) : ''} It stays until ${who()} answers; the answer comes back to you as a message the moment it is given, at your next step or to you paused. Never wait for it with a command or a timer: with nothing else to do, end your step. Ask again if the answer leaves something waiting. Clear it with empty text only once you have seen it done.${terminal}` }
 })
 on('tool.call', { tool: 'mcp__codopus__report' }, async ($, e) => {
 const text = withShortRule(String((e as unknown as { message?: unknown }).message ?? '').trim())
@@ -15987,6 +16035,18 @@ return (
 )
 }
 const looksDelivered = (one: Todo) => stage(one) === 'delivered' || isDoneMoment(one, at)
+const placeRow = (one: Todo, p: Place) =>
+p.page ? (
+<Box key={`place-${one.id}`} flexDirection="row" minWidth={0}>
+<Button key={`place-open-${one.id}-${presses}`} plain hover={{ scope: `place-${one.id}`, underline: true }} onPress={() => void openOn($, p.page ?? '').catch(err => log($, `branch page not opened: ${String(err)}`))}>
+<Text dimColor wrap="wrap">{placeLine(p)}</Text>
+</Button>
+</Box>
+) : (
+<Box key={`place-${one.id}`} flexDirection="row" minWidth={0} paddingLeft={lead}>
+<Text dimColor={p.where !== 'mac'} wrap="wrap">{placeLine(p)}</Text>
+</Box>
+)
 const small = (one: Todo) => {
 const isMomentNow = (isFinishMoment(one) && !keptUpNow.has(one.id) && !isDismissed(one)) || isDoneMoment(one, at)
 if (!isMomentNow) cardNo += 1
@@ -16105,10 +16165,19 @@ return there && pressOf(there) ? (
 </Box>
 </Box>
 )}
+{/* Under Done, where what its task built is, in one line: on main, saved on GitHub as a branch (a press opens the
+                branch's page there), or only on this Mac with what is not pushed or committed (keep.tsx placeWork) */}
+{stage(one) === 'done' && one.place && !isMarkedNow ? placeRow(one, one.place) : null}
 {one.meet && !one.chat && one.status === 'working' && meetRoom($, one.meet.folder) ? (
 <Box key={`meet-${one.id}`} flexDirection="row" alignItems="center" gap={2} paddingLeft={lead}>
 <Text color={stageColor('working')} wrap="truncate-end">{meetRoom($, one.meet.folder)?.window === 'closed' ? 'Meeting on · window closed' : 'Meeting on'}</Text>
 {meetRoom($, one.meet.folder)?.window === 'closed' ? <Button key={`meet-join-${one.id}-${presses}`} label="Join again" variant="primary" onPress={() => void ((presses += 1), meetJoin($, one.meet?.folder ?? '').catch(err => log($, `meeting not joined: ${String(err)}`)))} /> : null}
+</Box>
+) : null}
+{!one.chat && one.status === 'working' && screenOf(one) ? (
+<Box key={`screen-${one.id}`} flexDirection="row" alignItems="center" gap={2} paddingLeft={lead}>
+<Text color={stageColor('working')} wrap="truncate-end">{SCREEN_LINE}</Text>
+<Button key={`screen-view-${one.id}-${presses}`} label={VIEW_SCREEN} onPress={() => void ((presses += 1), viewScreen($, one).catch(err => log($, `screen not shown: ${String(err)}`)))} />
 </Box>
 ) : null}
 {tree.length ? <Box key={`tree-${one.id}`} flexDirection="column" paddingLeft={lead}>{tree}</Box> : null}
