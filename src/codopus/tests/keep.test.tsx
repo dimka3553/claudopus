@@ -22,10 +22,16 @@ test("every task is written to the chat's ledger as it changes, with the chat's 
   expect(files.get(`${LEDGER}/a1.brief.md`)).toBe('Solve the cameras with the new rig: Sam wants all 158 frames placed.')
   // It hands in its result, its to-do ticked: delivered, and still in the ledger for the person to look at
   await $.tool.call({ tool: 'mcp__codopus__todo', tool_use_id: 'd2', agentId: 'a1', item: 'Place the frames', state: 'done' } as never)
-  await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'h1', agentId: 'a1', message: 'Solved: all 158 frames placed, and the report is written with every number.' } as never)
+  await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'h1', agentId: 'a1', message: 'Solved: all 158 frames placed, and the report is written with every number.\n\nReport added: https://os.example.com/reports/9' } as never)
   await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer', agentId: 'a1' } as never)
   await clock.advance(21_000)
   expect(await until(async () => kept().tasks?.find(one => one.id === 'a1' && one.state === 'delivered'))).toBeDefined()
+  // with what it made, as the panel listed it, so a load draws its card whole at once: left out, each card's files came one card at a
+  // time after a load as they were listed again, and the panel came together bit by bit (6 Dec)
+  const list = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
+  const made = () => (kept().tasks?.find(one => one.id === 'a1')?.card as { made?: { made: { path: string }[] } } | undefined)?.made?.made.map(one => one.path)
+  expect(await until(async () => made()?.length ? made() : undefined)).toEqual(['https://os.example.com/reports/9'])
+  await list.unmount()
   expect(files.get(`${MEMORY}/log.md`) ?? '').not.toContain('keeper')
   expect([...files.keys()].filter(path => /\/keep\/engine-id\.(state|handover)$/.test(path))).toEqual([])
 })
@@ -73,12 +79,13 @@ test("each chat's start gives its tasks the hour's prompt cache in the person's 
   expect(JSON.parse(files.get(settings) ?? '{}')).toEqual({ subagentPromptCacheTtl: '1h' })
 })
 
-test("after the chat's process was replaced, as when the app quits or drops the chat, every task comes back from the ledger: one that was at work, or stopped by no one as the process ended, is Interrupted with Carry on, never done, its edge orange even while it acted on a reply; one that only waited on its question still waits, its buttons on it, and its answer goes to that same task; delivered and stopped by the person stay so; what Claude Code runs again stays at work; nothing starts by itself, and a reload in the same process cuts nothing; one that takes a step, however it was started, is at work again; Carry on shows the card at work from the press, before its message has gone, and leaves the other cards' Carry on as they were", SLOW, async ($, on) => {
-  // a8 is run again by Claude Code itself in the new process; a9's run went with the old one. a7's message goes out only once
-  // the test lets it (`sent`), as on a Mac under load
+test("after the chat's process was replaced, as when the app quits or drops the chat, every task comes back from the ledger: one that was at work, or stopped by no one as the process ended, is Interrupted, never done, its edge orange even while it acted on a reply, and goes on by itself in its own run from the end of the chat's next turn, unless it went on so less than half an hour before, when it waits for Carry on; one that only waited on its question still waits, its buttons on it, and its answer goes to that same task; delivered and stopped by the person stay so; what Claude Code runs again stays at work; the chat is told nothing, and a reload in the same process cuts nothing; one that takes a step, however it was started, is at work again; Carry on shows the card at work from the press, before its message has gone, and leaves the other cards' Carry on as they were", SLOW, async ($, on) => {
+  // a8 is run again by Claude Code itself in the new process; a9's run went with the old one. a7's message from the press goes
+  // out only once the test lets it (`sent`), as on a Mac under load
   let sent = () => undefined as void
+  let isSlow = false
   const going = new Promise<void>(done => (sent = done))
-  const { files, clock, resumed, submitted } = world(on, { agents: { a8: 'running' }, ended: new Set(['a9']), slow: what => (what === 'send a7' ? going : undefined) })
+  const { files, clock, resumed, submitted } = world(on, { agents: { a8: 'running' }, ended: new Set(['a9']), slow: what => (isSlow && what === 'send a7' ? going : undefined) })
   const at = KEEP_NOW - 600_000
   const card = (id: string, title: string, more: object = {}) => ({ id, parentId: '', isFork: false, tokens: 0, title, words: '', items: [], entries: [], answer: '', startedAt: at - 60_000, endedAt: 0, status: 'working', model: 'claude-opus-5-5', ...more })
   const cards = [
@@ -121,7 +128,7 @@ test("after the chat's process was replaced, as when the app quits or drops the 
   expect(now?.said).toEqual(expect.arrayContaining(['Solve the cameras', 'Fit the ears', 'May I delete the 12 old frames?', '◐ Delivered', 'Stopped', '1 waiting · 1 working', ' · 1 delivered', ' · 3 interrupted', 'Opus 5.5 · 1 of 2 to-dos done · 11m 31s']))
   expect([now?.carry, now?.again, now?.said.some(text => text.startsWith('✓ Done'))]).toEqual([3, 1, false])
   expect(files.get(`${MEMORY}/log.md`)).toContain("the chat's process was replaced (3131 to 4242) while work was at work: a7, a4 ended with it")
-  // Nothing starts it again by itself, and the chat is told to start nothing
+  // Nothing goes before the chat's turn ends, and the chat is told to start nothing
   await clock.advance(91_000)
   expect([resumed, submitted.filter(line => /Carry on|again/.test(line))]).toEqual([[], []])
   // Loaded again in this process, the cards are as they were: cut off once, never a second time
@@ -134,22 +141,44 @@ test("after the chat's process was replaced, as when the app quits or drops the 
   for await (const _ of $.turn.step({ turnId: 'back', index: 0, model: 'm', messageCount: 2, agentId: 'a4' } as never)) void _
   expect(await until(async () => ((await lines()).cut === 2 ? true : undefined))).toBe(true)
 
-  // Carry on: the task itself goes on in its own run, told the app's close stopped it; nothing is said in the chat. Its card is at
-  // work from the press, before the message has gone, and the other card's Carry on keeps its key, so a press on it still lands
+  // The chat's turn ends: a7 goes on by itself in its own run, told the app's close stopped it; a4, at work again already, is
+  // sent nothing, and a3, cut off before this process, waits for its answer as it did
+  await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't9', reason: 'answer' } as never)
+  expect(await until(async () => resumed.find(text => text.startsWith('a7: The Claude app closed while you worked')))).toContain('Codopus carries you on by itself now that the chat is back: go on from where you stopped')
+  expect(await until(async () => ((await lines()).cut === 1 ? true : undefined))).toBe(true)
+  expect(resumed.filter(text => text.startsWith('a4: '))).toEqual([])
   let pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
+  expect(await keyed(pane, `carry-small-a7`)).toBeUndefined()
+  expect(await until(async () => pane.find({ type: 'Text', text: /Write the report/ }))).toBeDefined()
+  await pane.unmount()
+
+  // The process is replaced again within half an hour: what went on so is cut off and waits for Carry on this time
+  const ledgerNow = JSON.parse(files.get(`${LEDGER}.json`) ?? '{}') as object
+  files.set(`${LEDGER}.json`, JSON.stringify({ ...ledgerNow, pid: '3131' }))
+  await $.session.start(start)
+  expect(await until(async () => ((await lines()).cut === 3 ? true : undefined))).toBe(true)
+  expect(files.get(`${MEMORY}/log.md`)).toContain("left for the person's Carry on: a7, a4")
+  const before = resumed.length
+  await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't10', reason: 'answer' } as never)
+  await clock.advance(31_000)
+  expect(resumed.length).toBe(before)
+
+  // Carry on: the task itself goes on in its own run, told the person pressed it; nothing is said in the chat. Its card is at
+  // work from the press, before the message has gone, and the other card's Carry on keeps its key, so a press on it still lands
+  isSlow = true
+  pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   const other = (await keyed(pane, 'carry-small-a3'))?.key
   const press = pane.press({ key: (await keyed(pane, 'carry-small-a7'))?.key ?? '' })
   const texts = async () => (await pane.findAll({ type: 'Text' })).map(one => String(one.text ?? ''))
-  const pressedLook = await until(async () => ((await texts()).filter(text => text.startsWith('⏸ Interrupted')).length === 1 ? await texts() : undefined))
-  expect([pressedLook?.includes('✓ You pressed “Carry on”'), resumed.some(text => text.startsWith('a7: ')), (await keyed(pane, 'carry-small-a3'))?.key]).toEqual([true, false, other])
+  const pressedLook = await until(async () => ((await texts()).filter(text => text.startsWith('⏸ Interrupted')).length === 2 ? await texts() : undefined))
+  expect([pressedLook?.includes('✓ You pressed “Carry on”'), resumed.slice(before).some(text => text.startsWith('a7: ')), (await keyed(pane, 'carry-small-a3'))?.key]).toEqual([true, false, other])
   sent()
   await press
-  expect(await until(async () => resumed.find(text => text.startsWith('a7: The Claude app closed while you worked')))).toContain('pressed Carry on: go on from where you stopped')
+  expect(await until(async () => resumed.slice(before).find(text => text.startsWith('a7: The Claude app closed while you worked')))).toContain('pressed Carry on: go on from where you stopped')
   await pane.unmount()
-  expect(await until(async () => ((await lines()).cut === 1 ? true : undefined))).toBe(true)
+  expect(await until(async () => ((await lines()).cut === 2 ? true : undefined))).toBe(true)
   pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   expect(await keyed(pane, `carry-small-a7`)).toBeUndefined()
-  expect(await until(async () => pane.find({ type: 'Text', text: /Write the report/ }))).toBeDefined()
 
   // The question of the task that waited on it is answered as ever: the answer starts that same task again, and no fresh one
   await pane.press({ key: (await pane.findAll({ type: 'Button' })).find(one => one.props.label === 'Delete them')?.key ?? '' })

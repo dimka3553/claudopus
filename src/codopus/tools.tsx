@@ -169,6 +169,14 @@ const toolHooks = (on: On) => {
     // A question for a key is its key's box, with the question and where to get it, on the card at once: nothing to run or press first
     // (21 Nov: the Sentry key was asked for three times, and the person never saw a place to paste it)
     const keyName = typeof input.key === 'string' ? input.key.trim() : ''
+    // One that sends the person to a website to do its steps there alone, its key's `from` too, is the task's to do on a screen of
+    // its own, asking them only for their press there: refused once, so a task no screen can serve still asks it
+    const isOnScreen = input.screen === true || input.screen === 'true'
+    if (asked && !isOnScreen && !input.release && !input.command && !siteAsked.has(e.agentId ?? '') && sendsToSite(`${asked}\n${given1}\n${typeof input.from === 'string' ? input.from : ''}`)) {
+      siteAsked.add(e.agentId ?? '')
+      await log($, `work ${e.agentId} asked to send the person to a website: told to do its steps on its own screen`)
+      return { result: named(SITE_STEPS(runnerAt(pluginRoot($), 'screen'), runnerAt(pluginRoot($), 'secret'))) }
+    }
     if (keyName && asked) {
       if (!isKeyName(keyName)) return { result: 'Not shown: `key` is the name the key is saved under: letters, digits and _, starting with a letter, such as SENTRY_READ_TOKEN.' }
       const from = (typeof input.from === 'string' ? input.from : '').replace(/\r\n?/g, '\n').trim()

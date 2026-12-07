@@ -788,6 +788,8 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     if (files.has(`result:${e.tool}:${action}`)) return { result: JSON.parse(files.get(`result:${e.tool}:${action}`) ?? '{}') } as never
     // A command prints what the test lays as stdout:<the command>
     if (e.tool === 'Bash' && files.has(`stdout:${command}`)) return { result: { stdout: files.get(`stdout:${command}`), stderr: '', interrupted: false } } as never
+    // (a stop the test holds, `stop <task>`, as Claude Code's own stop of a task with helpers and commands takes seconds under load)
+    if (e.tool === 'TaskStop') await options.slow?.(`stop ${String((e as { task_id?: string }).task_id)}`)
     if (e.tool === 'TaskStop') stopped.push(String((e as { task_id?: string }).task_id))
     if (e.tool === 'SendMessage') sent.push(String((e as { message?: string }).message))
     // A command that prints the key, as one could print it by mistake
@@ -1545,6 +1547,14 @@ test("a disk nearly full says so at the top of the panel with Free up space and 
   files.set('/w/own.mjs', "import { chromium } from 'playwright'\nconst b = await chromium.launch()")
   expect(await bash('c5', 'cd /w && node own.mjs', 'Take the shots')).toBeUndefined()
   expect(await bash('c6', 'open -a "Google Chrome" http://localhost:3000', 'Open the site')).toBeUndefined()
+  // A browser driven with a window on the person's own screen is refused, for one on the task's own (7 Dec: Chrome for Testing
+  // opened on the person's screen to sign them up); one with no window runs
+  const THEIRS = /^Not run: this opens a browser window on the person's own screen.*bin\/screen NAME start/
+  expect(await bash('c7', '"/Users/me/Library/Caches/ms-playwright/chromium-1200/chrome-mac/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing" --remote-debugging-port=9333 --user-data-dir=/w/p https://example.com/signup', 'Open the sign-up page')).toMatch(THEIRS)
+  expect(await bash('c8', 'open -na "Google Chrome" --args --remote-debugging-port=9333 https://example.com/signup', 'Open the sign-up page')).toMatch(THEIRS)
+  files.set('/w/sign.cjs', "const puppeteer = require('puppeteer')\nconst b = await puppeteer.launch({ headless: false })")
+  expect(await bash('c9', 'cd /w && node sign.cjs', 'Fill in the sign-up form')).toMatch(THEIRS)
+  expect(await bash('c10', '"/Applications/Chromium.app/Contents/MacOS/Chromium" --headless=new --remote-debugging-port=9222', 'Start the browser')).toBeUndefined()
 })
 
 // Claude's commands as ps lists them beside the app, its engine and another app's, on a Mac of ten cores, with each process's threads

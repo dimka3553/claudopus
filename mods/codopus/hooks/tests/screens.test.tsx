@@ -788,6 +788,8 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     if (files.has(`result:${e.tool}:${action}`)) return { result: JSON.parse(files.get(`result:${e.tool}:${action}`) ?? '{}') } as never
     // A command prints what the test lays as stdout:<the command>
     if (e.tool === 'Bash' && files.has(`stdout:${command}`)) return { result: { stdout: files.get(`stdout:${command}`), stderr: '', interrupted: false } } as never
+    // (a stop the test holds, `stop <task>`, as Claude Code's own stop of a task with helpers and commands takes seconds under load)
+    if (e.tool === 'TaskStop') await options.slow?.(`stop ${String((e as { task_id?: string }).task_id)}`)
     if (e.tool === 'TaskStop') stopped.push(String((e as { task_id?: string }).task_id))
     if (e.tool === 'SendMessage') sent.push(String((e as { message?: string }).message))
     // A command that prints the key, as one could print it by mistake
@@ -1074,6 +1076,21 @@ test("a task serving a screen of its own says so on its card with View screen, w
   await $.agent.spawn({ ...spawn, prompt: 'Fix the nose in /repo' } as never)
   const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   const views = async () => (await pane.findAll({ type: 'Button' })).filter(one => one.props.label === 'View screen')
+  // One that asks for a go-ahead, or for a single press on a page, is shown at once
+  for (const [id, text, details] of [['w4', 'Buy the smallest pack on iproyal.com for about $7?', ''], ['w5', 'Create a key for the meeting voice?', 'At https://platform.openai.com/api-keys, press Create new secret key.']]) {
+    expect(String((await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: id, agentId: 'a1', text, details, choices: ['Go ahead'] } as never)).result)).not.toContain('Not shown')
+    await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: `${id}-clear`, agentId: 'a1', text: '' } as never)
+  }
+  // A question that sends the person to a website to do its steps there alone, a key's `from` too, is turned back once, with how to
+  // do them on its own screen (7 Dec: the proxy key asked for with "go to the dashboard, sign up, buy the smallest pack"); asked
+  // again as it is, it is shown, as a task no screen can serve still needs it
+  const sendsAway = { tool: 'mcp__codopus__ask', agentId: 'a1', text: 'Paste the proxy line for the download service.', key: 'YT_PROXY_URL', from: 'Go to https://dashboard.iproyal.com, sign up, buy the smallest residential pack, pick sticky sessions and copy the proxy line.' }
+  const away = String((await $.tool.call({ ...sendsAway, tool_use_id: 'w1' } as never)).result)
+  expect(away).toMatch(/^Not shown: this question sends the person to a website to do its steps there alone\. Do them yourself on a screen of your own: `\S*bin\/screen NAME start`/)
+  expect(away).toContain('bin/secret KEY --keep`')
+  expect(await pane.find({ type: 'Text', text: /Paste the proxy line/ })).toBeUndefined()
+  expect(String((await $.tool.call({ ...sendsAway, tool_use_id: 'w2' } as never)).result)).not.toContain('Not shown')
+  await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'w3', agentId: 'a1', text: '' } as never)
   // With no screen of its own, its card has no line and no button, and a question about one is told why it has none
   const early = await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k1', agentId: 'a1', text: 'Sign in to Google on my screen.', choices: ['I signed in'], screen: true } as never)
   expect(early.result).toContain('`screen` was left out: you have no screen of your own running')

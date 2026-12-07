@@ -22,12 +22,12 @@ const refreshPanel = async ($: EngineInterface) => {
   tasksReset()
   ;((isEarlierOpen = false), (isArchivedOpen = false), (earlierMost = RESULTS_PAGE), (archivedMost = RESULTS_PAGE))
   for (const kept of [folds, pictureIn, openPiles, diffWhole, flowPicked, paneSqueezed, lessTried, tooBigLogged, tabFails, topPlaces, listOffsets, heldDrawings, drawnPanes, shownSigns, shownAts, freshUnderWay, freshDrawn, madeAgain]) kept.clear()
-  await update($, view, () => ({ openId: '' }))
-  const panes = await $.ui.panes().catch(() => [])
+  // (side by side, and the log written beside them: each trip to Claude's engine, one after another, came before the panel showed it)
+  const [, panes] = await Promise.all([update($, view, () => ({ openId: '' })), $.ui.panes().catch(() => [])])
   const others = panes.filter(pane => pane.id !== LIST)
-  for (const pane of others) await $.ui.close({ id: pane.id }).catch(() => undefined)
+  await Promise.all(others.map(pane => $.ui.close({ id: pane.id }).catch(() => undefined)))
   const isOpen = panes.some(pane => pane.id === LIST)
-  await log($, `panel refreshed in chat ${(await read($, me)).id || 'unknown'}: back to how it first opens${others.length ? `, ${others.length} other ${others.length === 1 ? 'tab' : 'tabs'} closed` : ''}${isOpen ? ', the panel opened again' : ''}`)
+  void read($, me).then(m => log($, `panel refreshed in chat ${m.id || 'unknown'}: back to how it first opens${others.length ? `, ${others.length} other ${others.length === 1 ? 'tab' : 'tabs'} closed` : ''}${isOpen ? ', the panel opened again' : ''}`)).catch(() => undefined)
   if (isOpen) await backToPanel($, LIST)
   drawAgain($)
 }
@@ -641,7 +641,7 @@ const panelHooks = (on: On) => {
                 {starButton(table, one.id, () => void starPress($, starSeen(one)))}
                 {one.status === 'working' && !one.chat ? (
                   <Box flexShrink={0}>
-                    <Button key={`stop-${one.id}`} label="Stop" plain dimColor hover={{ scope: `stop-${one.id}`, underline: true }} onPress={() => void stop($, one.id)} />
+                    <Button key={`stop-${one.id}`} label={stoppingCards.has(one.id) ? 'Stopping' : 'Stop'} plain dimColor hover={{ scope: `stop-${one.id}`, underline: true }} onPress={() => stopPressed($, one.id)} />
                   </Box>
                 ) : null}
                 {/* Done, at the top or under Done: a press opens the box above the chat for what to change, where that bar
@@ -1795,7 +1795,7 @@ const panelHooks = (on: On) => {
               ) : null}
               {(one.status === 'working' && !one.chat) || left(one) || canDismissThere(one) || ((one.status === 'failed' || (one.status === 'stopped' && one.byYou)) && !one.chat) ? (
                 <Box flexDirection="row" flexWrap="wrap" gap={1}>
-                  {one.status === 'working' && !one.chat ? <Button key={`stop-${one.id}`} label="Stop" onPress={() => void stop($, one.id)} /> : null}
+                  {one.status === 'working' && !one.chat ? <Button key={`stop-${one.id}`} label={stoppingCards.has(one.id) ? 'Stopping' : 'Stop'} onPress={() => stopPressed($, one.id)} /> : null}
                   {/* Cut off by the app's close: carried on by a fresh task */}
                   {isInterrupted(one) && !one.chat && !one.parentId ? <Button key={`carry-${one.id}`} label="Carry on" onPress={() => carryPress($, one.id)} /> : null}
                   {/* Work the person stopped, or that failed, stays so until they start it again from here or ask in a message */}

@@ -252,6 +252,16 @@ const barAgain = (bar: string, recent: unknown) => {
 let barFlipAt = 0
 // The cells the small octopus takes in the terminal (six dots wide, three braille cells), before the figures
 const BAND_TERM_MARK = 3
+// The panel as the bar's last press of open or close left it, until that open or close has landed: the icon turns in the press's own
+// drawing, where it turned only once the panel had opened or closed and the bar was drawn again, seconds later under load (6 Dec)
+let panelPressed: boolean | undefined
+const panelPress = ($: EngineInterface, isOpen: boolean) => {
+  panelPressed = isOpen
+  presses += 1
+  void (isOpen ? showPanel($) : hidePanel($))
+    .catch(err => log($, `panel not ${isOpen ? 'opened' : 'closed'}: ${String(err)}`))
+    .finally(() => void (panelPressed === isOpen && ((panelPressed = undefined), drawAgain($))))
+}
 const bandHooks = (on: On) => {
 
   // The bar on the desktop is redrawn as often as the panel and has buttons too, so it is given again as it was while its drawings or
@@ -429,7 +439,8 @@ const bandHooks = (on: On) => {
 
     // How Claude uses this computer: memory in use and Claude's part, how busy the processor is and Claude's part, the disk's and the
     // network's speed, looked at every few seconds while work runs. New figures redraw it
-    const [, isListHere] = await Promise.all([read($, figuresAt), e.surface !== 'terminal' && isListPlaced($)])
+    const [, isPlacedNow] = await Promise.all([read($, figuresAt), e.surface !== 'terminal' && isListPlaced($)])
+    const isListHere = panelPressed ?? isPlacedNow
     const figures = usageNow(await nowOf($))
     if (!figures) void lookUsage($).catch(err => log($, `usage not looked at: ${String(err)}`))
 
@@ -447,7 +458,7 @@ const bandHooks = (on: On) => {
             <Box key="band-panel" flexGrow={1} flexShrink={0} flexDirection="row" justifyContent="flex-end" gap={1}>
               {talkControl($, ui, e.surface)}
               <ui.Button key="band-refresh" label="↻" plain dimColor onPress={() => void refreshPanel($).catch(err => log($, `panel not refreshed: ${String(err)}`))} />
-              <ui.Button key={`band-panel-${isListHere ? 'close' : 'open'}`} label={isListHere ? '⇥' : '⊞'} plain dimColor onPress={() => void (isListHere ? hidePanel($) : showPanel($)).catch(err => log($, `panel not ${isListHere ? 'closed' : 'opened'}: ${String(err)}`))} />
+              <ui.Button key={`band-panel-${isListHere ? 'close' : 'open'}`} label={isListHere ? '⇥' : '⊞'} plain dimColor onPress={() => panelPress($, !isListHere)} />
             </Box>
           ) : null}
           {/* The figures fill a phone's terminal: the hint shows until they come */}

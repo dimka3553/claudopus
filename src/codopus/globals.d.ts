@@ -637,6 +637,11 @@ declare global {
   export import CHECKS = M33.CHECKS
   export import CHROME_COPIED = M33.CHROME_COPIED
   export import CHROME_IN_SCRIPT = M33.CHROME_IN_SCRIPT
+  export import SITE_STEPS = M33.SITE_STEPS
+  export import sendsToSite = M33.sendsToSite
+  export import BROWSER_APP = M33.BROWSER_APP
+  export import WINDOWED_IN_SCRIPT = M33.WINDOWED_IN_SCRIPT
+  export import ON_THEIR_SCREEN = M33.ON_THEIR_SCREEN
   export import CLOUD_SILENT = M33.CLOUD_SILENT
   export import CODE_ICON = M33.CODE_ICON
   export import CONNECT_ASKED = M33.CONNECT_ASKED
@@ -808,6 +813,8 @@ declare global {
   export import MADE_KINDS = M36.MADE_KINDS
   export import personMeant = M36.personMeant
   export import usageSign = M36.usageSign
+  export import NO_VIEW = M37.NO_VIEW
+  export import opensView = M37.opensView
   export import SCREEN_ASKED = M37.SCREEN_ASKED
   export import SCREEN_LINE = M37.SCREEN_LINE
   export import SCREEN_MISSING = M37.SCREEN_MISSING

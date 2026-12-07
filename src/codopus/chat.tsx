@@ -256,10 +256,12 @@ const chatHooks = (on: On) => {
     void registerKinds($)
     termLive = /truecolor|24bit/i.test((await $.env.get('COLORTERM')) ?? '') ? LIVE : DEEP_LIVE
     ;[termFrom = '', , termHere = '', termPort = ''] = ((await $.env.get('SSH_CONNECTION')) ?? '').trim().split(/\s+/)
-    for (const [art, file] of Object.entries(ART_FILES) as [keyof typeof ART, string][]) {
+    // (read side by side: the engine answers no drawing of the panel until this start has ended, and every trip to it one after
+    // another under load added up to seconds of an empty panel after an update, 6 Dec)
+    await Promise.all((Object.entries(ART_FILES) as [keyof typeof ART, string][]).map(async ([art, file]) => {
       const text = await readOr($, `${pluginRoot($)}/art/${file}`)
       ART[art] = text.slice(Math.max(0, text.indexOf('<svg')))
-    }
+    }))
     ART.asking = ART.wave.replaceAll('#8A63F0', NEEDS)
     ART.updated = updatedArt(ART.happy, FLOW)
     // A load that moved this chat to a newer version has the header say so, once its octopus is read
@@ -293,11 +295,13 @@ const chatHooks = (on: On) => {
     // before the rest of the start: on 27 Nov a Mac busy with tests took over a minute to reach it at the end, so the watcher took
     // each fresh load for one switched off and loaded Codopus again twice, cutting off the chat's turn each time
     isEnded = false
-    await startReviver($, id).catch(err => log($, `the watcher that brings Codopus back was not started: ${String(err)}`))
-    const title = await appTitle($)
+    // (begun here and not waited for: the panel is drawn only once this start has ended)
+    void startReviver($, id).catch(err => log($, `the watcher that brings Codopus back was not started: ${String(err)}`))
     // The first load of a session sends the role text; a reload keeps what stands
-    await update($, me, m => ({ ...m, id, title: title ?? m.title, needsContext: m.id === id ? m.needsContext : true }))
-    await tidyKeptRules($, id).catch(err => log($, `kept rules not tidied: ${String(err)}`))
+    await update($, me, m => ({ ...m, id, needsContext: m.id === id ? m.needsContext : true }))
+    // and its title, as the app says it, once the app has answered
+    void appTitle($).then(title => (title ? update($, me, m => ({ ...m, title })) : undefined)).catch(() => undefined)
+    void tidyKeptRules($, id).catch(err => log($, `kept rules not tidied: ${String(err)}`))
     // What was at work when this chat's process last ended is read before this load writes its own: it ended with that process
     await noteClosed($, id).catch(err => log($, `work the app closed on not looked for: ${String(err)}`))
     // and a chat the app's rewind started as a copy takes over what its first chat left (keep.tsx)
@@ -312,75 +316,79 @@ const chatHooks = (on: On) => {
     await readOthers($).catch(() => undefined)
     keysOnStart($)
 
-    await $.tool.register({
-      name: 'update',
-      description: UPDATE_TOOL,
-      inputSchema: {
-        type: 'object',
-        properties: {
-          name: { type: 'string' },
-          repo: { type: 'string', description: 'The folder the task happens in' },
-          state: { type: 'string', description: 'How far it has got, in at most six words; start with "done" once it is pushed or deployed. Put detail in `brief`' },
-          summary: { type: 'string', description: 'One line on what the topic is for' },
-          add: { type: 'string', description: "What this task found, decided, built and left open, with the paths that matter: added to the end of the topic's history, and used to bring its page up to date, so it also says what on the page no longer holds" },
-          brief: { type: 'string', description: UPDATE_BRIEF },
+    // The mod's own tools and commands, registered side by side: one after another they were a trip to Claude's engine each before
+    // the panel could be drawn
+    await Promise.all([
+      $.tool.register({
+        name: 'update',
+        description: UPDATE_TOOL,
+        inputSchema: {
+          type: 'object',
+          properties: {
+            name: { type: 'string' },
+            repo: { type: 'string', description: 'The folder the task happens in' },
+            state: { type: 'string', description: 'How far it has got, in at most six words; start with "done" once it is pushed or deployed. Put detail in `brief`' },
+            summary: { type: 'string', description: 'One line on what the topic is for' },
+            add: { type: 'string', description: "What this task found, decided, built and left open, with the paths that matter: added to the end of the topic's history, and used to bring its page up to date, so it also says what on the page no longer holds" },
+            brief: { type: 'string', description: UPDATE_BRIEF },
+          },
+          required: ['name'],
         },
-        required: ['name'],
-      },
-      isDeferred: false,
-    })
-    await $.tool.register({
-      name: 'recall',
-      description: named("Searches the memory for a phrase: {name}'s messages word for word, what they asked, topic notes, pastes, and the results finished tasks left for {name} (reports/<id>/report.md, each dated). Returns matching lines with their files."),
-      inputSchema: { type: 'object', properties: { query: { type: 'string' }, area: { type: 'string', description: "Only this area of Progress or topic of the index, by its name: its topic page and history, its results and what the person said of it" } }, required: ['query'] },
-      isDeferred: false,
-    })
-    await $.tool.register({
-      name: 'todo',
-      description:
-        named('For background tasks: keeps the to-dos on your card in the panel {name} reads beside the chat. Adds `item`, or changes one already listed: `state` marks the one you are doing, ticks it done or drops it; `was` gives its earlier wording when you reword it.'),
-      inputSchema: {
-        type: 'object',
-        properties: {
-          item: { type: 'string', description: named('The to-do in a few plain words, as {name} would say it') },
-          state: { type: 'string', enum: ['open', 'doing', 'done', 'dropped'] },
-          was: { type: 'string', description: 'The earlier wording of an item that is being reworded' },
+        isDeferred: false,
+      }),
+      $.tool.register({
+        name: 'recall',
+        description: named("Searches the memory for a phrase: {name}'s messages word for word, what they asked, topic notes, pastes, and the results finished tasks left for {name} (reports/<id>/report.md, each dated). Returns matching lines with their files."),
+        inputSchema: { type: 'object', properties: { query: { type: 'string' }, area: { type: 'string', description: "Only this area of Progress or topic of the index, by its name: its topic page and history, its results and what the person said of it" } }, required: ['query'] },
+        isDeferred: false,
+      }),
+      $.tool.register({
+        name: 'todo',
+        description:
+          named('For background tasks: keeps the to-dos on your card in the panel {name} reads beside the chat. Adds `item`, or changes one already listed: `state` marks the one you are doing, ticks it done or drops it; `was` gives its earlier wording when you reword it.'),
+        inputSchema: {
+          type: 'object',
+          properties: {
+            item: { type: 'string', description: named('The to-do in a few plain words, as {name} would say it') },
+            state: { type: 'string', enum: ['open', 'doing', 'done', 'dropped'] },
+            was: { type: 'string', description: 'The earlier wording of an item that is being reworded' },
+          },
+          required: ['item'],
         },
-        required: ['item'],
-      },
-      isDeferred: false,
-    })
-    await $.tool.register({
-      name: 'note',
-      description:
-        named('For background tasks: says how far you have got, on your card, replacing the line before. Write it when you start and whenever that changes: what is done and what you are doing, in one plain sentence of at most 20 words, in the first person, speaking to {name} as "you", with no file names, commands or code.'),
-      inputSchema: {
-        type: 'object',
-        properties: {
-          text: { type: 'string' },
-          questions: { type: 'array', items: { type: 'string' }, description: named(NOTE_QUESTIONS) },
-          choices: { type: 'array', items: { type: 'string' }, description: named('With `questions`: the buttons that answer them, as for `ask`, such as Release it and Don\'t release. Answer in words is always there') },
-          task: { type: 'string', description: named('Only after a message from {name} that is a new task of its own, which you do not do: that request in one line. The chat starts it as a task of its own') },
+        isDeferred: false,
+      }),
+      $.tool.register({
+        name: 'note',
+        description:
+          named('For background tasks: says how far you have got, on your card, replacing the line before. Write it when you start and whenever that changes: what is done and what you are doing, in one plain sentence of at most 20 words, in the first person, speaking to {name} as "you", with no file names, commands or code.'),
+        inputSchema: {
+          type: 'object',
+          properties: {
+            text: { type: 'string' },
+            questions: { type: 'array', items: { type: 'string' }, description: named(NOTE_QUESTIONS) },
+            choices: { type: 'array', items: { type: 'string' }, description: named('With `questions`: the buttons that answer them, as for `ask`, such as Release it and Don\'t release. Answer in words is always there') },
+            task: { type: 'string', description: named('Only after a message from {name} that is a new task of its own, which you do not do: that request in one line. The chat starts it as a task of its own') },
+          },
+          required: ['text'],
         },
-        required: ['text'],
-      },
-      isDeferred: false,
-    })
-    await $.tool.register({
-      name: 'report',
-      description: named(
-        "For background tasks: keeps a part that is finished early (research that is done, pictures of what is built so far, each named by its full path) as a result of its own in the Results tab, where {name} can look at it and its pictures later, while you go on with the rest. It is not shown in the chat, which shows {name} your result once, when you have finished; what {name} must see or decide now goes with `ask`. Your last report, through SubagentHandback, stands alone and says what the part holds. Write its short result first, then a line of `---` and the rest.",
-      ),
-      inputSchema: { type: 'object', properties: { message: { type: 'string', description: named('The report on what is finished, as {name} reads it in the Results tab') } }, required: ['message'] },
-      isDeferred: false,
-    })
-    await $.tool.register({
-      name: 'ask',
-      ...ASK_TOOL(named),
-      isDeferred: false,
-    })
-    await $.command.register({ name: 'codopus', description: "Open the Codopus panel: this chat's tasks, questions and results" })
-    await $.command.register({ name: 'servers', description: 'Open the Servers panel: the servers running on this Mac, a link to each and the chat that started it' })
+        isDeferred: false,
+      }),
+      $.tool.register({
+        name: 'report',
+        description: named(
+          "For background tasks: keeps a part that is finished early (research that is done, pictures of what is built so far, each named by its full path) as a result of its own in the Results tab, where {name} can look at it and its pictures later, while you go on with the rest. It is not shown in the chat, which shows {name} your result once, when you have finished; what {name} must see or decide now goes with `ask`. Your last report, through SubagentHandback, stands alone and says what the part holds. Write its short result first, then a line of `---` and the rest.",
+        ),
+        inputSchema: { type: 'object', properties: { message: { type: 'string', description: named('The report on what is finished, as {name} reads it in the Results tab') } }, required: ['message'] },
+        isDeferred: false,
+      }),
+      $.tool.register({
+        name: 'ask',
+        ...ASK_TOOL(named),
+        isDeferred: false,
+      }),
+      $.command.register({ name: 'codopus', description: "Open the Codopus panel: this chat's tasks, questions and results" }),
+      $.command.register({ name: 'servers', description: 'Open the Servers panel: the servers running on this Mac, a link to each and the chat that started it' }),
+    ])
 
     void $.ui.close({ id: OLD_PANE }).catch(() => undefined)
     // Stats and Leaderboard, tabs of their own in earlier versions and in Progress now, close where they are open
@@ -390,9 +398,8 @@ const chatHooks = (on: On) => {
     const isNew = !(await $.fs.exists(`${dir}/index.md`))
     if (isNew) await $.fs.write(`${dir}/index.md`, INDEX_HEAD)
     await settleWelcome($, isNew, id).catch(err => log($, `welcome not settled: ${String(err)}`))
-    await measure($).catch(() => undefined)
     during('load: read finished work')
-    await loadFinished($).catch(err => log($, `finished work not read: ${String(err)}`))
+    await Promise.all([measure($).catch(() => undefined), loadFinished($).catch(err => log($, `finished work not read: ${String(err)}`))])
     void recoverEnded($).catch(err => log($, `ended work not read back: ${String(err)}`))
     during('load: sync the memory')
     await sync($).catch(() => undefined)
@@ -506,8 +513,8 @@ const chatHooks = (on: On) => {
     // The person's figures to the leaderboard, only once they joined it (stats-tab)
     everyLoad($, 60_000, () => sendBoard($).catch(err => log($, `leaderboard not sent: ${String(err)}`)))
     void shareMine($).catch(() => undefined)
-    await readAnswers($).catch(() => undefined)
-    await readOthers($).catch(() => undefined)
+    // (read again beside the rest, not waited for: they were read before the tools, and the panel is drawn only once this start has ended)
+    void readAnswers($).then(() => readOthers($)).catch(() => undefined)
     // The workflows kept, read back, and followed while they run
     await knowSession($)
     during('load: read back workflows')
@@ -713,6 +720,8 @@ const chatHooks = (on: On) => {
     const done = await next(e)
     if (e.agentId === undefined && talkTurns.has(e.turnId)) void talkTurnEnds($, e.turnId, e.answer ?? '').catch(err => log($, `reply not said: ${String(err)}`))
     // An answer waiting to start ended work again goes from inside this hook, at the end of any turn, the chat's own too (sendWakes)
+    // (and the tasks the chat's process was replaced under are carried on, keep.tsx)
+    if (carryLater.length && e.agentId === undefined) await carrySelf($).catch(err => log($, `tasks not carried on: ${String(err)}`))
     if (wakes.length && e.agentId === undefined) await sendWakes($).catch(err => log($, `answer not sent: ${String(err)}`))
     if (!dir) return done
     // A question its line left to a turn of the model's, or that came while the turn ran, is said once the chat's turn ends: such a

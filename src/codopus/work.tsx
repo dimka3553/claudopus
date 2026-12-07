@@ -351,6 +351,10 @@ const workHooks = (on: On) => {
         await log($, `refused ${card?.parentId ? 'helper' : 'work'} ${e.agentId}'s command that detaches what it starts`)
         return { deny: NO_DETACH }
       }
+      if (opensView(command)) {
+        await log($, `refused work ${e.agentId}'s command that opens the person's window onto its screen`)
+        return { deny: NO_VIEW(who()) }
+      }
       const waits = waitingOf(command, await scriptsRun($, command), { isWatch: e.tool === 'Monitor' })
       const isWatch = e.tool === 'Monitor' || Boolean((e as { run_in_background?: unknown }).run_in_background)
       if (waits && (waits === 'helpers' || waits === 'time' || !isWatch)) {
@@ -661,6 +665,7 @@ const workHooks = (on: On) => {
         handedBack.set(agent, report)
         longAsked.delete(agent)
         partsAsked.delete(agent)
+        siteAsked.delete(agent)
         const now = await nowOf($)
         // (one a safety check ended hands in only word of that: it failed, and says so)
         await changeTodos($, list => list.map(one => (one.id !== agent ? one : { ...(one.flagged ? { ...ended(one, 'failed', now), why: WHY_FLAGGED } : { ...ended(one, 'done', now), reportAt: now }), answer: report.slice(0, ANSWER_CHARS) || one.answer, reportForChat: report, reportGiven: undefined, tookReport: String(e.tool_use_id) })))

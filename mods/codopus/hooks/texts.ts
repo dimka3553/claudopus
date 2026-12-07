@@ -348,6 +348,17 @@ export const HELPERS_STARTED = 'Your helpers run in the background: each call ca
 // ---- asking.tsx ----
 // Words by which an ask points at an explanation somewhere else (the chat, a report, a message still to come), never at something
 // shown, such as a code on a page or a picture
+// A question that sends the person to a website to do its steps there alone (go to its dashboard, sign up, buy the smallest pack,
+// copy the line): a link and two or more kinds of such step (create a key, said twice, is one; pasting into its key's box is
+// none). The task does them itself on a screen of its own, leaving the person only
+// their press there (7 Dec, the person: "Anything that it can do, it should do it on its own, and I should only be there for the
+// bits that it cannot do, where it does not have the information")
+const WEB_LINK = /\bhttps?:\/\/\S|\b[a-z0-9-]+\.(?:com|io|ai|net|org|dev|app|co|cloud|so|sh)\b/i
+const WEB_STEP = /\b(?:go to|head (?:over )?to|visit|sign ?up|log ?in(?:to)?|sign in(?:to)?|register|create (?:an? |your |new )?(?:\w+ )?(?:account|key|token)|buy|purchase|subscribe|check ?out|top up|dashboard)\b/gi
+// (the steps are read outside its links, as dashboard.stripe.com asks nothing)
+export const sendsToSite = (text: string) => WEB_LINK.test(text) && new Set([...text.replace(/\S*:\/\/\S*|\S+\.(?:com|io|ai|net|org|dev|app|co|cloud|so|sh)\b\S*/gi, ' ').matchAll(WEB_STEP)].map(one => one[0].toLowerCase().replace(/[\s-]+/g, '').slice(0, 4))).size >= 2
+export const SITE_STEPS = (screen: string, secret: string) =>
+  `Not shown: this question sends {name} to a website to do its steps there alone. Do them yourself on a screen of your own: \`${screen} NAME start\` with \`run_in_background: true\`, then \`${screen} NAME browser URL\`, where {name}'s sign-ins are kept. Fill in all you know, and ask {name} only for what you can't do or don't have (the press that creates an account or accepts terms, a password or a code, payment details, an approval), each at the step that needs it, with \`screen: true\` once its page is open there. Then read what you need off the page yourself: a key, token or proxy line goes straight to the keychain with \`${screen} NAME js '<code that returns it>' | ${secret} KEY --keep\`. Ask this again as it is only if no screen of yours can do these steps.`
 export const POINTS_AWAY = /\b(?:as (?:i |we )?(?:explained|described|listed|discussed|mentioned|summari[sz]ed|set out|outlined|noted|agreed|said)|(?:explained|described|listed|discussed|mentioned|summari[sz]ed|set out|outlined|noted|said|wrote) (?:in (?:the|my|this) (?:chat|report|message|result|explanation)|above|below|earlier|before)|(?:see|per) (?:my|the) (?:report|last message|explanation|message above)|in my (?:report|last message)|(?:the )?(?:differences|changes) (?:above|below|i listed)|see (?:above|below)\b)|\(see (?:above|below)\)/i
 
 // ---- common.tsx ----
@@ -399,6 +410,13 @@ export const LIVE_SCRIPT = `command -v lsof >/dev/null 2>&1 || exit 0; for f; do
 // ---- tidy.tsx ----
 // In a session of its own, at a low priority, as the catch-up: it outlives the chat, and its log is set aside past a megabyte
 export const TIDY_START = `d=$1; shift; l="$d/tidy/log.txt"; mkdir -p "$d/tidy" || exit 1; [ -f "$l" ] && [ "$(wc -c < "$l")" -gt 1000000 ] && mv -f "$l" "$l.old"; nohup /usr/bin/perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' nice -n 10 "$@" >> "$l" 2>&1 < /dev/null &`
+// A browser a task starts with a window on the person's own screen, to drive it: one started with its debugging port and no
+// --headless, or a script's launch with headless off (7 Dec: a task opened Chrome for Testing on the person's screen to sign them
+// up, when its own screen was there for it)
+export const BROWSER_APP = /\.app\/Contents\/MacOS\/|\bopen\s+(?:-\w+\s+)*-n?a\b/
+export const WINDOWED_IN_SCRIPT = /\bheadless\s*[:=]\s*(?:false|False)\b/
+export const ON_THEIR_SCREEN = (screen: string) =>
+  `Not run: this opens a browser window on {name}'s own screen, which takes their screen, mouse and windows. Work the site on a screen of your own instead: \`${screen} NAME start\` with \`run_in_background: true\`, then \`${screen} NAME browser URL\` opens {name}'s own Google Chrome there, keeping the sign-ins made in it from task to task, and Playwright or Puppeteer joins it at the address it prints (connectOverCDP). When only {name} can do a step there, ask with \`ask\` and \`screen: true\`.`
 export const CHROME_IN_SCRIPT = /executablePath\s*[:=]\s*[^\n]*\/Google Chrome\.app\b|\bchannel\s*[:=]\s*['"]chrome(?:-beta|-dev|-canary)?['"]/
 
 // ---- crossing.tsx ----
@@ -458,7 +476,7 @@ export const STAYS_ON_CARD = (name: string) => ` What waits on your card for ${n
 // The ask tool as tasks are given it (chat.tsx): what it does and each of its fields; `named` puts the person's name in
 export const ASK_TOOL = (named: (text: string) => string) => ({
   description: named(
-    "For background tasks: when a step needs {name}'s own hands or go-ahead now (a code to paste, a key to give, a button to press, an approval; for a key give `key` and `from`, and its box shows with the question), puts your question at the top of the panel on your card and in the chat as a notice; {Name} answers with one of the buttons you give in `choices`, or in their own words. {Name} sees it before your report, so it must carry everything needed to decide and never point at an explanation elsewhere. It stays until answered, even after you finish; the answer arrives as a message at your next step, or starts you again. Meanwhile continue with what does not depend on it, or end your step saying what you are waiting for. Ask again if the answer leaves something open; call it with empty `text` only once you have seen it done. Never open a terminal for a command yourself.",
+    "For background tasks: when a step needs {name}'s own hands or go-ahead now (a password or code, payment details, the press that creates an account or accepts terms, an approval; a step on a website you do yourself on your own screen and give `screen` for their part of it; for a key no screen of yours can get give `key` and `from`, and its box shows with the question), puts your question at the top of the panel on your card and in the chat as a notice; {Name} answers with one of the buttons you give in `choices`, or in their own words. {Name} sees it before your report, so it must carry everything needed to decide and never point at an explanation elsewhere. It stays until answered, even after you finish; the answer arrives as a message at your next step, or starts you again. Meanwhile continue with what does not depend on it, or end your step saying what you are waiting for. Ask again if the answer leaves something open; call it with empty `text` only once you have seen it done. Never open a terminal for a command yourself.",
   ),
   inputSchema: {
     type: 'object' as const,
@@ -471,9 +489,9 @@ export const ASK_TOOL = (named: (text: string) => string) => ({
       cwd: { type: 'string', description: 'The full path of the folder the command runs in, when it has relative paths' },
       pictures: { type: 'array', items: { type: 'string' }, description: 'Full paths of the pictures the question is about, shown with it on the card and in the chat' },
       key: { type: 'string', description: named("Only when you ask {name} for a key, token or password a command of yours needs: the name it is saved under, such as SENTRY_READ_TOKEN. The box to paste it into shows with your question on your card at once; a saved key of that name is replaced, one of another name stays. Give no `choices` with it") },
-      from: { type: 'string', description: named('With `key`: where {name} gets it, the full link of the page and what to press there, shown in the box') },
+      from: { type: 'string', description: named('With `key`, for a key no screen of yours can get: where {name} gets it, the full link of the page and what to press there, shown in the box') },
       connector: { type: 'string', description: named("Only when a connector you need is missing or needs signing in: its name, and its address when you know it, such as `Higgsfield https://mcp.higgsfield.ai/mcp`. Give it instead of steps to connect it: nothing goes on your card, and you are told how to have the chat show {name} the app's own Connect button, which only their press uses") },
-      screen: { type: 'boolean', description: named("Only when {name} must do a step with their own hands on your own screen, such as signing in or typing a card number in its browser: true. Open the page they need there first and say in `text` what to do on it; the question gets a View screen button, which opens their window onto your screen with their hands on it") },
+      screen: { type: 'boolean', description: named("Only when {name} must do a step with their own hands on your own screen, such as signing in, the press that creates an account or accepts terms, or typing a card number in its browser: true. Open the page they need there first, filled in with all you know, and say in `text` the one thing to do on it; the question gets a View screen button, which opens their window onto your screen with their hands on it") },
       release: { type: 'string', description: 'Only when you ask for the go-ahead to put your change on main, once the work asked for is finished and usable (after one to-do of a phase whose other to-dos are still to be built, only when it works by itself and breaks or half-shows nothing), with a single choice named for what it does in this project (Push it, Merge it, Open the pull request, Put it live; Release it where the project numbers its versions): the full path of your worktree. That press reaches you as the answer and allows your runs of the release runner from that folder until one has gone out, with no second question' },
     },
     required: ['text'],
@@ -489,8 +507,9 @@ export const UPDATE_BRIEF = 'The whole short page a fresh task reads first, at m
 // ---- keep.tsx ----
 // What the chat is sent when the person presses Carry on on a task whose run is gone
 // What a task the app's close cut off is told as Carry on, or an answer to what it asked, starts it again in its own run, with all it knew
-export const CARRY_RESUME = (when: string, answer: string) =>
-  `The Claude app closed while you worked, at ${when} UTC, and that stopped you. {Name} pressed Carry on: go on from where you stopped. The commands and helpers you had running ended with the app, so check what they left half done before you build on it, and do not do again what you finished.${answer ? `\n\n{Name}'s answer to what you asked: ${answer}` : ''}`
+// (isSelf: Codopus carries it on by itself as the chat comes back, keep.tsx noteClosed)
+export const CARRY_RESUME = (when: string, answer: string, isSelf = false) =>
+  `The Claude app closed while you worked, at ${when} UTC, and that stopped you. ${isSelf ? 'Codopus carries you on by itself now that the chat is back' : '{Name} pressed Carry on'}: go on from where you stopped. The commands and helpers you had running ended with the app, so check what they left half done before you build on it, and do not do again what you finished.${answer ? `\n\n{Name}'s answer to what you asked: ${answer}` : ''}`
 // Why a task Start again starts was not at work
 export const againWhy = (isFailed: boolean, why = '') => (isFailed ? `which had failed${why ? ` (${why.charAt(0).toLowerCase()}${why.slice(1)})` : ''}` : 'which they had stopped')
 // What a task, or the task above a helper, is told as Start again starts it again in its own run

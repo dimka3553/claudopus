@@ -788,6 +788,8 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     if (files.has(`result:${e.tool}:${action}`)) return { result: JSON.parse(files.get(`result:${e.tool}:${action}`) ?? '{}') } as never
     // A command prints what the test lays as stdout:<the command>
     if (e.tool === 'Bash' && files.has(`stdout:${command}`)) return { result: { stdout: files.get(`stdout:${command}`), stderr: '', interrupted: false } } as never
+    // (a stop the test holds, `stop <task>`, as Claude Code's own stop of a task with helpers and commands takes seconds under load)
+    if (e.tool === 'TaskStop') await options.slow?.(`stop ${String((e as { task_id?: string }).task_id)}`)
     if (e.tool === 'TaskStop') stopped.push(String((e as { task_id?: string }).task_id))
     if (e.tool === 'SendMessage') sent.push(String((e as { message?: string }).message))
     // A command that prints the key, as one could print it by mistake
@@ -2187,7 +2189,8 @@ test("a card's edge and the line it ends with say its stage: purple at work, thr
   expect(await card('a3')).toEqual(['#4C9AFF', '◐ Delivered', '#4C9AFF', false])
   // Stopped by the person: no colour on its edge, its line dim
   await pane.press({ key: 'stop-a2' })
-  expect(await card('a2')).toEqual([undefined, 'Stopped', undefined, false])
+  // (Stopping at once, then Stopped once Claude Code's stop has landed)
+  expect(await until(async () => ((await card('a2'))[1] === 'Stopped' ? card('a2') : undefined))).toEqual([undefined, 'Stopped', undefined, false])
   expect((await pane.find({ type: 'Text', text: 'Stopped' }))?.props.dimColor).toBe(true)
   // A step stopped by a passing network error is no failure: at work, with one grey line that it tries again, and started again a
   // while on by a message from the next hook of the mod's (here the panel's drawing), up to three tries in half an hour
