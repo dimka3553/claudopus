@@ -1,3 +1,4 @@
-- A task that would send you to a website to do something there, even one press such as turning on a setting in Stripe, does it on its own screen instead, every time while that screen runs, tasks started before this update too.
+- View screen opens a window onto the task's screen in front of everything, a full-screen Claude too. Take control lets your own mouse and keyboard work that screen through the window, while its browser stays there instead of moving onto your desktop.
 - A question that needs you on the task's screen, such as a sign-in, shows only View screen. When you hand the screen back, the task gets that as your answer and carries on, with no "I'm signed in" button to press.
 - A task asks you one thing at a time: a new question takes the place of its earlier one, and the task asks that again once you have answered.
+- A task that would send you to a website to do something there, even one press such as turning on a setting in Stripe, does it on its own screen instead, every time while that screen runs, tasks started before this update too.
