@@ -184,10 +184,22 @@ const cutUnreachable = async ($: EngineInterface, id: string, said: string[] = [
   return true
 }
 // As the chat starts: a command lasts only while the app is open, so what was at work when the chat's process was replaced ended
-// with it. Its card comes back from the ledger, whole, as cut off: nothing starts it again by itself, the person's Carry on does;
-// one that waited on its question waits still (isAsking).
+// with it. Its card comes back from the ledger, whole, as cut off, and Codopus carries it on by itself, as Carry on does, from the
+// end of the chat's next turn (sendWakes): on 7 Dec Claude Code exited on a message line it could not read, a message with a
+// picture, and the person pressed Carry on six times. One carried on so that is cut off again within AUTO_AGAIN, as work that takes
+// the chat down with it would be, waits for the person's Carry on; so does one a rewind brought over (chatWas). One that waited on
+// its question waits still (isAsking).
 // What Claude Code itself runs again in the new process is at work, and what had ended stays as it ended: a task the person or the
 // chat stopped stays stopped
+const AUTO_AGAIN = 30 * 60_000
+// What waits to be carried on so: from inside the hook at the end of the chat's turn (carrySelf, chat.tsx), as an answer is sent,
+// never while the chat starts, where carrying one on ended the whole test process
+const carryLater: string[] = []
+const carrySelf = async ($: EngineInterface) => {
+  const ids = carryLater.splice(0)
+  for (const one of ids) await carryOn($, one, '', true)
+  if (ids.length) await log($, `carried on by itself: ${ids.join(', ')}`)
+}
 const noteClosed = async ($: EngineInterface, id: string) => {
   ledgerSign = ''
   if (!dir) return void (isLedgerRead = true)
@@ -205,14 +217,25 @@ const noteClosed = async ($: EngineInterface, id: string) => {
     const live = await $.agent.list().catch(() => [])
     const isLive = (one: string) => live.some(agent => agent.id === one && WORKING.includes(agent.status))
     const closed: string[] = []
+    const again: string[] = []
+    const held: string[] = []
+    const isAgain = (one: Todo) => !one.parentId && !one.chatWas && !(one.carriedSelf && now - one.carriedSelf < AUTO_AGAIN)
+    const cut = (one: Todo) => {
+      closed.push(one.id)
+      if (!one.parentId) (isAgain(one) ? again : held).push(one.id)
+      return { ...cutOff(one, now), ...(isAgain(one) ? { carriedSelf: now } : {}) }
+    }
     await changeTodos($, list => {
-      closed.length = 0
+      closed.length = again.length = held.length = 0
       const known = new Set(list.map(one => one.id))
       // (a card the new process does not have comes back as the ledger kept it, with what a load reads afresh left out)
       const added = kept.filter(one => !known.has(one.id)).map(one => ({ ...one, bg: undefined, running: undefined, stuckAt: undefined }))
-      return capped([...list, ...added]).map(one => (one.chat || !(one.status === 'working' || isQuitStop(one)) || isLive(one.id) ? one : isAsking(one) ? stillAsks(one) : (closed.push(one.id), cutOff(one, now))))
+      return capped([...list, ...added]).map(one => (one.chat || !(one.status === 'working' || isQuitStop(one)) || isLive(one.id) ? one : isAsking(one) ? stillAsks(one) : cut(one)))
     })
     if (closed.length) await log($, `the chat's process was replaced (${wasPid} to ${enginePid}) while work was at work: ${closed.join(', ')} ended with it`)
+    if (held.length) await log($, `left for the person's Carry on: ${held.join(', ')} (cut off again within ${AUTO_AGAIN / 60_000} minutes of being carried on, or from a rewind)`)
+    carryLater.push(...again.filter(one => !carryLater.includes(one)))
+    if (again.length) await log($, `to carry on by itself from the end of the chat's next turn: ${again.join(', ')}`)
   } finally {
     isLedgerRead = true
   }
@@ -429,17 +452,17 @@ const carryText = async ($: EngineInterface, one: Todo, answer: string) => {
 // Carry on, or an answer to a cut-off task, says nothing in the chat (4 Dec: "this shouldnt be sent"): the task goes on in its own
 // run when Claude Code can start it again, else a fresh task the panel starts takes its card's place. One at work again is left be
 const carrying = new Set<string>()
-const carryOn = ($: EngineInterface, id: string, answer = '') => {
-  const run = carryNow($, id, answer)
+const carryOn = ($: EngineInterface, id: string, answer = '', isSelf = false) => {
+  const run = carryNow($, id, answer, isSelf)
   answersOnWay.add(run)
   void run.finally(() => answersOnWay.delete(run)).catch(() => undefined)
   return run
 }
-const carryNow = async ($: EngineInterface, id: string, answer: string) => {
+const carryNow = async ($: EngineInterface, id: string, answer: string, isSelf = false) => {
   const list = cardsKept ?? (await read($, todos))
   const one = list.find(card => card.id === topOf(list, id))
   // (said on the card from the press itself, as Start again is)
-  if (one && !one.chat && isInterrupted(one) && !answer) pressedLine($, one.id, 'Carry on')
+  if (one && !one.chat && isInterrupted(one) && !answer && !isSelf) pressedLine($, one.id, 'Carry on')
   const { id: chat } = await read($, me)
   if (!one || one.chat || !isInterrupted(one) || !dir || !SAFE_CHAT.test(chat) || carrying.has(one.id) || wakes.some(w => w.target === one.id)) return
   // (one press at a time: then the wake waiting, or the fresh start, holds it)
@@ -451,7 +474,7 @@ const carryNow = async ($: EngineInterface, id: string, answer: string) => {
   // (a rewind's card: its record is in the other chat). Sent as an answer is, from the press's own hook (sendWakes)
   const fresh = () => carryFresh($, one, answer, chat)
   if (one.chatWas || one.why === WHY_UNREACHABLE) return fresh()
-  wakes.push({ target: one.id, text: named(CARRY_RESUME(when, answer)), answers: [], orElse: fresh })
+  wakes.push({ target: one.id, text: named(CARRY_RESUME(when, answer, isSelf)), answers: [], orElse: fresh })
   if (await isInHook($)) await sendWakes($)
 }
 const carryFresh = async ($: EngineInterface, one: Todo, answer: string, chat: string) => {

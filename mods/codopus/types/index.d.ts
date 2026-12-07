@@ -181,6 +181,9 @@ export type Todo = {
   // Stopped with no Stop of the person's or the chat's, as when the app quits and stops every task: one that stopped so as its
   // chat's process ended is taken for cut off by the next process, never for stopped
   stoppedUnasked?: true
+  // When Codopus last carried it on by itself, as its chat's process was replaced: cut off again within AUTO_AGAIN of that, it
+  // waits for the person's Carry on, so work that takes the chat down with it is not started again and again
+  carriedSelf?: number
   // How many reminders Codopus sent of what waits on the person on it (its question, or the Allow its commands wait for), waiting since `at`
   reminded?: { at: number; times: number }
   // When the person dismissed its card: it is under Finished, whatever it still asks, until the task works again

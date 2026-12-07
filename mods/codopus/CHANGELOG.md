@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.405 · 7 December 2026
+- After Claude's engine for a chat stops and starts again, as it did this morning when it could not read a message with a picture, the tasks it cut off carry on by themselves once the chat answers again, with no Carry on to press; one cut off again within half an hour waits for your Carry on instead.
+
 ## 0.2.404 · 7 December 2026
 - Stop on a task says Stopping the moment you press it, instead of showing nothing until the task and its helpers had stopped
 - The open and close panel icons above the chat turn as soon as you press them, and Refresh and Details no longer wait for one step after another before they show

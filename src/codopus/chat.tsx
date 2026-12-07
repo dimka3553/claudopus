@@ -720,6 +720,8 @@ const chatHooks = (on: On) => {
   on('turn.complete', async ($, e, next) => {
     const done = await next(e)
     // An answer waiting to start ended work again goes from inside this hook, at the end of any turn, the chat's own too (sendWakes)
+    // (and the tasks the chat's process was replaced under are carried on, keep.tsx)
+    if (carryLater.length && e.agentId === undefined) await carrySelf($).catch(err => log($, `tasks not carried on: ${String(err)}`))
     if (wakes.length && e.agentId === undefined) await sendWakes($).catch(err => log($, `answer not sent: ${String(err)}`))
     if (!dir) return done
     // A question its line left to a turn of the model's, or that came while the turn ran, is said once the chat's turn ends: such a
