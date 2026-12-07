@@ -700,9 +700,9 @@ test('a chat that loads draws its panel before its results are read and its work
   expect(await until(async () => (await keyed(pane, 'reports-open'))?.props.label === 'Results 1' || undefined)).toBe(true)
 })
 
-test('a result that says what you have, where it is and how to see it opens with that, in the chat and on its page: the answer in bold, where it is, its picture large, Try it, Push it and Ask about it, the rest folded under In full; Push it presses the go-ahead its task asks for', async ($, on) => {
+test('a result that says what you have, where it is and how to see it opens with that, in the chat and on its page: the answer in bold, where it is, its picture large, what is left for you, Try it, Push it and the presses of its card, the rest alone folded under In full; Push it presses the go-ahead its task asks for', async ($, on) => {
   const ASKED = 'Build the plans and redo the pricing page'
-  const SHORT = ['You now have four plans with checkout, and a pricing page with a slider.', '', 'See it:', '/private/tmp/s/scratchpad/pricing.png', 'Try it: open https://staging.example.com/pricing and move the slider.', 'Where it is: on staging', 'Not done: nothing', 'Your move: try one checkout.'].join('\n')
+  const SHORT = ['You now have four plans with checkout, and a pricing page with a slider.', '', '/private/tmp/s/scratchpad/pricing.png', 'Where it is: on staging', 'Try it: open https://staging.example.com/pricing and move the slider.', 'For you to do: try one checkout.'].join('\n')
   const REPORT = `${SHORT}\n\n---\n\nYearly is 20% off.`
   const talk: unknown[] = [
     { role: 'user', text: ASKED, toolUses: [] },
@@ -733,12 +733,16 @@ test('a result that says what you have, where it is and how to see it opens with
   // where it is names its site, from the page Try it opens, and a press on it opens that page (7 Dec)
   expect(await reply.find({ type: 'Text', text: '● On staging · staging.example.com/pricing ↗' })).toBeDefined()
   expect(await until(async () => (await reply.findAll({ type: 'Svg' })).find(svg => String(svg.props.alt).startsWith('Picture: pricing.png')))).toBeDefined()
-  const labels = async (drawn: typeof reply) => (await drawn.findAll({ type: 'Button' })).filter(b => /^glance-(try|push|ask|fold)-/.test(b.key ?? '')).map(b => String(b.props.label))
-  expect(await labels(reply)).toEqual(['Try it', 'Push it', 'Ask about it', '▸ In full'])
-  expect(await reply.find({ type: 'Markdown', text: /^Try it:|Yearly is 20% off/ })).toBeUndefined()
+  const labels = async (drawn: typeof reply) => (await drawn.findAll({ type: 'Button' })).filter(b => /^glance-(try|push|ask|talk|done|fold)-/.test(b.key ?? '')).map(b => String(b.props.label))
+  // (its presses are its card's, under the same names; it asks for the go-ahead, so it is not yet Delivered: no Talk, no Mark as done)
+  expect(await labels(reply)).toEqual(['Try it', 'Push it', 'Give feedback', '▸ In full'])
+  // what is left for the person stands above the fold, and the reply's head has no second press that writes to the task
+  expect((await reply.find({ type: 'Markdown', text: 'Try one checkout.' }))?.key).toBe('glance-todo-words')
+  expect(await keyed(reply, 'task-reply-a1')).toBeUndefined()
+  expect(await reply.find({ type: 'Markdown', text: /Yearly is 20% off/ })).toBeUndefined()
   const fold = (await reply.findAll({ type: 'Button' })).find(b => /^glance-fold-/.test(b.key ?? ''))
   await pressed(reply, fold?.key ?? '')
-  expect((await until(async () => reply.find({ type: 'Markdown', text: /Yearly is 20% off/ })))?.props.text).toBe('Try it: open https://staging.example.com/pricing and move the slider.\n\nYour move: try one checkout.\n\nYearly is 20% off.')
+  expect((await until(async () => reply.find({ type: 'Markdown', text: /Yearly is 20% off/ })))?.props.text).toBe('Yearly is 20% off.')
   // Try it opens the page where it is: beside the chat in the app's browser
   await pressed(reply, (await reply.findAll({ type: 'Button' })).find(b => /^glance-try-/.test(b.key ?? ''))?.key ?? '')
   expect(await until(async () => mcp.find(call => call.tool === 'navigate'))).toEqual({ server: 'Claude_Browser', tool: 'navigate', args: { url: 'https://staging.example.com/pricing' } })
@@ -751,8 +755,8 @@ test('a result that says what you have, where it is and how to see it opens with
   await until(async () => opened.includes(id) || undefined)
   const one = await $.ui.mount({ ...LIST, requestId: id, props: { ...LIST.props, title: 'Pricing page', bodyColumns: 80 }, surface: 'desktop' } as never)
   await until(async () => one.find({ type: 'Text', text: '“Build the plans and redo the pricing page”' }))
-  expect((await one.findAll({ type: 'Text' })).filter(text => text.props.bold).map(text => text.text)).toEqual(['Pricing page', 'You asked', 'You now have four plans with checkout, and a pricing page with a slider.', 'Follow-up'])
-  expect(await labels(one)).toEqual(['Try it', 'Push it', 'Ask about it'])
+  expect((await one.findAll({ type: 'Text' })).filter(text => text.props.bold).map(text => text.text)).toEqual(['Pricing page', 'You asked', 'You now have four plans with checkout, and a pricing page with a slider.', 'For you to do', 'Follow-up'])
+  expect(await labels(one)).toEqual(['Try it', 'Push it', 'Give feedback'])
   expect(await one.find({ type: 'Text', text: 'Summary' })).toBeUndefined()
   await pressed(one, (await one.findAll({ type: 'Button' })).find(b => /^report-fold-/.test(b.key ?? ''))?.key ?? '')
   expect(await until(async () => one.find({ type: 'Text', text: 'The whole result' }))).toBeDefined()

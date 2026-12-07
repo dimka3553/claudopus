@@ -2,6 +2,11 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.419 · 7 December 2026
+- A result now holds only lines that tell you something. Gone are "See it: 1 picture, shown with this reply", "Not done: nothing" and "Your move: nothing"; what is left for you to do stands in amber right under where the work is, and what is not done under the picture, instead of both being folded away.
+- "In full" holds only what you would ask next about what was made, each part under a short bold line. Tests, branches, worktrees and file sizes no longer go there: a task that writes them is sent back once.
+- A result has the same buttons as its task's card, under the same names: Give feedback (it was "Ask about it"), Talk and Mark as done, in the chat and on the result's page. An answer with nothing changed has them too.
+
 ## 0.2.418 · 7 December 2026
 - Every question a task puts on its card now comes with what it is about: what is being decided, why it is asked now, the figures that matter, and what each button does. Codopus checks each question as the task asks it, and sends one without this back to the task to fill in, so none reaches you as one line and two buttons. This holds for the questions a task leaves as it finishes too, which had no room for it before.
 - "You asked" over a question now quotes the newest message you sent that task before it asked, not the words a long task was started with hours earlier.

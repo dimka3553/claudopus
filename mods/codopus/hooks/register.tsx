@@ -53,12 +53,12 @@ import { PAGE_ASK, PAGE_WAIT, pageAnswer, robotsRefusal } from './pages'
 import { CHAT_GH, CHAT_GIT, CHAT_LOOKS, CURL_LOCAL, isChatCurl, isChatOpen } from './chat-looks'
 import { HANDBACK_PRESS, isAfterHandback, isBareNotice, isQuietTurn, noticesOf, quietNotices, resultMarks, resultsNotIn, resultTurnSays, RESULTS_SAID } from './notices'
 import { chosenBy, GO_AHEAD_MODEL, GO_AHEAD_SYSTEM, GO_AHEAD_WAIT, goAheadPrompt, goAheadRead, TYPED_GO_AHEAD, TYPED_NOT_GIVEN, TYPED_TALK, TYPED_WHICH_RELEASE, TYPED_WIDEST } from './typed-release'
-import { diffCut, DIFF_OF, firstClause, BOX_LOOKS_KEY, WATCHER_STOPPED, NOT_STARTED, CATCH_UP_LOG, CATCH_UP_START, CATCH_UP_WINDOWS, BLOCKED_RELEASE_ASK, PRESS_ONLY, CONNECTOR_ASK, MOVED_SAID, UNREACHED, againWhy, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, NOTE_QUESTIONS, UPDATE_BRIEF, UPDATE_TOOL, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, ASK_RELAY, ASK_REPLIED, ASK_THIN, thinAsk, aboutOf, choicesOf, resultChoices, NOTE_DETAILS, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, SITE_STEPS, sendsToSite, ASK_SHOWN, BROWSER_APP, WINDOWED_IN_SCRIPT, APPLE_EVENTS_BROWSER, ON_THEIR_SCREEN, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED_PARTS, partsMissing, sitesIn, siteUnknown, NOT_HANDED_SITE, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf, AGENT_HEAD, PANEL_TOOLS, READ_TOOLS, WORK_TOOLS, KINDS, KIND_OF, ANSWER_FOR_CHAT, STEER, theirsAre, WOKE, SENT_OPENABLE, MEMORY_MOVE, NO_SWITCH_SAID, NO_EDIT_OWN_SAID, TALK_TURN, TALK_TYPED, TALK_KEY_TASK, TALK_START } from './texts'
+import { diffCut, DIFF_OF, firstClause, BOX_LOOKS_KEY, WATCHER_STOPPED, NOT_STARTED, CATCH_UP_LOG, CATCH_UP_START, CATCH_UP_WINDOWS, BLOCKED_RELEASE_ASK, PRESS_ONLY, CONNECTOR_ASK, MOVED_SAID, UNREACHED, againWhy, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, NOTE_QUESTIONS, UPDATE_BRIEF, UPDATE_TOOL, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, ASK_RELAY, ASK_REPLIED, ASK_THIN, thinAsk, aboutOf, choicesOf, resultChoices, NOTE_DETAILS, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, SITE_STEPS, sendsToSite, ASK_SHOWN, BROWSER_APP, WINDOWED_IN_SCRIPT, APPLE_EVENTS_BROWSER, ON_THEIR_SCREEN, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED, notesIn, RUN_UNSEEN, SEAL_FOR, partsMissing, sitesIn, siteUnknown, NOT_HANDED_SITE, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf, AGENT_HEAD, PANEL_TOOLS, READ_TOOLS, WORK_TOOLS, KINDS, KIND_OF, ANSWER_FOR_CHAT, STEER, theirsAre, WOKE, SENT_OPENABLE, MEMORY_MOVE, NO_SWITCH_SAID, NO_EDIT_OWN_SAID, TALK_TURN, TALK_TYPED, TALK_KEY_TASK, TALK_START } from './texts'
 import { adminCalls, BOX_READERS, BOX_WORDS, BOX_WRAPPERS, CHANGING_GIT, changesOf, commandAt, commandFolder, filesRun, isAdminPath, isDetaching, isPersonWait, KEYRING_PATH, KEYRING_WORD, releaseArgs, shellPieces, writtenBy, HOME_WORD, isKeychainRead, KEYCHAIN_READ, KEYCHAIN_READ_WINDOWS, MEMORY_OWN, MEMORY_PERSON, MEMORY_READERS, namesBoxes, namesMemory, pathOf, progName, pushesMain, RUNNERS, runnerAt, shellOs, shellWords, touchesBoxes, WINDOWS_HOME_WORD, WINDOWS_RUNNERS, windowsPath, wordIs, writesMemory } from './shell'
 import { meetDay, meetFolder, MEETINGS_DIR, spokenOf, talkAbout, talkEventOf, talkTaken, TALK_SAID, typedMeet, typedPick } from './meetings'
 import type { Meet, MeetTask } from './meetings'
 import type { AdminCall, ReleaseCall } from './shell'
-import { glanceActsOf, glanceDrawn, glanceOf, glanceRest } from './glance'
+import { glanceActsOf, glanceDrawn, glanceOf, glancePresses, glanceRest, GLANCE_NONE } from './glance'
 import { drawingFits, drawingSize, FIT_CHARS, FIT_DEEP, FIT_PARTS, sizeSaid } from './fit'
 import type { Glance, GlanceActs, GlancePic } from './glance'
 import { CC_REFUSALS, CHAT_SHAPES, hideKeys, KEY_ASK_SHOWN, linkName, MADE_KINDS, personMeant, usageSign } from './plain'
@@ -3510,10 +3510,14 @@ return undefined
 const glanceOpen = new Set<string>()
 const glanceActs = ($: EngineInterface, g: Glance, key: string, agent: string, card: Todo | undefined, made: FilesMade | undefined, onAsk: (surface: string) => void, report = '', full?: JSX.Element): GlanceActs => {
 const fail = (err: unknown) => void log($, `result press failed: ${String(err)}`)
+const isUp = Boolean(card && !card.parentId && stageOf([], card) === 'delivered' && !dismissedNow.has(agent))
 return glanceActsOf(g, releaseAsk(card)?.choices?.[0], Boolean(made?.code?.count), Boolean(agent), glanceOpen.has(key), full, {
 open: (target, surface) => void tryResult($, target, surface).catch(fail),
 push: () => void pushResult($, agent, report).catch(fail),
 ask: onAsk,
+askLabel: card?.questions?.length ? 'Reply' : '',
+talk: isUp && isMeeting ? () => void ((presses += 1), meetDelivery($, agent)) : undefined,
+done: isUp ? () => void ((presses += 1), dismiss($, agent)) : undefined,
 fold: () => void ((presses += 1), glanceOpen.has(key) ? glanceOpen.delete(key) : glanceOpen.add(key), redraw($)),
 })
 }
@@ -4026,7 +4030,7 @@ const headOf = (id: string, kind: Kind, tag = '') => (
 </Box>
 {stateOf(id, kind, tag)}
 {kind === 'other' ? null : <Button key={`task-result-${tag}${id}-${presses}`} label="Result" plain hover={{ scope: `task-result-${tag}${id}`, underline: true }} onPress={() => void openResultOf($, id).catch(err => log($, `result not opened: ${String(err)}`))} />}
-<Button key={`task-reply-${tag}${id}-${presses}`} label="Reply" plain dimColor hover={{ scope: `task-reply-${tag}${id}`, underline: true }} onPress={press => void replyToTask($, id, press.surface).catch(err => log($, `reply box not opened: ${String(err)}`))} />
+{kind === 'result' ? null : <Button key={`task-reply-${tag}${id}-${presses}`} label="Reply" plain dimColor hover={{ scope: `task-reply-${tag}${id}`, underline: true }} onPress={press => void replyToTask($, id, press.surface).catch(err => log($, `reply box not opened: ${String(err)}`))} />}
 </Box>
 )
 const quoteOn = (id: string, tag = '') => {
@@ -4046,6 +4050,7 @@ const onAsk = (surface: string) => void replyToTask($, id, surface).catch(err =>
 const key = `${mark(e.requestId)}-${tag}${id}`
 return glanceDrawn(ui, key, g, pic, glanceActs($, g, key, id, card, card?.made ?? r?.made, onAsk, r?.id, rest ? <Markdown key="glance-rest" text={rest} /> : undefined), String(presses), thisMac())
 }
+const pressesOf = (id: string, tag: string) => glancePresses(ui, glanceActs($, GLANCE_NONE, `${mark(e.requestId)}-${tag}${id}`, id, cards.find(one => one.id === id), undefined, to => void replyToTask($, id, to), kept.find(one => one.agent === id)?.id), String(presses))
 const bitBoxes = bits.length ? await Promise.all(bits.map((bit, n) => (bit.id && !bit.isPart ? glanceBox(bit.id, bit.text, `${n}-`, false) : null))) : []
 if (bits.length)
 return (
@@ -4058,6 +4063,7 @@ bit.id ? (
 </Box>
 {quoteOn(bit.id, `${n}-`)}
 {bitBoxes[n] ?? <Markdown key={`task-bit-${n}`} text={bit.text} />}
+{bitBoxes[n] || bit.isPart ? null : pressesOf(bit.id, `${n}-`)}
 {bits.findIndex(one => one.id === bit.id) === n ? waitsDrawn(ui, inBox(bit.id), true) : null}
 </Box>
 ) : (
@@ -4080,6 +4086,7 @@ const box = (
 )}
 {isMore ? null : quoteOn(first)}
 {glanced ?? reply}
+{glanced || kind !== 'result' || ids.length !== 1 ? null : pressesOf(first, '')}
 {waitsDrawn(ui, waits.filter(one => ids.includes(one.id)), true)}
 {links}
 </Box>
@@ -9207,7 +9214,6 @@ const BOX_HOST = /^(?:here|[A-Za-z0-9_][A-Za-z0-9._:@-]{0,199})$/
 const BOX_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,199}$/
 const BOX_KEY = /^MII[A-Za-z0-9+/]{280,1400}={0,2}$/
 const boxKeys = new Map<string, string>()
-const SEAL_FOR = 'PATH=/usr/bin:/bin; openssl pkeyutl -encrypt -pubin -keyform DER -inkey <(printf %s "$1" | openssl base64 -d -A) -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 | openssl base64 -A'
 const sealedFor = async ($: EngineInterface, key: string, value: string) => {
 const r = await runOn($, ['/bin/bash', '-c', isWindows ? SEAL_FOR_WINDOWS : SEAL_FOR, 'sh', key], { stdin: value, timeoutMs: 15_000 }).catch(() => undefined)
 const out = r?.exitCode === 0 ? r.stdout.trim() : ''
@@ -10598,7 +10604,6 @@ return next(e)
 })
 }
 const RUN_TEXT_MOST = 4000
-const RUN_UNSEEN = new RegExp('[\\u0000-\\u0008\\u000B-\\u001F\\u007F-\\u009F\\u00AD\\u034F\\u115F\\u1160\\u180E\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u206F\\u2800\\u3164\\uFEFF\\uFFA0\\uFFF9-\\uFFFB\\u{1D173}-\\u{1D17A}\\u{E0000}-\\u{E007F}]', 'u')
 const RUN_LIMIT = 10 * 60_000
 const RUN_LIMIT_BACKGROUND = 60 * 60_000
 const RUN_LOOK = 5_000
@@ -14382,10 +14387,11 @@ return { deny: named(NOT_HANDED_LONG(wordCountOf(given), false)) }
 const head = shortOf(given)?.head
 if (dir && !isOff && asker && !asker.parentId && !asker.flagged && !flowAgents.has(agent) && head && !partsAsked.has(agent)) {
 const missing = partsMissing(head)
-if (missing.length && (await listMade($, asker, given).then(made => Boolean(made.code?.count)).catch(() => false))) {
+const notes = notesIn(given)
+if ((missing.length || notes.length) && (await listMade($, asker, given).then(made => Boolean(made.code?.count)).catch(() => false))) {
 partsAsked.add(agent)
-await log($, `work ${agent}'s hand-back refused once: its short result leaves out ${missing.join(', ')}`)
-return { deny: named(NOT_HANDED_PARTS(missing)) }
+await log($, `work ${agent}'s hand-back refused once: ${[...missing, ...notes].join(', ')}`)
+return { deny: named(NOT_HANDED(missing, notes)) }
 }
 }
 if (dir && !isOff && asker && !asker.parentId && !asker.flagged && !flowAgents.has(agent) && head && !siteChecked.has(agent)) {

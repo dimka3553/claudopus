@@ -89,6 +89,9 @@ test("with Task colours on, as it comes, a reply about a task sits in a box with
   expect([await keyed(reply, `task-result-${r.agentId}`), await keyed(result, `task-result-${r.agentId}`)].map(Boolean)).toEqual([false, true])
   // and the one that passes on the result says the task finished
   expect([await reply.find({ type: 'Text', text: '✓ Finished' }), await result.find({ type: 'Text', text: '✓ Finished' })].map(Boolean)).toEqual([false, true])
+  // A result, an answer too, has the presses of its task's card under it, by the same names, and no second Reply in its head (7 Dec,
+  // the person, of Ask about it on a result beside Give feedback on its card: "it should literally have the same buttons")
+  expect((await result.findAll({ type: 'Button' })).filter(b => /^(?:glance-(?:ask|talk|done)|task-reply)-/.test(b.key ?? '')).map(b => String(b.props.label))).toEqual(['Give feedback', '🎙 Talk', 'Mark as done'])
   // What you write to it on its card, here in the box Reply on a reply about it opens, is what the next reply about it quotes
   const box = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
   await pressed(reply, `task-reply-${r.agentId}`)

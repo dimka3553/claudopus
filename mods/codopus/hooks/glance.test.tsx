@@ -1,16 +1,14 @@
 import { expect, test } from 'claude-code/testing'
 
-import { glanceDrawn, glanceOf, isPushable, placeDetail, placeLinkOf, placeOf } from './glance'
+import { glanceDrawn, glanceOf, glanceRest, isPushable, placeDetail, placeLinkOf, placeOf } from './glance'
 
 const PRICING = [
   'You now have four plans with checkout, and a pricing page where a brand moves a slider and sees what it would pay.',
   '',
-  '**See it:**',
   '/private/tmp/s/scratchpad/pricing-before-after.png',
-  'Try it: open https://staging.clipify.app/pricing and move the slider under "What do you pay creators a month?".',
   'Where it is: on staging, not yet live',
-  'Not done: nothing',
-  'Your move: try one checkout on staging.',
+  'Try it: open https://staging.clipify.app/pricing and move the slider under "What do you pay creators a month?".',
+  'For you to do: try one checkout on staging.',
   '',
   '---',
   '',
@@ -23,9 +21,33 @@ test('a short result is read into its parts: the answer, the picture, what Try i
   expect(g?.see).toEqual(['/private/tmp/s/scratchpad/pricing-before-after.png'])
   expect(g?.target).toBe('https://staging.clipify.app/pricing')
   expect([g?.where, g?.place]).toEqual(['on staging, not yet live', 'staging'])
-  expect([g?.notDone, g?.yourMove]).toEqual(['nothing', 'try one checkout on staging.'])
+  expect([g?.notDone, g?.yourMove]).toEqual(['', 'Try one checkout on staging.'])
   expect(g?.rest).toBe('Yearly is 20% off the monthly charge.')
   expect(g?.changes).toEqual([])
+  // A result from before 7 Dec, its picture under See it and what is left for the person under Your move, reads the same
+  const old = glanceOf(PRICING.replace('/private/tmp', '**See it:**\n/private/tmp').replace('For you to do:', 'Not done: nothing\nYour move:'))
+  expect([old?.lead, old?.see, old?.target, old?.notDone, old?.yourMove]).toEqual([g?.lead, g?.see, g?.target, 'Nothing', g?.yourMove])
+  // and one that only says what is left for the person, or only where it is, is read too
+  expect(glanceOf('Yes, it can go out.\nFor you to do: press Update in the panel.')?.yourMove).toBe('Press Update in the panel.')
+})
+
+test('only a part that says something is drawn: no label over nothing or over what is on screen, what is left for the person marked under where it is, the card\'s own presses, and In full with the rest alone (7 Dec, the person: "I can see with my own eyes what I can see")', () => {
+  const ui = { Box: 'Box', Text: 'Text', Button: 'Button', Markdown: 'Markdown' } as never
+  const drawn = (text: string, acts: object = {}) => {
+    const tree = JSON.stringify(glanceDrawn(ui, 'k', glanceOf(text)!, undefined, { onAsk: () => {}, onOpen: () => {}, ...acts }, '0', 'this Mac'))
+    return { tree, has: (words: string[]) => words.filter(one => tree.includes(one)), labels: [...tree.matchAll(/"label":"([^"]*)"/g)].map(m => m[1]) }
+  }
+  // As tasks wrote them before: the lines that say nothing are not drawn, nor a count of pictures; the others stand above the fold
+  const old = ['The answer.\nMore of it.', 'See it: 1 picture, shown with this reply', 'Try it: press Update, then look at the next question.', 'Where it is: live as Codopus 0.2.418.', 'Not done: nothing', 'Your move: press Update in the panel.', '', '---', '', 'The rest.'].join('\n')
+  const one = drawn(old, { onTalk: () => {}, onDone: () => {} })
+  expect(one.labels).toEqual(['Give feedback', '🎙 Talk', 'Mark as done'])
+  expect(one.has(['The answer.', 'More of it.', 'For you to do', 'Press Update in the panel.', 'Try it: press Update, then look at the next question.', 'Not done', 'See it', 'shown with this reply', 'Your move', 'The rest.'])).toEqual(['The answer.', 'More of it.', 'For you to do', 'Press Update in the panel.', 'Try it: press Update, then look at the next question.'])
+  expect(glanceRest(glanceOf(old)!)).toBe('The rest.')
+  // What is not done is drawn where something is; the one fact given where there was nothing to see leads In full; a card that
+  // left questions names its press Reply, and one no longer delivered has neither Talk nor Mark as done
+  const two = drawn('Fixed.\nSee it: nothing to see; all 47 films pass the ear check.\nTry it: can\'t be tried.\nWhere it is: live\nNot done: the email to creators.\nYour move: nothing', { askLabel: 'Reply' })
+  expect([two.has(['Fixed.', 'Not done', 'The email to creators.', 'For you to do', 'nothing to see', 'be tried', 'Your move']), two.labels]).toEqual([['Fixed.', 'Not done', 'The email to creators.'], ['Reply']])
+  expect(glanceRest(glanceOf('Fixed.\nSee it: nothing to see; all 47 films pass the ear check.\nWhere it is: live')!)).toBe('All 47 films pass the ear check.')
 })
 
 test('several changes are a row each with where each is; a file named alone is a file to open; an answer or a result with one label is drawn as written', () => {

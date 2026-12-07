@@ -93,7 +93,9 @@ const panelNode = (node: unknown): unknown => {
   const one = node as { type?: string; key?: string; props?: Record<string, unknown>; children?: unknown[] }
   if (one.type === 'Markdown') {
     const text = String((one.props ?? {}).text ?? '')
-    return { type: 'Box', props: { flexDirection: 'column', gap: 1 }, children: text.split(/\\n\\n+/).map(part => (/^#+ /.test(part) ? { type: 'Text', props: { bold: true, wrap: 'wrap' }, children: [part.replace(/^#+ /, '')] } : { type: 'Text', props: { wrap: 'wrap' }, children: [part.replace(/\\*\\*/g, '')] })) }
+    // (a line that is all bold is drawn bold, and a list's lines with their dots, as the app draws them)
+    const line = (words: string) => (/^\\*\\*[^*]+\\*\\*:?$/.test(words.trim()) ? { type: 'Text', props: { bold: true, wrap: 'wrap' }, children: [words.replace(/\\*\\*/g, '')] } : { type: 'Text', props: { wrap: 'wrap' }, children: [words.replace(/^\\s*[-*] +/, '•  ').replace(/\\*\\*/g, '')] })
+    return { type: 'Box', props: { flexDirection: 'column', gap: 1 }, children: text.split(/\\n\\n+/).map(part => (/^#+ /.test(part) ? { type: 'Text', props: { bold: true, wrap: 'wrap' }, children: [part.replace(/^#+ /, '')] } : { type: 'Box', props: { flexDirection: 'column' }, children: part.split('\\n').map(line) })) }
   }
   const props: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(one.props ?? {})) if (typeof v !== 'function' && k !== 'children' && v !== undefined) props[k] = v

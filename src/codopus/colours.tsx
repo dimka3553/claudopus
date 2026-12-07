@@ -489,7 +489,7 @@ const withTaskBox = async ($: EngineInterface, e: { requestId: string; surface: 
       </Box>
       {stateOf(id, kind, tag)}
       {kind === 'other' ? null : <Button key={`task-result-${tag}${id}-${presses}`} label="Result" plain hover={{ scope: `task-result-${tag}${id}`, underline: true }} onPress={() => void openResultOf($, id).catch(err => log($, `result not opened: ${String(err)}`))} />}
-      <Button key={`task-reply-${tag}${id}-${presses}`} label="Reply" plain dimColor hover={{ scope: `task-reply-${tag}${id}`, underline: true }} onPress={press => void replyToTask($, id, press.surface).catch(err => log($, `reply box not opened: ${String(err)}`))} />
+      {kind === 'result' ? null : <Button key={`task-reply-${tag}${id}-${presses}`} label="Reply" plain dimColor hover={{ scope: `task-reply-${tag}${id}`, underline: true }} onPress={press => void replyToTask($, id, press.surface).catch(err => log($, `reply box not opened: ${String(err)}`))} />}
     </Box>
   )
   // The person's message a reply about a task answers: the newest they sent that task before it, in the chat or on its card, else
@@ -499,9 +499,7 @@ const withTaskBox = async ($: EngineInterface, e: { requestId: string; surface: 
     const words = (quoteFor(colourIndex, id, row) ?? cards.find(one => one.id === id)?.words ?? '').trim()
     return words ? quoteOf($, ui, `${mark(e.requestId)}-${tag}${id}`, words) : null
   }
-  // A result that says what the person has, where it is and how to see it opens with that: its answer in bold, where it is, its
-  // picture large (`isPictured`: in one box of the reply only, as two large pictures are more than the app draws at once), Try it,
-  // Push it, Ask about it, and In full folded with the rest of what its task wrote, of which the chat was given only the short part
+  // A result opens with its parts (glance.tsx), its picture large in one box of the reply only (`isPictured`), the rest under In full
   const kept = (await ownReports($).catch(() => [] as Report[])).filter(r => ids.includes(r.agent) || bits.some(bit => bit.id === r.agent))
   const glanceBox = async (id: string, said: string, tag: string, isPictured: boolean) => {
     const g = glanceOf(said)
@@ -514,6 +512,8 @@ const withTaskBox = async ($: EngineInterface, e: { requestId: string; surface: 
     const key = `${mark(e.requestId)}-${tag}${id}`
     return glanceDrawn(ui, key, g, pic, glanceActs($, g, key, id, card, card?.made ?? r?.made, onAsk, r?.id, rest ? <Markdown key="glance-rest" text={rest} /> : undefined), String(presses), thisMac())
   }
+  // (an answer with no labelled lines: as it came, over the same presses)
+  const pressesOf = (id: string, tag: string) => glancePresses(ui, glanceActs($, GLANCE_NONE, `${mark(e.requestId)}-${tag}${id}`, id, cards.find(one => one.id === id), undefined, to => void replyToTask($, id, to), kept.find(one => one.agent === id)?.id), String(presses))
   // Several results in one reply: each in a box of its own, under its own task's name, with what the chat said around them plain
   const bitBoxes = bits.length ? await Promise.all(bits.map((bit, n) => (bit.id && !bit.isPart ? glanceBox(bit.id, bit.text, `${n}-`, false) : null))) : []
   if (bits.length)
@@ -527,6 +527,7 @@ const withTaskBox = async ($: EngineInterface, e: { requestId: string; surface: 
               </Box>
               {quoteOn(bit.id, `${n}-`)}
               {bitBoxes[n] ?? <Markdown key={`task-bit-${n}`} text={bit.text} />}
+              {bitBoxes[n] || bit.isPart ? null : pressesOf(bit.id, `${n}-`)}
               {bits.findIndex(one => one.id === bit.id) === n ? waitsDrawn(ui, inBox(bit.id), true) : null}
             </Box>
           ) : (
@@ -550,6 +551,7 @@ const withTaskBox = async ($: EngineInterface, e: { requestId: string; surface: 
       )}
       {isMore ? null : quoteOn(first)}
       {glanced ?? reply}
+      {glanced || kind !== 'result' || ids.length !== 1 ? null : pressesOf(first, '')}
       {waitsDrawn(ui, waits.filter(one => ids.includes(one.id)), true)}
       {links}
     </Box>

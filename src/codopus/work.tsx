@@ -641,10 +641,11 @@ const workHooks = (on: On) => {
       const head = shortOf(given)?.head
       if (dir && !isOff && asker && !asker.parentId && !asker.flagged && !flowAgents.has(agent) && head && !partsAsked.has(agent)) {
         const missing = partsMissing(head)
-        if (missing.length && (await listMade($, asker, given).then(made => Boolean(made.code?.count)).catch(() => false))) {
+        const notes = notesIn(given)
+        if ((missing.length || notes.length) && (await listMade($, asker, given).then(made => Boolean(made.code?.count)).catch(() => false))) {
           partsAsked.add(agent)
-          await log($, `work ${agent}'s hand-back refused once: its short result leaves out ${missing.join(', ')}`)
-          return { deny: named(NOT_HANDED_PARTS(missing)) }
+          await log($, `work ${agent}'s hand-back refused once: ${[...missing, ...notes].join(', ')}`)
+          return { deny: named(NOT_HANDED(missing, notes)) }
         }
       }
       // One that names a site its project knows by another domain of the same name: asked again, once

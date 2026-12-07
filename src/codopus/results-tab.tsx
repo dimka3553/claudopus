@@ -427,10 +427,14 @@ const glanceOpen = new Set<string>()
 // Its presses (glanceActsOf)
 const glanceActs = ($: EngineInterface, g: Glance, key: string, agent: string, card: Todo | undefined, made: FilesMade | undefined, onAsk: (surface: string) => void, report = '', full?: JSX.Element): GlanceActs => {
   const fail = (err: unknown) => void log($, `result press failed: ${String(err)}`)
+  const isUp = Boolean(card && !card.parentId && stageOf([], card) === 'delivered' && !dismissedNow.has(agent))
   return glanceActsOf(g, releaseAsk(card)?.choices?.[0], Boolean(made?.code?.count), Boolean(agent), glanceOpen.has(key), full, {
     open: (target, surface) => void tryResult($, target, surface).catch(fail),
     push: () => void pushResult($, agent, report).catch(fail),
     ask: onAsk,
+    askLabel: card?.questions?.length ? 'Reply' : '',
+    talk: isUp && isMeeting ? () => void ((presses += 1), meetDelivery($, agent)) : undefined,
+    done: isUp ? () => void ((presses += 1), dismiss($, agent)) : undefined,
     fold: () => void ((presses += 1), glanceOpen.has(key) ? glanceOpen.delete(key) : glanceOpen.add(key), redraw($)),
   })
 }
