@@ -53,15 +53,16 @@ import { PAGE_ASK, PAGE_WAIT, pageAnswer, robotsRefusal } from './pages'
 import { CHAT_GH, CHAT_GIT, CHAT_LOOKS, CURL_LOCAL, isChatCurl, isChatOpen } from './chat-looks'
 import { HANDBACK_PRESS, isAfterHandback, isBareNotice, isQuietTurn, noticesOf, quietNotices, resultMarks, resultsNotIn, resultTurnSays, RESULTS_SAID } from './notices'
 import { chosenBy, GO_AHEAD_MODEL, GO_AHEAD_SYSTEM, GO_AHEAD_WAIT, goAheadPrompt, goAheadRead, TYPED_GO_AHEAD, TYPED_NOT_GIVEN, TYPED_TALK, TYPED_WHICH_RELEASE, TYPED_WIDEST } from './typed-release'
-import { diffCut, DIFF_OF, firstClause, BOX_LOOKS_KEY, WATCHER_STOPPED, NOT_STARTED, CATCH_UP_LOG, CATCH_UP_START, CATCH_UP_WINDOWS, BLOCKED_RELEASE_ASK, PRESS_ONLY, CONNECTOR_ASK, MOVED_SAID, UNREACHED, againWhy, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, NOTE_QUESTIONS, UPDATE_BRIEF, UPDATE_TOOL, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, ASK_RELAY, ASK_REPLIED, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED_PARTS, partsMissing, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf, AGENT_HEAD, PANEL_TOOLS, READ_TOOLS, WORK_TOOLS, KINDS, KIND_OF, ANSWER_FOR_CHAT, STEER, theirsAre, WOKE, SENT_OPENABLE, MEMORY_MOVE } from './texts'
+import { diffCut, DIFF_OF, firstClause, BOX_LOOKS_KEY, WATCHER_STOPPED, NOT_STARTED, CATCH_UP_LOG, CATCH_UP_START, CATCH_UP_WINDOWS, BLOCKED_RELEASE_ASK, PRESS_ONLY, CONNECTOR_ASK, MOVED_SAID, UNREACHED, againWhy, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, NOTE_QUESTIONS, UPDATE_BRIEF, UPDATE_TOOL, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, ASK_RELAY, ASK_REPLIED, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, SITE_STEPS, sendsToSite, BROWSER_APP, WINDOWED_IN_SCRIPT, ON_THEIR_SCREEN, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED_PARTS, partsMissing, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf, AGENT_HEAD, PANEL_TOOLS, READ_TOOLS, WORK_TOOLS, KINDS, KIND_OF, ANSWER_FOR_CHAT, STEER, theirsAre, WOKE, SENT_OPENABLE, MEMORY_MOVE, NO_SWITCH_SAID, NO_EDIT_OWN_SAID } from './texts'
 import { adminCalls, BOX_READERS, BOX_WORDS, BOX_WRAPPERS, CHANGING_GIT, changesOf, commandAt, commandFolder, filesRun, isAdminPath, isDetaching, isPersonWait, KEYRING_PATH, KEYRING_WORD, releaseArgs, shellPieces, writtenBy, HOME_WORD, isKeychainRead, KEYCHAIN_READ, KEYCHAIN_READ_WINDOWS, MEMORY_OWN, MEMORY_PERSON, MEMORY_READERS, namesBoxes, namesMemory, pathOf, progName, pushesMain, RUNNERS, runnerAt, shellOs, shellWords, touchesBoxes, WINDOWS_HOME_WORD, WINDOWS_RUNNERS, windowsPath, wordIs, writesMemory } from './shell'
 import { meetDay, isNamedWhole, meetAsk, meetFolder, meetLinkOf, MEETINGS_DIR, meetTask, namedBy, roomOf, TELL_REFUSED, TELL_TOOL_SAID, typedMeet } from './meetings'
 import type { Meet, MeetTask, Room } from './meetings'
 import type { AdminCall, ReleaseCall } from './shell'
-import { glanceDrawn, glanceOf, glanceRest, isPushable } from './glance'
+import { glanceActsOf, glanceDrawn, glanceOf, glanceRest } from './glance'
+import { drawingFits, drawingSize, FIT_CHARS, FIT_DEEP, FIT_PARTS, sizeSaid } from './fit'
 import type { Glance, GlanceActs, GlancePic } from './glance'
 import { CC_REFUSALS, CHAT_SHAPES, hideKeys, KEY_ASK_SHOWN, linkName, MADE_KINDS, personMeant, usageSign } from './plain'
-import { SCREEN_ASKED, SCREEN_LINE, SCREEN_MISSING, screenOf, screenStop, screenView, VIEW_SCREEN } from './screen'
+import { NO_VIEW, opensView, SCREEN_ASKED, SCREEN_LINE, SCREEN_MISSING, screenOf, screenStop, screenView, VIEW_SCREEN } from './screen'
 const LIST = 'codopus'
 const LIST_TITLE = 'Codopus'
 const PANEL_ROWS = 24
@@ -90,44 +91,6 @@ const DONE_FOLDED = 8
 const TALK_KEPT = 300
 const TALK_CHARS = 40_000
 const PICTURES_CHARS = 150_000
-const FIT_PARTS = 1800
-const FIT_DEEP = 30
-const FIT_CHARS = 230_000
-const fitsSeen = new WeakMap<object, boolean>()
-const drawingSize = (drawing: unknown, isWhole = false) => {
-let parts = 0
-let deepest = 0
-let chars = 0
-const walk = (node: unknown, depth: number) => {
-if (!isWhole && (parts > FIT_PARTS || chars > FIT_CHARS || deepest > FIT_DEEP)) return
-if (typeof node === 'string' || typeof node === 'number') return void ((parts += 1), (chars += String(node).length + 2))
-if (!node || typeof node !== 'object') return
-if (Array.isArray(node)) return void node.forEach(child => walk(child, depth))
-const el = node as { type?: unknown; props?: Record<string, unknown>; children?: unknown }
-if (!el.props && el.type === undefined) return
-parts += 1
-deepest = Math.max(deepest, depth + 1)
-const props: Record<string, unknown> = {}
-for (const [key, value] of Object.entries(el.props ?? {})) if (key !== 'children' && typeof value !== 'function' && value !== undefined) props[key] = value
-chars += JSON.stringify({ type: typeof el.type === 'string' ? el.type : '', props }).length + 14
-walk(el.children ?? el.props?.children, depth + 1)
-}
-walk(drawing, 0)
-return { parts, chars, deepest }
-}
-const sizeSaid = (drawing: unknown) => {
-const { parts, chars, deepest } = drawingSize(drawing, true)
-return `${parts} of ${FIT_PARTS} parts, ${chars} of ${FIT_CHARS} characters, ${deepest} of ${FIT_DEEP} deep`
-}
-const drawingFits = (drawing: unknown) => {
-if (!drawing || typeof drawing !== 'object') return true
-const known = fitsSeen.get(drawing)
-if (known !== undefined) return known
-const { parts, chars, deepest } = drawingSize(drawing)
-const fits = parts <= FIT_PARTS && chars <= FIT_CHARS && deepest <= FIT_DEEP
-fitsSeen.set(drawing, fits)
-return fits
-}
 const SAID_CHARS = 8000
 const TOLD_CHARS = 300
 const STEP_CHARS = 160
@@ -807,10 +770,8 @@ return r
 }
 const NO_COPY = () =>
 `Codopus never starts a task as a copy of this chat. Start a fresh agent instead: subagent_type "codopus:quick" for a clearly stated job, "codopus:task" for the rest, the model named (${modelsShort(models, lean)}), and the task's instructions as the prompt.`
-const NO_SWITCH = (folder: string) =>
-named(`Not run: ${folder} holds the Codopus code {name}'s chats run, so Claude never changes what is checked out there. No checkout, switch, reset, merge or commit runs in it, except going back to main and a fast-forward to main online. To read another version, use git show <commit>:<path>. To change the code, make a worktree of your own.`)
-const NO_EDIT_OWN = (folder: string) =>
-named(`Not changed: ${folder} holds the Codopus code {name}'s chats run, and a change there reaches every chat as it next loads, finished or not. Make a worktree of your own and change the file there.`)
+const NO_SWITCH = (folder: string) => named(NO_SWITCH_SAID(folder))
+const NO_EDIT_OWN = (folder: string) => named(NO_EDIT_OWN_SAID(folder))
 const NO_MEMORY_BASH = () =>
 named("Claude changes {name}'s own settings and texts (config.json, the rules and roles in the memory folder, a repo's release.local) only with the Edit or Write tool, never with a command, so the change shows on the task's card and waits for {name} to press. To read one, use the Read tool, or cat or jq.")
 const SECRETS_MS = 60_000
@@ -1684,6 +1645,7 @@ const stoppedAs = (one: Todo): Todo['status'] => (hasReport(one) ? 'done' : 'sto
 const handedBack = new Map<string, string>()
 const longAsked = new Set<string>()
 const partsAsked = new Set<string>()
+const siteAsked = new Set<string>()
 const stoppedHere = new Set<string>()
 const noteAsked = new Map<string, number>()
 const isHeld = (one: Todo | undefined) => Boolean(one?.byYou && !one.byYou.isLifted)
@@ -3537,16 +3499,13 @@ return undefined
 }
 const glanceOpen = new Set<string>()
 const glanceActs = ($: EngineInterface, g: Glance, key: string, agent: string, card: Todo | undefined, made: FilesMade | undefined, onAsk: (surface: string) => void, report = '', full?: JSX.Element): GlanceActs => {
-const ask = releaseAsk(card)
-const isPush = Boolean(ask) || (isPushable(g.place) && Boolean(made?.code?.count || ['staging', 'pr', 'branch'].includes(g.place)))
 const fail = (err: unknown) => void log($, `result press failed: ${String(err)}`)
-return {
-...(g.target ? { onTry: (surface: string) => void tryResult($, g.target, surface).catch(fail) } : {}),
-...(isPush && agent ? { push: { label: ask?.choices?.[0] ?? (g.changes.length > 1 ? 'Push all' : 'Push it'), onPress: () => void pushResult($, agent, report).catch(fail) } } : {}),
-onAsk,
-onOpen: (path, surface) => void tryResult($, path, surface).catch(fail),
-...(full ? { fold: { isOpen: glanceOpen.has(key), onPress: () => void ((presses += 1), glanceOpen.has(key) ? glanceOpen.delete(key) : glanceOpen.add(key), redraw($)), full } } : {}),
-}
+return glanceActsOf(g, releaseAsk(card)?.choices?.[0], Boolean(made?.code?.count), Boolean(agent), glanceOpen.has(key), full, {
+open: (target, surface) => void tryResult($, target, surface).catch(fail),
+push: () => void pushResult($, agent, report).catch(fail),
+ask: onAsk,
+fold: () => void ((presses += 1), glanceOpen.has(key) ? glanceOpen.delete(key) : glanceOpen.add(key), redraw($)),
+})
 }
 type Thumb = { source: string; width: number; height: number } | null
 const ASKED_SHOWN = 600
@@ -12077,6 +12036,7 @@ return started
 })
 on('turn.complete', async ($, e, next) => {
 const done = await next(e)
+if (carryLater.length && e.agentId === undefined) await carrySelf($).catch(err => log($, `tasks not carried on: ${String(err)}`))
 if (wakes.length && e.agentId === undefined) await sendWakes($).catch(err => log($, `answer not sent: ${String(err)}`))
 if (!dir) return done
 if (e.agentId === undefined && !isOff) {
@@ -12882,6 +12842,10 @@ if ((CHROME_APP.test(plain) && /--headless\b/.test(plain)) || scripts.some(text 
 await log($, `refused work ${agent}'s command that starts the person's own Chrome without a window`)
 return CHROME_COPIED
 }
+if (!isWindows && !isLinux && ((BROWSER_APP.test(plain) && /--remote-debugging-port\b/.test(plain) && !/--headless\b/.test(plain)) || scripts.some(text => WINDOWED_IN_SCRIPT.test(text)))) {
+await log($, `refused work ${agent}'s command that drives a browser on the person's own screen`)
+return named(ON_THEIR_SCREEN(runnerAt(pluginRoot($), 'screen')))
+}
 if (!heavyOf(command, scripts) && jobKindOf(command, '') !== 'download') return ''
 const d = await lookDisk($).catch(() => diskKept)
 if (!d || !isDiskFull(d)) return ''
@@ -13104,6 +13068,13 @@ await tellChat($, named(LOST_FOR_CHAT(title, words)))
 redraw($)
 return true
 }
+const AUTO_AGAIN = 30 * 60_000
+const carryLater: string[] = []
+const carrySelf = async ($: EngineInterface) => {
+const ids = carryLater.splice(0)
+for (const one of ids) await carryOn($, one, '', true)
+if (ids.length) await log($, `carried on by itself: ${ids.join(', ')}`)
+}
 const noteClosed = async ($: EngineInterface, id: string) => {
 ledgerSign = ''
 if (!dir) return void (isLedgerRead = true)
@@ -13119,13 +13090,24 @@ const isQuitStop = (one: Todo) => one.status === 'stopped' && Boolean(one.stoppe
 const live = await $.agent.list().catch(() => [])
 const isLive = (one: string) => live.some(agent => agent.id === one && WORKING.includes(agent.status))
 const closed: string[] = []
+const again: string[] = []
+const held: string[] = []
+const isAgain = (one: Todo) => !one.parentId && !one.chatWas && !(one.carriedSelf && now - one.carriedSelf < AUTO_AGAIN)
+const cut = (one: Todo) => {
+closed.push(one.id)
+if (!one.parentId) (isAgain(one) ? again : held).push(one.id)
+return { ...cutOff(one, now), ...(isAgain(one) ? { carriedSelf: now } : {}) }
+}
 await changeTodos($, list => {
-closed.length = 0
+closed.length = again.length = held.length = 0
 const known = new Set(list.map(one => one.id))
 const added = kept.filter(one => !known.has(one.id)).map(one => ({ ...one, bg: undefined, running: undefined, stuckAt: undefined }))
-return capped([...list, ...added]).map(one => (one.chat || !(one.status === 'working' || isQuitStop(one)) || isLive(one.id) ? one : isAsking(one) ? stillAsks(one) : (closed.push(one.id), cutOff(one, now))))
+return capped([...list, ...added]).map(one => (one.chat || !(one.status === 'working' || isQuitStop(one)) || isLive(one.id) ? one : isAsking(one) ? stillAsks(one) : cut(one)))
 })
 if (closed.length) await log($, `the chat's process was replaced (${wasPid} to ${enginePid}) while work was at work: ${closed.join(', ')} ended with it`)
+if (held.length) await log($, `left for the person's Carry on: ${held.join(', ')} (cut off again within ${AUTO_AGAIN / 60_000} minutes of being carried on, or from a rewind)`)
+carryLater.push(...again.filter(one => !carryLater.includes(one)))
+if (again.length) await log($, `to carry on by itself from the end of the chat's next turn: ${again.join(', ')}`)
 } finally {
 isLedgerRead = true
 }
@@ -13300,16 +13282,16 @@ const worktree = one.worktree || asksOf(one).findLast(ask => ask.release)?.relea
 return named(carryDoc({ ...one, title: titleOf(one), model: one.model ? modelName(one.model) || one.model : '', cwd, worktree, transcript: `${await agentsFolder($, one.chatWas || chat)}/agent-${one.id}.jsonl`, brief: (await readOr($, ledgerPart(chat, one.id, 'brief'))).trim(), asks: one.ask ? asksOf(one) : [], answer }))
 }
 const carrying = new Set<string>()
-const carryOn = ($: EngineInterface, id: string, answer = '') => {
-const run = carryNow($, id, answer)
+const carryOn = ($: EngineInterface, id: string, answer = '', isSelf = false) => {
+const run = carryNow($, id, answer, isSelf)
 answersOnWay.add(run)
 void run.finally(() => answersOnWay.delete(run)).catch(() => undefined)
 return run
 }
-const carryNow = async ($: EngineInterface, id: string, answer: string) => {
+const carryNow = async ($: EngineInterface, id: string, answer: string, isSelf = false) => {
 const list = cardsKept ?? (await read($, todos))
 const one = list.find(card => card.id === topOf(list, id))
-if (one && !one.chat && isInterrupted(one) && !answer) pressedLine($, one.id, 'Carry on')
+if (one && !one.chat && isInterrupted(one) && !answer && !isSelf) pressedLine($, one.id, 'Carry on')
 const { id: chat } = await read($, me)
 if (!one || one.chat || !isInterrupted(one) || !dir || !SAFE_CHAT.test(chat) || carrying.has(one.id) || wakes.some(w => w.target === one.id)) return
 carrying.add(one.id)
@@ -13319,7 +13301,7 @@ carrying.delete(one.id)
 if (isLive) return wakeCard($, one.id)
 const fresh = () => carryFresh($, one, answer, chat)
 if (one.chatWas || one.why === WHY_UNREACHABLE) return fresh()
-wakes.push({ target: one.id, text: named(CARRY_RESUME(when, answer)), answers: [], orElse: fresh })
+wakes.push({ target: one.id, text: named(CARRY_RESUME(when, answer, isSelf)), answers: [], orElse: fresh })
 if (await isInHook($)) await sendWakes($)
 }
 const carryFresh = async ($: EngineInterface, one: Todo, answer: string, chat: string) => {
@@ -13638,7 +13620,7 @@ return listed
 .filter(({ core, whole }) => whole || (core.length > 0 && new RegExp(` ${core.join(' ')}(?: (?:api|access|secret|auth|personal))* (?:key|token|secret|password|pat|credentials?)s? `).test(flat)))
 .sort((a, b) => b.core.length - a.core.length)[0]?.one
 }
-const SECRET_RUNS = /[\\/]secret['"]?\s+['"]?([A-Za-z_][A-Za-z0-9_,]*)['"]?\s+['"]?(--add|--forget|[^\s'"-][^\s'"]*)/g
+const SECRET_RUNS = /[\\/]secret['"]?\s+['"]?([A-Za-z_][A-Za-z0-9_,]*)['"]?\s+['"]?(--add|--keep|--forget|[^\s'"-][^\s'"]*)/g
 const keyAsked = async ($: EngineInterface, e: { tool: string }): Promise<string> => {
 if (!dir) return ''
 const input = e as { command?: unknown; name?: unknown; text?: unknown; copy?: unknown; details?: unknown; for?: unknown; agent?: unknown }
@@ -13667,7 +13649,7 @@ if (!texts.some(text => [...text.matchAll(SECRET_RUNS)].length)) return ''
 const mine = (await listed()).filter(entry => entry.store === 'codopus')
 for (const text of texts) {
 for (const run of text.matchAll(SECRET_RUNS)) {
-if (run[2] === '--forget') continue
+if (run[2] === '--forget' || run[2] === '--keep') continue
 for (const name of (run[1] ?? '').split(',').filter(Boolean)) {
 const kept = mine.find(entry => entry.name === name)
 if (kept && run[2] === '--add') return KEY_KEPT(root, kept, name, AGAIN_BOX(kept))
@@ -14141,6 +14123,10 @@ if (isDetaching(e as never)) {
 await log($, `refused ${card?.parentId ? 'helper' : 'work'} ${e.agentId}'s command that detaches what it starts`)
 return { deny: NO_DETACH }
 }
+if (opensView(command)) {
+await log($, `refused work ${e.agentId}'s command that opens the person's window onto its screen`)
+return { deny: NO_VIEW(who()) }
+}
 const waits = waitingOf(command, await scriptsRun($, command), { isWatch: e.tool === 'Monitor' })
 const isWatch = e.tool === 'Monitor' || Boolean((e as { run_in_background?: unknown }).run_in_background)
 if (waits && (waits === 'helpers' || waits === 'time' || !isWatch)) {
@@ -14388,6 +14374,7 @@ if (dir && !isOff && taken && !taken.parentId && !flowAgents.has(agent)) {
 handedBack.set(agent, report)
 longAsked.delete(agent)
 partsAsked.delete(agent)
+siteAsked.delete(agent)
 const now = await nowOf($)
 await changeTodos($, list => list.map(one => (one.id !== agent ? one : { ...(one.flagged ? { ...ended(one, 'failed', now), why: WHY_FLAGGED } : { ...ended(one, 'done', now), reportAt: now }), answer: report.slice(0, ANSWER_CHARS) || one.answer, reportForChat: report, reportGiven: undefined, tookReport: String(e.tool_use_id) })))
 let card = (await ownCards($)).find(one => one.id === agent)
@@ -14776,6 +14763,12 @@ const given1 = (typeof input.details === 'string' ? input.details : '').replace(
 const whole = [text === asked ? '' : asked, given1].filter(Boolean).join('\n\n')
 const details = whole.length > ASK_DETAILS ? cut(whole, ASK_DETAILS) : whole
 const keyName = typeof input.key === 'string' ? input.key.trim() : ''
+const isOnScreen = input.screen === true || input.screen === 'true'
+if (asked && !isOnScreen && !input.release && !input.command && !siteAsked.has(e.agentId ?? '') && sendsToSite(`${asked}\n${given1}\n${typeof input.from === 'string' ? input.from : ''}`)) {
+siteAsked.add(e.agentId ?? '')
+await log($, `work ${e.agentId} asked to send the person to a website: told to do its steps on its own screen`)
+return { result: named(SITE_STEPS(runnerAt(pluginRoot($), 'screen'), runnerAt(pluginRoot($), 'secret'))) }
+}
 if (keyName && asked) {
 if (!isKeyName(keyName)) return { result: 'Not shown: `key` is the name the key is saved under: letters, digits and _, starting with a letter, such as SENTRY_READ_TOKEN.' }
 const from = (typeof input.from === 'string' ? input.from : '').replace(/\r\n?/g, '\n').trim()

@@ -1535,6 +1535,14 @@ test("a disk nearly full says so at the top of the panel with Free up space and 
   files.set('/w/own.mjs', "import { chromium } from 'playwright'\nconst b = await chromium.launch()")
   expect(await bash('c5', 'cd /w && node own.mjs', 'Take the shots')).toBeUndefined()
   expect(await bash('c6', 'open -a "Google Chrome" http://localhost:3000', 'Open the site')).toBeUndefined()
+  // A browser driven with a window on the person's own screen is refused, for one on the task's own (7 Dec: Chrome for Testing
+  // opened on the person's screen to sign them up); one with no window runs
+  const THEIRS = /^Not run: this opens a browser window on the person's own screen.*bin\/screen NAME start/
+  expect(await bash('c7', '"/Users/me/Library/Caches/ms-playwright/chromium-1200/chrome-mac/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing" --remote-debugging-port=9333 --user-data-dir=/w/p https://example.com/signup', 'Open the sign-up page')).toMatch(THEIRS)
+  expect(await bash('c8', 'open -na "Google Chrome" --args --remote-debugging-port=9333 https://example.com/signup', 'Open the sign-up page')).toMatch(THEIRS)
+  files.set('/w/sign.cjs', "const puppeteer = require('puppeteer')\nconst b = await puppeteer.launch({ headless: false })")
+  expect(await bash('c9', 'cd /w && node sign.cjs', 'Fill in the sign-up form')).toMatch(THEIRS)
+  expect(await bash('c10', '"/Applications/Chromium.app/Contents/MacOS/Chromium" --headless=new --remote-debugging-port=9222', 'Start the browser')).toBeUndefined()
 })
 
 // Claude's commands as ps lists them beside the app, its engine and another app's, on a Mac of ten cores, with each process's threads

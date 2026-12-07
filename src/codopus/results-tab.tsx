@@ -424,18 +424,15 @@ const glancePic = async ($: EngineInterface, g: Glance, r?: Report): Promise<Gla
 }
 // Opened folds of In full, by where they are drawn
 const glanceOpen = new Set<string>()
-// Its presses: Push it while what it made is not live yet, or while its task asks for the go-ahead
+// Its presses (glanceActsOf)
 const glanceActs = ($: EngineInterface, g: Glance, key: string, agent: string, card: Todo | undefined, made: FilesMade | undefined, onAsk: (surface: string) => void, report = '', full?: JSX.Element): GlanceActs => {
-  const ask = releaseAsk(card)
-  const isPush = Boolean(ask) || (isPushable(g.place) && Boolean(made?.code?.count || ['staging', 'pr', 'branch'].includes(g.place)))
   const fail = (err: unknown) => void log($, `result press failed: ${String(err)}`)
-  return {
-    ...(g.target ? { onTry: (surface: string) => void tryResult($, g.target, surface).catch(fail) } : {}),
-    ...(isPush && agent ? { push: { label: ask?.choices?.[0] ?? (g.changes.length > 1 ? 'Push all' : 'Push it'), onPress: () => void pushResult($, agent, report).catch(fail) } } : {}),
-    onAsk,
-    onOpen: (path, surface) => void tryResult($, path, surface).catch(fail),
-    ...(full ? { fold: { isOpen: glanceOpen.has(key), onPress: () => void ((presses += 1), glanceOpen.has(key) ? glanceOpen.delete(key) : glanceOpen.add(key), redraw($)), full } } : {}),
-  }
+  return glanceActsOf(g, releaseAsk(card)?.choices?.[0], Boolean(made?.code?.count), Boolean(agent), glanceOpen.has(key), full, {
+    open: (target, surface) => void tryResult($, target, surface).catch(fail),
+    push: () => void pushResult($, agent, report).catch(fail),
+    ask: onAsk,
+    fold: () => void ((presses += 1), glanceOpen.has(key) ? glanceOpen.delete(key) : glanceOpen.add(key), redraw($)),
+  })
 }
 
 // A report opened in its own pane: what it is and when; the question it waits on, with its answers; what it found; its pictures,

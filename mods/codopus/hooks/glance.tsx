@@ -198,3 +198,17 @@ export const glanceDrawn = (ui: Ui, key: string, g: Glance, pic: GlancePic, acts
     </Box>
   )
 }
+
+// The presses of a result's top, from what the parts give: `asked`, the first button of the go-ahead its task asks for now; Push it
+// while what it made is not live yet, or while its task asks for that go-ahead, where it has a task to push it
+export type GlanceDo = { open: (target: string, surface: string) => void; push: () => void; ask: (surface: string) => void; fold: () => void }
+export const glanceActsOf = (g: Glance, asked: string | undefined, isCode: boolean, hasTask: boolean, isOpen: boolean, full: JSX.Element | undefined, act: GlanceDo): GlanceActs => {
+  const isPush = hasTask && (Boolean(asked) || (isPushable(g.place) && (isCode || ['staging', 'pr', 'branch'].includes(g.place))))
+  return {
+    ...(g.target ? { onTry: (surface: string) => act.open(g.target, surface) } : {}),
+    ...(isPush ? { push: { label: asked || (g.changes.length > 1 ? 'Push all' : 'Push it'), onPress: act.push } } : {}),
+    onAsk: act.ask,
+    onOpen: act.open,
+    ...(full ? { fold: { isOpen, onPress: act.fold, full } } : {}),
+  }
+}

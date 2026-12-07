@@ -2,10 +2,8 @@
 
 const NO_COPY = () =>
   `Codopus never starts a task as a copy of this chat. Start a fresh agent instead: subagent_type "codopus:quick" for a clearly stated job, "codopus:task" for the rest, the model named (${modelsShort(models, lean)}), and the task's instructions as the prompt.`
-const NO_SWITCH = (folder: string) =>
-  named(`Not run: ${folder} holds the Codopus code {name}'s chats run, so Claude never changes what is checked out there. No checkout, switch, reset, merge or commit runs in it, except going back to main and a fast-forward to main online. To read another version, use git show <commit>:<path>. To change the code, make a worktree of your own.`)
-const NO_EDIT_OWN = (folder: string) =>
-  named(`Not changed: ${folder} holds the Codopus code {name}'s chats run, and a change there reaches every chat as it next loads, finished or not. Make a worktree of your own and change the file there.`)
+const NO_SWITCH = (folder: string) => named(NO_SWITCH_SAID(folder))
+const NO_EDIT_OWN = (folder: string) => named(NO_EDIT_OWN_SAID(folder))
 const NO_MEMORY_BASH = () =>
   named("Claude changes {name}'s own settings and texts (config.json, the rules and roles in the memory folder, a repo's release.local) only with the Edit or Write tool, never with a command, so the change shows on the task's card and waits for {name} to press. To read one, use the Read tool, or cat or jq.")
 // How long the names of kept keys are trusted before they are asked again

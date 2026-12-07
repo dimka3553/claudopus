@@ -211,7 +211,7 @@ const askedIn = (text: string, listed: KeyEntry[]) => {
 }
 // The secret runner's calls in a text, by any path to it (bin/secret, ./secret from its folder, a doubled slash), each with the names
 // it takes and what it does with them; the word secret alone, as in a commit message or kubectl's, is none
-const SECRET_RUNS = /[\\/]secret['"]?\s+['"]?([A-Za-z_][A-Za-z0-9_,]*)['"]?\s+['"]?(--add|--forget|[^\s'"-][^\s'"]*)/g
+const SECRET_RUNS = /[\\/]secret['"]?\s+['"]?([A-Za-z_][A-Za-z0-9_,]*)['"]?\s+['"]?(--add|--keep|--forget|[^\s'"-][^\s'"]*)/g
 const keyAsked = async ($: EngineInterface, e: { tool: string }): Promise<string> => {
   if (!dir) return ''
   const input = e as { command?: unknown; name?: unknown; text?: unknown; copy?: unknown; details?: unknown; for?: unknown; agent?: unknown }
@@ -248,8 +248,8 @@ const keyAsked = async ($: EngineInterface, e: { tool: string }): Promise<string
   const mine = (await listed()).filter(entry => entry.store === 'codopus')
   for (const text of texts) {
     for (const run of text.matchAll(SECRET_RUNS)) {
-      // a forget asks for nothing
-      if (run[2] === '--forget') continue
+      // a forget asks for nothing, and a key kept from a page is the task's own, made now
+      if (run[2] === '--forget' || run[2] === '--keep') continue
       for (const name of (run[1] ?? '').split(',').filter(Boolean)) {
         const kept = mine.find(entry => entry.name === name)
         if (kept && run[2] === '--add') return KEY_KEPT(root, kept, name, AGAIN_BOX(kept))

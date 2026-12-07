@@ -2,6 +2,16 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.406 · 7 December 2026
+- A task that needs something from a website (a sign-up, a setting, a plan to buy, a key or a proxy line to copy) now does it itself on its own screen, filling in all it knows, and asks you only for what only you can do there: the press that creates an account or accepts terms, a password or code, payment details, an approval. Its question has View screen, which opens its screen with your hands on it.
+- A question that sends you off to a website with steps to do there alone is turned back once, and the task is told to do those steps on its own screen instead.
+- A key, token or proxy line a page shows the task goes straight into your keychain, without the task ever seeing it, and the task carries on with it.
+- A task's screen uses your own Google Chrome, with a profile of its own that keeps what you sign in to there from task to task, so once you have signed in to Google there, a site's Sign in with Google is one press.
+- A task can no longer open a browser window on your own screen to drive it, nor open its screen's window on you by itself: you see its screen only from View screen.
+
+## 0.2.405 · 7 December 2026
+- After Claude's engine for a chat stops and starts again, as it did this morning when it could not read a message with a picture, the tasks it cut off carry on by themselves once the chat answers again, with no Carry on to press; one cut off again within half an hour waits for your Carry on instead.
+
 ## 0.2.404 · 7 December 2026
 - Stop on a task says Stopping the moment you press it, instead of showing nothing until the task and its helpers had stopped
 - The open and close panel icons above the chat turn as soon as you press them, and Refresh and Details no longer wait for one step after another before they show

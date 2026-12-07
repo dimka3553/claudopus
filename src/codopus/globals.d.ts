@@ -37,8 +37,9 @@ import * as M34 from '../../mods/codopus/hooks/texts'
 import * as M35 from '../../mods/codopus/hooks/shell'
 import * as M36 from '../../mods/codopus/hooks/meetings'
 import * as M37 from '../../mods/codopus/hooks/glance'
-import * as M38 from '../../mods/codopus/hooks/plain'
-import * as M39 from '../../mods/codopus/hooks/screen'
+import * as M38 from '../../mods/codopus/hooks/fit'
+import * as M39 from '../../mods/codopus/hooks/plain'
+import * as M40 from '../../mods/codopus/hooks/screen'
 
 declare global {
   export import atom = M0.atom
@@ -649,6 +650,11 @@ declare global {
   export import CHECKS = M34.CHECKS
   export import CHROME_COPIED = M34.CHROME_COPIED
   export import CHROME_IN_SCRIPT = M34.CHROME_IN_SCRIPT
+  export import SITE_STEPS = M34.SITE_STEPS
+  export import sendsToSite = M34.sendsToSite
+  export import BROWSER_APP = M34.BROWSER_APP
+  export import WINDOWED_IN_SCRIPT = M34.WINDOWED_IN_SCRIPT
+  export import ON_THEIR_SCREEN = M34.ON_THEIR_SCREEN
   export import CLOUD_SILENT = M34.CLOUD_SILENT
   export import CODE_ICON = M34.CODE_ICON
   export import CONNECT_ASKED = M34.CONNECT_ASKED
@@ -769,6 +775,8 @@ declare global {
   export import WOKE = M34.WOKE
   export import SENT_OPENABLE = M34.SENT_OPENABLE
   export import MEMORY_MOVE = M34.MEMORY_MOVE
+  export import NO_SWITCH_SAID = M34.NO_SWITCH_SAID
+  export import NO_EDIT_OWN_SAID = M34.NO_EDIT_OWN_SAID
   export import adminCalls = M35.adminCalls
   export import BOX_READERS = M35.BOX_READERS
   export import BOX_WORDS = M35.BOX_WORDS
@@ -825,26 +833,34 @@ declare global {
   export import Room = M36.Room
   export import AdminCall = M35.AdminCall
   export import ReleaseCall = M35.ReleaseCall
+  export import glanceActsOf = M37.glanceActsOf
   export import glanceDrawn = M37.glanceDrawn
   export import glanceOf = M37.glanceOf
   export import glanceRest = M37.glanceRest
-  export import isPushable = M37.isPushable
+  export import drawingFits = M38.drawingFits
+  export import drawingSize = M38.drawingSize
+  export import FIT_CHARS = M38.FIT_CHARS
+  export import FIT_DEEP = M38.FIT_DEEP
+  export import FIT_PARTS = M38.FIT_PARTS
+  export import sizeSaid = M38.sizeSaid
   export import Glance = M37.Glance
   export import GlanceActs = M37.GlanceActs
   export import GlancePic = M37.GlancePic
-  export import CC_REFUSALS = M38.CC_REFUSALS
-  export import CHAT_SHAPES = M38.CHAT_SHAPES
-  export import hideKeys = M38.hideKeys
-  export import KEY_ASK_SHOWN = M38.KEY_ASK_SHOWN
-  export import linkName = M38.linkName
-  export import MADE_KINDS = M38.MADE_KINDS
-  export import personMeant = M38.personMeant
-  export import usageSign = M38.usageSign
-  export import SCREEN_ASKED = M39.SCREEN_ASKED
-  export import SCREEN_LINE = M39.SCREEN_LINE
-  export import SCREEN_MISSING = M39.SCREEN_MISSING
-  export import screenOf = M39.screenOf
-  export import screenStop = M39.screenStop
-  export import screenView = M39.screenView
-  export import VIEW_SCREEN = M39.VIEW_SCREEN
+  export import CC_REFUSALS = M39.CC_REFUSALS
+  export import CHAT_SHAPES = M39.CHAT_SHAPES
+  export import hideKeys = M39.hideKeys
+  export import KEY_ASK_SHOWN = M39.KEY_ASK_SHOWN
+  export import linkName = M39.linkName
+  export import MADE_KINDS = M39.MADE_KINDS
+  export import personMeant = M39.personMeant
+  export import usageSign = M39.usageSign
+  export import NO_VIEW = M40.NO_VIEW
+  export import opensView = M40.opensView
+  export import SCREEN_ASKED = M40.SCREEN_ASKED
+  export import SCREEN_LINE = M40.SCREEN_LINE
+  export import SCREEN_MISSING = M40.SCREEN_MISSING
+  export import screenOf = M40.screenOf
+  export import screenStop = M40.screenStop
+  export import screenView = M40.screenView
+  export import VIEW_SCREEN = M40.VIEW_SCREEN
 }

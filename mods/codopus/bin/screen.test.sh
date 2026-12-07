@@ -51,7 +51,7 @@ out=$("$screen" t browser "file://$tmp/page.html" 2>&1); code=$?
 ok 'its browser opens on it, and says where Playwright can join' '[ "$code" = 0 ] && echo "$out" | grep -q "connectOverCDP(.http://127.0.0.1:"'
 browser=$(tail -1 "$tmp/screens/t.pids")
 ok 'its browser has a window on the screen' 'until_ 10 "\"$screen\" t windows | grep -q \"size\""'
-ok 'the person keeps their own app in front' '! "$screen" person | grep -Eq "front (Google Chrome for Testing|Chromium|screen)$"'
+ok 'the person keeps their own app in front' '! "$screen" person | grep -Eq "front screen$|front-pid $browser$"'
 # the page's field is at the top of the page: where the page begins on the screen is its window's place plus the browser's bars
 read -r wx wy < <("$screen" t windows | sed -n 's/.* at \([0-9]*\),\([0-9]*\) size.*/\1 \2/p' | head -1)
 bars=$("$screen" t js 'outerHeight - innerHeight')
@@ -71,7 +71,7 @@ ok 'while the person has the screen the task is refused and told to carry on onc
 "$screen" t back >/dev/null
 ok 'the person'"'"'s own click and keys in their window reach the page' '[ "$("$screen" t js "i.value")" = "by hand" ]'
 ok 'taken back, the task goes on' '"$screen" t click "$x" "$button" >/dev/null && [ "$("$screen" t js "document.title")" = "pressed:by hand" ]'
-ok 'the person still has their own app in front' '! "$screen" person | grep -Eq "front (Google Chrome for Testing|Chromium|screen)$"'
+ok 'the person still has their own app in front' '! "$screen" person | grep -Eq "front screen$|front-pid $browser$"'
 "$screen" t stop >/dev/null
 ok 'stop closes its browser and removes the screen and its files' 'until_ 10 "! kill -0 $browser 2>/dev/null && ! kill -0 $daemon 2>/dev/null" && [ ! -e "$tmp/screens/t.json" ] && grep -q "The screen is removed" "$tmp/log"'
 
