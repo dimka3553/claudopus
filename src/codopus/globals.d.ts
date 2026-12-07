@@ -768,6 +768,7 @@ declare global {
   export import theirsAre = M34.theirsAre
   export import WOKE = M34.WOKE
   export import SENT_OPENABLE = M34.SENT_OPENABLE
+  export import MEMORY_MOVE = M34.MEMORY_MOVE
   export import adminCalls = M35.adminCalls
   export import BOX_READERS = M35.BOX_READERS
   export import BOX_WORDS = M35.BOX_WORDS

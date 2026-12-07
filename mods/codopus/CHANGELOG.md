@@ -2,6 +2,14 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.404 · 7 December 2026
+- Stop on a task says Stopping the moment you press it, instead of showing nothing until the task and its helpers had stopped
+- The open and close panel icons above the chat turn as soon as you press them, and Refresh and Details no longer wait for one step after another before they show
+- After an update or a reload the panel shows sooner, and each task's files are there in its first drawing instead of appearing one card at a time
+- A quick command, or one that mostly waits on the network, no longer waits behind another task's long test suite: once Codopus has seen it run, it runs at once in a light lane beside the heavy one.
+- Long test suites can run on a cloud machine of your own instead of your Mac: a task sends them there with `--cloud`, and a test run Codopus has seen take minutes goes there by itself once a machine is set up. Its output comes back as it runs, the machine starts when needed and switches itself off after 20 minutes with nothing to do.
+- A key a task's command uses no longer shows in the Mac's list of running commands when the command runs in its turn: it stays in the command's environment only.
+
 ## 0.2.403 · 7 December 2026
 - A plan has no tasks left for you: every task of it has Start, and the task does each step itself, with the browser or the computer, sending you to a page only when it truly cannot.
 - A task asks for a password, key or card only at the step that needs it, never up front, and carries on once you give it.

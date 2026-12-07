@@ -893,7 +893,7 @@ const messageFoot = ($: EngineInterface, ui: Ui, one: Todo, key: string, close: 
         {attachButtons($, ui, one.id, key)}
         {/* The sends keep together at the right, on the next line when the pane is narrow */}
         <ui.Box flexDirection="row" alignItems="center" gap={1} flexGrow={1} justifyContent="flex-end">
-          {isMidStep ? <ui.Button key={`${key}-stop-${presses}-${boxPresses}`} label="Stop" onPress={() => void ((presses += 1), stop($, one.id).catch(err => log($, `task ${one.id} not stopped: ${String(err)}`)))} /> : null}
+          {isMidStep ? <ui.Button key={`${key}-stop-${presses}-${boxPresses}`} label={stoppingCards.has(one.id) ? 'Stopping' : 'Stop'} onPress={() => stopPressed($, one.id)} /> : null}
           {isMidStep ? <ui.Button key={`${key}-now-${presses}-${boxPresses}`} label={SEND_NOW} onPress={() => sendMessageFrom($, one.id, typed(), true)} /> : null}
           <ui.Button key={`${key}-send-${presses}-${boxPresses}`} label="Send" variant="primary" onPress={() => sendMessageFrom($, one.id, typed(), false)} />
           {close}

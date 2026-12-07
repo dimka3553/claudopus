@@ -53,7 +53,7 @@ import { PAGE_ASK, PAGE_WAIT, pageAnswer, robotsRefusal } from './pages'
 import { CHAT_GH, CHAT_GIT, CHAT_LOOKS, CURL_LOCAL, isChatCurl, isChatOpen } from './chat-looks'
 import { HANDBACK_PRESS, isAfterHandback, isBareNotice, isQuietTurn, noticesOf, quietNotices, resultMarks, resultsNotIn, resultTurnSays, RESULTS_SAID } from './notices'
 import { chosenBy, GO_AHEAD_MODEL, GO_AHEAD_SYSTEM, GO_AHEAD_WAIT, goAheadPrompt, goAheadRead, TYPED_GO_AHEAD, TYPED_NOT_GIVEN, TYPED_TALK, TYPED_WHICH_RELEASE, TYPED_WIDEST } from './typed-release'
-import { diffCut, DIFF_OF, firstClause, BOX_LOOKS_KEY, WATCHER_STOPPED, NOT_STARTED, CATCH_UP_LOG, CATCH_UP_START, CATCH_UP_WINDOWS, BLOCKED_RELEASE_ASK, PRESS_ONLY, CONNECTOR_ASK, MOVED_SAID, UNREACHED, againWhy, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, NOTE_QUESTIONS, UPDATE_BRIEF, UPDATE_TOOL, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, ASK_RELAY, ASK_REPLIED, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED_PARTS, partsMissing, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf, AGENT_HEAD, PANEL_TOOLS, READ_TOOLS, WORK_TOOLS, KINDS, KIND_OF, ANSWER_FOR_CHAT, STEER, theirsAre, WOKE, SENT_OPENABLE } from './texts'
+import { diffCut, DIFF_OF, firstClause, BOX_LOOKS_KEY, WATCHER_STOPPED, NOT_STARTED, CATCH_UP_LOG, CATCH_UP_START, CATCH_UP_WINDOWS, BLOCKED_RELEASE_ASK, PRESS_ONLY, CONNECTOR_ASK, MOVED_SAID, UNREACHED, againWhy, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, NOTE_QUESTIONS, UPDATE_BRIEF, UPDATE_TOOL, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, ASK_RELAY, ASK_REPLIED, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED_PARTS, partsMissing, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf, AGENT_HEAD, PANEL_TOOLS, READ_TOOLS, WORK_TOOLS, KINDS, KIND_OF, ANSWER_FOR_CHAT, STEER, theirsAre, WOKE, SENT_OPENABLE, MEMORY_MOVE } from './texts'
 import { adminCalls, BOX_READERS, BOX_WORDS, BOX_WRAPPERS, CHANGING_GIT, changesOf, commandAt, commandFolder, filesRun, isAdminPath, isDetaching, isPersonWait, KEYRING_PATH, KEYRING_WORD, releaseArgs, shellPieces, writtenBy, HOME_WORD, isKeychainRead, KEYCHAIN_READ, KEYCHAIN_READ_WINDOWS, MEMORY_OWN, MEMORY_PERSON, MEMORY_READERS, namesBoxes, namesMemory, pathOf, progName, pushesMain, RUNNERS, runnerAt, shellOs, shellWords, touchesBoxes, WINDOWS_HOME_WORD, WINDOWS_RUNNERS, windowsPath, wordIs, writesMemory } from './shell'
 import { meetDay, isNamedWhole, meetAsk, meetFolder, meetLinkOf, MEETINGS_DIR, meetTask, namedBy, roomOf, TELL_REFUSED, TELL_TOOL_SAID, typedMeet } from './meetings'
 import type { Meet, MeetTask, Room } from './meetings'
@@ -2006,6 +2006,16 @@ void log($, `marked done: drawn green ${at - moment.pressedAt} ms after the pres
 }
 const tell = ($: EngineInterface, id: string, text: string) =>
 $.session.append({ message: { type: 'user', content: [{ type: 'text', text }] }, agentId: id }).catch(async err => void (await log($, `work ${id} not told: ${String(err)}`)))
+const stoppingCards = new Set<string>()
+const stopPressed = ($: EngineInterface, id: string) => {
+if (stoppingCards.has(id)) return
+stoppingCards.add(id)
+presses += 1
+drawAgain($)
+void stop($, id)
+.catch(err => log($, `task ${id} not stopped: ${String(err)}`))
+.finally(() => (stoppingCards.delete(id), drawAgain($)))
+}
 const stop = async ($: EngineInterface, id: string) => {
 if ((await read($, todos)).some(one => one.id === id && one.status === 'working')) pressed.add(id)
 const r = await $.tool.call({ tool: 'TaskStop', task_id: id }).catch(err => ({ deny: String(err) }))
@@ -2104,9 +2114,7 @@ runTo('followPanel', ranFrom)
 }
 }
 const showPanel = async ($: EngineInterface) => {
-await update($, me, one => ({ ...one, isListOpened: true }))
-await update($, paneShown, () => true)
-const opened = await $.ui.open({ id: LIST, title: LIST_TITLE, rows: PANEL_ROWS })
+const [opened] = await Promise.all([$.ui.open({ id: LIST, title: LIST_TITLE, rows: PANEL_ROWS }), update($, me, one => ({ ...one, isListOpened: true })), update($, paneShown, () => true)])
 if (opened.isPlaced) await choosePanel($, true)
 drawAgain($)
 return opened
@@ -2637,10 +2645,10 @@ const titleOf = (one: Todo) => one.title || quoted(one.words, 60) || 'Background
 const openWork = ($: EngineInterface, id: string) => {
 presses += 1
 void comingTab((async () => {
-const there = await read($, others)
-const one = [...(await read($, todos)), ...cardsOf(there), ...helpersOf(there)].find(card => card.id === id)
+const [there, own, panes] = await Promise.all([othersKept ?? read($, others), cardsKept ?? read($, todos), $.ui.panes().catch(() => [])])
+const one = [...own, ...cardsOf(there), ...helpersOf(there)].find(card => card.id === id)
 if (!one) return
-if (!(await $.ui.panes()).some(pane => pane.id === workPaneOf(id))) (folds.delete(id), pictureIn.delete(workPaneOf(id)))
+if (!panes.some(pane => pane.id === workPaneOf(id))) (folds.delete(id), pictureIn.delete(workPaneOf(id)))
 await front($, workPaneOf(id), cut(titleOf(one), 30))
 redraw($)
 })()).catch(err => log($, `details of ${id} not opened: ${String(err)}`))
@@ -3251,8 +3259,7 @@ await (pane.id === front ? $.ui.open({ id: pane.id, title: pane.title, focus: tr
 }
 const frontAsked = async ($: EngineInterface, id: string, title: string) => {
 const shown = async () => Boolean((await $.ui.panes()).find(pane => pane.id === id)?.isShown)
-const before = await $.ui.panes()
-const surfaces = await $.session.surfaces().catch(() => [])
+const [before, surfaces] = await Promise.all([$.ui.panes(), $.session.surfaces().catch(() => [] as string[])])
 if (surfaces.length && surfaces.every(one => one === 'terminal')) {
 for (const pane of before) if (pane.id !== LIST && pane.id !== id) await $.ui.close({ id: pane.id }).catch(() => undefined)
 const list = before.find(pane => pane.id === LIST)
@@ -3275,7 +3282,7 @@ for (const held of holding) {
 await $.ui.close({ id: held.id }).catch(() => undefined)
 await $.ui.open({ id: held.id, title: held.title }).catch(err => log($, `${held.id} not opened again: ${String(err)}`))
 }
-const was = (await $.ui.panes()).find(pane => pane.id === id)
+const was = (holding.length ? await $.ui.panes() : before).find(pane => pane.id === id)
 if (was && !was.isShown) await $.ui.close({ id }).catch(() => undefined)
 const opened = await $.ui.open({ id, title, focus: true })
 await listFirst($, id)
@@ -8046,7 +8053,7 @@ return (
 <ui.Box flexDirection="row" alignItems="center" flexWrap="wrap" gap={1}>
 {attachButtons($, ui, one.id, key)}
 <ui.Box flexDirection="row" alignItems="center" gap={1} flexGrow={1} justifyContent="flex-end">
-{isMidStep ? <ui.Button key={`${key}-stop-${presses}-${boxPresses}`} label="Stop" onPress={() => void ((presses += 1), stop($, one.id).catch(err => log($, `task ${one.id} not stopped: ${String(err)}`)))} /> : null}
+{isMidStep ? <ui.Button key={`${key}-stop-${presses}-${boxPresses}`} label={stoppingCards.has(one.id) ? 'Stopping' : 'Stop'} onPress={() => stopPressed($, one.id)} /> : null}
 {isMidStep ? <ui.Button key={`${key}-now-${presses}-${boxPresses}`} label={SEND_NOW} onPress={() => sendMessageFrom($, one.id, typed(), true)} /> : null}
 <ui.Button key={`${key}-send-${presses}-${boxPresses}`} label="Send" variant="primary" onPress={() => sendMessageFrom($, one.id, typed(), false)} />
 {close}
@@ -11680,28 +11687,6 @@ if (text) await $.fs.write(path, text)
 if (entry.name !== `${id}.json` && entry.mtimeMs && now - entry.mtimeMs > RULES_KEPT_FOR) await runOn($, ['rm', '-f', path]).catch(() => undefined)
 }
 }
-const MEMORY_MOVE = `o=$1 n=$2; export MSYS=winsymlinks:nativestrict
-merge() {
-  for f in "$1"/* "$1"/.[!.]*; do
-    [ -e "$f" ] || [ -L "$f" ] || continue; b=\${f##*/}
-    if [ ! -e "$2/$b" ] && [ ! -L "$2/$b" ]; then mv "$f" "$2/$b"
-    elif [ -d "$f" ] && [ ! -L "$f" ] && [ -d "$2/$b" ] && [ ! -L "$2/$b" ]; then (merge "$f" "$2/$b"); rmdir "$f" 2>/dev/null; fi
-  done
-}
-if [ -d "$o" ] && [ ! -L "$o" ]; then
-  find "$o.moving" -maxdepth 0 -mmin +10 -exec rmdir {} \; 2>/dev/null
-  if mkdir "$o.moving" 2>/dev/null; then
-    if [ -d "$o" ] && [ ! -L "$o" ]; then
-      if [ ! -e "$n" ]; then mv "$o" "$n" && echo moved
-      else
-        merge "$o" "$n"
-        rmdir "$o" 2>/dev/null || mv "$o" "$o-before-codopus-$(date +%Y%m%d%H%M%S)"; echo merged
-      fi
-      [ -e "$o" ] || ln -s codopus "$o" 2>/dev/null || true
-    fi
-    rmdir "$o.moving"
-  fi
-fi`
 const memoryMoved = async ($: EngineInterface, home: string, claude: string) => {
 const old = `${home}/.claude/claudopus`
 const now = `${home}/.claude/codopus`
@@ -11755,10 +11740,10 @@ const hold = $.clock.every(HOLD_LOOK, () => (isLeft ? hold.cancel() : lookHold($
 void registerKinds($)
 termLive = /truecolor|24bit/i.test((await $.env.get('COLORTERM')) ?? '') ? LIVE : DEEP_LIVE
 ;[termFrom = '', , termHere = '', termPort = ''] = ((await $.env.get('SSH_CONNECTION')) ?? '').trim().split(/\s+/)
-for (const [art, file] of Object.entries(ART_FILES) as [keyof typeof ART, string][]) {
+await Promise.all((Object.entries(ART_FILES) as [keyof typeof ART, string][]).map(async ([art, file]) => {
 const text = await readOr($, `${pluginRoot($)}/art/${file}`)
 ART[art] = text.slice(Math.max(0, text.indexOf('<svg')))
-}
+}))
 ART.asking = ART.wave.replaceAll('#8A63F0', NEEDS)
 ART.updated = updatedArt(ART.happy, FLOW)
 await noteLoaded($).catch(err => log($, `version moved not looked at: ${String(err)}`))
@@ -11776,10 +11761,10 @@ await watchLoaded($).catch(err => log($, `tabs not watched: ${String(err)}`))
 const id = await $.session.id()
 heldChat = id
 isEnded = false
-await startReviver($, id).catch(err => log($, `the watcher that brings Codopus back was not started: ${String(err)}`))
-const title = await appTitle($)
-await update($, me, m => ({ ...m, id, title: title ?? m.title, needsContext: m.id === id ? m.needsContext : true }))
-await tidyKeptRules($, id).catch(err => log($, `kept rules not tidied: ${String(err)}`))
+void startReviver($, id).catch(err => log($, `the watcher that brings Codopus back was not started: ${String(err)}`))
+await update($, me, m => ({ ...m, id, needsContext: m.id === id ? m.needsContext : true }))
+void appTitle($).then(title => (title ? update($, me, m => ({ ...m, title })) : undefined)).catch(() => undefined)
+void tidyKeptRules($, id).catch(err => log($, `kept rules not tidied: ${String(err)}`))
 await noteClosed($, id).catch(err => log($, `work the app closed on not looked for: ${String(err)}`))
 await lookRewound($, id).catch(err => log($, `rewind not looked for: ${String(err)}`))
 const isOld = (one: Todo) => isStaleResultAsk(one) || (Boolean(one.questions?.length) && resultAsk(one, one.endedAt) !== one)
@@ -11787,7 +11772,8 @@ if ((await ownCards($)).some(isOld)) await changeTodos($, list => list.map(one =
 during('load: read the other chats')
 await readOthers($).catch(() => undefined)
 keysOnStart($)
-await $.tool.register({
+await Promise.all([
+$.tool.register({
 name: 'update',
 description: UPDATE_TOOL,
 inputSchema: {
@@ -11803,14 +11789,14 @@ brief: { type: 'string', description: UPDATE_BRIEF },
 required: ['name'],
 },
 isDeferred: false,
-})
-await $.tool.register({
+}),
+$.tool.register({
 name: 'recall',
 description: named("Searches the memory for a phrase: {name}'s messages word for word, what they asked, topic notes, pastes, and the results finished tasks left for {name} (reports/<id>/report.md, each dated). Returns matching lines with their files."),
 inputSchema: { type: 'object', properties: { query: { type: 'string' }, area: { type: 'string', description: "Only this area of Progress or topic of the index, by its name: its topic page and history, its results and what the person said of it" } }, required: ['query'] },
 isDeferred: false,
-})
-await $.tool.register({
+}),
+$.tool.register({
 name: 'todo',
 description:
 named('For background tasks: keeps the to-dos on your card in the panel {name} reads beside the chat. Adds `item`, or changes one already listed: `state` marks the one you are doing, ticks it done or drops it; `was` gives its earlier wording when you reword it.'),
@@ -11824,8 +11810,8 @@ was: { type: 'string', description: 'The earlier wording of an item that is bein
 required: ['item'],
 },
 isDeferred: false,
-})
-await $.tool.register({
+}),
+$.tool.register({
 name: 'note',
 description:
 named('For background tasks: says how far you have got, on your card, replacing the line before. Write it when you start and whenever that changes: what is done and what you are doing, in one plain sentence of at most 20 words, in the first person, speaking to {name} as "you", with no file names, commands or code.'),
@@ -11840,36 +11826,36 @@ task: { type: 'string', description: named('Only after a message from {name} tha
 required: ['text'],
 },
 isDeferred: false,
-})
-await $.tool.register({
+}),
+$.tool.register({
 name: 'report',
 description: named(
 "For background tasks: keeps a part that is finished early (research that is done, pictures of what is built so far, each named by its full path) as a result of its own in the Results tab, where {name} can look at it and its pictures later, while you go on with the rest. It is not shown in the chat, which shows {name} your result once, when you have finished; what {name} must see or decide now goes with `ask`. Your last report, through SubagentHandback, stands alone and says what the part holds. Write its short result first, then a line of `---` and the rest.",
 ),
 inputSchema: { type: 'object', properties: { message: { type: 'string', description: named('The report on what is finished, as {name} reads it in the Results tab') } }, required: ['message'] },
 isDeferred: false,
-})
-await $.tool.register({
+}),
+$.tool.register({
 name: 'tell',
 description: TELL_TOOL_SAID,
 inputSchema: { type: 'object', properties: { task: { type: 'string', description: "The task's id, as your instructions name it" }, words: { type: 'string', description: "The person's words, as they said them" }, done: { type: 'boolean', description: 'True, with no words: the person said the task is fine, so it is marked done, as Mark as done on its card' } }, required: ['task'] },
 isDeferred: false,
-})
-await $.tool.register({
+}),
+$.tool.register({
 name: 'ask',
 ...ASK_TOOL(named),
 isDeferred: false,
-})
-await $.command.register({ name: 'codopus', description: "Open the Codopus panel: this chat's tasks, questions and results" })
-await $.command.register({ name: 'servers', description: 'Open the Servers panel: the servers running on this Mac, a link to each and the chat that started it' })
+}),
+$.command.register({ name: 'codopus', description: "Open the Codopus panel: this chat's tasks, questions and results" }),
+$.command.register({ name: 'servers', description: 'Open the Servers panel: the servers running on this Mac, a link to each and the chat that started it' }),
+])
 void $.ui.close({ id: OLD_PANE }).catch(() => undefined)
 for (const pane of await $.ui.panes().catch(() => [])) if (['stats', 'leaderboard'].includes(pane.id)) void $.ui.close({ id: pane.id }).catch(() => undefined)
 const isNew = !(await $.fs.exists(`${dir}/index.md`))
 if (isNew) await $.fs.write(`${dir}/index.md`, INDEX_HEAD)
 await settleWelcome($, isNew, id).catch(err => log($, `welcome not settled: ${String(err)}`))
-await measure($).catch(() => undefined)
 during('load: read finished work')
-await loadFinished($).catch(err => log($, `finished work not read: ${String(err)}`))
+await Promise.all([measure($).catch(() => undefined), loadFinished($).catch(err => log($, `finished work not read: ${String(err)}`))])
 void recoverEnded($).catch(err => log($, `ended work not read back: ${String(err)}`))
 during('load: sync the memory')
 await sync($).catch(() => undefined)
@@ -11945,8 +11931,7 @@ afterLoad($, 5000, () => lookDisk($).catch(err => log($, `disk not looked at: ${
 everyLoad($, DISK_EVERY, () => lookDisk($).catch(err => log($, `disk not looked at: ${String(err)}`)))
 everyLoad($, 60_000, () => sendBoard($).catch(err => log($, `leaderboard not sent: ${String(err)}`)))
 void shareMine($).catch(() => undefined)
-await readAnswers($).catch(() => undefined)
-await readOthers($).catch(() => undefined)
+void readAnswers($).then(() => readOthers($)).catch(() => undefined)
 await knowSession($)
 during('load: read back workflows')
 await loadFlows($).catch(err => log($, `workflows not read back: ${String(err)}`))
@@ -12988,9 +12973,11 @@ const keepFile = (id: string, kind = 'json') => `${dir}/keep/${id}.${kind}`
 type LedgerTask = { id: string; title: string; state: Stage; note: string; transcript: string; card: Todo }
 type Ledger = { chat: string; title: string; folder: string; pid: string; savedAt: number; link?: Link; from?: string; tasks: LedgerTask[] }
 const LEDGER_ENTRIES = 30
+const LEDGER_MADE_FILES = 8
 const ledgerCard = (one: Todo): Todo => {
-const { running: _running, bg: _bg, seenJobs: _seen, endedRuns: _runs, newAt: _new, stuckAt: _stuck, stuckTold: _told, quiet: _quiet, owes: _owes, steps: _steps, tokens: _tokens, made: _made, ...kept } = one
-return { ...kept, tokens: 0, entries: one.entries.slice(-LEDGER_ENTRIES), answer: one.answer.slice(0, 4000) }
+const { running: _running, bg: _bg, seenJobs: _seen, endedRuns: _runs, newAt: _new, stuckAt: _stuck, stuckTold: _told, quiet: _quiet, owes: _owes, steps: _steps, tokens: _tokens, made, ...kept } = one
+const madeKept = made && (made.made.length || made.code) ? { ...made, ...(made.code ? { code: { ...made.code, files: made.code.files?.slice(0, LEDGER_MADE_FILES) } } : {}) } : undefined
+return { ...kept, ...(madeKept ? { made: madeKept } : {}), tokens: 0, entries: one.entries.slice(-LEDGER_ENTRIES), answer: one.answer.slice(0, 4000) }
 }
 const ledgerTasks = (list: Todo[]) => {
 const tops = list.filter(one => !one.chat && !one.parentId && (one.status === 'working' || !one.closedAt) && (one.status === 'working' || one.up))
@@ -15229,6 +15216,14 @@ return one && one.drawing === recent ? one.remake() : recent
 }
 let barFlipAt = 0
 const BAND_TERM_MARK = 3
+let panelPressed: boolean | undefined
+const panelPress = ($: EngineInterface, isOpen: boolean) => {
+panelPressed = isOpen
+presses += 1
+void (isOpen ? showPanel($) : hidePanel($))
+.catch(err => log($, `panel not ${isOpen ? 'opened' : 'closed'}: ${String(err)}`))
+.finally(() => void (panelPressed === isOpen && ((panelPressed = undefined), drawAgain($))))
+}
 const bandHooks = (on: On) => {
 on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
 if (heldSends.length) await sendHeld($).catch(err => log($, `message not sent: ${String(err)}`))
@@ -15349,7 +15344,8 @@ return drawing
 barHeld.delete(e.surface)
 if (!working.length && !happy) return (await waitMarker($, ui, e.surface)) ?? next(e)
 const isPanelAway = e.surface === 'terminal' && !(await $.ui.panes().catch(() => [])).some(pane => pane.id === LIST && pane.isPlaced)
-const [, isListHere] = await Promise.all([read($, figuresAt), e.surface !== 'terminal' && isListPlaced($)])
+const [, isPlacedNow] = await Promise.all([read($, figuresAt), e.surface !== 'terminal' && isListPlaced($)])
+const isListHere = panelPressed ?? isPlacedNow
 const figures = usageNow(await nowOf($))
 if (!figures) void lookUsage($).catch(err => log($, `usage not looked at: ${String(err)}`))
 const marker = await waitMarker($, ui, e.surface, e.surface === 'terminal' ? undefined : isListHere)
@@ -15365,7 +15361,7 @@ const row = (
 {e.surface !== 'terminal' ? (
 <Box key="band-panel" flexGrow={1} flexShrink={0} flexDirection="row" justifyContent="flex-end" gap={1}>
 <ui.Button key="band-refresh" label="↻" plain dimColor onPress={() => void refreshPanel($).catch(err => log($, `panel not refreshed: ${String(err)}`))} />
-<ui.Button key={`band-panel-${isListHere ? 'close' : 'open'}`} label={isListHere ? '⇥' : '⊞'} plain dimColor onPress={() => void (isListHere ? hidePanel($) : showPanel($)).catch(err => log($, `panel not ${isListHere ? 'closed' : 'opened'}: ${String(err)}`))} />
+<ui.Button key={`band-panel-${isListHere ? 'close' : 'open'}`} label={isListHere ? '⇥' : '⊞'} plain dimColor onPress={() => panelPress($, !isListHere)} />
 </Box>
 ) : null}
 {isPanelAway && !figures ? (
@@ -15699,12 +15695,11 @@ presses += 1
 tasksReset()
 ;((isEarlierOpen = false), (isArchivedOpen = false), (earlierMost = RESULTS_PAGE), (archivedMost = RESULTS_PAGE))
 for (const kept of [folds, pictureIn, openPiles, diffWhole, flowPicked, paneSqueezed, lessTried, tooBigLogged, tabFails, topPlaces, listOffsets, heldDrawings, drawnPanes, shownSigns, shownAts, freshUnderWay, freshDrawn, madeAgain]) kept.clear()
-await update($, view, () => ({ openId: '' }))
-const panes = await $.ui.panes().catch(() => [])
+const [, panes] = await Promise.all([update($, view, () => ({ openId: '' })), $.ui.panes().catch(() => [])])
 const others = panes.filter(pane => pane.id !== LIST)
-for (const pane of others) await $.ui.close({ id: pane.id }).catch(() => undefined)
+await Promise.all(others.map(pane => $.ui.close({ id: pane.id }).catch(() => undefined)))
 const isOpen = panes.some(pane => pane.id === LIST)
-await log($, `panel refreshed in chat ${(await read($, me)).id || 'unknown'}: back to how it first opens${others.length ? `, ${others.length} other ${others.length === 1 ? 'tab' : 'tabs'} closed` : ''}${isOpen ? ', the panel opened again' : ''}`)
+void read($, me).then(m => log($, `panel refreshed in chat ${m.id || 'unknown'}: back to how it first opens${others.length ? `, ${others.length} other ${others.length === 1 ? 'tab' : 'tabs'} closed` : ''}${isOpen ? ', the panel opened again' : ''}`)).catch(() => undefined)
 if (isOpen) await backToPanel($, LIST)
 drawAgain($)
 }
@@ -16133,7 +16128,7 @@ return squareOutline(Box, isMoment ? stageColor(stage(one)) ?? DONE : undefined,
 {starButton(table, one.id, () => void starPress($, starSeen(one)))}
 {one.status === 'working' && !one.chat ? (
 <Box flexShrink={0}>
-<Button key={`stop-${one.id}`} label="Stop" plain dimColor hover={{ scope: `stop-${one.id}`, underline: true }} onPress={() => void stop($, one.id)} />
+<Button key={`stop-${one.id}`} label={stoppingCards.has(one.id) ? 'Stopping' : 'Stop'} plain dimColor hover={{ scope: `stop-${one.id}`, underline: true }} onPress={() => stopPressed($, one.id)} />
 </Box>
 ) : null}
 {/* Done, at the top or under Done: a press opens the box above the chat for what to change, where that bar
@@ -17107,7 +17102,7 @@ return (
 ) : null}
 {(one.status === 'working' && !one.chat) || left(one) || canDismissThere(one) || ((one.status === 'failed' || (one.status === 'stopped' && one.byYou)) && !one.chat) ? (
 <Box flexDirection="row" flexWrap="wrap" gap={1}>
-{one.status === 'working' && !one.chat ? <Button key={`stop-${one.id}`} label="Stop" onPress={() => void stop($, one.id)} /> : null}
+{one.status === 'working' && !one.chat ? <Button key={`stop-${one.id}`} label={stoppingCards.has(one.id) ? 'Stopping' : 'Stop'} onPress={() => stopPressed($, one.id)} /> : null}
 {isInterrupted(one) && !one.chat && !one.parentId ? <Button key={`carry-${one.id}`} label="Carry on" onPress={() => carryPress($, one.id)} /> : null}
 {((one.status === 'failed' && !isInterrupted(one)) || (one.status === 'stopped' && one.byYou)) && !one.chat ? <Button key={`again-${one.id}-${presses}`} label="Start again" onPress={() => ((presses += 1), void startAgain($, one.id))} /> : null}
 {left(one) ? <Button key={`artifact-${one.id}-${presses}`} label="Result" onPress={() => void openReport($, left(one)?.id ?? '')} /> : null}
