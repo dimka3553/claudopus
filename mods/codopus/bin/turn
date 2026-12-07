@@ -6,16 +6,16 @@
 #   turn [--light | --heavy | --cloud] '<command>'           runs it with bash -c, in the folder it was started in
 #   turn [--light | --heavy | --cloud] <program> [<arg>...]  runs it as given
 #
-# Two lanes. The heavy lane runs one command at a time across every chat and task, first come first served, and then waits while
-# the computer is busy (TURN_BUSY, percent of its processor in use, 60) for up to TURN_BUSY_WAIT seconds (600), saying so every 10
-# seconds. The light lane runs a few at once (TURN_LIGHT_SLOTS, 3) beside the heavy one, with no wait for a busy computer, so a
-# quick command or one that mostly waits on the network never waits behind a heavy suite: on 6 Dec, in one task, 14 heavy
-# commands of 78 waited about 1.5 hours summed against about 30 minutes running. Each command's run is noted (by its folder and
-# words, never its text): its seconds and its processor seconds. A command seen to be light in each of its last runs (it took at
-# most TURN_LIGHT_SECONDS, 60, or its processor time was under a quarter of its time) goes to the light lane; one never seen goes
-# to the heavy lane. --light and --heavy choose the lane. Either lane runs the command at a low priority with few workers: Codopus's
-# own tests a few files at a time (CODOPUS_TEST_PROCS), and the counts that make, cargo, go, pytest-xdist, uv and vitest read; on
-# battery, or when the computer stayed busy, on the Mac's slow, low-power cores only.
+# Two lanes. The heavy lane runs a few commands at once across every chat and task (TURN_SLOTS, a third of the processor's cores, at
+# least 2), first come first served, and a command waits only while that many run. The light lane runs a few more at once
+# (TURN_LIGHT_SLOTS, 3) beside the heavy one, so a quick command or one that mostly waits on the network never waits behind a heavy
+# suite: on 6 Dec, in one task, 14 heavy commands of 78 waited about 1.5 hours summed against about 30 minutes running. Each
+# command's run is noted (by its folder and words, never its text): its seconds and its processor seconds. A command seen to be
+# light in each of its last runs (it took at most TURN_LIGHT_SECONDS, 60, or its processor time was under a quarter of its time)
+# goes to the light lane; one never seen goes to the heavy lane. --light and --heavy choose the lane. Either lane runs the command at
+# a low priority with few workers: Codopus's own tests a few files at a time (CODOPUS_TEST_PROCS), and the counts that make, cargo,
+# go, pytest-xdist, uv and vitest read; on battery, or when the computer is busy (TURN_BUSY, percent of its processor in use, 60), on
+# the Mac's slow, low-power cores only, never waiting for it.
 #
 # --cloud runs it on the cloud machine instead (bin/cloud, set up in ~/.claude/codopus/cloud.json). A test run seen to take at
 # least TURN_CLOUD_SECONDS (240) here goes there by itself once a cloud machine is set up, when it uses no file outside its repo;
@@ -27,6 +27,10 @@
 # A key secret gives a command never reaches a command line here: a value of a key it names (CODOPUS_SECRET_NAMES) that the caller's
 # shell put into these words, as `secret KEY here 'turn "... $KEY ..."'` does, is put back as a use of its variable before anything
 # runs, so neither this runner, the command, nor the cloud machine shows it in ps (on 6 Dec a Stripe key was seen there in full)
+#
+# A command that hangs never keeps its place: once it has printed nothing and used almost no processor (under a twentieth of one
+# core) for TURN_IDLE seconds (180), its place is let go and it keeps running. It looks every TURN_CHECK seconds (10), and says so in
+# its output.
 set -u
 self=${BASH_SOURCE[0]}
 case $self in */*) bin=${self%/*} ;; *) bin=. ;; esac
@@ -137,14 +141,20 @@ used() {
 # A ticket in the heavy lane's queue, named by when it came and by this runner's process, so the oldest living one goes first
 stamp=$(perl -MTime::HiRes=time -e 'printf "%.6f", time' 2>/dev/null || date +%s)
 ticket="$q/queue/$stamp-$$"
-held=
-slot=
+cores=$(sysctl -n hw.ncpu 2>/dev/null || nproc 2>/dev/null || echo 6)
+slots=${TURN_SLOTS:-$((cores / 3 > 2 ? cores / 3 : 2))}
+# The places: the first is the folder a runner from before places came holds, so the two never run more than they should
+place() { [ "$1" = 1 ] && echo "$q/held" || echo "$q/held.$1"; }
+mine=
 child=
+watcher=
+child=
+watcher=
 leave() {
+  [ -n "$watcher" ] && kill "$watcher" 2>/dev/null
   [ -n "$child" ] && kill -TERM -- "-$child" 2>/dev/null
   rm -f "$ticket"
-  [ -n "$held" ] && [ "$(cat "$q/held/pid" 2>/dev/null)" = $$ ] && rm -rf "$q/held"
-  [ -n "$slot" ] && [ "$(cat "$slot/pid" 2>/dev/null)" = $$ ] && rm -rf "$slot"
+  [ -n "$mine" ] && [ "$(cat "$mine/pid" 2>/dev/null)" = $$ ] && rm -rf "$mine"
   return 0
 }
 trap leave EXIT
@@ -153,32 +163,41 @@ trap 'exit 143' TERM INT HUP
 waited=0
 if [ "$lane" = light ]; then
   # A free place among the light lane's few: one whose holder is gone is free again
-  slots=${TURN_LIGHT_SLOTS:-3}
+  light_slots=${TURN_LIGHT_SLOTS:-3}
   while :; do
-    for ((i = 1; i <= slots; i++)); do
+    for ((i = 1; i <= light_slots; i++)); do
       s=$q/light/$i
       holder=$(cat "$s/pid" 2>/dev/null || true)
       if [ -d "$s" ] && { { [ -n "$holder" ] && ! kill -0 "$holder" 2>/dev/null; } || { [ -z "$holder" ] && [ -n "$(find "$s" -maxdepth 0 -mmin +1 2>/dev/null)" ]; }; }; then rm -rf "$s"; fi
-      if mkdir "$s" 2>/dev/null; then echo $$ >"$s/pid"; slot=$s; break 2; fi
+      if mkdir "$s" 2>/dev/null; then echo $$ >"$s/pid"; mine=$s; break 2; fi
     done
-    [ $((waited % 10)) -eq 0 ] && echo "Waiting in the light lane: $slots light commands of other tasks run"
+    [ $((waited % 10)) -eq 0 ] && echo "Waiting in the light lane: $light_slots light commands of other tasks run"
     sleep 1; waited=$((waited + 1))
   done
   [ $waited -gt 0 ] && echo "Its place in the light lane came after $waited seconds"
 else
   : >"$ticket"
   while :; do
-    # Tickets of runners that are gone, and a turn whose holder is gone, are cleared: only by the first in the queue, so never twice
+    # Tickets of runners that are gone are cleared, and places whose holder is gone: those only by the first in the queue, so never twice
     for t in "$q"/queue/*; do [ -e "$t" ] || continue; kill -0 "${t##*-}" 2>/dev/null || rm -f "$t"; done
-    first=$(ls "$q/queue" 2>/dev/null | sort -n | head -n 1)
-    if [ "$first" = "${ticket##*/}" ]; then
-      holder=$(cat "$q/held/pid" 2>/dev/null || true)
-      if [ -d "$q/held" ] && { { [ -n "$holder" ] && ! kill -0 "$holder" 2>/dev/null; } || { [ -z "$holder" ] && [ -n "$(find "$q/held" -maxdepth 0 -mmin +1 2>/dev/null)" ]; }; }; then rm -rf "$q/held"; fi
-      if mkdir "$q/held" 2>/dev/null; then echo $$ >"$q/held/pid"; held=1; rm -f "$ticket"; break; fi
+    ahead=$(ls "$q/queue" 2>/dev/null | sort -n | awk -v me="${ticket##*/}" '$0 == me { exit } { n++ } END { print n + 0 }')
+    free=()
+    for ((i = 1; i <= slots; i++)); do
+      d=$(place $i)
+      if [ "$ahead" = 0 ]; then
+        holder=$(cat "$d/pid" 2>/dev/null || true)
+        if [ -d "$d" ] && { { [ -n "$holder" ] && ! kill -0 "$holder" 2>/dev/null; } || { [ -z "$holder" ] && [ -n "$(find "$d" -maxdepth 0 -mmin +1 2>/dev/null)" ]; }; }; then rm -rf "$d"; fi
+      fi
+      [ -d "$d" ] || free+=("$d")
+    done
+    # With as many free places as waiting ahead of it, or more, it takes one: first come, first served
+    if [ "$ahead" -lt ${#free[@]} ]; then
+      for d in "${free[@]}"; do
+        if mkdir "$d" 2>/dev/null; then echo $$ >"$d/pid"; mine=$d; rm -f "$ticket"; break 2; fi
+      done
     fi
     if [ $((waited % 10)) -eq 0 ]; then
-      ahead=$(ls "$q/queue" 2>/dev/null | sort -n | awk -v me="${ticket##*/}" '$0 == me { exit } { n++ } END { print n + 0 }')
-      [ -d "$q/held" ] && ahead=$((ahead + 1))
+      ahead=$((ahead + slots - ${#free[@]}))
       echo "Waiting for its turn on this computer: $ahead heavy command$([ "$ahead" = 1 ] || echo s) of other tasks first"
     fi
     sleep 1; waited=$((waited + 1))
@@ -187,17 +206,8 @@ else
 fi
 
 slow=$battery
-if [ "$lane" = heavy ]; then
-  busy=${TURN_BUSY:-60}
-  n=0
-  while :; do
-    now=$(used); now=${now%.*}
-    [ "${now:-0}" -lt "$busy" ] && break
-    [ $n -ge "${TURN_BUSY_WAIT:-600}" ] && { echo "The computer stayed busy, so it runs on the slow, low-power cores"; slow=1; break; }
-    [ $((n % 10)) -eq 0 ] && echo "Waiting while the computer is busy: $now% of its processor in use"
-    n=$((n + 2))
-  done
-fi
+now=$(used); now=${now%.*}
+[ "${now:-0}" -ge "${TURN_BUSY:-60}" ] && [ -z "$slow" ] && { echo "The computer is busy ($now% of its processor in use), so it runs on the slow, low-power cores"; slow=1; }
 
 procs=$([ -n "$battery" ] && echo 2 || echo 3)
 export CODOPUS_TURN=1 CODOPUS_TEST_PROCS=${CODOPUS_TEST_PROCS:-$procs} MAKEFLAGS=${MAKEFLAGS:--j$procs} CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-$procs} \
@@ -219,8 +229,38 @@ set -m
 "${low[@]}" "$@" &
 child=$!
 set +m
+
+# The processor seconds of every process in a group, with those of the children they have ended (macOS's ps -S)
+group_cpu() {
+  ps -A $([ "$(uname -s)" = Darwin ] && echo -S) -o pgid= -o time= 2>/dev/null | awk -v g="$1" '
+    $1 == g { t = $2; d = 0; if (i = index(t, "-")) { d = substr(t, 1, i - 1); t = substr(t, i + 1) }
+              n = split(t, p, ":"); v = 0; for (j = 1; j <= n; j++) v = v * 60 + p[j]; s += d * 86400 + v }
+    END { printf "%.2f", s }'
+}
+in_words() { [ "$1" -ge 120 ] && echo "$(($1 / 60)) minutes" || echo "$1 seconds"; }
+# Lets go of its place once the command looks hung; the command itself is never stopped here
+watch_turn() {
+  local every=${TURN_CHECK:-10} idle=${TURN_IDLE:-180} quiet=0 size cpu last_size=-1 last_cpu=-1
+  while sleep "$every"; do
+    [ "$(cat "$mine/pid" 2>/dev/null)" = $$ ] || return 0
+    size=$(perl -e 'print +(stat STDOUT)[7] // 0' 2>/dev/null)
+    cpu=$(group_cpu "$child")
+    if [ "$size" = "$last_size" ] && awk -v a="$last_cpu" -v b="$cpu" -v e="$every" 'BEGIN { exit !(b >= a && b - a < e / 20) }'; then
+      quiet=$((quiet + every))
+    else quiet=0; fi
+    last_size=$size last_cpu=$cpu
+    if [ $quiet -ge "$idle" ]; then
+      rm -rf "$mine"
+      echo "It has printed nothing and used almost no processor for $(in_words "$idle"), so it may be stuck: it lets go of its turn so other tasks' commands run, and keeps running. Stop it if it is stuck."
+      return 0
+    fi
+  done
+}
+watch_turn &
+watcher=$!
 wait "$child"; rc=$?
 child=
+kill "$watcher" 2>/dev/null
 # Noted when it ended by itself: a light run only when it worked, as a quick failure says nothing of how long it takes; a heavy run
 # either way. Its last three runs are kept
 if [ $rc -lt 128 ]; then

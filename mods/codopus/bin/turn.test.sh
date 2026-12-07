@@ -11,7 +11,7 @@ ok() { printf 'ok   %s\n' "$1"; }
 no() { printf 'FAIL %s\n' "$1"; fails=$((fails + 1)); }
 within() { local n=0; while ! eval "$1"; do sleep 0.2; n=$((n + 1)); [ "$n" -ge $(($2 * 5)) ] && return 1; done; return 0; }
 # Never busy here, so only the turn itself makes a command wait
-export TURN_LOCKS=$tmp/locks TURN_BUSY=101
+export TURN_LOCKS=$tmp/locks TURN_BUSY=101 TURN_SLOTS=1
 unset CODOPUS_TURN CODOPUS_TEST_PROCS MAKEFLAGS CODOPUS_SECRET_NAMES CODOPUS_CLOUD_CONFIG CODOPUS_CLOUD_SSH CODOPUS_CLOUD_RSYNC
 
 # A command runs as written, with few workers and its exit code
@@ -118,6 +118,32 @@ out=$(TURN_CLOUD_SECONDS=1 TURN_LIGHT_SECONDS=0 "$turn" 'npm test' 2>&1)
 out2=$(TURN_CLOUD_SECONDS=1 TURN_LIGHT_SECONDS=0 "$turn" --heavy 'npm test' 2>&1)
 grep -q 'Runs on the cloud machine' <<<"$out" && grep -qx 'state: running' <<<"$out" && grep -q 'heavy lane' <<<"$out2" && ! grep -q 'state:' <<<"$out2" && ok "a test run seen to be long goes to the cloud machine by itself, and --heavy keeps it here" || no "a long test run goes to the cloud machine: $out / $out2"
 cd "$here"
+
+# A command that hangs, printing nothing and using no processor, lets go of the turn and keeps running, and says so
+TURN_IDLE=3 TURN_CHECK=1 "$turn" "sleep 30; echo late >$tmp/late3" >"$tmp/hung.log" 2>&1 &
+r=$!
+within "[ -d $TURN_LOCKS/turn/held ]" 10
+out=$("$turn" --heavy 'echo next')
+[ "$out" != "${out%next}" ] && [ ! -e "$tmp/late3" ] && kill -0 $r 2>/dev/null && grep -q 'lets go of its turn' "$tmp/hung.log" && ok "a hung command lets go of the turn and keeps running" || no "a hung command lets go of the turn: $out / $(cat "$tmp/hung.log")"
+kill -TERM $r; wait $r 2>/dev/null
+
+# One that keeps printing, or keeps the processor busy, keeps its turn
+: >"$tmp/order3"
+for held in "for i in 1 2 3 4 5 6 7 8; do echo tick; sleep 0.5; done" "perl -e '1 while times < 4'"; do
+  TURN_IDLE=2 TURN_CHECK=1 "$turn" "$held; echo end >>$tmp/order3" >"$tmp/kept.log" 2>&1 &
+  within "[ -d $TURN_LOCKS/turn/held ]" 10
+  "$turn" --heavy "echo next >>$tmp/order3" >/dev/null 2>&1
+  wait
+done
+[ "$(tr '\n' ' ' <"$tmp/order3")" = 'end next end next ' ] && ok "a command that prints or works keeps its turn" || no "a working command keeps its turn: $(tr '\n' ' ' <"$tmp/order3")"
+
+# With places for two, two run at once and a third waits for one of them
+: >"$tmp/order4"
+for x in a b; do TURN_SLOTS=2 "$turn" --heavy "echo start-$x >>$tmp/order4; sleep 3; echo end-$x >>$tmp/order4" >/dev/null 2>&1 & done
+within "[ \$(grep -c start $tmp/order4) = 2 ]" 10
+TURN_SLOTS=2 "$turn" --heavy "echo start-c >>$tmp/order4" >"$tmp/c.log" 2>&1
+wait
+[ "$(head -n 2 "$tmp/order4" | grep -c start)" = 2 ] && [ "$(sed -n 3p "$tmp/order4")" != start-c ] && grep -q 'Waiting for its turn on this computer: 2 heavy commands' "$tmp/c.log" && [ -z "$(ls "$TURN_LOCKS/turn" | grep held)" ] && ok "several run at once up to their places, the next waits, and every place is let go" || no "several at once: $(tr '\n' ' ' <"$tmp/order4") / $(cat "$tmp/c.log")"
 
 [ $fails = 0 ] && echo "every turn test passed" || echo "$fails turn tests failed"
 exit $fails

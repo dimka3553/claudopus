@@ -1,0 +1,2 @@
+- A task's tests, builds and browser runs no longer wait in a line behind each other: a few run at once on your Mac (a third of its cores' worth), each with few workers at a low priority, so one starts right away unless that many already run. A busy Mac no longer makes them wait either: they run on the slow, low-power cores instead.
+- A command that hangs no longer holds up anyone's tests: once it has printed nothing and used almost no processor for three minutes, it gives up its place and keeps going. On 6 Dec one stuck check held the line for ten hours.
