@@ -2,9 +2,13 @@
 // clicks, types and takes pictures without moving the person's mouse, keyboard focus or windows. bin/screen runs it.
 //   screen NAME start [--size WxH]   makes the screen and serves it until stopped; the screen goes when this program ends
 //   screen NAME <verb> ...           asks the serving program over its socket (see `usage` below)
-// The browser on it is driven through its own debugging port, so no real click or key is ever made; an app's windows
-// are pressed through the accessibility interface and events sent to that app alone. The person's window onto the
-// screen (view) shows it live, and with control taken sends their clicks and keys the same way.
+// It is used as a computer is: what is on it is seen through screen recording, and every app on it, the browser too, gets
+// the clicks, keys and scrolls a mouse and keyboard would give it, sent to that app alone through the accessibility
+// interface, so the person's own mouse, keyboard and app in front stay theirs. The browser is a normal Google Chrome with a
+// profile of its own that keeps its sign-ins from task to task, started with no remote debugging and no automation switch, so
+// sites (Google's sign-in, captchas) see the browser it is. The person's window onto the screen (view) shows it live; taking
+// control brings the screen's windows onto the person's own screen for their own mouse and keyboard, and handing back puts
+// them back.
 import AppKit
 import CoreGraphics
 import Darwin
@@ -15,7 +19,7 @@ setvbuf(stdout, nil, _IOLBF, 0)
 let usage = """
 screen NAME start [--size WxH]      make the screen (1280x800) and serve it; run this in the background, it ends with `stop`
 screen NAME shot OUT.png            a picture of the whole screen
-screen NAME browser [URL] [--new]   open its browser there, or go to URL (--new: in a new tab)
+screen NAME browser [URL] [--new]   open its browser there (your own Chrome, your sign-ins), or go to URL (--new: a new tab)
 screen NAME app APP [ARG...]        open an app there, by name or path
 screen NAME click X Y [--right] [--double]
 screen NAME move X Y
@@ -23,9 +27,9 @@ screen NAME drag X1 Y1 X2 Y2
 screen NAME scroll X Y DY [DX]      scroll at X Y by DY pixels down (negative: up)
 screen NAME type TEXT               type into what was last clicked
 screen NAME key KEYS...             keys such as enter, tab, escape, cmd+a, shift+tab
-screen NAME js CODE                 run JavaScript in the browser's page and print what it gives
+screen NAME js CODE                 run JavaScript in the browser's page and print what it gives (an expression or statements)
 screen NAME windows                 what is open on the screen
-screen NAME info                    its size, who has it, the browser's debugging address
+screen NAME info                    its size, who has it
 screen NAME view [--control] [--title T]   open the person's window onto it (--control: with their hands on it)
 screen NAME wait                    ends when the person hands the screen back
 screen NAME back                    take the screen back from the person
@@ -139,64 +143,11 @@ func stroke(_ words: String) -> Stroke? {
     return st
 }
 
-// MARK: - The browser's debugging line
+@_silgen_name("CGEventSetWindowLocation") func CGEventSetWindowLocation(_ event: CGEvent, _ point: CGPoint)
+
+extension String { var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() } }
 
 struct Trouble: Error, CustomStringConvertible { let description: String; init(_ s: String) { description = s } }
-
-@MainActor final class Line {
-    private let ws: URLSessionWebSocketTask
-    private var next = 0
-    private var waiting: [Int: CheckedContinuation<[String: Any], Error>] = [:]
-    var onEvent: ((String, [String: Any]) -> Void)?
-    private(set) var isOpen = true
-
-    init(url: URL) {
-        ws = URLSession.shared.webSocketTask(with: url)
-        ws.maximumMessageSize = 64 << 20
-        ws.resume(); listen()
-    }
-    private func listen() {
-        ws.receive { [weak self] result in
-            Task { @MainActor in
-                guard let self else { return }
-                switch result {
-                case .failure:
-                    self.isOpen = false
-                    for (_, c) in self.waiting { c.resume(throwing: Trouble("its browser closed")) }
-                    self.waiting = [:]
-                case .success(let m):
-                    var text = ""
-                    if case .string(let s) = m { text = s } else if case .data(let d) = m { text = String(data: d, encoding: .utf8) ?? "" }
-                    if let o = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any] {
-                        if let id = o["id"] as? Int, let c = self.waiting.removeValue(forKey: id) {
-                            if let e = o["error"] as? [String: Any] { c.resume(throwing: Trouble(e["message"] as? String ?? "the browser refused")) }
-                            else { c.resume(returning: o["result"] as? [String: Any] ?? [:]) }
-                        } else if let method = o["method"] as? String { self.onEvent?(method, o["params"] as? [String: Any] ?? [:]) }
-                    }
-                    self.listen()
-                }
-            }
-        }
-    }
-    @discardableResult func call(_ method: String, _ params: [String: Any] = [:], session: String? = nil) async throws -> [String: Any] {
-        guard isOpen else { throw Trouble("its browser closed") }
-        next += 1; let id = next
-        var msg: [String: Any] = ["id": id, "method": method, "params": params]
-        if let session { msg["sessionId"] = session }
-        let text = String(data: try JSONSerialization.data(withJSONObject: msg), encoding: .utf8)!
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 15_000_000_000)
-            self.waiting.removeValue(forKey: id)?.resume(throwing: Trouble("its browser did not answer"))
-        }
-        return try await withCheckedThrowingContinuation { c in
-            waiting[id] = c
-            ws.send(.string(text)) { err in
-                if err != nil { Task { @MainActor in self.waiting.removeValue(forKey: id)?.resume(throwing: Trouble("its browser closed")) } }
-            }
-        }
-    }
-    func close() { ws.cancel(with: .goingAway, reason: nil); isOpen = false }
-}
 
 // MARK: - Accessibility
 
@@ -204,6 +155,18 @@ func axValue<T>(_ el: AXUIElement, _ name: String) -> T? {
     var v: CFTypeRef?
     guard AXUIElementCopyAttributeValue(el, name as CFString, &v) == .success else { return nil }
     return v as? T
+}
+/// Asks a browser to name its pages' parts to accessibility, as it does for a screen reader: both ways of asking, as Chrome
+/// builds a page's parts only for the second, though it answers the first
+func nameParts(_ pid: pid_t) {
+    let app = AXUIElementCreateApplication(pid)
+    AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+    AXUIElementSetAttributeValue(app, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
+}
+func axElement(_ el: AXUIElement, _ name: String) -> AXUIElement? {
+    var v: CFTypeRef?
+    guard AXUIElementCopyAttributeValue(el, name as CFString, &v) == .success, let v, CFGetTypeID(v) == AXUIElementGetTypeID() else { return nil }
+    return (v as! AXUIElement)
 }
 func axPoint(_ el: AXUIElement, _ name: String) -> CGPoint? {
     var v: CFTypeRef?
@@ -255,29 +218,16 @@ func axSize(_ el: AXUIElement, _ name: String) -> CGSize? {
         let fade = CABasicAnimation(keyPath: "opacity"); fade.fromValue = 1; fade.toValue = 0; fade.duration = 1.6
         dot.opacity = 0; dot.add(fade, forKey: "fade")
     }
-    override func mouseDown(with e: NSEvent) { window?.makeFirstResponder(self); screen?.person(e) }
-    override func mouseUp(with e: NSEvent) { screen?.person(e) }
-    override func mouseDragged(with e: NSEvent) { screen?.person(e) }
-    override func mouseMoved(with e: NSEvent) { screen?.person(e) }
-    override func rightMouseDown(with e: NSEvent) { screen?.person(e) }
-    override func rightMouseUp(with e: NSEvent) { screen?.person(e) }
-    override func scrollWheel(with e: NSEvent) { screen?.person(e) }
-    override func keyDown(with e: NSEvent) { screen?.person(e) }
-    override func keyUp(with e: NSEvent) { screen?.person(e) }
-    override func performKeyEquivalent(with e: NSEvent) -> Bool {
-        guard let s = screen, s.isPersons, window?.firstResponder === self else { return false }
-        s.person(e); return true
-    }
+
 }
 
 // MARK: - The screen
 
 enum Spot {
-    case page(session: String, target: String, x: CGFloat, y: CGFloat)
-    case window(pid: pid_t, id: Int, at: CGPoint, owner: String)
+    case window(pid: pid_t, id: Int, at: CGPoint, owner: String, frame: CGRect)
     case nothing
 }
-enum Focus { case none, page(String), app(pid_t) }
+enum Focus { case none, app(pid_t) }
 
 @MainActor final class Screen: NSObject, NSWindowDelegate, SCStreamOutput, SCStreamDelegate {
     let name: String
@@ -296,9 +246,7 @@ enum Focus { case none, page(String), app(pid_t) }
 
     // the browser
     private var browser: NSRunningApplication?
-    private var line: Line?
-    private var address = ""
-    private var sessions: [String: String] = [:]
+    private var browserApp: URL?
     private var profile = ""
     private var usesKept = false
 
@@ -313,8 +261,11 @@ enum Focus { case none, page(String), app(pid_t) }
     private var button: NSButton?
     private var stream: SCStream?
     private var title = ""
-    private var lastMove = Date.distantPast
-    private var isDown = false
+    private var bar: NSPanel?
+    private var barWord: NSTextField?
+    private var lent: [(window: AXUIElement, at: CGPoint)] = []
+    private var frontBefore: NSRunningApplication?
+    private var pressedAt: (pid: pid_t, id: Int, frame: CGRect)?
 
     init(name: String, size: CGSize) { self.name = name; self.size = size }
 
@@ -360,8 +311,8 @@ enum Focus { case none, page(String), app(pid_t) }
             if ticks % 4 == 0 {
                 // whoever started it is gone: the task ended, so the screen goes too
                 if getppid() != parent { Task { @MainActor in await self.end() } }
-                if !self.apps.isEmpty { self.pullAll() }
-            } else if self.pulls > 0 { self.pulls -= 1; self.pullAll() }
+                if !self.isPersons { self.pullAll() }
+            } else if self.pulls > 0, !self.isPersons { self.pulls -= 1; self.pullAll() }
         }
         watch.resume(); sources.append(watch)
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
@@ -402,7 +353,7 @@ enum Focus { case none, page(String), app(pid_t) }
     private func save() {
         var st: [String: Any] = ["name": name, "pid": Int(getpid()), "sock": socketPath(name), "display": Int(id), "width": Int(size.width), "height": Int(size.height),
                                  "started": Int(started.timeIntervalSince1970), "has": isPersons ? "person" : "task", "viewed": window != nil]
-        if !address.isEmpty { st["browser"] = address }
+        if let b = browser, !b.isTerminated { st["browser"] = Int(b.processIdentifier) }
         if let d = try? JSONSerialization.data(withJSONObject: st) {
             try? d.write(to: URL(fileURLWithPath: statePath(name)), options: .atomic)
             chmod(statePath(name), 0o600)
@@ -420,9 +371,9 @@ enum Focus { case none, page(String), app(pid_t) }
     func end() async {
         if isEnding { return }
         isEnding = true
-        stopStream(); window?.orderOut(nil)
+        stopStream(); window?.orderOut(nil); bar?.orderOut(nil)
         // what is open here closes first, or it would land on the person's screen as this one goes
-        if let line, line.isOpen { _ = try? await line.call("Browser.close") }
+        browser?.terminate()
         for a in apps { a.terminate() }
         for _ in 0..<30 {
             if (browser?.isTerminated ?? true) && apps.allSatisfy({ $0.isTerminated }) { break }
@@ -488,12 +439,13 @@ enum Focus { case none, page(String), app(pid_t) }
                 say("Took a picture of the screen")
                 return ["ok": true, "text": "wrote \(path) \(img.width)x\(img.height)"]
             case "windows":
+                if isPersons { return ["ok": true, "text": "its windows are on the person's screen while they have control"] }
                 pullAll()
                 let rows = windowsHere().filter { $0.layer == 0 }.map { "\($0.owner): \($0.name.isEmpty ? "a window" : $0.name) at \(Int($0.r.minX - bounds.minX)),\(Int($0.r.minY - bounds.minY)) size \(Int($0.r.width))x\(Int($0.r.height))" }
                 return ["ok": true, "text": rows.isEmpty ? "nothing is open on the screen" : rows.joined(separator: "\n")]
             case "info":
-                var t = "screen \(name): \(Int(size.width))x\(Int(size.height)), \(isPersons ? "the person has it" : "the task has it")\(window != nil ? ", the person's window is open" : "")"
-                if !address.isEmpty { t += "\nbrowser: \(address)" }
+                var t = "screen \(name): \(Int(size.width))x\(Int(size.height)), \(isPersons ? "the person has it, its windows on their screen" : "the task has it")\(window != nil ? ", the person's window is open" : "")"
+                if let b = browser, !b.isTerminated { t += "\nbrowser: \(b.localizedName ?? "open")" }
                 return ["ok": true, "text": t]
             case "click":
                 let p = CGPoint(x: num("x"), y: num("y"))
@@ -530,13 +482,7 @@ enum Focus { case none, page(String), app(pid_t) }
             case "browser":
                 return ["ok": true, "text": try await openBrowser(req["url"] as? String, isNew: req["new"] as? Bool == true)]
             case "js":
-                guard let (session, _) = try await currentPage() else { throw Trouble("no page is open in its browser") }
-                let r = try await line!.call("Runtime.evaluate", ["expression": req["code"] as? String ?? "", "returnByValue": true, "awaitPromise": true], session: session)
-                if let e = r["exceptionDetails"] as? [String: Any] { throw Trouble((e["exception"] as? [String: Any])?["description"] as? String ?? e["text"] as? String ?? "the script failed") }
-                let v = (r["result"] as? [String: Any])?["value"]
-                if let s = v as? String { return ["ok": true, "text": s] }
-                if let v, !(v is NSNull), let d = try? JSONSerialization.data(withJSONObject: v, options: [.fragmentsAllowed, .sortedKeys]) { return ["ok": true, "text": String(data: d, encoding: .utf8) ?? ""] }
-                return ["ok": true, "text": ""]
+                return ["ok": true, "text": try await script(req["code"] as? String ?? "")]
             case "app":
                 return ["ok": true, "text": try await openApp(req["app"] as? String ?? "", args: req["args"] as? [String] ?? [])]
             case "view":
@@ -551,35 +497,6 @@ enum Focus { case none, page(String), app(pid_t) }
                 return ["ok": true, "text": "the task has the screen"]
             case "stop":
                 return ["ok": true, "text": "the screen is removed"]
-            case "hand":
-                // tests: the person's own click or keys, given to their window as the Mac would give them
-                guard isPersons, let window, let glass else { throw Trouble("the person does not have the screen") }
-                func key(_ chars: String, code: UInt16, flags: NSEvent.ModifierFlags) {
-                    guard let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
-                                                   characters: chars, charactersIgnoringModifiers: chars.lowercased(), isARepeat: false, keyCode: code) else { return }
-                    if flags.contains(.command) { _ = glass.performKeyEquivalent(with: e) } else { window.sendEvent(e) }
-                }
-                if let keys = req["keys"] as? [String] {
-                    for w in keys {
-                        guard let st = stroke(w) else { throw Trouble("no key \"\(w)\"") }
-                        var f = NSEvent.ModifierFlags()
-                        if st.cmd { f.insert(.command) }; if st.shift { f.insert(.shift) }; if st.alt { f.insert(.option) }; if st.ctrl { f.insert(.control) }
-                        key(st.key.text ?? st.key.key, code: st.key.mac == 0xFFFF ? 0 : st.key.mac, flags: f)
-                        try? await Task.sleep(nanoseconds: 60_000_000)
-                    }
-                } else if let text = req["text"] as? String {
-                    for c in text { key(String(c), code: macCodes[Character(c.lowercased())] ?? 0, flags: []); try? await Task.sleep(nanoseconds: 25_000_000) }
-                } else {
-                    let scale = min(glass.bounds.width / size.width, glass.bounds.height / size.height)
-                    let inView = CGPoint(x: (glass.bounds.width - size.width * scale) / 2 + num("x") * scale, y: glass.bounds.height - ((glass.bounds.height - size.height * scale) / 2 + num("y") * scale))
-                    let at = glass.convert(inView, to: nil)
-                    for t in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-                        if let e = NSEvent.mouseEvent(with: t, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) { window.sendEvent(e) }
-                        try? await Task.sleep(nanoseconds: 60_000_000)
-                    }
-                }
-                try? await Task.sleep(nanoseconds: 150_000_000)
-                return ["ok": true, "text": "done as the person"]
             default:
                 return ["ok": false, "code": 2, "text": "no such thing to do: \(verb)"]
             }
@@ -622,70 +539,23 @@ enum Focus { case none, page(String), app(pid_t) }
         }
     }
 
-    /// What is under a point of the screen: a page of the browser, another window, or nothing.
-    private func spot(_ p: CGPoint) async -> Spot {
+    /// What is under a point of the screen: the top window there, or nothing.
+    private func spot(_ p: CGPoint) -> Spot {
         let g = CGPoint(x: bounds.minX + p.x, y: bounds.minY + p.y)
         guard let w = windowsHere().first(where: { $0.r.contains(g) }) else { return .nothing }
-        if let b = browser, w.pid == b.processIdentifier, let line, line.isOpen, let pages = try? await pages() {
-            for t in pages {
-                guard let s = try? await session(t), let m = try? await metrics(s) else { continue }
-                // [screenX, screenY, outerWidth, outerHeight, innerWidth, innerHeight, visible]
-                guard m[6] == 1, abs(m[0] - w.r.minX) <= 4, abs(m[1] - w.r.minY) <= 4 else { continue }
-                let left = w.r.minX + (m[2] - m[4]) / 2, top = w.r.minY + (m[3] - m[5])
-                if g.y >= top, g.x >= left { return .page(session: s, target: t, x: g.x - left, y: g.y - top) }
-            }
-        }
-        return .window(pid: w.pid, id: w.id, at: g, owner: w.owner)
+        return .window(pid: w.pid, id: w.id, at: g, owner: w.owner, frame: w.r)
     }
 
     // MARK: the browser
 
-    private func pages() async throws -> [String] {
-        guard let line else { return [] }
-        let r = try await line.call("Target.getTargets")
-        return (r["targetInfos"] as? [[String: Any]] ?? []).filter { $0["type"] as? String == "page" && !(($0["url"] as? String ?? "").hasPrefix("devtools://")) }.compactMap { $0["targetId"] as? String }
-    }
-    private func session(_ target: String) async throws -> String {
-        if let s = sessions[target] { return s }
-        let r = try await line!.call("Target.attachToTarget", ["targetId": target, "flatten": true])
-        guard let s = r["sessionId"] as? String else { throw Trouble("its browser's page did not open to it") }
-        sessions[target] = s
-        // the page takes typing though its window is never the one in front
-        _ = try? await line!.call("Emulation.setFocusEmulationEnabled", ["enabled": true], session: s)
-        return s
-    }
-    private func metrics(_ session: String) async throws -> [CGFloat] {
-        let r = try await line!.call("Runtime.evaluate", ["expression": "[screenX,screenY,outerWidth,outerHeight,innerWidth,innerHeight,document.visibilityState==='visible'?1:0]", "returnByValue": true], session: session)
-        return ((r["result"] as? [String: Any])?["value"] as? [NSNumber] ?? []).map { CGFloat($0.doubleValue) }
-    }
-    /// The page that typing goes to: the one last clicked or opened, else the one that shows.
-    private func currentPage() async throws -> (String, String)? {
-        guard let line, line.isOpen else { return nil }
-        let all = try await pages()
-        if case .page(let t) = focus, all.contains(t) { return (try await session(t), t) }
-        for t in all { let s = try await session(t); if (try? await metrics(s))?.last == 1 { return (s, t) } }
-        if let t = all.first { return (try await session(t), t) }
-        return nil
-    }
-
     static func browserApp() -> URL? {
         let fm = FileManager.default
         if let p = env["CODOPUS_SCREEN_BROWSER"], fm.fileExists(atPath: p) { return URL(fileURLWithPath: p) }
-        // The person's own Google Chrome first, as a second Chrome of its own with the screen's kept profile, so theirs keeps its
-        // windows and its place: sites take it as the Chrome it is, and the Google account they sign in to there once stays, with
-        // Chrome's sync bringing their saved passwords (7 Dec, the person: "it should be using my actual Chrome, not Chrome for
-        // testing"). Their own profile can't be used or copied: Chrome refuses a debugging port on it, and a copy's sign-ins can't
-        // be read, as Chrome encrypts them for the profile that made them
-        for root in ["/Applications", NSHomeDirectory() + "/Applications"] where fm.fileExists(atPath: "\(root)/Google Chrome.app") { return URL(fileURLWithPath: "\(root)/Google Chrome.app") }
-        // then Playwright's own browser
-        let cache = NSHomeDirectory() + "/Library/Caches/ms-playwright"
-        let builds = ((try? fm.contentsOfDirectory(atPath: cache)) ?? []).filter { $0.hasPrefix("chromium-") }.sorted { (Int($0.dropFirst(9)) ?? 0) > (Int($1.dropFirst(9)) ?? 0) }
-        for b in builds {
-            for sub in (try? fm.contentsOfDirectory(atPath: "\(cache)/\(b)")) ?? [] {
-                for app in ["Google Chrome for Testing.app", "Chromium.app"] where fm.fileExists(atPath: "\(cache)/\(b)/\(sub)/\(app)") { return URL(fileURLWithPath: "\(cache)/\(b)/\(sub)/\(app)") }
-            }
-        }
-        for app in ["Chromium", "Google Chrome", "Microsoft Edge", "Brave Browser"] {
+        // The person's own Google Chrome, as a second Chrome of its own with the screen's kept profile, so theirs keeps its
+        // windows: started as a person starts it, with no remote debugging and no automation switch, so Google's sign-in and
+        // captchas take it for the Chrome it is (7 Dec: Google refused to sign the person in on the Chrome that was driven through
+        // its debugging port, and an hCaptcha would not pass). Then another Chromium browser of theirs; never Chrome for Testing
+        for app in ["Google Chrome", "Brave Browser", "Microsoft Edge", "Chromium"] {
             for root in ["/Applications", NSHomeDirectory() + "/Applications"] where fm.fileExists(atPath: "\(root)/\(app).app") { return URL(fileURLWithPath: "\(root)/\(app).app") }
         }
         return nil
@@ -707,67 +577,142 @@ enum Focus { case none, page(String), app(pid_t) }
     }
 
     private func openBrowser(_ url: String?, isNew: Bool) async throws -> String {
+        guard AXIsProcessTrusted() else { throw Trouble("this app may not control other apps: allow it in System Settings, Privacy & Security, Accessibility") }
         let fm = FileManager.default
-        if browser == nil || browser!.isTerminated || line == nil || !line!.isOpen {
-            guard let app = Screen.browserApp() else { throw Trouble("no browser to open here: install one with `npx playwright install chromium`, or Google Chrome") }
-            // one kept profile holds the person's sign-ins from task to task; a second screen at the same time gets an empty one
-            let kept = "\(screensDir)/browser"
-            let lock = (try? fm.destinationOfSymbolicLink(atPath: "\(kept)/SingletonLock")) ?? ""
-            let holder = Int32(lock.split(separator: "-").last ?? "") ?? 0
-            usesKept = !isAlive(holder)
+        if browser == nil || browser!.isTerminated {
+            guard let app = Screen.browserApp() else { throw Trouble("no browser to open here: install Google Chrome") }
+            browserApp = app
+            // one kept profile holds the sign-ins from task to task; a second screen at the same time gets an empty one
+            let kept = "\(screensDir)/chrome"
+            usesKept = !isAlive(profileHolder(kept))
             profile = usesKept ? kept : "\(screensDir)/\(name).browser"
-            if usesKept { for f in ["SingletonLock", "SingletonCookie", "SingletonSocket"] { try? fm.removeItem(atPath: "\(kept)/\(f)") } }
-            try? fm.createDirectory(atPath: profile, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-            try? fm.removeItem(atPath: "\(profile)/DevToolsActivePort")
-            let args = ["--user-data-dir=\(profile)", "--remote-debugging-port=0", "--no-startup-window", "--no-first-run", "--no-default-browser-check", "--use-mock-keychain",
-                        "--disable-session-crashed-bubble", "--hide-crash-restore-bubble", "--disable-features=Translate,MediaRouter,OptimizationHints"]
-            browser = try await launch(app, args: args, isNew: true, hides: false)
-            var port = ""
-            for _ in 0..<100 {
-                if let s = try? String(contentsOfFile: "\(profile)/DevToolsActivePort", encoding: .utf8), s.split(separator: "\n").count >= 2 { port = s; break }
+            if usesKept {
+                for f in ["SingletonLock", "SingletonCookie", "SingletonSocket"] { try? fm.removeItem(atPath: "\(kept)/\(f)") }
+                // the profile the screens used before, driven through a debugging port, goes once nothing uses it: Google would
+                // not sign anyone in there
+                let old = "\(screensDir)/browser"
+                if fm.fileExists(atPath: old), !isAlive(profileHolder(old)) { try? fm.removeItem(atPath: old) }
+            }
+            try? fm.createDirectory(atPath: profile + "/Default", withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            allowScripts(profile)
+            let b = bounds
+            let w = Int(min(size.width - 40, 1400)), h = Int(min(size.height - 70, 1000))
+            var args = ["--user-data-dir=\(profile)", "--no-first-run", "--no-default-browser-check", "--window-position=\(Int(b.minX) + 20),\(Int(b.minY) + 45)", "--window-size=\(w),\(h)"]
+            if let url { args.append(url) }
+            let a = try await launch(app, args: args, isNew: true, hides: false)
+            browser = a
+            // it names the parts of its pages to accessibility from the start, so the task's presses find them
+            Task { @MainActor in for _ in 0..<20 { try? await Task.sleep(nanoseconds: 250_000_000); if a.isTerminated { return }; nameParts(a.processIdentifier) } }
+            savePids(); save()
+            // its window comes up on this screen; one that comes up elsewhere is brought here, and so is each window it opens later
+            var shown = false
+            for _ in 0..<150 {
                 try? await Task.sleep(nanoseconds: 100_000_000)
+                if a.isTerminated { break }
+                if pull(a) > 0 { shown = true; break }
             }
-            let parts = port.split(separator: "\n")
-            guard parts.count >= 2 else { throw Trouble("its browser did not start") }
-            address = "http://127.0.0.1:\(parts[0])"
-            let l = Line(url: URL(string: "ws://127.0.0.1:\(parts[0])\(parts[1])")!)
-            l.onEvent = { [weak self] method, params in
-                if method == "Target.targetDestroyed" || method == "Target.detachedFromTarget", let t = params["targetId"] as? String { self?.sessions.removeValue(forKey: t) }
-            }
-            line = l; sessions = [:]
-            savePids()
-            try await l.call("Target.setDiscoverTargets", ["discover": true])
-            save()
+            guard shown else { throw Trouble("its browser started with no window") }
+            for _ in 0..<30 where !windowsHere().contains(where: { $0.pid == a.processIdentifier }) { try? await Task.sleep(nanoseconds: 100_000_000) }
+            pulls = 20
+            focus = .app(a.processIdentifier)
+            warm()
             say("Opened its browser on the screen")
-            _ = try await newWindow(url ?? "about:blank")
-            return "its browser is open on the screen\(url.map { ", at \($0)" } ?? ""). Playwright can join it: chromium.connectOverCDP('\(address)')"
+            return "its browser, \(a.localizedName ?? "Chrome"), is open on the screen\(url.map { ", at \($0)" } ?? "")"
         }
-        guard let url else { return "its browser is open. Playwright can join it: chromium.connectOverCDP('\(address)')" }
-        if !isNew, let (session, _) = try await currentPage() {
-            let r = try await line!.call("Page.navigate", ["url": url], session: session)
-            if let e = r["errorText"] as? String, !e.isEmpty { throw Trouble("the page did not open: \(e)") }
-        } else if try await pages().isEmpty {
-            _ = try await newWindow(url)
-        } else {
-            let r = try await line!.call("Target.createTarget", ["url": url, "background": false])
-            if let t = r["targetId"] as? String { focus = .page(t); _ = try await session(t) }
-        }
+        guard let url else { return "its browser is open on the screen" }
+        if isNew || pull(browser!) == 0 { try handOver(url) } else { try appleEvent("core", "setd", direct: prop("URL ", of: activeTab()), params: ["data": NSAppleEventDescriptor(string: url)]) }
+        focus = .app(browser!.processIdentifier)
+        warm()
         say("Went to a page in its browser")
         return "its browser is at \(url)"
     }
 
-    private func newWindow(_ url: String) async throws -> String {
-        let b = bounds
-        let w = min(size.width - 40, 1400), h = min(size.height - 70, 1000)
-        let r = try await line!.call("Target.createTarget", ["url": url, "newWindow": true, "background": true, "left": Int(b.minX) + 20, "top": Int(b.minY) + 45, "width": Int(w), "height": Int(h)])
-        guard let t = r["targetId"] as? String else { throw Trouble("its browser opened no window") }
-        // an older browser places a new window itself: move it here
-        if let win = try? await line!.call("Browser.getWindowForTarget", ["targetId": t]), let wid = win["windowId"] as? Int {
-            _ = try? await line!.call("Browser.setWindowBounds", ["windowId": wid, "bounds": ["left": Int(b.minX) + 20, "top": Int(b.minY) + 45, "width": Int(w), "height": Int(h), "windowState": "normal"]])
+    /// Asks the browser what is in its page now and then for a few seconds: it names a page's parts to accessibility only once
+    /// asked, so the task's first press finds them.
+    private func warm() {
+        guard let b = browser else { return }
+        let app = AXUIElementCreateApplication(b.processIdentifier), at = CGPoint(x: bounds.midX, y: bounds.midY)
+        Task { @MainActor in
+            for _ in 0..<8 {
+                try? await Task.sleep(nanoseconds: 400_000_000)
+                var hit: AXUIElement?
+                nameParts(b.processIdentifier)
+                AXUIElementCopyElementAtPosition(app, Float(at.x), Float(at.y), &hit)
+            }
         }
-        focus = .page(t)
-        _ = try await session(t)
-        return t
+    }
+
+    /// A new tab at URL, through the browser itself as a second start of it would: it hands the address to the one running.
+    private func handOver(_ url: String) throws {
+        guard let app = browserApp, let exe = Bundle(url: app)?.executableURL else { throw Trouble("its browser is not open") }
+        let p = Process()
+        p.executableURL = exe; p.arguments = ["--user-data-dir=\(profile)", url]
+        p.standardInput = FileHandle.nullDevice; p.standardOutput = FileHandle.nullDevice; p.standardError = FileHandle.nullDevice
+        try p.run(); p.waitUntilExit()
+        pulls = 20
+    }
+
+    // the browser's own scripting, as an AppleScript would use it, sent to the screen's browser alone by its process
+    private func activeTab() -> NSAppleEventDescriptor {
+        prop("acTa", of: objectSpecifier("cwin", form: "indx", NSAppleEventDescriptor(int32: 1), in: nil))
+    }
+    private func prop(_ code: String, of container: NSAppleEventDescriptor) -> NSAppleEventDescriptor {
+        objectSpecifier("prop", form: "prop", NSAppleEventDescriptor(typeCode: fourCC(code)), in: container)
+    }
+    private func objectSpecifier(_ cls: String, form: String, _ data: NSAppleEventDescriptor, in container: NSAppleEventDescriptor?) -> NSAppleEventDescriptor {
+        let r = NSAppleEventDescriptor.record()
+        r.setDescriptor(NSAppleEventDescriptor(typeCode: fourCC(cls)), forKeyword: fourCC("want"))
+        r.setDescriptor(NSAppleEventDescriptor(enumCode: fourCC(form)), forKeyword: fourCC("form"))
+        r.setDescriptor(data, forKeyword: fourCC("seld"))
+        r.setDescriptor(container ?? NSAppleEventDescriptor.null(), forKeyword: fourCC("from"))
+        return r.coerce(toDescriptorType: fourCC("obj ")) ?? r
+    }
+    @discardableResult private func appleEvent(_ cls: String, _ id: String, direct: NSAppleEventDescriptor, params: [String: NSAppleEventDescriptor] = [:]) throws -> NSAppleEventDescriptor {
+        guard let b = browser, !b.isTerminated else { throw Trouble("its browser is not open: `screen \(name) browser URL` opens it") }
+        let e = NSAppleEventDescriptor(eventClass: fourCC(cls), eventID: fourCC(id), targetDescriptor: NSAppleEventDescriptor(processIdentifier: b.processIdentifier),
+                                       returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
+        e.setParam(direct, forKeyword: fourCC("----"))
+        for (k, v) in params { e.setParam(v, forKeyword: fourCC(k)) }
+        let reply: NSAppleEventDescriptor
+        do { reply = try e.sendEvent(options: [.waitForReply], timeout: 20) } catch {
+            let n = (error as NSError).code
+            if n == -1743 { throw Trouble("this Mac does not let it script its browser: allow it in System Settings, Privacy & Security, Automation") }
+            throw Trouble("its browser did not answer (\(n))")
+        }
+        if let n = reply.paramDescriptor(forKeyword: fourCC("errn")), n.int32Value != 0 {
+            throw Trouble(reply.paramDescriptor(forKeyword: fourCC("errs"))?.stringValue ?? "its browser refused (\(n.int32Value))")
+        }
+        return reply.paramDescriptor(forKeyword: fourCC("----")) ?? NSAppleEventDescriptor.null()
+    }
+
+    /// JavaScript in the page that shows, as the browser's own scripting runs it: what it gives back, as words or JSON. An
+    /// expression's promise is waited for; statements give their last value.
+    private func script(_ code: String) async throws -> String {
+        func run(_ js: String) throws -> NSAppleEventDescriptor { try appleEvent("CrSu", "ExJa", direct: activeTab(), params: ["JvSc": NSAppleEventDescriptor(string: js)]) }
+        let wrapped = """
+        (()=>{const s=v=>typeof v==='string'?v:(JSON.stringify(v)??'');const v=(
+        \(code)
+        );if(v&&typeof v.then==='function'){window.__codopusScreen=undefined;v.then(r=>window.__codopusScreen=['\u{1}'+s(r)],e=>window.__codopusScreen=['\u{2}'+String(e)]);return '\u{3}'}return '\u{1}'+s(v)})()
+        """
+        var got = try run(wrapped).stringValue ?? ""
+        if got == "\u{3}" {
+            for _ in 0..<150 {
+                try? await Task.sleep(nanoseconds: 100_000_000)
+                if let r = try run("window.__codopusScreen?window.__codopusScreen[0]:''").stringValue, !r.isEmpty { got = r; break }
+            }
+            if got == "\u{3}" { throw Trouble("the script's promise did not settle in 15 seconds") }
+        }
+        if got.hasPrefix("\u{1}") { return String(got.dropFirst()) }
+        if got.hasPrefix("\u{2}") { throw Trouble(String(got.dropFirst())) }
+        // not an expression: run as statements, their last value given back
+        return words(of: try run(code))
+    }
+    private func words(of d: NSAppleEventDescriptor) -> String {
+        if d.descriptorType == fourCC("list") {
+            return "[" + (0..<d.numberOfItems).compactMap { d.atIndex($0 + 1) }.map { words(of: $0) }.joined(separator: ",") + "]"
+        }
+        if d.descriptorType == fourCC("msng") || d.descriptorType == fourCC("null") { return "" }
+        return d.stringValue ?? ""
     }
 
     // MARK: apps
@@ -822,165 +767,334 @@ enum Focus { case none, page(String), app(pid_t) }
         }
         return n
     }
-    private func pullAll() { apps.removeAll { $0.isTerminated }; for a in apps { pull(a) } }
+    private func pullAll() {
+        apps.removeAll { $0.isTerminated }
+        for a in apps { pull(a) }
+        if let b = browser, !b.isTerminated { pull(b) }
+    }
 
     // MARK: hands
 
-    private func post(_ e: CGEvent, to pid: pid_t, window: Int? = nil) {
+    /// An event to one app alone, as the Mac gives it a hand's: the window it is for is named, so it lands there though the app
+    /// is not the one in front, and nothing moves the person's own pointer or changes their app in front.
+    private func post(_ e: CGEvent, to pid: pid_t, window: Int? = nil, frame: CGRect? = nil) {
         if let window {
             e.setIntegerValueField(CGEventField(rawValue: 91)!, value: Int64(window))
             e.setIntegerValueField(CGEventField(rawValue: 92)!, value: Int64(window))
         }
+        // where in its window, which the Mac fills in for a hand's event: without it an app takes the press as at its corner
+        if let frame { CGEventSetWindowLocation(e, CGPoint(x: e.location.x - frame.minX, y: e.location.y - frame.minY)) }
         e.postToPid(pid)
     }
 
     private func click(_ p: CGPoint, right: Bool, count: Int) async throws -> String {
         glass?.show(p)
-        switch await spot(p) {
-        case .page(let s, let t, let x, let y):
-            focus = .page(t)
-            let button = right ? "right" : "left"
-            try await line!.call("Input.dispatchMouseEvent", ["type": "mouseMoved", "x": x, "y": y], session: s)
-            for n in 1...count {
-                try await line!.call("Input.dispatchMouseEvent", ["type": "mousePressed", "x": x, "y": y, "button": button, "buttons": right ? 2 : 1, "clickCount": n], session: s)
-                try await line!.call("Input.dispatchMouseEvent", ["type": "mouseReleased", "x": x, "y": y, "button": button, "buttons": 0, "clickCount": n], session: s)
-            }
-            say("Clicked at \(Int(p.x)), \(Int(p.y)) in its browser")
-            return "clicked at \(Int(p.x)),\(Int(p.y)) in the browser's page"
-        case .window(let pid, let id, let g, let owner):
-            focus = .app(pid)
-            let app = AXUIElementCreateApplication(pid)
-            // a browser draws its own bars: it names their parts only once it is asked to
-            if pid == browser?.processIdentifier { AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanTrue) }
-            var hit: AXUIElement?
-            if !right, count == 1, AXUIElementCopyElementAtPosition(app, Float(g.x), Float(g.y), &hit) == .success, let el = hit {
-                let role: String = axValue(el, kAXRoleAttribute) ?? ""
-                var names: CFArray?
-                AXUIElementCopyActionNames(el, &names)
-                let canPress = (names as? [String] ?? []).contains(kAXPressAction as String)
-                if canPress, ["AXButton", "AXCheckBox", "AXRadioButton", "AXMenuItem", "AXMenuButton", "AXPopUpButton", "AXLink", "AXDisclosureTriangle", "AXTab", "AXMenuBarItem"].contains(role),
-                   AXUIElementPerformAction(el, kAXPressAction as CFString) == .success {
-                    let label: String = axValue(el, kAXTitleAttribute) ?? axValue(el, kAXDescriptionAttribute) ?? ""
-                    say("Pressed \(label.isEmpty ? "a button" : "\"\(label)\"") in \(owner)")
-                    return "pressed \(role.dropFirst(2).lowercased())\(label.isEmpty ? "" : " \"\(label)\"") in \(owner)"
-                }
-                if ["AXTextField", "AXTextArea", "AXComboBox", "AXSearchField"].contains(role) { AXUIElementSetAttributeValue(el, kAXFocusedAttribute as CFString, kCFBooleanTrue) }
-            }
-            let (down, up, btn): (CGEventType, CGEventType, CGMouseButton) = right ? (.rightMouseDown, .rightMouseUp, .right) : (.leftMouseDown, .leftMouseUp, .left)
-            for n in 1...count {
-                for t in [down, up] {
-                    guard let e = CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: g, mouseButton: btn) else { continue }
-                    e.setIntegerValueField(.mouseEventClickState, value: Int64(n))
-                    post(e, to: pid, window: id)
-                    try? await Task.sleep(nanoseconds: 30_000_000)
-                }
-            }
-            say("Clicked at \(Int(p.x)), \(Int(p.y)) in \(owner)")
-            return "clicked at \(Int(p.x)),\(Int(p.y)) in \(owner)"
-        case .nothing:
+        guard case .window(let pid, let id, let g, let owner, let r) = spot(p) else {
             throw Trouble("nothing is open at \(Int(p.x)),\(Int(p.y)): the bar along the top and the bare screen take no clicks")
         }
+        focus = .app(pid)
+        // what is there is pressed through accessibility, as a screen reader presses it: every app takes that while it is not the
+        // one in front, a page takes it as a person's press, and the person's own pointer and app in front stay theirs
+        if let done = press(at: g, in: pid, right: right, count: count) {
+            say("\(done.capitalizedFirst) in \(owner)")
+            return "\(done) in \(owner)"
+        }
+        if pid == browser?.processIdentifier {
+            throw Trouble("nothing at \(Int(p.x)),\(Int(p.y)) in its browser takes a press: click on a link, button, box or field, or use `screen \(name) js`")
+        }
+        // a Mac app's own spot that names no part: the click as a hand's, for the apps that take it in the background
+        if let e = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: g, mouseButton: .left) { post(e, to: pid, window: id, frame: r) }
+        let (down, up, btn): (CGEventType, CGEventType, CGMouseButton) = right ? (.rightMouseDown, .rightMouseUp, .right) : (.leftMouseDown, .leftMouseUp, .left)
+        for n in 1...count {
+            for t in [down, up] {
+                guard let e = CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: g, mouseButton: btn) else { continue }
+                e.setIntegerValueField(.mouseEventClickState, value: Int64(n))
+                post(e, to: pid, window: id, frame: r)
+                try? await Task.sleep(nanoseconds: 40_000_000)
+            }
+        }
+        say("Clicked at \(Int(p.x)), \(Int(p.y)) in \(owner)")
+        return "clicked at \(Int(p.x)),\(Int(p.y)) in \(owner)"
     }
 
-    /// One mouse step (CDP's names: mouseMoved, mousePressed, mouseReleased) at a point of the screen.
-    private func pointer(_ kind: String, at p: CGPoint, buttons: Int, right: Bool = false, count: Int = 1) async throws {
-        switch await spot(p) {
-        case .page(let s, let t, let x, let y):
-            if kind == "mousePressed" { focus = .page(t) }
-            var params: [String: Any] = ["type": kind, "x": x, "y": y, "buttons": buttons]
-            if kind != "mouseMoved" { params["button"] = right ? "right" : "left"; params["clickCount"] = count } else if buttons != 0 { params["button"] = "left" }
-            try await line!.call("Input.dispatchMouseEvent", params, session: s)
-        case .window(let pid, let id, let g, _):
-            if kind == "mousePressed" { focus = .app(pid) }
-            let t: CGEventType = kind == "mousePressed" ? (right ? .rightMouseDown : .leftMouseDown) : kind == "mouseReleased" ? (right ? .rightMouseUp : .leftMouseUp) : buttons != 0 ? .leftMouseDragged : .mouseMoved
-            guard let e = CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: g, mouseButton: right ? .right : .left) else { return }
-            e.setIntegerValueField(.mouseEventClickState, value: Int64(count))
-            post(e, to: pid, window: id)
-        case .nothing: break
+    /// Presses the part of an app at a point through accessibility: the part there, or the nearest part holding it that takes a
+    /// press; a field there gets the typing cursor. Nil when nothing there takes one.
+    private func press(at g: CGPoint, in pid: pid_t, right: Bool, count: Int) -> String? {
+        let app = AXUIElementCreateApplication(pid)
+        // a browser draws its own parts and names them only once it is asked to, and a page a moment after that: until then all
+        // there is at the point is the page itself, so it is asked again for up to three seconds
+        if pid == browser?.processIdentifier { nameParts(pid) }
+        let action = right ? "AXShowMenu" : kAXPressAction as String
+        for n in 0..<12 {
+            if n > 0 { usleep(250_000) }
+            var hit: AXUIElement?
+            guard AXUIElementCopyElementAtPosition(app, Float(g.x), Float(g.y), &hit) == .success, var el = hit else { continue }
+            for _ in 0..<12 {
+                let role: String = axValue(el, kAXRoleAttribute) ?? ""
+                if role == "AXWindow" { if let done = pressWithin(el, at: g, action: action) { return done }; break }
+                if ["AXWebArea", "AXApplication", "AXScrollArea", "AXSplitGroup"].contains(role) { break }
+                if !right, ["AXTextField", "AXTextArea", "AXComboBox", "AXSearchField", "AXSecureTextField"].contains(role) {
+                    AXUIElementSetAttributeValue(el, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+                    return "put the typing cursor in a field"
+                }
+                var names: CFArray?
+                AXUIElementCopyActionNames(el, &names)
+                if (names as? [String] ?? []).contains(action), AXUIElementPerformAction(el, action as CFString) == .success {
+                    for _ in 1..<max(count, 1) { usleep(60_000); AXUIElementPerformAction(el, action as CFString) }
+                    let label: String = [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute].lazy.compactMap { (k: String) -> String? in axValue(el, k) }.first { !$0.isEmpty } ?? ""
+                    let what = role.hasPrefix("AX") ? String(role.dropFirst(2)).lowercased() : "part"
+                    return "\(right ? "opened the menu of" : "pressed") \(what == "group" || what == "unknown" ? "the part" : what == "statictext" ? "the words" : what)\(label.isEmpty ? "" : " \"\(label.prefix(60))\"")"
+                }
+                guard let parent = axElement(el, kAXParentAttribute) else { break }
+                el = parent
+            }
+            // a Mac app's own window answers at once: only a browser's page is asked again
+            if pid != browser?.processIdentifier { return nil }
         }
+        return nil
+    }
+
+    /// The smallest part of a window at a point that takes the press, looked for among all its parts but a page's: what a window
+    /// draws itself (a browser's tabs, its bubbles) is not always found by asking what is at the point.
+    private func pressWithin(_ window: AXUIElement, at g: CGPoint, action: String) -> String? {
+        var queue = [window], best: (AXUIElement, CGFloat)?, seen = 0
+        while !queue.isEmpty, seen < 3000 {
+            let el = queue.removeFirst(); seen += 1
+            let role: String = axValue(el, kAXRoleAttribute) ?? ""
+            if role == "AXWebArea" { continue }
+            if role != "AXWindow", let p = axPoint(el, kAXPositionAttribute), let z = axSize(el, kAXSizeAttribute), z.width > 0 {
+                guard CGRect(origin: p, size: z).contains(g) else { continue }
+                var names: CFArray?
+                AXUIElementCopyActionNames(el, &names)
+                if (names as? [String] ?? []).contains(action), best == nil || z.width * z.height < best!.1 { best = (el, z.width * z.height) }
+            }
+            queue += (axValue(el, kAXChildrenAttribute) as [AXUIElement]?) ?? []
+        }
+        guard let (el, _) = best, AXUIElementPerformAction(el, action as CFString) == .success else { return nil }
+        let label: String = [kAXTitleAttribute, kAXDescriptionAttribute].lazy.compactMap { (k: String) -> String? in axValue(el, k) }.first { !$0.isEmpty } ?? ""
+        let role: String = axValue(el, kAXRoleAttribute) ?? ""
+        return "\(action == "AXShowMenu" ? "opened the menu of" : "pressed") \(role == "AXRadioButton" || role == "AXTab" ? "tab" : role.hasPrefix("AX") ? String(role.dropFirst(2)).lowercased() : "part")\(label.isEmpty ? "" : " \"\(label.prefix(60))\"")"
+    }
+
+    /// One mouse step (mouseMoved, mousePressed, mouseReleased) at a point of the screen. While a button is down, the steps go to
+    /// the window it went down in, as a hand's drag does.
+    private func pointer(_ kind: String, at p: CGPoint, buttons: Int, right: Bool = false, count: Int = 1) async throws {
+        let g = CGPoint(x: bounds.minX + p.x, y: bounds.minY + p.y)
+        var target: (pid: pid_t, id: Int, frame: CGRect)?
+        if kind != "mousePressed", buttons != 0 || kind == "mouseReleased", let held = pressedAt { target = held }
+        else if case .window(let pid, let id, _, _, let r) = spot(p) { target = (pid, id, r) }
+        if kind == "mouseReleased" { pressedAt = nil }
+        guard let target else { return }
+        if kind == "mousePressed" { focus = .app(target.pid); pressedAt = target }
+        let t: CGEventType = kind == "mousePressed" ? (right ? .rightMouseDown : .leftMouseDown) : kind == "mouseReleased" ? (right ? .rightMouseUp : .leftMouseUp)
+            : buttons != 0 ? (right ? .rightMouseDragged : .leftMouseDragged) : .mouseMoved
+        guard let e = CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: g, mouseButton: right ? .right : .left) else { return }
+        e.setIntegerValueField(.mouseEventClickState, value: Int64(count))
+        post(e, to: target.pid, window: target.id, frame: target.frame)
     }
 
     private func scroll(at p: CGPoint, dx: CGFloat, dy: CGFloat) async throws {
-        switch await spot(p) {
-        case .page(let s, _, let x, let y):
-            try await line!.call("Input.dispatchMouseEvent", ["type": "mouseWheel", "x": x, "y": y, "deltaX": dx, "deltaY": dy], session: s)
-        case .window(let pid, let id, let g, _):
-            guard let e = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: Int32(-dy), wheel2: Int32(-dx), wheel3: 0) else { return }
-            e.location = g
-            post(e, to: pid, window: id)
-        case .nothing: break
+        guard case .window(let pid, let id, let g, _, let r) = spot(p) else { return }
+        if pid == browser?.processIdentifier {
+            // the page scrolls the part under the point that scrolls, as a wheel there would
+            _ = try await script("""
+            (()=>{const x=\(g.x)-screenX-(outerWidth-innerWidth)/2,y=\(g.y)-screenY-(outerHeight-innerHeight);let e=document.elementFromPoint(x,y);
+            while(e&&e!==document.body&&!(e.scrollHeight>e.clientHeight&&/(auto|scroll)/.test(getComputedStyle(e).overflowY)||e.scrollWidth>e.clientWidth&&/(auto|scroll)/.test(getComputedStyle(e).overflowX)))e=e.parentElement;
+            (e&&e!==document.body?e:document.scrollingElement||document.body).scrollBy(\(dx),\(dy));return ''})()
+            """)
+            return
         }
+        guard let e = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: Int32(-dy), wheel2: Int32(-dx), wheel3: 0) else { return }
+        e.location = g
+        post(e, to: pid, window: id, frame: r)
+    }
+
+    /// The app that keys go to: the one last clicked or opened here.
+    private func keysGo() throws -> pid_t {
+        if case .app(let pid) = focus, isAlive(pid) { return pid }
+        if let b = browser, !b.isTerminated { return b.processIdentifier }
+        throw Trouble("nothing here takes typing yet: open the browser or an app and click where the words go")
     }
 
     private func type(_ text: String) async throws {
-        if case .app(let pid) = focus, pid != browser?.processIdentifier {
-            for unit in text.utf16 {
-                for down in [true, false] {
-                    guard let e = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down) else { continue }
-                    var c = unit
-                    if unit == 10 { e.setIntegerValueField(.keyboardEventKeycode, value: 36); c = 13 }
-                    e.keyboardSetUnicodeString(stringLength: 1, unicodeString: &c)
-                    e.postToPid(pid)
-                }
-                try? await Task.sleep(nanoseconds: 6_000_000)
+        let pid = try keysGo()
+        for unit in text.utf16 {
+            for down in [true, false] {
+                guard let e = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down) else { continue }
+                var c = unit
+                if unit == 10 { e.setIntegerValueField(.keyboardEventKeycode, value: 36); c = 13 }
+                e.keyboardSetUnicodeString(stringLength: 1, unicodeString: &c)
+                e.postToPid(pid)
             }
-            return
+            try? await Task.sleep(nanoseconds: 8_000_000)
         }
-        guard let (session, _) = try await currentPage() else { throw Trouble("nothing here takes typing yet: open the browser or an app and click where the words go") }
-        try await line!.call("Input.insertText", ["text": text], session: session)
+    }
+
+    /// A shortcut with ⌘ is its app's menu item: an app that is not the one in front takes it only as a press of that item.
+    private func menuItem(_ st: Stroke, in pid: pid_t) -> AXUIElement? {
+        guard st.cmd || st.ctrl, let bar: AXUIElement = axElement(AXUIElementCreateApplication(pid), kAXMenuBarAttribute) else { return nil }
+        let want = (st.key.text ?? st.key.key).uppercased()
+        let mods = (st.shift ? 1 : 0) | (st.alt ? 2 : 0) | (st.ctrl ? 4 : 0) | (st.cmd ? 0 : 8)
+        func look(_ el: AXUIElement, _ depth: Int) -> AXUIElement? {
+            guard depth < 4, let kids: [AXUIElement] = axValue(el, kAXChildrenAttribute) else { return nil }
+            for k in kids {
+                if let c: String = axValue(k, kAXMenuItemCmdCharAttribute), c.uppercased() == want, (axValue(k, kAXMenuItemCmdModifiersAttribute) as NSNumber?)?.intValue == mods,
+                   (axValue(k, kAXEnabledAttribute) as Bool?) != false { return k }
+                if let f = look(k, depth + 1) { return f }
+            }
+            return nil
+        }
+        return look(bar, 0)
     }
 
     private func press(_ st: Stroke) async throws {
-        if case .app(let pid) = focus, pid != browser?.processIdentifier {
-            for down in [true, false] {
-                guard let e = CGEvent(keyboardEventSource: nil, virtualKey: st.key.mac == 0xFFFF ? 0 : st.key.mac, keyDown: down) else { continue }
-                e.flags = st.flags
-                if st.key.mac == 0xFFFF, let t = st.key.text { var u = Array(t.utf16); e.keyboardSetUnicodeString(stringLength: u.count, unicodeString: &u) }
-                e.postToPid(pid)
-                try? await Task.sleep(nanoseconds: 10_000_000)
+        let pid = try keysGo()
+        if st.cmd, !st.alt, !st.ctrl, !st.shift {
+            let k = st.key.key.lowercased()
+            // select all and paste act on what has the typing cursor, which an app not in front keeps to itself: done through
+            // accessibility, and the clipboard's words typed in
+            if k == "a", let el = axElement(AXUIElementCreateApplication(pid), kAXFocusedUIElementAttribute), let v: String = axValue(el, kAXValueAttribute) {
+                var r = CFRange(location: 0, length: (v as NSString).length)
+                if let range = AXValueCreate(.cfRange, &r), AXUIElementSetAttributeValue(el, kAXSelectedTextRangeAttribute as CFString, range) == .success { return }
             }
-            return
+            if k == "v", let words = NSPasteboard.general.string(forType: .string) { try await type(words); return }
         }
-        guard let (session, _) = try await currentPage() else { throw Trouble("nothing here takes keys yet: open the browser or an app first") }
-        let isCommand = st.cmd || st.ctrl
-        var params: [String: Any] = ["key": st.key.key, "code": st.key.code, "windowsVirtualKeyCode": st.key.vk, "nativeVirtualKeyCode": st.key.vk, "modifiers": st.cdpModifiers]
-        if let t = st.key.text, !isCommand { params["text"] = t; params["unmodifiedText"] = t }
-        if st.cmd, !st.alt, !st.ctrl {
-            let edits = ["a": "selectAll", "c": "copy", "x": "cut", "v": "paste", "z": st.shift ? "redo" : "undo"]
-            if let c = edits[st.key.key.lowercased()] { params["commands"] = [c] }
+        if let item = menuItem(st, in: pid), AXUIElementPerformAction(item, kAXPressAction as CFString) == .success { return }
+        for down in [true, false] {
+            guard let e = CGEvent(keyboardEventSource: nil, virtualKey: st.key.mac == 0xFFFF ? 0 : st.key.mac, keyDown: down) else { continue }
+            e.flags = st.flags
+            if st.key.mac == 0xFFFF, let t = st.key.text { var u = Array(t.utf16); e.keyboardSetUnicodeString(stringLength: u.count, unicodeString: &u) }
+            e.postToPid(pid)
+            try? await Task.sleep(nanoseconds: 12_000_000)
         }
-        params["type"] = params["text"] == nil ? "rawKeyDown" : "keyDown"
-        try await line!.call("Input.dispatchKeyEvent", params, session: session)
-        params["type"] = "keyUp"; params["text"] = nil; params["unmodifiedText"] = nil; params["commands"] = nil
-        try await line!.call("Input.dispatchKeyEvent", params, session: session)
     }
 
     // MARK: the person's window
 
+    /// Taking control brings the task's windows onto the person's own screen, in front, so their own mouse and keyboard work
+    /// them as any window of theirs: click, type, drag, move, size, a captcha. Handing back puts them where they were here.
+    /// (7 Dec: the person's clicks sent through their window onto the screen did not reach the browser, and no window moved.)
     private func give(toPerson: Bool) {
         guard isPersons != toPerson else { return }
         isPersons = toPerson
-        say(toPerson ? "The person took the screen" : "The task has the screen back")
+        if toPerson { lend() } else { takeBack() }
+        say(toPerson ? "The person took the screen: its windows are on their screen" : "The task has the screen back")
         if !toPerson { for w in waiters { w(["ok": true, "text": "the person handed the screen back"]) }; waiters = [] }
         dress(); save()
     }
+
+    private func taskApps() -> [NSRunningApplication] { (apps + [browser].compactMap { $0 }).filter { !$0.isTerminated } }
+
+    /// The person's own screen, the one their pointer is on, as the Mac's top-left points: the part windows may take.
+    private func personsArea() -> CGRect {
+        let mouse = NSEvent.mouseLocation
+        let theirs = NSScreen.screens.filter { ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value != id }
+        guard let scr = theirs.first(where: { NSMouseInRect(mouse, $0.frame, false) }) ?? theirs.first, let top = NSScreen.screens.first else { return CGDisplayBounds(CGMainDisplayID()) }
+        let f = scr.visibleFrame
+        return CGRect(x: f.minX, y: top.frame.height - f.maxY, width: f.width, height: f.height)
+    }
+
+    private func lend() {
+        let area = personsArea(), b = bounds
+        // the whole screen's layout moves as one, centred on theirs, below the bar of the Hand back button
+        let dx = area.midX - b.midX, dy = area.minY + 56 - b.minY
+        lent = []
+        // moved, then looked at again: an app busy with a box of the Mac's own (a passkey's Touch ID) may let a window go only
+        // a moment later, so each that is still here is moved again, for up to three seconds (7 Dec: the first press moved none)
+        func move() -> Int {
+            var left = 0
+            for a in taskApps() {
+                guard let wins: [AXUIElement] = axValue(AXUIElementCreateApplication(a.processIdentifier), kAXWindowsAttribute) else { left += 1; continue }
+                for w in wins {
+                    guard let p = axPoint(w, kAXPositionAttribute), var s = axSize(w, kAXSizeAttribute), s.width > 80, s.height > 80, b.intersects(CGRect(origin: p, size: s)) else { continue }
+                    if !lent.contains(where: { CFEqual($0.window, w) }) { lent.append((w, CGPoint(x: p.x - b.minX, y: p.y - b.minY))) }
+                    var to = CGPoint(x: min(max(p.x + dx, area.minX), area.maxX - min(s.width, area.width)), y: min(max(p.y + dy, area.minY + 56), area.maxY - 80))
+                    if s.height > area.maxY - to.y { s.height = area.maxY - to.y; if let v = AXValueCreate(.cgSize, &s) { AXUIElementSetAttributeValue(w, kAXSizeAttribute as CFString, v) } }
+                    if let v = AXValueCreate(.cgPoint, &to) { AXUIElementSetAttributeValue(w, kAXPositionAttribute as CFString, v) }
+                    if let q = axPoint(w, kAXPositionAttribute), b.contains(q) { left += 1 }
+                }
+            }
+            return left
+        }
+        if move() > 0 {
+            Task { @MainActor in
+                for _ in 0..<12 {
+                    try? await Task.sleep(nanoseconds: 250_000_000)
+                    guard self.isPersons, move() > 0 else { return }
+                }
+                self.say("Some of its windows would not come to the person's screen")
+            }
+        }
+        showBar(over: area)
+        // their keys go to the task's app at once: the one it last worked in
+        var front = browser
+        if case .app(let pid) = focus, let a = taskApps().first(where: { $0.processIdentifier == pid }) { front = a }
+        if env["CODOPUS_SCREEN_QUIET"] == nil, let front, !front.isTerminated {
+            if let w = lent.first(where: { pidOf($0.window) == front.processIdentifier })?.window { AXUIElementPerformAction(w, kAXRaiseAction as CFString) }
+            NSApp.yieldActivation(to: front)
+            front.activate()
+        }
+    }
+
+    private func takeBack() {
+        let b = bounds
+        for (w, at) in lent {
+            var to = CGPoint(x: b.minX + at.x, y: b.minY + at.y)
+            if let v = AXValueCreate(.cgPoint, &to) { AXUIElementSetAttributeValue(w, kAXPositionAttribute as CFString, v) }
+        }
+        lent = []
+        pullAll(); pulls = 10
+        bar?.orderOut(nil)
+        // the app they had in front before is in front again, if the task's app still is
+        let mine = taskApps().map { $0.processIdentifier } + [getpid()]
+        if env["CODOPUS_SCREEN_QUIET"] == nil, let f = frontBefore, !f.isTerminated, let now = NSWorkspace.shared.frontmostApplication, mine.contains(now.processIdentifier) { f.activate() }
+        if window != nil { window?.orderFrontRegardless() }
+    }
+    private func pidOf(_ el: AXUIElement) -> pid_t { var p: pid_t = 0; AXUIElementGetPid(el, &p); return p }
+
+    /// A small bar at the top of the person's screen while they have control, with Hand back: it never takes their keys.
+    private func showBar(over area: CGRect) {
+        if bar == nil {
+            let w: CGFloat = 560, h: CGFloat = 44
+            let p = NSPanel(contentRect: NSRect(x: 0, y: 0, width: w, height: h), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+            p.level = .floating; p.hidesOnDeactivate = false; p.isReleasedWhenClosed = false; p.isMovableByWindowBackground = true
+            p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]; p.backgroundColor = .clear; p.hasShadow = true
+            let fx = NSVisualEffectView(frame: NSRect(x: 0, y: 0, width: w, height: h))
+            fx.material = .hudWindow; fx.blendingMode = .behindWindow; fx.state = .active; fx.wantsLayer = true; fx.layer?.cornerRadius = 12; fx.layer?.masksToBounds = true
+            let label = NSTextField(labelWithString: "")
+            label.frame = NSRect(x: 14, y: 13, width: w - 150, height: 18); label.font = .systemFont(ofSize: 13, weight: .medium); label.lineBreakMode = .byTruncatingTail
+            let b = NSButton(title: "Hand back", target: self, action: #selector(pressed)); b.bezelStyle = .rounded; b.bezelColor = .systemPurple; b.keyEquivalent = ""
+            b.frame = NSRect(x: w - 128, y: 7, width: 118, height: 30)
+            fx.addSubview(label); fx.addSubview(b); p.contentView = fx
+            bar = p; barWord = label
+        }
+        barWord?.stringValue = "You have control of \(title.isEmpty ? "the task" : "“\(title)”")'s windows. The task waits."
+        // the Mac's points have their origin at the bottom left
+        let top = NSScreen.screens.first?.frame.height ?? area.maxY
+        bar?.setFrameOrigin(NSPoint(x: area.midX - (bar?.frame.width ?? 0) / 2, y: top - area.minY - 50))
+        bar?.orderFrontRegardless()
+    }
+
     private func dress() {
-        word?.stringValue = isPersons ? "You have control. The task waits." : "Watching. The task is working here."
+        word?.stringValue = isPersons ? "Its windows are on your screen. You have control." : "Watching. The task is working here."
         button?.title = isPersons ? "Hand back" : "Take control"
         button?.bezelColor = isPersons ? .systemPurple : nil
         window?.title = (title.isEmpty ? "Task" : title) + " · its screen"
+        if isPersons { window?.orderOut(nil) }
     }
-    @objc private func pressed() { give(toPerson: !isPersons); if isPersons, let glass { window?.makeFirstResponder(glass) } }
+    @objc private func pressed() { give(toPerson: !isPersons) }
 
     private func view(control: Bool) async throws {
+        let front = NSWorkspace.shared.frontmostApplication
+        if front?.processIdentifier != getpid(), !taskApps().contains(where: { $0.processIdentifier == front?.processIdentifier }) { frontBefore = front }
+        // with control asked for, the task's windows come to the person at once: the window onto the screen is not needed
+        if control, window == nil { give(toPerson: true); save(); return }
         if window == nil {
             let barHeight: CGFloat = 40
             let w: CGFloat = 720, h = (720 * size.height / size.width).rounded()
             let win = NSPanel(contentRect: NSRect(x: 0, y: 0, width: w, height: h + barHeight), styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
             win.isFloatingPanel = true; win.level = .floating; win.hidesOnDeactivate = false; win.isReleasedWhenClosed = false; win.delegate = self
-            win.becomesKeyOnlyIfNeeded = false
             win.contentAspectRatio = NSSize(width: w, height: h + barHeight)
-            win.acceptsMouseMovedEvents = true
             let content = NSView(frame: NSRect(x: 0, y: 0, width: w, height: h + barHeight))
             let g = Glass(frame: NSRect(x: 0, y: 0, width: w, height: h)); g.screen = self; g.autoresizingMask = [.width, .height]
             let label = NSTextField(labelWithString: ""); label.frame = NSRect(x: 12, y: h + 11, width: w - 160, height: 18); label.autoresizingMask = [.width, .minYMargin]
@@ -999,15 +1113,14 @@ enum Focus { case none, page(String), app(pid_t) }
         }
         if control { give(toPerson: true) }
         dress(); save()
+        if isPersons { return }
         // CODOPUS_SCREEN_QUIET (tests): the window shows without coming to the front
         if env["CODOPUS_SCREEN_QUIET"] != nil { window?.orderFrontRegardless() } else { NSApp.activate(ignoringOtherApps: true); window?.makeKeyAndOrderFront(nil) }
-        if isPersons, let glass { window?.makeFirstResponder(glass) }
     }
     func windowWillClose(_ note: Notification) {
         stopStream()
         window = nil; glass = nil; word = nil; button = nil
         say("The person closed their window onto the screen")
-        give(toPerson: false)
         save()
     }
 
@@ -1025,56 +1138,26 @@ enum Focus { case none, page(String), app(pid_t) }
     }
     nonisolated func stream(_ stream: SCStream, didStopWithError error: Error) {}
 
-    /// The person's own click, key or scroll in their window, sent to the screen the way the task's are.
-    func person(_ e: NSEvent) {
-        guard isPersons, let glass else { return }
-        Task { @MainActor in
-            switch e.type {
-            case .leftMouseDown, .rightMouseDown:
-                guard let p = glass.onScreen(e) else { return }
-                self.isDown = true
-                try? await self.pointer("mousePressed", at: p, buttons: e.type == .rightMouseDown ? 2 : 1, right: e.type == .rightMouseDown, count: e.clickCount)
-            case .leftMouseUp, .rightMouseUp:
-                self.isDown = false
-                guard let p = glass.onScreen(e) else { return }
-                try? await self.pointer("mouseReleased", at: p, buttons: 0, right: e.type == .rightMouseUp, count: e.clickCount)
-            case .leftMouseDragged, .mouseMoved:
-                guard Date().timeIntervalSince(self.lastMove) > 0.03, let p = glass.onScreen(e) else { return }
-                self.lastMove = Date()
-                try? await self.pointer("mouseMoved", at: p, buttons: self.isDown ? 1 : 0)
-            case .scrollWheel:
-                guard let p = glass.onScreen(e) else { return }
-                let k: CGFloat = e.hasPreciseScrollingDeltas ? 1 : 12
-                try? await self.scroll(at: p, dx: -e.scrollingDeltaX * k, dy: -e.scrollingDeltaY * k)
-            case .keyDown:
-                await self.personKey(e)
-            default: break
-            }
-        }
-    }
-    private func personKey(_ e: NSEvent) async {
-        let mods = e.modifierFlags
-        if case .app(let pid) = focus, pid != browser?.processIdentifier {
-            for down in [true, false] {
-                guard let c = e.cgEvent?.copy() else { continue }
-                c.type = down ? .keyDown : .keyUp
-                c.postToPid(pid)
-            }
-            return
-        }
-        // their own paste: the words on their clipboard go in as typing
-        if mods.contains(.command), e.charactersIgnoringModifiers?.lowercased() == "v", let s = NSPasteboard.general.string(forType: .string) {
-            try? await type(s); return
-        }
-        var st: Stroke
-        if let k = macToNamed[e.keyCode] { st = Stroke(key: k) }
-        else if let chars = (mods.contains(.command) || mods.contains(.control)) ? e.charactersIgnoringModifiers : e.characters, let c = chars.first {
-            st = Stroke(key: charKey(c, shift: false))
-            if chars.count > 1 { st.key = Key(mac: 0xFFFF, key: chars, code: "", vk: 0, text: chars) }
-        } else { return }
-        st.cmd = mods.contains(.command); st.shift = mods.contains(.shift); st.alt = mods.contains(.option); st.ctrl = mods.contains(.control)
-        try? await press(st)
-    }
+}
+
+// MARK: - The browser's profile
+
+func fourCC(_ s: String) -> FourCharCode { s.utf8.reduce(0) { ($0 << 8) | FourCharCode($1) } }
+
+/// The process that has a browser profile open, from the lock the browser leaves in it.
+func profileHolder(_ dir: String) -> Int32 {
+    let lock = (try? FileManager.default.destinationOfSymbolicLink(atPath: "\(dir)/SingletonLock")) ?? ""
+    return Int32(lock.split(separator: "-").last ?? "") ?? 0
+}
+
+/// Lets the screen's browser run the JavaScript its own scripting sends (`js`), a setting of its profile.
+func allowScripts(_ profile: String) {
+    let path = profile + "/Default/Preferences"
+    var o = (FileManager.default.contents(atPath: path).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]) ?? [:]
+    var b = o["browser"] as? [String: Any] ?? [:]
+    if b["allow_javascript_apple_events"] as? Bool == true { return }
+    b["allow_javascript_apple_events"] = true; o["browser"] = b
+    if let out = try? JSONSerialization.data(withJSONObject: o) { FileManager.default.createFile(atPath: path, contents: out, attributes: [.posixPermissions: 0o600]) }
 }
 
 // MARK: - Start
@@ -1176,10 +1259,6 @@ case "app":
 case "view":
     let control = flag("--control"); let title = option("--title") ?? ""
     ask(name, ["do": "view", "control": control, "title": title])
-case "hand":
-    if rest.first == "key" { ask(name, ["do": "hand", "keys": Array(rest.dropFirst())]) }
-    if rest.first == "type" { ask(name, ["do": "hand", "text": rest.dropFirst().joined(separator: " ")]) }
-    let n = numbers(2); ask(name, ["do": "hand", "x": n[0], "y": n[1]])
 case "windows", "info", "wait", "back", "stop":
     ask(name, ["do": verb])
 default:

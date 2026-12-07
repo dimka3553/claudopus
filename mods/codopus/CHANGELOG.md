@@ -2,6 +2,11 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.413 · 7 December 2026
+- A task's own screen now runs your Google Chrome as a normal Chrome, with no remote control, so Google's sign-in and captchas accept it: Google no longer says "Couldn't sign you in".
+- Take control now brings the task's windows onto your screen, so your own mouse, keyboard and Touch ID work on them (a captcha, a passkey, moving a window), and Hand back puts them back on its screen.
+- A task presses links, buttons and fields on its screen through accessibility and types through the keyboard, so your pointer and the app you're in stay yours.
+
 ## 0.2.412 · 7 December 2026
 - Try it on a result shows only when it opens something, such as a page or a file. When there is nothing to open, the result says in words how to try it, so no button does nothing
 - Results that saved a pressed button as your words, before 0.2.411, now quote your own words too

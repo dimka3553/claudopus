@@ -28,6 +28,6 @@ export const NO_VIEW = (who: string) =>
 
 // What a task is told of a question asked with `screen`: shown with the button, or left out with no screen of its own running
 export const SCREEN_ASKED = (who: string, runner: string, name: string) =>
-  ` It has a View screen button: a press opens ${who}'s window onto your screen with their hands on it, and your clicks and keys there are refused until they hand it back. When their answer comes, take the screen back with \`${runner} ${name} back\`.`
+  ` It has a View screen button: a press brings your screen's windows onto ${who}'s own screen for their own mouse and keyboard, and your clicks and keys there are refused until they hand it back. When their answer comes, take the screen back with \`${runner} ${name} back\`.`
 export const SCREEN_MISSING = (runner: string) =>
   ` \`screen\` was left out: you have no screen of your own running. Start one in the background with \`${runner} NAME start\`, open the page there, then ask again.`
