@@ -1,6 +1,6 @@
 // hooks/screen.ts: which screen a card serves, read from its background commands
 import { expect, test } from 'claude-code/testing'
-import { screenOf, screenStop, screenView } from './screen'
+import { opensView, screenOf, screenStop, screenView } from './screen'
 
 test('a card serves the screen its background command started, by name, however the runner is written, and none once that command is gone', () => {
   const cases: [string, string | undefined][] = [
@@ -20,4 +20,11 @@ test('a card serves the screen its background command started, by name, however 
   expect(screenView('/m/bin/screen', 'nose', 'Fix the nose', false)).toEqual(['/m/bin/screen', 'nose', 'view', '--title', 'Fix the nose'])
   expect(screenView('/m/bin/screen', 'nose', 'Fix the nose', true)).toEqual(['/m/bin/screen', 'nose', 'view', '--control', '--title', 'Fix the nose'])
   expect(screenStop('/m/bin/screen', 'nose')).toEqual(['/m/bin/screen', 'nose', 'stop'])
+  // A task's own command that opens the person's window onto its screen is told apart from its others
+  for (const [cmd, isView] of [
+    ['/Users/sam/mods/codopus/bin/screen nose view', true],
+    ["'/Users/sam/My Code/mods/codopus/bin/screen' nose view --control --title Fix", true],
+    ['/Users/sam/mods/codopus/bin/screen nose shot /tmp/view.png', false],
+    ['/Users/sam/mods/codopus/bin/screen nose browser https://example.com/view', false],
+  ] as const) expect([cmd, opensView(cmd)]).toEqual([cmd, isView])
 })

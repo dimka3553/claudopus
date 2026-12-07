@@ -671,7 +671,13 @@ enum Focus { case none, page(String), app(pid_t) }
     static func browserApp() -> URL? {
         let fm = FileManager.default
         if let p = env["CODOPUS_SCREEN_BROWSER"], fm.fileExists(atPath: p) { return URL(fileURLWithPath: p) }
-        // Playwright's own browser first: it is not the person's, so theirs keeps its windows, its icon and its place
+        // The person's own Google Chrome first, as a second Chrome of its own with the screen's kept profile, so theirs keeps its
+        // windows and its place: sites take it as the Chrome it is, and the Google account they sign in to there once stays, with
+        // Chrome's sync bringing their saved passwords (7 Dec, the person: "it should be using my actual Chrome, not Chrome for
+        // testing"). Their own profile can't be used or copied: Chrome refuses a debugging port on it, and a copy's sign-ins can't
+        // be read, as Chrome encrypts them for the profile that made them
+        for root in ["/Applications", NSHomeDirectory() + "/Applications"] where fm.fileExists(atPath: "\(root)/Google Chrome.app") { return URL(fileURLWithPath: "\(root)/Google Chrome.app") }
+        // then Playwright's own browser
         let cache = NSHomeDirectory() + "/Library/Caches/ms-playwright"
         let builds = ((try? fm.contentsOfDirectory(atPath: cache)) ?? []).filter { $0.hasPrefix("chromium-") }.sorted { (Int($0.dropFirst(9)) ?? 0) > (Int($1.dropFirst(9)) ?? 0) }
         for b in builds {
@@ -1086,7 +1092,9 @@ if args[0] == "list" {
 // person: where the person's own mouse is and which app they have in front, for a test that neither moved
 if args[0] == "person" {
     let p = CGEvent(source: nil)?.location ?? .zero
-    print("mouse \(Int(p.x)),\(Int(p.y)) front \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "none")")
+    let front = NSWorkspace.shared.frontmostApplication
+    print("mouse \(Int(p.x)),\(Int(p.y)) front \(front?.localizedName ?? "none")")
+    print("front-pid \(front?.processIdentifier ?? 0)")
     exit(0)
 }
 if args[0] == "check" {

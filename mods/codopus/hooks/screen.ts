@@ -19,6 +19,13 @@ export const VIEW_SCREEN = 'View screen'
 export const screenView = (runner: string, name: string, title: string, isTheirs: boolean) => [runner, name, 'view', ...(isTheirs ? ['--control'] : []), '--title', title]
 export const screenStop = (runner: string, name: string) => [runner, name, 'stop']
 
+// A task's own command that opens the person's window onto its screen: that window is the person's, opened from View screen when
+// the task asks for them, never by the task (7 Dec, the person: "show me that screen only when it really needs me")
+const VIEW = /(?:^|[\s'"/\\])bin[\\/]screen['"]?\s+[A-Za-z0-9][A-Za-z0-9._-]*\s+view\b/
+export const opensView = (command: string) => VIEW.test(command)
+export const NO_VIEW = (who: string) =>
+  `Not run: ${who}'s window onto your screen opens only from View screen, when you need them. Do your part there out of their sight, and when only they can do a step, open its page and ask with \`ask\` and \`screen: true\`, which gives your question that button.`
+
 // What a task is told of a question asked with `screen`: shown with the button, or left out with no screen of its own running
 export const SCREEN_ASKED = (who: string, runner: string, name: string) =>
   ` It has a View screen button: a press opens ${who}'s window onto your screen with their hands on it, and your clicks and keys there are refused until they hand it back. When their answer comes, take the screen back with \`${runner} ${name} back\`.`
