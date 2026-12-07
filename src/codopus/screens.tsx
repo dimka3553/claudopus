@@ -1,11 +1,27 @@
 // A task's own screen (bin/screen, hooks/screen.ts): the person's window onto it, and its end with its task
 
 // View screen, on the card or on a question: the runner opens the window, with the person's hands on it for a question's
+// (`one`: the card with the question the press was on, which their hand back answers)
 const viewScreen = async ($: EngineInterface, one: Todo, isTheirs = false) => {
   const name = screenOf(one)
   if (!name) return
   const r = await runOn($, screenView(`${pluginRoot($)}/bin/screen`, name, titleOf(one), isTheirs), { timeoutMs: 30_000 })
-  if (r.exitCode !== 0) await log($, `screen not shown: ${cut(r.stderr || r.stdout, 200)}`)
+  if (r.exitCode !== 0) return void (await log($, `screen not shown: ${cut(r.stderr || r.stdout, 200)}`))
+  if (isTheirs && one.ask) await screenHandedBack($, one, one.ask, name)
+}
+// Their hand back answers the question it was opened for (7 Dec: "as soon as I sign in and hand back, it should already know")
+const screenWaits = new Set<string>()
+const screenHandedBack = async ($: EngineInterface, one: Todo, ask: Ask, name: string) => {
+  if (screenWaits.has(name)) return
+  screenWaits.add(name)
+  try {
+    const r = await runOn($, screenWait(`${pluginRoot($)}/bin/screen`, name), { timeoutMs: SCREEN_WAIT_MS })
+    if (r.exitCode !== 0) return
+    const card = (await read($, todos)).find(other => other.id === one.id)
+    if (card && hasAsk(card, ask)) await answerAsk($, askView(card, ask), HANDED_BACK)
+  } finally {
+    screenWaits.delete(name)
+  }
 }
 
 // A task no longer at work keeps no screen: one it left serving is stopped, once, which closes what was open on it first

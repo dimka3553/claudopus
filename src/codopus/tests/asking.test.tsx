@@ -90,7 +90,7 @@ test('work that needs the person\'s hands asks: its card stands out first with t
   expect(await ears.find({ type: 'Text', text: 'Question' })).toBeUndefined()
   // Each value in a question to paste elsewhere has a button of its own that copies it, on the card and in Details; a version,
   // a date or a word is none
-  await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k1b', agentId: 'a2', text: 'Sign in to the console as `ops-admin`.', details: 'Reply on case 179575516500233 at https://console.aws.amazon.com, account 504727883079, as dima@faceiqlabs.com, with v0.2.307 of 2026-11-27.' } as never)
+  await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k1b', agentId: 'a2', text: 'Is `ops-admin` the account for the console?', details: 'Reply on case 179575516500233 at https://console.aws.amazon.com, account 504727883079, as dima@faceiqlabs.com, with v0.2.307 of 2026-11-27.' } as never)
   const pastes = async (pane: Drawn) => (await pane.findAll({ type: 'Button' })).filter(one => (one.key ?? '').startsWith('paste-ask-a2-'))
   const values = ['⧉ ops-admin', '⧉ 179575516500233', '⧉ https://console.aws.amazon.com', '⧉ 504727883079', '⧉ dima@faceiqlabs.com']
   expect(await until(async () => ((await pastes(list)).length ? (await pastes(list)).map(one => one.props.label) : undefined))).toEqual(values)
@@ -235,7 +235,7 @@ test('work that needs the person\'s hands asks: its card stands out first with t
   await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k6', agentId: 'a2', text: 'Open the plugin directory and submit the form.', copy: 'Open the plugin directory page and fill in the form with the details' } as never)
   expect((await list.findAll({ type: 'Button' })).some(b => b.props.label === 'Copy')).toBe(false)
   // A web address in the ask is a link to press, on the card and in Details, and one to paste is a link beside its Copy
-  await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k7', agentId: 'a2', text: 'Open https://claude.ai/directory/manage, press Submit new, and paste the repository.', copy: 'https://github.com/dimka3553/codopus' } as never)
+  await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k7', agentId: 'a2', text: 'Is https://claude.ai/directory/manage the page for the listing?', copy: 'https://github.com/dimka3553/codopus' } as never)
   const hrefs = async (pane: typeof list) => (await pane.findAll({ type: 'Link' })).map(one => one.props.href)
   expect(await until(async () => ((await hrefs(list)).includes('https://claude.ai/directory/manage') ? true : undefined))).toBe(true)
   expect(await hrefs(list)).toContain('https://github.com/dimka3553/codopus')
@@ -991,7 +991,7 @@ test('a button answer pressed by mistake is taken back from its card while the c
   await list.unmount()
 })
 
-test('a task that asks one question after another keeps every one open on its card, each with its own buttons, box or key box, until each is answered, and each answer goes to its own question; the chat is told each one, naming the others still open: the 26 Nov security task whose five questions in a quarter of an hour each took the place of the one before', async ($, on) => {
+test('a task asks the person one thing at a time: its new question takes the place of its own earlier one still open, which it is told to ask again once this one is answered, and the chat hears the earlier one was taken back; a key box stays beside it, and an answer goes to the question shown: the 7 Dec card that asked "Am I signed in?" beside another question', async ($, on) => {
   const { appended, clock } = world(on)
   await $.session.start(start)
   await $.prompt.submit({ text: 'fix the security findings', wait: false, origin: composer })
@@ -1003,42 +1003,36 @@ test('a task that asks one question after another keeps every one open on its ca
   const DOMAIN = 'Which domain gets the mail record first?'
   const KEY = 'You paste a Cloudflare token for the mail record'
   const ask = (id: string, fields: Record<string, unknown>) => $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: id, agentId: 'a1', ...fields } as never)
+  const texts = async () => (await list.findAll({ type: 'Text' })).filter(one => !one.props.dimColor).map(one => String(one.text ?? '')).filter(one => [SANDBOX, CONSENT, KEY, DOMAIN].includes(one))
   await ask('q1', { text: SANDBOX, details: 'Only this Mac reaches the sandbox.', choices: ['Release it'] })
+  expect(await until(async () => ((await texts()).includes(SANDBOX) ? true : undefined))).toBe(true)
   await clock.advance(1000)
-  const second = await ask('q2', { text: CONSENT, details: 'The consent screen says what is kept.', choices: ['Release it', "Don't release"] })
-  expect(second.result).toContain('Your card now holds 2 open questions')
+  const second = String((await ask('q2', { text: CONSENT, details: 'The consent screen says what is kept.', choices: ['Release it', "Don't release"] })).result)
+  expect(second).toContain(`Your earlier question ("${SANDBOX}") is off your card: a task asks the person one thing at a time. Ask it again once this one is answered`)
+  expect(second).not.toContain('open questions')
+  expect(await until(async () => ((await texts()).includes(SANDBOX) ? undefined : await texts()))).toEqual([CONSENT])
+  expect(await askButtons(list, 'a1')).toEqual(['Release it', "Don't release", 'Answer in words'])
+  // The chat is told the first one was taken back, so it does not pass on an answer to it
+  expect(await until(async () => appended.find(line => line.includes('took back its question') && line.includes(SANDBOX)))).toBeDefined()
+  // A key's box stays beside the question, and the next question takes the place of the one before
   await clock.advance(1000)
-  await ask('q3', { text: KEY, key: 'CLOUDFLARE_DNS_TOKEN', from: 'https://dash.cloudflare.com/profile/api-tokens, then press Create Token' })
+  await ask('q3', { text: KEY, key: 'CLOUDFLARE_DNS_TOKEN', from: 'https://dash.cloudflare.com/profile/api-tokens' })
   await clock.advance(1000)
   await ask('q4', { text: DOMAIN })
-  // Every question stands on the card, the oldest first, each with its own buttons; the key keeps its box
-  const texts = async () => (await list.findAll({ type: 'Text' })).filter(one => !one.props.dimColor).map(one => String(one.text ?? ''))
-  expect(await until(async () => ((await texts()).includes(DOMAIN) ? (await texts()).filter(one => [SANDBOX, CONSENT, KEY, DOMAIN].includes(one)) : undefined))).toEqual([SANDBOX, CONSENT, KEY, DOMAIN])
-  expect(await askButtons(list, 'a1')).toEqual(['Release it', 'Answer in words', 'Release it', "Don't release", 'Answer in words', 'Answer in words'])
+  expect(await until(async () => ((await texts()).includes(CONSENT) ? undefined : await texts()))).toEqual([KEY, DOMAIN])
   expect((await list.findAll({ type: 'Button' })).some(one => one.props.label === 'Paste it')).toBe(true)
-  // The chat's model is told each question once, the newest naming the ones still open beside it
-  const relays = () => appended.filter(line => line.startsWith('undefined: In the background task'))
-  expect(await until(async () => (relays().length === 3 ? relays().map(line => [SANDBOX, CONSENT, DOMAIN].find(one => line.includes(`on the task's card and in this chat: ${one} (`))) : undefined))).toEqual([SANDBOX, CONSENT, DOMAIN])
-  expect(relays()[2]).toContain(`Its card also still shows 2 other questions, each answered on its own: "${SANDBOX}", "${CONSENT}".`)
-  // The first question's own Release it answers it alone: the task hears which, and the others stay with their buttons
-  await clock.advance(2000)
-  await list.press({ key: (await list.findAll({ type: 'Button' })).find(one => one.props.label === 'Release it')?.key ?? '' })
-  expect(await until(async () => appended.find(line => line.startsWith('a1: ') && line.includes('pressed "Release it"')))).toContain(`in answer to your question: ${SANDBOX}`)
-  expect(await until(async () => ((await texts()).includes(SANDBOX) ? undefined : (await texts()).filter(one => [SANDBOX, CONSENT, KEY, DOMAIN].includes(one))))).toEqual([CONSENT, KEY, DOMAIN])
-  expect(await askButtons(list, 'a1')).toEqual(['Release it', "Don't release", 'Answer in words', 'Answer in words'])
-  // An answer in words to the newest goes to that one, named above the box, and the one before it still waits, amber
+  // An answer in words goes to the question shown, named above the box
   await pressed(list, 'ask-a1-inbar')
   const box = await until(async () => (await bar.findAll({ type: 'Input' })).find(one => (one.key ?? '').startsWith('band-a1-reply-answer-')))
   expect((await oneBox(bar)).head).toBe(`↳ Your answer to “Fix the security findings”: “${DOMAIN}”`)
   await bar.input({ key: box?.key ?? '', text: 'codopus.ai' })
   expect(await until(async () => appended.find(line => line.startsWith('a1: ') && line.includes('codopus.ai')))).toContain(`replied to your question ("${DOMAIN}")`)
-  expect(await until(async () => ((await texts()).includes(DOMAIN) ? undefined : true))).toBe(true)
-  expect((await list.find({ type: 'Text', text: CONSENT }))?.props.color).toBe(AMBER)
-  expect(await askButtons(list, 'a1')).toEqual(['Release it', "Don't release", 'Answer in words'])
-  expect(await list.find({ type: 'Text', text: KEY })).toBeDefined()
-  // The same question asked again takes its own place, never a second block
+  expect(await until(async () => ((await texts()).includes(DOMAIN) ? undefined : await texts()))).toEqual([KEY])
+  // Asked again once that is answered, the earlier one is back, once, and the same question said again takes its own place
   await clock.advance(1000)
   await ask('q5', { text: CONSENT, details: 'The consent screen says what is kept.', choices: ['Release it', "Don't release"] })
+  const again = String((await ask('q6', { text: CONSENT, details: 'The consent screen says what is kept.', choices: ['Release it', "Don't release"] })).result)
+  expect(again).not.toContain('off your card')
   await clock.advance(1000)
   expect((await texts()).filter(one => one === CONSENT)).toHaveLength(1)
   await Promise.all([list.unmount(), bar.unmount()])

@@ -17,6 +17,10 @@ export const VIEW_SCREEN = 'View screen'
 
 // What the runner is given to open that window: with the person's hands on it for a question that asks for them
 export const screenView = (runner: string, name: string, title: string, isTheirs: boolean) => [runner, name, 'view', ...(isTheirs ? ['--control'] : []), '--title', title]
+// What waits for the person to hand it back, and what that counts as on the question: the window's own button
+export const screenWait = (runner: string, name: string) => [runner, name, 'wait']
+export const SCREEN_WAIT_MS = 6 * 60 * 60_000
+export const HANDED_BACK = 'Hand back'
 export const screenStop = (runner: string, name: string) => [runner, name, 'stop']
 
 // A task's own command that opens the person's window onto its screen: that window is the person's, opened from View screen when
@@ -28,6 +32,6 @@ export const NO_VIEW = (who: string) =>
 
 // What a task is told of a question asked with `screen`: shown with the button, or left out with no screen of its own running
 export const SCREEN_ASKED = (who: string, runner: string, name: string) =>
-  ` It has a View screen button: a press brings your screen's windows onto ${who}'s own screen for their own mouse and keyboard, and your clicks and keys there are refused until they hand it back. When their answer comes, take the screen back with \`${runner} ${name} back\`.`
+  ` It has a View screen button and no others: a press opens a window onto your screen in front of everything on ${who}'s own screen, their mouse and keyboard working it, and your clicks and keys there are refused until they hand it back. Their Hand back is the answer: it comes to you as their press of "${HANDED_BACK}", and the screen is yours again. If they answer in words instead, take the screen back with \`${runner} ${name} back\`.`
 export const SCREEN_MISSING = (runner: string) =>
   ` \`screen\` was left out: you have no screen of your own running. Start one in the background with \`${runner} NAME start\`, open the page there, then ask again.`

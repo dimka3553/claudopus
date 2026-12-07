@@ -170,12 +170,15 @@ const toolHooks = (on: On) => {
     // (21 Nov: the Sentry key was asked for three times, and the person never saw a place to paste it)
     const keyName = typeof input.key === 'string' ? input.key.trim() : ''
     // One that sends the person to a website to do its steps there alone, its key's `from` too, is the task's to do on a screen of
-    // its own, asking them only for their press there: refused once, so a task no screen can serve still asks it
+    // its own, asking them only for their press there, whatever rules the task started with. Refused every time while its screen
+    // runs, and once without one, so a task whose screen will not start still asks it; on a Mac only, where a task has a screen
     const isOnScreen = input.screen === true || input.screen === 'true'
-    if (asked && !isOnScreen && !input.release && !input.command && !siteAsked.has(e.agentId ?? '') && sendsToSite(`${asked}\n${given1}\n${typeof input.from === 'string' ? input.from : ''}`)) {
+    const cardsNow = isWindows || isLinux ? [] : await read($, todos)
+    const serving = screenOf(cardsNow.find(one => one.id === topOf(cardsNow, e.agentId ?? ''))) ?? ''
+    if (asked && !isWindows && !isLinux && !isOnScreen && !input.release && !input.command && (serving || !siteAsked.has(e.agentId ?? '')) && sendsToSite(`${asked}\n${given1}\n${typeof input.from === 'string' ? input.from : ''}`, asked)) {
       siteAsked.add(e.agentId ?? '')
       await log($, `work ${e.agentId} asked to send the person to a website: told to do its steps on its own screen`)
-      return { result: named(SITE_STEPS(runnerAt(pluginRoot($), 'screen'), runnerAt(pluginRoot($), 'secret'))) }
+      return { result: named(SITE_STEPS(runnerAt(pluginRoot($), 'screen'), runnerAt(pluginRoot($), 'secret'), serving)) }
     }
     if (keyName && asked) {
       if (!isKeyName(keyName)) return { result: 'Not shown: `key` is the name the key is saved under: letters, digits and _, starting with a letter, such as SENTRY_READ_TOKEN.' }
@@ -213,7 +216,11 @@ const toolHooks = (on: On) => {
     const folder = hasFolder ? givenCwd : cwd
     // Every button is an answer that reaches the task: a choice that would only leave the question open is left out, as not
     // pressing does that
-    const choices = [...new Set((Array.isArray(input.choices) ? input.choices : []).filter((one): one is string => typeof one === 'string').map(one => oneLine(one).slice(0, 40)).filter(Boolean))].filter(one => !LEAVES_OPEN.test(plainWords(one))).slice(0, 4)
+    // A question about its own screen (a sign-in there) gets the one press that opens the person's window onto it, while it serves
+    // one, and no buttons: their hand back from that window is the answer (7 Dec, the person: "instead of asking me, "Am I signed
+    // in?", it should show the "View Screen" button … as soon as I sign in and hand back, it should already know")
+    const screenName = isOnScreen ? serving : undefined
+    const choices = screenName ? [] : [...new Set((Array.isArray(input.choices) ? input.choices : []).filter((one): one is string => typeof one === 'string').map(one => oneLine(one).slice(0, 40)).filter(Boolean))].filter(one => !LEAVES_OPEN.test(plainWords(one))).slice(0, 4)
     // Pictures the ask is about, by full path; one that is not a picture file on this Mac is left out
     const givenPics = [...new Set((Array.isArray(input.pictures) ? input.pictures : []).filter((one): one is string => typeof one === 'string').map(one => slashed(one.trim())).filter(one => IMAGE.test(one)))].slice(0, 8)
     const pictures: string[] = []
@@ -221,8 +228,6 @@ const toolHooks = (on: On) => {
     const at = await nowOf($)
     const before = await read($, todos)
     const was = before.find(one => one.id === topOf(before, e.agentId ?? ''))?.ask
-    // A question about its own screen (a sign-in there) gets the press that opens the person's window onto it, while it serves one
-    const screenName = input.screen === true || input.screen === 'true' ? (screenOf(before.find(one => one.id === topOf(before, e.agentId ?? ''))) ?? '') : undefined
     // A question with buttons is one picture, made once, when the person wants it and the task gave none: the question said again
     // keeps the picture it had. One that can't be made leaves the question as text
     const isSameAsk = Boolean(was && was.text === text && JSON.stringify(was.choices ?? []) === JSON.stringify(choices))
@@ -255,18 +260,20 @@ const toolHooks = (on: On) => {
     }
     const releaseGiven = typeof input.release === 'string' ? slashed(input.release.trim()) : ''
     const release = isAbsPath(releaseGiven) && choices.length && !before.find(one => one.id === e.agentId)?.parentId && (await $.fs.stat(releaseGiven).catch(() => undefined))?.kind === 'dir' ? releaseGiven : ''
-    // A new question goes beside every other one still open on the card, each answered on its own. Only the asker's own earlier
-    // question it now asks again takes its place: the same words, one the person replied to in words (asked again once acted on), or
-    // what its result asked. Empty text clears the asker's own questions, never a helper's or its task's. A permission (a command or
+    // A task asks one thing at a time: its new question takes the place of every earlier one of its own still open, which it is told
+    // to ask again once this one is answered (7 Dec, the person: "it's asking me two things at the same time, so that's obviously
+    // something that has to be fixed"). A helper's question, or its task's, stays beside it. Empty text clears the asker's own questions, never a helper's or its task's. A permission (a command or
     // action Claude Code blocked) and a key's box are never taken away by the task: they stay until the person answers them (2 Dec:
     // a task took its key's box off its card seven seconds after asking, a permission came up in its place, and the person, reaching
     // for the box, saw an approval answer itself and then ask again)
     const asker = e.agentId
     const isOwnAsk = (one: Todo, ask: Ask) => (ask.from ?? one.id) === asker && !ask.refused && !ask.rule
     let cleared: Ask[] = []
+    let replaced: Ask[] = []
     await change($, asker, one => {
       if (!text) return ((cleared = asksOf(one).filter(ask => isOwnAsk(one, ask))), withAsks(one, asksOf(one).filter(ask => !isOwnAsk(one, ask))))
-      const kept = asksOf(one).filter(ask => !ask.isResult && !(isOwnAsk(one, ask) && (ask.text === text || ask.replied)))
+      replaced = asksOf(one).filter(ask => isOwnAsk(one, ask) && !ask.isResult && !ask.replied && ask.text !== text)
+      const kept = asksOf(one).filter(ask => !ask.isResult && !isOwnAsk(one, ask))
       return withAsks(one, [...kept, { text, ...(release ? { release } : {}), ...(details ? { details } : {}), ...(copy ? { copy } : {}), ...(command ? { isCommand: true, cwd: folder } : {}), ...(choices.length ? { choices } : {}), from: asker, ...(pictures.length ? { pictures } : {}), ...(screenName ? { screen: true } : {}), at }])
     })
     const list = await read($, todos)
@@ -276,30 +283,16 @@ const toolHooks = (on: On) => {
       const stays = card ? [...asksOf(card).filter(ask => ask.from === asker && (ask.refused || ask.rule)), ...keyAsksOf(card).filter(ask => ask.from === asker)].length : 0
       return { result: `${cleared.length > 1 ? `Cleared: your card no longer has your ${cleared.length} questions.` : cleared.length || !stays ? 'Cleared: your card no longer has a question.' : 'Nothing cleared.'}${stays ? STAYS_ON_CARD(who()) : ''}` }
     }
+    if (card) for (const ask of replaced) await askGone($, card, undefined, ask)
     // The same ask said again is not told again
     if (card && was?.text !== text) await askAloud($, card, text).catch(err => log($, `ask not told: ${String(err)}`))
     // Its picture opens on the person's screen as the question comes, once
     if (wantsPicture && !isSameAsk && pictures[0]) await openQuestionPicture($, pictures[0])
     if (card) await askInChat($, card)
     // A command for the person opens in a terminal only on their press of the card's button: nothing opens by itself
-    const terminal = command ? (isRunFromAfar ? ` ${who(true)} is on another device: they type it in their own session to ${thisMac()}, and nothing opens a terminal here.` : isLinux || isWindows ? ` Do not open a terminal for it: ${isWindows ? 'on Windows' : 'on Linux'} the card gives it with a Copy button, and ${who()} runs it in a terminal of their own.` : ` Do not open a terminal for it: the card's Open in Terminal button opens one with the command typed when ${who()} presses it.`) : ''
-    const shown = [command ? `the whole command${command === given0 ? '' : ` (${command})`}, a Copy button${isRunFromAfar || isLinux || isWindows ? '' : ' and an Open in Terminal button'}` : copy ? 'a Copy button for the text' : '', `${choices.length ? `the buttons ${choices.join(', ')} and ` : ''}Answer in words`].filter(Boolean).join(' and ')
-    const lost = givenPics.length - pictures.length
-    // An ask that points at an explanation it does not carry: the person sees the ask before the work's report, so it is said back
-    const long = text === asked ? '' : ` The question was longer than one line: the card shows it cut at a word, and it is whole at the top of its details.`
-    const tooLong = whole.length > ASK_DETAILS ? ` Its details were longer than ${ASK_DETAILS} letters and were cut at a word: put what matters first.` : ''
-    // A go-ahead asked with nothing to decide it on: said back, since ${who()} sees the ask before the report
-    // No buttons: said back, as nothing of Codopus's is added to answer it with
-    const plain = choices.length ? '' : ` It has no buttons, so ${who()} can only answer in words: give \`choices\` when a press would answer it.`
-    const leftOut = (Array.isArray(input.choices) ? input.choices : []).some(one => typeof one === 'string' && LEAVES_OPEN.test(plainWords(one))) ? ' A choice that only leaves the question open (Not now, Later, Skip, Cancel) was left out: not pressing does that, and every button is an answer.' : ''
-    const released = release ? ` A press on ${choices[0]} also allows your runs of the release runner for ${release} until one has gone out, with no second question: run it then, in your background.` : releaseGiven ? ' `release` was left out: it needs buttons, and the full path of a folder that is there.' : ''
-    const bare = choices.length && !details && !copy ? ` It carries no details: if deciding it needs more than this one line (what goes out, what it changes), ask it again with that in \`details\`; ${who()} sees the ask before your report.` : ''
-    const seen = drawn ? ` Codopus drew your question and its buttons as one picture, opened it on ${who()}'s screen, and shows it with the question on your card and in the chat: make no picture of it yourself.` : pictures.length ? ` Its ${pictures.length === 1 ? 'picture is' : `${pictures.length} pictures are`} drawn small on the card, each opening large on a press, and the chat shows ${pictures.length === 1 ? 'it' : 'them'} in its next reply.` : ''
-    // Questions asked before it and still open stay beside it: said back, so the task neither asks them again nor thinks them gone
-    const open = card ? asksOf(card).length : 1
-    const beside = open > 1 ? ` Your card now holds ${open} open questions, this one with the ${open - 1 === 1 ? 'one' : `${open - 1}`} asked before it, each with its own answer, which comes to you naming its question. Put what belongs together into one question, and don't ask again one that is still open.` : ''
-    const missing = lost ? ` ${lost} of the pictures given ${lost === 1 ? 'is' : 'are'} no picture file found here, by full path, and ${lost === 1 ? 'was' : 'were'} left out.` : ''
-    return { result: `Shown on your card with ${details ? 'what it is about under it, ' : ''}${shown}, and shown in the chat as a notice from the panel${details ? ' with what it is about' : ''}, where ${who()} can answer it too.${seen}${missing}${long}${tooLong}${bare}${plain}${leftOut}${released}${beside}${screenName ? SCREEN_ASKED(who(), runnerAt(pluginRoot($), 'screen'), screenName) : screenName === '' ? SCREEN_MISSING(runnerAt(pluginRoot($), 'screen')) : ''} It stays until ${who()} answers; the answer comes back to you as a message the moment it is given, at your next step or to you paused. Never wait for it with a command or a timer: with nothing else to do, end your step. Ask again if the answer leaves something waiting. Clear it with empty text only once you have seen it done.${terminal}` }
+    const leavesOpen = (Array.isArray(input.choices) ? input.choices : []).some(one => typeof one === 'string' && LEAVES_OPEN.test(plainWords(one)))
+    const screen = screenName ? SCREEN_ASKED(who(), runnerAt(pluginRoot($), 'screen'), screenName) : screenName === '' ? SCREEN_MISSING(runnerAt(pluginRoot($), 'screen')) : ''
+    return { result: ASK_SHOWN({ who: who(), Who: who(true), mac: thisMac(), command, given0, copy, choices, details, isAfar: isRunFromAfar, isLinux, isWindows, isLong: text !== asked, isTooLong: whole.length > ASK_DETAILS, most: ASK_DETAILS, release, releaseGiven, leavesOpen, isScreen: Boolean(screenName), hadChoices: Array.isArray(input.choices) && input.choices.length > 0, drawn: Boolean(drawn), pictures: pictures.length, lost: givenPics.length - pictures.length, open: card ? asksOf(card).length : 1, gone: replaced.map(ask => cut(ask.text, 100)), screen }) }
   })
 
   // A task keeps a part of its result that is finished while it goes on with the rest (20 Nov: "allow subagents to have multiple
