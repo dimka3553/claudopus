@@ -170,7 +170,9 @@ const madeBy = async ($: EngineInterface, wrote: string[], answer: string, since
 // What a task made in its whole life: listed now, with what it was listed with before (kept on its card and with each result it
 // gave) that the listing no longer finds. A thing of its own or a link stays; a changed file stays only once it is gone (its
 // worktree taken away once merged), with the lines it was counted with, as one still there that is no longer changed is not
-const listMade = async ($: EngineInterface, one: Todo, answer: string): Promise<FilesMade> => {
+// and where each thing is, from the repos' facts it was placed with before where its folder is gone
+const listMade = async ($: EngineInterface, one: Todo, answer: string): Promise<FilesMade> => placeMade($, await listedMade($, one, answer), one.made?.placed?.repos)
+const listedMade = async ($: EngineInterface, one: Todo, answer: string): Promise<FilesMade> => {
   const now = await madeBy($, one.wrote ?? [], answer, one.begunAt ?? one.startedAt, true, one.said ?? [], one.titles ?? {})
   const earlier = [one.made, ...(await ownReports($)).filter(r => r.agent === one.id && r.made).map(r => r.made)].filter((files): files is FilesMade => Boolean(files))
   if (!earlier.length) return now
@@ -201,7 +203,8 @@ const listMade = async ($: EngineInterface, one: Todo, answer: string): Promise<
 const MADE_AGAIN = 20_000
 const MADE_HOLD = 15_000
 // What a listing shows: nothing at all is the same as not listed yet
-const shownOf = (files?: FilesMade) => (files && (files.made.length || files.code) ? JSON.stringify(files) : '')
+// (when its places were last looked at is no change)
+const shownOf = (files?: FilesMade) => (files && (files.made.length || files.code) ? JSON.stringify({ ...files, placed: files.placed?.repos }) : '')
 const madeOf = new Map<string, { key: string; at: number; files: FilesMade }>()
 const madeLoading = new Set<string>()
 let madeTurn: Promise<unknown> = Promise.resolve()
@@ -229,7 +232,13 @@ const madeNow = ($: EngineInterface, one: Todo): FilesMade | undefined => {
       // The panel is drawn again only when what it shows changed
       .finally(() => (madeLoading.delete(one.id), isNew ? redraw($) : undefined))
   }
-  return was?.files ?? one.made
+  const shown = was?.files ?? one.made
+  if (shown)
+    placeSoon($, one.id, shown, async files => {
+      madeOf.set(one.id, { key, at: Date.now(), files })
+      if (shownOf(files) !== shownOf(one.made)) await changeTodos($, list => list.map(card => (card.id === one.id ? { ...card, made: files } : card)))
+    })
+  return shown
 }
 // What a result's pane draws: what its task made, kept with the result when it was saved. One saved before that is listed once, out
 // of the drawing (which writes nothing), from its task's card while that is kept and else from the paths its text names. A picture
@@ -237,6 +246,8 @@ const madeNow = ($: EngineInterface, one: Todo): FilesMade | undefined => {
 const madeOfOld = new Map<string, FilesMade>()
 const madeOfReport = ($: EngineInterface, r: Report, text: string): FilesMade => {
   const files = r.made ?? madeOfOld.get(r.id)
+  // Where its work is, kept in its meta.json
+  if (files) placeSoon($, r.id, files, async placed => (r.made ? markReport($, r, { made: placed }) : madeOfOld.set(r.id, placed)))
   if (!files && !madeLoading.has(r.id)) {
     madeLoading.add(r.id)
     void (async () => {
@@ -253,6 +264,26 @@ const madeOfReport = ($: EngineInterface, r: Report, text: string): FilesMade =>
   const copies = r.files.filter(file => isInside(file) && !names.has(fileName(file))).map(file => ({ path: `${reportPath(r)}/${file}`, name: fileName(file), kind: madeKind(file).kind }))
   return { ...(files ?? {}), made: [...made, ...copies] }
 }
+
+// ---- Where each thing is ----
+
+// Worked out out of the drawing (places.ts makes the facts a place): placed again once due, the first time it is drawn, then while
+// not all live at most every PLACE_AGAIN, in turn with the listings, so a panel of many cards asks git of one at a time
+const computerWord = () => (isWindows || isLinux ? 'computer' : 'Mac')
+const placeSoon = ($: EngineInterface, id: string, files: FilesMade, keep: (placed: FilesMade) => Promise<unknown>) => {
+  if (isSettled(files) || madeLoading.has(id)) return
+  madeLoading.add(id)
+  const run = madeTurn.then(async () => {
+    if (files.placed && (await nowOf($)) - files.placed.at < PLACE_AGAIN) return
+    await keep(await placeMade($, files, files.placed?.repos))
+    redraw($)
+  })
+  madeTurn = Promise.race([run.catch(() => undefined), $.clock.sleep(MADE_HOLD)])
+  void run.catch(() => undefined).finally(() => madeLoading.delete(id))
+}
+// What a task made, each with where it is (places.ts), git and the files looked at from here
+const placeMade = ($: EngineInterface, files: FilesMade, before?: RepoPlace[]) =>
+  placeWith({ exists: path => $.fs.exists(path), top: folder => repoTop($, folder), run: argv => runOn($, argv, { timeoutMs: 8000 }).catch(() => undefined), now: async () => nowOf($) }, files, before, MADE_LOOKED)
 
 // ---- Their small copies ----
 
@@ -516,10 +547,12 @@ const madeTiles = ($: EngineInterface, ui: Ui, files: FilesMade, pane: string, k
       <Box flexDirection="row" flexWrap="wrap" columnGap={1} rowGap={1}>
         {shown.map(thing => {
           const row = `${key}-${thing.key}`
+          const where = thingWord(thing.files, computerWord())
           return (
             <Box key={row} flexDirection="column" alignItems="flex-start" width={canDraw ? TILE_COLUMNS : undefined} flexShrink={0}>
               {canDraw && table.Svg ? <table.Svg key={`${row}-svg`} source={thing.files.length > 1 ? pileTile(thing.files[0]!, faceOf(thing.files[0])) : oneTile(thing.files[0]!, faceOf(thing.files[0]))} alt={thing.label} width={TILE_SHOWN_W} height={TILE_SHOWN_H} /> : null}
               <Button key={`${row}-open-${presses}${gen}`} label={canDraw ? middleCut(thing.label, TILE_COLUMNS) : cut(thing.label, 60)} plain onPress={press(thing, row)} />
+              {where ? canDraw && table.Svg ? <table.Svg key={`${row}-where`} source={placeSvg(where, SVG_FONT)} alt={where} width={PLACE_W} height={16} /> : <Text dimColor>{where}</Text> : null}
             </Box>
           )
         })}
@@ -530,7 +563,7 @@ const madeTiles = ($: EngineInterface, ui: Ui, files: FilesMade, pane: string, k
           <Button key={`${key}-fewer-${presses}${gen}`} label="Show less" plain dimColor onPress={() => void ((presses += 1), fewer.forEach(kind => openPiles.delete(`${pane}:${kind}`)), redraw($))} />
         </Box>
       ) : null}
-      {files.code ? changedList($, ui, files.code, pane, key, canDraw, owner, gen) : null}
+      {files.code ? changedList($, ui, files.code, pane, key, canDraw, owner, gen, files.placed?.repos) : null}
     </Box>
   )
 }
@@ -568,7 +601,7 @@ const escapeXml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&
 // The widths of a folder's line and a kind's heading, in pixels: a folder's 44 characters at most, a heading's few words
 const LINE_W = 320
 const HEAD_W = 160
-const changedList = ($: EngineInterface, ui: Ui, code: CodeMade, pane: string, key: string, canDraw: boolean, owner: string, gen: string) => {
+const changedList = ($: EngineInterface, ui: Ui, code: CodeMade, pane: string, key: string, canDraw: boolean, owner: string, gen: string, repos: RepoPlace[] = []) => {
   const { Box, Button, Text } = ui
   const table = ui as Ui & { Svg?: (props: { key?: string; source: string; alt: string; width?: number; height?: number }) => JSX.Element }
   const Svg = canDraw ? table.Svg : undefined
@@ -577,8 +610,10 @@ const changedList = ($: EngineInterface, ui: Ui, code: CodeMade, pane: string, k
   const most = Math.max(0, ...list.map(one => one.plus + one.minus))
   const groups = CODE_KINDS.map(group => {
     const all = list.filter(group.test)
-    return { ...group, all, sum: { plus: all.reduce((n, one) => n + one.plus, 0), minus: all.reduce((n, one) => n + one.minus, 0) } }
+    return { ...group, all, ...groupPlace(all, repos, computerWord()), sum: { plus: all.reduce((n, one) => n + one.plus, 0), minus: all.reduce((n, one) => n + one.minus, 0) } }
   }).filter(group => group.all.length)
+  // Where a kind's files are, or one of them that is elsewhere, in grey at the list's size
+  const placeText = (words: string, at: string) => (!words ? null : Svg ? <Svg key={`${at}-where`} source={wordsSvg([{ words, color: '#9a9890' }], words.length * 9)} alt={words} width={words.length * 9} height={LIST_H} /> : <Text key={`${at}-where`} dimColor>{words}</Text>)
   const filesWord = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'file' : 'files'}`
   // The counts at a row's right: a picture where the app draws them, else words and cells
   const countsOf = (one: { plus: number; minus: number }, at: string, bar?: { most: number }, isNew = false, isDim = false) => {
@@ -625,6 +660,14 @@ const changedList = ($: EngineInterface, ui: Ui, code: CodeMade, pane: string, k
               </Box>
               <Box flexShrink={0}>{countsOf(group.sum, `${key}-${group.kind}-sum`, undefined, false, true)}</Box>
             </Box>
+            {/* (under it, where they are, a press opening that page) */}
+            {group.url ? (
+              <Box alignItems="flex-start">
+                <Button key={`${key}-${group.kind}-where-${presses}${gen}`} label={`${group.where} ↗`} plain dimColor hover={{ underline: true }} onPress={() => void ((presses += 1), openOn($, group.url ?? ''))} />
+              </Box>
+            ) : (
+              placeText(group.where, `${key}-${group.kind}`)
+            )}
             {foldersOf(rows).map(([folder, inFolder]) => (
               <Box key={`${key}-${group.kind}-in-${mark(folder).replace(':', '-')}`} flexDirection="column">
                 {Svg ? (
@@ -646,6 +689,7 @@ const changedList = ($: EngineInterface, ui: Ui, code: CodeMade, pane: string, k
                       <Box flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
                         <Button key={`${row}-open-${presses}${gen}`} label={fileName(one.path)} plain hover={{ underline: true }} onPress={press => void showFile($, one, code.since ?? 0, owner, press.surface)} />
                       </Box>
+                      {placeText(ownWord(one, group.where, computerWord()), row)}
                       <Box flexShrink={0}>{countsOf(one, row, { most }, Boolean(one.isNew))}</Box>
                     </Box>
                   )

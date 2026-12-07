@@ -305,7 +305,8 @@ test("what a task made is on its card under its title, side by side, and as tile
   // repo's own name for one at its top): an icon, its name, and its counts and bar, as long as its lines changed against the most
   // changed; never a folder outside the repo
   const texts = async (in_: typeof tab) => (await in_.findAll({ type: 'Text' })).map(one => String(one.text))
-  const drawn = async (in_: typeof tab) => (await in_.findAll({ type: 'Svg' })).filter(svg => svg.props.width !== 96).map(svg => String(svg.props.alt))
+  // (the words under each tile, where it is, are another test's)
+  const drawn = async (in_: typeof tab) => (await in_.findAll({ type: 'Svg' })).filter(svg => svg.props.width !== 96 && svg.props.width !== 104).map(svg => String(svg.props.alt))
   expect(await drawn(tab)).toEqual(['Code · 1 file', '12 added, 3 removed', 'src', 'TS file', '12 added, 3 removed', 'Documents · 1 file', '40 added, 0 removed', 'repo', 'MD file', 'new, 40 added, 0 removed'])
   // Every word but a file's name (a button, which the app draws at 14 pixels) is drawn at 14 pixels too, so the list reads at one
   // size (19 Nov: "why is some text big and some text small"); none is a Text of the app's own 16
@@ -414,4 +415,95 @@ test("what a task made is on its card under its title, side by side, and as tile
   expect(shown.at(-1)).toEqual(['open', 'https://github.com/acme/clipify/pull/70'])
   await pane.unmount()
   expect(logged).toEqual([])
+})
+
+test("each thing a result names says under its tile where it is, and its changed files where its repo's branch stands, from git and GitHub's facts and never the task's words; a press on that opens it there, and it is looked at again while it is not live", async ($, on) => {
+  const { files, shown, clock } = world(on, {})
+  const NEW = '9999999999999'
+  const LONG = `\n\n${'It is checked and works as asked. '.repeat(20)}`
+  await $.session.start(start)
+  await $.prompt.submit({ text: 'do the work', wait: false, origin: composer })
+  const PR = 'https://github.com/acme/web/pull/7'
+  type View = Awaited<ReturnType<typeof $.ui.mount>>
+  // Each tile's name with the words under it
+  const tilesOf = async (view: View) => {
+    const svgs = (await view.findAll({ type: 'Svg' })).filter(svg => svg.props.width === 96 || svg.props.width === 104)
+    return svgs.flatMap((svg, k) => (svg.props.width === 96 ? [[String(svg.props.alt), svgs[k + 1]?.props.width === 104 ? String(svgs[k + 1]?.props.alt) : '']] : []))
+  }
+  const whereButton = async (view: View) => (await view.findAll({ type: 'Button' })).find(one => /-code-where-/.test(String(one.key)))
+  // A task's result, its pane opened: its repo's facts as git gives them (its tip c<n> on branch b<n>), its pull requests as gh does
+  let n = 0
+  const result = async (place: string, prs: unknown[] | undefined, write: string[], answer: string) => {
+    n += 1
+    const top = `/r${n}`
+    files.set(`git:top:${top}/src`, top)
+    files.set(`git:top:${top}/docs`, top)
+    files.set(`git:numstat:${top}`, write.some(path => path.endsWith('.ts')) ? '3\t1\tsrc/app.ts\n' : '')
+    files.set(`git:place:${top}`, `sha=c${n}\nbranch=b${n}\nrepo=${top}/.git\norigin=git@github.com:acme/web.git\n${place}`)
+    if (prs) files.set('git:prs', JSON.stringify(prs))
+    else files.delete('git:prs')
+    await $.agent.spawn({ ...spawn, description: `Fix part ${n}`, prompt: 'fix it' } as never)
+    const id = `a${n}`
+    for (const [k, path] of write.map(one => one.replace('/r?', top)).entries()) {
+      files.set(path, 'x')
+      files.set(`mtime:${path}`, NEW)
+      await $.tool.call({ tool: 'Write', tool_use_id: `w${n}-${k}`, agentId: id, file_path: path, content: 'x' } as never)
+    }
+    await $.turn.complete({ agentId: id, answer: `${answer.replaceAll('/r?', top)}${LONG}`, durationMs: 1, isAborted: false, turnId: `t${n}`, reason: 'answer' })
+    await clock.advance(10)
+    const meta = String(await until(async () => [...files.entries()].find(([key, text]) => key.endsWith('/meta.json') && text.includes(`"agent": "${id}"`))?.[0]))
+    const pane = `report-${meta.split('/').at(-2)}`
+    return { meta, pane, view: await $.ui.mount({ ...LIST, requestId: pane, props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never) }
+  }
+  // Its changed files' heading says where its repo's branch stands, by what git and gh say, and a press opens that page on GitHub
+  const repos = [
+    { state: 'merged into main', place: 'live=1\npushed=1\nstatus=\n', prs: undefined, word: 'Live ↗', url: 'https://github.com/acme/web/commit/c1' },
+    { state: 'in an open pull request', place: 'pushed=1\nstatus=\n', prs: [{ state: 'OPEN', headRefOid: 'c2', url: PR }], word: 'In a pull request ↗', url: PR },
+    { state: 'its pull request merged', place: 'pushed=1\nstatus=\n', prs: [{ state: 'MERGED', headRefOid: 'c3', url: PR }], word: 'Live ↗', url: PR },
+    { state: 'pushed, gh not there', place: 'pushed=1\nstatus=\n', prs: undefined, word: 'Saved as a branch ↗', url: 'https://github.com/acme/web/tree/b4' },
+    { state: 'pushed, its pull request closed', place: 'pushed=1\nstatus=\n', prs: [{ state: 'CLOSED', headRefOid: 'c0', url: PR }], word: 'Saved as a branch ↗', url: 'https://github.com/acme/web/tree/b5' },
+    { state: 'committed, not pushed', place: 'status=\n', prs: [], word: 'On this Mac', url: undefined },
+    { state: 'pushed, the file not committed', place: 'pushed=1\nstatus=\n M src/app.ts\0', prs: [], word: 'On this Mac', url: undefined },
+  ]
+  for (const row of repos) {
+    const { view } = await result(row.place, row.prs, ['/r?/src/app.ts'], 'The fix is made.')
+    const said = await until(async () => {
+      const button = await whereButton(view)
+      const words = (await view.findAll({ type: 'Svg' })).find(svg => svg.props.height === 20 && /^On this/.test(String(svg.props.alt)))
+      return button || words ? { key: button?.key, word: String(button?.props.label ?? words?.props.alt) } : undefined
+    })
+    expect({ state: row.state, word: said?.word }).toEqual({ state: row.state, word: row.word })
+    if (said?.key) {
+      await view.press({ key: String(said.key) })
+      expect({ state: row.state, opened: await until(async () => shown.find(one => one[1] === row.url)?.[1]) }).toEqual({ state: row.state, opened: row.url })
+    }
+    await view.unmount()
+  }
+  // Each thing of its own says what it is (a link) or where it is (a file): one outside any repo is on this Mac, one in a repo is
+  // where its branch is, unless it is not committed
+  const things = [
+    ['Claude artifact', 'Published'],
+    ['flow', 'Saved as a branch'],
+    ['draft', 'On this Mac'],
+    ['vat-report', 'On this Mac'],
+    ['web #7', 'Pull request'],
+    ['github tag v1.2', 'Release'],
+    ['staging sign-up', 'On staging'],
+    ['acme sign-up', 'Live'],
+  ]
+  files.set('/Users/me/out/vat-report.pdf', 'x')
+  const links = `The pull request: ${PR}\nReleased: https://github.com/acme/web/releases/tag/v1.2\nDeployed to staging: https://staging.acme.com/sign-up\nLive at https://acme.com/sign-up\nPublished: https://claude.ai/public/artifacts/0f1e`
+  const all = await result('pushed=1\nstatus=\n?? docs/draft.png\0', [], ['/r?/docs/flow.png', '/r?/docs/draft.png'], `The flow: /r?/docs/flow.png\nThe draft: /r?/docs/draft.png\nThe report: /Users/me/out/vat-report.pdf\n${links}`)
+  expect(await until(async () => ((await tilesOf(all.view)).filter(([, word]) => word).length === things.length ? tilesOf(all.view) : undefined))).toEqual(things)
+  await all.view.unmount()
+  // Kept with the result, a pull request still open is looked at again a few minutes on: merged, the result says it is live, and keeps it
+  const open = await result('pushed=1\nstatus=\n', [{ state: 'OPEN', headRefOid: `c${n + 1}`, url: PR }], ['/r?/src/app.ts'], 'The fix is in its pull request.')
+  expect(await until(async () => (await whereButton(open.view))?.props.label)).toBe('In a pull request ↗')
+  await open.view.unmount()
+  files.set('git:prs', JSON.stringify([{ state: 'MERGED', headRefOid: `c${n}`, url: PR }]))
+  await clock.advance(3 * 60_000 + 1000)
+  const again = await $.ui.mount({ ...LIST, requestId: open.pane, props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
+  expect(await until(async () => ((await whereButton(again))?.props.label === 'Live ↗' ? true : undefined))).toBe(true)
+  expect(await until(async () => ((JSON.parse(files.get(open.meta) ?? '{}') as { made?: { code?: { files?: { where?: string }[] } } }).made?.code?.files?.[0]?.where === 'live' ? true : undefined))).toBe(true)
+  await again.unmount()
 })

@@ -247,7 +247,10 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     if (!kind) throw new Error(`ENOENT ${e.path}`)
     return { value: { kind, size: 1, mtimeMs: Number(files.get(`mtime:${e.path}`) ?? 0), isLink: false } as never }
   })
+  // Every tool call the mod makes of another server, as made
+  const mcps: { server: string; tool: string; args: unknown }[] = []
   on('mcp.call', (_, e) => {
+    mcps.push({ server: e.server, tool: e.tool, args: e.args })
     if (e.server === 'terminal') terminals.push(e.args)
     if (e.server === 'ccd_view') {
       viewed.push(e.args)
@@ -556,6 +559,10 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     // The lines a task added to and took from its files, as the test lays git:numstat
     // (git:numstat:<repo> for a repo of its own)
     if (tool === 'sh' && String(rest[1]).includes('git diff --numstat')) return ok(files.get(`git:numstat:${String(rest[3])}`) ?? files.get('git:numstat') ?? '')
+    // Where a repo's work is, as the test lays git:place:<repo> or git:place (its facts, then status= and the files not committed),
+    // and its branch's pull requests as git:prs (gh's JSON); none laid, gh is not there
+    if (tool === 'sh' && String(rest[1]).startsWith('# where the work is')) return ok(files.get(`git:place:${String(rest[3])}`) ?? files.get('git:place') ?? '')
+    if (tool === 'sh' && String(rest[1]).startsWith('# its pull requests')) return files.has('git:prs') ? ok(files.get('git:prs')) : ok('', 127)
     // What changed in one file, as the test lays git:diff:<the file in its repo>; a file it lays none for is new
     if (tool === 'sh' && String(rest[1]).includes('# the changes tab')) return ok(files.get(`git:diff:${String(rest.at(-1))}`) ?? 'NEW\n')
     // The move of the memory folder from its name before Codopus (chat.tsx, MEMORY_MOVE): nothing to move in the fake world
@@ -854,7 +861,7 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     return { messages: e.messages }
   })
 
-  return { hear, windowsRuns, files, completed, pressRuns, titles, compacts, opened, tabs, viewed, stopped, killed, closed, logged, sent, appended, submitted, submittedContext, resumed, atHandback, resumedAtHandback, clock, copied, stepped, played, notified, osa, own, shown, dropped, terminals, sshed, events, held, keep, settle, keychain, admins, boarded, wake, gitRan, backgrounds, agentModels, asked, types, registered, kindTools }
+  return { hear, windowsRuns, files, completed, pressRuns, titles, compacts, opened, tabs, viewed, stopped, killed, closed, logged, sent, appended, submitted, submittedContext, resumed, atHandback, resumedAtHandback, mcps, clock, copied, stepped, played, notified, osa, own, shown, dropped, terminals, sshed, events, held, keep, settle, keychain, admins, boarded, wake, gitRan, backgrounds, agentModels, asked, types, registered, kindTools }
 }
 
 // A seal as the test world makes it: 64 hex digits from the key and the message, the same for the same two
@@ -1549,11 +1556,16 @@ test("a disk nearly full says so at the top of the panel with Free up space and 
   expect(await bash('c6', 'open -a "Google Chrome" http://localhost:3000', 'Open the site')).toBeUndefined()
   // A browser driven with a window on the person's own screen is refused, for one on the task's own (7 Dec: Chrome for Testing
   // opened on the person's screen to sign them up); one with no window runs
-  const THEIRS = /^Not run: this opens a browser window on the person's own screen.*bin\/screen NAME start/
+  const THEIRS = /^Not run: this drives a browser on the person's own screen.*bin\/screen NAME start/
   expect(await bash('c7', '"/Users/me/Library/Caches/ms-playwright/chromium-1200/chrome-mac/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing" --remote-debugging-port=9333 --user-data-dir=/w/p https://example.com/signup', 'Open the sign-up page')).toMatch(THEIRS)
   expect(await bash('c8', 'open -na "Google Chrome" --args --remote-debugging-port=9333 https://example.com/signup', 'Open the sign-up page')).toMatch(THEIRS)
   files.set('/w/sign.cjs', "const puppeteer = require('puppeteer')\nconst b = await puppeteer.launch({ headless: false })")
   expect(await bash('c9', 'cd /w && node sign.cjs', 'Fill in the sign-up form')).toMatch(THEIRS)
+  // and the person's own Chrome driven through Apple Events, in a command or in the script it runs (7 Dec: a sign-up clicked
+  // through in the person's own Chrome window)
+  expect(await bash('c11', `osascript -e 'tell application "Google Chrome" to execute active tab of front window javascript "document.title"'`, 'Read the page')).toMatch(THEIRS)
+  files.set('/w/chrome.py', 'import subprocess\nsubprocess.run(["osascript", "-e", \'tell application "Google Chrome" to execute active tab of front window javascript "1"\'])')
+  expect(await bash('c12', 'cd /w && python3 chrome.py', 'Press Continue with Google')).toMatch(THEIRS)
   expect(await bash('c10', '"/Applications/Chromium.app/Contents/MacOS/Chromium" --headless=new --remote-debugging-port=9222', 'Start the browser')).toBeUndefined()
 })
 

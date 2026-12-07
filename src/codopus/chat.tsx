@@ -162,34 +162,6 @@ const tidyKeptRules = async ($: EngineInterface, id: string) => {
   }
 }
 
-// Codopus was called Claudopus, and kept its memory in ~/.claude/claudopus: the first load after the rename moves that folder to
-// ~/.claude/codopus and leaves a link by the old name, so a copy of the old name still running, a task's instructions and every
-// path written before it reach the same folder. One chat moves it, under a lock the others see (a lock left by a chat that closed
-// mid-move is taken over after ten minutes); a folder by the new name made before the move (a release run's lock) keeps what it has,
-// what only the old folder has moves in, folder by folder, and a file both have is kept aside in the old folder, renamed with the date. On Windows a link is made
-// only where Windows allows one, never a copy. Then the person's rules for the old name's tools and commands are given the new name's
-const MEMORY_MOVE = `o=$1 n=$2; export MSYS=winsymlinks:nativestrict
-merge() {
-  for f in "$1"/* "$1"/.[!.]*; do
-    [ -e "$f" ] || [ -L "$f" ] || continue; b=\${f##*/}
-    if [ ! -e "$2/$b" ] && [ ! -L "$2/$b" ]; then mv "$f" "$2/$b"
-    elif [ -d "$f" ] && [ ! -L "$f" ] && [ -d "$2/$b" ] && [ ! -L "$2/$b" ]; then (merge "$f" "$2/$b"); rmdir "$f" 2>/dev/null; fi
-  done
-}
-if [ -d "$o" ] && [ ! -L "$o" ]; then
-  find "$o.moving" -maxdepth 0 -mmin +10 -exec rmdir {} \; 2>/dev/null
-  if mkdir "$o.moving" 2>/dev/null; then
-    if [ -d "$o" ] && [ ! -L "$o" ]; then
-      if [ ! -e "$n" ]; then mv "$o" "$n" && echo moved
-      else
-        merge "$o" "$n"
-        rmdir "$o" 2>/dev/null || mv "$o" "$o-before-codopus-$(date +%Y%m%d%H%M%S)"; echo merged
-      fi
-      [ -e "$o" ] || ln -s codopus "$o" 2>/dev/null || true
-    fi
-    rmdir "$o.moving"
-  fi
-fi`
 const memoryMoved = async ($: EngineInterface, home: string, claude: string) => {
   const old = `${home}/.claude/claudopus`
   const now = `${home}/.claude/codopus`

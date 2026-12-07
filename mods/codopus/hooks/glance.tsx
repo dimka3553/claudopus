@@ -1,0 +1,214 @@
+// A result at a glance (6 Dec, the person: results "in a way where it's very clear for me whether it's good to push or not good to
+// push"): what a task's short result says, read into its parts, so the chat's Result box and the result's page open with the answer
+// (one bold sentence of what the person has now), where it is, the before and after, and Try it, Push it, Ask about it, with the
+// rest folded under In full. A result whose short result has none of the labelled lines is drawn as it is. Pure: what needs the
+// engine, the parts of src/codopus keep (results-tab.tsx, colours.tsx)
+import type { ElementTable } from 'claude-code'
+
+type Ui = ElementTable
+
+// Where a result's work is, by the words its `Where it is:` line uses
+export type Place = 'live' | 'staging' | 'pr' | 'branch' | 'mac' | ''
+// One change of several, each on a `- ` line of its own before the labels, with where it is in brackets at its end
+export type Change = { text: string; place: Place; where: string }
+export type Glance = {
+  // What the person has now: the lines before the first label, the files named on lines of their own left out
+  lead: string
+  // Several changes, each a `- ` line of the lead (two or more): the lead's other lines then lead in to them
+  changes: Change[]
+  // The full paths the lead names on lines of their own: files made for the person to open
+  files: string[]
+  // The pictures under `See it:`, and its words where there is nothing to see
+  see: string[]
+  seeSaid: string
+  // `Try it:` as written, and what it opens: its first link, else its first full path
+  tryIt: string
+  target: string
+  // `Where it is:` as written, and the place it names
+  where: string
+  place: Place
+  notDone: string
+  yourMove: string
+  // The short result's labelled lines as written, and the text after its line of dashes
+  labelled: string
+  rest: string
+}
+
+export const GLANCE_LABELS = ['See it', 'Try it', 'Where it is', 'Not done', 'Your move'] as const
+// A label line, as a task writes it or as the chat passes it on: plain, bold, or as a list item
+const LABEL = /^\s*(?:[-*]\s+)?(?:\*\*|__)?(See it|Try it|Where it is|Not done|Your move)\s*:\s*(?:\*\*|__)?\s*(.*)$/i
+const RULE = /^[ \t]*-{3,}[ \t]*$/
+const LINK = /https?:\/\/[^\s`'"()<>[\]{}|,;*\\]+/
+const PATH = /(?:^|[\s`'"(])((?:\/|~\/|[A-Za-z]:\/)[^\s`'"()<>|*]+)/
+const PICTURE = /\.(png|jpe?g|gif|webp|svg)$/i
+// A line that is only a full path, maybe in backticks or after a list mark
+const PATH_ALONE = /^\s*(?:[-*]\s+)?`?((?:\/|~\/|[A-Za-z]:\/)[^\s`]+)`?\s*$/
+
+// The place a few words name. Words that say where it is not ("not live yet", "not on main") are left out first, and the places a
+// piece passes through before it is live are looked for before live, so "on staging, not yet live" is on staging
+export const placeOf = (words: string): Place => {
+  const said = ` ${words.toLowerCase()} `.replace(/\bnot (?:yet )?(?:live|released|deployed|pushed|merged|on main)\b/g, ' ').replace(/\bnothing (?:is )?(?:live|released|pushed)\b/g, ' ')
+  if (/\bstaging\b/.test(said)) return 'staging'
+  if (/\bpull request\b|\bpr\b|\bmerge request\b/.test(said)) return 'pr'
+  if (/\bbranch\b/.test(said)) return 'branch'
+  if (/\bthis (?:computer|mac|pc|machine)\b|\bonly here\b|\blocal(?:ly)?\b|\bon (?:your|my) mac\b/.test(said)) return 'mac'
+  if (/\blive\b|\bon main\b|\breleased\b|\bdeployed\b|\bpushed\b|\bmerged\b|\bpublished\b/.test(said)) return 'live'
+  return ''
+}
+// The words a place is shown with; `mac` names this computer as the person calls it
+export const placeWords = (place: Place, mac = 'this Mac') =>
+  place === 'live' ? 'Live' : place === 'staging' ? 'On staging' : place === 'pr' ? 'In a pull request' : place === 'branch' ? 'Saved as a branch' : place === 'mac' ? `Only on ${mac}` : ''
+// Whether a press can still put it on main: anything not live yet
+export const isPushable = (place: Place) => place !== 'live' && place !== ''
+
+const firstPath = (text: string) => PATH.exec(text)?.[1]?.replace(/[.:,;!?)]+$/, '') ?? ''
+const firstLink = (text: string) => LINK.exec(text)?.[0]?.replace(/[.:,;!?)]+$/, '') ?? ''
+
+// The parts of a short result, or nothing for one with fewer than two of the labelled lines (an answer, an older result)
+export const glanceOf = (text: string): Glance | undefined => {
+  const lines = text.replace(/\r\n/g, '\n').split('\n')
+  const ruled = lines.findIndex(line => RULE.test(line))
+  const short = ruled >= 0 ? lines.slice(0, ruled) : lines
+  const rest = ruled >= 0 ? lines.slice(ruled + 1).join('\n').trim() : ''
+  const parts = new Map<string, string[]>()
+  let label = ''
+  let first = -1
+  short.forEach((line, n) => {
+    const m = LABEL.exec(line)
+    if (m) {
+      label = (GLANCE_LABELS.find(one => one.toLowerCase() === m[1]!.toLowerCase()) ?? m[1]!) as string
+      if (first < 0) first = n
+      parts.set(label, [...(parts.get(label) ?? []), m[2] ?? ''])
+    } else if (label) parts.set(label, [...(parts.get(label) ?? []), line])
+  })
+  if (parts.size < 2) return undefined
+  const part = (name: string) => (parts.get(name) ?? []).join('\n').trim()
+  const head = short.slice(0, first)
+  const files = head.map(line => PATH_ALONE.exec(line)?.[1] ?? '').filter(Boolean)
+  const kept = head.filter(line => !PATH_ALONE.test(line))
+  const bullets = kept.filter(line => /^\s*[-*]\s+\S/.test(line))
+  const changes =
+    bullets.length >= 2
+      ? bullets.map(line => {
+          const body = line.replace(/^\s*[-*]\s+/, '').trim()
+          const m = /\s*[(\[]([^()[\]]+)[)\]]\s*\.?$/.exec(body)
+          const where = m && placeOf(m[1] ?? '') ? (m[1] ?? '').trim() : ''
+          return { text: where && m ? body.slice(0, m.index).trim() : body, place: placeOf(where), where }
+        })
+      : []
+  const lead = (changes.length ? kept.filter(line => !/^\s*[-*]\s+\S/.test(line)) : kept).join('\n').trim()
+  const seeLines = parts.get('See it') ?? []
+  const see = seeLines.map(firstPath).filter(path => PICTURE.test(path))
+  const seeSaid = seeLines
+    .filter(line => !PATH_ALONE.test(line))
+    .join(' ')
+    .replace(PATH, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  const tryIt = part('Try it')
+  const where = part('Where it is')
+  return {
+    lead,
+    changes,
+    files,
+    see,
+    seeSaid,
+    tryIt,
+    target: firstLink(tryIt) || firstPath(tryIt),
+    where,
+    place: placeOf(where),
+    notDone: part('Not done'),
+    yourMove: part('Your move'),
+    labelled: short.slice(Math.max(0, first)).join('\n').trim(),
+    rest,
+  }
+}
+// What a part says when it says there is nothing there
+export const isNothing = (words: string) => !words.trim() || /^(?:nothing|none|no|n\/a)\.?$/i.test(words.trim())
+
+// ---- How it is drawn: the parts of src/codopus give the presses ----
+
+// Each place's colour: live green, staging amber, a branch or pull request blue, this Mac only grey
+const PLACE_COLOURS: Record<Place, string> = { live: '#3FB950', staging: '#E5A50A', pr: '#4C9AFF', branch: '#4C9AFF', mac: '#8B8B8B', '': '#8B8B8B' }
+const nameOf = (path: string) => path.split('/').pop() ?? path
+const plain = (text: string) => text.replace(/[*_`]/g, '')
+// What In full holds where the whole result is not drawn under it (the chat): the labelled lines but the place, then the rest
+export const glanceRest = (g: Glance, rest = g.rest) =>
+  [g.seeSaid && !g.see.length ? `See it: ${g.seeSaid}` : '', g.tryIt ? `Try it: ${g.tryIt}` : '', isNothing(g.notDone) ? '' : `Not done: ${g.notDone}`, isNothing(g.yourMove) ? '' : `Your move: ${g.yourMove}`, rest].filter(Boolean).join('\n\n')
+const placeChip = (ui: Ui, key: string, place: Place, where: string, mac: string) => {
+  const one = where.replace(/\s+/g, ' ').trim()
+  const words = placeWords(place, mac) || (isNothing(one) ? '' : one.length > 60 ? `${one.slice(0, 59)}…` : one)
+  return words ? (
+    <ui.Box key={key} flexDirection="row" backgroundColor={`${PLACE_COLOURS[place]}26`} paddingX={1} flexShrink={0}>
+      <ui.Text color={PLACE_COLOURS[place]}>{`● ${words}`}</ui.Text>
+    </ui.Box>
+  ) : null
+}
+export type GlancePic = { bands: string[]; alt: string } | undefined
+// `onOpen`: a file or picture it names, opened; `fold`: In full, open or not, and its press, with what it holds
+export type GlanceActs = { onTry?: (surface: string) => void; push?: { label: string; onPress: () => void }; onAsk: (surface: string) => void; onOpen: (path: string, surface: string) => void; fold?: { isOpen: boolean; onPress: () => void; full: JSX.Element } }
+// The top of a result: what it says first, where it is, its picture as wide as its place, the three presses, and In full folded
+export const glanceDrawn = (ui: Ui, key: string, g: Glance, pic: GlancePic, acts: GlanceActs, gen: string, mac: string) => {
+  const { Box, Button, Markdown, Text } = ui
+  const many = g.changes.length > 1
+  const hasSvg = 'Svg' in ui
+  return (
+    <Box key={`glance-${key}`} flexDirection="column" gap={1} width="100%">
+      {many ? <Text key="glance-count" bold size="heading" wrap="wrap">{`${g.changes.length} changes`}</Text> : null}
+      {g.lead ? many ? <Markdown key="glance-lead" text={g.lead} /> : <Text key="glance-lead" bold size="heading" wrap="wrap">{plain(g.lead)}</Text> : null}
+      {many ? (
+        <Box key="glance-changes" flexDirection="column" gap={1}>
+          {g.changes.map((one, n) => (
+            <Box key={`glance-change-${n}`} flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={2}>
+              <Text wrap="wrap">{plain(one.text)}</Text>
+              {placeChip(ui, `glance-change-place-${n}`, one.place || g.place, one.where || g.where, mac)}
+            </Box>
+          ))}
+        </Box>
+      ) : (
+        <Box key="glance-place" flexDirection="row" flexWrap="wrap" gap={1}>
+          {placeChip(ui, 'glance-chip', g.place, g.where, mac)}
+        </Box>
+      )}
+      {g.files.length || (g.see.length && !hasSvg) ? (
+        <Box key="glance-files" flexDirection="column" alignItems="flex-start">
+          {[...g.files, ...(hasSvg ? [] : g.see)].map((path, n) => (
+            <Button key={`glance-file-${n}-${gen}`} label={nameOf(path)} plain onPress={press => acts.onOpen(path, press.surface)} />
+          ))}
+        </Box>
+      ) : null}
+      {pic && hasSvg ? (
+        <Box key="glance-picture" flexDirection="column" width="100%">
+          {pic.bands.map((source, n) => (
+            <ui.Svg key={`glance-band-${n}`} source={source} alt={`Picture: ${pic.alt}${pic.bands.length > 1 ? `, part ${n + 1} of ${pic.bands.length}` : ''}`} />
+          ))}
+        </Box>
+      ) : null}
+      <Box key="glance-acts" flexDirection="row" flexWrap="wrap" gap={1}>
+        {acts.onTry ? <Button key={`glance-try-${gen}`} label="Try it" onPress={press => acts.onTry?.(press.surface)} /> : null}
+        {acts.push ? <Button key={`glance-push-${gen}`} label={acts.push.label} onPress={() => acts.push?.onPress()} /> : null}
+        <Button key={`glance-ask-${gen}`} label="Ask about it" onPress={press => acts.onAsk(press.surface)} />
+      </Box>
+      {acts.fold ? (
+        <Box key="glance-full" flexDirection="column" gap={1}>
+          <Button key={`glance-fold-${gen}`} label={`${acts.fold.isOpen ? '▾' : '▸'} In full`} plain dimColor onPress={() => acts.fold?.onPress()} />
+          {acts.fold.isOpen ? acts.fold.full : null}
+        </Box>
+      ) : null}
+    </Box>
+  )
+}
+
+// The presses of a result's top, from what the parts give: `asked`, the first button of the go-ahead its task asks for now; Push it
+// while what it made is not live yet, or while its task asks for that go-ahead, where it has a task to push it
+export type GlanceDo = { open: (target: string, surface: string) => void; push: () => void; ask: (surface: string) => void; fold: () => void }
+export const glanceActsOf = (g: Glance, asked: string | undefined, isCode: boolean, hasTask: boolean, isOpen: boolean, full: JSX.Element | undefined, act: GlanceDo): GlanceActs => {
+  const isPush = hasTask && (Boolean(asked) || (isPushable(g.place) && (isCode || ['staging', 'pr', 'branch'].includes(g.place))))
+  return {
+    ...(g.target ? { onTry: (surface: string) => act.open(g.target, surface) } : {}),
+    ...(isPush ? { push: { label: asked || (g.changes.length > 1 ? 'Push all' : 'Push it'), onPress: act.push } } : {}),
+    onAsk: act.ask,
+    onOpen: act.open,
+    ...(full ? { fold: { isOpen, onPress: act.fold, full } } : {}),
+  }
+}

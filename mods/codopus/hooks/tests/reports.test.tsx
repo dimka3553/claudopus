@@ -247,7 +247,10 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     if (!kind) throw new Error(`ENOENT ${e.path}`)
     return { value: { kind, size: 1, mtimeMs: Number(files.get(`mtime:${e.path}`) ?? 0), isLink: false } as never }
   })
+  // Every tool call the mod makes of another server, as made
+  const mcps: { server: string; tool: string; args: unknown }[] = []
   on('mcp.call', (_, e) => {
+    mcps.push({ server: e.server, tool: e.tool, args: e.args })
     if (e.server === 'terminal') terminals.push(e.args)
     if (e.server === 'ccd_view') {
       viewed.push(e.args)
@@ -556,6 +559,10 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     // The lines a task added to and took from its files, as the test lays git:numstat
     // (git:numstat:<repo> for a repo of its own)
     if (tool === 'sh' && String(rest[1]).includes('git diff --numstat')) return ok(files.get(`git:numstat:${String(rest[3])}`) ?? files.get('git:numstat') ?? '')
+    // Where a repo's work is, as the test lays git:place:<repo> or git:place (its facts, then status= and the files not committed),
+    // and its branch's pull requests as git:prs (gh's JSON); none laid, gh is not there
+    if (tool === 'sh' && String(rest[1]).startsWith('# where the work is')) return ok(files.get(`git:place:${String(rest[3])}`) ?? files.get('git:place') ?? '')
+    if (tool === 'sh' && String(rest[1]).startsWith('# its pull requests')) return files.has('git:prs') ? ok(files.get('git:prs')) : ok('', 127)
     // What changed in one file, as the test lays git:diff:<the file in its repo>; a file it lays none for is new
     if (tool === 'sh' && String(rest[1]).includes('# the changes tab')) return ok(files.get(`git:diff:${String(rest.at(-1))}`) ?? 'NEW\n')
     // The move of the memory folder from its name before Codopus (chat.tsx, MEMORY_MOVE): nothing to move in the fake world
@@ -854,7 +861,7 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     return { messages: e.messages }
   })
 
-  return { hear, windowsRuns, files, completed, pressRuns, titles, compacts, opened, tabs, viewed, stopped, killed, closed, logged, sent, appended, submitted, submittedContext, resumed, atHandback, resumedAtHandback, clock, copied, stepped, played, notified, osa, own, shown, dropped, terminals, sshed, events, held, keep, settle, keychain, admins, boarded, wake, gitRan, backgrounds, agentModels, asked, types, registered, kindTools }
+  return { hear, windowsRuns, files, completed, pressRuns, titles, compacts, opened, tabs, viewed, stopped, killed, closed, logged, sent, appended, submitted, submittedContext, resumed, atHandback, resumedAtHandback, mcps, clock, copied, stepped, played, notified, osa, own, shown, dropped, terminals, sshed, events, held, keep, settle, keychain, admins, boarded, wake, gitRan, backgrounds, agentModels, asked, types, registered, kindTools }
 }
 
 // A seal as the test world makes it: 64 hex digits from the key and the message, the same for the same two
@@ -1162,7 +1169,8 @@ test('finished work leaves a result for good that asks nothing: its pictures cop
   // It opens with what the person asked, in their own words, kept with the result. What its task made is under that, as tiles, and
   // its picture is drawn in the result itself too, where it is seen without a press. Nothing in it waits: no part of questions,
   // and no answer to press
-  expect(heads).toEqual(['Weekly revenue', 'You asked', 'Files', 'Summary', 'Pictures', 'In full', 'Follow-up'])
+  // (no Summary: it said again the first lines of In full)
+  expect(heads).toEqual(['Weekly revenue', 'You asked', 'Files', 'Pictures', 'In full', 'Follow-up'])
   expect((JSON.parse(files.get(metaPath ?? '') ?? '{}') as { asked?: string }).asked).toBe('how is revenue doing')
   expect(await one.find({ type: 'Text', text: '“how is revenue doing”' })).toBeDefined()
   expect((await one.findAll({ type: 'Button' })).filter(b => /^report-say-/.test(b.key ?? '') || ['Yes', 'No', 'Not now', 'Answer in words'].includes(String(b.props.label)))).toEqual([])
@@ -1413,9 +1421,9 @@ test('a result saved earlier that lists questions shows them as plain text under
   // Opened, each shows what it listed as dim text between its title and its summary, in the order it listed them, and no button
   // but Archive and Continue; one that lists nothing has no such part
   const cases: { id: string; heads: string[]; left: string[] }[] = [
-    { id: 'old', heads: ['Old', 'Questions it left', 'Summary', 'In full', 'Follow-up'], left: ['Ship the old one?'] },
-    { id: 'two', heads: ['Two', 'Questions it left', 'Summary', 'In full', 'Follow-up'], left: ['Delete the folder?', 'Make it public?'] },
-    { id: 'ends', heads: ['Ends', 'Summary', 'In full', 'Follow-up'], left: [] },
+    { id: 'old', heads: ['Old', 'Questions it left', 'In full', 'Follow-up'], left: ['Ship the old one?'] },
+    { id: 'two', heads: ['Two', 'Questions it left', 'In full', 'Follow-up'], left: ['Delete the folder?', 'Make it public?'] },
+    { id: 'ends', heads: ['Ends', 'In full', 'Follow-up'], left: [] },
   ]
   const bar = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
   for (const one of cases) {
@@ -1766,4 +1774,62 @@ test('a chat that loads draws its panel before its results are read and its work
   expect(await keyed(pane, 'reports-open')).toBeUndefined()
   free()
   expect(await until(async () => (await keyed(pane, 'reports-open'))?.props.label === 'Results 1' || undefined)).toBe(true)
+})
+
+test('a result that says what you have, where it is and how to see it opens with that, in the chat and on its page: the answer in bold, where it is, its picture large, Try it, Push it and Ask about it, the rest folded under In full; Push it presses the go-ahead its task asks for', async ($, on) => {
+  const ASKED = 'Build the plans and redo the pricing page'
+  const SHORT = ['You now have four plans with checkout, and a pricing page with a slider.', '', 'See it:', '/private/tmp/s/scratchpad/pricing.png', 'Try it: open https://staging.example.com/pricing and move the slider.', 'Where it is: on staging', 'Not done: nothing', 'Your move: try one checkout.'].join('\n')
+  const REPORT = `${SHORT}\n\n---\n\nYearly is 20% off.`
+  const talk: unknown[] = [
+    { role: 'user', text: ASKED, toolUses: [] },
+    { role: 'assistant', text: 'Starting a task.', uuid: 'r0', toolUses: [{ tool_use_id: 'launch', tool: 'Agent', input: { description: 'Pricing page' }, agentId: 'a1' }] },
+    { role: 'user', text: '<task-notification>\n<task-id>a1</task-id>\n<status>completed</status>\n<summary>Agent "Pricing page" finished</summary>\n</task-notification>', toolUses: [] },
+    { role: 'assistant', text: SHORT, uuid: 'r1', toolUses: [] },
+  ]
+  const { files, clock, resumed, appended, opened, mcps: mcp } = world(on, { talk, sips: argv => (argv.includes('-g') ? 'pixelWidth: 400\npixelHeight: 300\nhasAlpha: no\n' : undefined), bytes: path => (/thumbs\/|-band\./.test(path) ? 'AAAA' : undefined) })
+  files.set('/private/tmp/s/scratchpad/pricing.png', 'PNG')
+  await $.session.start(start)
+  await $.prompt.submit({ text: ASKED, wait: false, origin: composer })
+  await $.agent.spawn({ ...spawn, description: 'Pricing page', prompt: ASKED } as never)
+  // It asks for the go-ahead to push before it hands in
+  files.set('/repo/wt/.release', 'mods/codopus/bin/release')
+  files.set('git:top', '/repo/wt')
+  files.set('git:branch', 'pricing')
+  await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'q1', agentId: 'a1', text: 'Push the pricing page to main?', choices: ['Push it'], release: '/repo/wt' } as never)
+  await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'h1', agentId: 'a1', message: REPORT } as never)
+  await $.turn.complete({ agentId: 'a1', answer: REPORT, durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' })
+  await clock.advance(10)
+  expect(await until(async () => [...files.keys()].find(path => path.startsWith(`${MEMORY}/reports/`) && path.endsWith('/meta.json')))).toBeDefined()
+  const reply = await $.ui.mount({ plugin: 'codopus', component: 'AssistantMessage', requestId: 'r1', props: { text: SHORT, isFirstOfReply: true }, surface: 'desktop' } as never)
+  const lead = await until(async () => reply.find({ type: 'Text', text: 'You now have four plans with checkout, and a pricing page with a slider.' }))
+  for (let n = 0; n < 10; n++) await clock.advance(200)
+  // In the chat's Result box: the answer in bold, where it is, the picture drawn large, and the three presses; the labelled lines and
+  // the rest are folded under In full
+  expect(lead?.props.bold).toBe(true)
+  expect(await reply.find({ type: 'Text', text: '● On staging' })).toBeDefined()
+  expect(await until(async () => (await reply.findAll({ type: 'Svg' })).find(svg => String(svg.props.alt).startsWith('Picture: pricing.png')))).toBeDefined()
+  const labels = async (drawn: typeof reply) => (await drawn.findAll({ type: 'Button' })).filter(b => /^glance-(try|push|ask|fold)-/.test(b.key ?? '')).map(b => String(b.props.label))
+  expect(await labels(reply)).toEqual(['Try it', 'Push it', 'Ask about it', '▸ In full'])
+  expect(await reply.find({ type: 'Markdown', text: /^Try it:|Yearly is 20% off/ })).toBeUndefined()
+  const fold = (await reply.findAll({ type: 'Button' })).find(b => /^glance-fold-/.test(b.key ?? ''))
+  await pressed(reply, fold?.key ?? '')
+  expect((await until(async () => reply.find({ type: 'Markdown', text: /Yearly is 20% off/ })))?.props.text).toBe('Try it: open https://staging.example.com/pricing and move the slider.\n\nYour move: try one checkout.\n\nYearly is 20% off.')
+  // Try it opens the page where it is: beside the chat in the app's browser
+  await pressed(reply, (await reply.findAll({ type: 'Button' })).find(b => /^glance-try-/.test(b.key ?? ''))?.key ?? '')
+  expect(await until(async () => mcp.find(call => call.tool === 'navigate'))).toEqual({ server: 'Claude_Browser', tool: 'navigate', args: { url: 'https://staging.example.com/pricing' } })
+  // Its page opens the same way, with what you asked above it and the whole result under In full
+  // (opened from Result on the reply, as the person opens it)
+  const id = `report-${[...files.keys()].find(path => path.startsWith(`${MEMORY}/reports/`) && path.endsWith('/meta.json'))?.split('/').slice(-2)[0]}`
+  await pressed(reply, 'task-result-a1')
+  await until(async () => opened.includes(id) || undefined)
+  const one = await $.ui.mount({ ...LIST, requestId: id, props: { ...LIST.props, title: 'Pricing page', bodyColumns: 80 }, surface: 'desktop' } as never)
+  await until(async () => one.find({ type: 'Text', text: '“Build the plans and redo the pricing page”' }))
+  expect((await one.findAll({ type: 'Text' })).filter(text => text.props.bold).map(text => text.text)).toEqual(['Pricing page', 'You asked', 'You now have four plans with checkout, and a pricing page with a slider.', 'Follow-up'])
+  expect(await labels(one)).toEqual(['Try it', 'Push it', 'Ask about it'])
+  expect(await one.find({ type: 'Text', text: 'Summary' })).toBeUndefined()
+  await pressed(one, (await one.findAll({ type: 'Button' })).find(b => /^report-fold-/.test(b.key ?? ''))?.key ?? '')
+  expect(await until(async () => one.find({ type: 'Text', text: 'The whole result' }))).toBeDefined()
+  // Push it presses the go-ahead its task asks for: the release is allowed and the task told, as the press on its card does
+  await pressed(one, (await one.findAll({ type: 'Button' })).find(b => /^glance-push-/.test(b.key ?? ''))?.key ?? '')
+  expect(await until(async () => [...resumed, ...appended].find(line => line.startsWith('a1: ') && line.includes('pressed "Push it" in answer to your question')))).toContain('Push the pricing page to main?')
 })
