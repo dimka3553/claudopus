@@ -1117,6 +1117,14 @@ test("a task serving a screen of its own says so on its card with View screen, w
   for (const id of ['w6', 'w7']) expect(String((await $.tool.call({ ...proxy, tool_use_id: id } as never)).result)).toMatch(/^Not shown: .*on your own screen, which is running: `\S*bin\/screen fix-the-nose browser URL`/)
   await pressed(pane, 'screen-view-a1')
   expect(await until(async () => ran.find(one => one.includes(' view ')))).toBe('fix-the-nose view --title Fix the nose')
+  // A question about its screen that hands the person steps the task does there itself is turned back, once for each kind: a
+  // list of presses around the one thing that is theirs (7 Dec, the person: "I literally told it to do a specific set of things,
+  // and it's telling me to do those things"), and a step that names nothing only they can give
+  const listed = { tool: 'mcp__codopus__ask', agentId: 'a1', screen: true, text: "Do every step on Stripe's page yourself before Hand back.", details: '- Pay without Link, Full name: Clipify Labs.\n- Search Slash, pick Slash, sign in to Slash.\n- Save, then press Hand back.' }
+  const back = String((await $.tool.call({ ...listed, tool_use_id: 'h1' } as never)).result)
+  expect(back).toMatch(/^Not shown: this question hands the person a list of steps on your screen.*Your `click X Y` there is a real mouse's press/)
+  expect(String((await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'h2', agentId: 'a1', screen: true, text: "Pick Slash in Stripe's bank list on my screen." } as never)).result)).toMatch(/^Not shown: this question asks the person for a step on your screen that is not theirs alone/)
+  expect(await pane.find({ type: 'Text', text: /Pay without Link|Pick Slash/ })).toBeUndefined()
   // Asked again with its screen there: the question has View screen and no buttons of its own (7 Dec: "instead of asking me, "Am
   // I signed in?", it should show the "View Screen" button"), and a press opens the window with the person's hands on it
   const asked = await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k2', agentId: 'a1', text: 'Sign in to Google on my screen.', choices: ['I signed in'], screen: true } as never)

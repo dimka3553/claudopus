@@ -658,6 +658,7 @@ declare global {
   export import CHROME_IN_SCRIPT = M34.CHROME_IN_SCRIPT
   export import SITE_STEPS = M34.SITE_STEPS
   export import sendsToSite = M34.sendsToSite
+  export import stepsBack = M34.stepsBack
   export import ASK_SHOWN = M34.ASK_SHOWN
   export import BROWSER_APP = M34.BROWSER_APP
   export import WINDOWED_IN_SCRIPT = M34.WINDOWED_IN_SCRIPT

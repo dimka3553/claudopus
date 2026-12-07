@@ -2,9 +2,10 @@
 // clicks, types and takes pictures without moving the person's mouse, keyboard focus or windows. bin/screen runs it.
 //   screen NAME start [--size WxH]   makes the screen and serves it until stopped; the screen goes when this program ends
 //   screen NAME <verb> ...           asks the serving program over its socket (see `usage` below)
-// It is used as a computer is: what is on it is seen through screen recording, and every app on it, the browser too, gets
-// the clicks, keys and scrolls a mouse and keyboard would give it, sent to that app alone through the accessibility
-// interface, so the person's own mouse, keyboard and app in front stay theirs. The browser is a normal Google Chrome with a
+// It is used as a computer is: what is on it is seen through screen recording, and every app on it gets the clicks, keys and
+// scrolls a mouse and keyboard would give it, sent to that app alone, so the person's own mouse, keyboard and app in front
+// stay theirs: the browser a real mouse's press, drag and wheel at the very spot (see "A hand's mouse"), a Mac app a press
+// through the accessibility interface. The browser is a normal Google Chrome with a
 // profile of its own that keeps its sign-ins from task to task, started with no remote debugging and no automation switch, so
 // sites (Google's sign-in, captchas) see the browser it is. The person's window onto the screen (view) shows it live over
 // everything on their display, full-screen apps too; with control taken their clicks, scrolls and drags there are the Mac's own
@@ -12,6 +13,7 @@
 import AppKit
 import CoreGraphics
 import Darwin
+import IOKit.pwr_mgt
 import ScreenCaptureKit
 
 setvbuf(stdout, nil, _IOLBF, 0)
@@ -21,10 +23,11 @@ screen NAME start [--size WxH]      make the screen (1280x800) and serve it; run
 screen NAME shot OUT.png            a picture of the whole screen
 screen NAME browser [URL] [--new]   open its browser there (your own Chrome, your sign-ins), or go to URL (--new: a new tab)
 screen NAME app APP [ARG...]        open an app there, by name or path
-screen NAME click X Y [--right] [--double]
+screen NAME click X Y [--right] [--double]   in its browser a real mouse press at that spot, whatever is there
+                                    (--pointer: with the person's pointer, borrowed for a moment; --reader: as a screen reader)
 screen NAME move X Y
-screen NAME drag X1 Y1 X2 Y2
-screen NAME scroll X Y DY [DX]      scroll at X Y by DY pixels down (negative: up)
+screen NAME drag X1 Y1 X2 Y2 [--pointer]     --pointer for a slider or a drop the page did not take
+screen NAME scroll X Y DY [DX]      turn the wheel at X Y by DY pixels down (negative: up): what is under it scrolls
 screen NAME type TEXT               type into what was last clicked
 screen NAME key KEYS...             keys such as enter, tab, escape, cmd+a, shift+tab
 screen NAME js CODE                 run JavaScript in the browser's page and print what it gives (an expression or statements)
@@ -144,6 +147,59 @@ func stroke(_ words: String) -> Stroke? {
 }
 
 @_silgen_name("CGEventSetWindowLocation") func CGEventSetWindowLocation(_ event: CGEvent, _ point: CGPoint)
+
+// MARK: - A hand's mouse, for a browser that is not in front
+//
+// A browser takes a mouse event sent to it alone only when the event is made as the Mac's own are: its window told it has the
+// keys (a record the window server sends an app, here sent to the browser only, so the person's app in front and their keys
+// stay theirs), and the event naming its window, where in it, and the app it is for, sent the way the window server sends one.
+// The page then gets a real press at that very spot (pointer down and up, trusted, a gesture of the user's), whatever is
+// there: a frame of another site, a popup, a part that names nothing to a screen reader. The person's pointer never moves.
+// (7 Dec: pressed through accessibility instead, a press in Stripe's bank list landed on the row beside it, and its buttons
+// took none.) The window server's own calls for it are looked up as the program starts; where one is missing the browser is
+// pressed through accessibility as before.
+
+let skyLight = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_NOW)
+func found<T>(_ name: String, _ lib: UnsafeMutableRawPointer? = skyLight) -> T? { dlsym(lib, name).map { unsafeBitCast($0, to: T.self) } }
+let postRecord: (@convention(c) (UnsafeRawPointer, UnsafeRawPointer) -> Int32)? = found("SLPSPostEventRecordTo")
+let postHand: (@convention(c) (pid_t, CGEvent) -> Void)? = found("SLEventPostToPid")
+let setHandField: (@convention(c) (CGEvent, UInt32, Int64) -> Void)? = found("SLEventSetIntegerValueField")
+let processOf: (@convention(c) (pid_t, UnsafeMutableRawPointer) -> Int32)? = found("GetProcessForPID", dlopen("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices", RTLD_NOW))
+let hasHand = postRecord != nil && postHand != nil && setHandField != nil && processOf != nil && env["CODOPUS_SCREEN_READER"] == nil
+
+/// Tells an app one of its windows has the keys, as the window server does when a person clicks it, without bringing the app
+/// to the front. False when the Mac refused.
+@discardableResult func giveKeys(_ pid: pid_t, window: Int) -> Bool {
+    guard let postRecord, let processOf else { return false }
+    var psn: (UInt32, UInt32) = (0, 0)
+    guard processOf(pid, &psn) == 0 else { return false }
+    var b = [UInt8](repeating: 0, count: 0xf8)
+    b[0x04] = 0xf8; b[0x08] = 0x0d; b[0x8a] = 0x01
+    var id = UInt32(window)
+    withUnsafeBytes(of: &id) { for i in 0..<4 { b[0x3c + i] = $0[i] } }
+    return postRecord(&psn, b) == 0
+}
+var handGesture: Int64 = 0
+/// One event of a hand's, to one window of one app: a mouse step, or a turn of the wheel when `wheel` is given.
+func hand(_ type: CGEventType, at g: CGPoint, pid: pid_t, window: Int, frame: CGRect, clicks: Int = 1, button: CGMouseButton = .left, wheel: CGPoint? = nil, isPrimer: Bool = false) {
+    guard let postHand, let setHandField else { return }
+    let source = CGEventSource(stateID: .hidSystemState)
+    let made = wheel.map { CGEvent(scrollWheelEvent2Source: source, units: .pixel, wheelCount: 2, wheel1: Int32(-$0.y), wheel2: Int32(-$0.x), wheel3: 0) }
+        ?? CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: g, mouseButton: button)
+    guard let e = made else { return }
+    e.location = g
+    // no key the person holds down at that moment goes with it
+    e.flags = []
+    if wheel == nil {
+        let isPress = type != .mouseMoved, isDrag = [.leftMouseDragged, .rightMouseDragged].contains(type)
+        // which step of the gesture it is, how many clicks, the button, and that it is a pointer's
+        for (f, v) in [(0, isPrimer ? (type == .leftMouseDown ? 1 : 2) : isPress ? 3 : 2), (1, isPress ? Int64(clicks) : 0), (3, Int64(button.rawValue)), (7, isDrag ? 0 : 3), (58, handGesture)] as [(UInt32, Int64)] { setHandField(e, f, v) }
+    }
+    // the app and the window it is for, and where in that window
+    for (f, v) in [(40, Int64(pid)), (51, Int64(window)), (91, Int64(window)), (92, Int64(window))] as [(UInt32, Int64)] { setHandField(e, f, v) }
+    CGEventSetWindowLocation(e, isPrimer ? g : CGPoint(x: g.x - frame.minX, y: g.y - frame.minY))
+    postHand(pid, e)
+}
 
 extension String { var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() } }
 
@@ -319,6 +375,10 @@ enum Focus { case none, app(pid_t) }
     private var forHands = false
     private var wheel = CGPoint.zero
     private var pressedAt: (pid: pid_t, id: Int, frame: CGRect)?
+    // the person's app in front, kept theirs
+    private var personsFront: NSRunningApplication?
+    private var actedAt = Date.distantPast
+    private var isBorrowing = false
 
     init(name: String, size: CGSize) { self.name = name; self.size = size }
 
@@ -329,6 +389,10 @@ enum Focus { case none, app(pid_t) }
     func begin() {
         try? FileManager.default.createDirectory(atPath: screensDir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         if let st = readState(name), let pid = st["pid"] as? Int, isAlive(Int32(pid)) { fail("screen: \"\(name)\" is already there", 5) }
+        // with the person away and their display asleep the Mac makes no new screen, or takes ten seconds over it: it is woken
+        // as a touch of the keyboard wakes it (8 Dec: "this Mac made no screen" eight minutes after the person left)
+        var woke: IOPMAssertionID = 0
+        IOPMAssertionDeclareUserActivity("A task's own screen" as CFString, kIOPMUserActiveLocal, &woke)
         let d = CGVirtualDisplayDescriptor()
         d.queue = DispatchQueue.main
         d.name = "Task screen"
@@ -371,6 +435,11 @@ enum Focus { case none, app(pid_t) }
         watch.resume(); sources.append(watch)
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.tuck() }
+        }
+        if let f = NSWorkspace.shared.frontmostApplication, f.processIdentifier != getpid() { personsFront = f }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
+            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            Task { @MainActor in self?.cameFront(app) }
         }
         let reaper = Process()
         reaper.executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
@@ -482,6 +551,7 @@ enum Focus { case none, app(pid_t) }
         if isPersons, handVerbs.contains(verb) {
             return ["ok": false, "code": 3, "text": "the person has this screen now. Carry on once they hand it back: `screen \(name) wait` ends then"]
         }
+        if handVerbs.contains(verb) { actedAt = Date() }
         do {
             switch verb {
             case "shot":
@@ -507,18 +577,27 @@ enum Focus { case none, app(pid_t) }
                 return ["ok": true, "text": t]
             case "click":
                 let p = CGPoint(x: num("x"), y: num("y"))
-                return ["ok": true, "text": try await click(p, right: req["right"] as? Bool == true, count: req["double"] as? Bool == true ? 2 : 1)]
+                return ["ok": true, "text": try await click(p, right: req["right"] as? Bool == true, count: req["double"] as? Bool == true ? 2 : 1, reader: req["reader"] as? Bool == true, pointer: req["pointer"] as? Bool == true)]
             case "move":
                 try await pointer("mouseMoved", at: CGPoint(x: num("x"), y: num("y")), buttons: 0)
                 return ["ok": true, "text": ""]
             case "drag":
                 let a = CGPoint(x: num("x"), y: num("y")), b = CGPoint(x: num("x2"), y: num("y2"))
-                try await pointer("mousePressed", at: a, buttons: 1)
-                for i in 1...8 {
-                    let f = CGFloat(i) / 8
-                    try await pointer("mouseMoved", at: CGPoint(x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f), buttons: 1)
-                    try? await Task.sleep(nanoseconds: 15_000_000)
+                if req["pointer"] as? Bool == true {
+                    try await borrowed(at: a) { personDrag((0...24).map { i in CGPoint(x: a.x + (b.x - a.x) * CGFloat(i) / 24, y: a.y + (b.y - a.y) * CGFloat(i) / 24) }) }
+                    say("Dragged across the screen")
+                    return ["ok": true, "text": "dragged, with the person's pointer borrowed for a moment"]
                 }
+                try await pointer("mouseMoved", at: a, buttons: 0)
+                try? await Task.sleep(nanoseconds: 20_000_000)
+                try await pointer("mousePressed", at: a, buttons: 1)
+                try? await Task.sleep(nanoseconds: 40_000_000)
+                for i in 1...20 {
+                    let f = CGFloat(i) / 20
+                    try await pointer("mouseMoved", at: CGPoint(x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f), buttons: 1)
+                    try? await Task.sleep(nanoseconds: 20_000_000)
+                }
+                try? await Task.sleep(nanoseconds: 50_000_000)
                 try await pointer("mouseReleased", at: b, buttons: 0)
                 say("Dragged across the screen")
                 return ["ok": true, "text": "dragged"]
@@ -864,20 +943,108 @@ enum Focus { case none, app(pid_t) }
         e.postToPid(pid)
     }
 
-    private func click(_ p: CGPoint, right: Bool, count: Int) async throws -> String {
+    /// Whether a part is of a page, not of the browser's own bars.
+    private func inPage(_ part: AXUIElement) -> Bool {
+        var el = part
+        for _ in 0..<40 {
+            guard let up = axElement(el, kAXParentAttribute) else { return false }
+            if (axValue(up, kAXRoleAttribute) as String?) == "AXWebArea" { return true }
+            el = up
+        }
+        return false
+    }
+    /// Whether an app's window takes a hand's mouse while it is not in front: the browser's do.
+    private func takesHand(_ pid: pid_t) -> Bool { hasHand && pid == browser?.processIdentifier }
+    /// Before a gesture of a hand's: its window is told it has the keys, so the press counts and the typing after it goes there.
+    private func reach(_ pid: pid_t, _ id: Int) async {
+        handGesture = Int64(DispatchTime.now().uptimeNanoseconds % 1_000_000_000)
+        giveKeys(pid, window: id)
+        try? await Task.sleep(nanoseconds: 50_000_000)
+    }
+
+    /// The task's hands as the Mac's own mouse, for the few things that read the mouse itself and take nothing sent to one
+    /// app (a slider that asks which button is down, a drag between two parts of a page): the person's pointer is borrowed for
+    /// the moment it takes and put back, and so is their app in front.
+    private func borrowed(at p: CGPoint, _ play: () -> Bool) async throws {
+        guard case .window(let pid, _, _, _, _) = spot(p) else { throw Trouble("nothing is open at \(Int(p.x)),\(Int(p.y))") }
+        let front = NSWorkspace.shared.frontmostApplication
+        func isFront(_ q: pid_t) -> Bool { NSWorkspace.shared.frontmostApplication?.processIdentifier == q }
+        // the Mac's own mouse goes to the app in front: the screen's app is put there first, and the person's back after
+        isBorrowing = true
+        defer { isBorrowing = false }
+        bringFront(pid)
+        for _ in 0..<30 where !isFront(pid) { try? await Task.sleep(nanoseconds: 20_000_000) }
+        let done = play()
+        try? await Task.sleep(nanoseconds: 80_000_000)
+        if let f = front, !f.isTerminated, f.processIdentifier != pid {
+            for n in 0..<40 where !isFront(f.processIdentifier) || n < 3 {
+                if n % 5 == 0 { bringFront(f.processIdentifier, app: f) }
+                try? await Task.sleep(nanoseconds: 25_000_000)
+            }
+        }
+        guard done else { throw Trouble("nothing is open there") }
+    }
+
+    /// A press off the window's edge, which lands on nothing: a window that has just got the keys (a new tab, a popup closed)
+    /// takes its first press only as that, and this is the one it takes so, so the press that follows counts.
+    private func primer(_ pid: pid_t, _ id: Int, _ r: CGRect) async {
+        let off = CGPoint(x: -1, y: -1)
+        hand(.leftMouseDown, at: off, pid: pid, window: id, frame: r, isPrimer: true)
+        try? await Task.sleep(nanoseconds: 2_000_000)
+        hand(.leftMouseUp, at: off, pid: pid, window: id, frame: r, isPrimer: true)
+        try? await Task.sleep(nanoseconds: 100_000_000)
+    }
+
+    private func click(_ p: CGPoint, right: Bool, count: Int, reader: Bool = false, pointer: Bool = false) async throws -> String {
         glass?.show(p)
+        if pointer {
+            var said = ""
+            try await borrowed(at: p) { said = personClick(p, right: right, count: count, asTask: true); return said.hasPrefix("clicked") }
+            return said
+        }
         guard case .window(let pid, let id, let g, let owner, let r) = spot(p) else {
             throw Trouble("nothing is open at \(Int(p.x)),\(Int(p.y)): the bar along the top and the bare screen take no clicks")
         }
         focus = .app(pid)
-        // what is there is pressed through accessibility, as a screen reader presses it: every app takes that while it is not the
-        // one in front, a page takes it as a person's press, and the person's own pointer and app in front stay theirs
+        // the browser gets a hand's press at that very spot, whatever is there. A right click it takes only as a left one, so
+        // that stays a screen reader's
+        if takesHand(pid), !right, !reader {
+            // a list of choices would open its menu as the Mac's own, which brings the browser in front and takes the person's
+            // keys: it gets the typing cursor instead, and the choice is typed
+            var hit: AXUIElement?
+            // a page new to the browser names its parts a moment after it is asked: all there is at the point till then is the page
+            for n in 0..<3 {
+                if n > 0 { nameParts(pid); try? await Task.sleep(nanoseconds: 150_000_000) }
+                guard AXUIElementCopyElementAtPosition(AXUIElementCreateApplication(pid), Float(g.x), Float(g.y), &hit) == .success, let el = hit, (axValue(el, kAXRoleAttribute) as String?) == "AXWebArea",
+                      ((axValue(el, kAXChildrenAttribute) as [AXUIElement]?) ?? []).isEmpty else { break }
+            }
+            if let el = hit, (axValue(el, kAXRoleAttribute) as String?) == "AXPopUpButton", inPage(el) {
+                AXUIElementSetAttributeValue(el, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+                say("Put the typing cursor on a list of choices in \(owner)")
+                return "put the typing cursor on a list of choices, which opens no menu here: `screen \(name) type` the first letters of the choice you want, then look"
+            }
+            await reach(pid, id)
+            hand(.mouseMoved, at: g, pid: pid, window: id, frame: r)
+            try? await Task.sleep(nanoseconds: 20_000_000)
+            await primer(pid, id, r)
+            for n in 1...max(count, 1) {
+                if n > 1 { try? await Task.sleep(nanoseconds: 80_000_000) }
+                hand(.leftMouseDown, at: g, pid: pid, window: id, frame: r, clicks: n)
+                try? await Task.sleep(nanoseconds: 30_000_000)
+                hand(.leftMouseUp, at: g, pid: pid, window: id, frame: r, clicks: n)
+            }
+            try? await Task.sleep(nanoseconds: 60_000_000)
+            say("Clicked at \(Int(p.x)), \(Int(p.y)) in \(owner)")
+            return "\(count > 1 ? "double-clicked" : "clicked") at \(Int(p.x)),\(Int(p.y)) in \(owner)"
+        }
+        // elsewhere what is there is pressed through accessibility, as a screen reader presses it: every app takes that while it
+        // is not the one in front, and the person's own pointer and app in front stay theirs
         if let done = press(at: g, in: pid, right: right, count: count) {
             say("\(done.capitalizedFirst) in \(owner)")
             return "\(done) in \(owner)"
         }
         if pid == browser?.processIdentifier {
-            throw Trouble("nothing at \(Int(p.x)),\(Int(p.y)) in its browser takes a press: click on a link, button, box or field, or use `screen \(name) js`")
+            throw Trouble("nothing at \(Int(p.x)),\(Int(p.y)) in its browser takes \(right ? "a right click" : "a screen reader's press"): \(right ? "it opens a menu only on a link, button, box or field" : "click there without --reader")")
         }
         // a Mac app's own spot that names no part: the click as a hand's, for the apps that take it in the background
         if let e = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: g, mouseButton: .left) { post(e, to: pid, window: id, frame: r) }
@@ -965,6 +1132,12 @@ enum Focus { case none, app(pid_t) }
         if kind == "mousePressed" { focus = .app(target.pid); pressedAt = target }
         let t: CGEventType = kind == "mousePressed" ? (right ? .rightMouseDown : .leftMouseDown) : kind == "mouseReleased" ? (right ? .rightMouseUp : .leftMouseUp)
             : buttons != 0 ? (right ? .rightMouseDragged : .leftMouseDragged) : .mouseMoved
+        if takesHand(target.pid) {
+            if kind != "mouseReleased", buttons == 0 || kind == "mousePressed" { await reach(target.pid, target.id) }
+            if kind == "mousePressed" { await primer(target.pid, target.id, target.frame) }
+            hand(t, at: g, pid: target.pid, window: target.id, frame: target.frame, clicks: count, button: right ? .right : .left)
+            return
+        }
         guard let e = CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: g, mouseButton: right ? .right : .left) else { return }
         e.setIntegerValueField(.mouseEventClickState, value: Int64(count))
         post(e, to: target.pid, window: target.id, frame: target.frame)
@@ -972,6 +1145,21 @@ enum Focus { case none, app(pid_t) }
 
     private func scroll(at p: CGPoint, dx: CGFloat, dy: CGFloat) async throws {
         guard case .window(let pid, let id, let g, _, let r) = spot(p) else { return }
+        if takesHand(pid) {
+            // the wheel turns over the point, in steps as a hand's does, so what is under it scrolls: a frame, a list, a popup
+            await reach(pid, id)
+            hand(.mouseMoved, at: g, pid: pid, window: id, frame: r)
+            try? await Task.sleep(nanoseconds: 15_000_000)
+            var left = CGPoint(x: dx, y: dy)
+            while left.x != 0 || left.y != 0 {
+                let step = CGPoint(x: max(-120, min(120, left.x)), y: max(-120, min(120, left.y)))
+                hand(.scrollWheel, at: g, pid: pid, window: id, frame: r, wheel: step)
+                left.x -= step.x; left.y -= step.y
+                try? await Task.sleep(nanoseconds: 25_000_000)
+            }
+            try? await Task.sleep(nanoseconds: 80_000_000)
+            return
+        }
         if pid == browser?.processIdentifier {
             // the page scrolls the part under the point that scrolls, as a wheel there would
             _ = try await script("""
@@ -1075,6 +1263,15 @@ enum Focus { case none, app(pid_t) }
         if !toPerson, forHands { window?.close() }
     }
 
+    /// An app came in front. The person's own is remembered; the screen's, come there by itself just after the task did
+    /// something in it (a menu it opened, a page it was sent to), gives way to the person's again, so their keys stay theirs.
+    private func cameFront(_ app: NSRunningApplication?) {
+        guard let app, app.processIdentifier != getpid() else { return }
+        guard taskApps().contains(where: { $0.processIdentifier == app.processIdentifier }) else { personsFront = app; return }
+        guard !isPersons, !isBorrowing, env["CODOPUS_SCREEN_FRONT"] == nil, Date().timeIntervalSince(actedAt) < 5, let f = personsFront, !f.isTerminated else { return }
+        bringFront(f.processIdentifier, app: f)
+    }
+
     private func taskApps() -> [NSRunningApplication] { (apps + [browser].compactMap { $0 }).filter { !$0.isTerminated } }
 
     /// An app put in front as a person's click would, so keys go to it: through accessibility, as the Mac refuses a program in
@@ -1112,7 +1309,7 @@ enum Focus { case none, app(pid_t) }
         CGWarpMouseCursorPosition(back); CGAssociateMouseAndMouseCursorPosition(1)
         return owner
     }
-    @discardableResult func personClick(_ p: CGPoint, right: Bool, count: Int) -> String {
+    @discardableResult func personClick(_ p: CGPoint, right: Bool, count: Int, asTask: Bool = false) -> String {
         let owner = asPerson(at: p) { g in
             let (down, up, btn): (CGEventType, CGEventType, CGMouseButton) = right ? (.rightMouseDown, .rightMouseUp, .right) : (.leftMouseDown, .leftMouseUp, .left)
             hid(.mouseMoved, g)
@@ -1120,13 +1317,13 @@ enum Focus { case none, app(pid_t) }
             hid(down, g, btn, count: count); usleep(30_000); hid(up, g, btn, count: count)
         }
         guard let owner else { return "nothing is open there" }
-        say("The person clicked at \(Int(p.x)), \(Int(p.y)) in \(owner)")
+        say("\(asTask ? "Clicked" : "The person clicked") at \(Int(p.x)), \(Int(p.y)) in \(owner)")
         return "clicked at \(Int(p.x)),\(Int(p.y)) in \(owner)"
     }
-    func personDrag(_ points: [CGPoint]) {
-        guard let a = points.first, let b = points.last else { return }
+    @discardableResult func personDrag(_ points: [CGPoint]) -> Bool {
+        guard let a = points.first, let b = points.last else { return false }
         let g0 = CGPoint(x: bounds.minX, y: bounds.minY)
-        _ = asPerson(at: a) { g in
+        return nil != asPerson(at: a) { g in
             hid(.mouseMoved, g); usleep(15_000)
             hid(.leftMouseDown, g); usleep(30_000)
             let step = max(1, points.count / 30)
@@ -1329,12 +1526,12 @@ case "shot":
     guard rest.count == 1 else { fail("screen: shot takes the picture's file, OUT.png", 2) }
     ask(name, ["do": "shot", "path": whole(rest[0])])
 case "click":
-    let right = flag("--right"), double = flag("--double"); let n = numbers(2)
-    ask(name, ["do": "click", "x": n[0], "y": n[1], "right": right, "double": double])
+    let right = flag("--right"), double = flag("--double"), reader = flag("--reader"), pointer = flag("--pointer"); let n = numbers(2)
+    ask(name, ["do": "click", "x": n[0], "y": n[1], "right": right, "double": double, "reader": reader, "pointer": pointer])
 case "move":
     let n = numbers(2); ask(name, ["do": "move", "x": n[0], "y": n[1]])
 case "drag":
-    let n = numbers(4); ask(name, ["do": "drag", "x": n[0], "y": n[1], "x2": n[2], "y2": n[3]])
+    let pointer = flag("--pointer"); let n = numbers(4); ask(name, ["do": "drag", "x": n[0], "y": n[1], "x2": n[2], "y2": n[3], "pointer": pointer])
 case "scroll":
     let n = numbers(3); ask(name, ["do": "scroll", "x": n[0], "y": n[1], "dy": n[2], "dx": rest.count > 3 ? Double(rest[3]) ?? 0 : 0])
 case "type":

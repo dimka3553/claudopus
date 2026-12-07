@@ -1,7 +1,7 @@
 #!/bin/bash
 # Tests bin/screen, a task's own screen. Everywhere: what it says to wrong words, and off a Mac that it is a Mac's. On a Mac
 # that lets it take pictures and has a browser for it (screen check), the real thing, out of sight: a screen is made, its browser
-# opened on it as a normal browser with no remote debugging, its field and button pressed through accessibility and typed in,
+# opened on it as a normal browser with no remote debugging, its page pressed, dragged and scrolled as a real mouse does and typed in,
 # its picture taken; with the person's hands on it the task's are refused, the browser's window never leaves the screen, and the
 # person's click through their window and their typing reach the page, until they hand it back and their own app is in front again;
 # stop closes the browser and removes the screen; and a screen whose program is killed outright still has its browser closed and
@@ -41,6 +41,16 @@ cat > "$tmp/page.html" <<'HTML'
 <!doctype html><meta charset=utf-8><title>screen test</title>
 <style>body{margin:0}#i,#b{display:block;width:100%;height:150px;font:40px system-ui;box-sizing:border-box}</style>
 <input id=i><button id=b onclick="document.title='pressed:'+i.value+':'+event.isTrusted">Button</button>
+<div id=p style="position:absolute;left:0;top:320px;width:300px;height:100px;background:#ccd"></div>
+<div id=s style="position:absolute;left:320px;top:320px;width:300px;height:100px;overflow:auto"><div style="height:2000px"></div></div>
+<div id=d style="position:absolute;left:640px;top:320px;width:60px;height:60px;background:#c33"></div>
+<script>
+p.onpointerdown = e => p.dataset.at = e.isTrusted + ':' + navigator.userActivation.isActive + ':' + Math.round(e.clientX) + ',' + Math.round(e.clientY)
+let from = null
+d.onpointerdown = e => { from = [e.clientX - d.offsetLeft, e.clientY - d.offsetTop]; d.setPointerCapture(e.pointerId) }
+d.onpointermove = e => { if (from && e.isTrusted) { d.style.left = e.clientX - from[0] + 'px'; d.style.top = e.clientY - from[1] + 'px' } }
+d.onpointerup = () => from = null
+</script>
 HTML
 "$screen" t start --size 1024x700 > "$tmp/log" 2>&1 &
 daemon=$!; pids="$pids $daemon"
@@ -62,6 +72,15 @@ x=$((wx + 200)); field=$((wy + bars + 75)); button=$((wy + bars + 225))
 ok 'a click and typing reach the page' '[ "$("$screen" t js "i.value")" = "typed by the task" ]'
 "$screen" t key cmd+a >/dev/null; "$screen" t type 'again' >/dev/null; "$screen" t key tab enter >/dev/null
 ok 'keys reach the page as a person'"'"'s: select all, type over, tab to the button, enter' '[ "$("$screen" t js "document.title")" = "pressed:again:true" ]'
+# a real mouse's press, wheel and drag at a spot: a part that names nothing to a screen reader gets the press where it was made,
+# as a person's, the part under the wheel scrolls, and what is dragged follows
+"$screen" t click $((wx + 150)) $((wy + bars + 370)) >/dev/null
+ok 'a click is a real press at that very spot, on a part that is no button' 'until_ 3 "[ \"\$(\"$screen\" t js p.dataset.at)\" = true:true:150,370 ]"'
+"$screen" t scroll $((wx + 470)) $((wy + bars + 370)) 240 >/dev/null
+ok 'the wheel scrolls what is under it' 'until_ 3 "[ \"\$(\"$screen\" t js s.scrollTop)\" = 240 ]"'
+"$screen" t drag $((wx + 670)) $((wy + bars + 350)) $((wx + 870)) $((wy + bars + 390)) >/dev/null
+ok 'a drag moves what it holds' 'until_ 3 "[ \"\$(\"$screen\" t js d.offsetLeft)\" = 840 ]"'
+ok 'the person still has their own app in front' '! "$screen" person | grep -Eq "front screen$|front-pid $browser$"'
 out=$("$screen" t shot "$tmp/shot.png" 2>&1)
 ok 'a picture of the screen is written at its size' 'echo "$out" | grep -q "shot.png 1024x700$" && [ "$(sips -g pixelWidth "$tmp/shot.png" | tail -1 | tr -dc 0-9)" = 1024 ]'
 # their hands on it: the task's are refused, its windows stay on its screen, and the person's click on their window's picture and

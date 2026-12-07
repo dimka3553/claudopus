@@ -5,8 +5,10 @@
 #   screen NAME start [--size WxH]    make the screen and serve it until stopped: run it in the background. NAME is the task's own
 #                                     (its scratch folder's name), and the screen goes when this ends, however it ends
 #   screen NAME shot OUT.png          a picture of it          screen NAME browser [URL] [--new]   its browser, or a page in it
-#   screen NAME app APP [ARG...]      an app, opened there     screen NAME click X Y [--right] [--double]
-#   screen NAME type TEXT             screen NAME key KEYS...  screen NAME scroll X Y DY [DX]      screen NAME drag X1 Y1 X2 Y2
+#   screen NAME app APP [ARG...]      an app, opened there     screen NAME click X Y [--right] [--double] [--pointer] [--reader]
+#   screen NAME type TEXT             screen NAME key KEYS...  screen NAME scroll X Y DY [DX]      screen NAME drag X1 Y1 X2 Y2 [--pointer]
+# In its browser a click, a drag and the wheel are a real mouse's at that very spot, sent to the browser alone, so the person's
+# pointer stays theirs; --pointer borrows their pointer for a moment for the few things that take nothing else (a slider, a drop).
 #   screen NAME js CODE               screen NAME windows      screen NAME info
 #   screen NAME view [--control] [--title T]   the person's window onto it; --control with their hands on it (a sign-in)
 #   screen NAME wait                  ends when the person hands the screen back         screen NAME back   takes it back

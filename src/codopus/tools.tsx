@@ -177,9 +177,11 @@ const toolHooks = (on: On) => {
     const serving = screenOf(cardsNow.find(one => one.id === topOf(cardsNow, e.agentId ?? ''))) ?? ''
     if (asked && !isWindows && !isLinux && !isOnScreen && !input.release && !input.command && (serving || !siteAsked.has(e.agentId ?? '')) && sendsToSite(`${asked}\n${given1}\n${typeof input.from === 'string' ? input.from : ''}`, asked)) {
       siteAsked.add(e.agentId ?? '')
-      await log($, `work ${e.agentId} asked to send the person to a website: told to do its steps on its own screen`)
       return { result: named(SITE_STEPS(runnerAt(pluginRoot($), 'screen'), runnerAt(pluginRoot($), 'secret'), serving)) }
     }
+    // (texts.ts, stepsBack: one that hands the person steps on the task's own screen is turned back once for each kind)
+    const back = isOnScreen && serving && stepsBack(e.agentId, asked, given1)
+    if (back) return { result: named(back) }
     if (keyName && asked) {
       if (!isKeyName(keyName)) return { result: 'Not shown: `key` is the name the key is saved under: letters, digits and _, starting with a letter, such as SENTRY_READ_TOKEN.' }
       const from = (typeof input.from === 'string' ? input.from : '').replace(/\r\n?/g, '\n').trim()
