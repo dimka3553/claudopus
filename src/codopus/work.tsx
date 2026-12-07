@@ -130,7 +130,7 @@ const touchesKeyring =(e: { tool: string }) => {
 // The rules every piece of work a chat starts is handed after its brief, as they stand when it starts: where the chat's words are, the
 // work's own rules, and its panel's. They are its rules for as long as it runs: a change made since reaches the next task
 const workRules = async ($: EngineInterface) => {
-  const work = named(fillModels((await inForce($, pluginRoot($), dir, 'roles/work.md')).text, models, lean)).replace(/\{(admin|secret|release|pane-file|picture|turn)\}/g, (_, runner: string) => runnerAt(pluginRoot($), runner)).trim()
+  const work = named(fillModels((await inForce($, pluginRoot($), dir, 'roles/work.md')).text, models, lean)).replace(/\{(admin|secret|release|pane-file|picture|turn|screen)\}/g, (_, runner: string) => runnerAt(pluginRoot($), runner)).trim()
   const words = `- ${WORDS_LINE((await read($, me)).id)}. What ${who()} said of each area of Progress: ${dir}/progress/areas/<area id>.said.md`
   return `${workHead()}\n${words}\n${work}\n\n${named(PANEL_RULE)}`
 }
@@ -259,6 +259,13 @@ const spawning: SpawnOwn = async ($, asked, next) => {
   return r
 }
 
+// (one carried on by a fresh task, under Done, stays there; one that handed in its result stays as it ended)
+const backAtWork = async ($: EngineInterface, id: string) => {
+  const one = (await ownCards($)).find(card => card.id === id)
+  if (!one || one.chat || one.closedAt || !isInterrupted(one) || handedBack.has(id)) return
+  await wakeCard($, id)
+  await log($, `task ${id} is at work again: its card no longer says Interrupted`)
+}
 const workHooks = (on: On) => {
 
   // A chat's own thread reads, starts agents and talks to them; the work runs in the agents, which carry an agent id
@@ -764,6 +771,10 @@ const workHooks = (on: On) => {
   // The response itself passes through untouched and unread; only the count and the model's name are kept
   // Work the person moved to another model sends each step from then on to that model; only the model the request names changes
   on('turn.step', async function* ($, e, next) {
+    // A task whose card says Interrupted that takes a step is at work again, whatever started it: Carry on, the chat's message, a
+    // command's end, or Claude Code itself. Its card said Interrupted until its first tool call, a minute or more for one that
+    // thinks first (7 Dec)
+    if (e.agentId && dir && !isOff) void backAtWork($, e.agentId).catch(err => log($, `work ${e.agentId} not shown at work again: ${String(err)}`))
     // The chat's turn that only a notice with nothing new started ends with Claude Code's own line for a turn with nothing to say
     // (chatHooks' prompt.submit and turn.start), with no model asked
     // Unless a task of the chat's asks the person something not yet said in the chat: then the turn says so, a line for each such

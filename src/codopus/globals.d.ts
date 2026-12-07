@@ -36,6 +36,7 @@ import * as M33 from '../../mods/codopus/hooks/texts'
 import * as M34 from '../../mods/codopus/hooks/shell'
 import * as M35 from '../../mods/codopus/hooks/meetings'
 import * as M36 from '../../mods/codopus/hooks/plain'
+import * as M37 from '../../mods/codopus/hooks/screen'
 
 declare global {
   export import atom = M0.atom
@@ -330,8 +331,6 @@ declare global {
   export import planWorkOf = M13.planWorkOf
   export import planArgs = M13.spawnArgs
   export import planStartTask = M13.startTask
-  export import planStartText = M13.startText
-  export import planTalkText = M13.talkText
   export import planTicked = M13.ticked
   export import planWorked = M13.worked
   export import Plan = M13.Plan
@@ -597,6 +596,7 @@ declare global {
   export import firstClause = M33.firstClause
   export import BOX_LOOKS_KEY = M33.BOX_LOOKS_KEY
   export import WATCHER_STOPPED = M33.WATCHER_STOPPED
+  export import NOT_STARTED = M33.NOT_STARTED
   export import CATCH_UP_LOG = M33.CATCH_UP_LOG
   export import CATCH_UP_START = M33.CATCH_UP_START
   export import CATCH_UP_WINDOWS = M33.CATCH_UP_WINDOWS
@@ -606,7 +606,6 @@ declare global {
   export import MOVED_SAID = M33.MOVED_SAID
   export import UNREACHED = M33.UNREACHED
   export import againWhy = M33.againWhy
-  export import CARRY_ON = M33.CARRY_ON
   export import carryDoc = M33.carryDoc
   export import indexText = M33.indexText
   export import CARRY_RESUME = M33.CARRY_RESUME
@@ -809,4 +808,11 @@ declare global {
   export import MADE_KINDS = M36.MADE_KINDS
   export import personMeant = M36.personMeant
   export import usageSign = M36.usageSign
+  export import SCREEN_ASKED = M37.SCREEN_ASKED
+  export import SCREEN_LINE = M37.SCREEN_LINE
+  export import SCREEN_MISSING = M37.SCREEN_MISSING
+  export import screenOf = M37.screenOf
+  export import screenStop = M37.screenStop
+  export import screenView = M37.screenView
+  export import VIEW_SCREEN = M37.VIEW_SCREEN
 }

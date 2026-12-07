@@ -1,0 +1,21 @@
+#!/bin/bash
+# A task's own screen: a display out of the person's sight where the task opens a browser and apps, clicks, types and takes
+# pictures, so the person's own screen, mouse and keyboard stay theirs. The program is screen/screen (built from screen/main.swift
+# by screen/build.sh); this runs it.
+#   screen NAME start [--size WxH]    make the screen and serve it until stopped: run it in the background. NAME is the task's own
+#                                     (its scratch folder's name), and the screen goes when this ends, however it ends
+#   screen NAME shot OUT.png          a picture of it          screen NAME browser [URL] [--new]   its browser, or a page in it
+#   screen NAME app APP [ARG...]      an app, opened there     screen NAME click X Y [--right] [--double]
+#   screen NAME type TEXT             screen NAME key KEYS...  screen NAME scroll X Y DY [DX]      screen NAME drag X1 Y1 X2 Y2
+#   screen NAME js CODE               screen NAME windows      screen NAME info
+#   screen NAME view [--control] [--title T]   the person's window onto it; --control with their hands on it (a sign-in)
+#   screen NAME wait                  ends when the person hands the screen back         screen NAME back   takes it back
+#   screen NAME stop                  closes what is open on it and removes it
+#   screen list                       the screens there are    screen check   whether this Mac allows it
+# Exit 0 done, 1 it could not, 2 wrong words, 3 the person has the screen, 4 no such screen, 5 already there, 69 not on this system.
+# A Mac with macOS 14 or later only: the screen is a virtual display, and nothing like it is built for Linux or Windows yet.
+here=$(cd "$(dirname "$0")" && pwd)
+if [ "$(uname -s)" != Darwin ]; then echo "screen: a task's own screen is made on a Mac only" >&2; exit 69; fi
+major=$(sw_vers -productVersion 2>/dev/null | cut -d. -f1)
+if [ "${major:-0}" -lt 14 ]; then echo "screen: a task's own screen needs macOS 14 or later" >&2; exit 69; fi
+exec "$here/../screen/screen" "$@"

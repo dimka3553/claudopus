@@ -30,17 +30,19 @@ const planLinked = async ($: EngineInterface, chat: string, task: string, prompt
 }
 // A task the panel starts itself, nothing said in the chat, through the mod's set-up of a starting task; its card shows `words`
 // as the person's. The press is the person's own new request: like a message of theirs, it lifts the hold their Stop put on an
-// earlier task of the same name, so it is never refused for that. Where the app starts none, the chat is asked with `orSay`, never
-// when it is '' (a meeting: nothing in the chat) or when the start was refused, which the chat would be too
-const panelStart = async ($: EngineInterface, task: unknown, orSay: string, words = '') => {
+// earlier task of the same name, so it is never refused for that. No press ever puts a message in the chat, not even where the app
+// starts no task (6 Dec, the person: "if I press a button, it shouldn't send a message"): the panel then says for a moment that it
+// didn't start, so the press can be tried again
+const panelStart = async ($: EngineInterface, task: unknown, words = '') => {
   const asked = task as { description?: string; prompt?: string }
   const lifted = (await ownCards($)).filter(one => isHeld(one) && !one.parentId && isSameTask(one, asked.description ?? '', asked.prompt ?? '')).map(one => one.id)
   if (lifted.length) await changeTodos($, list => list.map(one => (lifted.includes(one.id) && one.byYou ? { ...one, byYou: { ...one.byYou, isLifted: true } } : one)))
   const r = await spawning($, task as never, ((e: never) => $.agent.spawn(planArgs(e))) as never)
   if (r?.agentId) await changeTodos($, all => all.map(one => (one.id === r.agentId ? { ...one, words } : one)))
-  else if (r?.deny) await log($, `the panel's task "${cut(asked.description ?? '', 60)}" was refused: ${cut(r.deny, 200)}`)
-  else if (orSay) await sendForPerson($, orSay)
-  else await log($, `the app started no task for the panel's "${cut(asked.description ?? '', 60)}"`)
+  else {
+    await log($, r?.deny ? `the panel's task "${cut(asked.description ?? '', 60)}" was refused: ${cut(r.deny, 200)}` : `the app started no task for the panel's "${cut(asked.description ?? '', 60)}"`)
+    looseLine($, NOT_STARTED(cut(asked.description ?? '', 60)))
+  }
   return r?.agentId ?? ''
 }
 // What the box above the chat starts about a plan, or about one task of it (`<plan>/<task>`)
@@ -48,7 +50,7 @@ const planTalk = async ($: EngineInterface, id: string, text: string) => {
   const [at = '', item = ''] = id.split('/')
   const plan = at === PLAN_NEW ? undefined : (planOf(await readOr($, planPath(at))) ?? undefined)
   const one = plan?.items.find(each => each.id === item)
-  await panelStart($, planTalkTask(plan, item, text, who(true), `${dir}/${PLANS_DIR}`), planTalkText(plan, one ? `About the task "${one.text}": ${text}` : text, who(true), `${dir}/${PLANS_DIR}`))
+  await panelStart($, planTalkTask(plan, item, text, who(true), `${dir}/${PLANS_DIR}`), one ? `About the task "${one.text}": ${text}` : text)
 }
 // A plan's tab, or the tab of one task of it
 const planTab = async ($: EngineInterface, ui: Ui, e: { requestId?: string; surface: string; props: { bodyColumns?: number } }) => {
@@ -75,7 +77,8 @@ const planActs = ($: EngineInterface): PlanActs => {
       void (async () => {
         const plan = await planChange($, id, plan => planAsked(plan, item, Date.now()))
         const task = plan && planStartTask(plan, item, who(true), `${dir}/${PLANS_DIR}`)
-        if (plan && task) await panelStart($, task, planStartText(plan, item, who(true), `${dir}/${PLANS_DIR}`))
+        // (none started: Start stands again at once)
+        if (plan && task && !(await panelStart($, task))) await planChange($, id, again => planAsked(again, item, undefined))
       })().catch(fail('to-do not started')),
     task: id => openWork($, id),
     done: (id, item, task) => void (dismiss($, task).catch(fail('card not marked done')), planChange($, id, plan => planTicked(plan, item)).catch(fail('not marked done'))),

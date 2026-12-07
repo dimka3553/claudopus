@@ -593,6 +593,19 @@ const panelHooks = (on: On) => {
     // what it asked, and the row of its two presses, empty then, so nothing moves under the pointer and a second click lands on
     // nothing (19 Nov: the card shrank as its presses went, and the person's next click opened its helpers)
     const looksDelivered = (one: Todo) => stage(one) === 'delivered' || isDoneMoment(one, at)
+    // Where a done card's work is: grey, but for work only on this Mac, which stands out in the card's own colour of text
+    const placeRow = (one: Todo, p: Place) =>
+      p.page ? (
+        <Box key={`place-${one.id}`} flexDirection="row" minWidth={0}>
+          <Button key={`place-open-${one.id}-${presses}`} plain hover={{ scope: `place-${one.id}`, underline: true }} onPress={() => void openOn($, p.page ?? '').catch(err => log($, `branch page not opened: ${String(err)}`))}>
+            <Text dimColor wrap="wrap">{placeLine(p)}</Text>
+          </Button>
+        </Box>
+      ) : (
+        <Box key={`place-${one.id}`} flexDirection="row" minWidth={0} paddingLeft={lead}>
+          <Text dimColor={p.where !== 'mac'} wrap="wrap">{placeLine(p)}</Text>
+        </Box>
+      )
     const small = (one: Todo) => {
       // In the terminal, while the letters are keys, the first nine cards are numbered and the number opens the card's Details
       // A card in its moment at the top is not numbered, so the others keep their numbers through it
@@ -638,10 +651,11 @@ const panelHooks = (on: On) => {
                     <Button key={`change-${one.id}-${presses}`} label={isBarOpen('change', one.id) ? 'Close' : 'Message'} plain dimColor hover={{ scope: `change-${one.id}`, underline: true }} onPress={press => openBar($, isBarOpen('change', one.id) ? undefined : { kind: 'change', id: one.id }, press.surface)} />
                   </Box>
                 ) : null}
-                {/* Cut off by the app's close: a press carries it on, as a fresh task told all the ledger holds of it */}
+                {/* Cut off by the app's close: a press carries it on, as a fresh task told all the ledger holds of it. Its key stays the same
+                    whatever else is pressed, so the next card's Carry on, pressed before the panel is drawn again, still answers */}
                 {!one.chat && !one.parentId && stage(one) === 'interrupted' ? (
                   <Box flexShrink={0}>
-                    <Button key={`carry-small-${one.id}-${presses}`} label="Carry on" plain hover={{ scope: `carry-${one.id}`, underline: true }} onPress={() => ((presses += 1), void carryOn($, one.id))} />
+                    <Button key={`carry-small-${one.id}`} label="Carry on" plain hover={{ scope: `carry-${one.id}`, underline: true }} onPress={() => carryPress($, one.id)} />
                   </Box>
                 ) : null}
                 {/* Another chat's task cut off by the app's close: a press opens that chat, where its card has Carry on */}
@@ -725,6 +739,16 @@ const panelHooks = (on: On) => {
               </Box>
             </Box>
             )}
+            {/* Under Done, where what its task built is, in one line: on main, saved on GitHub as a branch (a press opens the
+                branch's page there), or only on this Mac with what is not pushed or committed (keep.tsx placeWork) */}
+            {stage(one) === 'done' && one.place && !isMarkedNow ? placeRow(one, one.place) : null}
+            {/* Its own screen while it serves one (bin/screen), with the press that opens the person's window onto it: screens.tsx */}
+            {!one.chat && one.status === 'working' && screenOf(one) ? (
+              <Box key={`screen-${one.id}`} flexDirection="row" alignItems="center" gap={2} paddingLeft={lead}>
+                <Text color={stageColor('working')} wrap="truncate-end">{SCREEN_LINE}</Text>
+                <Button key={`screen-view-${one.id}-${presses}`} label={VIEW_SCREEN} onPress={() => void ((presses += 1), viewScreen($, one).catch(err => log($, `screen not shown: ${String(err)}`)))} />
+              </Box>
+            ) : null}
             {/* Its helpers, inside the card: its coloured edge runs down beside them */}
             {tree.length ? <Box key={`tree-${one.id}`} flexDirection="column" paddingLeft={lead}>{tree}</Box> : null}
             {/* Delivered: what its result leaves open, numbered, with no press of their own, and at the card's bottom its only two
@@ -1773,7 +1797,7 @@ const panelHooks = (on: On) => {
                 <Box flexDirection="row" flexWrap="wrap" gap={1}>
                   {one.status === 'working' && !one.chat ? <Button key={`stop-${one.id}`} label="Stop" onPress={() => void stop($, one.id)} /> : null}
                   {/* Cut off by the app's close: carried on by a fresh task */}
-                  {isInterrupted(one) && !one.chat && !one.parentId ? <Button key={`carry-${one.id}-${presses}`} label="Carry on" onPress={() => ((presses += 1), void carryOn($, one.id))} /> : null}
+                  {isInterrupted(one) && !one.chat && !one.parentId ? <Button key={`carry-${one.id}`} label="Carry on" onPress={() => carryPress($, one.id)} /> : null}
                   {/* Work the person stopped, or that failed, stays so until they start it again from here or ask in a message */}
                   {((one.status === 'failed' && !isInterrupted(one)) || (one.status === 'stopped' && one.byYou)) && !one.chat ? <Button key={`again-${one.id}-${presses}`} label="Start again" onPress={() => ((presses += 1), void startAgain($, one.id))} /> : null}
                   {left(one) ? <Button key={`artifact-${one.id}-${presses}`} label="Result" onPress={() => void openReport($, left(one)?.id ?? '')} /> : null}

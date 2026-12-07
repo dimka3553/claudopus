@@ -81,7 +81,6 @@ const talkHeld: string[] = []
 const talkHeard = async ($: EngineInterface, one: Talking, id: string, said: string) => {
   if (!said) return void (await talkSay($, one, id, 'Nothing of what they said came through: ask them to say it again.', true))
   talkWaiting.set(said, id)
-  sentForPerson.add(said)
   talkHeld.push(said)
   drawAgain($)
 }

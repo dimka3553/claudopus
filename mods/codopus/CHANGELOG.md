@@ -2,6 +2,31 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.403 · 7 December 2026
+- A plan has no tasks left for you: every task of it has Start, and the task does each step itself, with the browser or the computer, sending you to a page only when it truly cannot.
+- A task asks for a password, key or card only at the step that needs it, never up front, and carries on once you give it.
+- No button in the panel puts a message in the chat: Start, Start phase, Talk about this plan, Pick up again, Carry on, a reply on a finished result and Bring in old chats each start their task directly. If one ever doesn't start, the panel says so for a moment and you can press it again.
+
+## 0.2.402 · 7 December 2026
+- Carry on answers at once: the card shows its task at work the moment you press it, with "You pressed Carry on" under it, and a card already at work says so.
+- Pressing Carry on on one card after another works every time: before, a press could change every other card's Carry on button, so a quick second click was lost.
+- A task that was cut off when the app closed shows as working again as soon as it takes a step, however it was started again, instead of saying Interrupted while it works.
+
+## 0.2.401 · 7 December 2026
+- A task's tests, builds and browser runs no longer wait in a line behind each other: a few run at once on your Mac (a third of its cores' worth), each with few workers at a low priority, so one starts right away unless that many already run. A busy Mac no longer makes them wait either: they run on the slow, low-power cores instead.
+- A command that hangs no longer holds up anyone's tests: once it has printed nothing and used almost no processor for three minutes, it gives up its place and keeps going. On 6 Dec one stuck check held the line for ten hours.
+
+## 0.2.400 · 7 December 2026
+- A task's card goes under Done only when you press Mark as done or Dismiss. A task that can't be reached any more stays up with its result and Carry on.
+- Mark as done never loses what a task built. If its branch was only on this Mac, Codopus pushes it to GitHub as a branch of its own, never to main, and commits nothing for you.
+- A done card whose task made a branch says where that work is: on main, saved on GitHub as a branch (a press opens it on GitHub), or only on this Mac, with how many commits aren't pushed and how many changed files aren't committed.
+- A task of its own, outside a plan, now releases its work as soon as it is built and tested, without asking you first.
+- A plan's tasks now push each piece to the plan's own branch on GitHub as soon as it is built, so nothing is only on your Mac; you are asked once, when a phase is finished, whether it goes on main.
+
+## 0.2.399 · 7 December 2026
+- A task that needs a browser or a Mac app now works on a screen of its own that you never see, so your screen, mouse and keyboard stay yours. Its card says "Using its own screen" with a View screen button: a small live window where you can watch, take control and hand back.
+- A task can ask you to sign in on its screen: the question has a View screen button that opens that window with your hands on it. The screen and what was open on it go when the task ends.
+
 ## 0.2.398 · 6 December 2026
 - A question a task took back now reads "Withdrawn by the task · no answer needed" in the chat instead of "Answered".
 

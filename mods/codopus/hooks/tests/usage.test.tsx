@@ -620,6 +620,15 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     if (tool === 'git' && rest.includes('fetch') && rest.includes('--no-tags')) return (files.set('git:fetched', String(rest[1])), ok())
     if (tool === 'git' && rest.includes('log') && rest.includes('--format=%s')) return ok(files.get('git:log') ?? '')
     if (tool === 'git' && rest.includes('diff') && rest.includes('--name-only')) return ok(files.get('git:diff') ?? '')
+    // and where a branch's work is, as Mark as done looks (keep.tsx placeWork): its remote as git:origin lays it, the remote branches
+    // holding its tip as git:remote does, its commits on no remote as git:ahead counts them, what its worktree has not committed as
+    // git:status:<folder> lays it, and its push, kept as git:pushed:<folder>, refused where git:push:<folder> is laid
+    const gitAt = String(rest[rest.indexOf('-C') + 1])
+    if (tool === 'git' && rest.includes('remote') && rest.includes('get-url')) return ok(files.has('git:origin') ? `${files.get('git:origin')}\n` : '', files.has('git:origin') ? 0 : 2)
+    if (tool === 'git' && rest.includes('branch') && rest.includes('--contains')) return ok(files.get('git:remote') ?? '')
+    if (tool === 'git' && rest.includes('rev-list') && rest.includes('--count')) return ok(`${files.get('git:ahead') ?? '0'}\n`)
+    if (tool === 'git' && rest.includes('status') && rest.includes('--porcelain')) return ok(files.get(`git:status:${gitAt}`) ?? '')
+    if (tool === 'git' && rest.includes('push')) return (files.set(`git:pushed:${gitAt}`, rest.slice(rest.indexOf('push')).join(' ')), ok('', files.has(`git:push:${gitAt}`) ? 1 : 0))
     // and a branch's tip as git:tip lays it, and main as the remote has it as git:main lays its commits, newest first: a commit's
     // merge base with main is the commit itself only when main holds it
     if (tool === 'git' && rest.includes('rev-parse') && rest.some(arg => String(arg).startsWith('refs/heads/'))) return ok(files.has('git:tip') ? `${files.get('git:tip')}\n` : '', files.has('git:tip') ? 0 : 1)
@@ -709,7 +718,9 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     appended.push(`${e.agentId}: ${(e.message.content[0] as { text?: string }).text ?? ''}`)
     return next(e)
   })
-  on('session.send', (_, e) => {
+  // (`slow`: `send <agent>` is held until the test lets it go, as a task's message is slow to go out on a Mac under load)
+  on('session.send', async (_, e) => {
+    await options.slow?.(`send ${e.to}`)
     if (options.unresumable?.has(e.to)) return { isDelivered: false, reason: 'no such agent' } as never
     // `unseen`: the agents a message started from a timer of the mod's, as the clock moved with no hook around it: the engine
     // leaves every hook of the mod out of such a run (seen in the kit: a hook of the mod's own answers its call from inside a hook,
@@ -873,9 +884,9 @@ const ownSet = (files: Map<string, string>, name: string, text: string) => {
   files.set(`${MEMORY}/admin-known.json`, JSON.stringify({ files: known, count, seal: fakeSeal(files.get('keychain:known') ?? '', `known\n${count}\n${JSON.stringify(known)}`) }))
   files.set(`${MEMORY}/${name}`, text)
 }
-// A button of the open card by its key less the count of presses the card adds to it
+// A button of the open card by its key less the count of presses the card adds to it, where it adds one
 const keyed = async (pane: { findAll: (q: { type: string }) => Promise<readonly { key: string | undefined; props: Record<string, unknown> }[]> }, base: string) =>
-  (await pane.findAll({ type: 'Button' })).find(one => new RegExp(`^${base}-\\d+$`).test(one.key ?? ''))
+  (await pane.findAll({ type: 'Button' })).find(one => new RegExp(`^${base}(?:-\\d+)?$`).test(one.key ?? ''))
 const pressed = async (pane: { press: (q: { key: string }) => Promise<unknown> } & Parameters<typeof keyed>[0], base: string) => pane.press({ key: (await keyed(pane, base))?.key ?? base })
 // How many tasks are under Done, as its heading says (`Done 2`, `Done 0` when none): read under its tab, the only place Done is
 // drawn, then All picked again, where the cards up are
@@ -956,7 +967,8 @@ const gated = async ($: Parameters<TestBody>[0], on: On, config: Record<string, 
   w.files.set(`${MEMORY}/config.json`, JSON.stringify({ name: 'Sam', ...config }))
   await $.session.start(start)
   await $.prompt.submit({ text: 'fix the hosts file', wait: false, origin: composer })
-  await $.agent.spawn({ ...spawn, description: 'Fix the hosts file', prompt: 'fix the hosts file' } as never)
+  // (a plan's task, whose release waits for the press, as a task outside a plan's goes out with nothing asked)
+  await $.agent.spawn({ ...spawn, description: 'Fix the hosts file', prompt: 'fix the hosts file\nPlan to-do: hosts/1' } as never)
   const list = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
   const bash = (id: string, command: string, agentId = 'a1', more: Record<string, unknown> = {}) => $.tool.call({ tool: 'Bash', tool_use_id: id, command, agentId, ...more } as never)
   const labels = async () => (await list.findAll({ type: 'Button' })).map(one => String(one.props.label ?? ''))
@@ -1449,7 +1461,7 @@ test("a task's heavy command (its tests, a build, a browser it drives, a render)
   const bash = async (id: string, agentId: string, command: string) =>
     ((await $.tool.call({ tool: 'Bash', tool_use_id: id, agentId, command, description: 'Take the page shots', run_in_background: true } as never)) as { deny?: string }).deny
   const shot = 'cd /w && npx playwright screenshot http://localhost:3000 a.png'
-  const SEND = /^Not run: a (browser run|test run|build) runs on this Mac only in its turn, one heavy command at a time across every task, .* Send the same command as `(\S*mods\/codopus\/bin\/turn) '<command>'` with `run_in_background: true`/
+  const SEND = /^Not run: a (browser run|test run|build) runs on this Mac only in its turn, a few heavy commands at a time across every task, .* Send the same command as `(\S*mods\/codopus\/bin\/turn) '<command>'` with `run_in_background: true`/
   const refused = await bash('s1', 'a1', shot)
   expect(refused).toMatch(SEND)
   const turn = SEND.exec(refused ?? '')?.[2] ?? ''
