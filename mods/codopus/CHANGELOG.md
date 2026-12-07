@@ -2,6 +2,11 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.422 · 8 December 2026
+- A task's presses on its own screen are now a real mouse's, at the very spot it means: they land on buttons that ignored it before, on the right row of a list inside another site's frame (Stripe's bank list), and in popup windows. Scrolling and dragging work the same way, and your own pointer and the app you are in stay yours.
+- A task no longer hands you a list of steps to do on its screen: a question that does is turned back, and the task does them itself and asks you only for what is yours, such as a password, a code from your phone or a payment.
+- Nothing a task does on its screen brings its browser in front of the app you are in.
+
 ## 0.2.421 · 7 December 2026
 - When a site sends a sign-in or verification code to your email, a task reads it from your Gmail itself and enters it on its own screen, instead of asking you for it.
 
