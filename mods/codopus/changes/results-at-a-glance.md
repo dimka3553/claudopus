@@ -1,0 +1,4 @@
+- A result now opens with the answer: what you asked, one bold sentence of what you have now, where it is (live, on staging, in a pull request, saved as a branch or only on this Mac), its before and after picture as wide as the page, then Try it, Push it and Ask about it. The rest folds under In full, in the chat's Result box and on the result's page.
+- Try it opens the page where it is in the browser beside the chat, or the file; Push it presses the go-ahead its task asks for, or asks the task to put it on main; Ask about it opens the box to write to the task.
+- A result with several changes lists them, a row each, with where each one is.
+- The result page no longer has a Summary that repeated the start of the whole result.

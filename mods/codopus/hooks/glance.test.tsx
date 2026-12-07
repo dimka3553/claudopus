@@ -1,0 +1,55 @@
+import { expect, test } from 'claude-code/testing'
+
+import { glanceOf, isPushable, placeOf } from './glance'
+
+const PRICING = [
+  'You now have four plans with checkout, and a pricing page where a brand moves a slider and sees what it would pay.',
+  '',
+  '**See it:**',
+  '/private/tmp/s/scratchpad/pricing-before-after.png',
+  'Try it: open https://staging.clipify.app/pricing and move the slider under "What do you pay creators a month?".',
+  'Where it is: on staging, not yet live',
+  'Not done: nothing',
+  'Your move: try one checkout on staging.',
+  '',
+  '---',
+  '',
+  'Yearly is 20% off the monthly charge.',
+].join('\n')
+
+test('a short result is read into its parts: the answer, the picture, what Try it opens, where it is, and the rest after its dashes', () => {
+  const g = glanceOf(PRICING)
+  expect(g?.lead).toBe('You now have four plans with checkout, and a pricing page where a brand moves a slider and sees what it would pay.')
+  expect(g?.see).toEqual(['/private/tmp/s/scratchpad/pricing-before-after.png'])
+  expect(g?.target).toBe('https://staging.clipify.app/pricing')
+  expect([g?.where, g?.place]).toEqual(['on staging, not yet live', 'staging'])
+  expect([g?.notDone, g?.yourMove]).toEqual(['nothing', 'try one checkout on staging.'])
+  expect(g?.rest).toBe('Yearly is 20% off the monthly charge.')
+  expect(g?.changes).toEqual([])
+})
+
+test('several changes are a row each with where each is; a file named alone is a file to open; an answer or a result with one label is drawn as written', () => {
+  const g = glanceOf(['Two things changed:', '- Four plans with checkout (on staging)', '- Talk to us opens your calendar (live)', '/Users/sam/notes/plans.md', 'See it: nothing to see; 14 tests pass', 'Try it: /Users/sam/notes/plans.md', 'Where it is: on staging'].join('\n'))
+  expect(g?.changes).toEqual([
+    { text: 'Four plans with checkout', place: 'staging', where: 'on staging' },
+    { text: 'Talk to us opens your calendar', place: 'live', where: 'live' },
+  ])
+  expect([g?.lead, g?.files, g?.see, g?.seeSaid, g?.target]).toEqual(['Two things changed:', ['/Users/sam/notes/plans.md'], [], 'nothing to see; 14 tests pass', '/Users/sam/notes/plans.md'])
+  expect(glanceOf('Revenue rose 12%.\n\nNot done:\n- Sending it needs your go-ahead.')).toBeUndefined()
+  expect(glanceOf('The rule is saved.')).toBeUndefined()
+})
+
+test('where it is reads as a place, what it is not left out, and only what is live has nothing left to push', () => {
+  const cases: [string, string][] = [
+    ['live on main', 'live'],
+    ['Released as 0.2.401', 'live'],
+    ['on staging, not yet live', 'staging'],
+    ['in a pull request', 'pr'],
+    ['saved as a branch on GitHub, not merged', 'branch'],
+    ['only on this computer', 'mac'],
+    ['not live yet, only on this Mac', 'mac'],
+    ['somewhere', ''],
+  ]
+  expect(cases.map(([words]) => placeOf(words))).toEqual(cases.map(([, place]) => place))
+  expect((['live', 'staging', 'pr', 'branch', 'mac', ''] as const).map(isPushable)).toEqual([false, true, true, true, true, false])
+})

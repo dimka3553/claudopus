@@ -231,7 +231,10 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     if (!kind) throw new Error(`ENOENT ${e.path}`)
     return { value: { kind, size: 1, mtimeMs: Number(files.get(`mtime:${e.path}`) ?? 0), isLink: false } as never }
   })
+  // Every tool call the mod makes of another server, as made
+  const mcps: { server: string; tool: string; args: unknown }[] = []
   on('mcp.call', (_, e) => {
+    mcps.push({ server: e.server, tool: e.tool, args: e.args })
     if (e.server === 'terminal') terminals.push(e.args)
     if (e.server === 'ccd_view') {
       viewed.push(e.args)
@@ -815,7 +818,7 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     return { messages: e.messages }
   })
 
-  return { windowsRuns, files, completed, pressRuns, titles, compacts, opened, tabs, viewed, stopped, killed, closed, logged, sent, appended, submitted, submittedContext, resumed, atHandback, resumedAtHandback, clock, copied, stepped, played, notified, osa, own, shown, dropped, terminals, sshed, events, held, keep, settle, keychain, admins, boarded, wake, gitRan, backgrounds, agentModels, asked, types, registered, kindTools }
+  return { windowsRuns, files, completed, pressRuns, titles, compacts, opened, tabs, viewed, stopped, killed, closed, logged, sent, appended, submitted, submittedContext, resumed, atHandback, resumedAtHandback, mcps, clock, copied, stepped, played, notified, osa, own, shown, dropped, terminals, sshed, events, held, keep, settle, keychain, admins, boarded, wake, gitRan, backgrounds, agentModels, asked, types, registered, kindTools }
 }
 
 // A seal as the test world makes it: 64 hex digits from the key and the message, the same for the same two

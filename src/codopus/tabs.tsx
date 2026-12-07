@@ -158,10 +158,15 @@ const tabHooks = (on: On) => {
     const r = listed.agent ? { ...listed, gist: heldIn(gists, listed.id, gists.get(listed.id) ?? (gistOf(text, listed.title) || listed.gist || ''), TEXTS_HELD) } : listed
     const at = Math.min(Math.max(0, pictureAt.get(paneOf(r)) ?? 0), Math.max(0, r.files.length - 1))
     const file = r.files[at] ?? ''
-    const picture = e.surface === 'terminal' ? null : RASTER.test(file) ? await thumbOf($, thumbPath(r, file)) : /\.svg$/i.test(file) ? await svgOf($, `${reportPath(r)}/${file}`) : null
+    // A result that opens with its answer draws its first picture large at its top, and its task's card says whether it asks for the
+    // go-ahead to push now. Under In full no small copy is drawn beside the large one, so the drawing stays within what the app takes
+    const g = e.surface === 'terminal' ? undefined : glanceOf(text)
+    const pic = g ? await glancePic($, g, r) : undefined
+    const card = g && r.agent ? (await read($, todos)).find(one => one.id === r.agent) : undefined
+    const picture = e.surface === 'terminal' || pic ? null : RASTER.test(file) ? await thumbOf($, thumbPath(r, file)) : /\.svg$/i.test(file) ? await svgOf($, `${reportPath(r)}/${file}`) : null
     return (
       <Box flexDirection="column" gap={1} minHeight={e.props.scroll.bodyRows}>
-        {reportShown($, uiOf($, e), r, text || 'This result has no text.', kept, await nowOf($), at, picture, e.props.scroll.bodyRows, e.surface === 'terminal' ? { made: [] } : madeOfReport($, r, text), e.surface)}
+        {reportShown($, uiOf($, e), r, text || 'This result has no text.', kept, await nowOf($), at, picture, e.props.scroll.bodyRows, e.surface === 'terminal' ? { made: [] } : madeOfReport($, r, text), e.surface, { pic, card })}
       </Box>
     )
   }).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))

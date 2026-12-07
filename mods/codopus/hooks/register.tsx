@@ -57,6 +57,8 @@ import { adminCalls, BOX_READERS, BOX_WORDS, BOX_WRAPPERS, CHANGING_GIT, changes
 import { meetDay, isNamedWhole, meetAsk, meetFolder, meetLinkOf, MEETINGS_DIR, meetTask, namedBy, roomOf, TELL_REFUSED, TELL_TOOL_SAID, typedMeet } from './meetings'
 import type { Meet, MeetTask, Room } from './meetings'
 import type { AdminCall, ReleaseCall } from './shell'
+import { glanceDrawn, glanceOf, glanceRest, isPushable } from './glance'
+import type { Glance, GlanceActs, GlancePic } from './glance'
 import { CC_REFUSALS, CHAT_SHAPES, hideKeys, KEY_ASK_SHOWN, linkName, MADE_KINDS, personMeant, usageSign } from './plain'
 const LIST = 'codopus'
 const LIST_TITLE = 'Codopus'
@@ -3513,10 +3515,59 @@ return (
 </Box>
 )
 }
+const releaseAsk = (card?: Todo) => (card && needsPerson(card) ? asksOf(card).find(ask => ask.release && ask.choices?.[0]) : undefined)
+const pushResult = async ($: EngineInterface, agent: string, report = '') => {
+presses += 1
+const card = (await read($, todos)).find(one => one.id === agent)
+const ask = releaseAsk(card)
+if (card && ask?.choices?.[0]) return answerAsk($, card, ask.choices[0])
+const r = (await ownReports($)).find(one => (report ? one.id === report : one.agent === agent))
+if (r) return continueFrom($, r.id, 'Push it')
+if (card && canChange(card)) return changeTask($, agent, 'Push it')
+}
+const tryResult = async ($: EngineInterface, target: string, surface: string) => {
+presses += 1
+if (/^https?:\/\//i.test(target)) {
+if (surface !== 'terminal' && !isRunFromAfar) {
+const shown = await $.mcp.call('Claude_Browser', CURL_LOCAL.test(target) ? 'preview_start' : 'navigate', { url: target }).catch(err => ({ isError: true, content: [{ type: 'text', text: String(err) }] }) as McpToolResult)
+if (!shown.isError) return
+await log($, `${target} not opened beside the chat: ${cut(textOf(shown), 160)}`)
+}
+} else if (RASTER.test(target) || /\.svg$/i.test(target)) return showPicture($, target, '', '', surface as RenderSurface)
+const opened = await openOn($, target)
+if (opened.exitCode !== 0) await log($, `${target} not opened: ${opened.stderr}`)
+}
+const glancePic = async ($: EngineInterface, g: Glance, r?: Report): Promise<GlancePic> => {
+for (const path of g.see) {
+const kept = r?.files.find(file => fileName(file) === fileName(path))
+const at = kept && r ? `${reportPath(r)}/${kept}` : path
+const stat = await $.fs.stat(at).catch(() => undefined)
+if (stat?.kind !== 'file') continue
+const large = largeOf($, at, `${at}:${stat.mtimeMs}:${stat.size}`)
+return large ? { bands: large.bands, alt: fileName(at) } : undefined
+}
+return undefined
+}
+const glanceOpen = new Set<string>()
+const glanceActs = ($: EngineInterface, g: Glance, key: string, agent: string, card: Todo | undefined, made: FilesMade | undefined, onAsk: (surface: string) => void, report = '', full?: JSX.Element): GlanceActs => {
+const ask = releaseAsk(card)
+const isPush = Boolean(ask) || (isPushable(g.place) && Boolean(made?.code?.count || ['staging', 'pr', 'branch'].includes(g.place)))
+const fail = (err: unknown) => void log($, `result press failed: ${String(err)}`)
+return {
+...(g.target ? { onTry: (surface: string) => void tryResult($, g.target, surface).catch(fail) } : {}),
+...(isPush && agent ? { push: { label: ask?.choices?.[0] ?? (g.changes.length > 1 ? 'Push all' : 'Push it'), onPress: () => void pushResult($, agent, report).catch(fail) } } : {}),
+onAsk,
+onOpen: (path, surface) => void tryResult($, path, surface).catch(fail),
+...(full ? { fold: { isOpen: glanceOpen.has(key), onPress: () => void ((presses += 1), glanceOpen.has(key) ? glanceOpen.delete(key) : glanceOpen.add(key), redraw($)), full } } : {}),
+}
+}
 type Thumb = { source: string; width: number; height: number } | null
 const ASKED_SHOWN = 600
-const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: Report[], now: number, at: number, thumb: Thumb, height = 0, files: FilesMade = { made: [] }, surface = '') => {
+const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: Report[], now: number, at: number, thumb: Thumb, height = 0, files: FilesMade = { made: [] }, surface = '', glance: { pic?: GlancePic; card?: Todo } = {}) => {
 const { Box, Button, Markdown, Text } = ui
+const g = glanceOf(text)
+const fullKey = `page-${r.id}`
+const isFull = !g || glanceOpen.has(fullKey)
 const table = ui as Ui & { Svg?: (props: { key?: string; source: string; alt: string; width?: number; height?: number }) => JSX.Element }
 const rounds = (entriesOf(list.filter(one => Boolean(one.archived) === Boolean(r.archived))).find(entry => entry.some(one => one.id === r.id)) ?? []).filter(one => one.id !== r.id)
 const others = list.filter(one => one.id !== r.id && !rounds.includes(one) && (one.id === r.from || one.from === r.id || subjectOf(one) === subjectOf(r)))
@@ -3525,7 +3576,7 @@ const pictures = r.files.map(file => ({ file, path: `${reportPath(r)}/${file}`, 
 const how = (one: Report) =>
 [one.id === r.from ? 'this result came from it' : one.from === r.id ? 'came from this result' : rounds.includes(one) ? (one.at < r.at ? 'earlier result' : 'later result') : '', one.archived ? 'archived' : ''].filter(Boolean).join(' · ')
 const pane = paneOf(r)
-const gen = drawingMark(pane, [presses, height, r, repliesInBar(surface), isBarOpen('continue', r.id), mark(text), at, JSON.stringify(files), [...openPiles].join(), facesMade, thumb?.source.length ?? 0, ...pictures.map(one => pictureSaid.get(one.path) ?? null), dated(r.at, now), 'isTerminal' in ui, ...kin.map(one => `${one.id}|${one.title}|${dated(one.at, now)}|${how(one)}`)])
+const gen = drawingMark(pane, [presses, height, r, isFull, glance.pic?.bands.length ?? 0, releaseAsk(glance.card)?.at ?? 0, repliesInBar(surface), isBarOpen('continue', r.id), mark(text), at, JSON.stringify(files), [...openPiles].join(), facesMade, thumb?.source.length ?? 0, ...pictures.map(one => pictureSaid.get(one.path) ?? null), dated(r.at, now), 'isTerminal' in ui, ...kin.map(one => `${one.id}|${one.title}|${dated(one.at, now)}|${how(one)}`)])
 const hasTiles = !('isTerminal' in ui) && Boolean(table.Svg) && (files.made.length > 0 || Boolean(files.code))
 const show = (to: number) => void ((presses += 1), hasTiles ? void showPicture($, pictures[to]?.path ?? '', pane, '') : (pictureAt.set(pane, to), redraw($)))
 const step = (to: number) => void ((presses += 1), pictureAt.set(pane, to), redraw($))
@@ -3538,9 +3589,27 @@ return (
 </Box>
 <Button key={`report-archive-${gen}`} label={r.archived ? 'Bring back' : 'Archive'} onPress={() => archiveReport($, r, !r.archived)} />
 </Box>
-{r.asked ? band(ui, 'report-asked', 'You asked', '', <Text dimColor wrap="wrap">{`“${quoted(r.asked, ASKED_SHOWN)}”`}</Text>) : null}
-{hasTiles ? band(ui, 'report-files', 'Files', '', madeTiles($, ui, files, pane, `report-files-${r.id}`, r.id, undefined, `-${gen}`) ?? <Box />) : null}
-{waitsOf(r).length
+{/* What the person asked, in their own words, before anything the task says of it; then the answer, where it is, its picture
+          and what can be done with it */}
+{r.asked || g
+? band(
+ui,
+'report-asked',
+r.asked ? 'You asked' : 'Result',
+'',
+<Box flexDirection="column" gap={1}>
+{r.asked ? <Text dimColor wrap="wrap">{`“${quoted(r.asked, ASKED_SHOWN)}”`}</Text> : null}
+{g ? glanceDrawn(ui, fullKey, g, glance.pic, glanceActs($, g, fullKey, r.agent, glance.card, r.made ?? files, to => (repliesInBar(to) ? openBar($, isBarOpen('continue', r.id) ? undefined : { kind: 'continue', id: r.id }, to) : undefined), r.id), gen, thisMac()) : null}
+</Box>,
+)
+: null}
+{g ? (
+<Box key="report-fold" flexDirection="column" backgroundColor={FILL} paddingX={2} paddingY={1} flexShrink={0}>
+<Button key={`report-fold-${gen}`} label={`${isFull ? '▾' : '▸'} In full`} plain onPress={() => void ((presses += 1), isFull ? glanceOpen.delete(fullKey) : glanceOpen.add(fullKey), redraw($))} />
+</Box>
+) : null}
+{isFull && hasTiles ? band(ui, 'report-files', 'Files', '', madeTiles($, ui, files, pane, `report-files-${r.id}`, r.id, undefined, `-${gen}`) ?? <Box />) : null}
+{isFull && waitsOf(r).length
 ? band(
 ui,
 'report-ask',
@@ -3553,16 +3622,7 @@ ui,
 </Box>,
 )
 : null}
-{r.gist
-? band(
-ui,
-'report-finding',
-'Summary',
-'',
-<Text wrap="wrap">{r.gist}</Text>,
-)
-: null}
-{pictures.length && (!hasTiles || Boolean(thumb))
+{isFull && pictures.length && (!hasTiles || Boolean(thumb))
 ? band(
 ui,
 'report-pictures',
@@ -3594,10 +3654,10 @@ ui,
 ),
 )
 : null}
-{band(
+{isFull ? band(
 ui,
 'report-text',
-'In full',
+g ? 'The whole result' : 'In full',
 '',
 <Box flexDirection="column" alignItems="flex-start" gap={1}>
 <Markdown
@@ -3610,7 +3670,7 @@ if (to >= 0) show(to)
 />
 {pasteRow($, ui, `report-${r.id}`, text, '', 80, 8)}
 </Box>,
-)}
+) : null}
 {band(
 ui,
 'report-carry',
@@ -4017,6 +4077,19 @@ const row = colourIndex.rows[e.requestId] ?? colourIndex.rows[hash]
 const words = (quoteFor(colourIndex, id, row) ?? cards.find(one => one.id === id)?.words ?? '').trim()
 return words ? quoteOf($, ui, `${mark(e.requestId)}-${tag}${id}`, words) : null
 }
+const kept = (await ownReports($).catch(() => [] as Report[])).filter(r => ids.includes(r.agent) || bits.some(bit => bit.id === r.agent))
+const glanceBox = async (id: string, said: string, tag: string, isPictured: boolean) => {
+const g = glanceOf(said)
+if (!g) return null
+const card = cards.find(one => one.id === id)
+const r = kept.find(one => one.agent === id)
+const pic = isPictured && 'Svg' in ui ? await glancePic($, g, r) : undefined
+const rest = glanceRest(g, g.rest || (card?.answer ? (glanceOf(card.answer)?.rest ?? '') : ''))
+const onAsk = (surface: string) => void replyToTask($, id, surface).catch(err => log($, `reply box not opened: ${String(err)}`))
+const key = `${mark(e.requestId)}-${tag}${id}`
+return glanceDrawn(ui, key, g, pic, glanceActs($, g, key, id, card, card?.made ?? r?.made, onAsk, r?.id, rest ? <Markdown key="glance-rest" text={rest} /> : undefined), String(presses), thisMac())
+}
+const bitBoxes = bits.length ? await Promise.all(bits.map((bit, n) => (bit.id && !bit.isPart ? glanceBox(bit.id, bit.text, `${n}-`, false) : null))) : []
 if (bits.length)
 return (
 <Box key={`task-boxes-${mark(e.requestId)}`} flexDirection="column" gap={1}>
@@ -4027,7 +4100,7 @@ bit.id ? (
 {headOf(bit.id, bit.isPart ? 'part' : 'result', `${n}-`)}
 </Box>
 {quoteOn(bit.id, `${n}-`)}
-<Markdown key={`task-bit-${n}`} text={bit.text} />
+{bitBoxes[n] ?? <Markdown key={`task-bit-${n}`} text={bit.text} />}
 {bits.findIndex(one => one.id === bit.id) === n ? waitsDrawn(ui, inBox(bit.id), true) : null}
 </Box>
 ) : (
@@ -4040,6 +4113,7 @@ bit.id ? (
 )
 const kind: Kind = isResult ? (isPart ? 'part' : 'result') : 'other'
 const isMore = kind === 'other' && Boolean(colourIndex.more?.[e.requestId] ?? colourIndex.more?.[hash])
+const glanced = kind === 'result' && ids.length === 1 ? await glanceBox(first, e.props.text, '', true) : null
 const box = (
 <Box key={`task-box-${mark(e.requestId)}`} flexDirection="column" borderStyle="round" borderColor={edgeOf(kind, first)} paddingX={1} gap={1}>
 {isMore ? null : (
@@ -4048,7 +4122,7 @@ const box = (
 </Box>
 )}
 {isMore ? null : quoteOn(first)}
-{reply}
+{glanced ?? reply}
 {waitsDrawn(ui, waits.filter(one => ids.includes(one.id)), true)}
 {links}
 </Box>
@@ -17449,10 +17523,13 @@ const text = heldIn(reportText, listed.id, reportText.get(listed.id) ?? (await r
 const r = listed.agent ? { ...listed, gist: heldIn(gists, listed.id, gists.get(listed.id) ?? (gistOf(text, listed.title) || listed.gist || ''), TEXTS_HELD) } : listed
 const at = Math.min(Math.max(0, pictureAt.get(paneOf(r)) ?? 0), Math.max(0, r.files.length - 1))
 const file = r.files[at] ?? ''
-const picture = e.surface === 'terminal' ? null : RASTER.test(file) ? await thumbOf($, thumbPath(r, file)) : /\.svg$/i.test(file) ? await svgOf($, `${reportPath(r)}/${file}`) : null
+const g = e.surface === 'terminal' ? undefined : glanceOf(text)
+const pic = g ? await glancePic($, g, r) : undefined
+const card = g && r.agent ? (await read($, todos)).find(one => one.id === r.agent) : undefined
+const picture = e.surface === 'terminal' || pic ? null : RASTER.test(file) ? await thumbOf($, thumbPath(r, file)) : /\.svg$/i.test(file) ? await svgOf($, `${reportPath(r)}/${file}`) : null
 return (
 <Box flexDirection="column" gap={1} minHeight={e.props.scroll.bodyRows}>
-{reportShown($, uiOf($, e), r, text || 'This result has no text.', kept, await nowOf($), at, picture, e.props.scroll.bodyRows, e.surface === 'terminal' ? { made: [] } : madeOfReport($, r, text), e.surface)}
+{reportShown($, uiOf($, e), r, text || 'This result has no text.', kept, await nowOf($), at, picture, e.props.scroll.bodyRows, e.surface === 'terminal' ? { made: [] } : madeOfReport($, r, text), e.surface, { pic, card })}
 </Box>
 )
 }).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))

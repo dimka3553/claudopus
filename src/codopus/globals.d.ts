@@ -35,7 +35,8 @@ import * as M32 from '../../mods/codopus/hooks/typed-release'
 import * as M33 from '../../mods/codopus/hooks/texts'
 import * as M34 from '../../mods/codopus/hooks/shell'
 import * as M35 from '../../mods/codopus/hooks/meetings'
-import * as M36 from '../../mods/codopus/hooks/plain'
+import * as M36 from '../../mods/codopus/hooks/glance'
+import * as M37 from '../../mods/codopus/hooks/plain'
 
 declare global {
   export import atom = M0.atom
@@ -802,12 +803,19 @@ declare global {
   export import Room = M35.Room
   export import AdminCall = M34.AdminCall
   export import ReleaseCall = M34.ReleaseCall
-  export import CC_REFUSALS = M36.CC_REFUSALS
-  export import CHAT_SHAPES = M36.CHAT_SHAPES
-  export import hideKeys = M36.hideKeys
-  export import KEY_ASK_SHOWN = M36.KEY_ASK_SHOWN
-  export import linkName = M36.linkName
-  export import MADE_KINDS = M36.MADE_KINDS
-  export import personMeant = M36.personMeant
-  export import usageSign = M36.usageSign
+  export import glanceDrawn = M36.glanceDrawn
+  export import glanceOf = M36.glanceOf
+  export import glanceRest = M36.glanceRest
+  export import isPushable = M36.isPushable
+  export import Glance = M36.Glance
+  export import GlanceActs = M36.GlanceActs
+  export import GlancePic = M36.GlancePic
+  export import CC_REFUSALS = M37.CC_REFUSALS
+  export import CHAT_SHAPES = M37.CHAT_SHAPES
+  export import hideKeys = M37.hideKeys
+  export import KEY_ASK_SHOWN = M37.KEY_ASK_SHOWN
+  export import linkName = M37.linkName
+  export import MADE_KINDS = M37.MADE_KINDS
+  export import personMeant = M37.personMeant
+  export import usageSign = M37.usageSign
 }
