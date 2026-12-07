@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.411 · 7 December 2026
+- A result in the chat now quotes the words you said or typed to its task, never a button you pressed on its question, such as Release it or Push it, so you can see what each result answers
+
 ## 0.2.410 · 7 December 2026
 - On a Mac the talking window is Codopus's own small window that floats over every app, a full-screen Claude app's too, without taking the focus from it, so you see the chat while you talk
 - Her face in the talking window is square and never stretched, also while she speaks, with her name and what she is doing over its foot

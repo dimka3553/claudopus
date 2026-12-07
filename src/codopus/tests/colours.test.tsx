@@ -105,6 +105,25 @@ test("with Task colours on, as it comes, a reply about a task sits in a box with
   expect(await until(async () => after.find({ type: 'Text', text: '“Leave the bridge as it is now”' }))).toBeDefined()
   // while the reply before it still quotes the message it answered
   expect(await result.find({ type: 'Text', text: '“Make the bridge narrower too”' })).toBeDefined()
+  // A button pressed on its question is no words of yours: the reply after it still quotes what you wrote (7 Dec: a result was headed
+  // “Release it”, not the words that started its round)
+  const cardsList = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
+  await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k0', agentId: r.agentId, text: 'Push the bridge?', choices: ['Push it'] } as never)
+  const push = await until(async () => (await cardsList.findAll({ type: 'Button' })).find(b => b.props.label === 'Push it'))
+  await cardsList.press({ key: push?.key ?? '' })
+  expect(await until(async () => ([...files.values()].some(text => text.includes('Push it — to: Push the bridge?')) ? true : undefined))).toBe(true)
+  await clock.advance(1000)
+  const PUSHED = 'The bridge is pushed, and the nose is done.'
+  talk.push(
+    { role: 'user', text: '<task-notification>\n<task-id>a1</task-id>\n<status>completed</status>\n<summary>Agent "Fix the nose" finished</summary>\n</task-notification>', toolUses: [] },
+    { role: 'assistant', text: PUSHED, uuid: 'r8', toolUses: [] },
+  )
+  const pushedReply = await $.ui.mount({ ...MSG, requestId: 'r8', props: { text: PUSHED, isFirstOfReply: true }, surface: 'desktop' } as never)
+  await clock.advance(1000)
+  expect(await until(async () => pushedReply.find({ type: 'Text', text: '“Leave the bridge as it is now”' }))).toBeDefined()
+  expect(await pushedReply.find({ type: 'Text', text: '“Push it”' })).toBeUndefined()
+  await pushedReply.unmount()
+  await cardsList.unmount()
   await after.unmount()
   await box.unmount()
   await result.unmount()

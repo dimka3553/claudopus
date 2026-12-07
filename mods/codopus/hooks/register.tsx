@@ -8176,7 +8176,7 @@ await changeTodos($, list =>
 )
 askPressed.delete(mark)
 if (!isCleared) return void (sentReplies.get(one.id)?.to === 'sending' && sentReplies.delete(one.id), redraw($))
-void writtenOnCard($, one.id, said).catch(err => log($, `answer on a card not kept for quotes: ${String(err)}`))
+if (isReply) void writtenOnCard($, one.id, said).catch(err => log($, `answer on a card not kept for quotes: ${String(err)}`))
 await answerCleared($, one, ask, said, isReply, target, at, line, note)
 } catch (err) {
 askPressed.delete(mark)
