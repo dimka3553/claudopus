@@ -36,11 +36,11 @@ export type Item = { text: string; state: 'open' | 'doing' | 'done' | 'dropped' 
 // request (pull: a link to one too), a branch on the remote (branch), only on this computer (mac), a release's page, a published
 // Claude artifact, a staging address. `placed` keeps when that was worked out and each repo's facts, to look again from
 export type MadeKind = 'picture' | 'video' | 'pdf' | 'sheet' | 'doc' | 'file' | 'link' | 'artifact'
-export type Place = 'live' | 'pull' | 'branch' | 'mac' | 'release' | 'published' | 'staging'
-export type Made = { path: string; name: string; kind: MadeKind; at?: number; where?: Place }
-export type CodeFile = { path: string; inRepo: string; plus: number; minus: number; isNew?: boolean; where?: Place }
+export type MadePlace = 'live' | 'pull' | 'branch' | 'mac' | 'release' | 'published' | 'staging'
+export type Made = { path: string; name: string; kind: MadeKind; at?: number; where?: MadePlace }
+export type CodeFile = { path: string; inRepo: string; plus: number; minus: number; isNew?: boolean; where?: MadePlace }
 export type CodeMade = { count: number; plus: number; minus: number; files?: CodeFile[]; since?: number }
-export type RepoPlace = { top: string; repo?: string; branch?: string; sha?: string; place: Place; url?: string }
+export type RepoPlace = { top: string; repo?: string; branch?: string; sha?: string; place: MadePlace; url?: string }
 export type FilesMade = { made: Made[]; code?: CodeMade; placed?: { at: number; repos: RepoPlace[] } }
 
 // One thing the person asked for: a card in the panel, and the one piece of background work that does it

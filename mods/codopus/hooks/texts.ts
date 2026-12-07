@@ -622,9 +622,10 @@ export const KINDS = {
     prompt: `${AGENT_HEAD}\nYou check work someone else built: look for what is wrong with it, from the change itself (the diff) and the pictures you are given, which you look at. You fix nothing. Report each fault you find with where it is and why it is wrong, most serious first, and say plainly what you did not check.`,
   },
 } as const
-export const KIND_OF = (type: string): Kind | undefined => {
+type AgentKind = keyof typeof KINDS
+export const KIND_OF = (type: string): AgentKind | undefined => {
   const name = /^codopus:(\w+)$/.exec(type)?.[1]
-  return name && name in KINDS ? (name as Kind) : undefined
+  return name && name in KINDS ? (name as AgentKind) : undefined
 }
 // What the person sees as a notice, and the chat's model reads, when an answer could not reach its task
 export const ANSWER_FOR_CHAT = (title: string, asked: string, said: string, isYou = false) =>
