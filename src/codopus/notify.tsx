@@ -29,6 +29,7 @@ const lookEnds = async ($: EngineInterface) => {
   const mine = await sessionName($)
   // (each by its stage: one that waits for the person has not ended, and is announced once it has)
   const list = await read($, todos)
+  endScreens($, list)
   const cards = list.filter(one => !one.parentId)
   const runs = (await read($, flows)).filter(f => f.session === mine)
   const now = await nowOf($)

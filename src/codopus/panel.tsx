@@ -731,6 +731,13 @@ const panelHooks = (on: On) => {
                 {meetRoom($, one.meet.folder)?.window === 'closed' ? <Button key={`meet-join-${one.id}-${presses}`} label="Join again" variant="primary" onPress={() => void ((presses += 1), meetJoin($, one.meet?.folder ?? '').catch(err => log($, `meeting not joined: ${String(err)}`)))} /> : null}
               </Box>
             ) : null}
+            {/* Its own screen while it serves one (bin/screen), with the press that opens the person's window onto it: screens.tsx */}
+            {!one.chat && one.status === 'working' && screenOf(one) ? (
+              <Box key={`screen-${one.id}`} flexDirection="row" alignItems="center" gap={2} paddingLeft={lead}>
+                <Text color={stageColor('working')} wrap="truncate-end">{SCREEN_LINE}</Text>
+                <Button key={`screen-view-${one.id}-${presses}`} label={VIEW_SCREEN} onPress={() => void ((presses += 1), viewScreen($, one).catch(err => log($, `screen not shown: ${String(err)}`)))} />
+              </Box>
+            ) : null}
             {/* Its helpers, inside the card: its coloured edge runs down beside them */}
             {tree.length ? <Box key={`tree-${one.id}`} flexDirection="column" paddingLeft={lead}>{tree}</Box> : null}
             {/* Delivered: what its result leaves open, numbered, with no press of their own, and at the card's bottom its only two

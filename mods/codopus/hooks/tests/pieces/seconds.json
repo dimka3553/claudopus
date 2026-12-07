@@ -50,5 +50,6 @@
  "updating.2.test.tsx": 10,
  "stop.test.tsx": 10,
  "hold.test.tsx": 6,
- "colours.test.tsx": 4
+ "colours.test.tsx": 4,
+ "screens.test.tsx": 1
 }

@@ -2,6 +2,10 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.399 · 7 December 2026
+- A task that needs a browser or a Mac app now works on a screen of its own that you never see, so your screen, mouse and keyboard stay yours. Its card says "Using its own screen" with a View screen button: a small live window where you can watch, take control and hand back.
+- A task can ask you to sign in on its screen: the question has a View screen button that opens that window with your hands on it. The screen and what was open on it go when the task ends.
+
 ## 0.2.398 · 6 December 2026
 - A question a task took back now reads "Withdrawn by the task · no answer needed" in the chat instead of "Answered".
 
