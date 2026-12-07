@@ -1,0 +1,3 @@
+- Carry on answers at once: the card shows its task at work the moment you press it, with "You pressed Carry on" under it, and a card already at work says so.
+- Pressing Carry on on one card after another works every time: before, a press could change every other card's Carry on button, so a quick second click was lost.
+- A task that was cut off when the app closed shows as working again as soon as it takes a step, however it was started again, instead of saying Interrupted while it works.

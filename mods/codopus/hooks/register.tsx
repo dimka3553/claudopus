@@ -7512,7 +7512,7 @@ try {
 const [chats, cards, momentAt, steps] = await Promise.all([drawnOthers($, lit), drawnCards($, lit), nowOf($), dir ? upKept($, 't', () => readOr($, stepsPath())) : ''])
 const flowsNow = lit.flows
 const asks = [...cards, ...cardsOf(chats), ...helpersOf(chats)].filter(one => one.ask || one.admins?.length).map(one => [one.id, asksOf(one).map(ask => [ask.at, ask.replied?.at ?? 0]), (one.admins ?? []).map(gate => `${gate.id}:${gate.talk?.length ?? 0}`)])
-const own = [cards.filter(one => one.closedAt).map(one => one.id), [...dismissedNow.keys()], cards.filter(one => isDoneMoment(one, momentAt)).map(one => one.id)]
+const own = [cards.filter(one => one.closedAt).map(one => one.id), [...dismissedNow.keys()], [...carryPressed], cards.filter(one => isDoneMoment(one, momentAt)).map(one => one.id)]
 return JSON.stringify([
 presses, pressedAt, asks, own, chats.map(c => [c.host, c.chat, c.prompts?.length ?? 0]), waiting.map(one => [one.agent, one.tool]), asked.length, [...promptWaits.keys()], [...promptHeld],
 [...gateHeld], [...gateWaits.keys()], [...gatePressed.keys()], looseGates.map(one => one.id), [...askPressed], [...undoneOffers.keys()], boxes.map(one => one.id), [...boxSaid], [...boxSent], boxPresses,
@@ -7701,7 +7701,8 @@ const settles = (ask: NonNullable<Todo['ask']>, said: string, isReply: boolean) 
 !isReply || Boolean(ask.isResult) || (!ask.refused && (!ask.choices?.length || ask.choices.some(choice => plainWords(choice) && `${plainWords(said)} `.startsWith(`${plainWords(choice)} `))))
 const askPressed = new Set<string>()
 const pressedKey = (id: string, ask: { at: number; text: string }) => `${id}:${ask.at}:${ask.text}`
-const asPressed = (given: Todo): Todo => {
+const asPressed = (cut: Todo): Todo => {
+const given: Todo = carryPressed.has(cut.id) && !cut.chat && isInterrupted(cut) ? { ...cut, status: 'working', why: undefined, endedAt: 0 } : cut
 const closed = given.status !== 'working' && !given.closedAt && dismissedNow.has(given.id) ? { ...given, closedAt: dismissedNow.get(given.id) ?? (given.endedAt || 1) } : given
 const one: Todo = closed.closedAt && closed.ask ? { ...closed, ask: undefined } : closed
 const isAnswered = asksOf(one).some(ask => askPressed.has(pressedKey(one.id, ask)))
@@ -13178,6 +13179,16 @@ void panelStart($, { fork: false, background: true, subagentType: kind, descript
 .catch(err => log($, `carry on ${one.id}: ${String(err)}`))
 .finally(() => carrying.delete(one.id))
 }
+const CARRY_SHOWN = 60_000
+const carryPressed = new Set<string>()
+const carryPress = ($: EngineInterface, id: string) => {
+const one = cardsKept?.find(card => card.id === id)
+if (one && !one.chat && !isInterrupted(one)) return void pressedLine($, id, 'Carry on', one.status === 'working' ? 'it is already at work' : '')
+carryPressed.add(id)
+pressedLine($, id, 'Carry on')
+$.clock.after(CARRY_SHOWN, () => void (carryPressed.delete(id) && drawAgain($)))
+void carryOn($, id).catch(err => log($, `carry on ${id}: ${String(err)}`))
+}
 const carriedFrom = (prompt: string) => /\/ledger\/[A-Za-z0-9-]+\/([\w-]+)\.carry\.md/.exec(prompt)?.[1] ?? ''
 const LEDGER_SHOWN = 3 * 24 * 3_600_000
 const ledgersRead = new Map<string, { key: string; ledger: Partial<Ledger> }>()
@@ -13898,6 +13909,12 @@ if (isOwn) await openList($)
 await sync($).catch(() => undefined)
 return r
 }
+const backAtWork = async ($: EngineInterface, id: string) => {
+const one = (await ownCards($)).find(card => card.id === id)
+if (!one || one.chat || one.closedAt || !isInterrupted(one) || handedBack.has(id)) return
+await wakeCard($, id)
+await log($, `task ${id} is at work again: its card no longer says Interrupted`)
+}
 const workHooks = (on: On) => {
 on('tool.call', async ($, e, raw) => {
 const run = async (call: typeof e) => {
@@ -14303,6 +14320,7 @@ if (heldSends.length) await sendHeld($).catch(err => log($, `message not sent: $
 return next(e)
 })
 on('turn.step', async function* ($, e, next) {
+if (e.agentId && dir && !isOff) void backAtWork($, e.agentId).catch(err => log($, `work ${e.agentId} not shown at work again: ${String(err)}`))
 const afterPictures = e.agentId === undefined && e.index > 0 ? waitsAfterPictures.get(e.turnId) : undefined
 if (afterPictures !== undefined) {
 waitsAfterPictures.delete(e.turnId)
@@ -15943,9 +15961,11 @@ return squareOutline(Box, isMoment ? stageColor(stage(one)) ?? DONE : undefined,
 <Button key={`change-${one.id}-${presses}`} label={isBarOpen('change', one.id) ? 'Close' : 'Message'} plain dimColor hover={{ scope: `change-${one.id}`, underline: true }} onPress={press => openBar($, isBarOpen('change', one.id) ? undefined : { kind: 'change', id: one.id }, press.surface)} />
 </Box>
 ) : null}
+{/* Cut off by the app's close: a press carries it on, as a fresh task told all the ledger holds of it. Its key stays the same
+                    whatever else is pressed, so the next card's Carry on, pressed before the panel is drawn again, still answers */}
 {!one.chat && !one.parentId && stage(one) === 'interrupted' ? (
 <Box flexShrink={0}>
-<Button key={`carry-small-${one.id}-${presses}`} label="Carry on" plain hover={{ scope: `carry-${one.id}`, underline: true }} onPress={() => ((presses += 1), void carryOn($, one.id))} />
+<Button key={`carry-small-${one.id}`} label="Carry on" plain hover={{ scope: `carry-${one.id}`, underline: true }} onPress={() => carryPress($, one.id)} />
 </Box>
 ) : null}
 {one.chat && stage(one) === 'interrupted'
@@ -16897,7 +16917,7 @@ return (
 {(one.status === 'working' && !one.chat) || left(one) || canDismissThere(one) || ((one.status === 'failed' || (one.status === 'stopped' && one.byYou)) && !one.chat) ? (
 <Box flexDirection="row" flexWrap="wrap" gap={1}>
 {one.status === 'working' && !one.chat ? <Button key={`stop-${one.id}`} label="Stop" onPress={() => void stop($, one.id)} /> : null}
-{isInterrupted(one) && !one.chat && !one.parentId ? <Button key={`carry-${one.id}-${presses}`} label="Carry on" onPress={() => ((presses += 1), void carryOn($, one.id))} /> : null}
+{isInterrupted(one) && !one.chat && !one.parentId ? <Button key={`carry-${one.id}`} label="Carry on" onPress={() => carryPress($, one.id)} /> : null}
 {((one.status === 'failed' && !isInterrupted(one)) || (one.status === 'stopped' && one.byYou)) && !one.chat ? <Button key={`again-${one.id}-${presses}`} label="Start again" onPress={() => ((presses += 1), void startAgain($, one.id))} /> : null}
 {left(one) ? <Button key={`artifact-${one.id}-${presses}`} label="Result" onPress={() => void openReport($, left(one)?.id ?? '')} /> : null}
 {canDismissThere(one) ? <Button key={`dismiss-there-big-${one.id}-${presses}`} label="Dismiss" onPress={() => void ((presses += 1), dismissThere($, one).catch(err => log($, `card not dismissed: ${String(err)}`)))} /> : null}

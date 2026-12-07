@@ -637,10 +637,11 @@ const panelHooks = (on: On) => {
                     <Button key={`change-${one.id}-${presses}`} label={isBarOpen('change', one.id) ? 'Close' : 'Message'} plain dimColor hover={{ scope: `change-${one.id}`, underline: true }} onPress={press => openBar($, isBarOpen('change', one.id) ? undefined : { kind: 'change', id: one.id }, press.surface)} />
                   </Box>
                 ) : null}
-                {/* Cut off by the app's close: a press carries it on, as a fresh task told all the ledger holds of it */}
+                {/* Cut off by the app's close: a press carries it on, as a fresh task told all the ledger holds of it. Its key stays the same
+                    whatever else is pressed, so the next card's Carry on, pressed before the panel is drawn again, still answers */}
                 {!one.chat && !one.parentId && stage(one) === 'interrupted' ? (
                   <Box flexShrink={0}>
-                    <Button key={`carry-small-${one.id}-${presses}`} label="Carry on" plain hover={{ scope: `carry-${one.id}`, underline: true }} onPress={() => ((presses += 1), void carryOn($, one.id))} />
+                    <Button key={`carry-small-${one.id}`} label="Carry on" plain hover={{ scope: `carry-${one.id}`, underline: true }} onPress={() => carryPress($, one.id)} />
                   </Box>
                 ) : null}
                 {/* Another chat's task cut off by the app's close: a press opens that chat, where its card has Carry on */}
@@ -1779,7 +1780,7 @@ const panelHooks = (on: On) => {
                 <Box flexDirection="row" flexWrap="wrap" gap={1}>
                   {one.status === 'working' && !one.chat ? <Button key={`stop-${one.id}`} label="Stop" onPress={() => void stop($, one.id)} /> : null}
                   {/* Cut off by the app's close: carried on by a fresh task */}
-                  {isInterrupted(one) && !one.chat && !one.parentId ? <Button key={`carry-${one.id}-${presses}`} label="Carry on" onPress={() => ((presses += 1), void carryOn($, one.id))} /> : null}
+                  {isInterrupted(one) && !one.chat && !one.parentId ? <Button key={`carry-${one.id}`} label="Carry on" onPress={() => carryPress($, one.id)} /> : null}
                   {/* Work the person stopped, or that failed, stays so until they start it again from here or ask in a message */}
                   {((one.status === 'failed' && !isInterrupted(one)) || (one.status === 'stopped' && one.byYou)) && !one.chat ? <Button key={`again-${one.id}-${presses}`} label="Start again" onPress={() => ((presses += 1), void startAgain($, one.id))} /> : null}
                   {left(one) ? <Button key={`artifact-${one.id}-${presses}`} label="Result" onPress={() => void openReport($, left(one)?.id ?? '')} /> : null}
