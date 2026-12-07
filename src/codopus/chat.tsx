@@ -338,6 +338,7 @@ const chatHooks = (on: On) => {
           properties: {
             text: { type: 'string' },
             questions: { type: 'array', items: { type: 'string' }, description: named(NOTE_QUESTIONS) },
+            details: { type: 'string', description: named(NOTE_DETAILS) },
             choices: { type: 'array', items: { type: 'string' }, description: named('With `questions`: the buttons that answer them, as for `ask`, such as Release it and Don\'t release. Answer in words is always there') },
             task: { type: 'string', description: named('Only after a message from {name} that is a new task of its own, which you do not do: that request in one line. The chat starts it as a task of its own') },
           },

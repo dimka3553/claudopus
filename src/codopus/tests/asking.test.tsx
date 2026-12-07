@@ -1273,16 +1273,10 @@ test('an ask carries what it is about, whole, on the small card, in Details and 
   for (const text of ['Paste the code shown in your terminal.', 'Pick the logo shown in the pictures.', 'Should I post the summary in the chat?', 'Move the summary above the chart?', 'Add these numbers in the report?']) {
     expect(String((await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: `k-${text}`, agentId: 'a1', text } as never)).result)).toContain('Shown on your card')
   }
-  // A go-ahead with nothing under it is shown, and said back to the work
-  const bare = await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k1b', agentId: 'a1', text: 'Release the demo change?', choices: ['Release it'] } as never)
-  expect(String(bare.result)).toContain('It carries no details')
-  // Asked again with its explanation, the questions before it taken back: shown whole under the question on the small card and in
-  // Details
-  await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k1c', agentId: 'a1', text: '' } as never)
+  // Asked with its explanation: shown whole under the question on the small card and in Details
   const differences = '**Refunds**\n\n- Today: a refund blocks every payout.\n- After: it is taken off the balance.\n\n**Screens**\n\n- "Compensation credits" becomes "Referral earnings".'
   const asked = await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k2', agentId: 'a1', text: 'Release PR 54 to production?', details: differences, choices: ['Release it'] } as never)
   expect(String(asked.result)).toContain('what it is about under it')
-  expect(String(asked.result)).not.toContain('carries no details')
   expect(await list.find({ type: 'Markdown', text: differences })).toBeDefined()
   const big = await $.ui.mount({ ...LIST, requestId: 'work-a1', surface: 'desktop' } as never)
   expect(await big.find({ type: 'Markdown', text: differences })).toBeDefined()
@@ -1311,16 +1305,17 @@ test('an ask carries what it is about, whole, on the small card, in Details and 
   expect(question).toBeDefined()
   expect(String(question?.text).length).toBeLessThanOrEqual(302)
   expect(String(question?.text)).toMatch(/[a-z.] …$/)
-  // Long details: whole in Details, cut on the small card with where the rest is, never in the notice, and cut in the model's row
+  // Long details: whole in Details, on the small card and in the model's row, with nothing cut and no pointer to the rest (7 Dec,
+  // the person: "there should not be such a thing. The rest is in details. It should just show the whole text"), never in the notice
   const many = Array.from({ length: 120 }, (_, n) => `- Line ${n + 1} of what changes on the payout screens.`).join('\n')
   await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k4', agentId: 'a1', text: 'Release the payout screens?', details: many, choices: ['Release it'] } as never)
   expect(await big.find({ type: 'Markdown', text: many })).toBeDefined()
-  expect(await list.find({ type: 'Markdown', text: /The rest is in its Details\.$/ })).toBeDefined()
+  expect(await list.find({ type: 'Markdown', text: many })).toBeDefined()
   await clock.advance(10)
   expect(logged.some(line => line.includes('Line 120 of what changes') || line.includes('Release the payout screens?'))).toBe(false)
   const longRelay = (await until(async () => [...appended].reverse().find(line => line.includes('Release the payout screens?') && line.includes('asked the person')))) ?? ''
-  expect(longRelay).toContain('(the rest is on the card)')
-  expect(longRelay).not.toContain('Line 120 of what changes')
+  expect(longRelay).toContain('Line 120 of what changes')
+  expect(longRelay).not.toContain('the rest is on the card')
   await big.unmount()
   await list.unmount()
 })
@@ -2690,4 +2685,46 @@ test('a task is told what was set aside before in the area its words are about, 
   await $.agent.spawn({ ...spawn, description: 'Nose again', prompt: 'the nose on side faces looks wrong' } as never)
   expect(prompts.at(-1)).toContain('What the person set aside before in this area, kept as a data point: do not take it up again unless your instructions ask for it.\n- In Nose: "Fix the nose"')
   expect(prompts.at(-1)).toContain('set aside: The person set it aside')
+})
+
+test('a question stands alone, checked as the task asks it: the 7 Dec "Go with: 1 Jan creators connect again under Clipify Labs …?" that came as one line and two buttons, its reasons only in an earlier result', async ($, on) => {
+  // (the tests' other questions are a line each: here they are checked as a task's are)
+  world(on, { env: { CODOPUS_ASKS: '' } })
+  await $.session.start(start)
+  await $.prompt.submit({ text: 'can the brands work go to main', wait: false, origin: composer })
+  await $.agent.spawn({ ...spawn, description: 'Check the brands work', prompt: 'can the brands work go to main' } as never)
+  const list = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
+  const QUESTION = 'Move creators to the new payout account from 1 January?'
+  const ABOUT = 'What moving means: each of the 506 creators paid by bank fills in the payout form once more, and gets an account under the new company.\n\nWhy now: tax forms go out per company, so a January start keeps each year on one company.\n\nKey figures: creators are owed $51,806, of which $15,917 to the 120 who must connect again.'
+  const BUTTONS = '"Yes, that plan": I set the switch for 1 January and email the 120 creators.\n\nStart it now instead: the same steps from today; creators paid by both companies this year get two tax forms.'
+  const ask = async (n: number, more: Record<string, unknown>) => String((await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: `q${n}`, agentId: 'a1', text: QUESTION, ...more } as never)).result)
+  const choices = ['Yes, that plan', 'Start it now instead']
+  // What each thin one is told it lacks; none of them is shown
+  const thin: [Record<string, unknown>, string][] = [
+    [{ choices }, 'this one carries no `details`'],
+    [{ choices, details: 'It is the plan from my report.' }, 'letters of `details`, too few to say all of that (at least 300) and has no line in its `details` for the buttons "Yes, that plan", "Start it now instead"'],
+    [{ choices, details: ABOUT }, 'this one has no line in its `details` for the buttons "Yes, that plan", "Start it now instead"'],
+    [{ choices, details: `${ABOUT}\n\nYes, that plan: I set the switch.` }, 'this one has no line in its `details` for the button "Start it now instead"'],
+    [{}, 'this one carries no `details`'],
+    [{ details: 'Tell me which.' }, 'too few to say all of that (at least 120)'],
+  ]
+  for (const [n, [more, lacks]] of thin.entries()) {
+    const told = await ask(n, more)
+    expect([told.startsWith('Not shown: '), told.includes(lacks), told.includes('what is being decided and what it means; why you ask it now; the figures that matter')]).toEqual([true, true, true])
+  }
+  expect(await list.find({ type: 'Text', text: QUESTION })).toBeUndefined()
+  // With all of it, it is shown, whole, on the small card
+  expect(await ask(9, { choices, details: `${ABOUT}\n\n${BUTTONS}` })).toContain('Shown on your card with what it is about under it')
+  expect(await until(async () => list.find({ type: 'Markdown', text: `${ABOUT}\n\n${BUTTONS}` }))).toBeDefined()
+  // One answered in words needs what it is about too, and no line for a button
+  expect(await ask(10, { details: ABOUT })).toContain('Shown on your card')
+  // The questions a task leaves with its last note are checked the same way: the note is not taken without what they are about
+  const note = async (n: number, more: Record<string, unknown>) => String((await $.tool.call({ tool: 'mcp__codopus__note', tool_use_id: `n${n}`, agentId: 'a1', text: 'The plan is ready.', questions: [QUESTION], ...more } as never)).result)
+  expect(await note(1, { choices })).toContain('Not noted, and your questions not kept: ')
+  expect(await note(2, {})).toContain('this one carries no `details`')
+  // (one that reads as yes or no gets Yes and No, which its details then say)
+  expect(await note(3, { details: ABOUT })).toContain('has no line in its `details` for the buttons "Yes", "No"')
+  expect(await note(4, { choices, details: `${ABOUT}\n\n${BUTTONS}` })).toBe('Noted.')
+  expect(await note(5, { questions: [] })).toBe('Noted.')
+  await list.unmount()
 })

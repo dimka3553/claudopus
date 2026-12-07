@@ -162,7 +162,7 @@ const toolHooks = (on: On) => {
     // kept whole at the top of its details
     const asked = oneLine(typeof input.text === 'string' ? input.text : '')
     const text = asked.length > ASK_TEXT ? cut(asked, ASK_TEXT) : asked
-    const given1 = (typeof input.details === 'string' ? input.details : '').replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n').trim()
+    const given1 = aboutOf(input.details)
     const whole = [text === asked ? '' : asked, given1].filter(Boolean).join('\n\n')
     const details = whole.length > ASK_DETAILS ? cut(whole, ASK_DETAILS) : whole
     // An ask that points at an explanation it does not carry is not shown: the person would see it before that explanation reaches them
@@ -220,7 +220,7 @@ const toolHooks = (on: On) => {
     // one, and no buttons: their hand back from that window is the answer (7 Dec, the person: "instead of asking me, "Am I signed
     // in?", it should show the "View Screen" button … as soon as I sign in and hand back, it should already know")
     const screenName = isOnScreen ? serving : undefined
-    const choices = screenName ? [] : [...new Set((Array.isArray(input.choices) ? input.choices : []).filter((one): one is string => typeof one === 'string').map(one => oneLine(one).slice(0, 40)).filter(Boolean))].filter(one => !LEAVES_OPEN.test(plainWords(one))).slice(0, 4)
+    const choices = screenName ? [] : choicesOf(input.choices, LEAVES_OPEN)
     // Pictures the ask is about, by full path; one that is not a picture file on this Mac is left out
     const givenPics = [...new Set((Array.isArray(input.pictures) ? input.pictures : []).filter((one): one is string => typeof one === 'string').map(one => slashed(one.trim())).filter(one => IMAGE.test(one)))].slice(0, 8)
     const pictures: string[] = []
@@ -228,6 +228,14 @@ const toolHooks = (on: On) => {
     const at = await nowOf($)
     const before = await read($, todos)
     const was = before.find(one => one.id === topOf(before, e.agentId ?? ''))?.ask
+    // One that does not stand alone is not shown (texts.ts, thinAsk)
+    const own = before.find(one => one.id === topOf(before, e.agentId ?? ''))
+    const parked = own && !own.chat ? own.admins?.find(gate => gateParked.has(gate.id) && gate.talk?.at(-1)?.by === 'you') : undefined
+    const refused = own ? asksOf(own).findLast(ask => ask.refused && ask.replied) : undefined
+    const lacks = text && !isOnScreen && (choices.length || !(parked || refused)) && !(await asksUnchecked($)) ? thinAsk(given1, choices) : ''
+    if (lacks) {
+      return { result: named(ASK_THIN(lacks, choices.length > 0, false)) }
+    }
     // A question with buttons is one picture, made once, when the person wants it and the task gave none: the question said again
     // keeps the picture it had. One that can't be made leaves the question as text
     const isSameAsk = Boolean(was && was.text === text && JSON.stringify(was.choices ?? []) === JSON.stringify(choices))
@@ -245,9 +253,6 @@ const toolHooks = (on: On) => {
     // Only a task's own question with buttons, for a folder that is there
     // An answer to the person's words on a permission of its card, given with no buttons: shown inside that permission, under their
     // words, never as a question of its own, so Allow and Don't allow stay where they were (gate.tsx, wordsOnGate)
-    const own = before.find(one => one.id === topOf(before, e.agentId ?? ''))
-    const parked = own && !own.chat ? own.admins?.find(gate => gateParked.has(gate.id) && gate.talk?.at(-1)?.by === 'you') : undefined
-    const refused = own ? asksOf(own).findLast(ask => ask.refused && ask.replied) : undefined
     if (own && text && !choices.length && (parked || refused)) {
       const answer = { by: 'task' as const, text: cut([asked, given1].filter(Boolean).join('\n\n'), ASK_DETAILS) }
       if (parked) await setGates($, own.id, list => list.map(gate => (gate.id === parked.id ? { ...gate, talk: [...(gate.talk ?? []), answer].slice(-PERMIT_TALK_KEPT) } : gate)))
@@ -267,6 +272,8 @@ const toolHooks = (on: On) => {
     // a task took its key's box off its card seven seconds after asking, a permission came up in its place, and the person, reaching
     // for the box, saw an approval answer itself and then ask again)
     const asker = e.agentId
+    await colourBuild($, false).catch(() => undefined)
+    const comesFrom = saidLast(topOf(before, asker ?? ''))
     const isOwnAsk = (one: Todo, ask: Ask) => (ask.from ?? one.id) === asker && !ask.refused && !ask.rule
     let cleared: Ask[] = []
     let replaced: Ask[] = []
@@ -274,7 +281,7 @@ const toolHooks = (on: On) => {
       if (!text) return ((cleared = asksOf(one).filter(ask => isOwnAsk(one, ask))), withAsks(one, asksOf(one).filter(ask => !isOwnAsk(one, ask))))
       replaced = asksOf(one).filter(ask => isOwnAsk(one, ask) && !ask.isResult && !ask.replied && ask.text !== text)
       const kept = asksOf(one).filter(ask => !ask.isResult && !isOwnAsk(one, ask))
-      return withAsks(one, [...kept, { text, ...(release ? { release } : {}), ...(details ? { details } : {}), ...(copy ? { copy } : {}), ...(command ? { isCommand: true, cwd: folder } : {}), ...(choices.length ? { choices } : {}), from: asker, ...(pictures.length ? { pictures } : {}), ...(screenName ? { screen: true } : {}), at }])
+      return withAsks(one, [...kept, { text, ...(comesFrom ? { asked: comesFrom } : {}), ...(release ? { release } : {}), ...(details ? { details } : {}), ...(copy ? { copy } : {}), ...(command ? { isCommand: true, cwd: folder } : {}), ...(choices.length ? { choices } : {}), from: asker, ...(pictures.length ? { pictures } : {}), ...(screenName ? { screen: true } : {}), at }])
     })
     const list = await read($, todos)
     const card = list.find(one => one.id === topOf(list, asker))
@@ -319,16 +326,22 @@ const toolHooks = (on: On) => {
 
   // The work writes its own log, on purpose, in plain words: what it starts and what it decides
   on('tool.call', { tool: 'mcp__codopus__note' }, async ($, e) => {
-    const input = e as unknown as { text?: string; decision?: boolean; task?: string; questions?: unknown; choices?: unknown }
+    const input = e as unknown as { text?: string; decision?: boolean; task?: string; questions?: unknown; choices?: unknown; details?: unknown }
     // What its result leaves open, given with its last note: kept for its delivered card, each a line, the newest list in place of the one before
     const asked = Array.isArray(input.questions) ? input.questions.map(one => oneLine(typeof one === 'string' ? one : '').slice(0, QUESTION_CHARS)).filter(Boolean).slice(0, QUESTIONS_KEPT) : undefined
     // (and the buttons that answer them, as an ask's are)
-    const answers = [...new Set((Array.isArray(input.choices) ? input.choices : []).filter((one): one is string => typeof one === 'string').map(one => oneLine(one).slice(0, 40)).filter(Boolean))].filter(one => !LEAVES_OPEN.test(plainWords(one))).slice(0, 4)
+    const answers = choicesOf(input.choices, LEAVES_OPEN)
     const text = oneLine(input.text ?? '').slice(0, NOTE_CHARS)
     if (!text) return { result: 'A note needs its text.' }
     if (e.agentId === undefined) return { result: "Only a background task keeps a log in the panel; the chat has none." }
+    const about = cut(aboutOf(input.details), ASK_DETAILS)
+    if (asked?.length) await colourBuild($, false).catch(() => undefined)
+    const lacks = asked?.length && !(await asksUnchecked($)) ? thinAsk(about, resultChoices(asked, answers)) : ''
+    if (lacks) {
+      return { result: named(ASK_THIN(lacks, resultChoices(asked ?? [], answers).length > 0, true)) }
+    }
     const kind: Entry['kind'] = input.decision ? 'decision' : 'note'
-    await change($, e.agentId, (one, at) => ({ ...one, entries: [...one.entries, { at, kind, text }].slice(-ENTRIES_KEPT), ...(asked && one.id === e.agentId ? { questions: asked.length ? asked : undefined, questionChoices: asked.length && answers.length ? answers : undefined } : {}) }))
+    await change($, e.agentId, (one, at) => ({ ...one, entries: [...one.entries, { at, kind, text }].slice(-ENTRIES_KEPT), ...(asked && one.id === e.agentId ? { questions: asked.length ? asked : undefined, questionChoices: asked.length && answers.length ? answers : undefined, questionDetails: asked.length && about ? about : undefined } : {}) }))
     // A steer the work found to be a new task of its own goes back to the chat, which starts it. The work sends it itself, as a
     // message to the chat: it arrives as the work's and wakes the chat, where a prompt the mod submitted would show as the person's own.
     // A session cannot send to itself, so the mod cannot send it for the work

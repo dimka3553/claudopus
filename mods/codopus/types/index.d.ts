@@ -100,7 +100,7 @@ export type Todo = {
   keyAsk?: { name: string; text: string; details: string; from: string; at: number }
   // The task's earlier questions for a key not answered yet, oldest first: each its own box on the card beside the newest (keyAsk)
   keyAsksBefore?: { name: string; text: string; details: string; from: string; at: number }[]
-  ask?: { text: string; details?: string; release?: string; copy?: string; isCommand?: boolean; cwd?: string; choices?: string[]; pictures?: string[]; screen?: boolean; from?: string; at: number; isResult?: boolean; refused?: boolean; rule?: string; replied?: { text: string; at: number; isWaking?: boolean }; talk?: Talk[] }
+  ask?: { text: string; details?: string; asked?: string; release?: string; copy?: string; isCommand?: boolean; cwd?: string; choices?: string[]; pictures?: string[]; screen?: boolean; from?: string; at: number; isResult?: boolean; refused?: boolean; rule?: string; replied?: { text: string; at: number; isWaking?: boolean }; talk?: Talk[] }
   // The questions asked before `ask` that are not answered yet, oldest first: every one stays on the card with its own buttons, box
   // or command until it is answered, and `ask` is always the newest of them (common.tsx, withAsks)
   asksBefore?: NonNullable<Todo['ask']>[]
@@ -197,6 +197,8 @@ export type Todo = {
   // result they become its question (resultAsk), so the card waits for the person as any question does
   questions?: string[]
   questionChoices?: string[]
+  // What those questions are about, in full, given with them: under the question they become (cards.tsx, resultAsk)
+  questionDetails?: string
   // The kind of agent it was started as (codopus:task, general-purpose, fork…), when the chat started it
   kind?: string
   // Stopped by the person's own press on Stop, on its card or a helper's: when. Until `isLifted`, set by their next message, the chat

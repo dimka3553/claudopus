@@ -636,6 +636,12 @@ declare global {
   export import ASK_TOOL = M34.ASK_TOOL
   export import ASK_RELAY = M34.ASK_RELAY
   export import ASK_REPLIED = M34.ASK_REPLIED
+  export import ASK_THIN = M34.ASK_THIN
+  export import thinAsk = M34.thinAsk
+  export import aboutOf = M34.aboutOf
+  export import choicesOf = M34.choicesOf
+  export import resultChoices = M34.resultChoices
+  export import NOTE_DETAILS = M34.NOTE_DETAILS
   export import ANSWER_ALREADY_SENT = M34.ANSWER_ALREADY_SENT
   export import ANSWER_FOR_CHAT_RELAY = M34.ANSWER_FOR_CHAT_RELAY
   export import ANSWERED_IN_CHAT = M34.ANSWERED_IN_CHAT

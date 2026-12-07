@@ -160,7 +160,7 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
   // `windows`: a Windows PC, as the Claude app runs the engine there: no HOME, the person's profile, and Git for Windows' bash where
   // Claude Code finds it. Each command the mod runs is kept as it was sent (`windowsRuns`) and answered as the command it carries
   if (options.windows) files.set(GIT_BASH, '')
-  mock.env(on, { ...(options.windows ? { OS: 'Windows_NT', USERPROFILE: WINDOWS_HOME, HOME: '', SHELL: GIT_BASH.replace(/\//g, '\\') } : { HOME }), CODOPUS_TIMING: 'test', ...options.env })
+  mock.env(on, { ...(options.windows ? { OS: 'Windows_NT', USERPROFILE: WINDOWS_HOME, HOME: '', SHELL: GIT_BASH.replace(/\//g, '\\') } : { HOME }), CODOPUS_TIMING: 'test', CODOPUS_ASKS: 'bare', ...options.env })
   const kitClock = mock.clock(on, { now: 1_700_000_000_000 })
   // A hook of the mod follows each move of the clock, as in the app, where a drawing or a step of some task is never far: what the
   // mod's timers leave for a hook to send (sendHeld) goes then. A test that names `unseen` moves the clock bare, and brings the
@@ -1188,6 +1188,9 @@ test("with Task colours on, as it comes, a reply about a task sits in a box with
   const cardsList = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k0', agentId: r.agentId, text: 'Push the bridge?', choices: ['Push it'] } as never)
   const push = await until(async () => (await cardsList.findAll({ type: 'Button' })).find(b => b.props.label === 'Push it'))
+  // (the question opens with the newest words you sent its task, not those it was started with: 7 Dec, one quoted a message of
+  // hours and many questions before)
+  expect(await cardsList.find({ type: 'Text', text: 'You asked: “Leave the bridge as it is now”' })).toBeDefined()
   await cardsList.press({ key: push?.key ?? '' })
   expect(await until(async () => ([...files.values()].some(text => text.includes('Push it — to: Push the bridge?')) ? true : undefined))).toBe(true)
   await clock.advance(1000)

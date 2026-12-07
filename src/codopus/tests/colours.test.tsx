@@ -110,6 +110,9 @@ test("with Task colours on, as it comes, a reply about a task sits in a box with
   const cardsList = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k0', agentId: r.agentId, text: 'Push the bridge?', choices: ['Push it'] } as never)
   const push = await until(async () => (await cardsList.findAll({ type: 'Button' })).find(b => b.props.label === 'Push it'))
+  // (the question opens with the newest words you sent its task, not those it was started with: 7 Dec, one quoted a message of
+  // hours and many questions before)
+  expect(await cardsList.find({ type: 'Text', text: 'You asked: “Leave the bridge as it is now”' })).toBeDefined()
   await cardsList.press({ key: push?.key ?? '' })
   expect(await until(async () => ([...files.values()].some(text => text.includes('Push it — to: Push the bridge?')) ? true : undefined))).toBe(true)
   await clock.advance(1000)

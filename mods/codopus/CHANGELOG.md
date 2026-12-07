@@ -2,6 +2,10 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.418 · 7 December 2026
+- Every question a task puts on its card now comes with what it is about: what is being decided, why it is asked now, the figures that matter, and what each button does. Codopus checks each question as the task asks it, and sends one without this back to the task to fill in, so none reaches you as one line and two buttons. This holds for the questions a task leaves as it finishes too, which had no room for it before.
+- "You asked" over a question now quotes the newest message you sent that task before it asked, not the words a long task was started with hours earlier.
+
 ## 0.2.417 · 7 December 2026
 - The place under a result's answer opens what it names when you press it: the site, the exact page, or the pull request
 - A task can no longer hand in a result that names a site its project isn't on, such as clipify.so for clipify.app: it is sent back to name the site the project really uses
