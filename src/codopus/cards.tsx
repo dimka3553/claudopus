@@ -55,6 +55,8 @@ const handedBack = new Map<string, string>()
 const longAsked = new Set<string>()
 // and those asked once for the parts of a result that changed code
 const partsAsked = new Set<string>()
+// and those told once to do a website's steps on a screen of their own, not send the person there (tools.tsx, sendsToSite)
+const siteAsked = new Set<string>()
 // Work stopped by the chat or the panel
 const stoppedHere = new Set<string>()
 // When each task was last asked to say on its card what it does now (NOTE_STALE), for this load

@@ -47,6 +47,10 @@ printf '%s\n' "abcd1234" | "$k" set claudopus-secret TEST_KEY "Codopus: TEST_KEY
 ok 'secret --list names a kept key' '[ "$("$here/secret" --list)" = TEST_KEY ]'
 ok 'secret runs a command with the key and hides it in what it prints' '[ "$("$here/secret" TEST_KEY here "echo got \$TEST_KEY")" = "got [hidden TEST_KEY]" ]'
 ok 'secret --forget removes it' '"$here/secret" TEST_KEY --forget >/dev/null && [ -z "$("$here/secret" --list)" ]'
+# A key a task takes off a page on its own screen: kept from the runner's input, trimmed as a page's text comes, none of it printed
+ok 'secret --keep keeps the value on its input, trimmed, and prints none of it' '[ "$(printf "  page-key-5678\n" | "$here/secret" PAGE_KEY --keep)" = "PAGE_KEY is kept." ] && [ "$("$k" get claudopus-secret PAGE_KEY)" = page-key-5678 ]'
+ok 'secret --keep keeps nothing from an empty page or two lines, and ends 3' 'printf "" | "$here/secret" NONE_KEY --keep 2>/dev/null; [ $? = 3 ] && printf "abcd\nefgh\n" | "$here/secret" NONE_KEY --keep 2>/dev/null; [ $? = 3 ] && ! "$k" has claudopus-secret NONE_KEY'
+"$here/secret" PAGE_KEY --forget >/dev/null
 # A key asked in the panel and answered with a response instead: the panel leaves the words beside the request and removes it;
 # the runner prints them, keeps nothing and runs nothing, and ends 4
 asked=$tmp/asked

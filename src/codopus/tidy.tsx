@@ -153,6 +153,11 @@ const turnLeftovers = async ($: EngineInterface, e: ToolCallInput) => {
     await log($, `refused work ${agent}'s command that starts the person's own Chrome without a window`)
     return CHROME_COPIED
   }
+  // and a browser driven with a window on the person's own screen, on a Mac, where a screen of the task's own is there for it
+  if (!isWindows && !isLinux && ((BROWSER_APP.test(plain) && /--remote-debugging-port\b/.test(plain) && !/--headless\b/.test(plain)) || scripts.some(text => WINDOWED_IN_SCRIPT.test(text)))) {
+    await log($, `refused work ${agent}'s command that drives a browser on the person's own screen`)
+    return named(ON_THEIR_SCREEN(runnerAt(pluginRoot($), 'screen')))
+  }
   if (!heavyOf(command, scripts) && jobKindOf(command, '') !== 'download') return ''
   const d = await lookDisk($).catch(() => diskKept)
   if (!d || !isDiskFull(d)) return ''

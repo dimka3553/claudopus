@@ -1,0 +1,5 @@
+- A task that needs something from a website (a sign-up, a setting, a plan to buy, a key or a proxy line to copy) now does it itself on its own screen, filling in all it knows, and asks you only for what only you can do there: the press that creates an account or accepts terms, a password or code, payment details, an approval. Its question has View screen, which opens its screen with your hands on it.
+- A question that sends you off to a website with steps to do there alone is turned back once, and the task is told to do those steps on its own screen instead.
+- A key, token or proxy line a page shows the task goes straight into your keychain, without the task ever seeing it, and the task carries on with it.
+- A task's screen uses your own Google Chrome, with a profile of its own that keeps what you sign in to there from task to task, so once you have signed in to Google there, a site's Sign in with Google is one press.
+- A task can no longer open a browser window on your own screen to drive it, nor open its screen's window on you by itself: you see its screen only from View screen.
