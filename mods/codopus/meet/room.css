@@ -323,3 +323,44 @@ body > footer { display: flex; justify-content: center; }
   li.new, #talk-lines li, .stream .ic.spin, .link::before, .octo .doing::before { animation: none !important; }
   .work.busy .stream::after { animation: none; content: "Working..."; }
 }
+
+/* Talk mode: a small window over the chat (about 400 by 600). Codopus's tile, the line of what is being said now, Mute and End,
+   and under them the chat's work: its tasks working or waiting, then every step. No board, no screen, nothing decided */
+#now { display: none; }
+body.talk, body.talk:has(#octo) { display: flex; flex-direction: column; gap: var(--s3); height: 100%; overflow: hidden; padding: var(--s3); }
+body.talk > header, body.talk .board, body.talk .screen, body.talk .side, body.talk #picture { display: none !important; }
+body.talk main { display: contents; }
+body.talk .octo { order: 1; flex: none; flex-direction: row; align-items: center; align-self: stretch; gap: var(--s3); padding: var(--s3); width: auto !important; }
+body.talk .octo .stage { width: 84px; height: 84px; margin: 0; flex: none; }
+body.talk .octo #octo-art { width: 64px; height: 64px; }
+/* (what the board's script adds to the page stays out of the column) */
+body.talk > :not(header):not(main):not(footer):not(.cover):not(.sprite) { position: absolute !important; }
+body.talk .octo canvas.octo3d { width: 100px; height: 96px; }
+body.talk .octo.person { background: var(--panel); }
+body.talk .octo.person .stage { width: 96px; height: auto; border-radius: var(--r-s); overflow: hidden; }
+body.talk .octo .label, body.talk .octo.person .label {
+  position: static; flex: 1; min-width: 0; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 0; background: none;
+}
+body.talk .octo .name, body.talk .octo.person .name { font-size: var(--t-l); height: auto; padding: 0; line-height: 1.3; background: none; color: var(--ink); -webkit-backdrop-filter: none; backdrop-filter: none; }
+body.talk .octo .doing, body.talk .octo.person .doing { font-size: var(--t-m); height: auto; padding: 0; line-height: 1.3; background: none; color: var(--soft); -webkit-backdrop-filter: none; backdrop-filter: none; }
+body.talk .octo.person .doing::before { background: var(--faint); }
+body.talk .octo.person[data-doing="speaking"] .doing::before { background: var(--green); }
+body.talk .octo.person[data-doing="working"] .doing::before { background: var(--purple); }
+body.talk .octo[data-doing="working"] .doing { color: var(--purple-ink); font-weight: 600; }
+body.talk #now { display: block; order: 2; flex: none; min-height: 42px; padding: 0 var(--s1); }
+#now .said { margin: 0; font-size: var(--t-b); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+#now .said b { font-size: var(--t-s); font-weight: 600; color: var(--soft); margin-right: 6px; }
+#now .said.by-codopus b { color: var(--purple-ink); }
+#now .said.status { font-size: var(--t-m); color: var(--faint); }
+#now .said.status.trouble { color: var(--amber-ink); }
+#now .step { margin: var(--s1) 0 0; display: flex; align-items: center; gap: 6px; font-size: var(--t-s); color: var(--purple-ink); min-width: 0; }
+#now .step .ic { width: 14px; height: 14px; }
+#now .step span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+body.talk > footer { order: 3; position: static; flex: none; }
+body.talk .dock { box-shadow: none; }
+body.talk .dock button.end { width: 64px; height: 44px; }
+body.talk .work { order: 4; flex: 1 1 0; min-height: 0; }
+body.talk .work .stream { max-height: none; }
+.tasks { flex: none; list-style: none; margin: 0 0 var(--s2); padding: 0 var(--s1) var(--s2); border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: var(--s2); max-height: 30%; overflow: auto; }
+.tasks .task-line { margin: 0; padding: 0; border: 0; }
+.work > .none { margin: 0 var(--s1) var(--s3); }

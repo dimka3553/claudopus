@@ -154,6 +154,31 @@ def write(root, folder):
     return text
 
 
+def tasks(root, chat):
+    """A chat's tasks working or waiting now, for the talk window: [{id, title, status, doing}], from its file of its work"""
+    if not re.match(r'^[A-Za-z0-9_-]{1,80}$', str(chat or '')):
+        return []
+    s = _json(os.path.join(root, 'live', chat + '.json')) or {}
+    out = []
+    for c in s.get('cards') or []:
+        if not isinstance(c, dict) or c.get('meet'):
+            continue
+        status = 'waiting' if isinstance(c.get('ask'), dict) else c.get('status') or 'working'
+        if status not in ('working', 'waiting'):
+            continue
+        items = c.get('items') or []
+        at = next((n for n, i in enumerate(items) if i.get('state') == 'doing'), -1)
+        note = next((e.get('text') for e in reversed(c.get('entries') or []) if e.get('kind') == 'note'), '')
+        if status == 'waiting':
+            doing = _cut((c.get('ask') or {}).get('text') or note, 200)
+        elif at >= 0:
+            doing = 'To-do %d of %d · %s' % (at + 1, len(items), _cut(items[at].get('text', ''), 160))
+        else:
+            doing = _cut(note, 200)
+        out.append({'id': c.get('id') or '', 'title': c.get('title') or c.get('description') or '', 'status': status, 'doing': doing})
+    return out
+
+
 def task(root, folder):
     """The chat's file of its work that lists the meeting's own task, and that task's card: (live, card), or None"""
     want = os.path.realpath(folder)

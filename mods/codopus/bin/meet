@@ -5,9 +5,16 @@
 #   meet open <folder or short name>        opens the call and runs until it ends. A short name opens
 #                                           ~/.claude/codopus/meetings/<date>-<short name>/, which keeps everything the
 #                                           meeting reads and leaves: transcript.md, decisions.json, summary.md, pictures/
+#   meet open <folder> --talk --chat <chat id> [--follow <the chat's transcript .jsonl>]
+#                                           talk mode: a small window over the person's own chat, which answers the voice;
+#                                           a closed window ends the call in about 20 s, and the same command while the
+#                                           call is on opens its window again
 #   meet join [folder]                      opens the call's window again, after it was closed (the call waits ten minutes)
 #   meet next [folder]                      waits for what the room has for the task (a question from the voice, or the
 #                                           call's end), prints it and ends: run it in the background as a watch
+#   meet next [folder] --json               one wait of up to 25 s, then one JSON line and exit 0: {"kind": "question",
+#                                           "id", "said", "text"} ("said": the person's own words since the last one),
+#                                           {"kind": "ended", "why"}, or {"kind": "none"}
 #   meet say [folder] [--to ID] <words>     answers question ID, or with no ID has the voice pass the words on now
 #   meet end [folder]                       ends the call
 #   meet show [folder] <picture>            puts a picture on the board: a name in the meeting's pictures/, or a path to a
@@ -17,14 +24,14 @@
 #   meet point [folder] <words>             rings what the words name on the board for a few seconds: a label's words, a
 #                                           picture's name, or x,y in pixels of the newest picture of the board
 #   meet page [folder]                      keeps the page shown and starts a clean one
-#   meet doing [folder] <words>             shows in the room, in a line, what Claude is doing now
+#   meet doing [folder] <words>             shows in the room, in a line, what Codopus is doing now
 #   meet screen [folder] <picture | web address> [--title <words>] | --off
-#                                           shows Claude's screen in place of the talk, or goes back to the talk
-#   meet slides [folder] <deck.json or ->   opens a few slides on Claude's screen, at the first: a deck is JSON,
+#                                           shows Codopus's screen in place of the talk, or goes back to the talk
+#   meet slides [folder] <deck.json or ->   opens a few slides on Codopus's screen, at the first: a deck is JSON,
 #                                           {"title", "slides": [{"title", "text", "points", "picture", "pictures",
 #                                           "options", "recommend", "why", "ask", "say"}]} (meet/slides.py says what each is)
 #   meet slide [folder] next | back | <n>   turns to that slide
-#   meet browse [folder] <web address>      opens the page in Claude's live browser, shown in place of the talk
+#   meet browse [folder] <web address>      opens the page in Codopus's live browser, shown in place of the talk
 #   meet click [folder] <text=WORDS | CSS selector>
 #   meet scroll [folder] <down | up | text=WORDS | CSS selector>
 #   meet type [folder] <text=WORDS | CSS selector> <words> [--enter]
@@ -40,7 +47,7 @@
 # page, a file or a log. The model and voice are one setting, "meetVoice" in Codopus's settings (config.json in its memory folder), such as
 # "gpt-realtime-2.1 marin" (the default) or "gpt-realtime-2.1-mini marin", which costs less.
 set -u
-[ $# -ge 1 ] || { sed -n '2,41p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+[ $# -ge 1 ] || { sed -n '2,48p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 here=$(cd -P "$(dirname "$0")" && pwd)
 # Python 3, found as bin/pane-file finds it
 py='' pyargs=()
