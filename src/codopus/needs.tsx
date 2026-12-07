@@ -266,7 +266,7 @@ const askedOf = (one: Todo) => {
 }
 // How much of them a block shows, cut as a result cuts them: about two lines in the chat, and two rows of a card's room
 const ASKED_IN_CHAT = 120
-const askedLine = (need: Need, room: number | undefined) => (need.asked ? `You asked: “${quoted(need.asked, room === undefined ? ASKED_IN_CHAT : Math.round(room * 0.8))}”` : '')
+const askedLine = (need: Need, room: number | undefined) => (need.asked ? `You asked: “${quoted(need.asked, room === undefined ? ASKED_IN_CHAT : Math.round(room * 0.6))}”` : '')
 // The needs that belong to no card drawn here: the chat's own thread's, a task's whose card is not shown, and other chats' prompts
 const looseNeeds = ($: EngineInterface, surface: string, shown: (card: string | undefined) => boolean, chats: Shared[], canFocus = false): Need[] => {
   return [

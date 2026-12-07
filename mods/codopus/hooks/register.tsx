@@ -11216,7 +11216,7 @@ const top = one.parentId ? cardsKept?.find(card => card.id === topOf(cardsKept ?
 return (top ?? one).words.trim()
 }
 const ASKED_IN_CHAT = 120
-const askedLine = (need: Need, room: number | undefined) => (need.asked ? `You asked: “${quoted(need.asked, room === undefined ? ASKED_IN_CHAT : Math.round(room * 0.8))}”` : '')
+const askedLine = (need: Need, room: number | undefined) => (need.asked ? `You asked: “${quoted(need.asked, room === undefined ? ASKED_IN_CHAT : Math.round(room * 0.6))}”` : '')
 const looseNeeds = ($: EngineInterface, surface: string, shown: (card: string | undefined) => boolean, chats: Shared[], canFocus = false): Need[] => {
 return [
 ...boxes.filter(box => !shown(box.card)).map(box => boxNeed($, box, surface, canFocus && box === firstBox())),
