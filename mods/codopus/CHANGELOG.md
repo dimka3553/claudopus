@@ -2,6 +2,10 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.410 · 7 December 2026
+- On a Mac the talking window is Codopus's own small window that floats over every app, a full-screen Claude app's too, without taking the focus from it, so you see the chat while you talk
+- Her face in the talking window is square and never stretched, also while she speaks, with her name and what she is doing over its foot
+
 ## 0.2.409 · 7 December 2026
 - Talk opens a small voice window over your chat, from the bar above the chat or beside a plan, a phase, a to-do or a delivered task: what you say goes into the chat as your own message, so it starts tasks, changes plans and shows things at once, and the voice says the gist of each reply back
 - The voice no longer says it is checking with Claude, says "let me check" at most once and then waits quietly, and answers once you have finished speaking
