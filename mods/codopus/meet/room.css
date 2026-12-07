@@ -324,53 +324,66 @@ body > footer { display: flex; justify-content: center; }
   .work.busy .stream::after { animation: none; content: "Working..."; }
 }
 
-/* Talk mode: a small window over the chat (about 400 by 600). Codopus's tile, the line of what is being said now, Mute and End,
-   and under them the chat's work: its tasks working or waiting, then every step. No board, no screen, nothing decided */
+/* Talk mode: a small window over the chat (about 400 by 600), one card from top to foot, as a video call's own window: Codopus's
+   name and what it is doing along the top, her picture the window's width under it, what is being said now in large type, Mute
+   and End, and under them the chat's work (its tasks working or waiting, then every step), scrolling in what is left.
+   No board, no screen, nothing decided */
 #now { display: none; }
-body.talk, body.talk:has(#octo) { display: flex; flex-direction: column; gap: var(--s3); height: 100%; overflow: hidden; padding: var(--s3); }
+body.talk, body.talk:has(#octo) { position: relative; inset: auto; display: flex; flex-direction: column; gap: 0; height: 100vh; overflow: hidden; padding: 0; background: var(--panel); }
 body.talk > header, body.talk .board, body.talk .screen, body.talk .side, body.talk #picture { display: none !important; }
 body.talk main { display: contents; }
-body.talk .octo { order: 1; flex: none; flex-direction: row; align-items: center; align-self: stretch; gap: var(--s3); padding: var(--s3); width: auto !important; }
-body.talk .octo .stage { width: 84px; height: 84px; margin: 0; flex: none; }
-body.talk .octo #octo-art { width: 64px; height: 64px; }
 /* (what the board's script adds to the page stays out of the column) */
 body.talk > :not(header):not(main):not(footer):not(.cover):not(.sprite) { position: absolute !important; }
-body.talk .octo canvas.octo3d { width: 100px; height: 96px; }
-body.talk .octo.person { background: var(--panel); }
-body.talk .octo.person .stage { width: 96px; height: auto; border-radius: var(--r-s); overflow: hidden; }
+
+/* the top: her mark and name, and at the right what she is doing, its dot in its colour */
+body.talk .octo, body.talk .octo.person { order: 1; flex: none; width: 100% !important; flex-direction: column; align-items: stretch; border: 0; border-radius: 0; background: var(--panel); }
 body.talk .octo .label, body.talk .octo.person .label {
-  position: static; flex: 1; min-width: 0; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 0; background: none;
+  order: -1; position: static; flex-direction: row; align-items: center; justify-content: space-between; height: 44px; padding: 0 var(--s4);
+  background: none; border-bottom: 1px solid var(--line);
 }
-body.talk .octo .name, body.talk .octo.person .name { font-size: var(--t-l); height: auto; padding: 0; line-height: 1.3; background: none; color: var(--ink); -webkit-backdrop-filter: none; backdrop-filter: none; }
-body.talk .octo .doing, body.talk .octo.person .doing { font-size: var(--t-m); height: auto; padding: 0; line-height: 1.3; background: none; color: var(--soft); -webkit-backdrop-filter: none; backdrop-filter: none; }
+body.talk .octo .name, body.talk .octo.person .name, body.talk .octo .doing, body.talk .octo.person .doing {
+  height: auto; padding: 0; line-height: 1.3; background: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+body.talk .octo .name { display: inline-flex; align-items: center; gap: var(--s2); font-size: var(--t-b); color: var(--ink); }
+body.talk .octo .name::before { content: ""; width: 18px; height: 18px; flex: none; background: url(art/mark.svg) center / contain no-repeat; image-rendering: pixelated; }
+body.talk .octo .doing { font-size: var(--t-m); color: var(--soft); }
 body.talk .octo.person .doing::before { background: var(--faint); }
-body.talk .octo.person[data-doing="speaking"] .doing::before { background: var(--green); }
-body.talk .octo.person[data-doing="working"] .doing::before { background: var(--purple); }
+body.talk .octo[data-doing="speaking"] .doing::before { background: var(--green); }
+body.talk .octo[data-doing="working"] .doing::before, body.talk .octo[data-doing="thinking"] .doing::before { background: var(--purple); }
 body.talk .octo[data-doing="working"] .doing { color: var(--purple-ink); font-weight: 600; }
-body.talk #now { display: block; order: 2; flex: none; min-height: 42px; padding: 0 var(--s1); }
-#now .said { margin: 0; font-size: var(--t-b); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-#now .said b { font-size: var(--t-s); font-weight: 600; color: var(--soft); margin-right: 6px; }
+
+/* her picture: the window's width, cut to a wide landscape round her face; the ring is a glow round its edge as she speaks */
+body.talk .octo .stage { width: 100%; height: min(34vh, 210px); margin: 0; background: var(--ground); }
+body.talk .octo.person .stage { height: auto; aspect-ratio: 16 / 10; max-height: 40vh; }
+body.talk .octo .person-frames > * { object-position: 50% 12%; }
+body.talk .octo.person .ring { border-radius: 0; border-width: 3px; }
+body.talk .octo:not(.person) .ring { inset: auto; width: 150px; height: 150px; }
+body.talk .octo #octo-art { width: 104px; height: 104px; }
+body.talk .octo canvas.octo3d { width: 170px; height: 164px; }
+
+/* what is being said now, in large type: who says it, then the words; while Codopus works, its newest step under them */
+body.talk #now { display: block; order: 2; flex: none; min-height: 76px; padding: var(--s3) var(--s4) var(--s2); }
+#now .said { margin: 0; font-size: var(--t-l); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+#now .said b { display: block; font-size: var(--t-s); font-weight: 600; color: var(--soft); margin: 0 0 2px; }
 #now .said.by-codopus b { color: var(--purple-ink); }
-#now .said.status { font-size: var(--t-m); color: var(--faint); }
+#now .said.status { font-size: var(--t-b); color: var(--faint); }
 #now .said.status.trouble { color: var(--amber-ink); }
-#now .step { margin: var(--s1) 0 0; display: flex; align-items: center; gap: 6px; font-size: var(--t-s); color: var(--purple-ink); min-width: 0; }
+#now .step { margin: var(--s2) 0 0; display: flex; align-items: center; gap: 6px; font-size: var(--t-m); color: var(--purple-ink); min-width: 0; }
 #now .step .ic { width: 14px; height: 14px; }
 #now .step span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-body.talk > footer { order: 3; position: static; flex: none; }
-body.talk .dock { box-shadow: none; }
-body.talk .dock button.end { width: 64px; height: 44px; }
-body.talk .work { order: 4; flex: 1 1 0; min-height: 0; }
-body.talk .work .stream { max-height: none; }
+
+/* Mute at the left, End at the right as a round red button */
+body.talk > footer { order: 3; position: static; flex: none; padding: var(--s1) var(--s4) var(--s3); }
+body.talk .dock { width: 100%; padding: 0; gap: var(--s2); background: none; border: 0; border-radius: 0; box-shadow: none; }
+body.talk #mute { min-width: 0; }
+body.talk .dock button.end { width: 44px; height: 44px; margin-left: auto; border-radius: 50%; }
+body.talk .dock button.end .ic { width: 24px; height: 24px; }
+
+/* the chat's work under a line: its tasks working or waiting, scrolling in what is left; its every step is in the chat beside, and
+   the newest shows under what is being said */
+body.talk .work { order: 4; flex: 1 1 0; min-height: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: var(--panel); padding: var(--s3) var(--s4) 0; }
+body.talk .work .stream, body.talk .work .to-newest { display: none !important; }
+body.talk .tasks { flex: 1 1 auto; max-height: none; min-height: 0; overflow: auto; border-bottom: 0; padding-bottom: var(--s3); }
 .tasks { flex: none; list-style: none; margin: 0 0 var(--s2); padding: 0 var(--s1) var(--s2); border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: var(--s2); max-height: 30%; overflow: auto; }
 .tasks .task-line { margin: 0; padding: 0; border: 0; }
 .work > .none { margin: 0 var(--s1) var(--s3); }
-/* (her picture as large as the window allows beside her name, in its own shape, as her frames are drawn to it; the work under it
-   never overlaps itself: the tasks take what they need and the steps scroll in the rest) */
-body.talk .octo.person { flex-direction: row; align-items: center; gap: var(--s3); padding: var(--s2); }
-body.talk .octo.person .stage { width: 150px; height: auto; aspect-ratio: var(--aspect, 4 / 5); border-radius: var(--r-s); }
-body.talk .tasks { max-height: none; }
-body.talk .work .stream { flex: 1 1 0; min-height: 0; overflow: auto; }
-/* (the body carries the class talk, which the board's own .talk rule would otherwise set 44 px down from the top) */
-body.talk { position: relative; inset: auto; height: 100vh; box-sizing: border-box; }
-body.talk .octo.person { width: 100% !important; justify-self: stretch; }
-body.talk .octo.person .label { flex-direction: column; align-items: flex-start; justify-content: center; }

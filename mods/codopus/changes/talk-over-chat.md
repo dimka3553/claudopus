@@ -2,3 +2,4 @@
 - The window shows the chat's work as it happens and says "Working on it" while it works, instead of only "Listening"
 - The voice no longer says it is checking with Claude, says "let me check" at most once and then waits quietly, and answers once you have finished speaking
 - Talk just starts: no box to fill first and no meeting task, and closing the window ends it, so the next press opens a fresh one
+- The talking window looks like a video call's own small window: her picture across the top under her name and what she is doing, what is being said in large type, Mute and a round End, and the chat's tasks under them
