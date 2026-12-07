@@ -5,11 +5,11 @@ DERIVED="mods/codopus/hooks/register.tsx mods/codopus/hooks/tests/*.test.tsx mod
 BUILD="node src/codopus/build.mjs"
 ENGINE=${CLAUDE_CODE_EXECPATH:-claude}
 # A release goes out seconds after the person's press: it waits for no full test run, here or on GitHub. Before it pushes it
-# makes sure only that the joined files match their parts, the notification apps their checksums, that the mod still loads and
+# makes sure only that the joined files match their parts, the notification apps and the screen program their checksums, that the mod still loads and
 # works in the test kit (the welcome's tests, a few seconds, which fail when the mod throws as it loads), and that the mod and the
 # marketplace pass the strict validation (which type checks every part): about ten seconds in all. The tests that touch the work's
 # changes run before the press, in the work's own worktree (src/codopus/test-all.sh --changed), and every test on GitHub on each push of main
 # (.github/workflows/check.yml), after the release, never holding it
-CHECK="node src/codopus/build.mjs --check && sh mods/codopus/notifier/check.sh && ENGINE='$ENGINE' node src/codopus/guard.mjs area welcome && '$ENGINE' plugin validate --strict mods/codopus && '$ENGINE' plugin validate --strict ."
+CHECK="node src/codopus/build.mjs --check && sh mods/codopus/notifier/check.sh && sh mods/codopus/screen/check.sh && ENGINE='$ENGINE' node src/codopus/guard.mjs area welcome && '$ENGINE' plugin validate --strict mods/codopus && '$ENGINE' plugin validate --strict ."
 # Every version is made a GitHub release marked latest, with its changelog entry, so the repo page and its badge name it
 GITHUB_RELEASE="node src/codopus/build.mjs --notes"
