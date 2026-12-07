@@ -8,7 +8,7 @@
  "cards.5.test.tsx": 17,
  "cards.6.test.tsx": 17,
  "cards.7.test.tsx": 17,
- "cards.8.test.tsx": 16,
+ "cards.8.test.tsx": 17,
  "left.test.tsx": 6,
  "finish.test.tsx": 22,
  "finish.2.test.tsx": 20,
@@ -43,12 +43,13 @@
  "gate.2.test.tsx": 21,
  "security.test.tsx": 29,
  "steps.test.tsx": 17,
- "keep.test.tsx": 17,
+ "keep.test.tsx": 13,
  "keys.test.tsx": 8,
  "usage.test.tsx": 18,
  "updating.test.tsx": 11,
  "updating.2.test.tsx": 10,
  "stop.test.tsx": 10,
  "hold.test.tsx": 6,
- "colours.test.tsx": 4
+ "colours.test.tsx": 4,
+ "screens.test.tsx": 1
 }

@@ -40,6 +40,7 @@ import type { ProgressActs, ProgressData, ProgressLook, ProgressPictureRef, Prog
 import { answerJson, applyProgress, areasFrom, chatEventOf, asideLines, entriesFrom, ENTRIES_MOST, EVENT_CHARS, isAreaId, pickUpTask, pickUpText, PICK_UP_AGAIN, PICTURE_SYSTEM, pictureFrom, pictureOf, picturePrompt, PROGRESS_SYSTEM, progressLine, progressPrompt, progressThumb, STAR_SYSTEM, starOf, starPrompt, starsDue, monthKey, withStar, topicState, wordsIn } from './progress'
 import { HISTORY_MOST, PAGE_FRESH, PAGE_SYSTEM, factCalls, gainedSince, holdsStems, latestBlock, latestIn, listChanges, listKeys, liveFacts, pageBehind, recallStems, saidEntry, splitHistory, startTold, tidyTopics, topicsFor, topicsShown, withLatest, withoutLatest } from './topics'
 import { readsOnly } from './reads'
+import { groupPlace, isSettled, ownWord, PLACE_AGAIN, PLACE_W, placeSvg, placeWith, thingWord } from './places'
 import { answeredBlock, answeredInDetails, answeredLine, isAnswerTo, withAnswered, withoutAnswered } from './answered'
 import type { WaitShown } from './answered'
 import { Builder as ColourBuilder, handedIn, joinBits, linksIn as replyLinksIn, PALETTE, passedOn, personWords, quoteFor, slotsFor, textHash as colourTextHash } from './colours'
@@ -58,6 +59,7 @@ import { meetDay, isNamedWhole, meetAsk, meetFolder, meetLinkOf, MEETINGS_DIR, m
 import type { Meet, MeetTask, Room } from './meetings'
 import type { AdminCall, ReleaseCall } from './shell'
 import { CC_REFUSALS, CHAT_SHAPES, hideKeys, KEY_ASK_SHOWN, linkName, MADE_KINDS, personMeant, usageSign } from './plain'
+import { SCREEN_ASKED, SCREEN_LINE, SCREEN_MISSING, screenOf, screenStop, screenView, VIEW_SCREEN } from './screen'
 const LIST = 'codopus'
 const LIST_TITLE = 'Codopus'
 const PANEL_ROWS = 24
@@ -1693,7 +1695,7 @@ const text = asked.length === 1 ? cut(first, ASK_TEXT) : `It asks ${asked.length
 const details = asked.length === 1 ? (text === first ? '' : first) : asked.map((line, n) => `${n + 1}. ${line}`).join('\n')
 return { ...one, questions: undefined, questionChoices: undefined, ask: { text, ...(details ? { details } : {}), ...(choices.length ? { choices } : {}), from: one.id, at, isResult: true } }
 }
-const resumed = (one: Todo, at: number): Todo => ({ ...withAsks(one, asksOf(one).filter(ask => ask.replied?.isWaking || !ask.isResult).map(ask => (ask.replied?.isWaking ? { ...ask, replied: { text: ask.replied.text, at: ask.replied.at } } : ask))), byYou: undefined, stoppedUnasked: undefined, begunAt: one.begunAt ?? one.startedAt, status: 'working', startedAt: one.endedAt ? at - (one.endedAt - one.startedAt) : one.startedAt || at, endedAt: 0, why: undefined, reportAt: undefined, stuckAt: undefined, stuckTold: undefined, closedAt: undefined, questions: undefined, newAt: at })
+const resumed = (one: Todo, at: number): Todo => ({ ...withAsks(one, asksOf(one).filter(ask => ask.replied?.isWaking || !ask.isResult).map(ask => (ask.replied?.isWaking ? { ...ask, replied: { text: ask.replied.text, at: ask.replied.at } } : ask))), byYou: undefined, stoppedUnasked: undefined, begunAt: one.begunAt ?? one.startedAt, status: 'working', startedAt: one.endedAt ? at - (one.endedAt - one.startedAt) : one.startedAt || at, endedAt: 0, why: undefined, reportAt: undefined, stuckAt: undefined, stuckTold: undefined, closedAt: undefined, place: undefined, questions: undefined, newAt: at })
 const stoppedAs = (one: Todo): Todo['status'] => (hasReport(one) ? 'done' : 'stopped')
 const handedBack = new Map<string, string>()
 const longAsked = new Set<string>()
@@ -2007,6 +2009,7 @@ redraw($)
 $.clock.after(DONE_UNSEEN + 20, () => void (drawAgain($), update($, tick, n => n + 1)))
 await changeTodos($, list => list.map(one => (one.id === id && one.status !== 'working' && !one.closedAt ? { ...one, closedAt: at, ask: undefined } : one))).finally(() => dismissedNow.delete(id))
 redraw($)
+void placeWork($, id).catch(err => log($, `where the work of ${id} is not looked at: ${String(err)}`))
 await saveFinished($).catch(err => log($, `finished work not kept: ${String(err)}`))
 }
 const beginDoneMoment = ($: EngineInterface, one: Todo, at: number) => {
@@ -2145,7 +2148,7 @@ const saveFinished = async ($: EngineInterface) => {
 const { id } = await read($, me)
 const all = await read($, todos)
 const ended = all.filter(one => one.status !== 'working' && (!one.parentId || all.some(top => top.id === topOf(all, one.id) && !top.parentId && top.status !== 'working')))
-const sign = ended.map(one => [one.id, one.status, one.endedAt, one.items.length, one.entries.length, one.answer.length, one.tokens, one.title, one.byYou ? `${one.byYou.at}${one.byYou.isLifted ? 'l' : ''}` : '', one.closedAt ?? ''].join(':')).join(',')
+const sign = ended.map(one => [one.id, one.status, one.endedAt, one.items.length, one.entries.length, one.answer.length, one.tokens, one.title, one.byYou ? `${one.byYou.at}${one.byYou.isLifted ? 'l' : ''}` : '', one.closedAt ?? '', one.place?.at ?? ''].join(':')).join(',')
 if (!id || !dir || !ended.length || sign === finishedSaved) return
 const old = JSON.parse((await readOr($, finishedPath(id))) || '[]') as Todo[]
 const kept = capped([...old.filter(one => !ended.some(card => card.id === one.id)), ...ended].sort((a, b) => a.endedAt - b.endedAt))
@@ -5733,16 +5736,9 @@ if (shownOf(files) !== shownOf(one.made)) await changeTodos($, list => list.map(
 return shown
 }
 const madeOfOld = new Map<string, FilesMade>()
-const placedNow = new Map<string, FilesMade>()
 const madeOfReport = ($: EngineInterface, r: Report, text: string): FilesMade => {
-const mine = placedNow.get(r.id)
-const files = mine && (mine.placed?.at ?? 0) >= (r.made?.placed?.at ?? 0) ? mine : (r.made ?? madeOfOld.get(r.id))
-if (files)
-placeSoon($, r.id, files, async placed => {
-if (placedNow.size > 200) placedNow.delete(placedNow.keys().next().value ?? '')
-placedNow.set(r.id, placed)
-if (r.made) await markReport($, r, { made: placed })
-})
+const files = r.made ?? madeOfOld.get(r.id)
+if (files) placeSoon($, r.id, files, async placed => (r.made ? markReport($, r, { made: placed }) : madeOfOld.set(r.id, placed)))
 if (!files && !madeLoading.has(r.id)) {
 madeLoading.add(r.id)
 void (async () => {
@@ -5759,114 +5755,20 @@ const names = new Set(made.map(one => one.name))
 const copies = r.files.filter(file => isInside(file) && !names.has(fileName(file))).map(file => ({ path: `${reportPath(r)}/${file}`, name: fileName(file), kind: madeKind(file).kind }))
 return { ...(files ?? {}), made: [...made, ...copies] }
 }
-const PLACE_AGAIN = 3 * 60_000
-const isOnline = (one: { kind: MadeKind }) => one.kind === 'link' || one.kind === 'artifact'
-const linkPlace = (link: string): Place =>
-ARTIFACT.test(link) ? 'published' : /^https?:\/\/[^/]+\/[^/]+\/[^/]+\/(pull|-\/merge_requests)\/\d+/i.test(link) ? 'pull' : /^https?:\/\/[^/]+\/[^/]+\/[^/]+\/releases(\/|$)/i.test(link) ? 'release' : /staging/i.test(/^https?:\/\/([^/]+)/i.exec(link)?.[1] ?? '') ? 'staging' : 'live'
-const whereOf = (one: Made) => one.where ?? (isOnline(one) ? linkPlace(one.path) : undefined)
-const PLACE_WORDS = { live: 'Live', pull: 'In a pull request', branch: 'Saved as a branch', release: 'Live', published: 'Published', staging: 'On staging' }
-const placeWord = (place?: Place, isLink = false) =>
-!place ? '' : place === 'mac' ? (isWindows || isLinux ? 'On this computer' : 'On this Mac') : isLink && place === 'pull' ? 'Pull request' : isLink && place === 'release' ? 'Release' : PLACE_WORDS[place]
+const computerWord = () => (isWindows || isLinux ? 'computer' : 'Mac')
 const placeSoon = ($: EngineInterface, id: string, files: FilesMade, keep: (placed: FilesMade) => Promise<unknown>) => {
-if (!(files.made.length || files.code) || (files.placed && files.placed.repos.every(one => one.place === 'live')) || madeLoading.has(id)) return
+if (isSettled(files) || madeLoading.has(id)) return
 madeLoading.add(id)
 const run = madeTurn.then(async () => {
 if (files.placed && (await nowOf($)) - files.placed.at < PLACE_AGAIN) return
-const placed = await placeMade($, files, files.placed?.repos).catch(async () => ({ ...files, placed: { at: await nowOf($), repos: files.placed?.repos ?? [] } }))
-await keep(placed)
+await keep(await placeMade($, files, files.placed?.repos))
 redraw($)
 })
 madeTurn = Promise.race([run.catch(() => undefined), $.clock.sleep(MADE_HOLD)])
-void run
-.catch(err => log($, `places of ${id} not found: ${String(err)}`))
-.finally(() => madeLoading.delete(id))
+void run.catch(() => undefined).finally(() => madeLoading.delete(id))
 }
-const PLACE_FACTS = `# where the work is
-cd "$1" 2>/dev/null || exit 3; s=$2; b=$3; shift 3
-[ -n "$s" ] || s=$(git rev-parse -q --verify HEAD); [ -n "$b" ] || b=$(git symbolic-ref -q --short HEAD)
-echo "sha=$s"; echo "branch=$b"; echo "repo=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"; echo "origin=$(git remote get-url origin 2>/dev/null)"
-m=$(git symbolic-ref -q refs/remotes/origin/HEAD || echo refs/remotes/origin/main)
-[ -n "$s" ] && git merge-base --is-ancestor "$s" "$m" 2>/dev/null && echo live=1
-[ -n "$s" ] && [ -n "$b" ] && git merge-base --is-ancestor "$s" "refs/remotes/origin/$b" 2>/dev/null && echo pushed=1
-echo status=; [ $# -gt 0 ] && git status --porcelain -z --ignored --untracked-files=all -- "$@"; :`
-const PULLS = `# its pull requests
-PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"; command -v gh >/dev/null || exit 127; cd "$1" && exec gh pr list --head "$2" --state all --limit 5 --json state,headRefOid,url`
-type Pull = { state?: string; headRefOid?: string; url?: string }
-const pullsOf = new Map<string, { at: number; pulls: Pull[] }>()
-const pullsFor = async ($: EngineInterface, folder: string, branch: string) => {
-const was = pullsOf.get(`${folder}:${branch}`)
-const now = await nowOf($)
-if (was && now - was.at < PLACE_AGAIN) return was.pulls
-const r = await runOn($, ['sh', '-c', PULLS, 'sh', folder, branch], { timeoutMs: 8000 }).catch(() => undefined)
-const said = r?.exitCode === 0 ? parsedOr<unknown>(r.stdout, []) : []
-const pulls = Array.isArray(said) ? (said as Pull[]) : []
-if (pullsOf.size > 200) pullsOf.clear()
-pullsOf.set(`${folder}:${branch}`, { at: now, pulls })
-return pulls
-}
-const repoPlaceOf = async ($: EngineInterface, top: string, known: RepoPlace | undefined, paths: string[]) => {
-const facts = (at: string, given: string[]) => runOn($, ['sh', '-c', PLACE_FACTS, 'sh', at, ...given], { timeoutMs: 8000 }).catch(() => undefined)
-let r = await facts(top, ['', '', ...paths])
-const at = r?.exitCode === 3 && known?.repo ? known.repo : top
-if (at !== top) r = await facts(at, [known?.sha ?? '', known?.branch ?? ''])
-const [head = '', status = ''] = (r?.exitCode === 0 ? r.stdout : '').split('\nstatus=\n')
-const fact: Record<string, string> = Object.fromEntries(rows(head).map(line => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]))
-if (!('sha' in fact)) return undefined
-const { sha = '', branch = '' } = fact
-const site = /github\.com[:/]([^/\s]+\/[^/\s]+?)(\.git)?\/?$/i.exec(fact.origin ?? '')?.[1]
-const pulls = fact.live || !branch ? [] : await pullsFor($, at, branch)
-const pull = pulls.find(one => one.headRefOid === sha) ?? (fact.pushed ? pulls.find(one => one.state !== 'CLOSED') : undefined)
-const place: Place = !sha ? 'mac' : fact.live || pull?.state === 'MERGED' ? 'live' : !fact.pushed && !pull ? 'mac' : pull?.state === 'OPEN' ? 'pull' : 'branch'
-const url = pull?.url ?? (site && place === 'live' ? `https://github.com/${site}/commit/${sha}` : site && place === 'branch' ? `https://github.com/${site}/tree/${branch}` : undefined)
-const repo: RepoPlace = { top, ...(fact.repo || known?.repo ? { repo: fact.repo || known?.repo } : {}), ...(branch ? { branch } : {}), ...(sha ? { sha } : {}), place, ...(url ? { url } : {}) }
-return { repo, dirty: status.split('\0').filter(Boolean).map(one => one.slice(3)) }
-}
-const placeMade = async ($: EngineInterface, files: FilesMade, before: RepoPlace[] = []): Promise<FilesMade> => {
-const tops = new Map<string, string[]>()
-const topOfCode = (one: CodeFile) => one.path.slice(0, one.path.length - one.inRepo.length - 1)
-const add = (top: string, inRepo: string) => tops.set(top, [...(tops.get(top) ?? []), inRepo])
-for (const one of files.code?.files ?? []) add(topOfCode(one), one.inRepo)
-const madeTop = new Map<string, string>()
-for (const one of files.made.slice(0, MADE_LOOKED)) {
-if (isOnline(one) || !(await $.fs.exists(one.path).catch(() => false))) continue
-const top = await repoTop($, one.path.slice(0, one.path.lastIndexOf('/')))
-const isIn = Boolean(top) && one.path.startsWith(`${top}/`)
-madeTop.set(one.path, isIn ? top : '')
-if (isIn) add(top, one.path.slice(top.length + 1))
-}
-const repos: RepoPlace[] = []
-const dirty = new Map<string, string[]>()
-for (const [top, paths] of tops) {
-const was = [...before, ...(files.placed?.repos ?? [])].filter(one => one.top === top).at(-1)
-const found = await repoPlaceOf($, top, was, paths.slice(0, MADE_LOOKED)).catch(() => undefined)
-if (found) (repos.push(found.repo), dirty.set(top, found.dirty))
-else if (was) repos.push(was)
-}
-const at = (top: string, inRepo: string) => {
-const repo = repos.find(one => one.top === top)
-return repo && (dirty.get(top) ?? []).some(one => one === inRepo || (one.endsWith('/') && inRepo.startsWith(one))) ? 'mac' : repo?.place
-}
-const made = files.made.map(one => {
-const top = madeTop.get(one.path)
-const where = isOnline(one) ? linkPlace(one.path) : top === undefined ? one.where : top ? (at(top, one.path.slice(top.length + 1)) ?? one.where) : 'mac'
-return where ? { ...one, where } : one
-})
-const code = files.code?.files ? { ...files.code, files: files.code.files.map(one => ({ ...one, where: at(topOfCode(one), one.inRepo) ?? one.where })) } : files.code
-return { ...files, made, ...(code ? { code } : {}), placed: { at: await nowOf($), repos } }
-}
-const placeOfWork = (files: FilesMade): string => {
-const tops = (files.placed?.repos ?? []).map(one => `${one.top}/`)
-const inRepos = [...(files.code?.files ?? []).map(one => one.where), ...files.made.filter(one => !isOnline(one) && tops.some(top => one.path.startsWith(top))).map(one => one.where)]
-const most = (['mac', 'branch', 'pull', 'live'] as Place[]).find(place => inRepos.includes(place))
-if (most) return placeWord(most)
-const links = files.made.filter(isOnline).map(whereOf)
-const link = (['release', 'pull', 'staging', 'published', 'live'] as Place[]).find(place => links.includes(place))
-return link ? placeWord(link) : files.made.some(one => one.where === 'mac') ? placeWord('mac') : ''
-}
-const PLACE_W = 104
-const placeSvg = (words: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="${PLACE_W}" height="16" viewBox="0 0 ${PLACE_W} 16"><text x="0" y="12" font-size="11" ${SVG_FONT} fill="#9a9890">${escapeXml(words)}</text></svg>`
-const oneWord = (words: string[]) => (new Set(words).size === 1 ? (words[0] ?? '') : '')
-const mostWord = (words: string[]) => words.slice().sort((a, b) => words.filter(one => one === b).length - words.filter(one => one === a).length)[0] ?? ''
+const placeMade = ($: EngineInterface, files: FilesMade, before?: RepoPlace[]) =>
+placeWith({ exists: path => $.fs.exists(path), top: folder => repoTop($, folder), run: argv => runOn($, argv, { timeoutMs: 8000 }).catch(() => undefined), now: async () => nowOf($) }, files, before, MADE_LOOKED)
 type Face = { base64: string } | null
 const faces = new Map<string, Face>()
 const facesLoading = new Set<string>()
@@ -6074,18 +5976,18 @@ presses += 1
 if (thing.files.length > 1) return void (openPiles.add(`${pane}:${thing.kind}`), redraw($))
 if (thing.files[0]) void openMade($, thing.files[0], pane, row, e.surface)
 }
-const where = (thing: Thing) => oneWord(thing.files.map(one => placeWord(whereOf(one), isOnline(one))))
 const fewer = [...new Set(files.made.map(one => one.kind))].filter(kind => openPiles.has(`${pane}:${kind}`) && files.made.filter(one => one.kind === kind).length >= 3)
 return (
 <Box key={key} flexDirection="column" gap={1}>
 <Box flexDirection="row" flexWrap="wrap" columnGap={1} rowGap={1}>
 {shown.map(thing => {
 const row = `${key}-${thing.key}`
+const where = thingWord(thing.files, computerWord())
 return (
 <Box key={row} flexDirection="column" alignItems="flex-start" width={canDraw ? TILE_COLUMNS : undefined} flexShrink={0}>
 {canDraw && table.Svg ? <table.Svg key={`${row}-svg`} source={thing.files.length > 1 ? pileTile(thing.files[0]!, faceOf(thing.files[0])) : oneTile(thing.files[0]!, faceOf(thing.files[0]))} alt={thing.label} width={TILE_SHOWN_W} height={TILE_SHOWN_H} /> : null}
 <Button key={`${row}-open-${presses}${gen}`} label={canDraw ? middleCut(thing.label, TILE_COLUMNS) : cut(thing.label, 60)} plain onPress={press(thing, row)} />
-{where(thing) ? canDraw && table.Svg ? <table.Svg key={`${row}-where`} source={placeSvg(where(thing))} alt={where(thing)} width={PLACE_W} height={16} /> : <Text dimColor>{where(thing)}</Text> : null}
+{where ? canDraw && table.Svg ? <table.Svg key={`${row}-where`} source={placeSvg(where, SVG_FONT)} alt={where} width={PLACE_W} height={16} /> : <Text dimColor>{where}</Text> : null}
 </Box>
 )
 })}
@@ -6133,9 +6035,7 @@ const isAll = openPiles.has(`${pane}:code`)
 const most = Math.max(0, ...list.map(one => one.plus + one.minus))
 const groups = CODE_KINDS.map(group => {
 const all = list.filter(group.test)
-const where = mostWord(all.map(one => placeWord(one.where)))
-const url = repos.find(repo => all.some(one => placeWord(one.where) === where && one.path.startsWith(`${repo.top}/`) && placeWord(repo.place) === where))?.url
-return { ...group, all, where, url, sum: { plus: all.reduce((n, one) => n + one.plus, 0), minus: all.reduce((n, one) => n + one.minus, 0) } }
+return { ...group, all, ...groupPlace(all, repos, computerWord()), sum: { plus: all.reduce((n, one) => n + one.plus, 0), minus: all.reduce((n, one) => n + one.minus, 0) } }
 }).filter(group => group.all.length)
 const placeText = (words: string, at: string) => (!words ? null : Svg ? <Svg key={`${at}-where`} source={wordsSvg([{ words, color: '#9a9890' }], words.length * 9)} alt={words} width={words.length * 9} height={LIST_H} /> : <Text key={`${at}-where`} dimColor>{words}</Text>)
 const filesWord = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'file' : 'files'}`
@@ -6211,7 +6111,7 @@ return (
 <Box flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
 <Button key={`${row}-open-${presses}${gen}`} label={fileName(one.path)} plain hover={{ underline: true }} onPress={press => void showFile($, one, code.since ?? 0, owner, press.surface)} />
 </Box>
-{placeWord(one.where) !== group.where ? placeText(placeWord(one.where), row) : null}
+{placeText(ownWord(one, group.where, computerWord()), row)}
 <Box flexShrink={0}>{countsOf(one, row, { most }, Boolean(one.isNew))}</Box>
 </Box>
 )
@@ -6560,6 +6460,7 @@ const standing = (stage: string, endedAt: number) => (stage === 'working' || sta
 const lookEnds = async ($: EngineInterface) => {
 const mine = await sessionName($)
 const list = await read($, todos)
+endScreens($, list)
 const cards = list.filter(one => !one.parentId)
 const runs = (await read($, flows)).filter(f => f.session === mine)
 const now = await nowOf($)
@@ -9983,6 +9884,11 @@ const main = (await git(['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'])
 for (const tip of tips) if ((await git(['merge-base', tip, main])) === tip) return true
 return false
 }
+const isTaskAlone = async ($: EngineInterface, card: Todo) => {
+if (card.chat || card.parentId) return false
+const brief = (await readOr($, ledgerPart((await read($, me)).id, card.id, 'brief'))) || (card.chatWas ? await readOr($, ledgerPart(card.chatWas, card.id, 'brief')) : '')
+return Boolean(brief.trim()) && !planLinkOf(brief)
+}
 const gateRelease = async ($: EngineInterface, e: ToolCallInput, next: { signal?: AbortSignal; budget?: { remainingMs: number } }): Promise<{ deny?: string; grants: string[] }> => {
 const calls = releaseCalls(String((e as { command?: unknown }).command ?? ''), pluginRoot($), cwd || dir.replace(/\/\.claude\/c(?:laud|od)opus$/, ''))
 if (!calls.length || !dir) return { grants: [] }
@@ -10009,7 +9915,9 @@ const tip = await git(['rev-parse', '--verify', '-q', `refs/heads/${branch}`])
 releaseAllowed.set(top, { ...allowed, tips: [...(allowed.tips ?? []), tip] })
 await log($, `release of ${branch} in ${name}: allowed by the press on its task's go-ahead${allowed.tips?.length ? ', run again as nothing went out before' : ''}`)
 }
-const said = isPressed ? 'once' : await holdGate($, next, { id, call: e.tool_use_id, kind: 'release', host: name, command: `${branch} from ${repo}`, folder: repo, branch, at: now, ...(/^\s*VERSION_FILE=\S/m.test(await readOr($, `${repo}/.release`).catch(() => '')) ? { isVersion: true } : {}), ...(e.agentId ? { from: e.agentId } : {}), ...(await releaseFacts(git, branch)), ...(call.title ? { reason: call.title } : {}) }, card ? top : '')
+const isAlone = !isPressed && Boolean(card) && (await isTaskAlone($, card as Todo))
+if (isAlone) await log($, `release of ${branch} in ${name}: let through with nothing asked, as its task is not part of a plan`)
+const said = isPressed || isAlone ? 'once' : await holdGate($, next, { id, call: e.tool_use_id, kind: 'release', host: name, command: `${branch} from ${repo}`, folder: repo, branch, at: now, ...(/^\s*VERSION_FILE=\S/m.test(await readOr($, `${repo}/.release`).catch(() => '')) ? { isVersion: true } : {}), ...(e.agentId ? { from: e.agentId } : {}), ...(await releaseFacts(git, branch)), ...(call.title ? { reason: call.title } : {}) }, card ? top : '')
 if (said !== 'once') {
 await dropGrants($, grants)
 const gate = { kind: 'release' as const }
@@ -11362,7 +11270,7 @@ const pictures = Math.ceil((need.card?.ask?.pictures?.length ?? 0) / 2) * (ASK_P
 const command = need.command ? lines(need.command) * BLOCK_LINE + 16 : 0
 const pastes = pasteValues(needWords(need)).some(value => value !== need.command) ? 2 * BLOCK_BUTTONS : 0
 const buttons = need.buttons.length ? Math.ceil(need.buttons.reduce((n, button) => n + button.label.length + 6, 0) / (per * 1.4)) * BLOCK_BUTTONS : 0
-const parts = [BLOCK_LINE, lines(cut(need.text, Math.round(room * 1.6)), Math.floor(per * 0.9)) * BLOCK_LINE, details, pictures, command, pastes, need.where ? lines(need.where) * BLOCK_LINE : 0, need.said ? lines(need.said) * BLOCK_LINE : 0, buttons, need.line ? BLOCK_LINE : 0].filter(Boolean)
+const parts = [BLOCK_LINE, lines(cut(need.text, Math.round(room * 1.6)), Math.floor(per * 0.9)) * BLOCK_LINE, details, pictures, command, pastes, need.where ? lines(need.where) * BLOCK_LINE : 0, need.said ? lines(need.said) * BLOCK_LINE : 0, need.card?.ask?.screen ? BLOCK_BUTTONS : 0, buttons, need.line ? BLOCK_LINE : 0].filter(Boolean)
 return Math.ceil((parts.reduce((n, part) => n + part, 0) + (parts.length - 1) * BLOCK_GAP + BLOCK_EDGE) / BLOCK_ROW)
 }
 const needWords = (need: Need) => (need.details ? `${need.text}\n${need.details}` : need.text)
@@ -11407,6 +11315,11 @@ return squareOutline(ui.Box, opts.isCompact ? undefined : need.isActing ? LIVE :
 {opts.isCompact ? null : pasteRow($, ui, need.id, needWords(need), need.command, room)}
 {need.where ? <ui.Text key={`${need.id}-where`} dimColor wrap="wrap">{need.where}</ui.Text> : null}
 {need.said ? <ui.Text key={`${need.id}-said`} color={NEEDS} wrap="wrap">{need.said}</ui.Text> : null}
+{one && ask?.screen && !ask.refused && !one.chat && screenOf(one) ? (
+<ui.Box key={`${need.id}-screen`} flexDirection="row">
+<ui.Button key={`${need.id}-screen-${presses}`} label={VIEW_SCREEN} onPress={() => void ((presses += 1), viewScreen($, one, true).catch(err => log($, `screen not shown: ${String(err)}`)))} />
+</ui.Box>
+) : null}
 {need.extra?.(ui) ?? null}
 {need.field && 'Input' in ui ? (
 <ui.Box width="100%" flexDirection="column">
@@ -11447,6 +11360,21 @@ button.onPress(press)
 {need.line ? <ui.Text key={`${need.id}-sent`} dimColor wrap={isWhole ? 'wrap' : 'truncate-end'}>{isWhole ? (need.wholeLine ?? need.line) : need.line}</ui.Text> : null}
 </ui.Box>
 ))
+}
+const viewScreen = async ($: EngineInterface, one: Todo, isTheirs = false) => {
+const name = screenOf(one)
+if (!name) return
+const r = await runOn($, screenView(`${pluginRoot($)}/bin/screen`, name, titleOf(one), isTheirs), { timeoutMs: 30_000 })
+if (r.exitCode !== 0) await log($, `screen not shown: ${cut(r.stderr || r.stdout, 200)}`)
+}
+const screensEnded = new Set<string>()
+const endScreens = ($: EngineInterface, list: Todo[]) => {
+for (const one of list) {
+const name = one.status === 'working' || one.chat ? undefined : screenOf(one)
+if (!name || screensEnded.has(`${one.id}:${name}`)) continue
+screensEnded.add(`${one.id}:${name}`)
+void runOn($, screenStop(`${pluginRoot($)}/bin/screen`, name), { timeoutMs: 30_000 }).catch(err => log($, `screen not stopped: ${String(err)}`))
+}
 }
 const TYPED_MOST = 80
 const TYPED_YES =
@@ -13123,7 +13051,6 @@ const unreachable = (one: Todo, now: number): Todo => ({
 ...ended(one, 'failed', now),
 why: WHY_UNREACHABLE,
 running: undefined,
-...(one.reportGiven || hasReport(one) || one.reportForChat ? { closedAt: now } : {}),
 entries: one.entries.map(entry => (entry.kind === 'steer' && entry.isUnread ? lostEntry(entry) : entry)),
 })
 const cutUnreachable = async ($: EngineInterface, id: string, said: string[] = []) => {
@@ -13273,6 +13200,70 @@ await changeTodos($, list => {
 const top = topOf(list, agent)
 return list.map(one => (one.id === top && !one.chat ? { ...one, worktree: found.worktree, ...(found.branch ? { branch: found.branch } : {}) } : one))
 })
+}
+type Place = NonNullable<Todo['place']>
+const placing = new Set<string>()
+const SAFE_BRANCH = /^(?![-/.])(?!.*\.\.)(?!.*\/\/)[\w./-]{1,200}$/
+const MAIN_BRANCH = /^(?:main|master)$/
+const branchPage = (url: string, branch: string) => {
+const m = /github\.com[:/]([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/.exec(url.trim())
+return m ? `https://github.com/${m[1]}/${m[2]}/tree/${branch.split('/').map(encodeURIComponent).join('/')}` : ''
+}
+const remoteName = (url: string) => (/github\.com[:/]/.test(url) ? 'GitHub' : (/^(?:[a-z+]+:\/\/)?(?:[^@/\s]+@)?([\w-]+(?:\.[\w-]+)+)[:/]/i.exec(url.trim())?.[1] ?? ''))
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
+const placeLine = (p: Place) =>
+[
+p.where === 'main' ? 'On main' : p.where === 'online' ? `Saved on ${p.host || 'its remote'} as branch ${p.branch}` : `Only on ${thisMac()} · branch ${p.branch}${p.commits ? `, ${plural(p.commits, 'commit')} not pushed` : ''}`,
+p.files ? `${plural(p.files, 'changed file')} not committed` : '',
+]
+.filter(Boolean)
+.join(' · ')
+const placeWork = async ($: EngineInterface, id: string) => {
+const card = (cardsKept ?? (await read($, todos))).find(one => one.id === id)
+if (!card || card.chat || card.parentId || !card.worktree || card.status === 'working' || !card.closedAt || placing.has(id)) return
+placing.add(id)
+try {
+const run = (folder: string, args: string[], timeoutMs = 20_000) => runOn($, ['git', '-C', folder, ...args], { timeoutMs, env: { GIT_TERMINAL_PROMPT: '0' } }).catch(() => ({ exitCode: 1, stdout: '', stderr: '' }))
+const out = async (folder: string, args: string[]) => {
+const r = await run(folder, args)
+return r.exitCode === 0 ? r.stdout.trim() : ''
+}
+const home = await homeFolder($)
+const tree = card.worktree.startsWith('~/') ? `${home}${card.worktree.slice(1)}` : card.worktree
+const isThere = Boolean(await out(tree, ['rev-parse', '--show-toplevel']))
+const folder = isThere ? tree : cwd
+const branch = card.branch || (isThere ? await out(tree, ['rev-parse', '--abbrev-ref', 'HEAD']) : '')
+if (!folder || branch === 'HEAD' || !SAFE_BRANCH.test(branch)) return
+const tip = await out(folder, ['rev-parse', '--verify', '-q', `refs/heads/${branch}^{commit}`])
+if (!tip) return
+const files = isThere ? (await out(tree, ['status', '--porcelain', '--untracked-files=all'])).split('\n').filter(Boolean).length : 0
+await run(folder, ['fetch', '--quiet', 'origin'], 60_000)
+const main = (await out(folder, ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'])) || ((await out(folder, ['rev-parse', '--verify', '-q', 'refs/remotes/origin/master'])) ? 'origin/master' : 'origin/main')
+const url = await out(folder, ['remote', 'get-url', 'origin'])
+const online = (name: string): Omit<Place, 'at'> => ({ where: 'online', branch: name, ...(remoteName(url) ? { host: remoteName(url) } : {}), ...(branchPage(url, name) ? { page: branchPage(url, name) } : {}) })
+const onMac = async (): Promise<Omit<Place, 'at'>> => ({ where: 'mac', branch, commits: Number(await out(folder, ['rev-list', '--count', tip, '--not', '--remotes'])) || 0 })
+let place: Omit<Place, 'at'>
+let pushed = ''
+if ((await out(folder, ['merge-base', tip, main])) === tip) place = { where: 'main', branch }
+else {
+const holding = (await out(folder, ['branch', '-r', '--contains', tip, '--format=%(refname:short)'])).split('\n').map(name => name.trim()).filter(name => name.startsWith('origin/') && name !== 'origin/HEAD')
+const there = holding.find(name => name === `origin/${branch}`) ?? holding[0]
+if (there) place = online(there.slice('origin/'.length))
+else if (url && !MAIN_BRANCH.test(branch) && main !== `origin/${branch}`) {
+const r = await run(folder, ['push', '-u', 'origin', `refs/heads/${branch}:refs/heads/${branch}`], 120_000)
+pushed = r.exitCode === 0 ? 'pushed' : `not pushed: ${oneLine(r.stderr ?? '').slice(0, 200)}`
+place = r.exitCode === 0 ? online(branch) : await onMac()
+} else place = await onMac()
+}
+const at = await nowOf($)
+const kept: Place = { ...place, ...(files ? { files } : {}), at }
+await changeTodos($, list => list.map(one => (one.id === id && one.closedAt && one.status !== 'working' ? { ...one, place: kept } : one)))
+await log($, `task ${id} marked done: branch ${branch} ${pushed ? `${pushed}, ` : ''}${placeLine(kept)}`)
+redraw($)
+await saveFinished($).catch(err => log($, `finished work not kept: ${String(err)}`))
+} finally {
+placing.delete(id)
+}
 }
 const carryText = async ($: EngineInterface, one: Todo, answer: string) => {
 const { id: chat } = await read($, me)
@@ -13937,7 +13928,7 @@ return roots.some(root => path === root || path.startsWith(`${root}/`) || (isSea
 })
 }
 const workRules = async ($: EngineInterface) => {
-const work = named(fillModels((await inForce($, pluginRoot($), dir, 'roles/work.md')).text, models, lean)).replace(/\{(admin|secret|release|pane-file|picture|turn)\}/g, (_, runner: string) => runnerAt(pluginRoot($), runner)).trim()
+const work = named(fillModels((await inForce($, pluginRoot($), dir, 'roles/work.md')).text, models, lean)).replace(/\{(admin|secret|release|pane-file|picture|turn|screen)\}/g, (_, runner: string) => runnerAt(pluginRoot($), runner)).trim()
 const words = `- ${WORDS_LINE((await read($, me)).id)}. What ${who()} said of each area of Progress: ${dir}/progress/areas/<area id>.said.md`
 return `${workHead()}\n${words}\n${work}\n\n${named(PANEL_RULE)}`
 }
@@ -14724,7 +14715,7 @@ return { ...one, items }
 return { result: items.map(item => `${item.state === 'done' ? '[x]' : item.state === 'dropped' ? '[dropped]' : item.state === 'doing' ? '[doing]' : '[ ]'} ${item.text}`).join('\n') }
 })
 on('tool.call', { tool: 'mcp__codopus__ask' }, async ($, e) => {
-const input = e as unknown as { text?: unknown; details?: unknown; copy?: unknown; choices?: unknown; command?: unknown; cwd?: unknown; pictures?: unknown; release?: unknown; key?: unknown; from?: unknown; connector?: unknown }
+const input = e as unknown as { text?: unknown; details?: unknown; copy?: unknown; choices?: unknown; command?: unknown; cwd?: unknown; pictures?: unknown; release?: unknown; key?: unknown; from?: unknown; connector?: unknown; screen?: unknown }
 if (e.agentId === undefined) return { result: `Only a background task asks through the panel; the chat asks ${who()} in its reply.` }
 const connector = oneLine(typeof input.connector === 'string' ? input.connector : '').slice(0, 300)
 if (connector) {
@@ -14775,6 +14766,7 @@ for (const path of givenPics) if (isAbsPath(path) && (await $.fs.stat(path).catc
 const at = await nowOf($)
 const before = await read($, todos)
 const was = before.find(one => one.id === topOf(before, e.agentId ?? ''))?.ask
+const screenName = input.screen === true || input.screen === 'true' ? (screenOf(before.find(one => one.id === topOf(before, e.agentId ?? ''))) ?? '') : undefined
 const isSameAsk = Boolean(was && was.text === text && JSON.stringify(was.choices ?? []) === JSON.stringify(choices))
 const wantsPicture = Boolean(text && choices.length) && (await wantsQuestionPictures($).catch(() => false))
 let drawn = ''
@@ -14806,7 +14798,7 @@ let cleared: Ask[] = []
 await change($, asker, one => {
 if (!text) return ((cleared = asksOf(one).filter(ask => isOwnAsk(one, ask))), withAsks(one, asksOf(one).filter(ask => !isOwnAsk(one, ask))))
 const kept = asksOf(one).filter(ask => !ask.isResult && !(isOwnAsk(one, ask) && (ask.text === text || ask.replied)))
-return withAsks(one, [...kept, { text, ...(release ? { release } : {}), ...(details ? { details } : {}), ...(copy ? { copy } : {}), ...(command ? { isCommand: true, cwd: folder } : {}), ...(choices.length ? { choices } : {}), from: asker, ...(pictures.length ? { pictures } : {}), at }])
+return withAsks(one, [...kept, { text, ...(release ? { release } : {}), ...(details ? { details } : {}), ...(copy ? { copy } : {}), ...(command ? { isCommand: true, cwd: folder } : {}), ...(choices.length ? { choices } : {}), from: asker, ...(pictures.length ? { pictures } : {}), ...(screenName ? { screen: true } : {}), at }])
 })
 const list = await read($, todos)
 const card = list.find(one => one.id === topOf(list, asker))
@@ -14831,7 +14823,7 @@ const seen = drawn ? ` Codopus drew your question and its buttons as one picture
 const open = card ? asksOf(card).length : 1
 const beside = open > 1 ? ` Your card now holds ${open} open questions, this one with the ${open - 1 === 1 ? 'one' : `${open - 1}`} asked before it, each with its own answer, which comes to you naming its question. Put what belongs together into one question, and don't ask again one that is still open.` : ''
 const missing = lost ? ` ${lost} of the pictures given ${lost === 1 ? 'is' : 'are'} no picture file found here, by full path, and ${lost === 1 ? 'was' : 'were'} left out.` : ''
-return { result: `Shown on your card with ${details ? 'what it is about under it, ' : ''}${shown}, and shown in the chat as a notice from the panel${details ? ' with what it is about' : ''}, where ${who()} can answer it too.${seen}${missing}${long}${tooLong}${bare}${plain}${leftOut}${released}${beside} It stays until ${who()} answers; the answer comes back to you as a message the moment it is given, at your next step or to you paused. Never wait for it with a command or a timer: with nothing else to do, end your step. Ask again if the answer leaves something waiting. Clear it with empty text only once you have seen it done.${terminal}` }
+return { result: `Shown on your card with ${details ? 'what it is about under it, ' : ''}${shown}, and shown in the chat as a notice from the panel${details ? ' with what it is about' : ''}, where ${who()} can answer it too.${seen}${missing}${long}${tooLong}${bare}${plain}${leftOut}${released}${beside}${screenName ? SCREEN_ASKED(who(), runnerAt(pluginRoot($), 'screen'), screenName) : screenName === '' ? SCREEN_MISSING(runnerAt(pluginRoot($), 'screen')) : ''} It stays until ${who()} answers; the answer comes back to you as a message the moment it is given, at your next step or to you paused. Never wait for it with a command or a timer: with nothing else to do, end your step. Ask again if the answer leaves something waiting. Clear it with empty text only once you have seen it done.${terminal}` }
 })
 on('tool.call', { tool: 'mcp__codopus__report' }, async ($, e) => {
 const text = withShortRule(String((e as unknown as { message?: unknown }).message ?? '').trim())
@@ -16040,6 +16032,18 @@ return (
 )
 }
 const looksDelivered = (one: Todo) => stage(one) === 'delivered' || isDoneMoment(one, at)
+const placeRow = (one: Todo, p: Place) =>
+p.page ? (
+<Box key={`place-${one.id}`} flexDirection="row" minWidth={0}>
+<Button key={`place-open-${one.id}-${presses}`} plain hover={{ scope: `place-${one.id}`, underline: true }} onPress={() => void openOn($, p.page ?? '').catch(err => log($, `branch page not opened: ${String(err)}`))}>
+<Text dimColor wrap="wrap">{placeLine(p)}</Text>
+</Button>
+</Box>
+) : (
+<Box key={`place-${one.id}`} flexDirection="row" minWidth={0} paddingLeft={lead}>
+<Text dimColor={p.where !== 'mac'} wrap="wrap">{placeLine(p)}</Text>
+</Box>
+)
 const small = (one: Todo) => {
 const isMomentNow = (isFinishMoment(one) && !keptUpNow.has(one.id) && !isDismissed(one)) || isDoneMoment(one, at)
 if (!isMomentNow) cardNo += 1
@@ -16158,10 +16162,19 @@ return there && pressOf(there) ? (
 </Box>
 </Box>
 )}
+{/* Under Done, where what its task built is, in one line: on main, saved on GitHub as a branch (a press opens the
+                branch's page there), or only on this Mac with what is not pushed or committed (keep.tsx placeWork) */}
+{stage(one) === 'done' && one.place && !isMarkedNow ? placeRow(one, one.place) : null}
 {one.meet && !one.chat && one.status === 'working' && meetRoom($, one.meet.folder) ? (
 <Box key={`meet-${one.id}`} flexDirection="row" alignItems="center" gap={2} paddingLeft={lead}>
 <Text color={stageColor('working')} wrap="truncate-end">{meetRoom($, one.meet.folder)?.window === 'closed' ? 'Meeting on · window closed' : 'Meeting on'}</Text>
 {meetRoom($, one.meet.folder)?.window === 'closed' ? <Button key={`meet-join-${one.id}-${presses}`} label="Join again" variant="primary" onPress={() => void ((presses += 1), meetJoin($, one.meet?.folder ?? '').catch(err => log($, `meeting not joined: ${String(err)}`)))} /> : null}
+</Box>
+) : null}
+{!one.chat && one.status === 'working' && screenOf(one) ? (
+<Box key={`screen-${one.id}`} flexDirection="row" alignItems="center" gap={2} paddingLeft={lead}>
+<Text color={stageColor('working')} wrap="truncate-end">{SCREEN_LINE}</Text>
+<Button key={`screen-view-${one.id}-${presses}`} label={VIEW_SCREEN} onPress={() => void ((presses += 1), viewScreen($, one).catch(err => log($, `screen not shown: ${String(err)}`)))} />
 </Box>
 ) : null}
 {tree.length ? <Box key={`tree-${one.id}`} flexDirection="column" paddingLeft={lead}>{tree}</Box> : null}
