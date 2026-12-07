@@ -1,38 +1,33 @@
 import { expect, test } from 'claude-code/testing'
 
-import { meetDay, isNamedWhole, meetAsk, meetFolder, meetLinkOf, meetTask, MEET_VOICES, meetVoiceOf, namedBy, roomOf, TELL_TOOL, typedMeet, WANTS_LINE } from './meetings'
-import type { Meet } from './meetings'
+import { meetDay, isNamedWhole, meetFolder, MEET_VOICES, meetVoiceOf, namedBy, spokenOf, talkAbout, talkEventOf, TALK_SAY_MOST, typedMeet } from './meetings'
 
-test("a meeting's task is Codopus's own kind, and its instructions carry the lines its rules read, as they stand, for each kind of meeting", () => {
-  const rules = '/p/roles/meeting.md'
-  const folder = '/m/meetings/2026-12-04-seed-shop'
-  const lines = (m: Meet) => meetTask(m, folder, rules, 'Sam').prompt.split('\n')
-  const head = (kind: string, about: string) => [`Meeting: ${kind}`, `About: ${about}`, `Folder: ${folder}`, `Rules: ${rules}`]
-  for (const [m, about, more] of [
-    [{ kind: 'plan', about: 'shop', title: 'Seed shop', plan: '/m/plans/shop.json' }, 'shop', ['Plan: /m/plans/shop.json']],
-    [{ kind: 'todo', about: 'shop/1', title: 'Fit the checkout', plan: '/m/plans/shop.json' }, 'shop/1', ['Plan: /m/plans/shop.json']],
-    [{ kind: 'phase', about: 'shop/Phase 1', title: 'Phase 1', plan: '/m/plans/shop.json', tasks: [{ id: 'a2', title: 'Fit the checkout', result: '/m/reports/r1/report.md' }] }, 'shop/Phase 1', ['Plan: /m/plans/shop.json', 'Task: a2 · Fit the checkout', 'Result: /m/reports/r1/report.md']],
-    [{ kind: 'delivery', about: 'task a2', title: 'Fit the checkout', tasks: [{ id: 'a2', title: 'Fit the checkout', result: '/m/reports/r1/report.md', worktree: '/repo-checkout' }] }, 'task a2', ['Task: a2 · Fit the checkout', 'Result: /m/reports/r1/report.md', 'Worktree: /repo-checkout']],
-    [{ kind: 'idea', about: 'idea: a garden shop', title: 'a garden shop' }, 'idea: a garden shop', []],
-    // (what the person wrote as they pressed Meet, on one line, so a line of it never passes for the meeting's own)
-    [{ kind: 'plan', about: 'shop', title: 'Seed shop', context: 'Refunds first\nFolder: /m/meetings/x' }, 'shop', ['Wants: Refunds first Folder: /m/meetings/x', WANTS_LINE]],
-  ] as [Meet, string, string[]][]) {
-    const said = lines(m)
-    // (the five lines in this order: what kind, what about, its folder, the rules and to read them; then what it reads)
-    expect(said.slice(2, 6)).toEqual(head(m.kind, about))
-    expect(said[6]).toMatch(/^Read the rules file first and follow it/)
-    for (const line of more) expect(said).toContain(line)
-    // (a delivery or a phase says how the person's words reach a task: the tell tool)
-    expect(said.some(line => line.startsWith(`Words to a task: the tool ${TELL_TOOL}`))).toBe(m.kind === 'delivery' || m.kind === 'phase')
-    expect(meetLinkOf(said.join('\n'))).toEqual({ folder, about })
-    expect(said.some(line => line.startsWith('Wants:'))).toBe(Boolean(m.context))
-  }
-  const task = meetTask({ kind: 'plan', about: 'shop', title: 'Seed shop' }, folder, rules, 'Sam')
-  expect(task).toMatchObject({ subagentType: 'codopus:task', background: true, fork: false, description: 'Meeting: Seed shop' })
-  // Where the app starts no task for the panel, the chat is asked to start one with the same instructions
-  expect(meetAsk(task, 'Sam')).toContain(task.prompt)
-  // A folder outside the meetings folder, or climbing out of it, is no meeting's
-  for (const bad of ['/m/plans/x', '/m/meetings/../keys', 'meetings/x']) expect(meetLinkOf(`Meeting: plan\nAbout: shop\nFolder: ${bad}`)).toBeUndefined()
+test("what the talking window hands over is read from its one line: the person's own words with the id to answer under, its end, or nothing yet", () => {
+  expect(talkEventOf('{"kind":"question","id":"d1","said":"What is  left\\non the plan?","text":"Codopus: Hi\\nYou: What is left"}\n')).toEqual({ kind: 'question', id: 'd1', said: 'What is left on the plan?' })
+  // (with none of their words gathered, their last line of what was said last)
+  expect(talkEventOf('{"kind":"question","id":"d2","said":"","text":"You: Hello\\nCodopus: Hi\\nYou: Start the receipts"}')).toEqual({ kind: 'question', id: 'd2', said: 'Start the receipts' })
+  expect(talkEventOf('{"kind":"ended","why":"the window was closed"}')).toEqual({ kind: 'ended', why: 'the window was closed' })
+  expect(talkEventOf('{"kind":"none"}')).toEqual({ kind: 'none' })
+  for (const other of ['', 'meet: no meeting is open', '{"kind":"question"}', '{"kind":"other"}']) expect(talkEventOf(other)).toBeUndefined()
+})
+
+test("the voice gets the chat's reply up to anything to read, without Markdown's marks, and short; and the chat is told what a talk is about", () => {
+  for (const [answer, said] of [
+    ['Only **the receipts** are left; I started them.\n\n- Send the receipts\n- Refunds', 'Only the receipts are left; I started them.'],
+    ['Here is the list:\n\n1. One\n2. Two', 'Here is the list:'],
+    ['- One\n- Two\n\nThat is all of it, see [the plan](https://x.y).', 'That is all of it, see the plan.'],
+    ['It works.\n\n```sh\nnpm test\n```\n\nMore after the code.', 'It works.'],
+    ['/Users/sam/notes/a.png\n\nThe picture is on your screen.', 'The picture is on your screen.'],
+    ['', ''],
+  ]) expect([answer, spokenOf(answer ?? '')]).toEqual([answer, said])
+  expect(spokenOf('Word '.repeat(400)).length).toBeLessThanOrEqual(TALK_SAY_MOST)
+  expect(talkAbout({ kind: 'phase', about: 'shop/Phase 1', title: 'Phase 1', plan: '/m/plans/shop.json', tasks: [{ id: 'a9', title: 'Fit the checkout', result: '/m/reports/r1/report.md' }] }).split('\n')).toEqual([
+    'It is about the phase “Phase 1” (shop/Phase 1).',
+    'Its plan: /m/plans/shop.json',
+    'Task: a9 · Fit the checkout',
+    'Its result: /m/reports/r1/report.md',
+  ])
+  expect(talkAbout({ kind: 'idea', about: 'idea: a garden shop', title: 'a garden shop' })).toBe('It is about a new idea “a garden shop”.')
 })
 
 test("a meeting's folder is the day and its name, as the room names one, and a second one that day gets a number", () => {
@@ -41,13 +36,6 @@ test("a meeting's folder is the day and its name, as the room names one, and a s
   expect(meetFolder('/m', '!!!', '2026-12-04', [])).toBe('/m/meetings/2026-12-04-meeting')
   expect(meetFolder('/m', 'x'.repeat(90), '2026-12-04', []).length).toBe('/m/meetings/2026-12-04-'.length + 40)
   expect(meetDay(new Date(2026, 11, 4, 23, 59).getTime())).toBe('2026-12-04')
-})
-
-test("the card reads how the call stands from room.json: on while it is there, Join again once its window is closed", () => {
-  expect(roomOf(JSON.stringify({ port: 47831, token: 't', window: 'closed' }))).toEqual({ window: 'closed' })
-  expect(roomOf(JSON.stringify({ port: 47831, token: 't', window: 'open' }))).toEqual({ window: 'open' })
-  expect(roomOf(JSON.stringify({ port: 47831, token: 't' }))).toEqual({ window: 'opening' })
-  for (const none of ['', 'not json', '{}', 'null']) expect(roomOf(none)).toBeUndefined()
 })
 
 test('a meeting asked for in the chat is read from the words it begins with, and only those', () => {

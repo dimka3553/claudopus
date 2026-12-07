@@ -196,7 +196,7 @@ test('a small card shows where the work is and a count of its to-dos; pressed, i
   expect((await pane.find({ type: 'Text', text: /delivered$/ }))?.props.color).toBe('#4C9AFF')
   expect((await pane.find({ type: 'Text', text: /delivered$/ }))?.text).toBe('1 delivered')
   // Its helper, ended in the same moment, stays in its card for the same pause
-  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['Progress', 'Config', 'About', 'All', 'Planned', 'Waiting', 'Delivered 1', 'Working', 'Done', '🔍', '★', 'Fix the nose', '☆', 'Search the docs', 'Meet', 'Mark as done'])
+  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['Progress', 'Config', 'About', 'All', 'Planned', 'Waiting', 'Delivered 1', 'Working', 'Done', '🔍', '★', 'Fix the nose', '☆', 'Search the docs', '🎙 Talk', 'Mark as done'])
   await clock.advance(1_000)
   expect(await pane.find({ type: 'Text', text: '◐ Delivered' })).toBeDefined()
   await clock.advance(1_100)
@@ -206,7 +206,7 @@ test('a small card shows where the work is and a count of its to-dos; pressed, i
   expect((await pane.find({ type: 'Text', text: '◐ Delivered' }))?.props.color).toBe('#4C9AFF')
   expect((await pane.find({ type: 'Text', text: /^ · I am reading/ }))?.text).toBe(' · I am reading how the other model draws outlines.')
   expect((await pane.find({ type: 'Text', text: /delivered$/ }))?.text).toBe('1 delivered')
-  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['Progress', 'Config', 'About', 'All', 'Planned', 'Waiting', 'Delivered 1', 'Working', 'Done', '🔍', '★', 'Fix the nose', '☆', '1 helper ended', 'Meet', 'Mark as done'])
+  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['Progress', 'Config', 'About', 'All', 'Planned', 'Waiting', 'Delivered 1', 'Working', 'Done', '🔍', '★', 'Fix the nose', '☆', '1 helper ended', '🎙 Talk', 'Mark as done'])
   // Starred first: its star is a line in the memory folder every account on this Mac shares
   await pressed(pane, 'star-a1')
   expect(await until(async () => ((await keyed(pane, 'star-a1'))?.props.label === '★' ? true : undefined))).toBe(true)
@@ -1248,8 +1248,8 @@ test("work that finishes comes to the top, outlined for two seconds, and stays t
   // A delivered card's line is the last it wrote; its presses are Give feedback, Meet and Mark as done, at its bottom, and nothing
   // else: no Stop, no Start again, no Message or Dismiss beside its title
   expect((await again.find({ type: 'Text', text: /^ · The nostril/ }))?.text).toBe(' · The nostril is closed on both sides.')
-  for (const id of ['a2', 'a3']) expect([id, await offered(again, id)]).toEqual([id, ['Give feedback', 'Meet', 'Mark as done']])
-  expect(await offered(again, 'a1')).toEqual(['Give feedback', 'Meet', 'View report', 'Mark as done'])
+  for (const id of ['a2', 'a3']) expect([id, await offered(again, id)]).toEqual([id, ['Give feedback', '🎙 Talk', 'Mark as done']])
+  expect(await offered(again, 'a1')).toEqual(['Give feedback', '🎙 Talk', 'View report', 'Mark as done'])
   expect((await again.findAll({ type: 'Button' })).map(b => String(b.props.label)).filter(label => label === 'Message' || label === 'Dismiss')).toEqual([])
   expect(await again.find({ type: 'Text', text: /^Result ready/ })).toBeUndefined()
 
@@ -2364,7 +2364,7 @@ test('Done lists every task that ever finished, from every result and not only t
   await pressed(pane, 'tasks-all')
 })
 
-test("Meet on a delivered card opens the box above the chat for what the meeting should cover, and its Start starts a meeting about it with nothing said in the chat; the meeting's card says the call is on, with Join again once its window is closed, which opens it again with nothing said; and the meeting's words start the delivered task again, or mark it done", async ($, on) => {
+test("Talk on a delivered card opens the talking window over the chat at once, about that task and its result, with nothing said in the chat; pressed again after the talk ended, it just opens a new one", async ($, on) => {
   const { files, own, submitted, clock } = world(on)
   await $.session.start(start)
   await $.agent.spawn({ ...spawn, prompt: 'Fix the nose in /repo' } as never)
@@ -2372,55 +2372,20 @@ test("Meet on a delivered card opens the box above the chat for what the meeting
   await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer', agentId: 'a1' } as never)
   await clock.advance(21_000)
   const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
-  // The press opens the box above the chat; its Start starts the meeting's own task, of Codopus's kind, with the lines its rules
-  // read, and writes nothing in the chat, even where the app starts none for the panel, as in this test world
   const band = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
+  const opens = () => own.filter(argv => String(argv[0]).endsWith('/bin/meet') && argv[1] === 'open')
+  expect((await until(() => keyed(pane, 'meet-a1')))?.props.label).toBe('🎙 Talk')
   await pressed(pane, 'meet-a1')
-  expect(await until(async () => band.find({ type: 'Text', text: '↳ Meeting about “Fix the nose”' }))).toBeDefined()
-  expect(await until(async () => ((await keyed(pane, 'meet-a1'))?.props.label === 'Close' ? true : undefined))).toBe(true)
-  await band.press({ key: (await band.findAll({ type: 'Button' })).find(one => String(one.key).startsWith('band-box-send-'))?.key ?? 'band-box-send' })
-  const asked = await until(async () => prompts.find(text => text.includes('Meeting: delivery')))
-  for (const line of ['About: task a1', 'Task: a1 · Fix the nose', `Words to a task: the tool mcp__codopus__tell`]) expect(asked).toContain(line)
-  expect(asked).toMatch(/^Rules: .*\/roles\/meeting\.md$/m)
-  const folder = /^Folder: (.+)$/m.exec(asked ?? '')?.[1] ?? ''
+  const folder = String((await until(async () => opens()[0]))?.[2] ?? '')
   expect(folder).toMatch(new RegExp(`^${MEMORY}/meetings/\\d{4}-\\d\\d-\\d\\d-fix-the-nose$`))
-  expect(submitted.filter(text => text.includes('meeting'))).toEqual([])
-  // (its task is the third this world numbers: the panel's own start, which the world answers nothing, was the second)
-  await $.agent.spawn({ ...spawn, subagentType: 'codopus:task', description: 'Meeting: Fix the nose', prompt: asked } as never)
-  // While the call is open its card says so; once its window is closed it says that too, with Join again
-  // (drawn once the panel is left alone after the press)
-  files.set(`${folder}/room.json`, JSON.stringify({ port: 47831, token: 't', window: 'open' }))
-  await clock.advance(16_000)
-  const shows = async (text: string) => (await until(async () => pane.find({ type: 'Text', text })))?.text ?? (await pane.findAll({ type: 'Text' })).map(one => one.text).join(' | ')
-  expect(await shows('Meeting on')).toBe('Meeting on')
-  expect(await keyed(pane, 'meet-join-a3')).toBeUndefined()
-  // (a meeting's own card has no Meet)
-  files.set(`${folder}/room.json`, JSON.stringify({ port: 47831, token: 't', window: 'closed' }))
-  await clock.advance(2_100)
-  expect(await shows('Meeting on · window closed')).toBe('Meeting on · window closed')
-  const said = submitted.length
-  await pressed(pane, 'meet-join-a3')
-  await clock.advance(16_000)
-  expect((await until(async () => own.find(argv => argv[1] === 'join')))?.slice(1)).toEqual(['join', folder])
-  expect(submitted.length).toBe(said)
-  // The person's Stop holds that meeting, but a new press on Meet is a new meeting they ask for: it starts, never refused for the
-  // old stop, and again with nothing in the chat
-  await pane.press({ key: 'stop-a3' })
-  const meetings = () => prompts.filter(text => text.includes('Meeting: delivery')).length
-  const before = meetings()
+  expect(opens()[0]?.slice(3, 4)).toEqual(['--talk'])
+  expect(JSON.parse(files.get(`${folder}/about.json`) ?? '{}')).toMatchObject({ kind: 'delivery', about: 'task a1', title: 'Fix the nose', tasks: [{ id: 'a1', title: 'Fix the nose' }] })
+  expect(submitted.filter(text => /meeting|talk/i.test(text))).toEqual([])
+  // (no task of its own: the chat is what listens)
+  expect(prompts.some(text => /^Meeting: /m.test(text))).toBe(false)
+  // Ended (its window closed), the next press just opens a new one
+  await pressed(band, 'band-talk-end')
+  expect(await until(async () => (own.some(argv => argv[1] === 'end') ? true : undefined))).toBe(true)
   await pressed(pane, 'meet-a1')
-  await until(async () => band.find({ type: 'Text', text: '↳ Meeting about “Fix the nose”' }))
-  await band.press({ key: (await band.findAll({ type: 'Button' })).find(one => String(one.key).startsWith('band-box-send-'))?.key ?? 'band-box-send' })
-  expect(await until(async () => (meetings() > before ? true : undefined))).toBe(true)
-  expect(submitted.filter(text => text.includes('meeting'))).toEqual([])
-  // The person's words in the meeting go to the delivered task, word for word, as their reply on its card would; only from the
-  // meeting's task, and only to a task its instructions name
-  const tell = (agentId: string | undefined, input: Record<string, unknown>) => $.tool.call({ tool: 'mcp__codopus__tell', tool_use_id: `m${Math.random()}`, ...(agentId ? { agentId } : {}), ...input } as never) as Promise<{ result?: unknown }>
-  for (const [who, task] of [[undefined, 'a1'], ['a1', 'a1'], ['a3', 'a9']] as const) expect([who, task, String((await tell(who, { task, words: 'Rounder' })).result).startsWith('Not sent')]).toEqual([who, task, true])
-  expect(String((await tell('a3', { task: 'a1', words: 'Make the nose rounder' })).result)).toContain('starts again')
-  await clock.advance(16_000)
-  // (its card says so, as for a reply written on it)
-  expect((await until(async () => pane.find({ type: 'Text', text: /^✓ You wrote “Make the nose rounder”/ })))?.text).toMatch(/^✓ You wrote “Make the nose rounder”/)
-  // and "that's fine" marks it done, as Mark as done on its card, but never while it is at work again
-  expect(String((await tell('a3', { task: 'a1', done: true })).result)).toBe('Not marked done: that task is at work.')
+  expect(await until(async () => (opens().length === 2 ? String(opens()[1]?.[2]) : undefined))).toMatch(/-fix-the-nose-2$/)
 })

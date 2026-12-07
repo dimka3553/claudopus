@@ -123,7 +123,7 @@ test('Config lists each thing a person can set with what is in force, edits a te
   // What is rarely changed is under More, closed until pressed
   expect(await config.find({ type: 'Text', text: 'Chat rules' })).toBeUndefined()
   expect(await moreShown(config)).toBe(true)
-  for (const name of ['Your principles', 'Chat rules', 'Task rules', 'Your name', 'Background tasks', 'When a task ends', 'Most tasks', 'Simple tasks', 'Heavy tasks', 'Heavy commands', 'Admin commands', 'Update checks', 'Meetings', 'Voice'])
+  for (const name of ['Your principles', 'Chat rules', 'Task rules', 'Your name', 'Background tasks', 'When a task ends', 'Most tasks', 'Simple tasks', 'Heavy tasks', 'Heavy commands', 'Admin commands', 'Update checks', 'Talk', 'Voice'])
     expect(await config.find({ type: 'Text', text: name })).toBeDefined()
   // Only what differs from what shipped has a Reset: here the name
   expect((await config.findAll({ type: 'Button' })).filter(one => one.props.label === 'Reset').length).toBe(1)
@@ -155,7 +155,7 @@ test('Config lists each thing a person can set with what is in force, edits a te
   expect((await until(async () => config.find({ type: 'Select', key: 'config-alerts-pick' } as never)))?.props.value).toBe('none')
   await pressed(config, 'config-alerts-back')
   expect(JSON.parse(files.get(`${MEMORY}/config.json`) ?? '{}')).toEqual({ name: 'Sam', other: 1 })
-  // Meetings: Off takes every Meet button away, here a plan's; the voice is one of GPT Live's, by its name, the room's own as shipped
+  // Talk: Off takes every Talk button away, here a plan's; the voice is one of GPT Live's, by its name, the window's own as shipped
   const plan = await $.ui.mount({ ...LIST, requestId: 'plan-shop', props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
   expect(await until(() => keyed(plan, 'plan-meet-plan'))).toBeDefined()
   await pressed(config, 'config-meetings-off')

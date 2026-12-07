@@ -130,6 +130,15 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
   const keychain: string[] = []
   // What was handed to Codopus.app, the mod's own notifier
   const own: string[][] = []
+  // The talking window: what was said aloud and not yet handed over, its watch waiting for it, and each window open until it ends
+  const talkHeard: string[] = []
+  const talkNexts: ((line: string) => void)[] = []
+  const talkEnds: (() => void)[] = []
+  const hear = (e: Record<string, unknown>) => {
+    const next = talkNexts.shift()
+    if (next) next(JSON.stringify(e))
+    else talkHeard.push(JSON.stringify(e))
+  }
   // What was handed to open: a folder shown in Finder
   const shown: string[][] = []
   // What was handed to Tailscale to send to another device
@@ -423,8 +432,16 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
       return { value: { exitCode: (rest[0] === '--asks' ? options.app?.asks : options.app?.codopus) ?? 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
     }
     if (tool === 'open') shown.push([...e.argv])
-    // The meeting room's own command, as Join again runs it
-    if (tool?.endsWith('/bin/meet')) return (own.push([...e.argv]), ok('the window is open again\n'))
+    // The talking window's own command (bin/meet): open runs until end and writes room.json meanwhile; next --json hands over what
+    // the test says was said aloud (hear), waiting until then; join, say and end are kept with the rest of the mod's own
+    if (tool?.endsWith('/bin/meet')) {
+      own.push([...e.argv])
+      const folder = String(rest[1] ?? '')
+      if (rest[0] === 'open') return (files.set(`${folder}/room.json`, JSON.stringify({ port: 47831, token: 't', window: 'open', talk: true })), new Promise(done => talkEnds.push(() => (files.delete(`${folder}/room.json`), done(ok()))))) as never
+      if (rest[0] === 'end') return (talkEnds.splice(0).forEach(end => end()), talkNexts.splice(0).forEach(next => next('{"kind":"ended","why":"ended"}')), ok('the call is ending\n'))
+      if (rest[0] === 'next') return (talkHeard.length ? ok(`${talkHeard.shift()}\n`) : new Promise(done => talkNexts.push(line => done(ok(`${line}\n`))))) as never
+      return ok(rest[0] === 'join' ? 'the window is open again\n' : 'passed on to the voice\n')
+    }
     // Tailscale's file sending, where the test says this Mac has it: the devices it reaches, and what was sent
     if (tool === 'tailscale' || tool?.endsWith('/Tailscale')) {
       if (options.tailscale === undefined) return { value: { exitCode: 127, stdout: '', stderr: 'not found', isStdoutTruncated: false, isStderrTruncated: false } }
@@ -822,7 +839,7 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     return { messages: e.messages }
   })
 
-  return { windowsRuns, files, completed, pressRuns, titles, compacts, opened, tabs, viewed, stopped, killed, closed, logged, sent, appended, submitted, submittedContext, resumed, atHandback, resumedAtHandback, clock, copied, stepped, played, notified, osa, own, shown, dropped, terminals, sshed, events, held, keep, settle, keychain, admins, boarded, wake, gitRan, backgrounds, agentModels, asked, types, registered, kindTools }
+  return { hear, windowsRuns, files, completed, pressRuns, titles, compacts, opened, tabs, viewed, stopped, killed, closed, logged, sent, appended, submitted, submittedContext, resumed, atHandback, resumedAtHandback, clock, copied, stepped, played, notified, osa, own, shown, dropped, terminals, sshed, events, held, keep, settle, keychain, admins, boarded, wake, gitRan, backgrounds, agentModels, asked, types, registered, kindTools }
 }
 
 // A seal as the test world makes it: 64 hex digits from the key and the message, the same for the same two
@@ -1159,7 +1176,7 @@ test('Config lists each thing a person can set with what is in force, edits a te
   // What is rarely changed is under More, closed until pressed
   expect(await config.find({ type: 'Text', text: 'Chat rules' })).toBeUndefined()
   expect(await moreShown(config)).toBe(true)
-  for (const name of ['Your principles', 'Chat rules', 'Task rules', 'Your name', 'Background tasks', 'When a task ends', 'Most tasks', 'Simple tasks', 'Heavy tasks', 'Heavy commands', 'Admin commands', 'Update checks', 'Meetings', 'Voice'])
+  for (const name of ['Your principles', 'Chat rules', 'Task rules', 'Your name', 'Background tasks', 'When a task ends', 'Most tasks', 'Simple tasks', 'Heavy tasks', 'Heavy commands', 'Admin commands', 'Update checks', 'Talk', 'Voice'])
     expect(await config.find({ type: 'Text', text: name })).toBeDefined()
   // Only what differs from what shipped has a Reset: here the name
   expect((await config.findAll({ type: 'Button' })).filter(one => one.props.label === 'Reset').length).toBe(1)
@@ -1191,7 +1208,7 @@ test('Config lists each thing a person can set with what is in force, edits a te
   expect((await until(async () => config.find({ type: 'Select', key: 'config-alerts-pick' } as never)))?.props.value).toBe('none')
   await pressed(config, 'config-alerts-back')
   expect(JSON.parse(files.get(`${MEMORY}/config.json`) ?? '{}')).toEqual({ name: 'Sam', other: 1 })
-  // Meetings: Off takes every Meet button away, here a plan's; the voice is one of GPT Live's, by its name, the room's own as shipped
+  // Talk: Off takes every Talk button away, here a plan's; the voice is one of GPT Live's, by its name, the window's own as shipped
   const plan = await $.ui.mount({ ...LIST, requestId: 'plan-shop', props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
   expect(await until(() => keyed(plan, 'plan-meet-plan'))).toBeDefined()
   await pressed(config, 'config-meetings-off')

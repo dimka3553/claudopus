@@ -724,13 +724,6 @@ const panelHooks = (on: On) => {
               </Box>
             </Box>
             )}
-            {/* A meeting's call while it is open (its room.json), with Join again once its window is closed: plans-tab.tsx */}
-            {one.meet && !one.chat && one.status === 'working' && meetRoom($, one.meet.folder) ? (
-              <Box key={`meet-${one.id}`} flexDirection="row" alignItems="center" gap={2} paddingLeft={lead}>
-                <Text color={stageColor('working')} wrap="truncate-end">{meetRoom($, one.meet.folder)?.window === 'closed' ? 'Meeting on · window closed' : 'Meeting on'}</Text>
-                {meetRoom($, one.meet.folder)?.window === 'closed' ? <Button key={`meet-join-${one.id}-${presses}`} label="Join again" variant="primary" onPress={() => void ((presses += 1), meetJoin($, one.meet?.folder ?? '').catch(err => log($, `meeting not joined: ${String(err)}`)))} /> : null}
-              </Box>
-            ) : null}
             {/* Its helpers, inside the card: its coloured edge runs down beside them */}
             {tree.length ? <Box key={`tree-${one.id}`} flexDirection="column" paddingLeft={lead}>{tree}</Box> : null}
             {/* Delivered: what its result leaves open, numbered, with no press of their own, and at the card's bottom its only two
@@ -746,8 +739,8 @@ const panelHooks = (on: On) => {
                 {canChange(one) && 'Input' in table && repliesInBar(e.surface) ? (
                   <Button key={`change-${one.id}-${presses}`} label={isBarOpen('change', one.id) ? 'Close' : one.questions?.length ? 'Reply' : 'Give feedback'} variant={isBarOpen('change', one.id) ? undefined : 'primary'} onPress={press => openBar($, isBarOpen('change', one.id) ? undefined : { kind: 'change', id: one.id }, press.surface)} />
                 ) : null}
-                {/* Meet, about what it delivered: the box above the chat for what the meeting is for, then a meeting's task of its own (plans-tab.tsx) */}
-                {canDismiss(one) && isMeeting && !one.meet ? <Button key={`meet-${one.id}-${presses}`} label={meetBoxOn() === `task ${one.id}` ? 'Close' : 'Meet'} onPress={press => void ((presses += 1), meetDelivery($, one.id, press.surface).catch(err => log($, `meeting not started: ${String(err)}`)))} /> : null}
+                {/* Talk, about what it delivered: the talking window over the chat, about this task and its result (talking.tsx) */}
+                {canDismiss(one) && isMeeting ? <Button key={`meet-${one.id}-${presses}`} label={TALK_LABEL} onPress={() => void ((presses += 1), meetDelivery($, one.id).catch(err => log($, `talk not opened: ${String(err)}`)))} /> : null}
                 {resultOf(one) ? <Button key={`view-report-${one.id}-${presses}`} label="View report" onPress={() => openReport($, resultOf(one)?.id ?? '')} /> : null}
                 {canDismiss(one) ? <Button key={`dismiss-${one.id}-${presses}`} label="Mark as done" onPress={() => void ((presses += 1), dismiss($, one.id).catch(err => log($, `card not marked done: ${String(err)}`)))} /> : null}
               </Box>
