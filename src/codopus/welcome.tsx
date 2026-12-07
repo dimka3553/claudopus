@@ -29,12 +29,12 @@ const closeWelcome = async ($: EngineInterface) => {
   await $.fs.write(`${dir}/welcome.json`, `${JSON.stringify({ shownIn: stored?.shownIn ?? '', isOpen: false })}\n`)
   await redraw($)
 }
-// What the task is told that the panel starts when the person presses Bring in my old chats (or, where it can't, what the chat is sent): the two onboarding steps the mod ships, then the subjects recorded.
+// What the task is told that the panel starts when the person presses Bring in my old chats: the two onboarding steps the mod ships, then the subjects recorded.
 // On Windows python3 is often missing or only the Store's stand-in, which opens the Store: there Python is `python`, or `py -3`
 const indexAsk = (root: string) => indexText(root, dir, isWindows)
 const indexOldChats = async ($: EngineInterface) => {
   await closeWelcome($)
-  await panelStart($, { fork: false, background: true, subagentType: 'codopus:task', description: 'Bring in my old chats', prompt: indexAsk(pluginRoot($)) }, indexAsk(pluginRoot($)))
+  await panelStart($, { fork: false, background: true, subagentType: 'codopus:task', description: 'Bring in my old chats', prompt: indexAsk(pluginRoot($)) })
 }
 const welcomeCard = ($: EngineInterface, ui: Ui) => (
   <ui.Box key="welcome" flexDirection="column" gap={1} backgroundColor={FILL} paddingX={2} paddingY={1} flexShrink={0}>

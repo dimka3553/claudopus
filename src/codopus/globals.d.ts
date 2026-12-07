@@ -331,8 +331,6 @@ declare global {
   export import planWorkOf = M13.planWorkOf
   export import planArgs = M13.spawnArgs
   export import planStartTask = M13.startTask
-  export import planStartText = M13.startText
-  export import planTalkText = M13.talkText
   export import planTicked = M13.ticked
   export import planWorked = M13.worked
   export import Plan = M13.Plan
@@ -598,6 +596,7 @@ declare global {
   export import firstClause = M33.firstClause
   export import BOX_LOOKS_KEY = M33.BOX_LOOKS_KEY
   export import WATCHER_STOPPED = M33.WATCHER_STOPPED
+  export import NOT_STARTED = M33.NOT_STARTED
   export import CATCH_UP_LOG = M33.CATCH_UP_LOG
   export import CATCH_UP_START = M33.CATCH_UP_START
   export import CATCH_UP_WINDOWS = M33.CATCH_UP_WINDOWS
@@ -607,7 +606,6 @@ declare global {
   export import MOVED_SAID = M33.MOVED_SAID
   export import UNREACHED = M33.UNREACHED
   export import againWhy = M33.againWhy
-  export import CARRY_ON = M33.CARRY_ON
   export import carryDoc = M33.carryDoc
   export import indexText = M33.indexText
   export import CARRY_RESUME = M33.CARRY_RESUME

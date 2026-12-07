@@ -1405,15 +1405,15 @@ test('a result saved earlier that lists questions shows them as plain text under
     expect([one.id, (await tab.findAll({ type: 'Button' })).map(button => String(button.props.label)).filter(label => !/ · /.test(label))]).toEqual([one.id, ['Archive', 'Message']])
     await tab.unmount()
   }
-  // Message on a result whose task has no card left to carry on from: what is sent from the box above the chat goes as
-  // the person's own message naming the result and its path, and nothing is put in the chat's own box
+  // Message on a result whose task has no card left to carry on from: what is sent from the box above the chat starts a task of
+  // its own with the person's words naming the result and its path, and nothing is put in the chat
   const tab = await $.ui.mount({ ...LIST, requestId: 'report-old', props: { ...LIST.props, title: 'Old', bodyColumns: 80 }, surface: 'desktop' } as never)
   await pressed(tab, 'report-carry')
   expect((await until(async () => bar.find({ type: 'Text', text: /^↳ Message to/ })))?.text).toBe('↳ Message to “Old”')
   const field = ((await bar.findAll({ type: 'Input' } as never)) as { key?: string }[])[0]
   await bar.input({ key: field?.key ?? '', text: 'ship it after all' })
-  expect(await until(async () => submitted[0])).toMatch(new RegExp(`^Continue from the result "Old" \\(13 Sep 2020, \\d\\d:26\\), ${MEMORY}/reports/old/report\\.md: ship it after all$`))
-  expect(submitted).toHaveLength(1)
+  expect(await until(async () => prompts.find(text => text.includes('wrote in the panel on a result whose task has ended.')))).toMatch(new RegExp(`wrote in the panel on a result whose task has ended\\. Continue from the result "Old" \\(13 Sep 2020, \\d\\d:26\\), ${MEMORY}/reports/old/report\\.md: ship it after all`))
+  expect(submitted).toEqual([])
   expect(resumed).toEqual([])
   expect(filled).toEqual([])
   await tab.unmount()

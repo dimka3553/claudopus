@@ -126,8 +126,7 @@ export const progressThumb = (reportsDir: string, path: string) => {
 // (the star keeps a task now); what was set aside then stays. Nothing else ever sets work aside ----
 
 export const PICK_UP_AGAIN = 'Pick up again'
-// What the chat is sent for Pick up again on a set-aside entry, as the person's own message naming its result, where the panel can't
-// start its task itself
+// The person's words on the card Pick up again starts on a set-aside entry, naming its result
 export const pickUpText = (entry: ProgressEntry, reportsDir: string) => `${PICK_UP_AGAIN}: ${entry.title}${entry.report ? ` (${reportsDir}/${entry.report}/report.md)` : ''}`
 // The task Pick up again starts itself, with nothing said in the chat
 export const pickUpTask = (entry: ProgressEntry, reportsDir: string, who: string) => ({
