@@ -349,12 +349,14 @@ export const HELPERS_STARTED = 'Your helpers run in the background: each call ca
 // Words by which an ask points at an explanation somewhere else (the chat, a report, a message still to come), never at something
 // shown, such as a code on a page or a picture
 // A question that sends the person to a website to do its steps there alone (go to its dashboard, sign up, buy the smallest pack,
-// copy the line): a link and two or more kinds of such step (create a key, said twice, is one). The task does them itself on a screen of its own, leaving the person only
+// copy the line): a link and two or more kinds of such step (create a key, said twice, is one; pasting into its key's box is
+// none). The task does them itself on a screen of its own, leaving the person only
 // their press there (7 Dec, the person: "Anything that it can do, it should do it on its own, and I should only be there for the
 // bits that it cannot do, where it does not have the information")
 const WEB_LINK = /\bhttps?:\/\/\S|\b[a-z0-9-]+\.(?:com|io|ai|net|org|dev|app|co|cloud|so|sh)\b/i
-const WEB_STEP = /\b(?:go to|head (?:over )?to|visit|sign ?up|log ?in(?:to)?|sign in(?:to)?|register|create (?:an? |your |new )?(?:\w+ )?(?:account|key|token)|buy|purchase|subscribe|check ?out|top up|dashboard|copy|paste)\b/gi
-export const sendsToSite = (text: string) => WEB_LINK.test(text) && new Set([...text.matchAll(WEB_STEP)].map(one => one[0].toLowerCase().replace(/[\s-]+/g, '').slice(0, 4))).size >= 2
+const WEB_STEP = /\b(?:go to|head (?:over )?to|visit|sign ?up|log ?in(?:to)?|sign in(?:to)?|register|create (?:an? |your |new )?(?:\w+ )?(?:account|key|token)|buy|purchase|subscribe|check ?out|top up|dashboard)\b/gi
+// (the steps are read outside its links, as dashboard.stripe.com asks nothing)
+export const sendsToSite = (text: string) => WEB_LINK.test(text) && new Set([...text.replace(/\S*:\/\/\S*|\S+\.(?:com|io|ai|net|org|dev|app|co|cloud|so|sh)\b\S*/gi, ' ').matchAll(WEB_STEP)].map(one => one[0].toLowerCase().replace(/[\s-]+/g, '').slice(0, 4))).size >= 2
 export const SITE_STEPS = (screen: string, secret: string) =>
   `Not shown: this question sends {name} to a website to do its steps there alone. Do them yourself on a screen of your own: \`${screen} NAME start\` with \`run_in_background: true\`, then \`${screen} NAME browser URL\`, where {name}'s sign-ins are kept. Fill in all you know, and ask {name} only for what you can't do or don't have (the press that creates an account or accepts terms, a password or a code, payment details, an approval), each at the step that needs it, with \`screen: true\` once its page is open there. Then read what you need off the page yourself: a key, token or proxy line goes straight to the keychain with \`${screen} NAME js '<code that returns it>' | ${secret} KEY --keep\`. Ask this again as it is only if no screen of yours can do these steps.`
 export const POINTS_AWAY = /\b(?:as (?:i |we )?(?:explained|described|listed|discussed|mentioned|summari[sz]ed|set out|outlined|noted|agreed|said)|(?:explained|described|listed|discussed|mentioned|summari[sz]ed|set out|outlined|noted|said|wrote) (?:in (?:the|my|this) (?:chat|report|message|result|explanation)|above|below|earlier|before)|(?:see|per) (?:my|the) (?:report|last message|explanation|message above)|in my (?:report|last message)|(?:the )?(?:differences|changes) (?:above|below|i listed)|see (?:above|below)\b)|\(see (?:above|below)\)/i
