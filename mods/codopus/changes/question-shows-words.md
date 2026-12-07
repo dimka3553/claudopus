@@ -1,0 +1,1 @@
+- A question from a task now opens with the words you started that task with, on its card and in the chat, so with many tasks running you know which request it belongs to.

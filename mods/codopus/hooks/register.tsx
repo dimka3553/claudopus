@@ -11017,6 +11017,7 @@ buttons: NeedButton[]
 extra?: (ui: Ui) => JSX.Element | null
 field?: { key: string; placeholder: string; value?: string; isFocused?: boolean; onInput: (value: string) => void; onSubmit: (value: string) => void }
 isActing?: boolean
+asked?: string
 }
 const NEED_LABEL: Record<NeedKind, string> = { permission: 'Permission', question: 'Question', password: 'Password', key: 'Key', disk: 'Disk space' }
 const askNeed = ($: EngineInterface, card: Todo, surface: string, now: number, ask: Ask | undefined = card.ask): Need | undefined => {
@@ -11207,8 +11208,15 @@ const needsOf = ($: EngineInterface, one: Todo, surface: string, now: number, ca
 const asks = asksOf(one).flatMap(ask => askNeed($, one, surface, now, ask) ?? [])
 const own = one.chat ? [] : [...waiting.filter(p => p.card === one.id).map(p => promptNeed($, p, undefined, true)), ...boxes.filter(box => box.card === one.id).map(box => boxNeed($, box, surface, canFocus && box === firstBox()))]
 const gates = (one.admins ?? []).filter(gate => !gatePressed.has(gate.id)).map(gate => gateNeed($, gate, one.chat ? '' : one.id, Boolean(one.chat), '', surface))
-return [...asks, ...gates, ...own].sort((a, b) => a.at - b.at)
+const asked = askedOf(one)
+return [...asks, ...gates, ...own].map(need => (asked ? { ...need, asked } : need)).sort((a, b) => a.at - b.at)
 }
+const askedOf = (one: Todo) => {
+const top = one.parentId ? cardsKept?.find(card => card.id === topOf(cardsKept ?? [], one.id)) : one
+return (top ?? one).words.trim()
+}
+const ASKED_IN_CHAT = 120
+const askedLine = (need: Need, room: number | undefined) => (need.asked ? `You asked: “${quoted(need.asked, room === undefined ? ASKED_IN_CHAT : Math.round(room * 0.8))}”` : '')
 const looseNeeds = ($: EngineInterface, surface: string, shown: (card: string | undefined) => boolean, chats: Shared[], canFocus = false): Need[] => {
 return [
 ...boxes.filter(box => !shown(box.card)).map(box => boxNeed($, box, surface, canFocus && box === firstBox())),
@@ -11226,7 +11234,7 @@ const pictures = Math.ceil((need.card?.ask?.pictures?.length ?? 0) / 2) * (ASK_P
 const command = need.command ? lines(need.command) * BLOCK_LINE + 16 : 0
 const pastes = pasteValues(needWords(need)).some(value => value !== need.command) ? 2 * BLOCK_BUTTONS : 0
 const buttons = need.buttons.length ? Math.ceil(need.buttons.reduce((n, button) => n + button.label.length + 6, 0) / (per * 1.4)) * BLOCK_BUTTONS : 0
-const parts = [BLOCK_LINE, lines(cut(need.text, Math.round(room * 1.6)), Math.floor(per * 0.9)) * BLOCK_LINE, details, pictures, command, pastes, need.where ? lines(need.where) * BLOCK_LINE : 0, need.said ? lines(need.said) * BLOCK_LINE : 0, buttons, need.line ? BLOCK_LINE : 0].filter(Boolean)
+const parts = [need.asked ? lines(askedLine(need, room)) * BLOCK_LINE : 0, BLOCK_LINE, lines(cut(need.text, Math.round(room * 1.6)), Math.floor(per * 0.9)) * BLOCK_LINE, details, pictures, command, pastes, need.where ? lines(need.where) * BLOCK_LINE : 0, need.said ? lines(need.said) * BLOCK_LINE : 0, buttons, need.line ? BLOCK_LINE : 0].filter(Boolean)
 return Math.ceil((parts.reduce((n, part) => n + part, 0) + (parts.length - 1) * BLOCK_GAP + BLOCK_EDGE) / BLOCK_ROW)
 }
 const needWords = (need: Need) => (need.details ? `${need.text}\n${need.details}` : need.text)
@@ -11244,6 +11252,7 @@ const copyButton = one && ask?.copy && !ask.refused ? <ui.Button key={`${need.id
 const terminalButton = one && ask && !ask.refused && canOpenTerminal(one) ? <ui.Button key={`${need.id}-terminal-${presses}`} label={openedKey === `${one.id}:${ask.at}:${ask.copy}` ? '✓ Typed, not run yet' : 'Open in Terminal'} plain onPress={() => void openTerminal($, one).catch(err => log($, `terminal not opened: ${String(err)}`))} /> : null
 return squareOutline(ui.Box, opts.isCompact ? undefined : need.isActing ? LIVE : NEEDS, `need-outline-${need.id}`, (
 <ui.Box key={`need-${need.id}`} flexDirection="column" flexShrink={0} {...(opts.isCompact ? {} : { gap: 1, paddingX: 1, paddingY: 1 })}>
+{need.asked && !opts.isCompact ? <ui.Text key={`${need.id}-asked`} dimColor wrap="wrap">{askedLine(need, opts.room)}</ui.Text> : null}
 <ui.Text dimColor wrap="truncate-end">{`${NEED_LABEL[need.kind]}${need.from ? ` · ${need.from}` : ''}`}</ui.Text>
 <ui.Text wrap="wrap" color={need.isActing ? LIVE : NEEDS} bold>{withLinks(Link, isWhole ? need.text : cut(need.text, Math.round(room * 1.6)), `${need.id}-text`, need.text)}</ui.Text>
 {need.details ? (

@@ -726,6 +726,8 @@ test("a chat's own thread may only read, run a single command in the background,
   const drawnOwn = async (view: { find: (q: never) => Promise<unknown> }) => Boolean(await view.find({ type: 'Text', text: "the engine's own" } as never))
   const block = await $.ui.mount({ ...WAITS, requestId: 'waits-1', props: { text: `Two tasks are still building.\n\n${waits.said}`, isFirstOfReply: true } } as never)
   expect(await block.find({ type: 'Text', text: 'Push the nose fix?' })).toBeDefined()
+  // (a task started with no words of the person's has no You asked line over its question)
+  expect(await block.find({ type: 'Text', text: /^You asked/ })).toBeUndefined()
   expect([ABOUT.length > 1500, Boolean(await block.find({ type: 'Markdown', text: ABOUT })), Boolean(await block.find({ type: 'Markdown', text: /The rest is in its Details/ }))]).toEqual([true, true, false])
   expect(await drawnOwn(block as never)).toBe(true)
   expect((await block.findAll({ type: 'Button' })).map(b => b.props.label).filter(label => label === 'Push it' || label === 'Keep it')).toEqual(['Push it', 'Keep it'])
