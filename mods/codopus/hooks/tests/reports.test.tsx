@@ -702,7 +702,9 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     appended.push(`${e.agentId}: ${(e.message.content[0] as { text?: string }).text ?? ''}`)
     return next(e)
   })
-  on('session.send', (_, e) => {
+  // (`slow`: `send <agent>` is held until the test lets it go, as a task's message is slow to go out on a Mac under load)
+  on('session.send', async (_, e) => {
+    await options.slow?.(`send ${e.to}`)
     if (options.unresumable?.has(e.to)) return { isDelivered: false, reason: 'no such agent' } as never
     // `unseen`: the agents a message started from a timer of the mod's, as the clock moved with no hook around it: the engine
     // leaves every hook of the mod out of such a run (seen in the kit: a hook of the mod's own answers its call from inside a hook,
@@ -866,9 +868,9 @@ const ownSet = (files: Map<string, string>, name: string, text: string) => {
   files.set(`${MEMORY}/admin-known.json`, JSON.stringify({ files: known, count, seal: fakeSeal(files.get('keychain:known') ?? '', `known\n${count}\n${JSON.stringify(known)}`) }))
   files.set(`${MEMORY}/${name}`, text)
 }
-// A button of the open card by its key less the count of presses the card adds to it
+// A button of the open card by its key less the count of presses the card adds to it, where it adds one
 const keyed = async (pane: { findAll: (q: { type: string }) => Promise<readonly { key: string | undefined; props: Record<string, unknown> }[]> }, base: string) =>
-  (await pane.findAll({ type: 'Button' })).find(one => new RegExp(`^${base}-\\d+$`).test(one.key ?? ''))
+  (await pane.findAll({ type: 'Button' })).find(one => new RegExp(`^${base}(?:-\\d+)?$`).test(one.key ?? ''))
 const pressed = async (pane: { press: (q: { key: string }) => Promise<unknown> } & Parameters<typeof keyed>[0], base: string) => pane.press({ key: (await keyed(pane, base))?.key ?? base })
 // How many tasks are under Done, as its heading says (`Done 2`, `Done 0` when none): read under its tab, the only place Done is
 // drawn, then All picked again, where the cards up are
@@ -1407,15 +1409,15 @@ test('a result saved earlier that lists questions shows them as plain text under
     expect([one.id, (await tab.findAll({ type: 'Button' })).map(button => String(button.props.label)).filter(label => !/ · /.test(label))]).toEqual([one.id, ['Archive', 'Message']])
     await tab.unmount()
   }
-  // Message on a result whose task has no card left to carry on from: what is sent from the box above the chat goes as
-  // the person's own message naming the result and its path, and nothing is put in the chat's own box
+  // Message on a result whose task has no card left to carry on from: what is sent from the box above the chat starts a task of
+  // its own with the person's words naming the result and its path, and nothing is put in the chat
   const tab = await $.ui.mount({ ...LIST, requestId: 'report-old', props: { ...LIST.props, title: 'Old', bodyColumns: 80 }, surface: 'desktop' } as never)
   await pressed(tab, 'report-carry')
   expect((await until(async () => bar.find({ type: 'Text', text: /^↳ Message to/ })))?.text).toBe('↳ Message to “Old”')
   const field = ((await bar.findAll({ type: 'Input' } as never)) as { key?: string }[])[0]
   await bar.input({ key: field?.key ?? '', text: 'ship it after all' })
-  expect(await until(async () => submitted[0])).toMatch(new RegExp(`^Continue from the result "Old" \\(13 Sep 2020, \\d\\d:26\\), ${MEMORY}/reports/old/report\\.md: ship it after all$`))
-  expect(submitted).toHaveLength(1)
+  expect(await until(async () => prompts.find(text => text.includes('wrote in the panel on a result whose task has ended.')))).toMatch(new RegExp(`wrote in the panel on a result whose task has ended\\. Continue from the result "Old" \\(13 Sep 2020, \\d\\d:26\\), ${MEMORY}/reports/old/report\\.md: ship it after all`))
+  expect(submitted).toEqual([])
   expect(resumed).toEqual([])
   expect(filled).toEqual([])
   await tab.unmount()

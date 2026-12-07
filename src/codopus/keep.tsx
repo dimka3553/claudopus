@@ -458,9 +458,27 @@ const carryFresh = async ($: EngineInterface, one: Todo, answer: string, chat: s
   await log($, `carry on ${one.id}: a fresh task starts from ${path}`)
   // (after the press's hook: a start from inside it waits on that hook for good)
   carrying.add(one.id)
-  void panelStart($, { fork: false, background: true, subagentType: kind, description: titleOf(one), prompt: CARRY_PROMPT(path), ...(one.model ? { model: one.model } : {}) }, CARRY_ON(who(true), titleOf(one), one.id, one.why === WHY_UNREACHABLE, Boolean(answer), kind === 'codopus:quick', model, CARRY_PROMPT(path)), one.words ?? '')
+  void panelStart($, { fork: false, background: true, subagentType: kind, description: titleOf(one), prompt: CARRY_PROMPT(path), ...(one.model ? { model: one.model } : {}) }, one.words ?? '')
     .catch(err => log($, `carry on ${one.id}: ${String(err)}`))
     .finally(() => carrying.delete(one.id))
+}
+// The person's press on Carry on. Its card is drawn at work from the press itself (asPressed), with what they pressed under it,
+// before anything is awaited: the task's message went out within a tenth of a second, but its card said Interrupted until a
+// drawing made after it reached the app, seconds later under load, and pressing it again did nothing (7 Dec, the person: "I've
+// just been clicking Carry On on every single one, and once again, it seems to be non-responsive"). Its key never changes with
+// another press (presses), so a press on the next card's Carry on, still on screen, is never a button already gone: two of six
+// were, that morning ("ui_press not handled" in the app's log). Not resumed after CARRY_SHOWN, it says Interrupted again, with
+// Carry on. One already at work says so
+const CARRY_SHOWN = 60_000
+const carryPressed = new Set<string>()
+// (no new keys for the panel's other buttons, as other presses give them: the next card's Dismiss still answers too)
+const carryPress = ($: EngineInterface, id: string) => {
+  const one = cardsKept?.find(card => card.id === id)
+  if (one && !one.chat && !isInterrupted(one)) return void pressedLine($, id, 'Carry on', one.status === 'working' ? 'it is already at work' : '')
+  carryPressed.add(id)
+  pressedLine($, id, 'Carry on')
+  $.clock.after(CARRY_SHOWN, () => void (carryPressed.delete(id) && drawAgain($)))
+  void carryOn($, id).catch(err => log($, `carry on ${id}: ${String(err)}`))
 }
 // The task a fresh task's instructions carry on, by its id, from the carry file they name
 const carriedFrom = (prompt: string) => /\/ledger\/[A-Za-z0-9-]+\/([\w-]+)\.carry\.md/.exec(prompt)?.[1] ?? ''

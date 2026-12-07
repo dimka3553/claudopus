@@ -702,7 +702,9 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     appended.push(`${e.agentId}: ${(e.message.content[0] as { text?: string }).text ?? ''}`)
     return next(e)
   })
-  on('session.send', (_, e) => {
+  // (`slow`: `send <agent>` is held until the test lets it go, as a task's message is slow to go out on a Mac under load)
+  on('session.send', async (_, e) => {
+    await options.slow?.(`send ${e.to}`)
     if (options.unresumable?.has(e.to)) return { isDelivered: false, reason: 'no such agent' } as never
     // `unseen`: the agents a message started from a timer of the mod's, as the clock moved with no hook around it: the engine
     // leaves every hook of the mod out of such a run (seen in the kit: a hook of the mod's own answers its call from inside a hook,
@@ -866,9 +868,9 @@ const ownSet = (files: Map<string, string>, name: string, text: string) => {
   files.set(`${MEMORY}/admin-known.json`, JSON.stringify({ files: known, count, seal: fakeSeal(files.get('keychain:known') ?? '', `known\n${count}\n${JSON.stringify(known)}`) }))
   files.set(`${MEMORY}/${name}`, text)
 }
-// A button of the open card by its key less the count of presses the card adds to it
+// A button of the open card by its key less the count of presses the card adds to it, where it adds one
 const keyed = async (pane: { findAll: (q: { type: string }) => Promise<readonly { key: string | undefined; props: Record<string, unknown> }[]> }, base: string) =>
-  (await pane.findAll({ type: 'Button' })).find(one => new RegExp(`^${base}-\\d+$`).test(one.key ?? ''))
+  (await pane.findAll({ type: 'Button' })).find(one => new RegExp(`^${base}(?:-\\d+)?$`).test(one.key ?? ''))
 const pressed = async (pane: { press: (q: { key: string }) => Promise<unknown> } & Parameters<typeof keyed>[0], base: string) => pane.press({ key: (await keyed(pane, base))?.key ?? base })
 // How many tasks are under Done, as its heading says (`Done 2`, `Done 0` when none): read under its tab, the only place Done is
 // drawn, then All picked again, where the cards up are
@@ -1122,9 +1124,12 @@ test("each chat's start gives its tasks the hour's prompt cache in the person's 
   expect(JSON.parse(files.get(settings) ?? '{}')).toEqual({ subagentPromptCacheTtl: '1h' })
 })
 
-test("after the chat's process was replaced, as when the app quits or drops the chat, every task comes back from the ledger: one that was at work, or stopped by no one as the process ended, is Interrupted with Carry on, never done, its edge orange even while it acted on a reply; one that only waited on its question still waits, its buttons on it, and its answer goes to that same task; delivered and stopped by the person stay so; what Claude Code runs again stays at work; nothing starts by itself, and a reload in the same process cuts nothing", SLOW, async ($, on) => {
-  // a8 is run again by Claude Code itself in the new process; a9's run went with the old one
-  const { files, clock, resumed, submitted } = world(on, { agents: { a8: 'running' }, ended: new Set(['a9']) })
+test("after the chat's process was replaced, as when the app quits or drops the chat, every task comes back from the ledger: one that was at work, or stopped by no one as the process ended, is Interrupted with Carry on, never done, its edge orange even while it acted on a reply; one that only waited on its question still waits, its buttons on it, and its answer goes to that same task; delivered and stopped by the person stay so; what Claude Code runs again stays at work; nothing starts by itself, and a reload in the same process cuts nothing; one that takes a step, however it was started, is at work again; Carry on shows the card at work from the press, before its message has gone, and leaves the other cards' Carry on as they were", SLOW, async ($, on) => {
+  // a8 is run again by Claude Code itself in the new process; a9's run went with the old one. a7's message goes out only once
+  // the test lets it (`sent`), as on a Mac under load
+  let sent = () => undefined as void
+  const going = new Promise<void>(done => (sent = done))
+  const { files, clock, resumed, submitted } = world(on, { agents: { a8: 'running' }, ended: new Set(['a9']), slow: what => (what === 'send a7' ? going : undefined) })
   const at = KEEP_NOW - 600_000
   const card = (id: string, title: string, more: object = {}) => ({ id, parentId: '', isFork: false, tokens: 0, title, words: '', items: [], entries: [], answer: '', startedAt: at - 60_000, endedAt: 0, status: 'working', model: 'claude-opus-5-5', ...more })
   const cards = [
@@ -1175,12 +1180,24 @@ test("after the chat's process was replaced, as when the app quits or drops the 
   await clock.advance(31_000)
   expect((await lines()).cut).toBe(3)
 
-  // Carry on: the task itself goes on in its own run, told the app's close stopped it; nothing is said in the chat
+  // A cut-off task that takes a step, started again by anything (here no press of Codopus's), is at work again at that step,
+  // before any tool call of its own
+  for await (const _ of $.turn.step({ turnId: 'back', index: 0, model: 'm', messageCount: 2, agentId: 'a4' } as never)) void _
+  expect(await until(async () => ((await lines()).cut === 2 ? true : undefined))).toBe(true)
+
+  // Carry on: the task itself goes on in its own run, told the app's close stopped it; nothing is said in the chat. Its card is at
+  // work from the press, before the message has gone, and the other card's Carry on keeps its key, so a press on it still lands
   let pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
-  await pane.press({ key: (await keyed(pane, 'carry-small-a7'))?.key ?? '' })
+  const other = (await keyed(pane, 'carry-small-a3'))?.key
+  const press = pane.press({ key: (await keyed(pane, 'carry-small-a7'))?.key ?? '' })
+  const texts = async () => (await pane.findAll({ type: 'Text' })).map(one => String(one.text ?? ''))
+  const pressedLook = await until(async () => ((await texts()).filter(text => text.startsWith('⏸ Interrupted')).length === 1 ? await texts() : undefined))
+  expect([pressedLook?.includes('✓ You pressed “Carry on”'), resumed.some(text => text.startsWith('a7: ')), (await keyed(pane, 'carry-small-a3'))?.key]).toEqual([true, false, other])
+  sent()
+  await press
   expect(await until(async () => resumed.find(text => text.startsWith('a7: The Claude app closed while you worked')))).toContain('pressed Carry on: go on from where you stopped')
   await pane.unmount()
-  expect(await until(async () => ((await lines()).cut === 2 ? true : undefined))).toBe(true)
+  expect(await until(async () => ((await lines()).cut === 1 ? true : undefined))).toBe(true)
   pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   expect(await keyed(pane, `carry-small-a7`)).toBeUndefined()
   expect(await until(async () => pane.find({ type: 'Text', text: /Write the report/ }))).toBeDefined()
@@ -1347,8 +1364,9 @@ test("a chat the app's rewind starts again under a new id has every card of the 
   const carry = await until(async () => files.get(`${MEMORY}/ledger/engine-id/a1.carry.md`))
   for (const part of ['Solve the cameras with the new rig: all 158 frames placed.', `${HOME}/.claude/projects/-repo/chat-old/subagents/agent-a1.jsonl`]) expect(carry).toContain(part)
   // (its record is in the chat it came from, where Claude Code can't start it again: the panel starts a fresh task in its place,
-  // never a message to it; the kit starts no task for the panel, so the chat is asked instead)
-  expect(await until(async () => submitted.find(text => text.includes('pressed "Carry on" on "Solve the cameras" (a1)')))).toContain(`${MEMORY}/ledger/engine-id/a1.carry.md`)
+  // never a message to it, and says nothing in the chat, even where the app starts none for the panel, as in this kit)
+  expect(await until(async () => prompts.find(text => text.includes(`${MEMORY}/ledger/engine-id/a1.carry.md`)))).toBeDefined()
+  expect(submitted.filter(text => /Carry on|Solve the cameras/.test(text))).toEqual([])
   expect(resumed).toEqual([])
 })
 
