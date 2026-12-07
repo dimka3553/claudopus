@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { glanceOf, isPushable, placeDetail, placeOf } from './glance'
+import { glanceDrawn, glanceOf, isPushable, placeDetail, placeLinkOf, placeOf } from './glance'
 
 const PRICING = [
   'You now have four plans with checkout, and a pricing page where a brand moves a slider and sees what it would pay.',
@@ -37,6 +37,9 @@ test('several changes are a row each with where each is; a file named alone is a
   expect([g?.lead, g?.files, g?.see, g?.seeSaid, g?.target]).toEqual(['Two things changed:', ['/Users/sam/notes/plans.md'], [], 'nothing to see; 14 tests pass', '/Users/sam/notes/plans.md'])
   expect(glanceOf('Revenue rose 12%.\n\nNot done:\n- Sending it needs your go-ahead.')).toBeUndefined()
   expect(glanceOf('The rule is saved.')).toBeUndefined()
+  // A list whose lines say no place is no list of changes: findings, a note or a recommendation stay part of the answer (7 Dec)
+  const findings = glanceOf(['Moving creators costs them one step.', '- Money in their Stripe accounts stays theirs.', '- Tax: Stripe files forms per company.', '- My recommendation is on the card.', 'Try it: nothing to try yet', 'Where it is: live on clipify.app'].join('\n'))
+  expect([findings?.changes, findings?.lead]).toEqual([[], 'Moving creators costs them one step.\n- Money in their Stripe accounts stays theirs.\n- Tax: Stripe files forms per company.\n- My recommendation is on the card.'])
   // A command named in Try it is no file to open: nothing for its button (7 Dec: "type /reload-plugins" made a button that opened nothing)
   expect(glanceOf('Fixed.\nTry it: press Update, then type /reload-plugins in each chat.\nWhere it is: live')?.target).toBe('')
   expect(glanceOf('Fixed.\nTry it: open ~/notes/plan.md\nWhere it is: live')?.target).toBe('~/notes/plan.md')
@@ -69,4 +72,26 @@ test('where it is reads as a place, what it is not left out, and only what is li
     ['live on your Mac.', '', ''],
   ]
   expect(named.map(([where, link]) => placeDetail(where, placeOf(where), link))).toEqual(named.map(([, , said]) => said))
+  // and a press on it opens the page its words link to, the site they name (at Try it's page when that is on it), else Try it's page
+  const links: [string, string, string][] = [
+    ['in a pull request: https://github.com/acme/heads/pull/7', '', 'https://github.com/acme/heads/pull/7'],
+    ['live on clipify.app', 'https://clipify.app/dashboard/money', 'https://clipify.app/dashboard/money'],
+    ['live on clipify.app', 'https://other.example.com/x', 'https://clipify.app'],
+    ['on staging', 'https://staging.clipify.app/pricing', 'https://staging.clipify.app/pricing'],
+    ['live, released as Codopus 0.2.413.', '', ''],
+  ]
+  expect(links.map(([where, link]) => placeLinkOf(where, placeOf(where), link))).toEqual(links.map(([, , url]) => url))
+})
+
+test('changes that all went to one place show that place once, under them; changes in different places each show their own (7 Dec, the person: "no need for multiple live things unless there are actually multiple deployments")', () => {
+  const ui = { Box: 'Box', Text: 'Text', Button: 'Button', Markdown: 'Markdown' } as never
+  const acts = { onAsk: () => {}, onOpen: () => {} }
+  // the tags drawn: every text of the tree that begins with a tag's dot, however the tree holds its children
+  const tags = (lines: string[]) => {
+    const tree = JSON.stringify(glanceDrawn(ui, 'k', glanceOf([...lines, 'Where it is: live on clipify.app'].join('\n'))!, undefined, acts, '0', 'this Mac'))
+    const unique = (re: RegExp) => [...new Set([...tree.matchAll(re)].map(m => m[1]))]
+    return [unique(/"key":"(glance-chip|glance-change-place-\d+)"/g), unique(/"(● [^"]*)"/g)]
+  }
+  expect(tags(['Two things changed:', '- Bank top-ups (live on clipify.app)', '- Card top-ups (live on clipify.app)', 'Try it: nothing to try'])).toEqual([['glance-chip'], ['● Live · clipify.app ↗']])
+  expect(tags(['Two things changed:', '- Bank top-ups (live on clipify.app)', '- The new plans (on staging)', 'Try it: nothing to try'])).toEqual([['glance-change-place-0', 'glance-change-place-1'], ['● Live · clipify.app ↗', '● On staging']])
 })

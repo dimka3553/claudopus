@@ -2,6 +2,11 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.417 · 7 December 2026
+- The place under a result's answer opens what it names when you press it: the site, the exact page, or the pull request
+- A task can no longer hand in a result that names a site its project isn't on, such as clipify.so for clipify.app: it is sent back to name the site the project really uses
+- A result shows one place tag for each place its work went, not one under every line, and a list of findings, notes or advice is no longer counted as changes
+
 ## 0.2.416 · 7 December 2026
 - For a service such as Stripe, a task uses a saved key where the service's API does the job, or else works in the service's real site on its own screen. It no longer leans on a connector, and never asks you to connect or reconnect one where a key or its screen would do.
 

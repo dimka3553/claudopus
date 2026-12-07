@@ -647,6 +647,12 @@ const workHooks = (on: On) => {
           return { deny: named(NOT_HANDED_PARTS(missing)) }
         }
       }
+      // One that names a site its project knows by another domain of the same name: asked again, once
+      if (dir && !isOff && asker && !asker.parentId && !asker.flagged && !flowAgents.has(agent) && head && !siteChecked.has(agent)) {
+        siteChecked.add(agent)
+        const wrong = await siteWrong($, asker, head).catch(() => [])
+        if (wrong.length) return (await log($, `work ${agent}'s hand-back refused once: it names ${wrong.map(one => one.domain).join(', ')}`), { deny: named(NOT_HANDED_SITE(wrong)) })
+      }
       const report = withShortRule(given)
       // A task's report goes to the chat as its own reply, not in Claude Code's box (REPORT_TAKEN): Codopus answers the hand-back
       // itself, keeps the report as one that went through, and gives it to the chat with Claude Code's notice that the task ended
@@ -666,6 +672,7 @@ const workHooks = (on: On) => {
         longAsked.delete(agent)
         partsAsked.delete(agent)
         siteAsked.delete(agent)
+        siteChecked.delete(agent)
         const now = await nowOf($)
         // (one a safety check ended hands in only word of that: it failed, and says so)
         await changeTodos($, list => list.map(one => (one.id !== agent ? one : { ...(one.flagged ? { ...ended(one, 'failed', now), why: WHY_FLAGGED } : { ...ended(one, 'done', now), reportAt: now }), answer: report.slice(0, ANSWER_CHARS) || one.answer, reportForChat: report, reportGiven: undefined, tookReport: String(e.tool_use_id) })))

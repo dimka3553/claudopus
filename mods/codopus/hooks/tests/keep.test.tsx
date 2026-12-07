@@ -613,6 +613,8 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
       if (on === undefined) return ok('', 128)
       return ok(`${on === 'worktree' ? `${folder}/../.git/worktrees/x` : `${folder}/.git`}\n${folder}/.git\n${folder}\n`)
     }
+    // git grep, as the test lays what it finds in git:grep
+    if (tool === 'git' && rest.includes('grep')) return ok(files.get('git:grep') ?? '', files.has('git:grep') ? 0 : 1)
     // git, asked where a worktree is and which branch it is on, as the test lays git:top and git:branch
     // (git:top:<folder> for a folder in a repo of its own)
     const topLaid = files.get(`git:top:${String(rest[rest.indexOf('-C') + 1])}`) ?? files.get('git:top')

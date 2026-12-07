@@ -613,6 +613,8 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
       if (on === undefined) return ok('', 128)
       return ok(`${on === 'worktree' ? `${folder}/../.git/worktrees/x` : `${folder}/.git`}\n${folder}/.git\n${folder}\n`)
     }
+    // git grep, as the test lays what it finds in git:grep
+    if (tool === 'git' && rest.includes('grep')) return ok(files.get('git:grep') ?? '', files.has('git:grep') ? 0 : 1)
     // git, asked where a worktree is and which branch it is on, as the test lays git:top and git:branch
     // (git:top:<folder> for a folder in a repo of its own)
     const topLaid = files.get(`git:top:${String(rest[rest.indexOf('-C') + 1])}`) ?? files.get('git:top')
@@ -1943,6 +1945,15 @@ test('a task keeps a finished part of its result while it works on: its card kee
   expect(await hands('a7', 1, parts('See it:\n/repo/out/ears-before-after.png'))).toBeUndefined()
   await builds('a8', 'Ears, unseen')
   expect(await hands('a8', 1, parts('See it: nothing to see; all 47 films pass the ear check.'))).toBeUndefined()
+  // One that names a site its project knows by another domain of the same name, and never by that one, is asked again, once, and
+  // told the site the project names (7 Dec: a result named clipify.so, where Clipify is live at clipify.app); the right one goes
+  files.set('git:grep', 'https://www.clipify.app\nstaging.clipify.app\n')
+  const site = (link: string) => parts('See it: nothing to see; all 47 films pass the ear check.').replace('open any film', `open ${link}`).replace('only on this computer', 'live')
+  await builds('a9', 'Ears, online')
+  expect(await hands('a9', 1, site('https://clipify.so/films'))).toContain('names clipify.so, but the project, its files and its notes name clipify.app and never clipify.so.')
+  expect(await hands('a9', 2, site('https://clipify.so/films'))).toBeUndefined()
+  await builds('a10', 'Ears, online again')
+  expect(await hands('a10', 1, site('https://clipify.app/films'))).toBeUndefined()
 })
 
 test("a task's report whose notice of its end never comes goes to the chat with the person's next message, once; a message to the task after its hand-back is a step of its own; a file it names or the chat sends from outside the chat's folder reaches the person as a copy inside it, which their click opens", async ($, on) => {
