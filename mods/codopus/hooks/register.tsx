@@ -66,7 +66,7 @@ import { glanceActsOf, glanceDrawn, glanceOf, glancePresses, glanceRest, GLANCE_
 import { drawingFits, drawingSize, FIT_CHARS, FIT_DEEP, FIT_PARTS, sizeSaid } from './fit'
 import type { Glance, GlanceActs, GlancePic } from './glance'
 import { CC_REFUSALS, CHAT_SHAPES, hideKeys, KEY_ASK_SHOWN, linkName, MADE_KINDS, personMeant, usageSign } from './plain'
-import { NO_VIEW, opensView, SCREEN_ASKED, SCREEN_LINE, SCREEN_MISSING, screenOf, screenStop, screenView, screenWait, SCREEN_WAIT_MS, SCREEN_WAITS, HANDED_BACK, VIEW_SCREEN, HIDE_SCREEN, screenHide, screenClosing, viewing, viewLabel, watchOpen, SCREEN_CLOSED, CLOSED_LABEL, CLOSED_LINE, CLOSED_TOLD, PAGE_JS, pageBack } from './screen'
+import { NO_VIEW, opensView, SCREEN_ASKED, SCREEN_LINE, SCREEN_IDLE, SCREEN_MISSING, screenOf, screenStop, screenView, screenWait, SCREEN_WAIT_MS, SCREEN_WAITS, HANDED_BACK, VIEW_SCREEN, HIDE_SCREEN, screenHide, screenClosing, viewing, viewLabel, watchOpen, SCREEN_CLOSED, CLOSED_LABEL, CLOSED_LINE, CLOSED_TOLD, PAGE_JS, pageBack } from './screen'
 const LIST = 'codopus'
 const LIST_TITLE = 'Codopus'
 const PANEL_ROWS = 24
@@ -11377,6 +11377,11 @@ button.onPress(press)
 </ui.Box>
 ))
 }
+const screenShown = (one: Todo) => {
+const name = screenOf(one)
+const id = one.bg?.find(b => screenOf({ bg: [b] }))?.id ?? ''
+return Boolean(name) && (viewing.has(name ?? '') || Boolean(one.ask?.screen) || !SCREEN_IDLE.test((jobLog.get(id) ?? one.seenJobs?.[id])?.latest ?? ''))
+}
 const screenPicture = async ($: EngineInterface, name: string, id: string, box?: number[]) => {
 if (!dir || isWindows || isLinux) return ''
 const shot = screenShot(dir, id, box)
@@ -16244,7 +16249,7 @@ return there && pressOf(there) ? (
 {/* Under Done, where what its task built is, in one line: on main, saved on GitHub as a branch (a press opens the
                 branch's page there), or only on this Mac with what is not pushed or committed (keep.tsx placeWork) */}
 {stage(one) === 'done' && one.place && !isMarkedNow ? placeRow(one, one.place) : null}
-{!one.chat && one.status === 'working' && screenOf(one) ? (
+{!one.chat && one.status === 'working' && screenShown(one) ? (
 <Box key={`screen-${one.id}`} flexDirection="row" alignItems="center" gap={2} paddingLeft={lead}>
 <Text color={stageColor('working')} wrap="truncate-end">{SCREEN_LINE}</Text>
 <Button key={`screen-view-${one.id}-${presses}`} label={viewLabel(screenOf(one))} onPress={() => void ((presses += 1), pressScreen($, one).catch(err => log($, `screen not shown: ${String(err)}`)))} />

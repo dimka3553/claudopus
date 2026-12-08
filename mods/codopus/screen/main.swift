@@ -1455,7 +1455,7 @@ enum Focus { case none, app(pid_t) }
         defer { steps -= 1; usedAt = Date() }
         if isSaidUnused { say("The task is at work on the screen") }
         // its browser, hidden or closed while nobody used the screen, is there again before anything is asked of it
-        let note = ["accounts", "wait", "back", "person-close", "app", "menu"].contains(verb) ? "" : await rouse()
+        let note = await rouse(startsIt: !["accounts", "wait", "back", "person-close", "app", "menu"].contains(verb))
         var res = await act(req)
         usedAt = Date()
         if !note.isEmpty { res["note"] = note }
@@ -2775,19 +2775,40 @@ enum Focus { case none, app(pid_t) }
     }
     /// Whether the screen's picture changes within a third of a second, and its last picture as squares: six pictures at once,
     /// so a part that flips in an even rhythm is not caught the same way each time, as two pictures a second apart could be.
-    private func stirs() async -> (isMoving: Bool, last: [UInt64]?) {
-        var first: [UInt64]?, last: [UInt64]?, any = false
-        for i in 0..<6 {
-            if i > 0 { try? await Task.sleep(nanoseconds: 55_000_000) }
-            let img = grabsOutside ? await pictureNow() : quickPicture()
-            guard let img, let q = squares(img) else { continue }
-            if let f = first { if moved(f, q) { any = true } } else { first = q }
-            last = q
+    /// The screen filmed for a moment, as `watch` films it, and the places where its picture changed.
+    private func burst(_ seconds: Double) async -> [Place]? {
+        let d = id
+        return await withCheckedContinuation { (c: CheckedContinuation<[Place]?, Never>) in
+            let once = Once()
+            DispatchQueue.global(qos: .utility).async { let places = film(display: d, seconds: seconds, keeps: false).places(); if once.first() { c.resume(returning: places) } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + seconds + 3) { if once.first() { c.resume(returning: nil) } }
         }
-        return (any, last)
+    }
+    /// Where the browser's windows are, in the points of the screen's picture: only what changes there is the browser's doing
+    /// (the desktop behind them has a life of its own: a clock, a picture that changes).
+    private func browserArea() -> [CGRect] {
+        guard let b = browser else { return [] }
+        let o = bounds
+        return windowsHere().filter { $0.pid == b.processIdentifier && $0.layer == 0 }.map { $0.r.offsetBy(dx: -o.minX, dy: -o.minY) }
+    }
+    /// Whether the browser's picture changes within a third of a second (more than a typing cursor's blink), and its picture
+    /// as squares, those outside its windows left blank. Filmed, as two pictures a moment apart catch a part that flips in an
+    /// even rhythm the same way each time.
+    private func stirs() async -> (isMoving: Bool, last: [UInt64]?) {
+        let area = browserArea()
+        guard !area.isEmpty else { return (false, nil) }
+        func inside(_ r: CGRect) -> Bool { area.contains { $0.intersects(r) } }
+        var moving = false
+        if !grabsOutside, let places = await burst(0.35) { moving = places.filter { inside($0.box) }.reduce(0) { $0 + $1.box.width * $1.box.height } >= 768 }
+        let img = grabsOutside ? await pictureNow() : quickPicture()
+        guard let img, var q = squares(img) else { return (moving, nil) }
+        let cols = (img.width + 15) / 16
+        for i in q.indices where !inside(CGRect(x: (i % cols) * 16, y: (i / cols) * 16, width: 16, height: 16)) { q[i] = 0 }
+        return (moving, q)
     }
     private func rest() {
-        guard let b = browser, !b.isTerminated, !isResting else { return }
+        // (not with a Mac app open beside it: shown again, the browser would come in front of that app's windows)
+        guard let b = browser, !b.isTerminated, !isResting, apps.allSatisfy({ $0.isTerminated || $0.processIdentifier == b.processIdentifier }) else { return }
         isResting = true
         b.hide()
         say("Its browser's page moves with nobody looking: it draws nothing until the task next uses the screen", unused: true)
@@ -2815,7 +2836,7 @@ enum Focus { case none, app(pid_t) }
 
     /// The browser as the task left it, before its next step: shown again, or started again with the pages it had. What it
     /// says is told beside the step's answer.
-    private func rouse() async -> String {
+    private func rouse(startsIt: Bool = true) async -> String {
         while isClosing { try? await Task.sleep(nanoseconds: 50_000_000) }
         if isResting {
             isResting = false
@@ -2828,7 +2849,7 @@ enum Focus { case none, app(pid_t) }
             try? await Task.sleep(nanoseconds: 150_000_000)
             return ""
         }
-        guard let was = asleep else { return "" }
+        guard startsIt, let was = asleep else { return "" }
         asleep = nil
         do {
             guard let app = browserApp ?? Screen.browserApp(), !browserArgs.isEmpty else { throw Trouble("no browser to open") }
@@ -2952,15 +2973,11 @@ enum Focus { case none, app(pid_t) }
                 s += String(format: "\nthe page froze for %.1f s", Double((f["ms"] as? NSNumber)?.intValue ?? 0) / 1000) + (e.slow.count > 1 ? ", and \(e.slow.count - 1) more times" : "")
             }
             // whether it keeps moving, said once for a page: two pictures a moment apart, more than a typing cursor's blink
-            if movingTold != e.url, let a = quickPicture() {
-                var found: (box: CGRect, count: Int)?
-                for gap in [90, 70] as [UInt64] where found == nil {
-                    try? await Task.sleep(nanoseconds: gap * 1_000_000)
-                    if let c = quickPicture(), let d = pictureChange(a, c), d.count >= 64, d.box.width > 4 { found = d }
-                }
-                if let d = found {
-                    movingTold = e.url
-                    s += "\nsomething on the screen keeps moving, around \(Int(d.box.midX)),\(Int(d.box.midY)) (\(Int(d.box.width)) x \(Int(d.box.height))): `screen \(name) watch` says what moves, how often and by how much"
+            if movingTold != e.url, !grabsOutside {
+                movingTold = e.url
+                // (a part that is still changing at the end of the moment: what only settled after the step is over by then)
+                if let d = await burst(0.25)?.first(where: { $0.when.count >= 3 && $0.last >= 0.15 && $0.box.width > 4 && $0.box.width * $0.box.height >= 256 })?.box {
+                    s += "\nsomething on the screen keeps moving, around \(Int(d.midX)),\(Int(d.midY)) (\(Int(d.width)) x \(Int(d.height))): `screen \(name) watch` says what moves, how often and by how much"
                 }
             }
         }
