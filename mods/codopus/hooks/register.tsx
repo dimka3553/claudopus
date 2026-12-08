@@ -9919,11 +9919,6 @@ const main = (await git(['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'])
 for (const tip of tips) if ((await git(['merge-base', tip, main])) === tip) return true
 return false
 }
-const isTaskAlone = async ($: EngineInterface, card: Todo) => {
-if (card.chat || card.parentId) return false
-const brief = (await readOr($, ledgerPart((await read($, me)).id, card.id, 'brief'))) || (card.chatWas ? await readOr($, ledgerPart(card.chatWas, card.id, 'brief')) : '')
-return Boolean(brief.trim()) && !planLinkOf(brief)
-}
 const gateRelease = async ($: EngineInterface, e: ToolCallInput, next: { signal?: AbortSignal; budget?: { remainingMs: number } }): Promise<{ deny?: string; grants: string[] }> => {
 const calls = releaseCalls(String((e as { command?: unknown }).command ?? ''), pluginRoot($), cwd || dir.replace(/\/\.claude\/c(?:laud|od)opus$/, ''))
 if (!calls.length || !dir) return { grants: [] }
@@ -9950,9 +9945,7 @@ const tip = await git(['rev-parse', '--verify', '-q', `refs/heads/${branch}`])
 releaseAllowed.set(top, { ...allowed, tips: [...(allowed.tips ?? []), tip] })
 await log($, `release of ${branch} in ${name}: allowed by the press on its task's go-ahead${allowed.tips?.length ? ', run again as nothing went out before' : ''}`)
 }
-const isAlone = !isPressed && Boolean(card) && (await isTaskAlone($, card as Todo))
-if (isAlone) await log($, `release of ${branch} in ${name}: let through with nothing asked, as its task is not part of a plan`)
-const said = isPressed || isAlone ? 'once' : await holdGate($, next, { id, call: e.tool_use_id, kind: 'release', host: name, command: `${branch} from ${repo}`, folder: repo, branch, at: now, ...(/^\s*VERSION_FILE=\S/m.test(await readOr($, `${repo}/.release`).catch(() => '')) ? { isVersion: true } : {}), ...(e.agentId ? { from: e.agentId } : {}), ...(await releaseFacts(git, branch)), ...(call.title ? { reason: call.title } : {}) }, card ? top : '')
+const said = isPressed ? 'once' : await holdGate($, next, { id, call: e.tool_use_id, kind: 'release', host: name, command: `${branch} from ${repo}`, folder: repo, branch, at: now, ...(/^\s*VERSION_FILE=\S/m.test(await readOr($, `${repo}/.release`).catch(() => '')) ? { isVersion: true } : {}), ...(e.agentId ? { from: e.agentId } : {}), ...(await releaseFacts(git, branch)), ...(call.title ? { reason: call.title } : {}) }, card ? top : '')
 if (said !== 'once') {
 await dropGrants($, grants)
 const gate = { kind: 'release' as const }
