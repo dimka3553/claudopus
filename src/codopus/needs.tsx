@@ -35,6 +35,8 @@ type Need = {
   label?: string
   // `isFolded`: its command stays under Show the command, and a typed answer never presses it (a blocked command, a confirmation)
   isFolded?: boolean
+  // Its own pictures where it has no question of a card's (a confirmation's picture of the task's screen)
+  pictures?: string[]
 }
 // The folded commands shown, by block
 const unfolded = new Set<string>()
@@ -148,7 +150,7 @@ const gateNeed = ($: EngineInterface, gate: Gate, card: string, elsewhere: boole
     ...(from ? { from } : {}),
     ...(details ? { details } : {}),
     ...(gate.kind !== 'release' && gate.command ? { command: gate.command } : {}),
-    ...(gate.kind === 'confirm' ? { isFolded: true, label: 'Confirm' } : {}),
+    ...(gate.kind === 'confirm' ? { isFolded: true, label: 'Confirm', ...(gate.pictures?.length ? { pictures: gate.pictures } : {}) } : {}),
     ...(isHeld ? {} : { where: elsewhere ? 'Allow it on its card in its own chat.' : "It's no longer waiting for you." }),
     ...(isActing ? { isActing: true } : {}),
     buttons: isHeld && !isActing
@@ -288,7 +290,7 @@ const blockRowsOf = (need: Need, room: number) => {
   // In the desktop app's pixels, measured on its own renderer (19 Nov): a line of text BLOCK_LINE, a gap between parts BLOCK_GAP, a
   // row of buttons BLOCK_BUTTONS, the outline and its padding BLOCK_EDGE; a row of the card is BLOCK_ROW
   const details = need.details ? lines(need.details) * BLOCK_LINE : 0
-  const pictures = Math.ceil((need.card?.ask?.pictures?.length ?? 0) / 2) * (ASK_PIC_TALL + BLOCK_LINE + 8)
+  const pictures = Math.ceil((need.pictures ?? need.card?.ask?.pictures ?? []).length / 2) * (ASK_PIC_TALL + BLOCK_LINE + 8)
   const command = need.command && (!need.isFolded || unfolded.has(need.id)) ? lines(need.command) * BLOCK_LINE + 16 : need.command ? BLOCK_BUTTONS : 0
   // (the row of values to copy, reckoned as two rows of buttons)
   const pastes = pasteValues(needWords(need)).some(value => value !== need.command) ? 2 * BLOCK_BUTTONS : 0

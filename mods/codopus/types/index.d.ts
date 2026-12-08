@@ -109,13 +109,14 @@ export type Todo = {
   // pressed or wrote, so the card, its Details and the chat keep saying both once the question is gone (asking.tsx, withAnswered).
   // What it said and its command are kept whole for every one; `isPermission`: a permission (a command Claude Code blocked, or one
   // held for the person's press, kept with `isPress`)
-  answered?: { at: number; text: string; details?: string; command?: string; said: string; isPermission?: true; isPress?: true; answeredAt: number }[]
+  answered?: { at: number; text: string; details?: string; command?: string; pictures?: string[]; said: string; isPermission?: true; isPress?: true; answeredAt: number }[]
   // Admin commands it, or a helper of it, wants to run, each held until the person presses Allow or Deny on this card: the Mac
   // (`here` or an ssh host), the exact command, the agent that runs it, and whether Allow covers the whole piece of work
   // What waits for the person's press: an admin command, a release to main ('release'), or a change to a file of theirs ('file')
   // `isUndone`: a file of theirs a command changed, put back as it was (`isOutside`: found changed between commands, by an editor or a program left running); Allow makes the change again
+  // `pictures`: a confirmation's picture of the task's own screen as it asked, the press marked
   // `talk`: what the person wrote on it with Answer in words, and the task's answers, the oldest first. A release's `reason` is the task's one line for it (bin/release -m), `commits` the subjects of its branch's commits main lacks, newest first, `more` how many more there are, `files` how many files it changes
-  admins?: { id: string; host: string; command: string; at: number; from?: string; isWork?: boolean; kind?: 'release' | 'file' | 'confirm'; ask?: string; about?: string; yes?: string; isVersion?: boolean; isUndone?: boolean; isOutside?: boolean; call?: string; folder?: string; branch?: string; talk?: Talk[]; reason?: string; commits?: string[]; more?: number; files?: number }[]
+  admins?: { id: string; host: string; command: string; at: number; from?: string; isWork?: boolean; kind?: 'release' | 'file' | 'confirm'; ask?: string; about?: string; yes?: string; pictures?: string[]; isVersion?: boolean; isUndone?: boolean; isOutside?: boolean; call?: string; folder?: string; branch?: string; talk?: Talk[]; reason?: string; commits?: string[]; more?: number; files?: number }[]
   startedAt: number
   // Its place in the task colours' palette: given once, the colour least used by the tasks started just before it, so tasks seen
   // together differ

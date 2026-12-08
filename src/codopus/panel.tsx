@@ -37,6 +37,21 @@ let keysAsk = ''
 // Where the list's window starts on each surface, as last drawn: above the prompt says what waits at the top once it is out of sight
 // (waitMarker). Forgotten when the list is closed
 const listOffsets = new Map<string, number>()
+// The app pulls the list after a pressed card that moves away: its neighbour is kept in view (nearest) for a few seconds
+const listCards = new Map<string, string[]>()
+const keptPlace = new Map<string, { id: string; next: string; until: number }>()
+const keepPlace = (key: string, at: number) =>
+  listCards.forEach((o, surface) => {
+    const id = o.filter(x => key.includes(x)).sort((a, b) => b.length - a.length)[0]
+    if (id) keptPlace.set(surface, { id, next: o[o.indexOf(id) + 1] ?? o[o.indexOf(id) - 1] ?? id, until: at + 8000 })
+  })
+const placeBack = ($: EngineInterface, surface: string, o: string[], at: number) => {
+  listCards.set(surface, o)
+  const h = keptPlace.get(surface)
+  const to = h && [h.id, h.next].find(x => o.includes(x))
+  if (h && at > h.until) keptPlace.delete(surface)
+  else if (to) for (const w of [0, 400]) $.clock.after(w, () => void $.ui.scroll({ in: LIST, to: { key: `todo-${to}` }, block: 'nearest' }).catch(err => log($, `list place ${to}: ${String(err)}`)))
+}
 // How many things wait on the person at the top of the list, as last drawn, and what the first of them asks
 let waitsAtTop = 0
 let firstAtTop = ''
@@ -242,6 +257,7 @@ const panelHooks = (on: On) => {
     let isMade = false
     // The cards marked done this drawing shows in their green moment
     const doneDrawn: Todo[] = []
+    const drawnOrder: string[] = []
     try {
     const shape = await paneShape($, paneId, lit)
     // (a Details tab's live part moves with what its task and helpers do now, which no value holds)
@@ -444,8 +460,8 @@ const panelHooks = (on: On) => {
     const treeRows = new Map<string, number>()
     // How many rows a block takes on the small card (blockRowsOf)
     const blockRows = (need: Need) => Math.min(blockRowsOf(need, room), Math.max(4, e.props.scroll.bodyRows))
-    const askPictures = (one: Todo, key: string, isWhole: boolean) => {
-      const paths = one.ask?.pictures ?? []
+    const askPictures = (one: Todo, key: string, isWhole: boolean, given?: string[]) => {
+      const paths = given ?? one.ask?.pictures ?? []
       if (!paths.length) return null
       // An ask of a chat on another Mac names that Mac's files, which are not here: a file at the same path here is another picture
       if (one.chat?.host) return <Text key={`${key}-pics`} dimColor wrap="wrap">{`${paths.length === 1 ? 'Its picture is' : `Its ${paths.length} pictures are`} on the Mac that chat runs on. Open that chat to see ${paths.length === 1 ? 'it' : 'them'}.`}</Text>
@@ -453,7 +469,7 @@ const panelHooks = (on: On) => {
       // (nor a Details tab drawn with the least in it: a row each, as in the terminal, while the small card draws them)
       const canDraw = e.surface !== 'terminal' && 'Svg' in drawing && squeeze < 3
       // The terminal draws no picture: a row each that opens it, with no small copy made
-      const made = canDraw ? askPicturesOf($, one) : paths.map(path => ({ name: fileName(path), path, thumb: null }) as Pic)
+      const made = canDraw ? askPicturesOf($, one, given) : paths.map(path => ({ name: fileName(path), path, thumb: null }) as Pic)
       // (what of them the small card draws, for what stands above its buttons and the cards under it: markMoved)
       const shownPics: string[] = made ? [] : ['wait']
       if (!isWhole) picsShown.set(one.id, shownPics)
@@ -508,7 +524,7 @@ const panelHooks = (on: On) => {
         const isOwnField = Boolean(need.field && need.card)
         const autoFocus = isOwnField && e.surface === 'terminal' && !askFocused && !boxTyped.size && (paneId !== LIST || !keysAsk || keysAsk === one.id) ? ((askFocused = true), (keysAsk = paneId === LIST ? one.id : keysAsk), true) : false
         // (a block of the admin gate or a key's box is held back too, timed: the test kit presses them as they come)
-        const node = needBlock($, table, need, { isWhole, room, surface: e.surface, pictures: need.card ? askPictures(need.card, need.id, isWhole) : null, autoFocus, moving: isListed && !isWhole && (need.card || isDrawTimed) ? one.id : '' })
+        const node = needBlock($, table, need, { isWhole, room, surface: e.surface, pictures: need.card ? askPictures(need.card, need.id, isWhole) : need.pictures ? askPictures(one, need.id, isWhole, need.pictures) : null, autoFocus, moving: isListed && !isWhole && (need.card || isDrawTimed) ? one.id : '' })
         // (on the small card each block starts at the title's left edge; the grey line is a press, which the app moves in itself)
         return isWhole ? node : <Box key={`lead-${need.id}`} flexDirection="column" paddingLeft={lead}>{node}</Box>
       })
@@ -619,6 +635,7 @@ const panelHooks = (on: On) => {
       const tree = treeUnder(one)
       treeRows.set(one.id, tree.length)
       const scope = `card-${one.id}`
+      drawnOrder.push(one.id)
       // Just finished, in its moment at the top: outlined in the green of what is done, as an allowed notice is. The outline takes
       // none of the card's room (the app pads a box with a border by 12 by 16 px of its own), so nothing in it moves under the pointer
       const isMoment = isMomentNow && !isAbovePrompt
@@ -1841,7 +1858,7 @@ const panelHooks = (on: On) => {
             </Box>
           ) : null}
           {/* Every question answered on it before that, each with its answer, for as long as the card keeps them */}
-          {answeredKept(one, at).length && !one.chat ? answeredInDetails(table, answeredKept(one, at), FILL) : null}
+          {answeredKept(one, at).length && !one.chat ? answeredInDetails(table, answeredKept(one, at), FILL, was => askPictures(one, `answered-${was.at}`, true, was.pictures)) : null}
           {resultPart(one)}
           {stage(one) === 'delivered' && one.questions?.length ? part('part-questions', 'Questions', '', questionLines(one, 'asks-whole', 0) ?? <Box />) : null}
           {one.words ? askPart(one) : null}
@@ -2306,7 +2323,7 @@ const panelHooks = (on: On) => {
     let drawing = await drawFor(squeeze)
     await ticked
     const tooBig = drawingFits(drawing) ? undefined : drawing
-    while ((paneId === LIST || paneId.startsWith(WORK_PANE)) && !drawingFits(drawing) && squeeze < SQUEEZE_MOST) ((doneDrawn.length = 0), (drawing = await drawFor((squeeze += 1))))
+    while ((paneId === LIST || paneId.startsWith(WORK_PANE)) && !drawingFits(drawing) && squeeze < SQUEEZE_MOST) ((doneDrawn.length = 0), (drawnOrder.length = 0), (drawing = await drawFor((squeeze += 1))))
     if (last !== squeeze) (paneSqueezed.set(paneId, squeeze), void log($, `tab ${paneId} drawn with less in it (${squeeze} of ${SQUEEZE_MOST}) to fit what the app draws${tooBig ? ` (whole: ${sizeSaid(tooBig)}, ${e.props.bodyColumns} columns wide)` : ''}`))
     // A click begun while this drawing was made: the drawing on screen is given instead, so the buttons under the pointer stay the
     // ones the engine holds, and this one is made again once the click is over (holdForPress)
@@ -2333,6 +2350,7 @@ const panelHooks = (on: On) => {
       const madeAt = await nowOf($)
       for (const one of doneDrawn) beginDoneMoment($, one, madeAt)
     }
+    if (paneId === LIST) placeBack($, e.surface, [...new Set(drawnOrder)], await nowOf($))
     return drawing
     } finally {
       // (a drawing given again from heldDrawings, or one that threw, counts as none made)

@@ -5,7 +5,6 @@
 // the longest one command can run (ten minutes) with a step either side of it, so a single long build or wait is not flagged
 const STUCK_AFTER = 12 * 60_000
 // One call running this long shows on its row, with its time
-const RUNNING_SHOWN = 2 * 60_000
 // Lines each agent has seen come back, so a wait that returns what it returned before is no news; kept to this many each
 const SEEN_KEPT = 5000
 // Only this many lines of one result are looked at
