@@ -255,6 +255,8 @@ const holdGate = async ($: EngineInterface, next: { signal?: AbortSignal; budget
     // The press is on the card or at the top of the panel, which the notification above points to: the chat shows nothing of it, and
     // its model is told only so it knows, should the person ask (18 Nov: a line in the chat for each release was "garbage I don't need")
     await tellChat($, named(GATE_IN_CHAT(card ? titleOf(card) : '', `${act.charAt(0).toLowerCase()}${act.slice(1)}`, cut(oneLine(gate.command), 120))))
+    // (one with a picture of its task's screen shows it in the chat too, with the line that it waits: colours.tsx, waitsToSay)
+    if (card && gate.pictures?.length) waitsSoon($)
     while (wait.said === undefined) {
       if (next.signal?.aborted || (await isReplaced($))) wait.said ??= 'gone'
       else if ((next.budget?.remainingMs ?? Infinity) < 1500) wait.said ??= 'late'
@@ -315,7 +317,7 @@ const keepPress = ($: EngineInterface, gate: Gate, said: GateSaid, card: string)
   if (!card) return
   const need = gateNeed($, gate, card, false)
   void Promise.resolve(nowOf($))
-    .then(at => changeTodos($, list => list.map(one => (one.id === card ? withAnswered(one, { at: gate.at, text: need.text, details: need.details, copy: need.command, refused: true }, gateLabel(said, gate), at, true) : one))))
+    .then(at => changeTodos($, list => list.map(one => (one.id === card ? withAnswered(one, { at: gate.at, text: need.text, details: need.details, copy: need.command, refused: true, pictures: gate.pictures }, gateLabel(said, gate), at, true) : one))))
     .catch(err => log($, `press not kept on its card: ${String(err)}`))
 }
 
@@ -548,9 +550,14 @@ const gateConfirm = async ($: EngineInterface, e: ToolCallInput, next: { signal?
   const allowed = card && e.tool === 'Bash' && acts.some(one => one.kind === 'deploy') ? releaseAllowed.get(top) : undefined
   const isLive = Boolean(allowed && !allowed.deployed && (await nowOf($)) - allowed.at < RELEASE_ALLOWED && (await runOn($, ['git', '-C', deployFolder(command, home, cwd || home), 'rev-parse', '--show-toplevel'], { timeoutMs: 15_000 }).then(r => r.stdout.trim(), () => '')) === allowed.folder)
   if (isLive && allowed) (allowed.deployed = true), await log($, `deploy of ${allowed.folder}: allowed by the press on its task's go-ahead`)
-  for (const [n, act] of acts.entries()) {
+  for (const [n, first] of acts.entries()) {
     const id = `${e.tool_use_id}-c${n}`
-    const said = (isLive && act.kind === 'deploy') || (card && (await takeOnce($, top, 'confirm', act.ask, shown))) ? 'once' : await holdGate($, next, { id, call: e.tool_use_id, kind: 'confirm', host: act.ask, command: shown, ask: act.ask, about: act.lines.join('\n\n'), yes: act.yes, at: await nowOf($), ...(e.agentId ? { from: e.agentId } : {}) }, card ? top : '')
+    const isOnce = (isLive && first.kind === 'deploy') || (card && (await takeOnce($, top, 'confirm', first.ask, shown)))
+    // A press on its screen is asked with a picture of that screen as it stands now, the press outlined (8 Dec, the person: "it would
+    // be useful also to receive a screenshot of the thing that it's trying to do")
+    const picture = !isOnce && first.aim && first.seal ? await screenPicture($, first.seal.screen, id, first.aim.box) : ''
+    const act = picture && first.aim && first.seal ? (pressAct(first.aim, first.seal.screen, true) ?? first) : first
+    const said = isOnce ? 'once' : await holdGate($, next, { id, call: e.tool_use_id, kind: 'confirm', host: act.ask, command: shown, ask: act.ask, about: act.lines.join('\n\n'), yes: act.yes, ...(picture ? { pictures: [picture] } : {}), at: await nowOf($), ...(e.agentId ? { from: e.agentId } : {}) }, card ? top : '')
     const gate = { kind: 'confirm' as const }
     if (said !== 'once') return (await dropGrants($, grants), { deny: said === 'deny' ? GATE_DENIED(gate) : said === 'words' ? GATE_WORDS(gate, gateWords.get(id) ?? '', gateNotes.get(id)) : said === 'late' ? GATE_LATE(gate) : said === 'blind' ? GATE_BLIND(gate) : GATE_GONE(gate), grants: [] })
     const grant = act.seal ? await issueGrant($, id, { host: `screen:${act.seal.screen}`, command: act.seal.print }, 'confirm-grant') : 'none'

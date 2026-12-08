@@ -52,12 +52,12 @@ import type { StarSeen, TaskItem, TasksActs } from './tasks'
 import { addedFolders, CHANGE_TOOLS, FOLDER_ANSWERED, FOLDER_ASK, FOLDER_DETAILS, FOLDER_RULE, isInFolder, isOutsideAll, OUTSIDE_COMMAND, refusedAim } from './outside'
 import { handsOutside } from './hands'
 import { PAGE_ASK, PAGE_WAIT, pageAnswer, robotsRefusal } from './pages'
-import { aimOf, commandActs, CONFIRM_DENIED, CONFIRM_RAN, deployFolder, HIDE_COMMAND, isReleased, PLAIN_SYSTEM, plainFallback, plainLines, plainPrompt, pressAct, promptWords, REFUSAL_ANSWERED, REFUSAL_WORDS, releaseFacts, RUN_GONE, screenCalls, sealScript, SHOW_COMMAND, toolAct } from './confirm'
+import { aimOf, commandActs, CONFIRM_DENIED, CONFIRM_RAN, deployFolder, HIDE_COMMAND, isReleased, PLAIN_SYSTEM, plainFallback, plainLines, plainPrompt, pressAct, promptWords, screenShot, REFUSAL_ANSWERED, REFUSAL_WORDS, releaseFacts, RUN_GONE, screenCalls, sealScript, SHOW_COMMAND, toolAct } from './confirm'
 import type { Act } from './confirm'
 import { CHAT_GH, CHAT_GIT, CHAT_LOOKS, CURL_LOCAL, isChatCurl, isChatOpen } from './chat-looks'
 import { HANDBACK_PRESS, isAfterHandback, isBareNotice, isQuietTurn, noticesOf, quietNotices, resultMarks, resultsNotIn, resultTurnSays, RESULTS_SAID } from './notices'
 import { chosenBy, GO_AHEAD_MODEL, GO_AHEAD_SYSTEM, GO_AHEAD_WAIT, goAheadPrompt, goAheadRead, TYPED_GO_AHEAD, TYPED_NOT_GIVEN, TYPED_TALK, TYPED_WHICH_RELEASE, TYPED_WIDEST } from './typed-release'
-import { KEY_NOT_GIVEN, KEY_ANSWERED, BOX_AGAIN, sbosListed, plainName, KEY_WORDS, coreOf, sameKey, isKeyEntry, isKeyVariable, ENV_NAME, KEY_PASTE, KEY_WORD, isKeyName, namesWhole, askedIn, SECRET_RUNS, knownBack, keyNotes, KEY_GIVEN, DETAILS_STATE, signInOf, signRecord, SIGN_IN_GIVEN, SIGN_IN_HEAD, SIGN_IN_LABEL, signLabel, handsSignIn, diffCut, DIFF_OF, firstClause, BOX_LOOKS_KEY, WATCHER_STOPPED, NOT_STARTED, CATCH_UP_LOG, CATCH_UP_START, CATCH_UP_WINDOWS, BLOCKED_RELEASE_ASK, PRESS_ONLY, CONNECTOR_ASK, MOVED_SAID, UNREACHED, againWhy, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, NOTE_QUESTIONS, UPDATE_BRIEF, UPDATE_TOOL, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, ASK_RELAY, ASK_REPLIED, ASK_THIN, thinAsk, aboutOf, choicesOf, resultChoices, NOTE_DETAILS, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, SITE_STEPS, sendsToSite, stepsBack, fetchBack, KEY_NAME_BAD, KEY_FROM_LACKS, POINTS_BACK, ASK_SHOWN, BROWSER_APP, WINDOWED_IN_SCRIPT, APPLE_EVENTS_BROWSER, ON_THEIR_SCREEN, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED, notesIn, RUN_UNSEEN, SEAL_FOR, partsMissing, sitesIn, siteUnknown, NOT_HANDED_SITE, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf, AGENT_HEAD, PANEL_TOOLS, READ_TOOLS, WORK_TOOLS, KINDS, KIND_OF, ANSWER_FOR_CHAT, STEER, theirsAre, WOKE, SENT_OPENABLE, MEMORY_MOVE, NO_SWITCH_SAID, NO_EDIT_OWN_SAID, TALK_TURN, TALK_TYPED, TALK_KEY_TASK, TALK_START, REPORT_TOOL_ABOUT, NOTE_TOOL_ABOUT, TODO_TOOL_ABOUT, CHAT_ONE_COMMAND } from './texts'
+import { KEY_NOT_GIVEN, KEY_ANSWERED, BOX_AGAIN, sbosListed, plainName, KEY_WORDS, coreOf, sameKey, isKeyEntry, isKeyVariable, ENV_NAME, KEY_PASTE, KEY_WORD, isKeyName, namesWhole, askedIn, SECRET_RUNS, knownBack, keyNotes, KEY_GIVEN, DETAILS_STATE, signInOf, signRecord, SIGN_IN_GIVEN, SIGN_IN_HEAD, SIGN_IN_LABEL, signLabel, handsSignIn, diffCut, DIFF_OF, firstClause, BOX_LOOKS_KEY, WATCHER_STOPPED, NOT_STARTED, CATCH_UP_LOG, CATCH_UP_START, CATCH_UP_WINDOWS, BLOCKED_RELEASE_ASK, PRESS_ONLY, CONNECTOR_ASK, MOVED_SAID, UNREACHED, againWhy, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, OWN_TOOLS, ASK_RELAY, ASK_REPLIED, ASK_THIN, thinAsk, aboutOf, choicesOf, resultChoices, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, SITE_STEPS, sendsToSite, stepsBack, fetchBack, KEY_NAME_BAD, KEY_FROM_LACKS, POINTS_BACK, ASK_SHOWN, BROWSER_APP, WINDOWED_IN_SCRIPT, APPLE_EVENTS_BROWSER, ON_THEIR_SCREEN, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED, notesIn, RUN_UNSEEN, SEAL_FOR, partsMissing, sitesIn, siteUnknown, NOT_HANDED_SITE, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf, AGENT_HEAD, PANEL_TOOLS, READ_TOOLS, WORK_TOOLS, KINDS, KIND_OF, ANSWER_FOR_CHAT, STEER, theirsAre, WOKE, SENT_OPENABLE, MEMORY_MOVE, NO_SWITCH_SAID, NO_EDIT_OWN_SAID, TALK_TURN, TALK_TYPED, TALK_KEY_TASK, TALK_START, CHAT_ONE_COMMAND } from './texts'
 import { adminCalls, BOX_READERS, BOX_WORDS, BOX_WRAPPERS, CHANGING_GIT, changesOf, commandAt, commandFolder, filesRun, isAdminPath, isDetaching, isPersonWait, KEYRING_PATH, KEYRING_WORD, releaseArgs, shellPieces, writtenBy, HOME_WORD, isKeychainRead, KEYCHAIN_READ, KEYCHAIN_READ_WINDOWS, MEMORY_OWN, MEMORY_PERSON, MEMORY_READERS, namesBoxes, namesMemory, pathOf, progName, pushesMain, RUNNERS, runnerAt, shellOs, shellWords, touchesBoxes, WINDOWS_HOME_WORD, WINDOWS_RUNNERS, windowsPath, wordIs, writesMemory } from './shell'
 import { meetDay, meetFolder, MEETINGS_DIR, TALK_PARKED, spokenOf, talkAbout, talkEventOf, talkTaken, TALK_SAID, typedMeet, typedPick } from './meetings'
 import type { Meet, MeetTask } from './meetings'
@@ -3866,6 +3866,7 @@ const fresh = needs.filter(need => !waitsSaid.has(`${need.id}:${need.at}`))
 for (const need of needs) waitsSaid.add(`${need.id}:${need.at}`)
 lines.push(WAITS_LINE(titleOf(card)))
 for (const ask of asksOf(card)) if (fresh.some(need => isAnswerTo(need, ask))) pictures.push(...(ask.pictures ?? []))
+for (const need of fresh) pictures.push(...(need.pictures ?? []))
 }
 if (lines.length) await log($, `said in the chat, with no model asked, what waits for ${who()}: ${lines.length === 1 ? 'one card' : `${lines.length} cards`}`)
 return { text: [...new Set(lines)].join('\n\n'), pictures: [...new Set(pictures)] }
@@ -5518,7 +5519,7 @@ return { width: Math.round(width * scale), height: Math.round(height * scale) }
 const ASK_PICS_CHARS = 140_000
 const askPics = new Map<string, Pic[]>()
 const askLoading = new Set<string>()
-const askPicsKey = (one: Todo) => `${one.id}:${one.ask?.at ?? 0}:${(one.ask?.pictures ?? []).join('|')}`
+const askPicsKey = (one: Todo, given?: string[]) => (given ? `${one.id}:${given.join('|')}` : `${one.id}:${one.ask?.at ?? 0}:${(one.ask?.pictures ?? []).join('|')}`)
 const askPicOf = async ($: EngineInterface, path: string): Promise<Pic | null> => {
 const stat = await $.fs.stat(path).catch(() => undefined)
 if (!stat || stat.kind !== 'file') return null
@@ -5546,13 +5547,14 @@ thumb = await thumbOf($, to)
 }
 return { name: fileName(path), path, thumb }
 }
-const askPicturesOf = ($: EngineInterface, one: Todo): Pic[] | undefined => {
-if (!one.ask?.pictures?.length) return []
-const key = askPicsKey(one)
+const askPicturesOf = ($: EngineInterface, one: Todo, given?: string[]): Pic[] | undefined => {
+const wanted = given ?? one.ask?.pictures ?? []
+if (!wanted.length) return []
+const key = askPicsKey(one, given)
 if (askPics.has(key)) return askPics.get(key)
 if (!askLoading.has(key)) {
 askLoading.add(key)
-const paths = [...one.ask.pictures]
+const paths = [...wanted]
 void (async () => {
 const made: Pic[] = []
 for (const path of paths) {
@@ -9726,6 +9728,7 @@ const text = `${gateAct(gate)}: ${cut(oneLine(gate.command), 200)}`
 await (card ? askAloud($, card, text) : aloud($, 'ask', 'This chat has a question for you', text, `gate-${gate.id}`)).catch(err => log($, `admin command not told: ${String(err)}`))
 const act = gateAct(gate)
 await tellChat($, named(GATE_IN_CHAT(card ? titleOf(card) : '', `${act.charAt(0).toLowerCase()}${act.slice(1)}`, cut(oneLine(gate.command), 120))))
+if (card && gate.pictures?.length) waitsSoon($)
 while (wait.said === undefined) {
 if (next.signal?.aborted || (await isReplaced($))) wait.said ??= 'gone'
 else if ((next.budget?.remainingMs ?? Infinity) < 1500) wait.said ??= 'late'
@@ -9776,7 +9779,7 @@ const keepPress = ($: EngineInterface, gate: Gate, said: GateSaid, card: string)
 if (!card) return
 const need = gateNeed($, gate, card, false)
 void Promise.resolve(nowOf($))
-.then(at => changeTodos($, list => list.map(one => (one.id === card ? withAnswered(one, { at: gate.at, text: need.text, details: need.details, copy: need.command, refused: true }, gateLabel(said, gate), at, true) : one))))
+.then(at => changeTodos($, list => list.map(one => (one.id === card ? withAnswered(one, { at: gate.at, text: need.text, details: need.details, copy: need.command, refused: true, pictures: gate.pictures }, gateLabel(said, gate), at, true) : one))))
 .catch(err => log($, `press not kept on its card: ${String(err)}`))
 }
 const wordsOnGate = ($: EngineInterface, card: string, id: string, value: string, note = '') => {
@@ -9968,9 +9971,12 @@ const home = dir.replace(/\/\.claude\/c(?:laud|od)opus$/, '')
 const allowed = card && e.tool === 'Bash' && acts.some(one => one.kind === 'deploy') ? releaseAllowed.get(top) : undefined
 const isLive = Boolean(allowed && !allowed.deployed && (await nowOf($)) - allowed.at < RELEASE_ALLOWED && (await runOn($, ['git', '-C', deployFolder(command, home, cwd || home), 'rev-parse', '--show-toplevel'], { timeoutMs: 15_000 }).then(r => r.stdout.trim(), () => '')) === allowed.folder)
 if (isLive && allowed) (allowed.deployed = true), await log($, `deploy of ${allowed.folder}: allowed by the press on its task's go-ahead`)
-for (const [n, act] of acts.entries()) {
+for (const [n, first] of acts.entries()) {
 const id = `${e.tool_use_id}-c${n}`
-const said = (isLive && act.kind === 'deploy') || (card && (await takeOnce($, top, 'confirm', act.ask, shown))) ? 'once' : await holdGate($, next, { id, call: e.tool_use_id, kind: 'confirm', host: act.ask, command: shown, ask: act.ask, about: act.lines.join('\n\n'), yes: act.yes, at: await nowOf($), ...(e.agentId ? { from: e.agentId } : {}) }, card ? top : '')
+const isOnce = (isLive && first.kind === 'deploy') || (card && (await takeOnce($, top, 'confirm', first.ask, shown)))
+const picture = !isOnce && first.aim && first.seal ? await screenPicture($, first.seal.screen, id, first.aim.box) : ''
+const act = picture && first.aim && first.seal ? (pressAct(first.aim, first.seal.screen, true) ?? first) : first
+const said = isOnce ? 'once' : await holdGate($, next, { id, call: e.tool_use_id, kind: 'confirm', host: act.ask, command: shown, ask: act.ask, about: act.lines.join('\n\n'), yes: act.yes, ...(picture ? { pictures: [picture] } : {}), at: await nowOf($), ...(e.agentId ? { from: e.agentId } : {}) }, card ? top : '')
 const gate = { kind: 'confirm' as const }
 if (said !== 'once') return (await dropGrants($, grants), { deny: said === 'deny' ? GATE_DENIED(gate) : said === 'words' ? GATE_WORDS(gate, gateWords.get(id) ?? '', gateNotes.get(id)) : said === 'late' ? GATE_LATE(gate) : said === 'blind' ? GATE_BLIND(gate) : GATE_GONE(gate), grants: [] })
 const grant = act.seal ? await issueGrant($, id, { host: `screen:${act.seal.screen}`, command: act.seal.print }, 'confirm-grant') : 'none'
@@ -11058,6 +11064,7 @@ isActing?: boolean
 asked?: string
 label?: string
 isFolded?: boolean
+pictures?: string[]
 }
 const unfolded = new Set<string>()
 const NEED_LABEL: Record<NeedKind, string> = { permission: 'Permission', question: 'Question', password: 'Password', key: 'Key', disk: 'Disk space' }
@@ -11151,7 +11158,7 @@ text: gateWhat(gate),
 ...(from ? { from } : {}),
 ...(details ? { details } : {}),
 ...(gate.kind !== 'release' && gate.command ? { command: gate.command } : {}),
-...(gate.kind === 'confirm' ? { isFolded: true, label: 'Confirm' } : {}),
+...(gate.kind === 'confirm' ? { isFolded: true, label: 'Confirm', ...(gate.pictures?.length ? { pictures: gate.pictures } : {}) } : {}),
 ...(isHeld ? {} : { where: elsewhere ? 'Allow it on its card in its own chat.' : "It's no longer waiting for you." }),
 ...(isActing ? { isActing: true } : {}),
 buttons: isHeld && !isActing
@@ -11268,7 +11275,7 @@ const blockRowsOf = (need: Need, room: number) => {
 const per = Math.max(20, Math.floor(room / 2.4))
 const lines = (text: string, each = per) => text.split('\n').reduce((n, line) => n + Math.max(1, Math.ceil(line.length / each)), 0)
 const details = need.details ? lines(need.details) * BLOCK_LINE : 0
-const pictures = Math.ceil((need.card?.ask?.pictures?.length ?? 0) / 2) * (ASK_PIC_TALL + BLOCK_LINE + 8)
+const pictures = Math.ceil((need.pictures ?? need.card?.ask?.pictures ?? []).length / 2) * (ASK_PIC_TALL + BLOCK_LINE + 8)
 const command = need.command && (!need.isFolded || unfolded.has(need.id)) ? lines(need.command) * BLOCK_LINE + 16 : need.command ? BLOCK_BUTTONS : 0
 const pastes = pasteValues(needWords(need)).some(value => value !== need.command) ? 2 * BLOCK_BUTTONS : 0
 const buttons = need.buttons.length ? Math.ceil(need.buttons.reduce((n, button) => n + button.label.length + 6, 0) / (per * 1.4)) * BLOCK_BUTTONS : 0
@@ -11369,6 +11376,13 @@ button.onPress(press)
 {need.line ? <ui.Text key={`${need.id}-sent`} dimColor wrap={isWhole ? 'wrap' : 'truncate-end'}>{isWhole ? (need.wholeLine ?? need.line) : need.line}</ui.Text> : null}
 </ui.Box>
 ))
+}
+const screenPicture = async ($: EngineInterface, name: string, id: string, box?: number[]) => {
+if (!dir || isWindows || isLinux) return ''
+const shot = screenShot(dir, id, box)
+await runOn($, ['mkdir', '-p', `${dir}/questions`]).catch(() => undefined)
+const r = await runOn($, [`${pluginRoot($)}/bin/screen`, name, ...shot.args], { timeoutMs: 15_000 }).catch(() => undefined)
+return r?.exitCode === 0 && (await $.fs.exists(shot.path).catch(() => false)) ? shot.path : ''
 }
 const pressScreen = async ($: EngineInterface, one: Todo, isTheirs = false) => {
 const name = screenOf(one)
@@ -11760,69 +11774,7 @@ during('load: read the other chats')
 await readOthers($).catch(() => undefined)
 keysOnStart($)
 await Promise.all([
-$.tool.register({
-name: 'update',
-description: UPDATE_TOOL,
-inputSchema: {
-type: 'object',
-properties: {
-name: { type: 'string' },
-repo: { type: 'string', description: 'The folder the task happens in' },
-state: { type: 'string', description: 'How far it has got, in at most six words; start with "done" once it is pushed or deployed. Put detail in `brief`' },
-summary: { type: 'string', description: 'One line on what the topic is for' },
-add: { type: 'string', description: "What this task found, decided, built and left open, with the paths that matter: added to the end of the topic's history, and used to bring its page up to date, so it also says what on the page no longer holds" },
-brief: { type: 'string', description: UPDATE_BRIEF },
-},
-required: ['name'],
-},
-isDeferred: false,
-}),
-$.tool.register({
-name: 'recall',
-description: named("Searches the memory for a phrase: {name}'s messages word for word, what they asked, topic notes, pastes, and the results finished tasks left for {name} (reports/<id>/report.md, each dated). Returns matching lines with their files."),
-inputSchema: { type: 'object', properties: { query: { type: 'string' }, area: { type: 'string', description: "Only this area of Progress or topic of the index, by its name: its topic page and history, its results and what the person said of it" } }, required: ['query'] },
-isDeferred: false,
-}),
-$.tool.register({
-name: 'todo',
-description:
-named(TODO_TOOL_ABOUT),
-inputSchema: {
-type: 'object',
-properties: {
-item: { type: 'string', description: named('The to-do in a few plain words, as {name} would say it') },
-state: { type: 'string', enum: ['open', 'doing', 'done', 'dropped'] },
-was: { type: 'string', description: 'The earlier wording of an item that is being reworded' },
-},
-required: ['item'],
-},
-isDeferred: false,
-}),
-$.tool.register({
-name: 'note',
-description:
-named(NOTE_TOOL_ABOUT),
-inputSchema: {
-type: 'object',
-properties: {
-text: { type: 'string' },
-questions: { type: 'array', items: { type: 'string' }, description: named(NOTE_QUESTIONS) },
-details: { type: 'string', description: named(NOTE_DETAILS) },
-choices: { type: 'array', items: { type: 'string' }, description: named('With `questions`: the buttons that answer them, as for `ask`, such as Release it and Don\'t release. Answer in words is always there') },
-task: { type: 'string', description: named('Only after a message from {name} that is a new task of its own, which you do not do: that request in one line. The chat starts it as a task of its own') },
-},
-required: ['text'],
-},
-isDeferred: false,
-}),
-$.tool.register({
-name: 'report',
-description: named(
-REPORT_TOOL_ABOUT,
-),
-inputSchema: { type: 'object', properties: { message: { type: 'string', description: named('The report on what is finished, as {name} reads it in the Results tab') } }, required: ['message'] },
-isDeferred: false,
-}),
+...OWN_TOOLS(named).map(tool => $.tool.register({ ...tool, isDeferred: false })),
 $.tool.register({
 name: 'ask',
 ...ASK_TOOL(named),
@@ -14794,6 +14746,9 @@ const choices = screenName ? [] : choicesOf(input.choices, LEAVES_OPEN)
 const givenPics = [...new Set((Array.isArray(input.pictures) ? input.pictures : []).filter((one): one is string => typeof one === 'string').map(one => slashed(one.trim())).filter(one => IMAGE.test(one)))].slice(0, 8)
 const pictures: string[] = []
 for (const path of givenPics) if (isAbsPath(path) && (await $.fs.stat(path).catch(() => undefined))?.kind === 'file') pictures.push(path)
+const lostPics = givenPics.length - pictures.length
+const seen = screenName && text ? await screenPicture($, screenName, `${e.agentId ?? 'task'}-${await nowOf($)}`) : ''
+if (seen) pictures.unshift(seen)
 const at = await nowOf($)
 const before = await read($, todos)
 const was = before.find(one => one.id === topOf(before, e.agentId ?? ''))?.ask
@@ -14853,7 +14808,7 @@ if (wantsPicture && !isSameAsk && pictures[0]) await openQuestionPicture($, pict
 if (card) await askInChat($, card)
 const leavesOpen = (Array.isArray(input.choices) ? input.choices : []).some(one => typeof one === 'string' && LEAVES_OPEN.test(plainWords(one)))
 const screen = screenName ? SCREEN_ASKED(who(), runnerAt(pluginRoot($), 'screen'), screenName, Boolean(touch)) : screenName === '' ? SCREEN_MISSING(runnerAt(pluginRoot($), 'screen')) : ''
-return { result: ASK_SHOWN({ who: who(), Who: who(true), mac: thisMac(), command, given0, copy, choices, details, isAfar: isRunFromAfar, isLinux, isWindows, isLong: text !== asked, isTooLong: whole.length > ASK_DETAILS, most: ASK_DETAILS, release, releaseGiven, leavesOpen, isScreen: Boolean(screenName), hadChoices: Array.isArray(input.choices) && input.choices.length > 0, drawn: Boolean(drawn), pictures: pictures.length, lost: givenPics.length - pictures.length, open: card ? asksOf(card).length : 1, gone: replaced.map(ask => cut(ask.text, 100)), screen }) }
+return { result: ASK_SHOWN({ who: who(), Who: who(true), mac: thisMac(), command, given0, copy, choices, details, isAfar: isRunFromAfar, isLinux, isWindows, isLong: text !== asked, isTooLong: whole.length > ASK_DETAILS, most: ASK_DETAILS, release, releaseGiven, leavesOpen, isScreen: Boolean(screenName), hadChoices: Array.isArray(input.choices) && input.choices.length > 0, drawn: Boolean(drawn), pictures: pictures.length, lost: lostPics, open: card ? asksOf(card).length : 1, gone: replaced.map(ask => cut(ask.text, 100)), screen }) }
 })
 on('tool.call', { tool: 'mcp__codopus__report' }, async ($, e) => {
 const text = withShortRule(String((e as unknown as { message?: unknown }).message ?? '').trim())
@@ -16037,13 +15992,13 @@ const isListed = paneId === LIST && e.surface === 'desktop'
 const picsShown = new Map<string, string[]>()
 const treeRows = new Map<string, number>()
 const blockRows = (need: Need) => Math.min(blockRowsOf(need, room), Math.max(4, e.props.scroll.bodyRows))
-const askPictures = (one: Todo, key: string, isWhole: boolean) => {
-const paths = one.ask?.pictures ?? []
+const askPictures = (one: Todo, key: string, isWhole: boolean, given?: string[]) => {
+const paths = given ?? one.ask?.pictures ?? []
 if (!paths.length) return null
 if (one.chat?.host) return <Text key={`${key}-pics`} dimColor wrap="wrap">{`${paths.length === 1 ? 'Its picture is' : `Its ${paths.length} pictures are`} on the Mac that chat runs on. Open that chat to see ${paths.length === 1 ? 'it' : 'them'}.`}</Text>
 const drawing = uiOf($, e)
 const canDraw = e.surface !== 'terminal' && 'Svg' in drawing && squeeze < 3
-const made = canDraw ? askPicturesOf($, one) : paths.map(path => ({ name: fileName(path), path, thumb: null }) as Pic)
+const made = canDraw ? askPicturesOf($, one, given) : paths.map(path => ({ name: fileName(path), path, thumb: null }) as Pic)
 const shownPics: string[] = made ? [] : ['wait']
 if (!isWhole) picsShown.set(one.id, shownPics)
 if (!made) return <Text key={`${key}-pics`} dimColor>Shrinking its pictures…</Text>
@@ -16086,7 +16041,7 @@ const needBlocks = (one: Todo, isWhole = false) => {
 const blocks = cardNeeds(one, isWhole).map(need => {
 const isOwnField = Boolean(need.field && need.card)
 const autoFocus = isOwnField && e.surface === 'terminal' && !askFocused && !boxTyped.size && (paneId !== LIST || !keysAsk || keysAsk === one.id) ? ((askFocused = true), (keysAsk = paneId === LIST ? one.id : keysAsk), true) : false
-const node = needBlock($, table, need, { isWhole, room, surface: e.surface, pictures: need.card ? askPictures(need.card, need.id, isWhole) : null, autoFocus, moving: isListed && !isWhole && (need.card || isDrawTimed) ? one.id : '' })
+const node = needBlock($, table, need, { isWhole, room, surface: e.surface, pictures: need.card ? askPictures(need.card, need.id, isWhole) : need.pictures ? askPictures(one, need.id, isWhole, need.pictures) : null, autoFocus, moving: isListed && !isWhole && (need.card || isDrawTimed) ? one.id : '' })
 return isWhole ? node : <Box key={`lead-${need.id}`} flexDirection="column" paddingLeft={lead}>{node}</Box>
 })
 return blocks
@@ -17201,7 +17156,7 @@ return (
 </Box>
 </Box>
 ) : null}
-{answeredKept(one, at).length && !one.chat ? answeredInDetails(table, answeredKept(one, at), FILL) : null}
+{answeredKept(one, at).length && !one.chat ? answeredInDetails(table, answeredKept(one, at), FILL, was => askPictures(one, `answered-${was.at}`, true, was.pictures)) : null}
 {resultPart(one)}
 {stage(one) === 'delivered' && one.questions?.length ? part('part-questions', 'Questions', '', questionLines(one, 'asks-whole', 0) ?? <Box />) : null}
 {one.words ? askPart(one) : null}

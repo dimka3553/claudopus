@@ -2,6 +2,11 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.441 · 8 December 2026
+- A confirmation for a press on a task's own screen now shows a picture of that screen as it asks, with the button it would press outlined in red, on the card, in the chat and in its Details after you answer.
+- A task's question about its own screen comes with a fresh picture of that screen too.
+- A confirmation says what the press really does: sending a message, buying, deleting or publishing. It speaks of money only when money moves (a message to Stripe's support no longer says "the money has left the account").
+
 ## 0.2.440 · 8 December 2026
 - Pressing Mark as done, Dismiss, an answer or Hand back on a task card no longer throws the list to the bottom: the list stays where you were looking, on the card next to the one that moved.
 

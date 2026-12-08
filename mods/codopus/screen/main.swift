@@ -44,6 +44,7 @@ screen NAME shot OUT.png            a picture of the whole screen
           --zoom X Y [W H]          the part around X Y drawn large, with the screen's X and Y along its edges: for a small
                                     or crowded part, to see it and to aim at it
           --marks                   with a number on each part that takes a press, and what each number is
+          --box X Y W H             with that part outlined in red
 
 Doing: each answers with what it did, once the page has settled: what shows now, what is gone, where the page went, what it
 said meanwhile, whether it is still busy; and where no named part changed, whether the picture did (--quiet: without that)
@@ -660,6 +661,21 @@ func marked(_ img: CGImage, _ marks: [(n: Int, r: CGRect)]) -> CGImage? {
     return ctx.makeImage()
 }
 
+/// A picture with one part outlined thick in red, a little outside it, so what it shows under the outline stays readable.
+func outlined(_ img: CGImage, _ box: CGRect, scale: CGFloat = 1) -> CGImage? {
+    let W = img.width, H = img.height
+    guard let ctx = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+    ctx.draw(img, in: CGRect(x: 0, y: 0, width: W, height: H))
+    // (thick enough to be seen where the card draws the picture a quarter of its size, with a soft ring around it)
+    let line = max(4, CGFloat(W) / 200), pad = line * 1.5
+    let r = CGRect(x: box.minX * scale - pad, y: CGFloat(H) - box.maxY * scale - pad, width: box.width * scale + pad * 2, height: box.height * scale + pad * 2)
+    ctx.setStrokeColor(CGColor(red: 0.92, green: 0.1, blue: 0.1, alpha: 0.3)); ctx.setLineWidth(line * 3)
+    ctx.addPath(CGPath(roundedRect: r.insetBy(dx: -line * 1.5, dy: -line * 1.5), cornerWidth: line * 3, cornerHeight: line * 3, transform: nil)); ctx.strokePath()
+    ctx.setStrokeColor(CGColor(red: 0.92, green: 0.1, blue: 0.1, alpha: 0.95)); ctx.setLineWidth(line)
+    ctx.addPath(CGPath(roundedRect: r, cornerWidth: line * 1.5, cornerHeight: line * 1.5, transform: nil)); ctx.strokePath()
+    return ctx.makeImage()
+}
+
 /// The screen as it stood at a moment: its parts, what its page said of itself, and its picture.
 struct Seen { var parts: [Part]; var isWhole: Bool; var eye: Eye?; var image: CGImage?; var bare: [Part] = [] }
 
@@ -1096,6 +1112,10 @@ enum Focus { case none, app(pid_t) }
                     let w = z.count >= 4 ? max(z[2], 40) : 320, h = z.count >= 4 ? max(z[3], 30) : 200
                     guard let big = zoomed(img, CGRect(x: z[0] - w / 2, y: z[1] - h / 2, width: w, height: h)) else { throw Trouble("no part of the screen is around \(Int(z[0])),\(Int(z[1])) to draw large") }
                     img = big; more = ": the \(Int(w)) x \(Int(h)) around \(Int(z[0])),\(Int(z[1])) drawn large, the screen's own X along its top and Y down its left side, for `click X Y`"
+                } else if let b = (req["box"] as? [NSNumber])?.map({ CGFloat($0.doubleValue) }), b.count == 4 {
+                    // the part a press would land on, outlined, for the picture on the person's card (Codopus's confirm cards)
+                    guard let m = outlined(img, CGRect(x: b[0], y: b[1], width: b[2], height: b[3]), scale: CGFloat(img.width) / max(1, size.width)) else { throw Trouble("could not draw on the picture") }
+                    img = m; more = ", the part at \(Int(b[0])),\(Int(b[1])) size \(Int(b[2]))x\(Int(b[3])) outlined"
                 } else if req["marks"] as? Bool == true {
                     // a number on each part that takes a press or typing, and what each number is
                     let ps = parts().parts.filter { $0.isShown && !["window", "text", "heading", "picture", "table", "dialog", "scrolling area", "busy sign"].contains($0.kind) }.prefix(150)
@@ -3498,12 +3518,15 @@ enum Press { case click(CGPoint), key([String]), type(String), js(String) }
 struct Aim {
     var need = false, site = "", url = "", title = "", button = "", how = "", why = ""
     var amounts: [String] = [], lines: [String] = []
+    /// Where on the screen the part it presses is drawn, for the picture on the person's card that marks it (`shot --box`).
+    var box: CGRect?
     /// What a grant names: the site, the button and the sums, so a grant for one press counts for no other.
     var fingerprint: String { site + "\n" + (button.isEmpty ? "script" : button.lowercased()) + "\n" + amounts.joined(separator: ",") }
     var json: String {
         guard need else { return "{\"need\":false}" }
         func j(_ v: Any) -> String { (try? JSONSerialization.data(withJSONObject: v, options: [.fragmentsAllowed, .withoutEscapingSlashes])).flatMap { String(data: $0, encoding: .utf8) } ?? "\"\"" }
-        let pairs: [(String, Any)] = [("need", true), ("site", site), ("url", url), ("title", title), ("button", button), ("how", how), ("why", why), ("amounts", amounts), ("lines", lines), ("print", fingerprint)]
+        var pairs: [(String, Any)] = [("need", true), ("site", site), ("url", url), ("title", title), ("button", button), ("how", how), ("why", why), ("amounts", amounts), ("lines", lines), ("print", fingerprint)]
+        if let b = box { pairs.append(("box", [b.minX, b.minY, b.width, b.height].map { Int($0.rounded()) })) }
         return "{" + pairs.map { "\"\($0.0)\":\(j($0.1))" }.joined(separator: ",") + "}"
     }
 }
@@ -3676,6 +3699,9 @@ func aimRequest(_ words: [String]) -> [String: Any]? {
             return (ps[i].name, Array(after.prefix { $0.kind != "window" }))
         }
         var pages: [AXUIElement] = [], label = "", isScript = false, how = ""
+        // where the part pressed is drawn: the smallest part that takes a press there, else the press's own spot
+        var box: CGRect?
+        func boxOf(_ el: AXUIElement?) -> CGRect? { el.flatMap { e in all().first { $0.el == e && $0.r.width > 0 && $0.r.height > 0 }?.r } }
         switch press {
         case .click(let p):
             guard case .window(let wpid, _, let g, _, _) = spot(p), wpid == pid else { return none }
@@ -3693,6 +3719,9 @@ func aimRequest(_ words: [String]) -> [String: Any]? {
                isCommit(part.name), let pe = part.el, !pagesHolding(pe).isEmpty {
                 pages = pagesHolding(pe); label = part.name
             }
+            let pressable = ["button", "link", "menu item", "tab", "choice", "checkbox", "switch", "list of choices"]
+            box = all().filter { pressable.contains($0.kind) && $0.r.contains(p) && $0.r.width > 0 }.min(by: { $0.r.width * $0.r.height < $1.r.width * $1.r.height })?.r
+                ?? CGRect(x: p.x - 14, y: p.y - 14, width: 28, height: 28)
             how = "click"
         case .key, .type:
             var isEnter = false
@@ -3711,11 +3740,11 @@ func aimRequest(_ words: [String]) -> [String: Any]? {
             pages = pagesHolding(el)
             guard let page = pages.last else { return none }
             let role = axRole(el)
-            if pressRoles.contains(role) { label = pressLabel(el) }
+            if pressRoles.contains(role) { label = pressLabel(el); box = boxOf(el) }
             else if isEnter, fieldRoles.contains(role) {
                 // Enter in a field sends its form: as the form's button that commits would
                 guard let button = inWindow(page).parts.first(where: { $0.kind == "button" && isCommit($0.name) }) else { return none }
-                label = button.name
+                label = button.name; box = button.r.width > 0 ? button.r : boxOf(el)
             } else { return none }
             how = "enter"
         case .js(let code):
@@ -3736,6 +3765,8 @@ func aimRequest(_ words: [String]) -> [String: Any]? {
         label = oneLine(label, 100)
         guard isScript ? (label.isEmpty || isCommit(label)) : isCommit(label) else { return none }
         var a = Aim()
+        if box == nil, !label.isEmpty { box = all().first { $0.kind == "button" && $0.name == label && $0.r.width > 0 }?.r }
+        a.box = box
         let at = address(page)
         a.url = at.url; a.site = at.host; a.button = label; a.how = how
         var why = ""
@@ -3952,6 +3983,11 @@ case "start":
     }
 case "shot":
     var req: [String: Any] = ["do": "shot", "marks": flag("--marks")]
+    if let i = rest.firstIndex(of: "--box") {
+        let n = rest[(i + 1)...].prefix(4).prefix(while: { Double($0) != nil }).map { Double($0)! }
+        guard n.count == 4 else { fail("screen: --box takes X Y WIDTH HEIGHT, the part to outline", 2) }
+        req["box"] = n; rest.removeSubrange(i...(i + 4))
+    }
     if let i = rest.firstIndex(of: "--zoom") {
         let n = rest[(i + 1)...].prefix(4).prefix(while: { Double($0) != nil }).map { Double($0)! }
         guard n.count == 2 || n.count == 4 else { fail("screen: --zoom takes X Y, the middle of the part to draw large, and its width and height if not 320 by 200", 2) }

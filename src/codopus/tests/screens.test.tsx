@@ -4,7 +4,10 @@ test("a task serving a screen of its own says so on its card with View screen, w
   const ran: string[] = []
   // (the first wait for their hand back ends as the runner's does when they close their window instead: exit 6)
   let waits = 0
-  const { appended } = world(on, { slow: what => (/bin\/screen /.test(what) ? (ran.push(what.replace(/^run \S*bin\/screen /, '')), / wait$/.test(what) && ++waits === 1 ? 6 : undefined) : undefined) })
+  // (a picture its screen takes is a file where it said)
+  let shoot = (_path: string) => undefined as unknown
+  const { appended, files } = world(on, { slow: what => (/bin\/screen /.test(what) ? (ran.push(what.replace(/^run \S*bin\/screen /, '')), / shot \S+\.png/.test(what) && shoot(/ shot (\S+\.png)/.exec(what)?.[1] ?? ''), / wait$/.test(what) && ++waits === 1 ? 6 : undefined) : undefined) })
+  shoot = path => files.set(path, 'png')
   await $.session.start(start)
   await $.agent.spawn({ ...spawn, prompt: 'Fix the nose in /repo' } as never)
   const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
@@ -64,6 +67,10 @@ test("a task serving a screen of its own says so on its card with View screen, w
   expect(asked.result).toContain('It has a View screen button and no others')
   expect(asked.result).toContain('Its buttons were left out')
   expect(asked.result).toContain('fix-the-nose back`')
+  // and it comes with a picture of that screen as it stands now, taken as it asks, shown with it (8 Dec, the person: "it would be
+  // useful also to receive a screenshot of the thing that it's trying to do")
+  expect(ran.find(one => one.startsWith('fix-the-nose shot '))).toMatch(/^fix-the-nose shot \S*\/questions\/screen-a1-\d+\.png$/)
+  expect(await until(async () => (await pane.findAll({ type: 'Button' })).find(one => /^⤢ .*screen-a1-\d+\.png/.test(String(one.props.label ?? ''))))).toBeDefined()
   const onAsk = await until(async () => (await views()).find(one => !/^screen-view-a1-/.test(one.key ?? '')))
   expect((await pane.findAll({ type: 'Button' })).some(one => one.props.label === 'I signed in')).toBe(false)
   await pane.press({ key: onAsk?.key ?? 'no View screen on the question' })

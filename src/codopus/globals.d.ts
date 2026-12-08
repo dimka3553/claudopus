@@ -605,6 +605,7 @@ declare global {
   export import plainPrompt = M33.plainPrompt
   export import pressAct = M33.pressAct
   export import promptWords = M33.promptWords
+  export import screenShot = M33.screenShot
   export import REFUSAL_ANSWERED = M33.REFUSAL_ANSWERED
   export import REFUSAL_WORDS = M33.REFUSAL_WORDS
   export import releaseFacts = M33.releaseFacts
@@ -691,14 +692,12 @@ declare global {
   export import START_AGAIN_TOLD = M27.START_AGAIN_TOLD
   export import RESULT_NOW = M27.RESULT_NOW
   export import RESULT_WAIT = M27.RESULT_WAIT
-  export import NOTE_QUESTIONS = M27.NOTE_QUESTIONS
-  export import UPDATE_BRIEF = M27.UPDATE_BRIEF
-  export import UPDATE_TOOL = M27.UPDATE_TOOL
   export import AFAR_RULE = M27.AFAR_RULE
   export import AGAIN_BOX = M27.AGAIN_BOX
   export import AGAIN_IN = M27.AGAIN_IN
   export import ASK_ANSWERED = M27.ASK_ANSWERED
   export import ASK_TOOL = M27.ASK_TOOL
+  export import OWN_TOOLS = M27.OWN_TOOLS
   export import ASK_RELAY = M27.ASK_RELAY
   export import ASK_REPLIED = M27.ASK_REPLIED
   export import ASK_THIN = M27.ASK_THIN
@@ -706,7 +705,6 @@ declare global {
   export import aboutOf = M27.aboutOf
   export import choicesOf = M27.choicesOf
   export import resultChoices = M27.resultChoices
-  export import NOTE_DETAILS = M27.NOTE_DETAILS
   export import ANSWER_ALREADY_SENT = M27.ANSWER_ALREADY_SENT
   export import ANSWER_FOR_CHAT_RELAY = M27.ANSWER_FOR_CHAT_RELAY
   export import ANSWERED_IN_CHAT = M27.ANSWERED_IN_CHAT
@@ -865,9 +863,6 @@ declare global {
   export import TALK_TYPED = M27.TALK_TYPED
   export import TALK_KEY_TASK = M27.TALK_KEY_TASK
   export import TALK_START = M27.TALK_START
-  export import REPORT_TOOL_ABOUT = M27.REPORT_TOOL_ABOUT
-  export import NOTE_TOOL_ABOUT = M27.NOTE_TOOL_ABOUT
-  export import TODO_TOOL_ABOUT = M27.TODO_TOOL_ABOUT
   export import CHAT_ONE_COMMAND = M27.CHAT_ONE_COMMAND
   export import adminCalls = M37.adminCalls
   export import BOX_READERS = M37.BOX_READERS

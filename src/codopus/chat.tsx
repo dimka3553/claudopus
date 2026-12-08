@@ -291,69 +291,7 @@ const chatHooks = (on: On) => {
     // The mod's own tools and commands, registered side by side: one after another they were a trip to Claude's engine each before
     // the panel could be drawn
     await Promise.all([
-      $.tool.register({
-        name: 'update',
-        description: UPDATE_TOOL,
-        inputSchema: {
-          type: 'object',
-          properties: {
-            name: { type: 'string' },
-            repo: { type: 'string', description: 'The folder the task happens in' },
-            state: { type: 'string', description: 'How far it has got, in at most six words; start with "done" once it is pushed or deployed. Put detail in `brief`' },
-            summary: { type: 'string', description: 'One line on what the topic is for' },
-            add: { type: 'string', description: "What this task found, decided, built and left open, with the paths that matter: added to the end of the topic's history, and used to bring its page up to date, so it also says what on the page no longer holds" },
-            brief: { type: 'string', description: UPDATE_BRIEF },
-          },
-          required: ['name'],
-        },
-        isDeferred: false,
-      }),
-      $.tool.register({
-        name: 'recall',
-        description: named("Searches the memory for a phrase: {name}'s messages word for word, what they asked, topic notes, pastes, and the results finished tasks left for {name} (reports/<id>/report.md, each dated). Returns matching lines with their files."),
-        inputSchema: { type: 'object', properties: { query: { type: 'string' }, area: { type: 'string', description: "Only this area of Progress or topic of the index, by its name: its topic page and history, its results and what the person said of it" } }, required: ['query'] },
-        isDeferred: false,
-      }),
-      $.tool.register({
-        name: 'todo',
-        description:
-          named(TODO_TOOL_ABOUT),
-        inputSchema: {
-          type: 'object',
-          properties: {
-            item: { type: 'string', description: named('The to-do in a few plain words, as {name} would say it') },
-            state: { type: 'string', enum: ['open', 'doing', 'done', 'dropped'] },
-            was: { type: 'string', description: 'The earlier wording of an item that is being reworded' },
-          },
-          required: ['item'],
-        },
-        isDeferred: false,
-      }),
-      $.tool.register({
-        name: 'note',
-        description:
-          named(NOTE_TOOL_ABOUT),
-        inputSchema: {
-          type: 'object',
-          properties: {
-            text: { type: 'string' },
-            questions: { type: 'array', items: { type: 'string' }, description: named(NOTE_QUESTIONS) },
-            details: { type: 'string', description: named(NOTE_DETAILS) },
-            choices: { type: 'array', items: { type: 'string' }, description: named('With `questions`: the buttons that answer them, as for `ask`, such as Release it and Don\'t release. Answer in words is always there') },
-            task: { type: 'string', description: named('Only after a message from {name} that is a new task of its own, which you do not do: that request in one line. The chat starts it as a task of its own') },
-          },
-          required: ['text'],
-        },
-        isDeferred: false,
-      }),
-      $.tool.register({
-        name: 'report',
-        description: named(
-          REPORT_TOOL_ABOUT,
-        ),
-        inputSchema: { type: 'object', properties: { message: { type: 'string', description: named('The report on what is finished, as {name} reads it in the Results tab') } }, required: ['message'] },
-        isDeferred: false,
-      }),
+      ...OWN_TOOLS(named).map(tool => $.tool.register({ ...tool, isDeferred: false })),
       $.tool.register({
         name: 'ask',
         ...ASK_TOOL(named),
