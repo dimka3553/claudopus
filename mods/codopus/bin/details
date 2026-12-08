@@ -271,7 +271,7 @@ if [ "$1" = saved ]; then
       binmode STDOUT, ":utf8";
       my @found = grep { $_->{site} eq $site || $_->{site} =~ /(?:^|\.)\Q$site\E$/ || (length($word // "") > 2 && $_->{site} =~ /(?:^|\.)\Q$word\E\.[a-z.]+$/) } @{ ref $all->{chrome} eq "ARRAY" ? $all->{chrome} : [] };
       print "$_->{site}: " . (length $_->{user} ? $_->{user} : "(no name)") . "\n" for @found;
-      print "Chrome has no sign-in saved for $site.\n" unless @found;
+      print "Chrome has no sign-in saved for $site. It may be in the Mac\x27s own Passwords: on the task\x27s screen click the sign-in field and take the iCloud Passwords offer (its keys icon in the toolbar), type the code the Mac shows in a window there the first time, choose the entry, and ask the person for their fingerprint alone (Touch ID).\n" unless @found;
     ' "$file" "$2"
   else
     /usr/bin/perl -MJSON::PP -e 'open my $in, "<:raw", $ARGV[0] or exit 1; local $/; my $all = eval { JSON::PP->new->utf8->decode(<$in>) } || {}; my @c = @{ ref $all->{chrome} eq "ARRAY" ? $all->{chrome} : [] }; my %s = map { $_->{site} => 1 } @c; print "Chrome has " . @c . " sign-ins saved, for " . keys(%s) . " sites. Is a site among them: details saved SITE\n"' "$file"
