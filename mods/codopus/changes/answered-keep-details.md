@@ -1,0 +1,1 @@
+- A question you answered in the chat keeps its outline, in its task's colour as it stands now: purple while the task works on, blue once delivered, green once done.
