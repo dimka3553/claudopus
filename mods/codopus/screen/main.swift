@@ -61,7 +61,9 @@ screen NAME scroll [X Y|NAME] DY    turn the wheel at X Y, over the list or area
           --until WORDS             a view at a time until those words show: for a long list that builds only what is in view
 screen NAME drag X1 Y1 X2 Y2        or by name: drag Write report to Done (--pointer for a drop the page did not take)
 screen NAME js CODE                 run JavaScript in the browser's page and print what it gives (an expression or statements)
-
+screen NAME aim click WORDS|X Y     what that press would hit, as one line of JSON, pressing nothing: {"need":true,...} when it
+                                    would pay, send or delete something on a money, email or account page (also aim key KEYS...,
+                                    aim type TEXT, aim js CODE)
 screen NAME windows                 what is open on the screen
 screen NAME info                    its size, who has it
 screen NAME view [--control] [--title T]   open the person's window onto it (--control: with their hands on it)
@@ -71,6 +73,7 @@ screen NAME stop                    close what is open on it and remove it
 screen list                         the screens there are
 screen check                        whether this Mac lets it take pictures and use apps, and which browser it opens
 X and Y are pixels from the screen's top left corner, as in its pictures.
+Exit 7: a press that waits for the person's confirmation (one that pays, sends or deletes something that can't be undone).
 """
 
 // MARK: - Where things are
@@ -1011,6 +1014,7 @@ enum Focus { case none, app(pid_t) }
                     p = part.at; named = part.said
                     if let q = part.part, !q.isEnabled { note = "\n(it is greyed out: the page takes no press on it until it is not)" }
                 }
+                if let refused = await held(.click(p), read: before?.parts) { return refused }
                 var flags = CGEventFlags()
                 for m in req["with"] as? [String] ?? [] { flags.insert(m == "shift" ? .maskShift : m == "cmd" ? .maskCommand : m == "alt" ? .maskAlternate : .maskControl) }
                 var said = try await click(p, right: req["right"] as? Bool == true, count: req["triple"] as? Bool == true ? 3 : req["double"] as? Bool == true ? 2 : 1, reader: req["reader"] as? Bool == true, pointer: req["pointer"] as? Bool == true, flags: flags)
@@ -1094,6 +1098,7 @@ enum Focus { case none, app(pid_t) }
                 return ["ok": true, "text": said]
             case "type":
                 let text = req["text"] as? String ?? ""
+                if let refused = await held(.type(text)) { return refused }
                 let before = isQuiet ? nil : snap()
                 try await type(text)
                 say("Typed \(text.count) characters")
@@ -1101,6 +1106,7 @@ enum Focus { case none, app(pid_t) }
                 if let before { said += await typedInto() + changes(since: before, butCursor: true) }
                 return ["ok": true, "text": said]
             case "key":
+                if let refused = await held(.key(req["keys"] as? [String] ?? [])) { return refused }
                 let before = isQuiet ? nil : snap()
                 for w in req["keys"] as? [String] ?? [] {
                     guard let st = stroke(w) else { throw Trouble("no key \"\(w)\"") }
@@ -1130,7 +1136,10 @@ enum Focus { case none, app(pid_t) }
                 }
                 return ["ok": true, "text": said]
             case "js":
+                if let refused = await held(.js(req["code"] as? String ?? "")) { return refused }
                 return ["ok": true, "text": try await script(req["code"] as? String ?? "")]
+            case "aim":
+                return try await aimAnswer(req)
             case "app":
                 return ["ok": true, "text": try await openApp(req["app"] as? String ?? "", args: req["args"] as? [String] ?? [])]
             case "view":
@@ -2943,6 +2952,318 @@ enum Focus { case none, app(pid_t) }
 
 }
 
+// MARK: - A press that can't be undone waits for the person's own
+//
+// A task's press that would pay, send or delete something on a money, email or account page goes through only once the person
+// confirmed exactly that press on a card. Codopus's hooks ask what the press would hit (`aim`, which presses nothing), show the
+// card, and on the person's press write a sealed grant for it in admin-grants, which the press takes as it goes; without one the
+// press is held, exit 7. One decision serves both, so the card shows the very press that is held.
+
+enum Press { case click(CGPoint), key([String]), type(String), js(String) }
+
+/// What a press would hit, as `aim` says it.
+struct Aim {
+    var need = false, site = "", url = "", title = "", button = "", how = "", why = ""
+    var amounts: [String] = [], lines: [String] = []
+    /// What a grant names: the site, the button and the sums, so a grant for one press counts for no other.
+    var fingerprint: String { site + "\n" + (button.isEmpty ? "script" : button.lowercased()) + "\n" + amounts.joined(separator: ",") }
+    var json: String {
+        guard need else { return "{\"need\":false}" }
+        func j(_ v: Any) -> String { (try? JSONSerialization.data(withJSONObject: v, options: [.fragmentsAllowed, .withoutEscapingSlashes])).flatMap { String(data: $0, encoding: .utf8) } ?? "\"\"" }
+        let pairs: [(String, Any)] = [("need", true), ("site", site), ("url", url), ("title", title), ("button", button), ("how", how), ("why", why), ("amounts", amounts), ("lines", lines), ("print", fingerprint)]
+        return "{" + pairs.map { "\"\($0.0)\":\(j($0.1))" }.joined(separator: ",") + "}"
+    }
+}
+
+let moneySites = ["slash.com", "stripe.com", "mercury.com", "wise.com", "paypal.com", "venmo.com", "cash.app", "brex.com", "ramp.com", "revolut.com", "chase.com", "bankofamerica.com", "wellsfargo.com", "citi.com", "capitalone.com", "americanexpress.com", "schwab.com", "fidelity.com", "robinhood.com", "coinbase.com", "kraken.com", "binance.com", "plaid.com", "squareup.com", "payoneer.com", "relayfi.com", "novo.co", "bluevine.com", "usbank.com", "ally.com", "sofi.com", "monzo.com", "n26.com", "gusto.com", "deel.com", "rippling.com", "bill.com", "expensify.com", "intuit.com", "xero.com"]
+let mailSites = ["mail.google.com", "outlook.live.com", "outlook.office.com", "outlook.office365.com", "mail.yahoo.com", "app.fastmail.com", "mail.proton.me", "superhuman.com"]
+let consoleSites = ["console.cloud.google.com", "console.aws.amazon.com", "portal.azure.com", "dash.cloudflare.com", "vercel.com", "supabase.com", "github.com", "gitlab.com", "app.netlify.com", "fly.io", "heroku.com", "digitalocean.com"]
+let riskySegment = "^(checkout|payments?|pay|billing|transfers?|payouts?|withdraw|invoices?|subscriptions?|cart|orders?|send|settings|account|accounts|security|admin|members|team|api-?keys|tokens|domains|danger)$"
+let moneyWords = "\\b(payment|transfer|recipient|payee|balance|checkout|order total|total due|wire|ach|send money|beneficiary)\\b"
+let signInWords = "\\b(verification code|one-time code|sign in|log in|two-factor|2fa|enter the code)\\b"
+let notCommitStart = "^(cancel|close|back|next|continue|review|edit|done|ok|sign ?in|log ?in|sign ?up|verify|resend|send (me )?(a |the )?(new )?(code|link)|send again|show|view|see|search|filter|add)\\b"
+// (what the commit words name by name is never taken back by the start above: "Close my account", "Cancel subscription")
+let namedCommitStart = "^(close (my |the |this )?account|cancel (my |the |this )?(subscription|plan|account|membership))\\b"
+let commitWords = "\\b(send|pay|confirm|submit|transfer|withdraw|approve|authori[sz]e|place (my )?order|buy|purchase|check ?out|delete|remove|close (my |the |this )?account|cancel (my |the |this )?(subscription|plan|account|membership)|deactivate|revoke|publish|deploy|subscribe|upgrade|wire|complete (purchase|order|payment|transfer))\\b"
+let strongWords = "\\b(delete|close|deactivate|cancel) (my |the |this )?(account|workspace|organi[sz]ation|project|repository|team)\\b|\\bpermanently delete\\b|\\bdelete forever\\b"
+let scriptActs = "\\.click\\s*\\(|\\.submit\\s*\\(|requestSubmit|dispatchEvent\\s*\\(\\s*new\\s+(Mouse|Pointer|Keyboard|Submit)Event|new\\s+Event\\s*\\(\\s*['\"](click|submit)|fetch\\s*\\([\\s\\S]*method\\s*:\\s*['\"](POST|PUT|PATCH|DELETE)|XMLHttpRequest|sendBeacon"
+let amountPattern = "[$€£]\\s?\\d[\\d,]*(\\.\\d{1,2})?|\\d[\\d,]*(\\.\\d{1,2})?\\s?(USD|EUR|GBP|CAD|AUD)"
+let pressRoles = ["AXButton", "AXLink", "AXMenuItem", "AXMenuButton", "AXPopUpButton", "AXRadioButton", "AXCheckBox"]
+let fieldRoles = ["AXTextField", "AXTextArea", "AXComboBox", "AXSearchField", "AXSecureTextField"]
+
+func rx(_ s: String, _ pattern: String) -> Bool { s.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil }
+func labelWords(_ s: String) -> String { oneLine(s, 100).lowercased() }
+func isStrong(_ label: String) -> Bool { rx(labelWords(label), strongWords) }
+/// Whether a button's words commit something: pay, send, confirm, delete and the like, not a step on the way to it.
+func isCommit(_ label: String) -> Bool {
+    let l = labelWords(label)
+    if l.isEmpty { return false }
+    if rx(l, notCommitStart), !isStrong(l), !rx(l, namedCommitStart) { return false }
+    return rx(l, commitWords)
+}
+func hostIs(_ host: String, _ sites: [String]) -> Bool { sites.contains { host == $0 || host.hasSuffix("." + $0) } }
+func axRole(_ el: AXUIElement) -> String { axValue(el, kAXRoleAttribute) ?? "" }
+/// A part's own words: its title, else its description, else what it holds as words.
+func ownText(_ el: AXUIElement) -> String {
+    oneLine([kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute].lazy.compactMap { (k: String) -> String? in axValue(el, k) }.first { !oneLine($0, 100).isEmpty } ?? "", 100)
+}
+/// The words inside a part, three levels down.
+func textWithin(_ el: AXUIElement, _ depth: Int = 3) -> String {
+    guard depth > 0 else { return "" }
+    let kids: [AXUIElement] = axValue(el, kAXChildrenAttribute) ?? []
+    return oneLine(kids.map { k in let t = ownText(k); return t.isEmpty ? textWithin(k, depth - 1) : t }.filter { !$0.isEmpty }.joined(separator: " "), 100)
+}
+/// What a press on a part says it does: the button, link or menu item it is in (up to 8 above it), by its words.
+func pressLabel(_ hit: AXUIElement) -> String {
+    var el: AXUIElement? = hit
+    for _ in 0...8 {
+        guard let e = el else { break }
+        let role = axRole(e)
+        if role == "AXWebArea" { break }
+        if pressRoles.contains(role) { let t = ownText(e); return t.isEmpty ? textWithin(e) : t }
+        el = axElement(e, kAXParentAttribute)
+    }
+    return axRole(hit) == "AXWebArea" ? "" : ownText(hit)
+}
+/// The pages a part is in, the nearest first: a frame's page, then the page holding it.
+func pagesHolding(_ part: AXUIElement) -> [AXUIElement] {
+    var out: [AXUIElement] = [], el: AXUIElement? = part
+    for _ in 0..<80 { guard let e = el else { break }; if axRole(e) == "AXWebArea" { out.append(e) }; el = axElement(e, kAXParentAttribute) }
+    return out
+}
+/// A page's address, its host without www. and its path, lowercased.
+func address(_ page: AXUIElement) -> (url: String, host: String, path: String) {
+    var v: CFTypeRef?, s = ""
+    if AXUIElementCopyAttributeValue(page, "AXURL" as CFString, &v) == .success, let v {
+        if CFGetTypeID(v) == CFURLGetTypeID() { s = ((v as! CFURL) as URL).absoluteString } else if let t = v as? String { s = t }
+    }
+    let u = URL(string: s)
+    var host = (u?.host ?? "").lowercased()
+    if host.hasPrefix("www.") { host = String(host.dropFirst(4)) }
+    return (s, host, (u?.path ?? "").lowercased())
+}
+/// What makes a page one where a press can't be undone, by its address alone, or "".
+func siteKind(host: String, path: String) -> String {
+    let risky = path.split(separator: "/").contains { rx(String($0), riskySegment) }
+    if hostIs(host, moneySites) { return "a money site" }
+    if hostIs(host, mailSites) { return "an email site" }
+    if hostIs(host, consoleSites) { return risky ? "an account console" : "" }
+    return risky ? "a money or account page" : ""
+}
+func amounts(in text: String) -> [String] {
+    guard let re = try? NSRegularExpression(pattern: amountPattern) else { return [] }
+    var out: [String] = []
+    for m in re.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+        guard let r = Range(m.range, in: text) else { continue }
+        let a = String(text[r])
+        if !out.contains(a) { out.append(a) }
+        if out.count >= 12 { break }
+    }
+    return out
+}
+/// The words a script holds in quotes.
+func quoted(_ code: String) -> [String] {
+    guard let re = try? NSRegularExpression(pattern: "'((?:[^'\\\\\\n]|\\\\.)*)'|\"((?:[^\"\\\\\\n]|\\\\.)*)\"|`((?:[^`\\\\]|\\\\.)*)`") else { return [] }
+    return re.matches(in: code, range: NSRange(code.startIndex..., in: code)).compactMap { m in
+        (1...3).lazy.compactMap { Range(m.range(at: $0), in: code).map { String(code[$0]) } }.first
+    }.filter { !$0.isEmpty }
+}
+/// Quoted words that pick a part rather than name a button: a tag, an event's name, a selector ('button', 'click', '#send').
+func isSelector(_ s: String) -> Bool {
+    s.range(of: "^[a-z0-9_\\-#.\\[\\]=:>~+*\\s\"'(),^$|]+$", options: .regularExpression) != nil || s.hasPrefix("#") || s.hasPrefix(".") || s.hasPrefix("[")
+        || (!s.contains(where: { $0.isWhitespace }) && s.contains(where: { "#.[]=:>".contains($0) }))
+}
+/// The request `screen NAME aim VERB ...` sends: the same fields as that verb's own. Nil for wrong words.
+func aimRequest(_ words: [String]) -> [String: Any]? {
+    guard let verb = words.first else { return nil }
+    var left = Array(words.dropFirst()), req: [String: Any] = ["do": "aim", "verb": verb]
+    for f in ["right", "double", "reader", "pointer", "quiet"] where verb == "click" || f == "quiet" {
+        if let i = left.firstIndex(of: "--" + f) { left.remove(at: i); req[f] = true }
+    }
+    guard !left.isEmpty else { return nil }
+    switch verb {
+    case "click":
+        if left.count == 2, left.allSatisfy({ Double($0) != nil }) { req["x"] = Double(left[0])!; req["y"] = Double(left[1])! }
+        else if Double(left[0]) == nil { req["words"] = left.joined(separator: " ") } else { return nil }
+    case "key": req["keys"] = left
+    case "type": req["text"] = left.joined(separator: " ")
+    case "js": req["code"] = left.joined(separator: " ")
+    default: return nil
+    }
+    return req
+}
+
+@MainActor extension Screen {
+    /// `aim`: what the press a request names would hit, as one line of JSON. It presses, focuses and types nothing.
+    func aimAnswer(_ req: [String: Any]) async throws -> [String: Any] {
+        func num(_ k: String) -> CGFloat { CGFloat((req[k] as? NSNumber)?.doubleValue ?? 0) }
+        let press: Press
+        switch req["verb"] as? String ?? "" {
+        case "click":
+            var p = CGPoint(x: num("x"), y: num("y"))
+            if let words = req["words"] as? String { p = try await find(words, in: nil).at }
+            press = .click(p)
+        case "key": press = .key(req["keys"] as? [String] ?? [])
+        case "type": press = .type(req["text"] as? String ?? "")
+        case "js": press = .js(req["code"] as? String ?? "")
+        default: return ["ok": false, "code": 2, "text": "aim takes what click, key, type or js would take, as in: screen \(name) aim click Send"]
+        }
+        return ["ok": true, "text": await aim(press).json]
+    }
+
+    /// Before a press: held, with what to say, when it would pay, send or delete something that can't be undone and the person
+    /// has not confirmed it; nil to go on. A grant for it is taken as it goes.
+    func held(_ press: Press, read: [Part]? = nil) async -> [String: Any]? {
+        let a = await aim(press, read: read)
+        guard a.need, !takeGrant(a.fingerprint) else { return nil }
+        let does = rx(a.button, "\\b(delete|remove|close|cancel|deactivate|revoke)\\b") ? "deletes something that can't be undone"
+            : a.why == "an email site" ? "sends something that can't be undone"
+            : ["a money site", "a page about money"].contains(a.why) ? "pays or moves money, which can't be undone"
+            : "pays, sends or deletes something that can't be undone"
+        let what = a.button.isEmpty ? "a script that presses or submits" : "“\(a.button)”"
+        say("Held a press for the person's confirmation: \(a.button.isEmpty ? "a script" : a.button) on \(a.site.isEmpty ? "a page" : a.site)")
+        return ["ok": false, "code": 7, "text": "Codopus holds this press: \(what) on \(a.site.isEmpty ? "this page" : a.site) \(does), so it waits for the person's own press on a confirmation card. Run the same command again through your Bash tool, where Codopus asks them; it goes through once they confirm."]
+    }
+
+    /// The decision: whether a press lands in a page of the screen's browser on a button that commits something, on a page where
+    /// that can't be undone (or deletes an account or the like anywhere), and what the person is shown of it.
+    func aim(_ press: Press, read: [Part]? = nil) async -> Aim {
+        let none = Aim()
+        guard let b = browser, !b.isTerminated else { return none }
+        let pid = b.processIdentifier, app = AXUIElementCreateApplication(pid)
+        var seen = read
+        func all() -> [Part] { if seen == nil { seen = parts(within: 2.5).parts }; return seen! }
+        /// The parts of the window a page is in, after that window's own line, and the window's name.
+        func inWindow(_ page: AXUIElement) -> (title: String, parts: [Part]) {
+            let ps = all(), win = axElement(page, "AXWindow")
+            guard let win, let i = ps.firstIndex(where: { $0.kind == "window" && $0.el == win }) else {
+                return (win.map { oneLine(ownText($0), 100) } ?? "", ps.filter { $0.kind != "window" })
+            }
+            let after = ps[(i + 1)...]
+            return (ps[i].name, Array(after.prefix { $0.kind != "window" }))
+        }
+        var pages: [AXUIElement] = [], label = "", isScript = false, how = ""
+        switch press {
+        case .click(let p):
+            guard case .window(let wpid, _, let g, _, _) = spot(p), wpid == pid else { return none }
+            var hit: AXUIElement?
+            // the browser finds what is at a point after it is asked, giving the page itself till then, and a page new to it
+            // names its parts a moment later still
+            for n in 0..<5 {
+                if n > 0 { nameParts(pid); try? await Task.sleep(nanoseconds: 150_000_000) }
+                hit = nil
+                guard AXUIElementCopyElementAtPosition(app, Float(g.x), Float(g.y), &hit) == .success, let el = hit, axRole(el) == "AXWebArea" else { break }
+            }
+            if let el = hit { pages = pagesHolding(el); label = pressLabel(el) }
+            // and the part a screen reader reads there, should the browser's answer name no button that commits
+            if !isCommit(label), let part = all().filter({ ["button", "link", "menu item", "tab", "choice", "checkbox", "switch", "list of choices"].contains($0.kind) && $0.r.contains(p) }).min(by: { $0.r.width * $0.r.height < $1.r.width * $1.r.height }),
+               isCommit(part.name), let pe = part.el, !pagesHolding(pe).isEmpty {
+                pages = pagesHolding(pe); label = part.name
+            }
+            how = "click"
+        case .key, .type:
+            var isEnter = false
+            if case .key(let keys) = press {
+                let ks = keys.map { $0.lowercased() }
+                isEnter = ks.contains { $0.contains("enter") || $0.contains("return") }
+                guard isEnter || ks.contains("space") else { return none }
+            } else if case .type(let text) = press {
+                guard text.contains("\n") || text.contains("\r") else { return none }
+                isEnter = true
+            }
+            guard (try? keysGo()) == pid else { return none }
+            var el = axElement(app, kAXFocusedUIElementAttribute)
+            if el.map({ !(pressRoles + fieldRoles).contains(axRole($0)) }) ?? true, let f = all().first(where: { $0.hasCursor && $0.kind != "window" }) { el = f.el }
+            guard let el else { return none }
+            pages = pagesHolding(el)
+            guard let page = pages.last else { return none }
+            let role = axRole(el)
+            if pressRoles.contains(role) { label = pressLabel(el) }
+            else if isEnter, fieldRoles.contains(role) {
+                // Enter in a field sends its form: as the form's button that commits would
+                guard let button = inWindow(page).parts.first(where: { $0.kind == "button" && isCommit($0.name) }) else { return none }
+                label = button.name
+            } else { return none }
+            how = "enter"
+        case .js(let code):
+            guard rx(code, scriptActs) else { return none }
+            let wins: [AXUIElement] = axValue(app, kAXWindowsAttribute) ?? []
+            guard let win = axElement(app, kAXMainWindowAttribute) ?? wins.first else { return none }
+            var queue = [win], n = 0
+            while !queue.isEmpty, n < 3000, pages.isEmpty {
+                let el = queue.removeFirst(); n += 1
+                if axRole(el) == "AXWebArea" { pages = [el] } else { queue += (axValue(el, kAXChildrenAttribute) as [AXUIElement]?) ?? [] }
+            }
+            let words = quoted(code)
+            if let l = words.first(where: { isCommit($0) }) { label = oneLine(l, 100) }
+            else if words.contains(where: { !isSelector($0) }), !rx(code, "submit") { return none }
+            isScript = true; how = "script"
+        }
+        guard let page = pages.last else { return none }
+        label = oneLine(label, 100)
+        guard isScript ? (label.isEmpty || isCommit(label)) : isCommit(label) else { return none }
+        var a = Aim()
+        let at = address(page)
+        a.url = at.url; a.site = at.host; a.button = label; a.how = how
+        var why = ""
+        for p in pages.reversed() { let x = address(p); why = siteKind(host: x.host, path: x.path); if !why.isEmpty { break } }
+        let (title, ps) = inWindow(page)
+        a.title = title
+        a.lines = ps.prefix(200).map { String($0.words.prefix(160)) }
+        let text = a.lines.joined(separator: "\n")
+        a.amounts = amounts(in: text)
+        if why.isEmpty, !a.amounts.isEmpty, rx(text, moneyWords) { why = "a page about money" }
+        let isSignIn = (ps.contains { $0.kind == "password field" } || rx(text, signInWords)) && a.amounts.isEmpty
+        let strong = isStrong(label)
+        guard (!why.isEmpty && !isSignIn) || strong else { return none }
+        a.why = why.isEmpty ? "a deletion that can't be undone" : why
+        a.need = true
+        return a
+    }
+
+    /// Takes the person's grant for this press, when there is one: written by Codopus's hooks on their press on the card, under
+    /// ten minutes old, naming this screen and this very press, sealed with the key in this Mac's keychain, and removed as it is
+    /// taken, so it lets one press through. The same check as bin/admin's; nothing in the environment points it elsewhere.
+    func takeGrant(_ fingerprint: String) -> Bool {
+        let exe = URL(fileURLWithPath: Bundle.main.executablePath ?? CommandLine.arguments[0]).resolvingSymlinksInPath()
+        let keyring = exe.deletingLastPathComponent().appendingPathComponent("../bin/keyring").standardizedFileURL
+        guard let pw = getpwuid(getuid()), let home = pw.pointee.pw_dir else { return false }
+        let grants = String(cString: home) + "/.claude/codopus/admin-grants"
+        let check = """
+        my $k = <STDIN>; $k = "" unless defined $k; chomp $k;
+        my ($grants, $host, $command) = @ARGV;
+        my $read = sub { my $text = do { local $/; open(my $f, "<", $_[0]) or return {}; <$f> }; my $j = eval { decode_json($text) }; ref $j eq "HASH" ? $j : {} };
+        my $bytes = sub { my $v = shift; return "" if !defined $v || ref $v; $v = "$v"; utf8::encode($v); $v };
+        my $ok = 0;
+        if (length $k && opendir(my $d, $grants)) {
+          for my $name (sort grep { /\\.json$/ } readdir $d) {
+            my $g = $read->("$grants/$name");
+            my ($id, $at) = ($bytes->($g->{id}), $bytes->($g->{at}));
+            next unless $at =~ /^\\d+$/ && abs(time() * 1000 - $at) <= 600_000;
+            next unless $bytes->($g->{host}) eq $host && $bytes->($g->{command}) eq $command;
+            next unless $bytes->($g->{seal}) eq hmac_sha256_hex("confirm-grant\\n$id\\n$at\\n$host\\n$command", $k);
+            next unless rename("$grants/$name", "$grants/$name.$$");
+            unlink "$grants/$name.$$";
+            $ok = 1;
+            last;
+          }
+        }
+        print($ok ? "granted" : "refused");
+        """
+        let key = Process(), perl = Process(), between = Pipe(), out = Pipe()
+        key.executableURL = keyring; key.arguments = ["get", "claudopus-admin-gate", "seal"]
+        key.standardInput = FileHandle.nullDevice; key.standardOutput = between; key.standardError = FileHandle.nullDevice
+        perl.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
+        perl.arguments = ["-MJSON::PP", "-MDigest::SHA=hmac_sha256_hex", "-e", check, grants, "screen:" + name, fingerprint]
+        perl.standardInput = between; perl.standardOutput = out; perl.standardError = FileHandle.nullDevice
+        do { try key.run(); try perl.run() } catch { key.terminate(); return false }
+        try? between.fileHandleForWriting.close(); try? between.fileHandleForReading.close()
+        let said = out.fileHandleForReading.readDataToEndOfFile()
+        key.waitUntilExit(); perl.waitUntilExit()
+        return perl.terminationStatus == 0 && String(data: said, encoding: .utf8) == "granted"
+    }
+}
+
 /// True the first time it is asked, from whichever thread.
 final class Once: @unchecked Sendable {
     private var isDone = false; private let lock = NSLock()
@@ -3148,6 +3469,9 @@ case "browser":
     let isNew = flag("--new"), who = option("--as") ?? ""
     if !who.isEmpty { ask(name, rest.isEmpty ? ["do": "browser", "as": who] : ["do": "browser", "url": rest[0].contains(":") ? rest[0] : "https://" + rest[0], "new": isNew, "as": who]) }
     ask(name, rest.isEmpty ? ["do": "browser"] : ["do": "browser", "url": rest[0].contains(":") ? rest[0] : "https://" + rest[0], "new": isNew])
+case "aim":
+    guard let req = aimRequest(rest) else { fail("screen: aim takes click, key, type or js and what that takes, as in: screen \(name) aim click Send\n" + usage, 2) }
+    ask(name, req)
 case "js":
     guard !rest.isEmpty else { fail("screen: js takes the code to run", 2) }
     ask(name, ["do": "js", "code": rest.joined(separator: " ")])

@@ -1117,3 +1117,62 @@ test('on Windows an admin command for this PC is refused at once, saying to run 
   await press('gate-win-m4-0-deny')
   expect(((await afar) as { deny?: string }).deny).toContain("pressed Don't allow")
 })
+
+// What the task's own screen says a press on Slash's "Send payment" would hit (`screen NAME aim ...`), as it read the page on 8 Dec
+const SLASH_AIM = JSON.stringify({ need: true, site: 'app.slash.com', url: 'https://app.slash.com/payments/new', title: 'Send payment · Slash', button: 'Send payment', how: 'click', why: 'a money site', amounts: ['$100.00'], lines: ['heading "Review payment"', 'text "From"', 'text "FaceIQ Labs Checking ••5694"', 'text "To"', 'text "Clipify"', 'text "Amount"', 'text "$100.00"', 'text "Send by"', 'text "ACH"', 'button "Send payment"'], print: 'app.slash.com\nsend payment\n$100.00' })
+const screenAims = (on: On, aim: (argv: readonly string[]) => string | undefined) =>
+  new Proxy(on, {
+    apply: (to, self, args: unknown[]) => {
+      const [name, handle] = args as [string, (c: unknown, e: { argv: readonly string[] }) => unknown]
+      if (name !== 'process.run') return Reflect.apply(to as never, self, args)
+      const run = (c: unknown, e: { argv: readonly string[] }) => {
+        const said = /\/bin\/screen$/.test(String(e.argv[0])) && e.argv[2] === 'aim' ? aim(e.argv) : undefined
+        return said === undefined ? handle(c, e) : { value: { exitCode: 0, stdout: `${said}\n`, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+      }
+      return Reflect.apply(to as never, self, [name, run])
+    },
+  }) as On
+
+test('a payment waits for one clear confirmation, whatever the task called it: the Slash "Send payment" press of 8 Dec is held with a card that says what happens with the figures the page shows (amount, from, to, that it cannot be undone) and the command folded away; nothing runs and no grant is made without the press on it; Don\'t allow refuses it; its own yes lets that one press through with a grant for exactly that press, never the next; and Claude Code blocking it after the press runs it at once, with no second card', async ($, on) => {
+  const aims: string[][] = []
+  const { bash, press, grants, files, list, pressRuns } = await gated($, screenAims(on, argv => (aims.push([...argv]), /Send|enter/.test(argv.join(' ')) ? SLASH_AIM : '{"need":false}')))
+  const PRESS = "/plug/codopus/bin/screen pay-1 js \"[...document.querySelectorAll('button')].find(b => b.innerText.includes('Send payment')).click()\" && /plug/codopus/bin/screen pay-1 look"
+  const ASK = 'Send $100.00 from FaceIQ Labs Checking ••5694 to Clipify?'
+  const heldOn = async (id: string) => until(async () => keyed(list, `gate-${id}-c0-deny`))
+  const texts = async () => (await list.findAll({ type: 'Text' })).map(one => String(one.text ?? ''))
+  const call = bash('s1', PRESS, 'a1', { description: 'Finish the transfer' })
+  expect(await heldOn('s1')).toBeDefined()
+  expect(aims[0]?.slice(1)).toEqual(['pay-1', 'aim', 'js', "[...document.querySelectorAll('button')].find(b => b.innerText.includes('Send payment')).click()"])
+  expect(await texts()).toEqual(expect.arrayContaining([ASK, expect.stringMatching(/^Confirm/)]))
+  const about = (await list.findAll({ type: 'Markdown' })).map(one => String(one.props.text ?? '')).join('\n')
+  for (const words of ['- From: FaceIQ Labs Checking ••5694', '- To: Clipify', '- Amount: $100.00', '- Method: ACH', "It can't be undone", 'not from what the task said']) expect(about).toContain(words)
+  // (the command itself only under Show the command, and the task's own words for it nowhere)
+  expect((await texts()).some(one => one.includes('querySelectorAll'))).toBe(false)
+  expect(about).not.toContain('Finish the transfer')
+  expect((await list.findAll({ type: 'Button' })).map(one => String(one.props.label ?? ''))).toEqual(expect.arrayContaining(['Send $100.00', "Don't allow", 'Show the command']))
+  await list.press({ key: String((await list.findAll({ type: 'Button' })).find(one => one.props.label === 'Show the command')?.key) })
+  expect(await until(async () => (await texts()).find(one => one.includes('querySelectorAll')))).toBeDefined()
+  // Held, nothing ran and nothing was granted
+  expect(await Promise.race([call.then(() => 'ran'), new Promise(resolve => setTimeout(() => resolve('held'), 1500))])).toBe('held')
+  expect(grants()).toEqual([])
+  await press(String((await list.findAll({ type: 'Button' })).find(one => String(one.key).startsWith('gate-s1-c0-deny'))?.key))
+  expect((await call).deny).toContain("pressed Don't allow on the confirmation card")
+  // The same press again is asked again, and its yes lets it through once, with a grant for that very press on that screen
+  const again = bash('s2', PRESS, 'a1', { run_in_background: true })
+  expect(await heldOn('s2')).toBeDefined()
+  await press(String((await list.findAll({ type: 'Button' })).find(one => String(one.key).startsWith('gate-s2-c0-once'))?.key))
+  expect((await again).deny).toBeUndefined()
+  const grant = JSON.parse(files.get(grants()[0] ?? '') ?? '{}') as { host?: string; command?: string }
+  expect([grants().length, grant.host, grant.command]).toEqual([1, 'screen:pay-1', 'app.slash.com\nsend payment\n$100.00'])
+  expect(await texts()).toContain('✓ You pressed “Send $100.00”')
+  // and a third is asked afresh: no press carries to another
+  const third = bash('s3', PRESS)
+  expect(await heldOn('s3')).toBeDefined()
+  // Confirmed, then blocked by Claude Code's own check: run at once on that same press, with no card of Claude Code's block
+  files.set('auto-refuse', 'Bash')
+  await press(String((await list.findAll({ type: 'Button' })).find(one => String(one.key).startsWith('gate-s3-c0-once'))?.key))
+  await third
+  files.delete('auto-refuse')
+  expect(await until(async () => (pressRuns.length ? pressRuns.map(argv => argv[2]) : undefined))).toEqual([PRESS])
+  expect(await texts()).not.toContain('Claude Code blocked this command. Run it anyway?')
+})

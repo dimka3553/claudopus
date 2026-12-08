@@ -1,0 +1,74 @@
+import { expect, test } from 'claude-code/testing'
+
+import { commandActs, plainFallback, plainLines, pressAct, screenCalls, toolAct } from './confirm'
+
+const HOME = '/Users/sam'
+const asks = (command: string, scripts: string[] = []) => commandActs(command, scripts, HOME, `${HOME}/repo`).map(one => one.ask)
+
+test('a command that moves money, sends an email, deletes in a service or the home, or puts something live is found by what it does, whatever it is called and in a script it runs too; reads, local servers, staging and the task own words find nothing', () => {
+  const cases: [string, string[], string[]][] = [
+    ['curl https://api.stripe.com/v1/transfers -u "$STRIPE_KEY:" -d amount=1000 -d currency=usd -d destination=acct_9Zq', [], ['Send $10.00 through Stripe to acct_9Zq?']],
+    ['curl -X POST https://api.slash.com/v1/payments --json \'{"amount": 100, "to": "clipify"}\'', [], ['Send $100 through Slash to clipify?']],
+    ['curl https://api.stripe.com/v1/balance -u "$STRIPE_KEY:"', [], []],
+    ['curl -X POST http://localhost:3000/api/payments -d amount=5', [], []],
+    ['stripe payouts create --amount 2500', [], ['Send $25.00 through Stripe?']],
+    ['python3 pay.py', ['import requests\nrequests.post("https://api.mercury.com/api/v1/account/123/transactions/send-money", json={"amount": 40})'], ['Send $40 through Mercury?']],
+    ['python3 pay.py', ['import requests\nrequests.post("https://api.wise.com/v1/transfers", json={"amount": 40, "currency": "eur"})'], ['Send €40 through Wise?']],
+    ['curl -X POST https://api.resend.com/emails -H "Authorization: Bearer $K" --json \'{"to": "ana@example.com", "subject": "Your invoice"}\'', [], ['Send an email to ana@example.com?']],
+    ['printf "hi" | mail -s "Hello" bob@example.com', [], ['Send an email to bob@example.com?']],
+    ['curl -X DELETE https://api.github.com/repos/sam/site', [], ['Delete /repos/sam/site on api.github.com?']],
+    ['gh repo delete sam/site --yes', [], ['Delete with “gh repo delete sam/site --yes”?']],
+    ['psql "$DATABASE_URL" -c "DROP TABLE users"', [], ['Delete with “psql $DATABASE_URL -c DROP TABLE users”?']],
+    ['rm -rf ~/Documents', [], ['Delete ~/Documents and everything in it?']],
+    ['rm -rf ~/Documents/GitHub/site/build /tmp/x', [], []],
+    ['cd site && vercel --prod', [], ['Put it live on Vercel?']],
+    ['vercel deploy --target=preview', [], []],
+    ['fly deploy --app site-staging', [], []],
+    ['vercel --prod --cwd ~/dev/site', [], ['Put it live on Vercel?']],
+    ['npm publish --access public', [], ['Publish to npm?']],
+    ['git push origin my-branch', [], []],
+    ['echo "Send the payment of $100 now"', [], []],
+  ]
+  for (const [command, scripts, said] of cases) expect([command, asks(command, scripts)]).toEqual([command, said])
+})
+
+test("a press on the task's own screen is found however its runner is named or wrapped, and a password typed from the keychain presses nothing", () => {
+  expect(screenCalls(`/plug/codopus/bin/screen pay-1 click Send payment && /plug/codopus/bin/screen pay-1 look`)).toEqual([{ name: 'pay-1', verb: 'click', args: ['Send', 'payment'] }])
+  expect(screenCalls(`bash -c "~/.claude/plugins/cache/x/codopus/0.2.1/bin/screen t key enter"`)).toEqual([{ name: 't', verb: 'key', args: ['enter'] }])
+  expect(screenCalls(`/plug/codopus/screen/screen t js "document.querySelector('button').click()"`)).toEqual([{ name: 't', verb: 'js', args: ["document.querySelector('button').click()"] }])
+  expect(screenCalls('/plug/codopus/bin/screen t type --key SLASH_PASSWORD')).toEqual([])
+  expect(screenCalls('screen -r work')).toEqual([])
+})
+
+test('the confirmation of a press says what happens with the figures the page itself shows, never the task words; an email site asks to send the email; a page the screen finds nothing on asks nothing', () => {
+  const slash = pressAct({ need: true, site: 'app.slash.com', title: 'Send payment · Slash', button: 'Send payment', how: 'click', why: 'a money site', amounts: ['$100.00', '$5,694.12'], lines: ['heading "Review payment"', 'text "From"', 'text "FaceIQ Labs Checking ••5694"', 'text "To"', 'text "Clipify"', 'text "Amount"', 'text "$100.00"', 'text "Send by"', 'text "ACH · arrives in 1-3 business days"', 'text "Balance $5,694.12"', 'button "Send payment"'], print: 'app.slash.com\nsend payment\n$100.00,$5,694.12' }, 'pay-1')
+  expect(slash?.ask).toBe('Send $100.00 from FaceIQ Labs Checking ••5694 to Clipify?')
+  expect(slash?.yes).toBe('Send $100.00')
+  expect(slash?.seal).toEqual({ screen: 'pay-1', print: 'app.slash.com\nsend payment\n$100.00,$5,694.12' })
+  expect(slash?.lines.join('\n')).toContain('- Method: ACH · arrives in 1-3 business days')
+  expect(slash?.lines.join('\n')).toContain("It can't be undone")
+  const mail = pressAct({ need: true, site: 'mail.google.com', button: 'Send', how: 'enter', why: 'an email site', amounts: [], lines: ['field "To", holding "ana@example.com"', 'field "Subject", holding "Invoice"'], print: 'mail.google.com\nsend\n' }, 't')
+  expect([mail?.ask, mail?.yes]).toEqual(['Send this email to ana@example.com?', 'Send it'])
+  expect(pressAct({ need: false }, 't')).toBeUndefined()
+})
+
+test("a connector's tool that pays, sends an email, deletes or deploys is found by its name; reads and drafts are not, nor Codopus's own", () => {
+  expect(toolAct('mcp__claude_ai_Gmail__send_email', { to: 'ana@example.com', subject: 'Hi' })?.ask).toBe('Send email with Gmail?')
+  expect(toolAct('mcp__stripe__create_payout', { amount: 2500 })?.kind).toBe('money')
+  expect(toolAct('mcp__supabase__delete_branch', { branch: 'x' })?.kind).toBe('delete')
+  expect(toolAct('mcp__claude_ai_Gmail__create_draft', {})).toBeUndefined()
+  expect(toolAct('mcp__stripe__list_payouts', {})).toBeUndefined()
+  expect(toolAct('mcp__codopus__ask', {})).toBeUndefined()
+})
+
+test("a blocked command's plain words are the model's four lines, each under its label, money only where there is some; an answer that does not read says so and points at the command", () => {
+  expect(plainLines('Does: Presses Send payment on Slash.\nChanges: Sends money from your Slash account.\nUndo: No, a sent payment stays sent.\nMoney: $100.00 from Checking ••5694 to Clipify')).toEqual([
+    '**What it does:** Presses Send payment on Slash.',
+    '**What it changes:** Sends money from your Slash account.',
+    '**Can it be undone:** No, a sent payment stays sent.',
+    '**Money:** $100.00 from Checking ••5694 to Clipify',
+  ])
+  expect(plainLines('Does: Lists files.\nChanges: Nothing, it only reads\nUndo: Yes, nothing to undo\nMoney: None')).toHaveLength(3)
+  expect(plainLines('title: Old title')).toBeUndefined()
+  expect(plainFallback('Look up the name servers')[0]).toBe('**What it does:** Look up the name servers')
+})

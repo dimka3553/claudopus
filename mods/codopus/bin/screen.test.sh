@@ -6,8 +6,8 @@
 # its picture taken; what the page itself knows read and used (an icon's name, a slider set in one step, a message that came and
 # went, the pointer resting on a part); a page opened as an account in a Chrome profile of its own; with the person's hands on it the task's are refused, the browser's window never leaves the screen, and the
 # person's click through their window and their typing reach the page, until they hand it back and their own app is in front again;
-# stop closes the browser and removes the screen; and a screen whose program is killed outright still has its browser closed and
-# its files cleared.
+# a press that pays waits for the person's confirmation while a harmless one goes through; stop closes the browser and removes
+# the screen; and a screen whose program is killed outright still has its browser closed and its files cleared.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 screen="$here/screen"
@@ -152,6 +152,34 @@ sleep 1
 "$screen" t person-close >/dev/null
 wait "$waiter"; code=$?
 ok 'their window closed with their hands on the screen is no hand back: what waits for one ends saying so, and the task has its screen to look at' '[ "$code" = 6 ] && grep -q "closed their window before handing the screen back" "$tmp/wait.out" && "$screen" t info | grep -q "the task has it$"'
+# a press that pays, on a page about it, waits for the person's confirmation on a card: aim says what it would hit, pressing
+# nothing; the press itself, at its name, its X Y, with Enter on it or from a script, is held and the page is untouched; a harmless
+# press on the same page goes through
+mkdir -p "$tmp/pay"
+cat > "$tmp/pay/send.html" <<'HTML'
+<!doctype html><meta charset=utf-8><title>ready</title>
+<style>body{margin:20px;font:24px system-ui}p{margin:6px}button{font:24px system-ui;margin:12px;padding:8px 20px}</style>
+<p>From</p><p>Main ••5694</p><p>To</p><p>Clipify</p><p>Amount</p><p>$100.00</p>
+<button onclick="document.title='sent'">Send payment</button><button onclick="document.title='reviewed'">Review</button>
+HTML
+"$screen" t browser "file://$tmp/pay/send.html" >/dev/null
+until_ 10 '[ "$("$screen" t js document.title 2>/dev/null)" = ready ]'
+title() { pause 0.6; "$screen" t js document.title; }
+out=$("$screen" t aim click Send payment 2>&1); code=$?
+want_amounts='"amounts":["$100.00"]'
+ok 'aim says a payment'"'"'s press waits for the person, naming its button and its sum, and presses nothing' '[ "$code" = 0 ] && [ "$(echo "$out" | wc -l | tr -d " ")" = 1 ] && echo "$out" | grep -qF "\"need\":true" && echo "$out" | grep -qF "\"button\":\"Send payment\"" && echo "$out" | grep -qF "$want_amounts" && [ "$(title)" = ready ]'
+out=$("$screen" t click Send payment 2>&1); code=$?
+ok 'the payment'"'"'s press by its name is held for the person'"'"'s confirmation, and the page is untouched' '[ "$code" = 7 ] && echo "$out" | grep -q "Codopus holds this press: “Send payment”" && [ "$(title)" = ready ]'
+read -r sx sy < <("$screen" t look Send payment | sed -n 's/.*button "Send payment" at \([0-9]*\),\([0-9]*\).*/\1 \2/p' | head -1)
+out=$("$screen" t click "$sx" "$sy" 2>&1); code=$?
+ok 'the same press at its X Y is held' '[ -n "$sx" ] && [ "$code" = 7 ] && [ "$(title)" = ready ]'
+"$screen" t js "document.querySelector('button').focus()" >/dev/null
+out=$("$screen" t key enter 2>&1); code=$?
+ok 'Enter on the payment'"'"'s button is held' '[ "$code" = 7 ] && [ "$(title)" = ready ]'
+out=$("$screen" t js "document.querySelector('button').click()" 2>&1); code=$?
+ok 'a script that presses it is held' '[ "$code" = 7 ] && [ "$(title)" = ready ]'
+out=$("$screen" t aim click Review 2>&1)
+ok 'a harmless press on the same page needs nothing, and goes through' '[ "$out" = "{\"need\":false}" ] && "$screen" t click Review >/dev/null && [ "$(title)" = reviewed ]'
 "$screen" t stop >/dev/null
 ok 'stop closes its browser and removes the screen and its files' 'until_ 10 "! kill -0 $browser 2>/dev/null && ! kill -0 $daemon 2>/dev/null" && [ ! -e "$tmp/screens/t.json" ] && grep -q "The screen is removed" "$tmp/log"'
 

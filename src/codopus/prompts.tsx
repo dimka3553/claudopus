@@ -21,42 +21,13 @@ const askedFor = (agent: string | undefined, tool: string, input: unknown) => {
 // What the prompt asks, in plain words and never a tool's own name: one line that asks it, what it is for in the task's own words,
 // and exactly what (the command, the message, the page), shown whole. A message names the task it goes to, by its card
 type Asks = Pick<Prompt, 'text' | 'kind' | 'about' | 'detail'>
-const promptOf = (tool: string, input: unknown, list: Todo[]): Asks => {
-  const given = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
-  const field = (key: string) => (typeof given[key] === 'string' ? oneLine(given[key] as string) : '')
-  const whole = (key: string, max: number) => (typeof given[key] === 'string' ? cut((given[key] as string).trim(), max) : '')
-  const file = (path: string) => path.split('/').filter(Boolean).pop() ?? ''
-  const workNamed = (id: string) => {
+const promptOf = (tool: string, input: unknown, list: Todo[]): Asks =>
+  promptWords(tool, input, id => {
     if (!id) return 'another task'
     if (id === 'main' || id === 'parent') return 'its chat'
     const card = list.find(one => one.id === id) ?? list.find(one => id.startsWith(one.id))
     return card ? `the task “${titleOf(card)}”` : 'another task'
-  }
-  const allow = (text: string, detail = '', about = ''): Asks => ({ text: `${text}?`, kind: 'allow', ...(about ? { about } : {}), ...(detail ? { detail } : {}) })
-  if (tool === 'Bash' || tool === 'PowerShell') return allow('Run this command', whole('command', 400), cut(field('description'), 160))
-  if (tool === 'Write') return allow(`Write the file ${file(field('file_path')) || 'a file'}`, field('file_path'))
-  if (tool === 'Edit' || tool === 'MultiEdit' || tool === 'NotebookEdit') return allow(`Change the file ${file(field('file_path') || field('notebook_path')) || 'a file'}`, field('file_path') || field('notebook_path'))
-  if (tool === 'Read') return allow(`Read the file ${file(field('file_path')) || 'a file'}`, field('file_path'))
-  if (tool === 'Glob' || tool === 'Grep') return allow(`Search files for ${cut(field('pattern'), 80) || 'a pattern'}`, field('path'))
-  if (tool === 'WebFetch') return allow(`Open a web page on ${field('url').match(/^https?:\/\/([^/?#]+)/)?.[1] ?? 'the web'}`, field('url'))
-  if (tool === 'WebSearch') return allow(`Search the web for “${cut(field('query'), 80)}”`)
-  if (tool === 'SendMessage') {
-    const to = workNamed(field('to'))
-    return allow(to === 'its chat' ? 'Send this message to its chat' : `Send this message to ${to}`, whole('message', 400) || field('summary'))
-  }
-  if (tool === 'Agent' || tool === 'Task') return allow(`Start the task “${cut(field('description'), 90) || 'with no title'}”`, whole('prompt', 300))
-  if (tool === 'TaskStop') return allow(`Stop ${workNamed(field('task_id') || field('id'))}`)
-  if (tool === 'Skill') return allow(`Use the skill “${field('skill') || field('name')}”`)
-  if (tool === 'AskUserQuestion') {
-    const first = Array.isArray(given.questions) ? (given.questions[0] as { question?: unknown } | undefined)?.question : undefined
-    return { text: typeof first === 'string' && first.trim() ? cut(oneLine(first), 160) : 'It has a question for you', kind: 'question' }
-  }
-  if (tool === 'ExitPlanMode') return { text: 'Approve this plan?', kind: 'plan', detail: whole('plan', 400) }
-  const mcp = tool.match(/^mcp__(.+?)__(.+)$/)
-  const words = field('description') || field('text') || field('query') || field('title') || field('name') || field('url')
-  if (mcp) return allow(`Use “${(mcp[2] ?? '').replace(/_/g, ' ')}” from ${(mcp[1] ?? '').replace(/^plugin_[^_]+_/, '').replace(/[_-]/g, ' ')}`, '', cut(words, 300))
-  return allow('Use one of its tools', '', cut(words, 160))
-}
+  })
 // The start of a command up to its first quote, `$` or line break, as a running shell shows it whatever the quoting
 const snippetOf = (tool: string, input: unknown) => {
   if (tool !== 'Bash') return ''
@@ -301,8 +272,14 @@ const refusedByClaudeCode = async ($: EngineInterface, agent: string, tool: stri
   if (!runnable && connectorRuleOf(tool)) return void (await refusedConnector($, agent, top.id, own, tool, call, refusal.reason))
   if (!runnable && outside && CHANGE_TOOLS.includes(tool)) return void (await refusedOutside($, agent, top.id, own, String(call.file_path ?? call.notebook_path ?? ''), outside))
   if (!runnable) return void (await log($, `refusal of ${tool} for ${agent}: nothing the person could run, so nothing is asked`))
+  // One the person has just confirmed on its card is run at once on that press, with no second card (gateConfirm)
+  const confirmed = confirmedCalls.get(String(call.tool_use_id ?? ''))
+  if (confirmed) return void (await runConfirmed($, top, agent, runnable, confirmed))
   const isRelease = releaseCalls(runnable.command, pluginRoot($), runnable.cwd).length > 0
-  const details = [runDetails(runnable, refusal.reason), isRelease ? RELEASE_SECOND_PRESS : '', own?.parentId ? `A helper of this task wanted it: “${titleOf(own)}”.` : '', outside ? OUTSIDE_COMMAND(shortPath(cwd, 80), shortPath(outside, 80), outside) : '', PRESS_ONLY].filter(Boolean).join('\n\n')
+  // What it does in plain words, then where and why, the command itself folded under them (8 Dec: an Allow that showed only a command)
+  const told = await $.model.complete({ model: NAMING_MODEL, system: PLAIN_SYSTEM, prompt: plainPrompt(runnable.command, runnable.description, refusal.reason), maxTokens: 300, effort: 'low', timeoutMs: 20_000 }).catch(() => undefined)
+  const plain = (told?.isAnswered ? plainLines(told.text) : undefined) ?? plainFallback(runnable.description)
+  const details = [...plain, runDetails(runnable, refusal.reason), isRelease ? RELEASE_SECOND_PRESS : '', own?.parentId ? `A helper of this task wanted it: “${titleOf(own)}”.` : '', outside ? OUTSIDE_COMMAND(shortPath(cwd, 80), shortPath(outside, 80), outside) : '', PRESS_ONLY].filter(Boolean).join('\n\n')
   const asked = isRelease ? BLOCKED_RELEASE_ASK : BLOCKED_ASK
   const at = await nowOf($)
   // Beside any question waiting on the person, which it never replaces; only the same command already waiting for its Allow is not
@@ -390,18 +367,9 @@ const CONNECTOR_ANSWERED = (rule: string, said: string, isReply: boolean) =>
       : `${who(true)} pressed "${DONT_ALLOW}" when asked to let your tasks use ${rule}, which Claude Code refused you. Do not do it, nor reach its result by other means. Carry on without it, and say in your report what was left out.`
 
 // What the task is told of the person's answer to that card: what was refused stays refused
-const REFUSAL_ANSWERED = (command: string, said: string, isReply: boolean) =>
-  `${isReply ? `${who(true)} replied, in their own words, when asked whether to run the command Claude Code refused you (${cut(oneLine(command), 200)}): ${said}` : `${who(true)} pressed "${DONT_ALLOW}" when asked whether to run the command Claude Code refused you (${cut(oneLine(command), 200)}).`} What Claude Code refused stays refused: do not do it, nor reach its result by other means. Carry on without it, and say in your report what was left out.`
-
 // Allow pressed on a card whose command Codopus no longer keeps (runit.tsx, runIt): nothing ran, and the same command tried again
 // is refused again and asked afresh, on a card whose Allow runs it
-const RUN_GONE = (command: string) =>
-  `${who(true)} pressed "${ALLOW}" on your card for the command Claude Code refused you (${cut(oneLine(command), 200)}), but Codopus no longer keeps that command, so it did not run. If you still need it, run exactly the same command once more: Claude Code refuses it again, and your card asks ${who()} afresh, where their press runs it. Do not reach its result another way.`
-
 // What the task is told of the person's words on that card: the command waits there for their press, and words run nothing
-const REFUSAL_WORDS = (command: string, said: string) =>
-  `${who(true)} wrote to you, in their own words, about the command Claude Code refused you (${cut(oneLine(command), 200)}), which waits on your card for their Allow: “${said}”\nAnswer them with the \`ask\` tool: your answer in \`text\` (one plain line) and \`details\` (what it does and why, in everyday words), with no \`choices\`. Codopus shows it inside that permission, which keeps Allow and Don't allow: only their press runs the command, once, as theirs. Do not run it, or another way to the same end, yourself. With nothing else to do, end your step.`
-
 const OWN_CALLS = ['SendMessage', 'TaskStop']
 const isOwnCall = (next: { origin?: { plugin?: string } }) => next.origin?.plugin === 'codopus'
 

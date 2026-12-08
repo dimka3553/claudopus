@@ -2,6 +2,11 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.431 · 8 December 2026
+- Payments, sent emails, deletes and deploys now wait for one clear confirmation on the task's card, whichever task does them and however it words or splits them: it says what happens with the amount, from and to read from the page or the command itself, says it can't be undone, and only your press on its yes lets that one action through.
+- A task's own screen refuses to press Send, Pay, Confirm, Delete and the like on a money, email or account page unless you confirmed that very press, so a script or a key press can't get around the card.
+- A command Claude Code blocked now says in plain words what it does, what it changes and whether it can be undone, with the command itself folded under Show the command.
+
 ## 0.2.430 · 8 December 2026
 - A task now knows when a page on its screen is ready: each press, key, typing, hover, drag and scroll answers once the page has stopped changing, and says so when it is still loading or busy.
 - A message that shows for a moment and goes (a "Saved" in a corner, a tooltip, a warning) is no longer missed: the task is told what the page said since its last step, and for how long it showed.

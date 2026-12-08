@@ -33,7 +33,11 @@ type Need = {
   isActing?: boolean
   asked?: string
   label?: string
+  // `isFolded`: its command stays under Show the command, and a typed answer never presses it (a blocked command, a confirmation)
+  isFolded?: boolean
 }
+// The folded commands shown, by block
+const unfolded = new Set<string>()
 const NEED_LABEL: Record<NeedKind, string> = { permission: 'Permission', question: 'Question', password: 'Password', key: 'Key', disk: 'Disk space' }
 
 // A task's own question, or the command Claude Code blocked it from running: `ask` one of the card's open questions, its newest
@@ -47,7 +51,7 @@ const askNeed = ($: EngineInterface, card: Todo, surface: string, now: number, a
   const sent = sentReplies.get(card.id)
   const isOwnLine = !sent || sent.ask === ask.text || Boolean(ask.replied) || (!sent.ask && Boolean(card.ask && isSameAsk(card.ask, ask)))
   const line = isOwnLine ? sentLine(one, now) : ''
-  const base = { id, at: ask.at, text: ask.text, ...(ask.asked ? { asked: ask.asked } : {}), ...(ask.details ? { details: ask.details } : {}), ...(ask.copy ? { command: ask.copy } : {}), card: one, ...(line ? { line, wholeLine: sentLine(one, now, Infinity) } : {}) }
+  const base = { id, at: ask.at, text: ask.text, ...(ask.refused ? { isFolded: true } : {}), ...(ask.asked ? { asked: ask.asked } : {}), ...(ask.details ? { details: ask.details } : {}), ...(ask.copy ? { command: ask.copy } : {}), card: one, ...(line ? { line, wholeLine: sentLine(one, now, Infinity) } : {}) }
   // Another chat's question is answered here as there; a permission is allowed only there, and a task cut off is carried on there
   const elsewhere = one.chat && (ask.refused || isInterrupted(one)) ? elsewhereOf(one.chat, Boolean(ask.refused), canDismissThere(card)) : ''
   const inBar = repliesInBar(surface)
@@ -135,7 +139,9 @@ const gateNeed = ($: EngineInterface, gate: Gate, card: string, elsewhere: boole
   const isHeld = (gateHeld.has(gate.id) || gateParked.has(gate.id)) && !elsewhere
   // Answered in words: in the task's purple with nothing to press while it answers, as an answered question is; its answer brings the buttons back
   const isActing = isHeld && isGateActing(gate)
-  const about = gate.isUndone
+  const about = gate.kind === 'confirm'
+    ? (gate.about ?? '')
+    : gate.isUndone
     ? `${gate.isOutside ? 'Something outside the panel changed this file, maybe you in an editor' : 'A command wrote to this file'}, so the change was undone. ${ALLOW} makes it again. Either way the changed text is kept beside the file as a .put-back copy.`
     : gate.kind === 'release'
       ? releaseAbout(gate)
@@ -155,11 +161,12 @@ const gateNeed = ($: EngineInterface, gate: Gate, card: string, elsewhere: boole
     ...(from ? { from } : {}),
     ...(details ? { details } : {}),
     ...(gate.kind !== 'release' && gate.command ? { command: gate.command } : {}),
+    ...(gate.kind === 'confirm' ? { isFolded: true, label: 'Confirm' } : {}),
     ...(isHeld ? {} : { where: elsewhere ? 'Allow it on its card in its own chat.' : "It's no longer waiting for you." }),
     ...(isActing ? { isActing: true } : {}),
     buttons: isHeld && !isActing
       ? [
-          { key: `${id}-once-${loadMark}`, label: ALLOW, onPress: () => answerGate($, gate, 'once', card) },
+          { key: `${id}-once-${loadMark}`, label: gate.yes ?? ALLOW, onPress: () => answerGate($, gate, 'once', card) },
           { key: `${id}-deny-${loadMark}`, label: DONT_ALLOW, onPress: () => answerGate($, gate, 'deny', card) },
           // (a release and a change to a file are asked each time)
           ...(gate.kind ? [] : [{ key: `${id}-always-${loadMark}`, label: ALWAYS_ALLOW, isPlain: true, onPress: () => answerGate($, gate, 'always', card) }]),
@@ -295,7 +302,7 @@ const blockRowsOf = (need: Need, room: number) => {
   // row of buttons BLOCK_BUTTONS, the outline and its padding BLOCK_EDGE; a row of the card is BLOCK_ROW
   const details = need.details ? lines(need.details) * BLOCK_LINE : 0
   const pictures = Math.ceil((need.card?.ask?.pictures?.length ?? 0) / 2) * (ASK_PIC_TALL + BLOCK_LINE + 8)
-  const command = need.command ? lines(need.command) * BLOCK_LINE + 16 : 0
+  const command = need.command && (!need.isFolded || unfolded.has(need.id)) ? lines(need.command) * BLOCK_LINE + 16 : need.command ? BLOCK_BUTTONS : 0
   // (the row of values to copy, reckoned as two rows of buttons)
   const pastes = pasteValues(needWords(need)).some(value => value !== need.command) ? 2 * BLOCK_BUTTONS : 0
   const buttons = need.buttons.length ? Math.ceil(need.buttons.reduce((n, button) => n + button.label.length + 6, 0) / (per * 1.4)) * BLOCK_BUTTONS : 0
@@ -334,7 +341,12 @@ const needBlock = ($: EngineInterface, ui: Ui, need: Need, opts: { isWhole?: boo
         </ui.Box>
       ) : null}
       {opts.pictures ?? null}
-      {need.command ? (
+      {need.command && need.isFolded ? (
+        <ui.Box flexDirection="row">
+          <ui.Button key={`fold-${need.id}-${presses}`} label={unfolded.has(need.id) ? HIDE_COMMAND : SHOW_COMMAND} plain dimColor onPress={() => void ((presses += 1), unfolded.has(need.id) ? unfolded.delete(need.id) : unfolded.add(need.id), drawAgain($))} />
+        </ui.Box>
+      ) : null}
+      {need.command && (!need.isFolded || unfolded.has(need.id)) ? (
         <ui.Box flexDirection="column" backgroundColor={FILL} paddingLeft={2}>
           <ui.Box flexDirection="row" alignItems="center" gap={1}>
             <ui.Box flexGrow={1} flexShrink={1} minWidth={0}>

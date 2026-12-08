@@ -27,11 +27,11 @@ const typedWaiting = async ($: EngineInterface): Promise<Typed[]> => {
   const now = await nowOf($)
   const cards = (await read($, todos)).filter(one => !one.parentId && !one.chat)
   const own = new Set(cards.map(one => one.id))
-  const onCards = cards.flatMap(one => needsOf($, asPressed(one), '', now).map(need => ({ need, card: one, title: titleOf(one), isPressOnly: Boolean(isAskOf(need, one.id) && need.card?.ask?.refused) })))
+  const onCards = cards.flatMap(one => needsOf($, asPressed(one), '', now).map(need => ({ need, card: one, title: titleOf(one), isPressOnly: Boolean((isAskOf(need, one.id) && need.card?.ask?.refused) || need.label === 'Confirm') })))
   const loose = [
     ...looseGates.filter(gate => !gatePressed.has(gate.id)).map(gate => gateNeed($, gate, '', false, 'This chat')),
     ...waiting.filter(p => !p.card || !own.has(p.card)).map(p => promptNeed($, p)),
-  ].map(need => ({ need, title: '', isPressOnly: false }))
+  ].map(need => ({ need, title: '', isPressOnly: need.label === 'Confirm' }))
   return [...onCards, ...loose].filter(one => (one.need.kind === 'permission' || one.need.kind === 'question') && !one.need.isActing && one.need.buttons.some(b => !b.isOpener))
 }
 // The button a typed message presses on one block, and the words left over that name its task

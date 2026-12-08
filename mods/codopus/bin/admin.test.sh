@@ -42,13 +42,13 @@ if [ -n "$mac" ]; then
   security create-keychain -p "" "$keychain" && security list-keychains -s "$keychain" && security default-keychain -s "$keychain" || { echo "admin.test.sh: no keychain could be made under $HOME"; exit 1; }
   security unlock-keychain -p "" "$keychain" 2>/dev/null
 fi
-# Seals are made by the hook's own script, read out of its source (src/codopus/gate.tsx), which also makes the key: what the hook
-# seals is then what this runner takes. A seal under another key is made here
+# Seals are made by the hook's own script, read out of its source (sealScript in hooks/confirm.ts, under the key gate.tsx names),
+# which also makes the key: what the hook seals is then what this runner takes. A seal under another key is made here
 hook_seal=$(node -e '
-  const text = require("fs").readFileSync(process.argv[1], "utf8")
-  const GATE_SERVICE = /const GATE_SERVICE = \x27([^\x27]+)\x27/.exec(text)[1]
-  process.stdout.write(eval(/const SEAL = (`[\s\S]*?`)\n/.exec(text)[1]))
-' "$src/codopus/gate.tsx") && [ -n "$hook_seal" ] || { echo "admin.test.sh: the hook's seal script was not read from src/codopus/gate.tsx"; exit 1; }
+  const read = f => require("fs").readFileSync(f, "utf8")
+  const GATE_SERVICE = /const GATE_SERVICE = \x27([^\x27]+)\x27/.exec(read(process.argv[1]))[1]
+  process.stdout.write(eval(/export const sealScript = \(GATE_SERVICE: string\) => (`[\s\S]*?`)\n/.exec(read(process.argv[2]))[1]))
+' "$src/codopus/gate.tsx" "$src/../mods/codopus/hooks/confirm.ts") && [ -n "$hook_seal" ] || { echo "admin.test.sh: the hook's seal script was not read from hooks/confirm.ts"; exit 1; }
 # (on Windows it takes the person's profile as its home, as the runners do: here it takes this test's own instead)
 if [ -n "$windows" ]; then
   was=$hook_seal

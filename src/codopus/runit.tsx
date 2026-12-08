@@ -134,6 +134,14 @@ const runIt = async ($: EngineInterface, one: Todo) => {
     if (!runList.find(other => isSameRun(other, run))?.startedAt) runPressed.delete(runKey(run))
   }
 }
+// A command the person confirmed that Claude Code then refused runs at once on that same press, the screen's grant made again for it
+const runConfirmed = async ($: EngineInterface, top: Todo, agent: string, runnable: NonNullable<ReturnType<typeof runnableOf>>, acts: Act[]) => {
+  for (const act of acts) if (act.seal) await issueGrant($, `${agent}-run`, { host: `screen:${act.seal.screen}`, command: act.seal.print }, 'confirm-grant')
+  const at = await nowOf($)
+  await offerRun($, top.id, agent, at, runnable)
+  const run = runList.find(one => isSameRun(one, { card: top.id, askAt: at }))
+  if (run) await tell($, agent, `${named(CONFIRM_RAN(acts[0]?.yes ?? ALLOW))}\n${await startRun($, top, run)}`).catch(err => log($, `confirmed run not told: ${String(err)}`))
+}
 // Started once its question is cleared, on that press; whatever goes wrong is said on the card. Answers what the task is told
 const startRun = async ($: EngineInterface, one: Todo, run: PressRun): Promise<string> => {
   const at = await nowOf($)
