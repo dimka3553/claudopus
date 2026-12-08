@@ -230,7 +230,7 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
   on('fs.exists', (_, e) => ({ value: files.has(inProfile(_, e).path) }))
   // What a folder holds: its files, and the folders its deeper files are in
   // `slow`: what the test holds until it lets it go (`list <folder>`, `run <argv>`), as a Mac under load is slow to give it
-  on('fs.list', (_, raw) => { const e = inProfile(_, raw); const held = options.slow?.(`list ${e.path}`); const value = () => (events.push(`list ${e.path}`), {
+  on('fs.list', (_, raw) => { const e = inProfile(_, raw); const slowed = options.slow?.(`list ${e.path}`); const held = typeof slowed === 'number' ? undefined : slowed; const value = () => (events.push(`list ${e.path}`), {
     value: [...new Set([...files.keys()].filter(path => path.startsWith(`${e.path}/`)).map(path => path.slice(e.path.length + 1)))]
       // A file's time is 0 unless the test lays it as mtime:<path>
       .map(rest => ({ name: rest.split('/')[0] ?? rest, kind: rest.includes('/') ? 'dir' : 'file', size: 1, mtimeMs: Number(files.get(`mtime:${e.path}/${rest}`) ?? 0), isLink: false }))
