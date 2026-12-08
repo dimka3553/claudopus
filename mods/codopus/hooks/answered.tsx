@@ -82,9 +82,9 @@ const aboutOf = (ui: Ui, key: string, was: { details?: string; command?: string;
   was.command && (!was.isFolded || !fold || fold.isOpen) ? <ui.Box key={`${key}-command`} flexDirection="column" paddingLeft={2}><ui.Text mono wrap="wrap">{was.command}</ui.Text></ui.Box> : null,
 ]
 // A question answered, as the chat keeps it where it was asked: its label, the question, quiet, what it said and its command as
-// they were, and the answer in one grey line under them
-export const answeredBlock = (ui: Ui, key: string, label: string, was: { text: string; details?: string; command?: string; isFolded?: boolean }, said: string, fold?: { isOpen: boolean; onPress: () => void }) => (
-  <ui.Box key={key} flexDirection="column" gap={was.details || was.command ? 1 : 0}>
+// they were, and the answer in one grey line under them; `isOutlined`: inset as the open block was, inside its task's outline
+export const answeredBlock = (ui: Ui, key: string, label: string, was: { text: string; details?: string; command?: string; isFolded?: boolean }, said: string, fold?: { isOpen: boolean; onPress: () => void }, isOutlined = false) => (
+  <ui.Box key={key} flexDirection="column" flexShrink={0} gap={was.details || was.command ? 1 : 0} {...(isOutlined ? { paddingX: 1, paddingY: 1 } : {})}>
     <ui.Box key={`${key}-head`} flexDirection="column">
       <ui.Text dimColor wrap="truncate-end">{label}</ui.Text>
       <ui.Text wrap="wrap">{was.text}</ui.Text>

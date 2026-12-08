@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.434 · 8 December 2026
+- A question you answered in the chat keeps its outline, in its task's colour as it stands now: purple while the task works on, blue once delivered, green once done.
+
 ## 0.2.433 · 8 December 2026
 - A question or permission you answered keeps everything it said, in the chat and on its card, with your answer under it, after a reload too: on the card it is folded under Show the details.
 

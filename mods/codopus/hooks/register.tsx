@@ -3969,7 +3969,7 @@ const was = card.answered?.find(one => isAnswerTo(one, item))
 const said = answer?.line ?? item.said ?? (item.isAsk ? WITHDRAWN_LINE : '✓ Answered')
 return {
 item: answer?.isKept && item.said !== answer.line ? { ...item, said: answer.line } : item,
-node: answeredBlock(ui, `waits-answered-${n}-${i}`, NEED_LABEL[item.kind], item.details || item.command || !was ? item : { ...waitShownOfAnswered(was), ...item }, said, foldOf($, `${shownKey}|${i}`)),
+node: squareOutline(ui.Box, stageColor(stageOf(cards, card)) ?? QUIET_EDGE, `wa-${n}-${i}`, answeredBlock(ui, `waits-answered-${n}-${i}`, NEED_LABEL[item.kind], item.details || item.command || !was ? item : { ...waitShownOfAnswered(was), ...item }, said, foldOf($, `${shownKey}|${i}`), true)),
 }
 })
 if (shown.length && JSON.stringify(drawn.map(one => one.item)) !== JSON.stringify((await waitsShownNow($)).get(shownKey))) keepWaitsShown($, shownKey, drawn.map(one => one.item))
