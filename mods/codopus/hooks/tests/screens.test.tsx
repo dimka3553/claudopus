@@ -1209,6 +1209,8 @@ test('a question that asks the person for a value the task can get itself, a key
   // and in any words: one that names a password, a link and the signing in still gets its boxes, never the advice to ask for a
   // key or to do a website's steps alone (8 Dec: every way of asking for the Slash sign-in was turned back, and none was shown)
   expect(await ask('c3', { text: 'Your Chrome has no Example password saved, so Example is signed out in my browser. Give me the Example sign-in once.', details: `${ABOUT} Its page is https://app.example.com/login, where I sign in and then open the settings.`, login: 'example.com' })).toMatch(/^Shown above the chat and on your card as boxes for example\.com: Email/)
+  // (nor is a fingerprint for a password the Mac fills in a key to paste)
+  expect((await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'c4', agentId: 'a1', text: 'Touch ID: put your fingerprint so the Mac fills in the Example password on my screen.', details: ABOUT, screen: true } as never)).deny).toBeUndefined()
   // a question that only names what is recorded asks for none of it
   for (const [id, text] of [['d6', 'Send the email about the new payouts to every creator on 1 January?'], ['d7', 'Email Stripe support about the company name on the invoices?']] as const) expect(await ask(id, { text, details: ABOUT })).not.toContain('Not shown')
   await pane.unmount()

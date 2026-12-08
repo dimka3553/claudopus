@@ -11231,6 +11231,7 @@ const mode: BoxMode = (inBar ? undefined : boxModes.get(one.id)) ?? 'key'
 const isOpen = Boolean(barOpen && isBoxKind(barOpen.kind) && barOpen.id === one.id)
 const close = { key: `${id}-close-${boxPresses}`, label: 'Close', isPlain: true, isOpener: true, onPress: (press: { surface: string }) => openBar($, undefined, press.surface) }
 const refuse = { key: `${id}-cancel-${boxPresses}`, label: isKey ? DONT_GIVE : DONT_ALLOW, onPress: () => void cancelBox($, one.id) }
+const respond = { key: `${id}-respond-${boxPresses}`, label: ANSWER_IN_WORDS, isPlain: true, isOpener: true, onPress: (press: { surface: string }) => openBar($, { kind: 'words', id: one.id }, press.surface) }
 const command = isKey ? '' : (adminCalls(one.command ?? '', pluginRoot($))[0]?.command ?? '')
 return {
 id,
@@ -11244,11 +11245,11 @@ details: one.details,
 ...(isOpen || !boxHeldReply.has(one.id) ? {} : { extra: (ui: Ui) => heldReplyButtons($, ui, one.id, 'box') }),
 buttons: inBar
 ? isOpen
-? [close, refuse]
+? [close, refuse, ...(isKey ? [respond] : [])]
 : [
 { key: `${id}-paste-${boxPresses}`, label: isKey && one.name && !one.fields ? PASTE_IT : TYPE_IT, isOpener: true, onPress: (press: { surface: string }) => openBar($, { kind: barKindOf(one, 'key'), id: one.id }, press.surface) },
 refuse,
-...(isKey ? [{ key: `${id}-respond-${boxPresses}`, label: ANSWER_IN_WORDS, isPlain: true, isOpener: true, onPress: (press: { surface: string }) => openBar($, { kind: 'words', id: one.id }, press.surface) }] : []),
+...(isKey ? [respond] : []),
 ]
 : [
 refuse,
@@ -13630,6 +13631,7 @@ return one && !namesWhole(String(input.for ?? ''), one.name) ? KEY_KEPT(root, on
 if (e.tool === `${TOOLS}ask`) {
 if (typeof (input as { key?: unknown }).key === 'string' && String((input as { key?: unknown }).key).trim()) return ''
 if ((input as { login?: unknown }).login) return ''
+if ((input as { screen?: unknown }).screen === true || (input as { screen?: unknown }).screen === 'true') return ''
 const said = `${String(input.text ?? '')} ${String(input.copy ?? '')}`
 const about = String(input.details ?? '')
 if (!/\b(?:key|token|password|secret|credentials?|login)s?\b/i.test(said) && !/[A-Z0-9]_[A-Z0-9]/.test(said)) return ''
