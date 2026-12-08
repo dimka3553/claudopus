@@ -179,6 +179,13 @@ const keyAsked = async ($: EngineInterface, e: { tool: string }): Promise<string
   if (e.tool === `${TOOLS}ask`) {
     // One that names the key brings its box: a saved key of that name is replaced, and one of another name stays beside it
     if (typeof (input as { key?: unknown }).key === 'string' && String((input as { key?: unknown }).key).trim()) return ''
+    // One that asks for a sign-in with `login` brings its boxes too, whatever its words: "Give me the Slash sign-in once", with a
+    // password named, was told to ask with `key`, and the `key` it then asked with was turned back as steps on a website, so
+    // the person was never shown a box (8 Dec)
+    if ((input as { login?: unknown }).login) return ''
+    // A step of the person's hands on the task's screen pastes no key: what it may ask for is judged where it is shown (a
+    // fingerprint for a password the Mac fills in was refused here for naming the password, 8 Dec)
+    if ((input as { screen?: unknown }).screen === true || (input as { screen?: unknown }).screen === 'true') return ''
     // What the ask tells the person to do (a word for a key, and a kept key's name or every word of it), or, when it asks them to
     // paste or type something, what it is about
     const said = `${String(input.text ?? '')} ${String(input.copy ?? '')}`

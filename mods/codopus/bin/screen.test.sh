@@ -3,7 +3,8 @@
 # that lets it take pictures and has a browser for it (screen check), the real thing, out of sight: a screen is made, its browser
 # opened on it as a normal browser with no remote debugging, its page read as a screen reader reads it, pressed (at a spot and by
 # a part's name), dragged and scrolled as a real mouse does and typed in, each saying what it did,
-# its picture taken; with the person's hands on it the task's are refused, the browser's window never leaves the screen, and the
+# its picture taken; what the page itself knows read and used (an icon's name, a slider set in one step, a message that came and
+# went, the pointer resting on a part); a page opened as an account in a Chrome profile of its own; with the person's hands on it the task's are refused, the browser's window never leaves the screen, and the
 # person's click through their window and their typing reach the page, until they hand it back and their own app is in front again;
 # a press that pays waits for the person's confirmation while a harmless one goes through; stop closes the browser and removes
 # the screen; and a screen whose program is killed outright still has its browser closed and its files cleared.
@@ -49,6 +50,13 @@ cat > "$tmp/page.html" <<'HTML'
 <div id=p style="position:absolute;left:0;top:320px;width:300px;height:100px;background:#ccd"></div>
 <div id=roll style="position:absolute;left:320px;top:320px;width:300px;height:100px;overflow:auto"><div style="height:2000px"></div></div>
 <div id=d style="position:absolute;left:640px;top:320px;width:60px;height:60px;background:#c33"></div>
+<svg style="display:none"><symbol id="icon-trash" viewBox="0 0 16 16"><path d="M3 4h10M4 4l1 10h6l1-10"/></symbol></svg>
+<div style="position:absolute;left:0;top:440px;font:16px system-ui">
+<button onclick="document.body.dataset.r='bin'" style="width:40px;height:40px"><svg width=16 height=16><use href="#icon-trash"/></svg></button>
+<input type=range id=vol aria-label=Volume min=0 max=100 value=30 style="width:200px">
+<button onclick="setTimeout(()=>{const t=document.createElement('div');t.setAttribute('role','status');t.style.cssText='position:fixed;right:10px;bottom:10px';t.textContent='Saved fine';document.body.append(t);setTimeout(()=>t.remove(),600)},300)">Keep</button>
+<span id=tip onmouseenter="document.body.dataset.over=1" style="display:inline-block;padding:10px">Fee</span>
+</div>
 <script>
 p.onpointerdown = e => p.dataset.at = e.isTrusted + ':' + navigator.userActivation.isActive + ':' + Math.round(e.clientX) + ',' + Math.round(e.clientY)
 let from = null
@@ -101,6 +109,16 @@ ok 'a click is a real press at that very spot, on a part that is no button' 'unt
 ok 'the wheel scrolls what is under it' 'until_ 3 "[ \"\$(\"$screen\" t js roll.scrollTop)\" = 240 ]"'
 "$screen" t drag $((wx + 670)) $((wy + bars + 350)) $((wx + 870)) $((wy + bars + 390)) >/dev/null
 ok 'a drag moves what it holds' 'until_ 3 "[ \"\$(\"$screen\" t js d.offsetLeft)\" = 840 ]"'
+# what the page itself knows: an icon's name, a slider set in one step, a message that came and went, the pointer resting on a part
+out=$("$screen" t look)
+ok 'a button that is only an icon is read with what its icon is called, and pressed by it' 'echo "$out" | grep -q "its icon called \"trash\"" && "$screen" t click trash >/dev/null && [ "$("$screen" t js "document.body.dataset.r")" = bin ]'
+ok 'a slider is read with its range' 'echo "$out" | grep -Eq "slider \"Volume\", at 30 \(from 0 to 100\)"'
+out=$("$screen" t set Volume 70)
+ok 'a slider is set in one step, which reads it back' '[ "$("$screen" t js "vol.value")" = 70 ] && echo "$out" | grep -q "70"'
+out=$("$screen" t click Keep)
+ok 'a press answers once the page has settled, with what it said for a moment' 'echo "$out" | grep -q "the page said" && echo "$out" | grep -q "Saved fine"'
+"$screen" t hover Fee >/dev/null
+ok 'the pointer rests on a part' '[ "$("$screen" t js "document.body.dataset.over")" = 1 ]'
 ok 'the person still has their own app in front' '! "$screen" person | grep -Eq "front screen$|front-pid $browser$"'
 out=$("$screen" t shot "$tmp/shot.png" 2>&1)
 ok 'a picture of the screen is written at its size' 'echo "$out" | grep -q "shot.png 1024x700$" && [ "$(sips -g pixelWidth "$tmp/shot.png" | tail -1 | tr -dc 0-9)" = 1024 ]'
@@ -168,7 +186,8 @@ ok 'stop closes its browser and removes the screen and its files' 'until_ 10 "! 
 # killed outright: its browser is closed all the same, and nothing of it is left
 "$screen" k start --size 800x600 > "$tmp/log2" 2>&1 &
 daemon=$!; pids="$pids $daemon"
-until_ 15 '[ -f "$tmp/screens/k.json" ]'; "$screen" k browser about:blank >/dev/null 2>&1
+until_ 15 '[ -f "$tmp/screens/k.json" ]'; out=$("$screen" k browser about:blank --as second@example.com 2>&1)
+ok 'a page is opened as an account in a Chrome profile kept for it, and the accounts say so' 'echo "$out" | grep -q "new Chrome profile kept for second@example.com" && ps -o args= -p "$(tail -1 "$tmp/screens/k.pids")" | grep -q -- "--profile-directory=Profile 1" && "$screen" k accounts | grep -q "kept for second@example.com, not signed in"'
 browser=$(tail -1 "$tmp/screens/k.pids" 2>/dev/null); pids="$pids $browser"
 kill -9 "$daemon"
 ok 'a screen killed outright has its browser closed and its files cleared' '[ -n "$browser" ] && until_ 10 "! kill -0 $browser 2>/dev/null && [ ! -e \"$tmp/screens/k.json\" ] && [ ! -e \"$tmp/screens/k.pids\" ]"'

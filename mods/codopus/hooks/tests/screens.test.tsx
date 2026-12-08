@@ -1154,6 +1154,13 @@ test("a task serving a screen of its own says so on its card with View screen, w
   expect(await until(async () => (ran.filter(one => one.endsWith(' wait')).length === 2 ? true : undefined))).toBe(true)
   expect(await until(async () => appended.find(line => line.startsWith('a1: ') && line.includes('pressed "Hand back"')))).toContain('in answer to your question: Sign in to Google on my screen.')
   expect(await until(async () => ((await views()).some(one => !/^screen-view-a1-/.test(one.key ?? ''))) ? undefined : true)).toBe(true)
+  // A fingerprint needs no press first: the window opens with their hands on it as the question comes (8 Dec, the person: "if a
+  // fingerprint is needed the screen should just go on top of the window immediately instead of waiting for me to click")
+  const opened = () => ran.filter(one => one.includes('--control')).length
+  const had = opened()
+  expect(String((await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k3', agentId: 'a1', text: 'Touch the sensor on my screen: Touch ID for the passkey.', screen: true } as never)).result)).toContain('opened in front of')
+  expect(await until(async () => (opened() === had + 1 ? true : undefined))).toBe(true)
+  expect(await until(async () => appended.find(line => line.startsWith('a1: ') && line.includes('Touch ID for the passkey')))).toContain('pressed "Hand back"')
   // Delivered with the screen still serving: it is stopped, once
   expect(ran.filter(one => one.endsWith(' stop'))).toEqual([])
   await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'h1', agentId: 'a1', message: 'Fixed the nose.' } as never)
@@ -1206,6 +1213,11 @@ test('a question that asks the person for a value the task can get itself, a key
   // refused it, it gets its boxes, with the name Chrome has it under filled in
   expect(await ask('c1', { text: 'Sign in to GitHub?', details: ABOUT, login: 'github.com' })).toMatch(/^Not shown: the person is not asked to type a sign-in their Chrome has saved\. github\.com signs in as sam-hub with the password the person's Chrome has saved, which the browser on your own screen has too.*take Chrome's suggestion \(`key down`, `key enter`\).*then press the page's own button/)
   expect(await ask('c2', { text: 'Sign in to GitHub?', details: ABOUT, login: 'github.com' })).toMatch(/^Shown above the chat and on your card as boxes for github\.com: Email \(filled in: sam-hub\), Password/)
+  // and in any words: one that names a password, a link and the signing in still gets its boxes, never the advice to ask for a
+  // key or to do a website's steps alone (8 Dec: every way of asking for the Slash sign-in was turned back, and none was shown)
+  expect(await ask('c3', { text: 'Your Chrome has no Example password saved, so Example is signed out in my browser. Give me the Example sign-in once.', details: `${ABOUT} Its page is https://app.example.com/login, where I sign in and then open the settings.`, login: 'example.com' })).toMatch(/^Shown above the chat and on your card as boxes for example\.com: Email/)
+  // (nor is a fingerprint for a password the Mac fills in a key to paste)
+  expect((await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'c4', agentId: 'a1', text: 'Touch ID: put your fingerprint so the Mac fills in the Example password on my screen.', details: ABOUT, screen: true } as never)).deny).toBeUndefined()
   // a question that only names what is recorded asks for none of it
   for (const [id, text] of [['d6', 'Send the email about the new payouts to every creator on 1 January?'], ['d7', 'Email Stripe support about the company name on the invoices?']] as const) expect(await ask(id, { text, details: ABOUT })).not.toContain('Not shown')
   await pane.unmount()

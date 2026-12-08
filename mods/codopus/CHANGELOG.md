@@ -2,6 +2,28 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.430 · 8 December 2026
+- A task now knows when a page on its screen is ready: each press, key, typing, hover, drag and scroll answers once the page has stopped changing, and says so when it is still loading or busy.
+- A message that shows for a moment and goes (a "Saved" in a corner, a tooltip, a warning) is no longer missed: the task is told what the page said since its last step, and for how long it showed.
+- A task sees more of a page: buttons that are only an icon are named by their icon ("trash", "pencil"), parts that take a press but are not real buttons are listed, a list shows its choices, a long list says how far it is scrolled and how many rows it has, and the words drawn in a canvas are read with where they are.
+- New for a task's hands on its screen: resting the pointer on a part to open a menu or tooltip, setting a slider, a date, a time, a list or a box in one step that reads the result back, dragging one part onto another by their names, scrolling a long list until given words show, and going to the top, the end or a place in it at once.
+- A press at a spot says what it landed on, a press by name says when something else lies over the part, and of several parts with the same name the task can pick the one beside given words. When nothing a screen reader reads changed, the task is told whether the picture did and what is drawn there now.
+- For small or crowded parts a task can take a picture of one area drawn large with the screen's own coordinates on it, or a picture with every pressable part numbered.
+- A button of a page that opens a menu of the page's own is pressed like any button; before, it got the typing cursor and no press.
+- A task can see which Google accounts its browser is signed in to and open a page as the one the work belongs to, each account in a Chrome profile of its own that keeps its sign-in from task to task.
+- A page's own "OK or Cancel" question is read once and answered by pressing its button by name.
+- Pages on a task's screen no longer die with "Aw, Snap! Error code: 5" when the task presses a link or button that changes the page and its address at once, as sign-in pages and most web apps do: the fault was in how the press was sent.
+- Your window onto a task's screen no longer disappears and comes back while the task works: it steps aside only once you have really turned to another app, never for another task's browser or an app in front for a moment.
+- When a task asks for your fingerprint on its screen (Touch ID, a passkey), the window opens in front of you at once, with no press on View screen first.
+- What you sign in to on a second task's screen is kept: when the task ends, its browser's sign-ins take the place of the kept ones, or wait until the kept ones are free.
+- A list or area is scrolled by its name, and of several parts with the same name the one beside given words is found when it is out of view too.
+
+## 0.2.429 · 8 December 2026
+- A task's question for a sign-in now always shows its boxes above the chat. Before, one that named a password or a link was refused in every wording, so the task gave up without asking you.
+- A sign-in's boxes keep Answer in words beside them while they are open, so you can tell the task something instead of typing a password.
+- A task may ask for your fingerprint for a password the Mac fills in; that question was refused for naming the password.
+- A task looks for a sign-in in the Mac's own Passwords before asking you to type one, and asks only for your fingerprint.
+
 ## 0.2.428 · 8 December 2026
 - A task never asks you to type a password on its screen: a sign-in asked that way, in any words, goes back to the task every time, and reaches you only as the boxes above the chat.
 - The passwords your Chrome has saved are used before you are asked: the task's browser has them through your Google account and fills them in itself, and the task presses Sign in. You are asked only for a site Chrome has nothing for, once.
