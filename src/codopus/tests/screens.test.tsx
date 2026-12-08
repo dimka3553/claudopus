@@ -103,11 +103,12 @@ test("while the person's window onto a task's screen is open its button reads Hi
   const { appended } = world(on, {
     slow: what => {
       const m = /^run \S*bin\/screen (\S+) (\S+)/.exec(what)
-      if (!m) return undefined
-      ran.push(`${m[1]} ${m[2]}`)
+      if (!m?.[1]) return undefined
+      const who = m[1]
+      ran.push(`${who} ${m[2]}`)
       // (`closing` is held until the window is closed: by `hide`, or by the test as the person's own close button)
-      if (m[2] === 'closing') return new Promise<void>(go => void (open[m[1]] = go))
-      if (m[2] === 'hide') open[m[1]]?.()
+      if (m[2] === 'closing') return new Promise<void>(go => void (open[who] = go))
+      if (m[2] === 'hide') open[who]?.()
       return undefined
     },
   })
