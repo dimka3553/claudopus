@@ -2,6 +2,10 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.435 · 8 December 2026
+- Tasks can now use any Mac app on a screen of their own, as they do a browser (tried with GarageBand and TextEdit): every window the app opens comes to that screen, even while you work in a full-screen app, and the task clicks, types, drags and picks from the app's menus there without touching your mouse, keyboard or desktop.
+- Many tasks can use Mac apps at the same time, each on its own screen: every app there works as if it were the one in front (its menus, shortcuts, Save and Open boxes), while the app you work in stays in front on your Mac and keeps your keyboard.
+
 ## 0.2.434 · 8 December 2026
 - A question you answered in the chat keeps its outline, in its task's colour as it stands now: purple while the task works on, blue once delivered, green once done.
 
