@@ -2,6 +2,12 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.423 · 8 December 2026
+- A task that opens its own screen while another task's screen is open now gets a Chrome with your same sign-ins, instead of one that is signed out.
+- The window onto a task's screen now shows over the app you opened it from, such as Claude, and steps aside when you switch to another app, instead of floating over everything. If it was open but no longer drawn, View screen brings it back.
+- A task can no longer hang forever waiting for a picture of its screen: the Mac gets eight seconds, twice.
+- A drag on a task's screen straight after a scroll no longer stops after its first step.
+
 ## 0.2.422 · 8 December 2026
 - A task's presses on its own screen are now a real mouse's, at the very spot it means: they land on buttons that ignored it before, on the right row of a list inside another site's frame (Stripe's bank list), and in popup windows. Scrolling and dragging work the same way, and your own pointer and the app you are in stay yours.
 - A task no longer hands you a list of steps to do on its screen: a question that does is turned back, and the task does them itself and asks you only for what is yours, such as a password, a code from your phone or a payment.
