@@ -14856,10 +14856,12 @@ return { result: `${cleared.length > 1 ? `Cleared: your card no longer has your 
 }
 if (card) for (const ask of replaced) await askGone($, card, undefined, ask)
 if (card && was?.text !== text) await askAloud($, card, text).catch(err => log($, `ask not told: ${String(err)}`))
+const touch = card?.ask && screenName && was?.text !== text && /touch id|fingerprint|passkey/i.test(text + details)
+if (touch) void viewScreen($, card, true).catch(() => 0)
 if (wantsPicture && !isSameAsk && pictures[0]) await openQuestionPicture($, pictures[0])
 if (card) await askInChat($, card)
 const leavesOpen = (Array.isArray(input.choices) ? input.choices : []).some(one => typeof one === 'string' && LEAVES_OPEN.test(plainWords(one)))
-const screen = screenName ? SCREEN_ASKED(who(), runnerAt(pluginRoot($), 'screen'), screenName) : screenName === '' ? SCREEN_MISSING(runnerAt(pluginRoot($), 'screen')) : ''
+const screen = screenName ? SCREEN_ASKED(who(), runnerAt(pluginRoot($), 'screen'), screenName, Boolean(touch)) : screenName === '' ? SCREEN_MISSING(runnerAt(pluginRoot($), 'screen')) : ''
 return { result: ASK_SHOWN({ who: who(), Who: who(true), mac: thisMac(), command, given0, copy, choices, details, isAfar: isRunFromAfar, isLinux, isWindows, isLong: text !== asked, isTooLong: whole.length > ASK_DETAILS, most: ASK_DETAILS, release, releaseGiven, leavesOpen, isScreen: Boolean(screenName), hadChoices: Array.isArray(input.choices) && input.choices.length > 0, drawn: Boolean(drawn), pictures: pictures.length, lost: givenPics.length - pictures.length, open: card ? asksOf(card).length : 1, gone: replaced.map(ask => cut(ask.text, 100)), screen }) }
 })
 on('tool.call', { tool: 'mcp__codopus__report' }, async ($, e) => {

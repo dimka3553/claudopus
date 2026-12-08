@@ -1154,6 +1154,13 @@ test("a task serving a screen of its own says so on its card with View screen, w
   expect(await until(async () => (ran.filter(one => one.endsWith(' wait')).length === 2 ? true : undefined))).toBe(true)
   expect(await until(async () => appended.find(line => line.startsWith('a1: ') && line.includes('pressed "Hand back"')))).toContain('in answer to your question: Sign in to Google on my screen.')
   expect(await until(async () => ((await views()).some(one => !/^screen-view-a1-/.test(one.key ?? ''))) ? undefined : true)).toBe(true)
+  // A fingerprint needs no press first: the window opens with their hands on it as the question comes (8 Dec, the person: "if a
+  // fingerprint is needed the screen should just go on top of the window immediately instead of waiting for me to click")
+  const opened = () => ran.filter(one => one.includes('--control')).length
+  const had = opened()
+  expect(String((await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k3', agentId: 'a1', text: 'Touch the sensor on my screen: Touch ID for the passkey.', screen: true } as never)).result)).toContain('opened in front of')
+  expect(await until(async () => (opened() === had + 1 ? true : undefined))).toBe(true)
+  expect(await until(async () => appended.find(line => line.startsWith('a1: ') && line.includes('Touch ID for the passkey')))).toContain('pressed "Hand back"')
   // Delivered with the screen still serving: it is stopped, once
   expect(ran.filter(one => one.endsWith(' stop'))).toEqual([])
   await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'h1', agentId: 'a1', message: 'Fixed the nose.' } as never)
