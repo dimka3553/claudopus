@@ -709,7 +709,8 @@ struct Seen { var parts: [Part]; var isWhole: Bool; var eye: Eye?; var image: CG
 }
 
 /// The person's window onto the screen: it shows over the app they opened it from, on whichever desktop that is, full screen too, never
-/// becomes the window their keys go to, and never brings this program to the front, so their typing reaches the screen's app.
+/// becomes the window their keys go to, and never brings this program to the front: their typing stays in their own app until
+/// they press into this window, and then reaches the screen's app.
 final class PersonsPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
@@ -717,6 +718,57 @@ final class PersonsPanel: NSPanel {
 /// A button that takes the first press on a window that is not in front.
 final class FirstButton: NSButton {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+/// The person's keys stay the person's. A key of their keyboard that the Mac is about to give to an app of the screen, while
+/// they have not pressed into their window onto it, is taken on its way and given to their own app instead: an app of the
+/// screen that comes in front by itself (a window it opens, the Mac's own choice once another app quits) gets none of their
+/// typing in the moment before their own app is in front again. A key the task types goes to its app alone and never passes
+/// here, so the task's typing is never held. (8 Dec, the person: "When I'm typing and I'm typing Enter, it feels as if the
+/// Enter goes to that screen rather than to where I am typing. The screen should be completely isolated.")
+final class KeyGuard {
+    private let lock = NSLock()
+    private var apps = Set<pid_t>()
+    private var isOpen = false
+    private var theirs: pid_t = 0
+    private var held = 0
+    private var tap: CFMachPort?
+    /// How many of the person's keys were kept from the screen so far.
+    var kept: Int { lock.lock(); defer { lock.unlock() }; return held }
+    /// The screen's apps, whether the person's keys may go to them now, and the person's own app.
+    func set(apps: Set<pid_t>, isOpen: Bool, theirs: pid_t) {
+        lock.lock(); self.apps = apps; self.isOpen = isOpen; self.theirs = theirs; lock.unlock()
+    }
+    /// On a thread of its own, so a key never waits for this program's other work.
+    func start() {
+        let t = Thread { [self] in
+            let mask = [CGEventType.keyDown, .keyUp, .flagsChanged].reduce(CGEventMask(0)) { $0 | CGEventMask(1 << $1.rawValue) }
+            let port = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: mask, callback: { _, type, e, me in
+                guard let me else { return Unmanaged.passUnretained(e) }
+                return Unmanaged<KeyGuard>.fromOpaque(me).takeUnretainedValue().take(type, e)
+            }, userInfo: Unmanaged.passUnretained(self).toOpaque())
+            guard let port else { return }
+            tap = port
+            CFRunLoopAddSource(CFRunLoopGetCurrent(), CFMachPortCreateRunLoopSource(nil, port, 0), .commonModes)
+            CGEvent.tapEnable(tap: port, enable: true)
+            CFRunLoopRun()
+        }
+        t.name = "keys"; t.qualityOfService = .userInteractive; t.start()
+    }
+    private func take(_ type: CGEventType, _ e: CGEvent) -> Unmanaged<CGEvent>? {
+        // (the Mac turns off a tap it finds slow: it is turned on again)
+        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+            if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
+            return Unmanaged.passUnretained(e)
+        }
+        let to = pid_t(e.getIntegerValueField(.eventTargetUnixProcessID))
+        lock.lock()
+        let isHeld = !isOpen && apps.contains(to), back = theirs
+        if isHeld, type == .keyDown { held += 1 }
+        lock.unlock()
+        guard isHeld else { return Unmanaged.passUnretained(e) }
+        if back > 0, let copy = e.copy() { copy.postToPid(back) }
+        return nil
+    }
 }
 
 // MARK: - The screen
@@ -767,6 +819,10 @@ enum Focus { case none, app(pid_t) }
     private var personsFront: NSRunningApplication?
     private var actedAt = Date.distantPast
     private var isBorrowing = false
+    // whether the person pressed into their window onto the screen, so their keys go to its app, and what keeps them theirs
+    // until then
+    private var hasKeys = false { didSet { guardKeys() } }
+    private let keyGuard = KeyGuard()
     // the browser's window that was last told it has the keys, when, and when an app of the person's last came in front
     private var keysAt = 0
     // where the browser's own bars are on the screen, above its pages, as last read
@@ -840,6 +896,12 @@ enum Focus { case none, app(pid_t) }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.tuck() }
         }
+        // the person's keys are kept from the screen's apps, and an app of the screen left in front gives way to theirs
+        if env["CODOPUS_SCREEN_FRONT"] == nil { keyGuard.start() }
+        let keys = DispatchSource.makeTimerSource(queue: .main)
+        keys.schedule(deadline: .now() + 0.5, repeating: 0.5, leeway: .milliseconds(100))
+        keys.setEventHandler { [weak self] in self?.keepKeys() }
+        keys.resume(); sources.append(keys)
         if let f = NSWorkspace.shared.frontmostApplication, f.processIdentifier != getpid() { personsFront = f }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
             let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
@@ -1175,6 +1237,25 @@ enum Focus { case none, app(pid_t) }
                     try? await Task.sleep(nanoseconds: 10_000_000)
                 }
                 return ["ok": true, "text": "typed"]
+            case "person-stray":
+                // for tests: an app of the screen in front with no press of the person's into their window, as when it comes
+                // there by itself long after the task's last step, and a key of the person's keyboard just then (F20, which no
+                // app takes for anything): whether it was in front, and how many keys were kept from it
+                guard let b = browser, !b.isTerminated else { throw Trouble("no browser is open") }
+                func isFront() -> Bool { NSWorkspace.shared.frontmostApplication?.processIdentifier == b.processIdentifier }
+                let was = keyGuard.kept
+                actedAt = .distantPast
+                isBorrowing = true
+                bringFront(b.processIdentifier)
+                for _ in 0..<30 where !isFront() { try? await Task.sleep(nanoseconds: 50_000_000) }
+                let inFront = isFront()
+                guardKeys()
+                for down in [true, false] { CGEvent(keyboardEventSource: hands, virtualKey: 90, keyDown: down)?.post(tap: .cghidEventTap) }
+                try? await Task.sleep(nanoseconds: 250_000_000)
+                isBorrowing = false
+                // (and with `clicked`, as when the person turned to it themselves from their Dock)
+                if req["clicked"] as? Bool == true { giveWay(); showScreen() }
+                return ["ok": true, "text": "in front \(inFront ? "yes" : "no"), kept \(keyGuard.kept - was)"]
             case "stop":
                 return ["ok": true, "text": "the screen is removed"]
             default:
@@ -2185,6 +2266,14 @@ enum Focus { case none, app(pid_t) }
     /// the moment it takes and put back, and so is their app in front.
     private func borrowed(at p: CGPoint, _ play: () -> Bool) async throws {
         guard case .window(let pid, _, _, _, _) = spot(p) else { throw Trouble("nothing is open at \(Int(p.x)),\(Int(p.y))") }
+        // only at a moment when the person's own mouse and keys are still, so their pointer is not taken mid-move; with them
+        // at work for seconds on end it says so, and the task tries again (a key of theirs meanwhile is kept theirs: KeyGuard)
+        var busy = 0
+        while CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: CGEventType(rawValue: ~0)!) < 0.5 {
+            busy += 1
+            if busy > 60 { throw Trouble("the person is using their mouse and keyboard now, and this borrows their pointer for a moment: try it again shortly, or without --pointer") }
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
         let front = NSWorkspace.shared.frontmostApplication
         func isFront(_ q: pid_t) -> Bool { NSWorkspace.shared.frontmostApplication?.processIdentifier == q }
         // the Mac's own mouse goes to the app in front: the screen's app is put there first, and the person's back after
@@ -2706,8 +2795,11 @@ enum Focus { case none, app(pid_t) }
 
     /// Taking control leaves every window on the screen: the person works it through their window onto it, which shows over
     /// everything on their display. Their clicks, scrolls and drags there are played at the matching point of the screen as
-    /// the Mac's own (an app takes those as a hand's, where one sent to it in the background was never delivered, 7 Dec), and
-    /// their keys go to the screen's app, which is put in front. Handing back puts their own app in front again.
+    /// the Mac's own (an app takes those as a hand's, where one sent to it in the background was never delivered, 7 Dec). Their
+    /// keys go to the screen's app, which is put in front, only from their own press into that window: on its picture, or on
+    /// Take control there. A window opened for them by a question, by itself for a fingerprint too, takes no key of theirs
+    /// until then (8 Dec, the person, typing in their chat as one opened: "it feels as if the Enter goes to that screen rather
+    /// than to where I am typing"). Handing back puts their own app in front again.
     /// (7 Dec: moving the windows to the person put them on another desktop when their Claude was full screen.)
     func give(toPerson: Bool, isClosed: Bool = false) {
         guard isPersons != toPerson else { return }
@@ -2715,11 +2807,12 @@ enum Focus { case none, app(pid_t) }
         if toPerson {
             let front = NSWorkspace.shared.frontmostApplication
             if let front, front.processIdentifier != getpid(), !taskApps().contains(where: { $0.processIdentifier == front.processIdentifier }) { frontBefore = front }
-            // their keys go to the task's app at once: the one it last worked in
+            // pressed by them in their window, their keys go to the task's app at once: the one it last worked in
             var to = browser
             if case .app(let pid) = focus, let a = taskApps().first(where: { $0.processIdentifier == pid }) { to = a }
-            if env["CODOPUS_SCREEN_QUIET"] == nil, let to, !to.isTerminated { bringFront(to.processIdentifier) }
+            if isOwnPress(), let to, !to.isTerminated { hasKeys = true; bringFront(to.processIdentifier) }
         } else {
+            hasKeys = false
             // the app they had in front before is in front again, where the screen's app still is
             let mine = taskApps().map { $0.processIdentifier } + [getpid()]
             if let f = frontBefore, !f.isTerminated, let now = NSWorkspace.shared.frontmostApplication, mine.contains(now.processIdentifier) { bringFront(f.processIdentifier, app: f) }
@@ -2733,8 +2826,10 @@ enum Focus { case none, app(pid_t) }
         if !toPerson, forHands { window?.close() }
     }
 
-    /// An app came in front. The person's own is remembered; the screen's, come there by itself just after the task did
-    /// something in it (a menu it opened, a page it was sent to), gives way to the person's again, so their keys stay theirs.
+    /// An app came in front. The person's own is remembered, and with it in front their keys are no longer the screen's; the
+    /// screen's, come there with no press of theirs into their window (a menu the task opened, a page it was sent to, a window
+    /// it opened by itself an hour later, the Mac's own choice as another app quit), gives way to the person's again at
+    /// once, so their keys stay theirs.
     private func cameFront(_ app: NSRunningApplication?) {
         guard let app, app.processIdentifier != getpid() else { return }
         let isMine = taskApps().contains(where: { $0.processIdentifier == app.processIdentifier })
@@ -2760,9 +2855,61 @@ enum Focus { case none, app(pid_t) }
                 }
             }
         }
-        guard isMine else { personsFront = app; yielded = Date(); return }
-        guard !isPersons, !isBorrowing, env["CODOPUS_SCREEN_FRONT"] == nil, Date().timeIntervalSince(actedAt) < 5, let f = personsFront, !f.isTerminated else { return }
-        bringFront(f.processIdentifier, app: f)
+        // (a sheet of the Mac's own in front, as Touch ID's, is not the person turning to another app: their keys stay where
+        // they put them)
+        guard isMine else { personsFront = app; if app.activationPolicy == .regular { hasKeys = false } else { guardKeys() }; yielded = Date(); return }
+        guardKeys()
+        guard !hasKeys, !isBorrowing, env["CODOPUS_SCREEN_FRONT"] == nil else { return }
+        let isTheirs = isTheirSwitch()
+        giveWay()
+        // turned to by the person themselves (its icon in their Dock, ⌘ Tab), what they get is their window onto the screen,
+        // to watch, never the app, whose windows are not on their display (8 Dec, the person: "if I'm on my Mac and I click
+        // an app that is running inside of a screen, it should open the screen in front of me rather than the app")
+        if isTheirs { showScreen() }
+    }
+
+    /// Whether the person turned to an app themselves just now, as far as can be told: their mouse button or a modifier key
+    /// moved within the last second (a press on its Dock icon, ⌘ Tab let go), with the task at nothing for two.
+    private func isTheirSwitch() -> Bool {
+        guard Date().timeIntervalSince(actedAt) > 2 else { return false }
+        func since(_ t: CGEventType) -> Double { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: t) }
+        return min(since(.leftMouseUp), since(.leftMouseDown), since(.flagsChanged)) < 1
+    }
+    /// The person's window onto the screen, to watch, over the app they were in.
+    private func showScreen() {
+        if let f = personsFront, !f.isTerminated, f.activationPolicy == .regular { frontBefore = f }
+        Task { @MainActor in try? await self.view(control: false) }
+    }
+
+    /// Whether this is the person's own press in their window, just now: its Take control button.
+    private func isOwnPress() -> Bool {
+        guard let e = NSApp.currentEvent, e.type == .leftMouseUp, let w = window, e.window === w else { return false }
+        return ProcessInfo.processInfo.systemUptime - e.timestamp < 0.3
+    }
+    /// What the key guard goes by, told again whenever it changes: the screen's apps, whether the person pressed into their
+    /// window, and their own app.
+    private func guardKeys() {
+        let back = [personsFront, frontBefore].compactMap { $0 }.first { !$0.isTerminated }?.processIdentifier ?? 0
+        keyGuard.set(apps: Set(taskApps().map { $0.processIdentifier }), isOpen: hasKeys, theirs: back)
+    }
+    /// Twice a second: the guard learns the apps opened since, and an app of the screen that is in front with no press of the
+    /// person's into their window gives way to theirs, however it came there.
+    private func keepKeys() {
+        guardKeys()
+        guard !hasKeys, !isBorrowing, env["CODOPUS_SCREEN_FRONT"] == nil, let now = NSWorkspace.shared.frontmostApplication, taskApps().contains(where: { $0.processIdentifier == now.processIdentifier }) else { return }
+        giveWay()
+    }
+    /// The person's own app in front again: the one they had there, or with that one gone, the app of theirs whose window is
+    /// on top, or the Finder.
+    private func giveWay() {
+        if let f = [personsFront, frontBefore].compactMap({ $0 }).first(where: { !$0.isTerminated && $0.activationPolicy == .regular }) { return bringFront(f.processIdentifier, app: f) }
+        let mine = Set(taskApps().map { $0.processIdentifier } + [getpid()])
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        for w in list where (w[kCGWindowLayer as String] as? Int) == 0 {
+            guard let pid = w[kCGWindowOwnerPID as String] as? Int32, !mine.contains(pid), !isAnothersScreen(pid), let a = NSRunningApplication(processIdentifier: pid), a.activationPolicy == .regular else { continue }
+            return bringFront(pid, app: a)
+        }
+        if let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first { bringFront(finder.processIdentifier, app: finder) }
     }
 
     /// Whether a program is another screen, or an app on one: each screen writes its own to its `.pids` file.
@@ -2799,11 +2946,15 @@ enum Focus { case none, app(pid_t) }
         e.post(tap: .cghidEventTap)
     }
     /// Plays the person's hands on the screen and puts their pointer back where it was, over their window.
-    private func asPerson(at p: CGPoint, _ play: (CGPoint) -> Void) -> String? {
+    private func asPerson(at p: CGPoint, keys: Bool = true, _ play: (CGPoint) -> Void) -> String? {
         guard case .window(let pid, _, let g, let owner, _) = spot(p) else { return nil }
         let back = CGEvent(source: nil)?.location ?? .zero
-        // the app under the press comes in front first, so the keys that follow reach it
-        if NSWorkspace.shared.frontmostApplication?.processIdentifier != pid { bringFront(pid) }
+        // the app under the press comes in front first, so the keys that follow reach it: the person's own press into their
+        // window is what gives their keys to the screen (the wheel over it does not, nor the task's press with their pointer)
+        if keys {
+            if isPersons, !isBorrowing { hasKeys = true }
+            if NSWorkspace.shared.frontmostApplication?.processIdentifier != pid { bringFront(pid) }
+        }
         focus = .app(pid)
         play(g)
         usleep(25_000)
@@ -2840,7 +2991,7 @@ enum Focus { case none, app(pid_t) }
         let wx = Int32(wheel.x.rounded(.towardZero)), wy = Int32(wheel.y.rounded(.towardZero))
         guard wx != 0 || wy != 0 else { return }
         wheel.x -= CGFloat(wx); wheel.y -= CGFloat(wy)
-        _ = asPerson(at: p) { g in
+        _ = asPerson(at: p, keys: false) { g in
             CGWarpMouseCursorPosition(g)
             guard let e = CGEvent(scrollWheelEvent2Source: hands, units: precise ? .pixel : .line, wheelCount: 2, wheel1: wy, wheel2: wx, wheel3: 0) else { return }
             e.location = g
@@ -3489,6 +3640,9 @@ case "person-type":
     // for tests: the person's own keyboard, typing into the app in front, refused unless that app is the screen's
     guard !rest.isEmpty else { fail("screen: person-type takes the words to type", 2) }
     ask(name, ["do": "person-type", "text": rest.joined(separator: " ")])
+case "person-stray":
+    // for tests: an app of the screen in front by itself and a key of the person's just then; --clicked as from their Dock
+    ask(name, ["do": verb, "clicked": flag("--clicked")])
 case "windows", "info", "wait", "back", "stop", "person-close":
     ask(name, ["do": verb])
 default:

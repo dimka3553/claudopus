@@ -50,6 +50,7 @@ import type { ProgressArea, ProgressEntry, ProgressEvent, ProgressPicture } from
 import { finishedOf, isStarred, rowStar, starButton, starLine, starMoved, starredCount, starredOf, stars, STARS_FILE, STARS_TRIP, starsTook, starsUnion, taskShows, tasksBar, tasksList, tasksReset, tasksView } from './tasks'
 import type { StarSeen, TaskItem, TasksActs } from './tasks'
 import { addedFolders, CHANGE_TOOLS, FOLDER_ANSWERED, FOLDER_ASK, FOLDER_DETAILS, FOLDER_RULE, isInFolder, isOutsideAll, OUTSIDE_COMMAND, refusedAim } from './outside'
+import { handsOutside } from './hands'
 import { PAGE_ASK, PAGE_WAIT, pageAnswer, robotsRefusal } from './pages'
 import { aimOf, commandActs, CONFIRM_DENIED, CONFIRM_RAN, HIDE_COMMAND, PLAIN_SYSTEM, plainFallback, plainLines, plainPrompt, pressAct, promptWords, REFUSAL_ANSWERED, REFUSAL_WORDS, RUN_GONE, screenCalls, sealScript, SHOW_COMMAND, toolAct } from './confirm'
 import type { Act } from './confirm'
@@ -14109,6 +14110,8 @@ if (crossed.deny) {
 await log($, `refused work ${e.agentId}'s ${e.tool} that crosses another task's files`)
 return { deny: crossed.deny }
 }
+const hands = dir && !isOff && e.agentId !== undefined ? handsOutside(e as never, e.tool === 'Bash' ? await scriptsRun($, String((e as { command?: unknown }).command ?? '')) : [], who(), runnerAt(pluginRoot($), 'screen')) : ''
+if (hands) return await log($, `refused work ${e.agentId}'s ${e.tool} outside its own screen`), { deny: hands }
 if (dir && !isOff && e.agentId !== undefined && isPersonWait(e as never, who()) && asksNow(await ownCards($), e.agentId)) {
 await log($, `refused work ${e.agentId}'s wait for the person: ${oneLine(String((e as { description?: unknown }).description ?? '')).slice(0, 80)}`)
 return { deny: NO_PERSON_WAIT(who()) }
