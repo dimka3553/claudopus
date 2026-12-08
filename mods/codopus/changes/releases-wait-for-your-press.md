@@ -1,0 +1,1 @@
+- Every release waits for your press again. Since 0.2.400 a task outside a plan released its work as soon as it was built, without asking; now it saves its work on GitHub and asks you first, with what goes out and how to see it, and nothing reaches main until you press Release it on that task's card.

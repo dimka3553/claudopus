@@ -408,7 +408,7 @@ test("another chat's panel shows an admin command that waits, with no button: on
   expect((await list.findAll({ type: 'Button' })).some(one => ['Allow', 'Always allow this command', "Don't allow"].includes(String(one.props.label)) || (one.key ?? '').startsWith('gate-'))).toBe(false)
 })
 
-test('a release nobody pressed for is asked, once, for its own branch, with Allow and Don\'t allow alone, saying what it puts on main: the 15 Nov run-progress-rows release, its output sent to a log, asked twice, first for a branch called ">"; and the 19 Nov release that said only its branch and folder; asked as a release only where the repo\'s .release names a VERSION_FILE, else as a push; and a task outside a plan, whose release goes through with nothing asked (6 Dec: "if you do a task... you kind of want to release it right away")', async ($, on) => {
+test('a release nobody pressed for is asked, once, for its own branch, with Allow and Don\'t allow alone, saying what it puts on main: the 15 Nov run-progress-rows release, its output sent to a log, asked twice, first for a branch called ">"; and the 19 Nov release that said only its branch and folder; asked as a release only where the repo\'s .release names a VERSION_FILE, else as a push; and a task outside a plan, which is asked the same (8 Dec: "What if I don't want it to be released yet, and I want to see the result first?"), its runner given no grant until the press', async ($, on) => {
   const { list, files, grants, holding, wake } = await gated($, on)
   files.set('git:top', '/repo/wt')
   files.set('git:branch', 'fix-it')
@@ -448,17 +448,17 @@ test('a release nobody pressed for is asked, once, for its own branch, with Allo
   expect(await list.find({ type: 'Text', text: 'Push fix-it to main?' })).toBeUndefined()
   await pressed(list, 'gate-rl4-r0-deny')
   expect((await versioned).deny).toBeTruthy()
-  // A task outside a plan: its grant is made with nothing asked, and the release runs
+  // A task outside a plan is asked the same: held on its card with no grant made, and Don't allow refuses it with nothing run
   files.set(`${MEMORY}/ledger/engine-id/a1.brief.md`, 'fix the hosts file')
   const before = grants().length
   const alone = $.tool.call({ tool: 'Bash', tool_use_id: 'rl5', agentId: 'a1', command: 'hold xrl5; /plug/codopus/bin/release' } as never) as Promise<{ deny?: string }>
-  const run = await until(async () => holding.get('xrl5; /plug/codopus/bin/release'))
-  expect(run).toBeDefined()
-  expect(await keyed(list, 'gate-rl5-r0-once')).toBeUndefined()
-  expect(await list.find({ type: 'Text', text: 'Release fix-it to main?' })).toBeUndefined()
-  expect(grants().slice(before).map(path => (({ host, command }) => [host, command])(JSON.parse(files.get(path) ?? '{}')))).toEqual([['release', '/repo/wt\nfix-it']])
-  run?.('released')
-  expect((await alone).deny).toBeUndefined()
+  expect(await until(async () => keyed(list, 'gate-rl5-r0-deny'))).toBeDefined()
+  expect(await list.find({ type: 'Text', text: 'Release fix-it to main?' })).toBeDefined()
+  expect(grants().length).toBe(before)
+  expect(holding.get('xrl5; /plug/codopus/bin/release')).toBeUndefined()
+  await pressed(list, 'gate-rl5-r0-deny')
+  expect((await alone).deny).toBeTruthy()
+  expect(grants().length).toBe(before)
   wake()
 })
 
