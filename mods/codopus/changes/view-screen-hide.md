@@ -1,0 +1,1 @@
+- While you are viewing a task's screen, its View screen button reads Hide screen and closes the window; it goes back to View screen when the window closes, on the card and on a question.
