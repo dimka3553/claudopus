@@ -408,7 +408,7 @@ test("another chat's panel shows an admin command that waits, with no button: on
   expect((await list.findAll({ type: 'Button' })).some(one => ['Allow', 'Always allow this command', "Don't allow"].includes(String(one.props.label)) || (one.key ?? '').startsWith('gate-'))).toBe(false)
 })
 
-test('a release nobody pressed for is asked, once, for its own branch, with Allow and Don\'t allow alone, saying what it puts on main: the 15 Nov run-progress-rows release, its output sent to a log, asked twice, first for a branch called ">"; and the 19 Nov release that said only its branch and folder; asked as a release only where the repo\'s .release names a VERSION_FILE, else as a push; and a task outside a plan, which is asked the same (8 Dec: "What if I don't want it to be released yet, and I want to see the result first?"), its runner given no grant until the press', async ($, on) => {
+test('a release nobody pressed for is asked, once, for its own branch, with Allow and Don\'t allow alone, saying what it puts on main: the 15 Nov run-progress-rows release, its output sent to a log, asked twice, first for a branch called ">"; and the 19 Nov release that said only its branch and folder; asked as a release only where the repo\'s .release names a VERSION_FILE, else as a push; and a task outside a plan, which is asked the same (8 Dec: "What if I don\'t want it to be released yet, and I want to see the result first?"), its runner given no grant until the press', async ($, on) => {
   const { list, files, grants, holding, wake } = await gated($, on)
   files.set('git:top', '/repo/wt')
   files.set('git:branch', 'fix-it')
