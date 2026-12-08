@@ -1,0 +1,3 @@
+- Tasks can now use any Mac app, Logic Pro and GarageBand too, on a screen of their own: every window the app opens comes to that screen, even while you work in a full-screen app, and the task clicks, types, drags and picks from the app's menus there without touching your mouse, keyboard or desktop.
+- A task can no longer use computer use on your own desktop: Codopus turns it back and sends the task to its own screen.
+- View screen no longer opens on a black picture: it shows the task's screen at once, and keeps showing it when nothing on it moves.

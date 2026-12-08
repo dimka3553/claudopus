@@ -9,6 +9,11 @@ test("a task serving a screen of its own says so on its card with View screen, w
   await $.agent.spawn({ ...spawn, prompt: 'Fix the nose in /repo' } as never)
   const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   const views = async () => (await pane.findAll({ type: 'Button' })).filter(one => one.props.label === 'View screen')
+  // Computer use works the person's own desktop: a task is refused it, whichever of its tools, and sent to its own screen
+  for (const tool of ['mcp__computer-use__left_click', 'mcp__computer-use__app_click', 'mcp__computer-use__screenshot']) {
+    const r = (await $.tool.call({ tool, tool_use_id: `cu-${tool}`, agentId: 'a1', coordinate: [10, 10] } as never)) as { deny?: string }
+    expect(`${tool}: ${r.deny}`).toMatch(/^\S+: Not run: computer use works on \S+ own desktop, .*bin\/screen NAME app 'APP'/)
+  }
   // A go-ahead that ends with its question is shown at once
   for (const [id, text, details] of [['w4', 'Buy the smallest pack on iproyal.com for about $7?', ''], ['w5', 'Turn on Bank transfers for Clipify Labs in Stripe?', 'https://dashboard.stripe.com/settings/payment_methods']]) {
     expect(String((await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: id, agentId: 'a1', text, details, choices: ['Go ahead'] } as never)).result)).not.toContain('Not shown')
