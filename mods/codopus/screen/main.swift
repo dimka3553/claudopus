@@ -96,6 +96,11 @@ func readState(_ name: String) -> [String: Any]? {
     return (try? JSONSerialization.jsonObject(with: d)) as? [String: Any]
 }
 func isAlive(_ pid: Int32) -> Bool { pid > 0 && (kill(pid, 0) == 0 || errno == EPERM) }
+/// With CODOPUS_SCREEN_TIMES set, each step of making a screen and opening things on it says how far in it was reached, in
+/// milliseconds since this program started: what the timings of a screen are read from.
+let timesFrom = Date()
+let saysTimes = env["CODOPUS_SCREEN_TIMES"] != nil
+func mark(_ s: @autoclosure () -> String) { if saysTimes { FileHandle.standardError.write("time: \(Int(Date().timeIntervalSince(timesFrom) * 1000)) ms \(s())\n".data(using: .utf8)!) } }
 func fail(_ s: String, _ code: Int32 = 1) -> Never { FileHandle.standardError.write((s + "\n").data(using: .utf8)!); exit(code) }
 
 /// Which build of this program this is: a sum of its own file. A screen is served by the program that started it until it is
@@ -810,6 +815,8 @@ enum Focus { case none, app(pid_t) }
     private var word: NSTextField?
     private var button: NSButton?
     private var stream: SCStream?
+    // when the person's window last got a picture of the screen, from its stream or read straight from the screen
+    private var drawnAt = Date.distantPast
     private var title = ""
     private var frontBefore: NSRunningApplication?
     private var forHands = false
@@ -849,28 +856,42 @@ enum Focus { case none, app(pid_t) }
         try? FileManager.default.createDirectory(atPath: screensDir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         if let st = readState(name), let pid = st["pid"] as? Int, isAlive(Int32(pid)) { fail("screen: \"\(name)\" is already there", 5) }
         _ = buildMark
+        mark("begin")
         // with the person away and their display asleep the Mac makes no new screen, or takes ten seconds over it: it is woken
         // as a touch of the keyboard wakes it (8 Dec: "this Mac made no screen" eight minutes after the person left)
         var woke: IOPMAssertionID = 0
         IOPMAssertionDeclareUserActivity("A task's own screen" as CFString, kIOPMUserActiveLocal, &woke)
+        mark("woken")
         let d = CGVirtualDisplayDescriptor()
         d.queue = DispatchQueue.main
         d.name = "Task screen"
-        d.maxPixelsWide = UInt32(size.width) * 2; d.maxPixelsHigh = UInt32(size.height) * 2
+        // (no more pixels than it shows: it is never drawn at twice its size, so the Mac keeps no larger buffers for it)
+        d.maxPixelsWide = UInt32(size.width); d.maxPixelsHigh = UInt32(size.height)
         d.sizeInMillimeters = CGSize(width: size.width * 0.27, height: size.height * 0.27)
+        // (a number of its own by its name: the Mac keeps what it knew of a display by its number, its size too, so one
+        // number is never shared by screens of different sizes. Tried 8 Dec: a few numbered screens the Mac kept the place
+        // of came up 0.35 s sooner, and now and then at the size of the last screen that had the number)
         var h: UInt32 = 2166136261
-        for b in name.utf8 { h = (h ^ UInt32(b)) &* 16777619 }
+        // (and by the folder its screens are kept in: two runs of the test, each with a screen "t", once gave the Mac two
+        // displays it took for one, and both runs failed)
+        for b in (name + "\n" + screensDir).utf8 { h = (h ^ UInt32(b)) &* 16777619 }
         d.vendorID = 0xC0D0; d.productID = 0x5C01; d.serialNum = h
         d.redPrimary = CGPoint(x: 0.6797, y: 0.3203); d.greenPrimary = CGPoint(x: 0.2559, y: 0.6983)
         d.bluePrimary = CGPoint(x: 0.1494, y: 0.0557); d.whitePoint = CGPoint(x: 0.3125, y: 0.3291)
         guard let v = CGVirtualDisplay(descriptor: d) else { fail("screen: this Mac made no screen") }
+        mark("display made")
         let s = CGVirtualDisplaySettings(); s.hiDPI = 0
         s.modes = [CGVirtualDisplayMode(width: UInt32(size.width), height: UInt32(size.height), refreshRate: 30)]
         guard v.apply(s) else { fail("screen: this Mac made no screen") }
         display = v
-        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+        mark("mode applied")
+        // (only until the Mac has it among its displays, not a fixed wait: 8 Dec, 0.4 s of the 1.05 s a screen took to make)
+        let online = Date().addingTimeInterval(1)
+        while Date() < online, CGDisplayIsOnline(v.displayID) == 0 || CGDisplayBounds(v.displayID).width < 1 { RunLoop.main.run(until: Date().addingTimeInterval(0.005)) }
+        mark("waited")
         tuck()
         serve()
+        mark("tucked, serving")
         for sig in [SIGTERM, SIGINT, SIGHUP] {
             signal(sig, SIG_IGN)
             let src = DispatchSource.makeSignalSource(signal: sig, queue: .main)
@@ -879,13 +900,16 @@ enum Focus { case none, app(pid_t) }
         }
         let parent = getppid()
         let watch = DispatchSource.makeTimerSource(queue: .main)
-        watch.schedule(deadline: .now() + 1, repeating: 0.5)
+        watch.schedule(deadline: .now() + 1, repeating: 0.5, leeway: .milliseconds(100))
         var ticks = 0
         watch.setEventHandler { [weak self] in
             guard let self else { return }
             ticks += 1
             self.keepMouseOut()
+            self.keepDrawn()
             if ticks % 4 == 0 {
+                // (and it stays in its far corner, should the Mac have put it elsewhere since)
+                self.tuck()
                 // whoever started it is gone: the task ended, so the screen goes too
                 if getppid() != parent { Task { @MainActor in await self.end() } }
                 // its windows stay on it, the person's hands on it or not
@@ -913,6 +937,7 @@ enum Focus { case none, app(pid_t) }
         reaper.standardInput = FileHandle.nullDevice; reaper.standardOutput = FileHandle.nullDevice; reaper.standardError = FileHandle.nullDevice
         try? reaper.run()
         save()
+        mark("saved")
         say("Its own screen is ready, \(Int(size.width)) x \(Int(size.height)), out of the person's sight")
     }
 
@@ -930,6 +955,7 @@ enum Focus { case none, app(pid_t) }
         CGBeginDisplayConfiguration(&cfg)
         CGConfigureDisplayOrigin(cfg, id, Int32(all.maxX) + 4000 + Int32(id % 16) * 3000, Int32(all.maxY) + 4000)
         CGCompleteDisplayConfiguration(cfg, .forSession)
+        mark("moved to its corner")
     }
 
     private func keepMouseOut() {
@@ -1181,15 +1207,19 @@ enum Focus { case none, app(pid_t) }
             case "accounts":
                 return ["ok": true, "text": accounts()]
             case "browser":
+                let wasOpen = browser.map { !$0.isTerminated } ?? false
                 var said = try await openBrowser(req["url"] as? String, isNew: req["new"] as? Bool == true, as: req["as"] as? String ?? "")
-                // and the page is given the time to load before the task is told it is there
-                if req["url"] != nil, let e = await settle(most: 8, least: 0.8) {
+                mark("browser: open")
+                // and the page is given the time to load before the task is told it is there (a browser just started shows no
+                // earlier page that could be taken for the new one, so its page is asked at once)
+                if req["url"] != nil, let e = await settle(most: 8, least: wasOpen ? 0.8 : 0.1) {
+                    mark("browser: page settled")
                     // (and its parts are read once, as the browser names a new page's parts fully only at the second reading)
                     // (read until two readings agree: a slider's range, a table's rows and a pressable part come a moment later)
                     var was = parts(within: 2).parts.map(\.words)
                     let until = Date().addingTimeInterval(4)
                     while Date() < until {
-                        try? await Task.sleep(nanoseconds: 350_000_000)
+                        try? await Task.sleep(nanoseconds: 200_000_000)
                         let now = parts(within: 2).parts.map(\.words)
                         if now == was { break }
                         was = now
@@ -1204,6 +1234,19 @@ enum Focus { case none, app(pid_t) }
                 return try await aimAnswer(req)
             case "app":
                 return ["ok": true, "text": try await openApp(req["app"] as? String ?? "", args: req["args"] as? [String] ?? [])]
+            case "person-sees":
+                // for tests: what the person's window shows of the screen now, written as a picture when a file is named
+                guard window != nil, let g = glass else { return ["ok": false, "text": "the person's window is not open"] }
+                var img: CGImage?
+                if let c = g.layer?.contents {
+                    if CFGetTypeID(c as CFTypeRef) == CGImage.typeID { img = (c as! CGImage) }
+                    else if CFGetTypeID(c as CFTypeRef) == IOSurfaceGetTypeID() { let ci = CIImage(ioSurface: c as! IOSurfaceRef); img = CIContext().createCGImage(ci, from: ci.extent) }
+                }
+                guard let img else { return ["ok": false, "text": "the person's window shows nothing: no picture was put in it"] }
+                if let path = req["path"] as? String, !path.isEmpty, let dest = CGImageDestinationCreateWithURL(URL(fileURLWithPath: path) as CFURL, "public.png" as CFString, 1, nil) {
+                    CGImageDestinationAddImage(dest, img, nil); CGImageDestinationFinalize(dest)
+                }
+                return isDark(img) ? ["ok": false, "text": "the person's window is black"] : ["ok": true, "text": "the person's window shows the screen, \(img.width)x\(img.height)"]
             case "view":
                 if let t = req["title"] as? String, !t.isEmpty { title = t }
                 try await view(control: req["control"] as? Bool == true)
@@ -1279,12 +1322,60 @@ enum Focus { case none, app(pid_t) }
         c.minimumFrameInterval = CMTime(value: 1, timescale: fps); c.queueDepth = 3
         return c
     }
+    /// The screen as it stands, read the Mac's older way: by this program, and when the Mac gives this program none, by a
+    /// copy of it started for that one picture. (8 Dec, the person: "I was clicking here on View Screen, and it's not showing
+    /// anything ... And then one did open after a really long time, and it was showing just a black screen": the Mac had
+    /// stopped giving that screen's program any picture, by the stream, the newer way or the older, and kept it waiting
+    /// seconds each time, while a program just started got one of the same screen in 45 ms.) Never on the main thread, and
+    /// never waited for longer than a second here and three there: a press of the person's is answered meanwhile.
+    // (CODOPUS_SCREEN_NOPICTURE, for tests: as when the Mac gives this program no picture and no stream)
+    private var grabsOutside = env["CODOPUS_SCREEN_NOPICTURE"] != nil
+    private func pictureNow() async -> CGImage? {
+        let d = id
+        if !grabsOutside {
+            let here: CGImage? = await withCheckedContinuation { (c: CheckedContinuation<CGImage?, Never>) in
+                let once = Once()
+                DispatchQueue.global(qos: .userInitiated).async {
+                    let img = displayImage?(d)?.takeRetainedValue()
+                    if once.first() { c.resume(returning: (img?.width ?? 0) > 1 ? img : nil) }
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { if once.first() { c.resume(returning: nil) } }
+            }
+            if let here { return here }
+            grabsOutside = true
+            say("The Mac gives this program no picture of the screen: a copy of it reads each one from now on")
+        }
+        return await withCheckedContinuation { (c: CheckedContinuation<CGImage?, Never>) in
+            let once = Once()
+            let child = Process(), pipe = Pipe()
+            child.executableURL = URL(fileURLWithPath: Bundle.main.executablePath ?? CommandLine.arguments[0])
+            child.arguments = ["grab", String(d)]
+            child.standardInput = FileHandle.nullDevice; child.standardOutput = pipe; child.standardError = FileHandle.nullDevice
+            guard (try? child.run()) != nil else { c.resume(returning: nil); return }
+            DispatchQueue.global(qos: .userInitiated).async {
+                let got = pipe.fileHandleForReading.readDataToEndOfFile()
+                var img: CGImage?
+                if let nl = got.firstIndex(of: 10) {
+                    let size = String(decoding: got[got.startIndex..<nl], as: UTF8.self).split(separator: " ").compactMap { Int($0) }
+                    let px = got.subdata(in: (nl + 1)..<got.endIndex)
+                    if size.count == 2, size[0] > 1, px.count == size[0] * size[1] * 4, let provider = CGDataProvider(data: px as CFData) {
+                        img = CGImage(width: size[0], height: size[1], bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: size[0] * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+                    }
+                }
+                if once.first() { c.resume(returning: img) }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { if once.first() { child.terminate(); c.resume(returning: nil) } }
+        }
+    }
     private func picture() async throws -> CGImage {
         guard CGPreflightScreenCaptureAccess() else { throw Trouble("this app may not record the screen: allow it in System Settings, Privacy & Security, Screen & System Audio Recording") }
         // the Mac now and then never answers a request for a picture (8 Dec: one waited seven hours): it is given eight seconds,
         // then asked once more
         // (8 Dec, later: it gave none at all for minutes, of a page where nothing moved, while the Mac's older way, which reads
         // the screen as it stands, answered at once: that one is asked when the first gives nothing in three seconds)
+        // (8 Dec, later still: so the older way is asked first, as it answers in a few milliseconds where the newer took 0.2 s)
+        if let img = await pictureNow() { return img }
         for n in 0..<2 {
             let filter = SCContentFilter(display: try await shown(), excludingWindows: []), cfg = setup(fps: 30)
             let got: CGImage? = await withCheckedContinuation { (c: CheckedContinuation<CGImage?, Never>) in
@@ -1294,7 +1385,6 @@ enum Focus { case none, app(pid_t) }
             }
             if let got { return got }
             if n == 0 {
-                if let img = displayImage?(id)?.takeRetainedValue(), img.width > 1 { return img }
                 if !isPersons { await wake() }
                 say("The Mac gave no picture of the screen: asking once more")
             }
@@ -1996,6 +2086,7 @@ enum Focus { case none, app(pid_t) }
             // of their Chrome, and it drops every one it cannot read as it starts. Tried 8 Dec: 3,866 cookies copied, 4 left.
             // What the person's Chrome has saved comes here through their Google account's sync instead, passwords and all)
             let kept = "\(screensDir)/chrome"
+            mark("browser: asked")
             usesKept = !isAlive(profileHolder(kept))
             profile = usesKept ? kept : "\(screensDir)/\(name).browser"
             if usesKept {
@@ -2009,13 +2100,15 @@ enum Focus { case none, app(pid_t) }
             if !usesKept, fm.fileExists(atPath: kept + "/Default") {
                 // (8 Dec, the person: "can't you just open more browsers? ... it's still my Chrome, it's still the same accounts".
                 // The disk copies nothing until a file changes, and the tabs the kept one had open stay its own)
-                try? fm.removeItem(atPath: profile)
-                try? fm.copyItem(atPath: kept, toPath: profile)
+                // (copied whole in one step by the disk itself: file by file it took a second or more of a browser's start)
+                discard(profile)
+                if clonefile(kept, profile, 0) != 0 { try? fm.removeItem(atPath: profile); try? fm.copyItem(atPath: kept, toPath: profile) }
                 for f in ["SingletonLock", "SingletonCookie", "SingletonSocket", "Default/Sessions"] { try? fm.removeItem(atPath: "\(profile)/\(f)") }
             }
             try? fm.createDirectory(atPath: profile + "/Default", withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
             allowScripts(profile)
             var url = url, asWho = ""
+            mark("browser: profile ready")
             var dirArg: [String] = []
             if !who.isEmpty {
                 let p = try profileFor(who)
@@ -2033,24 +2126,31 @@ enum Focus { case none, app(pid_t) }
             if let url { args.append(url) }
             let a = try await launch(app, args: args, isNew: true, hides: false)
             browser = a
+            mark("browser: launched")
             // it names the parts of its pages to accessibility from the start, so the task's presses find them
             Task { @MainActor in for _ in 0..<20 { try? await Task.sleep(nanoseconds: 250_000_000); if a.isTerminated { return }; nameParts(a.processIdentifier) } }
             savePids(); save()
             // its window comes up on this screen; one that comes up elsewhere is brought here, and so is each window it opens later
             var shown = false
-            for _ in 0..<150 {
-                try? await Task.sleep(nanoseconds: 100_000_000)
+            // (looked for every 25 ms, not every 100: the wait is the browser's own start and nothing more)
+            for _ in 0..<600 {
+                try? await Task.sleep(nanoseconds: 25_000_000)
                 if a.isTerminated { break }
                 if pull(a) > 0 { shown = true; break }
             }
             guard shown else { throw Trouble("its browser started with no window") }
-            for _ in 0..<30 where !windowsHere().contains(where: { $0.pid == a.processIdentifier }) { try? await Task.sleep(nanoseconds: 100_000_000) }
+            mark("browser: window pulled")
+            for _ in 0..<120 where !windowsHere().contains(where: { $0.pid == a.processIdentifier }) { try? await Task.sleep(nanoseconds: 25_000_000) }
             pulls = 20
             focus = .app(a.processIdentifier)
             warm()
+            mark("browser: window here")
             // and its first page is there to be read before the task is told it is open
             await wake()
-            for _ in 0..<16 { _ = parts(within: 1); if !ownBars.isEmpty { break }; try? await Task.sleep(nanoseconds: 400_000_000) }
+            mark("browser: has keys")
+            let readBy = Date().addingTimeInterval(6.5)
+            while Date() < readBy { _ = parts(within: 1); if !ownBars.isEmpty { break }; try? await Task.sleep(nanoseconds: 50_000_000) }
+            mark("browser: read")
             say("Opened its browser on the screen")
             return "its browser, \(a.localizedName ?? "Chrome"), is open on the screen\(url.map { ", at \($0)" } ?? "")\(asWho)"
         }
@@ -2191,11 +2291,12 @@ enum Focus { case none, app(pid_t) }
         savePids()
         // it starts hidden, its windows are moved here, and only then shown: nothing shows on the person's screen
         var moved = 0
-        for _ in 0..<50 {
-            try? await Task.sleep(nanoseconds: 100_000_000)
+        for _ in 0..<200 {
+            try? await Task.sleep(nanoseconds: 25_000_000)
             moved = pull(a)
             if moved > 0 { break }
         }
+        mark("app: window here")
         a.unhide()
         pulls = 20
         focus = .app(a.processIdentifier)
@@ -3029,6 +3130,17 @@ enum Focus { case none, app(pid_t) }
         if front?.processIdentifier != getpid(), !taskApps().contains(where: { $0.processIdentifier == front?.processIdentifier }) { frontBefore = front }
         let barHeight: CGFloat = 44
         if window == nil {
+            // the picture comes first and the window with it in it, so it never opens black; the stream of what changes is
+            // started behind it, and never waited for (8 Dec: the window came only once the Mac's stream had started)
+            var first = try await picture()
+            if isDark(first) {
+                // a screen all black is the Mac's displays asleep: it is woken as a touch of the keyboard wakes it, and read again
+                var woke: IOPMAssertionID = 0
+                IOPMAssertionDeclareUserActivity("A task's own screen" as CFString, kIOPMUserActiveLocal, &woke)
+                try? await Task.sleep(nanoseconds: 300_000_000)
+                first = (try? await picture()) ?? first
+            }
+            guard window == nil else { return try await view(control: control, isAgain: isAgain) }
             forHands = forHands || control
             let w: CGFloat = 960, h = (960 * size.height / size.width).rounded()
             let win = PersonsPanel(contentRect: NSRect(x: 0, y: 0, width: w, height: h + barHeight), styleMask: [.titled, .closable, .resizable, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -3047,8 +3159,15 @@ enum Focus { case none, app(pid_t) }
             win.contentView = content
             window = win; glass = g; word = label; button = b
             place(win, barHeight: barHeight)
-            // with no picture there is no window: one half made would stand in the way of the next try
-            do { try await startStream() } catch { window = nil; glass = nil; word = nil; button = nil; forHands = false; win.delegate = nil; win.close(); throw error }
+            g.layer?.contents = first; drawnAt = Date()
+            mark("view: window made with its picture")
+            if !isRestarting {
+                isRestarting = true
+                Task { @MainActor in
+                    if (try? await startStream()) == nil { streamFailed() }
+                    isRestarting = false; mark("view: stream started")
+                }
+            }
             say("The person is looking at the screen")
         } else if let win = window, let scr = personsScreen(), win.screen != scr {
             // opened again with the person on another display: it comes to them there
@@ -3089,17 +3208,66 @@ enum Focus { case none, app(pid_t) }
 
     private func startStream() async throws {
         guard CGPreflightScreenCaptureAccess() else { throw Trouble("this app may not record the screen: allow it in System Settings, Privacy & Security, Screen & System Audio Recording") }
+        if env["CODOPUS_SCREEN_NOPICTURE"] != nil { throw Trouble("no stream") }
         let s = SCStream(filter: SCContentFilter(display: try await shown(), excludingWindows: []), configuration: setup(fps: 15), delegate: self)
         try s.addStreamOutput(self, type: .screen, sampleHandlerQueue: .main)
         try await s.startCapture()
+        // (the person closed their window while it started)
+        guard window != nil else { s.stopCapture(completionHandler: { _ in }); return }
         stream = s
     }
     private func stopStream() { stream?.stopCapture(completionHandler: { _ in }); stream = nil }
     nonisolated func stream(_ stream: SCStream, didOutputSampleBuffer sb: CMSampleBuffer, of type: SCStreamOutputType) {
         guard type == .screen, let pb = CMSampleBufferGetImageBuffer(sb), let surface = CVPixelBufferGetIOSurface(pb)?.takeUnretainedValue() else { return }
-        MainActor.assumeIsolated { glass?.layer?.contents = surface }
+        // only a whole picture of the screen is shown: the stream also sends ones it marks blank or idle, which would draw black
+        if let info = (CMSampleBufferGetSampleAttachmentsArray(sb, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]])?.first,
+           let raw = info[.status] as? Int, let status = SCFrameStatus(rawValue: raw), status != .complete, status != .started { return }
+        MainActor.assumeIsolated { glass?.layer?.contents = surface; drawnAt = Date(); streamTries = 0 }
     }
-    nonisolated func stream(_ stream: SCStream, didStopWithError error: Error) {}
+    // a stream the Mac stopped is started again by the watch below, while the person's window is open
+    nonisolated func stream(_ stream: SCStream, didStopWithError error: Error) {
+        Task { @MainActor in if self.stream === stream { self.stream = nil; self.streamFailed() } }
+    }
+
+    /// The person's window never stands black: the Mac's stream of the screen sends a picture only when something on it
+    /// changes, and at times none for minutes (8 Dec, the person: "Sometimes I open a screen, and it's just black"), so the
+    /// window shows the screen as it stands as it opens, and again whenever the stream has sent nothing for a moment; a
+    /// stream the Mac stopped is started again.
+    private func keepDrawn() {
+        guard glass != nil, window != nil else { return }
+        // (twice a second while there is no stream at all, once a second while it is there and sends nothing)
+        if Date().timeIntervalSince(drawnAt) > (stream == nil ? 0.4 : 0.9), !isReading {
+            isReading = true
+            let asked = Date()
+            Task { @MainActor in
+                defer { isReading = false }
+                guard let img = await pictureNow(), let g = glass, window != nil, drawnAt < asked else { return }
+                g.layer?.contents = img; drawnAt = Date()
+                if isDark(img) { var woke: IOPMAssertionID = 0; IOPMAssertionDeclareUserActivity("A task's own screen" as CFString, kIOPMUserActiveLocal, &woke) }
+            }
+        }
+        // (a stream that will not start or stops at once is tried again less and less often, up to every half minute: tried
+        // twice a second for a quarter of an hour, the Mac's recorder was kept busy stopping and gave that program nothing)
+        if stream == nil, !isRestarting, Date() >= streamAfter {
+            isRestarting = true
+            Task { @MainActor in
+                if (try? await startStream()) == nil { streamFailed() }
+                isRestarting = false
+            }
+        }
+    }
+    private var isReading = false
+    private var streamTries = 0, streamAfter = Date.distantPast
+    private func streamFailed() { streamTries += 1; streamAfter = Date().addingTimeInterval(min(30, pow(2, Double(streamTries)))) }
+    private var isRestarting = false
+    /// Whether a picture of the screen is all black, as a display asleep is: no desktop, page or app draws that.
+    private func isDark(_ img: CGImage) -> Bool {
+        var px = [UInt8](repeating: 0, count: 16 * 16 * 4)
+        guard let ctx = CGContext(data: &px, width: 16, height: 16, bitsPerComponent: 8, bytesPerRow: 64, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return false }
+        ctx.interpolationQuality = .low
+        ctx.draw(img, in: CGRect(x: 0, y: 0, width: 16, height: 16))
+        return !stride(from: 0, to: px.count, by: 4).contains { px[$0] > 6 || px[$0 + 1] > 6 || px[$0 + 2] > 6 }
+    }
 
 }
 
@@ -3430,11 +3598,20 @@ func fourCC(_ s: String) -> FourCharCode { s.utf8.reduce(0) { ($0 << 8) | FourCh
 /// three fingerprints and an authenticator's code into a copy, which went with it). With no browser holding the kept profile
 /// the copy, the newer of the two, takes its place, and the one it replaces stays beside it until the next such change; while
 /// one holds it the copy stays where it is, and the next browser that finds the kept profile free takes it up (`takeUpCopy`).
-func keepCopy(_ copy: String) {
+/// A folder of a browser's that is no longer wanted, a gigabyte and thousands of files: out of the way under another name at
+/// once, and removed behind the screen's work, never while a task waits for its browser (8 Dec: 0.8 s of a browser's start).
+func discard(_ path: String) {
+    let fm = FileManager.default
+    guard fm.fileExists(atPath: path) else { return }
+    let gone = "\(path).\(getpid()).\(Int(Date().timeIntervalSince1970 * 1000)).gone"
+    guard (try? fm.moveItem(atPath: path, toPath: gone)) != nil else { try? fm.removeItem(atPath: path); return }
+    DispatchQueue.global(qos: .utility).async { try? FileManager.default.removeItem(atPath: gone) }
+}
+func keepCopy(_ copy: String, isStaying: Bool = false) {
     let fm = FileManager.default, kept = "\(screensDir)/chrome"
-    guard fm.fileExists(atPath: copy + "/Local State") else { try? fm.removeItem(atPath: copy); return }
+    guard fm.fileExists(atPath: copy + "/Local State") else { if isStaying { discard(copy) } else { try? fm.removeItem(atPath: copy) }; return }
     guard !isAlive(profileHolder(kept)) else { return }
-    try? fm.removeItem(atPath: kept + ".before")
+    if isStaying { discard(kept + ".before") } else { try? fm.removeItem(atPath: kept + ".before") }
     if fm.fileExists(atPath: kept) { guard (try? fm.moveItem(atPath: kept, toPath: kept + ".before")) != nil else { return } }
     if (try? fm.moveItem(atPath: copy, toPath: kept)) == nil { try? fm.moveItem(atPath: kept + ".before", toPath: kept); return }
     for f in ["SingletonLock", "SingletonCookie", "SingletonSocket"] { try? fm.removeItem(atPath: "\(kept)/\(f)") }
@@ -3451,8 +3628,11 @@ func takeUpCopy() {
         left.append((path, at))
     }
     left.sort { $0.at > $1.at }
-    if let newest = left.first { keepCopy(newest.path) }
-    for l in left.dropFirst() { try? fm.removeItem(atPath: l.path) }
+    if let newest = left.first { keepCopy(newest.path, isStaying: true) }
+    for l in left.dropFirst() { discard(l.path) }
+    // (and what a screen that ended meanwhile left half removed)
+    let stale = ((try? fm.contentsOfDirectory(atPath: screensDir)) ?? []).filter { $0.hasSuffix(".gone") && !$0.contains(".\(getpid()).") }.map { "\(screensDir)/\($0)" }
+    if !stale.isEmpty { DispatchQueue.global(qos: .utility).async { for p in stale { try? FileManager.default.removeItem(atPath: p) } } }
 }
 func profileHolder(_ dir: String) -> Int32 {
     let lock = (try? FileManager.default.destinationOfSymbolicLink(atPath: "\(dir)/SingletonLock")) ?? ""
@@ -3502,6 +3682,18 @@ if args[0] == "check" {
 }
 // reap NAME PID: started by `start`, outside its group. Should that program be killed outright, its screen goes with it and
 // whatever was open there would land on the person's screen: this closes those apps instead, and clears the screen's files
+// `grab DISPLAY`: the picture of one display as it stands, its width and height and then its pixels, written to its output.
+// A screen's own program asks a copy of itself for it when the Mac gives that program no picture (see picture()).
+if args.first == "grab", args.count == 2, let d = UInt32(args[1]) {
+    guard let img = displayImage?(d)?.takeRetainedValue(), img.width > 1 else { exit(1) }
+    let w = img.width, h = img.height
+    var px = [UInt8](repeating: 0, count: w * h * 4)
+    guard let ctx = CGContext(data: &px, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { exit(1) }
+    ctx.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))
+    var out = Data("\(w) \(h)\n".utf8); out.append(contentsOf: px)
+    FileHandle.standardOutput.write(out)
+    exit(0)
+}
 if args[0] == "reap", args.count == 3, isName(args[1]), let daemon = Int32(args[2]) {
     setsid()
     let kq = kqueue()
@@ -3535,8 +3727,10 @@ case "start":
         guard p.count == 2, p[0] >= 640, p[0] <= 2560, p[1] >= 480, p[1] <= 1600 else { fail("screen: a size is WIDTHxHEIGHT, from 640x480 to 2560x1600", 2) }
         size = CGSize(width: p[0], height: p[1])
     }
+    mark("started")
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
+    mark("an app")
     MainActor.assumeIsolated {
         let screen = Screen(name: name, size: size)
         screen.begin()
@@ -3632,6 +3826,9 @@ case "app":
 case "view":
     let control = flag("--control"); let title = option("--title") ?? ""
     ask(name, ["do": "view", "control": control, "title": title])
+case "person-sees":
+    // for tests: whether the person's window shows the screen and not black, and that picture written to a file when one is named
+    ask(name, ["do": "person-sees", "path": rest.first.map(whole) ?? ""])
 case "person-click":
     // for tests: a press of the person's on their window's picture, X Y from its top left, played as a real one is
     let right = flag("--right"), double = flag("--double"); let n = numbers(2)
