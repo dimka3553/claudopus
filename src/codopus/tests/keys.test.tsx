@@ -308,6 +308,50 @@ test("a password and a key a command waits for are each one block (its label, th
 
 // On Windows there is no keychain: what is typed for a key a command waits for goes, through Git's bash, into bin/keyring's file
 // store, and is read back there before the box goes, never handed to a keychain
+test("a sign-in asked with `login` is boxes above the chat under the site's name, one for each thing its page asks for, what the details hold filled in; what is typed is saved, the password in the keychain and the email in the details, and the task is told the names and never the password; a sign-in the details hold is turned back with how to type it", async ($, on) => {
+  const { files, appended, logged } = world(on, { env: { CODOPUS_ASKS: '' } })
+  files.set(`${MEMORY}/details.json`, JSON.stringify({ details: [{ label: 'Email', value: 'sam@example.com' }], accounts: [{ site: 'kaggle.com', user: 'sam@example.com', password: 'KAGGLE_PASSWORD' }] }))
+  await $.session.start(start)
+  await $.agent.spawn({ ...spawn, description: 'Connect Stripe', prompt: 'connect stripe' } as never)
+  const list = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
+  const bar = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
+  const ask = async (id: string, more: Record<string, unknown>) => String((await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: id, agentId: 'a1', ...more } as never)).result)
+  const texts = async (site: typeof list) => (await site.findAll({ type: 'Text' })).map(one => String(one.text ?? ''))
+  // Saved already: turned back once with how each is typed, the password by its name
+  const saved = { text: 'Sign in to Kaggle?', details: 'Its page asks for your password.', login: 'https://www.kaggle.com/account/login' }
+  expect(await ask('s1', saved)).toMatch(/^Not shown: the person's details already hold the sign-in for kaggle\.com\. Type it into the page on your own screen, Email \(sam@example\.com\) with `\S*bin\/screen NAME type TEXT`, Password with `\S*bin\/screen NAME type --key KAGGLE_PASSWORD`, then press the page's own button/)
+  expect(await ask('s0', { text: 'Sign in?', details: 'x', login: 'not a site' })).toMatch(/^Not shown: `login` is the site/)
+  // Asked: its boxes are above the chat at once, under the site's name, the email the details hold filled in
+  const shown = await ask('l1', { text: 'Sign in to Stripe?', details: 'Stripe asks for your password to open the dashboard.', login: 'stripe.com', fields: ['Email', 'Password', 'Code from your phone'] })
+  expect(shown).toMatch(/^Shown above the chat and on your card as boxes for stripe\.com: Email \(filled in: sam@example\.com\), Password, Code from your phone\./)
+  expect(await until(async () => list.find({ type: 'Text', text: 'Sign in to Stripe?' }))).toBeDefined()
+  expect(await list.find({ type: 'Text', text: 'Sign-in' })).toBeDefined()
+  const boxesNow = async () => {
+    const got = await bar.findAll({ type: 'Input' } as never)
+    return got.length === 3 ? got : undefined
+  }
+  const inputs = await until(boxesNow)
+  expect(inputs?.map(one => one.props.rows)).toEqual([1, 1, 1])
+  for (const line of ['↳ Sign in to stripe.com for “Connect Stripe”', 'Email · sam@example.com, or type another', 'Password', 'Code from your phone']) expect(await texts(bar)).toContain(line)
+  // Sent with a box still empty, it says which; with every box typed, or left as filled in, it is saved
+  await bar.input({ key: inputs?.[1]?.key ?? '', text: 'pw-made-up-77' })
+  expect(await until(async () => bar.find({ type: 'Text', text: 'Code from your phone is still needed.' }))).toBeDefined()
+  expect(files.has('keyring:claudopus-secret/STRIPE_PASSWORD')).toBe(false)
+  await bar.input({ key: (await until(boxesNow))?.[2]?.key ?? '', text: '123456' })
+  expect(await until(async () => files.get('keyring:claudopus-secret/STRIPE_CODE_FROM_YOUR_PHONE'))).toBe('123456')
+  expect(files.get('keyring:claudopus-secret/STRIPE_PASSWORD')).toBe('pw-made-up-77')
+  expect(await until(async () => (files.has('details:account stripe.com --user sam@example.com --password STRIPE_PASSWORD') ? true : undefined))).toBe(true)
+  expect((await until(async () => list.find({ type: 'Text', text: '✓ You gave the sign-in for stripe.com' })))?.props.dimColor).toBe(true)
+  const told = await until(async () => appended.find(line => line.startsWith('a1: ') && line.includes('gave the sign-in for stripe.com in its boxes above the chat')))
+  expect(told).toMatch(/Email sam@example\.com in their details, Password in Codopus's keychain as STRIPE_PASSWORD, Code from your phone in Codopus's keychain as STRIPE_CODE_FROM_YOUR_PHONE\..*`\S*bin\/screen NAME type --key STRIPE_PASSWORD`.*If it refuses what was typed/)
+  expect(await bar.findAll({ type: 'Input' } as never)).toEqual([])
+  // The password is nowhere but the keychain; the site refusing it, the same sign-in asked again is its boxes again
+  for (const value of ['pw-made-up-77', '123456']) expect([...logged, ...appended, ...(await texts(list)), ...(await texts(bar))].some(line => line.includes(value))).toBe(false)
+  expect(await ask('s2', saved)).toMatch(/^Shown above the chat and on your card as boxes for kaggle\.com: Email \(filled in: sam@example\.com\), Password\./)
+  await bar.unmount()
+  await list.unmount()
+})
+
 test("on Windows a key a command waits for is kept by bin/keyring through Git's bash, read back there, and never handed to a keychain", async ($, on) => {
   const { files, clock, keep, keychain, windowsRuns, settle } = world(on, { windows: true })
   await $.session.start(start)

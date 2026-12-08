@@ -101,7 +101,9 @@ test('a question that asks the person for a value the task can get itself, a key
   expect(await ask('d3', { text: 'Which email is the Slash account under?', details: ABOUT })).toMatch(/\n- slash\.com: signs in as sam@example\.com\n- Email: sam@example\.com\nFill it in yourself/)
   const hands = await ask('d4', { text: 'Sign in to Slash and to Stripe on my screen.', screen: true })
   expect(hands).toMatch(/^Not shown[^\n]*\n- stripe\.com \(payments\): signs in as sam@example\.com; its password is saved as STRIPE_PASSWORD[^\n]*`\S*bin\/screen NAME type --key STRIPE_PASSWORD` and never read\nFill it in yourself/)
-  expect(await ask('d5', { text: 'Sign in to Slash and to Stripe on my screen.', screen: true })).not.toContain('Not shown')
+  // what is left is a sign-in a password does, which is asked with its boxes above the chat, never as a step on the task's screen
+  expect(await ask('d5', { text: 'Sign in to Slash and to Stripe on my screen.', screen: true })).toMatch(/^Not shown: a sign-in is asked for with `login`, never as a step on your screen/)
+  expect(await ask('d8', { text: 'Sign in to Slash and to Stripe on my screen.', screen: true })).not.toContain('Not shown')
   // a question that only names what is recorded asks for none of it
   for (const [id, text] of [['d6', 'Send the email about the new payouts to every creator on 1 January?'], ['d7', 'Email Stripe support about the company name on the invoices?']] as const) expect(await ask(id, { text, details: ABOUT })).not.toContain('Not shown')
   await pane.unmount()

@@ -182,25 +182,34 @@ const toolHooks = (on: On) => {
     // (texts.ts, stepsBack: one that hands the person steps on the task's own screen is turned back once for each kind; fetchBack:
     // one that asks them for a value the task can get itself, a key's box too, is turned back once for each key or value)
     // (knownBack: one that asks them for a detail or a sign-in their details already hold is turned back with it, once for each)
-    const back = knownBack(e.agentId, asked, input, await readOr($, `${dir}/${DETAILS_STATE}`), runnerAt(pluginRoot($), 'details')) || (isOnScreen ? serving && stepsBack(e.agentId, asked, given1) : !(await asksUnchecked($)) && fetchBack(e.agentId, asked, given1, input, serving, runnerAt(pluginRoot($), 'screen')))
+    // (signInOf: a sign-in asked with `login` is its boxes above the chat; handsSignIn: one asked as a step on the task's screen is
+    // turned back once)
+    const held = await readOr($, `${dir}/${DETAILS_STATE}`)
+    const sign = asked ? signInOf(e.agentId, input, given1, held, keptWhere(), pluginRoot($)) : undefined
+    if (typeof sign === 'string') return { result: named(sign) }
+    const loose = await asksUnchecked($)
+    const back = !sign && (knownBack(e.agentId, asked, input, held, runnerAt(pluginRoot($), 'details')) || (isOnScreen ? serving && ((!loose && handsSignIn(e.agentId, asked)) || stepsBack(e.agentId, asked, given1)) : !loose && fetchBack(e.agentId, asked, given1, input, serving, runnerAt(pluginRoot($), 'screen'))))
     if (back) return { result: named(back) }
-    if (keyName && asked) {
-      if (!isKeyName(keyName)) return { result: KEY_NAME_BAD }
+    if ((keyName || sign) && asked) {
+      if (!sign && !isKeyName(keyName)) return { result: KEY_NAME_BAD }
       const from = (typeof input.from === 'string' ? input.from : '').replace(/\r\n?/g, '\n').trim()
-      if (!from) return { result: named(KEY_FROM_LACKS) }
-      const saved = (await refreshKeys($).catch(() => keys)).entries.filter(one => one.store === 'codopus' && one.isPresent)
+      if (!sign && !from) return { result: named(KEY_FROM_LACKS) }
+      const saved = sign ? [] : (await refreshKeys($).catch(() => keys)).entries.filter(one => one.store === 'codopus' && one.isPresent)
       const same = saved.find(one => one.name === keyName)
       const like = same ? undefined : saved.find(one => sameKey(one.name, keyName))
-      const about = cut(keyAskDetails([text === asked ? '' : asked, given1].filter(Boolean).join('\n\n'), from, keyName, same, like), ASK_DETAILS)
+      const name = sign?.name ?? keyName
+      const about = sign ? sign.details : cut(keyAskDetails([text === asked ? '' : asked, given1].filter(Boolean).join('\n\n'), from, keyName, same, like), ASK_DETAILS)
       const keyAt = await nowOf($)
       // (beside the task's other questions for keys: the same key asked again takes the place of its earlier question)
-      await change($, e.agentId, one => withKeyAsks(one, [...keyAsksOf(one).filter(other => other.name !== keyName), { name: keyName, text, details: about, from: e.agentId ?? '', at: keyAt }]))
+      await change($, e.agentId, one => withKeyAsks(one, [...keyAsksOf(one).filter(other => other.name !== name), { name, text, details: about, from: e.agentId ?? '', at: keyAt, ...(sign ? { site: sign.site, fields: sign.fields } : {}) }]))
       const cards = await read($, todos)
       const card = cards.find(one => one.id === topOf(cards, e.agentId ?? ''))
       await lookBoxes($).catch(err => log($, `boxes not looked at: ${String(err)}`))
+      // (a sign-in's boxes open above the chat by themselves, unless the box there is in use)
+      if (sign && card && !barOpen && barIds.has('desktop')) openBar($, { kind: 'key', id: ownBoxId(card.id, keyAt) }, 'desktop')
       if (card) await askAloud($, card, text).catch(err => log($, `ask not told: ${String(err)}`))
-      await log($, `key ${keyName} asked for with its box on ${card?.id ?? e.agentId}`)
-      return { result: named(KEY_ASK_SHOWN(pluginRoot($), keyName, Boolean(same), like?.name)) }
+      await log($, `key ${name} asked for with its box on ${card?.id ?? e.agentId}`)
+      return { result: named(sign ? sign.shown : KEY_ASK_SHOWN(pluginRoot($), keyName, Boolean(same), like?.name)) }
     }
     if (!given1 && POINTS_AWAY.test(asked)) return { result: named(POINTS_BACK) }
     const given0 = oneLine(typeof input.command === 'string' ? input.command : '').slice(0, 1000)

@@ -70,7 +70,7 @@ const waitMarker = async ($: EngineInterface, ui: Ui, surface: string, placed?: 
 // `message`: the task a message goes to, whose box has the message's own row under it (messageFoot): its files, Attach, Send now
 // and Send, as at the bottom of its Details
 // `start`: the big button's word, where it is not Send, and the box sends even with nothing typed
-type BarBox = { head: string; task?: string; placeholder: string; draft?: string; secret?: string; said?: string; extra?: JSX.Element | null; message?: Todo; attachTo?: string; start?: string; send: (value: string) => void }
+type BarBox = { head: string; task?: string; placeholder: string; draft?: string; secret?: string; said?: string; extra?: JSX.Element | null; message?: Todo; attachTo?: string; start?: string; fields?: SignField[]; send: (value: string) => void }
 // The card the box was opened on by Message, while it works or has finished and asks nothing: asking, its box goes
 const changeTarget = (cards: Todo[]) => (barOpen?.kind === 'change' ? cards.find(one => one.id === barOpen?.id && canChange(asPressed(one))) : undefined)
 // What the open box is for, as it stands now; none once that is answered, gone or no longer open to it, and the box goes with it
@@ -121,6 +121,8 @@ const barBoxOf = ($: EngineInterface, ui: Ui, cards: Todo[], kept: Report[]): Ba
       ? `↳ Your answer in place of ${box.name ?? (isNameBox(box) ? 'the name' : 'the key')}`
       : open.kind === 'password'
         ? `↳ ${box.host === 'here' || !box.host ? `${thisMac().replace(/^t/, 'T')}'s password` : `The password of ${box.host}`}${forTask(box.card)}`
+        : box.fields
+          ? `${SIGN_IN_HEAD(box.site ?? '')}${forTask(box.card)}`
         : box.name
           ? `↳ ${box.name}${forTask(box.card)}`
           : `↳ The key's name`
@@ -132,7 +134,8 @@ const barBoxOf = ($: EngineInterface, ui: Ui, cards: Todo[], kept: Report[]): Ba
     ...(boxSaid.get(box.id) ? { said: boxSaid.get(box.id) } : {}),
     extra: heldReplyButtons($, ui, box.id, 'band-key'),
     // (a pasted key often ends in a line break, which is no part of it)
-    send: value => submitBox($, box.id, mode, mode === 'reply' ? value : value.replace(/[\r\n]+$/, '')),
+    ...(box.fields && mode === 'key' ? { fields: box.fields, start: 'Send' } : {}),
+    send: value => (box.fields && mode === 'key' ? void keepSignIn($, box, '') : submitBox($, box.id, mode, mode === 'reply' ? value : value.replace(/[\r\n]+$/, ''))),
   }
 }
 const barBox = ($: EngineInterface, ui: Ui, box: BarBox) => {
@@ -153,21 +156,25 @@ const barBox = ($: EngineInterface, ui: Ui, box: BarBox) => {
       </ui.Box>
       {'Input' in ui ? (
         <ui.Box flexDirection="column" width="100%" flexShrink={0}>
-          <ui.Input
-            key={barBoxKey()}
-            placeholder={box.placeholder}
-            {...(box.draft ? { value: draftDrawn(box.draft) } : {})}
-            rows={BOX_ROWS}
-            autoFocus
-            onInput={value => {
-              const { draft, secret } = box
-              if (draft) typedInto($, takes ?? draft, draft, value)
-              else if (secret) ((value ? boxTyped.add(secret) : boxTyped.delete(secret)), barKeyTyped.set(secret, value))
-              holdTimes($)
-              void $.clock.now().then(at => (barBoxAt = at))
-            }}
-            onSubmit={send}
-          />
+          {/* A sign-in has a box for each thing its page asks for, each under its name; anything else the one field */}
+          {(box.fields ?? [undefined]).map((field, n) => [
+            field ? <ui.Text key={`band-box-label-${field.name}`} dimColor wrap="truncate-end">{signLabel(field)}</ui.Text> : null,
+            <ui.Input
+              key={`${barBoxKey()}${field ? `-${field.name}` : ''}`}
+              placeholder={field ? 'Type it here' : box.placeholder}
+              {...(box.draft ? { value: draftDrawn(box.draft) } : {})}
+              rows={field ? 1 : BOX_ROWS}
+              {...(n ? {} : { autoFocus: true })}
+              onInput={value => {
+                const { draft, secret } = box
+                if (draft) typedInto($, takes ?? draft, draft, value)
+                else if (secret) ((value ? boxTyped.add(secret) : boxTyped.delete(secret)), barKeyTyped.set(field ? `${secret} ${field.name}` : secret, value))
+                holdTimes($)
+                void $.clock.now().then(at => (barBoxAt = at))
+              }}
+              onSubmit={value => void (field && box.secret && barKeyTyped.set(`${box.secret} ${field.name}`, value), send(value))}
+            />,
+          ])}
         </ui.Box>
       ) : null}
       {box.said ? <ui.Text key="band-box-said" color={NEEDS} wrap="wrap">{box.said}</ui.Text> : null}

@@ -96,10 +96,11 @@ export type Todo = {
   // stands out with the ask in view until the work clears it or ends
   // `replied`: the person's reply in their own words that did not settle it; the ask stays while the work acts on it, with nothing to press or type, until the work clears it or asks again, or ends with it open, when every answer is back. `isWaking`: the work had ended and is being started again with the reply
   // `isCommand`: `copy` is a command the person types in a terminal opened in `cwd`. `choices` are buttons the person answers with, sent back to `from`, the agent that asked (a helper's ask shows on its work's card). `pictures` are the picture files the ask is about, shown with it in the chat. `details` is what the ask is about, in full, shown with it on the card and in the chat. `release`: the worktree folder a press on its first choice allows one release run for. `screen`: it is about the task's own screen (bin/screen), so it carries the press that opens the person's window onto it. `refused`: Codopus's notice of a call Claude Code refused, whose answer tells the work to carry on without it and never starts ended work again
-  // A task's question for a key: drawn as the key's box, with its question, on the card at once (boxes.tsx)
-  keyAsk?: { name: string; text: string; details: string; from: string; at: number }
+  // A task's question for a key: drawn as the key's box, with its question, on the card at once (boxes.tsx). With `fields` it is a
+  // sign-in for `site`: a box for each, above the chat, a field with a `key` saved in the keychain under it, the others in the details
+  keyAsk?: { name: string; text: string; details: string; from: string; at: number; site?: string; fields?: { name: string; label: string; key?: string; value?: string }[] }
   // The task's earlier questions for a key not answered yet, oldest first: each its own box on the card beside the newest (keyAsk)
-  keyAsksBefore?: { name: string; text: string; details: string; from: string; at: number }[]
+  keyAsksBefore?: { name: string; text: string; details: string; from: string; at: number; site?: string; fields?: { name: string; label: string; key?: string; value?: string }[] }[]
   ask?: { text: string; details?: string; asked?: string; release?: string; copy?: string; isCommand?: boolean; cwd?: string; choices?: string[]; pictures?: string[]; screen?: boolean; from?: string; at: number; isResult?: boolean; refused?: boolean; rule?: string; replied?: { text: string; at: number; isWaking?: boolean }; talk?: Talk[] }
   // The questions asked before `ask` that are not answered yet, oldest first: every one stays on the card with its own buttons, box
   // or command until it is answered, and `ask` is always the newest of them (common.tsx, withAsks)

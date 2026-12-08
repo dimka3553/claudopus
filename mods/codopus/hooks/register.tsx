@@ -43,6 +43,7 @@ import { readsOnly } from './reads'
 import { groupPlace, isSettled, ownWord, PLACE_AGAIN, PLACE_W, placeSvg, placeWith, thingWord } from './places'
 import { answeredBlock, answeredInDetails, answeredLine, isAnswerTo, withAnswered, withoutAnswered } from './answered'
 import type { WaitShown } from './answered'
+import type { SignField, SbosKind, SbosName } from './texts'
 import { Builder as ColourBuilder, handedIn, joinBits, linksIn as replyLinksIn, PALETTE, passedOn, personWords, quoteFor, slotsFor, textHash as colourTextHash } from './colours'
 import type { CardWords, ColourIndex, TaskLink } from './colours'
 import type { ProgressArea, ProgressEntry, ProgressEvent, ProgressPicture } from './progress'
@@ -53,7 +54,7 @@ import { PAGE_ASK, PAGE_WAIT, pageAnswer, robotsRefusal } from './pages'
 import { CHAT_GH, CHAT_GIT, CHAT_LOOKS, CURL_LOCAL, isChatCurl, isChatOpen } from './chat-looks'
 import { HANDBACK_PRESS, isAfterHandback, isBareNotice, isQuietTurn, noticesOf, quietNotices, resultMarks, resultsNotIn, resultTurnSays, RESULTS_SAID } from './notices'
 import { chosenBy, GO_AHEAD_MODEL, GO_AHEAD_SYSTEM, GO_AHEAD_WAIT, goAheadPrompt, goAheadRead, TYPED_GO_AHEAD, TYPED_NOT_GIVEN, TYPED_TALK, TYPED_WHICH_RELEASE, TYPED_WIDEST } from './typed-release'
-import { knownBack, keyNotes, KEY_GIVEN, DETAILS_STATE, diffCut, DIFF_OF, firstClause, BOX_LOOKS_KEY, WATCHER_STOPPED, NOT_STARTED, CATCH_UP_LOG, CATCH_UP_START, CATCH_UP_WINDOWS, BLOCKED_RELEASE_ASK, PRESS_ONLY, CONNECTOR_ASK, MOVED_SAID, UNREACHED, againWhy, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, NOTE_QUESTIONS, UPDATE_BRIEF, UPDATE_TOOL, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, ASK_RELAY, ASK_REPLIED, ASK_THIN, thinAsk, aboutOf, choicesOf, resultChoices, NOTE_DETAILS, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, SITE_STEPS, sendsToSite, stepsBack, fetchBack, KEY_NAME_BAD, KEY_FROM_LACKS, POINTS_BACK, ASK_SHOWN, BROWSER_APP, WINDOWED_IN_SCRIPT, APPLE_EVENTS_BROWSER, ON_THEIR_SCREEN, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED, notesIn, RUN_UNSEEN, SEAL_FOR, partsMissing, sitesIn, siteUnknown, NOT_HANDED_SITE, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf, AGENT_HEAD, PANEL_TOOLS, READ_TOOLS, WORK_TOOLS, KINDS, KIND_OF, ANSWER_FOR_CHAT, STEER, theirsAre, WOKE, SENT_OPENABLE, MEMORY_MOVE, NO_SWITCH_SAID, NO_EDIT_OWN_SAID, TALK_TURN, TALK_TYPED, TALK_KEY_TASK, TALK_START } from './texts'
+import { KEY_NOT_GIVEN, KEY_ANSWERED, BOX_AGAIN, sbosListed, plainName, KEY_WORDS, coreOf, sameKey, isKeyEntry, isKeyVariable, ENV_NAME, KEY_PASTE, KEY_WORD, isKeyName, namesWhole, askedIn, SECRET_RUNS, knownBack, keyNotes, KEY_GIVEN, DETAILS_STATE, signInOf, signRecord, SIGN_IN_GIVEN, SIGN_IN_HEAD, SIGN_IN_LABEL, signLabel, handsSignIn, diffCut, DIFF_OF, firstClause, BOX_LOOKS_KEY, WATCHER_STOPPED, NOT_STARTED, CATCH_UP_LOG, CATCH_UP_START, CATCH_UP_WINDOWS, BLOCKED_RELEASE_ASK, PRESS_ONLY, CONNECTOR_ASK, MOVED_SAID, UNREACHED, againWhy, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, NOTE_QUESTIONS, UPDATE_BRIEF, UPDATE_TOOL, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, ASK_RELAY, ASK_REPLIED, ASK_THIN, thinAsk, aboutOf, choicesOf, resultChoices, NOTE_DETAILS, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, SITE_STEPS, sendsToSite, stepsBack, fetchBack, KEY_NAME_BAD, KEY_FROM_LACKS, POINTS_BACK, ASK_SHOWN, BROWSER_APP, WINDOWED_IN_SCRIPT, APPLE_EVENTS_BROWSER, ON_THEIR_SCREEN, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED, notesIn, RUN_UNSEEN, SEAL_FOR, partsMissing, sitesIn, siteUnknown, NOT_HANDED_SITE, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf, AGENT_HEAD, PANEL_TOOLS, READ_TOOLS, WORK_TOOLS, KINDS, KIND_OF, ANSWER_FOR_CHAT, STEER, theirsAre, WOKE, SENT_OPENABLE, MEMORY_MOVE, NO_SWITCH_SAID, NO_EDIT_OWN_SAID, TALK_TURN, TALK_TYPED, TALK_KEY_TASK, TALK_START } from './texts'
 import { adminCalls, BOX_READERS, BOX_WORDS, BOX_WRAPPERS, CHANGING_GIT, changesOf, commandAt, commandFolder, filesRun, isAdminPath, isDetaching, isPersonWait, KEYRING_PATH, KEYRING_WORD, releaseArgs, shellPieces, writtenBy, HOME_WORD, isKeychainRead, KEYCHAIN_READ, KEYCHAIN_READ_WINDOWS, MEMORY_OWN, MEMORY_PERSON, MEMORY_READERS, namesBoxes, namesMemory, pathOf, progName, pushesMain, RUNNERS, runnerAt, shellOs, shellWords, touchesBoxes, WINDOWS_HOME_WORD, WINDOWS_RUNNERS, windowsPath, wordIs, writesMemory } from './shell'
 import { meetDay, meetFolder, MEETINGS_DIR, TALK_PARKED, spokenOf, talkAbout, talkEventOf, talkTaken, TALK_SAID, typedMeet, typedPick } from './meetings'
 import type { Meet, MeetTask } from './meetings'
@@ -9173,7 +9174,7 @@ for (const p of s.prompts ?? []) if (Math.abs(now - p.at) < AFAR_FRESH) await te
 , `${p.text} · ${where}`, `prompt-${s.chat}-${p.id}`, opens))
 }
 }
-type Asked = { id: string; kind: 'password' | 'key'; name?: string; host?: string; text: string; details: string; at: number; chat?: string; command?: string; key?: string; call?: string; agent?: string; card?: string; isOwn?: boolean }
+type Asked = { id: string; kind: 'password' | 'key'; name?: string; host?: string; text: string; details: string; at: number; chat?: string; command?: string; key?: string; call?: string; agent?: string; card?: string; isOwn?: boolean; site?: string; fields?: SignField[] }
 const runnerCalls = new Map<string, { command: string; at: number; until: number; agent?: string }>()
 const runnerBegun = (id: string, command: string, at: number, agent?: string) => void runnerCalls.set(id, { command, at, until: Infinity, ...(agent ? { agent } : {}) })
 const runnerEnded = (id: string, isBackground: boolean, at: number) => {
@@ -9210,11 +9211,6 @@ const r = await runOn($, ['/bin/bash', '-c', isWindows ? SEAL_FOR_WINDOWS : SEAL
 const out = r?.exitCode === 0 ? r.stdout.trim() : ''
 return /^[A-Za-z0-9+/]{300,}={0,2}$/.test(out) ? out : ''
 }
-const BOX_AGAIN: Record<string, string> = {
-refused: 'That password was wrong. ',
-short: 'That was shorter than 4 characters. ',
-control: 'That had a line break or another special character. ',
-}
 const boxWording = (one: Record<string, unknown>): Pick<Asked, 'kind' | 'name' | 'host' | 'text' | 'details'> | undefined => {
 const again = typeof one.again === 'string' && Object.hasOwn(BOX_AGAIN, one.again) ? BOX_AGAIN[one.again]! : ''
 if (one.kind === 'admin') {
@@ -9243,7 +9239,7 @@ const BOX_SERVICE = 'claudopus-box'
 const BOX_ID = /^[0-9a-f-]{36}$/
 const boxesDir = () => `${dir}/boxes`
 const BOX_GRACE = 5000
-const BOX_TOLD = (one: Pick<Asked, 'kind' | 'text'>) => `${one.text} Press ${one.kind === 'password' ? TYPE_IT : PASTE_IT} on it in the Codopus panel (/codopus opens it) and type it in the box above the chat, never in the chat itself${one.kind === 'password' ? '' : ". Or answer in words, such as where it already is"}.`
+const BOX_TOLD = (one: Pick<Asked, 'kind' | 'text' | 'fields'>) => `${one.text} Press ${one.kind === 'password' || one.fields ? TYPE_IT : PASTE_IT} on it in the Codopus panel (/codopus opens it) and type it in the box above the chat, never in the chat itself${one.kind === 'password' ? '' : ". Or answer in words, such as where it already is"}.`
 let boxChat = ''
 const boxTold = new Set<string>()
 let boxesIdle: number | undefined
@@ -9288,7 +9284,7 @@ await boxKeyring($, 'delete', id)
 }
 for (const card of cards) for (const ask of keyAsksOf(card)) {
 const id = ownBoxId(card.id, ask.at)
-if (!card.chat && !boxSent.has(id)) found.push({ id, kind: 'key', name: ask.name, text: ask.text, details: ask.details, at: ask.at, chat: boxChat, agent: ask.from, card: card.id, isOwn: true })
+if (!card.chat && !boxSent.has(id)) found.push({ id, kind: 'key', name: ask.name, text: ask.text, details: ask.details, at: ask.at, chat: boxChat, agent: ask.from, card: card.id, isOwn: true, ...(ask.fields ? { site: ask.site, fields: ask.fields } : {}) })
 }
 found.sort((a, b) => a.at - b.at)
 for (const one of found) {
@@ -9335,7 +9331,7 @@ boxTries.set(id, (boxTries.get(id) ?? 0) + 1)
 return void drawAgain($)
 }
 const own = boxes.find(other => other.id === id && other.isOwn)
-if (own) return void (await keepOwnKey($, own, value))
+if (own) return void (own.fields ? await keepSignIn($, own, value) : await keepOwnKey($, own, value))
 const request = `${boxesDir()}/${id}.json`
 if (!(await $.fs.exists(request).catch(() => false))) return void (await cancelBox($, id, 'the command had stopped waiting, so nothing was saved'))
 const asked = boxes.find(other => other.id === id)
@@ -9387,25 +9383,49 @@ boxSaid.set(id, `It couldn't be saved in ${keptWhere()}. Try again.`)
 await log($, `key ${name} not kept from its box: the keychain ended ${r.exitCode}`)
 return void drawAgain($)
 }
+await ownKeyKept($, one, `You gave ${name}`, KEY_GIVEN(pluginRoot($), name))
+}
+const ownKeyKept = async ($: EngineInterface, one: Asked, label: string, told: string) => {
+const id = one.id
 secrets.at = -SECRETS_MS
 boxSent.add(id)
 boxSaid.delete(id)
 boxHeldReply.delete(id)
 closeBarOf(id)
 boxes = boxes.filter(other => other.id !== id)
-pressedLine($, one.card ?? '', '', '', `You gave ${name}`)
+pressedLine($, one.card ?? '', '', '', label)
 drawAgain($)
-await log($, `key ${name} saved from the box on ${one.card}`)
+await log($, `${label} in the box on ${one.card}`)
 await refreshKeys($).catch(err => log($, `keys not made again: ${String(err)}`))
-await ownKeyDone($, one, named(KEY_GIVEN(pluginRoot($), name)), `You gave ${name}`)
+await ownKeyDone($, one, named(told), label)
+}
+const signGot = (one: Asked, field: SignField) => barKeyTyped.get(`${one.id} ${field.name}`) || field.value || ''
+const signNext = (one: Asked) => one.fields?.find(field => !signGot(one, field))
+const keepSignIn = async ($: EngineInterface, one: Asked, value: string) => {
+const id = one.id
+const fields = one.fields ?? []
+const next = signNext(one)
+if (next && value) barKeyTyped.set(`${id} ${next.name}`, value)
+boxPresses += 1
+boxTries.set(id, (boxTries.get(id) ?? 0) + 1)
+const lacks = signNext(one)
+if (lacks) return void ((value ? boxSaid.delete(id) : boxSaid.set(id, `${lacks.label} is still needed.`)), drawAgain($))
+const got = (field: SignField) => signGot(one, field)
+const root = pluginRoot($)
+const saves = [...fields.filter(field => field.key).map(field => ({ argv: [`${root}/bin/keyring`, 'set', 'claudopus-secret', field.key ?? '', `Codopus: ${field.key}`], stdin: `${got(field)}\n` })), ...signRecord(one.site ?? '', fields, got).map(args => ({ argv: [`${root}/bin/details`, ...args], stdin: '' }))]
+for (const save of saves) {
+const r = await runOn($, save.argv, { stdin: save.stdin, timeoutMs: 15_000 }).catch(() => ({ exitCode: -1 }))
+if (r.exitCode !== 0) return void (boxSaid.set(id, `It couldn't be saved in ${keptWhere()}. Try again.`), await log($, `sign-in for ${one.site} not kept: ${save.argv[0]} ended ${r.exitCode}`), drawAgain($))
+}
+const told = SIGN_IN_GIVEN(root, one.site ?? '', fields, got)
+for (const field of fields) barKeyTyped.delete(`${id} ${field.name}`)
+await ownKeyKept($, one, `You gave the sign-in for ${one.site}`, told)
 }
 const ownKeyDone = async ($: EngineInterface, one: Asked, text: string, label: string) => {
 const card = one.card ?? ''
 await changeTodos($, list => list.map(other => (other.id === card && keyAsksOf(other).some(ask => ownBoxId(card, ask.at) === one.id) ? withKeyAsks(other, keyAsksOf(other).filter(ask => ownBoxId(card, ask.at) !== one.id)) : other)))
 await toTask($, card, one.agent ?? card, text, label, one.text).catch(err => log($, `task not told of its key: ${String(err)}`))
 }
-const KEY_NOT_GIVEN = (name: string) => `{Name} pressed Don't give it on your question for ${name}, so it was not given.`
-const KEY_ANSWERED = (name: string, said: string) => `{Name} answered your question for ${name} in their own words instead of giving it: ${said}`
 const cancelBox = async ($: EngineInterface, id: string, said = '') => {
 boxSent.add(id)
 barKeyTyped.delete(id)
@@ -11060,6 +11080,7 @@ extra?: (ui: Ui) => JSX.Element | null
 field?: { key: string; placeholder: string; value?: string; isFocused?: boolean; onInput: (value: string) => void; onSubmit: (value: string) => void }
 isActing?: boolean
 asked?: string
+label?: string
 }
 const NEED_LABEL: Record<NeedKind, string> = { permission: 'Permission', question: 'Question', password: 'Password', key: 'Key', disk: 'Disk space' }
 const askNeed = ($: EngineInterface, card: Todo, surface: string, now: number, ask: Ask | undefined = card.ask): Need | undefined => {
@@ -11217,6 +11238,7 @@ kind: one.kind,
 at: one.at,
 text: one.text,
 details: one.details,
+...(one.fields ? { label: SIGN_IN_LABEL } : {}),
 ...(command ? { command } : {}),
 ...(boxSaid.get(one.id) && !isOpen ? { said: boxSaid.get(one.id) } : {}),
 ...(isOpen || !boxHeldReply.has(one.id) ? {} : { extra: (ui: Ui) => heldReplyButtons($, ui, one.id, 'box') }),
@@ -11224,7 +11246,7 @@ buttons: inBar
 ? isOpen
 ? [close, refuse]
 : [
-{ key: `${id}-paste-${boxPresses}`, label: isKey && one.name ? PASTE_IT : TYPE_IT, isOpener: true, onPress: (press: { surface: string }) => openBar($, { kind: barKindOf(one, 'key'), id: one.id }, press.surface) },
+{ key: `${id}-paste-${boxPresses}`, label: isKey && one.name && !one.fields ? PASTE_IT : TYPE_IT, isOpener: true, onPress: (press: { surface: string }) => openBar($, { kind: barKindOf(one, 'key'), id: one.id }, press.surface) },
 refuse,
 ...(isKey ? [{ key: `${id}-respond-${boxPresses}`, label: ANSWER_IN_WORDS, isPlain: true, isOpener: true, onPress: (press: { surface: string }) => openBar($, { kind: 'words', id: one.id }, press.surface) }] : []),
 ]
@@ -11237,7 +11259,7 @@ refuse,
 : {
 field: {
 key: `${id}-field-${mode === 'reply' ? 'reply-' : ''}${boxTries.get(one.id) ?? 0}`,
-placeholder: mode === 'reply' ? 'Type your answer' : isKey && one.name ? 'Paste it here' : 'Type it here',
+placeholder: mode === 'reply' ? 'Type your answer' : one.fields ? (signNext(one)?.label ?? '') : isKey && one.name ? 'Paste it here' : 'Type it here',
 ...(canFocus ? { isFocused: true } : {}),
 onInput: (value: string) => void ((value ? boxTyped.add(one.id) : boxTyped.delete(one.id)), holdTimes($)),
 onSubmit: (value: string) => submitBox($, one.id, mode, value),
@@ -11297,7 +11319,7 @@ const terminalButton = one && ask && !ask.refused && canOpenTerminal(one) ? <ui.
 return squareOutline(ui.Box, opts.isCompact ? undefined : need.isActing ? LIVE : NEEDS, `need-outline-${need.id}`, (
 <ui.Box key={`need-${need.id}`} flexDirection="column" flexShrink={0} {...(opts.isCompact ? {} : { gap: 1, paddingX: 1, paddingY: 1 })}>
 {need.asked && !opts.isCompact ? <ui.Text key={`${need.id}-asked`} dimColor wrap="wrap">{askedLine(need, opts.room)}</ui.Text> : null}
-<ui.Text dimColor wrap="truncate-end">{`${NEED_LABEL[need.kind]}${need.from ? ` · ${need.from}` : ''}`}</ui.Text>
+<ui.Text dimColor wrap="truncate-end">{`${need.label ?? NEED_LABEL[need.kind]}${need.from ? ` · ${need.from}` : ''}`}</ui.Text>
 <ui.Text wrap="wrap" color={need.isActing ? LIVE : NEEDS} bold>{withLinks(Link, need.text, `${need.id}-text`, need.text)}</ui.Text>
 {need.details ? (
 <ui.Box key={`${need.id}-details`} flexDirection="column" minWidth={0}>
@@ -13477,30 +13499,9 @@ const KEYS_FILE = 'keys.md'
 const KEYS_STATE = 'keys.json'
 const KEYS_MS = 60_000
 type KeyStore = 'codopus' | 'keychain' | 'sbos' | 'env'
-type SbosKind = 'database' | 'login'
 type KeyEntry = { name: string; store: KeyStore; where?: string; label?: string; kind?: SbosKind; isPresent: boolean; added: number; seen: number }
-type SbosName = { name: string; label?: string; kind?: SbosKind; isPresent: boolean }
 type KeysState = { at: number; sbosAt?: number; entries: KeyEntry[] }
 const storeName = (store: KeyStore) => ({ codopus: "Codopus's keychain", keychain: `${thisMac()}'s keychain`, sbos: 'SBOS secrets', env: 'a .env file' })[store]
-const plainName = (text: string) => (/^[\w .:@/+|-]{1,80}$/.test(text) ? text : '')
-const KEY_WORDS = new Set(['api', 'key', 'keys', 'token', 'tokens', 'secret', 'secrets', 'access', 'password', 'passwd', 'pat', 'auth', 'the'])
-const coreOf = (name: string) =>
-name
-.replace(/([a-z])([A-Z])/g, '$1 $2')
-.toLowerCase()
-.split(/[^a-z0-9]+/)
-.filter(word => word && !KEY_WORDS.has(word))
-const sameKey = (a: string, b: string) => {
-const x = coreOf(a)
-const y = coreOf(b)
-return x.length > 0 && x.length === y.length && x.every(word => y.includes(word))
-}
-const isKeyEntry = (service: string, account: string) =>
-!/^c(?:laud|od)opus/.test(service) &&
-!/safe storage|^com\.apple\.|^apple/i.test(service) &&
-((/(?:^|[-_ .])(?:api|token|key)s?(?:$|[-_ .])/i.test(service)) || /^[A-Z][A-Z0-9]*_[A-Z0-9_]+$/.test(account))
-const isKeyVariable = (name: string) => /(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD|_PAT|CREDENTIALS?)(?:_|$)/.test(name) && !/^NEXT_PUBLIC_|PUBLISHABLE/.test(name)
-const ENV_NAME = /^[A-Z][A-Z0-9]*_[A-Z0-9_]+$/
 let keys: KeysState = { at: 0, entries: [] }
 const keysRead = async ($: EngineInterface): Promise<KeysState> => {
 try {
@@ -13603,42 +13604,13 @@ return [
 '',
 ].join('\n')
 }
-const sbosListed = (result: unknown) => {
-const texts: string[] = []
-const walk = (x: unknown) => (typeof x === 'string' ? texts.push(x) : Array.isArray(x) ? x.forEach(walk) : x && typeof x === 'object' ? Object.values(x).forEach(walk) : undefined)
-walk(result)
-for (const text of texts) {
-try {
-const list = JSON.parse(text) as unknown
-if (!Array.isArray(list)) continue
-return list
-.filter((one): one is { name: string; label?: unknown; put_in?: unknown; database?: unknown; login?: unknown } => Boolean(one) && typeof one === 'object' && typeof (one as { name?: unknown }).name === 'string')
-.map((one): SbosName => ({ name: plainName(one.name), label: typeof one.label === 'string' && one.label.length <= 2000 ? one.label : undefined, ...(one.database === true ? { kind: 'database' as const } : one.login ? { kind: 'login' as const } : {}), isPresent: one.put_in === true }))
-.filter(one => one.name)
-} catch {}
-}
-return undefined
-}
 const usable = (one: KeyEntry) => one.isPresent && one.kind !== 'database' && (one.store === 'codopus' || one.store === 'sbos')
 const KEY_KEPT = (root: string, one: KeyEntry, asked: string, again: string) =>
 named(
 `Not asked: {name} gave this key already. ${asked === one.name ? one.name : `"${asked}" is ${one.name}`}, kept in ${storeName(one.store)}${one.seen ? ` and last seen there ${dayOf(one.seen)}` : ''}. Use it through ${routeOf(root, one)}. ${again} The list of keys is ${dir}/${KEYS_FILE}.`,
 )
-const KEY_PASTE = /\b(?:paste|type|enter|put|copy|give|send|add|make|create|generate)\b/i
-const KEY_WORD = /\b(?:(?:api|access|secret|auth|personal) )?(?:key|token|secret|password|credentials?|pat)s?\b/i
-const isKeyName = (name: string) =>
-/^[A-Za-z_][A-Za-z0-9_]{0,199}$/.test(name) && !/^(?:PATH|IFS|HOME|USER|SHELL|ENV|BASH_ENV|PS4|SHELLOPTS|BASHOPTS|CDPATH|TMPDIR|LD_.*|DYLD_.*|CODOPUS_.*|CLAUDOPUS_.*)$/.test(name) && !/^(?:USERPROFILE|APPDATA|LOCALAPPDATA|TEMP|TMP|SYSTEMROOT|SYSTEMDRIVE|WINDIR|COMSPEC|PATHEXT|PROGRAMFILES|HOMEDRIVE|HOMEPATH|MSYSTEM)$/i.test(name)
 const keyAskDetails = (why: string, from: string, name: string, same?: KeyEntry, like?: KeyEntry) =>
 [why, `Where to get it:\n${from}`, same ? `It replaces the ${name} saved now.` : like ? `${like.name} stays saved as it is: this is a second key.` : '', `It goes only into ${keptWhere()}.`].filter(Boolean).join('\n\n')
-const namesWhole = (text: string, name: string) => new RegExp(`(?:^|[^A-Za-z0-9_-])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:$|[^A-Za-z0-9_-])`).test(text)
-const askedIn = (text: string, listed: KeyEntry[]) => {
-const flat = ` ${text.toLowerCase().replace(/[^a-z0-9]+/g, ' ')} `
-return listed
-.map(one => ({ one, core: coreOf(one.name), whole: flat.includes(` ${one.name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `) }))
-.filter(({ core, whole }) => whole || (core.length > 0 && new RegExp(` ${core.join(' ')}(?: (?:api|access|secret|auth|personal))* (?:key|token|secret|password|pat|credentials?)s? `).test(flat)))
-.sort((a, b) => b.core.length - a.core.length)[0]?.one
-}
-const SECRET_RUNS = /[\\/]secret['"]?\s+['"]?([A-Za-z_][A-Za-z0-9_,]*)['"]?\s+['"]?(--add|--keep|--forget|[^\s'"-][^\s'"]*)/g
 const keyAsked = async ($: EngineInterface, e: { tool: string }): Promise<string> => {
 if (!dir) return ''
 const input = e as { command?: unknown; name?: unknown; text?: unknown; copy?: unknown; details?: unknown; for?: unknown; agent?: unknown }
@@ -14780,24 +14752,30 @@ if (asked && !isWindows && !isLinux && !isOnScreen && !input.release && !input.c
 siteAsked.add(e.agentId ?? '')
 return { result: named(SITE_STEPS(runnerAt(pluginRoot($), 'screen'), runnerAt(pluginRoot($), 'secret'), serving)) }
 }
-const back = knownBack(e.agentId, asked, input, await readOr($, `${dir}/${DETAILS_STATE}`), runnerAt(pluginRoot($), 'details')) || (isOnScreen ? serving && stepsBack(e.agentId, asked, given1) : !(await asksUnchecked($)) && fetchBack(e.agentId, asked, given1, input, serving, runnerAt(pluginRoot($), 'screen')))
+const held = await readOr($, `${dir}/${DETAILS_STATE}`)
+const sign = asked ? signInOf(e.agentId, input, given1, held, keptWhere(), pluginRoot($)) : undefined
+if (typeof sign === 'string') return { result: named(sign) }
+const loose = await asksUnchecked($)
+const back = !sign && (knownBack(e.agentId, asked, input, held, runnerAt(pluginRoot($), 'details')) || (isOnScreen ? serving && ((!loose && handsSignIn(e.agentId, asked)) || stepsBack(e.agentId, asked, given1)) : !loose && fetchBack(e.agentId, asked, given1, input, serving, runnerAt(pluginRoot($), 'screen'))))
 if (back) return { result: named(back) }
-if (keyName && asked) {
-if (!isKeyName(keyName)) return { result: KEY_NAME_BAD }
+if ((keyName || sign) && asked) {
+if (!sign && !isKeyName(keyName)) return { result: KEY_NAME_BAD }
 const from = (typeof input.from === 'string' ? input.from : '').replace(/\r\n?/g, '\n').trim()
-if (!from) return { result: named(KEY_FROM_LACKS) }
-const saved = (await refreshKeys($).catch(() => keys)).entries.filter(one => one.store === 'codopus' && one.isPresent)
+if (!sign && !from) return { result: named(KEY_FROM_LACKS) }
+const saved = sign ? [] : (await refreshKeys($).catch(() => keys)).entries.filter(one => one.store === 'codopus' && one.isPresent)
 const same = saved.find(one => one.name === keyName)
 const like = same ? undefined : saved.find(one => sameKey(one.name, keyName))
-const about = cut(keyAskDetails([text === asked ? '' : asked, given1].filter(Boolean).join('\n\n'), from, keyName, same, like), ASK_DETAILS)
+const name = sign?.name ?? keyName
+const about = sign ? sign.details : cut(keyAskDetails([text === asked ? '' : asked, given1].filter(Boolean).join('\n\n'), from, keyName, same, like), ASK_DETAILS)
 const keyAt = await nowOf($)
-await change($, e.agentId, one => withKeyAsks(one, [...keyAsksOf(one).filter(other => other.name !== keyName), { name: keyName, text, details: about, from: e.agentId ?? '', at: keyAt }]))
+await change($, e.agentId, one => withKeyAsks(one, [...keyAsksOf(one).filter(other => other.name !== name), { name, text, details: about, from: e.agentId ?? '', at: keyAt, ...(sign ? { site: sign.site, fields: sign.fields } : {}) }]))
 const cards = await read($, todos)
 const card = cards.find(one => one.id === topOf(cards, e.agentId ?? ''))
 await lookBoxes($).catch(err => log($, `boxes not looked at: ${String(err)}`))
+if (sign && card && !barOpen && barIds.has('desktop')) openBar($, { kind: 'key', id: ownBoxId(card.id, keyAt) }, 'desktop')
 if (card) await askAloud($, card, text).catch(err => log($, `ask not told: ${String(err)}`))
-await log($, `key ${keyName} asked for with its box on ${card?.id ?? e.agentId}`)
-return { result: named(KEY_ASK_SHOWN(pluginRoot($), keyName, Boolean(same), like?.name)) }
+await log($, `key ${name} asked for with its box on ${card?.id ?? e.agentId}`)
+return { result: named(sign ? sign.shown : KEY_ASK_SHOWN(pluginRoot($), keyName, Boolean(same), like?.name)) }
 }
 if (!given1 && POINTS_AWAY.test(asked)) return { result: named(POINTS_BACK) }
 const given0 = oneLine(typeof input.command === 'string' ? input.command : '').slice(0, 1000)
@@ -15172,7 +15150,7 @@ onPress={() => ((presses += 1), void (recordEvent($, 'scroll-call', { to: 'start
 </ui.Box>
 )
 }
-type BarBox = { head: string; task?: string; placeholder: string; draft?: string; secret?: string; said?: string; extra?: JSX.Element | null; message?: Todo; attachTo?: string; start?: string; send: (value: string) => void }
+type BarBox = { head: string; task?: string; placeholder: string; draft?: string; secret?: string; said?: string; extra?: JSX.Element | null; message?: Todo; attachTo?: string; start?: string; fields?: SignField[]; send: (value: string) => void }
 const changeTarget = (cards: Todo[]) => (barOpen?.kind === 'change' ? cards.find(one => one.id === barOpen?.id && canChange(asPressed(one))) : undefined)
 const barBoxOf = ($: EngineInterface, ui: Ui, cards: Todo[], kept: Report[]): BarBox | undefined => {
 const open = barOpen
@@ -15217,6 +15195,8 @@ open.kind === 'words'
 ? `↳ Your answer in place of ${box.name ?? (isNameBox(box) ? 'the name' : 'the key')}`
 : open.kind === 'password'
 ? `↳ ${box.host === 'here' || !box.host ? `${thisMac().replace(/^t/, 'T')}'s password` : `The password of ${box.host}`}${forTask(box.card)}`
+: box.fields
+? `${SIGN_IN_HEAD(box.site ?? '')}${forTask(box.card)}`
 : box.name
 ? `↳ ${box.name}${forTask(box.card)}`
 : `↳ The key's name`
@@ -15227,7 +15207,8 @@ placeholder: open.kind === 'words' ? 'Type your answer' : open.kind === 'passwor
 secret: box.id,
 ...(boxSaid.get(box.id) ? { said: boxSaid.get(box.id) } : {}),
 extra: heldReplyButtons($, ui, box.id, 'band-key'),
-send: value => submitBox($, box.id, mode, mode === 'reply' ? value : value.replace(/[\r\n]+$/, '')),
+...(box.fields && mode === 'key' ? { fields: box.fields, start: 'Send' } : {}),
+send: value => (box.fields && mode === 'key' ? void keepSignIn($, box, '') : submitBox($, box.id, mode, mode === 'reply' ? value : value.replace(/[\r\n]+$/, ''))),
 }
 }
 const barBox = ($: EngineInterface, ui: Ui, box: BarBox) => {
@@ -15245,21 +15226,24 @@ return (
 </ui.Box>
 {'Input' in ui ? (
 <ui.Box flexDirection="column" width="100%" flexShrink={0}>
+{(box.fields ?? [undefined]).map((field, n) => [
+field ? <ui.Text key={`band-box-label-${field.name}`} dimColor wrap="truncate-end">{signLabel(field)}</ui.Text> : null,
 <ui.Input
-key={barBoxKey()}
-placeholder={box.placeholder}
+key={`${barBoxKey()}${field ? `-${field.name}` : ''}`}
+placeholder={field ? 'Type it here' : box.placeholder}
 {...(box.draft ? { value: draftDrawn(box.draft) } : {})}
-rows={BOX_ROWS}
-autoFocus
+rows={field ? 1 : BOX_ROWS}
+{...(n ? {} : { autoFocus: true })}
 onInput={value => {
 const { draft, secret } = box
 if (draft) typedInto($, takes ?? draft, draft, value)
-else if (secret) ((value ? boxTyped.add(secret) : boxTyped.delete(secret)), barKeyTyped.set(secret, value))
+else if (secret) ((value ? boxTyped.add(secret) : boxTyped.delete(secret)), barKeyTyped.set(field ? `${secret} ${field.name}` : secret, value))
 holdTimes($)
 void $.clock.now().then(at => (barBoxAt = at))
 }}
-onSubmit={send}
-/>
+onSubmit={value => void (field && box.secret && barKeyTyped.set(`${box.secret} ${field.name}`, value), send(value))}
+/>,
+])}
 </ui.Box>
 ) : null}
 {box.said ? <ui.Text key="band-box-said" color={NEEDS} wrap="wrap">{box.said}</ui.Text> : null}

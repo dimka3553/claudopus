@@ -564,6 +564,76 @@ export const knownBack = (task: string | undefined, asked: string, input: { key?
   if (!lines.length) return ''
   return `Not shown: {name}'s details already hold this, so they are not asked for it again.\n${lines.join('\n')}\nFill it in yourself, on your own screen where it is a page's field. \`${runner}\` prints all that is recorded: what forms ask for, the accounts by site, and what each saved key or password is for. Ask {name} only for what that and their Gmail do not hold, at the step that needs it, and record what they then give (\`${runner} set LABEL VALUE\`, \`${runner} account SITE --user EMAIL_OR_NAME\`), so it is never asked twice. If your question was for something else, ask it again.`
 }
+// A sign-in asked for with `login`: boxes above the chat, one for each thing the site's page asks for, under the site's name, so
+// the person types there and never on the task's screen (8 Dec, the person: "Codopus should just provide the input boxes for the
+// username, password, and whatever details are needed above the chat... It should say for what website, and then it should be
+// saved, and that's it. If, for example, it's wrong or it says something, then Codopus should say. I shouldn't even have to look
+// at the screen"). What their details hold is filled in; a password or a code goes into the keychain under `key`, anything else
+// into their details, and the task is told only the names
+export type SignField = { name: string; label: string; key?: string; value?: string }
+const siteOf = (text: string) => text.trim().toLowerCase().replace(/^[a-z][a-z0-9+.-]*:\/\//, '').replace(/[/?#].*$/, '').replace(/^www\./, '')
+const SECRET_FIELD = /pass|code|pin\b|otp|secret|token|\bkey\b|answer/i
+const USER_FIELD = /e-?mail|user|login/i
+export const LOGIN_BAD = 'Not shown: `login` is the site the sign-in is for, such as stripe.com, and `fields` what its page asks for, in order, such as ["Email", "Password"].'
+const signTold = new Set<string>()
+const boxRunner = (root: string, runner: string) => (/\s/.test(root) ? `"${root}/bin/${runner}"` : `${root}/bin/${runner}`)
+const signTyped = (root: string, fields: SignField[], value: (one: SignField) => string) =>
+  fields.map(one => (one.key ? `${one.label} with \`${boxRunner(root, 'screen')} NAME type --key ${one.key}\`` : `${one.label} (${value(one)}) with \`${boxRunner(root, 'screen')} NAME type TEXT\``)).join(', ')
+const SIGN_AFTER = 'press the page\'s own button and look at what the site says yourself. If it refuses what was typed or asks for something more (a code it sent), ask again with `login`, the `fields` it now needs, and what the site said, in its words, in `details`. Ask with `screen: true` only for what no box can give: a captcha, a passkey, Touch ID.'
+export const signInOf = (task: string | undefined, input: { login?: unknown; fields?: unknown }, about: string, kept: string, where: string, root: string): { site: string; name: string; fields: SignField[]; details: string; shown: string } | string | undefined => {
+  if (input.login === undefined || input.login === '') return undefined
+  const site = typeof input.login === 'string' ? siteOf(input.login) : ''
+  if (!/^[a-z0-9][a-z0-9.-]{0,120}$/.test(site)) return LOGIN_BAD
+  const word = siteWord(site).replace(/[^a-z0-9]+/g, '_').toUpperCase()
+  const prefix = /^[A-Z]/.test(word) ? word : `SITE_${word}`
+  const known = knownOf(kept)
+  const account = known.accounts.find(one => one.site === site) ?? known.accounts.find(one => siteWord(one.site) === siteWord(site))
+  const given = (Array.isArray(input.fields) ? input.fields : []).map(flatLine).filter(Boolean).slice(0, 6)
+  const names = new Set<string>()
+  const fields = (given.length ? given : ['Email', 'Password']).flatMap((label): SignField[] => {
+    const name = label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40)
+    if (!name || names.has(name)) return []
+    names.add(name)
+    if (SECRET_FIELD.test(label)) return [{ name, label: label.slice(0, 60), key: /pass/i.test(label) && /^[A-Za-z_][A-Za-z0-9_]{0,199}$/.test(account?.password ?? '') ? account?.password : `${prefix}_${name.toUpperCase()}` }]
+    const value = USER_FIELD.test(label) ? account?.user || (/e-?mail/i.test(label) ? known.details.find(one => /^e-?mail$/i.test(one.label))?.value : '') : known.details.find(one => one.label.toLowerCase() === label.toLowerCase())?.value
+    return [{ name, label: label.slice(0, 60), ...(value ? { value } : {}) }]
+  })
+  if (!fields.length) return LOGIN_BAD
+  // All of it is saved already: turned back once, so one the site refused is asked for again
+  const isSaved = Boolean(account?.user && account.password) && fields.every(one => (one.key ? one.key === account?.password : one.value))
+  if (isSaved && !signTold.has(`${task}:${site}`)) {
+    signTold.add(`${task}:${site}`)
+    return `Not shown: {name}'s details already hold the sign-in for ${site}. Type it into the page on your own screen, ${signTyped(root, fields, one => one.value ?? '')}, then ${SIGN_AFTER}`
+  }
+  return {
+    site,
+    name: `${prefix}_SIGN_IN`,
+    fields,
+    details: [about, `What you type is saved, so you're asked for it once. A password goes only into ${where}.`].filter(Boolean).join('\n\n').slice(0, 4000),
+    shown: `Shown above the chat and on your card as boxes for ${site}: ${fields.map(one => `${one.label}${one.value ? ` (filled in: ${one.value})` : ''}`).join(', ')}. {name} types there and never on your screen. What they give is saved, a password or a code in the keychain where you never read it, and you are told at once. Do not ask again for it or for a look at your screen meanwhile.`,
+  }
+}
+// What the details runner is given for a sign-in typed in its boxes: the account with the name its password is saved under, and
+// each other thing typed under its label
+export const signRecord = (site: string, fields: SignField[], value: (one: SignField) => string): string[][] => {
+  const user = fields.find(one => !one.key && USER_FIELD.test(one.label))
+  const password = fields.find(one => one.key && /pass/i.test(one.label))
+  return [['account', site, ...(user ? ['--user', value(user)] : []), ...(password?.key ? ['--password', password.key] : [])], ...fields.filter(one => !one.key && one !== user).map(one => ['set', one.label, value(one)])]
+}
+export const SIGN_IN_GIVEN = (root: string, site: string, fields: SignField[], value: (one: SignField) => string) =>
+  `{Name} gave the sign-in for ${site} in its boxes above the chat, and it is saved: ${fields.map(one => (one.key ? `${one.label} in Codopus's keychain as ${one.key}` : `${one.label} ${value(one)} in their details`)).join(', ')}. Now type it into the page on your own screen, ${signTyped(root, fields, value)}, each after a click on its field, then ${SIGN_AFTER}`
+export const SIGN_IN_HEAD = (site: string) => `↳ Sign in to ${site}`
+export const SIGN_IN_LABEL = 'Sign-in'
+export const signLabel = (one: SignField) => (one.value ? `${one.label} · ${one.value}, or type another` : one.label)
+// A sign-in asked for as a step of the person's hands on the task's screen, where boxes would do: turned back once for each task
+const BOXES_CANT = /captcha|puzzle|passkey|touch id|face id|fingerprint|security key|authenticator|approv|qr code|creates? (?:the|an|your) account|terms|pay|card\b|hand back/i
+const HANDS_SIGN_IN = /\b(?:pass(?:word|code|phrase)|sign(?:ing)?[ -]?in|log(?:ging)?[ -]?in|login|verification code|2fa|code)\b/i
+const handsTold = new Set<string>()
+export const handsSignIn = (task: string | undefined, asked: string) => {
+  if (!HANDS_SIGN_IN.test(asked) || BOXES_CANT.test(asked) || handsTold.has(`${task}`)) return ''
+  handsTold.add(`${task}`)
+  return 'Not shown: a sign-in is asked for with `login`, never as a step on your screen: {name} types it in boxes above the chat and never has to look at your screen. Ask again with `login` set to the site (such as stripe.com) and `fields` listing what its page asks for, in order (["Email", "Password"] when left out; a code sent to their phone is a field too, such as "Code from your phone"). What their details hold is filled in, what they type is saved, a password in the keychain where you never read it, and you are told; then you type it into the page yourself, press its button and look at what the site says. `screen: true` is only for what no box can give: a captcha, a passkey, Touch ID, the press that creates an account or accepts terms, payment details.'
+}
 // A task whose key was pasted in its box is told how to use it, and to record what it is for
 export const KEY_GIVEN = (root: string, name: string) => {
   const at = (runner: string) => (/\s/.test(root) ? `"${root}/bin/${runner}"` : `${root}/bin/${runner}`)
@@ -708,8 +778,10 @@ export const ASK_TOOL = (named: (text: string) => string) => ({
       pictures: { type: 'array', items: { type: 'string' }, description: 'Full paths of the pictures the question is about, shown with it on the card and in the chat' },
       key: { type: 'string', description: named("Only when you ask {name} for a key, token or password a command of yours needs and none of your ways gets it (a page {name} is signed in to, read on your own screen, their Gmail, a saved key, an API): the name it is saved under, such as SENTRY_READ_TOKEN. The box to paste it into shows with your question on your card at once; a saved key of that name is replaced, one of another name stays. Give no `choices` with it") },
       from: { type: 'string', description: named('With `key`, for a key no screen of yours can get: where {name} gets it, the full link of the page and what to press there, shown in the box') },
+      login: { type: 'string', description: named("Only when a site's sign-in needs what {name}'s details do not hold (a password, a username, a code sent to their phone): the site, such as stripe.com. Boxes for it show above the chat under the site's name, what their details hold filled in; what {name} types is saved (a password or a code in the keychain, where you never read it) and you are told, then you type it into the page on your own screen yourself and look at what the site says. If the site refuses it, ask again with what the site said in `details`. Never ask for a sign-in with `screen`, which is only for a captcha, a passkey or Touch ID. Give no `choices` with it") },
+      fields: { type: 'array', items: { type: 'string' }, description: 'With `login`: what the sign-in page asks for, in order, each a short label, such as ["Email", "Password"] (the same when left out) or ["Code from your phone"]' },
       connector: { type: 'string', description: named("Only when a connector you need is missing or needs signing in, and neither a saved key nor your own screen in the service's site would do: its name, and its address when you know it, such as `Higgsfield https://mcp.higgsfield.ai/mcp`. Give it instead of steps to connect it: nothing goes on your card, and you are told how to have the chat show {name} the app's own Connect button, which only their press uses") },
-      screen: { type: 'boolean', description: named("Only when {name} must do a step with their own hands on your own screen, such as signing in, the press that creates an account or accepts terms, or typing a card number in its browser: true. Never for a press, a choice, a search or a form you can do there yourself. Open the page they need there first, filled in with all you know, and say in `text` the one thing to do on it; the question gets a View screen button, which opens their window onto your screen with their hands on it") },
+      screen: { type: 'boolean', description: named("Only when {name} must do a step with their own hands on your own screen, such as a captcha, a passkey or Touch ID, the press that creates an account or accepts terms, or typing a card number in its browser: true. Never for a sign-in a password does, which is asked with `login`. Never for a press, a choice, a search or a form you can do there yourself. Open the page they need there first, filled in with all you know, and say in `text` the one thing to do on it; the question gets a View screen button, which opens their window onto your screen with their hands on it") },
       release: { type: 'string', description: 'Only when you ask for the go-ahead to put your change on main, once the work asked for is finished and usable (after one to-do of a phase whose other to-dos are still to be built, only when it works by itself and breaks or half-shows nothing), with a single choice named for what it does in this project (Push it, Merge it, Open the pull request, Put it live; Release it where the project numbers its versions): the full path of your worktree. That press reaches you as the answer and allows your runs of the release runner from that folder until one has gone out, with no second question' },
     },
     required: ['text'],
@@ -952,3 +1024,88 @@ export const NO_EDIT_OWN_SAID = (folder: string) =>
 export const RUN_UNSEEN = new RegExp('[\\u0000-\\u0008\\u000B-\\u001F\\u007F-\\u009F\\u00AD\\u034F\\u115F\\u1160\\u180E\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u206F\\u2800\\u3164\\uFEFF\\uFFA0\\uFFF9-\\uFFFB\\u{1D173}-\\u{1D17A}\\u{E0000}-\\u{E007F}]', 'u')
 // (the command that seals a key for another Mac, boxes.tsx; here for the same reason)
 export const SEAL_FOR = 'PATH=/usr/bin:/bin; openssl pkeyutl -encrypt -pubin -keyform DER -inkey <(printf %s "$1" | openssl base64 -d -A) -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 | openssl base64 -A'
+
+// ---- keys.tsx: how a key's name is read, kept here for the joined file's size ----
+export const plainName = (text: string) => (/^[\w .:@/+|-]{1,80}$/.test(text) ? text : '')
+// The words a key's name is made of, less those every key's name has: ELEVENLABS_API_KEY and elevenlabs-key are both "elevenlabs"
+
+export const KEY_WORDS = new Set(['api', 'key', 'keys', 'token', 'tokens', 'secret', 'secrets', 'access', 'password', 'passwd', 'pat', 'auth', 'the'])
+
+export const coreOf = (name: string) =>
+  name
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(word => word && !KEY_WORDS.has(word))
+
+export const sameKey = (a: string, b: string) => {
+  const x = coreOf(a)
+  const y = coreOf(b)
+  return x.length > 0 && x.length === y.length && x.every(word => y.includes(word))
+}
+// A keychain entry that is a key someone gave by hand, not an app's own storage: its service names an API, a token or a key, or its
+// account is a name such as ELEVENLABS_API_KEY. The mod's own services are read as Codopus's keychain or not at all
+
+export const isKeyEntry = (service: string, account: string) =>
+  !/^c(?:laud|od)opus/.test(service) &&
+  !/safe storage|^com\.apple\.|^apple/i.test(service) &&
+  ((/(?:^|[-_ .])(?:api|token|key)s?(?:$|[-_ .])/i.test(service)) || /^[A-Z][A-Z0-9]*_[A-Z0-9_]+$/.test(account))
+// A variable in a .env file that holds a key, by its name
+// (one a web page shows anyway, NEXT_PUBLIC_… or a publishable key, is none)
+
+export const isKeyVariable = (name: string) => /(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD|_PAT|CREDENTIALS?)(?:_|$)/.test(name) && !/^NEXT_PUBLIC_|PUBLISHABLE/.test(name)
+
+export const ENV_NAME = /^[A-Z][A-Z0-9]*_[A-Z0-9_]+$/
+
+export const KEY_PASTE = /\b(?:paste|type|enter|put|copy|give|send|add|make|create|generate)\b/i
+
+export const KEY_WORD = /\b(?:(?:api|access|secret|auth|personal) )?(?:key|token|secret|password|credentials?|pat)s?\b/i
+// A name the secret runner takes for a key (bin/secret, valid)
+// (and what Windows itself reads, in any case, as Windows does)
+
+export const isKeyName = (name: string) =>
+  /^[A-Za-z_][A-Za-z0-9_]{0,199}$/.test(name) && !/^(?:PATH|IFS|HOME|USER|SHELL|ENV|BASH_ENV|PS4|SHELLOPTS|BASHOPTS|CDPATH|TMPDIR|LD_.*|DYLD_.*|CODOPUS_.*|CLAUDOPUS_.*)$/.test(name) && !/^(?:USERPROFILE|APPDATA|LOCALAPPDATA|TEMP|TMP|SYSTEMROOT|SYSTEMDRIVE|WINDIR|COMSPEC|PATHEXT|PROGRAMFILES|HOMEDRIVE|HOMEPATH|MSYSTEM)$/i.test(name)
+// What the key's box says under the task's question: why, where to get it, and what it does to a key saved already
+
+export const namesWhole = (text: string, name: string) => new RegExp(`(?:^|[^A-Za-z0-9_-])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:$|[^A-Za-z0-9_-])`).test(text)
+// The kept key a text asks for: its whole name in it, in any case and with any dashes, or the words of its name in their order right
+// before a word for a key ("your ElevenLabs API key"), so "the Stripe webhook secret" or "the GitHub login email" is no ask for
+// STRIPE_SECRET_KEY or github-token. The key whose name has the most words found wins
+
+export const askedIn = <T extends { name: string }>(text: string, listed: T[]) => {
+  const flat = ` ${text.toLowerCase().replace(/[^a-z0-9]+/g, ' ')} `
+  return listed
+    .map(one => ({ one, core: coreOf(one.name), whole: flat.includes(` ${one.name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `) }))
+    .filter(({ core, whole }) => whole || (core.length > 0 && new RegExp(` ${core.join(' ')}(?: (?:api|access|secret|auth|personal))* (?:key|token|secret|password|pat|credentials?)s? `).test(flat)))
+    .sort((a, b) => b.core.length - a.core.length)[0]?.one
+}
+// The secret runner's calls in a text, by any path to it (bin/secret, ./secret from its folder, a doubled slash), each with the names
+// it takes and what it does with them; the word secret alone, as in a commit message or kubectl's, is none
+
+export const SECRET_RUNS = /[\\/]secret['"]?\s+['"]?([A-Za-z_][A-Za-z0-9_,]*)['"]?\s+['"]?(--add|--keep|--forget|[^\s'"-][^\s'"]*)/g
+export type SbosName = { name: string; label?: string; kind?: SbosKind; isPresent: boolean }
+export type SbosKind = 'database' | 'login'
+export const KEY_NOT_GIVEN = (name: string) => `{Name} pressed Don't give it on your question for ${name}, so it was not given.`
+export const KEY_ANSWERED = (name: string, said: string) => `{Name} answered your question for ${name} in their own words instead of giving it: ${said}`
+export const BOX_AGAIN: Record<string, string> = {
+  refused: 'That password was wrong. ',
+  short: 'That was shorter than 4 characters. ',
+  control: 'That had a line break or another special character. ',
+}
+export const sbosListed = (result: unknown) => {
+  const texts: string[] = []
+  const walk = (x: unknown) => (typeof x === 'string' ? texts.push(x) : Array.isArray(x) ? x.forEach(walk) : x && typeof x === 'object' ? Object.values(x).forEach(walk) : undefined)
+  walk(result)
+  for (const text of texts) {
+    try {
+      const list = JSON.parse(text) as unknown
+      if (!Array.isArray(list)) continue
+      return list
+        .filter((one): one is { name: string; label?: unknown; put_in?: unknown; database?: unknown; login?: unknown } => Boolean(one) && typeof one === 'object' && typeof (one as { name?: unknown }).name === 'string')
+        // the label as it came, uncut (one too long to hide whole is left out): it is cut only once every kept value in it is hidden
+        .map((one): SbosName => ({ name: plainName(one.name), label: typeof one.label === 'string' && one.label.length <= 2000 ? one.label : undefined, ...(one.database === true ? { kind: 'database' as const } : one.login ? { kind: 'login' as const } : {}), isPresent: one.put_in === true }))
+        .filter(one => one.name)
+    } catch {}
+  }
+  return undefined
+}
