@@ -115,7 +115,7 @@ test('a question that asks the person for a value the task can get itself, a key
   // what is left is a sign-in a password does, which is asked with its boxes above the chat, never as a step on the task's screen
   expect(await ask('d5', { text: 'Sign in to Slash and to Stripe on my screen.', screen: true })).toMatch(/^Not shown: a sign-in is asked for with `login`, never as a step on your screen/)
   // every time and in any words, the 8 Dec question that got through by naming Hand back too: no password is typed on a screen
-  for (const [id, text] of [['d8', 'Sign in to Slash and to Stripe on my screen.'], ['d9', "Sign in to Slash on my screen, then Hand back. I'll send the $10 to Clipify myself."], ['d10', 'Type your Slash password on my screen and approve it, then I pay.']] as const) expect(await ask(id, { text, screen: true })).toMatch(/^Not shown: a sign-in is asked for with `login`, never as a step on your screen, however it is worded/)
+  for (const [id, text] of [['d8', 'Sign in to Slash and to Stripe on my screen.'], ['d9', "Sign in to Slash on my screen, then Hand back. I'll send the $10 to Clipify myself."], ['d10', 'Please log in to Slash on my screen and hand back, then I pay.']] as const) expect(await ask(id, { text, screen: true })).toMatch(/^Not shown: a sign-in is asked for with `login`, never as a step on your screen, however it is worded/)
   // (what no box can give is still asked for there)
   expect(await ask('d11', { text: "Solve the captcha on Slash's sign-in page on my screen.", screen: true })).not.toContain('a sign-in is asked for with `login`')
   // A sign-in their Chrome has saved is not asked for either: the task's browser fills it in. Asked again, as when the site

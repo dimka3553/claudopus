@@ -500,7 +500,7 @@ const flatLine = (x: unknown) => (typeof x === 'string' ? x.replace(/\s+/g, ' ')
 // there itself, so nobody types it (8 Dec, the person: "I of course have the keychain. Can we not use the keychain in that context to know
 // what's there and to prefill some details")
 const CHROME_FILLS =
-  "the password {name}'s Chrome has saved, which the browser on your own screen has too, through their Google account, and fills in itself: open the site's sign-in page there, click its email or password field, and where the fields are not filled already take Chrome's suggestion (`key down`, `key enter`)"
+  "the password {name}'s Chrome has saved, which the browser on your own screen has too, through their Google account, and fills in itself: open the site's sign-in page there, click its email or password field, and where the fields are not filled already take Chrome's suggestion (`key down`, `key enter`); Chrome's own offer to protect passwords with the screen lock, where it shows, is closed with No Thanks first"
 export const knownOf = (text: string): Known => {
   const known: Known = { details: [], accounts: [], keys: {} }
   try {
