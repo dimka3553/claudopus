@@ -955,6 +955,12 @@ declare global {
   export import SCREEN_WAITS = M42.SCREEN_WAITS
   export import HANDED_BACK = M42.HANDED_BACK
   export import VIEW_SCREEN = M42.VIEW_SCREEN
+  export import HIDE_SCREEN = M42.HIDE_SCREEN
+  export import screenHide = M42.screenHide
+  export import screenClosing = M42.screenClosing
+  export import viewing = M42.viewing
+  export import viewLabel = M42.viewLabel
+  export import watchOpen = M42.watchOpen
   export import SCREEN_CLOSED = M42.SCREEN_CLOSED
   export import CLOSED_LABEL = M42.CLOSED_LABEL
   export import CLOSED_LINE = M42.CLOSED_LINE

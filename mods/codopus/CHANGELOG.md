@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.438 · 8 December 2026
+- While you are viewing a task's screen, its View screen button reads Hide screen and closes the window; it goes back to View screen when the window closes, on the card and on a question.
+
 ## 0.2.437 · 8 December 2026
 - A command that only reads, such as a look at a deploy's log or the list of live deploys, no longer asks you to put something live
 - Your Push it on a task's question now covers that push and the one deploy of the same change, in every project, so you are asked once

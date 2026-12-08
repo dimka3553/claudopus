@@ -166,6 +166,22 @@ sleep 1
 "$screen" t person-close >/dev/null
 wait "$waiter"; code=$?
 ok 'their window closed with their hands on the screen is no hand back: what waits for one ends saying so, and the task has its screen to look at' '[ "$code" = 6 ] && grep -q "closed their window before handing the screen back" "$tmp/wait.out" && "$screen" t info | grep -q "the task has it$"'
+# Hide screen: `closing` ends when their window is closed by any means, `hide` closes it, and with none open `closing` ends at once
+"$screen" t view --title 'Test' >/dev/null
+"$screen" t closing >"$tmp/closing.out" 2>&1 &
+closer=$!
+sleep 1
+ok '`closing` holds while their window is open' 'kill -0 "$closer" 2>/dev/null'
+"$screen" t hide >/dev/null
+wait "$closer"; code=$?
+ok '`hide` closes their window and ends `closing`' '[ "$code" = 0 ] && ! "$screen" t info | grep -q "person.s window is open"'
+ok '`closing` with no window open ends at once' '"$screen" t closing | grep -q "no window is open"'
+"$screen" t view --title 'Test' >/dev/null
+"$screen" t closing >/dev/null 2>&1 &
+closer=$!
+sleep 1
+"$screen" t person-close >/dev/null
+ok 'their own close button ends `closing` too' 'wait "$closer"'
 # a press that pays, on a page about it, waits for the person's confirmation on a card: aim says what it would hit, pressing
 # nothing; the press itself, at its name, its X Y, with Enter on it or from a script, is held and the page is untouched; a harmless
 # press on the same page goes through

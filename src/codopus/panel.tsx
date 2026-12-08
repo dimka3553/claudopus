@@ -748,7 +748,7 @@ const panelHooks = (on: On) => {
             {!one.chat && one.status === 'working' && screenOf(one) ? (
               <Box key={`screen-${one.id}`} flexDirection="row" alignItems="center" gap={2} paddingLeft={lead}>
                 <Text color={stageColor('working')} wrap="truncate-end">{SCREEN_LINE}</Text>
-                <Button key={`screen-view-${one.id}-${presses}`} label={VIEW_SCREEN} onPress={() => void ((presses += 1), viewScreen($, one).catch(err => log($, `screen not shown: ${String(err)}`)))} />
+                <Button key={`screen-view-${one.id}-${presses}`} label={viewLabel(screenOf(one))} onPress={() => void ((presses += 1), pressScreen($, one).catch(err => log($, `screen not shown: ${String(err)}`)))} />
               </Box>
             ) : null}
             {/* Its helpers, inside the card: its coloured edge runs down beside them */}

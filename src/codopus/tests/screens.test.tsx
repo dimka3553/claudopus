@@ -97,6 +97,46 @@ test("a task serving a screen of its own says so on its card with View screen, w
   expect(ran.filter(one => one.endsWith(' stop'))).toEqual(['fix-the-nose stop'])
 })
 
+test("while the person's window onto a task's screen is open its button reads Hide screen, which closes the window, and it reads View screen again once the window is closed by any means; each screen's own button keeps its own state", async ($, on) => {
+  const ran: string[] = []
+  const open: Record<string, () => void> = {}
+  const { appended } = world(on, {
+    slow: what => {
+      const m = /^run \S*bin\/screen (\S+) (\S+)/.exec(what)
+      if (!m?.[1]) return undefined
+      const who = m[1]
+      ran.push(`${who} ${m[2]}`)
+      // (`closing` is held until the window is closed: by `hide`, or by the test as the person's own close button)
+      if (m[2] === 'closing') return new Promise<void>(go => void (open[who] = go))
+      if (m[2] === 'hide') open[who]?.()
+      return undefined
+    },
+  })
+  void appended
+  await $.session.start(start)
+  await $.agent.spawn({ ...spawn, prompt: 'Fix the nose in /repo' } as never)
+  await $.agent.spawn({ ...spawn, agentId: 'a2', prompt: 'Fix the ear in /repo' } as never)
+  const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
+  for (const [id, name] of [['a1', 'fix-the-nose'], ['a2', 'fix-the-ear']]) await $.tool.call({ tool: 'Bash', tool_use_id: `s-${id}`, agentId: id, command: `'/mods/codopus/bin/screen' ${name} start`, description: 'Serve its own screen', run_in_background: true } as never)
+  const label = async (id: string) => (await until(async () => (await pane.findAll({ type: 'Button' })).find(one => new RegExp(`^screen-view-${id}-`).test(one.key ?? ''))))?.props.label
+  expect(await label('a1')).toBe('View screen')
+  expect(await label('a2')).toBe('View screen')
+  await pressed(pane, 'screen-view-a1')
+  expect(await until(async () => ((await label('a1')) === 'Hide screen' ? true : undefined))).toBe(true)
+  expect(await label('a2')).toBe('View screen')
+  // Hide screen closes the window and the button goes back
+  await pressed(pane, 'screen-view-a1')
+  expect(await until(async () => ran.find(one => one === 'fix-the-nose hide'))).toBe('fix-the-nose hide')
+  expect(await until(async () => ((await label('a1')) === 'View screen' ? true : undefined))).toBe(true)
+  // A window closed by the person's own close button, with the other screen's still open
+  await pressed(pane, 'screen-view-a1')
+  await pressed(pane, 'screen-view-a2')
+  expect(await until(async () => ((await label('a1')) === 'Hide screen' && (await label('a2')) === 'Hide screen' ? true : undefined))).toBe(true)
+  open['fix-the-ear']?.()
+  expect(await until(async () => ((await label('a2')) === 'View screen' ? true : undefined))).toBe(true)
+  expect(await label('a1')).toBe('Hide screen')
+})
+
 test('a question that asks the person for a value the task can get itself, a key\'s box too, is turned back once with where to get it: the 8 Dec box that asked them to paste FaceIQ\'s Slash account number from app.slash.com; what is theirs alone is shown at once', async ($, on) => {
   // (the tests' other questions are a line each: here they are checked as a task's are)
   const { files } = world(on, { env: { CODOPUS_ASKS: '' } })
