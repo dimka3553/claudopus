@@ -52,6 +52,7 @@ import type { ProgressArea, ProgressEntry, ProgressEvent, ProgressPicture } from
 import { finishedOf, isStarred, rowStar, starButton, starLine, starMoved, starredCount, starredOf, stars, STARS_FILE, STARS_TRIP, starsTook, starsUnion, taskShows, tasksBar, tasksList, tasksReset, tasksView } from './tasks'
 import type { StarSeen, TaskItem, TasksActs } from './tasks'
 import { addedFolders, CHANGE_TOOLS, FOLDER_ANSWERED, FOLDER_ASK, FOLDER_DETAILS, FOLDER_RULE, isInFolder, isOutsideAll, OUTSIDE_COMMAND, refusedAim } from './outside'
+import { handsOutside } from './hands'
 import { PAGE_ASK, PAGE_WAIT, pageAnswer, robotsRefusal } from './pages'
 import { aimOf, commandActs, CONFIRM_DENIED, CONFIRM_RAN, HIDE_COMMAND, PLAIN_SYSTEM, plainFallback, plainLines, plainPrompt, pressAct, promptWords, REFUSAL_ANSWERED, REFUSAL_WORDS, RUN_GONE, screenCalls, sealScript, SHOW_COMMAND, toolAct } from './confirm'
 import type { Act } from './confirm'
