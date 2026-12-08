@@ -236,7 +236,6 @@ const entriesOf = (list: Report[]) => {
   return heldIn(entriesHeld, key, places, ENTRIES_HELD).map(entry => entry.map(n => list[n] as Report))
 }
 // What a report waits on now: an earlier round's open items were asked again, or not, by its newest round
-const newestOf = (list: Report[]) => new Set(entriesOf(list).map(entry => entry[0]?.id))
 // Words that say what a piece of work is about, for telling whether a brief that names a report goes on with that work
 const aboutWords = (text: string) => new Set(slug(text).split('-').filter(word => word.length >= 4 && !['with', 'from', 'that', 'this', 'into', 'your', 'what', 'when', 'work'].includes(word)))
 const openReports = ($: EngineInterface) => {

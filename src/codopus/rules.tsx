@@ -67,7 +67,6 @@ const STUCK_IN_CHAT = (title: string, mins: number, isHelpersAtWork = false) =>
   `Nothing new from "${title}" for ${minutesSaid(mins)}${isHelpersAtWork ? ', though its helpers are still running something' : ''}. Claude may be stuck waiting for something. Its card shows how far it got.`
 // A part of its result a task hands in while it works (the `report` tool): what the task is told, the message Codopus sends the
 // chat for it, and what the chat reads with that message
-const PARTS_KEPT = 10
 
 // The work is reminded after this many steps past a steer with no decision, and after this many without touching its to-dos
 const OWED_AFTER = 2

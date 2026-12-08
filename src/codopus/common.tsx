@@ -512,8 +512,6 @@ const clockAt = (ms: number) => {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 // A count of tokens as the app writes it
-const thousands = (tokens: number) =>
-  isRunFromAfar ? (tokens < 10_000 ? '<10k' : `${Math.round(tokens / 10_000) * 10}k`) : `${(tokens / 1000).toFixed(tokens < 100_000 ? 1 : 0)}k`
 // How full a chat's memory is, in words: the share when the window is known; the bare token count says nothing to a person
 const fill = (tokens: number, window: number) => (window ? `${percent(tokens, window)}% full` : '')
 // The same for a piece of work, short enough for its status line

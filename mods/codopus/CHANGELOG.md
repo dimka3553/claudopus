@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.440 · 8 December 2026
+- Pressing Mark as done, Dismiss, an answer or Hand back on a task card no longer throws the list to the bottom: the list stays where you were looking, on the card next to the one that moved.
+
 ## 0.2.439 · 8 December 2026
 - A task can no longer ask for your hands on its screen too early. Before the question reaches you, Codopus reads the page on the task's screen and sends the question back while that page is a sign-in page, a different page from the one the question names, or a payment page with no card field showing. Each time it tells the task its next step: the sign-in buttons the page offers, what your Chrome, your Google accounts and the Mac's Passwords have, or the button that opens the payment. So when you press View screen, it already shows the field your hands are needed in.
 - When a card is already saved on the site and only the buy button is left, the task presses it itself, and you approve the amount on a confirmation card instead of on its screen.

@@ -37,6 +37,21 @@ let keysAsk = ''
 // Where the list's window starts on each surface, as last drawn: above the prompt says what waits at the top once it is out of sight
 // (waitMarker). Forgotten when the list is closed
 const listOffsets = new Map<string, number>()
+// The app pulls the list after a pressed card that moves away: its neighbour is kept in view (nearest) for a few seconds
+const listCards = new Map<string, string[]>()
+const keptPlace = new Map<string, { id: string; next: string; until: number }>()
+const keepPlace = (key: string, at: number) =>
+  listCards.forEach((o, surface) => {
+    const id = o.filter(x => key.includes(x)).sort((a, b) => b.length - a.length)[0]
+    if (id) keptPlace.set(surface, { id, next: o[o.indexOf(id) + 1] ?? o[o.indexOf(id) - 1] ?? id, until: at + 8000 })
+  })
+const placeBack = ($: EngineInterface, surface: string, o: string[], at: number) => {
+  listCards.set(surface, o)
+  const h = keptPlace.get(surface)
+  const to = h && [h.id, h.next].find(x => o.includes(x))
+  if (h && at > h.until) keptPlace.delete(surface)
+  else if (to) for (const w of [0, 400]) $.clock.after(w, () => void $.ui.scroll({ in: LIST, to: { key: `todo-${to}` }, block: 'nearest' }).catch(err => log($, `list place ${to}: ${String(err)}`)))
+}
 // How many things wait on the person at the top of the list, as last drawn, and what the first of them asks
 let waitsAtTop = 0
 let firstAtTop = ''
@@ -242,6 +257,7 @@ const panelHooks = (on: On) => {
     let isMade = false
     // The cards marked done this drawing shows in their green moment
     const doneDrawn: Todo[] = []
+    const drawnOrder: string[] = []
     try {
     const shape = await paneShape($, paneId, lit)
     // (a Details tab's live part moves with what its task and helpers do now, which no value holds)
@@ -619,6 +635,7 @@ const panelHooks = (on: On) => {
       const tree = treeUnder(one)
       treeRows.set(one.id, tree.length)
       const scope = `card-${one.id}`
+      drawnOrder.push(one.id)
       // Just finished, in its moment at the top: outlined in the green of what is done, as an allowed notice is. The outline takes
       // none of the card's room (the app pads a box with a border by 12 by 16 px of its own), so nothing in it moves under the pointer
       const isMoment = isMomentNow && !isAbovePrompt
@@ -2306,7 +2323,7 @@ const panelHooks = (on: On) => {
     let drawing = await drawFor(squeeze)
     await ticked
     const tooBig = drawingFits(drawing) ? undefined : drawing
-    while ((paneId === LIST || paneId.startsWith(WORK_PANE)) && !drawingFits(drawing) && squeeze < SQUEEZE_MOST) ((doneDrawn.length = 0), (drawing = await drawFor((squeeze += 1))))
+    while ((paneId === LIST || paneId.startsWith(WORK_PANE)) && !drawingFits(drawing) && squeeze < SQUEEZE_MOST) ((doneDrawn.length = 0), (drawnOrder.length = 0), (drawing = await drawFor((squeeze += 1))))
     if (last !== squeeze) (paneSqueezed.set(paneId, squeeze), void log($, `tab ${paneId} drawn with less in it (${squeeze} of ${SQUEEZE_MOST}) to fit what the app draws${tooBig ? ` (whole: ${sizeSaid(tooBig)}, ${e.props.bodyColumns} columns wide)` : ''}`))
     // A click begun while this drawing was made: the drawing on screen is given instead, so the buttons under the pointer stay the
     // ones the engine holds, and this one is made again once the click is over (holdForPress)
@@ -2333,6 +2350,7 @@ const panelHooks = (on: On) => {
       const madeAt = await nowOf($)
       for (const one of doneDrawn) beginDoneMoment($, one, madeAt)
     }
+    if (paneId === LIST) placeBack($, e.surface, [...new Set(drawnOrder)], await nowOf($))
     return drawing
     } finally {
       // (a drawing given again from heldDrawings, or one that threw, counts as none made)

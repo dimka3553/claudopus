@@ -26,6 +26,7 @@ const commandHooks = (on: On) => {
     if (isInPaneBox && (e.origin.kind === 'person' || paneBoxAt === 0)) ((paneBoxAt = await nowOf($)), (paneBoxIn = e.requestId ?? ''))
     if (e.origin.kind === 'person' && (e.plugin === 'codopus' || e.plugin === undefined)) {
       // A press begins with the focus moving onto the button: from then the panel holds still for it (engage)
+      if (e.plugin === 'codopus' && e.requestId === LIST && typeof e.element === 'string') keepPlace(e.element, await nowOf($))
       if (e.plugin === 'codopus') await engage($)
       // A button the person put the focus on holds the panel's drawing until it is pressed (PRESS_HOLD)
       if (e.plugin === 'codopus' && isTypedBox(e.element)) holdTimes($)
@@ -45,6 +46,7 @@ const commandHooks = (on: On) => {
   })
   // The person scrolling the panel or a Details tab is using it: what moves on its own waits (engage)
   on('ui.scroll', async ($, e, next) => {
+    if (e.origin.kind === 'person' && e.requestId === LIST && Math.abs(e.by ?? 0) <= 8) keptPlace.clear()
     if (e.origin.kind === 'person' && (e.requestId === LIST || e.requestId.startsWith(WORK_PANE) || e.requestId.startsWith(FLOW_PANE))) await engage($)
     // Every move is let through as it comes. The app's own moves back to a box that holds the cursor in a pane arrive here as the
     // person's, already drawn: refusing them only undid each one a moment later, a bounce worse than the pull (0.2.135, taken out).

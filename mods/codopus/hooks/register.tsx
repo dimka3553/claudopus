@@ -386,8 +386,6 @@ const clockAt = (ms: number) => {
 const d = new Date(ms)
 return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
-const thousands = (tokens: number) =>
-isRunFromAfar ? (tokens < 10_000 ? '<10k' : `${Math.round(tokens / 10_000) * 10}k`) : `${(tokens / 1000).toFixed(tokens < 100_000 ? 1 : 0)}k`
 const fill = (tokens: number, window: number) => (window ? `${percent(tokens, window)}% full` : '')
 const percent = (tokens: number, window: number) => (isRunFromAfar ? Math.floor((tokens / window) * 20) * 5 : Math.round((tokens / window) * 100))
 const share = (tokens: number, window: number) => (window ? `${percent(tokens, window)}% full` : '')
@@ -820,7 +818,6 @@ return !rest || [name, `${name} says`, `${name} said`, `${name} wrote`].includes
 const minutesSaid = (mins: number) => (mins >= 60 ? `${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, '0')}m` : `${mins}m`)
 const STUCK_IN_CHAT = (title: string, mins: number, isHelpersAtWork = false) =>
 `Nothing new from "${title}" for ${minutesSaid(mins)}${isHelpersAtWork ? ', though its helpers are still running something' : ''}. Claude may be stuck waiting for something. Its card shows how far it got.`
-const PARTS_KEPT = 10
 const OWED_AFTER = 2
 const QUIET_STEPS = 12
 const NOTE_STALE = 3 * 60_000
@@ -1964,6 +1961,7 @@ const at = await nowOf($)
 const card = (cardsKept ?? (await read($, todos))).find(one => one.id === id)
 if (!card || card.status === 'working' || card.closedAt || dismissedNow.has(id)) return
 dismissedNow.set(id, at)
+keepPlace(id, at)
 doneMoments.set(id, { pressedAt: at, shownAt: 0 })
 redraw($)
 $.clock.after(DONE_UNSEEN + 20, () => void (drawAgain($), update($, tick, n => n + 1)))
@@ -2940,7 +2938,6 @@ for (const file of rows(r.stdout).filter(one => PICTURE.test(one)).sort()) await
 }
 return copies
 }
-const WAITS_KINDS = new Set(['codopus:task', 'codopus:quick', 'claudopus:task', 'claudopus:quick', 'general-purpose', 'fork'])
 const saveReport = async ($: EngineInterface, card: Todo, text: string, isPart = false) => {
 const one = (await read($, todos)).find(todo => todo.id === card.id) ?? card
 const isKept = isPart || text.trim().length >= REPORT_LEAST || namedPaths(text).some(path => PICTURE.test(path))
@@ -3352,7 +3349,6 @@ if (subject && (slug(r.title) === subject || slug(r.title).startsWith(`${subject
 const places = [...list.reduce((all, r, n) => all.set(find(r.id), [...(all.get(find(r.id)) ?? []), n]), new Map<string, number[]>()).values()]
 return heldIn(entriesHeld, key, places, ENTRIES_HELD).map(entry => entry.map(n => list[n] as Report))
 }
-const newestOf = (list: Report[]) => new Set(entriesOf(list).map(entry => entry[0]?.id))
 const aboutWords = (text: string) => new Set(slug(text).split('-').filter(word => word.length >= 4 && !['with', 'from', 'that', 'this', 'into', 'your', 'what', 'when', 'work'].includes(word)))
 const openReports = ($: EngineInterface) => {
 presses += 1
@@ -12121,7 +12117,6 @@ return isRare ? { ...r, isDeferred: true } : r
 })
 }
 const STUCK_AFTER = 12 * 60_000
-const RUNNING_SHOWN = 2 * 60_000
 const SEEN_KEPT = 5000
 const LINES_READ = 2000
 const lastResult = new Map<string, string>()
@@ -14581,6 +14576,7 @@ if (isInBarBox && (e.origin.kind === 'person' || barBoxAt === 0)) barBoxAt = awa
 const isInPaneBox = e.plugin === 'codopus' && isPaneBox(e.element)
 if (isInPaneBox && (e.origin.kind === 'person' || paneBoxAt === 0)) ((paneBoxAt = await nowOf($)), (paneBoxIn = e.requestId ?? ''))
 if (e.origin.kind === 'person' && (e.plugin === 'codopus' || e.plugin === undefined)) {
+if (e.plugin === 'codopus' && e.requestId === LIST && typeof e.element === 'string') keepPlace(e.element, await nowOf($))
 if (e.plugin === 'codopus') await engage($)
 if (e.plugin === 'codopus' && isTypedBox(e.element)) holdTimes($)
 else freeTimes($)
@@ -14594,6 +14590,7 @@ if (!isInPaneBox) paneBoxAt = 0
 return next(e)
 })
 on('ui.scroll', async ($, e, next) => {
+if (e.origin.kind === 'person' && e.requestId === LIST && Math.abs(e.by ?? 0) <= 8) keptPlace.clear()
 if (e.origin.kind === 'person' && (e.requestId === LIST || e.requestId.startsWith(WORK_PANE) || e.requestId.startsWith(FLOW_PANE))) await engage($)
 return next(e)
 }).catch(($, e, next) => next(e))
@@ -15757,6 +15754,20 @@ drawAgain($)
 }
 let keysAsk = ''
 const listOffsets = new Map<string, number>()
+const listCards = new Map<string, string[]>()
+const keptPlace = new Map<string, { id: string; next: string; until: number }>()
+const keepPlace = (key: string, at: number) =>
+listCards.forEach((o, surface) => {
+const id = o.filter(x => key.includes(x)).sort((a, b) => b.length - a.length)[0]
+if (id) keptPlace.set(surface, { id, next: o[o.indexOf(id) + 1] ?? o[o.indexOf(id) - 1] ?? id, until: at + 8000 })
+})
+const placeBack = ($: EngineInterface, surface: string, o: string[], at: number) => {
+listCards.set(surface, o)
+const h = keptPlace.get(surface)
+const to = h && [h.id, h.next].find(x => o.includes(x))
+if (h && at > h.until) keptPlace.delete(surface)
+else if (to) for (const w of [0, 400]) $.clock.after(w, () => void $.ui.scroll({ in: LIST, to: { key: `todo-${to}` }, block: 'nearest' }).catch(err => log($, `list place ${to}: ${String(err)}`)))
+}
 let waitsAtTop = 0
 let firstAtTop = ''
 const topPlaces = new Map<string, number>()
@@ -15894,6 +15905,7 @@ shownAsked.set(paneLine, askedNo)
 const madeFrom = Date.now()
 let isMade = false
 const doneDrawn: Todo[] = []
+const drawnOrder: string[] = []
 try {
 const shape = await paneShape($, paneId, lit)
 const liveIds = paneId.startsWith(WORK_PANE) && paneWork.get(paneId) ? [paneWork.get(paneId) ?? '', ...(await drawnCards($, lit)).filter(kid => kid.parentId === paneWork.get(paneId)).map(kid => kid.id)] : []
@@ -16162,6 +16174,7 @@ const done = kept.filter(item => item.state === 'done').length
 const tree = treeUnder(one)
 treeRows.set(one.id, tree.length)
 const scope = `card-${one.id}`
+drawnOrder.push(one.id)
 const isMoment = isMomentNow && !isAbovePrompt
 const isMarkedNow = isDoneMoment(one, at)
 return squareOutline(Box, isMoment ? stageColor(stage(one)) ?? DONE : undefined, `todo-${one.id}`, (
@@ -17556,7 +17569,7 @@ let squeeze = isLessKept ? last : Math.max(0, last - 1)
 let drawing = await drawFor(squeeze)
 await ticked
 const tooBig = drawingFits(drawing) ? undefined : drawing
-while ((paneId === LIST || paneId.startsWith(WORK_PANE)) && !drawingFits(drawing) && squeeze < SQUEEZE_MOST) ((doneDrawn.length = 0), (drawing = await drawFor((squeeze += 1))))
+while ((paneId === LIST || paneId.startsWith(WORK_PANE)) && !drawingFits(drawing) && squeeze < SQUEEZE_MOST) ((doneDrawn.length = 0), (drawnOrder.length = 0), (drawing = await drawFor((squeeze += 1))))
 if (last !== squeeze) (paneSqueezed.set(paneId, squeeze), void log($, `tab ${paneId} drawn with less in it (${squeeze} of ${SQUEEZE_MOST}) to fit what the app draws${tooBig ? ` (whole: ${sizeSaid(tooBig)}, ${e.props.bodyColumns} columns wide)` : ''}`))
 const newestMade = paneNewest.get(paneLine)
 if (newestMade?.key === place && paneId === LIST && isPressHeld(await nowOf($))) return ((isPressMissed = true), newestMade.drawing as Awaited<ReturnType<typeof next>>)
@@ -17578,6 +17591,7 @@ if (doneDrawn.length) {
 const madeAt = await nowOf($)
 for (const one of doneDrawn) beginDoneMoment($, one, madeAt)
 }
+if (paneId === LIST) placeBack($, e.surface, [...new Set(drawnOrder)], await nowOf($))
 return drawing
 } finally {
 freshEnds($, place, isMade ? { at: heldAt, ms: drawnFor(madeFrom), fresh: freshness } : undefined, began)

@@ -474,6 +474,7 @@ const dismiss = async ($: EngineInterface, id: string) => {
   const card = (cardsKept ?? (await read($, todos))).find(one => one.id === id)
   if (!card || card.status === 'working' || card.closedAt || dismissedNow.has(id)) return
   dismissedNow.set(id, at)
+  keepPlace(id, at)
   doneMoments.set(id, { pressedAt: at, shownAt: 0 })
   redraw($)
   // Its moment never drawn, as in a panel closed meanwhile, it is drawn again under Done
