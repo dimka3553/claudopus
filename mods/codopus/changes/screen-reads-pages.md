@@ -1,0 +1,5 @@
+- A task can now read its own screen the way a screen reader does: every button, link, field and line of words by name, with what a field holds, what is chosen and where each one is, inside other sites' frames and popups too. It presses a part by its name, where that part is really drawn, so a list floating over other buttons (Stripe's bank search) gets the row it means.
+- Each press, key and typing on a task's screen now answers with what it did: where the typing went, what shows now and what is gone. A task no longer has to take a picture after every step to know.
+- After you press Hand back, a task's typing goes into the page at once. Before, it went nowhere until the task clicked again.
+- A screen that was opened before an update kept working the old way with no word of it, which is why presses in Stripe's bank list still missed after they were fixed. Such a screen now says so on each use, and the task opens it again.
+- A picture of a task's screen no longer fails when the Mac gives none: the screen is read a second way at once.
