@@ -2,6 +2,11 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.436 · 8 December 2026
+- View screen opens at once with the task's screen in it, every time: it used to wait for the Mac's live picture to start, which at times took a long while or never came, so a press seemed ignored and the window then stood black. When the Mac gives a screen's program no picture at all, the picture is now read another way, and it keeps coming while nothing on the screen moves.
+- A task's own screen is ready in about half the time, its first picture comes in a fraction of the time, and its browser opens faster: a second screen's browser no longer waits a second or more for its copy of your sign-ins, and the fixed waits around a browser's or an app's start are gone.
+- Many screens at once stay light: about 11 MB each, and no processor time while nothing happens on them.
+
 ## 0.2.435 · 8 December 2026
 - Tasks can now use any Mac app on a screen of their own, as they do a browser (tried with GarageBand and TextEdit): every window the app opens comes to that screen, even while you work in a full-screen app, and the task clicks, types, drags and picks from the app's menus there without touching your mouse, keyboard or desktop.
 - Many tasks can use Mac apps at the same time, each on its own screen: every app there works as if it were the one in front (its menus, shortcuts, Save and Open boxes), while the app you work in stays in front on your Mac and keeps your keyboard.

@@ -140,6 +140,7 @@ where() { "$screen" t windows | grep -m1 " size " | sed 's/.* at /at /'; }
 before=$(where)
 "$screen" t click "$x" "$field" >/dev/null
 "$screen" t view --control --title 'Test' >/dev/null
+ok 'the person'"'"'s window shows the screen as soon as it is open, not black' '"$screen" t person-sees | grep -q "shows the screen"'
 pause 0.7
 ok 'a window opened for the person'"'"'s hands takes none of their keys: their own app stays in front until they press into it' '! "$screen" person | grep -Eq "front screen$|front-pid $browser$"'
 out=$("$screen" t click 10 10 2>&1); code=$?
@@ -264,5 +265,17 @@ ok 'a page is opened as an account in a Chrome profile kept for it, and the acco
 browser=$(tail -1 "$tmp/screens/k.pids" 2>/dev/null); pids="$pids $browser"
 kill -9 "$daemon"
 ok 'a screen killed outright has its browser closed and its files cleared' '[ -n "$browser" ] && until_ 10 "! kill -0 $browser 2>/dev/null && [ ! -e \"$tmp/screens/k.json\" ] && [ ! -e \"$tmp/screens/k.pids\" ]"'
+# a Mac that gives the screen's program no picture and no stream of it: a picture is still taken, and the person's window still
+# opens at once with the screen in it and goes on showing it
+CODOPUS_SCREEN_NOPICTURE=1 "$screen" n start --size 640x480 > "$tmp/log3" 2>&1 &
+daemon=$!; pids="$pids $daemon"
+until_ 15 '[ -f "$tmp/screens/n.json" ]'
+ok 'with no picture given to its program, a picture of the screen is still written at its size' '"$screen" n shot "$tmp/n.png" | grep -q "640x480"'
+began=$(date +%s)
+"$screen" n view --title 'Test' >/dev/null
+ok 'and the person'"'"'s window opens within seconds with the screen in it, not black' '[ $(($(date +%s) - began)) -le 3 ] && "$screen" n person-sees | grep -q "shows the screen, 640x480"'
+pause 1.5
+ok 'and goes on showing it' '"$screen" n person-sees | grep -q "shows the screen"'
+"$screen" n stop >/dev/null
 [ "$failed" = 0 ] && echo "all passed"
 exit $failed
