@@ -32,8 +32,8 @@ const gateWords = new Map<string, string>()
 const gateNotes = new Map<string, string>()
 // What a press on a parked gate allows: that card's next run of the very same admin command or change to a file, once, within
 // RELEASE_ALLOWED of the press (a release goes through releaseAllowed). Taken out as the card ends (state.tsx)
-const gateOnce = new Map<string, { kind: 'admin' | 'file'; host: string; command: string; at: number }[]>()
-const takeOnce = async ($: EngineInterface, card: string, kind: 'admin' | 'file', host: string, command: string) => {
+const gateOnce = new Map<string, { kind: 'admin' | 'file' | 'confirm'; host: string; command: string; at: number }[]>()
+const takeOnce = async ($: EngineInterface, card: string, kind: 'admin' | 'file' | 'confirm', host: string, command: string) => {
   const now = await nowOf($)
   const list = (gateOnce.get(card) ?? []).filter(one => now - one.at < RELEASE_ALLOWED)
   const at = list.findIndex(one => one.kind === kind && one.host === host && one.command === command)
@@ -52,8 +52,8 @@ let looseGates: Gate[] = []
 // The pieces of work allowed under "work", by card: taken out as the work ends (ended, in cards), so one that comes back asks again
 const workAllowed = new Set<string>()
 const GATE_DENIED = (gate?: Pick<Gate, 'kind'>) =>
-  named(`Refused by {name}: {name} pressed Don't allow on this ${gate?.kind === 'release' ? "release, so nothing was released. Don't try to release it another way" : gate?.kind === 'file' ? "change, so the file was not changed. Don't try to change it another way" : "admin command, so it didn't run. Don't try to run it another way"}. Continue without it, or say what it is needed for and ask again.`)
-const gateNoun = (gate?: Pick<Gate, 'kind'>) => (gate?.kind === 'release' ? 'release' : gate?.kind === 'file' ? 'change to their file' : 'admin command')
+  gate?.kind === 'confirm' ? named(CONFIRM_DENIED) : named(`Refused by {name}: {name} pressed Don't allow on this ${gate?.kind === 'release' ? "release, so nothing was released. Don't try to release it another way" : gate?.kind === 'file' ? "change, so the file was not changed. Don't try to change it another way" : "admin command, so it didn't run. Don't try to run it another way"}. Continue without it, or say what it is needed for and ask again.`)
+const gateNoun = (gate?: Pick<Gate, 'kind'>) => (gate?.kind === 'confirm' ? 'act, which waits for their confirmation,' : gate?.kind === 'release' ? 'release' : gate?.kind === 'file' ? 'change to their file' : 'admin command')
 // The held call's answer when the person wrote instead of pressing, and the words they write after: the permission stays on the card
 const GATE_WORDS = (gate: Pick<Gate, 'kind'>, words: string, note = '') =>
   `${named(
@@ -65,7 +65,7 @@ const GATE_ALLOWED_LATER = (gate: Gate) =>
   named(
     `{name} pressed Allow on the ${gateNoun(gate)} that waited on your card (${gateWhat(gate)}). ${gate.kind === 'file' ? 'Make exactly the same change again now' : 'Run exactly the same command again now, as your rules say'}: it goes through once, within the hour, with nothing more asked.`,
   )
-const gateThing = (gate?: Pick<Gate, 'kind'>) => (gate?.kind === 'release' ? 'This release did not run' : gate?.kind === 'file' ? 'This change was not made' : 'This admin command did not run')
+const gateThing = (gate?: Pick<Gate, 'kind'>) => (gate?.kind === 'confirm' ? 'This did not happen' : gate?.kind === 'release' ? 'This release did not run' : gate?.kind === 'file' ? 'This change was not made' : 'This admin command did not run')
 const GATE_GONE = (gate?: Pick<Gate, 'kind'>) => named(`${gateThing(gate)}: the wait for {name} to allow it was interrupted. Run it again if it is still needed.`)
 const GATE_LATE = (gate?: Pick<Gate, 'kind'>) => named(`${gateThing(gate)}: {name} didn't answer in time. Run it again when it is needed, and Codopus will ask {name} again.`)
 const GATE_BLIND = (gate?: Pick<Gate, 'kind'>) => named(`${gateThing(gate)}: Codopus asks {name} first, on a card in its panel, and this chat has no panel open.`)
@@ -81,44 +81,14 @@ const NO_GATE_TOUCH = () =>
 // replace the copy that says 'release' with something that the user would understand from the context of the project")
 const releaseVerb = (gate: Pick<Gate, 'isVersion'>) => (gate.isVersion ? 'Release' : 'Push')
 const gateAct = (gate: Gate) =>
-  gate.isUndone ? `Make the change to ${gate.host} again` : gate.kind === 'release' ? `${releaseVerb(gate)} ${gate.host} to main` : gate.kind === 'file' ? `Change ${gate.host}` : `Run an admin command on ${gate.host === 'here' ? thisMac() : gate.host}`
+  gate.kind === 'confirm' ? (gate.ask ?? '').replace(/\?$/, '') : gate.isUndone ? `Make the change to ${gate.host} again` : gate.kind === 'release' ? `${releaseVerb(gate)} ${gate.host} to main` : gate.kind === 'file' ? `Change ${gate.host}` : `Run an admin command on ${gate.host === 'here' ? thisMac() : gate.host}`
 const gateWhat = (gate: Gate) =>
-  gate.isUndone ? `Make the change to ${gate.host} again?` : gate.kind === 'release' ? `${releaseVerb(gate)} ${gate.branch || gate.host} to main?` : gate.kind === 'file' ? `Change ${gate.host}?` : `Run this as admin on ${gate.host === 'here' ? thisMac() : gate.host}?`
+  gate.kind === 'confirm' ? (gate.ask ?? '') : gate.isUndone ? `Make the change to ${gate.host} again?` : gate.kind === 'release' ? `${releaseVerb(gate)} ${gate.branch || gate.host} to main?` : gate.kind === 'file' ? `Change ${gate.host}?` : `Run this as admin on ${gate.host === 'here' ? thisMac() : gate.host}?`
 
 
 // One seal for each message: its HMAC under the key in this Mac's keychain, which never leaves that shell. "make" makes the key when
 // there is none, "new" makes a new one, so every seal of the old one is void
-const SEAL = `set -u
-PATH=/usr/bin:/bin
-mode=$1
-shift
-# The kept copy of the person's settings and texts has a key of its own ("known"), so its being there says a copy was made here
-acct=seal
-case $mode in known-*) acct=known; mode=\${mode#known-} ;; esac
-if [ -x /usr/bin/security ]; then
-  key() { /usr/bin/security find-generic-password -s ${GATE_SERVICE} -a "$acct" -w 2>/dev/null; }
-  keep() { printf 'add-generic-password -U -s "${GATE_SERVICE}" -a "%s" -l "Codopus admin gate" -w "%s"\\n' "$acct" "$1" | /usr/bin/security -i >/dev/null 2>&1; }
-else
-  # Linux and Windows: where bin/keyring keeps it, a file only this user reads, under the home folder (never XDG_DATA_HOME). On
-  # Windows, in Git's bash, that is the person's profile, as bin/keyring finds it
-  [ -x /usr/bin/cygpath ] && { p=$(/usr/bin/cygpath -F 40 2>/dev/null); HOME=$(/usr/bin/cygpath -u "\${p:-\${USERPROFILE:-}}" 2>/dev/null); [ -n "$HOME" ] || exit 1; }
-  d=$HOME/.local/share
-  f=$d/claudopus/keyring/${GATE_SERVICE}
-  key() { [ -f "$f/$acct" ] && cat "$f/$acct" 2>/dev/null; }
-  keep() { (umask 077; mkdir -p "$f" && chmod 700 "$d/claudopus" "$d/claudopus/keyring" "$f" && printf '%s' "$1" >"$f/.$acct.new" && mv -f "$f/.$acct.new" "$f/$acct"); }
-fi
-k=$(key)
-if [ "$mode" = has ]; then [ -n "$k" ] && exit 0; exit 3; fi
-if [ "$mode" = new ] || { [ -z "$k" ] && [ "$mode" = make ]; }; then
-  k=$(/usr/bin/openssl rand -hex 32 2>/dev/null || od -An -tx1 -N32 /dev/urandom | tr -d ' \\n') || exit 1
-  [ \${#k} = 64 ] || exit 1
-  keep "$k"
-  [ "$(key)" = "$k" ] || exit 1
-fi
-[ -n "$k" ] || exit 3
-for m in "$@"; do
-  printf '%s\\n%s' "$k" "$m" | /usr/bin/perl -MDigest::SHA=hmac_sha256_hex -e '$k = <STDIN>; chomp $k; local $/; $m = <STDIN>; print hmac_sha256_hex($m // "", $k), "\\n"' || exit 1
-done`
+const SEAL = sealScript(GATE_SERVICE)
 const sealed = async ($: EngineInterface, mode: 'read' | 'make' | 'new' | 'known-read' | 'known-make', messages: string[]) => {
   if (!(await hasKeychain($))) return undefined
   const r = await runOn($, ['/bin/sh', '-c', SEAL, 'sh', mode, ...messages], { timeoutMs: 20_000 }).catch(() => undefined)
@@ -208,7 +178,7 @@ const forgetKeptPasswords = async ($: EngineInterface) => {
 // What a press allowed, for bin/admin to take once: the Mac and the exact command, sealed. One nothing took goes as its call ends
 const grantsDir = () => `${dir}/admin-grants`
 // A release's grant is sealed under a word of its own, so neither runner ever takes the other's
-const issueGrant = async ($: EngineInterface, id: string, call: AdminCall, word: 'grant' | 'release-grant' = 'grant') => {
+const issueGrant = async ($: EngineInterface, id: string, call: AdminCall, word: 'grant' | 'release-grant' | 'confirm-grant' = 'grant') => {
   const at = await nowOf($)
   const name = `${id.replace(/[^A-Za-z0-9_-]/g, '')}-${at}`
   const seal = (await sealed($, 'make', [`${word}\n${name}\n${at}\n${call.host}\n${call.command}`]))?.[0]
@@ -303,13 +273,13 @@ const holdGate = async ($: EngineInterface, next: { signal?: AbortSignal; budget
   // A press the wait did not take (it stopped waiting as the press came) is said as such where its line is
   const press = gatePressed.get(gate.id)
   gatePressed.delete(gate.id)
-  if (press && press !== said) pressedLine($, top, gateLabel(press), `it had stopped waiting, so ${gateNothing(gate)}`)
+  if (press && press !== said) pressedLine($, top, gateLabel(press, gate), `it had stopped waiting, so ${gateNothing(gate)}`)
   await log($, `${gate.kind === 'release' ? 'release of' : gate.kind === 'file' ? 'change to' : 'admin command on'} ${gate.host}: ${said === 'once' ? 'allowed once' : said === 'always' ? 'always allowed' : said === 'deny' ? 'not allowed' : 'not answered'}`)
   return said
 }
 // The words of each press on a gate's block, and what did not happen when one came to nothing
-const gateLabel = (said: GateSaid) => (said === 'deny' ? DONT_ALLOW : said === 'always' ? ALWAYS_ALLOW : ALLOW)
-const gateNothing = (gate: Pick<Gate, 'kind'>) => (gate.kind === 'release' ? 'nothing was released' : gate.kind === 'file' ? 'nothing changed' : "it didn't run")
+const gateLabel = (said: GateSaid, gate?: Pick<Gate, 'yes'>) => (said === 'deny' ? DONT_ALLOW : said === 'always' ? ALWAYS_ALLOW : (gate?.yes ?? ALLOW))
+const gateNothing = (gate: Pick<Gate, 'kind'>) => (gate.kind === 'confirm' ? "it didn't happen" : gate.kind === 'release' ? 'nothing was released' : gate.kind === 'file' ? 'nothing changed' : "it didn't run")
 // The gates pressed and not yet let go by their wait, with what was pressed: the panel draws each answered from the press itself.
 // Only the first press counts: a second, on a drawing a moment old, sends nothing
 const gatePressed = new Map<string, GateSaid>()
@@ -331,7 +301,7 @@ const answerGate = ($: EngineInterface, gate: Gate, said: GateSaid, card = '') =
   const end = gateWaits.get(id)
   if (gateHeld.has(id) && !gatePressed.has(id) && end) {
     gatePressed.set(id, said)
-    pressedLine($, card, gateLabel(said))
+    pressedLine($, card, gateLabel(said, gate))
     end(said)
   }
   redraw($)
@@ -374,13 +344,13 @@ const answerParked = ($: EngineInterface, gate: Gate, said: GateSaid, card: stri
   const id = gate.id
   if (gatePressed.has(id)) return
   gatePressed.set(id, said)
-  pressedLine($, card, gateLabel(said))
+  pressedLine($, card, gateLabel(said, gate))
   redraw($)
   const run = (async () => {
     const now = await nowOf($)
     if (said !== 'deny') {
       if (gate.kind === 'release') releaseAllowed.set(card, { folder: gate.folder ?? '', branch: gate.branch ?? '', at: now })
-      else gateOnce.set(card, [...(gateOnce.get(card) ?? []), { kind: gate.kind === 'file' ? 'file' : 'admin', host: gate.host, command: gate.command, at: now }])
+      else gateOnce.set(card, [...(gateOnce.get(card) ?? []), { kind: gate.kind === 'file' || gate.kind === 'confirm' ? gate.kind : 'admin', host: gate.host, command: gate.command, at: now }])
       if (said === 'always' && !gate.kind) await allowAlways($, { host: gate.host, command: gate.command }).catch(err => log($, `admin command not always allowed: ${String(err)}`))
     }
     gateParked.delete(id)
@@ -388,8 +358,8 @@ const answerParked = ($: EngineInterface, gate: Gate, said: GateSaid, card: stri
     gateNotes.delete(id)
     await setGates($, card, list => list.filter(one => one.id !== id))
     await log($, `${gate.kind === 'release' ? 'release of' : gate.kind === 'file' ? 'change to' : 'admin command on'} ${gate.host}: ${said === 'deny' ? 'not allowed' : 'allowed once'} after words`)
-    await toTask($, card, gate.from ?? card, said === 'deny' ? GATE_DENIED(gate) : GATE_ALLOWED_LATER(gate), gateLabel(said), gateWhat(gate))
-    pressedLine($, card, gateLabel(said))
+    await toTask($, card, gate.from ?? card, said === 'deny' ? GATE_DENIED(gate) : GATE_ALLOWED_LATER(gate), gateLabel(said, gate), gateWhat(gate))
+    pressedLine($, card, gateLabel(said, gate))
   })().finally(() => (gatePressed.delete(id), redraw($)))
   answersOnWay.add(run)
   void run.finally(() => answersOnWay.delete(run)).catch(err => log($, `press on a permission not sent: ${String(err)}`))
@@ -555,6 +525,39 @@ const gateRelease = async ($: EngineInterface, e: ToolCallInput, next: { signal?
     }
     grants.push(grant)
   }
+  return { grants }
+}
+// A payment, a sent email, a delete or a deploy waits for the person's own press on a card that says exactly what happens, whoever
+// calls it and however it is worded or split (confirm.ts): read from the call and the scripts it runs, and for a press on the task's
+// own screen from the page itself, which the screen refuses to press without the grant this press makes (8 Dec). A press counts for
+// that one call alone; typed words never count
+const confirmedCalls = new Map<string, Act[]>()
+const gateConfirm = async ($: EngineInterface, e: ToolCallInput, next: { signal?: AbortSignal; budget?: { remainingMs: number } }): Promise<{ deny?: string; grants: string[] }> => {
+  if (!dir || isOff) return { grants: [] }
+  const command = String((e as { command?: unknown }).command ?? '')
+  const scripts = e.tool === 'Bash' ? await scriptsRun($, command) : []
+  const acts = e.tool === 'Bash' ? commandActs(command, scripts, dir.replace(/\/\.claude\/c(?:laud|od)opus$/, ''), cwd) : [toolAct(e.tool, e as never)].flatMap(one => (one ? [one] : []))
+  for (const call of [command, ...scripts].flatMap(screenCalls)) {
+    const r = await runOn($, [`${pluginRoot($)}/bin/screen`, call.name, 'aim', call.verb, ...call.args], { timeoutMs: 20_000 }).catch(() => undefined)
+    const act = r?.exitCode === 0 ? pressAct(aimOf(r.stdout) ?? {}, call.name) : undefined
+    if (act) acts.push(act)
+  }
+  if (!acts.length) return { grants: [] }
+  const list = await ownCards($)
+  const top = e.agentId === undefined ? '' : topOf(list, e.agentId)
+  const card = list.find(one => one.id === top)
+  const shown = e.tool === 'Bash' ? command : `${e.tool} ${connectorInput(e as never)}`
+  const grants: string[] = []
+  for (const [n, act] of acts.entries()) {
+    const id = `${e.tool_use_id}-c${n}`
+    const said = card && (await takeOnce($, top, 'confirm', act.ask, shown)) ? 'once' : await holdGate($, next, { id, call: e.tool_use_id, kind: 'confirm', host: act.ask, command: shown, ask: act.ask, about: act.lines.join('\n\n'), yes: act.yes, at: await nowOf($), ...(e.agentId ? { from: e.agentId } : {}) }, card ? top : '')
+    const gate = { kind: 'confirm' as const }
+    if (said !== 'once') return (await dropGrants($, grants), { deny: said === 'deny' ? GATE_DENIED(gate) : said === 'words' ? GATE_WORDS(gate, gateWords.get(id) ?? '', gateNotes.get(id)) : said === 'late' ? GATE_LATE(gate) : said === 'blind' ? GATE_BLIND(gate) : GATE_GONE(gate), grants: [] })
+    const grant = act.seal ? await issueGrant($, id, { host: `screen:${act.seal.screen}`, command: act.seal.print }, 'confirm-grant') : 'none'
+    if (!grant) return (await dropGrants($, grants), { deny: GATE_UNSEALED(), grants: [] })
+    if (act.seal) grants.push(grant)
+  }
+  confirmedCalls.set(e.tool_use_id, acts)
   return { grants }
 }
 // The person's own settings and texts in the memory folder: config.json (the admin gate's mode, the Macs reached, the name every

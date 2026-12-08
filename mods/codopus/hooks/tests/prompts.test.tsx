@@ -1531,11 +1531,12 @@ test("a permission that comes up on a card a moment before a press, in the place
   const list = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   const refuse = async (id: string, command: string) => {
     files.set('auto-refuse', 'Bash')
-    await $.tool.call({ tool: 'Bash', agentId: 'a1', tool_use_id: id, command, description: 'Count the notes' } as never)
+    await $.tool.call({ tool: 'Bash', agentId: 'a1', tool_use_id: id, command, description: `Count the lines of ${command.split(' ').pop()}` } as never)
     files.delete('auto-refuse')
   }
+  // (each block known by its plain words, which name the file: the command itself is folded)
   const allowOf = async (command: string) =>
-    until(async () => ((await list.find({ type: 'Text', text: command })) ? (await list.findAll({ type: 'Button' })).find(one => /^ask-a1-allow-/.test(one.key ?? '')) : undefined))
+    until(async () => ((await list.findAll({ type: 'Markdown' })).some(one => String(one.props.text ?? '').includes(`Count the lines of ${command.split(' ').pop()}`)) ? (await list.findAll({ type: 'Button' })).find(one => /^ask-a1-allow-/.test(one.key ?? '')) : undefined))
   const moved = 'This moved as you pressed, so nothing was sent. Press again.'
   const ran = () => pressRuns.filter(argv => argv[1] === 'start').map(argv => argv[2])
   // Beside the task's own question, which stays, one permission answered and another put up in its place
@@ -1642,7 +1643,9 @@ test("a command Claude Code blocked a task from running is asked on its card as 
   const agents: Record<string, string> = { a1: 'running' }
   // (its clock moves bare, with no hook of the mod after each move: nothing here may go from a timer)
   const ended = new Set<string>()
-  const { files, clock, resumed, appended, pressRuns } = world(on, { agents, unseen: [], ended })
+  // (a blocked command's plain words, as the small model gives them for the name servers' look-up)
+  const PLAIN = 'Does: Looks up which servers answer for example.com.\nChanges: Nothing, it only reads\nUndo: Yes, there is nothing to undo\nMoney: None'
+  const { files, clock, resumed, appended, pressRuns } = world(on, { agents, unseen: [], ended, complete: e => (String((e as { prompt?: unknown }).prompt).includes('example.com @ns1') ? PLAIN : undefined) })
   on('tool.check', (_, e, next) => (String((e as { tool_use_id?: unknown }).tool_use_id).startsWith('chk') ? ({ decision: 'ask' } as never) : next(e)))
   const redraws = { count: 0 }
   on('ui.invalidate', (_, e, next) => ((redraws.count += 1), next(e)))
@@ -1671,7 +1674,9 @@ test("a command Claude Code blocked a task from running is asked on its card as 
   const buttons = async () => (await mine()).map(one => String(one.props.label))
   const pressOn = async (part: string) => list.press({ key: (await until(async () => (await mine()).find(one => (one.key ?? '').includes(part))))?.key ?? '' })
   const stops = () => pressRuns.filter(argv => argv[1] === 'stop').length
-  const details = async () => (await list.findAll({ type: 'Markdown' })).map(one => String(one.props.text ?? ''))
+  // (what a block is about, after the plain words that open it: those are looked at on their own)
+  const plainOf = async () => (await list.findAll({ type: 'Markdown' })).map(one => String(one.props.text ?? '')).filter(one => one.startsWith('**What it does:**'))
+  const details = async () => (await list.findAll({ type: 'Markdown' })).map(one => String(one.props.text ?? '').replace(/^(?:\*\*[^*\n]+:\*\* [^\n]*\n\n|Codopus couldn't put [^\n]*\n\n)+/, ''))
   // Don't allow runs nothing, and tells the task to carry on without it
   await refuse('b00', { command: 'dig +short NS example.net', description: 'Look up the name servers' })
   expect(await until(async () => list.find({ type: 'Text', text: BLOCKED }))).toBeDefined()
@@ -1743,7 +1748,12 @@ test("a command Claude Code blocked a task from running is asked on its card as 
   const question = await until(async () => list.find({ type: 'Text', text: BLOCKED }))
   expect([question?.props.color, question?.props.bold]).toEqual([AMBER, true])
   expect(await list.find({ type: 'Text', text: 'Permission' })).toBeDefined()
-  expect(await list.find({ type: 'Text', text: command })).toBeDefined()
+  // It opens with what the command does in plain words, what it changes and whether it can be undone; the command itself is folded
+  // under them until Show the command (8 Dec: an Allow that showed only a command, for a $100 payment)
+  expect(await plainOf()).toEqual([expect.stringMatching(/^\*\*What it does:\*\* Looks up which servers answer for example\.com\.\n\n\*\*What it changes:\*\* Nothing, it only reads\n\n\*\*Can it be undone:\*\* Yes, there is nothing to undo\n\nRuns once in /)])
+  expect(await list.find({ type: 'Text', text: command })).toBeUndefined()
+  await list.press({ key: String((await list.findAll({ type: 'Button' })).find(one => one.props.label === 'Show the command')?.key) })
+  expect(await until(async () => list.find({ type: 'Text', text: command }))).toBeDefined()
   expect(await list.find({ type: 'Text', text: /^1 waiting/ })).toBeDefined()
   expect((await details()).filter(one => one.startsWith('Runs once in '))).toEqual([expect.stringMatching(/^Runs once in \S+, for at most 10 min · blocked as “Unauthorized Access”\.\n\nOnly your press on Allow runs it\. Typing allow in the chat doesn't\.$/)])
   expect((await details()).filter(one => /If you have other tasks|settings|Do it another way|Leave it out|it was Permission|Why: /.test(one))).toEqual([])

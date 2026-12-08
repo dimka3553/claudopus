@@ -53,6 +53,8 @@ import { finishedOf, isStarred, rowStar, starButton, starLine, starMoved, starre
 import type { StarSeen, TaskItem, TasksActs } from './tasks'
 import { addedFolders, CHANGE_TOOLS, FOLDER_ANSWERED, FOLDER_ASK, FOLDER_DETAILS, FOLDER_RULE, isInFolder, isOutsideAll, OUTSIDE_COMMAND, refusedAim } from './outside'
 import { PAGE_ASK, PAGE_WAIT, pageAnswer, robotsRefusal } from './pages'
+import { aimOf, commandActs, CONFIRM_DENIED, CONFIRM_RAN, HIDE_COMMAND, PLAIN_SYSTEM, plainFallback, plainLines, plainPrompt, pressAct, promptWords, REFUSAL_ANSWERED, REFUSAL_WORDS, RUN_GONE, screenCalls, sealScript, SHOW_COMMAND, toolAct } from './confirm'
+import type { Act } from './confirm'
 import { CHAT_GH, CHAT_GIT, CHAT_LOOKS, CURL_LOCAL, isChatCurl, isChatOpen } from './chat-looks'
 import { HANDBACK_PRESS, isAfterHandback, isBareNotice, isQuietTurn, noticesOf, quietNotices, resultMarks, resultsNotIn, resultTurnSays, RESULTS_SAID } from './notices'
 import { chosenBy, GO_AHEAD_MODEL, GO_AHEAD_SYSTEM, GO_AHEAD_WAIT, goAheadPrompt, goAheadRead, TYPED_GO_AHEAD, TYPED_NOT_GIVEN, TYPED_TALK, TYPED_WHICH_RELEASE, TYPED_WIDEST } from './typed-release'

@@ -1126,8 +1126,8 @@ const answerCleared = async ($: EngineInterface, one: Todo, ask: NonNullable<Tod
     ? isRun && run
       ? await startRun($, one, run)
       : !isReply && said === ALLOW
-        ? `${RUN_GONE(ask.copy ?? ask.text)}${note}`
-        : `${REFUSAL_ANSWERED(ask.copy ?? ask.text, said, isReply)}${note}`
+        ? `${named(RUN_GONE(ask.copy ?? ask.text))}${note}`
+        : `${named(REFUSAL_ANSWERED(ask.copy ?? ask.text, said, isReply))}${note}`
     : ask.rule
       ? `${CONNECTOR_ANSWERED(ask.rule, said, isReply)}${note}`
     : isReply
@@ -1244,7 +1244,7 @@ const holdAsk = async ($: EngineInterface, one: Todo, ask: NonNullable<Todo['ask
   // Said in the chat once; the ask is then done with there, so the work asking again is sent to the chat afresh
   if (inChat.has(chatKey(one.id, ask))) (inChat.delete(chatKey(one.id, ask)), void tellChat($, named(ASK_REPLIED(titleOf(one), `“${cut(said, 120)}”`, ask.text))))
   const working = (await read($, todos)).find(card => card.id === target)?.status === 'working'
-  const to = ask.refused ? `${REFUSAL_WORDS(ask.copy ?? ask.text, said)}${note}` : `${who(true)} replied to your question ("${ask.text}"), in their own words: ${said}${note}\n${named(REPLY_HOLDS)}`
+  const to = ask.refused ? `${named(REFUSAL_WORDS(ask.copy ?? ask.text, said))}${note}` : `${who(true)} replied to your question ("${ask.text}"), in their own words: ${said}${note}\n${named(REPLY_HOLDS)}`
   const told = working ? await tell($, target, to) : undefined
   if (told && !told.deny) return void (writtenIn($, target, one.id), redraw($))
   await toEnded($, one, target, `${to}\n${RESUMED_BY_ANSWER}`, { text: said, ask: ask.text, at, line, isCard: true, askAt: ask.at })

@@ -453,6 +453,9 @@ const workHooks = (on: On) => {
     if (!isRefusedHere) {
       const fileSaid = await gateOwnFile($, e, raw as never)
       if (fileSaid) return (await dropGrants($, grants), { deny: fileSaid })
+      const confirmed = await gateConfirm($, e, raw as never)
+      if (confirmed.deny) return (await dropGrants($, grants), { deny: confirmed.deny })
+      grants = [...grants, ...confirmed.grants]
     }
     // A file sent from outside the chat's folder would not open on the person's click: it is copied in, to send instead
     const unopened = e.tool === 'SendUserFile' && dir && !isOff ? await sentOpenable($, e as never).catch(err => (void log($, `sent files not copied to open: ${String(err)}`), '')) : ''

@@ -15,11 +15,13 @@
 # In its browser a click, a drag and the wheel are a real mouse's at that very spot, sent to the browser alone, so the person's
 # pointer stays theirs; --pointer borrows their pointer for a moment for the few things that take nothing else (a slider, a drop).
 #   screen NAME js CODE               screen NAME windows      screen NAME info
+#   screen NAME aim click WORDS|X Y   what that press would hit, as one line of JSON, pressing nothing (also aim key, type, js)
 #   screen NAME view [--control] [--title T]   the person's window onto it; --control with their hands on it (a sign-in)
 #   screen NAME wait                  ends when the person hands the screen back         screen NAME back   takes it back
 #   screen NAME stop                  closes what is open on it and removes it
 #   screen list                       the screens there are    screen check   whether this Mac allows it
-# Exit 0 done, 1 it could not, 2 wrong words, 3 the person has the screen, 4 no such screen, 5 already there, 69 not on this system.
+# Exit 0 done, 1 it could not, 2 wrong words, 3 the person has the screen, 4 no such screen, 5 already there, 7 a press that waits for the
+# person's confirmation, 69 not on this system.
 # A Mac with macOS 14 or later only: the screen is a virtual display, and nothing like it is built for Linux or Windows yet.
 here=$(cd "$(dirname "$0")" && pwd)
 if [ "$(uname -s)" != Darwin ]; then echo "screen: a task's own screen is made on a Mac only" >&2; exit 69; fi

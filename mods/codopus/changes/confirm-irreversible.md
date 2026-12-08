@@ -1,0 +1,3 @@
+- Payments, sent emails, deletes and deploys now wait for one clear confirmation on the task's card, whichever task does them and however it words or splits them: it says what happens with the amount, from and to read from the page or the command itself, says it can't be undone, and only your press on its yes lets that one action through.
+- A task's own screen refuses to press Send, Pay, Confirm, Delete and the like on a money, email or account page unless you confirmed that very press, so a script or a key press can't get around the card.
+- A command Claude Code blocked now says in plain words what it does, what it changes and whether it can be undone, with the command itself folded under Show the command.
