@@ -122,6 +122,9 @@ test('a question that asks the person for a value the task can get itself, a key
   // refused it, it gets its boxes, with the name Chrome has it under filled in
   expect(await ask('c1', { text: 'Sign in to GitHub?', details: ABOUT, login: 'github.com' })).toMatch(/^Not shown: the person is not asked to type a sign-in their Chrome has saved\. github\.com signs in as sam-hub with the password the person's Chrome has saved, which the browser on your own screen has too.*take Chrome's suggestion \(`key down`, `key enter`\).*then press the page's own button/)
   expect(await ask('c2', { text: 'Sign in to GitHub?', details: ABOUT, login: 'github.com' })).toMatch(/^Shown above the chat and on your card as boxes for github\.com: Email \(filled in: sam-hub\), Password/)
+  // and in any words: one that names a password, a link and the signing in still gets its boxes, never the advice to ask for a
+  // key or to do a website's steps alone (8 Dec: every way of asking for the Slash sign-in was turned back, and none was shown)
+  expect(await ask('c3', { text: 'Your Chrome has no Example password saved, so Example is signed out in my browser. Give me the Example sign-in once.', details: `${ABOUT} Its page is https://app.example.com/login, where I sign in and then open the settings.`, login: 'example.com' })).toMatch(/^Shown above the chat and on your card as boxes for example\.com: Email/)
   // a question that only names what is recorded asks for none of it
   for (const [id, text] of [['d6', 'Send the email about the new payouts to every creator on 1 January?'], ['d7', 'Email Stripe support about the company name on the invoices?']] as const) expect(await ask(id, { text, details: ABOUT })).not.toContain('Not shown')
   await pane.unmount()

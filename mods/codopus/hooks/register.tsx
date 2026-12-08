@@ -13629,6 +13629,7 @@ return one && !namesWhole(String(input.for ?? ''), one.name) ? KEY_KEPT(root, on
 }
 if (e.tool === `${TOOLS}ask`) {
 if (typeof (input as { key?: unknown }).key === 'string' && String((input as { key?: unknown }).key).trim()) return ''
+if ((input as { login?: unknown }).login) return ''
 const said = `${String(input.text ?? '')} ${String(input.copy ?? '')}`
 const about = String(input.details ?? '')
 if (!/\b(?:key|token|password|secret|credentials?|login)s?\b/i.test(said) && !/[A-Z0-9]_[A-Z0-9]/.test(said)) return ''
@@ -14753,7 +14754,7 @@ const keyName = typeof input.key === 'string' ? input.key.trim() : ''
 const isOnScreen = input.screen === true || input.screen === 'true'
 const cardsNow = isWindows || isLinux ? [] : await read($, todos)
 const serving = screenOf(cardsNow.find(one => one.id === topOf(cardsNow, e.agentId ?? ''))) ?? ''
-if (asked && !isWindows && !isLinux && !isOnScreen && !input.release && !input.command && (serving || !siteAsked.has(e.agentId ?? '')) && sendsToSite(`${asked}\n${given1}\n${typeof input.from === 'string' ? input.from : ''}`, asked)) {
+if (asked && !isWindows && !isLinux && !isOnScreen && !input.login && !input.release && !input.command && (serving || !siteAsked.has(e.agentId ?? '')) && sendsToSite(`${asked}\n${given1}\n${typeof input.from === 'string' ? input.from : ''}`, asked)) {
 siteAsked.add(e.agentId ?? '')
 return { result: named(SITE_STEPS(runnerAt(pluginRoot($), 'screen'), runnerAt(pluginRoot($), 'secret'), serving)) }
 }

@@ -1,0 +1,1 @@
+- A task's question for a sign-in now always shows its boxes above the chat. Before, one that named a password or a link was refused in every wording, so the task gave up without asking you.
