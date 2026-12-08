@@ -49,7 +49,7 @@ if [ "${2:-}" = type ] && [ "${3:-}" = --kept ] && [ $# = 3 ]; then
     open my $in, "<", "$dir/$name.json" or $gone->();
     my $state = eval { decode_json(do { local $/; <$in> }) } or $gone->();
     my $sock = IO::Socket::UNIX->new(Peer => $state->{sock}) or $gone->();
-    print $sock JSON::PP->new->utf8->encode({ do => "type", text => $value }), "\n";
+    print $sock JSON::PP->new->utf8->encode({ do => "type", text => $value, quiet => JSON::PP::true }), "\n";
     my $back = eval { decode_json(do { local $/; <$sock> } // "") } or do { print STDERR "screen: \"$name\" ended before it answered\n"; exit 4 };
     if ($back->{ok}) { print "$back->{text}\n" if length($back->{text} // ""); exit 0 }
     print STDERR "screen: $back->{text}\n";

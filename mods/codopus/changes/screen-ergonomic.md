@@ -7,3 +7,8 @@
 - A button of a page that opens a menu of the page's own is pressed like any button; before, it got the typing cursor and no press.
 - A task can see which Google accounts its browser is signed in to and open a page as the one the work belongs to, each account in a Chrome profile of its own that keeps its sign-in from task to task.
 - A page's own "OK or Cancel" question is read once and answered by pressing its button by name.
+- Pages on a task's screen no longer die with "Aw, Snap! Error code: 5" when the task presses a link or button that changes the page and its address at once, as sign-in pages and most web apps do: the fault was in how the press was sent.
+- Your window onto a task's screen no longer disappears and comes back while the task works: it steps aside only once you have really turned to another app, never for another task's browser or an app in front for a moment.
+- When a task asks for your fingerprint on its screen (Touch ID, a passkey), the window opens in front of you at once, with no press on View screen first.
+- What you sign in to on a second task's screen is kept: when the task ends, its browser's sign-ins take the place of the kept ones, or wait until the kept ones are free.
+- A list or area is scrolled by its name, and of several parts with the same name the one beside given words is found when it is out of view too.
