@@ -15,6 +15,7 @@ import CoreGraphics
 import Darwin
 import IOKit.pwr_mgt
 import ScreenCaptureKit
+import Vision
 
 setvbuf(stdout, nil, _IOLBF, 0)
 
@@ -23,13 +24,19 @@ screen NAME start [--size WxH]      make the screen (1280x800) and serve it; run
 screen NAME shot OUT.png            a picture of the whole screen
 screen NAME browser [URL] [--new]   open its browser there (your own Chrome, your sign-ins), or go to URL (--new: a new tab)
 screen NAME app APP [ARG...]        open an app there, by name or path
+screen NAME look [WORDS] [--wait S]  read what is on the screen as a screen reader does: each button, link, field, choice and
+                                    line of words with its name, how it stands and where it is, frames of other sites too;
+                                    WORDS keeps the lines that hold them (--wait S: for up to S seconds, until one shows)
 screen NAME click X Y [--right] [--double]   in its browser a real mouse press at that spot, whatever is there
                                     (--pointer: with the person's pointer, borrowed for a moment; --reader: as a screen reader)
+screen NAME click WORDS             the same press on the part `look` reads by that name, as in: click Continue, click button Close
 screen NAME move X Y
 screen NAME drag X1 Y1 X2 Y2 [--pointer]     --pointer for a slider or a drop the page did not take
 screen NAME scroll X Y DY [DX]      turn the wheel at X Y by DY pixels down (negative: up): what is under it scrolls
 screen NAME type TEXT               type into what was last clicked
 screen NAME key KEYS...             keys such as enter, tab, escape, cmd+a, shift+tab
+                                    click, type and key say what they did: where the typing went, what showed and what went
+                                    (--quiet: without that)
 screen NAME js CODE                 run JavaScript in the browser's page and print what it gives (an expression or statements)
 screen NAME windows                 what is open on the screen
 screen NAME info                    its size, who has it
@@ -64,6 +71,17 @@ func readState(_ name: String) -> [String: Any]? {
 func isAlive(_ pid: Int32) -> Bool { pid > 0 && (kill(pid, 0) == 0 || errno == EPERM) }
 func fail(_ s: String, _ code: Int32 = 1) -> Never { FileHandle.standardError.write((s + "\n").data(using: .utf8)!); exit(code) }
 
+/// Which build of this program this is: a sum of its own file. A screen is served by the program that started it until it is
+/// stopped, so after an update a screen still open goes on working the old way; the asking side sees that its own build is
+/// another and says so. (8 Dec: a task pressed the wrong bank in Stripe's list all night on a screen started half an hour
+/// before the release that made its presses a real mouse's.)
+let buildMark: String = env["CODOPUS_SCREEN_BUILD"] ?? {
+    guard let d = FileManager.default.contents(atPath: Bundle.main.executablePath ?? CommandLine.arguments[0]) else { return "" }
+    var h: UInt64 = 1469598103934665603
+    d.withUnsafeBytes { for b in $0 { h = (h ^ UInt64(b)) &* 1099511628211 } }
+    return String(h, radix: 36)
+}()
+
 func unixAddress(_ path: String) -> sockaddr_un {
     var a = sockaddr_un(); a.sun_family = sa_family_t(AF_UNIX)
     let bytes = Array(path.utf8)
@@ -87,6 +105,9 @@ func ask(_ name: String, _ req: [String: Any], waits: Bool = false) -> Never {
     while true { let n = read(fd, &buf, buf.count); if n <= 0 { break }; got.append(buf, count: n) }
     guard let res = (try? JSONSerialization.jsonObject(with: got)) as? [String: Any] else { fail("screen: \"\(name)\" ended before it answered", 4) }
     let text = res["text"] as? String ?? ""
+    if !buildMark.isEmpty, st["build"] as? String != buildMark, !["stop", "wait", "back"].contains(req["do"] as? String ?? "") {
+        FileHandle.standardError.write("screen: \"\(name)\" was started before Codopus was updated and still works the old way, so a press or a key there can miss and what is new is not there. When you can, stop it (`screen \(name) stop`), start it again and open the page again: its browser keeps its sign-ins.\n".data(using: .utf8)!)
+    }
     if res["ok"] as? Bool == true { if !text.isEmpty { print(text) }; exit(0) }
     fail("screen: " + text, Int32(res["code"] as? Int ?? 1))
 }
@@ -165,6 +186,7 @@ let postRecord: (@convention(c) (UnsafeRawPointer, UnsafeRawPointer) -> Int32)? 
 let postHand: (@convention(c) (pid_t, CGEvent) -> Void)? = found("SLEventPostToPid")
 let setHandField: (@convention(c) (CGEvent, UInt32, Int64) -> Void)? = found("SLEventSetIntegerValueField")
 let processOf: (@convention(c) (pid_t, UnsafeMutableRawPointer) -> Int32)? = found("GetProcessForPID", dlopen("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices", RTLD_NOW))
+let displayImage: (@convention(c) (CGDirectDisplayID) -> Unmanaged<CGImage>?)? = found("CGDisplayCreateImage", dlopen("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", RTLD_NOW))
 let hasHand = postRecord != nil && postHand != nil && setHandField != nil && processOf != nil && env["CODOPUS_SCREEN_READER"] == nil
 
 /// Tells an app one of its windows has the keys, as the window server does when a person clicks it, without bringing the app
@@ -233,6 +255,87 @@ func axSize(_ el: AXUIElement, _ name: String) -> CGSize? {
     var v: CFTypeRef?
     guard AXUIElementCopyAttributeValue(el, name as CFString, &v) == .success, let v, CFGetTypeID(v) == AXValueGetTypeID() else { return nil }
     var s = CGSize.zero; AXValueGetValue(v as! AXValue, .cgSize, &s); return s
+}
+
+// MARK: - Reading what is on the screen, as a screen reader does
+//
+// A task knows a page best the way a screen reader does: every button, link, field, choice and line of words by its name, how
+// it stands (what a field holds, what is ticked or chosen, where the typing cursor is) and where it is, frames of other sites
+// and popups too, which a script in the page never sees. It reads that (`look`), presses a part by its name (`click WORDS`, a
+// real mouse's press at its middle), and after each press, key and typing is told what showed and what went, so it need not
+// take a picture to know what its hand did. (8 Dec, the person: "make the screen much more usable for agents ... Maybe use it
+// as a screen reader".)
+
+let readAttrs = ["AXRole", "AXSubrole", "AXTitle", "AXDescription", "AXValue", "AXFrame", "AXChildren", "AXFocused", "AXEnabled", "AXPlaceholderValue", "AXSelected"] as CFArray
+/// One part as accessibility names it, all read in one question.
+struct Read {
+    var role = "", subrole = "", title = "", desc = "", value = "", place = ""
+    var r = CGRect.null, kids: [AXUIElement] = [], hasCursor = false, isEnabled = true, isSelected = false, isOn = false
+}
+func axRead(_ el: AXUIElement) -> Read? {
+    var got: CFArray?
+    guard AXUIElementCopyMultipleAttributeValues(el, readAttrs, AXCopyMultipleAttributeOptions(rawValue: 0), &got) == .success, let a = got as? [AnyObject], a.count == 11 else { return nil }
+    var x = Read()
+    x.role = a[0] as? String ?? ""; x.subrole = a[1] as? String ?? ""; x.title = a[2] as? String ?? ""; x.desc = a[3] as? String ?? ""
+    if let s = a[4] as? String { x.value = s } else if let n = a[4] as? NSNumber { x.value = n.stringValue; x.isOn = n.intValue != 0 }
+    if CFGetTypeID(a[5]) == AXValueGetTypeID() { var r = CGRect.zero; if AXValueGetValue(a[5] as! AXValue, .cgRect, &r) { x.r = r } }
+    if let kids = a[6] as? NSArray { x.kids = kids.compactMap { CFGetTypeID($0 as CFTypeRef) == AXUIElementGetTypeID() ? ($0 as! AXUIElement) : nil } }
+    x.hasCursor = (a[7] as? NSNumber)?.boolValue ?? false; x.isEnabled = (a[8] as? NSNumber)?.boolValue ?? true
+    x.place = a[9] as? String ?? ""; x.isSelected = (a[10] as? NSNumber)?.boolValue ?? false
+    return x
+}
+/// What a part is, in the words a task is told it by; nil for a part that only holds others.
+func partKind(_ x: Read) -> String? {
+    switch x.role {
+    case "AXButton", "AXMenuButton", "AXDisclosureTriangle": return "button"
+    case "AXLink": return "link"
+    case "AXTextField", "AXTextArea", "AXSearchField", "AXComboBox", "AXIncrementor": return x.subrole == "AXSecureTextField" ? "password field" : "field"
+    case "AXSecureTextField": return "password field"
+    case "AXCheckBox": return ["AXSwitch", "AXToggle"].contains(x.subrole) ? "switch" : "checkbox"
+    case "AXRadioButton": return x.subrole == "AXTabButton" ? "tab" : "choice"
+    case "AXPopUpButton": return "list of choices"
+    case "AXMenuItem": return "menu item"
+    case "AXHeading": return "heading"
+    case "AXStaticText": return "text"
+    case "AXImage": return "picture"
+    case "AXSlider": return "slider"
+    default: return nil
+    }
+}
+let partKinds = ["password field", "list of choices", "menu item", "button", "link", "field", "checkbox", "switch", "tab", "choice", "heading", "text", "picture", "slider"]
+func oneLine(_ s: String, _ most: Int) -> String {
+    let t = s.filter { !"\u{200B}\u{200C}\u{200D}\u{2060}\u{FEFF}".contains($0) }.split(whereSeparator: { $0.isWhitespace || $0.isNewline }).joined(separator: " ")
+    return t.count > most ? t.prefix(most) + "…" : t
+}
+struct Part {
+    let el: AXUIElement; let kind: String; let name: String; let state: String; let r: CGRect; let isShown: Bool; let hasCursor: Bool; let role: String
+    /// A part a page keeps for a screen reader alone, a dot of no size: it is read out, and drawn elsewhere or not at all
+    /// (8 Dec: the choices of Stripe's bank search, all read at one spot under the field while drawn in a list below it).
+    let isSaidOnly: Bool
+    var at: CGPoint { CGPoint(x: r.midX, y: r.midY) }
+    /// As it is read out: what it is, its name, how it stands.
+    var words: String { kind + (name.isEmpty ? (kind == "text" ? "" : " with no name") : " \"\(name)\"") + state }
+    var line: String { isSaidOnly ? "\(words) (read out only: `click` it by its name, which finds where it is drawn)" : "\(words) at \(Int(at.x)),\(Int(at.y))" }
+    init(_ el: AXUIElement, _ x: Read, kind: String, name: String, r: CGRect, isShown: Bool) {
+        self.el = el; self.kind = kind; self.name = name; self.r = r; hasCursor = x.hasCursor; role = x.role
+        isSaidOnly = kind != "window" && !x.r.isNull && (x.r.width < 3 || x.r.height < 3)
+        self.isShown = isShown && !isSaidOnly
+        var s = ""
+        switch kind {
+        case "field": s = x.value.isEmpty ? ", empty" : ", holding \"\(oneLine(x.value, 60))\""
+        case "password field": s = x.value.isEmpty ? ", empty" : ", filled"
+        case "checkbox": s = x.isOn ? ", ticked" : ", not ticked"
+        case "switch": s = x.isOn ? ", on" : ", off"
+        case "list of choices": s = x.value.isEmpty ? "" : ", showing \"\(oneLine(x.value, 60))\""
+        case "slider": s = x.value.isEmpty ? "" : ", at \(x.value)"
+        case "choice", "tab": s = x.isOn || x.isSelected ? ", chosen" : ""
+        case "window": s = ""
+        default: s = x.isSelected ? ", chosen" : ""
+        }
+        if x.hasCursor, kind != "window" { s += ", has the typing cursor" }
+        if !x.isEnabled, kind != "text", kind != "window" { s += ", greyed out" }
+        state = s
+    }
 }
 
 // MARK: - The person's window
@@ -379,6 +482,12 @@ enum Focus { case none, app(pid_t) }
     private var personsFront: NSRunningApplication?
     private var actedAt = Date.distantPast
     private var isBorrowing = false
+    // the browser's window that was last told it has the keys, when, and when an app of the person's last came in front
+    private var keysAt = 0
+    // where the browser's own bars are on the screen, above its pages, as last read
+    private var ownBars: [CGRect] = []
+    private var keysSince = Date.distantPast
+    private var yielded = Date()
 
     init(name: String, size: CGSize) { self.name = name; self.size = size }
 
@@ -389,6 +498,7 @@ enum Focus { case none, app(pid_t) }
     func begin() {
         try? FileManager.default.createDirectory(atPath: screensDir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         if let st = readState(name), let pid = st["pid"] as? Int, isAlive(Int32(pid)) { fail("screen: \"\(name)\" is already there", 5) }
+        _ = buildMark
         // with the person away and their display asleep the Mac makes no new screen, or takes ten seconds over it: it is woken
         // as a touch of the keyboard wakes it (8 Dec: "this Mac made no screen" eight minutes after the person left)
         var woke: IOPMAssertionID = 0
@@ -475,7 +585,7 @@ enum Focus { case none, app(pid_t) }
 
     private func save() {
         var st: [String: Any] = ["name": name, "pid": Int(getpid()), "sock": socketPath(name), "display": Int(id), "width": Int(size.width), "height": Int(size.height),
-                                 "started": Int(started.timeIntervalSince1970), "has": isPersons ? "person" : "task", "viewed": window != nil]
+                                 "started": Int(started.timeIntervalSince1970), "has": isPersons ? "person" : "task", "viewed": window != nil, "build": buildMark]
         if let b = browser, !b.isTerminated { st["browser"] = Int(b.processIdentifier) }
         if let d = try? JSONSerialization.data(withJSONObject: st) {
             try? d.write(to: URL(fileURLWithPath: statePath(name)), options: .atomic)
@@ -552,6 +662,7 @@ enum Focus { case none, app(pid_t) }
             return ["ok": false, "code": 3, "text": "the person has this screen now. Carry on once they hand it back: `screen \(name) wait` ends then"]
         }
         if handVerbs.contains(verb) { actedAt = Date() }
+        let isQuiet = req["quiet"] as? Bool == true
         do {
             switch verb {
             case "shot":
@@ -575,9 +686,26 @@ enum Focus { case none, app(pid_t) }
                     t += "\nwindow: \(Int(f.minX)),\(Int(top - f.maxY)) size \(Int(f.width))x\(Int(f.height)), its picture at \(Int(on.x)),\(Int(top - on.y)) size \(Int(g.bounds.width))x\(Int(g.bounds.height))"
                 }
                 return ["ok": true, "text": t]
+            case "look":
+                let words = req["words"] as? String ?? "", until = Date().addingTimeInterval(min(Double(num("wait")), 20))
+                while true {
+                    if let text = await look(words, all: req["all"] as? Bool == true) { return ["ok": true, "text": text] }
+                    if Date() >= until { break }
+                    if !isPersons, ownBars.isEmpty { await wake() }
+                    try? await Task.sleep(nanoseconds: 300_000_000)
+                }
+                return ["ok": false, "text": words.isEmpty ? "nothing is open on the screen to read" : "nothing on the screen reads \"\(words)\"\(num("wait") > 0 ? ", \(Int(num("wait"))) seconds on" : ""): `screen \(name) look` reads all there is"]
             case "click":
-                let p = CGPoint(x: num("x"), y: num("y"))
-                return ["ok": true, "text": try await click(p, right: req["right"] as? Bool == true, count: req["double"] as? Bool == true ? 2 : 1, reader: req["reader"] as? Bool == true, pointer: req["pointer"] as? Bool == true)]
+                let before = isQuiet ? nil : parts(within: 2.5)
+                var p = CGPoint(x: num("x"), y: num("y")), named = ""
+                if let words = req["words"] as? String {
+                    let part = try await find(words, in: before?.parts)
+                    p = part.at; named = part.said
+                }
+                var said = try await click(p, right: req["right"] as? Bool == true, count: req["double"] as? Bool == true ? 2 : 1, reader: req["reader"] as? Bool == true, pointer: req["pointer"] as? Bool == true)
+                if !named.isEmpty { said = "\(named): \(said)" }
+                if let before { said += await changes(since: before) }
+                return ["ok": true, "text": said]
             case "move":
                 try await pointer("mouseMoved", at: CGPoint(x: num("x"), y: num("y")), buttons: 0)
                 return ["ok": true, "text": ""]
@@ -611,16 +739,22 @@ enum Focus { case none, app(pid_t) }
                 return ["ok": true, "text": "scrolled"]
             case "type":
                 let text = req["text"] as? String ?? ""
+                let before = isQuiet ? nil : parts(within: 2.5)
                 try await type(text)
                 say("Typed \(text.count) characters")
-                return ["ok": true, "text": "typed \(text.count) characters"]
+                var said = "typed \(text.count) characters"
+                if let before { said += await typedInto() + changes(since: before, butCursor: true) }
+                return ["ok": true, "text": said]
             case "key":
+                let before = isQuiet ? nil : parts(within: 2.5)
                 for w in req["keys"] as? [String] ?? [] {
                     guard let st = stroke(w) else { throw Trouble("no key \"\(w)\"") }
                     try await press(st)
                     say("Pressed \(w)")
                 }
-                return ["ok": true, "text": "pressed"]
+                var said = "pressed"
+                if let before { said += await changes(since: before) }
+                return ["ok": true, "text": said]
             case "browser":
                 return ["ok": true, "text": try await openBrowser(req["url"] as? String, isNew: req["new"] as? Bool == true)]
             case "js":
@@ -683,17 +817,23 @@ enum Focus { case none, app(pid_t) }
         guard CGPreflightScreenCaptureAccess() else { throw Trouble("this app may not record the screen: allow it in System Settings, Privacy & Security, Screen & System Audio Recording") }
         // the Mac now and then never answers a request for a picture (8 Dec: one waited seven hours): it is given eight seconds,
         // then asked once more
+        // (8 Dec, later: it gave none at all for minutes, of a page where nothing moved, while the Mac's older way, which reads
+        // the screen as it stands, answered at once: that one is asked when the first gives nothing in three seconds)
         for n in 0..<2 {
             let filter = SCContentFilter(display: try await shown(), excludingWindows: []), cfg = setup(fps: 30)
             let got: CGImage? = await withCheckedContinuation { (c: CheckedContinuation<CGImage?, Never>) in
                 let once = Once()
                 SCScreenshotManager.captureImage(contentFilter: filter, configuration: cfg) { img, _ in if once.first() { c.resume(returning: img) } }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 8) { if once.first() { c.resume(returning: nil) } }
+                DispatchQueue.main.asyncAfter(deadline: .now() + (n == 0 ? 3 : 8)) { if once.first() { c.resume(returning: nil) } }
             }
             if let got { return got }
-            if n == 0 { say("The Mac gave no picture of the screen: asking once more") }
+            if n == 0 {
+                if let img = displayImage?(id)?.takeRetainedValue(), img.width > 1 { return img }
+                if !isPersons { await wake() }
+                say("The Mac gave no picture of the screen: asking once more")
+            }
         }
-        throw Trouble("the Mac gave no picture of the screen: take it again")
+        throw Trouble("the Mac gave no picture of the screen: take it again, or `screen \(name) look` reads what is on it")
     }
 
     // MARK: what is where
@@ -717,6 +857,223 @@ enum Focus { case none, app(pid_t) }
         let g = CGPoint(x: bounds.minX + p.x, y: bounds.minY + p.y)
         guard let w = windowsHere().first(where: { $0.r.contains(g) }) else { return .nothing }
         return .window(pid: w.pid, id: w.id, at: g, owner: w.owner, frame: w.r)
+    }
+
+    // MARK: reading
+
+    /// Everything on the screen as a screen reader reads it, in reading order: each window, then its parts. A browser's own
+    /// bars above its page are left out (its tabs and buttons a task does not need for a page), its bubbles are not. `isWhole` is
+    /// false when there was more than could be read in the time given.
+    private func parts(all: Bool = false, within seconds: Double = 6) -> (parts: [Part], isWhole: Bool) {
+        var out: [Part] = [], seen = 0, isWhole = true
+        ownBars = []
+        let until = Date().addingTimeInterval(seconds), b = bounds
+        for app in taskApps() {
+            let pid = app.processIdentifier, isBrowser = pid == browser?.processIdentifier
+            if isBrowser { nameParts(pid) }
+            guard let wins: [AXUIElement] = axValue(AXUIElementCreateApplication(pid), kAXWindowsAttribute) else { continue }
+            var pageTop: CGFloat?, bars: [(Int, CGFloat)] = []
+            func walk(_ el: AXUIElement, inPage: Bool, under: String, clip: CGRect, depth: Int) {
+                guard depth < 150 else { return }
+                guard seen < 12000, Date() < until else { isWhole = false; return }
+                seen += 1
+                guard let x = axRead(el) else { return }
+                var inPage = inPage, under = under, clip = clip
+                if x.role == "AXWebArea" { if !inPage, pageTop == nil, !x.r.isNull { pageTop = x.r.minY }; inPage = true; if !x.r.isNull, x.r.width > 0 { clip = clip.intersection(x.r) } }
+                if !inPage, !all, ["AXToolbar", "AXTabGroup", "AXMenuBar"].contains(x.role) { return }
+                if let kind = partKind(x) {
+                    let name = oneLine(kind == "text" ? x.value : !x.title.isEmpty ? x.title : !x.desc.isEmpty ? x.desc : x.place, 100)
+                    let seenRect = x.r.isNull ? CGRect.null : clip.intersection(x.r)
+                    // (a sliver at the window's edge is not in view: a press on it lands beside it)
+                    let isShown = !seenRect.isNull && seenRect.width >= min(8, x.r.width) && seenRect.height >= min(8, x.r.height)
+                    let r = isShown ? seenRect : x.r
+                    // words already said as the name of the button or link they are in are not said twice
+                    let isSaid = ["text", "picture"].contains(kind) && (name.isEmpty || under.contains(name.lowercased()))
+                    if !isSaid, !(name.isEmpty && kind == "heading"), !x.r.isNull {
+                        if !inPage { bars.append((out.count, x.r.midY)) }
+                        out.append(Part(el, x, kind: kind, name: name, r: r.offsetBy(dx: -b.minX, dy: -b.minY), isShown: isShown))
+                    }
+                    if kind != "text", !name.isEmpty { under = name.lowercased() }
+                }
+                for k in x.kids { walk(k, inPage: inPage, under: under, clip: clip, depth: depth + 1) }
+            }
+            for w in wins {
+                guard var x = axRead(w), let at = axPoint(w, kAXPositionAttribute), let size = axSize(w, kAXSizeAttribute) else { continue }
+                let r = CGRect(origin: at, size: size)
+                guard r.intersects(b) else { continue }
+                // a browser names a page's parts only once it is asked what is at a spot of it: a page that names none yet is
+                // asked so, and read again (8 Dec: a page opened seconds before read as nothing until the first press on it)
+                if isBrowser {
+                    func named(_ el: AXUIElement, _ depth: Int) -> Bool {
+                        guard depth < 12, let y = axRead(el) else { return false }
+                        if y.role == "AXWebArea" { return !y.kids.isEmpty }
+                        return y.kids.contains { named($0, depth + 1) }
+                    }
+                    for n in 0..<5 where !x.kids.contains(where: { named($0, 0) }) {
+                        var hit: AXUIElement?
+                        nameParts(pid)
+                        AXUIElementCopyElementAtPosition(AXUIElementCreateApplication(pid), Float(r.midX), Float(r.midY), &hit)
+                        usleep(n == 0 ? 120_000 : 250_000)
+                        if let again = axRead(w) { x = again }
+                    }
+                }
+                // (the browser adds how much memory a page uses to its window's name, which is no change of the page)
+                out.append(Part(w, x, kind: "window", name: oneLine(x.title.replacingOccurrences(of: " - High memory usage - [0-9.,]+ [KMG]B", with: "", options: .regularExpression), 100), r: r.offsetBy(dx: -b.minX, dy: -b.minY), isShown: true))
+                pageTop = nil; bars = []
+                for k in x.kids { walk(k, inPage: !isBrowser, under: "", clip: r.intersection(b), depth: 0) }
+                if !all, let top = pageTop { for (i, y) in bars.reversed() where y < top { out.remove(at: i) } }
+                if let top = pageTop { ownBars.append(CGRect(x: r.minX - b.minX, y: r.minY - b.minY, width: r.width, height: top - r.minY)) }
+            }
+        }
+        return (out, isWhole)
+    }
+
+    /// What `look` says: each window and the parts that show in it, one to a line, or only the lines that hold `words`, those
+    /// out of view too. Nil when there is no such line.
+    private func look(_ words: String, all: Bool) async -> String? {
+        let (ps, isWhole) = parts(all: all), want = words.lowercased()
+        var out: [String] = [], head: String?, lines = 0, hidden = 0
+        for p in ps {
+            if p.kind == "window" { head = "window \"\(p.name)\"" + (p.el == ps.first?.el && browser != nil ? ((try? appleEvent("core", "getd", direct: prop("URL ", of: activeTab())).stringValue).flatMap { $0 }.map { ", its page \(oneLine($0, 160))" } ?? "") : ""); continue }
+            if want.isEmpty ? !(p.isShown || p.isSaidOnly || all) : !(p.words.lowercased().contains(want) || "\(p.kind) \(p.name)".lowercased().contains(want)) { if want.isEmpty { hidden += 1 }; continue }
+            lines += 1
+            guard lines <= 400 else { continue }
+            if let h = head { out.append(h); head = nil }
+            out.append("  " + p.line + (p.isShown || p.isSaidOnly ? "" : " (out of view: `click` it by its name and it is brought into view)") + (all ? " [\(p.role) \(Int(p.r.width))x\(Int(p.r.height))]" : ""))
+        }
+        if !want.isEmpty {
+            let hits = await drawn(want)
+            if !hits.isEmpty { out.append("drawn on the screen:"); out += hits.prefix(20).map { "  \"\(oneLine($0.text, 100))\" at \(Int($0.r.midX)),\(Int($0.r.midY))" }; lines += hits.count }
+        }
+        if lines == 0 { return want.isEmpty && !ps.isEmpty ? "nothing on the screen names a part yet: look again in a moment, or take a picture" : nil }
+        if lines > 400 { out.append("and \(lines - 400) more: `screen \(name) look WORDS` keeps the lines that hold WORDS") }
+        if hidden > 0 { out.append("\(hidden) more parts are out of view, above or below: scroll, or `screen \(name) look WORDS` finds one") }
+        if !isWhole { out.append("there is more than could be read in time: `screen \(name) look WORDS` finds a part by its name") }
+        return out.joined(separator: "\n")
+    }
+
+    /// Where words are drawn on the screen now, read off its picture as eyes read them: what a page draws is not always where
+    /// it tells a screen reader it is, and a part can lie under another.
+    private func drawn(_ want: String) async -> [(text: String, r: CGRect)] {
+        guard let img = try? await picture() else { return [] }
+        let req = VNRecognizeTextRequest()
+        req.recognitionLevel = .accurate; req.usesLanguageCorrection = false
+        guard (try? VNImageRequestHandler(cgImage: img, options: [:]).perform([req])) != nil else { return [] }
+        var out: [(text: String, r: CGRect)] = []
+        let wins = windowsHere().filter { $0.layer == 0 }
+        if ownBars.isEmpty { _ = parts(within: 2) }
+        for o in req.results ?? [] {
+            guard let c = o.topCandidates(1).first, let range = c.string.range(of: want, options: [.caseInsensitive, .diacriticInsensitive]) else { continue }
+            let bb = (try? c.boundingBox(for: range))?.boundingBox ?? o.boundingBox
+            let r = CGRect(x: bb.minX * size.width, y: (1 - bb.maxY) * size.height, width: bb.width * size.width, height: bb.height * size.height)
+            // in a window of the task's, and not in the browser's own bars: an address is not the page
+            let mid = CGPoint(x: bounds.minX + r.midX, y: bounds.minY + r.midY)
+            guard wins.contains(where: { $0.r.contains(mid) }), !ownBars.contains(where: { $0.contains(CGPoint(x: r.midX, y: r.midY)) }) else { continue }
+            out.append((c.string, r))
+        }
+        return out.sorted { $0.r.minY < $1.r.minY }
+    }
+
+    /// Where to press for the part a task means by its words: its name, with what it is before it when that tells two apart
+    /// ("button Close"). What a screen reader reads by that name is checked against where the words are drawn: a part read at
+    /// one spot and drawn at another, or lying under a list, is pressed where it is drawn. A part out of view is brought into
+    /// view first.
+    private func find(_ words: String, in read: [Part]?) async throws -> (at: CGPoint, said: String) {
+        let ps = (read ?? parts().parts).filter { $0.kind != "window" && !$0.name.isEmpty }
+        func named(_ want: String, _ kind: String?) -> [Part] {
+            let of = ps.filter { kind == nil || $0.kind == kind }
+            for test in [{ (n: String) in n == want }, { $0.hasPrefix(want) }, { $0.contains(want) }] as [(String) -> Bool] {
+                var got = of.filter { test($0.name.lowercased()) }
+                if got.isEmpty { continue }
+                // of several, those that show; of those, the one that is more than words
+                if got.contains(where: { $0.isShown }) { got = got.filter { $0.isShown } }
+                if got.count > 1, got.filter({ $0.kind != "text" }).count == 1 { got = got.filter { $0.kind != "text" } }
+                return got
+            }
+            return []
+        }
+        var want = oneLine(words, 200).lowercased()
+        var got: [Part] = []
+        if let kind = partKinds.first(where: { want.hasPrefix($0 + " ") }) {
+            got = named(String(want.dropFirst(kind.count + 1)), kind)
+            if !got.isEmpty { want = String(want.dropFirst(kind.count + 1)) }
+        }
+        if got.isEmpty { got = named(want, nil) }
+        let hits = await drawn(want), whole = hits.filter { oneLine($0.text, 200).lowercased() == want }
+        let one = whole.count == 1 ? whole.first : hits.count == 1 ? hits.first : nil
+        func asDrawn(_ h: (text: String, r: CGRect), _ p: Part?) -> (at: CGPoint, said: String) {
+            (CGPoint(x: h.r.midX, y: h.r.midY), (p.map { $0.words + ", pressed where it is drawn" } ?? "the words \"\(oneLine(h.text, 80))\" as drawn"))
+        }
+        let shown = got.filter { $0.isShown }, wordy = ["button", "link", "menu item", "tab", "text", "heading"]
+        if shown.count == 1, let p = shown.first {
+            // a part whose name is not drawn in it (a box to tick, a field), or not drawn as words at all (a button that is a
+            // picture): its middle. One whose name is drawn in it: on those words, as what lies over a part hides its words too
+            if hits.isEmpty || !wordy.contains(p.kind) { return (p.at, p.words) }
+            if let h = hits.first(where: { p.r.contains(CGPoint(x: $0.r.midX, y: $0.r.midY)) }) { return (CGPoint(x: h.r.midX, y: h.r.midY), p.words) }
+            if let one { return asDrawn(one, p) }
+            return (p.at, p.words)
+        }
+        if shown.count > 1 {
+            let inPlace = shown.filter { p in hits.contains { p.r.contains(CGPoint(x: $0.r.midX, y: $0.r.midY)) } }
+            if inPlace.count == 1, let h = hits.first(where: { inPlace[0].r.contains(CGPoint(x: $0.r.midX, y: $0.r.midY)) }) {
+                return (wordy.contains(inPlace[0].kind) ? CGPoint(x: h.r.midX, y: h.r.midY) : inPlace[0].at, inPlace[0].words)
+            }
+            if inPlace.isEmpty, let one { return asDrawn(one, nil) }
+            throw Trouble("\(shown.count) parts read \"\(words)\": click the one you mean at its X Y\n" + shown.prefix(12).map { "  " + $0.line }.joined(separator: "\n"))
+        }
+        // read out only, or not read at all: where the words are drawn
+        if let one { return asDrawn(one, got.first(where: { $0.isSaidOnly })) }
+        if hits.count > 1 {
+            throw Trouble("\"\(words)\" is drawn \(hits.count) times: click the one you mean at its X Y\n" + hits.prefix(12).map { "  \"\(oneLine($0.text, 80))\" at \(Int($0.r.midX)),\(Int($0.r.midY))" }.joined(separator: "\n"))
+        }
+        if let p = got.first(where: { !$0.isSaidOnly }) {
+            AXUIElementPerformAction(p.el, "AXScrollToVisible" as CFString)
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            guard let again = parts().parts.first(where: { $0.el == p.el }), again.isShown else { throw Trouble("\(p.words) is out of view and did not come into it: scroll to it, then click it") }
+            return (again.at, again.words)
+        }
+        if let p = got.first { throw Trouble("\(p.words) is read out but drawn nowhere on the screen: choose it with the keys (down, up, enter; `look` says which is chosen), or click where a picture shows it") }
+        throw Trouble("nothing on the screen reads \"\(words)\" or shows those words: `screen \(name) look` reads all there is, or click at an X Y of a picture")
+    }
+
+    /// What a press, a key or typing did, as a screen reader would notice it: the parts that show now and did not before, and
+    /// those that went. A page still loading is read once more. `butCursor` leaves out the field typed into.
+    private func changes(since before: (parts: [Part], isWhole: Bool), butCursor: Bool = false) async -> String {
+        guard before.isWhole else { return "\n(the page has more parts than can be compared in time: `screen \(name) look WORDS` or a picture shows what it did)" }
+        func counted(_ ps: [Part]) -> [String: [Part]] { Dictionary(grouping: ps.filter { ($0.isShown || $0.isSaidOnly) && !(butCursor && $0.hasCursor && $0.kind.hasSuffix("field")) }, by: { $0.words }) }
+        let was = counted(before.parts)
+        var came: [Part] = [], went: [String] = [], isSettling = false
+        for n in 0..<2 {
+            try? await Task.sleep(nanoseconds: n == 0 ? 350_000_000 : isSettling ? 450_000_000 : 700_000_000)
+            let now = parts(within: 2.5)
+            guard now.isWhole else { break }
+            let has = counted(now.parts)
+            came = now.parts.filter { p in has[p.words] != nil && (was[p.words]?.count ?? 0) < has[p.words]!.count && (p.isShown || p.isSaidOnly) && !(butCursor && p.hasCursor && p.kind.hasSuffix("field")) }
+            // of several alike only as many as are new, the last ones
+            var over: [String: Int] = [:]
+            came = came.reversed().filter { p in over[p.words, default: 0] += 1; return over[p.words]! <= has[p.words]!.count - (was[p.words]?.count ?? 0) }.reversed()
+            // a part that shows again standing otherwise (a field filled, a box ticked) is said once, as it is now
+            let again = Set(came.map { $0.kind + $0.name })
+            went = was.filter { $0.value.count > (has[$0.key]?.count ?? 0) && !again.contains($0.value[0].kind + $0.value[0].name) }.map { $0.key }.sorted()
+            // what changed is read once more as it settles (a window that closed shows the page behind it a moment later)
+            if !came.isEmpty || !went.isEmpty { if n == 0, !isSettling { isSettling = true; continue }; break }
+            if isSettling { break }
+        }
+        if came.isEmpty, went.isEmpty { return "\nnothing a screen reader reads changed: if something should have, take a picture" }
+        var s = ""
+        if !came.isEmpty { s += "\nshows now:\n" + came.prefix(15).map { "  " + $0.line }.joined(separator: "\n") + (came.count > 15 ? "\n  and \(came.count - 15) more: `screen \(name) look` reads them all" : "") }
+        if !went.isEmpty { s += "\ngone: " + went.prefix(10).joined(separator: "; ") + (went.count > 10 ? "; and \(went.count - 10) more" : "") }
+        return s
+    }
+
+    /// Where typing went: the field that has the typing cursor and what it holds now, or that no field has it.
+    private func typedInto() async -> String {
+        try? await Task.sleep(nanoseconds: 150_000_000)
+        guard let pid = try? keysGo(), let el = axElement(AXUIElementCreateApplication(pid), kAXFocusedUIElementAttribute), let x = axRead(el) else { return ", and nothing here has the typing cursor: click the field first" }
+        let kind = partKind(x) ?? "", name = oneLine(!x.title.isEmpty ? x.title : !x.desc.isEmpty ? x.desc : x.place, 100), called = name.isEmpty ? "" : " \"\(name)\""
+        if kind == "password field" { return " into password field\(called)" }
+        if kind == "field" { return " into field\(called), which now holds \"\(oneLine(x.value, 80))\"" }
+        return ", with the typing cursor in no field\(kind.isEmpty ? "" : " (it is on \(kind)\(called))"): if the page did not take them, click the field first"
     }
 
     // MARK: the browser
@@ -797,6 +1154,9 @@ enum Focus { case none, app(pid_t) }
             pulls = 20
             focus = .app(a.processIdentifier)
             warm()
+            // and its first page is there to be read before the task is told it is open
+            await wake()
+            for _ in 0..<16 { _ = parts(within: 1); if !ownBars.isEmpty { break }; try? await Task.sleep(nanoseconds: 400_000_000) }
             say("Opened its browser on the screen")
             return "its browser, \(a.localizedName ?? "Chrome"), is open on the screen\(url.map { ", at \($0)" } ?? "")"
         }
@@ -983,6 +1343,7 @@ enum Focus { case none, app(pid_t) }
     /// Before a gesture of a hand's: its window is told it has the keys, so the press counts and the typing after it goes there.
     private func reach(_ pid: pid_t, _ id: Int) async {
         handGesture = Int64(DispatchTime.now().uptimeNanoseconds % 1_000_000_000)
+        keysAt = id; keysSince = Date()
         giveKeys(pid, window: id)
         try? await Task.sleep(nanoseconds: 50_000_000)
     }
@@ -1206,8 +1567,31 @@ enum Focus { case none, app(pid_t) }
         throw Trouble("nothing here takes typing yet: open the browser or an app and click where the words go")
     }
 
+    /// Before keys go to the browser its window is told it has them, as before a press: a page takes typing only in a window
+    /// that has, and once the person's app has been in front again (they handed the screen back, the task borrowed their
+    /// pointer) the browser's has not. (8 Dec: after Hand back typing went nowhere until the next click.)
+    private func holdKeys(_ pid: pid_t) async {
+        guard takesHand(pid) else { return }
+        let here = windowsHere().filter { $0.pid == pid && $0.layer == 0 }
+        guard let w = here.first(where: { $0.id == keysAt }) ?? here.first else { return }
+        if keysAt == w.id, keysSince > yielded { return }
+        await reach(pid, w.id)
+        // and it takes them with its first press, which lands on nothing
+        await primer(pid, w.id, w.r)
+    }
+
+    /// A browser whose window has never had the keys draws its page late and names none of its parts, so there is no picture
+    /// of it and nothing to read until the first press: it is given the keys as it opens, and again when a page reads as nothing.
+    /// (8 Dec: a page opened in a browser just started read as nothing for fifteen seconds, until the task typed.)
+    private func wake() async {
+        guard let b = browser, !b.isTerminated else { return }
+        keysSince = .distantPast
+        await holdKeys(b.processIdentifier)
+    }
+
     private func type(_ text: String) async throws {
         let pid = try keysGo()
+        await holdKeys(pid)
         for unit in text.utf16 {
             for down in [true, false] {
                 guard let e = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down) else { continue }
@@ -1239,6 +1623,7 @@ enum Focus { case none, app(pid_t) }
 
     private func press(_ st: Stroke) async throws {
         let pid = try keysGo()
+        await holdKeys(pid)
         if st.cmd, !st.alt, !st.ctrl, !st.shift {
             let k = st.key.key.lowercased()
             // select all and paste act on what has the typing cursor, which an app not in front keeps to itself: done through
@@ -1281,6 +1666,7 @@ enum Focus { case none, app(pid_t) }
             let mine = taskApps().map { $0.processIdentifier } + [getpid()]
             if let f = frontBefore, !f.isTerminated, let now = NSWorkspace.shared.frontmostApplication, mine.contains(now.processIdentifier) { bringFront(f.processIdentifier, app: f) }
         }
+        yielded = Date()
         say(toPerson ? "The person took the screen" : "The task has the screen back")
         if !toPerson { for w in waiters { w(["ok": true, "text": "the person handed the screen back"]) }; waiters = [] }
         dress(); save()
@@ -1298,7 +1684,7 @@ enum Focus { case none, app(pid_t) }
         if let win = window, let host = frontBefore {
             if isMine || app.processIdentifier == host.processIdentifier { win.orderFrontRegardless() } else { win.orderOut(nil) }
         }
-        guard isMine else { personsFront = app; return }
+        guard isMine else { personsFront = app; yielded = Date(); return }
         guard !isPersons, !isBorrowing, env["CODOPUS_SCREEN_FRONT"] == nil, Date().timeIntervalSince(actedAt) < 5, let f = personsFront, !f.isTerminated else { return }
         bringFront(f.processIdentifier, app: f)
     }
@@ -1582,9 +1968,21 @@ case "start":
 case "shot":
     guard rest.count == 1 else { fail("screen: shot takes the picture's file, OUT.png", 2) }
     ask(name, ["do": "shot", "path": whole(rest[0])])
+case "look":
+    let all = flag("--all")
+    var secs = 0.0
+    if let i = rest.firstIndex(of: "--wait") {
+        secs = 10; rest.remove(at: i)
+        if i < rest.count, let n = Double(rest[i]) { secs = n; rest.remove(at: i) }
+    }
+    ask(name, ["do": "look", "words": rest.joined(separator: " "), "all": all, "wait": secs])
 case "click":
-    let right = flag("--right"), double = flag("--double"), reader = flag("--reader"), pointer = flag("--pointer"); let n = numbers(2)
-    ask(name, ["do": "click", "x": n[0], "y": n[1], "right": right, "double": double, "reader": reader, "pointer": pointer])
+    let right = flag("--right"), double = flag("--double"), reader = flag("--reader"), pointer = flag("--pointer"), quiet = flag("--quiet")
+    var req: [String: Any] = ["do": "click", "right": right, "double": double, "reader": reader, "pointer": pointer, "quiet": quiet]
+    if rest.count == 2, rest.allSatisfy({ Double($0) != nil }) { req["x"] = Double(rest[0])!; req["y"] = Double(rest[1])! }
+    else if !rest.isEmpty, Double(rest[0]) == nil { req["words"] = rest.joined(separator: " ") }
+    else { fail("screen: click takes X Y, or the name of a part `look` reads\n" + usage, 2) }
+    ask(name, req)
 case "move":
     let n = numbers(2); ask(name, ["do": "move", "x": n[0], "y": n[1]])
 case "drag":
@@ -1592,11 +1990,13 @@ case "drag":
 case "scroll":
     let n = numbers(3); ask(name, ["do": "scroll", "x": n[0], "y": n[1], "dy": n[2], "dx": rest.count > 3 ? Double(rest[3]) ?? 0 : 0])
 case "type":
+    let quiet = flag("--quiet")
     guard !rest.isEmpty else { fail("screen: type takes the words to type", 2) }
-    ask(name, ["do": "type", "text": rest.joined(separator: " ")])
+    ask(name, ["do": "type", "text": rest.joined(separator: " "), "quiet": quiet])
 case "key":
+    let quiet = flag("--quiet")
     guard !rest.isEmpty else { fail("screen: key takes keys, such as enter or cmd+a", 2) }
-    ask(name, ["do": "key", "keys": rest])
+    ask(name, ["do": "key", "keys": rest, "quiet": quiet])
 case "browser":
     let isNew = flag("--new")
     ask(name, rest.isEmpty ? ["do": "browser"] : ["do": "browser", "url": rest[0].contains(":") ? rest[0] : "https://" + rest[0], "new": isNew])
