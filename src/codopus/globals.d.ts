@@ -865,6 +865,10 @@ declare global {
   export import TALK_TYPED = M27.TALK_TYPED
   export import TALK_KEY_TASK = M27.TALK_KEY_TASK
   export import TALK_START = M27.TALK_START
+  export import REPORT_TOOL_ABOUT = M27.REPORT_TOOL_ABOUT
+  export import NOTE_TOOL_ABOUT = M27.NOTE_TOOL_ABOUT
+  export import TODO_TOOL_ABOUT = M27.TODO_TOOL_ABOUT
+  export import CHAT_ONE_COMMAND = M27.CHAT_ONE_COMMAND
   export import adminCalls = M37.adminCalls
   export import BOX_READERS = M37.BOX_READERS
   export import BOX_WORDS = M37.BOX_WORDS
@@ -959,4 +963,6 @@ declare global {
   export import CLOSED_LABEL = M42.CLOSED_LABEL
   export import CLOSED_LINE = M42.CLOSED_LINE
   export import CLOSED_TOLD = M42.CLOSED_TOLD
+  export import PAGE_JS = M42.PAGE_JS
+  export import pageBack = M42.pageBack
 }

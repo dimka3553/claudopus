@@ -192,6 +192,10 @@ const toolHooks = (on: On) => {
     const loose = await asksUnchecked($)
     const back = !sign && (knownBack(e.agentId, asked, input, held, runnerAt(pluginRoot($), 'details')) || (isOnScreen ? serving && ((!loose && handsSignIn(e.agentId, asked)) || stepsBack(e.agentId, asked, given1)) : !loose && fetchBack(e.agentId, asked, given1, input, serving, runnerAt(pluginRoot($), 'screen'))))
     if (back) return { result: named(back) }
+    // (screen.ts, pageBack: one about its own screen waits until the page there is where the person's hands are needed)
+    const page = !back && isOnScreen && serving && !loose ? await runOn($, [`${pluginRoot($)}/bin/screen`, serving, 'js', PAGE_JS], { timeoutMs: 15_000 }).catch(() => undefined) : undefined
+    const off = page?.exitCode === 0 ? pageBack(page.stdout, asked, given1, held, pluginRoot($), serving) : ''
+    if (off) return { result: named(off) }
     if ((keyName || sign) && asked) {
       if (!sign && !isKeyName(keyName)) return { result: KEY_NAME_BAD }
       const from = (typeof input.from === 'string' ? input.from : '').replace(/\r\n?/g, '\n').trim()

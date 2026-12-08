@@ -67,7 +67,7 @@ test("a task serving a screen of its own says so on its card with View screen, w
   const onAsk = await until(async () => (await views()).find(one => !/^screen-view-a1-/.test(one.key ?? '')))
   expect((await pane.findAll({ type: 'Button' })).some(one => one.props.label === 'I signed in')).toBe(false)
   await pane.press({ key: onAsk?.key ?? 'no View screen on the question' })
-  expect(await until(async () => ran.find(one => one.includes('--control')))).toBe('fix-the-nose view --control --title Fix the nose')
+  expect(await until(async () => ran.find(one => one.includes('--control')))).toBe('fix-the-nose view --control --title Sign in to Google on my screen.')
   // Their window closed without Hand back is no answer (8 Dec, the person: "when I closed it, it assumed that I'm giving the
   // control back to it ... Until it got what it needed, I still didn't give it back"): the question stays with View screen and
   // says so, and the task is told to look and to carry on only if the step is done
@@ -147,5 +147,33 @@ test('a question that asks the person for a value the task can get itself, a key
   expect((await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'c4', agentId: 'a1', text: 'Touch ID: put your fingerprint so the Mac fills in the Example password on my screen.', details: ABOUT, screen: true } as never)).deny).toBeUndefined()
   // a question that only names what is recorded asks for none of it
   for (const [id, text] of [['d6', 'Send the email about the new payouts to every creator on 1 January?'], ['d7', 'Email Stripe support about the company name on the invoices?']] as const) expect(await ask(id, { text, details: ABOUT })).not.toContain('Not shown')
+  // A question for their hands on the screen waits until the screen stands where they are needed, read from the page there (8 Dec:
+  // a task asked them to top up fal.ai from fal's sign-in page, as it "did not know which sign-in method" the account used, and
+  // later signed in itself with Continue with Google): every time while it is a sign-in page, with each way to sign in it has;
+  // while it is not the page the question names; and while a payment's card field is not there, naming the press that is left
+  const page = (url: string, more: Record<string, unknown> = {}) => files.set('screen:page', JSON.stringify({ url, title: '', heading: '', password: false, user: false, code: false, typing: false, pay: false, names: [], ...more }))
+  const fal = { text: 'Top up the fal.ai balance (about 25 dollars) on the page I opened, so the 1 cent painting model works again', details: 'fal.ai answers "User is locked. Reason: Exhausted balance. Top up your balance at fal.ai/dashboard/billing." Sign in the way you normally do, add credit, then press Hand back.', screen: true }
+  page('https://fal.ai/login?returnTo=%2Fdashboard%2Fusage-billing%2Fbilling', { title: 'Login to fal', heading: 'Welcome to fal', names: ['Docs', 'Continue with GitHub', 'Continue with Google', 'Continue with Microsoft', 'Use SSO'] })
+  for (const id of ['f1', 'f2']) {
+    const signIn = await ask(id, fal)
+    expect(signIn).toMatch(/^Not shown: your screen is on a sign-in page \(https:\/\/fal\.ai\/login, "Login to fal"\).*the exact page and field where their hands are needed\. Sign in to fal\.ai yourself first/)
+    expect(signIn).toContain('- Their Chrome has no password saved for fal.ai.\n- The page offers "Continue with GitHub", "Continue with Google", "Continue with Microsoft": press them yourself')
+    expect(signIn).toMatch(/`\S*bin\/screen connect-slash accounts`.*\n- The Mac's own Passwords.*\nOnce in, record how.*`\S*bin\/details account fal\.ai --user EMAIL --signin HOW`/)
+  }
+  expect(await pane.find({ type: 'Text', text: /Top up the fal\.ai balance/ })).toBeUndefined()
+  page('https://accounts.google.com/v3/signin/accountchooser?client_id=1', { title: 'Sign in – Google accounts', heading: 'Choose an account', names: ['fal.ai'] })
+  expect(await ask('f3', fal)).toMatch(/^Not shown: your screen is on a sign-in page \(https:\/\/accounts\.google\.com\/v3\/signin\/accountchooser,.*Sign in to fal\.ai yourself first/)
+  page('https://github.com/settings/profile', { title: 'Your profile', names: ['Save'] })
+  expect(await ask('f4', fal)).toMatch(/^Not shown: your screen shows https:\/\/github\.com\/settings\/profile, "Your profile", not fal\.ai\/dashboard\/billing, the page your question is about\. Open it there yourself/)
+  page('https://fal.ai/dashboard/usage-billing/billing', { title: 'Billing | fal', names: ['Credits', 'Billing', 'Add credits'] })
+  expect(await ask('f5', fal)).toMatch(/^Not shown: your screen is on https:\/\/fal\.ai\/dashboard\/usage-billing\/billing, "Billing \| fal", which shows no card or payment field.*The page's own "Add credits" opens it: press it yourself/)
+  page('https://fal.ai/dashboard/usage-billing/credits#buy-credits', { title: 'Billing | fal', names: ['Add credits', 'Quick buy $25.00 credits'] })
+  expect(await ask('f6', fal)).toMatch(/^Not shown: .*where the last press looks to be "Quick buy \$25\.00 credits"\. Check the amount, then make that press yourself: Codopus asks the person on a confirmation card/)
+  // (what only their hands give passes on a sign-in page; a card's field on the page, or the typing cursor in theirs, passes)
+  page('https://fal.ai/login', { title: 'Login to fal', password: true })
+  expect(await ask('f7', { text: 'Touch ID: put your fingerprint so the Mac fills in the fal.ai password on my screen.', screen: true })).not.toContain('Not shown')
+  page('https://fal.ai/dashboard/usage-billing/billing', { title: 'Billing | fal', pay: true, names: ['Add credits', 'Save card'] })
+  expect(await ask('f8', fal)).not.toContain('Not shown')
+  files.delete('screen:page')
   await pane.unmount()
 })

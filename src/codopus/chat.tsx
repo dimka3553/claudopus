@@ -317,7 +317,7 @@ const chatHooks = (on: On) => {
       $.tool.register({
         name: 'todo',
         description:
-          named('For background tasks: keeps the to-dos on your card in the panel {name} reads beside the chat. Adds `item`, or changes one already listed: `state` marks the one you are doing, ticks it done or drops it; `was` gives its earlier wording when you reword it.'),
+          named(TODO_TOOL_ABOUT),
         inputSchema: {
           type: 'object',
           properties: {
@@ -332,7 +332,7 @@ const chatHooks = (on: On) => {
       $.tool.register({
         name: 'note',
         description:
-          named('For background tasks: says how far you have got, on your card, replacing the line before. Write it when you start and whenever that changes: what is done and what you are doing, in one plain sentence of at most 20 words, in the first person, speaking to {name} as "you", with no file names, commands or code.'),
+          named(NOTE_TOOL_ABOUT),
         inputSchema: {
           type: 'object',
           properties: {
@@ -349,7 +349,7 @@ const chatHooks = (on: On) => {
       $.tool.register({
         name: 'report',
         description: named(
-          "For background tasks: keeps a part that is finished early (research that is done, pictures of what is built so far, each named by its full path) as a result of its own in the Results tab, where {name} can look at it and its pictures later, while you go on with the rest. It is not shown in the chat, which shows {name} your result once, when you have finished; what {name} must see or decide now goes with `ask`. Your last report, through SubagentHandback, stands alone and says what the part holds. Write its short result first, then a line of `---` and the rest.",
+          REPORT_TOOL_ABOUT,
         ),
         inputSchema: { type: 'object', properties: { message: { type: 'string', description: named('The report on what is finished, as {name} reads it in the Results tab') } }, required: ['message'] },
         isDeferred: false,

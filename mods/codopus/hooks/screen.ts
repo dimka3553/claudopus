@@ -46,3 +46,87 @@ export const SCREEN_ASKED = (who: string, runner: string, name: string, isOpen =
   + ` It has a View screen button and no others: a press opens a window onto your screen in front of everything on ${who}'s own screen, their mouse and keyboard working it, and your clicks and keys there are refused until they hand it back. Their Hand back is the answer: it comes to you as their press of "${HANDED_BACK}", and the screen is yours again. If they answer in words instead, take the screen back with \`${runner} ${name} back\`. Closing that window is no Hand back: you are told, and the question stays open. After a Hand back, look at the screen yourself: where the step is not done, ask again the same way, saying what the page shows now.`
 export const SCREEN_MISSING = (runner: string) =>
   ` \`screen\` was left out: you have no screen of your own running. Start one in the background with \`${runner} NAME start\`, open the page there, then ask again.`
+
+// A question for the person's hands on the task's screen is shown only once the screen stands where their hands are needed (8 Dec,
+// the person: "it should just go itself. Where it can't do something, it should ask me, but it should already be on the screen
+// when it's asking, not before it's on the screen". A task asked them to top up fal.ai from fal's sign-in page, as it "did not know
+// which sign-in method" the account used, and later signed in itself with two presses of Continue with Google; the rules already
+// said to open the page first, filled in, and words alone did not hold). Before the question is shown, the hooks read the page
+// that shows there (`screen NAME js PAGE_JS`) and turn it back while it is a sign-in page, not the page the question names, or a
+// page whose payment step is still behind its own button, saying what to do next. A screen that shows no browser page passes
+export const PAGE_JS = `(()=>{const D=document,V=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>0&&s.visibility!='hidden'&&s.display!='none'},Q=s=>[...D.querySelectorAll(s)].filter(V),T=e=>(e.innerText||e.value||e.getAttribute('aria-label')||e.title||'').trim().replace(/\\s+/g,' ');return JSON.stringify({url:location.href,title:D.title,heading:Q('h1,h2,[role=heading]').map(T).find(Boolean)||'',password:Q('input[type=password]').length>0,user:Q('input[type=email],input[autocomplete~=username],input[name*=email i],input[id*=email i],input[name=username],input[name=login]').length>0,code:Q('input[autocomplete=one-time-code]').length>0,typing:(a=>!!a&&a!=D.body&&a.matches('input,textarea,select,iframe,[contenteditable=true]'))(D.activeElement),pay:Q('iframe[name^=__privateStripe],iframe[src*="js.stripe.com"],iframe[src*=paypal],iframe[src*=braintree],iframe[src*=adyen],iframe[src*=checkout],input[autocomplete^=cc-],input[name*=cardnumber i],input[name*=card_number i]').length>0,names:[...new Set(Q('a,button,[role=button],input[type=submit],input[type=button]').map(T).filter(t=>t&&t.length<50))].slice(0,80)})})()`
+export type ScreenPage = { url: string; title: string; heading: string; password: boolean; user: boolean; code: boolean; typing: boolean; pay: boolean; names: string[] }
+export const pageOf = (out: string): ScreenPage | undefined => {
+  try {
+    const p = JSON.parse(out.trim()) as Partial<ScreenPage>
+    if (typeof p.url !== 'string' || !/^https?:/.test(p.url)) return undefined
+    return { url: p.url, title: String(p.title ?? ''), heading: String(p.heading ?? ''), password: p.password === true, user: p.user === true, code: p.code === true, typing: p.typing === true, pay: p.pay === true, names: Array.isArray(p.names) ? p.names.map(String) : [] }
+  } catch {
+    return undefined
+  }
+}
+const hostOf = (url: string) => url.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '').replace(/[/?#:].*$/, '').replace(/^www\./, '').toLowerCase()
+const baseOf = (host: string) => {
+  const parts = host.split('.')
+  return parts.slice(parts.length > 2 && /^(?:co|com|org|net|ac|gov|edu)$/.test(parts[parts.length - 2] ?? '') ? -3 : -2).join('.')
+}
+const SIGN_HOST = /^(?:accounts\.google\.com|login\.|auth\.|signin\.|sso\.|id\.|appleid\.apple\.com)/
+const SIGN_PATH = /\/(?:log-?in|sign-?in|auth|sso|oauth2?|session\/new|users\/sign_in)(?:[/?#]|$)/i
+const SIGN_SAID = /\b(?:sign(?:ing)? ?in|log ?in|login|welcome back|welcome to|choose an account)\b/i
+const VIA = /^(?:(?:continue|sign in|log in|login|sign up) with\b.*|google|github|microsoft|apple|gitlab|sign in with passkey|use a passkey)$/i
+export const isSignInPage = (p: ScreenPage) => {
+  const via = p.names.some(one => VIA.test(one))
+  const said = SIGN_SAID.test(`${p.title} ${p.heading}`)
+  const at = SIGN_HOST.test(hostOf(p.url)) || SIGN_PATH.test(p.url.replace(/^[a-z]+:\/\/[^/]+/i, ''))
+  return p.password || /^accounts\.google\.com$/.test(hostOf(p.url)) || ((via || p.user) && (at || said))
+}
+// What only the person's hands give on a sign-in page: no box above the chat does these
+const HANDS_ONLY = /captcha|puzzle|passkey|touch id|face id|fingerprint|security key|qr code|creates? (?:the|an|your) account|accept\w* (?:the |its |their )?terms/i
+const LINKS = /\bhttps?:\/\/[^\s)"'<>\]]+|\b(?:[a-z0-9-]+\.)+[a-z]{2,}\/[^\s)"'<>\]]*/gi
+const PAY_HOST = /(?:^|\.)(?:stripe\.com|paypal\.com|paddle\.com|lemonsqueezy\.com|chargebee\.com|braintreegateway\.com|adyen\.com)$|^(?:checkout|pay|billing)\./
+const MONEY = /\b(?:top(?:s|ping)? ?-?up|pay|payment|card details|add (?:credits?|funds)|checkout|purchase|buy|subscribe|upgrade)\b/i
+const OPENS_PAY = /^(?:add (?:credits?|funds|balance|money|payment method|a card|card)|top ?-?up|buy(?: credits?| now)?|purchase(?: credits?)?|upgrade(?: now| plan)?|check ?out|pay now|subscribe|add to balance)\b/i
+const LAST_PRESS = /^(?:quick buy|buy now|pay now|confirm (?:purchase|payment|and pay)|(?:buy|purchase|pay|top ?-?up|add|subscribe)\b.*\$\s?\d)/i
+type Held = { accounts?: { site?: string; user?: string; password?: string; signin?: string }[]; chrome?: { site?: string; user?: string }[] }
+export const pageBack = (out: string, asked: string, about: string, held: string, root: string, name: string): string => {
+  const p = pageOf(out)
+  if (!p) return ''
+  const at = (runner: string) => (/\s/.test(root) ? `"${root}/bin/${runner}"` : `${root}/bin/${runner}`)
+  const host = hostOf(p.url)
+  const shown = `${p.url.replace(/[?#].*$/, '').slice(0, 120)}${p.title ? `, "${p.title.slice(0, 80)}"` : ''}`
+  const words = `${asked}\n${about}`
+  if (isSignInPage(p) && !HANDS_ONLY.test(words)) {
+    let known: Held = {}
+    try {
+      known = JSON.parse(held || '{}') as Held
+    } catch {}
+    const named = [...words.matchAll(LINKS)].map(one => hostOf(one[0])).find(one => !SIGN_HOST.test(one))
+    const site = named && baseOf(named) !== baseOf(host) ? baseOf(named) : baseOf(host)
+    const same = (one: { site?: string }) => Boolean(one.site) && baseOf(hostOf(one.site ?? '')) === site
+    const account = (known.accounts ?? []).find(same)
+    const saved = (known.chrome ?? []).find(same)
+    const via = p.names.filter(one => VIA.test(one))
+    return [
+      `Not shown: your screen is on a sign-in page (${shown}), and {name} is asked for a step on your screen only once you have done every step you can yourself and the screen shows the exact page and field where their hands are needed. Sign in to ${site} yourself first, trying each way you have in turn:`,
+      account ? `- Their details: ${site}${account.user ? ` signs in as ${account.user}` : ''}${account.signin ? ` with ${account.signin}` : ''}${account.password ? `; its password is saved as ${account.password}, typed with \`${at('screen')} ${name} type --key ${account.password}\`` : ''}.` : `- Their details record no sign-in for ${site} (\`${at('details')}\`). A welcome or receipt email from ${site} in their Gmail says which address the account is under.`,
+      saved ? `- Their Chrome has its password saved${saved.user ? ` for ${saved.user}` : ''}: click the email or password field and take Chrome's suggestion (\`key down\`, \`key enter\`), then press the page's button.` : `- Their Chrome has no password saved for ${site}.`,
+      via.length ? `- The page offers ${via.map(one => `"${one}"`).join(', ')}: press them yourself, one at a time, the one their details or email point to first. For Google, the browser's accounts are listed by \`${at('screen')} ${name} accounts\`; open the page as the one the work belongs to (\`browser URL --as EMAIL\`) and choose it in Google's list. A page that only asks to choose an account or to allow is yours to press. One that lands in a new, empty account is the wrong one: sign out and try the next.` : '',
+      `- The Mac's own Passwords: click the field and take the iCloud Passwords offer, or its keys icon in the toolbar; when it waits for a fingerprint, ask for that touch alone, naming Touch ID.`,
+      `Once in, record how, so no task asks again: \`${at('details')} account ${site} --user EMAIL --signin HOW\`. Then go on to the page your question is about, fill in all you know, click into the field that is {name}'s, and ask again. A password none of these has is asked for with \`login\`; a captcha, a passkey or Touch ID with \`screen: true\`, naming it.`,
+    ].filter(Boolean).join('\n')
+  }
+  const named = [...words.matchAll(LINKS)].map(one => one[0].replace(/[.,;:!?]+$/, ''))
+  const here = (link: string) => {
+    if (baseOf(hostOf(link)) !== baseOf(host)) return false
+    const last = link.replace(/^[a-z]+:\/\//i, '').replace(/[?#].*$/, '').split('/').slice(1).filter(Boolean).pop()?.toLowerCase()
+    return !last || `${p.url} ${p.title}`.toLowerCase().includes(last)
+  }
+  if (named.length && !PAY_HOST.test(host) && !named.some(here))
+    return `Not shown: your screen shows ${shown}, not ${named[0]}, the page your question is about. Open it there yourself (\`${at('screen')} ${name} browser URL\`), sign in if it asks, go on to the step that is {name}'s, fill in all you know, click into the field that is theirs, and ask again. If your screen already shows the page your question is about, name that page's own link in the question.`
+  // (a payment: its card field shows, or the typing cursor is in the field that is theirs; the page's own button that opens it is named)
+  if (!MONEY.test(asked) || p.pay || p.typing || p.code) return ''
+  const last = p.names.find(one => LAST_PRESS.test(one))
+  if (last) return `Not shown: your screen is on ${shown}, where the last press looks to be "${last}". Check the amount, then make that press yourself: Codopus asks {name} on a confirmation card with the amount, and their press there lets it through. If the site then wants something only they give (a card's details, a code from their phone), ask for that from the page that asks it, with the typing cursor in its field.`
+  const opener = p.names.find(one => OPENS_PAY.test(one))
+  return `Not shown: your screen is on ${shown}, which shows no card or payment field, and the typing cursor is in no field. ${opener ? `The page's own "${opener}" opens it: press it yourself` : 'Find where the site takes the payment yourself (its Credits, Billing or Plans page, or a button such as Add credits or Top up) and open it'}, choose or type the amount, fill in every field you know (their details hold the name, address and email), and ask once the card or payment field shows, with the typing cursor in it, so View screen shows {name} only that. If the site keeps a card and only the last press is left, make that press yourself: Codopus asks {name} on a confirmation card with the amount.`
+}

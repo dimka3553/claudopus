@@ -1126,3 +1126,9 @@ export const sbosListed = (result: unknown) => {
   }
   return undefined
 }
+
+// ---- chat.tsx, lean.tsx: tools' descriptions and a refusal, kept here as the joined hooks file is at its size limit ----
+export const REPORT_TOOL_ABOUT = "For background tasks: keeps a part that is finished early (research that is done, pictures of what is built so far, each named by its full path) as a result of its own in the Results tab, where {name} can look at it and its pictures later, while you go on with the rest. It is not shown in the chat, which shows {name} your result once, when you have finished; what {name} must see or decide now goes with `ask`. Your last report, through SubagentHandback, stands alone and says what the part holds. Write its short result first, then a line of `---` and the rest."
+export const NOTE_TOOL_ABOUT = 'For background tasks: says how far you have got, on your card, replacing the line before. Write it when you start and whenever that changes: what is done and what you are doing, in one plain sentence of at most 20 words, in the first person, speaking to {name} as "you", with no file names, commands or code.'
+export const TODO_TOOL_ABOUT = 'For background tasks: keeps the to-dos on your card in the panel {name} reads beside the chat. Adds `item`, or changes one already listed: `state` marks the one you are doing, ticks it done or drops it; `was` gives its earlier wording when you reword it.'
+export const CHAT_ONE_COMMAND = 'Not run: the chat runs only a single command with nothing joined to it (no `&&`, `;`, `|`, `>`, `$( )` or backticks), and only one that changes no file: a push, a fetch, a look with git or gh (`git -C <folder> log` for a topic\'s repo or a folder in the chat\'s), an `open` of a file or page, or a `curl` status check of a local server, sent with `run_in_background: true`. Start a task for anything else.'
