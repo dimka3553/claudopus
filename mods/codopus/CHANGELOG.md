@@ -2,6 +2,10 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.437 · 8 December 2026
+- A command that only reads, such as a look at a deploy's log or the list of live deploys, no longer asks you to put something live
+- Your Push it on a task's question now covers that push and the one deploy of the same change, in every project, so you are asked once
+
 ## 0.2.436 · 8 December 2026
 - View screen opens at once with the task's screen in it, every time: it used to wait for the Mac's live picture to start, which at times took a long while or never came, so a press seemed ignored and the window then stood black. When the Mac gives a screen's program no picture at all, the picture is now read another way, and it keeps coming while nothing on the screen moves.
 - A task's own screen is ready in about half the time, its first picture comes in a fraction of the time, and its browser opens faster: a second screen's browser no longer waits a second or more for its copy of your sign-ins, and the fixed waits around a browser's or an app's start are gone.

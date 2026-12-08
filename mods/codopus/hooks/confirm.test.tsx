@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { commandActs, plainFallback, plainLines, pressAct, screenCalls, toolAct } from './confirm'
+import { commandActs, deployFolder, plainFallback, plainLines, pressAct, screenCalls, toolAct } from './confirm'
 
 const HOME = '/Users/sam'
 const asks = (command: string, scripts: string[] = []) => commandActs(command, scripts, HOME, `${HOME}/repo`).map(one => one.ask)
@@ -25,11 +25,21 @@ test('a command that moves money, sends an email, deletes in a service or the ho
     ['vercel deploy --target=preview', [], []],
     ['fly deploy --app site-staging', [], []],
     ['vercel --prod --cwd ~/dev/site', [], ['Put it live on Vercel?']],
+    ['vercel deploy --prebuilt --prod --scope team', [], ['Put it live on Vercel?']],
+    ['npx vercel promote https://site-abc.vercel.app --scope team', [], ['Put it live on Vercel?']],
+    // (8 Dec: reading a deploy's log beside a listing of the live deploys asked "Put it live on Vercel?" five times in one task)
+    ['head -3 /tmp/t/b7.output; cd site && vercel ls site --prod --scope team 2>&1 | sed -n 5,7p', [], []],
+    ['vercel inspect https://site-abc.vercel.app --logs --scope team 2>&1 | tail -25', [], []],
+    ['grep -n "vercel --prod" deploy.log | tail -2', [], []],
+    ['echo "vercel --prod" | sh', [], ['Put it live on Vercel?']],
     ['npm publish --access public', [], ['Publish to npm?']],
     ['git push origin my-branch', [], []],
     ['echo "Send the payment of $100 now"', [], []],
   ]
   for (const [command, scripts, said] of cases) expect([command, asks(command, scripts)]).toEqual([command, said])
+  // and where a deploy runs, for the press on a task's go-ahead that covers a deploy of its worktree
+  expect(deployFolder('cd ~/dev/site && vercel --prod', HOME, `${HOME}/repo`)).toBe(`${HOME}/dev/site`)
+  expect(deployFolder('vercel --prod --cwd ../web', HOME, `${HOME}/repo`)).toBe(`${HOME}/web`)
 })
 
 test("a press on the task's own screen is found however its runner is named or wrapped, and a password typed from the keychain presses nothing", () => {

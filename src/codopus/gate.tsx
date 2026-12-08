@@ -460,37 +460,18 @@ const releaseCalls =(command: string, root: string, from: string): ReleaseCall[]
 // allows a release
 const RELEASE_ALLOWED = 60 * 60_000
 const RELEASE_IT = 'Release it'
-const releaseAllowed = new Map<string, { folder: string; branch: string; at: number; tips?: string[] }>()
+// (`deployed`: the one deploy to production of that worktree the same press covers, gateConfirm)
+const releaseAllowed = new Map<string, { folder: string; branch: string; at: number; tips?: string[]; deployed?: boolean }>()
 const allowRelease = async ($: EngineInterface, card: string, folder: string) => {
   const git = (args: string[]) => runOn($, ['git', '-C', folder, ...args], { timeoutMs: 15_000 }).then(r => (r.exitCode === 0 ? r.stdout.trim() : '')).catch(() => '')
   const repo = await git(['rev-parse', '--show-toplevel'])
   const branch = await git(['rev-parse', '--abbrev-ref', 'HEAD'])
-  // Only a worktree on a branch, of a repo that says how it is released
-  if (!repo || !branch || branch === 'HEAD' || (await $.fs.stat(`${repo}/.release`).catch(() => undefined))?.kind !== 'file') return false
+  // Only a worktree on a branch. A repo with no .release is released too, with no version, so its press counts the same: asking
+  // for a .release here put a second card after each Push it in such a repo (8 Dec, three times in one task)
+  if (!repo || !branch || branch === 'HEAD') return false
   releaseAllowed.set(card, { folder: repo, branch, at: await nowOf($) })
   await log($, `release of ${branch} from ${repo} allowed once for ${card} by ${who()}'s press on its go-ahead`)
   return true
-}
-// What a release puts on main, for its card: the subjects of the branch's own commits that main lacks, the newest first, and how many
-// files it changes, against the remote's main (else the local one)
-const RELEASE_COMMITS_SHOWN = 8
-const releaseFacts = async (git: (args: string[]) => Promise<string>, branch: string): Promise<{ commits?: string[]; more?: number; files?: number }> => {
-  const named = (await git(['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'])) || ((await git(['rev-parse', '--verify', '-q', 'refs/remotes/origin/main'])) ? 'origin/main' : 'main')
-  const subjects = (await git(['log', '--no-merges', '--format=%s', '-n', '200', `${named}..${branch}`])).split('\n').map(line => oneLine(line)).filter(Boolean)
-  const changed = (await git(['diff', '--name-only', `${named}...${branch}`])).split('\n').filter(Boolean).length
-  return {
-    ...(subjects.length ? { commits: subjects.slice(0, RELEASE_COMMITS_SHOWN).map(one => cut(one, 200)), ...(subjects.length > RELEASE_COMMITS_SHOWN ? { more: subjects.length - RELEASE_COMMITS_SHOWN } : {}) } : {}),
-    ...(changed ? { files: changed } : {}),
-  }
-}
-// Whether a run under a go-ahead went out: one of the tips it ran with is on main as the remote has it (the runner fetches main after
-// its push). A tip that could not be read counts as gone out, so nothing is let through on what was not seen
-const isReleased = async (git: (args: string[]) => Promise<string>, tips: string[]) => {
-  if (!tips.length) return false
-  if (tips.some(tip => !tip)) return true
-  const main = (await git(['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'])) || 'origin/main'
-  for (const tip of tips) if ((await git(['merge-base', tip, main])) === tip) return true
-  return false
 }
 const gateRelease = async ($: EngineInterface, e: ToolCallInput, next: { signal?: AbortSignal; budget?: { remainingMs: number } }): Promise<{ deny?: string; grants: string[] }> => {
   const calls = releaseCalls(String((e as { command?: unknown }).command ?? ''), pluginRoot($), cwd || dir.replace(/\/\.claude\/c(?:laud|od)opus$/, ''))
@@ -561,9 +542,15 @@ const gateConfirm = async ($: EngineInterface, e: ToolCallInput, next: { signal?
   const card = list.find(one => one.id === top)
   const shown = e.tool === 'Bash' ? command : `${e.tool} ${connectorInput(e as never)}`
   const grants: string[] = []
+  // The press on this task's go-ahead also covers one deploy to production of the worktree it named, within RELEASE_ALLOWED: the
+  // change it put live, never a second deploy or another folder's
+  const home = dir.replace(/\/\.claude\/c(?:laud|od)opus$/, '')
+  const allowed = card && e.tool === 'Bash' && acts.some(one => one.kind === 'deploy') ? releaseAllowed.get(top) : undefined
+  const isLive = Boolean(allowed && !allowed.deployed && (await nowOf($)) - allowed.at < RELEASE_ALLOWED && (await runOn($, ['git', '-C', deployFolder(command, home, cwd || home), 'rev-parse', '--show-toplevel'], { timeoutMs: 15_000 }).then(r => r.stdout.trim(), () => '')) === allowed.folder)
+  if (isLive && allowed) (allowed.deployed = true), await log($, `deploy of ${allowed.folder}: allowed by the press on its task's go-ahead`)
   for (const [n, act] of acts.entries()) {
     const id = `${e.tool_use_id}-c${n}`
-    const said = card && (await takeOnce($, top, 'confirm', act.ask, shown)) ? 'once' : await holdGate($, next, { id, call: e.tool_use_id, kind: 'confirm', host: act.ask, command: shown, ask: act.ask, about: act.lines.join('\n\n'), yes: act.yes, at: await nowOf($), ...(e.agentId ? { from: e.agentId } : {}) }, card ? top : '')
+    const said = (isLive && act.kind === 'deploy') || (card && (await takeOnce($, top, 'confirm', act.ask, shown))) ? 'once' : await holdGate($, next, { id, call: e.tool_use_id, kind: 'confirm', host: act.ask, command: shown, ask: act.ask, about: act.lines.join('\n\n'), yes: act.yes, at: await nowOf($), ...(e.agentId ? { from: e.agentId } : {}) }, card ? top : '')
     const gate = { kind: 'confirm' as const }
     if (said !== 'once') return (await dropGrants($, grants), { deny: said === 'deny' ? GATE_DENIED(gate) : said === 'words' ? GATE_WORDS(gate, gateWords.get(id) ?? '', gateNotes.get(id)) : said === 'late' ? GATE_LATE(gate) : said === 'blind' ? GATE_BLIND(gate) : GATE_GONE(gate), grants: [] })
     const grant = act.seal ? await issueGrant($, id, { host: `screen:${act.seal.screen}`, command: act.seal.print }, 'confirm-grant') : 'none'
