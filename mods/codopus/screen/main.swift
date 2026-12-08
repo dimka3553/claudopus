@@ -40,6 +40,7 @@ screen NAME look [WORDS]            read what is on the screen as a screen reade
                                     in a corner). WORDS keeps the lines that hold them
           --wait [S]                with WORDS: for up to S seconds, until they show; with none: until the page has settled
           --gone --wait [S]         until nothing reads WORDS any more (a spinner, "Saving")
+          --whole                   all of it again: a page looked at whole a second time is told by what changed since
 screen NAME shot OUT.png            a picture of the whole screen
           --zoom X Y [W H]          the part around X Y drawn large, with the screen's X and Y along its edges: for a small
                                     or crowded part, to see it and to aim at it
@@ -66,6 +67,15 @@ screen NAME js CODE                 run JavaScript in the browser's page and pri
 screen NAME aim click WORDS|X Y     what that press would hit, as one line of JSON, pressing nothing: {"need":true,...} when it
                                     would pay, send or delete something on a money, email or account page (also aim key KEYS...,
                                     aim type TEXT, aim js CODE)
+screen NAME log [WORDS] [--all]     what went wrong in its page since you last read this, as a developer reads it in the
+                                    browser's tools: the lines of its console (! marks one that reads as an error), the
+                                    requests that failed, the parts that jumped with no press, the moments it froze. Each
+                                    step's answer already names what of these is new; --all: all of it again
+screen NAME watch [SECONDS]         watch the screen for 2 seconds, picture by picture, and say in a few lines where it
+                                    changed, how often and between how many pictures of itself (a flicker, a shake, a motion
+                                    that runs on), what the page says moved and by how many pixels, and how evenly it drew
+          --strip OUT.png           and one picture of the place that changed most, picture by picture side by side
+          --place N                 of place N of those it lists
 screen NAME windows                 what is open on the screen
 screen NAME info                    its size, who has it
 screen NAME view [--control] [--title T]   open the person's window onto it (--control: with their hands on it)
@@ -76,6 +86,8 @@ screen list                         the screens there are
 screen check                        whether this Mac lets it take pictures and use apps, and which browser it opens
 X and Y are pixels from the screen's top left corner, as in its pictures.
 Exit 7: a press that waits for the person's confirmation (one that pays, sends or deletes something that can't be undone).
+A screen nobody uses costs next to nothing: its browser is hidden while its page moves unseen, and closed once the screen has
+stood still for ten minutes, to open again with the same pages and sign-ins at your next step, which then says so.
 """
 
 // MARK: - Where things are
@@ -142,6 +154,9 @@ func ask(_ name: String, _ req: [String: Any], waits: Bool = false) -> Never {
     if !buildMark.isEmpty, st["build"] as? String != buildMark, !["stop", "wait", "back"].contains(req["do"] as? String ?? "") {
         FileHandle.standardError.write("screen: \"\(name)\" was started before Codopus was updated and still works the old way, so a press or a key there can miss and what is new is not there. When you can, stop it (`screen \(name) stop`), start it again and open the page again: its browser keeps its sign-ins.\n".data(using: .utf8)!)
     }
+    // (what the screen says beside its answer, as that its browser was opened again: never in the answer itself, which a
+    // command may read as a value)
+    if let note = res["note"] as? String, !note.isEmpty { FileHandle.standardError.write(("screen: " + note + "\n").data(using: .utf8)!) }
     if res["ok"] as? Bool == true { if !text.isEmpty { print(text) }; exit(0) }
     fail("screen: " + text, Int32(res["code"] as? Int ?? 1))
 }
@@ -469,6 +484,15 @@ if(!E){E=W.__codopusEye3={said:[],last:performance.now(),n:0};
  const vis=n=>{if(!n.isConnected)return false;const r=n.getBoundingClientRect();if(r.width<2||r.height<2)return false;const c=getComputedStyle(n);return c.visibility!='hidden'&&c.display!='none'&&+c.opacity>0.05};
  const txt=n=>(n.innerText||n.textContent||'').replace(/\s+/g,' ').trim().slice(0,240);
  E.vis=vis;E.txt=txt;
+ E.net=[];E.shifts=[];E.slow=[];
+ E.desc=n=>{if(!n||n.nodeType!=1)return'';const t=txt(n).slice(0,50);return n.tagName.toLowerCase()+(n.id?'#'+n.id:'')+(t?' "'+t+'"':'')};
+ const keep=(a,o)=>{a.push(o);if(a.length>60)a.shift()};
+ try{new PerformanceObserver(l=>{for(const e of l.getEntries()){const s=e.responseStatus||0;if(s<400)continue;const o=E.net.find(n=>n.u==e.name&&!n.s);if(o){o.s=s;o.ms=Math.round(e.duration)}else keep(E.net,{u:e.name,s,k:e.initiatorType||'',ms:Math.round(e.duration),told:0})}}).observe({type:'resource',buffered:true})}catch(e){}
+ try{const nav=performance.getEntriesByType('navigation')[0];if(nav&&nav.responseStatus>=400)keep(E.net,{u:location.href,s:nav.responseStatus,k:'page',ms:Math.round(nav.duration),told:0})}catch(e){}
+ addEventListener('error',e=>{const t=e.target;if(!t||t===W||t.nodeType!=1)return;const u=t.currentSrc||t.src||t.href||'';if(u&&!E.net.find(n=>n.u==u))keep(E.net,{u,s:0,k:t.tagName.toLowerCase(),ms:0,told:0})},true);
+ try{new PerformanceObserver(l=>{for(const e of l.getEntries()){if(e.hadRecentInput)continue;let best=null,a=-1;for(const s of e.sources||[]){const r=s.currentRect,q=s.previousRect,ar=r.width*r.height;if(s.node&&s.node.nodeType==1&&ar>a&&q.width*q.height>0){a=ar;best=s}}
+  keep(E.shifts,{v:Math.round(e.value*1000)/1000,t:Math.round(e.startTime),n:(e.sources||[]).length,what:best?E.desc(best.node):'',dx:best?Math.round(best.currentRect.x-best.previousRect.x):0,dy:best?Math.round(best.currentRect.y-best.previousRect.y):0,told:0})}}).observe({type:'layout-shift',buffered:true})}catch(e){}
+ try{new PerformanceObserver(l=>{for(const e of l.getEntries())if(e.duration>=200)keep(E.slow,{t:Math.round(e.startTime),ms:Math.round(e.duration),told:0})}).observe({type:'longtask',buffered:true})}catch(e){}
  const LIVE='[role=alert],[role=status],[role=log],[role=alertdialog],[role=tooltip],[aria-live=polite],[aria-live=assertive],[class*=toast i],[class*=snackbar i],[class*=notif i],[class*=flash i],[id*=toast i],[class*=tooltip i],[class*=popover i]';
  const add=(n,kind)=>{const t=txt(n);if(!t)return;if(E.said.find(s=>s.text==t&&!s.gone))return;E.said.push({text:t,kind,at:Date.now(),gone:0,told:0,ref:new WeakRef(n)});if(E.said.length>40)E.said.shift()};
  E.sweep=()=>{const now=Date.now();for(const s of E.said)if(!s.gone){const n=s.ref.deref();if(!n||!vis(n))s.gone=now;else if(txt(n)!=s.text){s.gone=now;s.told=2}}};
@@ -489,6 +513,7 @@ const o={url:location.href,title:D.title,ready:D.readyState,quiet:Math.round(per
  sh:Math.max(D.documentElement?D.documentElement.scrollHeight:0,D.body?D.body.scrollHeight:0),ox:screenX+(outerWidth-innerWidth)/2,oy:screenY+outerHeight-innerHeight};
 o.busy=[...D.querySelectorAll('[aria-busy=true],[role=progressbar],progress,[class*=spinner i],[class*=skeleton i]')].filter(E.vis).slice(0,5).map(n=>String(n.getAttribute('aria-label')||E.txt(n)||n.id||'a busy sign').slice(0,60));
 if($TAKE){o.said=E.said.filter(s=>!s.told||(s.told==1&&s.gone)).map(s=>({text:s.text,kind:s.kind,gone:s.gone?1:0,again:s.told?1:0,ms:(s.gone||Date.now())-s.at}));for(const s of E.said)s.told=s.gone?2:1}
+if($DEV){const m=$DEV,take=a=>{const o=a.filter(x=>m==3||!(x.told&(m==2?2:1)));for(const x of a)x.told|=(m==1?1:3);return o.slice(-20)};o.net=take(E.net);o.shifts=take(E.shifts);o.slow=take(E.slow)}
 if($SCAN){const items=[],t0=performance.now();
  const INTER='a[href],button,input,select,textarea,summary,label,[role=button],[role=link],[role=tab],[role=menuitem],[role=menuitemcheckbox],[role=menuitemradio],[role=option],[role=checkbox],[role=radio],[role=switch],[role=combobox],[role=slider],[role=textbox],[contenteditable=true]';
  const cls=n=>typeof n.className=='string'?n.className:(n.className&&n.className.baseVal)||'';
@@ -522,16 +547,48 @@ if($SCAN){const items=[],t0=performance.now();
 return JSON.stringify(o)})()
 """#
 
+/// The page's side of a watch (see "Watching the screen move"): for a stretch of milliseconds, at each frame the page draws,
+/// where each part in view is, how large, and whether it shows; kept is only what changed. Read with `watchRead`.
+let watchStart = #"""
+(()=>{const E=window.__codopusEye3;if(!E)return'';const D=document,W={t0:performance.now(),ft:[],came:[],done:0,ms:$MS};E.W=W;
+ const els=[];for(const n of D.querySelectorAll('body *')){if(els.length>=500)break;const r=n.getBoundingClientRect();if(r.width<2||r.height<2||r.bottom<0||r.top>innerHeight||r.right<0||r.left>innerWidth)continue;els.push(n)}
+ const key=n=>{const r=n.getBoundingClientRect(),c=getComputedStyle(n);return [Math.round(r.left*2)/2,Math.round(r.top*2)/2,Math.round(r.width*2)/2,Math.round(r.height*2)/2,(c.visibility=='hidden'||c.display=='none')?0:1,Math.round(+c.opacity*10)/10]};
+ W.els=els.map(n=>{const k=key(n);return{n,k,k0:k,log:[]}});
+ const mo=new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType==1&&W.came.length<8){const r=n.getBoundingClientRect();if(r.width>4&&r.height>4)W.came.push({d:E.desc(n),t:Math.round(performance.now()-W.t0)})}});
+ mo.observe(D,{subtree:true,childList:true});
+ const tick=()=>{const now=performance.now();W.ft.push(now-W.t0);
+  for(const e of W.els){if(!e.n.isConnected)continue;const k=key(e.n),o=e.k;if(k[0]!=o[0]||k[1]!=o[1]||k[2]!=o[2]||k[3]!=o[3]||k[4]!=o[4]||k[5]!=o[5]){if(e.log.length<600)e.log.push([Math.round(now-W.t0),k]);e.k=k}}
+  if(now-W.t0<W.ms)requestAnimationFrame(tick);else{W.done=1;mo.disconnect()}};
+ requestAnimationFrame(tick);return'1'})()
+"""#
+let watchRead = #"""
+(()=>{const E=window.__codopusEye3,W=E&&E.W;if(!W)return'';
+ const moved=W.els.filter(e=>e.log.length),by=new Map(moved.map(e=>[e.n,e]));
+ // of parts that changed together, the outermost alone
+ const top=moved.filter(e=>{for(let p=e.n.parentElement;p;p=p.parentElement){const q=by.get(p);if(q&&q.log.length>=e.log.length*0.8)return false}return true});
+ const out=top.sort((a,b)=>b.log.length-a.log.length).slice(0,14).map(e=>{const ks=[e.k0,...e.log.map(l=>l[1])];const col=i=>ks.map(k=>k[i]);const span=i=>[Math.min(...col(i)),Math.max(...col(i))];
+  let vis=0,rev=0,last=0;for(let i=1;i<ks.length;i++){if(ks[i][4]!=ks[i-1][4])vis++;const d=(ks[i][0]-ks[i-1][0])||(ks[i][1]-ks[i-1][1]);if(d&&last&&Math.sign(d)!=Math.sign(last))rev++;if(d)last=d}
+  return{d:E.desc(e.n),n:e.log.length,x:span(0),y:span(1),w:span(2),h:span(3),op:span(5),vis,rev,shown:e.k[4],from:[e.k0[0],e.k0[1]],to:[e.k[0],e.k[1]],size:[e.k[2],e.k[3]],states:new Set(ks.map(k=>k.join())).size,t:[e.log[0][0],e.log[e.log.length-1][0]]}});
+ const ft=W.ft,gaps=[];for(let i=1;i<ft.length;i++)gaps.push(ft[i]-ft[i-1]);const mid=gaps.slice().sort((a,b)=>a-b)[gaps.length>>1]||0;
+ const late=[];for(let i=1;i<ft.length;i++){const g=ft[i]-ft[i-1];if(g>80&&g>mid*2.5&&late.length<5)late.push({t:Math.round(ft[i-1]),ms:Math.round(g)})}
+ const shifts=E.shifts.filter(s=>s.t>=W.t0-5);for(const s of shifts)s.told|=1;
+ return JSON.stringify({done:W.done,frames:ft.length,ms:Math.round(ft.length?ft[ft.length-1]:0),mid:Math.round(mid),late,moved:out,more:Math.max(0,top.length-14),came:W.came,shifts:shifts.map(s=>({v:s.v,t:Math.round(s.t-W.t0),what:s.what,n:s.n,dx:s.dx,dy:s.dy}))})})()
+"""#
+
 /// What the page's own script said of itself.
 struct Eye {
     var url = "", title = "", isReady = true, quiet = 0.0, dpr = 1.0, sy = 0.0, sh = 0.0, vh = 0.0, origin = CGPoint.zero
     var busy: [String] = [], said: [(text: String, isGone: Bool, isAgain: Bool, ms: Double)] = [], items: [[String: Any]] = []
+    /// as a developer reads a page: requests the server refused or that did not load, parts that jumped with no press, and
+    /// stretches the page froze for, each since the task was last told of it
+    var net: [[String: Any]] = [], shifts: [[String: Any]] = [], slow: [[String: Any]] = []
     init?(_ json: String) {
         guard let o = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any] else { return nil }
         func n(_ k: String) -> Double { (o[k] as? NSNumber)?.doubleValue ?? 0 }
         url = o["url"] as? String ?? ""; title = o["title"] as? String ?? ""; isReady = (o["ready"] as? String ?? "complete") == "complete"
         quiet = n("quiet"); dpr = max(n("dpr"), 0.25); sy = n("sy"); sh = n("sh"); vh = n("vh"); origin = CGPoint(x: n("ox"), y: n("oy"))
         busy = o["busy"] as? [String] ?? []; items = o["items"] as? [[String: Any]] ?? []
+        net = o["net"] as? [[String: Any]] ?? []; shifts = o["shifts"] as? [[String: Any]] ?? []; slow = o["slow"] as? [[String: Any]] ?? []
         for s in o["said"] as? [[String: Any]] ?? [] {
             said.append((s["text"] as? String ?? "", (s["gone"] as? NSNumber)?.boolValue ?? false, (s["again"] as? NSNumber)?.boolValue ?? false, (s["ms"] as? NSNumber)?.doubleValue ?? 0))
         }
@@ -582,6 +639,239 @@ func pictureChange(_ a: CGImage, _ b: CGImage) -> (box: CGRect, count: Int)? {
     } }
     guard count > 0 else { return nil }
     return (CGRect(x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1), count)
+}
+
+/// A picture's points as bytes, four to a point.
+func pixels(_ img: CGImage) -> [UInt8]? {
+    let w = img.width, h = img.height
+    var buf = [UInt8](repeating: 0, count: w * h * 4)
+    guard let ctx = CGContext(data: &buf, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+    ctx.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))
+    return buf
+}
+
+// MARK: - Watching the screen move
+//
+// (8 Dec, the person: "let's say we want to test a certain feature, and we see that something is jittering, or there are some
+// UI issues or some errors, so that it can easily tell what's actually going on with the screen. Like a real developer would")
+// A stretch of the screen is watched picture by picture, as often as it is drawn, and what is kept of it is small: where the
+// picture changed, how often, when, and between how many pictures of its own each place went (two is a flicker or a shake, as
+// many as it changed is a motion that runs on). A person sees that something twitches; this says where, how often and by what.
+
+/// One place on the screen whose picture changed while it was watched: the box around it, the pictures at which it changed,
+/// and how many different pictures of itself it showed.
+struct Place { var box: CGRect; var when: [Int]; var first: Double; var last: Double; var states: Int; var points: Int }
+
+final class Watch {
+    private let cell = 16
+    private(set) var w = 0, h = 0
+    private var cols = 0, rows = 0
+    /// when each picture was taken, in seconds from the first
+    private(set) var times: [Double] = []
+    private var prev: [UInt8] = []
+    // for each 16 by 16 square of the screen: the pictures at which it changed, the box around the points that did, how many
+    // did; and for each picture, each square's own picture as a number
+    private var bits: [[UInt64]] = []
+    private var boxes: [(x0: Int, y0: Int, x1: Int, y1: Int)] = []
+    private var counts: [Int] = []
+    private var hashes: [[UInt64]] = []
+    /// the pictures kept for a strip: each one that differs from the one before it, and the one before the first that does
+    private(set) var kept: [(n: Int, img: CGImage)] = []
+    private var last: CGImage?
+    private let keeps: Bool
+    static let most = 256
+    init(keeps: Bool) { self.keeps = keeps }
+
+    private func hash(_ a: UnsafeBufferPointer<UInt8>, _ cx: Int, _ cy: Int) -> UInt64 {
+        var v: UInt64 = 1469598103934665603
+        let x0 = cx * cell, x1 = min(w, x0 + cell), y0 = cy * cell, y1 = min(h, y0 + cell)
+        for y in y0..<y1 {
+            var i = (y * w + x0) * 4
+            for _ in x0..<x1 {
+                v = (v ^ UInt64(a[i] >> 3)) &* 1099511628211; v = (v ^ UInt64(a[i + 1] >> 3)) &* 1099511628211; v = (v ^ UInt64(a[i + 2] >> 3)) &* 1099511628211
+                i += 4
+            }
+        }
+        return v
+    }
+
+    func add(_ img: CGImage, at t: Double) {
+        guard times.count < Watch.most, let px = pixels(img) else { return }
+        if times.isEmpty {
+            w = img.width; h = img.height; cols = (w + cell - 1) / cell; rows = (h + cell - 1) / cell
+            bits = Array(repeating: [0, 0, 0, 0], count: cols * rows); boxes = Array(repeating: (w, h, -1, -1), count: cols * rows); counts = Array(repeating: 0, count: cols * rows)
+            var first = [UInt64](repeating: 0, count: cols * rows)
+            px.withUnsafeBufferPointer { a in for cy in 0..<rows { for cx in 0..<cols { first[cy * cols + cx] = hash(a, cx, cy) } } }
+            hashes = [first]; prev = px; times = [t]; last = img
+            if keeps { kept = [(0, img)] }
+            return
+        }
+        guard img.width == w, img.height == h else { return }
+        let n = times.count
+        var hs = hashes[n - 1], any = false
+        px.withUnsafeBufferPointer { a in prev.withUnsafeBufferPointer { b in
+            let pa = a.baseAddress!, pb = b.baseAddress!
+            for cy in 0..<rows {
+                let y0 = cy * cell, y1 = min(h, y0 + cell)
+                if memcmp(pa + y0 * w * 4, pb + y0 * w * 4, (y1 - y0) * w * 4) == 0 { continue }
+                for cx in 0..<cols {
+                    let x0 = cx * cell, x1 = min(w, x0 + cell), c = cy * cols + cx
+                    var count = 0
+                    for y in y0..<y1 {
+                        let base = (y * w + x0) * 4
+                        if memcmp(pa + base, pb + base, (x1 - x0) * 4) == 0 { continue }
+                        for x in x0..<x1 {
+                            let i = (y * w + x) * 4
+                            let d = abs(Int(a[i]) - Int(b[i])) + abs(Int(a[i + 1]) - Int(b[i + 1])) + abs(Int(a[i + 2]) - Int(b[i + 2]))
+                            if d > 36 {
+                                count += 1
+                                if x < boxes[c].x0 { boxes[c].x0 = x }; if x > boxes[c].x1 { boxes[c].x1 = x }
+                                if y < boxes[c].y0 { boxes[c].y0 = y }; if y > boxes[c].y1 { boxes[c].y1 = y }
+                            }
+                        }
+                    }
+                    if count > 0 { bits[c][n / 64] |= UInt64(1) << UInt64(n % 64); counts[c] += count; hs[c] = hash(a, cx, cy); any = true }
+                }
+            }
+        } }
+        hashes.append(hs); times.append(t)
+        if any, keeps, kept.count < 60 {
+            if let l = last, kept.last?.n != n - 1 { kept.append((n - 1, l)) }
+            kept.append((n, img))
+        }
+        prev = px; last = img
+    }
+
+    /// The places that changed, the one that changed most often first: squares that changed at the same pictures and lie
+    /// together are one place, so a card that shakes inside a page that jumped once is told apart from the jump.
+    func places() -> [Place] {
+        let n = times.count
+        guard n > 1 else { return [] }
+        func pop(_ b: [UInt64]) -> Int { b.reduce(0) { $0 + $1.nonzeroBitCount } }
+        func alike(_ a: [UInt64], _ b: [UInt64]) -> Bool {
+            var both = 0, either = 0
+            for i in 0..<4 { both += (a[i] & b[i]).nonzeroBitCount; either += (a[i] | b[i]).nonzeroBitCount }
+            return either > 0 && Double(both) / Double(either) >= 0.6
+        }
+        var group = [Int](repeating: -1, count: cols * rows), groups: [[Int]] = []
+        for start in 0..<(cols * rows) where group[start] < 0 && pop(bits[start]) > 0 {
+            var q = [start], members: [Int] = []
+            group[start] = groups.count
+            while let c = q.popLast() {
+                members.append(c)
+                let cx = c % cols, cy = c / cols
+                for dy in -2...2 { for dx in -2...2 {
+                    let x = cx + dx, y = cy + dy
+                    guard x >= 0, y >= 0, x < cols, y < rows else { continue }
+                    let o = y * cols + x
+                    if group[o] < 0, pop(bits[o]) > 0, alike(bits[c], bits[o]) { group[o] = groups.count; q.append(o) }
+                } }
+            }
+            groups.append(members)
+        }
+        // (what changed once or twice at the very same pictures, wherever on the screen, is one change: a page that jumped)
+        var merged: [(cells: [Int], bits: [UInt64])] = []
+        for g in groups {
+            var b: [UInt64] = [0, 0, 0, 0]
+            for c in g { for i in 0..<4 { b[i] |= bits[c][i] } }
+            if pop(b) <= 2, let i = merged.firstIndex(where: { $0.bits == b }) { merged[i].cells += g } else { merged.append((g, b)) }
+        }
+        var out: [Place] = []
+        for m in merged {
+            var x0 = w, y0 = h, x1 = -1, y1 = -1, points = 0
+            for c in m.cells { x0 = min(x0, boxes[c].x0); y0 = min(y0, boxes[c].y0); x1 = max(x1, boxes[c].x1); y1 = max(y1, boxes[c].y1); points += counts[c] }
+            let when = (1..<n).filter { m.bits[$0 / 64] & (UInt64(1) << UInt64($0 % 64)) != 0 }
+            guard points >= 12, x1 >= x0, let f = when.first, let l = when.last else { continue }
+            var seen = Set<UInt64>()
+            for f in 0..<n { var v: UInt64 = 1469598103934665603; for c in m.cells { v = (v ^ hashes[f][c]) &* 1099511628211 }; seen.insert(v) }
+            out.append(Place(box: CGRect(x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1), when: when, first: times[f], last: times[l], states: seen.count, points: points))
+        }
+        return out.sorted { $0.when.count != $1.when.count ? $0.when.count > $1.when.count : $0.points > $1.points }
+    }
+
+    /// How a place changed, in words.
+    func says(_ p: Place) -> String {
+        let span = max((times.last ?? 0) - (times.first ?? 0), 0.001)
+        if p.when.count == 1 { return String(format: "changed once, %.1f s in", p.first) }
+        let rate = Double(p.when.count) / span, every = (p.last - p.first) / Double(p.when.count - 1)
+        let often = "\(p.when.count) times in \(String(format: "%.1f", span)) s" + (rate >= 24 ? " (as often as the screen is drawn)" : every < 1 ? ", about every \(Int((every * 1000 / 10).rounded()) * 10) ms" : "")
+        if p.states == 2 { return "goes back and forth between two pictures of itself (a flicker or a shake), \(often)" }
+        if p.states <= max(3, p.when.count / 2) { return "goes back and forth among \(p.states) pictures of itself, \(often)" }
+        return "keeps changing, \(often), no picture of it twice (a motion that runs on: an animation, a video, a count)"
+    }
+
+    /// A place picture by picture, side by side: the one before it first changed, then each change after it, up to eight,
+    /// each with when it was taken; small places drawn large.
+    func strip(of p: Place) -> CGImage? {
+        guard let f = p.when.first else { return nil }
+        let tiles = ([f - 1] + p.when.prefix(7)).compactMap { n in kept.first(where: { $0.n == n }) }
+        let full = CGRect(x: 0, y: 0, width: w, height: h), r = p.box.insetBy(dx: -14, dy: -14).intersection(full).integral
+        guard !tiles.isEmpty, r.width >= 2, r.height >= 2 else { return nil }
+        let k: CGFloat = r.width < 80 ? 4 : r.width < 160 ? 3 : r.width < 260 ? 2 : r.width <= 520 ? 1 : 520 / r.width
+        let tw = (r.width * k).rounded(), th = (r.height * k).rounded(), gap: CGFloat = 10, label: CGFloat = 18
+        let per = max(1, min(tiles.count, Int((2000 + gap) / (tw + gap)))), lines = (tiles.count + per - 1) / per
+        let W = Int(CGFloat(per) * (tw + gap) + gap), H = Int(CGFloat(lines) * (th + label + gap) + gap)
+        guard let ctx = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        ctx.setFillColor(CGColor(gray: 1, alpha: 1)); ctx.fill(CGRect(x: 0, y: 0, width: W, height: H))
+        ctx.interpolationQuality = k >= 1 ? .none : .high
+        let g = NSGraphicsContext(cgContext: ctx, flipped: false)
+        NSGraphicsContext.saveGraphicsState(); NSGraphicsContext.current = g
+        let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .medium), .foregroundColor: NSColor.black]
+        for (i, t) in tiles.enumerated() {
+            guard let crop = t.img.cropping(to: r) else { continue }
+            let x = gap + CGFloat(i % per) * (tw + gap), top = gap + CGFloat(i / per) * (th + label + gap)
+            let box = CGRect(x: x, y: CGFloat(H) - top - label - th, width: tw, height: th)
+            ctx.draw(crop, in: box)
+            ctx.setStrokeColor(CGColor(gray: 0.6, alpha: 1)); ctx.setLineWidth(1); ctx.stroke(box.insetBy(dx: -0.5, dy: -0.5))
+            (String(format: "%.2f s", times[t.n]) + (i == 0 ? " (before)" : "") as NSString).draw(at: CGPoint(x: x, y: CGFloat(H) - top - label + 3), withAttributes: attrs)
+        }
+        NSGraphicsContext.restoreGraphicsState()
+        return ctx.makeImage()
+    }
+}
+
+/// Watches one display for a stretch of seconds, as many pictures a second as the Mac gives, up to sixty.
+func film(display d: UInt32, seconds: Double, keeps: Bool) -> Watch {
+    let watch = Watch(keeps: keeps), per = max(1.0 / 60, seconds / Double(Watch.most - 6)), start = Date()
+    var n = 0
+    while true {
+        let t = Date().timeIntervalSince(start)
+        if t >= seconds, watch.times.count >= 2 || t > seconds + 1 { break }
+        autoreleasepool { if let img = displayImage?(d)?.takeRetainedValue(), img.width > 1 { watch.add(img, at: t) } }
+        n += 1
+        let rest = start.addingTimeInterval(Double(n) * per).timeIntervalSinceNow
+        if rest > 0 { usleep(UInt32(rest * 1_000_000)) }
+    }
+    return watch
+}
+
+func writePicture(_ img: CGImage, to path: String) -> Bool {
+    guard let dest = CGImageDestinationCreateWithURL(URL(fileURLWithPath: path) as CFURL, (path.lowercased().hasSuffix(".jpg") ? "public.jpeg" : "public.png") as CFString, 1, nil) else { return false }
+    CGImageDestinationAddImage(dest, img, nil)
+    return CGImageDestinationFinalize(dest)
+}
+
+/// A picture of the screen as a number for each 16 by 16 square of it, and whether two such differ by more than a typing
+/// cursor's blink: what tells a screen that stands still from one that moves, at a few kilobytes kept.
+func squares(_ img: CGImage) -> [UInt64]? {
+    guard let px = pixels(img) else { return nil }
+    let w = img.width, h = img.height, cols = (w + 15) / 16, rows = (h + 15) / 16
+    var out = [UInt64](repeating: 1469598103934665603, count: cols * rows)
+    px.withUnsafeBufferPointer { a in
+        for y in 0..<h {
+            let row = (y / 16) * cols
+            var i = y * w * 4
+            for x in 0..<w { let c = row + x / 16; out[c] = (out[c] ^ UInt64(a[i] >> 3) ^ (UInt64(a[i + 1] >> 3) << 8) ^ (UInt64(a[i + 2] >> 3) << 16)) &* 1099511628211; i += 4 }
+        }
+    }
+    return out
+}
+func moved(_ a: [UInt64], _ b: [UInt64]) -> Bool { a.count != b.count || zip(a, b).reduce(0) { $0 + ($1.0 == $1.1 ? 0 : 1) } > 2 }
+
+/// Whether a line of a page's console reads as an error: the browser's own log does not say how a page logged a line.
+func readsAsError(_ t: String) -> Bool {
+    let low = t.lowercased()
+    return low.hasPrefix("uncaught") || low.range(of: #"\b(errors?|exception|failed|failure|fails|cannot|can't|could not|couldn't|unable|denied|refused|blocked|forbidden|invalid|unexpected|not found|not allowed|not defined|violat\w*|deprecat\w*|warning|timed out|timeout|missing|rejected|unhandled|crash\w*)\b"#, options: .regularExpression) != nil
 }
 
 /// The words drawn in a picture of the screen, read as eyes read them, each with where it is; of one part of it when asked.
@@ -880,6 +1170,29 @@ enum Focus { case none, app(pid_t) }
     private var lastBare: [Part] = []
     private var keysSince = Date.distantPast
     private var yielded = Date()
+    // when the task last used the screen; its browser hidden while its page moves with nobody looking (resting), or closed
+    // while nothing on it changes (asleep), and what it was at; the screen's picture as last looked at while unused
+    private var usedAt = Date()
+    private var isResting = false
+    private var asleep: (unused: Double, url: String)?
+    private var isClosing = false, isMinding = false
+    private var mindedAt = Date.distantPast
+    private var still: (squares: [UInt64], since: Date)?
+    private var typedAt: (at: Date, url: String)?
+    private let restAfter = Double(env["CODOPUS_SCREEN_REST"] ?? "") ?? 60
+    private let sleepAfter = Double(env["CODOPUS_SCREEN_SLEEP"] ?? "") ?? 600
+    private var paceFast = true
+    private var timers: [DispatchSourceTimer] = []
+    // the lines of the browser's log of its pages' consoles, as far as read, and the moments a script of the screen's own
+    // put a line there
+    struct Logged { let text: String; let from: String; let at: Date; let isBad: Bool; var told = 0; var times = 1 }
+    private var logged: [Logged] = []
+    private var logRead: UInt64 = 0
+    private var ownNoise: [(from: Date, to: Date)] = []
+    private var logPath: String { "\(screensDir)/\(name).console.log" }
+    // the page a motion was last told of, and the task's last whole look
+    private var movingTold = ""
+    private var lastLook: (key: String, lines: [String], at: Date)?
 
     init(name: String, size: CGSize) { self.name = name; self.size = size }
 
@@ -939,10 +1252,13 @@ enum Focus { case none, app(pid_t) }
         var ticks = 0
         watch.setEventHandler { [weak self] in
             guard let self else { return }
-            ticks += 1
+            // (an unused screen looks at itself every two seconds, not twice a second)
+            ticks += self.paceFast ? 1 : 4
+            self.pace()
             self.keepMouseOut()
             self.keepDrawn()
             if ticks % 4 == 0 {
+                self.mind()
                 // (and it stays in its far corner, should the Mac have put it elsewhere since)
                 self.tuck()
                 // whoever started it is gone: the task ended, so the screen goes too
@@ -952,7 +1268,7 @@ enum Focus { case none, app(pid_t) }
             } else if self.pulls > 0 { self.pulls -= 1; self.pullAll() }
             else if self.hasStrays() { self.pullAll() }
         }
-        watch.resume(); sources.append(watch)
+        watch.resume(); sources.append(watch); timers.append(watch)
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.tuck() }
         }
@@ -961,7 +1277,7 @@ enum Focus { case none, app(pid_t) }
         let keys = DispatchSource.makeTimerSource(queue: .main)
         keys.schedule(deadline: .now() + 0.5, repeating: 0.5, leeway: .milliseconds(100))
         keys.setEventHandler { [weak self] in self?.keepKeys() }
-        keys.resume(); sources.append(keys)
+        keys.resume(); sources.append(keys); timers.append(keys)
         if let f = NSWorkspace.shared.frontmostApplication, f.processIdentifier != getpid() { personsFront = f }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
             let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
@@ -1008,6 +1324,8 @@ enum Focus { case none, app(pid_t) }
         var st: [String: Any] = ["name": name, "pid": Int(getpid()), "sock": socketPath(name), "display": Int(id), "width": Int(size.width), "height": Int(size.height),
                                  "started": Int(started.timeIntervalSince1970), "has": isPersons ? "person" : "task", "viewed": window != nil, "build": buildMark]
         if let b = browser, !b.isTerminated { st["browser"] = Int(b.processIdentifier) }
+        if asleep != nil { st["asleep"] = true }
+        if let own = env["CODOPUS_SCREEN_OWN"] { st["program"] = own }
         if let d = try? JSONSerialization.data(withJSONObject: st) {
             try? d.write(to: URL(fileURLWithPath: statePath(name)), options: .atomic)
             chmod(statePath(name), 0o600)
@@ -1038,7 +1356,9 @@ enum Focus { case none, app(pid_t) }
         if !usesKept, !profile.isEmpty { keepCopy(profile) }
         for w in waiters { w(["ok": false, "text": "the screen was removed"]) }
         display = nil
-        unlink(socketPath(name)); unlink(statePath(name)); unlink(pidsPath(name))
+        unlink(socketPath(name)); unlink(statePath(name)); unlink(pidsPath(name)); unlink(logPath)
+        if asleep != nil, usesKept { try? FileManager.default.removeItem(atPath: "\(profile)/SingletonLock") }
+        if let own = env["CODOPUS_SCREEN_OWN"] { unlink(own) }
         say("The screen is removed")
         exit(0)
     }
@@ -1077,12 +1397,24 @@ enum Focus { case none, app(pid_t) }
 
     private func answer(_ req: [String: Any]) async -> [String: Any] {
         let verb = req["do"] as? String ?? ""
+        guard !["info", "stop"].contains(verb) else { return await act(req) }
+        usedAt = Date(); pace()
+        // its browser, hidden or closed while nobody used the screen, is there again before anything is asked of it
+        let note = ["accounts", "wait", "back", "person-close", "app", "menu"].contains(verb) ? "" : await rouse()
+        var res = await act(req)
+        usedAt = Date()
+        if !note.isEmpty { res["note"] = note }
+        return res
+    }
+    private func act(_ req: [String: Any]) async -> [String: Any] {
+        let verb = req["do"] as? String ?? ""
         func num(_ k: String) -> CGFloat { CGFloat((req[k] as? NSNumber)?.doubleValue ?? 0) }
         let handVerbs = ["click", "move", "hover", "set", "tab", "drag", "scroll", "type", "key", "browser", "app", "js", "menu"]
         if isPersons, handVerbs.contains(verb) {
             return ["ok": false, "code": 3, "text": "the person has this screen now. Carry on once they hand it back: `screen \(name) wait` ends then"]
         }
         if handVerbs.contains(verb) { actedAt = Date() }
+        if ["type", "set", "key"].contains(verb) { typedAt = (Date(), lastEye?.url ?? "") }
         let isQuiet = req["quiet"] as? Bool == true
         do {
             switch verb {
@@ -1111,7 +1443,8 @@ enum Focus { case none, app(pid_t) }
                 return ["ok": true, "text": rows.isEmpty ? "nothing is open on the screen" : rows.joined(separator: "\n")]
             case "info":
                 var t = "screen \(name): \(Int(size.width))x\(Int(size.height)), \(isPersons ? "the person has it" : "the task has it")\(window != nil ? ", the person's window is open" : "")"
-                if let b = browser, !b.isTerminated { t += "\nbrowser: \(b.localizedName ?? "open")" }
+                if let b = browser, !b.isTerminated { t += "\nbrowser: \(b.localizedName ?? "open")" + (isResting ? ", drawing nothing while nobody uses the screen" : "") }
+                if asleep != nil { t += "\nbrowser: closed while nobody uses the screen, opened again with its pages at the task's next step" }
                 if let w = window, let g = glass {
                     let f = w.frame, top = NSScreen.screens.first?.frame.height ?? 0
                     let at = g.convert(NSPoint(x: 0, y: g.bounds.height), to: nil), on = w.convertPoint(toScreen: at)
@@ -1123,7 +1456,7 @@ enum Focus { case none, app(pid_t) }
                 // with no words, the wait is for the page to be done with what it is doing
                 if words.isEmpty, num("wait") > 0 { await settle(most: min(Double(num("wait")), 30), least: 0.1) }
                 while true {
-                    let text = await look(words, all: req["all"] as? Bool == true)
+                    let text = await look(words, all: req["all"] as? Bool == true, whole: req["whole"] as? Bool == true)
                     // (gone is gone at two readings: what a press has just set off shows a moment after the press)
                     if isGone { if text == nil, await { try? await Task.sleep(nanoseconds: 500_000_000); return await look(words, all: false) == nil }() { return ["ok": true, "text": "nothing on the screen reads \"\(words)\" now"] } }
                     else if let text { return ["ok": true, "text": text] }
@@ -1264,6 +1597,8 @@ enum Focus { case none, app(pid_t) }
                         was = now
                     }
                     said += e.isReady ? ": \"\(oneLine(e.title, 80))\" has loaded" + (e.url.hasPrefix((req["url"] as? String ?? "").prefix(12)) ? "" : ", at \(oneLine(e.url, 160))") : ", still loading: `screen \(name) look --wait` waits for it"
+                    movingTold = ""
+                    said += await news(eye(dev: 1))
                 }
                 return ["ok": true, "text": said]
             case "js":
@@ -1344,6 +1679,30 @@ enum Focus { case none, app(pid_t) }
                 // (and with `clicked`, as when the person turned to it themselves from their Dock)
                 if req["clicked"] as? Bool == true { giveWay(); showScreen() }
                 return ["ok": true, "text": "in front \(inFront ? "yes" : "no"), kept \(keyGuard.kept - was)"]
+            case "log":
+                guard let b = browser, !b.isTerminated else { throw Trouble("its browser is not open: `screen \(name) browser URL` opens it") }
+                return ["ok": true, "text": pageLog(all: req["all"] as? Bool == true, words: req["words"] as? String ?? "")]
+            case "watch":
+                guard CGPreflightScreenCaptureAccess() else { throw Trouble("this app may not record the screen: allow it in System Settings, Privacy & Security, Screen & System Audio Recording") }
+                let secs = min(max(Double(num("secs")), 0.3), 10), strip = req["strip"] as? String ?? "", d = id
+                // the page keeps its own account of the same stretch: where each of its parts is at each frame it draws
+                let hasPage = eye() != nil
+                if hasPage { _ = inPage(js: watchStart.replacingOccurrences(of: "$MS", with: String(Int(secs * 1000)))) }
+                let w: Watch? = await withCheckedContinuation { (c: CheckedContinuation<Watch?, Never>) in
+                    let once = Once()
+                    DispatchQueue.global(qos: .userInitiated).async { let w = film(display: d, seconds: secs, keeps: !strip.isEmpty); if once.first() { c.resume(returning: w) } }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + secs + 4) { if once.first() { c.resume(returning: nil) } }
+                }
+                var page: [String: Any] = [:]
+                if hasPage {
+                    for _ in 0..<10 {
+                        if let got = inPage(js: watchRead), let o = (try? JSONSerialization.jsonObject(with: Data(got.utf8))) as? [String: Any] { page = o; if (o["done"] as? NSNumber)?.intValue == 1 { break } }
+                        try? await Task.sleep(nanoseconds: 100_000_000)
+                    }
+                }
+                guard let w else { throw Trouble("the Mac gave no pictures of the screen to watch") }
+                say("Watched the screen move")
+                return ["ok": true, "text": try watched(w, page, strip: strip, which: max(1, Int(num("place"))))]
             case "stop":
                 return ["ok": true, "text": "the screen is removed"]
             default:
@@ -1393,7 +1752,7 @@ enum Focus { case none, app(pid_t) }
         return await withCheckedContinuation { (c: CheckedContinuation<CGImage?, Never>) in
             let once = Once()
             let child = Process(), pipe = Pipe()
-            child.executableURL = URL(fileURLWithPath: Bundle.main.executablePath ?? CommandLine.arguments[0])
+            child.executableURL = URL(fileURLWithPath: env["CODOPUS_SCREEN_FROM"] ?? Bundle.main.executablePath ?? CommandLine.arguments[0])
             child.arguments = ["grab", String(d)]
             child.standardInput = FileHandle.nullDevice; child.standardOutput = pipe; child.standardError = FileHandle.nullDevice
             guard (try? child.run()) != nil else { c.resume(returning: nil); return }
@@ -1464,9 +1823,10 @@ enum Focus { case none, app(pid_t) }
 
     /// Asks the page that shows about itself (see "What the page itself knows"). Nil where there is no page to ask or it does
     /// not answer: a browser's own page, a page behind a dialog of its own.
-    private func eye(scan: Bool = false, take: Bool = false) -> Eye? {
+    private func eye(scan: Bool = false, take: Bool = false, dev: Int = -1) -> Eye? {
         guard let b = browser, !b.isTerminated, env["CODOPUS_SCREEN_BLIND"] == nil, Date() >= eyeOffUntil else { return nil }
-        let js = eyeScript.replacingOccurrences(of: "$SCAN", with: scan ? "1" : "0").replacingOccurrences(of: "$TAKE", with: take ? "1" : "0")
+        // (dev: what went wrong in the page, 1 since the task's last step, 2 since it last read the page's log, 3 all of it)
+        let js = eyeScript.replacingOccurrences(of: "$SCAN", with: scan ? "1" : "0").replacingOccurrences(of: "$TAKE", with: take ? "1" : "0").replacingOccurrences(of: "$DEV", with: String(dev >= 0 ? dev : take ? 1 : 0))
         guard let got = try? appleEvent("CrSu", "ExJa", direct: activeTab(), params: ["JvSc": NSAppleEventDescriptor(string: js)], timeout: 2).stringValue, let e = Eye(got) else {
             eyeOffUntil = Date().addingTimeInterval(0.6); return nil
         }
@@ -1743,7 +2103,7 @@ enum Focus { case none, app(pid_t) }
     /// What `look` says: each window and the parts that show in it, one to a line, or only the lines that hold `words`, those
     /// out of view too; then what the page says of itself: how far it is scrolled, whether it is still loading, and what it
     /// said since the task's last step that may be gone again. Nil when there is no such line.
-    private func look(_ words: String, all: Bool) async -> String? {
+    private func look(_ words: String, all: Bool, whole: Bool = false) async -> String? {
         let (ps, isWhole) = parts(all: all), want = words.lowercased()
         let e = lastEye
         var out: [String] = [], head: String?, lines = 0, hidden = 0
@@ -1775,6 +2135,30 @@ enum Focus { case none, app(pid_t) }
             if !hits.isEmpty { out.append("drawn on the screen:"); out += hits.prefix(20).map { "  \"\(oneLine($0.text, 100))\" at \(Int($0.r.midX)),\(Int($0.r.midY))" }; lines += hits.count }
         }
         if lines == 0 { return want.isEmpty && !ps.isEmpty ? "nothing on the screen names a part yet: look again in a moment, or take a picture" : nil }
+        // (8 Dec, the person: "use as little context as possible ... no repeated full-page dumps") a page looked at whole a second
+        // time is told by what is other than at the first: its lines that are new and those that are gone
+        if want.isEmpty, !all, lines > 0, lines <= 400 {
+            let key = out.first ?? "", body = Array(out.dropFirst())
+            if !whole, let l = lastLook, l.key == key, Date().timeIntervalSince(l.at) < 300, body.count >= 8 {
+                var old: [String: Int] = [:], new: [String: Int] = [:]
+                for x in l.lines { old[x, default: 0] += 1 }
+                for x in body { new[x, default: 0] += 1 }
+                var came: [String] = [], went: [String] = []
+                for x in body { if (old[x] ?? 0) > 0 { old[x]! -= 1 } else { came.append(x) } }
+                for x in l.lines { if (new[x] ?? 0) > 0 { new[x]! -= 1 } else { went.append(x) } }
+                if came.count + went.count <= max(6, body.count / 3) {
+                    let same = body.count - came.count
+                    out = [key]
+                    if came.isEmpty, went.isEmpty { out.append("  the same \(same) parts as at your last look, each where it was: `screen \(name) look --whole` reads them again, `look WORDS` finds one") }
+                    else {
+                        if !came.isEmpty { out.append("  other than at your last look, there now:"); out += came.map { "  " + $0 } }
+                        if !went.isEmpty { out.append("  gone since your last look:"); out += went.map { "  " + $0 } }
+                        out.append("  the other \(same) parts are as they were and where they were: `screen \(name) look --whole` reads them all again")
+                    }
+                }
+            }
+            lastLook = (key, body, Date())
+        }
         if lines > 400 { out.append("and \(lines - 400) more: `screen \(name) look WORDS` keeps the lines that hold WORDS") }
         if hidden > 0 { out.append("\(hidden) more parts are out of view, above or below: scroll, or `screen \(name) look WORDS` finds one") }
         if !isWhole { out.append("there is more than could be read in time: `screen \(name) look WORDS` finds a part by its name") }
@@ -1782,7 +2166,7 @@ enum Focus { case none, app(pid_t) }
             let most = Int(max(e.sh - e.vh, 0))
             if most > 8 { out.append("the page is \(e.sy < 1 ? "at its top" : Int(e.sy) >= most - 1 ? "at its end" : "scrolled \(Int(e.sy)) of \(most) px")\(Int(e.sy) < most - 1 ? ", \(most - Int(e.sy)) px more below" : "")") }
             if !e.isReady || !e.busy.isEmpty { out.append(stillBusy(e)) }
-            let told = sayings(eye(take: true))
+            let took = eye(take: true), told = sayings(took) + (await news(took))
             if !told.isEmpty { out.append(String(told.dropFirst())) }
         }
         if want.isEmpty, ps.contains(where: { $0.calls.contains { $0.range(of: "recaptcha|hcaptcha|captcha|verify you are human|not a robot|verifying you are human", options: .regularExpression) != nil } }) {
@@ -2015,19 +2399,21 @@ enum Focus { case none, app(pid_t) }
             let most = Int(max(a.sh - a.vh, 0))
             s += "\nthe page is now \(a.sy < 1 ? "at its top" : Int(a.sy) >= most - 1 ? "at its end" : "scrolled \(Int(a.sy)) of \(most) px")"
         }
-        s += sayings(eye(take: true), besides: came)
+        let took = eye(take: true)
+        s += sayings(took, besides: came)
+        let news = await news(took)
         if let a = after, !a.isReady || a.busy.contains(where: { !(before.eye?.busy ?? []).contains($0) }) { s += "\n" + stillBusy(a) }
-        if !s.isEmpty || butCursor { return s }
+        if !s.isEmpty || butCursor { return s + news }
         // no named part changed: the picture tells whether anything did
-        guard let old = before.image, let new = quickPicture() else { return "\nnothing a screen reader reads changed: if something should have, take a picture" }
-        guard let d = pictureChange(old, new), d.count >= 24 else { return "\nnothing changed on the screen: \(nothing)" }
+        guard let old = before.image, let new = quickPicture() else { return "\nnothing a screen reader reads changed: if something should have, take a picture" + news }
+        guard let d = pictureChange(old, new), d.count >= 24 else { return "\nnothing changed on the screen: \(nothing)" + news }
         var t = "\nno named part changed, but the screen's picture did, around \(Int(d.box.midX)),\(Int(d.box.midY)) (\(Int(d.box.width)) x \(Int(d.box.height)))"
         if d.box.width * d.box.height < size.width * size.height * 0.5 {
             let lines = wordsDrawn(new, in: d.box.insetBy(dx: -8, dy: -8)).prefix(8)
             if !lines.isEmpty { t += "; drawn there now:\n" + lines.map { "  \"\(oneLine($0.text, 100))\" at \(Int($0.r.midX)),\(Int($0.r.midY))" }.joined(separator: "\n") }
             else { t += ": `screen \(name) shot OUT.png --zoom \(Int(d.box.midX)) \(Int(d.box.midY))` shows it large" }
         } else { t += ": take a picture to see it" }
-        return t
+        return t + news
     }
 
     /// Where typing went: the field that has the typing cursor and what it holds now, or that no field has it.
@@ -2168,36 +2554,15 @@ enum Focus { case none, app(pid_t) }
             // every page is read whole from its first moment: without this a browser just started tells a page's parts only
             // in part for most of a minute (no range of a slider, no row that takes a press), then all of them
             args.append("--force-renderer-accessibility=complete")
+            // what its pages write to their consoles is kept in a file, as a developer reads it in the browser's own tools
+            // (not a switch a site can see, and no remote control: `log` reads the file)
+            args += ["--enable-logging", "--log-file=\(logPath)"]
+            logRead = 0; logged = []
+            browserArgs = args
             if let url { args.append(url) }
-            let a = try await launch(app, args: args, isNew: true, hides: false)
-            browser = a
-            mark("browser: launched")
-            // it names the parts of its pages to accessibility from the start, so the task's presses find them
-            Task { @MainActor in for _ in 0..<20 { try? await Task.sleep(nanoseconds: 250_000_000); if a.isTerminated { return }; nameParts(a.processIdentifier) } }
-            savePids(); save()
-            // its window comes up on this screen; one that comes up elsewhere is brought here, and so is each window it opens later
-            var shown = false
-            // (looked for every 25 ms, not every 100: the wait is the browser's own start and nothing more)
-            for _ in 0..<600 {
-                try? await Task.sleep(nanoseconds: 25_000_000)
-                if a.isTerminated { break }
-                if pull(a) > 0 { shown = true; break }
-            }
-            guard shown else { throw Trouble("its browser started with no window") }
-            mark("browser: window pulled")
-            for _ in 0..<120 where !windowsHere().contains(where: { $0.pid == a.processIdentifier }) { try? await Task.sleep(nanoseconds: 25_000_000) }
-            pulls = 20
-            focus = .app(a.processIdentifier)
-            warm()
-            mark("browser: window here")
-            // and its first page is there to be read before the task is told it is open
-            await wake()
-            mark("browser: has keys")
-            let readBy = Date().addingTimeInterval(6.5)
-            while Date() < readBy { _ = parts(within: 1); if !ownBars.isEmpty { break }; try? await Task.sleep(nanoseconds: 50_000_000) }
-            mark("browser: read")
+            try await startBrowser(app, args: args)
             say("Opened its browser on the screen")
-            return "its browser, \(a.localizedName ?? "Chrome"), is open on the screen\(url.map { ", at \($0)" } ?? "")\(asWho)"
+            return "its browser, \(browser?.localizedName ?? "Chrome"), is open on the screen\(url.map { ", at \($0)" } ?? "")\(asWho)"
         }
         guard var url else { return "its browser is open on the screen" }
         if !who.isEmpty {
@@ -2219,6 +2584,334 @@ enum Focus { case none, app(pid_t) }
         warm()
         say("Went to a page in its browser")
         return "its browser is at \(url)"
+    }
+
+    private var browserArgs: [String] = []
+    /// Starts the browser with what it is started with, and waits until its window is on this screen and its page read.
+    private func startBrowser(_ app: URL, args: [String]) async throws {
+        let a = try await launch(app, args: args, isNew: true, hides: false)
+        browser = a
+        mark("browser: launched")
+        // it names the parts of its pages to accessibility from the start, so the task's presses find them
+        Task { @MainActor in for _ in 0..<20 { try? await Task.sleep(nanoseconds: 250_000_000); if a.isTerminated { return }; nameParts(a.processIdentifier) } }
+        savePids(); save()
+        // its window comes up on this screen; one that comes up elsewhere is brought here, and so is each window it opens later
+        var shown = false
+        // (looked for every 25 ms, not every 100: the wait is the browser's own start and nothing more)
+        for _ in 0..<600 {
+            try? await Task.sleep(nanoseconds: 25_000_000)
+            if a.isTerminated { break }
+            if pull(a) > 0 { shown = true; break }
+        }
+        guard shown else { throw Trouble("its browser started with no window") }
+        mark("browser: window pulled")
+        for _ in 0..<120 where !windowsHere().contains(where: { $0.pid == a.processIdentifier }) { try? await Task.sleep(nanoseconds: 25_000_000) }
+        pulls = 20
+        focus = .app(a.processIdentifier)
+        warm()
+        mark("browser: window here")
+        // and its first page is there to be read before the task is told it is open
+        await wake()
+        mark("browser: has keys")
+        let readBy = Date().addingTimeInterval(6.5)
+        while Date() < readBy { _ = parts(within: 1); if !ownBars.isEmpty { break }; try? await Task.sleep(nanoseconds: 50_000_000) }
+        mark("browser: read")
+    }
+
+    // MARK: resting and sleeping
+    //
+    // (8 Dec, the person: "if it's no longer using the screen, then maybe it should just discard it because it's been looking at
+    // the exact same thing for a long time ... make it use few resources as needed at any point in time") Measured that day: a
+    // browser left on a page of Stripe's held 2.3 GB for as long as its task ran tests, and one on a page that moves kept a
+    // tenth of a processor drawing what nobody saw. So while the task does not use its screen: a page that moves is hidden
+    // after a minute, which stops its drawing and nothing else (its scripts and requests go on), and a screen whose picture
+    // stands still for ten minutes has its browser closed, to open again with the same pages and sign-ins at the task's next
+    // step. One the task typed into waits three times as long. Never while the person has the screen or looks at it.
+
+    /// Looks at the unused screen now and then: hides a browser whose page moves, closes one that stands still long enough.
+    private func mind() {
+        guard let b = browser, !b.isTerminated, asleep == nil, !isResting, !isPersons, window == nil, waiters.isEmpty, !isEnding, !isMinding, !isClosing else { return }
+        guard restAfter > 0 || sleepAfter > 0, CGPreflightScreenCaptureAccess() else { return }
+        let every = min(60, max(1, (sleepAfter > 0 ? sleepAfter : restAfter) / 5))
+        guard Date().timeIntervalSince(usedAt) >= min(every, restAfter > 0 ? restAfter : every), Date().timeIntervalSince(mindedAt) >= every else { return }
+        mindedAt = Date(); isMinding = true
+        let used = usedAt
+        Task { @MainActor in
+            defer { isMinding = false }
+            guard let first = await pictureNow(), let a = squares(first) else { return }
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            guard usedAt == used, !isPersons, window == nil, let second = await pictureNow(), let b = squares(second), usedAt == used else { return }
+            if moved(a, b) {
+                still = nil
+                if restAfter > 0, Date().timeIntervalSince(usedAt) >= restAfter { rest() }
+                return
+            }
+            if let s = still, !moved(s.squares, b) {} else { still = (b, Date()) }
+            guard sleepAfter > 0, let s = still else { return }
+            let unused = Date().timeIntervalSince(usedAt)
+            let typed = typedAt.map { $0.url == (eye()?.url ?? $0.url) } ?? false
+            let need = typed ? sleepAfter * 3 : sleepAfter
+            if unused >= need, Date().timeIntervalSince(s.since) >= need - every * 1.5 - 1 { await shut(unused: unused) }
+        }
+    }
+    private func rest() {
+        guard let b = browser, !b.isTerminated, !isResting else { return }
+        isResting = true
+        b.hide()
+        say("Its browser's page moves with nobody looking: it draws nothing until the task next uses the screen")
+    }
+    /// Closes the browser of a screen nobody uses, as its own Quit does but asking nothing (a page's "Leave site?" would
+    /// keep it open): it writes down its pages and sign-ins, and `rouse` starts it again with them.
+    private func shut(unused: Double) async {
+        guard let b = browser, !b.isTerminated, !isClosing else { return }
+        isClosing = true
+        defer { isClosing = false }
+        let url = eye()?.url ?? (try? appleEvent("core", "getd", direct: prop("URL ", of: activeTab())).stringValue).flatMap { $0 } ?? ""
+        kill(b.processIdentifier, SIGTERM)
+        for _ in 0..<50 where !b.isTerminated { try? await Task.sleep(nanoseconds: 100_000_000) }
+        if !b.isTerminated { b.forceTerminate(); for _ in 0..<20 where !b.isTerminated { try? await Task.sleep(nanoseconds: 100_000_000) } }
+        // (the kept profile stays this screen's while its browser is closed: another screen's browser takes a copy)
+        if usesKept {
+            try? FileManager.default.removeItem(atPath: "\(profile)/SingletonLock")
+            try? FileManager.default.createSymbolicLink(atPath: "\(profile)/SingletonLock", withDestinationPath: "\(ProcessInfo.processInfo.hostName)-\(getpid())")
+        }
+        asleep = (unused, url); still = nil; lastEye = nil; lastLook = nil
+        savePids(); save()
+        say("Closed its browser, unused for \(spell(unused)) with nothing on it changing: it opens again with its pages at the task's next step")
+    }
+    private func spell(_ seconds: Double) -> String { seconds >= 90 ? "\(Int((seconds / 60).rounded())) minutes" : "\(Int(seconds.rounded())) seconds" }
+
+    /// The browser as the task left it, before its next step: shown again, or started again with the pages it had. What it
+    /// says is told beside the step's answer.
+    private func rouse() async -> String {
+        while isClosing { try? await Task.sleep(nanoseconds: 50_000_000) }
+        if isResting {
+            isResting = false
+            guard let b = browser, !b.isTerminated else { return "" }
+            b.unhide()
+            for _ in 0..<60 where !windowsHere().contains(where: { $0.pid == b.processIdentifier }) { try? await Task.sleep(nanoseconds: 25_000_000) }
+            pullAll()
+            await wake()
+            // (its page draws itself again)
+            try? await Task.sleep(nanoseconds: 150_000_000)
+            return ""
+        }
+        guard let was = asleep else { return "" }
+        asleep = nil
+        do {
+            guard let app = browserApp ?? Screen.browserApp(), !browserArgs.isEmpty else { throw Trouble("no browser to open") }
+            for f in ["SingletonLock", "SingletonCookie", "SingletonSocket"] { try? FileManager.default.removeItem(atPath: "\(profile)/\(f)") }
+            allowScripts(profile); if lastProfile != "Default" { allowScripts(profile, dir: lastProfile) }
+            logRead = 0
+            try await startBrowser(app, args: browserArgs + ["--restore-last-session"])
+            // its pages come back by the browser's own doing; the one in front is opened again if it did not
+            let e = await settle(most: 6, least: 0.3)
+            let at = e?.url ?? (try? appleEvent("core", "getd", direct: prop("URL ", of: activeTab())).stringValue).flatMap { $0 } ?? ""
+            if !was.url.isEmpty, at.isEmpty || at.hasPrefix("chrome://") || at == "about:blank" {
+                try? appleEvent("core", "setd", direct: prop("URL ", of: activeTab()), params: ["data": NSAppleEventDescriptor(string: was.url)])
+                await settle(most: 6, least: 0.5)
+            }
+            _ = parts(within: 2)
+            say("Opened its browser again with its pages")
+            return "its browser had been closed, unused for \(spell(was.unused)), and is open again with the same pages and sign-ins, each page loaded afresh: what was typed into one and not sent is gone, so look before you go on"
+        } catch {
+            return "its browser had been closed, unused for \(spell(was.unused)), and did not open again (\(error)): `screen \(name) browser URL` opens it"
+        }
+    }
+    /// The screen's timers run twice a second while it is used or looked at, and every two seconds otherwise.
+    private func pace() {
+        let fast = Date().timeIntervalSince(usedAt) < 30 || window != nil || isPersons || pulls > 0
+        guard fast != paceFast else { return }
+        paceFast = fast
+        for t in timers { t.schedule(deadline: .now() + (fast ? 0.5 : 2), repeating: fast ? 0.5 : 2, leeway: .milliseconds(fast ? 100 : 500)) }
+    }
+
+    // MARK: what went wrong in the page
+
+    /// Reads what the browser wrote to its log of its pages' consoles since last read.
+    private func readConsole() {
+        guard let h = FileHandle(forReadingAtPath: logPath) else { return }
+        defer { try? h.close() }
+        let size = (try? h.seekToEnd()) ?? 0
+        if size < logRead { logRead = 0 }
+        guard size > logRead else { return }
+        if size - logRead > 1_000_000 { logRead = size - 1_000_000 }
+        try? h.seek(toOffset: logRead)
+        var text = String(decoding: h.readData(ofLength: Int(size - logRead)), as: UTF8.self)
+        // (a line the browser is still writing is read next time)
+        guard let end = text.range(of: "\n", options: .backwards) else { return }
+        text = String(text[..<end.upperBound])
+        logRead += UInt64(text.utf8.count)
+        guard let re = try? NSRegularExpression(pattern: #"\[\d+:\d+:(\d\d)(\d\d)/(\d\d)(\d\d)(\d\d)\.(\d+):[A-Z]+:CONSOLE[:(](\d+)\)?\] "(.*?)", source: (.*?) \((\d+)\)\n"#, options: [.dotMatchesLineSeparators]) else { return }
+        let ns = text as NSString, cal = Calendar.current, year = cal.component(.year, from: Date())
+        for m in re.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
+            func part(_ i: Int) -> String { ns.substring(with: m.range(at: i)) }
+            let said = part(8), source = part(9), line = part(10)
+            var c = DateComponents(); c.year = year; c.month = Int(part(1)); c.day = Int(part(2)); c.hour = Int(part(3)); c.minute = Int(part(4)); c.second = Int(part(5))
+            let at = (cal.date(from: c) ?? Date()).addingTimeInterval((Double("0." + part(6)) ?? 0))
+            // (a script of the screen's own that was no expression: not the page's doing)
+            if said.hasPrefix("Uncaught SyntaxError"), ownNoise.contains(where: { at >= $0.from && at <= $0.to }) { continue }
+            let file = String((source.split(separator: "?").first ?? "").split(separator: "/").last ?? "")
+            let from = source.isEmpty ? "" : (file.isEmpty ? oneLine(source, 60) : file) + ":" + line
+            if let l = logged.last, l.text == said, l.from == from { logged[logged.count - 1].times += 1; logged[logged.count - 1].told = 0; continue }
+            logged.append(Logged(text: said, from: from, at: at, isBad: readsAsError(said)))
+        }
+        if logged.count > 400 { logged.removeFirst(logged.count - 400) }
+    }
+    private func short(_ url: String, on page: String) -> String {
+        guard let u = URLComponents(string: url), let host = u.host else { return oneLine(url, 100) }
+        let path = u.path + (u.query.map { "?" + $0 } ?? "")
+        return oneLine(URLComponents(string: page)?.host == host ? (path.isEmpty ? "/" : path) : host + path, 100)
+    }
+    private func failed(_ n: [String: Any], on page: String) -> String {
+        let status = (n["s"] as? NSNumber)?.intValue ?? 0, ms = (n["ms"] as? NSNumber)?.intValue ?? 0, kind = n["k"] as? String ?? ""
+        return (status > 0 ? "\(status)" : "did not load") + " " + short(n["u"] as? String ?? "", on: page) + " (" + (kind.isEmpty ? "a request" : kind) + (ms >= 1000 ? String(format: ", %.1f s", Double(ms) / 1000) : "") + ")"
+    }
+    private func jumped(_ j: [String: Any]) -> String {
+        func n(_ k: String) -> Int { (j[k] as? NSNumber)?.intValue ?? 0 }
+        let dx = n("dx"), dy = n("dy"), what = j["what"] as? String ?? "", others = n("n") - 1
+        let way = [dy != 0 ? "\(abs(dy)) px \(dy > 0 ? "down" : "up")" : nil, dx != 0 ? "\(abs(dx)) px \(dx > 0 ? "right" : "left")" : nil].compactMap { $0 }.joined(separator: " and ")
+        return (what.isEmpty ? "a part" : what) + " moved " + (way.isEmpty ? "a little" : way) + (others > 0 ? ", \(others) more part\(others == 1 ? "" : "s") with it" : "") + String(format: ", %.1f s after the page loaded", Double(n("t")) / 1000)
+    }
+    /// What went wrong in the page since the task's last step, as a developer would have seen in the browser's own tools and
+    /// a person looking at the page would not: lines of its console that read as errors, requests that failed, parts that
+    /// jumped with no press, a page that froze; and once for a page, that something on it keeps moving. (8 Dec, the person:
+    /// "the goal ultimately is that AI is better than a human at using the screen")
+    private func news(_ e: Eye?) async -> String {
+        guard let b = browser, !b.isTerminated else { return "" }
+        var s = ""
+        readConsole()
+        let bad = logged.indices.filter { logged[$0].isBad && logged[$0].told & 1 == 0 }
+        for i in logged.indices { logged[i].told |= 1 }
+        if !bad.isEmpty {
+            s += "\nthe page's console says:" + bad.suffix(3).map { "\n  \"\(oneLine(logged[$0].text, 240))\"" + (logged[$0].from.isEmpty ? "" : " (\(logged[$0].from))") + (logged[$0].times > 1 ? ", \(logged[$0].times) times" : "") }.joined()
+            if bad.count > 3 { s += "\n  and \(bad.count - 3) more such lines before those" }
+        }
+        if let e {
+            if !e.net.isEmpty { s += "\nrequests failed: " + e.net.suffix(4).map { failed($0, on: e.url) }.joined(separator: "; ") + (e.net.count > 4 ? "; and \(e.net.count - 4) more" : "") }
+            if let j = e.shifts.max(by: { (($0["v"] as? NSNumber)?.doubleValue ?? 0) < (($1["v"] as? NSNumber)?.doubleValue ?? 0) }) {
+                s += "\nthe page jumped by itself: " + jumped(j) + (e.shifts.count > 1 ? " (and \(e.shifts.count - 1) more such jumps)" : "")
+            }
+            if let f = e.slow.max(by: { (($0["ms"] as? NSNumber)?.intValue ?? 0) < (($1["ms"] as? NSNumber)?.intValue ?? 0) }) {
+                s += String(format: "\nthe page froze for %.1f s", Double((f["ms"] as? NSNumber)?.intValue ?? 0) / 1000) + (e.slow.count > 1 ? ", and \(e.slow.count - 1) more times" : "")
+            }
+            // whether it keeps moving, said once for a page: two pictures a moment apart, more than a typing cursor's blink
+            if movingTold != e.url, let a = quickPicture() {
+                try? await Task.sleep(nanoseconds: 140_000_000)
+                if let c = quickPicture(), let d = pictureChange(a, c), d.count >= 64, d.box.width > 4 {
+                    movingTold = e.url
+                    s += "\nsomething on the screen keeps moving, around \(Int(d.box.midX)),\(Int(d.box.midY)) (\(Int(d.box.width)) x \(Int(d.box.height))): `screen \(name) watch` says what moves, how often and by how much"
+                }
+            }
+        }
+        if !s.isEmpty, !bad.isEmpty || !(e?.net.isEmpty ?? true) { s += "\n(`screen \(name) log` reads the page's console and its failed requests whole)" }
+        return s
+    }
+    /// The page's log, read whole: every line of its console since the task last read it (all of them with `all`), those
+    /// that read as errors marked, then the requests that failed, the jumps and the freezes.
+    private func pageLog(all: Bool, words: String) -> String {
+        readConsole()
+        let e = eye(dev: all ? 3 : 2), want = words.lowercased()
+        var out: [String] = []
+        let lines = logged.indices.filter { (all || logged[$0].told & 2 == 0) && (want.isEmpty || logged[$0].text.lowercased().contains(want)) }
+        for i in logged.indices { logged[i].told |= 3 }
+        if !lines.isEmpty {
+            out.append("the page's console\(all ? "" : ", since you last read it") (! marks a line that reads as an error: the browser does not say how a page logged it):")
+            out += lines.suffix(40).map { "  \(logged[$0].isBad ? "!" : " ") \"\(oneLine(logged[$0].text, 300))\"" + (logged[$0].from.isEmpty ? "" : " (\(logged[$0].from))") + (logged[$0].times > 1 ? ", \(logged[$0].times) times" : "") }
+            if lines.count > 40 { out.insert("  \(lines.count - 40) lines before these are left out: `screen \(name) log WORDS` keeps those that hold WORDS", at: 1) }
+        }
+        if let e {
+            let net = e.net.filter { want.isEmpty || ($0["u"] as? String ?? "").lowercased().contains(want) }
+            if !net.isEmpty { out.append("requests that failed:"); out += net.map { "  " + failed($0, on: e.url) } }
+            if want.isEmpty {
+                if !e.shifts.isEmpty { out.append("the page jumped by itself (no press or key before it):"); out += e.shifts.suffix(6).map { "  " + jumped($0) } }
+                if !e.slow.isEmpty { out.append("the page froze: " + e.slow.suffix(6).map { String(format: "%.1f s, %.1f s after it loaded", Double(($0["ms"] as? NSNumber)?.intValue ?? 0) / 1000, Double(($0["t"] as? NSNumber)?.intValue ?? 0) / 1000) }.joined(separator: "; ")) }
+            }
+        }
+        if out.isEmpty { return want.isEmpty ? "nothing new in the page's console, no request failed, nothing jumped and nothing froze\(all ? "" : " since you last read it: `screen \(name) log --all` reads all of it again")" : "nothing in the page's console or among its failed requests holds \"\(words)\"" }
+        return out.joined(separator: "\n")
+    }
+
+    // MARK: watching it move
+
+    /// What a watch of the screen saw, in a few lines: the places whose picture changed and how, what the page itself says
+    /// moved and by how much, and how evenly the page drew.
+    private func watched(_ w: Watch, _ page: [String: Any], strip: String, which: Int) throws -> String {
+        let places = w.places(), span = (w.times.last ?? 0) - (w.times.first ?? 0)
+        guard w.times.count >= 2 else { throw Trouble("the Mac gave no pictures of the screen to watch: `screen \(name) shot OUT.png` takes one") }
+        let seen = parts(within: 2).parts.filter { $0.isShown && $0.kind != "window" && !$0.name.isEmpty }
+        func area(_ r: CGRect) -> CGFloat { r.isNull ? 0 : r.width * r.height }
+        func named(_ box: CGRect) -> String {
+            if let p = seen.filter({ area($0.r.intersection(box)) >= 0.6 * area(box) }).min(by: { area($0.r) < area($1.r) }) { return ", on \(p.kind) \"\(oneLine(p.name, 50))\"" }
+            if let p = seen.filter({ box.contains($0.at) }).max(by: { area($0.r) < area($1.r) }) { return ", around \(p.kind) \"\(oneLine(p.name, 50))\"" }
+            return ""
+        }
+        var out = [String(format: "watched the screen for %.1f s, %d pictures: ", span, w.times.count) + (places.isEmpty ? "nothing on it changed" : places.count == 1 ? "its picture changed in one place" : "its picture changed in \(places.count) places")]
+        for (i, p) in places.prefix(6).enumerated() {
+            out.append("  \(i + 1)  at \(Int(p.box.midX)),\(Int(p.box.midY)), \(Int(p.box.width)) x \(Int(p.box.height))\(named(p.box)): \(w.says(p))")
+        }
+        if places.count > 6 { out.append("  and \(places.count - 6) smaller places") }
+        // what the page itself says of it
+        func int(_ o: [String: Any], _ k: String) -> Int { (o[k] as? NSNumber)?.intValue ?? 0 }
+        func pair(_ o: [String: Any], _ k: String) -> (Double, Double) { let a = o[k] as? [NSNumber] ?? []; return (a.first?.doubleValue ?? 0, a.last?.doubleValue ?? 0) }
+        func px(_ v: Double) -> String { v == v.rounded() ? String(Int(v)) : String(format: "%.1f", v) }
+        func spot(_ m: [String: Any]) -> String {
+            guard let a = pageArea else { return "" }
+            let to = pair(m, "to"), size = pair(m, "size")
+            return " at \(Int(a.r.minX + CGFloat(to.0 + size.0 / 2) * a.scale)),\(Int(a.r.minY + CGFloat(to.1 + size.1 / 2) * a.scale))"
+        }
+        let movers = page["moved"] as? [[String: Any]] ?? []
+        var lines: [String] = [], jumps: [String: [[String: Any]]] = [:], order: [String] = []
+        for m in movers {
+            let n = int(m, "n"), x = pair(m, "x"), y = pair(m, "y"), wd = pair(m, "w"), ht = pair(m, "h"), op = pair(m, "op"), vis = int(m, "vis"), t = pair(m, "t"), from = pair(m, "from"), to = pair(m, "to")
+            let dx = x.1 - x.0, dy = y.1 - y.0, mx = to.0 - from.0, my = to.1 - from.1
+            // parts that moved once, together and by as much, are one jump
+            if n == 1, vis == 0, abs(mx) >= 0.5 || abs(my) >= 0.5 {
+                let key = "\(Int(t.0 / 60)) \(px(mx)) \(px(my))"
+                if jumps[key] == nil { order.append(key) }
+                jumps[key, default: []].append(m); continue
+            }
+            var bits: [String] = []
+            if vis > 0 { bits.append(vis == 1 ? (int(m, "shown") == 1 ? "came to show" : "was hidden") : "is hidden and shown again and again") }
+            if dx >= 0.5 || dy >= 0.5 {
+                if n == 1 || int(m, "rev") == 0 {
+                    bits.append((n == 1 ? "moved " : "slides ") + [abs(mx) >= 0.5 ? "\(px(abs(mx))) px \(mx > 0 ? "right" : "left")" : nil, abs(my) >= 0.5 ? "\(px(abs(my))) px \(my > 0 ? "down" : "up")" : nil].compactMap { $0 }.joined(separator: " and "))
+                } else {
+                    bits.append("shakes " + [dx >= 0.5 ? "left and right by \(px(dx)) px" : nil, dy >= 0.5 ? "up and down by \(px(dy)) px" : nil].compactMap { $0 }.joined(separator: " and "))
+                }
+            }
+            if wd.1 - wd.0 >= 0.5 || ht.1 - ht.0 >= 0.5 { bits.append("its size goes between \(px(wd.0)) x \(px(ht.0)) and \(px(wd.1)) x \(px(ht.1))") }
+            if vis == 0, op.1 - op.0 >= 0.1 { bits.append("fades between \(op.0) and \(op.1)") }
+            guard !bits.isEmpty else { continue }
+            let often = n > 1 ? ", \(n) times" + (t.1 > t.0 ? ", about every \(max(10, Int(((t.1 - t.0) / Double(n - 1) / 10).rounded()) * 10)) ms" : "") : String(format: ", once, %.1f s in", t.0 / 1000)
+            lines.append("  \(m["d"] as? String ?? "a part")\(spot(m)) \(bits.joined(separator: ", "))\(often)")
+        }
+        let came = (page["came"] as? [[String: Any]] ?? [])
+        for key in order {
+            guard let g = jumps[key], let m = g.first else { continue }
+            let from = pair(m, "from"), to = pair(m, "to"), mx = to.0 - from.0, my = to.1 - from.1, t = pair(m, "t").0
+            let way = [abs(my) >= 0.5 ? "\(px(abs(my))) px \(my > 0 ? "down" : "up")" : nil, abs(mx) >= 0.5 ? "\(px(abs(mx))) px \(mx > 0 ? "right" : "left")" : nil].compactMap { $0 }.joined(separator: " and ")
+            let cause = came.first { abs(Double(int($0, "t")) - t) < 120 }.map { ", as \($0["d"] as? String ?? "a part") came in" } ?? ""
+            lines.append("  " + (g.count == 1 ? "\(m["d"] as? String ?? "a part")\(spot(m)) moved \(way)" : "\(g.count) parts jumped \(way) at once (\(g.prefix(2).map { $0["d"] as? String ?? "a part" }.joined(separator: "; "))\(g.count > 2 ? "; and \(g.count - 2) more" : ""))") + String(format: ", %.1f s in", t / 1000) + cause)
+        }
+        if !lines.isEmpty {
+            out.append("the page says:")
+            out += lines.prefix(10)
+            let more = lines.count - min(lines.count, 10) + int(page, "more")
+            if more > 0 { out.append("  and \(more) more parts changed") }
+        }
+        if int(page, "frames") > 0 {
+            let late = (page["late"] as? [[String: Any]] ?? []).map { String(format: "%d ms at %.1f s", int($0, "ms"), Double(int($0, "t")) / 1000) }
+            out.append("the page drew \(int(page, "frames")) frames in \(String(format: "%.1f", Double(int(page, "ms")) / 1000)) s, one about every \(int(page, "mid")) ms" + (late.isEmpty ? ", none late" : "; it froze for " + late.joined(separator: ", ")))
+        }
+        if !strip.isEmpty {
+            guard places.indices.contains(which - 1) else { throw Trouble(places.isEmpty ? "nothing on the screen changed, so there is no strip to draw" : "there is no place \(which): the places are 1 to \(places.count)") }
+            guard let img = w.strip(of: places[which - 1]), writePicture(img, to: strip) else { throw Trouble("could not write \(strip)") }
+            out.append("wrote \(strip) \(img.width)x\(img.height): place \(which) picture by picture, from the one before it first changed, each with when it was taken")
+        } else if !places.isEmpty {
+            out.append("`screen \(name) watch --strip OUT.png` draws place 1 picture by picture, side by side (--place N: another place)")
+        }
+        return out.joined(separator: "\n")
     }
 
     /// Asks the browser what is in its page now and then for a few seconds: it names a page's parts to accessibility only once
@@ -2294,6 +2987,7 @@ enum Focus { case none, app(pid_t) }
         \(code)
         );if(v&&typeof v.then==='function'){window.__codopusScreen=undefined;v.then(r=>window.__codopusScreen=['\u{1}'+s(r)],e=>window.__codopusScreen=['\u{2}'+String(e)]);return '\u{3}'}return '\u{1}'+s(v)})()
         """
+        let began = Date()
         var got = try run(wrapped).stringValue ?? ""
         if got == "\u{3}" {
             for _ in 0..<150 {
@@ -2305,6 +2999,8 @@ enum Focus { case none, app(pid_t) }
         if got.hasPrefix("\u{1}") { return String(got.dropFirst()) }
         if got.hasPrefix("\u{2}") { throw Trouble(String(got.dropFirst())) }
         // not an expression: run as statements, their last value given back
+        ownNoise.append((began.addingTimeInterval(-0.05), Date().addingTimeInterval(0.5)))
+        if ownNoise.count > 20 { ownNoise.removeFirst() }
         return words(of: try run(code))
     }
     private func words(of d: NSAppleEventDescriptor) -> String {
@@ -3299,6 +3995,8 @@ enum Focus { case none, app(pid_t) }
 
     /// The display the person's pointer is on, not this screen.
     private func personsScreen() -> NSScreen? {
+        // (CODOPUS_SCREEN_VIEW_ON, for a measure: the display their window is put on, so it is opened out of their sight)
+        if let d = env["CODOPUS_SCREEN_VIEW_ON"].flatMap({ UInt32($0) }), let s = NSScreen.screens.first(where: { ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == d }) { return s }
         let mouse = NSEvent.mouseLocation
         let theirs = NSScreen.screens.filter { ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value != id }
         return theirs.first(where: { NSMouseInRect(mouse, $0.frame, false) }) ?? theirs.first
@@ -3850,6 +4548,30 @@ func allowScripts(_ profile: String, dir: String = "Default") {
     if let out = try? JSONSerialization.data(withJSONObject: o) { FileManager.default.createFile(atPath: path, contents: out, attributes: [.posixPermissions: 0o600]) }
 }
 
+// MARK: - A program of its own for each screen
+//
+// The Mac lets all the programs started from one file hold a single recording of the screen between them. Two screens at once
+// took each other's pictures away: the second one's never came, a picture of either could wait for ever, and each kept a
+// third of a processor busy asking again (measured 8 Dec, the day pictures were first read the Mac's older way: three
+// screens, nothing open, 98% of a processor; each from a copy of the file, 0.4%). So a screen is served by a copy of this
+// program at a place of its own, which the disk makes without copying a byte.
+func asItsOwn(_ name: String) {
+    guard env["CODOPUS_SCREEN_OWN"] == nil, let exe = Bundle.main.executablePath else { return }
+    if let st = readState(name), let pid = st["pid"] as? Int, isAlive(Int32(pid)) { return }
+    try? FileManager.default.createDirectory(atPath: screensDir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+    var h: UInt32 = 2166136261
+    for b in (name + "\n" + screensDir).utf8 { h = (h ^ UInt32(b)) &* 16777619 }
+    let copy = "\(screensDir)/screen-\(String(h, radix: 36))"
+    unlink(copy)
+    guard clonefile(exe, copy, 0) == 0 || (try? FileManager.default.copyItem(atPath: exe, toPath: copy)) != nil else { return }
+    chmod(copy, 0o700)
+    setenv("CODOPUS_SCREEN_OWN", copy, 1); setenv("CODOPUS_SCREEN_FROM", exe, 1); setenv("CODOPUS_SCREEN_BUILD", buildMark, 1)
+    var argv: [UnsafeMutablePointer<CChar>?] = ([copy] + CommandLine.arguments.dropFirst()).map { strdup($0) } + [nil]
+    execv(copy, &argv)
+    // (it could not be run: this program serves the screen itself)
+    unsetenv("CODOPUS_SCREEN_OWN"); unlink(copy)
+}
+
 // MARK: - Start
 
 var args = Array(CommandLine.arguments.dropFirst())
@@ -3901,7 +4623,8 @@ if args[0] == "reap", args.count == 3, isName(args[1]), let daemon = Int32(args[
     for _ in 0..<30 where pids.contains(where: { isAlive($0) }) { usleep(100_000) }
     for p in pids where isAlive(p) { kill(p, SIGKILL) }
     if let st = readState(args[1]), (st["pid"] as? Int).map({ Int32($0) }) == daemon { unlink(statePath(args[1])); unlink(socketPath(args[1])) }
-    unlink(pidsPath(args[1]))
+    unlink(pidsPath(args[1])); unlink("\(screensDir)/\(args[1]).console.log")
+    if let own = env["CODOPUS_SCREEN_OWN"] { unlink(own) }
     keepCopy("\(screensDir)/\(args[1]).browser")
     exit(0)
 }
@@ -3924,6 +4647,7 @@ case "start":
         guard p.count == 2, p[0] >= 640, p[0] <= 2560, p[1] >= 480, p[1] <= 1600 else { fail("screen: a size is WIDTHxHEIGHT, from 640x480 to 2560x1600", 2) }
         size = CGSize(width: p[0], height: p[1])
     }
+    asItsOwn(name)
     mark("started")
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
@@ -3944,14 +4668,14 @@ case "shot":
     req["path"] = whole(rest[0])
     ask(name, req)
 case "look":
-    let all = flag("--all"), gone = flag("--gone")
+    let all = flag("--all"), gone = flag("--gone"), isWhole = flag("--whole")
     var secs = 0.0
     if let i = rest.firstIndex(of: "--wait") {
         secs = 10; rest.remove(at: i)
         if i < rest.count, let n = Double(rest[i]) { secs = n; rest.remove(at: i) }
     }
     if gone, rest.isEmpty { fail("screen: look --gone takes the words to wait for the going of", 2) }
-    ask(name, ["do": "look", "words": rest.joined(separator: " "), "all": all, "wait": secs, "gone": gone])
+    ask(name, ["do": "look", "words": rest.joined(separator: " "), "all": all, "wait": secs, "gone": gone, "whole": isWhole])
 case "click":
     let right = flag("--right"), double = flag("--double"), triple = flag("--triple"), reader = flag("--reader"), pointer = flag("--pointer"), quiet = flag("--quiet")
     let with = ["shift", "cmd", "alt", "ctrl"].filter { flag("--" + $0) }, near = option("--near") ?? ""
@@ -4042,6 +4766,13 @@ case "person-type":
 case "person-stray":
     // for tests: an app of the screen in front by itself and a key of the person's just then; --clicked as from their Dock
     ask(name, ["do": verb, "clicked": flag("--clicked")])
+case "log":
+    let all = flag("--all")
+    ask(name, ["do": "log", "all": all, "words": rest.joined(separator: " ")])
+case "watch":
+    let strip = option("--strip").map(whole) ?? "", place = Double(option("--place") ?? "1") ?? 1
+    guard rest.count <= 1, rest.first.map({ Double($0) != nil }) ?? true else { fail("screen: watch takes how many seconds to watch, 2 when none is given, and --strip OUT.png for one picture of what moved", 2) }
+    ask(name, ["do": "watch", "secs": Double(rest.first ?? "2") ?? 2, "strip": strip, "place": place])
 case "windows", "info", "wait", "back", "stop", "person-close":
     ask(name, ["do": verb])
 default:
