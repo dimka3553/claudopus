@@ -1824,6 +1824,9 @@ test("a chat's own thread may only read, run a single command in the background,
     const answered = await $.ui.mount({ ...WAITS, requestId, props: { text, isFirstOfReply: true } } as never)
     const question = await until(async () => answered.find({ type: 'Text', text: 'Push the nose fix?' }))
     expect([question?.props.color, question?.props.bold, (await answered.find({ type: 'Text', text: '✓ You answered “Push it”' }))?.props.dimColor, Boolean(await answered.find({ type: 'Text', text: '✓ Answered' })), Boolean(await answered.find({ type: 'Markdown', text: ABOUT }))]).toEqual([undefined, undefined, true, false, true])
+    // (outlined in its task's colour as it stands: purple, as the task works on with the answer; "they should still be surrounded
+    // by the color of their task")
+    expect((await answered.findAll({ type: 'Box' })).filter(one => one.key === 'outline-top').map(one => one.props.backgroundColor)).toEqual(['#8A63F0'])
     expect((await answered.findAll({ type: 'Button' })).some(b => b.props.label === 'Push it')).toBe(false)
     await answered.unmount()
   }

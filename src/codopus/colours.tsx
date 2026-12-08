@@ -410,7 +410,9 @@ const waitsIn = async ($: EngineInterface, e: { requestId: string; surface: stri
       return {
         item: answer?.isKept && item.said !== answer.line ? { ...item, said: answer.line } : item,
         // (what it said from its card where this line was kept before it kept that too)
-        node: answeredBlock(ui, `waits-answered-${n}-${i}`, NEED_LABEL[item.kind], item.details || item.command || !was ? item : { ...waitShownOfAnswered(was), ...item }, said, foldOf($, `${shownKey}|${i}`)),
+        // Outlined in its task's colour as it stands now, as the open block was in amber: purple while the task works on, blue
+        // delivered, green done (8 Dec, the person: "they should still be surrounded by the color of their task")
+        node: squareOutline(ui.Box, stageColor(stageOf(cards, card)) ?? QUIET_EDGE, `wa-${n}-${i}`, answeredBlock(ui, `waits-answered-${n}-${i}`, NEED_LABEL[item.kind], item.details || item.command || !was ? item : { ...waitShownOfAnswered(was), ...item }, said, foldOf($, `${shownKey}|${i}`), true)),
       }
     })
     if (shown.length && JSON.stringify(drawn.map(one => one.item)) !== JSON.stringify((await waitsShownNow($)).get(shownKey))) keepWaitsShown($, shownKey, drawn.map(one => one.item))
