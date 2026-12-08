@@ -107,8 +107,9 @@ export type Todo = {
   asksBefore?: NonNullable<Todo['ask']>[]
   // The questions the person answered on this card, oldest first, the newest few of them: what was asked (`at`: when) and what they
   // pressed or wrote, so the card, its Details and the chat keep saying both once the question is gone (asking.tsx, withAnswered).
-  // What it was about is kept for the newest alone
-  answered?: { at: number; text: string; details?: string; said: string; isPermission?: true; isPress?: true; answeredAt: number }[]
+  // What it said and its command are kept whole for every one; `isPermission`: a permission (a command Claude Code blocked, or one
+  // held for the person's press, kept with `isPress`)
+  answered?: { at: number; text: string; details?: string; command?: string; said: string; isPermission?: true; isPress?: true; answeredAt: number }[]
   // Admin commands it, or a helper of it, wants to run, each held until the person presses Allow or Deny on this card: the Mac
   // (`here` or an ssh host), the exact command, the agent that runs it, and whether Allow covers the whole piece of work
   // What waits for the person's press: an admin command, a release to main ('release'), or a change to a file of theirs ('file')

@@ -530,6 +530,8 @@ const panelHooks = (on: On) => {
               </Button>
             </Box>
           ) : null}
+          {/* What it said, folded under one press, whole once open */}
+          {said.ask ? answeredMore(table, `answered-${one.id}`, said.was, foldOf($, `answered-${one.id}`)) : null}
           <Box flexDirection="row" gap={2} height={1} overflow="hidden">
             <Box flexShrink={1} minWidth={0} height={1} overflow="hidden">
               <Button key={`answered-${one.id}-${presses}`} plain dimColor hover={{ scope: `answered-${one.id}`, underline: true }} onPress={() => openWork($, one.id)}>
@@ -2123,7 +2125,7 @@ const panelHooks = (on: On) => {
       [
         blocksSign(one),
         runsShownOn(one, at).length,
-        (said => (said ? (said.ask ? 'answered 2' : 'answered') : ''))(answeredOn(one, at, looksDelivered(one) || Boolean(one.closedAt))),
+        (said => (said ? (said.ask ? `answered 2${said.was?.details || said.was?.command ? unfolded.has(`answered-${one.id}`) : ''}` : 'answered') : ''))(answeredOn(one, at, looksDelivered(one) || Boolean(one.closedAt))),
         needsPerson(one) ? 0 : looksDelivered(one) ? 1 : 2,
         treeRows.get(one.id) ?? 0,
         looksDelivered(one) ? `asks ${one.questions?.length ?? 0}` : '',
