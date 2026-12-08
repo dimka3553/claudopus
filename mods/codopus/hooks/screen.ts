@@ -14,6 +14,12 @@ export const screenOf = (card: { bg?: { cmd?: string }[] } | undefined): string 
 // The card's line while it has one, and the one button that opens the person's window onto it, on the card and on a question
 export const SCREEN_LINE = 'Using its own screen'
 export const VIEW_SCREEN = 'View screen'
+// The line and its button show only while the task works on its screen, the person's window onto it is open, or a question asks
+// for their hands there: never while it merely serves one (8 Dec, the person: "sometimes it's using the screen, but it's doing
+// nothing on that screen, so I'm confused. Why is it even needing the screen to do things? If it's actually doing something,
+// then maybe it should be seen"). The screen says so itself: its last line is one of these once nothing has used it for a minute,
+// from its start until its first use, and while its browser rests or is closed (screen/main.swift `say`, unused)
+export const SCREEN_IDLE = /^(Nothing is using the screen|Its own screen is ready|Closed its browser, unused|Its browser's page moves)/
 // While that window is open the same button reads this and closes it; `closing` ends when the window is closed by any means (exit 8: still open)
 export const HIDE_SCREEN = 'Hide screen'
 export const screenHide = (runner: string, name: string) => [runner, name, 'hide']

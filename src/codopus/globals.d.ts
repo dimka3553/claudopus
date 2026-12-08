@@ -945,6 +945,7 @@ declare global {
   export import opensView = M42.opensView
   export import SCREEN_ASKED = M42.SCREEN_ASKED
   export import SCREEN_LINE = M42.SCREEN_LINE
+  export import SCREEN_IDLE = M42.SCREEN_IDLE
   export import SCREEN_MISSING = M42.SCREEN_MISSING
   export import screenOf = M42.screenOf
   export import screenStop = M42.screenStop

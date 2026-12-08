@@ -144,6 +144,34 @@ test("while the person's window onto a task's screen is open its button reads Hi
   expect(await label('a1')).toBe('Hide screen')
 })
 
+test("a card says its task is using its own screen, with View screen, only while it does: not while the screen stands ready, says nothing uses it or has closed its unused browser, and again once the task works there", SLOW, async ($, on) => {
+  // (8 Dec, the person: "sometimes it's using the screen, but it's doing nothing on that screen, so I'm confused"; a card read
+  // "Using its own screen" over "Serving · last: screen is ready, out of sight" while its task only watched a deploy)
+  let now = 1_700_000_000_000
+  let said = "Its own screen is ready, 1280 x 800, out of the person's sight\n"
+  const { clock } = world(on, { jobs: { output: () => said, wroteAt: () => now - 2_000 } })
+  const advance = async (ms: number) => ((now += ms), await clock.advance(ms))
+  await $.session.start(start)
+  await $.agent.spawn({ ...spawn, prompt: 'Fix the nose in /repo' } as never)
+  await $.tool.call({ tool: 'Bash', tool_use_id: 's1', agentId: 'a1', command: "'/mods/codopus/bin/screen' fix-the-nose start", description: 'Serve its own screen', run_in_background: true } as never)
+  const shows = async (want: boolean) =>
+    until(async () => {
+      await advance(20_000)
+      const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
+      const has = Boolean(await pane.find({ type: 'Text', text: 'Using its own screen' })) && (await pane.findAll({ type: 'Button' })).some(one => one.props.label === 'View screen')
+      const none = !(await pane.find({ type: 'Text', text: 'Using its own screen' })) && !(await pane.findAll({ type: 'Button' })).some(one => one.props.label === 'View screen')
+      // (its command's row stays, with what the screen said last)
+      const row = Boolean(await pane.find({ type: 'Text', text: /^Serving/ }))
+      await pane.unmount()
+      return row && (want ? has : none) ? true : undefined
+    })
+  expect(await shows(false)).toBe(true)
+  for (const [line, want] of [['Went to a page in its browser', true], ['Nothing is using the screen', false], ['The task is at work on the screen', true], ["Its browser's page moves with nobody looking: it draws nothing until the task next uses the screen", false], ['Clicked Save in Google Chrome', true], ["Closed its browser, unused for 10 minutes with nothing on it changing: it opens again with its pages at the task's next step", false]] as const) {
+    said += `${line}\n`
+    expect(`${line}: ${await shows(want)}`).toBe(`${line}: true`)
+  }
+})
+
 test('a question that asks the person for a value the task can get itself, a key\'s box too, is turned back once with where to get it: the 8 Dec box that asked them to paste FaceIQ\'s Slash account number from app.slash.com; what is theirs alone is shown at once', async ($, on) => {
   // (the tests' other questions are a line each: here they are checked as a task's are)
   const { files } = world(on, { env: { CODOPUS_ASKS: '' } })
