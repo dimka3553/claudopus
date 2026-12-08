@@ -50,7 +50,7 @@ const FACTS: [string, RegExp][] = [
   ['To', /^(?:to|pay to|send to|recipient|payee|beneficiary|destination|to account)$/],
   ['Method', /^(?:method|payment method|send by|via|payment type|delivery method)$/],
   ['Subject', /^subject$/],
-  ['Message', /^(?:message|your message|how can we help(?: you)?\??|describe (?:your|the) (?:issue|problem)|details|comment|your question|question|body|additional (?:details|information))$/],
+  ['Message', /^(?:message|your message|write a (?:reply|message)|reply|how can we help(?: you)?\??|describe (?:your|the) (?:issue|problem)|details|comment|your question|question|body|additional (?:details|information))$/],
   ['Memo', /^(?:memo|note|reference|description)$/],
 ]
 const AMOUNT = /[$€£]\s?\d[\d,]*(?:\.\d{1,2})?|\d[\d,]*(?:\.\d{1,2})?\s?(?:USD|EUR|GBP|CAD|AUD)\b/
@@ -64,10 +64,13 @@ export const pageFacts = (lines: string[]): Record<string, string> => {
   const parts = lines.map(partOf)
   const facts: Record<string, string> = {}
   parts.forEach((part, n) => {
-    const said = part.name.replace(/\s*[:*]\s*$/, '').toLowerCase()
+    const said = part.name.replace(/\s*(?:[:*]|…|\.\.\.)\s*$/, '').toLowerCase()
+    // (a message is only what a box to type in holds, never the words after a heading that reads like its label: 8 Dec, "How can we
+    // help?" over Stripe's search said "- Message: Search for")
+    const isBox = /field|text area|text box|editor/.test(part.kind)
     const inline = /^([A-Za-z ]{2,24}):\s*(.+)$/.exec(part.name)
     for (const [fact, label] of FACTS) {
-      if (facts[fact]) continue
+      if (facts[fact] || (fact === 'Message' && (!isBox || !part.value))) continue
       if (label.test(said)) {
         // its own value (a field, a list), else the next words that say something
         const next = part.value || parts.slice(n + 1, n + 4).map(one => one.value || one.name).find(one => one && !FACTS.some(([, other]) => other.test(one.replace(/\s*[:*]\s*$/, '').toLowerCase())))

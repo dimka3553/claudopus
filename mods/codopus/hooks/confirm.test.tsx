@@ -61,7 +61,7 @@ test('the confirmation of a press says what happens with the figures the page it
   expect([mail?.ask, mail?.yes]).toEqual(['Send this email to ana@example.com?', 'Send it'])
   // What a press does comes from its button, never from the site alone: a message to Stripe's support moves no money (8 Dec: its
   // card said "once it goes, the money has left the account"), and its typed message is said with it
-  const support = pressAct({ need: true, site: 'support.stripe.com', title: 'Stripe: Help & Support', button: 'Send message', how: 'click', why: 'a money site', amounts: [], lines: ['heading "Contact support"', 'text area "How can we help?", holding "Hi, Clipify payouts to Germany fail with an error"', 'button "Send message"'], print: 'support.stripe.com\nsend message\n' }, 't', true)
+  const support = pressAct({ need: true, site: 'support.stripe.com', title: 'Stripe: Help & Support', button: 'Send message', how: 'click', why: 'a money site', amounts: [], lines: ['heading "How can we help?"', 'button "Search for"', 'field "Write a reply…", empty', 'text area "How can we help?", holding "Hi, Clipify payouts to Germany fail with an error"', 'button "Send message"'], print: 'support.stripe.com\nsend message\n' }, 't', true)
   expect([support?.kind, support?.ask, support?.yes]).toEqual(['press', 'Send this message on support.stripe.com?', 'Send it'])
   const said = support?.lines.join('\n') ?? ''
   for (const words of ['It sends the message typed on the page to support.stripe.com.', '- Message: Hi, Clipify payouts to Germany fail with an error', 'marked in red', "a sent message can't be taken back"]) expect(said).toContain(words)

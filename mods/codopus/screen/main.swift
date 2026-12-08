@@ -666,9 +666,13 @@ func outlined(_ img: CGImage, _ box: CGRect, scale: CGFloat = 1) -> CGImage? {
     let W = img.width, H = img.height
     guard let ctx = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
     ctx.draw(img, in: CGRect(x: 0, y: 0, width: W, height: H))
-    let r = CGRect(x: box.minX * scale - 5, y: CGFloat(H) - box.maxY * scale - 5, width: box.width * scale + 10, height: box.height * scale + 10)
-    ctx.setStrokeColor(CGColor(red: 0.92, green: 0.1, blue: 0.1, alpha: 0.95)); ctx.setLineWidth(4)
-    ctx.addPath(CGPath(roundedRect: r, cornerWidth: 6, cornerHeight: 6, transform: nil)); ctx.strokePath()
+    // (thick enough to be seen where the card draws the picture a quarter of its size, with a soft ring around it)
+    let line = max(4, CGFloat(W) / 200), pad = line * 1.5
+    let r = CGRect(x: box.minX * scale - pad, y: CGFloat(H) - box.maxY * scale - pad, width: box.width * scale + pad * 2, height: box.height * scale + pad * 2)
+    ctx.setStrokeColor(CGColor(red: 0.92, green: 0.1, blue: 0.1, alpha: 0.3)); ctx.setLineWidth(line * 3)
+    ctx.addPath(CGPath(roundedRect: r.insetBy(dx: -line * 1.5, dy: -line * 1.5), cornerWidth: line * 3, cornerHeight: line * 3, transform: nil)); ctx.strokePath()
+    ctx.setStrokeColor(CGColor(red: 0.92, green: 0.1, blue: 0.1, alpha: 0.95)); ctx.setLineWidth(line)
+    ctx.addPath(CGPath(roundedRect: r, cornerWidth: line * 1.5, cornerHeight: line * 1.5, transform: nil)); ctx.strokePath()
     return ctx.makeImage()
 }
 
