@@ -1,0 +1,3 @@
+- View screen opens at once with the task's screen in it, every time: it used to wait for the Mac's live picture to start, which at times took a long while or never came, so a press seemed ignored and the window then stood black. When the Mac gives a screen's program no picture at all, the picture is now read another way, and it keeps coming while nothing on the screen moves.
+- A task's own screen is ready in about half the time, its first picture comes in a fraction of the time, and its browser opens faster: a second screen's browser no longer waits a second or more for its copy of your sign-ins, and the fixed waits around a browser's or an app's start are gone.
+- Many screens at once stay light: about 11 MB each, and no processor time while nothing happens on them.

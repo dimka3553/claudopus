@@ -526,9 +526,15 @@ declare global {
   export import answeredBlock = M26.answeredBlock
   export import answeredInDetails = M26.answeredInDetails
   export import answeredLine = M26.answeredLine
+  export import answeredMore = M26.answeredMore
   export import isAnswerTo = M26.isAnswerTo
+  export import releaseAbout = M26.releaseAbout
+  export import waitShownOf = M26.waitShownOf
+  export import waitShownOfAnswered = M26.waitShownOfAnswered
+  export import talkText = M26.talkText
   export import withAnswered = M26.withAnswered
   export import withoutAnswered = M26.withoutAnswered
+  export import Answered = M26.Answered
   export import WaitShown = M26.WaitShown
   export import SignField = M27.SignField
   export import SbosKind = M27.SbosKind

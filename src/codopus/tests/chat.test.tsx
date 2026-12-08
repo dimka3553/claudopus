@@ -734,11 +734,15 @@ test("a chat's own thread may only read, run a single command in the background,
   await block.unmount()
   // Answered, the question stays in both, quiet, with what the person answered in one grey line under it and nothing to press
   // (29 Nov: "the question should still remain, so I know what I've answered to and what my answer was"): in the reply that
-  // showed it, and in one first drawn after the answer
+  // showed it, and in one first drawn after the answer; with what it said whole, as it was asked (8 Dec, the person: "these
+  // messages here should keep the full context even after being answered")
   for (const [requestId, text] of [['waits-1', `Two tasks are still building.\n\n${waits.said}`], ['waits-2', waits.said]] as const) {
     const answered = await $.ui.mount({ ...WAITS, requestId, props: { text, isFirstOfReply: true } } as never)
     const question = await until(async () => answered.find({ type: 'Text', text: 'Push the nose fix?' }))
-    expect([question?.props.color, question?.props.bold, (await answered.find({ type: 'Text', text: '✓ You answered “Push it”' }))?.props.dimColor, Boolean(await answered.find({ type: 'Text', text: '✓ Answered' }))]).toEqual([undefined, undefined, true, false])
+    expect([question?.props.color, question?.props.bold, (await answered.find({ type: 'Text', text: '✓ You answered “Push it”' }))?.props.dimColor, Boolean(await answered.find({ type: 'Text', text: '✓ Answered' })), Boolean(await answered.find({ type: 'Markdown', text: ABOUT }))]).toEqual([undefined, undefined, true, false, true])
+    // (outlined in its task's colour as it stands: purple, as the task works on with the answer; "they should still be surrounded
+    // by the color of their task")
+    expect((await answered.findAll({ type: 'Box' })).filter(one => one.key === 'outline-top').map(one => one.props.backgroundColor)).toEqual(['#8A63F0'])
     expect((await answered.findAll({ type: 'Button' })).some(b => b.props.label === 'Push it')).toBe(false)
     await answered.unmount()
   }

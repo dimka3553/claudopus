@@ -194,6 +194,66 @@ out=$("$screen" t js "document.querySelector('button').click()" 2>&1); code=$?
 ok 'a script that presses it is held' '[ "$code" = 7 ] && [ "$(title)" = ready ]'
 out=$("$screen" t aim click Review 2>&1)
 ok 'a harmless press on the same page needs nothing, and goes through' '[ "$out" = "{\"need\":false}" ] && "$screen" t click Review >/dev/null && [ "$(title)" = reviewed ]'
+# a Mac app: its window, opened on the person's screen, comes to the task's; told it has the keys, it takes itself for the app in
+# front (its menu items that need that are not greyed out, its shortcut works) while the person's own app stays in front; a
+# click on its button and typing into its field land. A second app of the screen is told so too, the first staying so.
+if command -v swiftc >/dev/null 2>&1; then
+  app="$tmp/Probe.app"; mkdir -p "$app/Contents/MacOS"
+  printf '%s' '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>Probe</string><key>CFBundleIdentifier</key><string>dev.codopus.screen-test-probe</string><key>CFBundleName</key><string>Probe</string><key>CFBundlePackageType</key><string>APPL</string><key>SaveTo</key><string>'"$tmp/saved"'</string></dict></plist>' > "$app/Contents/Info.plist"
+  mkdir -p "$tmp/saved"
+  printf '%s' '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>com.apple.security.app-sandbox</key><true/><key>com.apple.security.files.user-selected.read-write</key><true/></dict></plist>' > "$tmp/probe.entitlements"
+  cat > "$tmp/probe.swift" <<'SWIFT'
+import AppKit
+final class D: NSObject, NSApplicationDelegate, NSMenuItemValidation {
+  var win: NSWindow!, hits = 0, presses = 0
+  let field = NSTextField(frame: NSRect(x: 20, y: 20, width: 300, height: 24))
+  func applicationDidFinishLaunching(_ n: Notification) {
+    let bar = NSMenu(), a = NSMenuItem(), p = NSMenuItem(); bar.addItem(a); bar.addItem(p)
+    a.submenu = NSMenu(); a.submenu!.addItem(withTitle: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+    p.submenu = NSMenu(title: "Tools"); p.submenu!.addItem(withTitle: "Needs Active", action: #selector(hit), keyEquivalent: "j").target = self
+    p.submenu!.addItem(withTitle: "Save Box", action: #selector(save), keyEquivalent: "").target = self
+    NSApp.mainMenu = bar
+    win = NSWindow(contentRect: NSRect(x: 120, y: 120, width: 520, height: 140), styleMask: [.titled], backing: .buffered, defer: false)
+    let b = NSButton(title: "Press me", target: self, action: #selector(press)); b.frame = NSRect(x: 360, y: 16, width: 120, height: 32)
+    win.contentView!.addSubview(b); win.contentView!.addSubview(field); win.makeKeyAndOrderFront(nil)
+    Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in
+      self.win.title = "active=\(NSApp.isActive ? 1 : 0) hits=\(self.hits) presses=\(self.presses) field=\(self.field.stringValue)"
+    }
+  }
+  @objc func hit() { hits += 1 }
+  @objc func press() { presses += 1 }
+  @objc func save() {
+    let panel = NSSavePanel(); panel.nameFieldStringValue = "untitled"
+    panel.directoryURL = URL(fileURLWithPath: Bundle.main.object(forInfoDictionaryKey: "SaveTo") as? String ?? "/tmp")
+    panel.beginSheetModal(for: win) { r in if r == .OK, let u = panel.url { try? "saved".write(to: u, atomically: true, encoding: .utf8) } }
+  }
+  func validateMenuItem(_ m: NSMenuItem) -> Bool { m.action != #selector(hit) || NSApp.isActive }
+}
+let d = D(); NSApplication.shared.delegate = d; NSApplication.shared.setActivationPolicy(.regular); NSApplication.shared.run()
+SWIFT
+  if swiftc -O -o "$app/Contents/MacOS/Probe" "$tmp/probe.swift" 2>/dev/null && codesign --force --sign - --entitlements "$tmp/probe.entitlements" "$app" 2>/dev/null; then
+    front=$("$screen" person | sed -n 's/^front-pid //p')
+    out=$("$screen" t app "$app" 2>&1)
+    ok 'a Mac app opens on the screen, its window brought there' 'echo "$out" | grep -q "Probe is open on the screen" && until_ 5 "\"$screen\" t windows | grep -q \"^Probe: active=\""'
+    ok 'told it has the keys, it takes itself for the app in front: its menu item that needs that is not greyed out' 'until_ 3 "\"$screen\" t menu Tools | grep -q \"holds: Needs Active, \""'
+    "$screen" t menu Tools '>' Needs Active --quiet >/dev/null; "$screen" t key cmd+j --quiet >/dev/null
+    ok 'its menu item is chosen and its shortcut works' 'until_ 3 "\"$screen\" t windows | grep -q \"hits=2 \""'
+    "$screen" t click Press me --quiet >/dev/null
+    read -r fx fy < <("$screen" t look field | sed -n 's/.*field.* at \([0-9]*\),\([0-9]*\).*/\1 \2/p' | head -1)
+    "$screen" t click "${fx:-0}" "${fy:-0}" --quiet >/dev/null; "$screen" t type "by the task" --quiet >/dev/null
+    ok 'a click on its button and typing into its field land' 'until_ 3 "\"$screen\" t windows | grep -q \"presses=1 field=by the task\""'
+    ok 'the person keeps their own app in front all along' '[ "$("$screen" person | sed -n "s/^front-pid //p")" = "$front" ]'
+    # its Save box is drawn by another program of the Mac, as every sandboxed app's is: the name typed and the press on Save reach it
+    "$screen" t menu Tools '>' Save Box --quiet >/dev/null
+    until_ 5 "\"$screen\" t look Save | grep -q 'button \"Save\"'"
+    "$screen" t key cmd+a --quiet >/dev/null; "$screen" t type "from the box" --quiet >/dev/null; "$screen" t click button Save --quiet >/dev/null
+    ok 'a name typed into its Save box and a press on Save, both drawn by another program, save the file' 'until_ 5 "[ -f \"$tmp/saved/from the box\" ]"'
+    "$screen" t app "$app" >/dev/null 2>&1
+    ok 'a second Mac app of the screen takes itself for the app in front too, and the first still does' 'until_ 5 "[ \"\$(\"$screen\" t windows | grep -c \"^Probe: active=1\")\" = 2 ]"'
+  else
+    echo "ok - # skip: no Swift compiler for the Mac app checks"
+  fi
+fi
 "$screen" t stop >/dev/null
 ok 'stop closes its browser and removes the screen and its files' 'until_ 10 "! kill -0 $browser 2>/dev/null && ! kill -0 $daemon 2>/dev/null" && [ ! -e "$tmp/screens/t.json" ] && grep -q "The screen is removed" "$tmp/log"'
 

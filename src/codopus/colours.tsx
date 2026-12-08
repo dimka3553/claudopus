@@ -344,13 +344,16 @@ const keepWaitsShown = ($: EngineInterface, key: string, list: WaitShown[]) => {
 // questions, else from the press just made on that card (a permission's, or an answer still on its way); nothing when not known
 export const WITHDRAWN_LINE = '✓ Withdrawn by the task · no answer needed'
 const waitAnswer = (card: Todo, item: WaitShown, now: number): { line: string; isKept: boolean } | undefined => {
-  const was = item.isAsk ? card.answered?.find(one => isAnswerTo(one, item)) : undefined
+  const was = card.answered?.find(one => isAnswerTo(one, item))
   if (was) return { line: answeredLine(was.said, was.isPress), isKept: true }
   const sent = sentReplies.get(card.id)
   if (!sent || now - sent.at > ANSWER_SHOWN) return undefined
   if (item.isAsk) return sent.ask === item.text && !['pressed', 'failed', 'lost'].includes(sent.to) ? { line: answeredLine(sent.text, sent.isPress), isKept: false } : undefined
   return sent.to === 'pressed' ? { line: `✓ ${sent.whole || `You pressed “${sent.text}”`}`, isKept: true } : undefined
 }
+// The press that opens or closes what an answered question folds: its command in the chat, as on its block (needs.tsx, unfolded),
+// and what it said on a small card (panel.tsx)
+const foldOf = ($: EngineInterface, key: string) => ({ isOpen: unfolded.has(key), onPress: () => void ((presses += 1), unfolded.has(key) ? unfolded.delete(key) : unfolded.add(key), drawAgain($)) })
 // Each such question, drawn under the reply's words: in the box of the reply about its own task with no second name over it, so a
 // result and the question it leaves are one message (30 Nov, the person: "it sent me two messages rather than just one"); else
 // on its own under its task's dot and name
@@ -389,7 +392,8 @@ const waitsIn = async ($: EngineInterface, e: { requestId: string; surface: stri
     // question last answered there
     const shownKey = `${e.requestId}|${card.id}`
     const last = card.answered?.at(-1)
-    const shown = (await waitsShownNow($)).get(shownKey) ?? (needs.length ? needs.map((need): WaitShown => ({ at: need.at, kind: need.kind, text: need.text, ...(need.id.startsWith('ask-') ? { isAsk: true as const } : {}) })) : last ? [{ at: last.at, kind: last.isPermission ? ('permission' as const) : ('question' as const), text: last.text, isAsk: true as const }] : [])
+    // (with what each said and its command, whole: a question answered keeps the full context it was asked with, through a reload)
+    const shown = (await waitsShownNow($)).get(shownKey) ?? (needs.length ? needs.map(waitShownOf) : last ? [waitShownOfAnswered(last)] : [])
     // Said in the chat are the questions this line shows, never a newer one of its card: an older line drawn again took the
     // question asked since as said, which then never came into the chat (4 Dec, the person: "This question didn't appear in the
     // main chat")
@@ -400,11 +404,15 @@ const waitsIn = async ($: EngineInterface, e: { requestId: string; surface: stri
       // person: "so the rest is in details is super annoying just show the whole thing")
       if (open) return { item, node: needBlock($, ui, open, { isWhole: true, surface: e.surface }) }
       const answer = waitAnswer(card, item, now)
+      const was = card.answered?.find(one => isAnswerTo(one, item))
       // A task's own question that is neither open nor kept as answered was withdrawn by the task: it never reads "Answered"
       const said = answer?.line ?? item.said ?? (item.isAsk ? WITHDRAWN_LINE : '✓ Answered')
       return {
         item: answer?.isKept && item.said !== answer.line ? { ...item, said: answer.line } : item,
-        node: answeredBlock(ui, `waits-answered-${n}-${i}`, NEED_LABEL[item.kind], item.text, said),
+        // (what it said from its card where this line was kept before it kept that too)
+        // Outlined in its task's colour as it stands now, as the open block was in amber: purple while the task works on, blue
+        // delivered, green done (8 Dec, the person: "they should still be surrounded by the color of their task")
+        node: squareOutline(ui.Box, stageColor(stageOf(cards, card)) ?? QUIET_EDGE, `wa-${n}-${i}`, answeredBlock(ui, `waits-answered-${n}-${i}`, NEED_LABEL[item.kind], item.details || item.command || !was ? item : { ...waitShownOfAnswered(was), ...item }, said, foldOf($, `${shownKey}|${i}`), true)),
       }
     })
     if (shown.length && JSON.stringify(drawn.map(one => one.item)) !== JSON.stringify((await waitsShownNow($)).get(shownKey))) keepWaitsShown($, shownKey, drawn.map(one => one.item))

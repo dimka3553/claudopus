@@ -119,15 +119,18 @@ test("asked each time: the call is held and its card has one block (Permission, 
   expect(grant?.seal).toBe(fakeSeal(files.get('keychain:gate') ?? '', `grant\n${grant?.id}\n${grant?.at}\nhere\nchmod 644 /etc/hosts`))
   expect(grants()).toEqual([])
   expect(files.has(ALLOWED)).toBe(false)
-  // In the block's place: one grey line of what was pressed, and nothing green
-  expect(await list.find({ type: 'Text', text: 'Run this as admin on this Mac?' })).toBeUndefined()
+  // In the block's place: one grey line of what was pressed, and nothing green; the question stays over it in a grey row, as an
+  // answered question's does (8 Dec, the person: "these messages here should keep the full context even after being answered")
+  expect((await list.find({ type: 'Text', text: 'Run this as admin on this Mac?' }))?.props.color).toBeUndefined()
   expect((await until(async () => list.find({ type: 'Text', text: ALLOWED_LINE })))?.props.dimColor).toBe(true)
+  expect((await until(async () => list.find({ type: 'Text', text: 'Run this as admin on this Mac?' })))?.props.dimColor).toBe(true)
   expect((await gateTexts(list)).filter(one => one.startsWith('✓ '))).toEqual([ALLOWED_LINE])
   expect(await gateGreens(list)).toBe(0)
   expect(await gateButtons(list, 'b1-0')).toEqual([])
-  // The line goes by itself a minute on
+  // A minute on, it stays with its question, as an answered question does, while the card asks nothing else
   await clock.advance(61_000)
-  expect(await until(async () => ((await list.find({ type: 'Text', text: ALLOWED_LINE })) ? undefined : true))).toBe(true)
+  expect((await until(async () => list.find({ type: 'Text', text: ALLOWED_LINE })))?.props.dimColor).toBe(true)
+  expect((await list.find({ type: 'Text', text: 'Run this as admin on this Mac?' }))?.props.dimColor).toBe(true)
   // Once is once: the same command again is held again
   const again = bash('b2', `${ADMIN} here 'chmod 644 /etc/hosts'`)
   expect(await held('b2')).toBeDefined()
@@ -147,7 +150,7 @@ test("Don't allow refuses the call with a line that says the person refused it, 
   expect(r.deny).toBe("Refused by Sam: Sam pressed Don't allow on this admin command, so it didn't run. Don't try to run it another way. Continue without it, or say what it is needed for and ask again.")
   expect(admins).toEqual([])
   expect(grants()).toEqual([])
-  expect(await list.find({ type: 'Text', text: 'Run this as admin on m4?' })).toBeUndefined()
+  expect((await list.find({ type: 'Text', text: 'Run this as admin on m4?' }))?.props.color).toBeUndefined()
   expect((await until(async () => list.find({ type: 'Text', text: REFUSED_LINE })))?.props.dimColor).toBe(true)
   expect(await gateGreens(list)).toBe(0)
   wake()
@@ -438,6 +441,12 @@ test('a release nobody pressed for is asked, once, for its own branch, with Allo
     expect(granted?.map(path => (({ host, command }) => [host, command])(JSON.parse(files.get(path) ?? '{}')))).toEqual([['release', '/repo/wt\nfix-it']])
     expect(await until(async () => list.find({ type: 'Text', text: ALLOWED_LINE }))).toBeDefined()
     ;(await until(async () => holding.get(`x${id}; /plug/codopus/bin/release${tail}`)))?.('released')
+    // Pressed, the card keeps the question in a grey row over the press, with what it put on main folded under one press, whole
+    // once open (8 Dec, the person: "these messages here should keep the full context even after being answered")
+    expect((await until(async () => list.find({ type: 'Text', text: 'Push fix-it to main?' })))?.props.dimColor).toBe(true)
+    await pressed(list, (await until(async () => (await list.findAll({ type: 'Button' })).find(one => one.props.label === 'Show the details')))?.key ?? '')
+    expect(await until(async () => ((await list.findAll({ type: 'Markdown' })).some(one => one.props.text === about) || undefined))).toBe(true)
+    await pressed(list, (await until(async () => (await list.findAll({ type: 'Button' })).find(one => one.props.label === 'Hide the details')))?.key ?? '')
     expect((await call).deny).toBeUndefined()
   }
   // A repo whose .release names a VERSION_FILE releases a version: asked as a release, any other as a push
@@ -484,7 +493,8 @@ test("the press on a task's go-ahead for a release lets that task's next release
     expect(run).toBeDefined()
     expect(grants().map(path => (({ host, command }) => [host, command])(JSON.parse(files.get(path) ?? '{}')))).toEqual([['release', '/repo/wt\nfix-it']])
     expect(await keyed(list, `gate-${id}-r0-once`)).toBeUndefined()
-    expect(await list.find({ type: 'Text', text: 'Push fix-it to main?' })).toBeUndefined()
+    // (one pressed before stays in a grey row, never asked again in amber)
+    expect((await list.findAll({ type: 'Text', text: 'Push fix-it to main?' })).some(one => one.props.color)).toBe(false)
     run?.('released')
     expect((await call).deny).toBeUndefined()
   }
@@ -903,7 +913,8 @@ test("a press on a gate takes its block away in the press's own drawing and leav
     await pressed(w.list, base)
     expect((await w.list.find({ type: 'Text', text: said }))?.props.dimColor).toBe(true)
     expect((await w.list.findAll({ type: 'Button' })).some(b => (b.key ?? '').startsWith(`gate-${id}-`))).toBe(false)
-    expect(await w.list.find({ type: 'Text', text: question })).toBeUndefined()
+    // (the question stays only in a grey row over the line, once its card keeps it)
+    expect((await w.list.findAll({ type: 'Text', text: question })).some(one => one.props.color)).toBe(false)
     expect(await w.list.find({ type: 'Text', text: 'Permission' })).toBeUndefined()
     expect(await gateGreens(w.list)).toBe(0)
     if (ends === 'held') (await until(async () => w.holding.get(`x${id}; /plug/codopus/bin/release`)))?.('released')

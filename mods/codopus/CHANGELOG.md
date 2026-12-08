@@ -2,6 +2,16 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.435 · 8 December 2026
+- Tasks can now use any Mac app on a screen of their own, as they do a browser (tried with GarageBand and TextEdit): every window the app opens comes to that screen, even while you work in a full-screen app, and the task clicks, types, drags and picks from the app's menus there without touching your mouse, keyboard or desktop.
+- Many tasks can use Mac apps at the same time, each on its own screen: every app there works as if it were the one in front (its menus, shortcuts, Save and Open boxes), while the app you work in stays in front on your Mac and keeps your keyboard.
+
+## 0.2.434 · 8 December 2026
+- A question you answered in the chat keeps its outline, in its task's colour as it stands now: purple while the task works on, blue once delivered, green once done.
+
+## 0.2.433 · 8 December 2026
+- A question or permission you answered keeps everything it said, in the chat and on its card, with your answer under it, after a reload too: on the card it is folded under Show the details.
+
 ## 0.2.432 · 8 December 2026
 - A task can no longer type, press or bring an app in front on your own desktop: a command of its own that sends keystrokes or clicks (AppleScript, System Events, a script that posts key or mouse events), computer use and Claude in Chrome are all turned back, and the task is sent to its own screen. Before, such a keystroke went to whichever app you were using, and one was sent as a message in a chat.
 - A task's screen no longer takes your typing: your keys reach it only after you click into its window yourself. A window that opens for a question, by itself for a fingerprint too, leaves your typing where it was, an app on a task's screen that comes in front by itself gives way to your own app at once, and a key pressed in that moment still goes to your app.

@@ -25,7 +25,9 @@ screen NAME browser [URL] [--new]   open its browser there (your own Chrome, you
                                     it answers once the page has loaded
           --as EMAIL|PROFILE        as that account: in the Chrome profile signed in to it, or a new one kept for it
 screen NAME accounts                its browser's Chrome profiles and the Google account each is signed in to
-screen NAME app APP [ARG...]        open an app there, by name or path
+screen NAME app APP [ARG...]        open a Mac app there, by name or path: every window it opens comes to this screen,
+                                    and it gets the same clicks, keys, drags and wheel as the browser does
+screen NAME menu [A > B > C]        the menus of the app last worked in; with a path, that item chosen (menu File > New)
 screen NAME tabs | tab N|WORDS      its browser's tabs, and one of them brought in front
 
 Seeing
@@ -220,6 +222,39 @@ let setHandField: (@convention(c) (CGEvent, UInt32, Int64) -> Void)? = found("SL
 let processOf: (@convention(c) (pid_t, UnsafeMutableRawPointer) -> Int32)? = found("GetProcessForPID", dlopen("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices", RTLD_NOW))
 let displayImage: (@convention(c) (CGDirectDisplayID) -> Unmanaged<CGImage>?)? = found("CGDisplayCreateImage", dlopen("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", RTLD_NOW))
 let hasHand = postRecord != nil && postHand != nil && setHandField != nil && processOf != nil && env["CODOPUS_SCREEN_READER"] == nil
+
+// A screen reader's element for a window it is not told of (on a desktop that does not show), made from its app and its own
+// number, and the window a screen reader's element is: the calls the Mac's own window switchers use.
+let axByToken: (@convention(c) (CFData) -> Unmanaged<AXUIElement>?)? = found("_AXUIElementCreateWithRemoteToken", dlopen("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices", RTLD_NOW))
+let axWindowOf: (@convention(c) (AXUIElement, UnsafeMutablePointer<CGWindowID>) -> AXError)? = found("_AXUIElementGetWindow", dlopen("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices", RTLD_NOW))
+// The app a helper process works for, as the Mac counts it (the Save and Open box an app asks the Mac for is drawn by a helper)
+let responsibleFor: (@convention(c) (pid_t) -> pid_t)? = found("responsibility_get_pid_responsible_for_pid", UnsafeMutableRawPointer(bitPattern: -2))
+func windowNumber(_ el: AXUIElement) -> Int? {
+    var id: CGWindowID = 0
+    guard let axWindowOf, axWindowOf(el, &id) == .success, id != 0 else { return nil }
+    return Int(id)
+}
+
+/// An app's windows by their numbers, as a screen reader would have them were they in sight: each element of the app is asked
+/// for by its own number in turn until those windows are found, for a second and a half at most.
+func unseenWindows(_ pid: pid_t, _ want: Set<Int>) -> [AXUIElement] {
+    guard let byToken = axByToken else { return [] }
+    var out: [AXUIElement] = [], left = want
+    let until = Date().addingTimeInterval(1.5)
+    var id: UInt64 = 0
+    while !left.isEmpty, id < 100_000, Date() < until {
+        defer { id += 1 }
+        var d = Data()
+        var p = pid, z: Int32 = 0, coco: Int32 = 0x636f636f, e = id
+        d.append(Data(bytes: &p, count: 4)); d.append(Data(bytes: &z, count: 4)); d.append(Data(bytes: &coco, count: 4)); d.append(Data(bytes: &e, count: 8))
+        // (a window a person would see and use: a document's, a dialog, a panel; not one the app keeps out of sight for itself)
+        guard let el = byToken(d as CFData)?.takeRetainedValue(), (axValue(el, kAXRoleAttribute) as String?) == "AXWindow", let n = windowNumber(el), left.contains(n) else { continue }
+        left.remove(n)
+        guard ["AXStandardWindow", "AXDialog", "AXSystemDialog", "AXFloatingWindow"].contains(axValue(el, kAXSubroleAttribute) as String? ?? "") else { continue }
+        out.append(el)
+    }
+    return out
+}
 
 /// Tells an app one of its windows has the keys, as the window server does when a person clicks it, without bringing the app
 /// to the front. False when the Mac refused.
@@ -915,6 +950,7 @@ enum Focus { case none, app(pid_t) }
                 // its windows stay on it, the person's hands on it or not
                 self.pullAll()
             } else if self.pulls > 0 { self.pulls -= 1; self.pullAll() }
+            else if self.hasStrays() { self.pullAll() }
         }
         watch.resume(); sources.append(watch)
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
@@ -939,6 +975,9 @@ enum Focus { case none, app(pid_t) }
         save()
         mark("saved")
         say("Its own screen is ready, \(Int(size.width)) x \(Int(size.height)), out of the person's sight")
+        // its first picture is read now, behind the task's first step: the Mac takes a few tenths of a second over a program's
+        // first, and a program it gives none is found out before the person or the task asks for one
+        Task { @MainActor in _ = await pictureNow(); mark("first picture read") }
     }
 
     /// Put the screen where the mouse does not reach it: touching the other screens only at their far corner.
@@ -1039,7 +1078,7 @@ enum Focus { case none, app(pid_t) }
     private func answer(_ req: [String: Any]) async -> [String: Any] {
         let verb = req["do"] as? String ?? ""
         func num(_ k: String) -> CGFloat { CGFloat((req[k] as? NSNumber)?.doubleValue ?? 0) }
-        let handVerbs = ["click", "move", "hover", "set", "tab", "drag", "scroll", "type", "key", "browser", "app", "js"]
+        let handVerbs = ["click", "move", "hover", "set", "tab", "drag", "scroll", "type", "key", "browser", "app", "js", "menu"]
         if isPersons, handVerbs.contains(verb) {
             return ["ok": false, "code": 3, "text": "the person has this screen now. Carry on once they hand it back: `screen \(name) wait` ends then"]
         }
@@ -1068,7 +1107,7 @@ enum Focus { case none, app(pid_t) }
                 return ["ok": true, "text": "wrote \(path) \(img.width)x\(img.height)\(more)"]
             case "windows":
                 pullAll()
-                let rows = windowsHere().filter { $0.layer == 0 }.map { "\($0.owner): \($0.name.isEmpty ? "a window" : $0.name) at \(Int($0.r.minX - bounds.minX)),\(Int($0.r.minY - bounds.minY)) size \(Int($0.r.width))x\(Int($0.r.height))" }
+                let rows = windowsHere().filter { (0..<20).contains($0.layer) }.map { "\($0.owner): \($0.name.isEmpty ? "a window" : $0.name) at \(Int($0.r.minX - bounds.minX)),\(Int($0.r.minY - bounds.minY)) size \(Int($0.r.width))x\(Int($0.r.height))" }
                 return ["ok": true, "text": rows.isEmpty ? "nothing is open on the screen" : rows.joined(separator: "\n")]
             case "info":
                 var t = "screen \(name): \(Int(size.width))x\(Int(size.height)), \(isPersons ? "the person has it" : "the task has it")\(window != nil ? ", the person's window is open" : "")"
@@ -1234,6 +1273,12 @@ enum Focus { case none, app(pid_t) }
                 return try await aimAnswer(req)
             case "app":
                 return ["ok": true, "text": try await openApp(req["app"] as? String ?? "", args: req["args"] as? [String] ?? [])]
+            case "menu":
+                let path = req["path"] as? [String] ?? []
+                let before = path.isEmpty || isQuiet ? nil : snap()
+                var said = try await menu(path)
+                if let before { pulls = 8; pullAll(); said += await changes(since: before) }
+                return ["ok": true, "text": said]
             case "person-sees":
                 // for tests: what the person's window shows of the screen now, written as a picture when a file is named
                 guard window != nil, let g = glass else { return ["ok": false, "text": "the person's window is not open"] }
@@ -1988,7 +2033,7 @@ enum Focus { case none, app(pid_t) }
     /// Where typing went: the field that has the typing cursor and what it holds now, or that no field has it.
     private func typedInto() async -> String {
         try? await Task.sleep(nanoseconds: 150_000_000)
-        guard let pid = try? keysGo(), let el = axElement(AXUIElementCreateApplication(pid), kAXFocusedUIElementAttribute), let x = axRead(el) else { return ", and nothing here has the typing cursor: click the field first" }
+        guard let pid = try? keysGo(), let el = axElement(AXUIElementCreateApplication(keysOwner(pid)), kAXFocusedUIElementAttribute), let x = axRead(el) else { return ", and nothing here has the typing cursor: click the field first" }
         let kind = partKind(x) ?? "", name = oneLine(!x.title.isEmpty ? x.title : !x.desc.isEmpty ? x.desc : x.place, 100), called = name.isEmpty ? "" : " \"\(name)\""
         if kind == "password field" { return " into password field\(called)" }
         if kind == "field" { return " into field\(called), which now holds \"\(oneLine(x.value, 80))\"" }
@@ -2300,6 +2345,14 @@ enum Focus { case none, app(pid_t) }
         a.unhide()
         pulls = 20
         focus = .app(a.processIdentifier)
+        // and it is told it has the keys, so it works as the app in front would from the first step, menus and shortcuts too,
+        // while the Mac's own app in front stays the person's (8 Dec: Logic Pro greyed out Save and Bounce until it was made the
+        // Mac's active app, and the task asked the person to keep off the keyboard meanwhile)
+        // (once its window shows here, a moment after it is no longer hidden)
+        if moved > 0 {
+            for _ in 0..<20 where !windowsHere().contains(where: { $0.pid == a.processIdentifier && $0.layer == 0 }) { try? await Task.sleep(nanoseconds: 50_000_000) }
+            await holdKeys(a.processIdentifier)
+        }
         let nameShown = a.localizedName ?? app
         say("Opened \(nameShown) on the screen")
         return moved > 0 ? "\(nameShown) is open on the screen" : "\(nameShown) started, with no window yet"
@@ -2308,26 +2361,99 @@ enum Focus { case none, app(pid_t) }
     /// Move an app's windows that are not on this screen onto it. Returns how many windows it has here.
     @discardableResult private func pull(_ app: NSRunningApplication) -> Int {
         guard !app.isTerminated else { return 0 }
-        let el = AXUIElementCreateApplication(app.processIdentifier)
-        guard let wins: [AXUIElement] = axValue(el, kAXWindowsAttribute) else { return 0 }
-        let b = bounds
-        var n = 0
-        for (i, w) in wins.enumerated() {
-            guard let p = axPoint(w, kAXPositionAttribute), var s = axSize(w, kAXSizeAttribute) else { continue }
-            n += 1
-            if b.contains(CGRect(origin: p, size: s)) { continue }
-            s.width = min(s.width, b.width - 40); s.height = min(s.height, b.height - 70)
-            var to = CGPoint(x: b.minX + 20 + CGFloat(i % 5) * 24, y: b.minY + 45 + CGFloat(i % 5) * 24)
-            if let v = AXValueCreate(.cgSize, &s) { AXUIElementSetAttributeValue(w, kAXSizeAttribute as CFString, v) }
-            if let v = AXValueCreate(.cgPoint, &to) { AXUIElementSetAttributeValue(w, kAXPositionAttribute as CFString, v) }
+        let pid = app.processIdentifier
+        let el = AXUIElementCreateApplication(pid)
+        var wins: [AXUIElement] = axValue(el, kAXWindowsAttribute) ?? []
+        // and its window with the keys, which is the one a question of the app's own is in ("GarageBand has auto-saved a version
+        // of project…" as it opens): left out of its windows while it is on a desktop that does not show
+        if let f = axElement(el, kAXFocusedWindowAttribute), let n = windowNumber(f), !wins.contains(where: { windowNumber($0) == n }) { wins.append(f) }
+        // a window the app opened on a desktop of the person's that does not show (theirs is a full-screen app's) is one a
+        // screen reader is not told of: it is looked for by its number, out of the way of the screen's answers, and brought
+        // here unseen (8 Dec: a Mac app's new window stayed on the person's hidden desktop, and the task's screen showed nothing)
+        let known = Set(wins.compactMap { windowNumber($0) })
+        // (only for a while after a step of the task's, which is when an app opens windows: an idle screen costs nothing)
+        let lost = Date().timeIntervalSince(actedAt) < 15 ? strays(pid).subtracting(known).filter(isHuntable) : Set<Int>()
+        // (not the browser's: it opens where it is told, and the windows it keeps out of sight are its own business)
+        if !lost.isEmpty, !hunting.contains(pid), pid != browser?.processIdentifier {
+            hunting.insert(pid)
+            DispatchQueue.global(qos: .userInitiated).async {
+                let found = unseenWindows(pid, lost)
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated {
+                        self.hunting.remove(pid)
+                        // each window is looked for a few times at most, less often each time (one made a moment ago is not yet
+                        // known by number), then left for good: an app keeps windows of its own that never show, and looking for them
+                        // again and again kept a quarter of a processor busy
+                        for id in lost { let t = (self.hunts[id]?.tries ?? 0) + 1; self.hunts[id] = (t, Date().addingTimeInterval(pow(2, Double(t)) / 2)) }
+                        for (i, w) in found.enumerated() { self.bringHere(w, i) }
+                    }
+                }
+            }
         }
+        var n = 0
+        for (i, w) in wins.enumerated() where bringHere(w, i) { n += 1 }
         return n
     }
+    /// One window of an app moved onto this screen, made to fit it; false for one that is not a window with a place.
+    @discardableResult private func bringHere(_ w: AXUIElement, _ i: Int) -> Bool {
+        guard let p = axPoint(w, kAXPositionAttribute), var s = axSize(w, kAXSizeAttribute) else { return false }
+        let b = bounds
+        if b.contains(CGRect(origin: p, size: s)) { return true }
+        s.width = min(s.width, b.width - 40); s.height = min(s.height, b.height - 70)
+        var to = CGPoint(x: b.minX + 20 + CGFloat(i % 5) * 24, y: b.minY + 45 + CGFloat(i % 5) * 24)
+        // (moved first, then made to fit, then put in place again: a window larger than this screen is kept on its own by the Mac)
+        for step in 0..<3 {
+            if step == 1 { if let v = AXValueCreate(.cgSize, &s) { AXUIElementSetAttributeValue(w, kAXSizeAttribute as CFString, v) } }
+            else if let v = AXValueCreate(.cgPoint, &to) { AXUIElementSetAttributeValue(w, kAXPositionAttribute as CFString, v) }
+        }
+        return true
+    }
+    private var hunting = Set<pid_t>()
+    private var allWindows: (at: Date, list: [[String: Any]]) = (.distantPast, [])
+    private var hunts: [Int: (tries: Int, next: Date)] = [:]
+    private func isHuntable(_ id: Int) -> Bool { hunts[id].map { $0.tries < 4 && Date() >= $0.next } ?? true }
+    /// The helper process that draws what is in a window of an app's, and its own window for it, when the Mac runs one for the
+    /// app there (an app's Save and Open box is drawn inside the app's window by a helper, which alone takes a hand's press,
+    /// wheel and keys for it, in a window of its own of the same size that never shows): else nil.
+    private func helperOf(_ pid: pid_t, _ frame: CGRect) -> (pid: pid_t, id: Int, frame: CGRect)? {
+        guard pid != browser?.processIdentifier, let responsibleFor else { return nil }
+        let list = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] ?? []
+        for w in list {
+            guard let owner = w[kCGWindowOwnerPID as String] as? Int32, owner != pid, (w[kCGWindowOwnerName as String] as? String ?? "").contains("Panel Service"),
+                  let n = w[kCGWindowNumber as String] as? Int, let rd = w[kCGWindowBounds as String], let r = CGRect(dictionaryRepresentation: rd as! CFDictionary),
+                  abs(r.width - frame.width) < 3, abs(r.height - frame.height) < 3, responsibleFor(owner) == pid else { continue }
+            helpers.insert(owner)
+            return (owner, n, r)
+        }
+        return nil
+    }
+    private var helpers = Set<pid_t>()
     private func pullAll() {
         apps.removeAll { $0.isTerminated }
         for a in apps { pull(a) }
         if let b = browser, !b.isTerminated { pull(b) }
     }
+
+    /// The windows of an app's own (not its menus, not a part of a window) that are not on this screen, by number: those it
+    /// opened elsewhere, a desktop of the person's that shows or one that does not.
+    private func strays(_ pid: pid_t) -> Set<Int> {
+        // (one list of the Mac's windows serves every app of the screen at one look)
+        if Date().timeIntervalSince(allWindows.at) > 0.2 { allWindows = (Date(), CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] ?? []) }
+        let list = allWindows.list
+        let b = bounds
+        var out = Set<Int>()
+        // (a document's window, a panel that floats over it, a dialog: their levels are under the Mac's own bars and menus)
+        for w in list where (w[kCGWindowOwnerPID as String] as? Int32) == pid && (0..<20).contains(w[kCGWindowLayer as String] as? Int ?? -1) {
+            guard let id = w[kCGWindowNumber as String] as? Int, let rd = w[kCGWindowBounds as String], let r = CGRect(dictionaryRepresentation: rd as! CFDictionary),
+                  r.width >= 120, r.height >= 80, !b.contains(r), (w[kCGWindowAlpha as String] as? Double ?? 1) > 0 else { continue }
+            out.insert(id)
+        }
+        return out
+    }
+    /// Whether any app of the screen has a window of its own elsewhere still to bring here: looked at twice a second for a while
+    /// after each step of the task's, so a window an app opens on the person's screen comes here at once.
+    private func hasStrays() -> Bool { Date().timeIntervalSince(actedAt) < 15 && apps.contains { !$0.isTerminated && strays($0.processIdentifier).contains(where: isHuntable) } }
+
 
     // MARK: hands
 
@@ -2354,7 +2480,7 @@ enum Focus { case none, app(pid_t) }
         return false
     }
     /// Whether an app's window takes a hand's mouse while it is not in front: the browser's do.
-    private func takesHand(_ pid: pid_t) -> Bool { hasHand && pid == browser?.processIdentifier }
+    private func takesHand(_ pid: pid_t) -> Bool { hasHand && (pid == browser?.processIdentifier || (env["CODOPUS_SCREEN_APP_READER"] == nil && (helpers.contains(pid) || apps.contains { $0.processIdentifier == pid && !$0.isTerminated }))) }
     /// Before a gesture of a hand's: its window is told it has the keys, so the press counts and the typing after it goes there.
     private func reach(_ pid: pid_t, _ id: Int) async {
         keysAt = id; keysSince = Date()
@@ -2410,10 +2536,13 @@ enum Focus { case none, app(pid_t) }
             try await borrowed(at: p) { said = personClick(p, right: right, count: count, asTask: true); return said.hasPrefix("clicked") }
             return said
         }
-        guard case .window(let pid, let id, let g, let owner, let r) = spot(p) else {
+        guard case .window(let host, let hostWindow, let g0, let owner, let r0) = spot(p) else {
             throw Trouble("nothing is open at \(Int(p.x)),\(Int(p.y)): the bar along the top and the bare screen take no clicks")
         }
-        focus = .app(pid)
+        focus = .app(host)
+        // (a Save or Open box takes the press in its helper's own window, at the same spot of it)
+        var pid = host, id = hostWindow, g = g0, r = r0
+        if let h = helperOf(host, r) { g = CGPoint(x: g.x - r.minX + h.frame.minX, y: g.y - r.minY + h.frame.minY); pid = h.pid; id = h.id; r = h.frame }
         // the browser gets a hand's press at that very spot, whatever is there. A right click it takes only as a left one, so
         // that stays a screen reader's
         if takesHand(pid), !right, !reader {
@@ -2556,7 +2685,9 @@ enum Focus { case none, app(pid_t) }
     }
 
     private func scroll(at p: CGPoint, dx: CGFloat, dy: CGFloat) async throws {
-        guard case .window(let pid, let id, let g, _, let r) = spot(p) else { return }
+        guard case .window(let host, let hostWindow, var g, _, var r) = spot(p) else { return }
+        var pid = host, id = hostWindow
+        if let h = helperOf(host, r) { g = CGPoint(x: g.x - r.minX + h.frame.minX, y: g.y - r.minY + h.frame.minY); pid = h.pid; id = h.id; r = h.frame }
         if takesHand(pid) {
             // the wheel turns over the point, in steps as a hand's does, so what is under it scrolls: a frame, a list, a popup
             await reach(pid, id)
@@ -2822,7 +2953,9 @@ enum Focus { case none, app(pid_t) }
         guard takesHand(pid) else { return }
         let here = windowsHere().filter { $0.pid == pid && $0.layer == 0 }
         guard let w = here.first(where: { $0.id == keysAt }) ?? here.first else { return }
-        if keysAt == w.id, keysSince > yielded { return }
+        // (a Mac app is told again each time, which costs nothing: it then takes itself for the app in front, its menus and
+        // shortcuts working, while the Mac's own app in front, the person's or another screen's, stays as it is)
+        if keysAt == w.id, keysSince > yielded { if pid != browser?.processIdentifier { giveKeys(pid, window: w.id) }; return }
         await reach(pid, w.id)
         // and it takes them with its first press, which lands on nothing
         await primer(pid, w.id, w.r)
@@ -2837,16 +2970,30 @@ enum Focus { case none, app(pid_t) }
         await holdKeys(b.processIdentifier)
     }
 
+    /// The process an app's keys are for: the app itself, or the helper that draws the part of its window with the typing cursor
+    /// (an app's Save and Open box is drawn inside the app's window by a process the Mac runs for it, and takes its own keys).
+    private func keysOwner(_ pid: pid_t) -> pid_t {
+        // (its window in front is that box: the helper is told it has the keys, as the app was)
+        if let w = windowsHere().first(where: { $0.pid == pid && (0..<20).contains($0.layer) }) {
+            if let h = helperOf(pid, w.r) { giveKeys(h.pid, window: h.id); return h.pid }
+        }
+        guard let el = axElement(AXUIElementCreateApplication(pid), kAXFocusedUIElementAttribute) else { return pid }
+        var owner: pid_t = 0
+        guard AXUIElementGetPid(el, &owner) == .success, owner > 0, owner != pid else { return pid }
+        return owner
+    }
+
     private func type(_ text: String) async throws {
         let pid = try keysGo()
         await holdKeys(pid)
+        let to = keysOwner(pid)
         for unit in text.utf16 {
             for down in [true, false] {
                 guard let e = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down) else { continue }
                 var c = unit
                 if unit == 10 { e.setIntegerValueField(.keyboardEventKeycode, value: 36); c = 13 }
                 e.keyboardSetUnicodeString(stringLength: 1, unicodeString: &c)
-                e.postToPid(pid)
+                e.postToPid(to)
             }
             try? await Task.sleep(nanoseconds: 8_000_000)
         }
@@ -2869,25 +3016,75 @@ enum Focus { case none, app(pid_t) }
         return look(bar, 0)
     }
 
+    /// The menus of the app last worked in, along its menu bar: with no path, each menu and what is in it; with one, as in
+    /// File > Export > Song, that item pressed through accessibility, as the app takes it while it is not the one in front
+    /// (its menu bar is not the one the person sees, which stays their app's).
+    private func menu(_ path: [String]) async throws -> String {
+        let pid = try keysGo()
+        // an app that is not told it has the keys greys out much of its menus (Logic Pro's Save and Bounce): it is told first
+        await holdKeys(pid)
+        let owner = NSRunningApplication(processIdentifier: pid)?.localizedName ?? "the app"
+        guard let bar: AXUIElement = axElement(AXUIElementCreateApplication(pid), kAXMenuBarAttribute) else { throw Trouble("\(owner) has no menus") }
+        func title(_ el: AXUIElement) -> String { (axValue(el, kAXTitleAttribute) as String?) ?? "" }
+        func items(_ el: AXUIElement) -> [AXUIElement] {
+            // a menu bar's item and a menu item that opens more hold their menu, which holds the items
+            let kids: [AXUIElement] = axValue(el, kAXChildrenAttribute) ?? []
+            if kids.count == 1, (axValue(kids[0], kAXRoleAttribute) as String?) == "AXMenu" { return axValue(kids[0], kAXChildrenAttribute) ?? [] }
+            return kids
+        }
+        func plain(_ s: String) -> String { s.lowercased().replacingOccurrences(of: "…", with: "").replacingOccurrences(of: "...", with: "").trimmingCharacters(in: .whitespaces) }
+        func listed(_ el: AXUIElement) -> String {
+            items(el).compactMap { k -> String? in
+                let t = title(k)
+                guard !t.isEmpty else { return nil }
+                let off = (axValue(k, kAXEnabledAttribute) as Bool?) == false ? " (greyed out)" : ""
+                let more = items(k).isEmpty ? "" : " >"
+                let on = ((axValue(k, kAXMenuItemMarkCharAttribute) as String?) ?? "").isEmpty ? "" : " (ticked)"
+                return t + more + on + off
+            }.joined(separator: ", ")
+        }
+        let tops = items(bar).filter { !title($0).isEmpty && title($0) != "Apple" }
+        if path.isEmpty {
+            return "\(owner)'s menus (`screen \(name) menu File > New` presses one):\n" + tops.map { "  \(title($0)): \(listed($0))" }.joined(separator: "\n")
+        }
+        var at = bar, walked: [String] = []
+        for (i, want) in path.enumerated() {
+            let here = i == 0 ? tops : items(at)
+            guard let next = here.first(where: { plain(title($0)) == plain(want) }) ?? here.first(where: { plain(title($0)).hasPrefix(plain(want)) }) else {
+                throw Trouble("no \"\(want)\" in \(walked.isEmpty ? "\(owner)'s menu bar" : walked.joined(separator: " > ")): there are \(i == 0 ? tops.map(title).joined(separator: ", ") : listed(at))")
+            }
+            walked.append(title(next)); at = next
+        }
+        let inside = items(at)
+        if !inside.isEmpty { return "\(walked.joined(separator: " > ")) holds: \(listed(at))" }
+        guard (axValue(at, kAXEnabledAttribute) as Bool?) != false else { throw Trouble("\(walked.joined(separator: " > ")) is greyed out: \(owner) takes it only once what it acts on is chosen") }
+        guard AXUIElementPerformAction(at, kAXPressAction as CFString) == .success else { throw Trouble("\(owner) did not take \(walked.joined(separator: " > "))") }
+        focus = .app(pid)
+        say("Chose \(walked.joined(separator: " > ")) in \(owner)")
+        return "chose \(walked.joined(separator: " > ")) in \(owner)"
+    }
+
     private func press(_ st: Stroke) async throws {
         let pid = try keysGo()
         await holdKeys(pid)
+        let to = keysOwner(pid)
         if st.cmd, !st.alt, !st.ctrl, !st.shift {
             let k = st.key.key.lowercased()
             // select all and paste act on what has the typing cursor, which an app not in front keeps to itself: done through
             // accessibility, and the clipboard's words typed in
-            if k == "a", let el = axElement(AXUIElementCreateApplication(pid), kAXFocusedUIElementAttribute), let v: String = axValue(el, kAXValueAttribute) {
+            if k == "a", let el = axElement(AXUIElementCreateApplication(to), kAXFocusedUIElementAttribute), let v: String = axValue(el, kAXValueAttribute) {
                 var r = CFRange(location: 0, length: (v as NSString).length)
                 if let range = AXValueCreate(.cfRange, &r), AXUIElementSetAttributeValue(el, kAXSelectedTextRangeAttribute as CFString, range) == .success { return }
             }
             if k == "v", let words = NSPasteboard.general.string(forType: .string) { try await type(words); return }
         }
-        if let item = menuItem(st, in: pid), AXUIElementPerformAction(item, kAXPressAction as CFString) == .success { return }
+        // (while a helper's box is up the app's own menus are not what the keys are for)
+        if to == pid, let item = menuItem(st, in: pid), AXUIElementPerformAction(item, kAXPressAction as CFString) == .success { return }
         for down in [true, false] {
             guard let e = CGEvent(keyboardEventSource: nil, virtualKey: st.key.mac == 0xFFFF ? 0 : st.key.mac, keyDown: down) else { continue }
             e.flags = st.flags
             if st.key.mac == 0xFFFF, let t = st.key.text { var u = Array(t.utf16); e.keyboardSetUnicodeString(stringLength: u.count, unicodeString: &u) }
-            e.postToPid(pid)
+            e.postToPid(to)
             try? await Task.sleep(nanoseconds: 12_000_000)
         }
     }
@@ -3820,6 +4017,11 @@ case "aim":
 case "js":
     guard !rest.isEmpty else { fail("screen: js takes the code to run", 2) }
     ask(name, ["do": "js", "code": rest.joined(separator: " ")])
+case "menu":
+    // menu File > Export > Song, or File Export Song when no item's name has a space: the words between each > are one name
+    let quiet = flag("--quiet"), line = rest.joined(separator: " ")
+    let path = line.contains(">") ? line.split(separator: ">").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } : rest
+    ask(name, ["do": "menu", "path": path, "quiet": quiet])
 case "app":
     guard !rest.isEmpty else { fail("screen: app takes the app's name or path", 2) }
     ask(name, ["do": "app", "app": rest[0], "args": Array(rest.dropFirst())])

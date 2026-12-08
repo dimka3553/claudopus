@@ -41,8 +41,8 @@ import { answerJson, applyProgress, areasFrom, chatEventOf, asideLines, entriesF
 import { HISTORY_MOST, PAGE_FRESH, PAGE_SYSTEM, factCalls, gainedSince, holdsStems, latestBlock, latestIn, listChanges, listKeys, liveFacts, pageBehind, recallStems, saidEntry, splitHistory, startTold, tidyTopics, topicsFor, topicsShown, withLatest, withoutLatest } from './topics'
 import { readsOnly } from './reads'
 import { groupPlace, isSettled, ownWord, PLACE_AGAIN, PLACE_W, placeSvg, placeWith, thingWord } from './places'
-import { answeredBlock, answeredInDetails, answeredLine, isAnswerTo, withAnswered, withoutAnswered } from './answered'
-import type { WaitShown } from './answered'
+import { answeredBlock, answeredInDetails, answeredLine, answeredMore, isAnswerTo, releaseAbout, waitShownOf, waitShownOfAnswered, talkText, withAnswered, withoutAnswered } from './answered'
+import type { Answered, WaitShown } from './answered'
 import type { SignField, SbosKind, SbosName } from './texts'
 import { Builder as ColourBuilder, handedIn, joinBits, linksIn as replyLinksIn, PALETTE, passedOn, personWords, quoteFor, slotsFor, textHash as colourTextHash } from './colours'
 import type { CardWords, ColourIndex, TaskLink } from './colours'
@@ -3923,13 +3923,14 @@ $.clock.after(0, () => void update($, waitsKept, () => Object.fromEntries(waitsS
 }
 export const WITHDRAWN_LINE = '✓ Withdrawn by the task · no answer needed'
 const waitAnswer = (card: Todo, item: WaitShown, now: number): { line: string; isKept: boolean } | undefined => {
-const was = item.isAsk ? card.answered?.find(one => isAnswerTo(one, item)) : undefined
+const was = card.answered?.find(one => isAnswerTo(one, item))
 if (was) return { line: answeredLine(was.said, was.isPress), isKept: true }
 const sent = sentReplies.get(card.id)
 if (!sent || now - sent.at > ANSWER_SHOWN) return undefined
 if (item.isAsk) return sent.ask === item.text && !['pressed', 'failed', 'lost'].includes(sent.to) ? { line: answeredLine(sent.text, sent.isPress), isKept: false } : undefined
 return sent.to === 'pressed' ? { line: `✓ ${sent.whole || `You pressed “${sent.text}”`}`, isKept: true } : undefined
 }
+const foldOf = ($: EngineInterface, key: string) => ({ isOpen: unfolded.has(key), onPress: () => void ((presses += 1), unfolded.has(key) ? unfolded.delete(key) : unfolded.add(key), drawAgain($)) })
 type WaitsBlock = { id: string; key: string; head: JSX.Element; body: JSX.Element[] }
 const waitsDrawn = (ui: Ui, blocks: readonly WaitsBlock[], isInBox = false) =>
 blocks.map(one => (
@@ -3958,16 +3959,17 @@ const needs = pressNeeds($, card, e.surface, now)
 const n = blocks.length
 const shownKey = `${e.requestId}|${card.id}`
 const last = card.answered?.at(-1)
-const shown = (await waitsShownNow($)).get(shownKey) ?? (needs.length ? needs.map((need): WaitShown => ({ at: need.at, kind: need.kind, text: need.text, ...(need.id.startsWith('ask-') ? { isAsk: true as const } : {}) })) : last ? [{ at: last.at, kind: last.isPermission ? ('permission' as const) : ('question' as const), text: last.text, isAsk: true as const }] : [])
+const shown = (await waitsShownNow($)).get(shownKey) ?? (needs.length ? needs.map(waitShownOf) : last ? [waitShownOfAnswered(last)] : [])
 for (const need of needs) if (shown.some(item => isAnswerTo(need, item))) waitsSaid.add(`${need.id}:${need.at}`)
 const drawn = shown.map((item, i) => {
 const open = needs.find(need => isAnswerTo(need, item))
 if (open) return { item, node: needBlock($, ui, open, { isWhole: true, surface: e.surface }) }
 const answer = waitAnswer(card, item, now)
+const was = card.answered?.find(one => isAnswerTo(one, item))
 const said = answer?.line ?? item.said ?? (item.isAsk ? WITHDRAWN_LINE : '✓ Answered')
 return {
 item: answer?.isKept && item.said !== answer.line ? { ...item, said: answer.line } : item,
-node: answeredBlock(ui, `waits-answered-${n}-${i}`, NEED_LABEL[item.kind], item.text, said),
+node: squareOutline(ui.Box, stageColor(stageOf(cards, card)) ?? QUIET_EDGE, `wa-${n}-${i}`, answeredBlock(ui, `waits-answered-${n}-${i}`, NEED_LABEL[item.kind], item.details || item.command || !was ? item : { ...waitShownOfAnswered(was), ...item }, said, foldOf($, `${shownKey}|${i}`), true)),
 }
 })
 if (shown.length && JSON.stringify(drawn.map(one => one.item)) !== JSON.stringify((await waitsShownNow($)).get(shownKey))) keepWaitsShown($, shownKey, drawn.map(one => one.item))
@@ -8486,15 +8488,18 @@ const isAnswerShown = (one: Todo) => {
 const sent = sentReplies.get(one.id)
 return !one.ask || isActingOnReply(one) || Boolean(sent?.ask && sent.ask !== CHANGE_WHAT && !asksOf(one).some(ask => ask.text === sent.ask))
 }
-const answeredOn = (one: Todo, now: number, isOver = false, most = 60): { ask: string; line: string } | undefined => {
+const isGateFree = (one: Todo) => !one.admins?.some(gate => !gatePressed.has(gate.id))
+const answeredOn = (one: Todo, now: number, isOver = false, most = 60): { ask: string; line: string; was?: Answered } | undefined => {
 const line = isAnswerShown(one) ? sentLine(one, now, most) : ''
+const last = one.answered?.at(-1)
 if (line) {
 const sent = sentReplies.get(one.id)
 const isOfSent = Boolean(sent && sent.to !== 'pressed' && sent.ask && sent.ask !== CHANGE_WHAT && now - sent.at <= ANSWER_SHOWN)
-return { ask: one.ask?.replied ? one.ask.text : isOfSent ? (sent?.ask ?? '') : '', line }
+const ask = one.ask?.replied ? one.ask.text : isOfSent ? (sent?.ask ?? '') : ''
+const was = ask ? one.answered?.findLast(was => was.text === ask) : sent?.to === 'pressed' && isGateFree(one) && last?.isPress && last.said === sent.text && sent.at - last.answeredAt < ANSWER_SHOWN ? last : undefined
+return { ask: ask || (was?.text ?? ''), line, was }
 }
-const last = one.answered?.at(-1)
-return last && !isOver && !one.chat && !asksOf(one).length ? { ask: last.text, line: answeredLine(cut(last.said, most), last.isPress) } : undefined
+return last && !isOver && !one.chat && !asksOf(one).length && isGateFree(one) ? { ask: last.text, line: answeredLine(cut(last.said, most), last.isPress), was: last } : undefined
 }
 const answeredKept = (one: Todo, now: number) => {
 const sent = sentReplies.get(one.id)
@@ -9755,6 +9760,7 @@ if (gate.isUndone) {
 if (gatePressed.has(id)) return
 gatePressed.set(id, said)
 pressedLine($, card, gateLabel(said))
+keepPress($, gate, said, card)
 redraw($)
 return void answerUndone($, gate, said)
 .catch(err => log($, `undone change not answered: ${String(err)}`))
@@ -9765,9 +9771,17 @@ const end = gateWaits.get(id)
 if (gateHeld.has(id) && !gatePressed.has(id) && end) {
 gatePressed.set(id, said)
 pressedLine($, card, gateLabel(said, gate))
+keepPress($, gate, said, card)
 end(said)
 }
 redraw($)
+}
+const keepPress = ($: EngineInterface, gate: Gate, said: GateSaid, card: string) => {
+if (!card) return
+const need = gateNeed($, gate, card, false)
+void Promise.resolve(nowOf($))
+.then(at => changeTodos($, list => list.map(one => (one.id === card ? withAnswered(one, { at: gate.at, text: need.text, details: need.details, copy: need.command, refused: true }, gateLabel(said, gate), at, true) : one))))
+.catch(err => log($, `press not kept on its card: ${String(err)}`))
 }
 const wordsOnGate = ($: EngineInterface, card: string, id: string, value: string, note = '') => {
 const run = (async () => {
@@ -9801,6 +9815,7 @@ const id = gate.id
 if (gatePressed.has(id)) return
 gatePressed.set(id, said)
 pressedLine($, card, gateLabel(said, gate))
+keepPress($, gate, said, card)
 redraw($)
 const run = (async () => {
 const now = await nowOf($)
@@ -11116,8 +11131,6 @@ onSubmit: send,
 }),
 }
 }
-const talkText = (talk: { by: 'you' | 'task'; text: string }[] | undefined) =>
-(talk ?? []).map(one => (one.by === 'you' ? `**You asked:** ${one.text}` : `**The answer:** ${one.text}`)).join('\n\n')
 const wordsOn = ($: EngineInterface, key: string, draft: string, inBar: boolean, isOpen: boolean, to: { kind: BarKind; id: string; one?: Todo }, send: (value: string) => void): { buttons: NeedButton[]; field?: Need['field'] } =>
 inBar
 ? { buttons: [isOpen ? { key: `${key}-close-${presses}`, label: 'Close', isPlain: true, isOpener: true, onPress: (press: { surface: string }) => openBar($, undefined, press.surface) } : { key: `${key}-open-${presses}`, label: ANSWER_IN_WORDS, isPlain: true, isOpener: true, onPress: (press: { surface: string }) => openBar($, to, press.surface) }] }
@@ -11130,14 +11143,6 @@ onInput: () => void holdTimes($),
 onSubmit: (value: string) => void (value.trim() && (replies.set(draft, (replies.get(draft) ?? 0) + 1), freeTimes($), send(value))),
 },
 }
-const releaseAbout = (gate: Gate) => {
-const count = (gate.commits?.length ?? 0) + (gate.more ?? 0)
-const commits = gate.commits?.length ? [...gate.commits.map(one => `- ${one}`), ...(gate.more ? [`- and ${gate.more} more`] : [])].join('\n') : ''
-const facts = [count ? `${count} ${count === 1 ? 'commit' : 'commits'}` : '', gate.files ? `${gate.files} changed ${gate.files === 1 ? 'file' : 'files'}` : '', `branch ${gate.branch ?? ''}`, gate.folder ? `from ${shortPath(gate.folder)}` : '']
-.filter(Boolean)
-.join(' · ')
-return [gate.reason ?? (commits ? 'Claude gave no reason for it. Its commits say:' : ''), commits, `${facts.charAt(0).toUpperCase()}${facts.slice(1)}`].filter(Boolean).join('\n\n')
-}
 const gateNeed = ($: EngineInterface, gate: Gate, card: string, elsewhere: boolean, from = '', surface = ''): Need => {
 const id = `gate-${gate.id}`
 const isHeld = (gateHeld.has(gate.id) || gateParked.has(gate.id)) && !elsewhere
@@ -11147,7 +11152,7 @@ const about = gate.kind === 'confirm'
 : gate.isUndone
 ? `${gate.isOutside ? 'Something outside the panel changed this file, maybe you in an editor' : 'A command wrote to this file'}, so the change was undone. ${ALLOW} makes it again. Either way the changed text is kept beside the file as a .put-back copy.`
 : gate.kind === 'release'
-? releaseAbout(gate)
+? releaseAbout(gate, gate.folder ? shortPath(gate.folder) : '')
 : gate.isWork
 ? `${ALLOW} also covers this task's next admin commands.`
 : !gate.command
@@ -16090,6 +16095,7 @@ return (
 </Button>
 </Box>
 ) : null}
+{said.ask ? answeredMore(table, `answered-${one.id}`, said.was, foldOf($, `answered-${one.id}`)) : null}
 <Box flexDirection="row" gap={2} height={1} overflow="hidden">
 <Box flexShrink={1} minWidth={0} height={1} overflow="hidden">
 <Button key={`answered-${one.id}-${presses}`} plain dimColor hover={{ scope: `answered-${one.id}`, underline: true }} onPress={() => openWork($, one.id)}>
@@ -17416,7 +17422,7 @@ const cardSign = (one: Todo) =>
 [
 blocksSign(one),
 runsShownOn(one, at).length,
-(said => (said ? (said.ask ? 'answered 2' : 'answered') : ''))(answeredOn(one, at, looksDelivered(one) || Boolean(one.closedAt))),
+(said => (said ? (said.ask ? `answered 2${said.was?.details || said.was?.command ? unfolded.has(`answered-${one.id}`) : ''}` : 'answered') : ''))(answeredOn(one, at, looksDelivered(one) || Boolean(one.closedAt))),
 needsPerson(one) ? 0 : looksDelivered(one) ? 1 : 2,
 treeRows.get(one.id) ?? 0,
 looksDelivered(one) ? `asks ${one.questions?.length ?? 0}` : '',
