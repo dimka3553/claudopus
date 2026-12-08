@@ -1,0 +1,2 @@
+- A command that only reads, such as a look at a deploy's log or the list of live deploys, no longer asks you to put something live
+- Your Push it on a task's question now covers that push and the one deploy of the same change, in every project, so you are asked once

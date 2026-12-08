@@ -596,7 +596,9 @@ declare global {
   export import commandActs = M33.commandActs
   export import CONFIRM_DENIED = M33.CONFIRM_DENIED
   export import CONFIRM_RAN = M33.CONFIRM_RAN
+  export import deployFolder = M33.deployFolder
   export import HIDE_COMMAND = M33.HIDE_COMMAND
+  export import isReleased = M33.isReleased
   export import PLAIN_SYSTEM = M33.PLAIN_SYSTEM
   export import plainFallback = M33.plainFallback
   export import plainLines = M33.plainLines
@@ -605,6 +607,7 @@ declare global {
   export import promptWords = M33.promptWords
   export import REFUSAL_ANSWERED = M33.REFUSAL_ANSWERED
   export import REFUSAL_WORDS = M33.REFUSAL_WORDS
+  export import releaseFacts = M33.releaseFacts
   export import RUN_GONE = M33.RUN_GONE
   export import screenCalls = M33.screenCalls
   export import sealScript = M33.sealScript
