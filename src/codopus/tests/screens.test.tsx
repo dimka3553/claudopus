@@ -86,7 +86,7 @@ test('a question that asks the person for a value the task can get itself, a key
   // Asked again, having looked, it reaches the person; so does each that is theirs alone, at once, and a plain question for a value
   // is turned back once too
   expect(await ask('k2', slash)).toContain('Shown on your card as the box for SLASH_ACCOUNT_NUMBER')
-  for (const [id, more] of [['p1', { text: 'Paste your Slash password so I can sign in.', details: ABOUT, key: 'SLASH_PASSWORD', from: 'https://app.slash.com' }], ['p2', { text: 'Send me the code Slash just texted to your phone.', details: ABOUT }], ['p3', { text: 'Move creators to the new payout account from 1 January?', details: ABOUT }]] as const) expect(await ask(id, more)).not.toContain('Not shown')
+  for (const [id, more] of [['p1', { text: 'Paste your Slash password.', details: ABOUT, key: 'SLASH_PASSWORD', from: 'Your password manager, or your memory.' }], ['p2', { text: 'Send me the code Slash just texted to your phone.', details: ABOUT }], ['p3', { text: 'Move creators to the new payout account from 1 January?', details: ABOUT }]] as const) expect(await ask(id, more)).not.toContain('Not shown')
   expect(await ask('v1', { text: "What's the Stripe account id for Clipify Labs?", details: ABOUT })).toMatch(/^Not shown: this question asks the person for a value you can get yourself.*Look for it where it is: on a site the person is signed in to, read on your own screen/)
   expect(await ask('v2', { text: "What's the Stripe account id for Clipify Labs?", details: ABOUT })).not.toContain('Not shown')
   await pane.unmount()
