@@ -1,0 +1,1 @@
+- When a newer version comes out before you reload, Codopus now offers only the newest. Before, it said the older one was ready and to type /reload-plugins, so you updated twice. One Update and one /reload-plugins now take you to the newest version.
