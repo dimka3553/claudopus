@@ -106,9 +106,6 @@ const askNeed = ($: EngineInterface, card: Todo, surface: string, now: number, a
   }
 }
 
-// What the person and the task said on a permission, under what it is about: the person's words, then the task's answer to them
-const talkText = (talk: { by: 'you' | 'task'; text: string }[] | undefined) =>
-  (talk ?? []).map(one => (one.by === 'you' ? `**You asked:** ${one.text}` : `**The answer:** ${one.text}`)).join('\n\n')
 // Answer in words on a permission: the button that opens the box above the chat for it, or, where that bar draws no field (the
 // terminal), the block's own field. What is typed goes to the task and allows nothing
 const wordsOn = ($: EngineInterface, key: string, draft: string, inBar: boolean, isOpen: boolean, to: { kind: BarKind; id: string; one?: Todo }, send: (value: string) => void): { buttons: NeedButton[]; field?: Need['field'] } =>

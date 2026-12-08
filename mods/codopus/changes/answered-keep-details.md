@@ -1,0 +1,1 @@
+- A question or permission you answered keeps everything it said, in the chat and on its card, with your answer under it, after a reload too: on the card it is folded under Show the details.
