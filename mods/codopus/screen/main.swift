@@ -320,7 +320,7 @@ func axSize(_ el: AXUIElement, _ name: String) -> CGSize? {
     }
 }
 
-/// The person's window onto the screen: it shows over every app and Space of their display, full-screen ones too, never
+/// The person's window onto the screen: it shows over the app they opened it from, on whichever desktop that is, full screen too, never
 /// becomes the window their keys go to, and never brings this program to the front, so their typing reaches the screen's app.
 final class PersonsPanel: NSPanel {
     override var canBecomeKey: Bool { false }
@@ -591,13 +591,18 @@ enum Focus { case none, app(pid_t) }
                 try await pointer("mouseMoved", at: a, buttons: 0)
                 try? await Task.sleep(nanoseconds: 20_000_000)
                 try await pointer("mousePressed", at: a, buttons: 1)
-                try? await Task.sleep(nanoseconds: 40_000_000)
+                // held a moment before it moves, as a hand holds: a page still ending a turn of the wheel drops what was
+                // picked up sooner (8 Dec: two drags in four, each straight after a scroll, moved one step and no more)
+                try? await Task.sleep(nanoseconds: 160_000_000)
                 for i in 1...20 {
                     let f = CGFloat(i) / 20
                     try await pointer("mouseMoved", at: CGPoint(x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f), buttons: 1)
                     try? await Task.sleep(nanoseconds: 20_000_000)
                 }
-                try? await Task.sleep(nanoseconds: 50_000_000)
+                // it rests where it ends before it lets go, as a hand does: a page drops what it holds where it last saw it move
+                try? await Task.sleep(nanoseconds: 60_000_000)
+                try await pointer("mouseMoved", at: b, buttons: 1)
+                try? await Task.sleep(nanoseconds: 60_000_000)
                 try await pointer("mouseReleased", at: b, buttons: 0)
                 say("Dragged across the screen")
                 return ["ok": true, "text": "dragged"]
@@ -676,7 +681,19 @@ enum Focus { case none, app(pid_t) }
     }
     private func picture() async throws -> CGImage {
         guard CGPreflightScreenCaptureAccess() else { throw Trouble("this app may not record the screen: allow it in System Settings, Privacy & Security, Screen & System Audio Recording") }
-        return try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(display: try await shown(), excludingWindows: []), configuration: setup(fps: 30))
+        // the Mac now and then never answers a request for a picture (8 Dec: one waited seven hours): it is given eight seconds,
+        // then asked once more
+        for n in 0..<2 {
+            let filter = SCContentFilter(display: try await shown(), excludingWindows: []), cfg = setup(fps: 30)
+            let got: CGImage? = await withCheckedContinuation { (c: CheckedContinuation<CGImage?, Never>) in
+                let once = Once()
+                SCScreenshotManager.captureImage(contentFilter: filter, configuration: cfg) { img, _ in if once.first() { c.resume(returning: img) } }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 8) { if once.first() { c.resume(returning: nil) } }
+            }
+            if let got { return got }
+            if n == 0 { say("The Mac gave no picture of the screen: asking once more") }
+        }
+        throw Trouble("the Mac gave no picture of the screen: take it again")
     }
 
     // MARK: what is where
@@ -738,7 +755,8 @@ enum Focus { case none, app(pid_t) }
         if browser == nil || browser!.isTerminated {
             guard let app = Screen.browserApp() else { throw Trouble("no browser to open here: install Google Chrome") }
             browserApp = app
-            // one kept profile holds the sign-ins from task to task; a second screen at the same time gets an empty one
+            // one kept profile holds the sign-ins from task to task; a second screen at the same time gets a copy of it, as a
+            // browser shares its profile with no second one: the same sign-ins, and what is signed in there goes with the copy
             let kept = "\(screensDir)/chrome"
             usesKept = !isAlive(profileHolder(kept))
             profile = usesKept ? kept : "\(screensDir)/\(name).browser"
@@ -748,6 +766,13 @@ enum Focus { case none, app(pid_t) }
                 // not sign anyone in there
                 let old = "\(screensDir)/browser"
                 if fm.fileExists(atPath: old), !isAlive(profileHolder(old)) { try? fm.removeItem(atPath: old) }
+            }
+            if !usesKept, fm.fileExists(atPath: kept + "/Default") {
+                // (8 Dec, the person: "can't you just open more browsers? ... it's still my Chrome, it's still the same accounts".
+                // The disk copies nothing until a file changes, and the tabs the kept one had open stay its own)
+                try? fm.removeItem(atPath: profile)
+                try? fm.copyItem(atPath: kept, toPath: profile)
+                for f in ["SingletonLock", "SingletonCookie", "SingletonSocket", "Default/Sessions"] { try? fm.removeItem(atPath: "\(profile)/\(f)") }
             }
             try? fm.createDirectory(atPath: profile + "/Default", withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
             allowScripts(profile)
@@ -1157,7 +1182,7 @@ enum Focus { case none, app(pid_t) }
                 left.x -= step.x; left.y -= step.y
                 try? await Task.sleep(nanoseconds: 25_000_000)
             }
-            try? await Task.sleep(nanoseconds: 80_000_000)
+            try? await Task.sleep(nanoseconds: 200_000_000)
             return
         }
         if pid == browser?.processIdentifier {
@@ -1267,7 +1292,13 @@ enum Focus { case none, app(pid_t) }
     /// something in it (a menu it opened, a page it was sent to), gives way to the person's again, so their keys stay theirs.
     private func cameFront(_ app: NSRunningApplication?) {
         guard let app, app.processIdentifier != getpid() else { return }
-        guard taskApps().contains(where: { $0.processIdentifier == app.processIdentifier }) else { personsFront = app; return }
+        let isMine = taskApps().contains(where: { $0.processIdentifier == app.processIdentifier })
+        // the person's window onto the screen is over the app they opened it from, and no other: it steps aside as they turn
+        // to another app, and is back as they return (8 Dec, the person: "It should only open on top of Claude and no other app")
+        if let win = window, let host = frontBefore {
+            if isMine || app.processIdentifier == host.processIdentifier { win.orderFrontRegardless() } else { win.orderOut(nil) }
+        }
+        guard isMine else { personsFront = app; return }
         guard !isPersons, !isBorrowing, env["CODOPUS_SCREEN_FRONT"] == nil, Date().timeIntervalSince(actedAt) < 5, let f = personsFront, !f.isTerminated else { return }
         bringFront(f.processIdentifier, app: f)
     }
@@ -1372,12 +1403,12 @@ enum Focus { case none, app(pid_t) }
     }
     @objc private func pressed() { give(toPerson: !isPersons) }
 
-    private func view(control: Bool) async throws {
+    private func view(control: Bool, isAgain: Bool = false) async throws {
         let front = NSWorkspace.shared.frontmostApplication
         if front?.processIdentifier != getpid(), !taskApps().contains(where: { $0.processIdentifier == front?.processIdentifier }) { frontBefore = front }
         let barHeight: CGFloat = 44
         if window == nil {
-            forHands = control
+            forHands = forHands || control
             let w: CGFloat = 960, h = (960 * size.height / size.width).rounded()
             let win = PersonsPanel(contentRect: NSRect(x: 0, y: 0, width: w, height: h + barHeight), styleMask: [.titled, .closable, .resizable, .nonactivatingPanel], backing: .buffered, defer: false)
             // over every Space of the person's display, a full-screen app's too, and over its windows
@@ -1405,7 +1436,23 @@ enum Focus { case none, app(pid_t) }
         if control { give(toPerson: true) }
         dress(); save()
         // in front of everything on their display, without this program or its window taking their keys
+        NSApp.unhide(nil)
+        // (asked for while the person is in another app than the one it was opened from, it waits there for their return)
+        if let f = NSWorkspace.shared.frontmostApplication?.processIdentifier, let host = frontBefore, f != host.processIdentifier, f != getpid(), !taskApps().contains(where: { $0.processIdentifier == f }) { return }
         window?.orderFrontRegardless()
+        // a window that is there and still does not show (8 Dec, the person: "when I pressed "View Screen," the screen didn't
+        // show up in front of Claude", of one opened earlier that the Mac no longer drew on any desktop) is made anew, once
+        try? await Task.sleep(nanoseconds: 150_000_000)
+        guard let win = window, !isAgain, !isDrawn(win) else { return }
+        stopStream()
+        win.delegate = nil; win.close()
+        window = nil; glass = nil; word = nil; button = nil
+        try await view(control: control, isAgain: true)
+    }
+    /// Whether the Mac draws a window on a display now.
+    private func isDrawn(_ win: NSWindow) -> Bool {
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        return list.contains { ($0[kCGWindowNumber as String] as? Int) == win.windowNumber }
     }
     func windowWillClose(_ note: Notification) {
         stopStream()
@@ -1433,6 +1480,12 @@ enum Focus { case none, app(pid_t) }
 
 }
 
+/// True the first time it is asked, from whichever thread.
+final class Once: @unchecked Sendable {
+    private var isDone = false; private let lock = NSLock()
+    func first() -> Bool { lock.lock(); defer { lock.unlock() }; if isDone { return false }; isDone = true; return true }
+}
+
 // MARK: - The browser's profile
 
 func fourCC(_ s: String) -> FourCharCode { s.utf8.reduce(0) { ($0 << 8) | FourCharCode($1) } }
@@ -1443,13 +1496,17 @@ func profileHolder(_ dir: String) -> Int32 {
     return Int32(lock.split(separator: "-").last ?? "") ?? 0
 }
 
-/// Lets the screen's browser run the JavaScript its own scripting sends (`js`), a setting of its profile.
+/// Lets the screen's browser run the JavaScript its own scripting sends (`js`), a setting of its profile, and marks its last
+/// end as a clean one.
 func allowScripts(_ profile: String) {
     let path = profile + "/Default/Preferences"
     var o = (FileManager.default.contents(atPath: path).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]) ?? [:]
     var b = o["browser"] as? [String: Any] ?? [:]
-    if b["allow_javascript_apple_events"] as? Bool == true { return }
+    var p = o["profile"] as? [String: Any] ?? [:]
+    if b["allow_javascript_apple_events"] as? Bool == true, p["exit_type"] as? String == "Normal" { return }
     b["allow_javascript_apple_events"] = true; o["browser"] = b
+    // and it asks nobody to restore pages after a browser that was closed with its screen, or copied while open
+    p["exit_type"] = "Normal"; p["exited_cleanly"] = true; o["profile"] = p
     if let out = try? JSONSerialization.data(withJSONObject: o) { FileManager.default.createFile(atPath: path, contents: out, attributes: [.posixPermissions: 0o600]) }
 }
 

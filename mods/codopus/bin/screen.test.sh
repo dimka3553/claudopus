@@ -42,7 +42,7 @@ cat > "$tmp/page.html" <<'HTML'
 <style>body{margin:0}#i,#b{display:block;width:100%;height:150px;font:40px system-ui;box-sizing:border-box}</style>
 <input id=i><button id=b onclick="document.title='pressed:'+i.value+':'+event.isTrusted">Button</button>
 <div id=p style="position:absolute;left:0;top:320px;width:300px;height:100px;background:#ccd"></div>
-<div id=s style="position:absolute;left:320px;top:320px;width:300px;height:100px;overflow:auto"><div style="height:2000px"></div></div>
+<div id=roll style="position:absolute;left:320px;top:320px;width:300px;height:100px;overflow:auto"><div style="height:2000px"></div></div>
 <div id=d style="position:absolute;left:640px;top:320px;width:60px;height:60px;background:#c33"></div>
 <script>
 p.onpointerdown = e => p.dataset.at = e.isTrusted + ':' + navigator.userActivation.isActive + ':' + Math.round(e.clientX) + ',' + Math.round(e.clientY)
@@ -77,7 +77,7 @@ ok 'keys reach the page as a person'"'"'s: select all, type over, tab to the but
 "$screen" t click $((wx + 150)) $((wy + bars + 370)) >/dev/null
 ok 'a click is a real press at that very spot, on a part that is no button' 'until_ 3 "[ \"\$(\"$screen\" t js p.dataset.at)\" = true:true:150,370 ]"'
 "$screen" t scroll $((wx + 470)) $((wy + bars + 370)) 240 >/dev/null
-ok 'the wheel scrolls what is under it' 'until_ 3 "[ \"\$(\"$screen\" t js s.scrollTop)\" = 240 ]"'
+ok 'the wheel scrolls what is under it' 'until_ 3 "[ \"\$(\"$screen\" t js roll.scrollTop)\" = 240 ]"'
 "$screen" t drag $((wx + 670)) $((wy + bars + 350)) $((wx + 870)) $((wy + bars + 390)) >/dev/null
 ok 'a drag moves what it holds' 'until_ 3 "[ \"\$(\"$screen\" t js d.offsetLeft)\" = 840 ]"'
 ok 'the person still has their own app in front' '! "$screen" person | grep -Eq "front screen$|front-pid $browser$"'

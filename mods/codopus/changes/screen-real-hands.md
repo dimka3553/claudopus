@@ -1,0 +1,4 @@
+- A task that opens its own screen while another task's screen is open now gets a Chrome with your same sign-ins, instead of one that is signed out.
+- The window onto a task's screen now shows over the app you opened it from, such as Claude, and steps aside when you switch to another app, instead of floating over everything. If it was open but no longer drawn, View screen brings it back.
+- A task can no longer hang forever waiting for a picture of its screen: the Mac gets eight seconds, twice.
+- A drag on a task's screen straight after a scroll no longer stops after its first step.
