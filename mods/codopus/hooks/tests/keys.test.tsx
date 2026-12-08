@@ -1108,12 +1108,17 @@ const VALUES = ['el-made-up-value-0001', 'kg-made-up-value-0002', 'env-made-up-v
 test('the list of keys holds every store\'s names and never a value', async ($, on) => {
   const { files, logged } = world(on)
   keysLaid(files)
+  // What the person's details record for a key, and the password an account names, is the list's For
+  files.set(`${MEMORY}/details.json`, JSON.stringify({ accounts: [{ site: 'kaggle.com', user: 'sam@example.com', password: 'KAGGLE_KEY' }], keys: { ELEVENLABS_API_KEY: { for: 'voices for the film', site: 'elevenlabs.io', account: 'sam@example.com' } } }))
   await $.session.start(start)
   // SBOS's list, as a piece of work reads it, is taken in
   await $.tool.call({ tool: 'mcp__sbos__secrets', tool_use_id: 's1', agentId: 'w1' } as never)
   const shown = files.get(`${MEMORY}/keys.md`) ?? ''
   for (const name of ['ELEVENLABS_API_KEY', 'KAGGLE_KEY', "Codopus's keychain", '| elevenlabs-api |', 'OPENAI_API_KEY', 'DB_PASSWORD', '/repo/render/.env.local', 'elevenlabs-key', 'asked, not given', 'github-token', 'SBOS secrets'])
     expect(shown).toContain(name)
+  expect(shown).toContain('| ELEVENLABS_API_KEY | voices for the film · elevenlabs.io · sam@example.com |')
+  expect(shown).toContain('| KAGGLE_KEY | the password of sam@example.com · kaggle.com |')
+  expect(shown).toContain('| PIPE_KEY |  |')
   // Not a key: an app's own storage, a variable that holds none, and an example file
   for (const name of ['Chrome', 'VOICE_ID', 'EXAMPLE_TOKEN', 'NEXT_PUBLIC_STRIPE_KEY']) expect(shown).not.toContain(name)
   // Another app's account that is not a name stays out of the list
@@ -1125,6 +1130,10 @@ test('the list of keys holds every store\'s names and never a value', async ($, 
   for (const value of VALUES) expect(everything).not.toContain(value)
   // A kept value in a label is hidden before the label is cut
   expect(files.get(`${MEMORY}/keys.md`)).toContain('pipe [hidden PIPE_KEY] and')
+  // What a task records for a key with the details runner is in the list as that command ends
+  files.set(`${MEMORY}/details.json`, JSON.stringify({ keys: { PIPE_KEY: { for: 'the pipeline' } } }))
+  await $.tool.call({ tool: 'Bash', tool_use_id: 'd1', agentId: 'w1', command: "/plug/bin/details key PIPE_KEY --for 'the pipeline'" } as never)
+  expect(files.get(`${MEMORY}/keys.md`)).toContain('| PIPE_KEY | the pipeline |')
 })
 
 test('a key taken out of a store goes from the list, and nothing is written when the list cannot be checked for kept values', async ($, on) => {
@@ -1342,7 +1351,7 @@ test("a password and a key a command waits for are each one block (its label, th
       await bar.input({ key: (await until(async () => (await fields(bar, id))[0]))?.key ?? '', text: one.typed })
       expect(await until(async () => files.get(`keyring:claudopus-secret/${one.key}`))).toBe(one.typed)
       await gone(list, id, `✓ You gave ${one.key}`)
-      expect(await until(async () => appended.find(line => line.startsWith('a1: ') && line.includes(`pasted ${one.key} in its box on your card`)))).toBeDefined()
+      expect(await until(async () => appended.find(line => line.startsWith('a1: ') && line.includes(`pasted ${one.key} in its box on your card`)))).toContain(`bin/details key ${one.key} --site SITE`)
     } else {
       await press(list, id, "Don't give it")
       await gone(list, id, "✓ You pressed “Don't give it”")

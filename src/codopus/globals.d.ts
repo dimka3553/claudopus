@@ -607,6 +607,10 @@ declare global {
   export import TYPED_TALK = M33.TYPED_TALK
   export import TYPED_WHICH_RELEASE = M33.TYPED_WHICH_RELEASE
   export import TYPED_WIDEST = M33.TYPED_WIDEST
+  export import knownBack = M34.knownBack
+  export import keyNotes = M34.keyNotes
+  export import KEY_GIVEN = M34.KEY_GIVEN
+  export import DETAILS_STATE = M34.DETAILS_STATE
   export import diffCut = M34.diffCut
   export import DIFF_OF = M34.DIFF_OF
   export import firstClause = M34.firstClause

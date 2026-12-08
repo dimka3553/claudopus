@@ -27,7 +27,7 @@ unset XDG_DATA_HOME
 shipped=$here
 src=$here/../../../src
 mkdir -p "$tmp/bin" && cp -p "$here"/* "$tmp/bin/" || exit 1
-for f in admin release secret keyring; do
+for f in admin release secret keyring details; do
   sed 's|^own_home=$(/usr/bin/perl .*$|own_home=$HOME|' "$here/$f" >"$tmp/bin/$f" && chmod +x "$tmp/bin/$f"
   ! cmp -s "$here/$f" "$tmp/bin/$f" || { echo "admin.test.sh: $f takes its home folder some other way now"; exit 1; }
 done
@@ -234,6 +234,31 @@ if [ "$("$here/secret" --marks 1000003 --admins '' TEST_MARK | grep -c .)" = 4 ]
 # A value that cannot be read, or a base no caller's arithmetic holds: no marks, so the caller hides every text
 n=$((n + 1))
 if marks=$("$here/secret" --marks 1000003 TEST_MARK NOT_KEPT 2>/dev/null) || [ -n "$marks" ] || "$here/secret" --marks 5 >/dev/null 2>&1 || "$here/secret" --marks 2097152 >/dev/null 2>&1; then echo "NOT OK $n - marks were given without every value read, or under a base out of range"; failed=1; else echo "ok $n - no marks when a value cannot be read or the base is out of range"; fi
+# The person's details (bin/details): what forms ask for, the accounts by site and what each saved key is for, recorded by name and
+# printed as one page, with every saved key nothing is recorded for; never a secret value
+d=$here/details
+"$d" set 'Company name' 'Acme Films Ltd' --note 'as on invoices' >/dev/null 2>&1
+"$d" account 'https://www.Stripe.com/login?x=1' --user sam@example.com --password STRIPE_PASSWORD --for payments >/dev/null 2>&1
+"$d" key TEST_MARK --site elevenlabs.io --account sam@example.com --for voices --from 'https://elevenlabs.io/app/keys' >/dev/null 2>&1
+printf 'unrecorded-1234\n' | "$here/secret" TEST_LOOSE --keep >/dev/null 2>"$tmp/keep.said"
+shown=$("$d")
+n=$((n + 1))
+if echo "$shown" | grep -qF '| Company name | Acme Films Ltd | as on invoices |' && echo "$shown" | grep -qF '| stripe.com | sam@example.com | STRIPE_PASSWORD |  | payments |' && echo "$shown" | grep -qF '| TEST_MARK | voices | elevenlabs.io | sam@example.com | https://elevenlabs.io/app/keys | saved |' && echo "$shown" | grep -qF '| STRIPE_PASSWORD | the password of the account | stripe.com | sam@example.com |  | not saved |' && echo "$shown" | grep -q '^| TEST_LOOSE | not recorded yet' && [ "$shown" = "$(cat "$memory/details.md")" ]; then echo "ok $n - details are recorded and printed as one page: forms, accounts by site, each saved key and what it is for"; else echo "NOT OK $n - details printed: $shown"; failed=1; fi
+n=$((n + 1))
+if grep -qF "bin/details key TEST_LOOSE --site SITE" "$tmp/keep.said"; then echo "ok $n - a key kept from a page says how to record what it is for"; else echo "NOT OK $n - keeping a key said: $(cat "$tmp/keep.said")"; failed=1; fi
+# A saved value given by mistake is recorded hidden, and a secret is refused under any label
+"$d" set 'Card note' 'ends q"k\y-9876 ok' >/dev/null 2>"$tmp/details.said"
+"$d" set 'Stripe password' hunter22 >/dev/null 2>&1; refused=$?
+n=$((n + 1))
+if grep -qF 'ends [hidden TEST_MARK] ok' "$memory/details.json" && ! grep -q -e 9876 -e hunter22 "$memory/details.json" "$memory/details.md" && grep -q 'never the value' "$tmp/details.said" && [ "$refused" = 2 ]; then echo "ok $n - details never hold a saved value or a password"; else echo "NOT OK $n - details hold a secret: $(cat "$memory/details.json")"; failed=1; fi
+# Given again it takes the place of what was there, what is left out stays, and each can be forgotten
+"$d" account stripe.com --signin Google >/dev/null 2>&1
+"$d" forget 'company name' >/dev/null 2>&1
+shown=$("$d")
+"$d" forget account stripe.com >/dev/null 2>&1; "$d" forget key TEST_MARK >/dev/null 2>&1
+n=$((n + 1))
+if echo "$shown" | grep -qF '| stripe.com | sam@example.com | STRIPE_PASSWORD | Google | payments |' && [ "$(echo "$shown" | grep -c '^| stripe.com ')" = 1 ] && ! echo "$shown" | grep -q 'Acme Films' && ! "$d" | grep -q -e '^| stripe.com ' -e '| voices |' && "$d" | grep -q '^| TEST_MARK | not recorded yet'; then echo "ok $n - a detail given again replaces the old one, and each is forgotten by name"; else echo "NOT OK $n - details printed: $shown"; failed=1; fi
+"$here/secret" TEST_LOOSE --forget >/dev/null 2>&1
 "$here/secret" TEST_MARK --forget >/dev/null 2>&1
 "$here/keyring" delete claudopus-admin here >/dev/null 2>&1
 

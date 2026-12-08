@@ -487,6 +487,88 @@ export const fetchBack = (task: string | undefined, asked: string, details: stri
   const open = serving ? `your own screen, which is running (\`${screen} ${serving} browser URL\`)` : `a screen of your own (\`${screen} NAME start\` with \`run_in_background: true\`, then \`${screen} NAME browser URL\`), {name}'s own Chrome with their sign-ins`
   return `Not shown: this question asks {name} for a value you can get yourself, and anything you can get or do yourself you do, never asking them for it. ${site ? `It is on ${site}: open that page on ${open}, go to where it shows (an account's details, a settings page, a key's page) and read it there. ` : ''}Look for it where it is: on a site {name} is signed in to, read on ${site ? 'that screen' : open}; in their Gmail (a connector, or Gmail in a tab of that screen's browser), newest message first; in the keys listed in \`keys.md\`; through the service's API with a saved key; or in the project's files and the memory (\`recall\`). If the site asks for a sign-in, open its sign-in page there and ask {name} for that alone, with \`screen: true\`. A secret value goes from the page straight to the keychain, \`${screen} NAME js '<code that returns it>' | ${secret} KEY --keep\`, and is used through the secret runner; another you use as you read it. Then do the step it was for yourself, such as typing it into the form. Ask {name} only for what is theirs alone: a password only they know, a code from their phone, payment details, the press that creates an account or accepts terms, an approval. Ask this again only if none of those has it, saying in \`details\` where you looked and what stopped you.`
 }
+// The person's details, as bin/details keeps them in details.json in the memory folder: what forms ask for, the accounts by site
+// and what each saved key or password is for, never a secret value (8 Dec, the person: "My details should already have as much
+// of it pre-filled. Any onboarding, any of the details, must be already pre-filled... almost like a ledger of all of the
+// credentials, all of the emails, passwords, and keys... I don't even need to think about things"). Read here for the list of
+// keys' For column, and for a question that asks the person for what it already holds
+export const DETAILS_STATE = 'details.json'
+type KnownAccount = { site: string; user: string; password: string; signin: string; for: string }
+type Known = { details: { label: string; value: string }[]; accounts: KnownAccount[]; keys: Record<string, { for: string; site: string; account: string }> }
+const flatLine = (x: unknown) => (typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, 200) : '')
+export const knownOf = (text: string): Known => {
+  const known: Known = { details: [], accounts: [], keys: {} }
+  try {
+    const all = JSON.parse(text || '{}') as { details?: unknown; accounts?: unknown; keys?: unknown }
+    const rows = (x: unknown) => (Array.isArray(x) ? x.filter((one): one is Record<string, unknown> => Boolean(one) && typeof one === 'object') : [])
+    known.details = rows(all.details).map(one => ({ label: flatLine(one.label), value: flatLine(one.value) })).filter(one => one.label && one.value)
+    known.accounts = rows(all.accounts).map(one => ({ site: flatLine(one.site).toLowerCase(), user: flatLine(one.user), password: flatLine(one.password), signin: flatLine(one.signin), for: flatLine(one.for) })).filter(one => one.site)
+    if (all.keys && typeof all.keys === 'object' && !Array.isArray(all.keys))
+      for (const [name, one] of Object.entries(all.keys as Record<string, unknown>)) if (one && typeof one === 'object') known.keys[name] = { for: flatLine((one as { for?: unknown }).for), site: flatLine((one as { site?: unknown }).site), account: flatLine((one as { account?: unknown }).account) }
+  } catch {}
+  return known
+}
+// What each saved key is for, by its name, for the list of keys: what was recorded for it, or that it is an account's password
+export const keyNotes = (text: string): Record<string, string | undefined> => {
+  const known = knownOf(text)
+  const notes: Record<string, string | undefined> = {}
+  for (const one of known.accounts) if (one.password) notes[one.password] = [`the password of ${one.user || 'the account'}`, one.site].join(' · ')
+  for (const [name, one] of Object.entries(known.keys)) if (one.for || one.site || one.account) notes[name] = [one.for, one.site, one.account].filter(Boolean).join(' · ')
+  return notes
+}
+// The name a site goes by in a sentence: stripe for dashboard.stripe.com
+const siteWord = (site: string) => {
+  const parts = site.split('.').filter(Boolean)
+  const last = parts.length > 2 && /^(?:co|com|org|net|ac)$/.test(parts.at(-2) ?? '') ? parts.at(-3) : parts.length > 1 ? parts.at(-2) : parts[0]
+  return last ?? ''
+}
+const WORD_SAFE = (word: string) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const DETAIL_ASKED = String.raw`\b(?:what(?:'s| is| are)?|which|your|paste|type|enter|provide|share|(?:give|send|tell) (?:me|us))\b[^.?!\n]{0,60}?\b`
+const LOGIN_WORD = String.raw`(?:log(?:ging|ged)?[ -]?in|login|sign(?:ing|ed)?[ -]?in|user ?name|e-?mail|pass(?:word|code|phrase)|credentials?)\b`
+// (their hands on a sign-in page are asked for in any words; a value is asked for as a detail is)
+const LOGIN_HANDS = new RegExp(String.raw`\b${LOGIN_WORD}`, 'i')
+const LOGIN_ASKED = new RegExp(DETAIL_ASKED + LOGIN_WORD, 'i')
+const knownTold = new Set<string>()
+// A question for a detail or a sign-in the details hold is turned back with what they hold, once for each detail and each site a
+// task asks for, so a question that was for something else, or for what is left once that is filled in (a code from their phone),
+// still reaches the person. A step of their hands on the task's screen is turned back only where the password, or how the
+// account signs in, is recorded; a go-ahead and a command are no question for a detail
+export const knownBack = (task: string | undefined, asked: string, input: { key?: unknown; from?: unknown; release?: unknown; command?: unknown; screen?: unknown }, kept: string, runner: string) => {
+  if (!asked || !kept || input.release || input.command) return ''
+  const known = knownOf(kept)
+  const isHands = input.screen === true || input.screen === 'true'
+  const wantsPassword = /pass(?:word|code|phrase)/i.test(`${asked} ${typeof input.key === 'string' ? input.key : ''}`)
+  const screen = runner.replace(/details(["']?)$/, 'screen$1')
+  const lines: string[] = []
+  const tell = (what: string, line: string) => {
+    if (knownTold.has(`${task}:${what}`)) return
+    knownTold.add(`${task}:${what}`)
+    lines.push(line)
+  }
+  const where = `${asked}\n${typeof input.from === 'string' ? input.from : ''}`.toLowerCase()
+  if ((isHands ? LOGIN_HANDS : LOGIN_ASKED).test(asked))
+    for (const one of known.accounts) {
+      const word = siteWord(one.site)
+      if (!(where.includes(one.site) || (word.length > 2 && new RegExp(`(?:^|[^a-z0-9])${WORD_SAFE(word)}(?:$|[^a-z0-9])`).test(where)))) continue
+      if (isHands || wantsPassword ? !(one.password || one.signin) : !one.user) continue
+      tell(
+        `site ${one.site} ${one.user}`,
+        `- ${one.site}${one.for ? ` (${one.for})` : ''}: ${[one.user ? `signs in as ${one.user}` : '', one.password ? `its password is saved as ${one.password}, which you type into the field in front with \`${screen} NAME type --key ${one.password}\` and never read` : '', one.signin ? `signs in with ${one.signin}` : ''].filter(Boolean).join('; ')}`,
+      )
+    }
+  if (!isHands && !wantsPassword)
+    for (const one of known.details) {
+      const words = one.label.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map(WORD_SAFE)
+      if (words.length && new RegExp(`${DETAIL_ASKED}${words.join('[ -]?')}(?:e?s)?\\b`, 'i').test(asked)) tell(`detail ${one.label.toLowerCase()}`, `- ${one.label}: ${one.value}`)
+    }
+  if (!lines.length) return ''
+  return `Not shown: {name}'s details already hold this, so they are not asked for it again.\n${lines.join('\n')}\nFill it in yourself, on your own screen where it is a page's field. \`${runner}\` prints all that is recorded: what forms ask for, the accounts by site, and what each saved key or password is for. Ask {name} only for what that and their Gmail do not hold, at the step that needs it, and record what they then give (\`${runner} set LABEL VALUE\`, \`${runner} account SITE --user EMAIL_OR_NAME\`), so it is never asked twice. If your question was for something else, ask it again.`
+}
+// A task whose key was pasted in its box is told how to use it, and to record what it is for
+export const KEY_GIVEN = (root: string, name: string) => {
+  const at = (runner: string) => (/\s/.test(root) ? `"${root}/bin/${runner}"` : `${root}/bin/${runner}`)
+  return `{Name} pasted ${name} in its box on your card, and it is saved in Codopus's keychain. Use it now through \`${at('secret')} ${name} here '<command using $${name}>'\`. Record once what it is for and where it came from, so no task asks for it again: \`${at('details')} key ${name} --site SITE --account EMAIL_OR_NAME --for TEXT --from WHERE\`.`
+}
 export const KEY_NAME_BAD = 'Not shown: `key` is the name the key is saved under: letters, digits and _, starting with a letter, such as SENTRY_READ_TOKEN.'
 export const KEY_FROM_LACKS = 'Not shown: say in `from` where {name} gets the key: the full link of the page and what to press there, so the box can tell them.'
 export const POINTS_BACK = "Not shown: the question points at an explanation it doesn't carry, and {name} sees a question before your report, which reaches them only after you finish. Ask it again with that explanation, in full, in `details`."

@@ -70,7 +70,7 @@ test("a task serving a screen of its own says so on its card with View screen, w
 
 test('a question that asks the person for a value the task can get itself, a key\'s box too, is turned back once with where to get it: the 8 Dec box that asked them to paste FaceIQ\'s Slash account number from app.slash.com; what is theirs alone is shown at once', async ($, on) => {
   // (the tests' other questions are a line each: here they are checked as a task's are)
-  world(on, { env: { CODOPUS_ASKS: '' } })
+  const { files } = world(on, { env: { CODOPUS_ASKS: '' } })
   await $.session.start(start)
   await $.agent.spawn({ ...spawn, description: 'Connect Slash', prompt: 'Connect the Slash account to FaceIQ on Clipify' } as never)
   const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
@@ -89,5 +89,20 @@ test('a question that asks the person for a value the task can get itself, a key
   for (const [id, more] of [['p1', { text: 'Paste your Slash password.', details: ABOUT, key: 'SLASH_PASSWORD', from: 'Your password manager, or your memory.' }], ['p2', { text: 'Send me the code Slash just texted to your phone.', details: ABOUT }], ['p3', { text: 'Move creators to the new payout account from 1 January?', details: ABOUT }]] as const) expect(await ask(id, more)).not.toContain('Not shown')
   expect(await ask('v1', { text: "What's the Stripe account id for Clipify Labs?", details: ABOUT })).toMatch(/^Not shown: this question asks the person for a value you can get yourself.*Look for it where it is: on a site the person is signed in to, read on your own screen/)
   expect(await ask('v2', { text: "What's the Stripe account id for Clipify Labs?", details: ABOUT })).not.toContain('Not shown')
+  // What the person's details already hold is never asked for: a detail a form asks for and an account's sign-in are turned back
+  // with what is recorded, the password by the name it is saved under and how to type it unread; once each, so what is left
+  // (a code from their phone) and a question that was for something else still reach them
+  files.set(`${MEMORY}/details.json`, JSON.stringify({ details: [{ label: 'Company name', value: 'Acme Films Ltd' }, { label: 'Email', value: 'sam@example.com' }], accounts: [{ site: 'stripe.com', user: 'sam@example.com', password: 'STRIPE_PASSWORD', for: 'payments' }, { site: 'slash.com', user: 'sam@example.com' }], keys: {} }))
+  const held = await ask('d1', { text: "What's your company name for Stripe's onboarding form?", details: ABOUT })
+  expect(held).toMatch(/^Not shown: the person's details already hold this, so they are not asked for it again\.\n- Company name: Acme Films Ltd\nFill it in yourself/)
+  expect(held).toMatch(/`\S*bin\/details` prints all that is recorded/)
+  expect(held).not.toContain('sam@example.com')
+  expect(await ask('d2', { text: "What's your company name for Stripe's onboarding form?", details: ABOUT })).not.toContain('Not shown')
+  expect(await ask('d3', { text: 'Which email is the Slash account under?', details: ABOUT })).toMatch(/\n- slash\.com: signs in as sam@example\.com\n- Email: sam@example\.com\nFill it in yourself/)
+  const hands = await ask('d4', { text: 'Sign in to Slash and to Stripe on my screen.', screen: true })
+  expect(hands).toMatch(/^Not shown[^\n]*\n- stripe\.com \(payments\): signs in as sam@example\.com; its password is saved as STRIPE_PASSWORD[^\n]*`\S*bin\/screen NAME type --key STRIPE_PASSWORD` and never read\nFill it in yourself/)
+  expect(await ask('d5', { text: 'Sign in to Slash and to Stripe on my screen.', screen: true })).not.toContain('Not shown')
+  // a question that only names what is recorded asks for none of it
+  for (const [id, text] of [['d6', 'Send the email about the new payouts to every creator on 1 January?'], ['d7', 'Email Stripe support about the company name on the invoices?']] as const) expect(await ask(id, { text, details: ABOUT })).not.toContain('Not shown')
   await pane.unmount()
 })

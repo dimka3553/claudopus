@@ -87,11 +87,13 @@ const refreshKeys = async ($: EngineInterface, sbos?: SbosName[], isListed = tru
   const now = await nowOf($)
   const before = await keysRead($)
   const { codopus, keychain, env } = await localNames($)
+  // What each of Codopus's own keys is for, as the person's details record it (bin/details): the list's For column
+  const notes = keyNotes(await readOr($, `${dir}/${DETAILS_STATE}`))
   const old = (store: KeyStore, name: string, where?: string) => before.entries.find(one => one.store === store && one.name === name && one.where === where)
   const made = (store: KeyStore, name: string, extra: Partial<KeyEntry> = {}): KeyEntry => ({ name, store, ...extra, isPresent: extra.isPresent ?? true, added: old(store, name, extra.where)?.added ?? now, seen: extra.isPresent === false ? (old(store, name, extra.where)?.seen ?? 0) : now })
   const kept = (store: KeyStore, fresh: KeyEntry[] | undefined) => fresh ?? before.entries.filter(one => one.store === store)
   const entries = [
-    ...kept('codopus', codopus?.map(name => made('codopus', name))),
+    ...kept('codopus', codopus?.map(name => made('codopus', name, { label: notes[name] }))),
     ...kept('keychain', keychain?.map(one => made('keychain', one.name, { where: one.where }))),
     ...env.map(one => made('env', one.name, { where: one.where })),
     ...kept('sbos', sbos?.map(one => made('sbos', one.name, { label: one.label, kind: one.kind, isPresent: one.isPresent }))),
@@ -281,7 +283,8 @@ const keysLearn = async ($: EngineInterface, e: { tool: string }, r: { deny?: un
     // one SBOS already holds stays as it is
     if (e.tool.endsWith('ask_secret') && name) sbos.push(was ? { name, label: was.label, kind: was.kind, isPresent: was.isPresent } : { name, label: typeof label === 'string' && label.length <= 2000 ? label : undefined, isPresent: false })
     await refreshKeys($, sbos, false)
-  } else if ([...command.matchAll(SECRET_RUNS)].length) await refreshKeys($)
+    // (and what a key is for, recorded with the details runner, is the list's For)
+  } else if ([...command.matchAll(SECRET_RUNS)].length || /[\\/]details['"]? /.test(command)) await refreshKeys($)
 }
 // As a chat starts, a list that is missing or a day old is made again a little later, so work that reads it finds one
 const KEYS_DAY = 24 * 60 * 60_000

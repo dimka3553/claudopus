@@ -181,7 +181,8 @@ const toolHooks = (on: On) => {
     }
     // (texts.ts, stepsBack: one that hands the person steps on the task's own screen is turned back once for each kind; fetchBack:
     // one that asks them for a value the task can get itself, a key's box too, is turned back once for each key or value)
-    const back = isOnScreen ? serving && stepsBack(e.agentId, asked, given1) : !(await asksUnchecked($)) && fetchBack(e.agentId, asked, given1, input, serving, runnerAt(pluginRoot($), 'screen'))
+    // (knownBack: one that asks them for a detail or a sign-in their details already hold is turned back with it, once for each)
+    const back = knownBack(e.agentId, asked, input, await readOr($, `${dir}/${DETAILS_STATE}`), runnerAt(pluginRoot($), 'details')) || (isOnScreen ? serving && stepsBack(e.agentId, asked, given1) : !(await asksUnchecked($)) && fetchBack(e.agentId, asked, given1, input, serving, runnerAt(pluginRoot($), 'screen')))
     if (back) return { result: named(back) }
     if (keyName && asked) {
       if (!isKeyName(keyName)) return { result: KEY_NAME_BAD }
