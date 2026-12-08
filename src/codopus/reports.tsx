@@ -241,7 +241,6 @@ const copyNamed = async ($: EngineInterface, text: string, into: string) => {
 }
 
 // The kinds of agent that are tasks with a card of their own: Codopus's own tasks, a general one, a copy of the chat
-const WAITS_KINDS = new Set(['codopus:task', 'codopus:quick', 'claudopus:task', 'claudopus:quick', 'general-purpose', 'fork'])
 
 // Keeps what a finished piece of work reported, once
 // (`isPart`: a part a task handed in while at work, kept however short, as the task chose to hand it in)

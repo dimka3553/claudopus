@@ -1263,6 +1263,8 @@ test("work that finishes comes to the top, outlined for two seconds, and stays t
   // panel's drawing after the press takes 2.1 s, and the panel is drawn afresh a second after it
   const before = await titles(again)
   const sounds = played.length
+  // The list keeps its place: the app pulls the view after a pressed card that moves away, so each drawing of the next seconds
+  // asks for its neighbour to be in view, as little as it can (nearest)
   await band.unmount()
   slowUntil = clock.now() + 2_100
   await pressed(again, 'dismiss-a1')
@@ -1282,6 +1284,8 @@ test("work that finishes comes to the top, outlined for two seconds, and stays t
   await clock.advance(200)
   expect(await until(async () => (await fold(again)) || undefined)).toBe(1)
   expect(await titles(again)).toEqual(['Check the ears', 'Draw the eyes'])
+  await clock.advance(500)
+  expect(String(files.get(`${MEMORY}/log.md`)).match(/list place \S+/g)?.pop()).toBe('list place a3:')
   // (marked done, it is green there, with Message, and the header no longer counts it)
   expect(await head(again)).toBe('2 delivered')
   await pressed(again, 'tasks-finished')

@@ -1,0 +1,1 @@
+- Pressing Mark as done, Dismiss, an answer or Hand back on a task card no longer throws the list to the bottom: the list stays where you were looking, on the card next to the one that moved.
