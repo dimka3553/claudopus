@@ -476,6 +476,7 @@ test("the press on a task's go-ahead for a release lets that task's next release
   files.set('git:top', '/repo/wt')
   files.set('git:branch', 'fix-it')
   // (a repo with no .release, released with no version, counts the press the same: 8 Dec, a second card after each Push it there)
+  files.set('/repo/wt/README.md', '')
   await $.agent.spawn({ ...spawn, description: 'Tidy the logs', prompt: 'tidy the logs\nPlan to-do: hosts/2' } as never)
   let asks = 0
   const goAhead = async () => {
