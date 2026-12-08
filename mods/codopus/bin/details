@@ -1,0 +1,199 @@
+#!/bin/bash
+# The person's details, remembered: everything a task needs to sign in or fill in a form without asking. Three lists in one
+# place, details.json in the memory folder, with details.md beside it made from it for reading:
+#   what forms ask for (a name, an email, a company, an address, a phone number), each under a label;
+#   the accounts, by site: the email or username that signs in, the name its password is saved under, how it signs in
+#     otherwise (Google, a passkey), and what the account is for;
+#   what each saved key or password is for, which site and account it belongs to and where it came from.
+# Never a secret value: a password, a key or a card number is kept in the keychain by the secret runner beside this one and is
+# only named here. Everything recorded first passes through that runner's hiding, so a kept value given by mistake is written
+# as [hidden NAME], and nothing is recorded when that check cannot be made.
+#
+#   details                                       prints it all, with every saved key nothing is recorded for yet
+#   details set LABEL VALUE [--note TEXT]         a detail forms ask for: details set 'Work email' sam@example.com
+#   details account SITE [--user EMAIL_OR_NAME] [--password KEY] [--signin HOW] [--for TEXT] [--note TEXT]
+#                                                 an account; KEY is the name its password is saved under, never the password
+#   details key NAME [--site SITE] [--account EMAIL_OR_NAME] [--for TEXT] [--from WHERE]
+#                                                 what a saved key or password is for, and where it was made
+#   details forget LABEL | details forget account SITE [USER] | details forget key NAME
+# What is given again takes the place of what was there; what is left out stays. Exit 0 done, 1 it could not, 2 wrong words.
+set -u
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+case $0 in */*) here=${0%/*} ;; *) here=. ;; esac
+here=$(cd -P "$here" && pwd)
+secret=$here/secret
+# The memory folder, found as the secret runner finds it: under the home folder the user database names, never $HOME
+own_home=$(/usr/bin/perl -e 'print((getpwuid($<))[7] // "")' 2>/dev/null); case $(uname -s) in MINGW* | MSYS* | CYGWIN*) p=$(cygpath -F 40 2>/dev/null); own_home=$(cygpath -u "${p:-${USERPROFILE:-}}" 2>/dev/null) ;; esac
+[ -n "$own_home" ] || own_home=$(getent passwd "$(id -u)" 2>/dev/null | cut -d: -f6)
+memory_dir=$own_home/.claude/codopus; [ -d "$memory_dir" ] || [ ! -d "$own_home/.claude/claudopus" ] || memory_dir=$own_home/.claude/claudopus
+# (a test keeps its own)
+memory_dir=${CODOPUS_DETAILS_DIR:-$memory_dir}
+file=$memory_dir/details.json
+page=$memory_dir/details.md
+
+# One program does the lists' work: `change` prints the lists with one change made, `page` prints the page made from them
+lists() {
+  /usr/bin/perl -e '
+    use strict;
+    use JSON::PP;
+    use POSIX qw(strftime);
+    binmode STDOUT, ":utf8"; binmode STDERR, ":utf8";
+    my ($mode, $file, @args) = @ARGV;
+    utf8::decode($_) for @args;
+    my $json = JSON::PP->new->canonical->pretty;
+    my $all = {};
+    if (open my $in, "<:raw", $file) { local $/; $all = eval { JSON::PP->new->utf8->decode(<$in>) } || {}; close $in }
+    $all = {} unless ref $all eq "HASH";
+    $all->{details} = [] unless ref $all->{details} eq "ARRAY";
+    $all->{accounts} = [] unless ref $all->{accounts} eq "ARRAY";
+    $all->{keys} = {} unless ref $all->{keys} eq "HASH";
+    my $today = strftime("%Y-%m-%d", localtime);
+    sub wrong { print STDERR "details: $_[0]\n"; exit 2 }
+    # One line of plain words, trimmed
+    sub plain {
+      my ($what, $text, $most) = @_;
+      $text =~ s/^\s+|\s+$//g;
+      wrong("$what is empty") unless length $text;
+      wrong("$what holds a line break or another control character") if $text =~ /[[:cntrl:]]/;
+      wrong("$what is longer than $most characters") if length $text > $most;
+      $text;
+    }
+    sub key_name { my $n = shift; wrong("$n cannot be the name of a saved key: letters, digits and _, as the secret runner takes") unless $n =~ /^[A-Za-z_][A-Za-z0-9_]{0,199}$/; $n }
+    # A site by its name alone: stripe.com for https://www.stripe.com/login
+    sub site { my $s = lc plain("the site", shift, 200); $s =~ s{^[a-z][a-z0-9+.-]*://}{}; $s =~ s{[/?#].*$}{}; $s =~ s/^www\.//; wrong("the site is empty") unless length $s; $s }
+    # The options after the words: each one named in $known takes the word after it
+    sub options {
+      my ($known, @rest) = @_;
+      my (%o, @words);
+      while (@rest) {
+        my $w = shift @rest;
+        if ($w =~ /^--(.+)$/) { wrong("no such option: $w") unless $known->{$1}; wrong("$w takes a value") unless @rest; $o{$1} = shift @rest }
+        else { push @words, $w }
+      }
+      (\%o, @words);
+    }
+    my $SECRET = qr/pass(?:word|code|phrase|key)|\bpin\b|\bcvc\b|\bcvv\b|card number|security code|secret|token|api key|private key|seed phrase|recovery/i;
+
+    if ($mode eq "page") {
+      my ($runner, $screen, @kept) = @args;
+      my $cell = sub { my $t = shift // ""; $t =~ s/\|/\//g; $t };
+      my %for = %{ $all->{keys} };
+      for my $a (@{ $all->{accounts} }) {
+        next unless length($a->{password} // "");
+        $for{ $a->{password} } ||= {};
+        my $k = $for{ $a->{password} };
+        $k->{for} ||= "the password of the account"; $k->{site} ||= $a->{site}; $k->{account} ||= $a->{user};
+      }
+      my %is_kept = map { $_ => 1 } @kept;
+      my @out = (
+        "# Details", "",
+        "What is known for signing in and filling in forms, so nothing here is asked for again: what forms ask for, the accounts by site, and what each saved key or password is for. Never a secret value: a password, a key or a card number is kept in the keychain and only named here. Made from details.json by `$runner`: change it with that, never by hand.",
+        "",
+        "- Record a detail: `$runner set LABEL VALUE`. An account: `$runner account SITE --user EMAIL_OR_NAME --password KEY --signin HOW --for TEXT`. What a saved key is for: `$runner key NAME --site SITE --account EMAIL_OR_NAME --for TEXT --from WHERE`.",
+        "- Type a saved password or key into the field in front on your own screen, never read: `$screen NAME type --key KEY`.",
+        "", "## For forms", "",
+      );
+      if (@{ $all->{details} }) {
+        push @out, "| What | Value | Note | Recorded |", "| --- | --- | --- | --- |";
+        push @out, "| " . join(" | ", map { $cell->($_) } $_->{label}, $_->{value}, $_->{note}, $_->{at}) . " |" for sort { lc $a->{label} cmp lc $b->{label} } @{ $all->{details} };
+      } else { push @out, "Nothing recorded yet." }
+      push @out, "", "## Accounts", "";
+      if (@{ $all->{accounts} }) {
+        push @out, "| Site | Email or username | Password saved as | Signs in with | For | Note | Recorded |", "| --- | --- | --- | --- | --- | --- | --- |";
+        push @out, "| " . join(" | ", map { $cell->($_) } $_->{site}, $_->{user}, $_->{password}, $_->{signin}, $_->{for}, $_->{note}, $_->{at}) . " |" for sort { $a->{site} cmp $b->{site} or lc($a->{user} // "") cmp lc($b->{user} // "") } @{ $all->{accounts} };
+      } else { push @out, "Nothing recorded yet." }
+      push @out, "", "## Keys and passwords", "";
+      my @names = sort { lc $a cmp lc $b } keys %{ { map { $_ => 1 } @kept, keys %for } };
+      if (@names) {
+        push @out, "| Name | For | Site | Account | Where it came from | In the keychain |", "| --- | --- | --- | --- | --- | --- |";
+        for my $n (@names) {
+          my $k = $for{$n};
+          push @out, "| " . join(" | ", map { $cell->($_) } $n, $k ? ($k->{for} // "") : "not recorded yet: record it once you know", $k->{site}, $k->{account}, $k->{from}, $is_kept{$n} ? "saved" : "not saved") . " |";
+        }
+      } else { push @out, "Nothing saved yet." }
+      print join("\n", @out), "\n";
+      exit 0;
+    }
+
+    my $verb = shift @args // "";
+    my $said = "";
+    if ($verb eq "set") {
+      my ($o, @w) = options({ note => 1 }, @args);
+      wrong("set takes a label and its value, such as: details set Email sam\@example.com") unless @w == 2;
+      my ($label, $value) = (plain("the label", $w[0], 60), plain("the value", $w[1], 500));
+      wrong("\"$label\" is a secret, which is never recorded here: keep it in the keychain (secret NAME --keep, or a question with its key\x27s box) and record its name with: details key NAME --for TEXT") if $label =~ $SECRET;
+      my ($one) = grep { lc $_->{label} eq lc $label } @{ $all->{details} };
+      push @{ $all->{details} }, ($one = { label => $label }) unless $one;
+      $one->{value} = $value; $one->{at} = $today;
+      $one->{note} = plain("the note", $o->{note}, 300) if defined $o->{note};
+      $said = "Recorded $label.";
+    } elsif ($verb eq "account") {
+      my ($o, @w) = options({ user => 1, password => 1, signin => 1, for => 1, note => 1 }, @args);
+      wrong("account takes the site, such as: details account stripe.com --user sam\@example.com") unless @w == 1;
+      my $site = site($w[0]);
+      my $user = defined $o->{user} ? plain("the email or username", $o->{user}, 200) : undef;
+      my @there = grep { $_->{site} eq $site } @{ $all->{accounts} };
+      my ($one) = defined $user ? grep { lc($_->{user} // "") eq lc $user } @there : ();
+      ($one) = grep { !length($_->{user} // "") } @there if !$one && defined $user;
+      if (!$one && !defined $user) { wrong("there are " . @there . " accounts on $site: say which with --user") if @there > 1; $one = $there[0] }
+      push @{ $all->{accounts} }, ($one = { site => $site }) unless $one;
+      $one->{user} = $user if defined $user;
+      $one->{password} = key_name($o->{password}) if defined $o->{password};
+      for my $f (qw(signin for note)) { $one->{$f} = plain("--$f", $o->{$f}, 300) if defined $o->{$f} }
+      $one->{at} = $today;
+      $said = "Recorded the account on $site" . (length($one->{user} // "") ? " ($one->{user})" : "") . ".";
+    } elsif ($verb eq "key") {
+      my ($o, @w) = options({ site => 1, account => 1, for => 1, from => 1 }, @args);
+      wrong("key takes the name it is saved under, such as: details key STRIPE_SECRET_KEY --site stripe.com --for \x27live payments\x27") unless @w == 1;
+      my $name = key_name($w[0]);
+      my $one = $all->{keys}{$name} ||= {};
+      $one->{site} = site($o->{site}) if defined $o->{site};
+      for my $f (qw(account for from)) { $one->{$f} = plain("--$f", $o->{$f}, 300) if defined $o->{$f} }
+      $one->{at} = $today;
+      $said = "Recorded what $name is for.";
+    } elsif ($verb eq "forget") {
+      my $kind = $args[0] // "";
+      if ($kind eq "account" && @args >= 2 && @args <= 3) {
+        my $site = site($args[1]);
+        my $n = @{ $all->{accounts} };
+        $all->{accounts} = [grep { !($_->{site} eq $site && (@args < 3 || lc($_->{user} // "") eq lc $args[2])) } @{ $all->{accounts} }];
+        $said = $n == @{ $all->{accounts} } ? "No such account was recorded." : "Forgot the account on $site.";
+      } elsif ($kind eq "key" && @args == 2) {
+        $said = delete $all->{keys}{ $args[1] } ? "Forgot what $args[1] is for. The key itself stays saved." : "Nothing was recorded for $args[1].";
+      } elsif (@args == 1) {
+        my $n = @{ $all->{details} };
+        $all->{details} = [grep { lc $_->{label} ne lc $kind } @{ $all->{details} }];
+        $said = $n == @{ $all->{details} } ? "No such detail was recorded." : "Forgot $kind.";
+      } else { wrong("forget takes a label, or account SITE [USER], or key NAME") }
+    } else { wrong("no such thing to do: $verb") }
+    print STDERR "$said\n";
+    print $json->encode($all);
+  ' "$@"
+}
+
+# The page, made again from the lists and the names the keychain holds, and printed
+show() {
+  local kept=() name
+  while IFS= read -r name; do [ -n "$name" ] && kept+=("$name"); done < <("$secret" --list 2>/dev/null)
+  local text
+  text=$(lists page "$file" "$here/details" "$here/screen" ${kept[@]+"${kept[@]}"}) || return 1
+  if [ -d "$memory_dir" ] && [ -f "$file" ]; then printf '%s\n' "$text" >"$page.part" && /bin/mv "$page.part" "$page"; fi
+  printf '%s\n' "$text"
+}
+
+case "${1:-}" in
+  '' | show) show; exit ;;
+  set | account | key | forget) ;;
+  *) echo "usage: details | details set LABEL VALUE [--note TEXT] | details account SITE [--user U] [--password KEY] [--signin HOW] [--for TEXT] [--note TEXT] | details key NAME [--site SITE] [--account U] [--for TEXT] [--from WHERE] | details forget LABEL | details forget account SITE [USER] | details forget key NAME" >&2; exit 2 ;;
+esac
+
+/bin/mkdir -p "$memory_dir" || exit 1
+said=$(mktemp "${TMPDIR:-/tmp}/codopus-details.XXXXXX") || exit 1
+trap '/bin/rm -f "$said" "$file.part" "$page.part"' EXIT
+changed=$(lists change "$file" "$@" 2>"$said") || { status=$?; /bin/cat "$said" >&2; exit "$status"; }
+# Every kept value is hidden in what is recorded before it is written; unchecked, nothing is written
+hidden=$(printf '%s' "$changed" | "$secret" --hide --json 2>/dev/null) && [ -n "$hidden" ] || { echo "details: nothing was recorded, as it could not be checked for saved keys and passwords. Try again once the keychain answers." >&2; exit 1; }
+case $hidden in *'[hidden '*) case $changed in *'[hidden '*) ;; *) echo "A saved key's or password's own value was in that: it is recorded as [hidden NAME], never the value. Record the name it is saved under instead." >&2 ;; esac ;; esac
+printf '%s\n' "$hidden" >"$file.part" && /bin/mv "$file.part" "$file" || { echo "details: $file could not be written." >&2; exit 1; }
+/bin/cat "$said"
+show >/dev/null

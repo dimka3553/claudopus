@@ -130,7 +130,7 @@ const touchesKeyring =(e: { tool: string }) => {
 // The rules every piece of work a chat starts is handed after its brief, as they stand when it starts: where the chat's words are, the
 // work's own rules, and its panel's. They are its rules for as long as it runs: a change made since reaches the next task
 const workRules = async ($: EngineInterface) => {
-  const work = named(fillModels((await inForce($, pluginRoot($), dir, 'roles/work.md')).text, models, lean)).replace(/\{(admin|secret|release|pane-file|picture|turn|screen)\}/g, (_, runner: string) => runnerAt(pluginRoot($), runner)).trim()
+  const work = named(fillModels((await inForce($, pluginRoot($), dir, 'roles/work.md')).text, models, lean)).replace(/\{(admin|secret|release|pane-file|picture|turn|screen|details)\}/g, (_, runner: string) => runnerAt(pluginRoot($), runner)).trim()
   const words = `- ${WORDS_LINE((await read($, me)).id)}. What ${who()} said of each area of Progress: ${dir}/progress/areas/<area id>.said.md`
   return `${workHead()}\n${words}\n${work}\n\n${named(PANEL_RULE)}`
 }

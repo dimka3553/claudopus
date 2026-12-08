@@ -118,7 +118,6 @@ var BOX_KEY = /^MII[A-Za-z0-9+/]{280,1400}={0,2}$/;
 var boxKeys = new Map();
 // What was typed, sealed to the runner's key (RSA-OAEP, SHA-256) by openssl, which only the runner that asked can open: the value
 // on openssl's stdin, the key on a pipe of its own, so neither is ever in a file or a command line but the key, which is public
-var SEAL_FOR = 'PATH=/usr/bin:/bin; openssl pkeyutl -encrypt -pubin -keyform DER -inkey <(printf %s "$1" | openssl base64 -d -A) -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 | openssl base64 -A';
 var sealedFor = function ($, key, value) { return __awaiter(_this, void 0, void 0, function () {
     var r, out;
     return __generator(this, function (_a) {

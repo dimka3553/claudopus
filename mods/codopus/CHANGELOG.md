@@ -2,6 +2,11 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.427 · 8 December 2026
+- A task no longer asks you for something it can get itself, such as an account number a site you are signed in to shows, a key, an id or a link: it reads it from that site on its own screen, your Gmail, a saved key or the service's API, and puts it where it goes. A question that asks you for one, a key's box too, is turned back to the task, and you are asked only for what is yours alone: a payment, a password only you know, a code from your phone, or the press that creates an account or accepts terms.
+- Codopus now remembers your details so you aren't asked for them twice: what forms ask for (your names, emails, company, addresses, phone), your accounts by site with the email that signs in, and what each saved key or password is for. A task fills in every sign-in and sign-up form from them, types a saved password straight from the keychain without ever reading it, and records what it learns or you give it. A question that asks you for something they already hold is turned back to the task.
+- When a site's sign-in needs something only you have, boxes for it show above the chat under the site's name (your email already filled in, then the password, and a code if the site sends one). You type there and never have to look at the task's screen. What you type is saved, so you're asked once, and if the site refuses it the task asks again and says what the site said.
+
 ## 0.2.426 · 8 December 2026
 - A task can now read its own screen the way a screen reader does: every button, link, field and line of words by name, with what a field holds, what is chosen and where each one is, inside other sites' frames and popups too. It presses a part by its name, where that part is really drawn, so a list floating over other buttons (Stripe's bank search) gets the row it means.
 - Each press, key and typing on a task's screen now answers with what it did: where the typing went, what shows now and what is gone. A task no longer has to take a picture after every step to know.

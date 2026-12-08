@@ -327,7 +327,7 @@ var workRules = function ($) { return __awaiter(_this, void 0, void 0, function 
                 _b = fillModels;
                 return [4 /*yield*/, inForce($, pluginRoot($), dir, 'roles/work.md')];
             case 1:
-                work = _a.apply(void 0, [_b.apply(void 0, [(_e.sent()).text, models, lean])]).replace(/\{(admin|secret|release|pane-file|picture|turn)\}/g, function (_, runner) { return runnerAt(pluginRoot($), runner); }).trim();
+                work = _a.apply(void 0, [_b.apply(void 0, [(_e.sent()).text, models, lean])]).replace(/\{(admin|secret|release|pane-file|picture|turn|screen)\}/g, function (_, runner) { return runnerAt(pluginRoot($), runner); }).trim();
                 _c = "- ".concat;
                 _d = WORDS_LINE;
                 return [4 /*yield*/, read($, me)];
@@ -574,20 +574,18 @@ var spawning = function ($, asked, next) { return __awaiter(_this, void 0, void 
                 if (isOwn && !e.resume)
                     queueSoon($, { kind: 'start', task: id, title: (_5 = e.description) !== null && _5 !== void 0 ? _5 : '', text: "".concat((_6 = e.description) !== null && _6 !== void 0 ? _6 : '', "\n\n").concat((_7 = e.prompt) !== null && _7 !== void 0 ? _7 : '') });
                 return [4 /*yield*/, changeTodos($, function (all) {
-                        var _a, _b, _c, _d, _e, _f;
+                        var _a, _b, _c, _d, _e;
                         var old = all.find(function (one) { return one.id === id; });
                         var was = carried ? all.find(function (one) { return one.id === carried && isInterrupted(one) && !one.closedAt; }) : undefined;
                         // (the cut-off card goes under Done, saying which task took it on)
                         var list = was ? all.map(function (one) { return (one.id === was.id ? __assign(__assign({}, one), { closedAt: now, carriedTo: id, ask: undefined }) : one); }) : all;
                         // Its title is the few words the task was given; under it, the person's message as they wrote it
-                        // (a meeting's task keeps its folder and what it is about: plans-tab.tsx)
-                        var meet = isOwn && !e.resume ? meetLinkOf((_a = e.prompt) !== null && _a !== void 0 ? _a : '') : undefined;
-                        var made = __assign(__assign(__assign(__assign({}, started(id, parentId, (_b = e.description) !== null && _b !== void 0 ? _b : '', isOwn ? said : '', now, e.fork)), (isOwn && from ? { from: from } : {})), (meet ? { meet: meet } : {})), { kind: e.fork ? 'fork' : ((_c = e.subagentType) !== null && _c !== void 0 ? _c : '') });
+                        var made = __assign(__assign(__assign({}, started(id, parentId, (_a = e.description) !== null && _a !== void 0 ? _a : '', isOwn ? said : '', now, e.fork)), (isOwn && from ? { from: from } : {})), { kind: e.fork ? 'fork' : ((_b = e.subagentType) !== null && _b !== void 0 ? _b : '') });
                         // (carrying one on, it goes on with that task's words, to-dos, notes, worktree and folder, in its place among the cards)
                         var fresh = was
-                            ? __assign(__assign(__assign(__assign({}, made), { words: was.words || made.words, items: was.items, entries: __spreadArray(__spreadArray([], was.entries, true), [{ at: now, kind: 'event', text: 'Carried on after the app closed' }], false).slice(-ENTRIES_KEPT), begunAt: (_d = was.begunAt) !== null && _d !== void 0 ? _d : was.startedAt }), (was.worktree ? __assign({ worktree: was.worktree }, (was.branch ? { branch: was.branch } : {})) : {})), (was.scratch ? { scratch: was.scratch } : {})) : made;
+                            ? __assign(__assign(__assign(__assign({}, made), { words: was.words || made.words, items: was.items, entries: __spreadArray(__spreadArray([], was.entries, true), [{ at: now, kind: 'event', text: 'Carried on after the app closed' }], false).slice(-ENTRIES_KEPT), begunAt: (_c = was.begunAt) !== null && _c !== void 0 ? _c : was.startedAt }), (was.worktree ? __assign({ worktree: was.worktree }, (was.branch ? { branch: was.branch } : {})) : {})), (was.scratch ? { scratch: was.scratch } : {})) : made;
                         var folder = (old === null || old === void 0 ? void 0 : old.scratch) || fresh.scratch || scratch;
-                        return capped(__spreadArray(__spreadArray([], list.filter(function (one) { return one.id !== id; }), true), [__assign(__assign(__assign({}, (old ? resumed(old, now) : fresh)), { model: (_e = old === null || old === void 0 ? void 0 : old.chosen) !== null && _e !== void 0 ? _e : r.model, startedOn: (_f = old === null || old === void 0 ? void 0 : old.startedOn) !== null && _f !== void 0 ? _f : (e.resume ? undefined : r.model) }), (folder ? { scratch: folder } : {}))], false));
+                        return capped(__spreadArray(__spreadArray([], list.filter(function (one) { return one.id !== id; }), true), [__assign(__assign(__assign({}, (old ? resumed(old, now) : fresh)), { model: (_d = old === null || old === void 0 ? void 0 : old.chosen) !== null && _d !== void 0 ? _d : r.model, startedOn: (_e = old === null || old === void 0 ? void 0 : old.startedOn) !== null && _e !== void 0 ? _e : (e.resume ? undefined : r.model) }), (folder ? { scratch: folder } : {}))], false));
                     })];
             case 38:
                 _8.sent();
@@ -632,7 +630,7 @@ var backAtWork = function ($, id) { return __awaiter(_this, void 0, void 0, func
 var workHooks = function (on) {
     // A chat's own thread reads, starts agents and talks to them; the work runs in the agents, which carry an agent id
     on('tool.call', function ($, e, raw) { return __awaiter(_this, void 0, void 0, function () {
-        var run, grants, _a, keyKept, ownFiles, crossed, _b, _c, command, card, waits, _d, _e, isWatch, command, _f, _g, command, changed, _h, input, written, _j, _k, _l, _m, isChatHere, _o, chatCommand, pushFrom, _p, places, _q, _r, isChatCommand, _s, isRefusedHere, gated, released, _t, _u, _v, fileSaid, unopened, _w, _i, _x, one, woken, next, nextHere, call, resume, held_2, _y, steered, from, answered, answer, message, woke, words, isWhole, to_1, theirs, now_1, list, target_1, given, isRepeat, asking_1, open_1, waits, isOfButton, which, asked_1, isSteer_1, sender, title, id_1, now_2, isKeeping_1, nudge_1, sent, line, agent_1, refused, _z, given, asker, head, missing, _0, report_1, taken_1, now_3, now_4, card_1, asked_2, _1, drawn_1, above, _2, now_5, text_1, parent_1, written_1, r, r, _3, call, r, stopId_1, now_6, r, readPath, isPaste, kind, shape;
+        var run, grants, _a, keyKept, ownFiles, crossed, _b, _c, command, card, waits, _d, _e, isWatch, command, _f, _g, command, changed, _h, input, written, _j, _k, _l, _m, isChatHere, _o, chatCommand, pushFrom, _p, places, _q, _r, isChatCommand, _s, isRefusedHere, gated, released, _t, _u, _v, fileSaid, unopened, _w, _i, _x, one, woken, next, nextHere, call, resume, held_2, _y, steered, from, answered, answer, message, woke, words, isWhole, to_1, theirs, now_1, list, target_1, given, isRepeat, asking_1, open_1, waits, isOfButton, which, asked_1, isSteer_1, sender, title, id_1, now_2, isKeeping_1, nudge_1, sent, line, agent_1, refused, _z, given, asker, head, missing, notes, _0, wrong, report_1, taken_1, now_3, now_4, card_1, asked_2, _1, drawn_1, above, _2, now_5, text_1, parent_1, written_1, r, r, _3, call, r, stopId_1, now_6, r, readPath, isPaste, kind, shape;
         var _this = this;
         var _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17, _18, _19, _20, _21, _22, _23, _24, _25, _26, _27, _28, _29, _30, _31, _32, _33, _34, _35, _36, _37, _38, _39, _40, _41, _42, _43, _44, _45, _46, _47, _48, _49;
         return __generator(this, function (_50) {
@@ -820,7 +818,7 @@ var workHooks = function (on) {
                     _50.sent();
                     return [2 /*return*/, { deny: NO_PERSON_WAIT(who()) }];
                 case 20:
-                    if (!(dir && !isOff && e.agentId !== undefined && (e.tool === 'Bash' || e.tool === 'Monitor'))) return [3 /*break*/, 28];
+                    if (!(dir && !isOff && e.agentId !== undefined && (e.tool === 'Bash' || e.tool === 'Monitor'))) return [3 /*break*/, 30];
                     command = String((_6 = e.command) !== null && _6 !== void 0 ? _6 : '');
                     return [4 /*yield*/, ownCards($)];
                 case 21:
@@ -831,212 +829,218 @@ var workHooks = function (on) {
                     _50.sent();
                     return [2 /*return*/, { deny: NO_DETACH }];
                 case 23:
+                    if (!opensView(command)) return [3 /*break*/, 25];
+                    return [4 /*yield*/, log($, "refused work ".concat(e.agentId, "'s command that opens the person's window onto its screen"))];
+                case 24:
+                    _50.sent();
+                    return [2 /*return*/, { deny: NO_VIEW(who()) }];
+                case 25:
                     _d = waitingOf;
                     _e = [command];
                     return [4 /*yield*/, scriptsRun($, command)];
-                case 24:
+                case 26:
                     waits = _d.apply(void 0, _e.concat([_50.sent(), { isWatch: e.tool === 'Monitor' }]));
                     isWatch = e.tool === 'Monitor' || Boolean(e.run_in_background);
-                    if (!(waits && (waits === 'helpers' || waits === 'time' || !isWatch))) return [3 /*break*/, 26];
+                    if (!(waits && (waits === 'helpers' || waits === 'time' || !isWatch))) return [3 /*break*/, 28];
                     return [4 /*yield*/, log($, "refused ".concat((card === null || card === void 0 ? void 0 : card.parentId) ? 'helper' : 'work', " ").concat(e.agentId, "'s command that only waits (").concat(waits, ")"))];
-                case 25:
-                    _50.sent();
-                    return [2 /*return*/, { deny: NO_WAIT(waits) }];
-                case 26:
-                    if (!(e.tool === 'Bash' && ((_7 = watcherOf(command)) === null || _7 === void 0 ? void 0 : _7.isFollow))) return [3 /*break*/, 28];
-                    return [4 /*yield*/, log($, "refused work ".concat(e.agentId, "'s command that only follows a log"))];
                 case 27:
                     _50.sent();
-                    return [2 /*return*/, { deny: NO_FOLLOW }];
+                    return [2 /*return*/, { deny: NO_WAIT(waits) }];
                 case 28:
-                    if (!(dir && !isOff && e.agentId !== undefined && e.tool === 'Bash' && !e.run_in_background)) return [3 /*break*/, 31];
+                    if (!(e.tool === 'Bash' && ((_7 = watcherOf(command)) === null || _7 === void 0 ? void 0 : _7.isFollow))) return [3 /*break*/, 30];
+                    return [4 /*yield*/, log($, "refused work ".concat(e.agentId, "'s command that only follows a log"))];
+                case 29:
+                    _50.sent();
+                    return [2 /*return*/, { deny: NO_FOLLOW }];
+                case 30:
+                    if (!(dir && !isOff && e.agentId !== undefined && e.tool === 'Bash' && !e.run_in_background)) return [3 /*break*/, 33];
                     command = String((_8 = e.command) !== null && _8 !== void 0 ? _8 : '');
                     _f = isOwnLongScript;
                     _g = [command, String((_9 = e.description) !== null && _9 !== void 0 ? _9 : '')];
                     return [4 /*yield*/, scriptsRun($, command)];
-                case 29:
-                    if (!_f.apply(void 0, _g.concat([_50.sent(), Number((_10 = e.timeout) !== null && _10 !== void 0 ? _10 : 0)]))) return [3 /*break*/, 31];
-                    return [4 /*yield*/, log($, "refused work ".concat(e.agentId, "'s long script held open"))];
-                case 30:
-                    _50.sent();
-                    return [2 /*return*/, { deny: SEND_BACKGROUND(who()) }];
                 case 31:
-                    if (!(e.tool === 'Bash' && pushesMain(String((_11 = e.command) !== null && _11 !== void 0 ? _11 : '')))) return [3 /*break*/, 33];
-                    return [4 /*yield*/, log($, 'refused a command that pushes or merges to main itself')];
+                    if (!_f.apply(void 0, _g.concat([_50.sent(), Number((_10 = e.timeout) !== null && _10 !== void 0 ? _10 : 0)]))) return [3 /*break*/, 33];
+                    return [4 /*yield*/, log($, "refused work ".concat(e.agentId, "'s long script held open"))];
                 case 32:
                     _50.sent();
-                    return [2 /*return*/, { deny: "".concat(NO_PUSH, " It is ").concat(runnerAt(pluginRoot($), 'release'), ".") }];
+                    return [2 /*return*/, { deny: SEND_BACKGROUND(who()) }];
                 case 33:
-                    if (!(dir && !isOff && e.agentId !== undefined && e.tool === 'Bash')) return [3 /*break*/, 38];
-                    command = String((_12 = e.command) !== null && _12 !== void 0 ? _12 : '');
-                    if (!/\bgit\b/.test(command)) return [3 /*break*/, 35];
-                    return [4 /*yield*/, ownCheckoutChanged($, [command], cwd || '.')];
+                    if (!(e.tool === 'Bash' && pushesMain(String((_11 = e.command) !== null && _11 !== void 0 ? _11 : '')))) return [3 /*break*/, 35];
+                    return [4 /*yield*/, log($, 'refused a command that pushes or merges to main itself')];
                 case 34:
-                    _h = _50.sent();
-                    return [3 /*break*/, 36];
+                    _50.sent();
+                    return [2 /*return*/, { deny: "".concat(NO_PUSH, " It is ").concat(runnerAt(pluginRoot($), 'release'), ".") }];
                 case 35:
-                    _h = '';
-                    _50.label = 36;
+                    if (!(dir && !isOff && e.agentId !== undefined && e.tool === 'Bash')) return [3 /*break*/, 40];
+                    command = String((_12 = e.command) !== null && _12 !== void 0 ? _12 : '');
+                    if (!/\bgit\b/.test(command)) return [3 /*break*/, 37];
+                    return [4 /*yield*/, ownCheckoutChanged($, [command], cwd || '.')];
                 case 36:
-                    changed = _h;
-                    if (!changed) return [3 /*break*/, 38];
-                    return [4 /*yield*/, log($, "refused work ".concat(e.agentId, "'s command that changes Codopus's own checkout"))];
+                    _h = _50.sent();
+                    return [3 /*break*/, 38];
                 case 37:
+                    _h = '';
+                    _50.label = 38;
+                case 38:
+                    changed = _h;
+                    if (!changed) return [3 /*break*/, 40];
+                    return [4 /*yield*/, log($, "refused work ".concat(e.agentId, "'s command that changes Codopus's own checkout"))];
+                case 39:
                     _50.sent();
                     return [2 /*return*/, { deny: NO_SWITCH(changed) }];
-                case 38:
-                    if (!(dir && !isOff && e.agentId !== undefined && FILE_TOOLS.includes(e.tool))) return [3 /*break*/, 41];
+                case 40:
+                    if (!(dir && !isOff && e.agentId !== undefined && FILE_TOOLS.includes(e.tool))) return [3 /*break*/, 43];
                     input = e;
                     return [4 /*yield*/, ownCheckoutWritten($, String((_14 = (_13 = input.file_path) !== null && _13 !== void 0 ? _13 : input.notebook_path) !== null && _14 !== void 0 ? _14 : ''), cwd || '.')];
-                case 39:
+                case 41:
                     written = _50.sent();
-                    if (!written) return [3 /*break*/, 41];
+                    if (!written) return [3 /*break*/, 43];
                     return [4 /*yield*/, log($, "refused work ".concat(e.agentId, "'s change to a file of Codopus's own checkout"))];
-                case 40:
+                case 42:
                     _50.sent();
                     return [2 /*return*/, { deny: NO_EDIT_OWN(written) }];
-                case 41:
-                    _j = touchesGate(e);
-                    if (_j) return [3 /*break*/, 44];
-                    _k = e.tool === 'Bash';
-                    if (!_k) return [3 /*break*/, 43];
-                    return [4 /*yield*/, scriptsRun($, String((_15 = e.command) !== null && _15 !== void 0 ? _15 : ''))];
-                case 42:
-                    _k = (_50.sent()).some(function (text) { return touchesGate(__assign(__assign({}, e), { command: text })); });
-                    _50.label = 43;
                 case 43:
-                    _j = (_k);
-                    _50.label = 44;
+                    _j = touchesGate(e);
+                    if (_j) return [3 /*break*/, 46];
+                    _k = e.tool === 'Bash';
+                    if (!_k) return [3 /*break*/, 45];
+                    return [4 /*yield*/, scriptsRun($, String((_15 = e.command) !== null && _15 !== void 0 ? _15 : ''))];
                 case 44:
-                    if (!_j) return [3 /*break*/, 46];
-                    return [4 /*yield*/, log($, "refused ".concat(e.tool, " on the admin gate's own files"))];
+                    _k = (_50.sent()).some(function (text) { return touchesGate(__assign(__assign({}, e), { command: text })); });
+                    _50.label = 45;
                 case 45:
+                    _j = (_k);
+                    _50.label = 46;
+                case 46:
+                    if (!_j) return [3 /*break*/, 48];
+                    return [4 /*yield*/, log($, "refused ".concat(e.tool, " on the admin gate's own files"))];
+                case 47:
                     _50.sent();
                     return [2 /*return*/, { deny: NO_GATE_TOUCH() }];
-                case 46:
+                case 48:
                     _l = e.tool === 'Bash';
-                    if (!_l) return [3 /*break*/, 48];
+                    if (!_l) return [3 /*break*/, 50];
                     _m = [[String((_16 = e.command) !== null && _16 !== void 0 ? _16 : '')]];
                     return [4 /*yield*/, scriptsRun($, String((_17 = e.command) !== null && _17 !== void 0 ? _17 : ''))];
-                case 47:
-                    _l = __spreadArray.apply(void 0, _m.concat([(_50.sent()), true])).some(movesRunner);
-                    _50.label = 48;
-                case 48:
-                    if (!_l) return [3 /*break*/, 50];
-                    return [4 /*yield*/, log($, "refused ".concat(e.tool, " running a runner of the mod with another home or without Claude Code's mark"))];
                 case 49:
+                    _l = __spreadArray.apply(void 0, _m.concat([(_50.sent()), true])).some(movesRunner);
+                    _50.label = 50;
+                case 50:
+                    if (!_l) return [3 /*break*/, 52];
+                    return [4 /*yield*/, log($, "refused ".concat(e.tool, " running a runner of the mod with another home or without Claude Code's mark"))];
+                case 51:
                     _50.sent();
                     return [2 /*return*/, { deny: NO_RUNNER_MOVED }];
-                case 50:
-                    _o = e.agentId === undefined && !isOff && Boolean(dir);
-                    if (!_o) return [3 /*break*/, 52];
-                    return [4 /*yield*/, read($, me)];
-                case 51:
-                    _o = (_50.sent()).isChat;
-                    _50.label = 52;
                 case 52:
+                    _o = e.agentId === undefined && !isOff && Boolean(dir);
+                    if (!_o) return [3 /*break*/, 54];
+                    return [4 /*yield*/, read($, me)];
+                case 53:
+                    _o = (_50.sent()).isChat;
+                    _50.label = 54;
+                case 54:
                     isChatHere = _o;
                     chatCommand = isChatHere && e.tool === 'Bash' ? String((_18 = e.command) !== null && _18 !== void 0 ? _18 : '') : '';
-                    if (!(chatCommand && !isOneCommand(chatCommand) && !RUNNER_NAMED.test(chatCommand))) return [3 /*break*/, 54];
+                    if (!(chatCommand && !isOneCommand(chatCommand) && !RUNNER_NAMED.test(chatCommand))) return [3 /*break*/, 56];
                     return [4 /*yield*/, log($, "refused a chat's own command that is more than one command")];
-                case 53:
+                case 55:
                     _50.sent();
                     return [2 /*return*/, { deny: NOT_ONE_COMMAND }];
-                case 54:
-                    if (!/^\s*git\s+push\b/.test(chatCommand)) return [3 /*break*/, 56];
-                    return [4 /*yield*/, runOn($, ['git', '-C', cwd || '.', 'rev-parse', '--abbrev-ref', 'HEAD'], { timeoutMs: 10000 }).then(function (r) { return (r.exitCode === 0 ? r.stdout.trim() : ''); }).catch(function () { return ''; })];
-                case 55:
-                    _p = _50.sent();
-                    return [3 /*break*/, 57];
                 case 56:
-                    _p = '';
-                    _50.label = 57;
+                    if (!/^\s*git\s+push\b/.test(chatCommand)) return [3 /*break*/, 58];
+                    return [4 /*yield*/, runOn($, ['git', '-C', cwd || '.', 'rev-parse', '--abbrev-ref', 'HEAD'], { timeoutMs: 10000 }).then(function (r) { return (r.exitCode === 0 ? r.stdout.trim() : ''); }).catch(function () { return ''; })];
                 case 57:
+                    _p = _50.sent();
+                    return [3 /*break*/, 59];
+                case 58:
+                    _p = '';
+                    _50.label = 59;
+                case 59:
                     pushFrom = _p;
-                    if (!/^\s*git\s+-C\s/.test(chatCommand)) return [3 /*break*/, 59];
+                    if (!/^\s*git\s+-C\s/.test(chatCommand)) return [3 /*break*/, 61];
                     _r = [[cwd]];
                     return [4 /*yield*/, readIndex($).catch(function () { return []; })];
-                case 58:
-                    _q = __spreadArray.apply(void 0, _r.concat([(_50.sent()).map(function (s) { return s.repo; }).filter(function (repo) { return repo.startsWith('/'); }), true]));
-                    return [3 /*break*/, 60];
-                case 59:
-                    _q = [];
-                    _50.label = 60;
                 case 60:
-                    places = _q;
-                    _s = Boolean(chatCommand) && isChatRunnable(chatCommand, pushFrom, places);
-                    if (!_s) return [3 /*break*/, 62];
-                    return [4 /*yield*/, scriptsRun($, chatCommand)];
+                    _q = __spreadArray.apply(void 0, _r.concat([(_50.sent()).map(function (s) { return s.repo; }).filter(function (repo) { return repo.startsWith('/'); }), true]));
+                    return [3 /*break*/, 62];
                 case 61:
-                    _s = !(_50.sent()).some(function (text) { return RUNNER_NAMED.test(text); });
+                    _q = [];
                     _50.label = 62;
                 case 62:
+                    places = _q;
+                    _s = Boolean(chatCommand) && isChatRunnable(chatCommand, pushFrom, places);
+                    if (!_s) return [3 /*break*/, 64];
+                    return [4 /*yield*/, scriptsRun($, chatCommand)];
+                case 63:
+                    _s = !(_50.sent()).some(function (text) { return RUNNER_NAMED.test(text); });
+                    _50.label = 64;
+                case 64:
                     isChatCommand = _s;
                     isRefusedHere = isChatHere && !isChatCommand && !OWN.includes(e.tool) && !OWN_SERVERS.some(function (prefix) { return e.tool.startsWith(prefix); }) && !isConnectTool(e.tool) && !READS.includes(e.tool) && !isPaneShow(e);
-                    if (!(dir && !isOff && e.agentId !== undefined && isLongHeld(e))) return [3 /*break*/, 64];
+                    if (!(dir && !isOff && e.agentId !== undefined && isLongHeld(e))) return [3 /*break*/, 66];
                     return [4 /*yield*/, log($, "refused work ".concat(e.agentId, "'s long command held open: ").concat(oneLine(String((_19 = e.description) !== null && _19 !== void 0 ? _19 : '')).slice(0, 80)))];
-                case 63:
-                    _50.sent();
-                    return [2 /*return*/, { deny: SEND_BACKGROUND(who()) }];
-                case 64:
-                    if (!(isChatCommand && !e.run_in_background)) return [3 /*break*/, 66];
-                    return [4 /*yield*/, log($, "refused the chat's own command held open")];
                 case 65:
                     _50.sent();
-                    return [2 /*return*/, { deny: CHAT_SEND_BACKGROUND }];
+                    return [2 /*return*/, { deny: SEND_BACKGROUND(who()) }];
                 case 66:
-                    if (!(e.tool === 'Bash' && !isRefusedHere)) return [3 /*break*/, 73];
-                    return [4 /*yield*/, gateAdmin($, e, raw)];
+                    if (!(isChatCommand && !e.run_in_background)) return [3 /*break*/, 68];
+                    return [4 /*yield*/, log($, "refused the chat's own command held open")];
                 case 67:
+                    _50.sent();
+                    return [2 /*return*/, { deny: CHAT_SEND_BACKGROUND }];
+                case 68:
+                    if (!(e.tool === 'Bash' && !isRefusedHere)) return [3 /*break*/, 75];
+                    return [4 /*yield*/, gateAdmin($, e, raw)];
+                case 69:
                     gated = _50.sent();
                     if (gated.deny)
                         return [2 /*return*/, { deny: gated.deny }];
                     grants = gated.grants;
                     return [4 /*yield*/, gateRelease($, e, raw)];
-                case 68:
+                case 70:
                     released = _50.sent();
-                    if (!released.deny) return [3 /*break*/, 70];
+                    if (!released.deny) return [3 /*break*/, 72];
                     return [4 /*yield*/, dropGrants($, grants)];
-                case 69:
+                case 71:
                     _50.sent();
                     return [2 /*return*/, { deny: released.deny }];
-                case 70:
+                case 72:
                     grants = __spreadArray(__spreadArray([], grants, true), released.grants, true);
                     _t = [[String((_20 = e.command) !== null && _20 !== void 0 ? _20 : '')]];
                     return [4 /*yield*/, scriptsRun($, String((_21 = e.command) !== null && _21 !== void 0 ? _21 : ''))];
-                case 71:
-                    if (!__spreadArray.apply(void 0, _t.concat([(_50.sent()), true])).some(function (text) { return /\bbin[\\/](?:admin|secret)\b/.test(text); })) return [3 /*break*/, 73];
+                case 73:
+                    if (!__spreadArray.apply(void 0, _t.concat([(_50.sent()), true])).some(function (text) { return /\bbin[\\/](?:admin|secret)\b/.test(text); })) return [3 /*break*/, 75];
                     _u = runnerBegun;
                     _v = [e.tool_use_id, String((_22 = e.command) !== null && _22 !== void 0 ? _22 : '')];
                     return [4 /*yield*/, nowOf($)];
-                case 72:
-                    _u.apply(void 0, _v.concat([_50.sent(), e.agentId]));
-                    _50.label = 73;
-                case 73:
-                    if (!!isRefusedHere) return [3 /*break*/, 76];
-                    return [4 /*yield*/, gateOwnFile($, e, raw)];
                 case 74:
-                    fileSaid = _50.sent();
-                    if (!fileSaid) return [3 /*break*/, 76];
-                    return [4 /*yield*/, dropGrants($, grants)];
-                case 75: return [2 /*return*/, (_50.sent(), { deny: fileSaid })];
+                    _u.apply(void 0, _v.concat([_50.sent(), e.agentId]));
+                    _50.label = 75;
+                case 75:
+                    if (!!isRefusedHere) return [3 /*break*/, 78];
+                    return [4 /*yield*/, gateOwnFile($, e, raw)];
                 case 76:
-                    if (!(e.tool === 'SendUserFile' && dir && !isOff)) return [3 /*break*/, 78];
-                    return [4 /*yield*/, sentOpenable($, e).catch(function (err) { return (void log($, "sent files not copied to open: ".concat(String(err))), ''); })];
-                case 77:
-                    _w = _50.sent();
-                    return [3 /*break*/, 79];
-                case 78:
-                    _w = '';
-                    _50.label = 79;
-                case 79:
-                    unopened = _w;
-                    if (!unopened) return [3 /*break*/, 81];
+                    fileSaid = _50.sent();
+                    if (!fileSaid) return [3 /*break*/, 78];
                     return [4 /*yield*/, dropGrants($, grants)];
-                case 80: return [2 /*return*/, (_50.sent(), { deny: unopened })
+                case 77: return [2 /*return*/, (_50.sent(), { deny: fileSaid })];
+                case 78:
+                    if (!(e.tool === 'SendUserFile' && dir && !isOff)) return [3 /*break*/, 80];
+                    return [4 /*yield*/, sentOpenable($, e).catch(function (err) { return (void log($, "sent files not copied to open: ".concat(String(err))), ''); })];
+                case 79:
+                    _w = _50.sent();
+                    return [3 /*break*/, 81];
+                case 80:
+                    _w = '';
+                    _50.label = 81;
+                case 81:
+                    unopened = _w;
+                    if (!unopened) return [3 /*break*/, 83];
+                    return [4 /*yield*/, dropGrants($, grants)];
+                case 82: return [2 /*return*/, (_50.sent(), { deny: unopened })
                     // (what the chat sent, so the pictures of a question the chat showed itself are not shown again with its line)
                 ];
-                case 81:
+                case 83:
                     // (what the chat sent, so the pictures of a question the chat showed itself are not shown again with its line)
                     if (e.tool === 'SendUserFile' && e.agentId === undefined)
                         for (_i = 0, _x = [e.files].flat(); _i < _x.length; _i++) {
@@ -1124,19 +1128,19 @@ var workHooks = function (on) {
                             }
                         });
                     }); };
-                    if (!(dir && !isOff && (e.tool === 'SendMessage' || e.tool === 'Agent'))) return [3 /*break*/, 84];
+                    if (!(dir && !isOff && (e.tool === 'SendMessage' || e.tool === 'Agent'))) return [3 /*break*/, 86];
                     call = e;
                     resume = e.tool === 'SendMessage' ? String((_23 = call.to) !== null && _23 !== void 0 ? _23 : '') : String((_24 = call.resume) !== null && _24 !== void 0 ? _24 : '');
                     _y = heldFor;
                     return [4 /*yield*/, ownCards($)];
-                case 82:
+                case 84:
                     held_2 = _y.apply(void 0, [_50.sent(), (_25 = e.agentId) !== null && _25 !== void 0 ? _25 : '', resume, String((_26 = call.description) !== null && _26 !== void 0 ? _26 : ''), String((_27 = call.prompt) !== null && _27 !== void 0 ? _27 : '')]);
-                    if (!held_2) return [3 /*break*/, 84];
+                    if (!held_2) return [3 /*break*/, 86];
                     return [4 /*yield*/, log($, "refused ".concat(e.tool, " that would set going again ").concat(held_2.id, ", which the person stopped"))];
-                case 83:
+                case 85:
                     _50.sent();
                     return [2 /*return*/, { deny: named(STOPPED_REFUSED(titleOf(held_2))) }];
-                case 84:
+                case 86:
                     steered = '';
                     from = '';
                     answered = '';
@@ -1144,7 +1148,7 @@ var workHooks = function (on) {
                     woke = '';
                     words = '';
                     isWhole = false;
-                    if (!(dir && e.tool === 'SendMessage')) return [3 /*break*/, 90];
+                    if (!(dir && e.tool === 'SendMessage')) return [3 /*break*/, 92];
                     to_1 = String((_28 = e.to) !== null && _28 !== void 0 ? _28 : '');
                     message = String((_29 = e.message) !== null && _29 !== void 0 ? _29 : '');
                     theirs = e.agentId === undefined ? heard.findLast(function (one) { return carries(message, one); }) : undefined;
@@ -1152,20 +1156,20 @@ var workHooks = function (on) {
                     // Their words and nothing more: else only the words quoted are told as theirs, and the rest as the chat's
                     isWhole = Boolean(theirs) && isTheirsWhole(message, theirs !== null && theirs !== void 0 ? theirs : '');
                     return [4 /*yield*/, nowOf($)];
-                case 85:
+                case 87:
                     now_1 = _50.sent();
                     return [4 /*yield*/, ownCards($)];
-                case 86:
+                case 88:
                     list = _50.sent();
                     target_1 = to_1 ? ((_30 = list.find(function (one) { return one.id === to_1; })) !== null && _30 !== void 0 ? _30 : list.find(function (one) { return to_1.startsWith(one.id); })) : undefined;
                     given = target_1 && e.agentId === undefined ? sentReplies.get(target_1.id) : undefined;
                     isRepeat = Boolean((given === null || given === void 0 ? void 0 : given.isCard) && (given.to === 'work' || given.to === 'read') && now_1 - given.at < ANSWER_ECHO && plainWords(message) === plainWords(given.text));
-                    if (!(given && target_1 && isRepeat && !(target_1.ask && target_1.ask.at > given.at))) return [3 /*break*/, 88];
+                    if (!(given && target_1 && isRepeat && !(target_1.ask && target_1.ask.at > given.at))) return [3 /*break*/, 90];
                     return [4 /*yield*/, log($, "refused a second copy of an answer to ".concat(target_1.id))];
-                case 87:
+                case 89:
                     _50.sent();
                     return [2 /*return*/, { deny: named(ANSWER_ALREADY_SENT(cut(given.text, 120))) }];
-                case 88:
+                case 90:
                     asking_1 = target_1 && words && e.agentId === undefined ? ((_31 = list.find(function (one) { return one.id === target_1.id && one.ask; })) !== null && _31 !== void 0 ? _31 : list.find(function (one) { return asksOf(one).some(function (ask) { return ask.from === target_1.id; }); })) : undefined;
                     open_1 = asking_1 ? asksOf(asking_1).filter(function (ask) { return asking_1.id === (target_1 === null || target_1 === void 0 ? void 0 : target_1.id) || ask.from === (target_1 === null || target_1 === void 0 ? void 0 : target_1.id); }) : [];
                     waits = open_1.filter(function (ask) { return !isActingOnReply(askView(asking_1 !== null && asking_1 !== void 0 ? asking_1 : {}, ask)); });
@@ -1177,7 +1181,7 @@ var workHooks = function (on) {
                         answered = which.text;
                         answer = { card: asking_1, ask: which, key: asked_1, words: words, at: now_1 };
                     }
-                    if (!target_1) return [3 /*break*/, 90];
+                    if (!target_1) return [3 /*break*/, 92];
                     woken = target_1.id;
                     isSteer_1 = target_1.status === 'working' && Boolean(words) && !answered;
                     if (target_1.status !== 'working' && words && !answered)
@@ -1202,21 +1206,21 @@ var workHooks = function (on) {
                                     : __assign(__assign({}, one), { owes: isSteer_1 ? 0 : one.owes, entries: words && ((_a = one.entries.at(-1)) === null || _a === void 0 ? void 0 : _a.text) !== words ? __spreadArray(__spreadArray([], one.entries, true), [__assign({ at: now_1, kind: 'steer', text: words }, (isSteer_1 || woke ? { isUnread: true } : {}))], false).slice(-ENTRIES_KEPT) : one.entries });
                             });
                         })];
-                case 89:
+                case 91:
                     _50.sent();
                     if (isSteer_1 || from || answered || woke)
                         steered = target_1.id;
-                    _50.label = 90;
-                case 90:
-                    if (!(e.agentId !== undefined)) return [3 /*break*/, 93];
+                    _50.label = 92;
+                case 92:
+                    if (!(e.agentId !== undefined)) return [3 /*break*/, 95];
                     id_1 = e.agentId;
                     // What this work starts with the Agent tool is its helper, which the engine's own record does not always say
                     if (e.tool === 'Agent')
                         helperCalls.set(e.tool_use_id, id_1);
                     stoppedHere.delete(id_1);
-                    if (!dir) return [3 /*break*/, 93];
+                    if (!dir) return [3 /*break*/, 95];
                     return [4 /*yield*/, nowOf($)];
-                case 91:
+                case 93:
                     now_2 = _50.sent();
                     isKeeping_1 = isTool(e.tool, 'todo') || isTool(e.tool, 'note');
                     nudge_1 = '';
@@ -1247,277 +1251,289 @@ var workHooks = function (on) {
                                 return __assign(__assign({}, base), { owes: owes, quiet: isQuiet ? 0 : quiet });
                             });
                         })];
-                case 92:
+                case 94:
                     _50.sent();
                     if (nudge_1)
                         void tell($, id_1, nudge_1);
-                    _50.label = 93;
-                case 93:
-                    if (!steered) return [3 /*break*/, 97];
+                    _50.label = 95;
+                case 95:
+                    if (!steered) return [3 /*break*/, 99];
                     return [4 /*yield*/, next(e)];
-                case 94:
+                case 96:
                     sent = _50.sent();
-                    if (!answer) return [3 /*break*/, 96];
+                    if (!answer) return [3 /*break*/, 98];
                     return [4 /*yield*/, answeredInChat($, answer, steered, !sent.deny && !sent.isError)
                         // Work that had ended is started again by the message, and may not be running yet to take a row: it gets the line as a
                         // message of its own instead, read once it reaches it
                         // Each line names the message it is about: a message queued behind another is read later than its line, and a line about the
                         // chat's own note that landed after the person's words once marked their words as not theirs
                     ];
-                case 95:
+                case 97:
                     _50.sent();
-                    _50.label = 96;
-                case 96:
+                    _50.label = 98;
+                case 98:
                     line = named(answered ? ANSWERED_IN_CHAT(answered, words, Boolean(answer && !settles(answer.ask, words, true)), isWhole) : woke ? WOKE(woke, isWhole) : from ? FROM(from, cut(oneLine(message), 80)) : STEER(words, isWhole));
                     if (!sent.deny)
                         void tell($, steered, line);
                     return [2 /*return*/, sent];
-                case 97:
-                    if (!(e.agentId !== undefined && String(e.tool) === 'SubagentHandback')) return [3 /*break*/, 140];
+                case 99:
+                    if (!(e.agentId !== undefined && String(e.tool) === 'SubagentHandback')) return [3 /*break*/, 145];
                     agent_1 = e.agentId;
                     _z = handbackRefused;
                     return [4 /*yield*/, ownCards($)];
-                case 98:
-                    refused = _z.apply(void 0, [_50.sent(), agent_1]);
-                    if (!refused) return [3 /*break*/, 100];
-                    return [4 /*yield*/, log($, "work ".concat(agent_1, "'s hand-back refused: ").concat(refused.slice(0, 60)))];
-                case 99: return [2 /*return*/, (_50.sent(), { deny: refused })];
                 case 100:
+                    refused = _z.apply(void 0, [_50.sent(), agent_1]);
+                    if (!refused) return [3 /*break*/, 102];
+                    return [4 /*yield*/, log($, "work ".concat(agent_1, "'s hand-back refused: ").concat(refused.slice(0, 60)))];
+                case 101: return [2 /*return*/, (_50.sent(), { deny: refused })];
+                case 102:
                     given = String((_35 = e.message) !== null && _35 !== void 0 ? _35 : '').trim();
                     return [4 /*yield*/, ownCards($)];
-                case 101:
+                case 103:
                     asker = (_50.sent()).find(function (one) { return one.id === agent_1; });
-                    if (!(dir && !isOff && asker && !asker.parentId && !asker.flagged && !flowAgents.has(agent_1) && given && !shortOf(given) && !longAsked.has(agent_1))) return [3 /*break*/, 103];
+                    if (!(dir && !isOff && asker && !asker.parentId && !asker.flagged && !flowAgents.has(agent_1) && given && !shortOf(given) && !longAsked.has(agent_1))) return [3 /*break*/, 105];
                     longAsked.add(agent_1);
                     return [4 /*yield*/, log($, "work ".concat(agent_1, "'s hand-back refused once: ").concat(wordCountOf(given), " words with no short result at its start"))];
-                case 102:
+                case 104:
                     _50.sent();
                     return [2 /*return*/, { deny: named(NOT_HANDED_LONG(wordCountOf(given), false)) }];
-                case 103:
-                    head = (_36 = shortOf(given)) === null || _36 === void 0 ? void 0 : _36.head;
-                    if (!(dir && !isOff && asker && !asker.parentId && !asker.flagged && !flowAgents.has(agent_1) && head && !partsAsked.has(agent_1))) return [3 /*break*/, 107];
-                    missing = partsMissing(head);
-                    _0 = missing.length;
-                    if (!_0) return [3 /*break*/, 105];
-                    return [4 /*yield*/, listMade($, asker, given).then(function (made) { var _a; return Boolean((_a = made.code) === null || _a === void 0 ? void 0 : _a.count); }).catch(function () { return false; })];
-                case 104:
-                    _0 = (_50.sent());
-                    _50.label = 105;
                 case 105:
+                    head = (_36 = shortOf(given)) === null || _36 === void 0 ? void 0 : _36.head;
+                    if (!(dir && !isOff && asker && !asker.parentId && !asker.flagged && !flowAgents.has(agent_1) && head && !partsAsked.has(agent_1))) return [3 /*break*/, 109];
+                    missing = partsMissing(head);
+                    notes = notesIn(given);
+                    _0 = (missing.length || notes.length);
                     if (!_0) return [3 /*break*/, 107];
-                    partsAsked.add(agent_1);
-                    return [4 /*yield*/, log($, "work ".concat(agent_1, "'s hand-back refused once: its short result leaves out ").concat(missing.join(', ')))];
+                    return [4 /*yield*/, listMade($, asker, given).then(function (made) { var _a; return Boolean((_a = made.code) === null || _a === void 0 ? void 0 : _a.count); }).catch(function () { return false; })];
                 case 106:
-                    _50.sent();
-                    return [2 /*return*/, { deny: named(NOT_HANDED_PARTS(missing)) }];
+                    _0 = (_50.sent());
+                    _50.label = 107;
                 case 107:
+                    if (!_0) return [3 /*break*/, 109];
+                    partsAsked.add(agent_1);
+                    return [4 /*yield*/, log($, "work ".concat(agent_1, "'s hand-back refused once: ").concat(__spreadArray(__spreadArray([], missing, true), notes, true).join(', ')))];
+                case 108:
+                    _50.sent();
+                    return [2 /*return*/, { deny: named(NOT_HANDED(missing, notes)) }];
+                case 109:
+                    if (!(dir && !isOff && asker && !asker.parentId && !asker.flagged && !flowAgents.has(agent_1) && head && !siteChecked.has(agent_1))) return [3 /*break*/, 112];
+                    siteChecked.add(agent_1);
+                    return [4 /*yield*/, siteWrong($, asker, head).catch(function () { return []; })];
+                case 110:
+                    wrong = _50.sent();
+                    if (!wrong.length) return [3 /*break*/, 112];
+                    return [4 /*yield*/, log($, "work ".concat(agent_1, "'s hand-back refused once: it names ").concat(wrong.map(function (one) { return one.domain; }).join(', ')))];
+                case 111: return [2 /*return*/, (_50.sent(), { deny: named(NOT_HANDED_SITE(wrong)) })];
+                case 112:
                     report_1 = withShortRule(given);
                     return [4 /*yield*/, ownCards($)];
-                case 108:
+                case 113:
                     taken_1 = (_50.sent()).find(function (one) { return one.id === agent_1; });
-                    if (!(dir && !isOff && taken_1 && !taken_1.parentId && !taken_1.flagged && !flowAgents.has(agent_1) && (taken_1.reportGiven || taken_1.reportForChat === report_1) && taken_1.answer === (report_1.slice(0, ANSWER_CHARS) || taken_1.answer))) return [3 /*break*/, 113];
+                    if (!(dir && !isOff && taken_1 && !taken_1.parentId && !taken_1.flagged && !flowAgents.has(agent_1) && (taken_1.reportGiven || taken_1.reportForChat === report_1) && taken_1.answer === (report_1.slice(0, ANSWER_CHARS) || taken_1.answer))) return [3 /*break*/, 118];
                     handedBack.set(agent_1, report_1);
                     return [4 /*yield*/, nowOf($)];
-                case 109:
+                case 114:
                     now_3 = _50.sent();
                     return [4 /*yield*/, changeTodos($, function (list) { return list.map(function (one) { return (one.id === agent_1 ? __assign(__assign({}, ended(one, 'done', now_3)), { reportAt: now_3, tookReport: String(e.tool_use_id) }) : one); }); })];
-                case 110:
+                case 115:
                     _50.sent();
                     return [4 /*yield*/, lookEnds($)];
-                case 111:
+                case 116:
                     _50.sent();
                     return [4 /*yield*/, log($, "work ".concat(agent_1, " handed in the same report again: not given to the chat a second time"))];
-                case 112:
+                case 117:
                     _50.sent();
                     return [2 /*return*/, { result: { success: true, message: named(REPORT_TAKEN) } }];
-                case 113:
-                    if (!(dir && !isOff && taken_1 && !taken_1.parentId && !flowAgents.has(agent_1))) return [3 /*break*/, 127];
+                case 118:
+                    if (!(dir && !isOff && taken_1 && !taken_1.parentId && !flowAgents.has(agent_1))) return [3 /*break*/, 132];
                     handedBack.set(agent_1, report_1);
                     longAsked.delete(agent_1);
                     partsAsked.delete(agent_1);
+                    siteAsked.delete(agent_1);
+                    siteChecked.delete(agent_1);
                     return [4 /*yield*/, nowOf($)
                         // (one a safety check ended hands in only word of that: it failed, and says so)
                     ];
-                case 114:
+                case 119:
                     now_4 = _50.sent();
                     // (one a safety check ended hands in only word of that: it failed, and says so)
                     return [4 /*yield*/, changeTodos($, function (list) { return list.map(function (one) { return (one.id !== agent_1 ? one : __assign(__assign({}, (one.flagged ? __assign(__assign({}, ended(one, 'failed', now_4)), { why: WHY_FLAGGED }) : __assign(__assign({}, ended(one, 'done', now_4)), { reportAt: now_4 }))), { answer: report_1.slice(0, ANSWER_CHARS) || one.answer, reportForChat: report_1, reportGiven: undefined, tookReport: String(e.tool_use_id) })); }); })];
-                case 115:
-                    // (one a safety check ended hands in only word of that: it failed, and says so)
-                    _50.sent();
-                    return [4 /*yield*/, ownCards($)];
-                case 116:
-                    card_1 = (_50.sent()).find(function (one) { return one.id === agent_1; });
-                    asked_2 = ((_37 = card_1 === null || card_1 === void 0 ? void 0 : card_1.ask) === null || _37 === void 0 ? void 0 : _37.isResult) && ((_38 = card_1.ask.choices) === null || _38 === void 0 ? void 0 : _38.length) && !((_39 = card_1.ask.pictures) === null || _39 === void 0 ? void 0 : _39.length) ? card_1.ask : undefined;
-                    _1 = card_1 && asked_2;
-                    if (!_1) return [3 /*break*/, 118];
-                    return [4 /*yield*/, wantsQuestionPictures($).catch(function () { return false; })];
-                case 117:
-                    _1 = (_50.sent());
-                    _50.label = 118;
-                case 118:
-                    if (!_1) return [3 /*break*/, 124];
-                    return [4 /*yield*/, questionPicture($, card_1.id, titleOf(card_1), asked_2.text, (_40 = asked_2.details) !== null && _40 !== void 0 ? _40 : '', (_41 = asked_2.choices) !== null && _41 !== void 0 ? _41 : [], asked_2.at)];
-                case 119:
-                    drawn_1 = _50.sent();
-                    if (!drawn_1) return [3 /*break*/, 124];
-                    return [4 /*yield*/, changeTodos($, function (list) { return list.map(function (one) { var _a; return (one.id === agent_1 && ((_a = one.ask) === null || _a === void 0 ? void 0 : _a.at) === asked_2.at && one.ask.text === asked_2.text ? __assign(__assign({}, one), { ask: __assign(__assign({}, one.ask), { pictures: [drawn_1] }) }) : one); }); })];
                 case 120:
+                    // (one a safety check ended hands in only word of that: it failed, and says so)
                     _50.sent();
                     return [4 /*yield*/, ownCards($)];
                 case 121:
                     card_1 = (_50.sent()).find(function (one) { return one.id === agent_1; });
-                    return [4 /*yield*/, openQuestionPicture($, drawn_1)];
+                    asked_2 = ((_37 = card_1 === null || card_1 === void 0 ? void 0 : card_1.ask) === null || _37 === void 0 ? void 0 : _37.isResult) && ((_38 = card_1.ask.choices) === null || _38 === void 0 ? void 0 : _38.length) && !((_39 = card_1.ask.pictures) === null || _39 === void 0 ? void 0 : _39.length) ? card_1.ask : undefined;
+                    _1 = card_1 && asked_2;
+                    if (!_1) return [3 /*break*/, 123];
+                    return [4 /*yield*/, wantsQuestionPictures($).catch(function () { return false; })];
                 case 122:
-                    _50.sent();
-                    if (!card_1) return [3 /*break*/, 124];
-                    return [4 /*yield*/, askInChat($, card_1).catch(function (err) { return log($, "ask not shown in the chat: ".concat(String(err))); })];
+                    _1 = (_50.sent());
+                    _50.label = 123;
                 case 123:
-                    _50.sent();
-                    _50.label = 124;
+                    if (!_1) return [3 /*break*/, 129];
+                    return [4 /*yield*/, questionPicture($, card_1.id, titleOf(card_1), asked_2.text, (_40 = asked_2.details) !== null && _40 !== void 0 ? _40 : '', (_41 = asked_2.choices) !== null && _41 !== void 0 ? _41 : [], asked_2.at)];
                 case 124:
+                    drawn_1 = _50.sent();
+                    if (!drawn_1) return [3 /*break*/, 129];
+                    return [4 /*yield*/, changeTodos($, function (list) { return list.map(function (one) { var _a; return (one.id === agent_1 && ((_a = one.ask) === null || _a === void 0 ? void 0 : _a.at) === asked_2.at && one.ask.text === asked_2.text ? __assign(__assign({}, one), { ask: __assign(__assign({}, one.ask), { pictures: [drawn_1] }) }) : one); }); })];
+                case 125:
+                    _50.sent();
+                    return [4 /*yield*/, ownCards($)];
+                case 126:
+                    card_1 = (_50.sent()).find(function (one) { return one.id === agent_1; });
+                    return [4 /*yield*/, openQuestionPicture($, drawn_1)];
+                case 127:
+                    _50.sent();
+                    if (!card_1) return [3 /*break*/, 129];
+                    return [4 /*yield*/, askInChat($, card_1).catch(function (err) { return log($, "ask not shown in the chat: ".concat(String(err))); })];
+                case 128:
+                    _50.sent();
+                    _50.label = 129;
+                case 129:
                     if ((card_1 === null || card_1 === void 0 ? void 0 : card_1.status) === 'done' && report_1)
                         $.clock.after(5, function () { return void saveReport($, card_1, report_1).catch(function (err) { return log($, "report of ".concat(agent_1, " not kept: ").concat(String(err))); }); });
                     return [4 /*yield*/, lookEnds($)];
-                case 125:
+                case 130:
                     _50.sent();
                     return [4 /*yield*/, log($, "report of ".concat(agent_1, " taken at its hand-back, for the chat to give with the notice of its end"))];
-                case 126:
+                case 131:
                     _50.sent();
                     return [2 /*return*/, { result: { success: true, message: named(REPORT_TAKEN) } }];
-                case 127:
-                    if (!(taken_1 === null || taken_1 === void 0 ? void 0 : taken_1.parentId)) return [3 /*break*/, 129];
+                case 132:
+                    if (!(taken_1 === null || taken_1 === void 0 ? void 0 : taken_1.parentId)) return [3 /*break*/, 134];
                     return [4 /*yield*/, ownCards($)];
-                case 128:
+                case 133:
                     _2 = (_50.sent()).find(function (one) { return one.id === taken_1.parentId; });
-                    return [3 /*break*/, 130];
-                case 129:
+                    return [3 /*break*/, 135];
+                case 134:
                     _2 = undefined;
-                    _50.label = 130;
-                case 130:
+                    _50.label = 135;
+                case 135:
                     above = _2;
-                    if (!(dir && !isOff && taken_1 && above && !above.chat && !flowAgents.has(agent_1) && !flowAgents.has(above.id))) return [3 /*break*/, 138];
+                    if (!(dir && !isOff && taken_1 && above && !above.chat && !flowAgents.has(agent_1) && !flowAgents.has(above.id))) return [3 /*break*/, 143];
                     handedBack.set(agent_1, report_1);
                     return [4 /*yield*/, nowOf($)];
-                case 131:
+                case 136:
                     now_5 = _50.sent();
                     return [4 /*yield*/, changeTodos($, function (list) { return list.map(function (one) { return (one.id !== agent_1 ? one : __assign(__assign(__assign({}, ended(one, one.flagged ? 'failed' : 'done', now_5)), (one.flagged ? { why: WHY_FLAGGED } : {})), { answer: report_1.slice(0, ANSWER_CHARS) || one.answer, tookReport: String(e.tool_use_id) })); }); })];
-                case 132:
+                case 137:
                     _50.sent();
                     text_1 = named(HELPER_RESULT(titleOf(taken_1), agent_1, report_1));
                     parent_1 = above.id;
                     written_1 = function (why) { return tell($, parent_1, text_1).then(function () { return log($, "result of helper ".concat(agent_1, " written to its task ").concat(parent_1, " (").concat(why, ")")); }); };
-                    if (!(above.status !== 'working')) return [3 /*break*/, 134];
+                    if (!(above.status !== 'working')) return [3 /*break*/, 139];
                     return [4 /*yield*/, written_1("its task is ".concat(above.status))];
-                case 133:
+                case 138:
                     _50.sent();
-                    return [3 /*break*/, 135];
-                case 134:
+                    return [3 /*break*/, 140];
+                case 139:
                     void sendOwn($, { to: { agentId: parent_1 }, text: text_1 }, undefined, true)
                         .then(function (r) { var _a; return (r.isDelivered ? log($, "result of helper ".concat(agent_1, " sent to its task ").concat(parent_1, " from a later hook")) : written_1((_a = r.reason) !== null && _a !== void 0 ? _a : 'not delivered')); })
                         .catch(function (err) { return written_1(String(err)).catch(function () { return undefined; }); });
-                    _50.label = 135;
-                case 135: return [4 /*yield*/, log($, "result of helper ".concat(agent_1, " taken at its hand-back, for its task ").concat(parent_1))];
-                case 136:
+                    _50.label = 140;
+                case 140: return [4 /*yield*/, log($, "result of helper ".concat(agent_1, " taken at its hand-back, for its task ").concat(parent_1))];
+                case 141:
                     _50.sent();
                     return [4 /*yield*/, lookEnds($)];
-                case 137:
+                case 142:
                     _50.sent();
                     return [2 /*return*/, { result: { success: true, message: named(HELPER_REPORT_TAKEN) } }];
-                case 138: return [4 /*yield*/, next(e)];
-                case 139:
+                case 143: return [4 /*yield*/, next(e)];
+                case 144:
                     r = _50.sent();
                     if (!r.deny && !r.isError)
                         handedBack.set(agent_1, report_1);
                     return [2 /*return*/, r];
-                case 140:
-                    if (!(e.agentId !== undefined)) return [3 /*break*/, 144];
+                case 145:
+                    if (!(e.agentId !== undefined)) return [3 /*break*/, 149];
                     return [4 /*yield*/, next(e)
                         // (the pull request, release or page a command of its put up is what it made: linksPutUp)
                     ];
-                case 141:
-                    r = _50.sent();
-                    if (!(dir && !isOff)) return [3 /*break*/, 143];
-                    return [4 /*yield*/, keepPutUp($, e.agentId, linksPutUp(e, r)).catch(function (err) { return log($, "links a command put up not kept: ".concat(String(err))); })];
-                case 142:
-                    _50.sent();
-                    _50.label = 143;
-                case 143: return [2 /*return*/, r];
-                case 144:
-                    _3 = isOff;
-                    if (_3) return [3 /*break*/, 146];
-                    return [4 /*yield*/, read($, me)];
-                case 145:
-                    _3 = !(_50.sent()).isChat;
-                    _50.label = 146;
                 case 146:
+                    r = _50.sent();
+                    if (!(dir && !isOff)) return [3 /*break*/, 148];
+                    return [4 /*yield*/, keepPutUp($, e.agentId, linksPutUp(e, r)).catch(function (err) { return log($, "links a command put up not kept: ".concat(String(err))); })];
+                case 147:
+                    _50.sent();
+                    _50.label = 148;
+                case 148: return [2 /*return*/, r];
+                case 149:
+                    _3 = isOff;
+                    if (_3) return [3 /*break*/, 151];
+                    return [4 /*yield*/, read($, me)];
+                case 150:
+                    _3 = !(_50.sent()).isChat;
+                    _50.label = 151;
+                case 151:
                     if (_3)
                         return [2 /*return*/, next(e)
                             // Work the chat starts is a fresh agent on a model it names: a copy of the chat, or an agent left to the chat's own model, is refused
                         ];
-                    if (!(e.tool === 'Agent')) return [3 /*break*/, 148];
+                    if (!(e.tool === 'Agent')) return [3 /*break*/, 153];
                     call = e;
-                    if (!(call.subagent_type === 'fork' || !String((_42 = call.model) !== null && _42 !== void 0 ? _42 : '').trim())) return [3 /*break*/, 148];
+                    if (!(call.subagent_type === 'fork' || !String((_42 = call.model) !== null && _42 !== void 0 ? _42 : '').trim())) return [3 /*break*/, 153];
                     return [4 /*yield*/, log($, "refused an Agent call ".concat(call.subagent_type === 'fork' ? 'that copies the chat' : 'with no model'))];
-                case 147:
+                case 152:
                     _50.sent();
                     return [2 /*return*/, { deny: NO_COPY() }];
-                case 148:
-                    if (!(e.tool === 'TaskStop' && dir)) return [3 /*break*/, 156];
+                case 153:
+                    if (!(e.tool === 'TaskStop' && dir)) return [3 /*break*/, 161];
                     return [4 /*yield*/, next(e)];
-                case 149:
+                case 154:
                     r = _50.sent();
                     stopId_1 = String((_43 = e.task_id) !== null && _43 !== void 0 ? _43 : '');
-                    if (!(!r.deny && stopId_1)) return [3 /*break*/, 155];
+                    if (!(!r.deny && stopId_1)) return [3 /*break*/, 160];
                     stoppedHere.add(stopId_1);
                     return [4 /*yield*/, stopHelpers($, stopId_1)];
-                case 150:
+                case 155:
                     _50.sent();
                     return [4 /*yield*/, dropBackground($, [stopId_1], 'stopped')];
-                case 151:
+                case 156:
                     _50.sent();
                     return [4 /*yield*/, nowOf($)];
-                case 152:
+                case 157:
                     now_6 = _50.sent();
                     return [4 /*yield*/, changeTodos($, function (list) { return list.map(function (one) { return (one.id === stopId_1 && !one.parentId && one.status === 'working' && !interrupting.has(stopId_1) ? ended(one, stoppedAs(one), now_6) : one); }); })];
-                case 153:
+                case 158:
                     _50.sent();
                     return [4 /*yield*/, lookEnds($)];
-                case 154:
+                case 159:
                     _50.sent();
-                    _50.label = 155;
-                case 155: return [2 /*return*/, r];
-                case 156:
+                    _50.label = 160;
+                case 160: return [2 /*return*/, r];
+                case 161:
                     if (OWN.includes(e.tool) || OWN_SERVERS.some(function (prefix) { return e.tool.startsWith(prefix); }) || isConnectTool(e.tool) || isPaneShow(e))
                         return [2 /*return*/, next(e)
                             // The chat's single command always runs in the background, so no command holds the chat; Codopus stops it at its limit
                         ];
-                    if (!isChatCommand) return [3 /*break*/, 160];
+                    if (!isChatCommand) return [3 /*break*/, 165];
                     return [4 /*yield*/, next(e)];
-                case 157:
+                case 162:
                     r = _50.sent();
-                    if (!(!r.deny && !r.isError)) return [3 /*break*/, 159];
+                    if (!(!r.deny && !r.isError)) return [3 /*break*/, 164];
                     return [4 /*yield*/, chatCommandStarted($, e, r.result).catch(function (err) { return log($, "the chat's command not followed: ".concat(String(err))); })];
-                case 158:
+                case 163:
                     _50.sent();
-                    _50.label = 159;
-                case 159: return [2 /*return*/, r];
-                case 160:
+                    _50.label = 164;
+                case 164: return [2 /*return*/, r];
+                case 165:
                     readPath = String((_45 = (_44 = e.file_path) !== null && _44 !== void 0 ? _44 : e.path) !== null && _45 !== void 0 ? _45 : '');
                     isPaste = Boolean(dir) && (readPath === "".concat(dir, "/pastes") || readPath.startsWith("".concat(dir, "/pastes/")));
                     if (READS.includes(e.tool) && !isPaste)
                         return [2 /*return*/, next(e)];
                     return [4 /*yield*/, log($, "refused ".concat(e.tool, " in a chat's own thread"))];
-                case 161:
+                case 166:
                     _50.sent();
-                    if (!grants.length) return [3 /*break*/, 163];
+                    if (!grants.length) return [3 /*break*/, 168];
                     return [4 /*yield*/, dropGrants($, grants).catch(function () { return undefined; })
                         // An open, a curl or a preview not in the shape the chat runs is told that shape, so it can be run that way or go to a task
                     ];
-                case 162:
+                case 167:
                     _50.sent();
-                    _50.label = 163;
-                case 163:
+                    _50.label = 168;
+                case 168:
                     kind = e.tool === 'Bash' ? ((_47 = (_46 = shellWords(chatCommand)[0]) === null || _46 === void 0 ? void 0 : _46[0]) !== null && _47 !== void 0 ? _47 : '') : ((_49 = (_48 = /__(preview_start)$/.exec(e.tool)) === null || _48 === void 0 ? void 0 : _48[1]) !== null && _49 !== void 0 ? _49 : '');
                     shape = Object.hasOwn(CHAT_SHAPES, kind) ? CHAT_SHAPES[kind] : '';
                     return [2 /*return*/, { deny: shape ? "".concat(REFUSED, " ").concat(shape) : REFUSED }];

@@ -9,37 +9,18 @@ const KEYS_STATE = 'keys.json'
 const KEYS_MS = 60_000
 type KeyStore = 'codopus' | 'keychain' | 'sbos' | 'env'
 // An SBOS secret is a key, a database (used through its `query`) or a login
-type SbosKind = 'database' | 'login'
 type KeyEntry = { name: string; store: KeyStore; where?: string; label?: string; kind?: SbosKind; isPresent: boolean; added: number; seen: number }
-type SbosName = { name: string; label?: string; kind?: SbosKind; isPresent: boolean }
 type KeysState = { at: number; sbosAt?: number; entries: KeyEntry[] }
 // (the rest of the system's keychain by what this computer is called: on Windows and Linux nothing is listed there)
 const storeName = (store: KeyStore) => ({ codopus: "Codopus's keychain", keychain: `${thisMac()}'s keychain`, sbos: 'SBOS secrets', env: 'a .env file' })[store]
 // A name as it is kept: plain marks only, and short, so no text that is not a name can pass for one
-const plainName = (text: string) => (/^[\w .:@/+|-]{1,80}$/.test(text) ? text : '')
-// The words a key's name is made of, less those every key's name has: ELEVENLABS_API_KEY and elevenlabs-key are both "elevenlabs"
-const KEY_WORDS = new Set(['api', 'key', 'keys', 'token', 'tokens', 'secret', 'secrets', 'access', 'password', 'passwd', 'pat', 'auth', 'the'])
-const coreOf = (name: string) =>
-  name
-    .replace(/([a-z])([A-Z])/g, '$1 $2')
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter(word => word && !KEY_WORDS.has(word))
-const sameKey = (a: string, b: string) => {
-  const x = coreOf(a)
-  const y = coreOf(b)
-  return x.length > 0 && x.length === y.length && x.every(word => y.includes(word))
-}
-// A keychain entry that is a key someone gave by hand, not an app's own storage: its service names an API, a token or a key, or its
-// account is a name such as ELEVENLABS_API_KEY. The mod's own services are read as Codopus's keychain or not at all
-const isKeyEntry = (service: string, account: string) =>
-  !/^c(?:laud|od)opus/.test(service) &&
-  !/safe storage|^com\.apple\.|^apple/i.test(service) &&
-  ((/(?:^|[-_ .])(?:api|token|key)s?(?:$|[-_ .])/i.test(service)) || /^[A-Z][A-Z0-9]*_[A-Z0-9_]+$/.test(account))
-// A variable in a .env file that holds a key, by its name
-// (one a web page shows anyway, NEXT_PUBLIC_… or a publishable key, is none)
-const isKeyVariable = (name: string) => /(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD|_PAT|CREDENTIALS?)(?:_|$)/.test(name) && !/^NEXT_PUBLIC_|PUBLISHABLE/.test(name)
-const ENV_NAME = /^[A-Z][A-Z0-9]*_[A-Z0-9_]+$/
+// (plainName: texts.ts)
+// (KEY_WORDS: texts.ts)
+// (coreOf: texts.ts)
+// (sameKey: texts.ts)
+// (isKeyEntry: texts.ts)
+// (isKeyVariable: texts.ts)
+// (ENV_NAME: texts.ts)
 
 let keys: KeysState = { at: 0, entries: [] }
 const keysRead = async ($: EngineInterface): Promise<KeysState> => {
@@ -87,11 +68,13 @@ const refreshKeys = async ($: EngineInterface, sbos?: SbosName[], isListed = tru
   const now = await nowOf($)
   const before = await keysRead($)
   const { codopus, keychain, env } = await localNames($)
+  // What each of Codopus's own keys is for, as the person's details record it (bin/details): the list's For column
+  const notes = keyNotes(await readOr($, `${dir}/${DETAILS_STATE}`))
   const old = (store: KeyStore, name: string, where?: string) => before.entries.find(one => one.store === store && one.name === name && one.where === where)
   const made = (store: KeyStore, name: string, extra: Partial<KeyEntry> = {}): KeyEntry => ({ name, store, ...extra, isPresent: extra.isPresent ?? true, added: old(store, name, extra.where)?.added ?? now, seen: extra.isPresent === false ? (old(store, name, extra.where)?.seen ?? 0) : now })
   const kept = (store: KeyStore, fresh: KeyEntry[] | undefined) => fresh ?? before.entries.filter(one => one.store === store)
   const entries = [
-    ...kept('codopus', codopus?.map(name => made('codopus', name))),
+    ...kept('codopus', codopus?.map(name => made('codopus', name, { label: notes[name] }))),
     ...kept('keychain', keychain?.map(one => made('keychain', one.name, { where: one.where }))),
     ...env.map(one => made('env', one.name, { where: one.where })),
     ...kept('sbos', sbos?.map(one => made('sbos', one.name, { label: one.label, kind: one.kind, isPresent: one.isPresent }))),
@@ -161,23 +144,7 @@ const keysText = (root: string, state: KeysState) => {
 
 // SBOS's answer to `secrets`: its list of names, whose state says whether each was put in. Only the names, what each is for and that
 // state are taken; anything else in it is left
-const sbosListed = (result: unknown) => {
-  const texts: string[] = []
-  const walk = (x: unknown) => (typeof x === 'string' ? texts.push(x) : Array.isArray(x) ? x.forEach(walk) : x && typeof x === 'object' ? Object.values(x).forEach(walk) : undefined)
-  walk(result)
-  for (const text of texts) {
-    try {
-      const list = JSON.parse(text) as unknown
-      if (!Array.isArray(list)) continue
-      return list
-        .filter((one): one is { name: string; label?: unknown; put_in?: unknown; database?: unknown; login?: unknown } => Boolean(one) && typeof one === 'object' && typeof (one as { name?: unknown }).name === 'string')
-        // the label as it came, uncut (one too long to hide whole is left out): it is cut only once every kept value in it is hidden
-        .map((one): SbosName => ({ name: plainName(one.name), label: typeof one.label === 'string' && one.label.length <= 2000 ? one.label : undefined, ...(one.database === true ? { kind: 'database' as const } : one.login ? { kind: 'login' as const } : {}), isPresent: one.put_in === true }))
-        .filter(one => one.name)
-    } catch {}
-  }
-  return undefined
-}
+// (sbosListed: texts.ts)
 
 // The key an ask is for, when the list says it is kept where work can use it: what the ask is told back, or ''
 // A database in SBOS is no key anyone pastes, so it is never what an ask is for
@@ -188,30 +155,15 @@ const KEY_KEPT = (root: string, one: KeyEntry, asked: string, again: string) =>
   )
 // An ask that wants a key pasted or typed, with no \`key\`: such a question has no box to paste into (21 Nov, the Sentry key: asked
 // three times, and the person never saw where to put it)
-const KEY_PASTE = /\b(?:paste|type|enter|put|copy|give|send|add|make|create|generate)\b/i
-const KEY_WORD = /\b(?:(?:api|access|secret|auth|personal) )?(?:key|token|secret|password|credentials?|pat)s?\b/i
-// A name the secret runner takes for a key (bin/secret, valid)
-// (and what Windows itself reads, in any case, as Windows does)
-const isKeyName = (name: string) =>
-  /^[A-Za-z_][A-Za-z0-9_]{0,199}$/.test(name) && !/^(?:PATH|IFS|HOME|USER|SHELL|ENV|BASH_ENV|PS4|SHELLOPTS|BASHOPTS|CDPATH|TMPDIR|LD_.*|DYLD_.*|CODOPUS_.*|CLAUDOPUS_.*)$/.test(name) && !/^(?:USERPROFILE|APPDATA|LOCALAPPDATA|TEMP|TMP|SYSTEMROOT|SYSTEMDRIVE|WINDIR|COMSPEC|PATHEXT|PROGRAMFILES|HOMEDRIVE|HOMEPATH|MSYSTEM)$/i.test(name)
-// What the key's box says under the task's question: why, where to get it, and what it does to a key saved already
+// (KEY_PASTE: texts.ts)
+// (KEY_WORD: texts.ts)
+// (isKeyName: texts.ts)
 const keyAskDetails = (why: string, from: string, name: string, same?: KeyEntry, like?: KeyEntry) =>
   [why, `Where to get it:\n${from}`, same ? `It replaces the ${name} saved now.` : like ? `${like.name} stays saved as it is: this is a second key.` : '', `It goes only into ${keptWhere()}.`].filter(Boolean).join('\n\n')
 // A name written whole in a text, as it is: not inside another word
-const namesWhole = (text: string, name: string) => new RegExp(`(?:^|[^A-Za-z0-9_-])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:$|[^A-Za-z0-9_-])`).test(text)
-// The kept key a text asks for: its whole name in it, in any case and with any dashes, or the words of its name in their order right
-// before a word for a key ("your ElevenLabs API key"), so "the Stripe webhook secret" or "the GitHub login email" is no ask for
-// STRIPE_SECRET_KEY or github-token. The key whose name has the most words found wins
-const askedIn = (text: string, listed: KeyEntry[]) => {
-  const flat = ` ${text.toLowerCase().replace(/[^a-z0-9]+/g, ' ')} `
-  return listed
-    .map(one => ({ one, core: coreOf(one.name), whole: flat.includes(` ${one.name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `) }))
-    .filter(({ core, whole }) => whole || (core.length > 0 && new RegExp(` ${core.join(' ')}(?: (?:api|access|secret|auth|personal))* (?:key|token|secret|password|pat|credentials?)s? `).test(flat)))
-    .sort((a, b) => b.core.length - a.core.length)[0]?.one
-}
-// The secret runner's calls in a text, by any path to it (bin/secret, ./secret from its folder, a doubled slash), each with the names
-// it takes and what it does with them; the word secret alone, as in a commit message or kubectl's, is none
-const SECRET_RUNS = /[\\/]secret['"]?\s+['"]?([A-Za-z_][A-Za-z0-9_,]*)['"]?\s+['"]?(--add|--keep|--forget|[^\s'"-][^\s'"]*)/g
+// (namesWhole: texts.ts)
+// (askedIn: texts.ts)
+// (SECRET_RUNS: texts.ts)
 const keyAsked = async ($: EngineInterface, e: { tool: string }): Promise<string> => {
   if (!dir) return ''
   const input = e as { command?: unknown; name?: unknown; text?: unknown; copy?: unknown; details?: unknown; for?: unknown; agent?: unknown }
@@ -281,7 +233,8 @@ const keysLearn = async ($: EngineInterface, e: { tool: string }, r: { deny?: un
     // one SBOS already holds stays as it is
     if (e.tool.endsWith('ask_secret') && name) sbos.push(was ? { name, label: was.label, kind: was.kind, isPresent: was.isPresent } : { name, label: typeof label === 'string' && label.length <= 2000 ? label : undefined, isPresent: false })
     await refreshKeys($, sbos, false)
-  } else if ([...command.matchAll(SECRET_RUNS)].length) await refreshKeys($)
+    // (and what a key is for, recorded with the details runner, is the list's For)
+  } else if ([...command.matchAll(SECRET_RUNS)].length || /[\\/]details['"]? /.test(command)) await refreshKeys($)
 }
 // As a chat starts, a list that is missing or a day old is made again a little later, so work that reads it finds one
 const KEYS_DAY = 24 * 60 * 60_000

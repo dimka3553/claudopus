@@ -3,6 +3,17 @@ var __makeTemplateObject = (this && this.__makeTemplateObject) || function (cook
     if (Object.defineProperty) { Object.defineProperty(cooked, "raw", { value: raw }); } else { cooked.raw = raw; }
     return cooked;
 };
+var __assign = (this && this.__assign) || function () {
+    __assign = Object.assign || function(t) {
+        for (var s, i = 1, n = arguments.length; i < n; i++) {
+            s = arguments[i];
+            for (var p in s) if (Object.prototype.hasOwnProperty.call(s, p))
+                t[p] = s[p];
+        }
+        return t;
+    };
+    return __assign.apply(this, arguments);
+};
 var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
     function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
     return new (P || (P = Promise))(function (resolve, reject) {
@@ -50,9 +61,10 @@ var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.PART_FOR_CHAT = exports.PART_SENT = exports.PART_FROM_HELPER = exports.PART_TAKEN = exports.HELPER_REPORT_TAKEN = exports.REPORT_TAKEN = exports.NOT_HANDED_RUNS = exports.NOT_HANDED_HELPERS = exports.NOT_HANDED_TODOS = exports.MAY_NOT_STOP = exports.quotedItems = exports.STUCK_ASK = exports.drifted = exports.OWED = exports.FROM = exports.ANSWERED_IN_CHAT = exports.ANSWER_FOR_CHAT_RELAY = exports.LOST_FOR_YOU = exports.RESUMED_BY_ANSWER = exports.CHANGE_TOLD = exports.CHANGE_WHAT = exports.ANSWER_ALREADY_SENT = exports.AFAR_RULE = exports.PANEL_RULE = exports.KEEP_AGENTS = exports.KEEP_RULES = exports.KEEP = exports.PASTED = exports.NO_PUSH = exports.NO_BOXES = exports.NO_MEMORY = exports.NO_READ = exports.REFUSED = exports.BRIEF = exports.DRIVE_LINE = exports.DRIVE_TICKED = exports.DRIVE_SPACED = exports.DRIVE_PLAIN = exports.DRIVE_PART = exports.DRIVE_ROOT = exports.PATH_LINE = exports.PATH_TICKED = exports.PATH_SPACED = exports.PATH_PLAIN = exports.REPLY_HOLDS = exports.CHROME_COPIED = exports.CODE_ICON = exports.ARTIFACT_ICON = exports.LINK_ICON = exports.FORGET_KEPT = void 0;
-exports.AGAIN_BOX = exports.AGAIN_IN = exports.RUN_RESUMED = exports.carryDoc = exports.CARRY_PROMPT = exports.RETRY_TEXT = exports.CHAT_SEND_BACKGROUND = exports.SEND_BACKGROUND = exports.NO_FOLLOW = exports.NO_PERSON_WAIT = exports.NO_DETACH = exports.NO_RUNNER_MOVED = exports.RELEASE_PRESSED = exports.PASTE_LINUX = exports.NOTHING_TO_PASTE = exports.STOPPED_EARLIER = exports.STOPPED_REFUSED = exports.STOPPED_BY_YOU = exports.TYPED_UNSURE = exports.TYPED_PRESS_ONLY = exports.TYPED_ANSWERED = exports.GATE_IN_CHAT = exports.REPORT_FOR_CHAT = exports.WAITS_HOW = exports.WAITS_NOW = exports.WAITS_TITLE = exports.WAITS_LINE = exports.SHOWN_LONG = exports.SHOWN_SHORT = exports.picturesToShow = exports.lonePaths = exports.withoutSent = exports.DOCUMENTS_SENT = exports.PICTURES_SHOWN = exports.NOT_HANDED_PARTS = exports.partsMissing = exports.PARTS = exports.NOT_HANDED_LONG = exports.wordCountOf = exports.withShortRule = exports.shortOf = exports.SHORT_RULE = exports.SHORT_CHARS_MOST = exports.SHORT_LINES_MOST = exports.SHORT_CHARS = exports.SHORT_LINES = exports.framed = exports.REPORT_FRAMED = exports.REPORT_IN_CHAT = exports.HELPER_RESULT = void 0;
-exports.CATCH_UP_LOG = exports.WATCHER_STOPPED = exports.BOX_LOOKS_KEY = exports.MOVED_SAID = exports.FREE_UP_ABOUT = exports.RESULT_WAIT = exports.RESULT_NOW = exports.CARRY_ON = exports.START_AGAIN_TOLD = exports.againWhy = exports.CARRY_RESUME = exports.UPDATE_BRIEF = exports.NOTE_QUESTIONS = exports.UPDATE_TOOL = exports.ASK_TOOL = exports.STAYS_ON_CARD = exports.ASK_REPLIED = exports.ASK_ANSWERED = exports.ASK_RELAY = exports.CLOUD_SILENT = exports.RUN_SILENT = exports.CONNECT_ASKED = exports.NO_WAIT = exports.LOOKUP_COMMAND = exports.OPEN_VIEWS = exports.ERROR_WORDS = exports.CHROME_IN_SCRIPT = exports.TIDY_START = exports.LIVE_SCRIPT = exports.INSIDE = exports.RELEASE_SECOND_PRESS = exports.PRESSED_NO_WORK = exports.PRESSED_NO = exports.NOTICE_HEADER = exports.READ_ONLY = exports.MADE_LINK = exports.MADE_LINK_LINE = exports.RUNNER_MOVED = exports.NOT_PASSING = exports.PASSING_ERROR = exports.ONLY_CHECKS = exports.CHECKS = exports.POINTS_AWAY = exports.HELPERS_STARTED = exports.LOOK_NOW = exports.BOOK_ALONE = exports.SERIAL_RUNS = exports.LOOKUP_RUN = exports.HELPER_ALONE = exports.ASK_KEY_FIELD = void 0;
-exports.indexText = exports.firstClause = exports.DIFF_OF = exports.diffCut = exports.UNREACHED = exports.CONNECTOR_ASK = exports.PRESS_ONLY = exports.BLOCKED_RELEASE_ASK = exports.CATCH_UP_WINDOWS = exports.CATCH_UP_START = void 0;
+exports.CHAT_SEND_BACKGROUND = exports.SEND_BACKGROUND = exports.NO_FOLLOW = exports.NO_PERSON_WAIT = exports.NO_DETACH = exports.NO_RUNNER_MOVED = exports.RELEASE_PRESSED = exports.PASTE_LINUX = exports.NOTHING_TO_PASTE = exports.STOPPED_EARLIER = exports.STOPPED_REFUSED = exports.STOPPED_BY_YOU = exports.TYPED_UNSURE = exports.TYPED_PRESS_ONLY = exports.TYPED_ANSWERED = exports.GATE_IN_CHAT = exports.REPORT_FOR_CHAT = exports.WAITS_HOW = exports.WAITS_NOW = exports.WAITS_TITLE = exports.WAITS_LINE = exports.SHOWN_LONG = exports.SHOWN_SHORT = exports.picturesToShow = exports.lonePaths = exports.withoutSent = exports.DOCUMENTS_SENT = exports.PICTURES_SHOWN = exports.NOT_HANDED = exports.NOT_HANDED_PARTS = exports.NOT_HANDED_SITE = exports.siteUnknown = exports.sitesIn = exports.NOT_HANDED_NOTES = exports.notesIn = exports.partsMissing = exports.PARTS = exports.NOT_HANDED_LONG = exports.wordCountOf = exports.withShortRule = exports.shortOf = exports.SHORT_RULE = exports.SHORT_CHARS_MOST = exports.SHORT_LINES_MOST = exports.SHORT_CHARS = exports.SHORT_LINES = exports.framed = exports.REPORT_FRAMED = exports.REPORT_IN_CHAT = exports.HELPER_RESULT = void 0;
+exports.CHROME_IN_SCRIPT = exports.ON_THEIR_SCREEN = exports.APPLE_EVENTS_BROWSER = exports.WINDOWED_IN_SCRIPT = exports.BROWSER_APP = exports.TIDY_START = exports.LIVE_SCRIPT = exports.INSIDE = exports.RELEASE_SECOND_PRESS = exports.PRESSED_NO_WORK = exports.PRESSED_NO = exports.NOTICE_HEADER = exports.READ_ONLY = exports.MADE_LINK = exports.MADE_LINK_LINE = exports.RUNNER_MOVED = exports.NOT_PASSING = exports.PASSING_ERROR = exports.ONLY_CHECKS = exports.CHECKS = exports.POINTS_AWAY = exports.SITE_STEPS = exports.POINTS_BACK = exports.KEY_FROM_LACKS = exports.KEY_NAME_BAD = exports.fetchBack = exports.stepsBack = exports.handsOver = exports.ASK_SHOWN = exports.resultChoices = exports.choicesOf = exports.aboutOf = exports.ASK_THIN = exports.thinAsk = exports.ASK_ABOUT_MIN_WORDS = exports.ASK_ABOUT_MIN = exports.sendsToSite = exports.HELPERS_STARTED = exports.LOOK_NOW = exports.BOOK_ALONE = exports.SERIAL_RUNS = exports.LOOKUP_RUN = exports.HELPER_ALONE = exports.ASK_KEY_FIELD = exports.AGAIN_BOX = exports.AGAIN_IN = exports.RUN_RESUMED = exports.carryDoc = exports.CARRY_PROMPT = exports.RETRY_TEXT = void 0;
+exports.theirsAre = exports.STEER = exports.ANSWER_FOR_CHAT = exports.KIND_OF = exports.KINDS = exports.WORK_TOOLS = exports.READ_TOOLS = exports.PANEL_TOOLS = exports.AGENT_HEAD = exports.TALK_START = exports.TALK_KEY_TASK = exports.TALK_TURN = exports.TALK_TYPED = exports.indexText = exports.firstClause = exports.DIFF_OF = exports.diffCut = exports.UNREACHED = exports.CONNECTOR_ASK = exports.PRESS_ONLY = exports.BLOCKED_RELEASE_ASK = exports.CATCH_UP_WINDOWS = exports.CATCH_UP_START = exports.CATCH_UP_LOG = exports.WATCHER_STOPPED = exports.BOX_LOOKS_KEY = exports.MOVED_SAID = exports.FREE_UP_ABOUT = exports.RESULT_WAIT = exports.RESULT_NOW = exports.NOT_STARTED = exports.START_AGAIN_TOLD = exports.againWhy = exports.CARRY_RESUME = exports.UPDATE_BRIEF = exports.NOTE_QUESTIONS = exports.NOTE_DETAILS = exports.UPDATE_TOOL = exports.ASK_TOOL = exports.STAYS_ON_CARD = exports.ASK_REPLIED = exports.ASK_ANSWERED = exports.ASK_RELAY = exports.CLOUD_SILENT = exports.RUN_SILENT = exports.CONNECT_ASKED = exports.NO_WAIT = exports.LOOKUP_COMMAND = exports.OPEN_VIEWS = exports.ERROR_WORDS = void 0;
+exports.SEAL_FOR = exports.RUN_UNSEEN = exports.NO_EDIT_OWN_SAID = exports.NO_SWITCH_SAID = exports.MEMORY_MOVE = exports.SENT_OPENABLE = exports.WOKE = void 0;
 // Long texts and patterns of the hooks' parts, kept here as the joined hooks file is near the 1 MB the engine reads: each is used
 // in the part of src/codopus named above it, as if it stood there
 // ---- gate.tsx ----
@@ -232,27 +244,69 @@ var NOT_HANDED_LONG = function (words, isPart) {
     return "Not handed in: ".concat(isPart ? 'this part' : 'your report', " is ").concat(words, " words long and does not begin with its short result. The chat shows {name} only the short result, and the rest stays one press away in the saved result. Begin with the answer to what {name} asked, in full and with the facts themselves, in plain words: at most five short lines where that holds it, up to twenty where the question needs more (details, the exact changes, what someone said, a before and after), with no table, heading, commit, branch or list of files: what changed, whether it is live, and what {name} has to do, or that nothing is needed. Then an empty line, a line holding only `---`, and the rest as you wrote it, without saying the short result again. Hand it in again so.");
 };
 exports.NOT_HANDED_LONG = NOT_HANDED_LONG;
-// A result of work that changed files shows what was made, in the same parts each time (6 Dec, the person: reports "should give me a
-// full insight for me to make a good decision on what was actually created"; of 40 results read that day none had a before and
-// after, 23 did not say where to look, and all used the code's words): after what the person has now, five lines by their labels
-exports.PARTS = ['See it:', 'Try it:', 'Where it is:', 'Not done:', 'Your move:'];
+// A result of work that changed files shows what was made (6 Dec, the person: reports "should give me a full insight for me to make
+// a good decision on what was actually created"; of 40 results read that day none had a before and after, 23 did not say where to
+// look, and all used the code's words): it says where it is, and names its picture or says there is nothing to see. No other line
+// is asked for, as one that says nothing is only in the way (7 Dec, the person, of "See it", "Not done: nothing" and "Your move:
+// nothing" on every result: "What the fuck is the point of that? I can see with my own eyes what I can see")
+exports.PARTS = ['Where it is:'];
 var SHOWN = /\.(?:png|jpe?g|gif|webp|svg|mp4|mov|webm|pdf)\b/i;
 var partsMissing = function (head) {
-    var _a;
     var lines = head.split('\n').map(function (line) { return line.replace(/^[\s>*_-]+/, '').toLowerCase(); });
-    var at = function (label) { return lines.findIndex(function (line) { return line.startsWith(label.toLowerCase()); }); };
-    var missing = exports.PARTS.filter(function (label) { return at(label) < 0; });
-    var see = at('See it:');
+    var missing = exports.PARTS.filter(function (label) { return lines.findIndex(function (line) { return line.startsWith(label.toLowerCase()); }) < 0; });
     // (what is seen is a picture named by its path, or the words that nothing is)
-    if (see >= 0 && !SHOWN.test(head) && !/nothing to see/i.test((_a = lines[see]) !== null && _a !== void 0 ? _a : ''))
-        missing.unshift('a picture under `See it:`');
+    if (!SHOWN.test(head) && !/nothing to see/i.test(head))
+        missing.unshift('a picture');
     return missing;
 };
 exports.partsMissing = partsMissing;
+// What a result says that is of no use to the person reading it and belongs in the topic's history, for the task that works there
+// next (7 Dec, the person, of a result's rest that ended with what its tests guard, a file's size limit, a branch and a worktree:
+// "Just this context that is underneath, I'm not even sure"): each by what it is. `Where it is:` may name a branch
+var NOTES = [
+    [/\bworktrees?\b/i, 'a worktree'],
+    [/^\s*(?:[-*]\s+)?(?:\*\*)?branch(?:es)?\b/im, 'a branch'],
+    [/\b(?:what )?(?:the |its )?tests? (?:now )?guards?\b/i, 'what the tests guard'],
+];
+var notesIn = function (report) {
+    var said = report.split('\n').filter(function (line) { return !/^[\s>*_-]*where it is\s*:/i.test(line); }).join('\n');
+    return NOTES.filter(function (_a) {
+        var found = _a[0];
+        return found.test(said);
+    }).map(function (_a) {
+        var name = _a[1];
+        return name;
+    });
+};
+exports.notesIn = notesIn;
+var NOT_HANDED_NOTES = function (found) {
+    return "Not handed in: your report speaks of ".concat(found.join(', '), ". {name} reads a result to learn what they have and what is left for them, and none of that tells them either. Take out everything about how the work was done or kept (tests and what they guard, branches, worktrees, commits, files and their sizes or limits, what is running): what the next task there needs of it goes in `add` of the `update` tool, never in the report. A test that fails, or something left unchecked that {name} could trip over, is one plain line under `Not done:`, saying what it means for them. Hand it in again so.");
+};
+exports.NOT_HANDED_NOTES = NOT_HANDED_NOTES;
+// The sites a short result names, each with its domain and the name before it: clipify.so is clipify's (7 Dec: a result named
+// clipify.so, a site Clipify is not on, for clipify.app). Only web endings, so a file such as report.md is no site
+var SITE = /\b(?:https?:\/\/)?((?:[a-z0-9-]+\.)+(?:app|com|ai|io|dev|net|org|co|so|xyz|me|ua|uk|de|tv|gg|site|page|link|studio|tech|cloud|to|fm|ly|gl|is))\b/gi;
+var sitesIn = function (text) {
+    var domains = __spreadArray([], text.matchAll(SITE), true).map(function (m) { var _a; return ((_a = m[1]) !== null && _a !== void 0 ? _a : '').toLowerCase().split('.').slice(-2).join('.'); });
+    return __spreadArray([], new Set(domains), true).map(function (domain) { var _a; return ({ domain: domain, name: (_a = domain.split('.')[0]) !== null && _a !== void 0 ? _a : '' }); }).filter(function (one) { return one.name.length >= 3; });
+};
+exports.sitesIn = sitesIn;
+// A site named that its project knows by another domain of the same name, and never by this one: the domains it knows instead
+var siteUnknown = function (named, known) {
+    var knows = (0, exports.sitesIn)(known).map(function (one) { return one.domain; });
+    return named.flatMap(function (one) { return (knows.includes(one.domain) ? [] : [__assign(__assign({}, one), { instead: knows.filter(function (other) { return other !== one.domain && other.split('.')[0] === one.name; }) })]); }).filter(function (one) { return one.instead.length; });
+};
+exports.siteUnknown = siteUnknown;
+var NOT_HANDED_SITE = function (wrong) {
+    return "Not handed in: your short result names ".concat(wrong.map(function (one) { return "".concat(one.domain, ", but the project, its files and its notes name ").concat(one.instead.join(' and '), " and never ").concat(one.domain); }).join('; and '), ". Name the site the work is really on, as the project names it, and open it to check it is there. Use it wherever you name the site, then hand it in again.");
+};
+exports.NOT_HANDED_SITE = NOT_HANDED_SITE;
 var NOT_HANDED_PARTS = function (missing) {
-    return "Not handed in: your task changed files, and its short result leaves out ".concat(missing.map(function (one) { return (one.startsWith('a ') ? one : "`".concat(one, "`")); }).join(', '), ". {name} reads only the short result, often long after asking, and cannot tell what was made from words about the work. After the line or lines that say what {name} has now that they did not have before, in the words of someone using it and never of the code, give these five lines, each beginning with its label: `See it:` then the before and after picture's full path on a line of its own under it, or `nothing to see` and the one fact that shows it works; `Try it:` the link, page or button and the exact words to look for there, or why it cannot be tried yet; `Where it is:` live, on staging, saved as a branch, or only on this computer; `Not done:` what is not done or not checked, or `nothing`; `Your move:` what {name} has to do or decide, or `nothing`. Hand it in again so.");
+    return "Not handed in: your task changed files, and its short result leaves out ".concat(missing.map(function (one) { return (one.startsWith('a ') ? one : "`".concat(one, "`")); }).join(', '), ". {name} reads only the short result, often long after asking, and cannot tell what was made from words about the work. Begin with what {name} has now that they did not have before, in the words of someone using it and never of the code. Name the before and after picture by its full path on a line of its own, with no label over it; when the work shows nothing on a screen, say in those first lines that there is nothing to see and the one fact that shows it works. Then `Where it is:` exactly where, with what names it: live with its version or its site's address as the project names it, opened to check it is there, on staging with its address, in a pull request with its link, on the plan's branch or saved as a branch with the branch's name, or only on this computer with its folder. Add `Try it:`, `For you to do:` and `Not done:` only where each says something, and never a line that says nothing. Hand it in again so.");
 };
 exports.NOT_HANDED_PARTS = NOT_HANDED_PARTS;
+var NOT_HANDED = function (missing, notes) { return (missing.length ? (0, exports.NOT_HANDED_PARTS)(missing) : (0, exports.NOT_HANDED_NOTES)(notes)); };
+exports.NOT_HANDED = NOT_HANDED;
 // (`files`: what the rest of it names that the person can open, where the short result names no file: the chat sends the one that
 // is the result itself, as a short result that said "the saved copy below" left its post out of reach, 28 Nov, the person: "it
 // would have made sense to attach the markdown so I can click it to see")
@@ -279,7 +333,7 @@ exports.DOCUMENTS_SENT = DOCUMENTS_SENT;
 // file's name, "-files/Downloads/..." as words). Never left empty: the names of what is sent, then
 var SHOWN_PICTURE = /\.(?:png|jpe?g|gif|webp)$/i;
 var withoutSent = function (text, sent) {
-    var _a, _b, _c;
+    var _a, _b, _c, _d;
     if (!sent.length)
         return text;
     var nameOf = function (path) { return path.slice(path.lastIndexOf('/') + 1); };
@@ -294,8 +348,8 @@ var withoutSent = function (text, sent) {
     // nothing after it, its three pictures' paths left out)
     var lines = [];
     var left = new Map();
-    for (var _i = 0, _d = text.split('\n'); _i < _d.length; _i++) {
-        var line = _d[_i];
+    for (var _i = 0, _e = text.split('\n'); _i < _e.length; _i++) {
+        var line = _e[_i];
         var path = (0, exports.lonePaths)(line)[0];
         if (!path || !under(path).length) {
             lines.push(line);
@@ -305,9 +359,10 @@ var withoutSent = function (text, sent) {
         if (above >= 0 && /:\s*$/.test((_a = lines[above]) !== null && _a !== void 0 ? _a : ''))
             left.set(above, __spreadArray(__spreadArray([], ((_b = left.get(above)) !== null && _b !== void 0 ? _b : []), true), [path], false));
     }
-    for (var _e = 0, left_1 = left; _e < left_1.length; _e++) {
-        var _f = left_1[_e], at = _f[0], paths = _f[1];
-        lines[at] = "".concat(((_c = lines[at]) !== null && _c !== void 0 ? _c : '').replace(/\s+$/, ''), " ").concat(said(paths));
+    // (but `See it:`, which only stood over them: the reply shows them, and a line that counts them says nothing more, 7 Dec)
+    for (var _f = 0, left_1 = left; _f < left_1.length; _f++) {
+        var _g = left_1[_f], at = _g[0], paths = _g[1];
+        lines[at] = /^[\s>*_-]*see it\s*:\s*$/i.test((_c = lines[at]) !== null && _c !== void 0 ? _c : '') ? '' : "".concat(((_d = lines[at]) !== null && _d !== void 0 ? _d : '').replace(/\s+$/, ''), " ").concat(said(paths));
     }
     var named = __spreadArray([], sent, true).sort(function (a, b) { return b.length - a.length; }).reduce(function (out, one) { return out.split("`".concat(one, "`")).join(nameOf(one)).split(one).join(nameOf(one)); }, lines.join('\n'));
     return named.replace(/\n{3,}/g, '\n\n').trim() || sent.map(nameOf).join('\n');
@@ -536,6 +591,144 @@ exports.HELPERS_STARTED = 'Your helpers run in the background: each call came ba
 // ---- asking.tsx ----
 // Words by which an ask points at an explanation somewhere else (the chat, a report, a message still to come), never at something
 // shown, such as a code on a page or a picture
+// A question that sends the person to a website to do its steps there alone (go to its dashboard, sign up, buy the smallest pack,
+// copy the line, open the link and press Turn on): a link and a step, or two or more kinds of step in a go-ahead that ends with
+// its question mark ("Buy the smallest pack on iproyal.com for about $7?" is a go-ahead; create a key, said twice, is one kind;
+// pasting into its key's box is none). The task does them itself on a screen of its own, leaving the person only their press
+// there (7 Dec: "Switch on Bank transfers in Stripe: open the link, find Bank transfers, press Turn on" got past the first
+// version, which wanted two kinds), and (7 Dec, the person: "Anything that it can do, it should do it on its own, and I should only be there for the
+// bits that it cannot do, where it does not have the information")
+var WEB_LINK = /\bhttps?:\/\/\S|\b[a-z0-9-]+\.(?:com|io|ai|net|org|dev|app|co|cloud|so|sh)\b/i;
+var WEB_STEP = /\b(?:go to|head (?:over )?to|visit|sign ?up|log ?in(?:to)?|sign in(?:to)?|register|create (?:an? |your |new )?(?:\w+ )?(?:account|key|token)|buy|purchase|subscribe|check ?out|top up|dashboard|open (?:the |this |that |its )?(?:link|page|dashboard|settings|site|website|url)|navigate|press|click|tap|turn (?:it )?on|switch (?:it )?on|enable|toggle|tick|fill in|accept|verify|connect|authori[sz]e|generate)\b/gi;
+// (the steps are read outside its links, as dashboard.stripe.com asks nothing)
+var sendsToSite = function (text, asked) {
+    if (asked === void 0) { asked = ''; }
+    if (!WEB_LINK.test(text))
+        return false;
+    var kinds = new Set(__spreadArray([], text.replace(/\S*:\/\/\S*|\S+\.(?:com|io|ai|net|org|dev|app|co|cloud|so|sh)\b\S*/gi, ' ').matchAll(WEB_STEP), true).map(function (one) { return one[0].toLowerCase().replace(/[\s-]+/g, '').slice(0, 4); })).size;
+    return kinds >= 2 || (kinds === 1 && !/\?\s*$/.test(asked));
+};
+exports.sendsToSite = sendsToSite;
+// A question stands alone: the person answers it having seen nothing else, often hours and many questions after the message it
+// comes from, and before the task's report (7 Dec, the person, of a question that was one line and two buttons: "I don't have
+// enough context to answer this question ... there is always enough context for me to understand what the fuck I am answering").
+// So what it is about comes with it, checked as the task asks it: long enough to say what is decided, why now and with which
+// figures, and with a line for each button, beginning with the button's words, on what that press does. `thinAsk` says what a
+// question lacks, or nothing; one that lacks something is not shown, and the task is told what to give (ASK_THIN)
+exports.ASK_ABOUT_MIN = 300;
+exports.ASK_ABOUT_MIN_WORDS = 120;
+var buttonLine = function (choice) { return new RegExp("^\\s*(?:[-*\u2022]|\\d+[.)])?\\s*[*_\"\u201C'`]*".concat(choice.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), "[*_\"\u201D'`]*\\s*(?:[:\u2014\u2013]|-\\s|$)"), 'im'); };
+var thinAsk = function (details, choices) {
+    var about = details.trim();
+    var least = choices.length ? exports.ASK_ABOUT_MIN : exports.ASK_ABOUT_MIN_WORDS;
+    if (!about)
+        return 'carries no `details`';
+    var unsaid = choices.filter(function (choice) { return !buttonLine(choice).test(about); });
+    var short = about.length < least ? "has ".concat(about.length, " letters of `details`, too few to say all of that (at least ").concat(least, ")") : '';
+    var buttons = unsaid.length ? "has no line in its `details` for the button".concat(unsaid.length === 1 ? '' : 's', " ").concat(unsaid.map(function (one) { return "\"".concat(one, "\""); }).join(', ')) : '';
+    return [short, buttons].filter(Boolean).join(' and ');
+};
+exports.thinAsk = thinAsk;
+var ASK_THIN = function (lacks, hasButtons, isNote) {
+    return "".concat(isNote ? 'Not noted, and your questions not kept' : 'Not shown', ": {name} answers a question having seen nothing else, not your report, an earlier question or the chat, often hours after the message it comes from, and this one ").concat(lacks, ". ").concat(isNote ? 'Send the note again with the same `questions` and' : 'Ask it again', " with `details` that say, in plain words and in this order: what is being decided and what it means; why you ask it now; the figures that matter (amounts, counts, dates), themselves; ").concat(hasButtons ? 'then for each button a line that begins with its words and a colon and says what you do on that press and what follows from it' : 'then what you do with the answer', ". Lean on nothing {name} was shown before: say it again here.");
+};
+exports.ASK_THIN = ASK_THIN;
+// What a question is about, as a task gave it: its line ends made one kind, no more than one empty line between its parts
+var aboutOf = function (given) { return (typeof given === 'string' ? given : '').replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n').trim(); };
+exports.aboutOf = aboutOf;
+// The buttons a task gave, each a short line, none twice, at most four, and none that would only leave the question open
+var choicesOf = function (given, leavesOpen) {
+    return __spreadArray([], new Set((Array.isArray(given) ? given : []).filter(function (one) { return typeof one === 'string'; }).map(function (one) { return one.replace(/\s+/g, ' ').replaceAll(' | ', ' / ').trim().slice(0, 40); }).filter(Boolean)), true).filter(function (one) { return !leavesOpen.test(one.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()); }).slice(0, 4);
+};
+exports.choicesOf = choicesOf;
+// The buttons a result's questions are answered with: the task's own, else Yes and No for one question that reads as yes or no
+var resultChoices = function (asked, given) {
+    var _a = asked[0], first = _a === void 0 ? '' : _a;
+    var isYesNo = asked.length === 1 && !/^(?:which|what|how|where|when|who|whom|whose|why)\b/i.test(first) && !/\bor\b/i.test(first);
+    return given.length ? given : isYesNo ? ['Yes', 'No'] : [];
+};
+exports.resultChoices = resultChoices;
+// What a task is told of the question it asked, as the card shows it (tools.tsx, the ask tool)
+var ASK_SHOWN = function (o) {
+    var who = o.who, choices = o.choices;
+    var isOther = o.isLinux || o.isWindows;
+    var terminal = o.command ? (o.isAfar ? " ".concat(o.Who, " is on another device: they type it in their own session to ").concat(o.mac, ", and nothing opens a terminal here.") : isOther ? " Do not open a terminal for it: ".concat(o.isWindows ? 'on Windows' : 'on Linux', " the card gives it with a Copy button, and ").concat(who, " runs it in a terminal of their own.") : " Do not open a terminal for it: the card's Open in Terminal button opens one with the command typed when ".concat(who, " presses it.")) : '';
+    var shown = [o.command ? "the whole command".concat(o.command === o.given0 ? '' : " (".concat(o.command, ")"), ", a Copy button").concat(o.isAfar || isOther ? '' : ' and an Open in Terminal button') : o.copy ? 'a Copy button for the text' : '', "".concat(choices.length ? "the buttons ".concat(choices.join(', '), " and ") : '', "Answer in words")].filter(Boolean).join(' and ');
+    var long = o.isLong ? " The question was longer than one line: the card shows it cut at a word, and it is whole at the top of its details." : '';
+    var tooLong = o.isTooLong ? " Its details were longer than ".concat(o.most, " letters and were cut at a word: put what matters first.") : '';
+    // No buttons: said back, as nothing of Codopus's is added to answer it with, unless View screen is its one button
+    var plain = choices.length || o.isScreen ? '' : " It has no buttons, so ".concat(who, " can only answer in words: give `choices` when a press would answer it.");
+    var leftOut = o.isScreen && o.hadChoices ? " Its buttons were left out: View screen is its one button, and ".concat(who, " handing your screen back is the answer.") : o.leavesOpen ? ' A choice that only leaves the question open (Not now, Later, Skip, Cancel) was left out: not pressing does that, and every button is an answer.' : '';
+    var released = o.release ? " A press on ".concat(choices[0], " also allows your runs of the release runner for ").concat(o.release, " until one has gone out, with no second question: run it then, in your background.") : o.releaseGiven ? ' `release` was left out: it needs buttons, and the full path of a folder that is there.' : '';
+    var seen = o.drawn ? " Codopus drew your question and its buttons as one picture, opened it on ".concat(who, "'s screen, and shows it with the question on your card and in the chat: make no picture of it yourself.") : o.pictures ? " Its ".concat(o.pictures === 1 ? 'picture is' : "".concat(o.pictures, " pictures are"), " drawn small on the card, each opening large on a press, and the chat shows ").concat(o.pictures === 1 ? 'it' : 'them', " in its next reply.") : '';
+    var missing = o.lost ? " ".concat(o.lost, " of the pictures given ").concat(o.lost === 1 ? 'is' : 'are', " no picture file found here, by full path, and ").concat(o.lost === 1 ? 'was' : 'were', " left out.") : '';
+    // Its own earlier questions it took the place of, and others' still open beside it: said back, so the task neither asks them
+    // again at once nor thinks them answered (7 Dec, the person: "it's asking me two things at the same time, so that's obviously
+    // something that has to be fixed")
+    var gone = o.gone.length ? " ".concat(o.gone.length === 1 ? "Your earlier question (\"".concat(o.gone[0], "\") is") : "Your ".concat(o.gone.length, " earlier questions (").concat(o.gone.map(function (one) { return "\"".concat(one, "\""); }).join(', '), ") are"), " off your card: a task asks ").concat(who, " one thing at a time. Ask ").concat(o.gone.length === 1 ? 'it' : 'them', " again once this one is answered, or put what belongs together into one question.") : '';
+    var beside = o.open > 1 ? " Your card now holds ".concat(o.open, " open questions, this one with the ").concat(o.open - 1 === 1 ? 'one' : "".concat(o.open - 1), " asked before it, each with its own answer, which comes to you naming its question. Put what belongs together into one question, and don't ask again one that is still open.") : '';
+    return "Shown on your card with ".concat(o.details ? 'what it is about under it, ' : '').concat(shown, ", and shown in the chat as a notice from the panel").concat(o.details ? ' with what it is about' : '', ", where ").concat(who, " can answer it too.").concat(seen).concat(missing).concat(long).concat(tooLong).concat(plain).concat(leftOut).concat(released).concat(gone).concat(beside).concat(o.screen, " It stays until ").concat(who, " answers; the answer comes back to you as a message the moment it is given, at your next step or to you paused. Never wait for it with a command or a timer: with nothing else to do, end your step. Ask again if the answer leaves something waiting. Clear it with empty text only once you have seen it done.").concat(terminal);
+};
+exports.ASK_SHOWN = ASK_SHOWN;
+// A question about the task's own screen that hands the person steps the task does there itself: one that names nothing only
+// they can give (a password, a code, a card, an account's making), or a list of presses around the one thing that is theirs
+// (7 Dec, the person, of a question that listed "Pay without Link", "Search Slash, pick Slash", "Save" for them: "I literally
+// told it to do a specific set of things, and it's telling me to do those things, which is the opposite. It should be doing
+// everything itself"). Turned back once for each kind, so a task whose presses truly fail still reaches the person
+var ONLY_THEIRS = /\b(?:pass(?:word|code|key|phrase)|codes?|2fa|two[- ]factor|verif\w+|captcha|puzzle|sign(?:ed|ing|s)?[ -]?in|log(?:ged|ging|s)?[ -]?in|login|cards?|pay(?:s|ment|ing)?|billing|touch id|face id|fingerprint|terms|agree\w*|accept\w*|creates? (?:the|an|your) account|approv\w+|consent|identity|authenticator|security key|sms|credentials?)\b/i;
+var HAND_STEP = /\b(?:press|click|tap|pick|choose|select|search|type|enter|fill in|scroll|drag|save|find|go to|turn on|switch on|tick)\b/gi;
+var handsOver = function (text) {
+    var _a;
+    if (!ONLY_THEIRS.test(text))
+        return 'none';
+    var listed = text.split('\n').filter(function (line) { return /^\s*(?:[-*•]|\d+[.)])\s+\S/.test(line); }).length;
+    return listed >= 2 || ((_a = text.match(HAND_STEP)) !== null && _a !== void 0 ? _a : []).length >= 4 ? 'many' : '';
+};
+exports.handsOver = handsOver;
+var stepsTold = new Set();
+var stepsBack = function (task, asked, details) {
+    var kind = asked ? (0, exports.handsOver)("".concat(asked, "\n").concat(details)) : '';
+    if (!kind || stepsTold.has("".concat(task, ":").concat(kind)))
+        return '';
+    stepsTold.add("".concat(task, ":").concat(kind));
+    return "Not shown: this question ".concat(kind === 'none' ? 'asks {name} for a step on your screen that is not theirs alone' : 'hands {name} a list of steps on your screen', ", and every step there that needs nothing only they have is yours. Your `click X Y` there is a real mouse's press at that very spot, which every page takes, whatever is there: a button that takes no scripted click, a row of a list inside a frame, a popup window. `type`, `key`, `scroll X Y DY` and `drag` are a hand's too. Take a picture after each press; when one did nothing, press the middle of what you mean again, then try `click X Y --pointer` (the Mac's own pointer, borrowed for a moment) and `click X Y --reader`. Ask {name} only for the one thing that is theirs (a password, a code from their phone, a captcha, payment details, the press that creates an account or accepts terms), at the step that needs it, in one line that names that one thing, and do what comes before and after it yourself. If a press still fails after all of those, ask again and say which press and what you tried.");
+};
+exports.stepsBack = stepsBack;
+// A question for a value the task can get itself: an account number, an id, a key, a link, a setting. A site the person is signed in
+// to shows it (read on the task's own screen), their Gmail holds it, a saved key is it, a service's API gives it, or the project's
+// files and memory hold it (8 Dec, the person, of a key's box asking them to paste FaceIQ's Slash account number from app.slash.com's
+// Account details: "It should just go on Slash page, get that number, and paste it in the right place. It's like anything that it
+// can do itself, it just should. This should be the rule"). Only what is theirs alone passes: a password only they know, a code
+// from their phone, payment details. Turned back once for each key or value a task asks for, so one it truly cannot get, having
+// looked, still reaches the person; a press on the task's screen, a go-ahead to release and a command are not values
+var THEIRS_ALONE = /\b(?:pass(?:word|code|phrase|key)s?|pins?|cvc|cvv|card (?:number|details)|expiry|security code|seed|recovery (?:phrase|code)s?|authenticator|sms|text message|phone|touch id|face id|fingerprint|security key|payment details|signature)\b/i;
+var KEY_THEIRS = /pass(?:word|phrase|code)|(?:^|_)pin(?:_|$)|cvc|cvv|card/i;
+var VALUE_ASKED = /\b(?:(?:paste|provide|look up|copy|find|fetch|grab)\b|(?:send|give|tell|share|forward)(?: it)? (?:me|us|over)\b|what(?:'s| is| are)\b)[^.?!\n]{0,80}?\b(?:numbers?|ids?|keys?|tokens?|secrets?|codes?|address(?:es)?|links?|urls?|emails?|details|credentials?|usernames?|values?|settings?)\b/i;
+var fetchTold = new Set();
+var fetchBack = function (task, asked, details, input, serving, screen) {
+    var _a;
+    var key = typeof input.key === 'string' ? input.key.trim() : '';
+    var from = typeof input.from === 'string' ? input.from : '';
+    if (!asked || input.release || input.command || !(key || VALUE_ASKED.test(asked)) || THEIRS_ALONE.test("".concat(asked, "\n").concat(from)) || KEY_THEIRS.test(key))
+        return '';
+    var told = "".concat(task, ":").concat(key || 'value');
+    if (fetchTold.has(told))
+        return '';
+    fetchTold.add(told);
+    var site = (_a = "".concat(asked, "\n").concat(from, "\n").concat(details).match(/https?:\/\/[^\s)\]>,;]*[^\s)\]>,;:.]|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|io|ai|net|org|dev|app|co|cloud|so|sh)\b/i)) === null || _a === void 0 ? void 0 : _a[0];
+    var secret = screen.replace(/screen$/, 'secret');
+    var open = serving ? "your own screen, which is running (`".concat(screen, " ").concat(serving, " browser URL`)") : "a screen of your own (`".concat(screen, " NAME start` with `run_in_background: true`, then `").concat(screen, " NAME browser URL`), {name}'s own Chrome with their sign-ins");
+    return "Not shown: this question asks {name} for a value you can get yourself, and anything you can get or do yourself you do, never asking them for it. ".concat(site ? "It is on ".concat(site, ": open that page on ").concat(open, ", go to where it shows (an account's details, a settings page, a key's page) and read it there. ") : '', "Look for it where it is: on a site {name} is signed in to, read on ").concat(site ? 'that screen' : open, "; in their Gmail (a connector, or Gmail in a tab of that screen's browser), newest message first; in the keys listed in `keys.md`; through the service's API with a saved key; or in the project's files and the memory (`recall`). If the site asks for a sign-in, open its sign-in page there and ask {name} for that alone, with `screen: true`. A secret value goes from the page straight to the keychain, `").concat(screen, " NAME js '<code that returns it>' | ").concat(secret, " KEY --keep`, and is used through the secret runner; another you use as you read it. Then do the step it was for yourself, such as typing it into the form. Ask {name} only for what is theirs alone: a password only they know, a code from their phone, payment details, the press that creates an account or accepts terms, an approval. Ask this again only if none of those has it, saying in `details` where you looked and what stopped you.");
+};
+exports.fetchBack = fetchBack;
+exports.KEY_NAME_BAD = 'Not shown: `key` is the name the key is saved under: letters, digits and _, starting with a letter, such as SENTRY_READ_TOKEN.';
+exports.KEY_FROM_LACKS = 'Not shown: say in `from` where {name} gets the key: the full link of the page and what to press there, so the box can tell them.';
+exports.POINTS_BACK = "Not shown: the question points at an explanation it doesn't carry, and {name} sees a question before your report, which reaches them only after you finish. Ask it again with that explanation, in full, in `details`.";
+var SITE_STEPS = function (screen, secret, serving) {
+    if (serving === void 0) { serving = ''; }
+    return "Not shown: this question sends {name} to a website to do its steps there alone. Do them yourself on ".concat(serving ? "your own screen, which is running: `".concat(screen, " ").concat(serving, " browser URL`") : "a screen of your own: `".concat(screen, " NAME start` with `run_in_background: true`, then `").concat(screen, " NAME browser URL`"), ", {name}'s own Chrome, where their sign-ins are kept. A service {name} names, such as Stripe, is opened there and set up by you, and you tell {name} what you did. Fill in all you know, and ask {name} only for what you can't do or don't have (the press that creates an account or accepts terms, a password or a code, payment details, an approval), each at the step that needs it, with `screen: true` once its page is open there. Then read what you need off the page yourself: a key, token or proxy line goes straight to the keychain with `").concat(screen, " NAME js '<code that returns it>' | ").concat(secret, " KEY --keep`. ").concat(serving ? '' : ' Ask this again as it is only if no screen of yours can do these steps.');
+};
+exports.SITE_STEPS = SITE_STEPS;
 exports.POINTS_AWAY = /\b(?:as (?:i |we )?(?:explained|described|listed|discussed|mentioned|summari[sz]ed|set out|outlined|noted|agreed|said)|(?:explained|described|listed|discussed|mentioned|summari[sz]ed|set out|outlined|noted|said|wrote) (?:in (?:the|my|this) (?:chat|report|message|result|explanation)|above|below|earlier|before)|(?:see|per) (?:my|the) (?:report|last message|explanation|message above)|in my (?:report|last message)|(?:the )?(?:differences|changes) (?:above|below|i listed)|see (?:above|below)\b)|\(see (?:above|below)\)/i;
 // ---- common.tsx ----
 // A helper that looks over what was built, by its few words: a checking word, then what was built ("Review my PR", "Test the fix"),
@@ -577,6 +770,18 @@ exports.LIVE_SCRIPT = "command -v lsof >/dev/null 2>&1 || exit 0; for f; do p=$(
 // ---- tidy.tsx ----
 // In a session of its own, at a low priority, as the catch-up: it outlives the chat, and its log is set aside past a megabyte
 exports.TIDY_START = "d=$1; shift; l=\"$d/tidy/log.txt\"; mkdir -p \"$d/tidy\" || exit 1; [ -f \"$l\" ] && [ \"$(wc -c < \"$l\")\" -gt 1000000 ] && mv -f \"$l\" \"$l.old\"; nohup /usr/bin/perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' nice -n 10 \"$@\" >> \"$l\" 2>&1 < /dev/null &";
+// A browser a task starts with a window on the person's own screen, to drive it: one started with its debugging port and no
+// --headless, or a script's launch with headless off (7 Dec: a task opened Chrome for Testing on the person's screen to sign them
+// up, when its own screen was there for it)
+exports.BROWSER_APP = /\.app\/Contents\/MacOS\/|\bopen\s+(?:-\w+\s+)*-n?a\b/;
+exports.WINDOWED_IN_SCRIPT = /\bheadless\s*[:=]\s*(?:false|False)\b/;
+// and the person's own browser driven through Apple Events: a page's script run in their open tab, on their screen (7 Dec: the proxy
+// task clicked through a sign-up in the person's own Chrome window with osascript)
+exports.APPLE_EVENTS_BROWSER = /\bexecute\b[^\n]{0,80}\bjavascript\b|\bdo JavaScript\b/i;
+var ON_THEIR_SCREEN = function (screen) {
+    return "Not run: this drives a browser on {name}'s own screen, which takes their screen, mouse and windows. Work the site on a screen of your own instead: `".concat(screen, " NAME start` with `run_in_background: true`, then `").concat(screen, " NAME browser URL` opens {name}'s own Google Chrome there, keeping the sign-ins made in it from task to task, and Playwright or Puppeteer joins it at the address it prints (connectOverCDP). When only {name} can do a step there, ask with `ask` and `screen: true`.");
+};
+exports.ON_THEIR_SCREEN = ON_THEIR_SCREEN;
 exports.CHROME_IN_SCRIPT = /executablePath\s*[:=]\s*[^\n]*\/Google Chrome\.app\b|\bchannel\s*[:=]\s*['"]chrome(?:-beta|-dev|-canary)?['"]/;
 // ---- crossing.tsx ----
 // What an error says, on a line at or beside the file it names
@@ -627,7 +832,7 @@ var cutAt = function (text, most) {
 var ASK_RELAY = function (id, title, ask, answers, others) {
     var _a, _b;
     if (others === void 0) { others = []; }
-    return "In the background task \"".concat(title, "\", Claude asked {name} a question.").concat(others.length ? " Its card also still shows ".concat(others.length === 1 ? 'an earlier question' : "".concat(others.length, " other questions"), ", each answered on its own: ").concat(others.map(function (one) { return "\"".concat(cutAt(one, 160), "\""); }).join(', '), ".") : '', " {Name} sees it in full on the task's card and in this chat: ").concat(ask.text, " (").concat(answers.length ? "buttons: ".concat(answers.join(' · ')) : 'answered in words').concat(ask.details ? "; what it is about, which {name} sees in full with it on the card: ".concat(ask.details.length > 2000 ? "".concat(cutAt(ask.details, 2000), " (the rest is on the card)") : ask.details) : '').concat(ask.copy ? "; ".concat(ask.isCommand ? 'the command to type' : 'the text to paste', ": ").concat(ask.copy) : '').concat(((_a = ask.pictures) === null || _a === void 0 ? void 0 : _a.length) ? "; pictures: ".concat(ask.pictures.join(', ')) : '', "). {Name} already has it: do not pass it on").concat(ask.details ? ' and do not repeat what it is about; at most say in one line that it is on the card' : '', ", never remind {name} of it in a later reply, as {name} sees it waiting in the panel and is still deciding, do not answer it yourself, and do not start a task for it").concat(((_b = ask.pictures) === null || _b === void 0 ? void 0 : _b.length) ? ". Codopus shows its pictures in this chat itself, with its question; only if no SendUserFile call in this chat has shown ".concat(ask.pictures.length === 1 ? 'it' : 'them', " since, begin your next reply by showing ").concat(ask.pictures.length === 1 ? 'it' : 'them', " with one SendUserFile call (load it with ToolSearch if needed; status \"normal\", display \"render\") of ").concat(ask.pictures.length === 1 ? 'that file' : 'those files', " as named above") : '', ". When {name} answers it in this chat, send their words to that task with SendMessage to \"").concat(id, "\", in their words").concat(others.length ? ', saying which question they answer' : '', "; its card then stops showing the question.");
+    return "In the background task \"".concat(title, "\", Claude asked {name} a question.").concat(others.length ? " Its card also still shows ".concat(others.length === 1 ? 'an earlier question' : "".concat(others.length, " other questions"), ", each answered on its own: ").concat(others.map(function (one) { return "\"".concat(cutAt(one, 160), "\""); }).join(', '), ".") : '', " {Name} sees it in full on the task's card and in this chat: ").concat(ask.text, " (").concat(answers.length ? "buttons: ".concat(answers.join(' · ')) : 'answered in words').concat(ask.details ? "; what it is about, which {name} sees in full with it on the card: ".concat(ask.details) : '').concat(ask.copy ? "; ".concat(ask.isCommand ? 'the command to type' : 'the text to paste', ": ").concat(ask.copy) : '').concat(((_a = ask.pictures) === null || _a === void 0 ? void 0 : _a.length) ? "; pictures: ".concat(ask.pictures.join(', ')) : '', "). {Name} already has it: do not pass it on").concat(ask.details ? ' and do not repeat what it is about; at most say in one line that it is on the card' : '', ", never remind {name} of it in a later reply, as {name} sees it waiting in the panel and is still deciding, do not answer it yourself, and do not start a task for it").concat(((_b = ask.pictures) === null || _b === void 0 ? void 0 : _b.length) ? ". Codopus shows its pictures in this chat itself, with its question; only if no SendUserFile call in this chat has shown ".concat(ask.pictures.length === 1 ? 'it' : 'them', " since, begin your next reply by showing ").concat(ask.pictures.length === 1 ? 'it' : 'them', " with one SendUserFile call (load it with ToolSearch if needed; status \"normal\", display \"render\") of ").concat(ask.pictures.length === 1 ? 'that file' : 'those files', " as named above") : '', ". When {name} answers it in this chat, send their words to that task with SendMessage to \"").concat(id, "\", in their words").concat(others.length ? ', saying which question they answer' : '', "; its card then stops showing the question.");
 };
 exports.ASK_RELAY = ASK_RELAY;
 // What the chat's model is told when an ask it was sent is answered on the card, or the work no longer needs it. The person, who
@@ -648,20 +853,21 @@ var STAYS_ON_CARD = function (name) { return " What waits on your card for ".con
 exports.STAYS_ON_CARD = STAYS_ON_CARD;
 // The ask tool as tasks are given it (chat.tsx): what it does and each of its fields; `named` puts the person's name in
 var ASK_TOOL = function (named) { return ({
-    description: named("For background tasks: when a step needs {name}'s own hands or go-ahead now (a code to paste, a key to give, a button to press, an approval; for a key give `key` and `from`, and its box shows with the question), puts your question at the top of the panel on your card and in the chat as a notice; {Name} answers with one of the buttons you give in `choices`, or in their own words. {Name} sees it before your report, so it must carry everything needed to decide and never point at an explanation elsewhere. It stays until answered, even after you finish; the answer arrives as a message at your next step, or starts you again. Meanwhile continue with what does not depend on it, or end your step saying what you are waiting for. Ask again if the answer leaves something open; call it with empty `text` only once you have seen it done. Never open a terminal for a command yourself."),
+    description: named("For background tasks: when a step needs {name}'s own hands or go-ahead now (a password or code, payment details, the press that creates an account or accepts terms, an approval; a step on a website you do yourself on your own screen and give `screen` for their part of it; for a key no screen of yours can get give `key` and `from`, and its box shows with the question), puts your question at the top of the panel on your card and in the chat as a notice; {Name} answers with one of the buttons you give in `choices`, or in their own words. {Name} sees it alone, before your report and often hours after the message it comes from, so its `details` carry everything needed to decide and never point at an explanation elsewhere. It stays until answered, even after you finish; the answer arrives as a message at your next step, or starts you again. Meanwhile continue with what does not depend on it, or end your step saying what you are waiting for. Ask again if the answer leaves something open; call it with empty `text` only once you have seen it done. Never open a terminal for a command yourself."),
     inputSchema: {
         type: 'object',
         properties: {
             text: { type: 'string', description: 'What to do, in one plain line, speaking to them as "you"; empty once it is done' },
-            details: { type: 'string', description: 'What it is about, in full: what changes, what it costs, what is not done. Short plain lines and "- " lists with a blank line after, no tables or bold: the card is narrow and the chat shows plain text' },
+            details: { type: 'string', description: 'All {name} needs to answer having seen nothing else, as a question without it is not shown: what is being decided and what it means, why you ask it now, the figures that matter, then for each button a line that begins with its words and a colon and says what you do on that press and what follows. Short plain lines and "- " lists with a blank line after, no tables or bold: the card is narrow and the chat shows plain text' },
             copy: { type: 'string', description: 'The one value they must paste elsewhere, such as a one-time code, an account number, an id or a link, shown whole with a Copy button. Each such value written in `text` or `details` gets a copy button of its own too' },
             choices: { type: 'array', items: { type: 'string' }, description: 'The buttons to answer with, in your words for this question, such as Approve and Keep it: give them, as none are added. Every button is an answer that reaches you and carries you on: never Not now, Later, Skip or Cancel, which are left out, as {name} leaves a question open by not pressing. Answer in words is always there' },
             command: { type: 'string', description: 'A command only they can run, never one you can run yourself: one line, whole, shown with a Copy button' },
             cwd: { type: 'string', description: 'The full path of the folder the command runs in, when it has relative paths' },
             pictures: { type: 'array', items: { type: 'string' }, description: 'Full paths of the pictures the question is about, shown with it on the card and in the chat' },
-            key: { type: 'string', description: named("Only when you ask {name} for a key, token or password a command of yours needs: the name it is saved under, such as SENTRY_READ_TOKEN. The box to paste it into shows with your question on your card at once; a saved key of that name is replaced, one of another name stays. Give no `choices` with it") },
-            from: { type: 'string', description: named('With `key`: where {name} gets it, the full link of the page and what to press there, shown in the box') },
-            connector: { type: 'string', description: named("Only when a connector you need is missing or needs signing in: its name, and its address when you know it, such as `Higgsfield https://mcp.higgsfield.ai/mcp`. Give it instead of steps to connect it: nothing goes on your card, and you are told how to have the chat show {name} the app's own Connect button, which only their press uses") },
+            key: { type: 'string', description: named("Only when you ask {name} for a key, token or password a command of yours needs and none of your ways gets it (a page {name} is signed in to, read on your own screen, their Gmail, a saved key, an API): the name it is saved under, such as SENTRY_READ_TOKEN. The box to paste it into shows with your question on your card at once; a saved key of that name is replaced, one of another name stays. Give no `choices` with it") },
+            from: { type: 'string', description: named('With `key`, for a key no screen of yours can get: where {name} gets it, the full link of the page and what to press there, shown in the box') },
+            connector: { type: 'string', description: named("Only when a connector you need is missing or needs signing in, and neither a saved key nor your own screen in the service's site would do: its name, and its address when you know it, such as `Higgsfield https://mcp.higgsfield.ai/mcp`. Give it instead of steps to connect it: nothing goes on your card, and you are told how to have the chat show {name} the app's own Connect button, which only their press uses") },
+            screen: { type: 'boolean', description: named("Only when {name} must do a step with their own hands on your own screen, such as signing in, the press that creates an account or accepts terms, or typing a card number in its browser: true. Never for a press, a choice, a search or a form you can do there yourself. Open the page they need there first, filled in with all you know, and say in `text` the one thing to do on it; the question gets a View screen button, which opens their window onto your screen with their hands on it") },
             release: { type: 'string', description: 'Only when you ask for the go-ahead to put your change on main, once the work asked for is finished and usable (after one to-do of a phase whose other to-dos are still to be built, only when it works by itself and breaks or half-shows nothing), with a single choice named for what it does in this project (Push it, Merge it, Open the pull request, Put it live; Release it where the project numbers its versions): the full path of your worktree. That press reaches you as the answer and allows your runs of the release runner from that folder until one has gone out, with no second question' },
         },
         required: ['text'],
@@ -671,13 +877,16 @@ exports.ASK_TOOL = ASK_TOOL;
 // ---- chat.tsx ----
 // What the update tool and the note tool's `questions` say of themselves
 exports.UPDATE_TOOL = "Records a topic in the memory index: creates it, or changes the fields given. Each topic has a short page a fresh task reads first, and a history that is only added to: `add` puts what this task found, decided, built and left open at the end of the history, dated, with nothing to read first; Codopus then brings the page up to date from it; `brief` replaces the whole page instead, so read it first and keep what still holds.";
-exports.NOTE_QUESTIONS = 'Only with your last note before you hand in, and only when your result leaves something open that {name} may want to decide on seeing it: each as one short plain question. As you hand in they become your card\'s question, and {name}\'s answer starts you again. Never what holds you up: that is a question you ask before you finish';
+exports.NOTE_DETAILS = 'With `questions`: all {name} needs to answer them having seen nothing else, not your report either, as for `ask`: what is being decided and what it means, why now, the figures that matter, then for each button a line that begins with its words and a colon and says what you do on that press and what follows';
+exports.NOTE_QUESTIONS = 'Only with your last note before you hand in, and only when your result leaves something open that {name} may want to decide on seeing it: each as one short plain question. As you hand in they become your card\'s question, and {name}\'s answer starts you again. Give `details` with them, without which the note is not taken. Never what holds you up: that is a question you ask before you finish';
 exports.UPDATE_BRIEF = 'The whole short page a fresh task reads first, at most 8000 characters: where things are, where each line of work stands, what is decided, what is open, and no version or count that changes by itself. Leave it out unless you rewrite the page yourself';
 // ---- keep.tsx ----
 // What the chat is sent when the person presses Carry on on a task whose run is gone
 // What a task the app's close cut off is told as Carry on, or an answer to what it asked, starts it again in its own run, with all it knew
-var CARRY_RESUME = function (when, answer) {
-    return "The Claude app closed while you worked, at ".concat(when, " UTC, and that stopped you. {Name} pressed Carry on: go on from where you stopped. The commands and helpers you had running ended with the app, so check what they left half done before you build on it, and do not do again what you finished.").concat(answer ? "\n\n{Name}'s answer to what you asked: ".concat(answer) : '');
+// (isSelf: Codopus carries it on by itself as the chat comes back, keep.tsx noteClosed)
+var CARRY_RESUME = function (when, answer, isSelf) {
+    if (isSelf === void 0) { isSelf = false; }
+    return "The Claude app closed while you worked, at ".concat(when, " UTC, and that stopped you. ").concat(isSelf ? 'Codopus carries you on by itself now that the chat is back' : '{Name} pressed Carry on', ": go on from where you stopped. The commands and helpers you had running ended with the app, so check what they left half done before you build on it, and do not do again what you finished.").concat(answer ? "\n\n{Name}'s answer to what you asked: ".concat(answer) : '');
 };
 exports.CARRY_RESUME = CARRY_RESUME;
 // Why a task Start again starts was not at work
@@ -693,11 +902,9 @@ var START_AGAIN_TOLD = function (why, helper) {
         : "{Name} pressed Start again in the panel on this task, ".concat(why, ". Carry on from where you stopped.");
 };
 exports.START_AGAIN_TOLD = START_AGAIN_TOLD;
-// Where the app starts no task for the panel, the chat is asked to, in the person's name
-var CARRY_ON = function (name, title, id, isCut, isAnswered, isQuick, model, prompt) {
-    return "From the Codopus panel: ".concat(name, " pressed \"Carry on\" on \"").concat(title, "\" (").concat(id, "), which ").concat(isCut ? "was cut off and can't be reached any more" : 'stopped when the Claude app closed').concat(isAnswered ? ', and answered what it asked' : '', ". Its run is gone, so start a fresh task for it now: the Agent tool with subagent_type \"").concat(isQuick ? 'codopus:quick' : 'codopus:task', "\"").concat(model ? ", the model it ran on (".concat(model, ")") : '', ", description \"").concat(title, "\", and as its prompt exactly: ").concat(prompt);
-};
-exports.CARRY_ON = CARRY_ON;
+// A press that started no task, said for a moment at the top of the panel (nothing is said in the chat)
+var NOT_STARTED = function (title) { return "\u201C".concat(title, "\u201D didn't start. Press it again."); };
+exports.NOT_STARTED = NOT_STARTED;
 // ---- colours.tsx ----
 // Codopus's own line for a result whose notice of the task's end has not come: a task the panel started itself (a plan's Start,
 // what the box above the chat is told about a plan) ends with no notice to the chat, so its result stood only in the panel until
@@ -801,4 +1008,126 @@ var indexText = function (root, dir, isWindows) {
     ].join(' ');
 };
 exports.indexText = indexText;
+// ---- talking.tsx ----
+// A meeting asked for in the chat: the talking window opened about it, and the chat says so
+var TALK_TYPED = function (title) {
+    return "Codopus opened the talking window over this chat, about \u201C".concat(title, "\u201D: what {name} says there comes into this chat as their messages, and the voice says your replies back. Say so in one line, and start nothing for it.");
+};
+exports.TALK_TYPED = TALK_TYPED;
+// What the chat is told with words the person said aloud in the window over it: the reply is said back by the voice (spokenOf), so
+// the answer comes first, short and for the ear; what to read or see comes after it, in the chat and the panel beside it
+var TALK_TURN = function (about) {
+    return "From Codopus: {Name} said this aloud, in the talking window over this chat, and the voice says your reply back to them. Do what it asks as you would for any message of theirs, at once: start tasks, change plans, answer, show. Begin your reply with the answer in one to three short plain sentences for the ear, with no list, path, code or link before it; anything to read or look at goes after it, in this chat. Never say you are checking with anyone. What they decide about a plan goes into the plan's file now, in place, as your rules say: never a second phase of a name it has, and never a phase added at the end for something that belongs in one it has. When they ask to see an idea or a change, show it in the real Codopus or on the real page (a picture of the real panel or page, before and after), never a sketch.".concat(about ? "\n".concat(about) : '');
+};
+exports.TALK_TURN = TALK_TURN;
+// The window could not open: the voice needs OpenAI's key (bin/meet's exit 3). Talk starts this task at once, with nothing written
+// in the chat, and its only job is that key, through the box on its card
+exports.TALK_KEY_TASK = {
+    fork: false,
+    background: true,
+    subagentType: 'codopus:task',
+    description: 'Keep the OpenAI key for Talk',
+    prompt: '{Name} pressed Talk, but the talking window needs an OpenAI key, kept under the name OPENAI_API_KEY, and none is kept yet. Your only job: ask for it with the `ask` tool, `key` OPENAI_API_KEY and `from` "https://platform.openai.com/api-keys, press Create new secret key", saying in `details` that it is for the voice of Talk, that OpenAI bills that key directly, and that a ChatGPT plan or a Codex sign-in does not cover it. Once it is kept, report that Talk is ready: pressing it again opens the window.',
+};
+// The talking window's own process, started apart from the chat's so it is never cut off by a command's time limit: its output goes
+// to the log named first, and it ends with the call
+exports.TALK_START = "l=\"$1\"; shift; nohup /usr/bin/perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' \"$@\" >> \"$l\" 2>&1 < /dev/null &";
+// ---- Moved from the parts to keep the joined hooks file under the engine's limit: the agent kinds (lean.tsx) and what work is told of the person's words (rules.tsx) ----
+// What every kind of the mod's agents is told before its task, in place of the engine's own agent prompt
+exports.AGENT_HEAD = 'You are an agent of Claude Code, working in the background on a task you are given. Use the tools you have to do it fully: no more than it asks, and not half done. Read files you know you need yourself; send calls that need nothing from each other together. Paths you give are absolute. When you are done, give your report: what was done, what you found, and what is not done or not checked, short, with the file paths that matter. Use no emojis.';
+// The panel's tools, which work keeps its card with, and the handback its report goes through
+exports.PANEL_TOOLS = ['mcp__codopus__todo', 'mcp__codopus__note', 'mcp__codopus__report', 'mcp__codopus__ask', 'mcp__codopus__update', 'mcp__codopus__recall'];
+exports.READ_TOOLS = ['Read', 'Grep', 'Glob', 'Bash', 'WebFetch', 'WebSearch', 'ToolSearch', 'SubagentHandback'];
+// ToolSearch loads the ones among these the engine holds back until asked (Monitor, SendMessage, TaskStop and the like)
+exports.WORK_TOOLS = __spreadArray(['Bash', 'Read', 'Edit', 'Write', 'Grep', 'Glob', 'NotebookEdit', 'Agent', 'SendMessage', 'TaskStop', 'Monitor', 'WebFetch', 'WebSearch', 'ToolSearch', 'SubagentHandback'], exports.PANEL_TOOLS, true);
+// The kinds, by their short name: the engine names each `codopus:<name>`
+exports.KINDS = {
+    task: { description: 'A background task the chat starts: builds, fixes, researches, releases. Starts with only its working tools.', tools: exports.WORK_TOOLS, prompt: exports.AGENT_HEAD },
+    quick: {
+        description: 'A fresh task for a clearly stated job: a change described exactly, a push and a look at the build, a merge, a look-up. Starts small, on the model for clearly stated jobs.',
+        tools: exports.WORK_TOOLS,
+        prompt: "".concat(exports.AGENT_HEAD, "\nThis is a clearly stated job: do what the instructions say, in as few steps as it takes."),
+    },
+    helper: { description: "A task's helper that builds a part beside others, on the task's own model.", tools: exports.WORK_TOOLS.filter(function (one) { return one !== 'mcp__codopus__update' && one !== 'mcp__codopus__report'; }), prompt: exports.AGENT_HEAD },
+    reader: {
+        description: "A task's helper that only searches and reads, and reports what it concluded.",
+        tools: exports.READ_TOOLS,
+        prompt: "".concat(exports.AGENT_HEAD, "\nYou only search and read: you change no file. Run only commands that read (git log, ls, a search). Report what you concluded and where, not the files themselves."),
+    },
+    check: {
+        description: 'A second agent that did not build the work, and looks for what is wrong with it before the person sees it.',
+        tools: __spreadArray(__spreadArray([], exports.READ_TOOLS.filter(function (one) { return one !== 'SubagentHandback'; }), true), ['Agent', 'SendMessage', 'TaskStop', 'Monitor', 'mcp__codopus__todo', 'mcp__codopus__note', 'mcp__codopus__ask', 'SubagentHandback'], false),
+        prompt: "".concat(exports.AGENT_HEAD, "\nYou check work someone else built: look for what is wrong with it, from the change itself (the diff) and the pictures you are given, which you look at. You fix nothing. Report each fault you find with where it is and why it is wrong, most serious first, and say plainly what you did not check."),
+    },
+};
+var KIND_OF = function (type) {
+    var _a;
+    var name = (_a = /^codopus:(\w+)$/.exec(type)) === null || _a === void 0 ? void 0 : _a[1];
+    return name && name in exports.KINDS ? name : undefined;
+};
+exports.KIND_OF = KIND_OF;
+// What the person sees as a notice, and the chat's model reads, when an answer could not reach its task
+var ANSWER_FOR_CHAT = function (title, asked, said, isYou) {
+    if (isYou === void 0) { isYou = false; }
+    return isYou
+        ? "Your answer \u201C".concat(said, "\u201D to \u201C").concat(title, "\u201D (").concat(asked, ") couldn't reach its task. It goes with your next message here.")
+        : "{Name} answered, on its card, the question asked in \"".concat(title, "\" (").concat(asked, "): ").concat(said, ". The answer could not reach that task, so it waits here for {name}'s next message.");
+};
+exports.ANSWER_FOR_CHAT = ANSWER_FOR_CHAT;
+// What the work is told as a steer reaches it: it stops, decides what the steer is, and says so. The mod writes it into the work's
+// own chat: the call that sent the steer is left as it was made, since auto mode refuses a call a hook has changed
+var STEER = function (words, isWhole) {
+    if (isWhole === void 0) { isWhole = true; }
+    return "".concat((0, exports.theirsAre)(words, isWhole), " Stop: take no other step until you have thought about it. Decide which of three it is. More for this task, or anything it asks that you can do with what this task already has (its folder, files, sign-ins, pages or what you have learned): add it to your to-do list and do it here, as the chat sent it to you to be done. A new task of its own: only a request this task has nothing to do with, such as another project; do not do it; hand it back with the `note` tool, with its `task` set to the request in one line, and the chat starts it.").concat(isWhole ? '' : ' Do only what the chat\'s message asks of you: the chat has seen to the rest of what {name} said.', " A change in how you are working: change your to-dos to match. Then say with the `note` tool, in one plain line, what you did with their message, such as that you added it to your to-do list, and continue. Call it {name}'s message, by no other name.");
+};
+exports.STEER = STEER;
+// Whose a message is that carries the person's words: the whole of it theirs only when it is their words and nothing more; else only
+// the words quoted are theirs, and the rest is the chat's own, which carries none of their say
+var theirsAre = function (words, isWhole) {
+    return isWhole
+        ? "The message sent to you just now that carries {name}'s words \"".concat(words, "\" is from {name}, in their own words, typed by them in the chat.")
+        : "The message sent to you just now carries {name}'s words \"".concat(words, "\", typed by them in the chat. Only those words are {name}'s: the chat wrote anything else in that message, and none of it is {name}'s.");
+};
+exports.theirsAre = theirsAre;
+// What the work is told when it has gone on after a steer without saying what it decided
+// What work that had ended is told of the person's words that started it again: whose they are, nothing more
+var WOKE = function (words, isWhole) {
+    if (isWhole === void 0) { isWhole = true; }
+    return isWhole
+        ? "The message you just received, carrying {name}'s words \"".concat(words, "\", is from {name}, in their own words, typed by them in the chat.")
+        : "The message you just received carries {name}'s words \"".concat(words, "\", typed by them in the chat. Only those words are {name}'s: the chat wrote anything else in that message, not {name}.");
+};
+exports.WOKE = WOKE;
+// A file sent from outside the chat's folder, which the person's click would not open: the copies to send instead (opening.tsx)
+var SENT_OPENABLE = function (made) {
+    var one = made.length === 1;
+    return "Not sent: the app opens a file on {name}'s click only inside this chat's folder, so ".concat(one ? 'this file' : 'these files', " would not have opened. Codopus copied ").concat(one ? 'it' : 'them', " there: ").concat(made.map(function (_a) {
+        var from = _a[0], to = _a[1];
+        return "".concat(to, " (a copy of ").concat(from, ")");
+    }).join('; '), ". Send the same call again with ").concat(one ? 'the copy in place of the original' : 'the copies in place of the originals', " and nothing else changed, and when you name ").concat(one ? 'it' : 'them', " in your words, give the copy's path.");
+};
+exports.SENT_OPENABLE = SENT_OPENABLE;
+// (moved from chat.tsx, as above)
+// Codopus was called Claudopus, and kept its memory in ~/.claude/claudopus: the first load after the rename moves that folder to
+// ~/.claude/codopus and leaves a link by the old name, so a copy of the old name still running, a task's instructions and every
+// path written before it reach the same folder. One chat moves it, under a lock the others see (a lock left by a chat that closed
+// mid-move is taken over after ten minutes); a folder by the new name made before the move (a release run's lock) keeps what it has,
+// what only the old folder has moves in, folder by folder, and a file both have is kept aside in the old folder, renamed with the date. On Windows a link is made
+// only where Windows allows one, never a copy. Then the person's rules for the old name's tools and commands are given the new name's
+exports.MEMORY_MOVE = "o=$1 n=$2; export MSYS=winsymlinks:nativestrict\nmerge() {\n  for f in \"$1\"/* \"$1\"/.[!.]*; do\n    [ -e \"$f\" ] || [ -L \"$f\" ] || continue; b=${f##*/}\n    if [ ! -e \"$2/$b\" ] && [ ! -L \"$2/$b\" ]; then mv \"$f\" \"$2/$b\"\n    elif [ -d \"$f\" ] && [ ! -L \"$f\" ] && [ -d \"$2/$b\" ] && [ ! -L \"$2/$b\" ]; then (merge \"$f\" \"$2/$b\"); rmdir \"$f\" 2>/dev/null; fi\n  done\n}\nif [ -d \"$o\" ] && [ ! -L \"$o\" ]; then\n  find \"$o.moving\" -maxdepth 0 -mmin +10 -exec rmdir {} ; 2>/dev/null\n  if mkdir \"$o.moving\" 2>/dev/null; then\n    if [ -d \"$o\" ] && [ ! -L \"$o\" ]; then\n      if [ ! -e \"$n\" ]; then mv \"$o\" \"$n\" && echo moved\n      else\n        merge \"$o\" \"$n\"\n        rmdir \"$o\" 2>/dev/null || mv \"$o\" \"$o-before-codopus-$(date +%Y%m%d%H%M%S)\"; echo merged\n      fi\n      [ -e \"$o\" ] || ln -s codopus \"$o\" 2>/dev/null || true\n    fi\n    rmdir \"$o.moving\"\n  fi\nfi";
+// (the words of rules.tsx's NO_SWITCH and NO_EDIT_OWN, which name them; moved here as above)
+var NO_SWITCH_SAID = function (folder) {
+    return "Not run: ".concat(folder, " holds the Codopus code {name}'s chats run, so Claude never changes what is checked out there. No checkout, switch, reset, merge or commit runs in it, except going back to main and a fast-forward to main online. To read another version, use git show <commit>:<path>. To change the code, make a worktree of your own.");
+};
+exports.NO_SWITCH_SAID = NO_SWITCH_SAID;
+var NO_EDIT_OWN_SAID = function (folder) {
+    return "Not changed: ".concat(folder, " holds the Codopus code {name}'s chats run, and a change there reaches every chat as it next loads, finished or not. Make a worktree of your own and change the file there.");
+};
+exports.NO_EDIT_OWN_SAID = NO_EDIT_OWN_SAID;
+// (kept here, outside the joined hooks file, which is at the size the engine reads)
+// Nor one holding a character that is drawn otherwise than the shell reads it, or not at all: a control character but a line break
+// or tab, a direction mark or override, a zero-width or invisible one, a tag character
+exports.RUN_UNSEEN = new RegExp('[\\u0000-\\u0008\\u000B-\\u001F\\u007F-\\u009F\\u00AD\\u034F\\u115F\\u1160\\u180E\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u206F\\u2800\\u3164\\uFEFF\\uFFA0\\uFFF9-\\uFFFB\\u{1D173}-\\u{1D17A}\\u{E0000}-\\u{E007F}]', 'u');
+// (the command that seals a key for another Mac, boxes.tsx; here for the same reason)
+exports.SEAL_FOR = 'PATH=/usr/bin:/bin; openssl pkeyutl -encrypt -pubin -keyform DER -inkey <(printf %s "$1" | openssl base64 -d -A) -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 | openssl base64 -A';
 var templateObject_1, templateObject_2, templateObject_3, templateObject_4, templateObject_5, templateObject_6;

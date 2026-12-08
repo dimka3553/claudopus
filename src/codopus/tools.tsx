@@ -145,7 +145,7 @@ const toolHooks = (on: On) => {
 
   // Work that needs the person's hands now: its card stands out with the ask and its Copy, until they answer or the work clears it
   on('tool.call', { tool: 'mcp__codopus__ask' }, async ($, e) => {
-    const input = e as unknown as { text?: unknown; details?: unknown; copy?: unknown; choices?: unknown; command?: unknown; cwd?: unknown; pictures?: unknown; release?: unknown; key?: unknown; from?: unknown; connector?: unknown; screen?: unknown }
+    const input = e as unknown as { text?: unknown; details?: unknown; copy?: unknown; choices?: unknown; command?: unknown; cwd?: unknown; pictures?: unknown; release?: unknown; key?: unknown; from?: unknown; connector?: unknown; screen?: unknown; login?: unknown; fields?: unknown }
     if (e.agentId === undefined) return { result: `Only a background task asks through the panel; the chat asks ${who()} in its reply.` }
     // A connector that is missing or needs signing in is the chat's to show, with the app's own Connect button, which only the
     // person's press uses: nothing goes on the card, and the task has the chat show it (a session can't send to itself, so the
@@ -179,28 +179,39 @@ const toolHooks = (on: On) => {
       siteAsked.add(e.agentId ?? '')
       return { result: named(SITE_STEPS(runnerAt(pluginRoot($), 'screen'), runnerAt(pluginRoot($), 'secret'), serving)) }
     }
-    // (texts.ts, stepsBack: one that hands the person steps on the task's own screen is turned back once for each kind)
-    const back = isOnScreen && serving && stepsBack(e.agentId, asked, given1)
+    // (texts.ts, stepsBack: one that hands the person steps on the task's own screen is turned back once for each kind; fetchBack:
+    // one that asks them for a value the task can get itself, a key's box too, is turned back once for each key or value)
+    // (knownBack: one that asks them for a detail or a sign-in their details already hold is turned back with it, once for each)
+    // (signInOf: a sign-in asked with `login` is its boxes above the chat; handsSignIn: one asked as a step on the task's screen is
+    // turned back once)
+    const held = await readOr($, `${dir}/${DETAILS_STATE}`)
+    const sign = asked ? signInOf(e.agentId, input, given1, held, keptWhere(), pluginRoot($)) : undefined
+    if (typeof sign === 'string') return { result: named(sign) }
+    const loose = await asksUnchecked($)
+    const back = !sign && (knownBack(e.agentId, asked, input, held, runnerAt(pluginRoot($), 'details')) || (isOnScreen ? serving && ((!loose && handsSignIn(e.agentId, asked)) || stepsBack(e.agentId, asked, given1)) : !loose && fetchBack(e.agentId, asked, given1, input, serving, runnerAt(pluginRoot($), 'screen'))))
     if (back) return { result: named(back) }
-    if (keyName && asked) {
-      if (!isKeyName(keyName)) return { result: 'Not shown: `key` is the name the key is saved under: letters, digits and _, starting with a letter, such as SENTRY_READ_TOKEN.' }
+    if ((keyName || sign) && asked) {
+      if (!sign && !isKeyName(keyName)) return { result: KEY_NAME_BAD }
       const from = (typeof input.from === 'string' ? input.from : '').replace(/\r\n?/g, '\n').trim()
-      if (!from) return { result: named('Not shown: say in `from` where {name} gets the key: the full link of the page and what to press there, so the box can tell them.') }
-      const saved = (await refreshKeys($).catch(() => keys)).entries.filter(one => one.store === 'codopus' && one.isPresent)
+      if (!sign && !from) return { result: named(KEY_FROM_LACKS) }
+      const saved = sign ? [] : (await refreshKeys($).catch(() => keys)).entries.filter(one => one.store === 'codopus' && one.isPresent)
       const same = saved.find(one => one.name === keyName)
       const like = same ? undefined : saved.find(one => sameKey(one.name, keyName))
-      const about = cut(keyAskDetails([text === asked ? '' : asked, given1].filter(Boolean).join('\n\n'), from, keyName, same, like), ASK_DETAILS)
+      const name = sign?.name ?? keyName
+      const about = sign ? sign.details : cut(keyAskDetails([text === asked ? '' : asked, given1].filter(Boolean).join('\n\n'), from, keyName, same, like), ASK_DETAILS)
       const keyAt = await nowOf($)
       // (beside the task's other questions for keys: the same key asked again takes the place of its earlier question)
-      await change($, e.agentId, one => withKeyAsks(one, [...keyAsksOf(one).filter(other => other.name !== keyName), { name: keyName, text, details: about, from: e.agentId ?? '', at: keyAt }]))
+      await change($, e.agentId, one => withKeyAsks(one, [...keyAsksOf(one).filter(other => other.name !== name), { name, text, details: about, from: e.agentId ?? '', at: keyAt, ...(sign ? { site: sign.site, fields: sign.fields } : {}) }]))
       const cards = await read($, todos)
       const card = cards.find(one => one.id === topOf(cards, e.agentId ?? ''))
       await lookBoxes($).catch(err => log($, `boxes not looked at: ${String(err)}`))
+      // (a sign-in's boxes open above the chat by themselves, unless the box there is in use)
+      if (sign && card && !barOpen && barIds.has('desktop')) openBar($, { kind: 'key', id: ownBoxId(card.id, keyAt) }, 'desktop')
       if (card) await askAloud($, card, text).catch(err => log($, `ask not told: ${String(err)}`))
-      await log($, `key ${keyName} asked for with its box on ${card?.id ?? e.agentId}`)
-      return { result: named(KEY_ASK_SHOWN(pluginRoot($), keyName, Boolean(same), like?.name)) }
+      await log($, `key ${name} asked for with its box on ${card?.id ?? e.agentId}`)
+      return { result: named(sign ? sign.shown : KEY_ASK_SHOWN(pluginRoot($), keyName, Boolean(same), like?.name)) }
     }
-    if (!given1 && POINTS_AWAY.test(asked)) return { result: `Not shown: the question points at an explanation it doesn't carry, and ${who()} sees a question before your report, which reaches them only after you finish. Ask it again with that explanation, in full, in \`details\`.` }
+    if (!given1 && POINTS_AWAY.test(asked)) return { result: named(POINTS_BACK) }
     const given0 = oneLine(typeof input.command === 'string' ? input.command : '').slice(0, 1000)
     // (a folder as Windows writes it, C:\x, is kept with forward slashes, which every shell there takes)
     const givenCwd = typeof input.cwd === 'string' ? slashed(input.cwd.trim()) : ''

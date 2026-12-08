@@ -448,27 +448,22 @@ var titleOf = function (one) { return one.title || quoted(one.words, 60) || 'Bac
 var openWork = function ($, id) {
     presses += 1;
     void comingTab((function () { return __awaiter(_this, void 0, void 0, function () {
-        var there, one, _a;
+        var _a, there, own, panes, one;
         return __generator(this, function (_b) {
             switch (_b.label) {
-                case 0: return [4 /*yield*/, read($, others)];
+                case 0: return [4 /*yield*/, Promise.all([othersKept !== null && othersKept !== void 0 ? othersKept : read($, others), cardsKept !== null && cardsKept !== void 0 ? cardsKept : read($, todos), $.ui.panes().catch(function () { return []; })])];
                 case 1:
-                    there = _b.sent();
-                    _a = [[]];
-                    return [4 /*yield*/, read($, todos)];
-                case 2:
-                    one = __spreadArray.apply(void 0, [__spreadArray.apply(void 0, [__spreadArray.apply(void 0, _a.concat([(_b.sent()), true])), cardsOf(there), true]), helpersOf(there), true]).find(function (card) { return card.id === id; });
+                    _a = _b.sent(), there = _a[0], own = _a[1], panes = _a[2];
+                    one = __spreadArray(__spreadArray(__spreadArray([], own, true), cardsOf(there), true), helpersOf(there), true).find(function (card) { return card.id === id; });
                     if (!one)
                         return [2 /*return*/];
-                    return [4 /*yield*/, $.ui.panes()];
-                case 3:
                     // A tab opened afresh starts folded; one already open keeps what was unfolded in it
-                    if (!(_b.sent()).some(function (pane) { return pane.id === workPaneOf(id); }))
+                    if (!panes.some(function (pane) { return pane.id === workPaneOf(id); }))
                         (folds.delete(id), pictureIn.delete(workPaneOf(id)));
                     return [4 /*yield*/, front($, workPaneOf(id), cut(titleOf(one), 30))
                         // The pressed card's button gets a new name, so the app does not hold the list where that button was
                     ];
-                case 4:
+                case 2:
                     _b.sent();
                     // The pressed card's button gets a new name, so the app does not hold the list where that button was
                     redraw($);

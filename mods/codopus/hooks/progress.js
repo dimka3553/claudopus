@@ -112,8 +112,7 @@ exports.progressThumb = progressThumb;
 // ---- Set aside: the person's own choice to drop a task and keep it as a data point, which questions offered as a button until 28 Nov
 // (the star keeps a task now); what was set aside then stays. Nothing else ever sets work aside ----
 exports.PICK_UP_AGAIN = 'Pick up again';
-// What the chat is sent for Pick up again on a set-aside entry, as the person's own message naming its result, where the panel can't
-// start its task itself
+// The person's words on the card Pick up again starts on a set-aside entry, naming its result
 var pickUpText = function (entry, reportsDir) { return "".concat(exports.PICK_UP_AGAIN, ": ").concat(entry.title).concat(entry.report ? " (".concat(reportsDir, "/").concat(entry.report, "/report.md)") : ''); };
 exports.pickUpText = pickUpText;
 // The task Pick up again starts itself, with nothing said in the chat

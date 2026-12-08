@@ -593,6 +593,8 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     // A copy the mod makes of a file
     if (tool === 'cp') (copied.push(String(rest[2])), files.set(String(rest[2]), files.get(String(rest[1])) ?? ''))
     const isGone = killed.includes('700')
+    // bin/details, as the mod records a sign-in typed in its boxes: each call laid as details:<its words>
+    if (tool?.endsWith('bin/details')) return (files.set(`details:${rest.join(' ')}`, ''), ok())
     // bin/keyring, as the runners keep a value: laid by the test as keyring:<service>/<account>
     if (tool?.endsWith('bin/keyring')) {
       const key = `keyring:${rest[1]}/${rest[2]}`

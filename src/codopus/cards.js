@@ -90,24 +90,24 @@ var ended = function (one, status, at) {
 // answer in my own words. Just like all the other release cards"). An answer starts the task again with it, as on any ended card.
 // Its buttons are the ones the task gave; a single question that reads as yes or no has Yes and No; else only Answer in words.
 // A card that still has a question of its own keeps its result's lines as they were
-var YES_NO = ['Yes', 'No'];
 // A result's question on a card at work again: answered by the message that started it (a card resumed by 0.2.243 kept it, yellow)
 var isStaleResultAsk = function (one) { var _a, _b; return one.status === 'working' && Boolean((_a = one.ask) === null || _a === void 0 ? void 0 : _a.isResult) && !((_b = one.ask) === null || _b === void 0 ? void 0 : _b.replied); };
 var resultAsk = function (one, at) {
-    var _a, _b;
+    var _a, _b, _c;
     var asked = (_a = one.questions) !== null && _a !== void 0 ? _a : [];
     if (one.parentId || one.chat || one.status !== 'done' || !one.up || one.closedAt || !asked.length || one.ask)
         return one;
-    var _c = asked[0], first = _c === void 0 ? '' : _c;
-    var isYesNo = asked.length === 1 && !/^(?:which|what|how|where|when|who|whom|whose|why)\b/i.test(first) && !/\bor\b/i.test(first);
-    var choices = ((_b = one.questionChoices) === null || _b === void 0 ? void 0 : _b.length) ? one.questionChoices : isYesNo ? YES_NO : [];
+    var _d = asked[0], first = _d === void 0 ? '' : _d;
+    var choices = resultChoices(asked, (_b = one.questionChoices) !== null && _b !== void 0 ? _b : []);
     var text = asked.length === 1 ? cut(first, ASK_TEXT) : "It asks ".concat(asked.length, " things");
-    var details = asked.length === 1 ? (text === first ? '' : first) : asked.map(function (line, n) { return "".concat(n + 1, ". ").concat(line); }).join('\n');
-    return __assign(__assign({}, one), { questions: undefined, questionChoices: undefined, ask: __assign(__assign(__assign({ text: text }, (details ? { details: details } : {})), (choices.length ? { choices: choices } : {})), { from: one.id, at: at, isResult: true }) });
+    // (what they are about, as the task gave it with them, under the question)
+    var details = [asked.length === 1 ? (text === first ? '' : first) : asked.map(function (line, n) { return "".concat(n + 1, ". ").concat(line); }).join('\n'), (_c = one.questionDetails) !== null && _c !== void 0 ? _c : ''].filter(Boolean).join('\n\n');
+    var from = saidLast(one.id);
+    return __assign(__assign({}, one), { questions: undefined, questionChoices: undefined, questionDetails: undefined, ask: __assign(__assign(__assign(__assign({ text: text }, (details ? { details: details } : {})), (from ? { asked: from } : {})), (choices.length ? { choices: choices } : {})), { from: one.id, at: at, isResult: true }) });
 };
 // Work that is sent a message goes on under its id: its card is back as it was, and the time it lay ended is not counted as work.
 // What its result still asked goes: the message is the person's answer to it, and the card works, never yellow (isStaleResultAsk)
-var resumed = function (one, at) { var _a; return (__assign(__assign({}, withAsks(one, asksOf(one).filter(function (ask) { var _a; return ((_a = ask.replied) === null || _a === void 0 ? void 0 : _a.isWaking) || !ask.isResult; }).map(function (ask) { var _a; return (((_a = ask.replied) === null || _a === void 0 ? void 0 : _a.isWaking) ? __assign(__assign({}, ask), { replied: { text: ask.replied.text, at: ask.replied.at } }) : ask); }))), { byYou: undefined, stoppedUnasked: undefined, begunAt: (_a = one.begunAt) !== null && _a !== void 0 ? _a : one.startedAt, status: 'working', startedAt: one.endedAt ? at - (one.endedAt - one.startedAt) : one.startedAt || at, endedAt: 0, why: undefined, reportAt: undefined, stuckAt: undefined, stuckTold: undefined, closedAt: undefined, questions: undefined, newAt: at })); };
+var resumed = function (one, at) { var _a; return (__assign(__assign({}, withAsks(one, asksOf(one).filter(function (ask) { var _a; return ((_a = ask.replied) === null || _a === void 0 ? void 0 : _a.isWaking) || !ask.isResult; }).map(function (ask) { var _a; return (((_a = ask.replied) === null || _a === void 0 ? void 0 : _a.isWaking) ? __assign(__assign({}, ask), { replied: { text: ask.replied.text, at: ask.replied.at } }) : ask); }))), { byYou: undefined, stoppedUnasked: undefined, begunAt: (_a = one.begunAt) !== null && _a !== void 0 ? _a : one.startedAt, status: 'working', startedAt: one.endedAt ? at - (one.endedAt - one.startedAt) : one.startedAt || at, endedAt: 0, why: undefined, reportAt: undefined, stuckAt: undefined, stuckTold: undefined, closedAt: undefined, place: undefined, questions: undefined, questionDetails: undefined, newAt: at })); };
 // How work that is stopped ends: done when its result was already received, stopped otherwise
 var stoppedAs = function (one) { return (hasReport(one) ? 'done' : 'stopped'); };
 // Work that called SubagentHandback in the turn now ending: what it ends that turn with is its report
@@ -116,6 +116,50 @@ var handedBack = new Map();
 var longAsked = new Set();
 // and those asked once for the parts of a result that changed code
 var partsAsked = new Set();
+// A hand-back whose sites were checked (siteWrong), once a result
+var siteChecked = new Set();
+// The sites a short result names that its project knows by another domain of the same name (7 Dec: clipify.so for clipify.app),
+// from the project's files in its task's worktree, else its topic's folder, and its topic's page
+var siteWrong = function ($, one, head) { return __awaiter(_this, void 0, void 0, function () {
+    var named, topic, folder, page, _a, names, found, _b;
+    var _c;
+    return __generator(this, function (_d) {
+        switch (_d.label) {
+            case 0:
+                named = sitesIn(head);
+                if (!named.length)
+                    return [2 /*return*/, []];
+                return [4 /*yield*/, readIndex($)];
+            case 1:
+                topic = (_d.sent()).find(function (s) { return one.subject && slug(s.name) === slug(one.subject); });
+                folder = (_c = [one.worktree, topic === null || topic === void 0 ? void 0 : topic.repo, cwd].find(function (repo) { return repo && isAbsPath(repo); })) !== null && _c !== void 0 ? _c : '';
+                if (!topic) return [3 /*break*/, 3];
+                return [4 /*yield*/, readOr($, "".concat(dir, "/streams/").concat(slug(topic.name), ".md"))];
+            case 2:
+                _a = _d.sent();
+                return [3 /*break*/, 4];
+            case 3:
+                _a = '';
+                _d.label = 4;
+            case 4:
+                page = _a;
+                names = __spreadArray([], new Set(named.map(function (site) { return site.name; })), true);
+                if (!folder) return [3 /*break*/, 6];
+                return [4 /*yield*/, runOn($, ['git', '-C', folder, 'grep', '-h', '-o', '-I', '-i', '-E', "([a-z0-9-]+\\.)*(".concat(names.join('|'), ")\\.[a-z]{2,}")]).then(function (r) { var _a; return (_a = r.stdout) !== null && _a !== void 0 ? _a : ''; }).catch(function () { return ''; })];
+            case 5:
+                _b = _d.sent();
+                return [3 /*break*/, 7];
+            case 6:
+                _b = '';
+                _d.label = 7;
+            case 7:
+                found = _b;
+                return [2 /*return*/, siteUnknown(named, "".concat(page, "\n").concat(found))];
+        }
+    });
+}); };
+// and those told once to do a website's steps on a screen of their own, not send the person there (tools.tsx, sendsToSite)
+var siteAsked = new Set();
 // Work stopped by the chat or the panel
 var stoppedHere = new Set();
 // When each task was last asked to say on its card what it does now (NOTE_STALE), for this load
@@ -893,6 +937,8 @@ var dismiss = function ($, id) { return __awaiter(_this, void 0, void 0, functio
                 // (dismissed, it is done with: a question of its own on the card goes with it, and it is drawn at once, before it is kept)
                 _b.sent();
                 redraw($);
+                // What its task built is never lost with it: where its branch is, looked at in the background, pushed when only here (keep.tsx)
+                void placeWork($, id).catch(function (err) { return log($, "where the work of ".concat(id, " is not looked at: ").concat(String(err))); });
                 return [4 /*yield*/, saveFinished($).catch(function (err) { return log($, "finished work not kept: ".concat(String(err))); })];
             case 6:
                 _b.sent();
@@ -920,6 +966,20 @@ var tell = function ($, id, text) {
             case 1: return [2 /*return*/, void (_a.sent())];
         }
     }); }); });
+};
+// The cards whose Stop was pressed and whose stop has not landed: their Stop says Stopping from the press itself, in the press's own
+// drawing. The stop waited on Claude Code's own stop of the task, its helpers and its commands, one after another, before the
+// card moved at all, so a press on Stop showed nothing for seconds under load (6 Dec)
+var stoppingCards = new Set();
+var stopPressed = function ($, id) {
+    if (stoppingCards.has(id))
+        return;
+    stoppingCards.add(id);
+    presses += 1;
+    drawAgain($);
+    void stop($, id)
+        .catch(function (err) { return log($, "task ".concat(id, " not stopped: ").concat(String(err))); })
+        .finally(function () { return (stoppingCards.delete(id), drawAgain($)); });
 };
 var stop = function ($, id) { return __awaiter(_this, void 0, void 0, function () {
     var r, before, card, isYours, under, _i, _a, b, _loop_3, at, now;
@@ -1191,27 +1251,22 @@ var followPanel = function ($) { return __awaiter(_this, void 0, void 0, functio
     });
 }); };
 // The panel asked for by the person, with /codopus or Open panel above the prompt: where it can be drawn, it is open in every chat from now on
+// (opened first, and what it keeps written beside it: two trips to Claude's engine came before the panel opened)
 var showPanel = function ($) { return __awaiter(_this, void 0, void 0, function () {
     var opened;
     return __generator(this, function (_a) {
         switch (_a.label) {
-            case 0: return [4 /*yield*/, update($, me, function (one) { return (__assign(__assign({}, one), { isListOpened: true })); })];
+            case 0: return [4 /*yield*/, Promise.all([$.ui.open({ id: LIST, title: LIST_TITLE, rows: PANEL_ROWS }), update($, me, function (one) { return (__assign(__assign({}, one), { isListOpened: true })); }), update($, paneShown, function () { return true; })])];
             case 1:
-                _a.sent();
-                return [4 /*yield*/, update($, paneShown, function () { return true; })];
-            case 2:
-                _a.sent();
-                return [4 /*yield*/, $.ui.open({ id: LIST, title: LIST_TITLE, rows: PANEL_ROWS })];
-            case 3:
-                opened = _a.sent();
-                if (!opened.isPlaced) return [3 /*break*/, 5];
+                opened = (_a.sent())[0];
+                if (!opened.isPlaced) return [3 /*break*/, 3];
                 return [4 /*yield*/, choosePanel($, true)
                     // so the bar above the prompt offers Close panel
                 ];
-            case 4:
+            case 2:
                 _a.sent();
-                _a.label = 5;
-            case 5:
+                _a.label = 3;
+            case 3:
                 // so the bar above the prompt offers Close panel
                 drawAgain($);
                 return [2 /*return*/, opened];
@@ -1291,7 +1346,7 @@ var saveFinished = function ($) { return __awaiter(_this, void 0, void 0, functi
             case 2:
                 all = _c.sent();
                 ended = all.filter(function (one) { return one.status !== 'working' && (!one.parentId || all.some(function (top) { return top.id === topOf(all, one.id) && !top.parentId && top.status !== 'working'; })); });
-                sign = ended.map(function (one) { var _a; return [one.id, one.status, one.endedAt, one.items.length, one.entries.length, one.answer.length, one.tokens, one.title, one.byYou ? "".concat(one.byYou.at).concat(one.byYou.isLifted ? 'l' : '') : '', (_a = one.closedAt) !== null && _a !== void 0 ? _a : ''].join(':'); }).join(',');
+                sign = ended.map(function (one) { var _a, _b, _c; return [one.id, one.status, one.endedAt, one.items.length, one.entries.length, one.answer.length, one.tokens, one.title, one.byYou ? "".concat(one.byYou.at).concat(one.byYou.isLifted ? 'l' : '') : '', (_a = one.closedAt) !== null && _a !== void 0 ? _a : '', (_c = (_b = one.place) === null || _b === void 0 ? void 0 : _b.at) !== null && _c !== void 0 ? _c : ''].join(':'); }).join(',');
                 if (!id || !dir || !ended.length || sign === finishedSaved)
                     return [2 /*return*/];
                 _b = (_a = JSON).parse;

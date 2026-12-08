@@ -66,9 +66,6 @@ var _this = this;
 // runs only that command, on the question it was put up with, and goes with the press
 // A command longer than this is not offered: it could not be read on the card before pressing
 var RUN_TEXT_MOST = 4000;
-// Nor one holding a character that is drawn otherwise than the shell reads it, or not at all: a control character but a line break
-// or tab, a direction mark or override, a zero-width or invisible one, a tag character
-var RUN_UNSEEN = new RegExp('[\\u0000-\\u0008\\u000B-\\u001F\\u007F-\\u009F\\u00AD\\u034F\\u115F\\u1160\\u180E\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u206F\\u2800\\u3164\\uFEFF\\uFFA0\\uFFF9-\\uFFFB\\u{1D173}-\\u{1D17A}\\u{E0000}-\\u{E007F}]', 'u');
 // The longest a command runs once pressed: one Claude would have held open, at most its own timeout or ten minutes; one it would
 // have sent to the background, an hour. Then Codopus stops it, and the task gets what it printed by then
 var RUN_LIMIT = 10 * 60000;

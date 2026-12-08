@@ -885,8 +885,6 @@ var ANSWER_SHOWN = 60000;
 // An ask's question is one line of at most ASK_TEXT letters; what it is about, its details, is kept whole up to ASK_DETAILS
 var ASK_TEXT = 300;
 var ASK_DETAILS = 12000;
-// How much of what an ask is about the small card shows; Details shows it whole, as do the chat's notice and its question box
-var DETAILS_ON_CARD = 1500;
 var sentReplies = new Map();
 // An answer on its way, by the work it was written into: that work's next step reads it, and the card it belongs to says so
 var pending = new Map();
@@ -1403,7 +1401,7 @@ var messageFoot = function ($, ui, one, key, close) {
         {attachButtons($, ui, one.id, key)}
         {/* The sends keep together at the right, on the next line when the pane is narrow */}
         <ui.Box flexDirection="row" alignItems="center" gap={1} flexGrow={1} justifyContent="flex-end">
-          {isMidStep ? <ui.Button key={"".concat(key, "-stop-").concat(presses, "-").concat(boxPresses)} label="Stop" onPress={function () { return void ((presses += 1), stop($, one.id).catch(function (err) { return log($, "task ".concat(one.id, " not stopped: ").concat(String(err))); })); }}/> : null}
+          {isMidStep ? <ui.Button key={"".concat(key, "-stop-").concat(presses, "-").concat(boxPresses)} label={stoppingCards.has(one.id) ? 'Stopping' : 'Stop'} onPress={function () { return stopPressed($, one.id); }}/> : null}
           {isMidStep ? <ui.Button key={"".concat(key, "-now-").concat(presses, "-").concat(boxPresses)} label={SEND_NOW} onPress={function () { return sendMessageFrom($, one.id, typed(), true); }}/> : null}
           <ui.Button key={"".concat(key, "-send-").concat(presses, "-").concat(boxPresses)} label="Send" variant="primary" onPress={function () { return sendMessageFrom($, one.id, typed(), false); }}/>
           {close}
@@ -1720,8 +1718,14 @@ var answerNow = function ($_1, one_1, choice_1) {
                     askPressed.delete(mark);
                     // The work has since asked something else, or it was answered elsewhere: nothing went, and the card shows what it carries now
                     if (!isCleared)
-                        return [2 /*return*/, void (((_g = sentReplies.get(one.id)) === null || _g === void 0 ? void 0 : _g.to) === 'sending' && sentReplies.delete(one.id), redraw($))];
-                    void writtenOnCard($, one.id, said).catch(function (err) { return log($, "answer on a card not kept for quotes: ".concat(String(err))); });
+                        return [2 /*return*/, void (((_g = sentReplies.get(one.id)) === null || _g === void 0 ? void 0 : _g.to) === 'sending' && sentReplies.delete(one.id), redraw($))
+                            // Only words typed in its box are the person's to quote over replies: a button pressed is no words of theirs (7 Dec, the person,
+                            // of a result headed “Release it”: "My quote should be the actual words that I said for those problems")
+                        ];
+                    // Only words typed in its box are the person's to quote over replies: a button pressed is no words of theirs (7 Dec, the person,
+                    // of a result headed “Release it”: "My quote should be the actual words that I said for those problems")
+                    if (isReply)
+                        void writtenOnCard($, one.id, said).catch(function (err) { return log($, "answer on a card not kept for quotes: ".concat(String(err))); });
                     return [4 /*yield*/, answerCleared($, one, ask, said, isReply, target, at_2, line, note)];
                 case 4:
                     _h.sent();
@@ -2594,18 +2598,29 @@ var loosePressed = [];
 var pressedLine = function ($, card, label, said, whole) {
     if (said === void 0) { said = ''; }
     if (whole === void 0) { whole = ''; }
+    if (!card)
+        return looseLine($, "\u2713 ".concat(whole || "You pressed \u201C".concat(label, "\u201D")).concat(said ? " \u00B7 ".concat(said) : ''));
     var sent = __assign(__assign({ text: label, ask: '', to: 'pressed', at: Infinity, isCard: true }, (said ? { said: said } : {})), (whole ? { whole: whole } : {}));
-    var loose = { text: "\u2713 ".concat(whole || "You pressed \u201C".concat(label, "\u201D")).concat(said ? " \u00B7 ".concat(said) : ''), at: Infinity };
-    if (card)
-        sentReplies.set(card, sent);
-    else
-        loosePressed = __spreadArray(__spreadArray([], loosePressed, true), [loose], false).slice(-4);
+    sentReplies.set(card, sent);
     redraw($);
     void $.clock
         .now()
         .then(function (at) {
-        if (card && sentReplies.get(card) === sent)
+        if (sentReplies.get(card) === sent)
             sentReplies.set(card, __assign(__assign({}, sent), { at: at }));
+        // Drawn again as its time ends, so it goes with nothing else to redraw the panel
+        $.clock.after(ANSWER_SHOWN + 50, function () { return drawAgain($); });
+    })
+        .catch(function () { return undefined; });
+};
+// One grey line at the top of the panel for a minute: a press on a block that belonged to no task, or a press that started nothing
+var looseLine = function ($, text) {
+    var loose = { text: text, at: Infinity };
+    loosePressed = __spreadArray(__spreadArray([], loosePressed, true), [loose], false).slice(-4);
+    redraw($);
+    void $.clock
+        .now()
+        .then(function (at) {
         loosePressed = loosePressed.map(function (one) { return (one === loose ? __assign(__assign({}, one), { at: at }) : one); }).filter(function (one) { return at - one.at < ANSWER_SHOWN; });
         // Drawn again as its time ends, so it goes with nothing else to redraw the panel
         $.clock.after(ANSWER_SHOWN + 50, function () { return drawAgain($); });

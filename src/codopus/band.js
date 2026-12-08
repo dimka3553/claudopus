@@ -199,11 +199,6 @@ var barBoxOf = function ($, ui, cards, kept) {
     // A plan talked over with Claude (plans-tab)
     if (open.kind === 'plan')
         return { head: plansView.talking, placeholder: 'Say what you want in the plan', draft: barDraft(), send: function (value) { return void (sent(open.id), (barOpen = undefined), redraw($), planTalk($, open.id, value).catch(function (err) { return log($, "plan message not sent: ".concat(String(err))); })); } };
-    // What a meeting is for, written as Meet was pressed (plans-tab.tsx, meetOpen)
-    if (open.kind === 'meet') {
-        var held_1 = (meetHeld === null || meetHeld === void 0 ? void 0 : meetHeld.id) === open.id ? meetHeld : undefined;
-        return held_1 && { head: "\u21B3 Meeting about \u201C".concat(cut(held_1.m.title, 50), "\u201D"), placeholder: 'What should the meeting cover? Leave it empty to start as it is', draft: barDraft(), start: 'Start', send: function (value) { return void (sent(open.id), (barOpen = undefined), (meetHeld = undefined), redraw($), meetBegin($, value.trim() ? __assign(__assign({}, held_1.m), { context: value.trim() }) : held_1.m).catch(function (err) { return log($, "meeting not started: ".concat(String(err))); })); } };
-    }
     var box = boxes.find(function (one) { return one.id === open.id; });
     if (!box)
         return undefined;
@@ -358,6 +353,16 @@ var barAgain = function (bar, recent) {
 var barFlipAt = 0;
 // The cells the small octopus takes in the terminal (six dots wide, three braille cells), before the figures
 var BAND_TERM_MARK = 3;
+// The panel as the bar's last press of open or close left it, until that open or close has landed: the icon turns in the press's own
+// drawing, where it turned only once the panel had opened or closed and the bar was drawn again, seconds later under load (6 Dec)
+var panelPressed;
+var panelPress = function ($, isOpen) {
+    panelPressed = isOpen;
+    presses += 1;
+    void (isOpen ? showPanel($) : hidePanel($))
+        .catch(function (err) { return log($, "panel not ".concat(isOpen ? 'opened' : 'closed', ": ").concat(String(err))); })
+        .finally(function () { return void (panelPressed === isOpen && ((panelPressed = undefined), drawAgain($))); });
+};
 var bandHooks = function (on) {
     // The bar on the desktop is redrawn as often as the panel and has buttons too, so it is given again as it was while its drawings or
     // the panel's are slow (isFreshTooSoon) and from the start of a click on one of its buttons until the click lands (isPressHeld), as the panel is:
@@ -397,14 +402,14 @@ var bandHooks = function (on) {
                         case 4:
                             marked = Promise.all([read($, todosMark), read($, reportsMark)]);
                             barMade = function () { return __awaiter(_this, void 0, void 0, function () {
-                                var cards, open_1, bandAt, bandKept, working, happy, ui, Box, Button, Text, asking, first_1, ask_2, answers, id_1, picked_1, press_1, more, need, _a, _b, _c, _d, box, shape, marker_1, row, drawing_1, _e, _f, _g, isPanelAway, _h, _j, isListHere, figures, _k, marker, drawn, drawing, bar, remake, made;
+                                var cards, open_1, bandAt, bandKept, working, happy, ui, Box, Button, Text, asking, first_1, ask_2, answers, id_1, picked_1, press_1, more, need, _a, _b, _c, _d, box, shape, marker_1, row, drawing_1, _e, _f, _g, marker_2, talk, isPanelAway, _h, _j, isPlacedNow, isListHere, figures, _k, marker, drawn, drawing, bar, remake, made;
                                 var _l, _m;
-                                var _o, _p, _q, _r, _s, _t;
-                                return __generator(this, function (_u) {
-                                    switch (_u.label) {
+                                var _o, _p, _q, _r, _s;
+                                return __generator(this, function (_t) {
+                                    switch (_t.label) {
                                         case 0: return [4 /*yield*/, drawnCards($, cardsKept)];
                                         case 1:
-                                            cards = _u.sent();
+                                            cards = _t.sent();
                                             bandReleases = releasesOf($, cards, flipAt);
                                             if (canBox !== barBoxes.has(e.surface)) {
                                                 if (canBox)
@@ -429,19 +434,19 @@ var bandHooks = function (on) {
                                                 // (the mark is what draws it again when the results change: the list itself is megabytes, read from memory)
                                             ];
                                         case 2:
-                                            bandAt = _u.sent();
+                                            bandAt = _t.sent();
                                             return [4 /*yield*/, ownReports($, true)
                                                 // (each card by its stage: at work from its start until its result, waiting only while something of its own waits for the person)
                                             ];
                                         case 3:
-                                            bandKept = _u.sent();
+                                            bandKept = _t.sent();
                                             working = cards.filter(function (one) { return !one.parentId && (stageOf(cards, one) === 'working' || stageOf(cards, one) === 'waiting'); });
                                             happy = isHappy(cards, bandAt);
                                             if (!happy) return [3 /*break*/, 5];
                                             return [4 /*yield*/, read($, tick)];
                                         case 4:
-                                            _u.sent();
-                                            _u.label = 5;
+                                            _t.sent();
+                                            _t.label = 5;
                                         case 5:
                                             ui = uiOf($, e);
                                             Box = ui.Box, Button = ui.Button, Text = ui.Text;
@@ -469,16 +474,16 @@ var bandHooks = function (on) {
                                             _d = [first_1];
                                             return [4 /*yield*/, nowOf($)];
                                         case 6:
-                                            _b = (_l.line = _c.apply(void 0, _d.concat([_u.sent()])) || "\u2713 You answered \u201C".concat(cut((_q = (_p = ask_2.replied) === null || _p === void 0 ? void 0 : _p.text) !== null && _q !== void 0 ? _q : '', 60), "\u201D"), _l);
+                                            _b = (_l.line = _c.apply(void 0, _d.concat([_t.sent()])) || "\u2713 You answered \u201C".concat(cut((_q = (_p = ask_2.replied) === null || _p === void 0 ? void 0 : _p.text) !== null && _q !== void 0 ? _q : '', 60), "\u201D"), _l);
                                             return [3 /*break*/, 8];
                                         case 7:
                                             _b = { where: "".concat(ask_2.details ? 'The details are on its card · ' : '').concat(picked_1 >= 0 ? "Type ".concat(picked_1 + 1, " again to answer \u201C").concat((_r = answers[picked_1]) !== null && _r !== void 0 ? _r : '', "\u201D") : "".concat(answers.length ? 'Type its number twice in an empty box · ' : '').concat(more > 0 ? "".concat(more, " more waiting \u00B7 ") : '', "/codopus to answer in words")) };
-                                            _u.label = 8;
+                                            _t.label = 8;
                                         case 8:
                                             need = __assign.apply(void 0, [__assign.apply(void 0, _a.concat([(_b)])), { buttons: isActingOnReply(first_1) || ask_2.refused ? [] : answers.map(function (choice, n) { return ({ key: "band-ask-".concat(first_1.id, "-").concat(ask_2.at, "-").concat(n), label: choice, hotkey: String(n + 1), isPlain: true, onPress: function () { return press_1(n, choice); } }); }) }]);
                                             return [4 /*yield*/, waitMarker($, ui, e.surface)];
                                         case 9: return [2 /*return*/, (<Box flexDirection="column">
-            {_u.sent()}
+            {_t.sent()}
             <Box flexDirection="row" gap={1}>
               {octopus(ui, 'band-mark', needsPerson(first_1) ? 'asking' : 'workingSmall', BAND_MARK, needsPerson(first_1) ? 'Codopus, waiting for you' : 'Codopus, working on your answer', $, { surface: e.surface, requestId: e.requestId })}
               <Box flexShrink={1} minWidth={0} flexDirection="column">
@@ -498,7 +503,7 @@ var bandHooks = function (on) {
                                             shape = barShape();
                                             return [4 /*yield*/, waitMarker($, ui, e.surface)];
                                         case 11:
-                                            marker_1 = _u.sent();
+                                            marker_1 = _t.sent();
                                             row = barBox($, ui, box);
                                             drawing_1 = marker_1 ? (<Box flexDirection="column">
           {marker_1}
@@ -509,37 +514,46 @@ var bandHooks = function (on) {
                                             _m = { shape: shape };
                                             return [4 /*yield*/, markerSign($, e.surface)];
                                         case 12:
-                                            _f.apply(_e, _g.concat([(_m.mark = _u.sent(), _m.drawing = drawing_1, _m)]));
+                                            _f.apply(_e, _g.concat([(_m.mark = _t.sent(), _m.drawing = drawing_1, _m)]));
                                             settleBar($);
                                             return [2 /*return*/, drawing_1];
                                         case 13:
                                             barHeld.delete(e.surface);
                                             if (!(!working.length && !happy)) return [3 /*break*/, 15];
                                             return [4 /*yield*/, waitMarker($, ui, e.surface)];
-                                        case 14: return [2 /*return*/, (_s = (_u.sent())) !== null && _s !== void 0 ? _s : next(e)
-                                            // A narrow terminal seats no panel until it is asked for: the band says how
-                                        ];
+                                        case 14:
+                                            marker_2 = _t.sent();
+                                            talk = talkControl($, ui, e.surface);
+                                            if (!talk)
+                                                return [2 /*return*/, marker_2 !== null && marker_2 !== void 0 ? marker_2 : next(e)];
+                                            return [2 /*return*/, (<Box flexDirection="column">
+          {marker_2}
+          <Box key="band-row" flexDirection="row" alignItems="center" justifyContent="flex-end" height={1} overflow="hidden">
+            {talk}
+          </Box>
+        </Box>)];
                                         case 15:
                                             _h = e.surface === 'terminal';
                                             if (!_h) return [3 /*break*/, 17];
                                             return [4 /*yield*/, $.ui.panes().catch(function () { return []; })];
                                         case 16:
-                                            _h = !(_u.sent()).some(function (pane) { return pane.id === LIST && pane.isPlaced; });
-                                            _u.label = 17;
+                                            _h = !(_t.sent()).some(function (pane) { return pane.id === LIST && pane.isPlaced; });
+                                            _t.label = 17;
                                         case 17:
                                             isPanelAway = _h;
                                             return [4 /*yield*/, Promise.all([read($, figuresAt), e.surface !== 'terminal' && isListPlaced($)])];
                                         case 18:
-                                            _j = _u.sent(), isListHere = _j[1];
+                                            _j = _t.sent(), isPlacedNow = _j[1];
+                                            isListHere = panelPressed !== null && panelPressed !== void 0 ? panelPressed : isPlacedNow;
                                             _k = usageNow;
                                             return [4 /*yield*/, nowOf($)];
                                         case 19:
-                                            figures = _k.apply(void 0, [_u.sent()]);
+                                            figures = _k.apply(void 0, [_t.sent()]);
                                             if (!figures)
                                                 void lookUsage($).catch(function (err) { return log($, "usage not looked at: ".concat(String(err))); });
                                             return [4 /*yield*/, waitMarker($, ui, e.surface, e.surface === 'terminal' ? undefined : isListHere)];
                                         case 20:
-                                            marker = _u.sent();
+                                            marker = _t.sent();
                                             drawn = figures && e.surface !== 'terminal' ? usageDrawn(ui, figures, usageHistory(), machineWord(), FILL, diskKept) : null;
                                             drawing = function (spacers) {
                                                 var _a;
@@ -550,8 +564,9 @@ var bandHooks = function (on) {
           {/* At the very right on the desktop, an open-panel icon (⊞) while the panel is closed and a close-panel icon (⇥) while it is open, and a refresh icon (↻)
                                                         before it, which puts the panel back as it first opens (refreshPanel) */}
           {e.surface !== 'terminal' ? (<Box key="band-panel" flexGrow={1} flexShrink={0} flexDirection="row" justifyContent="flex-end" gap={1}>
+              {talkControl($, ui, e.surface)}
               <ui.Button key="band-refresh" label="↻" plain dimColor onPress={function () { return void refreshPanel($).catch(function (err) { return log($, "panel not refreshed: ".concat(String(err))); }); }}/>
-              <ui.Button key={"band-panel-".concat(isListHere ? 'close' : 'open')} label={isListHere ? '⇥' : '⊞'} plain dimColor onPress={function () { return void (isListHere ? hidePanel($) : showPanel($)).catch(function (err) { return log($, "panel not ".concat(isListHere ? 'closed' : 'opened', ": ").concat(String(err))); }); }}/>
+              <ui.Button key={"band-panel-".concat(isListHere ? 'close' : 'open')} label={isListHere ? '⇥' : '⊞'} plain dimColor onPress={function () { return panelPress($, !isListHere); }}/>
             </Box>) : null}
           {/* The figures fill a phone's terminal: the hint shows until they come */}
           {isPanelAway && !figures ? (<Box flexShrink={0}>
@@ -566,7 +581,7 @@ var bandHooks = function (on) {
           {row}
         </Box>);
                                             };
-                                            bar = "bar|".concat((_t = e.requestId) !== null && _t !== void 0 ? _t : '', "|").concat(e.surface);
+                                            bar = "bar|".concat((_s = e.requestId) !== null && _s !== void 0 ? _s : '', "|").concat(e.surface);
                                             remake = function () { return drawing(drawn ? usageSpacersDrawn(ui, bar) : null); };
                                             made = remake();
                                             if (drawn)
@@ -589,20 +604,28 @@ var bandHooks = function (on) {
             switch (_f.label) {
                 case 0:
                     if (!heldSends.length) return [3 /*break*/, 2];
-                    return [4 /*yield*/, sendHeld($).catch(function (err) { return log($, "message not sent: ".concat(String(err))); })];
+                    return [4 /*yield*/, sendHeld($).catch(function (err) { return log($, "message not sent: ".concat(String(err))); })
+                        // and words said aloud in the talking window (talking.tsx)
+                    ];
                 case 1:
                     _f.sent();
                     _f.label = 2;
                 case 2:
+                    if (!talkHeld.length) return [3 /*break*/, 4];
+                    return [4 /*yield*/, talkSendHeld($).catch(function (err) { return log($, "words said aloud not sent: ".concat(String(err))); })];
+                case 3:
+                    _f.sent();
+                    _f.label = 4;
+                case 4:
                     drawBar = function () { return drawBarNow(); };
                     if (e.surface !== 'desktop' || e.props.hasSurvey)
                         return [2 /*return*/, drawBar()];
                     key = "bar|".concat((_d = e.requestId) !== null && _d !== void 0 ? _d : '', "|").concat(e.surface, "|").concat(e.props.bodyColumns, "|").concat(e.props.isCollapsed ? 1 : 0);
                     return [4 /*yield*/, freshWaited($, key)];
-                case 3:
+                case 5:
                     _f.sent();
                     return [4 /*yield*/, nowOf($)];
-                case 4:
+                case 6:
                     at = _f.sent();
                     line = "bar|".concat((_e = e.requestId) !== null && _e !== void 0 ? _e : '', "|").concat(e.surface);
                     recent = newestFor(line, key);
@@ -612,12 +635,12 @@ var bandHooks = function (on) {
                             // Given again, the figures still move past the places they had, so the app shows again no card the pointer left (barAgain)
                         ];
                     _a = freshUnderWay.has(key);
-                    if (!_a) return [3 /*break*/, 6];
+                    if (!_a) return [3 /*break*/, 8];
                     return [4 /*yield*/, madeTogether($, line, key)];
-                case 5:
+                case 7:
                     _a = (_f.sent());
-                    _f.label = 6;
-                case 6:
+                    _f.label = 8;
+                case 8:
                     together = _a;
                     if (together)
                         return [2 /*return*/, together];
@@ -625,32 +648,32 @@ var bandHooks = function (on) {
                         return [2 /*return*/, barAgain(line, recent)];
                     began = freshBegins(key, at);
                     madeFrom = Date.now();
-                    _f.label = 7;
-                case 7:
-                    _f.trys.push([7, , 11, 12]);
+                    _f.label = 9;
+                case 9:
+                    _f.trys.push([9, , 13, 14]);
                     return [4 /*yield*/, drawBar()
                         // A click begun while it was made: the bar on screen is given instead, and this one made again once the click is over
                     ];
-                case 8:
+                case 10:
                     drawing = _f.sent();
                     _b = recent && !isBarHeld;
-                    if (!_b) return [3 /*break*/, 10];
+                    if (!_b) return [3 /*break*/, 12];
                     _c = isPressHeld;
                     return [4 /*yield*/, nowOf($)];
-                case 9:
+                case 11:
                     _b = _c.apply(void 0, [_f.sent()]);
-                    _f.label = 10;
-                case 10:
+                    _f.label = 12;
+                case 12:
                     // A click begun while it was made: the bar on screen is given instead, and this one made again once the click is over
                     if (_b)
                         return [2 /*return*/, ((isPressMissed = true), recent)];
                     paneNewest.set(line, { key: key, drawing: drawing });
                     made = { at: at, ms: drawnFor(madeFrom), fresh: freshness };
                     return [2 /*return*/, drawing];
-                case 11:
+                case 13:
                     freshEnds($, key, made, began);
                     return [7 /*endfinally*/];
-                case 12: return [2 /*return*/];
+                case 14: return [2 /*return*/];
             }
         });
     }); });

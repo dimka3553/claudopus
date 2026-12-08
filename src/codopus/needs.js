@@ -10,6 +10,42 @@ var __assign = (this && this.__assign) || function () {
     };
     return __assign.apply(this, arguments);
 };
+var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
+    function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
+    return new (P || (P = Promise))(function (resolve, reject) {
+        function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
+        function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
+        function step(result) { result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected); }
+        step((generator = generator.apply(thisArg, _arguments || [])).next());
+    });
+};
+var __generator = (this && this.__generator) || function (thisArg, body) {
+    var _ = { label: 0, sent: function() { if (t[0] & 1) throw t[1]; return t[1]; }, trys: [], ops: [] }, f, y, t, g = Object.create((typeof Iterator === "function" ? Iterator : Object).prototype);
+    return g.next = verb(0), g["throw"] = verb(1), g["return"] = verb(2), typeof Symbol === "function" && (g[Symbol.iterator] = function() { return this; }), g;
+    function verb(n) { return function (v) { return step([n, v]); }; }
+    function step(op) {
+        if (f) throw new TypeError("Generator is already executing.");
+        while (g && (g = 0, op[0] && (_ = 0)), _) try {
+            if (f = 1, y && (t = op[0] & 2 ? y["return"] : op[0] ? y["throw"] || ((t = y["return"]) && t.call(y), 0) : y.next) && !(t = t.call(y, op[1])).done) return t;
+            if (y = 0, t) op = [op[0] & 2, t.value];
+            switch (op[0]) {
+                case 0: case 1: t = op; break;
+                case 4: _.label++; return { value: op[1], done: false };
+                case 5: _.label++; y = op[1]; op = [0]; continue;
+                case 7: op = _.ops.pop(); _.trys.pop(); continue;
+                default:
+                    if (!(t = _.trys, t = t.length > 0 && t[t.length - 1]) && (op[0] === 6 || op[0] === 2)) { _ = 0; continue; }
+                    if (op[0] === 3 && (!t || (op[1] > t[0] && op[1] < t[3]))) { _.label = op[1]; break; }
+                    if (op[0] === 6 && _.label < t[1]) { _.label = t[1]; t = op; break; }
+                    if (t && _.label < t[2]) { _.label = t[2]; _.ops.push(op); break; }
+                    if (t[2]) _.ops.pop();
+                    _.trys.pop(); continue;
+            }
+            op = body.call(thisArg, _);
+        } catch (e) { op = [6, e]; y = 0; } finally { f = t = 0; }
+        if (op[0] & 5) throw op[1]; return { value: op[0] ? op[1] : void 0, done: true };
+    }
+};
 var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
     if (pack || arguments.length === 2) for (var i = 0, l = from.length, ar; i < l; i++) {
         if (ar || !(i in from)) {
@@ -19,6 +55,7 @@ var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
     }
     return to.concat(ar || Array.prototype.slice.call(from));
 };
+var _this = this;
 var NEED_LABEL = { permission: 'Permission', question: 'Question', password: 'Password', key: 'Key', disk: 'Disk space' };
 // A task's own question, or the command Claude Code blocked it from running: `ask` one of the card's open questions, its newest
 // unless said. Each is a block of its own, answered on its own: what its buttons, its box and its line read is the card with that
@@ -34,7 +71,7 @@ var askNeed = function ($, card, surface, now, ask) {
     var sent = sentReplies.get(card.id);
     var isOwnLine = !sent || sent.ask === ask.text || Boolean(ask.replied) || (!sent.ask && Boolean(card.ask && isSameAsk(card.ask, ask)));
     var line = isOwnLine ? sentLine(one, now) : '';
-    var base = __assign(__assign(__assign(__assign({ id: id, at: ask.at, text: ask.text }, (ask.details ? { details: ask.details } : {})), (ask.copy ? { command: ask.copy } : {})), { card: one }), (line ? { line: line, wholeLine: sentLine(one, now, Infinity) } : {}));
+    var base = __assign(__assign(__assign(__assign(__assign({ id: id, at: ask.at, text: ask.text }, (ask.asked ? { asked: ask.asked } : {})), (ask.details ? { details: ask.details } : {})), (ask.copy ? { command: ask.copy } : {})), { card: one }), (line ? { line: line, wholeLine: sentLine(one, now, Infinity) } : {}));
     // Another chat's question is answered here as there; a permission is allowed only there, and a task cut off is carried on there
     var elsewhere = one.chat && (ask.refused || isInterrupted(one)) ? elsewhereOf(one.chat, Boolean(ask.refused), canDismissThere(card)) : '';
     var inBar = repliesInBar(surface);
@@ -189,8 +226,25 @@ var needsOf = function ($, one, surface, now, canFocus) {
     var asks = asksOf(one).flatMap(function (ask) { var _a; return (_a = askNeed($, one, surface, now, ask)) !== null && _a !== void 0 ? _a : []; });
     var own = one.chat ? [] : __spreadArray(__spreadArray([], waiting.filter(function (p) { return p.card === one.id; }).map(function (p) { return promptNeed($, p, undefined, true); }), true), boxes.filter(function (box) { return box.card === one.id; }).map(function (box) { return boxNeed($, box, surface, canFocus && box === firstBox()); }), true);
     var gates = ((_a = one.admins) !== null && _a !== void 0 ? _a : []).filter(function (gate) { return !gatePressed.has(gate.id); }).map(function (gate) { return gateNeed($, gate, one.chat ? '' : one.id, Boolean(one.chat), '', surface); });
-    return __spreadArray(__spreadArray(__spreadArray([], asks, true), gates, true), own, true).sort(function (a, b) { return a.at - b.at; });
+    var asked = askedOf(one);
+    return __spreadArray(__spreadArray(__spreadArray([], asks, true), gates, true), own, true).map(function (need) { return (asked && !need.asked ? __assign(__assign({}, need), { asked: asked }) : need); }).sort(function (a, b) { return a.at - b.at; });
 };
+// The words a question comes from: the newest the person sent its task before it asked (Ask.asked), else the task's own
+// (the tests' own switch, world.tsx: their questions are a line each)
+var asksUnchecked = function ($) { return __awaiter(_this, void 0, void 0, function () { return __generator(this, function (_a) {
+    switch (_a.label) {
+        case 0: return [4 /*yield*/, $.env.get('CODOPUS_ASKS').catch(function () { return undefined; })];
+        case 1: return [2 /*return*/, (_a.sent()) === 'bare'];
+    }
+}); }); };
+var saidLast = function (id) { var _a; return cut(((_a = quoteFor(colourIndex, id)) !== null && _a !== void 0 ? _a : '').trim(), 4000); };
+var askedOf = function (one) {
+    var top = one.parentId ? cardsKept === null || cardsKept === void 0 ? void 0 : cardsKept.find(function (card) { return card.id === topOf(cardsKept !== null && cardsKept !== void 0 ? cardsKept : [], one.id); }) : one;
+    return saidLast((top !== null && top !== void 0 ? top : one).id) || (top !== null && top !== void 0 ? top : one).words.trim();
+};
+// How much of them a block shows, cut as a result cuts them: about two lines in the chat, and two rows of a card's room
+var ASKED_IN_CHAT = 120;
+var askedLine = function (need, room) { return (need.asked ? "You asked: \u201C".concat(quoted(need.asked, room === undefined ? ASKED_IN_CHAT : Math.round(room * 0.6)), "\u201D") : ''); };
 // The needs that belong to no card drawn here: the chat's own thread's, a task's whose card is not shown, and other chats' prompts
 var looseNeeds = function ($, surface, shown, chats, canFocus) {
     if (canFocus === void 0) { canFocus = false; }
@@ -199,7 +253,7 @@ var looseNeeds = function ($, surface, shown, chats, canFocus) {
 // How many rows a block takes on a small card of `room` letters, reckoned high: what stands above a card's blocks is judged by it
 // (panel.tsx, blocksSign), so a block above that grows, shrinks or goes marks the cards under it as moved under the pointer
 var blockRowsOf = function (need, room) {
-    var _a, _b, _c, _d;
+    var _a, _b, _c, _d, _e, _f;
     // (the letters of a row reckoned fewer than the card's own perRow, so a long line is never thought to take fewer rows than it does)
     var per = Math.max(20, Math.floor(room / 2.4));
     var lines = function (text, each) {
@@ -208,13 +262,13 @@ var blockRowsOf = function (need, room) {
     };
     // In the desktop app's pixels, measured on its own renderer (19 Nov): a line of text BLOCK_LINE, a gap between parts BLOCK_GAP, a
     // row of buttons BLOCK_BUTTONS, the outline and its padding BLOCK_EDGE; a row of the card is BLOCK_ROW
-    var details = need.details ? lines(need.details.length <= DETAILS_ON_CARD ? need.details : "".concat(cut(need.details, DETAILS_ON_CARD), "\n\nThe rest is in its Details.")) * BLOCK_LINE : 0;
+    var details = need.details ? lines(need.details) * BLOCK_LINE : 0;
     var pictures = Math.ceil(((_d = (_c = (_b = (_a = need.card) === null || _a === void 0 ? void 0 : _a.ask) === null || _b === void 0 ? void 0 : _b.pictures) === null || _c === void 0 ? void 0 : _c.length) !== null && _d !== void 0 ? _d : 0) / 2) * (ASK_PIC_TALL + BLOCK_LINE + 8);
     var command = need.command ? lines(need.command) * BLOCK_LINE + 16 : 0;
     // (the row of values to copy, reckoned as two rows of buttons)
     var pastes = pasteValues(needWords(need)).some(function (value) { return value !== need.command; }) ? 2 * BLOCK_BUTTONS : 0;
     var buttons = need.buttons.length ? Math.ceil(need.buttons.reduce(function (n, button) { return n + button.label.length + 6; }, 0) / (per * 1.4)) * BLOCK_BUTTONS : 0;
-    var parts = [BLOCK_LINE, lines(cut(need.text, Math.round(room * 1.6)), Math.floor(per * 0.9)) * BLOCK_LINE, details, pictures, command, pastes, need.where ? lines(need.where) * BLOCK_LINE : 0, need.said ? lines(need.said) * BLOCK_LINE : 0, buttons, need.line ? BLOCK_LINE : 0].filter(Boolean);
+    var parts = [need.asked ? lines(askedLine(need, room)) * BLOCK_LINE : 0, BLOCK_LINE, lines(need.text, Math.floor(per * 0.9)) * BLOCK_LINE, details, pictures, command, pastes, need.where ? lines(need.where) * BLOCK_LINE : 0, need.said ? lines(need.said) * BLOCK_LINE : 0, ((_f = (_e = need.card) === null || _e === void 0 ? void 0 : _e.ask) === null || _f === void 0 ? void 0 : _f.screen) ? BLOCK_BUTTONS : 0, buttons, need.line ? BLOCK_LINE : 0].filter(Boolean);
     return Math.ceil((parts.reduce(function (n, part) { return n + part; }, 0) + (parts.length - 1) * BLOCK_GAP + BLOCK_EDGE) / BLOCK_ROW);
 };
 // What a block says, where its values to copy are looked for: its question and what it is about
@@ -239,12 +293,13 @@ var needBlock = function ($, ui, need, opts) {
     return squareOutline(ui.Box, opts.isCompact ? undefined : need.isActing ? LIVE : NEEDS, "need-outline-".concat(need.id), (
     // (compact, in the terminal's bar above the prompt, which has a few rows: no outline and no gaps)
     <ui.Box key={"need-".concat(need.id)} flexDirection="column" flexShrink={0} {...(opts.isCompact ? {} : { gap: 1, paddingX: 1, paddingY: 1 })}>
+      {/* What the person started its task with, quiet, as a result opens with it */}
+      {need.asked && !opts.isCompact ? <ui.Text key={"".concat(need.id, "-asked")} dimColor wrap="wrap">{askedLine(need, opts.room)}</ui.Text> : null}
       <ui.Text dimColor wrap="truncate-end">{"".concat(NEED_LABEL[need.kind]).concat(need.from ? " \u00B7 ".concat(need.from) : '')}</ui.Text>
-      {/* Whole in Details; on the small card cut at a word, with a mark, where the card has no room for it */}
-      <ui.Text wrap="wrap" color={need.isActing ? LIVE : NEEDS} bold>{withLinks(Link, isWhole ? need.text : cut(need.text, Math.round(room * 1.6)), "".concat(need.id, "-text"), need.text)}</ui.Text>
-      {/* What it is about, under its question: whole in Details and in the chat, and on the small card up to DETAILS_ON_CARD */}
+      <ui.Text wrap="wrap" color={need.isActing ? LIVE : NEEDS} bold>{withLinks(Link, need.text, "".concat(need.id, "-text"), need.text)}</ui.Text>
+      {/* What it is about, whole everywhere */}
       {need.details ? (<ui.Box key={"".concat(need.id, "-details")} flexDirection="column" minWidth={0}>
-          <ui.Markdown text={isWhole || need.details.length <= DETAILS_ON_CARD ? need.details : "".concat(cut(need.details, DETAILS_ON_CARD), "\n\nThe rest is in its Details.")}/>
+          <ui.Markdown text={need.details}/>
         </ui.Box>) : null}
       {(_a = opts.pictures) !== null && _a !== void 0 ? _a : null}
       {need.command ? (<ui.Box flexDirection="column" backgroundColor={FILL} paddingLeft={2}>
@@ -265,6 +320,10 @@ var needBlock = function ($, ui, need, opts) {
       {opts.isCompact ? null : pasteRow($, ui, need.id, needWords(need), need.command, room)}
       {need.where ? <ui.Text key={"".concat(need.id, "-where")} dimColor wrap="wrap">{need.where}</ui.Text> : null}
       {need.said ? <ui.Text key={"".concat(need.id, "-said")} color={NEEDS} wrap="wrap">{need.said}</ui.Text> : null}
+      {/* A question about the task's own screen opens the person's window onto it, their hands on it */}
+      {one && (ask === null || ask === void 0 ? void 0 : ask.screen) && !ask.refused && !one.chat && screenOf(one) ? (<ui.Box key={"".concat(need.id, "-screen")} flexDirection="row">
+          <ui.Button key={"".concat(need.id, "-screen-").concat(presses)} label={VIEW_SCREEN} onPress={function () { return void ((presses += 1), viewScreen($, one, true).catch(function (err) { return log($, "screen not shown: ".concat(String(err))); })); }}/>
+        </ui.Box>) : null}
       {(_c = (_b = need.extra) === null || _b === void 0 ? void 0 : _b.call(need, ui)) !== null && _c !== void 0 ? _c : null}
       {/* The one field a block keeps where the bar above the chat draws none */}
       {need.field && 'Input' in ui ? (<ui.Box width="100%" flexDirection="column">

@@ -102,7 +102,7 @@ var closeWelcome = function ($) { return __awaiter(_this, void 0, void 0, functi
         }
     });
 }); };
-// What the task is told that the panel starts when the person presses Bring in my old chats (or, where it can't, what the chat is sent): the two onboarding steps the mod ships, then the subjects recorded.
+// What the task is told that the panel starts when the person presses Bring in my old chats: the two onboarding steps the mod ships, then the subjects recorded.
 // On Windows python3 is often missing or only the Store's stand-in, which opens the Store: there Python is `python`, or `py -3`
 var indexAsk = function (root) { return indexText(root, dir, isWindows); };
 var indexOldChats = function ($) { return __awaiter(_this, void 0, void 0, function () {
@@ -111,7 +111,7 @@ var indexOldChats = function ($) { return __awaiter(_this, void 0, void 0, funct
             case 0: return [4 /*yield*/, closeWelcome($)];
             case 1:
                 _a.sent();
-                return [4 /*yield*/, panelStart($, { fork: false, background: true, subagentType: 'codopus:task', description: 'Bring in my old chats', prompt: indexAsk(pluginRoot($)) }, indexAsk(pluginRoot($)))];
+                return [4 /*yield*/, panelStart($, { fork: false, background: true, subagentType: 'codopus:task', description: 'Bring in my old chats', prompt: indexAsk(pluginRoot($)) })];
             case 2:
                 _a.sent();
                 return [2 /*return*/];

@@ -32,6 +32,7 @@ type Need = {
   field?: { key: string; placeholder: string; value?: string; isFocused?: boolean; onInput: (value: string) => void; onSubmit: (value: string) => void }
   isActing?: boolean
   asked?: string
+  label?: string
 }
 const NEED_LABEL: Record<NeedKind, string> = { permission: 'Permission', question: 'Question', password: 'Password', key: 'Key', disk: 'Disk space' }
 
@@ -217,6 +218,7 @@ const boxNeed = ($: EngineInterface, one: Asked, surface: string, canFocus = fal
     at: one.at,
     text: one.text,
     details: one.details,
+    ...(one.fields ? { label: SIGN_IN_LABEL } : {}),
     ...(command ? { command } : {}),
     ...(boxSaid.get(one.id) && !isOpen ? { said: boxSaid.get(one.id) } : {}),
     ...(isOpen || !boxHeldReply.has(one.id) ? {} : { extra: (ui: Ui) => heldReplyButtons($, ui, one.id, 'box') }),
@@ -224,7 +226,7 @@ const boxNeed = ($: EngineInterface, one: Asked, surface: string, canFocus = fal
       ? isOpen
         ? [close, refuse]
         : [
-            { key: `${id}-paste-${boxPresses}`, label: isKey && one.name ? PASTE_IT : TYPE_IT, isOpener: true, onPress: (press: { surface: string }) => openBar($, { kind: barKindOf(one, 'key'), id: one.id }, press.surface) },
+            { key: `${id}-paste-${boxPresses}`, label: isKey && one.name && !one.fields ? PASTE_IT : TYPE_IT, isOpener: true, onPress: (press: { surface: string }) => openBar($, { kind: barKindOf(one, 'key'), id: one.id }, press.surface) },
             refuse,
             ...(isKey ? [{ key: `${id}-respond-${boxPresses}`, label: ANSWER_IN_WORDS, isPlain: true, isOpener: true, onPress: (press: { surface: string }) => openBar($, { kind: 'words', id: one.id }, press.surface) }] : []),
           ]
@@ -237,7 +239,7 @@ const boxNeed = ($: EngineInterface, one: Asked, surface: string, canFocus = fal
       : {
           field: {
             key: `${id}-field-${mode === 'reply' ? 'reply-' : ''}${boxTries.get(one.id) ?? 0}`,
-            placeholder: mode === 'reply' ? 'Type your answer' : isKey && one.name ? 'Paste it here' : 'Type it here',
+            placeholder: mode === 'reply' ? 'Type your answer' : one.fields ? (signNext(one)?.label ?? '') : isKey && one.name ? 'Paste it here' : 'Type it here',
             ...(canFocus ? { isFocused: true } : {}),
             onInput: (value: string) => void ((value ? boxTyped.add(one.id) : boxTyped.delete(one.id)), holdTimes($)),
             onSubmit: (value: string) => submitBox($, one.id, mode, value),
@@ -320,7 +322,7 @@ const needBlock = ($: EngineInterface, ui: Ui, need: Need, opts: { isWhole?: boo
     <ui.Box key={`need-${need.id}`} flexDirection="column" flexShrink={0} {...(opts.isCompact ? {} : { gap: 1, paddingX: 1, paddingY: 1 })}>
       {/* What the person started its task with, quiet, as a result opens with it */}
       {need.asked && !opts.isCompact ? <ui.Text key={`${need.id}-asked`} dimColor wrap="wrap">{askedLine(need, opts.room)}</ui.Text> : null}
-      <ui.Text dimColor wrap="truncate-end">{`${NEED_LABEL[need.kind]}${need.from ? ` · ${need.from}` : ''}`}</ui.Text>
+      <ui.Text dimColor wrap="truncate-end">{`${need.label ?? NEED_LABEL[need.kind]}${need.from ? ` · ${need.from}` : ''}`}</ui.Text>
       <ui.Text wrap="wrap" color={need.isActing ? LIVE : NEEDS} bold>{withLinks(Link, need.text, `${need.id}-text`, need.text)}</ui.Text>
       {/* What it is about, whole everywhere */}
       {need.details ? (

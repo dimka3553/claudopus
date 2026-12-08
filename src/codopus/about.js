@@ -95,10 +95,10 @@ var versionsOf = function ($) { return __awaiter(_this, void 0, void 0, function
     });
 }); };
 var aboutView = function ($, ui, surface) { return __awaiter(_this, void 0, void 0, function () {
-    var Box, Link, Text, app, _a, version, installed, isWaiting, line;
+    var Box, Link, Text, app, _a, version, installed, isHad, isWaiting, _b, _c, line;
     var _this = this;
-    return __generator(this, function (_b) {
-        switch (_b.label) {
+    return __generator(this, function (_d) {
+        switch (_d.label) {
             case 0:
                 Box = ui.Box, Link = ui.Link, Text = ui.Text;
                 return [4 /*yield*/, (function () { return __awaiter(_this, void 0, void 0, function () { return __generator(this, function (_a) {
@@ -108,10 +108,19 @@ var aboutView = function ($, ui, surface) { return __awaiter(_this, void 0, void
                         }
                     }); }); })().catch(function () { return ''; })];
             case 1:
-                app = _b.sent();
+                app = _d.sent();
                 return [4 /*yield*/, versionsOf($)];
             case 2:
-                _a = _b.sent(), version = _a.version, installed = _a.installed, isWaiting = _a.isWaiting;
+                _a = _d.sent(), version = _a.version, installed = _a.installed, isHad = _a.isWaiting;
+                _b = isHad;
+                if (!_b) return [3 /*break*/, 4];
+                _c = isPastReady;
+                return [4 /*yield*/, noticeNow($, version, installed).catch(function () { return undefined; })];
+            case 3:
+                _b = !_c.apply(void 0, [_d.sent(), installed]);
+                _d.label = 4;
+            case 4:
+                isWaiting = _b;
                 line = function (key, name, body) { return (<Box key={key} flexDirection="row" alignItems="flex-start" gap={2} flexShrink={0}>
       <Box width={9} flexShrink={0}>
         <Text dimColor>{name}</Text>

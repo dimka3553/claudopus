@@ -32,6 +32,10 @@ out=$("$screen" nobody shot "$tmp/x.png" 2>&1); code=$?
 ok 'a screen that is not there says so, and how to start it' '[ "$code" = 4 ] && echo "$out" | grep -q "screen nobody start"'
 out=$("$screen" nobody dance 2>&1); code=$?
 ok 'a thing it does not do is refused' '[ "$code" = 2 ]'
+out=$("$screen" nobody type --key 'no name!' 2>&1); code=$?
+ok 'type --key takes only a saved key'"'"'s name, and goes through the secret runner' '[ "$code" = 2 ] && echo "$out" | grep -q "saved under" && grep -q '"'"'exec "$here/secret" "$4" here'"'"' "$screen"'
+out=$(CODOPUS_TYPE=SCREEN_TEST_NONE "$screen" nobody type --kept 2>&1); code=$?
+ok 'with nothing saved to type it types nothing' '[ "$code" = 2 ]'
 
 if [ -n "${CI:-}" ] || ! "$screen" check >/dev/null 2>&1; then
   echo "ok - the real screen is not tried here: this Mac does not let it take pictures, or has no browser for it"
@@ -71,6 +75,11 @@ x=$((wx + 200)); field=$((wy + bars + 75)); button=$((wy + bars + 225))
 "$screen" t click "$x" "$field" >/dev/null
 "$screen" t type 'typed by the task' >/dev/null
 ok 'a click and typing reach the page' '[ "$("$screen" t js "i.value")" = "typed by the task" ]'
+# a saved password is typed from the variable the secret runner gives it in, never from a word of the command, and none of it printed
+"$screen" t key cmd+a >/dev/null
+out=$(SCREEN_TEST_SAVED='saved pw "9$' CODOPUS_TYPE=SCREEN_TEST_SAVED "$screen" t type --kept 2>&1); code=$?
+ok 'a saved password is typed into the field from the keychain'"'"'s variable, and none of it is printed' '[ "$code" = 0 ] && [ "$out" = "typed 12 characters" ] && [ "$("$screen" t js "i.value")" = "saved pw \"9\$" ]'
+"$screen" t key cmd+a >/dev/null; "$screen" t type 'typed by the task' >/dev/null
 "$screen" t key cmd+a >/dev/null; "$screen" t type 'again' >/dev/null; "$screen" t key tab enter >/dev/null
 ok 'keys reach the page as a person'"'"'s: select all, type over, tab to the button, enter' '[ "$("$screen" t js "document.title")" = "pressed:again:true" ]'
 # read as a screen reader reads it: each part by its name, how it stands and where it is; a part pressed by its name; and each

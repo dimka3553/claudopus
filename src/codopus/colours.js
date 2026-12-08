@@ -208,7 +208,10 @@ var readHeard = function ($) { return __awaiter(void 0, void 0, void 0, function
     });
 }); };
 // What the person wrote to each of this chat's tasks on their cards, as the transcript reader takes it
-var cardWords = function (list) { return list.flatMap(function (one) { var _a; return (one.parentId || one.chat ? [] : ((_a = one.written) !== null && _a !== void 0 ? _a : []).map(function (w) { return (__assign({ id: one.id }, w)); })); }); };
+// A button pressed on its question is no words of theirs: kept so before 0.2.411, it is told by the card's line for the press
+// ("Release it — to: the question"), and left out
+var isPressWords = function (one, text) { return one.entries.some(function (entry) { return entry.kind === 'steer' && entry.text.startsWith("".concat(text, " \u2014 to: ")); }); };
+var cardWords = function (list) { return list.flatMap(function (one) { var _a; return (one.parentId || one.chat ? [] : ((_a = one.written) !== null && _a !== void 0 ? _a : []).filter(function (w) { return !isPressWords(one, w.text); }).map(function (w) { return (__assign({ id: one.id }, w)); })); }); };
 // A message written on a card is kept with where the transcript stands as it goes, read to its end first, so a reply that comes
 // after it, and only such a reply, quotes it (27 Nov: a result quoted a chat message of the day's, not what was written on its card)
 var WRITTEN_KEPT = 6;
@@ -762,11 +765,11 @@ var withTaskBox = function ($_1, e_1, reply_1, ui_1) {
         args_1[_i - 4] = arguments[_i];
     }
     return __awaiter(void 0, __spreadArray([$_1, e_1, reply_1, ui_1], args_1, true), void 0, function ($, e, reply, ui, waits) {
-        var given, _a, ids, cards, isResult, isPart, bits, _b, hash, first, Box, Button, Markdown, Text, boxed, inBox, under, links, colourOfTask, titleOfTask, edgeOf, stateOf, headOf, quoteOn, kind, isMore, box;
-        var _c, _d, _e;
+        var given, _a, ids, cards, isResult, isPart, bits, _b, hash, first, Box, Button, Markdown, Text, boxed, inBox, under, links, colourOfTask, titleOfTask, edgeOf, stateOf, headOf, quoteOn, kept, glanceBox, pressesOf, bitBoxes, _c, kind, isMore, glanced, _d, box;
+        var _e, _f, _g;
         if (waits === void 0) { waits = []; }
-        return __generator(this, function (_f) {
-            switch (_f.label) {
+        return __generator(this, function (_h) {
+            switch (_h.label) {
                 case 0:
                     if (e.props.isSummary || e.props.text.trim() === NO_ANSWER)
                         return [2 /*return*/, reply];
@@ -774,11 +777,11 @@ var withTaskBox = function ($_1, e_1, reply_1, ui_1) {
                     if (!isColoured) return [3 /*break*/, 2];
                     return [4 /*yield*/, replyTasks($, e.requestId, e.props.text)];
                 case 1:
-                    _b = _f.sent();
+                    _b = _h.sent();
                     return [3 /*break*/, 3];
                 case 2:
                     _b = { ids: [], cards: [], isResult: false, isPart: false, bits: [] };
-                    _f.label = 3;
+                    _h.label = 3;
                 case 3:
                     _a = _b, ids = _a.ids, cards = _a.cards, isResult = _a.isResult, isPart = _a.isPart, bits = _a.bits;
                     hash = colourTextHash(e.props.text);
@@ -834,7 +837,7 @@ var withTaskBox = function ($_1, e_1, reply_1, ui_1) {
       </Box>
       {stateOf(id, kind, tag)}
       {kind === 'other' ? null : <Button key={"task-result-".concat(tag).concat(id, "-").concat(presses)} label="Result" plain hover={{ scope: "task-result-".concat(tag).concat(id), underline: true }} onPress={function () { return void openResultOf($, id).catch(function (err) { return log($, "result not opened: ".concat(String(err))); }); }}/>}
-      <Button key={"task-reply-".concat(tag).concat(id, "-").concat(presses)} label="Reply" plain dimColor hover={{ scope: "task-reply-".concat(tag).concat(id), underline: true }} onPress={function (press) { return void replyToTask($, id, press.surface).catch(function (err) { return log($, "reply box not opened: ".concat(String(err))); }); }}/>
+      {kind === 'result' ? null : <Button key={"task-reply-".concat(tag).concat(id, "-").concat(presses)} label="Reply" plain dimColor hover={{ scope: "task-reply-".concat(tag).concat(id), underline: true }} onPress={function (press) { return void replyToTask($, id, press.surface).catch(function (err) { return log($, "reply box not opened: ".concat(String(err))); }); }}/>}
     </Box>);
                     };
                     quoteOn = function (id, tag) {
@@ -844,16 +847,59 @@ var withTaskBox = function ($_1, e_1, reply_1, ui_1) {
                         var words = ((_d = (_b = quoteFor(colourIndex, id, row)) !== null && _b !== void 0 ? _b : (_c = cards.find(function (one) { return one.id === id; })) === null || _c === void 0 ? void 0 : _c.words) !== null && _d !== void 0 ? _d : '').trim();
                         return words ? quoteOf($, ui, "".concat(mark(e.requestId), "-").concat(tag).concat(id), words) : null;
                     };
-                    // Several results in one reply: each in a box of its own, under its own task's name, with what the chat said around them plain
+                    return [4 /*yield*/, ownReports($).catch(function () { return []; })];
+                case 4:
+                    kept = (_h.sent()).filter(function (r) { return ids.includes(r.agent) || bits.some(function (bit) { return bit.id === r.agent; }); });
+                    glanceBox = function (id, said, tag, isPictured) { return __awaiter(void 0, void 0, void 0, function () {
+                        var g, card, r, pic, _a, rest, onAsk, key;
+                        var _b, _c, _d;
+                        return __generator(this, function (_e) {
+                            switch (_e.label) {
+                                case 0:
+                                    g = glanceOf(said);
+                                    if (!g)
+                                        return [2 /*return*/, null];
+                                    card = cards.find(function (one) { return one.id === id; });
+                                    r = kept.find(function (one) { return one.agent === id; });
+                                    if (!(isPictured && 'Svg' in ui)) return [3 /*break*/, 2];
+                                    return [4 /*yield*/, glancePic($, g, r)];
+                                case 1:
+                                    _a = _e.sent();
+                                    return [3 /*break*/, 3];
+                                case 2:
+                                    _a = undefined;
+                                    _e.label = 3;
+                                case 3:
+                                    pic = _a;
+                                    rest = glanceRest(g, g.rest || ((card === null || card === void 0 ? void 0 : card.answer) ? ((_c = (_b = glanceOf(card.answer)) === null || _b === void 0 ? void 0 : _b.rest) !== null && _c !== void 0 ? _c : '') : ''));
+                                    onAsk = function (surface) { return void replyToTask($, id, surface).catch(function (err) { return log($, "reply box not opened: ".concat(String(err))); }); };
+                                    key = "".concat(mark(e.requestId), "-").concat(tag).concat(id);
+                                    return [2 /*return*/, glanceDrawn(ui, key, g, pic, glanceActs($, g, key, id, card, (_d = card === null || card === void 0 ? void 0 : card.made) !== null && _d !== void 0 ? _d : r === null || r === void 0 ? void 0 : r.made, onAsk, r === null || r === void 0 ? void 0 : r.id, rest ? <Markdown key="glance-rest" text={rest}/> : undefined), String(presses), thisMac())];
+                            }
+                        });
+                    }); };
+                    pressesOf = function (id, tag) { var _a; return glancePresses(ui, glanceActs($, GLANCE_NONE, "".concat(mark(e.requestId), "-").concat(tag).concat(id), id, cards.find(function (one) { return one.id === id; }), undefined, function (to) { return void replyToTask($, id, to); }, (_a = kept.find(function (one) { return one.agent === id; })) === null || _a === void 0 ? void 0 : _a.id), String(presses)); };
+                    if (!bits.length) return [3 /*break*/, 6];
+                    return [4 /*yield*/, Promise.all(bits.map(function (bit, n) { return (bit.id && !bit.isPart ? glanceBox(bit.id, bit.text, "".concat(n, "-"), false) : null); }))];
+                case 5:
+                    _c = _h.sent();
+                    return [3 /*break*/, 7];
+                case 6:
+                    _c = [];
+                    _h.label = 7;
+                case 7:
+                    bitBoxes = _c;
                     if (bits.length)
                         return [2 /*return*/, (<Box key={"task-boxes-".concat(mark(e.requestId))} flexDirection="column" gap={1}>
         {bits.map(function (bit, n) {
+                                    var _a;
                                     return bit.id ? (<Box key={"task-box-".concat(mark(e.requestId), "-").concat(n)} flexDirection="column" borderStyle="round" borderColor={edgeOf(bit.isPart ? 'part' : 'result', bit.id)} paddingX={1} gap={1}>
               <Box key="task-box-head" flexDirection="row" flexWrap="wrap" columnGap={2}>
                 {headOf(bit.id, bit.isPart ? 'part' : 'result', "".concat(n, "-"))}
               </Box>
               {quoteOn(bit.id, "".concat(n, "-"))}
-              <Markdown key={"task-bit-".concat(n)} text={bit.text}/>
+              {(_a = bitBoxes[n]) !== null && _a !== void 0 ? _a : <Markdown key={"task-bit-".concat(n)} text={bit.text}/>}
+              {bitBoxes[n] || bit.isPart ? null : pressesOf(bit.id, "".concat(n, "-"))}
               {bits.findIndex(function (one) { return one.id === bit.id; }) === n ? waitsDrawn(ui, inBox(bit.id), true) : null}
             </Box>) : (<Markdown key={"task-bit-".concat(n)} text={bit.text}/>);
                                 })}
@@ -861,13 +907,24 @@ var withTaskBox = function ($_1, e_1, reply_1, ui_1) {
         {links}
       </Box>)];
                     kind = isResult ? (isPart ? 'part' : 'result') : 'other';
-                    isMore = kind === 'other' && Boolean((_d = (_c = colourIndex.more) === null || _c === void 0 ? void 0 : _c[e.requestId]) !== null && _d !== void 0 ? _d : (_e = colourIndex.more) === null || _e === void 0 ? void 0 : _e[hash]);
+                    isMore = kind === 'other' && Boolean((_f = (_e = colourIndex.more) === null || _e === void 0 ? void 0 : _e[e.requestId]) !== null && _f !== void 0 ? _f : (_g = colourIndex.more) === null || _g === void 0 ? void 0 : _g[hash]);
+                    if (!(kind === 'result' && ids.length === 1)) return [3 /*break*/, 9];
+                    return [4 /*yield*/, glanceBox(first, e.props.text, '', true)];
+                case 8:
+                    _d = _h.sent();
+                    return [3 /*break*/, 10];
+                case 9:
+                    _d = null;
+                    _h.label = 10;
+                case 10:
+                    glanced = _d;
                     box = (<Box key={"task-box-".concat(mark(e.requestId))} flexDirection="column" borderStyle="round" borderColor={edgeOf(kind, first)} paddingX={1} gap={1}>
       {isMore ? null : (<Box key="task-box-head" flexDirection="row" flexWrap="wrap" columnGap={2}>
           {ids.map(function (id) { return headOf(id, kind); })}
         </Box>)}
       {isMore ? null : quoteOn(first)}
-      {reply}
+      {glanced !== null && glanced !== void 0 ? glanced : reply}
+      {glanced || kind !== 'result' || ids.length !== 1 ? null : pressesOf(first, '')}
       {waitsDrawn(ui, waits.filter(function (one) { return ids.includes(one.id); }), true)}
       {links}
     </Box>);

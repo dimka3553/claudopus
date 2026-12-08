@@ -149,8 +149,9 @@ var MOMENT = /\s(?:-version|-h|-help|--help|-codecs|-formats|-encoders|-decoders
 // it may start workers of its own
 var TEST_STEP = /^(?:(?:npx|pnpm(?: exec| dlx)?|bunx|yarn|uv\s+run|poetry\s+run)\s+(?:-\S+\s+)*)?(?:(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:test|t)(?::\S+)?(?:\s|$)|vitest\b(?!\s+(?:--version|list)\b)|jest\b|mocha\b|ava\b|pytest\b|py\.test\b|python3?\s+-m\s+(?:pytest|unittest)\b|tox\b|nox\b|go\s+test\b|cargo\s+(?:test|nextest)\b|swift\s+test\b|xcodebuild\b.*\stest\b|playwright\s+test\b|cypress\s+run\b|rspec\b|phpunit\b|deno\s+test\b|node\s+(?:\S+\s+)*--test\b|turbo\s+(?:run\s+)?test\b|nx\s+(?:run-many\s+.*)?test\b|\S+\s+plugin\s+test\b|node\s+\S*guard\.mjs\s+(?:area|all|break|new)\b)/;
 var MOD_OWN = /(?:^|\/)bin\/release\b/;
-// The turn runner as a command's own program, by its path as written, with what it is given: '<command>', "<command>" or words
-var TURN = /(^|[\s;&|(])(?:"[^"]*[\\/]bin[\\/]turn"|(?:[^\s;&|(]*[\\/])?bin[\\/]turn)\s+(?:'([^']*)'|"((?:\\.|[^"\\])*)")?/g;
+// The turn runner as a command's own program, by its path as written, with the lane it is given (--light, --heavy or --cloud) and
+// what it is given: '<command>', "<command>" or words
+var TURN = /(^|[\s;&|(])(?:"[^"]*[\\/]bin[\\/]turn"|(?:[^\s;&|(]*[\\/])?bin[\\/]turn)(?:\s+--(?:light|heavy|cloud)\b)*\s+(?:'([^']*)'|"((?:\\.|[^"\\])*)")?/g;
 var isInTurn = function (cmd) { return new RegExp(TURN.source).test(cmd); };
 exports.isInTurn = isInTurn;
 var heavyOf = function (cmd, scripts) {
@@ -181,7 +182,7 @@ exports.heavyOf = heavyOf;
 // What a task is told when it sends a heavy command any way but through the turn runner, `turn` its path
 var HEAVY_WORDS = { browser: 'browser run', build: 'build', render: 'render', test: 'test run' };
 var TURN_SEND = function (kind, turn, machine) {
-    return "Not run: a ".concat(HEAVY_WORDS[kind], " runs on this ").concat(machine, " only in its turn, one heavy command at a time across every task, so tasks never pile them up. Send the same command as `").concat(turn, " '<command>'` with `run_in_background: true`: it waits for any other heavy command to end, and while the ").concat(machine, " is busy, then runs it at a low priority with few workers (on battery on the slow, low-power cores). Give a test runner few workers too (`--maxWorkers=2`, `--workers=2`, `-n 2`). A full test suite runs on GitHub Actions or in the cloud where the project has them; here only the tests of what you changed.");
+    return "Not run: a ".concat(HEAVY_WORDS[kind], " runs on this ").concat(machine, " only in its turn, a few heavy commands at a time across every task, so tasks never pile them up. Send the same command as `").concat(turn, " '<command>'` with `run_in_background: true`: it runs at once while there is room, else waits for one to end, at a low priority with few workers (on battery, or while the ").concat(machine, " is busy, on the slow, low-power cores); a command it has seen to be quick or to mostly wait runs at once in its light lane, and `").concat(turn, " --cloud '<command>'` runs it on the cloud machine where one is set up. Give a test runner few workers too (`--maxWorkers=2`, `--workers=2`, `-n 2`). A full test suite runs on GitHub Actions or in the cloud where the project has them; here only the tests of what you changed.");
 };
 exports.TURN_SEND = TURN_SEND;
 // The port a server listens on, from its command or what it wrote

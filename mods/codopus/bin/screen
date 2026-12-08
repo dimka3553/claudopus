@@ -9,6 +9,9 @@
 #   screen NAME look [WORDS] [--wait S]   what is on it, read as a screen reader reads it: each part's name, state and place
 #   screen NAME click WORDS           a press on the part of that name, where it is drawn; click, type and key say what they did
 #   screen NAME type TEXT             screen NAME key KEYS...  screen NAME scroll X Y DY [DX]      screen NAME drag X1 Y1 X2 Y2 [--pointer]
+#   screen NAME type --key KEY        types the key or password saved as KEY into the field in front, straight from the keychain
+#                                     through the secret runner (which asks for one not saved yet, once): the value is in no
+#                                     command line and nothing printed, so a task signs in with a password it never reads
 # In its browser a click, a drag and the wheel are a real mouse's at that very spot, sent to the browser alone, so the person's
 # pointer stays theirs; --pointer borrows their pointer for a moment for the few things that take nothing else (a slider, a drop).
 #   screen NAME js CODE               screen NAME windows      screen NAME info
@@ -22,4 +25,27 @@ here=$(cd "$(dirname "$0")" && pwd)
 if [ "$(uname -s)" != Darwin ]; then echo "screen: a task's own screen is made on a Mac only" >&2; exit 69; fi
 major=$(sw_vers -productVersion 2>/dev/null | cut -d. -f1)
 if [ "${major:-0}" -lt 14 ]; then echo "screen: a task's own screen needs macOS 14 or later" >&2; exit 69; fi
+if [ "${2:-}" = type ] && [ "${3:-}" = --key ]; then
+  [ $# = 4 ] && [[ $1 =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && $4 =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || { echo "screen: type --key takes the name the key or password is saved under: screen NAME type --key KEY" >&2; exit 2; }
+  exec "$here/secret" "$4" here "CODOPUS_TYPE=$4 $(printf '%q' "$here/screen") $1 type --kept"
+fi
+# (the secret runner's side of type --key: the value is in the variable CODOPUS_TYPE names, and goes to the screen's program as
+# its own words go, down its socket, never as a word of a command)
+if [ "${2:-}" = type ] && [ "${3:-}" = --kept ] && [ $# = 3 ]; then
+  exec /usr/bin/perl -MJSON::PP -MIO::Socket::UNIX -e '
+    my ($name, $dir) = @ARGV;
+    my $value = $ENV{ $ENV{CODOPUS_TYPE} // "" } // "";
+    length $value or do { print STDERR "screen: type --key was given nothing to type\n"; exit 2 };
+    utf8::decode($value);
+    my $gone = sub { print STDERR "screen: \"$name\" is not there. Start it first, in the background: screen $name start\n"; exit 4 };
+    open my $in, "<", "$dir/$name.json" or $gone->();
+    my $state = eval { decode_json(do { local $/; <$in> }) } or $gone->();
+    my $sock = IO::Socket::UNIX->new(Peer => $state->{sock}) or $gone->();
+    print $sock JSON::PP->new->utf8->encode({ do => "type", text => $value }), "\n";
+    my $back = eval { decode_json(do { local $/; <$sock> } // "") } or do { print STDERR "screen: \"$name\" ended before it answered\n"; exit 4 };
+    if ($back->{ok}) { print "$back->{text}\n" if length($back->{text} // ""); exit 0 }
+    print STDERR "screen: $back->{text}\n";
+    exit($back->{code} // 1);
+  ' "$1" "${CODOPUS_SCREENS_DIR:-$HOME/.claude/codopus/screens}"
+fi
 exec "$here/../screen/screen" "$@"
