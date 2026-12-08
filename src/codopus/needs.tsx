@@ -120,16 +120,6 @@ const wordsOn = ($: EngineInterface, key: string, draft: string, inBar: boolean,
           onSubmit: (value: string) => void (value.trim() && (replies.set(draft, (replies.get(draft) ?? 0) + 1), freeTimes($), send(value))),
         },
       }
-// What a release puts on main, in plain words: the task's own line for it, else that it gave none; the subjects of its commits; then
-// how many commits and files, its branch and where from
-const releaseAbout = (gate: Gate) => {
-  const count = (gate.commits?.length ?? 0) + (gate.more ?? 0)
-  const commits = gate.commits?.length ? [...gate.commits.map(one => `- ${one}`), ...(gate.more ? [`- and ${gate.more} more`] : [])].join('\n') : ''
-  const facts = [count ? `${count} ${count === 1 ? 'commit' : 'commits'}` : '', gate.files ? `${gate.files} changed ${gate.files === 1 ? 'file' : 'files'}` : '', `branch ${gate.branch ?? ''}`, gate.folder ? `from ${shortPath(gate.folder)}` : '']
-    .filter(Boolean)
-    .join(' · ')
-  return [gate.reason ?? (commits ? 'Claude gave no reason for it. Its commits say:' : ''), commits, `${facts.charAt(0).toUpperCase()}${facts.slice(1)}`].filter(Boolean).join('\n\n')
-}
 // A permission the admin gate holds: an admin command, a release, a change to a file of the person's, or one it undid
 const gateNeed = ($: EngineInterface, gate: Gate, card: string, elsewhere: boolean, from = '', surface = ''): Need => {
   const id = `gate-${gate.id}`
@@ -141,7 +131,7 @@ const gateNeed = ($: EngineInterface, gate: Gate, card: string, elsewhere: boole
     : gate.isUndone
     ? `${gate.isOutside ? 'Something outside the panel changed this file, maybe you in an editor' : 'A command wrote to this file'}, so the change was undone. ${ALLOW} makes it again. Either way the changed text is kept beside the file as a .put-back copy.`
     : gate.kind === 'release'
-      ? releaseAbout(gate)
+      ? releaseAbout(gate, gate.folder ? shortPath(gate.folder) : '')
       : gate.isWork
         ? `${ALLOW} also covers this task's next admin commands.`
         : !gate.command

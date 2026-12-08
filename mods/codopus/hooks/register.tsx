@@ -41,7 +41,7 @@ import { answerJson, applyProgress, areasFrom, chatEventOf, asideLines, entriesF
 import { HISTORY_MOST, PAGE_FRESH, PAGE_SYSTEM, factCalls, gainedSince, holdsStems, latestBlock, latestIn, listChanges, listKeys, liveFacts, pageBehind, recallStems, saidEntry, splitHistory, startTold, tidyTopics, topicsFor, topicsShown, withLatest, withoutLatest } from './topics'
 import { readsOnly } from './reads'
 import { groupPlace, isSettled, ownWord, PLACE_AGAIN, PLACE_W, placeSvg, placeWith, thingWord } from './places'
-import { answeredBlock, answeredInDetails, answeredLine, answeredMore, isAnswerTo, waitShownOf, waitShownOfAnswered, talkText, withAnswered, withoutAnswered } from './answered'
+import { answeredBlock, answeredInDetails, answeredLine, answeredMore, isAnswerTo, releaseAbout, waitShownOf, waitShownOfAnswered, talkText, withAnswered, withoutAnswered } from './answered'
 import type { Answered, WaitShown } from './answered'
 import type { SignField, SbosKind, SbosName } from './texts'
 import { Builder as ColourBuilder, handedIn, joinBits, linksIn as replyLinksIn, PALETTE, passedOn, personWords, quoteFor, slotsFor, textHash as colourTextHash } from './colours'
@@ -11143,14 +11143,6 @@ onInput: () => void holdTimes($),
 onSubmit: (value: string) => void (value.trim() && (replies.set(draft, (replies.get(draft) ?? 0) + 1), freeTimes($), send(value))),
 },
 }
-const releaseAbout = (gate: Gate) => {
-const count = (gate.commits?.length ?? 0) + (gate.more ?? 0)
-const commits = gate.commits?.length ? [...gate.commits.map(one => `- ${one}`), ...(gate.more ? [`- and ${gate.more} more`] : [])].join('\n') : ''
-const facts = [count ? `${count} ${count === 1 ? 'commit' : 'commits'}` : '', gate.files ? `${gate.files} changed ${gate.files === 1 ? 'file' : 'files'}` : '', `branch ${gate.branch ?? ''}`, gate.folder ? `from ${shortPath(gate.folder)}` : '']
-.filter(Boolean)
-.join(' · ')
-return [gate.reason ?? (commits ? 'Claude gave no reason for it. Its commits say:' : ''), commits, `${facts.charAt(0).toUpperCase()}${facts.slice(1)}`].filter(Boolean).join('\n\n')
-}
 const gateNeed = ($: EngineInterface, gate: Gate, card: string, elsewhere: boolean, from = '', surface = ''): Need => {
 const id = `gate-${gate.id}`
 const isHeld = (gateHeld.has(gate.id) || gateParked.has(gate.id)) && !elsewhere
@@ -11160,7 +11152,7 @@ const about = gate.kind === 'confirm'
 : gate.isUndone
 ? `${gate.isOutside ? 'Something outside the panel changed this file, maybe you in an editor' : 'A command wrote to this file'}, so the change was undone. ${ALLOW} makes it again. Either way the changed text is kept beside the file as a .put-back copy.`
 : gate.kind === 'release'
-? releaseAbout(gate)
+? releaseAbout(gate, gate.folder ? shortPath(gate.folder) : '')
 : gate.isWork
 ? `${ALLOW} also covers this task's next admin commands.`
 : !gate.command

@@ -528,6 +528,7 @@ declare global {
   export import answeredLine = M26.answeredLine
   export import answeredMore = M26.answeredMore
   export import isAnswerTo = M26.isAnswerTo
+  export import releaseAbout = M26.releaseAbout
   export import waitShownOf = M26.waitShownOf
   export import waitShownOfAnswered = M26.waitShownOfAnswered
   export import talkText = M26.talkText

@@ -7,6 +7,7 @@ import { HIDE_COMMAND, SHOW_COMMAND } from './confirm'
 
 type Ui = ElementTable
 type Ask = NonNullable<Todo['ask']>
+type Gate = NonNullable<Todo['admins']>[number]
 export type Answered = NonNullable<Todo['answered']>[number]
 // How many a card keeps, the newest
 const ANSWERED_KEPT = 12
@@ -34,6 +35,17 @@ export const answeredLine = (said: string, isPress = false) => `✓ You ${isPres
 // (kept with it once it is answered)
 export const talkText = (talk: { by: 'you' | 'task'; text: string }[] | undefined) =>
   (talk ?? []).map(one => (one.by === 'you' ? `**You asked:** ${one.text}` : `**The answer:** ${one.text}`)).join('\n\n')
+
+// What a release puts on main, in plain words: the task's own line for it, else that it gave none; the subjects of its commits; then
+// how many commits and files, its branch and where from (`from`: its folder, as short as its place needs)
+export const releaseAbout = (gate: Gate, from: string) => {
+  const count = (gate.commits?.length ?? 0) + (gate.more ?? 0)
+  const commits = gate.commits?.length ? [...gate.commits.map(one => `- ${one}`), ...(gate.more ? [`- and ${gate.more} more`] : [])].join('\n') : ''
+  const facts = [count ? `${count} ${count === 1 ? 'commit' : 'commits'}` : '', gate.files ? `${gate.files} changed ${gate.files === 1 ? 'file' : 'files'}` : '', `branch ${gate.branch ?? ''}`, from ? `from ${from}` : '']
+    .filter(Boolean)
+    .join(' · ')
+  return [gate.reason ?? (commits ? 'Claude gave no reason for it. Its commits say:' : ''), commits, `${facts.charAt(0).toUpperCase()}${facts.slice(1)}`].filter(Boolean).join('\n\n')
+}
 
 // What a line of the chat showed of a card's question, kept by its reply so the line says the same after the answer: when it was
 // asked, its label and words, what it said and its command, and what the person answered once that is known. `isAsk`: a task's
