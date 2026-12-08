@@ -92,6 +92,7 @@ var lookEnds = function ($) { return __awaiter(_this, void 0, void 0, function (
                 return [4 /*yield*/, read($, todos)];
             case 2:
                 list = _b.sent();
+                endScreens($, list);
                 cards = list.filter(function (one) { return !one.parentId; });
                 return [4 /*yield*/, read($, flows)];
             case 3:

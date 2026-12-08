@@ -60,7 +60,7 @@ var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
     return to.concat(ar || Array.prototype.slice.call(from));
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.windowsEngine = exports.windowsAppData = exports.stampOf = exports.isNewer = exports.isUpdateDue = exports.lookEveryOf = exports.LOOK_EVERY_HOURS = exports.noticeOf = exports.folderMarketplace = exports.install = exports.download = exports.DOWNLOAD_REF = exports.treeOfFolder = exports.TREE_OF_FOLDER = exports.fetchProgress = exports.STEP_STALE = exports.stepsOf = exports.FAILS = exports.folderReady = exports.MID_WAY = exports.sizeText = exports.missedOn = exports.publishedOf = exports.isTree = exports.isVersion = exports.updateSteps = exports.updatedArt = exports.updatedLook = exports.updatedFrom = exports.UPDATED_LATE = exports.UPDATED_SAYS = exports.UPDATED_FOR = exports.isReloadDue = exports.RELOAD_AGAIN = exports.RELOAD_EVERY = exports.copyOf = exports.installedVersionOf = exports.versionOnPage = exports.scopeOf = exports.installedFrom = exports.UPDATE_AFTER = exports.UPDATE_LOOK = exports.UPDATE_EVERY = exports.VERSION_WAIT = exports.VERSION_PAGE = void 0;
+exports.windowsEngine = exports.windowsAppData = exports.stampOf = exports.isNewer = exports.isUpdateDue = exports.lookEveryOf = exports.LOOK_EVERY_HOURS = exports.noticeOf = exports.isPastReady = exports.folderMarketplace = exports.install = exports.download = exports.DOWNLOAD_REF = exports.treeOfFolder = exports.TREE_OF_FOLDER = exports.fetchProgress = exports.STEP_STALE = exports.ONE_PRESS_FAILS = exports.keptSaid = exports.stepsOf = exports.FAILS = exports.folderReady = exports.MID_WAY = exports.sizeText = exports.missedOn = exports.publishedOf = exports.isTree = exports.isVersion = exports.updateSteps = exports.updatedArt = exports.updatedLook = exports.updatedFrom = exports.UPDATED_LATE = exports.UPDATED_SAYS = exports.UPDATED_FOR = exports.isReloadDue = exports.RELOAD_AGAIN = exports.RELOAD_EVERY = exports.copyOf = exports.installedVersionOf = exports.versionOnPage = exports.scopeOf = exports.installedFrom = exports.UPDATE_AFTER = exports.UPDATE_LOOK = exports.UPDATE_EVERY = exports.VERSION_WAIT = exports.VERSION_PAGE = void 0;
 // The page that says which version is current: site/version.json, made by build.mjs from plugin.json and served from main
 exports.VERSION_PAGE = 'https://www.codopus.ai/latest.json';
 // How long the page may take to answer before the look counts it as not read
@@ -360,6 +360,16 @@ var stepsOf = function (text) {
     }
 };
 exports.stepsOf = stepsOf;
+// What a step that failed left as it was
+var keptSaid = function (fail, loaded) {
+    return fail === 'installed-mismatch' ? "New chats keep v".concat(loaded, ".") : fail === 'kept-copy' ? "This chat still runs v".concat(loaded, ".") : "Nothing changed: this chat still runs v".concat(loaded, ".");
+};
+exports.keptSaid = keptSaid;
+// Why Update could not update this chat, where Update's own words differ from FAILS'
+exports.ONE_PRESS_FAILS = {
+    'newer-out': 'a newer version came out while Codopus was updating',
+    gone: 'the new version is no longer there',
+};
 // A step under way that has said nothing for this long has stopped: its chat closed or reloaded mid-way
 exports.STEP_STALE = 90000;
 // git's own progress as a download comes: the percent of what it receives and how much so far, then of resolving what came
@@ -739,19 +749,29 @@ var folderMarketplace = function (known, root) {
     }
 };
 exports.folderMarketplace = folderMarketplace;
+// ---- The notice: one line of where updating stands for this chat ----
+// What the panel says, worked out from what is true now: the version this chat runs, the version the Mac has (installed, or the
+// folder it runs from), what the last look saw, the steps file, and what the person put off or skipped. `reload` is a chat behind
+// what the Mac has, said only while nothing newer than that is out; `cannot` a set-up a release never reaches
+// Whether a notice offers a version newer than the one the Mac has ready: that one is then not said to be ready
+var isPastReady = function (n, installed) { return Boolean(n && n.kind !== 'reload' && (0, exports.isVersion)(installed) && (0, exports.isNewer)(n.version, installed)); };
+exports.isPastReady = isPastReady;
 var noticeOf = function (at) {
     var _a, _b, _c;
     var loaded = at.loaded, installed = at.installed, steps = at.steps, now = at.now;
     if (!(0, exports.isVersion)(loaded))
         return undefined;
     var isPut = function (version) { return Boolean(at.later && at.later.version === version && now < at.later.until); };
-    // The Mac has a newer copy than this chat runs: what is left is this chat's reload
-    if ((0, exports.isVersion)(installed) && (0, exports.isNewer)(installed, loaded))
-        return isPut(installed) ? undefined : { kind: 'reload', version: installed };
     var out = (_b = [at.seen, (_a = at.page) === null || _a === void 0 ? void 0 : _a.version].filter(exports.isVersion).sort(function (a, b) { return ((0, exports.isNewer)(a, b) ? -1 : 1); })[0]) !== null && _b !== void 0 ? _b : '';
     var isOut = function (version) { return (0, exports.isNewer)(version, loaded) && !((0, exports.isVersion)(at.skipped) && !(0, exports.isNewer)(version, at.skipped)) && !isPut(version); };
-    // A step on this Mac, for a version still newer than this chat's and no older than the newest out
-    if (steps && (0, exports.isNewer)(steps.version, loaded) && !(out && (0, exports.isNewer)(out, steps.version))) {
+    // What the Mac has, when that is newer than this chat runs
+    var has = (0, exports.isVersion)(installed) && (0, exports.isNewer)(installed, loaded) ? installed : loaded;
+    // The Mac has a newer copy than this chat runs: what is left is this chat's reload. Not while a still newer one is out (8 Dec: 0.2.422
+    // was said to be ready beside 0.2.423 out, two updates for one): then the newest is offered, and one update lands on it
+    if (has !== loaded && !(out && (0, exports.isNewer)(out, has) && isOut(out)))
+        return isPut(has) ? undefined : { kind: 'reload', version: has };
+    // A step on this Mac, for a version still newer than this chat's and the Mac's, and no older than the newest out
+    if (steps && (0, exports.isNewer)(steps.version, has) && !(out && (0, exports.isNewer)(out, steps.version))) {
         var isLive = now - steps.at < exports.STEP_STALE && now >= steps.at;
         if (steps.stage === 'downloading' || steps.stage === 'installing')
             return isLive

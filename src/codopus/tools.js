@@ -230,65 +230,6 @@ var toolHooks = function (on) {
             }
         });
     }); });
-    // A meeting's words to a task it is about: the person's reply on that task's card, as the card's own box sends it (asking.tsx)
-    on('tool.call', { tool: 'mcp__codopus__tell' }, function ($, e) { return __awaiter(_this, void 0, void 0, function () {
-        var input, task, words, brief, _a, _b, _c, _d, card, _e;
-        var _f, _g;
-        return __generator(this, function (_h) {
-            switch (_h.label) {
-                case 0:
-                    input = e;
-                    task = String((_f = input.task) !== null && _f !== void 0 ? _f : '').trim();
-                    words = String((_g = input.words) !== null && _g !== void 0 ? _g : '').trim();
-                    if (!e.agentId) return [3 /*break*/, 3];
-                    _b = readOr;
-                    _c = [$];
-                    _d = ledgerPart;
-                    return [4 /*yield*/, read($, me)];
-                case 1: return [4 /*yield*/, _b.apply(void 0, _c.concat([_d.apply(void 0, [(_h.sent()).id, e.agentId, 'brief'])]))];
-                case 2:
-                    _a = _h.sent();
-                    return [3 /*break*/, 4];
-                case 3:
-                    _a = '';
-                    _h.label = 4;
-                case 4:
-                    brief = _a;
-                    if (!task || !meetLinkOf(brief) || !brief.includes("\nTask: ".concat(task, " \u00B7")))
-                        return [2 /*return*/, { result: TELL_REFUSED }];
-                    return [4 /*yield*/, read($, todos)];
-                case 5:
-                    card = (_h.sent()).find(function (one) { return one.id === task && !one.chat && !one.parentId; });
-                    if (!card)
-                        return [2 /*return*/, { result: "Not sent: no task ".concat(task, " of this chat can be reached.") }
-                            // ("that's fine": Mark as done, as on its card, which a plan's task follows)
-                        ];
-                    if (!(input.done === true)) return [3 /*break*/, 9];
-                    if (!(card.status === 'working')) return [3 /*break*/, 6];
-                    _e = { result: 'Not marked done: that task is at work.' };
-                    return [3 /*break*/, 8];
-                case 6: return [4 /*yield*/, dismiss($, task)];
-                case 7:
-                    _e = (_h.sent(), { result: "Marked \u201C".concat(titleOf(card), "\u201D done.") });
-                    _h.label = 8;
-                case 8: return [2 /*return*/, _e];
-                case 9:
-                    if (!words)
-                        return [2 /*return*/, { result: 'Not sent: give the words.' }];
-                    return [4 /*yield*/, changeTask($, task, words)
-                        // (sent from inside this call's own hook, as a press's reply is: tabs.tsx)
-                    ];
-                case 10:
-                    _h.sent();
-                    if (!wakes.length) return [3 /*break*/, 12];
-                    return [4 /*yield*/, sendWakes($)];
-                case 11:
-                    _h.sent();
-                    _h.label = 12;
-                case 12: return [2 /*return*/, { result: "Sent to \u201C".concat(titleOf(card), "\u201D, which starts again with these words.") }];
-            }
-        });
-    }); });
     on('tool.call', { tool: 'mcp__codopus__recall' }, function ($, e) { return __awaiter(_this, void 0, void 0, function () {
         var input, query, within, _a, _b, _c, isWithin, grep, words, said, found, _d, _e, isLoose, longest, _f, _g, latest, _i, _h, file, page, block, rank, archived, _j, seen, perFile, lines, more, loose;
         var _k;
@@ -436,10 +377,10 @@ var toolHooks = function (on) {
     }); });
     // Work that needs the person's hands now: its card stands out with the ask and its Copy, until they answer or the work clears it
     on('tool.call', { tool: 'mcp__codopus__ask' }, function ($, e) { return __awaiter(_this, void 0, void 0, function () {
-        var input, connector, cards_1, top_1, asked, text, given1, whole, details, keyName, from, saved, same, like, about_1, keyAt_1, cards_2, card_1, given0, givenCwd, hasFolder, command, given, isProse, copy, folder, choices, givenPics, pictures, _i, givenPics_1, path, _a, at, before, was, isSameAsk, wantsPicture, _b, drawn, top_2, own, parked, refused, answer_1, releaseGiven, release, _c, asker, isOwnAsk, cleared, list, card, _d, cleared_1, ask, stays, terminal, shown, lost, long, tooLong, plain, leftOut, released, bare, seen, open, beside, missing;
-        var _e, _f, _g, _h, _j, _k, _l, _m, _o;
-        return __generator(this, function (_p) {
-            switch (_p.label) {
+        var input, connector, cards_1, top_1, asked, text, given1, whole, details, keyName, isOnScreen, cardsNow, _a, serving, back, _b, from, saved, same, like, about_1, keyAt_1, cards_2, card_1, given0, givenCwd, hasFolder, command, given, isProse, copy, folder, screenName, choices, givenPics, pictures, _i, givenPics_1, path, _c, at, before, was, own, parked, refused, lacks, _d, isSameAsk, wantsPicture, _e, drawn, top_2, answer_1, releaseGiven, release, _f, asker, comesFrom, isOwnAsk, cleared, replaced, list, card, _g, cleared_1, ask, stays, _h, replaced_1, ask, leavesOpen, screen;
+        var _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v;
+        return __generator(this, function (_w) {
+            switch (_w.label) {
                 case 0:
                     input = e;
                     if (e.agentId === undefined)
@@ -452,60 +393,86 @@ var toolHooks = function (on) {
                     if (!connector) return [3 /*break*/, 3];
                     return [4 /*yield*/, read($, todos)];
                 case 1:
-                    cards_1 = _p.sent();
+                    cards_1 = _w.sent();
                     top_1 = cards_1.find(function (one) { var _a; return one.id === topOf(cards_1, (_a = e.agentId) !== null && _a !== void 0 ? _a : ''); });
                     return [4 /*yield*/, log($, "work ".concat(e.agentId, " needs the connector ").concat(cut(connector, 60), ": handed to the chat to show its Connect button"))];
                 case 2:
-                    _p.sent();
+                    _w.sent();
                     return [2 /*return*/, { result: named(CONNECT_ASKED(named(CONNECT_FOR_CHAT(top_1 ? titleOf(top_1) : 'in the background', e.agentId, connector)))) }];
                 case 3:
                     asked = oneLine(typeof input.text === 'string' ? input.text : '');
                     text = asked.length > ASK_TEXT ? cut(asked, ASK_TEXT) : asked;
-                    given1 = (typeof input.details === 'string' ? input.details : '').replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+                    given1 = aboutOf(input.details);
                     whole = [text === asked ? '' : asked, given1].filter(Boolean).join('\n\n');
                     details = whole.length > ASK_DETAILS ? cut(whole, ASK_DETAILS) : whole;
                     keyName = typeof input.key === 'string' ? input.key.trim() : '';
-                    if (!(keyName && asked)) return [3 /*break*/, 12];
+                    isOnScreen = input.screen === true || input.screen === 'true';
+                    if (!(isWindows || isLinux)) return [3 /*break*/, 4];
+                    _a = [];
+                    return [3 /*break*/, 6];
+                case 4: return [4 /*yield*/, read($, todos)];
+                case 5:
+                    _a = _w.sent();
+                    _w.label = 6;
+                case 6:
+                    cardsNow = _a;
+                    serving = (_j = screenOf(cardsNow.find(function (one) { var _a; return one.id === topOf(cardsNow, (_a = e.agentId) !== null && _a !== void 0 ? _a : ''); }))) !== null && _j !== void 0 ? _j : '';
+                    if (asked && !isWindows && !isLinux && !isOnScreen && !input.release && !input.command && (serving || !siteAsked.has((_k = e.agentId) !== null && _k !== void 0 ? _k : '')) && sendsToSite("".concat(asked, "\n").concat(given1, "\n").concat(typeof input.from === 'string' ? input.from : ''), asked)) {
+                        siteAsked.add((_l = e.agentId) !== null && _l !== void 0 ? _l : '');
+                        return [2 /*return*/, { result: named(SITE_STEPS(runnerAt(pluginRoot($), 'screen'), runnerAt(pluginRoot($), 'secret'), serving)) }];
+                    }
+                    if (!isOnScreen) return [3 /*break*/, 7];
+                    _b = serving && stepsBack(e.agentId, asked, given1);
+                    return [3 /*break*/, 9];
+                case 7: return [4 /*yield*/, asksUnchecked($)];
+                case 8:
+                    _b = !(_w.sent()) && fetchBack(e.agentId, asked, given1, input, serving, runnerAt(pluginRoot($), 'screen'));
+                    _w.label = 9;
+                case 9:
+                    back = _b;
+                    if (back)
+                        return [2 /*return*/, { result: named(back) }];
+                    if (!(keyName && asked)) return [3 /*break*/, 18];
                     if (!isKeyName(keyName))
-                        return [2 /*return*/, { result: 'Not shown: `key` is the name the key is saved under: letters, digits and _, starting with a letter, such as SENTRY_READ_TOKEN.' }];
+                        return [2 /*return*/, { result: KEY_NAME_BAD }];
                     from = (typeof input.from === 'string' ? input.from : '').replace(/\r\n?/g, '\n').trim();
                     if (!from)
-                        return [2 /*return*/, { result: named('Not shown: say in `from` where {name} gets the key: the full link of the page and what to press there, so the box can tell them.') }];
+                        return [2 /*return*/, { result: named(KEY_FROM_LACKS) }];
                     return [4 /*yield*/, refreshKeys($).catch(function () { return keys; })];
-                case 4:
-                    saved = (_p.sent()).entries.filter(function (one) { return one.store === 'codopus' && one.isPresent; });
+                case 10:
+                    saved = (_w.sent()).entries.filter(function (one) { return one.store === 'codopus' && one.isPresent; });
                     same = saved.find(function (one) { return one.name === keyName; });
                     like = same ? undefined : saved.find(function (one) { return sameKey(one.name, keyName); });
                     about_1 = cut(keyAskDetails([text === asked ? '' : asked, given1].filter(Boolean).join('\n\n'), from, keyName, same, like), ASK_DETAILS);
                     return [4 /*yield*/, nowOf($)
                         // (beside the task's other questions for keys: the same key asked again takes the place of its earlier question)
                     ];
-                case 5:
-                    keyAt_1 = _p.sent();
+                case 11:
+                    keyAt_1 = _w.sent();
                     // (beside the task's other questions for keys: the same key asked again takes the place of its earlier question)
                     return [4 /*yield*/, change($, e.agentId, function (one) { var _a; return withKeyAsks(one, __spreadArray(__spreadArray([], keyAsksOf(one).filter(function (other) { return other.name !== keyName; }), true), [{ name: keyName, text: text, details: about_1, from: (_a = e.agentId) !== null && _a !== void 0 ? _a : '', at: keyAt_1 }], false)); })];
-                case 6:
+                case 12:
                     // (beside the task's other questions for keys: the same key asked again takes the place of its earlier question)
-                    _p.sent();
+                    _w.sent();
                     return [4 /*yield*/, read($, todos)];
-                case 7:
-                    cards_2 = _p.sent();
+                case 13:
+                    cards_2 = _w.sent();
                     card_1 = cards_2.find(function (one) { var _a; return one.id === topOf(cards_2, (_a = e.agentId) !== null && _a !== void 0 ? _a : ''); });
                     return [4 /*yield*/, lookBoxes($).catch(function (err) { return log($, "boxes not looked at: ".concat(String(err))); })];
-                case 8:
-                    _p.sent();
-                    if (!card_1) return [3 /*break*/, 10];
+                case 14:
+                    _w.sent();
+                    if (!card_1) return [3 /*break*/, 16];
                     return [4 /*yield*/, askAloud($, card_1, text).catch(function (err) { return log($, "ask not told: ".concat(String(err))); })];
-                case 9:
-                    _p.sent();
-                    _p.label = 10;
-                case 10: return [4 /*yield*/, log($, "key ".concat(keyName, " asked for with its box on ").concat((_e = card_1 === null || card_1 === void 0 ? void 0 : card_1.id) !== null && _e !== void 0 ? _e : e.agentId))];
-                case 11:
-                    _p.sent();
+                case 15:
+                    _w.sent();
+                    _w.label = 16;
+                case 16: return [4 /*yield*/, log($, "key ".concat(keyName, " asked for with its box on ").concat((_m = card_1 === null || card_1 === void 0 ? void 0 : card_1.id) !== null && _m !== void 0 ? _m : e.agentId))];
+                case 17:
+                    _w.sent();
                     return [2 /*return*/, { result: named(KEY_ASK_SHOWN(pluginRoot($), keyName, Boolean(same), like === null || like === void 0 ? void 0 : like.name)) }];
-                case 12:
+                case 18:
                     if (!given1 && POINTS_AWAY.test(asked))
-                        return [2 /*return*/, { result: "Not shown: the question points at an explanation it doesn't carry, and ".concat(who(), " sees a question before your report, which reaches them only after you finish. Ask it again with that explanation, in full, in `details`.") }];
+                        return [2 /*return*/, { result: named(POINTS_BACK) }];
                     given0 = oneLine(typeof input.command === 'string' ? input.command : '').slice(0, 1000);
                     givenCwd = typeof input.cwd === 'string' ? slashed(input.cwd.trim()) : '';
                     hasFolder = isAbsPath(givenCwd);
@@ -519,162 +486,185 @@ var toolHooks = function (on) {
                     isProse = given.split(/\s+/).length > 8 && /[a-z]{3,} [a-z]{3,} [a-z]{3,}/i.test(given) && !/[\/=_$`@]|https?:/.test(given);
                     copy = command || (isProse || flat(text).includes(flat(given)) ? '' : given);
                     folder = hasFolder ? givenCwd : cwd;
-                    choices = __spreadArray([], new Set((Array.isArray(input.choices) ? input.choices : []).filter(function (one) { return typeof one === 'string'; }).map(function (one) { return oneLine(one).slice(0, 40); }).filter(Boolean)), true).filter(function (one) { return !LEAVES_OPEN.test(plainWords(one)); }).slice(0, 4);
+                    screenName = isOnScreen ? serving : undefined;
+                    choices = screenName ? [] : choicesOf(input.choices, LEAVES_OPEN);
                     givenPics = __spreadArray([], new Set((Array.isArray(input.pictures) ? input.pictures : []).filter(function (one) { return typeof one === 'string'; }).map(function (one) { return slashed(one.trim()); }).filter(function (one) { return IMAGE.test(one); })), true).slice(0, 8);
                     pictures = [];
                     _i = 0, givenPics_1 = givenPics;
-                    _p.label = 13;
-                case 13:
-                    if (!(_i < givenPics_1.length)) return [3 /*break*/, 17];
-                    path = givenPics_1[_i];
-                    _a = isAbsPath(path);
-                    if (!_a) return [3 /*break*/, 15];
-                    return [4 /*yield*/, $.fs.stat(path).catch(function () { return undefined; })];
-                case 14:
-                    _a = ((_f = (_p.sent())) === null || _f === void 0 ? void 0 : _f.kind) === 'file';
-                    _p.label = 15;
-                case 15:
-                    if (_a)
-                        pictures.push(path);
-                    _p.label = 16;
-                case 16:
-                    _i++;
-                    return [3 /*break*/, 13];
-                case 17: return [4 /*yield*/, nowOf($)];
-                case 18:
-                    at = _p.sent();
-                    return [4 /*yield*/, read($, todos)];
+                    _w.label = 19;
                 case 19:
-                    before = _p.sent();
-                    was = (_g = before.find(function (one) { var _a; return one.id === topOf(before, (_a = e.agentId) !== null && _a !== void 0 ? _a : ''); })) === null || _g === void 0 ? void 0 : _g.ask;
-                    isSameAsk = Boolean(was && was.text === text && JSON.stringify((_h = was.choices) !== null && _h !== void 0 ? _h : []) === JSON.stringify(choices));
-                    _b = Boolean(text && choices.length);
-                    if (!_b) return [3 /*break*/, 21];
-                    return [4 /*yield*/, wantsQuestionPictures($).catch(function () { return false; })];
+                    if (!(_i < givenPics_1.length)) return [3 /*break*/, 23];
+                    path = givenPics_1[_i];
+                    _c = isAbsPath(path);
+                    if (!_c) return [3 /*break*/, 21];
+                    return [4 /*yield*/, $.fs.stat(path).catch(function () { return undefined; })];
                 case 20:
-                    _b = (_p.sent());
-                    _p.label = 21;
+                    _c = ((_o = (_w.sent())) === null || _o === void 0 ? void 0 : _o.kind) === 'file';
+                    _w.label = 21;
                 case 21:
-                    wantsPicture = _b;
-                    drawn = '';
-                    if (!(wantsPicture && !pictures.length)) return [3 /*break*/, 24];
-                    if (!(isSameAsk && ((_j = was === null || was === void 0 ? void 0 : was.pictures) === null || _j === void 0 ? void 0 : _j.length))) return [3 /*break*/, 22];
-                    pictures.push.apply(pictures, was.pictures);
-                    return [3 /*break*/, 24];
+                    if (_c)
+                        pictures.push(path);
+                    _w.label = 22;
                 case 22:
+                    _i++;
+                    return [3 /*break*/, 19];
+                case 23: return [4 /*yield*/, nowOf($)];
+                case 24:
+                    at = _w.sent();
+                    return [4 /*yield*/, read($, todos)];
+                case 25:
+                    before = _w.sent();
+                    was = (_p = before.find(function (one) { var _a; return one.id === topOf(before, (_a = e.agentId) !== null && _a !== void 0 ? _a : ''); })) === null || _p === void 0 ? void 0 : _p.ask;
+                    own = before.find(function (one) { var _a; return one.id === topOf(before, (_a = e.agentId) !== null && _a !== void 0 ? _a : ''); });
+                    parked = own && !own.chat ? (_q = own.admins) === null || _q === void 0 ? void 0 : _q.find(function (gate) { var _a, _b; return gateParked.has(gate.id) && ((_b = (_a = gate.talk) === null || _a === void 0 ? void 0 : _a.at(-1)) === null || _b === void 0 ? void 0 : _b.by) === 'you'; }) : undefined;
+                    refused = own ? asksOf(own).findLast(function (ask) { return ask.refused && ask.replied; }) : undefined;
+                    _d = text && !isOnScreen && (choices.length || !(parked || refused));
+                    if (!_d) return [3 /*break*/, 27];
+                    return [4 /*yield*/, asksUnchecked($)];
+                case 26:
+                    _d = !(_w.sent());
+                    _w.label = 27;
+                case 27:
+                    lacks = _d ? thinAsk(given1, choices) : '';
+                    if (lacks) {
+                        return [2 /*return*/, { result: named(ASK_THIN(lacks, choices.length > 0, false)) }];
+                    }
+                    isSameAsk = Boolean(was && was.text === text && JSON.stringify((_r = was.choices) !== null && _r !== void 0 ? _r : []) === JSON.stringify(choices));
+                    _e = Boolean(text && choices.length);
+                    if (!_e) return [3 /*break*/, 29];
+                    return [4 /*yield*/, wantsQuestionPictures($).catch(function () { return false; })];
+                case 28:
+                    _e = (_w.sent());
+                    _w.label = 29;
+                case 29:
+                    wantsPicture = _e;
+                    drawn = '';
+                    if (!(wantsPicture && !pictures.length)) return [3 /*break*/, 32];
+                    if (!(isSameAsk && ((_s = was === null || was === void 0 ? void 0 : was.pictures) === null || _s === void 0 ? void 0 : _s.length))) return [3 /*break*/, 30];
+                    pictures.push.apply(pictures, was.pictures);
+                    return [3 /*break*/, 32];
+                case 30:
                     top_2 = before.find(function (one) { var _a; return one.id === topOf(before, (_a = e.agentId) !== null && _a !== void 0 ? _a : ''); });
-                    return [4 /*yield*/, questionPicture($, (_k = top_2 === null || top_2 === void 0 ? void 0 : top_2.id) !== null && _k !== void 0 ? _k : e.agentId, top_2 ? titleOf(top_2) : 'Background task', asked, given1, choices, at)];
-                case 23:
-                    drawn = _p.sent();
+                    return [4 /*yield*/, questionPicture($, (_t = top_2 === null || top_2 === void 0 ? void 0 : top_2.id) !== null && _t !== void 0 ? _t : e.agentId, top_2 ? titleOf(top_2) : 'Background task', asked, given1, choices, at)];
+                case 31:
+                    drawn = _w.sent();
                     if (drawn)
                         pictures.push(drawn);
-                    _p.label = 24;
-                case 24:
-                    own = before.find(function (one) { var _a; return one.id === topOf(before, (_a = e.agentId) !== null && _a !== void 0 ? _a : ''); });
-                    parked = own && !own.chat ? (_l = own.admins) === null || _l === void 0 ? void 0 : _l.find(function (gate) { var _a, _b; return gateParked.has(gate.id) && ((_b = (_a = gate.talk) === null || _a === void 0 ? void 0 : _a.at(-1)) === null || _b === void 0 ? void 0 : _b.by) === 'you'; }) : undefined;
-                    refused = own ? asksOf(own).findLast(function (ask) { return ask.refused && ask.replied; }) : undefined;
-                    if (!(own && text && !choices.length && (parked || refused))) return [3 /*break*/, 30];
+                    _w.label = 32;
+                case 32:
+                    if (!(own && text && !choices.length && (parked || refused))) return [3 /*break*/, 38];
                     answer_1 = { by: 'task', text: cut([asked, given1].filter(Boolean).join('\n\n'), ASK_DETAILS) };
-                    if (!parked) return [3 /*break*/, 26];
+                    if (!parked) return [3 /*break*/, 34];
                     return [4 /*yield*/, setGates($, own.id, function (list) { return list.map(function (gate) { var _a; return (gate.id === parked.id ? __assign(__assign({}, gate), { talk: __spreadArray(__spreadArray([], ((_a = gate.talk) !== null && _a !== void 0 ? _a : []), true), [answer_1], false).slice(-PERMIT_TALK_KEPT) }) : gate); }); })];
-                case 25:
-                    _p.sent();
-                    return [3 /*break*/, 28];
-                case 26:
-                    if (!refused) return [3 /*break*/, 28];
+                case 33:
+                    _w.sent();
+                    return [3 /*break*/, 36];
+                case 34:
+                    if (!refused) return [3 /*break*/, 36];
                     return [4 /*yield*/, changeTodos($, function (list) { return list.map(function (one) { return (one.id === own.id ? mapAsk(one, refused, function (ask) { var _a; return (__assign(__assign({}, ask), { talk: __spreadArray(__spreadArray([], ((_a = ask.talk) !== null && _a !== void 0 ? _a : []), true), [answer_1], false).slice(-PERMIT_TALK_KEPT), replied: undefined })); }) : one); }); })
                         // The block is back with its buttons, so the grey line of what the person wrote goes: the block shows their words
                     ];
-                case 27:
-                    _p.sent();
-                    _p.label = 28;
-                case 28:
+                case 35:
+                    _w.sent();
+                    _w.label = 36;
+                case 36:
                     // The block is back with its buttons, so the grey line of what the person wrote goes: the block shows their words
                     sentReplies.delete(own.id);
                     redraw($);
                     return [4 /*yield*/, askAloud($, own, text).catch(function (err) { return log($, "answer not told: ".concat(String(err))); })];
-                case 29:
-                    _p.sent();
+                case 37:
+                    _w.sent();
                     return [2 /*return*/, { result: "Shown inside the permission on your card, under ".concat(who(), "'s words. It keeps Allow and Don't allow until ").concat(who(), " presses one, and that press comes back to you as a message. Don't run it again before then. With nothing else to do, end your step.") }];
-                case 30:
+                case 38:
                     releaseGiven = typeof input.release === 'string' ? slashed(input.release.trim()) : '';
-                    _c = isAbsPath(releaseGiven) && choices.length && !((_m = before.find(function (one) { return one.id === e.agentId; })) === null || _m === void 0 ? void 0 : _m.parentId);
-                    if (!_c) return [3 /*break*/, 32];
+                    _f = isAbsPath(releaseGiven) && choices.length && !((_u = before.find(function (one) { return one.id === e.agentId; })) === null || _u === void 0 ? void 0 : _u.parentId);
+                    if (!_f) return [3 /*break*/, 40];
                     return [4 /*yield*/, $.fs.stat(releaseGiven).catch(function () { return undefined; })];
-                case 31:
-                    _c = ((_o = (_p.sent())) === null || _o === void 0 ? void 0 : _o.kind) === 'dir';
-                    _p.label = 32;
-                case 32:
-                    release = _c ? releaseGiven : '';
+                case 39:
+                    _f = ((_v = (_w.sent())) === null || _v === void 0 ? void 0 : _v.kind) === 'dir';
+                    _w.label = 40;
+                case 40:
+                    release = _f ? releaseGiven : '';
                     asker = e.agentId;
+                    return [4 /*yield*/, colourBuild($, false).catch(function () { return undefined; })];
+                case 41:
+                    _w.sent();
+                    comesFrom = saidLast(topOf(before, asker !== null && asker !== void 0 ? asker : ''));
                     isOwnAsk = function (one, ask) { var _a; return ((_a = ask.from) !== null && _a !== void 0 ? _a : one.id) === asker && !ask.refused && !ask.rule; };
                     cleared = [];
+                    replaced = [];
                     return [4 /*yield*/, change($, asker, function (one) {
                             if (!text)
                                 return ((cleared = asksOf(one).filter(function (ask) { return isOwnAsk(one, ask); })), withAsks(one, asksOf(one).filter(function (ask) { return !isOwnAsk(one, ask); })));
-                            var kept = asksOf(one).filter(function (ask) { return !ask.isResult && !(isOwnAsk(one, ask) && (ask.text === text || ask.replied)); });
-                            return withAsks(one, __spreadArray(__spreadArray([], kept, true), [__assign(__assign(__assign(__assign(__assign(__assign(__assign(__assign({ text: text }, (release ? { release: release } : {})), (details ? { details: details } : {})), (copy ? { copy: copy } : {})), (command ? { isCommand: true, cwd: folder } : {})), (choices.length ? { choices: choices } : {})), { from: asker }), (pictures.length ? { pictures: pictures } : {})), { at: at })], false));
+                            replaced = asksOf(one).filter(function (ask) { return isOwnAsk(one, ask) && !ask.isResult && !ask.replied && ask.text !== text; });
+                            var kept = asksOf(one).filter(function (ask) { return !ask.isResult && !isOwnAsk(one, ask); });
+                            return withAsks(one, __spreadArray(__spreadArray([], kept, true), [__assign(__assign(__assign(__assign(__assign(__assign(__assign(__assign(__assign(__assign({ text: text }, (comesFrom ? { asked: comesFrom } : {})), (release ? { release: release } : {})), (details ? { details: details } : {})), (copy ? { copy: copy } : {})), (command ? { isCommand: true, cwd: folder } : {})), (choices.length ? { choices: choices } : {})), { from: asker }), (pictures.length ? { pictures: pictures } : {})), (screenName ? { screen: true } : {})), { at: at })], false));
                         })];
-                case 33:
-                    _p.sent();
+                case 42:
+                    _w.sent();
                     return [4 /*yield*/, read($, todos)];
-                case 34:
-                    list = _p.sent();
+                case 43:
+                    list = _w.sent();
                     card = list.find(function (one) { return one.id === topOf(list, asker); });
-                    if (!!text) return [3 /*break*/, 39];
-                    if (!card) return [3 /*break*/, 38];
-                    _d = 0, cleared_1 = cleared;
-                    _p.label = 35;
-                case 35:
-                    if (!(_d < cleared_1.length)) return [3 /*break*/, 38];
-                    ask = cleared_1[_d];
+                    if (!!text) return [3 /*break*/, 48];
+                    if (!card) return [3 /*break*/, 47];
+                    _g = 0, cleared_1 = cleared;
+                    _w.label = 44;
+                case 44:
+                    if (!(_g < cleared_1.length)) return [3 /*break*/, 47];
+                    ask = cleared_1[_g];
                     return [4 /*yield*/, askGone($, card, undefined, ask)];
-                case 36:
-                    _p.sent();
-                    _p.label = 37;
-                case 37:
-                    _d++;
-                    return [3 /*break*/, 35];
-                case 38:
+                case 45:
+                    _w.sent();
+                    _w.label = 46;
+                case 46:
+                    _g++;
+                    return [3 /*break*/, 44];
+                case 47:
                     stays = card ? __spreadArray(__spreadArray([], asksOf(card).filter(function (ask) { return ask.from === asker && (ask.refused || ask.rule); }), true), keyAsksOf(card).filter(function (ask) { return ask.from === asker; }), true).length : 0;
                     return [2 /*return*/, { result: "".concat(cleared.length > 1 ? "Cleared: your card no longer has your ".concat(cleared.length, " questions.") : cleared.length || !stays ? 'Cleared: your card no longer has a question.' : 'Nothing cleared.').concat(stays ? STAYS_ON_CARD(who()) : '') }];
-                case 39:
-                    if (!(card && (was === null || was === void 0 ? void 0 : was.text) !== text)) return [3 /*break*/, 41];
+                case 48:
+                    if (!card) return [3 /*break*/, 52];
+                    _h = 0, replaced_1 = replaced;
+                    _w.label = 49;
+                case 49:
+                    if (!(_h < replaced_1.length)) return [3 /*break*/, 52];
+                    ask = replaced_1[_h];
+                    return [4 /*yield*/, askGone($, card, undefined, ask)
+                        // The same ask said again is not told again
+                    ];
+                case 50:
+                    _w.sent();
+                    _w.label = 51;
+                case 51:
+                    _h++;
+                    return [3 /*break*/, 49];
+                case 52:
+                    if (!(card && (was === null || was === void 0 ? void 0 : was.text) !== text)) return [3 /*break*/, 54];
                     return [4 /*yield*/, askAloud($, card, text).catch(function (err) { return log($, "ask not told: ".concat(String(err))); })
                         // Its picture opens on the person's screen as the question comes, once
                     ];
-                case 40:
-                    _p.sent();
-                    _p.label = 41;
-                case 41:
-                    if (!(wantsPicture && !isSameAsk && pictures[0])) return [3 /*break*/, 43];
+                case 53:
+                    _w.sent();
+                    _w.label = 54;
+                case 54:
+                    if (!(wantsPicture && !isSameAsk && pictures[0])) return [3 /*break*/, 56];
                     return [4 /*yield*/, openQuestionPicture($, pictures[0])];
-                case 42:
-                    _p.sent();
-                    _p.label = 43;
-                case 43:
-                    if (!card) return [3 /*break*/, 45];
+                case 55:
+                    _w.sent();
+                    _w.label = 56;
+                case 56:
+                    if (!card) return [3 /*break*/, 58];
                     return [4 /*yield*/, askInChat($, card)
                         // A command for the person opens in a terminal only on their press of the card's button: nothing opens by itself
                     ];
-                case 44:
-                    _p.sent();
-                    _p.label = 45;
-                case 45:
-                    terminal = command ? (isRunFromAfar ? " ".concat(who(true), " is on another device: they type it in their own session to ").concat(thisMac(), ", and nothing opens a terminal here.") : isLinux || isWindows ? " Do not open a terminal for it: ".concat(isWindows ? 'on Windows' : 'on Linux', " the card gives it with a Copy button, and ").concat(who(), " runs it in a terminal of their own.") : " Do not open a terminal for it: the card's Open in Terminal button opens one with the command typed when ".concat(who(), " presses it.")) : '';
-                    shown = [command ? "the whole command".concat(command === given0 ? '' : " (".concat(command, ")"), ", a Copy button").concat(isRunFromAfar || isLinux || isWindows ? '' : ' and an Open in Terminal button') : copy ? 'a Copy button for the text' : '', "".concat(choices.length ? "the buttons ".concat(choices.join(', '), " and ") : '', "Answer in words")].filter(Boolean).join(' and ');
-                    lost = givenPics.length - pictures.length;
-                    long = text === asked ? '' : " The question was longer than one line: the card shows it cut at a word, and it is whole at the top of its details.";
-                    tooLong = whole.length > ASK_DETAILS ? " Its details were longer than ".concat(ASK_DETAILS, " letters and were cut at a word: put what matters first.") : '';
-                    plain = choices.length ? '' : " It has no buttons, so ".concat(who(), " can only answer in words: give `choices` when a press would answer it.");
-                    leftOut = (Array.isArray(input.choices) ? input.choices : []).some(function (one) { return typeof one === 'string' && LEAVES_OPEN.test(plainWords(one)); }) ? ' A choice that only leaves the question open (Not now, Later, Skip, Cancel) was left out: not pressing does that, and every button is an answer.' : '';
-                    released = release ? " A press on ".concat(choices[0], " also allows your runs of the release runner for ").concat(release, " until one has gone out, with no second question: run it then, in your background.") : releaseGiven ? ' `release` was left out: it needs buttons, and the full path of a folder that is there.' : '';
-                    bare = choices.length && !details && !copy ? " It carries no details: if deciding it needs more than this one line (what goes out, what it changes), ask it again with that in `details`; ".concat(who(), " sees the ask before your report.") : '';
-                    seen = drawn ? " Codopus drew your question and its buttons as one picture, opened it on ".concat(who(), "'s screen, and shows it with the question on your card and in the chat: make no picture of it yourself.") : pictures.length ? " Its ".concat(pictures.length === 1 ? 'picture is' : "".concat(pictures.length, " pictures are"), " drawn small on the card, each opening large on a press, and the chat shows ").concat(pictures.length === 1 ? 'it' : 'them', " in its next reply.") : '';
-                    open = card ? asksOf(card).length : 1;
-                    beside = open > 1 ? " Your card now holds ".concat(open, " open questions, this one with the ").concat(open - 1 === 1 ? 'one' : "".concat(open - 1), " asked before it, each with its own answer, which comes to you naming its question. Put what belongs together into one question, and don't ask again one that is still open.") : '';
-                    missing = lost ? " ".concat(lost, " of the pictures given ").concat(lost === 1 ? 'is' : 'are', " no picture file found here, by full path, and ").concat(lost === 1 ? 'was' : 'were', " left out.") : '';
-                    return [2 /*return*/, { result: "Shown on your card with ".concat(details ? 'what it is about under it, ' : '').concat(shown, ", and shown in the chat as a notice from the panel").concat(details ? ' with what it is about' : '', ", where ").concat(who(), " can answer it too.").concat(seen).concat(missing).concat(long).concat(tooLong).concat(bare).concat(plain).concat(leftOut).concat(released).concat(beside, " It stays until ").concat(who(), " answers; the answer comes back to you as a message the moment it is given, at your next step or to you paused. Never wait for it with a command or a timer: with nothing else to do, end your step. Ask again if the answer leaves something waiting. Clear it with empty text only once you have seen it done.").concat(terminal) }];
+                case 57:
+                    _w.sent();
+                    _w.label = 58;
+                case 58:
+                    leavesOpen = (Array.isArray(input.choices) ? input.choices : []).some(function (one) { return typeof one === 'string' && LEAVES_OPEN.test(plainWords(one)); });
+                    screen = screenName ? SCREEN_ASKED(who(), runnerAt(pluginRoot($), 'screen'), screenName) : screenName === '' ? SCREEN_MISSING(runnerAt(pluginRoot($), 'screen')) : '';
+                    return [2 /*return*/, { result: ASK_SHOWN({ who: who(), Who: who(true), mac: thisMac(), command: command, given0: given0, copy: copy, choices: choices, details: details, isAfar: isRunFromAfar, isLinux: isLinux, isWindows: isWindows, isLong: text !== asked, isTooLong: whole.length > ASK_DETAILS, most: ASK_DETAILS, release: release, releaseGiven: releaseGiven, leavesOpen: leavesOpen, isScreen: Boolean(screenName), hadChoices: Array.isArray(input.choices) && input.choices.length > 0, drawn: Boolean(drawn), pictures: pictures.length, lost: givenPics.length - pictures.length, open: card ? asksOf(card).length : 1, gone: replaced.map(function (ask) { return cut(ask.text, 100); }), screen: screen }) }];
             }
         });
     }); });
@@ -721,35 +711,53 @@ var toolHooks = function (on) {
     }); });
     // The work writes its own log, on purpose, in plain words: what it starts and what it decides
     on('tool.call', { tool: 'mcp__codopus__note' }, function ($, e) { return __awaiter(_this, void 0, void 0, function () {
-        var input, asked, answers, text, kind, task, list, card, words, handed;
-        var _a, _b, _c, _d, _e;
-        return __generator(this, function (_f) {
-            switch (_f.label) {
+        var input, asked, answers, text, about, lacks, _a, kind, task, list, card, words, handed;
+        var _b, _c, _d, _e, _f;
+        return __generator(this, function (_g) {
+            switch (_g.label) {
                 case 0:
                     input = e;
                     asked = Array.isArray(input.questions) ? input.questions.map(function (one) { return oneLine(typeof one === 'string' ? one : '').slice(0, QUESTION_CHARS); }).filter(Boolean).slice(0, QUESTIONS_KEPT) : undefined;
-                    answers = __spreadArray([], new Set((Array.isArray(input.choices) ? input.choices : []).filter(function (one) { return typeof one === 'string'; }).map(function (one) { return oneLine(one).slice(0, 40); }).filter(Boolean)), true).filter(function (one) { return !LEAVES_OPEN.test(plainWords(one)); }).slice(0, 4);
-                    text = oneLine((_a = input.text) !== null && _a !== void 0 ? _a : '').slice(0, NOTE_CHARS);
+                    answers = choicesOf(input.choices, LEAVES_OPEN);
+                    text = oneLine((_b = input.text) !== null && _b !== void 0 ? _b : '').slice(0, NOTE_CHARS);
                     if (!text)
                         return [2 /*return*/, { result: 'A note needs its text.' }];
                     if (e.agentId === undefined)
                         return [2 /*return*/, { result: "Only a background task keeps a log in the panel; the chat has none." }];
+                    about = cut(aboutOf(input.details), ASK_DETAILS);
+                    if (!(asked === null || asked === void 0 ? void 0 : asked.length)) return [3 /*break*/, 2];
+                    return [4 /*yield*/, colourBuild($, false).catch(function () { return undefined; })];
+                case 1:
+                    _g.sent();
+                    _g.label = 2;
+                case 2:
+                    _a = (asked === null || asked === void 0 ? void 0 : asked.length);
+                    if (!_a) return [3 /*break*/, 4];
+                    return [4 /*yield*/, asksUnchecked($)];
+                case 3:
+                    _a = !(_g.sent());
+                    _g.label = 4;
+                case 4:
+                    lacks = _a ? thinAsk(about, resultChoices(asked, answers)) : '';
+                    if (lacks) {
+                        return [2 /*return*/, { result: named(ASK_THIN(lacks, resultChoices(asked !== null && asked !== void 0 ? asked : [], answers).length > 0, true)) }];
+                    }
                     kind = input.decision ? 'decision' : 'note';
-                    return [4 /*yield*/, change($, e.agentId, function (one, at) { return (__assign(__assign(__assign({}, one), { entries: __spreadArray(__spreadArray([], one.entries, true), [{ at: at, kind: kind, text: text }], false).slice(-ENTRIES_KEPT) }), (asked && one.id === e.agentId ? { questions: asked.length ? asked : undefined, questionChoices: asked.length && answers.length ? answers : undefined } : {}))); })
+                    return [4 /*yield*/, change($, e.agentId, function (one, at) { return (__assign(__assign(__assign({}, one), { entries: __spreadArray(__spreadArray([], one.entries, true), [{ at: at, kind: kind, text: text }], false).slice(-ENTRIES_KEPT) }), (asked && one.id === e.agentId ? { questions: asked.length ? asked : undefined, questionChoices: asked.length && answers.length ? answers : undefined, questionDetails: asked.length && about ? about : undefined } : {}))); })
                         // A steer the work found to be a new task of its own goes back to the chat, which starts it. The work sends it itself, as a
                         // message to the chat: it arrives as the work's and wakes the chat, where a prompt the mod submitted would show as the person's own.
                         // A session cannot send to itself, so the mod cannot send it for the work
                     ];
-                case 1:
-                    _f.sent();
-                    task = oneLine((_b = input.task) !== null && _b !== void 0 ? _b : '').slice(0, 400);
+                case 5:
+                    _g.sent();
+                    task = oneLine((_c = input.task) !== null && _c !== void 0 ? _c : '').slice(0, 400);
                     if (!task)
                         return [2 /*return*/, { result: 'Noted.' }];
                     return [4 /*yield*/, read($, todos)];
-                case 2:
-                    list = _f.sent();
+                case 6:
+                    list = _g.sent();
                     card = list.find(function (one) { var _a; return one.id === topOf(list, (_a = e.agentId) !== null && _a !== void 0 ? _a : ''); });
-                    words = (_e = (_d = __spreadArray([], ((_c = card === null || card === void 0 ? void 0 : card.entries) !== null && _c !== void 0 ? _c : []), true).reverse().find(function (entry) { return entry.kind === 'steer'; })) === null || _d === void 0 ? void 0 : _d.text) !== null && _e !== void 0 ? _e : '';
+                    words = (_f = (_e = __spreadArray([], ((_d = card === null || card === void 0 ? void 0 : card.entries) !== null && _d !== void 0 ? _d : []), true).reverse().find(function (entry) { return entry.kind === 'steer'; })) === null || _e === void 0 ? void 0 : _e.text) !== null && _f !== void 0 ? _f : '';
                     said = words || task;
                     handed = "A message from ".concat(who(), " to the task \"").concat((card === null || card === void 0 ? void 0 : card.title) || 'in the background', "\" is a new task of its own, not part of that task, and that task hasn't done it. Start it as its own background task: ").concat(task).concat(words ? "\n".concat(who(true), "'s words: \u201C").concat(words, "\u201D") : '');
                     return [2 /*return*/, { result: "Noted. Hand the task to the chat now: call SendMessage (load it with ToolSearch if needed) with to \"main\" and this message, exactly:\n".concat(handed, "\nThen continue your own task; don't do that new one here.") }];

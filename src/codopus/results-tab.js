@@ -90,7 +90,7 @@ var continueNow = function ($_1, id_1, words_1) {
                 case 5:
                     text = _b.apply("", [_c.apply(void 0, _d.concat([_e.sent(), words.trim() || '(no words, only the files below)']))]).concat(filesNote(files));
                     // (after the press's hook, which waits for this: a start from inside it waits on that hook for good)
-                    void panelStart($, { fork: false, background: true, subagentType: 'codopus:task', description: cut(r.title, 60), prompt: named("{Name} wrote in the panel on a result whose task has ended. ".concat(text)) }, text, words.trim()).catch(function (err) { return log($, "result not continued: ".concat(String(err))); });
+                    void panelStart($, { fork: false, background: true, subagentType: 'codopus:task', description: cut(r.title, 60), prompt: named("{Name} wrote in the panel on a result whose task has ended. ".concat(text)) }, words.trim()).catch(function (err) { return log($, "result not continued: ".concat(String(err))); });
                     return [2 /*return*/];
             }
         });
@@ -192,10 +192,10 @@ var listFirst = function ($, front) { return __awaiter(_this, void 0, void 0, fu
     });
 }); };
 var frontAsked = function ($, id, title) { return __awaiter(_this, void 0, void 0, function () {
-    var shown, before, surfaces, _i, before_1, pane, list, was_1, isBlind, holding, _a, _loop_2, _b, holding_1, held_1, was, opened, _c, _d, _e, _f, _g;
+    var shown, _a, before, surfaces, _i, before_1, pane, list, was_1, isBlind, holding, _b, _loop_2, _c, holding_1, held_1, was, _d, opened, _e, _f, _g, _h, _j;
     var _this = this;
-    return __generator(this, function (_h) {
-        switch (_h.label) {
+    return __generator(this, function (_k) {
+        switch (_k.label) {
             case 0:
                 shown = function () { return __awaiter(_this, void 0, void 0, function () { var _a; var _b; return __generator(this, function (_c) {
                     switch (_c.label) {
@@ -211,136 +211,142 @@ var frontAsked = function ($, id, title) { return __awaiter(_this, void 0, void 
                             // says of none that it is shown, drawn or holding the keyboard, though the app draws them and one does hold it. There every
                             // other tab of the mod may be the one pressed in, so each is closed and opened again, in the order they stand. Elsewhere a
                             // roster that says nothing has nothing drawn, and is left alone
+                            // (both asked at once: each trip to Claude's engine came before the tab opened)
                         ];
                     }
                 }); }); };
-                return [4 /*yield*/, $.ui.panes()
+                return [4 /*yield*/, Promise.all([$.ui.panes(), $.session.surfaces().catch(function () { return []; })])
                     // A terminal has one narrow row of tabs: every press opening a tab of its own crowded it past reading, and the panel, closed and
                     // opened again to let go of the keys, moved along it. There the panel stays first and one other tab is open beside it at a time
                 ];
             case 1:
-                before = _h.sent();
-                return [4 /*yield*/, $.session.surfaces().catch(function () { return []; })];
-            case 2:
-                surfaces = _h.sent();
-                if (!(surfaces.length && surfaces.every(function (one) { return one === 'terminal'; }))) return [3 /*break*/, 13];
+                _a = _k.sent(), before = _a[0], surfaces = _a[1];
+                if (!(surfaces.length && surfaces.every(function (one) { return one === 'terminal'; }))) return [3 /*break*/, 12];
                 _i = 0, before_1 = before;
-                _h.label = 3;
-            case 3:
-                if (!(_i < before_1.length)) return [3 /*break*/, 6];
+                _k.label = 2;
+            case 2:
+                if (!(_i < before_1.length)) return [3 /*break*/, 5];
                 pane = before_1[_i];
-                if (!(pane.id !== LIST && pane.id !== id)) return [3 /*break*/, 5];
+                if (!(pane.id !== LIST && pane.id !== id)) return [3 /*break*/, 4];
                 return [4 /*yield*/, $.ui.close({ id: pane.id }).catch(function () { return undefined; })];
+            case 3:
+                _k.sent();
+                _k.label = 4;
             case 4:
-                _h.sent();
-                _h.label = 5;
-            case 5:
                 _i++;
-                return [3 /*break*/, 3];
-            case 6:
+                return [3 /*break*/, 2];
+            case 5:
                 list = before.find(function (pane) { return pane.id === LIST; });
                 was_1 = before.find(function (pane) { return pane.id === id; });
-                if (!((list === null || list === void 0 ? void 0 : list.isFocused) || (was_1 && !was_1.isShown))) return [3 /*break*/, 11];
-                if (!was_1) return [3 /*break*/, 8];
+                if (!((list === null || list === void 0 ? void 0 : list.isFocused) || (was_1 && !was_1.isShown))) return [3 /*break*/, 10];
+                if (!was_1) return [3 /*break*/, 7];
                 return [4 /*yield*/, $.ui.close({ id: id }).catch(function () { return undefined; })];
+            case 6:
+                _k.sent();
+                _k.label = 7;
             case 7:
-                _h.sent();
-                _h.label = 8;
-            case 8:
-                if (!(list === null || list === void 0 ? void 0 : list.isFocused)) return [3 /*break*/, 11];
+                if (!(list === null || list === void 0 ? void 0 : list.isFocused)) return [3 /*break*/, 10];
                 return [4 /*yield*/, $.ui.close({ id: LIST }).catch(function () { return undefined; })];
-            case 9:
-                _h.sent();
+            case 8:
+                _k.sent();
                 return [4 /*yield*/, $.ui.open({ id: LIST, title: LIST_TITLE, rows: PANEL_ROWS }).catch(function (err) { return log($, "panel not opened again: ".concat(String(err))); })];
-            case 10:
-                _h.sent();
-                _h.label = 11;
-            case 11: return [4 /*yield*/, $.ui.open({ id: id, title: title, focus: true })];
-            case 12:
-                _h.sent();
+            case 9:
+                _k.sent();
+                _k.label = 10;
+            case 10: return [4 /*yield*/, $.ui.open({ id: id, title: title, focus: true })];
+            case 11:
+                _k.sent();
                 return [2 /*return*/];
-            case 13:
+            case 12:
                 isBlind = isRunFromAfar && before.length > 0 && !before.some(function (pane) { return pane.isPlaced || pane.isShown || pane.isFocused; });
                 holding = before.filter(function (pane) { return (isBlind || pane.isFocused) && pane.id !== id; });
-                if (!isBlind) return [3 /*break*/, 15];
+                if (!isBlind) return [3 /*break*/, 14];
                 return [4 /*yield*/, log($, "front ".concat(id, ": the engine says no tab is shown or holding the keyboard; ").concat(holding.length, " other tabs closed and opened again first"))];
+            case 13:
+                _k.sent();
+                _k.label = 14;
             case 14:
-                _h.sent();
-                _h.label = 15;
-            case 15:
-                _a = holding.length;
-                if (!_a) return [3 /*break*/, 17];
+                _b = holding.length;
+                if (!_b) return [3 /*break*/, 16];
                 return [4 /*yield*/, $.ui.panes()];
+            case 15:
+                _b = !(_k.sent()).some(function (pane) { return pane.id === id; });
+                _k.label = 16;
             case 16:
-                _a = !(_h.sent()).some(function (pane) { return pane.id === id; });
-                _h.label = 17;
-            case 17:
-                if (!_a) return [3 /*break*/, 19];
+                if (!_b) return [3 /*break*/, 18];
                 return [4 /*yield*/, $.ui.open({ id: id, title: title })];
+            case 17:
+                _k.sent();
+                _k.label = 18;
             case 18:
-                _h.sent();
-                _h.label = 19;
-            case 19:
                 _loop_2 = function (held_1) {
-                    return __generator(this, function (_j) {
-                        switch (_j.label) {
+                    return __generator(this, function (_l) {
+                        switch (_l.label) {
                             case 0: return [4 /*yield*/, $.ui.close({ id: held_1.id }).catch(function () { return undefined; })];
                             case 1:
-                                _j.sent();
+                                _l.sent();
                                 return [4 /*yield*/, $.ui.open({ id: held_1.id, title: held_1.title }).catch(function (err) { return log($, "".concat(held_1.id, " not opened again: ").concat(String(err))); })];
                             case 2:
-                                _j.sent();
+                                _l.sent();
                                 return [2 /*return*/];
                         }
                     });
                 };
-                _b = 0, holding_1 = holding;
-                _h.label = 20;
-            case 20:
-                if (!(_b < holding_1.length)) return [3 /*break*/, 23];
-                held_1 = holding_1[_b];
+                _c = 0, holding_1 = holding;
+                _k.label = 19;
+            case 19:
+                if (!(_c < holding_1.length)) return [3 /*break*/, 22];
+                held_1 = holding_1[_c];
                 return [5 /*yield**/, _loop_2(held_1)];
+            case 20:
+                _k.sent();
+                _k.label = 21;
             case 21:
-                _h.sent();
-                _h.label = 22;
+                _c++;
+                return [3 /*break*/, 19];
             case 22:
-                _b++;
-                return [3 /*break*/, 20];
-            case 23: return [4 /*yield*/, $.ui.panes()];
+                if (!holding.length) return [3 /*break*/, 24];
+                return [4 /*yield*/, $.ui.panes()];
+            case 23:
+                _d = _k.sent();
+                return [3 /*break*/, 25];
             case 24:
-                was = (_h.sent()).find(function (pane) { return pane.id === id; });
-                if (!(was && !was.isShown)) return [3 /*break*/, 26];
-                return [4 /*yield*/, $.ui.close({ id: id }).catch(function () { return undefined; })];
+                _d = before;
+                _k.label = 25;
             case 25:
-                _h.sent();
-                _h.label = 26;
-            case 26: return [4 /*yield*/, $.ui.open({ id: id, title: title, focus: true })];
-            case 27:
-                opened = _h.sent();
-                return [4 /*yield*/, listFirst($, id)];
+                was = (_d).find(function (pane) { return pane.id === id; });
+                if (!(was && !was.isShown)) return [3 /*break*/, 27];
+                return [4 /*yield*/, $.ui.close({ id: id }).catch(function () { return undefined; })];
+            case 26:
+                _k.sent();
+                _k.label = 27;
+            case 27: return [4 /*yield*/, $.ui.open({ id: id, title: title, focus: true })];
             case 28:
-                _h.sent();
+                opened = _k.sent();
+                return [4 /*yield*/, listFirst($, id)];
+            case 29:
+                _k.sent();
                 void watchTabs($, [id], 'it opened').catch(function () { return undefined; });
-                if (!isRunFromAfar) return [3 /*break*/, 31];
-                _c = log;
-                _d = [$];
-                _f = (_e = "front ".concat(id, ": ").concat(holding.length, " let go first; opened ").concat(opened.isPlaced ? 'drawn' : "undrawn (".concat(opened.reason, ")"), "; tabs ")).concat;
-                _g = rosterOf;
+                if (!isRunFromAfar) return [3 /*break*/, 32];
+                _e = log;
+                _f = [$];
+                _h = (_g = "front ".concat(id, ": ").concat(holding.length, " let go first; opened ").concat(opened.isPlaced ? 'drawn' : "undrawn (".concat(opened.reason, ")"), "; tabs ")).concat;
+                _j = rosterOf;
                 return [4 /*yield*/, $.ui.panes().catch(function () { return []; })];
-            case 29: return [4 /*yield*/, _c.apply(void 0, _d.concat([_f.apply(_e, [_g.apply(void 0, [_h.sent()])])]))
+            case 30: return [4 /*yield*/, _e.apply(void 0, _f.concat([_h.apply(_g, [_j.apply(void 0, [_k.sent()])])]))
                 // The pane pressed in stays in front while its press runs: once it has run, the new pane is opened again, which brings it forward
                 // Only where the surface says which pane it shows: a chat the app runs on another Mac over ssh says none is shown, ever, and there
                 // this open from a timer, which no press asked for, left a tab the mod never drew in place of the one drawn (seen on the M4)
             ];
-            case 30:
-                _h.sent();
-                _h.label = 31;
-            case 31: return [4 /*yield*/, shown()];
-            case 32:
+            case 31:
+                _k.sent();
+                _k.label = 32;
+            case 32: return [4 /*yield*/, shown()];
+            case 33:
                 // The pane pressed in stays in front while its press runs: once it has run, the new pane is opened again, which brings it forward
                 // Only where the surface says which pane it shows: a chat the app runs on another Mac over ssh says none is shown, ever, and there
                 // this open from a timer, which no press asked for, left a tab the mod never drew in place of the one drawn (seen on the M4)
-                if (!(_h.sent()))
+                if (!(_k.sent()))
                     $.clock.after(150, function () { return __awaiter(_this, void 0, void 0, function () {
                         var panes, mine, now;
                         return __generator(this, function (_a) {
@@ -756,14 +762,147 @@ var reportsView = function ($, ui, all, now, line, height) {
         </Box>) : null}
     </Box>);
 };
+// ---- A result at a glance (glance.tsx): its answer first, in the chat's Result box and at the top of its page ----
+// Push it: the go-ahead its task asks for now, pressed as on its card; else the task is told to
+var releaseAsk = function (card) { return (card && needsPerson(card) ? asksOf(card).find(function (ask) { var _a; return ask.release && ((_a = ask.choices) === null || _a === void 0 ? void 0 : _a[0]); }) : undefined); };
+var pushResult = function ($_1, agent_1) {
+    var args_1 = [];
+    for (var _i = 2; _i < arguments.length; _i++) {
+        args_1[_i - 2] = arguments[_i];
+    }
+    return __awaiter(_this, __spreadArray([$_1, agent_1], args_1, true), void 0, function ($, agent, report) {
+        var card, ask, r;
+        var _a;
+        if (report === void 0) { report = ''; }
+        return __generator(this, function (_b) {
+            switch (_b.label) {
+                case 0:
+                    presses += 1;
+                    return [4 /*yield*/, read($, todos)];
+                case 1:
+                    card = (_b.sent()).find(function (one) { return one.id === agent; });
+                    ask = releaseAsk(card);
+                    if (card && ((_a = ask === null || ask === void 0 ? void 0 : ask.choices) === null || _a === void 0 ? void 0 : _a[0]))
+                        return [2 /*return*/, answerAsk($, card, ask.choices[0])];
+                    return [4 /*yield*/, ownReports($)];
+                case 2:
+                    r = (_b.sent()).find(function (one) { return (report ? one.id === report : one.agent === agent); });
+                    if (r)
+                        return [2 /*return*/, continueFrom($, r.id, 'Push it')];
+                    if (card && canChange(card))
+                        return [2 /*return*/, changeTask($, agent, 'Push it')];
+                    return [2 /*return*/];
+            }
+        });
+    });
+};
+// Try it: a page in the browser beside the chat (a server on this Mac in its preview), else the system's; a file as files open
+var tryResult = function ($, target, surface) { return __awaiter(_this, void 0, void 0, function () {
+    var shown, opened;
+    return __generator(this, function (_a) {
+        switch (_a.label) {
+            case 0:
+                presses += 1;
+                if (!/^https?:\/\//i.test(target)) return [3 /*break*/, 4];
+                if (!(surface !== 'terminal' && !isRunFromAfar)) return [3 /*break*/, 3];
+                return [4 /*yield*/, $.mcp.call('Claude_Browser', CURL_LOCAL.test(target) ? 'preview_start' : 'navigate', { url: target }).catch(function (err) { return ({ isError: true, content: [{ type: 'text', text: String(err) }] }); })];
+            case 1:
+                shown = _a.sent();
+                if (!shown.isError)
+                    return [2 /*return*/];
+                return [4 /*yield*/, log($, "".concat(target, " not opened beside the chat: ").concat(cut(textOf(shown), 160)))];
+            case 2:
+                _a.sent();
+                _a.label = 3;
+            case 3: return [3 /*break*/, 5];
+            case 4:
+                if (RASTER.test(target) || /\.svg$/i.test(target))
+                    return [2 /*return*/, showPicture($, target, '', '', surface)];
+                _a.label = 5;
+            case 5: return [4 /*yield*/, openOn($, target)];
+            case 6:
+                opened = _a.sent();
+                if (!(opened.exitCode !== 0)) return [3 /*break*/, 8];
+                return [4 /*yield*/, log($, "".concat(target, " not opened: ").concat(opened.stderr))];
+            case 7:
+                _a.sent();
+                _a.label = 8;
+            case 8: return [2 /*return*/];
+        }
+    });
+}); };
+// Its first picture under See it, from the copy its result kept, drawn large; nothing while that is made, drawn again once ready
+var glancePic = function ($, g, r) { return __awaiter(_this, void 0, void 0, function () {
+    var _loop_5, _i, _a, path, state_1;
+    return __generator(this, function (_b) {
+        switch (_b.label) {
+            case 0:
+                _loop_5 = function (path) {
+                    var kept, at, stat, large;
+                    return __generator(this, function (_c) {
+                        switch (_c.label) {
+                            case 0:
+                                kept = r === null || r === void 0 ? void 0 : r.files.find(function (file) { return fileName(file) === fileName(path); });
+                                at = kept && r ? "".concat(reportPath(r), "/").concat(kept) : path;
+                                return [4 /*yield*/, $.fs.stat(at).catch(function () { return undefined; })];
+                            case 1:
+                                stat = _c.sent();
+                                if ((stat === null || stat === void 0 ? void 0 : stat.kind) !== 'file')
+                                    return [2 /*return*/, "continue"];
+                                large = largeOf($, at, "".concat(at, ":").concat(stat.mtimeMs, ":").concat(stat.size));
+                                return [2 /*return*/, { value: large ? { bands: large.bands, alt: fileName(at) } : undefined }];
+                        }
+                    });
+                };
+                _i = 0, _a = g.see;
+                _b.label = 1;
+            case 1:
+                if (!(_i < _a.length)) return [3 /*break*/, 4];
+                path = _a[_i];
+                return [5 /*yield**/, _loop_5(path)];
+            case 2:
+                state_1 = _b.sent();
+                if (typeof state_1 === "object")
+                    return [2 /*return*/, state_1.value];
+                _b.label = 3;
+            case 3:
+                _i++;
+                return [3 /*break*/, 1];
+            case 4: return [2 /*return*/, undefined];
+        }
+    });
+}); };
+// Opened folds of In full, by where they are drawn
+var glanceOpen = new Set();
+// Its presses (glanceActsOf)
+var glanceActs = function ($, g, key, agent, card, made, onAsk, report, full) {
+    var _a, _b, _c, _d;
+    if (report === void 0) { report = ''; }
+    var fail = function (err) { return void log($, "result press failed: ".concat(String(err))); };
+    var isUp = Boolean(card && !card.parentId && stageOf([], card) === 'delivered' && !dismissedNow.has(agent));
+    return glanceActsOf(g, (_b = (_a = releaseAsk(card)) === null || _a === void 0 ? void 0 : _a.choices) === null || _b === void 0 ? void 0 : _b[0], Boolean((_c = made === null || made === void 0 ? void 0 : made.code) === null || _c === void 0 ? void 0 : _c.count), Boolean(agent), glanceOpen.has(key), full, {
+        open: function (target, surface) { return void tryResult($, target, surface).catch(fail); },
+        push: function () { return void pushResult($, agent, report).catch(fail); },
+        ask: onAsk,
+        askLabel: ((_d = card === null || card === void 0 ? void 0 : card.questions) === null || _d === void 0 ? void 0 : _d.length) ? 'Reply' : '',
+        talk: isUp && isMeeting ? function () { return void ((presses += 1), meetDelivery($, agent)); } : undefined,
+        done: isUp ? function () { return void ((presses += 1), dismiss($, agent)); } : undefined,
+        fold: function () { return void ((presses += 1), glanceOpen.has(key) ? glanceOpen.delete(key) : glanceOpen.add(key), redraw($)); },
+    });
+};
 // How much of what the person asked a result shows at its top
 var ASKED_SHOWN = 600;
-var reportShown = function ($, ui, r, text, list, now, at, thumb, height, files, surface) {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k;
+var reportShown = function ($, ui, r, text, list, now, at, thumb, height, files, surface, glance) {
+    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q;
     if (height === void 0) { height = 0; }
     if (files === void 0) { files = { made: [] }; }
     if (surface === void 0) { surface = ''; }
+    if (glance === void 0) { glance = {}; }
     var Box = ui.Box, Button = ui.Button, Markdown = ui.Markdown, Text = ui.Text;
+    // A result that says what the person has, where it is and how to see it opens with that, the rest folded under In full
+    var g = glanceOf(text);
+    var fullKey = "page-".concat(r.id);
+    var isFull = !g || glanceOpen.has(fullKey);
     var table = ui;
     // The other rounds of its work first, as the list shows them as one row; then what it started from or started, and the subject's others
     var rounds = ((_a = entriesOf(list.filter(function (one) { return Boolean(one.archived) === Boolean(r.archived); })).find(function (entry) { return entry.some(function (one) { return one.id === r.id; }); })) !== null && _a !== void 0 ? _a : []).filter(function (one) { return one.id !== r.id; });
@@ -775,7 +914,7 @@ var reportShown = function ($, ui, r, text, list, now, at, thumb, height, files,
     };
     var pane = paneOf(r);
     // As in the list: each key carries a mark of what this drawing shows, so the app never keeps a button whose handle is gone
-    var gen = drawingMark(pane, __spreadArray(__spreadArray(__spreadArray([presses, height, r, repliesInBar(surface), isBarOpen('continue', r.id), mark(text), at, JSON.stringify(files), __spreadArray([], openPiles, true).join(), facesMade, (_b = thumb === null || thumb === void 0 ? void 0 : thumb.source.length) !== null && _b !== void 0 ? _b : 0], pictures.map(function (one) { var _a; return (_a = pictureSaid.get(one.path)) !== null && _a !== void 0 ? _a : null; }), true), [dated(r.at, now), 'isTerminal' in ui], false), kin.map(function (one) { return "".concat(one.id, "|").concat(one.title, "|").concat(dated(one.at, now), "|").concat(how(one)); }), true));
+    var gen = drawingMark(pane, __spreadArray(__spreadArray(__spreadArray([presses, height, r, isFull, (_c = (_b = glance.pic) === null || _b === void 0 ? void 0 : _b.bands.length) !== null && _c !== void 0 ? _c : 0, (_e = (_d = releaseAsk(glance.card)) === null || _d === void 0 ? void 0 : _d.at) !== null && _e !== void 0 ? _e : 0, repliesInBar(surface), isBarOpen('continue', r.id), mark(text), at, JSON.stringify(files), __spreadArray([], openPiles, true).join(), facesMade, (_f = thumb === null || thumb === void 0 ? void 0 : thumb.source.length) !== null && _f !== void 0 ? _f : 0], pictures.map(function (one) { var _a; return (_a = pictureSaid.get(one.path)) !== null && _a !== void 0 ? _a : null; }), true), [dated(r.at, now), 'isTerminal' in ui], false), kin.map(function (one) { return "".concat(one.id, "|").concat(one.title, "|").concat(dated(one.at, now), "|").concat(how(one)); }), true));
     // Where pictures can be drawn, what the task made is tiles under the title, its pictures among them; the terminal keeps its rows
     var hasTiles = !('isTerminal' in ui) && Boolean(table.Svg) && (files.made.length > 0 || Boolean(files.code));
     var show = function (to) { var _a, _b; return void ((presses += 1), hasTiles ? void showPicture($, (_b = (_a = pictures[to]) === null || _a === void 0 ? void 0 : _a.path) !== null && _b !== void 0 ? _b : '', pane, '') : (pictureAt.set(pane, to), redraw($))); };
@@ -791,20 +930,28 @@ var reportShown = function ($, ui, r, text, list, now, at, thumb, height, files,
         </Box>
         <Button key={"report-archive-".concat(gen)} label={r.archived ? 'Bring back' : 'Archive'} onPress={function () { return archiveReport($, r, !r.archived); }}/>
       </Box>
-      {/* What the person asked, in their own words, before anything the task says of it */}
-      {r.asked ? band(ui, 'report-asked', 'You asked', '', <Text dimColor wrap="wrap">{"\u201C".concat(quoted(r.asked, ASKED_SHOWN), "\u201D")}</Text>) : null}
+      {/* What the person asked, in their own words, before anything the task says of it; then the answer, where it is, its picture
+            and what can be done with it */}
+      {r.asked || g
+            ? band(ui, 'report-asked', r.asked ? 'You asked' : 'Result', '', <Box flexDirection="column" gap={1}>
+              {r.asked ? <Text dimColor wrap="wrap">{"\u201C".concat(quoted(r.asked, ASKED_SHOWN), "\u201D")}</Text> : null}
+              {g ? glanceDrawn(ui, fullKey, g, glance.pic, glanceActs($, g, fullKey, r.agent, glance.card, (_g = r.made) !== null && _g !== void 0 ? _g : files, function (to) { return (repliesInBar(to) ? openBar($, isBarOpen('continue', r.id) ? undefined : { kind: 'continue', id: r.id }, to) : undefined); }, r.id), gen, thisMac()) : null}
+            </Box>)
+            : null}
+      {/* The rest of it, folded under In full */}
+      {g ? (<Box key="report-fold" flexDirection="column" backgroundColor={FILL} paddingX={2} paddingY={1} flexShrink={0}>
+          <Button key={"report-fold-".concat(gen)} label={"".concat(isFull ? '▾' : '▸', " In full")} plain onPress={function () { return void ((presses += 1), isFull ? glanceOpen.delete(fullKey) : glanceOpen.add(fullKey), redraw($)); }}/>
+        </Box>) : null}
       {/* What its task made, right under its title: tiles side by side, each a press that opens it */}
-      {hasTiles ? band(ui, 'report-files', 'Files', '', (_c = madeTiles($, ui, files, pane, "report-files-".concat(r.id), r.id, undefined, "-".concat(gen))) !== null && _c !== void 0 ? _c : <Box />) : null}
+      {isFull && hasTiles ? band(ui, 'report-files', 'Files', '', (_h = madeTiles($, ui, files, pane, "report-files-".concat(r.id), r.id, undefined, "-".concat(gen))) !== null && _h !== void 0 ? _h : <Box />) : null}
       {/* A result kept from before that still lists questions: its lines, as text, with nothing to press */}
-      {waitsOf(r).length
+      {isFull && waitsOf(r).length
             ? band(ui, 'report-ask', 'Questions it left', '', <Box flexDirection="column">
               {waitsOf(r).map(function (wait, index) { return (<Text key={"report-waited-".concat(index)} dimColor wrap="wrap">{wait.text}</Text>); })}
             </Box>)
             : null}
-      {r.gist
-            ? band(ui, 'report-finding', 'Summary', '', <Text wrap="wrap">{r.gist}</Text>)
-            : null}
-      {pictures.length && (!hasTiles || Boolean(thumb))
+      {/* (no Summary: it said again the first lines of the whole result) */}
+      {isFull && pictures.length && (!hasTiles || Boolean(thumb))
             ? band(ui, 'report-pictures', 'Pictures', 'isTerminal' in ui ? "".concat(pictures.length) : pictures.length > 1 ? "".concat(at + 1, " of ").concat(pictures.length) : '', 'isTerminal' in ui ? (
             // The terminal draws no picture: each is a row, numbered, whose press opens it where the person is
             <Box flexDirection="column">
@@ -814,17 +961,17 @@ var reportShown = function ($, ui, r, text, list, now, at, thumb, height, files,
                   </Box>); })}
                 <Text dimColor wrap="wrap">{termFrom ? 'Press a picture to send it to the device you’re using.' : 'Press a picture to open it.'}</Text>
               </Box>) : (<Box flexDirection="column" gap={1}>
-              {thumb && table.Svg ? <table.Svg key={"report-picture-".concat(r.id, "-").concat(at)} source={thumb.source} alt={(_e = (_d = pictures[at]) === null || _d === void 0 ? void 0 : _d.file) !== null && _e !== void 0 ? _e : 'Picture'}/> : null}
+              {thumb && table.Svg ? <table.Svg key={"report-picture-".concat(r.id, "-").concat(at)} source={thumb.source} alt={(_k = (_j = pictures[at]) === null || _j === void 0 ? void 0 : _j.file) !== null && _k !== void 0 ? _k : 'Picture'}/> : null}
               {/* Shown here, never handed to another app: that would take the person out of Claude and switch their desktop. Where the
                     picture cannot be drawn, its path is given as text */}
-              <Text dimColor wrap="wrap">{thumb && table.Svg ? ((_g = (_f = pictures[at]) === null || _f === void 0 ? void 0 : _f.file) !== null && _g !== void 0 ? _g : '') : ((_j = (_h = pictures[at]) === null || _h === void 0 ? void 0 : _h.path) !== null && _j !== void 0 ? _j : '')}</Text>
+              <Text dimColor wrap="wrap">{thumb && table.Svg ? ((_m = (_l = pictures[at]) === null || _l === void 0 ? void 0 : _l.file) !== null && _m !== void 0 ? _m : '') : ((_p = (_o = pictures[at]) === null || _o === void 0 ? void 0 : _o.path) !== null && _p !== void 0 ? _p : '')}</Text>
               {pictures.length > 1 ? (<Box flexDirection="row" flexWrap="wrap" alignItems="center" gap={1}>
                   <Button key={"report-prev-".concat(gen)} label="Previous" onPress={function () { return step((at + pictures.length - 1) % pictures.length); }}/>
                   <Button key={"report-next-".concat(gen)} label="Next" onPress={function () { return step((at + 1) % pictures.length); }}/>
                 </Box>) : null}
             </Box>))
             : null}
-      {band(ui, 'report-text', 'In full', '', 
+      {isFull ? band(ui, 'report-text', g ? 'The whole result' : 'In full', '', 
         // A link it names never leaves the app: one of its pictures is shown above, anything else stays as text
         <Box flexDirection="column" alignItems="flex-start" gap={1}>
           <Markdown key={"report-text-".concat(r.id)} text={text.length > REPORT_CHARS ? "".concat(text.slice(0, REPORT_CHARS), "\n\n\u2026") : text} onLinkPress={function (link) {
@@ -834,11 +981,11 @@ var reportShown = function ($, ui, r, text, list, now, at, thumb, height, files,
             }}/>
           {/* Each value in it to paste elsewhere, such as a link, a path or an id, is copied with one press */}
           {pasteRow($, ui, "report-".concat(r.id), text, '', 80, 8)}
-        </Box>)}
+        </Box>) : null}
       {band(ui, 'report-carry', 'Follow-up', '', <Box flexDirection="column" alignItems="flex-start" gap={1}>
           {/* Message opens the box above the chat; where that bar takes no box (the terminal), the one field is here */}
           {repliesInBar(surface) ? (<Button key={"report-carry-".concat(gen)} label={isBarOpen('continue', r.id) ? 'Close' : 'Message'} onPress={function (press) { return openBar($, isBarOpen('continue', r.id) ? undefined : { kind: 'continue', id: r.id }, press.surface); }}/>) : 'Input' in ui ? (<Box width="100%" flexDirection="column">
-              <ui.Input key={"report-carry-reply-".concat(r.id, "-").concat((_k = replies.get(r.id)) !== null && _k !== void 0 ? _k : 0)} placeholder="Type your message" submitLabel="Send" onInput={function () { return holdTimes($); }} onSubmit={function (value) { var _a; return void (value.trim() && (replies.set(r.id, ((_a = replies.get(r.id)) !== null && _a !== void 0 ? _a : 0) + 1), freeTimes($), redraw($), continueFrom($, r.id, value).catch(function (err) { return log($, "message from a result not sent: ".concat(String(err))); }))); }}/>
+              <ui.Input key={"report-carry-reply-".concat(r.id, "-").concat((_q = replies.get(r.id)) !== null && _q !== void 0 ? _q : 0)} placeholder="Type your message" submitLabel="Send" onInput={function () { return holdTimes($); }} onSubmit={function (value) { var _a; return void (value.trim() && (replies.set(r.id, ((_a = replies.get(r.id)) !== null && _a !== void 0 ? _a : 0) + 1), freeTimes($), redraw($), continueFrom($, r.id, value).catch(function (err) { return log($, "message from a result not sent: ".concat(String(err))); }))); }}/>
             </Box>) : null}
           {kin.length ? (<Box flexDirection="column" alignItems="flex-start">
               {kin.map(function (one) { return (<Button key={"report-kin-".concat(one.id, "-").concat(gen)} label={[dated(one.at, now), one.title, how(one)].filter(Boolean).join(' · ')} plain dimColor onPress={function () { return openReport($, one.id); }}/>); })}

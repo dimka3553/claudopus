@@ -84,9 +84,15 @@ var keepFile = function (id, kind) {
 };
 // What a card is kept with: all but what moves at every step and what a load reads afresh (its commands and their output)
 var LEDGER_ENTRIES = 30;
+// What it made is kept too, its changed files cut to the first few (the card draws their count, and Details lists them afresh): left out,
+// a load drew each card without it and then added them one card at a time as each was listed again, so the panel came together
+// bit by bit over seconds (6 Dec)
+var LEDGER_MADE_FILES = 8;
 var ledgerCard = function (one) {
-    var _running = one.running, _bg = one.bg, _seen = one.seenJobs, _runs = one.endedRuns, _new = one.newAt, _stuck = one.stuckAt, _told = one.stuckTold, _quiet = one.quiet, _owes = one.owes, _steps = one.steps, _tokens = one.tokens, _made = one.made, kept = __rest(one, ["running", "bg", "seenJobs", "endedRuns", "newAt", "stuckAt", "stuckTold", "quiet", "owes", "steps", "tokens", "made"]);
-    return __assign(__assign({}, kept), { tokens: 0, entries: one.entries.slice(-LEDGER_ENTRIES), answer: one.answer.slice(0, 4000) });
+    var _a;
+    var _running = one.running, _bg = one.bg, _seen = one.seenJobs, _runs = one.endedRuns, _new = one.newAt, _stuck = one.stuckAt, _told = one.stuckTold, _quiet = one.quiet, _owes = one.owes, _steps = one.steps, _tokens = one.tokens, made = one.made, kept = __rest(one, ["running", "bg", "seenJobs", "endedRuns", "newAt", "stuckAt", "stuckTold", "quiet", "owes", "steps", "tokens", "made"]);
+    var madeKept = made && (made.made.length || made.code) ? __assign(__assign({}, made), (made.code ? { code: __assign(__assign({}, made.code), { files: (_a = made.code.files) === null || _a === void 0 ? void 0 : _a.slice(0, LEDGER_MADE_FILES) }) } : {})) : undefined;
+    return __assign(__assign(__assign({}, kept), (madeKept ? { made: madeKept } : {})), { tokens: 0, entries: one.entries.slice(-LEDGER_ENTRIES), answer: one.answer.slice(0, 4000) });
 };
 // The tasks the ledger holds: each one the panel still shows, and the helpers at work under them
 var ledgerTasks = function (list) {
@@ -322,13 +328,14 @@ var stillAsks = function (one) { return (__assign(__assign({}, one), { status: '
 // A task that can no longer be reached: no run of this process is behind its card, and Claude Code can't start it again, as its
 // record is in the chat a rewind came from (27 Nov: a card brought over by a rewind, written to on its card, sat at Working for
 // hours while every message to it stayed "Not read yet", and the chat said each answer "could not reach that task"). Its card ends
-// Interrupted and says it can't be reached, with Carry on and its last result kept; one that had already handed in its result goes
-// under Done, as it had ended before. What the person wrote to it that it never read is marked so, and goes to the chat
+// Interrupted and says it can't be reached, with Carry on and its last result kept, up among the cards until the person dismisses it,
+// one that had already handed in its result too: only the person's press puts a card under Done (6 Dec, the person: "done should be
+// just when I click done"). What the person wrote to it that it never read is marked so, and goes to the chat
 var lostEntry = function (entry) {
     var _ = entry.isUnread, rest = __rest(entry, ["isUnread"]);
     return __assign(__assign({}, rest), { isLost: true });
 };
-var unreachable = function (one, now) { return (__assign(__assign(__assign(__assign({}, ended(one, 'failed', now)), { why: WHY_UNREACHABLE, running: undefined }), (one.reportGiven || hasReport(one) || one.reportForChat ? { closedAt: now } : {})), { entries: one.entries.map(function (entry) { return (entry.kind === 'steer' && entry.isUnread ? lostEntry(entry) : entry); }) })); };
+var unreachable = function (one, now) { return (__assign(__assign({}, ended(one, 'failed', now)), { why: WHY_UNREACHABLE, running: undefined, entries: one.entries.map(function (entry) { return (entry.kind === 'steer' && entry.isUnread ? lostEntry(entry) : entry); }) })); };
 // (`said`: words of an answer that did not reach it, beside those its card holds as unread; false for a card already ended so)
 var cutUnreachable = function ($_1, id_1) {
     var args_1 = [];
@@ -376,12 +383,47 @@ var cutUnreachable = function ($_1, id_1) {
     });
 };
 // As the chat starts: a command lasts only while the app is open, so what was at work when the chat's process was replaced ended
-// with it. Its card comes back from the ledger, whole, as cut off: nothing starts it again by itself, the person's Carry on does;
-// one that waited on its question waits still (isAsking).
+// with it. Its card comes back from the ledger, whole, as cut off, and Codopus carries it on by itself, as Carry on does, from the
+// end of the chat's next turn (sendWakes): on 7 Dec Claude Code exited on a message line it could not read, a message with a
+// picture, and the person pressed Carry on six times. One carried on so that is cut off again within AUTO_AGAIN, as work that takes
+// the chat down with it would be, waits for the person's Carry on; so does one a rewind brought over (chatWas). One that waited on
+// its question waits still (isAsking).
 // What Claude Code itself runs again in the new process is at work, and what had ended stays as it ended: a task the person or the
 // chat stopped stays stopped
+var AUTO_AGAIN = 30 * 60000;
+// What waits to be carried on so: from inside the hook at the end of the chat's turn (carrySelf, chat.tsx), as an answer is sent,
+// never while the chat starts, where carrying one on ended the whole test process
+var carryLater = [];
+var carrySelf = function ($) { return __awaiter(_this, void 0, void 0, function () {
+    var ids, _i, ids_1, one;
+    return __generator(this, function (_a) {
+        switch (_a.label) {
+            case 0:
+                ids = carryLater.splice(0);
+                _i = 0, ids_1 = ids;
+                _a.label = 1;
+            case 1:
+                if (!(_i < ids_1.length)) return [3 /*break*/, 4];
+                one = ids_1[_i];
+                return [4 /*yield*/, carryOn($, one, '', true)];
+            case 2:
+                _a.sent();
+                _a.label = 3;
+            case 3:
+                _i++;
+                return [3 /*break*/, 1];
+            case 4:
+                if (!ids.length) return [3 /*break*/, 6];
+                return [4 /*yield*/, log($, "carried on by itself: ".concat(ids.join(', ')))];
+            case 5:
+                _a.sent();
+                _a.label = 6;
+            case 6: return [2 /*return*/];
+        }
+    });
+}); };
 var noteClosed = function ($, id) { return __awaiter(_this, void 0, void 0, function () {
-    var now_1, ledger, _a, _b, wasPid, kept_1, savedAt, _c, _d, endedThen, _e, lastAt_1, isQuitStop_1, live_1, isLive_1, closed_1;
+    var now_1, ledger, _a, _b, wasPid, kept_1, savedAt, _c, _d, endedThen, _e, lastAt_1, isQuitStop_1, live_1, isLive_1, closed_1, again_1, held_1, isAgain_1, cut_1;
     var _f;
     return __generator(this, function (_g) {
         switch (_g.label) {
@@ -391,7 +433,7 @@ var noteClosed = function ($, id) { return __awaiter(_this, void 0, void 0, func
                     return [2 /*return*/, void (isLedgerRead = true)];
                 _g.label = 1;
             case 1:
-                _g.trys.push([1, , 14, 15]);
+                _g.trys.push([1, , 18, 19]);
                 return [4 /*yield*/, pidOfEngine($)];
             case 2:
                 enginePid = _g.sent();
@@ -430,12 +472,21 @@ var noteClosed = function ($, id) { return __awaiter(_this, void 0, void 0, func
                 live_1 = _g.sent();
                 isLive_1 = function (one) { return live_1.some(function (agent) { return agent.id === one && WORKING.includes(agent.status); }); };
                 closed_1 = [];
+                again_1 = [];
+                held_1 = [];
+                isAgain_1 = function (one) { return !one.parentId && !one.chatWas && !(one.carriedSelf && now_1 - one.carriedSelf < AUTO_AGAIN); };
+                cut_1 = function (one) {
+                    closed_1.push(one.id);
+                    if (!one.parentId)
+                        (isAgain_1(one) ? again_1 : held_1).push(one.id);
+                    return __assign(__assign({}, cutOff(one, now_1)), (isAgain_1(one) ? { carriedSelf: now_1 } : {}));
+                };
                 return [4 /*yield*/, changeTodos($, function (list) {
-                        closed_1.length = 0;
+                        closed_1.length = again_1.length = held_1.length = 0;
                         var known = new Set(list.map(function (one) { return one.id; }));
                         // (a card the new process does not have comes back as the ledger kept it, with what a load reads afresh left out)
                         var added = kept_1.filter(function (one) { return !known.has(one.id); }).map(function (one) { return (__assign(__assign({}, one), { bg: undefined, running: undefined, stuckAt: undefined })); });
-                        return capped(__spreadArray(__spreadArray([], list, true), added, true)).map(function (one) { return (one.chat || !(one.status === 'working' || isQuitStop_1(one)) || isLive_1(one.id) ? one : isAsking(one) ? stillAsks(one) : (closed_1.push(one.id), cutOff(one, now_1))); });
+                        return capped(__spreadArray(__spreadArray([], list, true), added, true)).map(function (one) { return (one.chat || !(one.status === 'working' || isQuitStop_1(one)) || isLive_1(one.id) ? one : isAsking(one) ? stillAsks(one) : cut_1(one)); });
                     })];
             case 11:
                 _g.sent();
@@ -444,11 +495,24 @@ var noteClosed = function ($, id) { return __awaiter(_this, void 0, void 0, func
             case 12:
                 _g.sent();
                 _g.label = 13;
-            case 13: return [3 /*break*/, 15];
+            case 13:
+                if (!held_1.length) return [3 /*break*/, 15];
+                return [4 /*yield*/, log($, "left for the person's Carry on: ".concat(held_1.join(', '), " (cut off again within ").concat(AUTO_AGAIN / 60000, " minutes of being carried on, or from a rewind)"))];
             case 14:
+                _g.sent();
+                _g.label = 15;
+            case 15:
+                carryLater.push.apply(carryLater, again_1.filter(function (one) { return !carryLater.includes(one); }));
+                if (!again_1.length) return [3 /*break*/, 17];
+                return [4 /*yield*/, log($, "to carry on by itself from the end of the chat's next turn: ".concat(again_1.join(', ')))];
+            case 16:
+                _g.sent();
+                _g.label = 17;
+            case 17: return [3 /*break*/, 19];
+            case 18:
                 isLedgerRead = true;
                 return [7 /*endfinally*/];
-            case 15: return [2 /*return*/];
+            case 19: return [2 /*return*/];
         }
     });
 }); };
@@ -757,6 +821,195 @@ var noteWorktree = function ($, agent, command) { return __awaiter(_this, void 0
         }
     });
 }); };
+var placing = new Set();
+var SAFE_BRANCH = /^(?![-/.])(?!.*\.\.)(?!.*\/\/)[\w./-]{1,200}$/;
+var MAIN_BRANCH = /^(?:main|master)$/;
+// The remote's page for a branch, where the remote is GitHub (an https or ssh address): github.com/<owner>/<repo>/tree/<branch>
+var branchPage = function (url, branch) {
+    var m = /github\.com[:/]([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/.exec(url.trim());
+    return m ? "https://github.com/".concat(m[1], "/").concat(m[2], "/tree/").concat(branch.split('/').map(encodeURIComponent).join('/')) : '';
+};
+// The remote as the person names it: GitHub, else its host
+var remoteName = function (url) { var _a, _b; return (/github\.com[:/]/.test(url) ? 'GitHub' : ((_b = (_a = /^(?:[a-z+]+:\/\/)?(?:[^@/\s]+@)?([\w-]+(?:\.[\w-]+)+)[:/]/i.exec(url.trim())) === null || _a === void 0 ? void 0 : _a[1]) !== null && _b !== void 0 ? _b : '')); };
+var plural = function (n, one) { return "".concat(n, " ").concat(one).concat(n === 1 ? '' : 's'); };
+// Its one line under Done: On main, Saved on GitHub as branch <name>, or Only on this Mac with what is not pushed; and the files
+// changed in its worktree that are not committed
+var placeLine = function (p) {
+    return [
+        p.where === 'main' ? 'On main' : p.where === 'online' ? "Saved on ".concat(p.host || 'its remote', " as branch ").concat(p.branch) : "Only on ".concat(thisMac(), " \u00B7 branch ").concat(p.branch).concat(p.commits ? ", ".concat(plural(p.commits, 'commit'), " not pushed") : ''),
+        p.files ? "".concat(plural(p.files, 'changed file'), " not committed") : '',
+    ]
+        .filter(Boolean)
+        .join(' · ');
+};
+var placeWork = function ($, id) { return __awaiter(_this, void 0, void 0, function () {
+    var card, _a, run_1, out_1, home, tree, isThere, _b, folder_1, branch_1, _c, _d, tip_1, files, _e, main, _f, url_1, online, onMac, place, pushed, holding, there, r, _g, at, kept_2;
+    var _this = this;
+    var _h, _j;
+    return __generator(this, function (_k) {
+        switch (_k.label) {
+            case 0:
+                if (!(cardsKept !== null && cardsKept !== void 0)) return [3 /*break*/, 1];
+                _a = cardsKept;
+                return [3 /*break*/, 3];
+            case 1: return [4 /*yield*/, read($, todos)];
+            case 2:
+                _a = (_k.sent());
+                _k.label = 3;
+            case 3:
+                card = (_a).find(function (one) { return one.id === id; });
+                if (!card || card.chat || card.parentId || !card.worktree || card.status === 'working' || !card.closedAt || placing.has(id))
+                    return [2 /*return*/];
+                placing.add(id);
+                _k.label = 4;
+            case 4:
+                _k.trys.push([4, , 35, 36]);
+                run_1 = function (folder, args, timeoutMs) {
+                    if (timeoutMs === void 0) { timeoutMs = 20000; }
+                    return runOn($, __spreadArray(['git', '-C', folder], args, true), { timeoutMs: timeoutMs, env: { GIT_TERMINAL_PROMPT: '0' } }).catch(function () { return ({ exitCode: 1, stdout: '', stderr: '' }); });
+                };
+                out_1 = function (folder, args) { return __awaiter(_this, void 0, void 0, function () {
+                    var r;
+                    return __generator(this, function (_a) {
+                        switch (_a.label) {
+                            case 0: return [4 /*yield*/, run_1(folder, args)];
+                            case 1:
+                                r = _a.sent();
+                                return [2 /*return*/, r.exitCode === 0 ? r.stdout.trim() : ''];
+                        }
+                    });
+                }); };
+                return [4 /*yield*/, homeFolder($)];
+            case 5:
+                home = _k.sent();
+                tree = card.worktree.startsWith('~/') ? "".concat(home).concat(card.worktree.slice(1)) : card.worktree;
+                _b = Boolean;
+                return [4 /*yield*/, out_1(tree, ['rev-parse', '--show-toplevel'])];
+            case 6:
+                isThere = _b.apply(void 0, [_k.sent()]);
+                folder_1 = isThere ? tree : cwd;
+                _c = card.branch;
+                if (_c) return [3 /*break*/, 10];
+                if (!isThere) return [3 /*break*/, 8];
+                return [4 /*yield*/, out_1(tree, ['rev-parse', '--abbrev-ref', 'HEAD'])];
+            case 7:
+                _d = _k.sent();
+                return [3 /*break*/, 9];
+            case 8:
+                _d = '';
+                _k.label = 9;
+            case 9:
+                _c = (_d);
+                _k.label = 10;
+            case 10:
+                branch_1 = _c;
+                if (!folder_1 || branch_1 === 'HEAD' || !SAFE_BRANCH.test(branch_1))
+                    return [2 /*return*/];
+                return [4 /*yield*/, out_1(folder_1, ['rev-parse', '--verify', '-q', "refs/heads/".concat(branch_1, "^{commit}")])];
+            case 11:
+                tip_1 = _k.sent();
+                if (!tip_1)
+                    return [2 /*return*/];
+                if (!isThere) return [3 /*break*/, 13];
+                return [4 /*yield*/, out_1(tree, ['status', '--porcelain', '--untracked-files=all'])];
+            case 12:
+                _e = (_k.sent()).split('\n').filter(Boolean).length;
+                return [3 /*break*/, 14];
+            case 13:
+                _e = 0;
+                _k.label = 14;
+            case 14:
+                files = _e;
+                // (what the remote holds now; with no network, what it held when last fetched)
+                return [4 /*yield*/, run_1(folder_1, ['fetch', '--quiet', 'origin'], 60000)];
+            case 15:
+                // (what the remote holds now; with no network, what it held when last fetched)
+                _k.sent();
+                return [4 /*yield*/, out_1(folder_1, ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'])];
+            case 16:
+                _f = (_k.sent());
+                if (_f) return [3 /*break*/, 18];
+                return [4 /*yield*/, out_1(folder_1, ['rev-parse', '--verify', '-q', 'refs/remotes/origin/master'])];
+            case 17:
+                _f = ((_k.sent()) ? 'origin/master' : 'origin/main');
+                _k.label = 18;
+            case 18:
+                main = _f;
+                return [4 /*yield*/, out_1(folder_1, ['remote', 'get-url', 'origin'])];
+            case 19:
+                url_1 = _k.sent();
+                online = function (name) { return (__assign(__assign({ where: 'online', branch: name }, (remoteName(url_1) ? { host: remoteName(url_1) } : {})), (branchPage(url_1, name) ? { page: branchPage(url_1, name) } : {}))); };
+                onMac = function () { return __awaiter(_this, void 0, void 0, function () {
+                    var _a;
+                    var _b;
+                    return __generator(this, function (_c) {
+                        switch (_c.label) {
+                            case 0:
+                                _b = { where: 'mac', branch: branch_1 };
+                                _a = Number;
+                                return [4 /*yield*/, out_1(folder_1, ['rev-list', '--count', tip_1, '--not', '--remotes'])];
+                            case 1: return [2 /*return*/, (_b.commits = _a.apply(void 0, [_c.sent()]) || 0, _b)];
+                        }
+                    });
+                }); };
+                place = void 0;
+                pushed = '';
+                return [4 /*yield*/, out_1(folder_1, ['merge-base', tip_1, main])];
+            case 20:
+                if (!((_k.sent()) === tip_1)) return [3 /*break*/, 21];
+                place = { where: 'main', branch: branch_1 };
+                return [3 /*break*/, 30];
+            case 21: return [4 /*yield*/, out_1(folder_1, ['branch', '-r', '--contains', tip_1, '--format=%(refname:short)'])];
+            case 22:
+                holding = (_k.sent()).split('\n').map(function (name) { return name.trim(); }).filter(function (name) { return name.startsWith('origin/') && name !== 'origin/HEAD'; });
+                there = (_h = holding.find(function (name) { return name === "origin/".concat(branch_1); })) !== null && _h !== void 0 ? _h : holding[0];
+                if (!there) return [3 /*break*/, 23];
+                place = online(there.slice('origin/'.length));
+                return [3 /*break*/, 30];
+            case 23:
+                if (!(url_1 && !MAIN_BRANCH.test(branch_1) && main !== "origin/".concat(branch_1))) return [3 /*break*/, 28];
+                return [4 /*yield*/, run_1(folder_1, ['push', '-u', 'origin', "refs/heads/".concat(branch_1, ":refs/heads/").concat(branch_1)], 120000)];
+            case 24:
+                r = _k.sent();
+                pushed = r.exitCode === 0 ? 'pushed' : "not pushed: ".concat(oneLine((_j = r.stderr) !== null && _j !== void 0 ? _j : '').slice(0, 200));
+                if (!(r.exitCode === 0)) return [3 /*break*/, 25];
+                _g = online(branch_1);
+                return [3 /*break*/, 27];
+            case 25: return [4 /*yield*/, onMac()];
+            case 26:
+                _g = _k.sent();
+                _k.label = 27;
+            case 27:
+                place = _g;
+                return [3 /*break*/, 30];
+            case 28: return [4 /*yield*/, onMac()];
+            case 29:
+                place = _k.sent();
+                _k.label = 30;
+            case 30: return [4 /*yield*/, nowOf($)];
+            case 31:
+                at = _k.sent();
+                kept_2 = __assign(__assign(__assign({}, place), (files ? { files: files } : {})), { at: at });
+                // (only while the card is still under Done: a task at work again says nothing of it)
+                return [4 /*yield*/, changeTodos($, function (list) { return list.map(function (one) { return (one.id === id && one.closedAt && one.status !== 'working' ? __assign(__assign({}, one), { place: kept_2 }) : one); }); })];
+            case 32:
+                // (only while the card is still under Done: a task at work again says nothing of it)
+                _k.sent();
+                return [4 /*yield*/, log($, "task ".concat(id, " marked done: branch ").concat(branch_1, " ").concat(pushed ? "".concat(pushed, ", ") : '').concat(placeLine(kept_2)))];
+            case 33:
+                _k.sent();
+                redraw($);
+                return [4 /*yield*/, saveFinished($).catch(function (err) { return log($, "finished work not kept: ".concat(String(err))); })];
+            case 34:
+                _k.sent();
+                return [3 /*break*/, 36];
+            case 35:
+                placing.delete(id);
+                return [7 /*endfinally*/];
+            case 36: return [2 /*return*/];
+        }
+    });
+}); };
 // What a fresh task is told to carry on a task the app's close cut off: everything the ledger and the task's own record hold
 var carryText = function ($, one, answer) { return __awaiter(_this, void 0, void 0, function () {
     var chat, worktree, _a, _b, _c, _d;
@@ -784,70 +1037,78 @@ var carryText = function ($, one, answer) { return __awaiter(_this, void 0, void
 // Carry on, or an answer to a cut-off task, says nothing in the chat (4 Dec: "this shouldnt be sent"): the task goes on in its own
 // run when Claude Code can start it again, else a fresh task the panel starts takes its card's place. One at work again is left be
 var carrying = new Set();
-var carryOn = function ($, id, answer) {
+var carryOn = function ($, id, answer, isSelf) {
     if (answer === void 0) { answer = ''; }
-    var run = carryNow($, id, answer);
+    if (isSelf === void 0) { isSelf = false; }
+    var run = carryNow($, id, answer, isSelf);
     answersOnWay.add(run);
     void run.finally(function () { return answersOnWay.delete(run); }).catch(function () { return undefined; });
     return run;
 };
-var carryNow = function ($, id, answer) { return __awaiter(_this, void 0, void 0, function () {
-    var list, _a, one, chat, isLive, when, _b, _c, fresh;
-    return __generator(this, function (_d) {
-        switch (_d.label) {
-            case 0:
-                if (!(cardsKept !== null && cardsKept !== void 0)) return [3 /*break*/, 1];
-                _a = cardsKept;
-                return [3 /*break*/, 3];
-            case 1: return [4 /*yield*/, read($, todos)];
-            case 2:
-                _a = (_d.sent());
-                _d.label = 3;
-            case 3:
-                list = _a;
-                one = list.find(function (card) { return card.id === topOf(list, id); });
-                // (said on the card from the press itself, as Start again is)
-                if (one && !one.chat && isInterrupted(one) && !answer)
-                    pressedLine($, one.id, 'Carry on');
-                return [4 /*yield*/, read($, me)];
-            case 4:
-                chat = (_d.sent()).id;
-                if (!one || one.chat || !isInterrupted(one) || !dir || !SAFE_CHAT.test(chat) || carrying.has(one.id) || wakes.some(function (w) { return w.target === one.id; }))
-                    return [2 /*return*/];
-                // (one press at a time: then the wake waiting, or the fresh start, holds it)
-                carrying.add(one.id);
-                return [4 /*yield*/, $.agent.list().catch(function () { return []; })];
-            case 5:
-                isLive = (_d.sent()).some(function (agent) { return agent.id === one.id && WORKING.includes(agent.status); });
-                _b = Date.bind;
-                _c = one.endedAt;
-                if (_c) return [3 /*break*/, 7];
-                return [4 /*yield*/, nowOf($)];
-            case 6:
-                _c = (_d.sent());
-                _d.label = 7;
-            case 7:
-                when = new (_b.apply(Date, [void 0, _c]))().toISOString().slice(0, 16).replace('T', ' ');
-                carrying.delete(one.id);
-                if (isLive)
-                    return [2 /*return*/, wakeCard($, one.id)
-                        // (a rewind's card: its record is in the other chat). Sent as an answer is, from the press's own hook (sendWakes)
-                    ];
-                fresh = function () { return carryFresh($, one, answer, chat); };
-                if (one.chatWas || one.why === WHY_UNREACHABLE)
-                    return [2 /*return*/, fresh()];
-                wakes.push({ target: one.id, text: named(CARRY_RESUME(when, answer)), answers: [], orElse: fresh });
-                return [4 /*yield*/, isInHook($)];
-            case 8:
-                if (!_d.sent()) return [3 /*break*/, 10];
-                return [4 /*yield*/, sendWakes($)];
-            case 9:
-                _d.sent();
-                _d.label = 10;
-            case 10: return [2 /*return*/];
-        }
+var carryNow = function ($_1, id_1, answer_1) {
+    var args_1 = [];
+    for (var _i = 3; _i < arguments.length; _i++) {
+        args_1[_i - 3] = arguments[_i];
+    }
+    return __awaiter(_this, __spreadArray([$_1, id_1, answer_1], args_1, true), void 0, function ($, id, answer, isSelf) {
+        var list, _a, one, chat, isLive, when, _b, _c, fresh;
+        if (isSelf === void 0) { isSelf = false; }
+        return __generator(this, function (_d) {
+            switch (_d.label) {
+                case 0:
+                    if (!(cardsKept !== null && cardsKept !== void 0)) return [3 /*break*/, 1];
+                    _a = cardsKept;
+                    return [3 /*break*/, 3];
+                case 1: return [4 /*yield*/, read($, todos)];
+                case 2:
+                    _a = (_d.sent());
+                    _d.label = 3;
+                case 3:
+                    list = _a;
+                    one = list.find(function (card) { return card.id === topOf(list, id); });
+                    // (said on the card from the press itself, as Start again is)
+                    if (one && !one.chat && isInterrupted(one) && !answer && !isSelf)
+                        pressedLine($, one.id, 'Carry on');
+                    return [4 /*yield*/, read($, me)];
+                case 4:
+                    chat = (_d.sent()).id;
+                    if (!one || one.chat || !isInterrupted(one) || !dir || !SAFE_CHAT.test(chat) || carrying.has(one.id) || wakes.some(function (w) { return w.target === one.id; }))
+                        return [2 /*return*/];
+                    // (one press at a time: then the wake waiting, or the fresh start, holds it)
+                    carrying.add(one.id);
+                    return [4 /*yield*/, $.agent.list().catch(function () { return []; })];
+                case 5:
+                    isLive = (_d.sent()).some(function (agent) { return agent.id === one.id && WORKING.includes(agent.status); });
+                    _b = Date.bind;
+                    _c = one.endedAt;
+                    if (_c) return [3 /*break*/, 7];
+                    return [4 /*yield*/, nowOf($)];
+                case 6:
+                    _c = (_d.sent());
+                    _d.label = 7;
+                case 7:
+                    when = new (_b.apply(Date, [void 0, _c]))().toISOString().slice(0, 16).replace('T', ' ');
+                    carrying.delete(one.id);
+                    if (isLive)
+                        return [2 /*return*/, wakeCard($, one.id)
+                            // (a rewind's card: its record is in the other chat). Sent as an answer is, from the press's own hook (sendWakes)
+                        ];
+                    fresh = function () { return carryFresh($, one, answer, chat); };
+                    if (one.chatWas || one.why === WHY_UNREACHABLE)
+                        return [2 /*return*/, fresh()];
+                    wakes.push({ target: one.id, text: named(CARRY_RESUME(when, answer, isSelf)), answers: [], orElse: fresh });
+                    return [4 /*yield*/, isInHook($)];
+                case 8:
+                    if (!_d.sent()) return [3 /*break*/, 10];
+                    return [4 /*yield*/, sendWakes($)];
+                case 9:
+                    _d.sent();
+                    _d.label = 10;
+                case 10: return [2 /*return*/];
+            }
+        });
     });
-}); };
+};
 var carryFresh = function ($, one, answer, chat) { return __awaiter(_this, void 0, void 0, function () {
     var path, _a, _b, _c, model, kind;
     var _d, _e, _f;
@@ -873,7 +1134,7 @@ var carryFresh = function ($, one, answer, chat) { return __awaiter(_this, void 
                 _g.sent();
                 // (after the press's hook: a start from inside it waits on that hook for good)
                 carrying.add(one.id);
-                void panelStart($, __assign({ fork: false, background: true, subagentType: kind, description: titleOf(one), prompt: CARRY_PROMPT(path) }, (one.model ? { model: one.model } : {})), CARRY_ON(who(true), titleOf(one), one.id, one.why === WHY_UNREACHABLE, Boolean(answer), kind === 'codopus:quick', model, CARRY_PROMPT(path)), (_f = one.words) !== null && _f !== void 0 ? _f : '')
+                void panelStart($, __assign({ fork: false, background: true, subagentType: kind, description: titleOf(one), prompt: CARRY_PROMPT(path) }, (one.model ? { model: one.model } : {})), (_f = one.words) !== null && _f !== void 0 ? _f : '')
                     .catch(function (err) { return log($, "carry on ".concat(one.id, ": ").concat(String(err))); })
                     .finally(function () { return carrying.delete(one.id); });
                 return [2 /*return*/];

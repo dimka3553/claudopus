@@ -85,8 +85,6 @@ var reportText = new Map();
 var cwd = '';
 // A report the person's last message named: the work it starts was started from that report
 var fromReport = '';
-// What the mod itself sent the chat for the person, from a press on a report: it goes on as the person's own message
-var sentForPerson = new Set();
 var reportsDir = function () { return "".concat(dir, "/reports"); };
 var reportPath = function (r) { return "".concat(reportsDir(), "/").concat(r.id); };
 var two = function (n) { return String(n).padStart(2, '0'); };
@@ -703,17 +701,3 @@ var reportsTold = function (all, now, list) {
             .join('\n'))
         : '';
 };
-// Sends the chat a message from the panel about what the person pressed or replied there: it starts work as a message of
-// theirs does, framed by the engine as the mod's and worded as the panel's, never as words the person typed
-var sendForPerson = function ($, text) { return __awaiter(_this, void 0, void 0, function () {
-    return __generator(this, function (_a) {
-        switch (_a.label) {
-            case 0:
-                sentForPerson.add(text);
-                return [4 /*yield*/, $.prompt.submit({ text: text }).catch(function (err) { return log($, "message from a report not sent: ".concat(String(err))); })];
-            case 1:
-                _a.sent();
-                return [2 /*return*/];
-        }
-    });
-}); };

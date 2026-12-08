@@ -662,6 +662,10 @@ declare global {
   export import SITE_STEPS = M34.SITE_STEPS
   export import sendsToSite = M34.sendsToSite
   export import stepsBack = M34.stepsBack
+  export import fetchBack = M34.fetchBack
+  export import KEY_NAME_BAD = M34.KEY_NAME_BAD
+  export import KEY_FROM_LACKS = M34.KEY_FROM_LACKS
+  export import POINTS_BACK = M34.POINTS_BACK
   export import ASK_SHOWN = M34.ASK_SHOWN
   export import BROWSER_APP = M34.BROWSER_APP
   export import WINDOWED_IN_SCRIPT = M34.WINDOWED_IN_SCRIPT

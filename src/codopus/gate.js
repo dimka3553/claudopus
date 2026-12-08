@@ -843,7 +843,8 @@ var gateAdmin = function ($, e, next) { return __awaiter(_this, void 0, void 0, 
         }
     });
 }); };
-// A release to main waits for the person's press on its card, as an admin command does, whatever Config says of admin commands: the
+// A release to main by a plan's task (or the chat) waits for the person's press on its card, as an admin command does, whatever Config
+// says of admin commands, and a task outside a plan's goes through with nothing asked (isTaskAlone): the
 // release runner named by any spelling of its path, from the folder the command runs it in (a cd before it moves that). Allowed, it gets
 // a grant naming that worktree and its branch, which bin/release takes once; its --status asks nothing (its arguments: hooks/shell.ts)
 var releaseCalls = function (command, root, from) {
@@ -983,6 +984,40 @@ var isReleased = function (git, tips) { return __awaiter(_this, void 0, void 0, 
         }
     });
 }); };
+// Whether a card is a task of its own, outside any plan: a task of this chat, not a helper, whose instructions were kept and carry
+// no plan's line. One whose instructions can't be read counts as a plan's, so it is asked
+var isTaskAlone = function ($, card) { return __awaiter(_this, void 0, void 0, function () {
+    var brief, _a, _b, _c, _d, _e;
+    return __generator(this, function (_f) {
+        switch (_f.label) {
+            case 0:
+                if (card.chat || card.parentId)
+                    return [2 /*return*/, false];
+                _b = readOr;
+                _c = [$];
+                _d = ledgerPart;
+                return [4 /*yield*/, read($, me)];
+            case 1: return [4 /*yield*/, _b.apply(void 0, _c.concat([_d.apply(void 0, [(_f.sent()).id, card.id, 'brief'])]))];
+            case 2:
+                _a = (_f.sent());
+                if (_a) return [3 /*break*/, 6];
+                if (!card.chatWas) return [3 /*break*/, 4];
+                return [4 /*yield*/, readOr($, ledgerPart(card.chatWas, card.id, 'brief'))];
+            case 3:
+                _e = _f.sent();
+                return [3 /*break*/, 5];
+            case 4:
+                _e = '';
+                _f.label = 5;
+            case 5:
+                _a = (_e);
+                _f.label = 6;
+            case 6:
+                brief = _a;
+                return [2 /*return*/, Boolean(brief.trim()) && !planLinkOf(brief)];
+        }
+    });
+}); };
 var gateRelease = function ($, e, next) { return __awaiter(_this, void 0, void 0, function () {
     var calls, list, top, card, grants, _loop_1, _i, _a, _b, n, call, state_1;
     var _c, _d, _e, _f, _g;
@@ -999,20 +1034,20 @@ var gateRelease = function ($, e, next) { return __awaiter(_this, void 0, void 0
                 card = list.find(function (one) { return one.id === top; });
                 grants = [];
                 _loop_1 = function (n, call) {
-                    var git, repo, branch, _j, id, common, name_3, now, allowed, isSame, isSpent, _k, isPressed, tip, said_3, _l, _m, _o, _p, _q, _r, _s, gate, grant;
-                    return __generator(this, function (_t) {
-                        switch (_t.label) {
+                    var git, repo, branch, _j, id, common, name_3, now, allowed, isSame, isSpent, _k, isPressed, tip, isAlone, _l, said_3, _m, _o, _p, _q, _r, _s, _t, gate, grant;
+                    return __generator(this, function (_u) {
+                        switch (_u.label) {
                             case 0:
                                 git = function (args) { return runOn($, __spreadArray(['git', '-C', call.folder], args, true), { timeoutMs: 15000 }).then(function (r) { return (r.exitCode === 0 ? r.stdout.trim() : ''); }).catch(function () { return ''; }); };
                                 return [4 /*yield*/, git(['rev-parse', '--show-toplevel'])];
                             case 1:
-                                repo = _t.sent();
+                                repo = _u.sent();
                                 _j = call.branch;
                                 if (_j) return [3 /*break*/, 3];
                                 return [4 /*yield*/, git(['rev-parse', '--abbrev-ref', 'HEAD'])];
                             case 2:
-                                _j = (_t.sent());
-                                _t.label = 3;
+                                _j = (_u.sent());
+                                _u.label = 3;
                             case 3:
                                 branch = _j;
                                 // Not a repo, or no branch: the runner itself says what is wrong, and it releases nothing without a grant
@@ -1021,19 +1056,19 @@ var gateRelease = function ($, e, next) { return __awaiter(_this, void 0, void 0
                                 id = "".concat(e.tool_use_id, "-r").concat(n);
                                 return [4 /*yield*/, git(['rev-parse', '--path-format=absolute', '--git-common-dir'])];
                             case 4:
-                                common = _t.sent();
+                                common = _u.sent();
                                 name_3 = (/\/\.git$/.test(common) ? common.replace(/\/\.git$/, '') : repo).split('/').pop() || repo;
                                 return [4 /*yield*/, nowOf($)];
                             case 5:
-                                now = _t.sent();
+                                now = _u.sent();
                                 allowed = card ? releaseAllowed.get(top) : undefined;
                                 isSame = Boolean(allowed && allowed.folder === repo && allowed.branch === branch && now - allowed.at < RELEASE_ALLOWED);
                                 _k = isSame;
                                 if (!_k) return [3 /*break*/, 7];
                                 return [4 /*yield*/, isReleased(git, (_d = allowed === null || allowed === void 0 ? void 0 : allowed.tips) !== null && _d !== void 0 ? _d : [])];
                             case 6:
-                                _k = (_t.sent());
-                                _t.label = 7;
+                                _k = (_u.sent());
+                                _u.label = 7;
                             case 7:
                                 isSpent = _k;
                                 isPressed = isSame && !isSpent;
@@ -1042,47 +1077,61 @@ var gateRelease = function ($, e, next) { return __awaiter(_this, void 0, void 0
                                 if (!(isPressed && allowed)) return [3 /*break*/, 10];
                                 return [4 /*yield*/, git(['rev-parse', '--verify', '-q', "refs/heads/".concat(branch)])];
                             case 8:
-                                tip = _t.sent();
+                                tip = _u.sent();
                                 releaseAllowed.set(top, __assign(__assign({}, allowed), { tips: __spreadArray(__spreadArray([], ((_e = allowed.tips) !== null && _e !== void 0 ? _e : []), true), [tip], false) }));
                                 return [4 /*yield*/, log($, "release of ".concat(branch, " in ").concat(name_3, ": allowed by the press on its task's go-ahead").concat(((_f = allowed.tips) === null || _f === void 0 ? void 0 : _f.length) ? ', run again as nothing went out before' : ''))];
                             case 9:
-                                _t.sent();
-                                _t.label = 10;
+                                _u.sent();
+                                _u.label = 10;
                             case 10:
-                                if (!isPressed) return [3 /*break*/, 11];
-                                _l = 'once';
-                                return [3 /*break*/, 15];
+                                _l = !isPressed && Boolean(card);
+                                if (!_l) return [3 /*break*/, 12];
+                                return [4 /*yield*/, isTaskAlone($, card)];
                             case 11:
-                                _m = holdGate;
-                                _o = [$, next];
-                                _p = [{ id: id, call: e.tool_use_id, kind: 'release', host: name_3, command: "".concat(branch, " from ").concat(repo), folder: repo, branch: branch, at: now }];
-                                _r = (_q = /^\s*VERSION_FILE=\S/m).test;
-                                return [4 /*yield*/, readOr($, "".concat(repo, "/.release")).catch(function () { return ''; })];
+                                _l = (_u.sent());
+                                _u.label = 12;
                             case 12:
-                                _s = [__assign.apply(void 0, [__assign.apply(void 0, _p.concat([(_r.apply(_q, [_t.sent()]) ? { isVersion: true } : {})])), (e.agentId ? { from: e.agentId } : {})])];
-                                return [4 /*yield*/, releaseFacts(git, branch)];
-                            case 13: return [4 /*yield*/, _m.apply(void 0, _o.concat([__assign.apply(void 0, [__assign.apply(void 0, _s.concat([(_t.sent())])), (call.title ? { reason: call.title } : {})]), card ? top : '']))];
+                                isAlone = _l;
+                                if (!isAlone) return [3 /*break*/, 14];
+                                return [4 /*yield*/, log($, "release of ".concat(branch, " in ").concat(name_3, ": let through with nothing asked, as its task is not part of a plan"))];
+                            case 13:
+                                _u.sent();
+                                _u.label = 14;
                             case 14:
-                                _l = _t.sent();
-                                _t.label = 15;
+                                if (!(isPressed || isAlone)) return [3 /*break*/, 15];
+                                _m = 'once';
+                                return [3 /*break*/, 19];
                             case 15:
-                                said_3 = _l;
-                                if (!(said_3 !== 'once')) return [3 /*break*/, 17];
-                                return [4 /*yield*/, dropGrants($, grants)];
+                                _o = holdGate;
+                                _p = [$, next];
+                                _q = [{ id: id, call: e.tool_use_id, kind: 'release', host: name_3, command: "".concat(branch, " from ").concat(repo), folder: repo, branch: branch, at: now }];
+                                _s = (_r = /^\s*VERSION_FILE=\S/m).test;
+                                return [4 /*yield*/, readOr($, "".concat(repo, "/.release")).catch(function () { return ''; })];
                             case 16:
-                                _t.sent();
+                                _t = [__assign.apply(void 0, [__assign.apply(void 0, _q.concat([(_s.apply(_r, [_u.sent()]) ? { isVersion: true } : {})])), (e.agentId ? { from: e.agentId } : {})])];
+                                return [4 /*yield*/, releaseFacts(git, branch)];
+                            case 17: return [4 /*yield*/, _o.apply(void 0, _p.concat([__assign.apply(void 0, [__assign.apply(void 0, _t.concat([(_u.sent())])), (call.title ? { reason: call.title } : {})]), card ? top : '']))];
+                            case 18:
+                                _m = _u.sent();
+                                _u.label = 19;
+                            case 19:
+                                said_3 = _m;
+                                if (!(said_3 !== 'once')) return [3 /*break*/, 21];
+                                return [4 /*yield*/, dropGrants($, grants)];
+                            case 20:
+                                _u.sent();
                                 gate = { kind: 'release' };
                                 return [2 /*return*/, { value: { deny: said_3 === 'deny' ? GATE_DENIED(gate) : said_3 === 'words' ? GATE_WORDS(gate, (_g = gateWords.get(id)) !== null && _g !== void 0 ? _g : '', gateNotes.get(id)) : said_3 === 'late' ? GATE_LATE(gate) : said_3 === 'blind' ? GATE_BLIND(gate) : GATE_GONE(gate), grants: [] } }];
-                            case 17: return [4 /*yield*/, issueGrant($, id, { host: 'release', command: "".concat(repo, "\n").concat(branch) }, 'release-grant')];
-                            case 18:
-                                grant = _t.sent();
-                                if (!!grant) return [3 /*break*/, 20];
+                            case 21: return [4 /*yield*/, issueGrant($, id, { host: 'release', command: "".concat(repo, "\n").concat(branch) }, 'release-grant')];
+                            case 22:
+                                grant = _u.sent();
+                                if (!!grant) return [3 /*break*/, 24];
                                 pressedLine($, card ? top : '', isPressed ? RELEASE_IT : ALLOW, "the keychain key couldn't be used, so nothing was released");
                                 return [4 /*yield*/, dropGrants($, grants)];
-                            case 19:
-                                _t.sent();
+                            case 23:
+                                _u.sent();
                                 return [2 /*return*/, { value: { deny: GATE_UNSEALED(), grants: [] } }];
-                            case 20:
+                            case 24:
                                 grants.push(grant);
                                 return [2 /*return*/];
                         }

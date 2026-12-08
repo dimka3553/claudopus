@@ -102,10 +102,9 @@ var plansFor = function ($) { return __awaiter(_this, void 0, void 0, function (
         }
     });
 }); };
-var planLook = function (surface, now, columns, doc, meetOn) {
+var planLook = function (surface, now, columns, doc) {
     if (doc === void 0) { doc = ''; }
-    if (meetOn === void 0) { meetOn = []; }
-    return ({ surface: surface, now: now, columns: columns, doc: doc, words: STAGE_WORD, colourOf: stageColor, isMeet: isMeeting, meetOn: meetOn, meetBox: meetBoxOn() });
+    return ({ surface: surface, now: now, columns: columns, doc: doc, words: STAGE_WORD, colourOf: stageColor, isMeet: isMeeting, meetOn: (talking === null || talking === void 0 ? void 0 : talking.about) ? [talking.about.about] : [] });
 };
 var planWrite = function ($, plan) { return __awaiter(_this, void 0, void 0, function () { return __generator(this, function (_a) {
     switch (_a.label) {
@@ -166,54 +165,44 @@ var planLinked = function ($, chat, task, prompt) { return __awaiter(_this, void
 }); };
 // A task the panel starts itself, nothing said in the chat, through the mod's set-up of a starting task; its card shows `words`
 // as the person's. The press is the person's own new request: like a message of theirs, it lifts the hold their Stop put on an
-// earlier task of the same name, so it is never refused for that. Where the app starts none, the chat is asked with `orSay`, never
-// when it is '' (a meeting: nothing in the chat) or when the start was refused, which the chat would be too
-var panelStart = function ($_1, task_1, orSay_1) {
+// earlier task of the same name, so it is never refused for that. No press ever puts a message in the chat, not even where the app
+// starts no task (6 Dec, the person: "if I press a button, it shouldn't send a message"): the panel then says for a moment that it
+// didn't start, so the press can be tried again
+var panelStart = function ($_1, task_1) {
     var args_1 = [];
-    for (var _i = 3; _i < arguments.length; _i++) {
-        args_1[_i - 3] = arguments[_i];
+    for (var _i = 2; _i < arguments.length; _i++) {
+        args_1[_i - 2] = arguments[_i];
     }
-    return __awaiter(_this, __spreadArray([$_1, task_1, orSay_1], args_1, true), void 0, function ($, task, orSay, words) {
+    return __awaiter(_this, __spreadArray([$_1, task_1], args_1, true), void 0, function ($, task, words) {
         var asked, lifted, r;
-        var _a, _b, _c;
+        var _a, _b, _c, _d;
         if (words === void 0) { words = ''; }
-        return __generator(this, function (_d) {
-            switch (_d.label) {
+        return __generator(this, function (_e) {
+            switch (_e.label) {
                 case 0:
                     asked = task;
                     return [4 /*yield*/, ownCards($)];
                 case 1:
-                    lifted = (_d.sent()).filter(function (one) { var _a, _b; return isHeld(one) && !one.parentId && isSameTask(one, (_a = asked.description) !== null && _a !== void 0 ? _a : '', (_b = asked.prompt) !== null && _b !== void 0 ? _b : ''); }).map(function (one) { return one.id; });
+                    lifted = (_e.sent()).filter(function (one) { var _a, _b; return isHeld(one) && !one.parentId && isSameTask(one, (_a = asked.description) !== null && _a !== void 0 ? _a : '', (_b = asked.prompt) !== null && _b !== void 0 ? _b : ''); }).map(function (one) { return one.id; });
                     if (!lifted.length) return [3 /*break*/, 3];
                     return [4 /*yield*/, changeTodos($, function (list) { return list.map(function (one) { return (lifted.includes(one.id) && one.byYou ? __assign(__assign({}, one), { byYou: __assign(__assign({}, one.byYou), { isLifted: true }) }) : one); }); })];
                 case 2:
-                    _d.sent();
-                    _d.label = 3;
+                    _e.sent();
+                    _e.label = 3;
                 case 3: return [4 /*yield*/, spawning($, task, (function (e) { return $.agent.spawn(planArgs(e)); }))];
                 case 4:
-                    r = _d.sent();
+                    r = _e.sent();
                     if (!(r === null || r === void 0 ? void 0 : r.agentId)) return [3 /*break*/, 6];
                     return [4 /*yield*/, changeTodos($, function (all) { return all.map(function (one) { return (one.id === r.agentId ? __assign(__assign({}, one), { words: words }) : one); }); })];
                 case 5:
-                    _d.sent();
-                    return [3 /*break*/, 12];
-                case 6:
-                    if (!(r === null || r === void 0 ? void 0 : r.deny)) return [3 /*break*/, 8];
-                    return [4 /*yield*/, log($, "the panel's task \"".concat(cut((_a = asked.description) !== null && _a !== void 0 ? _a : '', 60), "\" was refused: ").concat(cut(r.deny, 200)))];
+                    _e.sent();
+                    return [3 /*break*/, 8];
+                case 6: return [4 /*yield*/, log($, (r === null || r === void 0 ? void 0 : r.deny) ? "the panel's task \"".concat(cut((_a = asked.description) !== null && _a !== void 0 ? _a : '', 60), "\" was refused: ").concat(cut(r.deny, 200)) : "the app started no task for the panel's \"".concat(cut((_b = asked.description) !== null && _b !== void 0 ? _b : '', 60), "\""))];
                 case 7:
-                    _d.sent();
-                    return [3 /*break*/, 12];
-                case 8:
-                    if (!orSay) return [3 /*break*/, 10];
-                    return [4 /*yield*/, sendForPerson($, orSay)];
-                case 9:
-                    _d.sent();
-                    return [3 /*break*/, 12];
-                case 10: return [4 /*yield*/, log($, "the app started no task for the panel's \"".concat(cut((_b = asked.description) !== null && _b !== void 0 ? _b : '', 60), "\""))];
-                case 11:
-                    _d.sent();
-                    _d.label = 12;
-                case 12: return [2 /*return*/, (_c = r === null || r === void 0 ? void 0 : r.agentId) !== null && _c !== void 0 ? _c : ''];
+                    _e.sent();
+                    looseLine($, NOT_STARTED(cut((_c = asked.description) !== null && _c !== void 0 ? _c : '', 60)));
+                    _e.label = 8;
+                case 8: return [2 /*return*/, (_d = r === null || r === void 0 ? void 0 : r.agentId) !== null && _d !== void 0 ? _d : ''];
             }
         });
     });
@@ -238,7 +227,7 @@ var planTalk = function ($, id, text) { return __awaiter(_this, void 0, void 0, 
             case 3:
                 plan = _d;
                 one = plan === null || plan === void 0 ? void 0 : plan.items.find(function (each) { return each.id === item; });
-                return [4 /*yield*/, panelStart($, planTalkTask(plan, item, text, who(true), "".concat(dir, "/").concat(PLANS_DIR)), planTalkText(plan, one ? "About the task \"".concat(one.text, "\": ").concat(text) : text, who(true), "".concat(dir, "/").concat(PLANS_DIR)))];
+                return [4 /*yield*/, panelStart($, planTalkTask(plan, item, text, who(true), "".concat(dir, "/").concat(PLANS_DIR)), one ? "About the task \"".concat(one.text, "\": ").concat(text) : text)];
             case 4:
                 _g.sent();
                 return [2 /*return*/];
@@ -276,10 +265,7 @@ var planTab = function ($, ui, e) { return __awaiter(_this, void 0, void 0, func
             case 4:
                 _f = '';
                 _j.label = 5;
-            case 5:
-                _e = _e.concat([_f]);
-                return [4 /*yield*/, meetsOn($)];
-            case 6: return [2 /*return*/, _b.apply(void 0, _c.concat([_d.apply(void 0, _e.concat([_j.sent()])), planActs($), at.item]))];
+            case 5: return [2 /*return*/, _b.apply(void 0, _c.concat([_d.apply(void 0, _e.concat([_f])), planActs($), at.item]))];
         }
     });
 }); };
@@ -318,26 +304,33 @@ var planActs = function ($) {
         tick: function (id, item) { return void planChange($, id, function (plan) { return planTicked(plan, item); }).catch(fail('not ticked')); },
         start: function (id, item) {
             return void (function () { return __awaiter(_this, void 0, void 0, function () {
-                var plan, task;
-                return __generator(this, function (_a) {
-                    switch (_a.label) {
+                var plan, task, _a;
+                return __generator(this, function (_b) {
+                    switch (_b.label) {
                         case 0: return [4 /*yield*/, planChange($, id, function (plan) { return planAsked(plan, item, Date.now()); })];
                         case 1:
-                            plan = _a.sent();
+                            plan = _b.sent();
                             task = plan && planStartTask(plan, item, who(true), "".concat(dir, "/").concat(PLANS_DIR));
-                            if (!(plan && task)) return [3 /*break*/, 3];
-                            return [4 /*yield*/, panelStart($, task, planStartText(plan, item, who(true), "".concat(dir, "/").concat(PLANS_DIR)))];
+                            _a = plan && task;
+                            if (!_a) return [3 /*break*/, 3];
+                            return [4 /*yield*/, panelStart($, task)];
                         case 2:
-                            _a.sent();
-                            _a.label = 3;
-                        case 3: return [2 /*return*/];
+                            _a = !(_b.sent());
+                            _b.label = 3;
+                        case 3:
+                            if (!_a) return [3 /*break*/, 5];
+                            return [4 /*yield*/, planChange($, id, function (again) { return planAsked(again, item, undefined); })];
+                        case 4:
+                            _b.sent();
+                            _b.label = 5;
+                        case 5: return [2 /*return*/];
                     }
                 });
             }); })().catch(fail('to-do not started'));
         },
         task: function (id) { return openWork($, id); },
         done: function (id, item, task) { return void (dismiss($, task).catch(fail('card not marked done')), planChange($, id, function (plan) { return planTicked(plan, item); }).catch(fail('not marked done'))); },
-        meet: function (kind, about, surface) { return void meetPlan($, kind, about, surface).catch(fail('meeting not started')); },
+        meet: function (kind, about) { return void meetPlan($, kind, about).catch(fail('talk not opened')); },
         drop: function (id) { return void runOn($, ['rm', '-f', planPath(id)]).then(function () { return ((plansHeld = undefined), drawAgain($), $.ui.close({ id: planPane(id, '') })); }).catch(fail('not removed')); },
     };
 };
@@ -355,16 +348,8 @@ var plansShown = function ($, ui, surface, now, columns) { return __awaiter(_thi
         }
     });
 }); };
-// ---- Meetings: Meet on a plan, a phase, a to-do or a delivered card, and one asked for in the chat (hooks/meetings.ts) ----
-// What the meetings now on are about, by their cards
-var meetsOn = function ($) { return __awaiter(_this, void 0, void 0, function () { return __generator(this, function (_a) {
-    switch (_a.label) {
-        case 0: return [4 /*yield*/, ownCards($)];
-        case 1: return [2 /*return*/, (_a.sent()).filter(function (one) { return one.meet && one.status === 'working'; }).map(function (one) { var _a, _b; return (_b = (_a = one.meet) === null || _a === void 0 ? void 0 : _a.about) !== null && _b !== void 0 ? _b : ''; })
-            // A task's newest result file
-        ];
-    }
-}); }); };
+// ---- Talk on a plan, a phase, a to-do or a delivered card, and a meeting asked for in the chat: the talking window over this chat,
+// about that (talking.tsx, hooks/meetings.ts) ----
 // A task's newest result file
 var resultFile = function ($, task) { return __awaiter(_this, void 0, void 0, function () {
     var r;
@@ -385,12 +370,12 @@ var meetTaskOf = function ($, id, title, worktree) { return __awaiter(_this, voi
                 _a = { id: id, title: title };
                 return [4 /*yield*/, resultFile($, id)];
             case 1: return [2 /*return*/, (__assign.apply(void 0, [(_a.result = _b.sent(), _a), (worktree ? { worktree: worktree } : {})]))
-                // A meeting about a plan, a phase of it (with each of its delivered tasks) or one task of it
+                // A talk about a plan, a phase of it (with each of its delivered tasks) or one task of it
             ];
         }
     });
 }); };
-// A meeting about a plan, a phase of it (with each of its delivered tasks) or one task of it
+// A talk about a plan, a phase of it (with each of its delivered tasks) or one task of it
 var planMeet = function ($, plan, kind, about) { return __awaiter(_this, void 0, void 0, function () {
     var _a, _b, rest, file, one, ones, cards;
     var _c;
@@ -415,87 +400,33 @@ var planMeet = function ($, plan, kind, about) { return __awaiter(_this, void 0,
         }
     });
 }); };
-// The meeting's own task, started at once with nothing said in the chat; its folder picked here, named after what it is about
-var meetBegin = function ($, m) { return __awaiter(_this, void 0, void 0, function () {
-    var taken, folder, _a, _b, _c, task;
-    var _d;
-    return __generator(this, function (_e) {
-        switch (_e.label) {
-            case 0: return [4 /*yield*/, $.fs.list("".concat(dir, "/").concat(MEETINGS_DIR)).catch(function () { return []; })];
-            case 1:
-                taken = (_e.sent()).map(function (one) { return one.name; });
-                _a = meetFolder;
-                _b = [dir, m.title];
-                _c = meetDay;
-                return [4 /*yield*/, nowOf($)];
-            case 2:
-                folder = _a.apply(void 0, _b.concat([_c.apply(void 0, [_e.sent()]), taken]));
-                return [4 /*yield*/, runOn($, ['mkdir', '-p', folder])
-                    // what the meeting is about, for the room to read itself as the call opens, so the voice knows it before it says a word
-                ];
-            case 3:
-                _e.sent();
-                // what the meeting is about, for the room to read itself as the call opens, so the voice knows it before it says a word
-                return [4 /*yield*/, $.fs.write("".concat(folder, "/about.json"), JSON.stringify(m)).catch(function (err) { return log($, "meeting's about.json not written: ".concat(String(err))); })];
-            case 4:
-                // what the meeting is about, for the room to read itself as the call opens, so the voice knows it before it says a word
-                _e.sent();
-                task = meetTask(m, folder, "".concat(pluginRoot($), "/roles/meeting.md"), who(true));
-                _d = {};
-                return [4 /*yield*/, panelStart($, task, '')];
-            case 5: return [2 /*return*/, (_d.id = _e.sent(), _d.task = task, _d)];
-        }
-    });
-}); };
-// Meet pressed: the box above the chat opens for what the person wants the meeting for, styled as a reply's, and its Start (or
-// Enter) starts the meeting with those words, which it is prepared for; left empty, it starts as it is (band.tsx). Pressed again
-// while that box is open, it closes it. Where the bar draws no box (the terminal, a folded bar) the press starts it at once
-var meetHeld;
-var meetBoxId = function (about) { return "meet-".concat(about.replace(/[^\w-]+/g, '-')); };
-// What the meeting whose box is open is about, none while the box is closed or open for something else
-var meetBoxOn = function () { return (meetHeld && isBarOpen('meet', meetHeld.id) ? meetHeld.m.about : ''); };
-var meetOpen = function ($, m, surface) { return __awaiter(_this, void 0, void 0, function () {
-    return __generator(this, function (_a) {
-        switch (_a.label) {
-            case 0:
-                if (!m)
-                    return [2 /*return*/];
-                if (meetBoxOn() === m.about)
-                    return [2 /*return*/, void openBar($, undefined, surface)];
-                if (!!repliesInBar(surface)) return [3 /*break*/, 2];
-                return [4 /*yield*/, meetBegin($, m)];
-            case 1: return [2 /*return*/, void (_a.sent())];
-            case 2:
-                meetHeld = { id: meetBoxId(m.about), m: m };
-                openBar($, { kind: 'meet', id: meetHeld.id }, surface);
-                return [2 /*return*/];
-        }
-    });
-}); };
-var meetPlan = function ($, kind, about, surface) { return __awaiter(_this, void 0, void 0, function () {
-    var plan, _a, _b, _c, _d;
-    var _e;
-    return __generator(this, function (_f) {
-        switch (_f.label) {
+// Talk pressed beside a plan, a phase or a to-do: the window opens at once, about it, with nothing said in the chat
+var meetPlan = function ($, kind, about) { return __awaiter(_this, void 0, void 0, function () {
+    var plan, _a, m, _b;
+    var _c;
+    return __generator(this, function (_d) {
+        switch (_d.label) {
             case 0:
                 _a = planOf;
-                return [4 /*yield*/, readOr($, planPath((_e = about.split('/')[0]) !== null && _e !== void 0 ? _e : ''))];
+                return [4 /*yield*/, readOr($, planPath((_c = about.split('/')[0]) !== null && _c !== void 0 ? _c : ''))];
             case 1:
-                plan = _a.apply(void 0, [_f.sent()]);
-                _b = meetOpen;
-                _c = [$];
+                plan = _a.apply(void 0, [_d.sent()]);
                 if (!plan) return [3 /*break*/, 3];
                 return [4 /*yield*/, planMeet($, plan, kind, about)];
             case 2:
-                _d = _f.sent();
+                _b = _d.sent();
                 return [3 /*break*/, 4];
             case 3:
-                _d = undefined;
-                _f.label = 4;
-            case 4: return [4 /*yield*/, _b.apply(void 0, _c.concat([_d, surface]))];
+                _b = undefined;
+                _d.label = 4;
+            case 4:
+                m = _b;
+                if (!m) return [3 /*break*/, 6];
+                return [4 /*yield*/, talkOpen($, m)];
             case 5:
-                _f.sent();
-                return [2 /*return*/];
+                _d.sent();
+                _d.label = 6;
+            case 6: return [2 /*return*/];
         }
     });
 }); };
@@ -507,13 +438,13 @@ var deliveryMeet = function ($, card) { return __awaiter(_this, void 0, void 0, 
                 _a = { kind: 'delivery', about: "task ".concat(card.id), title: titleOf(card) };
                 return [4 /*yield*/, meetTaskOf($, card.id, titleOf(card), card.worktree)];
             case 1: return [2 /*return*/, (_a.tasks = [_b.sent()], _a)
-                // Meet on a delivered card
+                // Talk on a delivered card
             ];
         }
     });
 }); };
-// Meet on a delivered card
-var meetDelivery = function ($, id, surface) { return __awaiter(_this, void 0, void 0, function () {
+// Talk on a delivered card
+var meetDelivery = function ($, id) { return __awaiter(_this, void 0, void 0, function () {
     var card, _a, _b;
     return __generator(this, function (_c) {
         switch (_c.label) {
@@ -521,10 +452,10 @@ var meetDelivery = function ($, id, surface) { return __awaiter(_this, void 0, v
             case 1:
                 card = (_c.sent()).find(function (one) { return one.id === id && !one.chat && !one.parentId; });
                 if (!card) return [3 /*break*/, 4];
-                _a = meetOpen;
+                _a = talkOpen;
                 _b = [$];
                 return [4 /*yield*/, deliveryMeet($, card)];
-            case 2: return [4 /*yield*/, _a.apply(void 0, _b.concat([_c.sent(), surface]))];
+            case 2: return [4 /*yield*/, _a.apply(void 0, _b.concat([_c.sent()]))];
             case 3:
                 _c.sent();
                 _c.label = 4;
@@ -532,120 +463,55 @@ var meetDelivery = function ($, id, surface) { return __awaiter(_this, void 0, v
         }
     });
 }); };
-// A meeting the person asked for in the chat ("meet about the plan", "let's have a meeting about pricing"): started as a press would
-// start it, and the chat told so, to say it in one line; where the app starts none, the chat is told to start it
+// A meeting the person asked for in the chat ("meet about the plan", "let's have a meeting about pricing"): the talking window opens
+// about it, as Talk would open it, and the chat is told so, to say it in one line
 var meetTyped = function ($, text) { return __awaiter(_this, void 0, void 0, function () {
-    var asked, plans, seenPlan, _a, _b, itemPlan, _c, seenItem, words, plan, cards, phases, item, card, phase, whole, m, _d, _e, _f, _g, _h, r;
-    return __generator(this, function (_j) {
-        switch (_j.label) {
+    var asked, cards, t, _a, _b, m, _c, _d, _e;
+    return __generator(this, function (_f) {
+        switch (_f.label) {
             case 0:
                 asked = typedMeet(text);
                 if (!asked)
                     return [2 /*return*/, ''];
-                return [4 /*yield*/, plansRead($)];
-            case 1:
-                plans = _j.sent();
-                seenPlan = plansView.seen;
-                _a = plansView.seenItem.split('/'), _b = _a[0], itemPlan = _b === void 0 ? '' : _b, _c = _a[1], seenItem = _c === void 0 ? '' : _c;
-                words = asked.words;
-                plan = (words && namedBy(words, plans, function (one) { return one.title; })) || plans.find(function (one) { return one.id === (asked.kind === 'todo' ? itemPlan : seenPlan); }) || (asked.kind === 'plan' ? plans[0] : undefined);
                 return [4 /*yield*/, ownCards($)];
+            case 1:
+                cards = (_f.sent()).filter(function (one) { return !one.chat && !one.parentId && stageOf([], one) === 'delivered'; }).sort(function (a, b) { var _a, _b; return ((_a = b.endedAt) !== null && _a !== void 0 ? _a : 0) - ((_b = a.endedAt) !== null && _b !== void 0 ? _b : 0); });
+                _a = typedPick;
+                _b = [asked];
+                return [4 /*yield*/, plansRead($)];
             case 2:
-                cards = (_j.sent()).filter(function (one) { return !one.chat && !one.parentId && stageOf([], one) === 'delivered'; }).sort(function (a, b) { var _a, _b; return ((_a = b.endedAt) !== null && _a !== void 0 ? _a : 0) - ((_b = a.endedAt) !== null && _b !== void 0 ? _b : 0); });
-                phases = __spreadArray([], new Set(plan === null || plan === void 0 ? void 0 : plan.items.map(function (one) { var _a; return (_a = one.group) !== null && _a !== void 0 ? _a : ''; }).filter(Boolean)), true);
-                item = plan && ((words && namedBy(words, plan.items, function (one) { return one.text; })) || (plan.id === itemPlan ? plan.items.find(function (one) { return one.id === seenItem; }) : undefined));
-                card = (words && namedBy(words, cards, titleOf)) || cards[0];
-                phase = (words && namedBy(words, phases, function (one) { return one; })) || (item === null || item === void 0 ? void 0 : item.group) || phases[0];
-                whole = plans.find(function (one) { return isNamedWhole(words, one.title); });
-                if (!(asked.kind === 'plan' && plan)) return [3 /*break*/, 4];
-                return [4 /*yield*/, planMeet($, plan, 'plan', plan.id)];
+                t = _a.apply(void 0, _b.concat([_f.sent(), cards, titleOf, plansView.seen, plansView.seenItem]));
+                if (!!t) return [3 /*break*/, 3];
+                _c = undefined;
+                return [3 /*break*/, 10];
             case 3:
-                _d = _j.sent();
-                return [3 /*break*/, 17];
+                if (!('card' in t)) return [3 /*break*/, 5];
+                return [4 /*yield*/, deliveryMeet($, t.card)];
             case 4:
-                if (!(asked.kind === 'phase' && phase && plan)) return [3 /*break*/, 6];
-                return [4 /*yield*/, planMeet($, plan, 'phase', "".concat(plan.id, "/").concat(phase))];
+                _d = _f.sent();
+                return [3 /*break*/, 9];
             case 5:
-                _e = _j.sent();
-                return [3 /*break*/, 16];
-            case 6:
-                if (!(asked.kind === 'todo' && plan && item)) return [3 /*break*/, 8];
-                return [4 /*yield*/, planMeet($, plan, 'todo', "".concat(plan.id, "/").concat(item.id))];
+                if (!('idea' in t)) return [3 /*break*/, 6];
+                _e = t.idea;
+                return [3 /*break*/, 8];
+            case 6: return [4 /*yield*/, planMeet($, t.plan, t.kind, t.about)];
             case 7:
-                _f = _j.sent();
-                return [3 /*break*/, 15];
+                _e = _f.sent();
+                _f.label = 8;
             case 8:
-                if (!(asked.kind === 'task' && card)) return [3 /*break*/, 10];
-                return [4 /*yield*/, deliveryMeet($, card)];
-            case 9:
-                _g = _j.sent();
-                return [3 /*break*/, 14];
-            case 10:
-                if (!(asked.kind === 'idea' && whole)) return [3 /*break*/, 12];
-                return [4 /*yield*/, planMeet($, whole, 'plan', whole.id)];
-            case 11:
-                _h = _j.sent();
-                return [3 /*break*/, 13];
-            case 12:
-                _h = asked.kind === 'idea' ? { kind: 'idea', about: "idea: ".concat(words.replace(/\s+/g, ' ')), title: words }
-                    : undefined;
-                _j.label = 13;
-            case 13:
-                _g = _h;
-                _j.label = 14;
-            case 14:
-                _f = _g;
-                _j.label = 15;
-            case 15:
-                _e = _f;
-                _j.label = 16;
-            case 16:
                 _d = _e;
-                _j.label = 17;
-            case 17:
-                m = _d;
+                _f.label = 9;
+            case 9:
+                _c = _d;
+                _f.label = 10;
+            case 10:
+                m = _c;
                 if (!m)
                     return [2 /*return*/, ''];
-                return [4 /*yield*/, meetBegin($, m)];
-            case 18:
-                r = _j.sent();
-                return [2 /*return*/, r.id ? "Codopus started the meeting about \u201C".concat(cut(m.title, 80), "\u201D as a task of its own for this message, with its card in the panel. Say so in one line, and start nothing else for it.") : meetAsk(r.task, who(true))];
-        }
-    });
-}); };
-// How each meeting's call stands, from room.json in its folder: read again each time its card is drawn, one read at a time, and the
-// card drawn again when it changed
-var meetRooms = new Map();
-var meetRoom = function ($, folder) {
-    var was = meetRooms.get(folder);
-    if (!(was === null || was === void 0 ? void 0 : was.isReading)) {
-        meetRooms.set(folder, { isReading: true, room: was === null || was === void 0 ? void 0 : was.room });
-        void readOr($, "".concat(folder, "/room.json")).then(function (text) {
-            var room = roomOf(text);
-            meetRooms.set(folder, { isReading: false, room: room });
-            if (JSON.stringify(room) !== JSON.stringify(was === null || was === void 0 ? void 0 : was.room))
-                drawAgain($);
-        });
-    }
-    return was === null || was === void 0 ? void 0 : was.room;
-};
-// Join again: the panel runs the room's own command, which opens the call's window again, with nothing said to the task or the chat
-var meetJoin = function ($, folder) { return __awaiter(_this, void 0, void 0, function () {
-    var r;
-    return __generator(this, function (_a) {
-        switch (_a.label) {
-            case 0:
-                meetRooms.set(folder, { isReading: false, room: { window: 'opening' } });
-                drawAgain($);
-                return [4 /*yield*/, runOn($, ["".concat(pluginRoot($), "/bin/meet"), 'join', folder], { timeoutMs: 30000 })];
-            case 1:
-                r = _a.sent();
-                if (!(r.exitCode !== 0)) return [3 /*break*/, 3];
-                return [4 /*yield*/, log($, "meeting window not opened again: ".concat(cut(r.stderr || r.stdout, 200)))];
-            case 2:
-                _a.sent();
-                _a.label = 3;
-            case 3: return [2 /*return*/];
+                return [4 /*yield*/, talkOpen($, m)];
+            case 11:
+                _f.sent();
+                return [2 /*return*/, TALK_TYPED(cut(m.title, 80))];
         }
     });
 }); };

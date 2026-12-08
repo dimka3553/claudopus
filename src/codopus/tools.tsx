@@ -179,13 +179,14 @@ const toolHooks = (on: On) => {
       siteAsked.add(e.agentId ?? '')
       return { result: named(SITE_STEPS(runnerAt(pluginRoot($), 'screen'), runnerAt(pluginRoot($), 'secret'), serving)) }
     }
-    // (texts.ts, stepsBack: one that hands the person steps on the task's own screen is turned back once for each kind)
-    const back = isOnScreen && serving && stepsBack(e.agentId, asked, given1)
+    // (texts.ts, stepsBack: one that hands the person steps on the task's own screen is turned back once for each kind; fetchBack:
+    // one that asks them for a value the task can get itself, a key's box too, is turned back once for each key or value)
+    const back = isOnScreen ? serving && stepsBack(e.agentId, asked, given1) : !(await asksUnchecked($)) && fetchBack(e.agentId, asked, given1, input, serving, runnerAt(pluginRoot($), 'screen'))
     if (back) return { result: named(back) }
     if (keyName && asked) {
-      if (!isKeyName(keyName)) return { result: 'Not shown: `key` is the name the key is saved under: letters, digits and _, starting with a letter, such as SENTRY_READ_TOKEN.' }
+      if (!isKeyName(keyName)) return { result: KEY_NAME_BAD }
       const from = (typeof input.from === 'string' ? input.from : '').replace(/\r\n?/g, '\n').trim()
-      if (!from) return { result: named('Not shown: say in `from` where {name} gets the key: the full link of the page and what to press there, so the box can tell them.') }
+      if (!from) return { result: named(KEY_FROM_LACKS) }
       const saved = (await refreshKeys($).catch(() => keys)).entries.filter(one => one.store === 'codopus' && one.isPresent)
       const same = saved.find(one => one.name === keyName)
       const like = same ? undefined : saved.find(one => sameKey(one.name, keyName))
@@ -200,7 +201,7 @@ const toolHooks = (on: On) => {
       await log($, `key ${keyName} asked for with its box on ${card?.id ?? e.agentId}`)
       return { result: named(KEY_ASK_SHOWN(pluginRoot($), keyName, Boolean(same), like?.name)) }
     }
-    if (!given1 && POINTS_AWAY.test(asked)) return { result: `Not shown: the question points at an explanation it doesn't carry, and ${who()} sees a question before your report, which reaches them only after you finish. Ask it again with that explanation, in full, in \`details\`.` }
+    if (!given1 && POINTS_AWAY.test(asked)) return { result: named(POINTS_BACK) }
     const given0 = oneLine(typeof input.command === 'string' ? input.command : '').slice(0, 1000)
     // (a folder as Windows writes it, C:\x, is kept with forward slashes, which every shell there takes)
     const givenCwd = typeof input.cwd === 'string' ? slashed(input.cwd.trim()) : ''

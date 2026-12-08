@@ -1,11 +1,4 @@
 "use strict";
-// Meetings started from the panel (4 Dec, the person: a Meet button on a plan, a to-do, a phase and a delivered task, and "let's
-// have a meeting about <idea>" typed in the chat). A press starts the meeting's own task at once, with nothing said in the chat, as
-// Start does: a task of Codopus's own kind whose instructions name the meeting in lines its rules read (roles/meeting.md): what
-// kind of meeting, what it is about, its folder, the rules file, and for a delivery or a phase how words reach the task they are
-// about. The panel picks the folder, so it knows which folder is which card's: the room writes room.json there while the call is
-// open (bin/meet, meet/meet.py), and the card says the meeting is on, with Join again once its window is closed.
-// Pure: plans-tab.tsx, panel.tsx and chat.tsx read the files, start the task and draw the card
 var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
     if (pack || arguments.length === 2) for (var i = 0, l = from.length, ar; i < l; i++) {
         if (ar || !(i in from)) {
@@ -16,18 +9,30 @@ var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
     return to.concat(ar || Array.prototype.slice.call(from));
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.isNamedWhole = exports.namedBy = exports.typedMeet = exports.roomOf = exports.meetLinkOf = exports.meetAsk = exports.meetTask = exports.meetLines = exports.WANTS_LINE = exports.MEET_CONTEXT_MOST = exports.meetDay = exports.meetFolder = exports.meetSlug = exports.TELL_REFUSED = exports.TELL_TOOL_SAID = exports.TELL_LINE = exports.TELL_TOOL = exports.meetVoiceOf = exports.MEET_VOICES = exports.MEETINGS_DIR = void 0;
+exports.talkTaken = exports.TALK_SAID = exports.typedPick = exports.isNamedWhole = exports.namedBy = exports.typedMeet = exports.spokenOf = exports.TALK_SAY_MOST = exports.talkEventOf = exports.talkAbout = exports.meetDay = exports.meetFolder = exports.meetSlug = exports.meetVoiceOf = exports.MEET_VOICES = exports.MEETINGS_DIR = exports.TALK_PARKED = void 0;
+// Talking with Codopus (6 Dec, the person: "the second one makes more sense, because if you could start the tasks immediately and
+// if you could have the context and know what's going on throughout, it would be the best"): no room and no meeting task. Talk, in
+// the bar above the chat or beside a plan, a phase, a to-do or a delivered card, opens a small voice window over the chat (bin/meet
+// open --talk, meet/meet.py); what the person says there goes into this chat as their message, and the chat's reply is said back by
+// the voice. A talk about a plan or a result keeps what it is about in its folder's about.json, which the voice reads as it opens.
+// Pure: talking.tsx runs the window and carries the words both ways; plans-tab.tsx and panel.tsx draw the buttons
+// talking.tsx: Talk opens the window at once, with nothing said in the chat and nothing asked first; pressed again while it is open,
+// the window comes to the front; End talk, or its window closed, ends it, and the next Talk just starts a new one. The person's words
+// go into the chat from inside a drawing of the bar or the panel, never from the watch that hears them: a message the mod sends with
+// no hook of its own around it runs with every hook of the mod left out (prompts.tsx, sendOwn), so its turn would neither carry what
+// the talk is about nor give its reply back to the voice. The window's process starts apart (TALK_START), as no command time limit
+// may cut a talk; until its server answers (room.json) the watch looks every half second for twenty seconds, and a window that could
+// not open for want of the voice's key says so in its log (bin/meet's exit 3)
+// Parked (7 Dec, the person: "park for now the meeting feature keep it in code but remove all of its usage. its a nice demo but not
+// truly useful"): no Talk button, Config section or typed meeting opens it, and config.json's `meetings` no longer turns it on;
+// talking.tsx, this module, meet/ and window/ stay as they are, and false here brings every way in back
+exports.TALK_PARKED = true;
 exports.MEETINGS_DIR = 'meetings';
 // The voice of a meeting (config.json's `meetVoice`, the model and the voice in one, as meet.py's setting() reads it), each shown by
 // the voice's name. The first is what the room uses with none set
 exports.MEET_VOICES = ['marin', 'cedar', 'gleam', 'meridian', 'halo', 'vesper', 'willow', 'stone', 'pearl', 'ripple'].map(function (voice) { return ({ value: "gpt-live-1.1 ".concat(voice), label: "".concat(voice.charAt(0).toUpperCase()).concat(voice.slice(1)) }); });
 var meetVoiceOf = function (value) { var _a, _b; return (exports.MEET_VOICES.some(function (one) { return one.value === value; }) ? String(value) : (_b = (_a = exports.MEET_VOICES[0]) === null || _a === void 0 ? void 0 : _a.value) !== null && _b !== void 0 ? _b : ''); };
 exports.meetVoiceOf = meetVoiceOf;
-// How a meeting task sends the person's words to a delivered task, which starts it again with them, as their reply on its card would
-exports.TELL_TOOL = 'mcp__codopus__tell';
-exports.TELL_LINE = "the tool ".concat(exports.TELL_TOOL, ", with `task` the task's id and `words` the person's words as they said them: it starts that task again with exactly those words, as their reply on its card would. When they say a task is fine, the same tool with `task` and `done: true` and no words marks it done, as Mark as done on its card");
-exports.TELL_TOOL_SAID = "For a meeting's task: sends the person's own words, said in the meeting, to a task your instructions name (a `Task:` line), which starts it again with exactly those words, as their reply on its card would. With `done: true` and no words it marks that task done instead, as Mark as done on its card.";
-exports.TELL_REFUSED = "Not sent: only a meeting's task sends words to a task, and only to one its instructions name on a `Task:` line.";
 var cutTo = function (text, most) { return (text.length <= most ? text : "".concat(text.slice(0, most - 1).trimEnd(), "\u2026")); };
 var oneLine = function (text) { return text.replace(/\s+/g, ' ').trim(); };
 // The folder's name, as meet.py names one from a short name: the day, then the name in small letters and dashes; a second meeting
@@ -48,59 +53,59 @@ var meetDay = function (at) {
     return "".concat(d.getFullYear(), "-").concat(String(d.getMonth() + 1).padStart(2, '0'), "-").concat(String(d.getDate()).padStart(2, '0'));
 };
 exports.meetDay = meetDay;
-// What the person wrote in the box Meet opens (5 Dec, the person: "have it include a textbox above the chat like a reply where you can
-// provide the context of what meeting you want for it to prepare it before you start"): the meeting is prepared for it first
-exports.MEET_CONTEXT_MOST = 2000;
-exports.WANTS_LINE = 'Prepare the meeting for what `Wants:` says, in the words they wrote as they pressed Meet: the agenda, the demo and what goes on the screen start from it, and the voice already has it from context.md as the call opens.';
-// The lines the meeting's rules read, as they stand
-var meetLines = function (m, folder, rules) {
-    var _a, _b;
-    return __spreadArray(__spreadArray(__spreadArray(__spreadArray([
-        "Meeting: ".concat(m.kind),
-        "About: ".concat(m.about),
-        "Folder: ".concat(folder),
-        "Rules: ".concat(rules),
-        'Read the rules file first and follow it: it says how to open the call, prepare the meeting, answer during it and write what comes of it.'
-    ], (((_a = m.context) === null || _a === void 0 ? void 0 : _a.trim()) ? ["Wants: ".concat(oneLine(cutTo(m.context.trim(), exports.MEET_CONTEXT_MOST))), exports.WANTS_LINE] : []), true), (m.plan ? ["Plan: ".concat(m.plan)] : []), true), ((_b = m.tasks) !== null && _b !== void 0 ? _b : []).flatMap(function (t) { return __spreadArray(__spreadArray(["Task: ".concat(t.id, " \u00B7 ").concat(oneLine(cutTo(t.title, 120)))], (t.result ? ["Result: ".concat(t.result)] : []), true), (t.worktree ? ["Worktree: ".concat(t.worktree)] : []), true); }), true), (m.kind === 'delivery' || m.kind === 'phase' ? ["Words to a task: ".concat(exports.TELL_LINE)] : []), true).join('\n');
+// What a talk said aloud is about, for the chat to have with the words: the plan's file, the to-do or phase, the result to read
+var talkAbout = function (m) {
+    var _a;
+    return __spreadArray(__spreadArray([
+        "It is about ".concat(MEET_WORD[m.kind], " \u201C").concat(oneLine(cutTo(m.title, 200)), "\u201D").concat(m.kind === 'idea' ? '' : " (".concat(m.about, ")"), ".")
+    ], (m.plan ? ["Its plan: ".concat(m.plan)] : []), true), ((_a = m.tasks) !== null && _a !== void 0 ? _a : []).flatMap(function (t) { return __spreadArray(__spreadArray(["Task: ".concat(t.id, " \u00B7 ").concat(oneLine(cutTo(t.title, 120)))], (t.result ? ["Its result: ".concat(t.result)] : []), true), (t.worktree ? ["Its worktree: ".concat(t.worktree)] : []), true); }), true).join('\n');
 };
-exports.meetLines = meetLines;
-var MEET_WORD = { plan: 'the plan', todo: 'the task', phase: 'the phase', delivery: 'the delivered task', idea: 'a new idea' };
-// What the panel starts: the meeting's own task, in the background, named after what it is about
-var meetTask = function (m, folder, rules, who) { return ({
-    fork: false,
-    background: true,
-    subagentType: 'codopus:task',
-    description: cutTo("Meeting: ".concat(oneLine(m.title)), 60),
-    prompt: "".concat(who, " asked for a meeting about ").concat(MEET_WORD[m.kind], " \u201C").concat(oneLine(cutTo(m.title, 200)), "\u201D, and holding it is your job.\n\n").concat((0, exports.meetLines)(m, folder, rules)),
-}); };
-exports.meetTask = meetTask;
-// Where the app starts no task for a meeting asked for in the chat, the chat is told to, with the same instructions (a press on
-// Meet never writes in the chat)
-var meetAsk = function (task, who) {
-    return "From the Codopus panel: ".concat(who, " asked for a meeting. Start one task with subagent_type \"codopus:task\", in the background, named \"").concat(task.description, "\", whose instructions are these lines as they stand:\n\n").concat(task.prompt);
-};
-exports.meetAsk = meetAsk;
-// The meeting a task's instructions name, as its card keeps it: its folder (a full path under the meetings folder) and what it is about
-var meetLinkOf = function (prompt) {
-    var _a, _b, _c, _d, _e;
-    var kind = (_a = /^Meeting: (plan|todo|phase|delivery|idea)$/m.exec(prompt)) === null || _a === void 0 ? void 0 : _a[1];
-    var about = (_c = (_b = /^About: (.+)$/m.exec(prompt)) === null || _b === void 0 ? void 0 : _b[1]) === null || _c === void 0 ? void 0 : _c.trim();
-    var folder = (_e = (_d = /^Folder: (.+)$/m.exec(prompt)) === null || _d === void 0 ? void 0 : _d[1]) === null || _e === void 0 ? void 0 : _e.trim();
-    return kind && about && folder && /^(?:\/|[A-Za-z]:\/)/.test(folder) && folder.includes("/".concat(exports.MEETINGS_DIR, "/")) && !folder.split('/').includes('..') ? { folder: folder, about: about } : undefined;
-};
-exports.meetLinkOf = meetLinkOf;
-var roomOf = function (text) {
+exports.talkAbout = talkAbout;
+var MEET_WORD = { plan: 'the plan', todo: 'the to-do', phase: 'the phase', delivery: 'the delivered task', idea: 'a new idea' };
+var talkEventOf = function (text) {
+    var _a, _b, _c, _d, _e, _f;
+    var line = (_a = text.trim().split('\n').filter(Boolean).pop()) !== null && _a !== void 0 ? _a : '';
     try {
-        var r = JSON.parse(text);
-        if (!r || typeof r !== 'object' || !r.port)
-            return undefined;
-        return { window: r.window === 'open' || r.window === 'closed' ? r.window : 'opening' };
+        var e = JSON.parse(line);
+        if (e.kind === 'question' && typeof e.id === 'string' && e.id) {
+            // (their words since the last hand-over; where the window had none, their last line of what was said last)
+            var last = (_d = (_c = String((_b = e.text) !== null && _b !== void 0 ? _b : '').split('\n').filter(function (one) { return /^you:/i.test(one); }).pop()) === null || _c === void 0 ? void 0 : _c.replace(/^you:\s*/i, '')) !== null && _d !== void 0 ? _d : '';
+            return { kind: 'question', id: e.id, said: oneLine(String((_e = e.said) !== null && _e !== void 0 ? _e : '') || last) };
+        }
+        if (e.kind === 'ended')
+            return { kind: 'ended', why: String((_f = e.why) !== null && _f !== void 0 ? _f : '') };
+        if (e.kind === 'none')
+            return { kind: 'none' };
     }
-    catch (_a) {
-        return undefined;
+    catch (_g) {
+        // not the window's line
     }
+    return undefined;
 };
-exports.roomOf = roomOf;
+exports.talkEventOf = talkEventOf;
+// The chat's reply as the voice gets it: the words before anything to read (a list, code, a table, a picture, a path), without the
+// marks of Markdown, at most about a short paragraph; the voice says its gist in its own words, and the rest stays on the screen
+exports.TALK_SAY_MOST = 700;
+var spokenOf = function (answer) {
+    var kept = [];
+    for (var _i = 0, _a = answer.replace(/```[\s\S]*?(```|$)/g, '\n\n---\n\n').split(/\n{2,}/); _i < _a.length; _i++) {
+        var raw = _a[_i];
+        var part = raw.trim();
+        if (!part)
+            continue;
+        if (/^(?:[-*+] |\d+[.)] |\||#|!\[|>|---)/.test(part) || /^\/(?:Users|private|tmp|var|home)\//.test(part)) {
+            if (kept.length)
+                break;
+            continue;
+        }
+        kept.push(part);
+        if (kept.join(' ').length >= exports.TALK_SAY_MOST / 2)
+            break;
+    }
+    var said = oneLine(kept.join(' ').replace(/\*\*|__|`/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1'));
+    return cutTo(said, exports.TALK_SAY_MOST);
+};
+exports.spokenOf = spokenOf;
 // A meeting asked for in the chat, in the person's own words: "meet about the plan", "let's have a meeting about pricing", "can we
 // meet about this task". Only a message that begins so, and is short, asks for one
 var TYPED_MEET = /^(?:(?:ok(?:ay)?|so|please|hey|now)[,\s]+)?(?:(?:let'?s|let us|can we|could we|shall we|i (?:want|would like|'d like) to|we should)\s+)?(?:(?:have|hold|start|set up|do|open)\s+(?:a|an)\s+)?(?:meet|meeting)\s+(?:about|on|over)\s+([\s\S]{1,300}?)[\s.!?]*$/i;
@@ -145,3 +150,36 @@ var isNamedWhole = function (words, name) {
     return own.length > 0 && own.every(function (word) { return said.has(word); });
 };
 exports.isNamedWhole = isNamedWhole;
+var typedPick = function (asked, plans, cards, titleOf, seenPlan, seenItem) {
+    var _a = seenItem.split('/'), _b = _a[0], itemPlan = _b === void 0 ? '' : _b, _c = _a[1], itemId = _c === void 0 ? '' : _c;
+    var words = asked.words;
+    var plan = (words && (0, exports.namedBy)(words, plans, function (one) { return one.title; })) || plans.find(function (one) { return one.id === (asked.kind === 'todo' ? itemPlan : seenPlan); }) || (asked.kind === 'plan' ? plans[0] : undefined);
+    var phases = __spreadArray([], new Set(plan === null || plan === void 0 ? void 0 : plan.items.map(function (one) { var _a; return (_a = one.group) !== null && _a !== void 0 ? _a : ''; }).filter(Boolean)), true);
+    var item = plan && ((words && (0, exports.namedBy)(words, plan.items, function (one) { return one.text; })) || (plan.id === itemPlan ? plan.items.find(function (one) { return one.id === itemId; }) : undefined));
+    var card = (words && (0, exports.namedBy)(words, cards, titleOf)) || cards[0];
+    var phase = (words && (0, exports.namedBy)(words, phases, function (one) { return one; })) || (item === null || item === void 0 ? void 0 : item.group) || phases[0];
+    var whole = plans.find(function (one) { return (0, exports.isNamedWhole)(words, one.title); });
+    if (asked.kind === 'plan')
+        return plan && { plan: plan, kind: 'plan', about: plan.id };
+    if (asked.kind === 'phase')
+        return phase && plan ? { plan: plan, kind: 'phase', about: "".concat(plan.id, "/").concat(phase) } : undefined;
+    if (asked.kind === 'todo')
+        return plan && item ? { plan: plan, kind: 'todo', about: "".concat(plan.id, "/").concat(item.id) } : undefined;
+    if (asked.kind === 'task')
+        return card === undefined ? undefined : { card: card };
+    return whole ? { plan: whole, kind: 'plan', about: whole.id } : { idea: { kind: 'idea', about: "idea: ".concat(words.replace(/\s+/g, ' ')), title: words } };
+};
+exports.typedPick = typedPick;
+// What the voice says back when nothing came through, when a reply has nothing to say aloud, and to words answered with later ones
+exports.TALK_SAID = { lost: 'Nothing of what they said came through: ask them to say it again.', done: 'It is done, and on their screen.', joined: 'Answered together with what they said next.' };
+// The ids of the words said aloud that a turn of the chat carries, taken off those still waiting
+var talkTaken = function (waiting, text) {
+    var ids = [];
+    for (var _i = 0, waiting_1 = waiting; _i < waiting_1.length; _i++) {
+        var _a = waiting_1[_i], said_1 = _a[0], id = _a[1];
+        if (text.includes(said_1))
+            ids.push(id), waiting.delete(said_1);
+    }
+    return ids;
+};
+exports.talkTaken = talkTaken;

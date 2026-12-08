@@ -67,3 +67,27 @@ test("a task serving a screen of its own says so on its card with View screen, w
   await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't2', reason: 'answer' } as never)
   expect(ran.filter(one => one.endsWith(' stop'))).toEqual(['fix-the-nose stop'])
 })
+
+test('a question that asks the person for a value the task can get itself, a key\'s box too, is turned back once with where to get it: the 8 Dec box that asked them to paste FaceIQ\'s Slash account number from app.slash.com; what is theirs alone is shown at once', async ($, on) => {
+  // (the tests' other questions are a line each: here they are checked as a task's are)
+  world(on, { env: { CODOPUS_ASKS: '' } })
+  await $.session.start(start)
+  await $.agent.spawn({ ...spawn, description: 'Connect Slash', prompt: 'Connect the Slash account to FaceIQ on Clipify' } as never)
+  const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
+  await $.tool.call({ tool: 'Bash', tool_use_id: 's1', agentId: 'a1', command: "'/mods/codopus/bin/screen' connect-slash start", description: 'Serve its own screen', run_in_background: true } as never)
+  await until(async () => pane.find({ type: 'Text', text: 'Using its own screen' }))
+  const ask = async (id: string, more: Record<string, unknown>) => String((await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: id, agentId: 'a1', ...more } as never)).result)
+  const ABOUT = "Slash's API gave me the account (Business Platinum, routing 121145307, account ending 5694), but it only shows the last four digits. Stripe's manual form needs the whole number. It goes straight into the keychain."
+  const slash = { text: "Paste FaceIQ's Slash account number (the account ending 5694) so I can type it into Stripe's manual bank form.", details: ABOUT, key: 'SLASH_ACCOUNT_NUMBER', from: 'https://app.slash.com: open the Business Platinum account (ending 5694), then Account details, and copy the account number.' }
+  const back = await ask('k1', slash)
+  expect(back).toMatch(/^Not shown: this question asks the person for a value you can get yourself, and anything you can get or do yourself you do, never asking them for it\. It is on https:\/\/app\.slash\.com: open that page on your own screen, which is running \(`\S*bin\/screen connect-slash browser URL`\)/)
+  expect(back).toContain("bin/secret KEY --keep`")
+  expect(await pane.find({ type: 'Text', text: /Slash account number/ })).toBeUndefined()
+  // Asked again, having looked, it reaches the person; so does each that is theirs alone, at once, and a plain question for a value
+  // is turned back once too
+  expect(await ask('k2', slash)).toContain('Shown on your card as the box for SLASH_ACCOUNT_NUMBER')
+  for (const [id, more] of [['p1', { text: 'Paste your Slash password so I can sign in.', details: ABOUT, key: 'SLASH_PASSWORD', from: 'https://app.slash.com' }], ['p2', { text: 'Send me the code Slash just texted to your phone.', details: ABOUT }], ['p3', { text: 'Move creators to the new payout account from 1 January?', details: ABOUT }]] as const) expect(await ask(id, more)).not.toContain('Not shown')
+  expect(await ask('v1', { text: "What's the Stripe account id for Clipify Labs?", details: ABOUT })).toMatch(/^Not shown: this question asks the person for a value you can get yourself.*Look for it where it is: on a site the person is signed in to, read on your own screen/)
+  expect(await ask('v2', { text: "What's the Stripe account id for Clipify Labs?", details: ABOUT })).not.toContain('Not shown')
+  await pane.unmount()
+})

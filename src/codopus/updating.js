@@ -1161,13 +1161,8 @@ var updateShape = function ($) { return __awaiter(_this, void 0, void 0, functio
 var NOTICE_EDGE = '#80808070';
 // The last step, switching this chat, is no press: the header says to type /reload-plugins
 var STEPS = ['Download', 'Install'];
-// Why Update could not update this chat, where Update's own words differ from FAILS'
-var ONE_PRESS_FAILS = {
-    'newer-out': 'a newer version came out while Codopus was updating',
-    gone: 'the new version is no longer there',
-};
 var noticeCard = function ($, ui, n, loaded) { return __awaiter(_this, void 0, void 0, function () {
-    var now, busy, known, src, isOne, track, quiet, box, title, line, v, page, missed, newest_1, more, count, what, head, live, pct, got, said_1, replaces, detail, which, why, kept;
+    var now, busy, known, src, isOne, track, quiet, box, title, line, v, page, missed, newest_1, more, count, what, head, live, pct, got, said_1, replaces, which, why, kept;
     var _a, _b, _c;
     return __generator(this, function (_d) {
         switch (_d.label) {
@@ -1256,15 +1251,10 @@ var noticeCard = function ($, ui, n, loaded) { return __awaiter(_this, void 0, v
                     return [2 /*return*/, null
                         // A step that failed: what failed, and that what this chat runs is as it was
                     ];
-                detail = '';
                 which = isOne ? 'update' : n.step === 'download' ? 'download' : 'install';
                 why = (_c = (isOne ? ONE_PRESS_FAILS[n.fail] : undefined)) !== null && _c !== void 0 ? _c : FAILS[n.fail];
-                kept = n.fail === 'installed-mismatch'
-                    ? "New chats keep v".concat(loaded, ".")
-                    : n.fail === 'kept-copy'
-                        ? "This chat still runs v".concat(loaded, ".")
-                        : "Nothing changed: this chat still runs v".concat(loaded, ".");
-                return [2 /*return*/, box('failed', [title("Couldn't ".concat(which, " Codopus v").concat(v)), line('why', "".concat(why.replace(/^./, function (c) { return c.toUpperCase(); })).concat(detail, ". ").concat(kept))], __spreadArray([<ui.Button key={"update-again-".concat(presses)} label="Try again" onPress={function () { return downloadPress($, v); }}/>], quiet('failed', v), true))];
+                kept = keptSaid(n.fail, loaded);
+                return [2 /*return*/, box('failed', [title("Couldn't ".concat(which, " Codopus v").concat(v)), line('why', "".concat(why.replace(/^./, function (c) { return c.toUpperCase(); }), ". ").concat(kept))], __spreadArray([<ui.Button key={"update-again-".concat(presses)} label="Try again" onPress={function () { return downloadPress($, v); }}/>], quiet('failed', v), true))];
         }
     });
 }); };

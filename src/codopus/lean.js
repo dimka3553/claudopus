@@ -57,38 +57,6 @@ var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
     return to.concat(ar || Array.prototype.slice.call(from));
 };
 var _this = this;
-// What every kind of the mod's agents is told before its task, in place of the engine's own agent prompt
-var AGENT_HEAD = 'You are an agent of Claude Code, working in the background on a task you are given. Use the tools you have to do it fully: no more than it asks, and not half done. Read files you know you need yourself; send calls that need nothing from each other together. Paths you give are absolute. When you are done, give your report: what was done, what you found, and what is not done or not checked, short, with the file paths that matter. Use no emojis.';
-// The panel's tools, which work keeps its card with, and the handback its report goes through
-var PANEL_TOOLS = ['mcp__codopus__todo', 'mcp__codopus__note', 'mcp__codopus__report', 'mcp__codopus__ask', 'mcp__codopus__update', 'mcp__codopus__recall', 'mcp__codopus__tell'];
-var READ_TOOLS = ['Read', 'Grep', 'Glob', 'Bash', 'WebFetch', 'WebSearch', 'ToolSearch', 'SubagentHandback'];
-// ToolSearch loads the ones among these the engine holds back until asked (Monitor, SendMessage, TaskStop and the like)
-var WORK_TOOLS = __spreadArray(['Bash', 'Read', 'Edit', 'Write', 'Grep', 'Glob', 'NotebookEdit', 'Agent', 'SendMessage', 'TaskStop', 'Monitor', 'WebFetch', 'WebSearch', 'ToolSearch', 'SubagentHandback'], PANEL_TOOLS, true);
-// The kinds, by their short name: the engine names each `codopus:<name>`
-var KINDS = {
-    task: { description: 'A background task the chat starts: builds, fixes, researches, releases. Starts with only its working tools.', tools: WORK_TOOLS, prompt: AGENT_HEAD },
-    quick: {
-        description: 'A fresh task for a clearly stated job: a change described exactly, a push and a look at the build, a merge, a look-up. Starts small, on the model for clearly stated jobs.',
-        tools: WORK_TOOLS,
-        prompt: "".concat(AGENT_HEAD, "\nThis is a clearly stated job: do what the instructions say, in as few steps as it takes."),
-    },
-    helper: { description: "A task's helper that builds a part beside others, on the task's own model.", tools: WORK_TOOLS.filter(function (one) { return one !== 'mcp__codopus__update' && one !== 'mcp__codopus__report'; }), prompt: AGENT_HEAD },
-    reader: {
-        description: "A task's helper that only searches and reads, and reports what it concluded.",
-        tools: READ_TOOLS,
-        prompt: "".concat(AGENT_HEAD, "\nYou only search and read: you change no file. Run only commands that read (git log, ls, a search). Report what you concluded and where, not the files themselves."),
-    },
-    check: {
-        description: 'A second agent that did not build the work, and looks for what is wrong with it before the person sees it.',
-        tools: __spreadArray(__spreadArray([], READ_TOOLS.filter(function (one) { return one !== 'SubagentHandback'; }), true), ['Agent', 'SendMessage', 'TaskStop', 'Monitor', 'mcp__codopus__todo', 'mcp__codopus__note', 'mcp__codopus__ask', 'SubagentHandback'], false),
-        prompt: "".concat(AGENT_HEAD, "\nYou check work someone else built: look for what is wrong with it, from the change itself (the diff) and the pictures you are given, which you look at. You fix nothing. Report each fault you find with where it is and why it is wrong, most serious first, and say plainly what you did not check."),
-    },
-};
-var KIND_OF = function (type) {
-    var _a;
-    var name = (_a = /^codopus:(\w+)$/.exec(type)) === null || _a === void 0 ? void 0 : _a[1];
-    return name && name in KINDS ? name : undefined;
-};
 // Registered as the session starts; a failure is logged, and the chat's rules still name `general-purpose` for what needs everything
 var registerKinds = function ($) { return __awaiter(_this, void 0, void 0, function () {
     var _loop_1, _i, _a, _b, name_1, kind;

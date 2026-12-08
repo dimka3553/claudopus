@@ -342,22 +342,22 @@ var tabHooks = function (on) {
     }); }).catch(function ($, e, next) { return (next.called ? next(e) : tabFailed($, e, next.error)); });
     // A report opened as a pane of its own, named after it
     on('ui.render', { component: 'Pane' }, function ($, e, next) { return __awaiter(_this, void 0, void 0, function () {
-        var _a, Box, Text, kept, listed, text, _b, _c, _d, r, at, file, picture, _e, _f, _g, _h, _j;
-        var _k, _l, _m, _o, _p;
-        return __generator(this, function (_q) {
-            switch (_q.label) {
+        var _a, Box, Text, kept, listed, text, _b, _c, _d, r, at, file, g, pic, _e, card, _f, picture, _g, _h, _j, _k, _l;
+        var _m, _o, _p, _q, _r;
+        return __generator(this, function (_s) {
+            switch (_s.label) {
                 case 0:
-                    if (!((_k = e.requestId) === null || _k === void 0 ? void 0 : _k.startsWith('report-')))
+                    if (!((_m = e.requestId) === null || _m === void 0 ? void 0 : _m.startsWith('report-')))
                         return [2 /*return*/, next(e)];
                     _a = uiOf($, e), Box = _a.Box, Text = _a.Text;
                     // Drawn again when the list is written: its mark is read, and the list taken from the copy kept here
                     return [4 /*yield*/, read($, reportsMark)];
                 case 1:
                     // Drawn again when the list is written: its mark is read, and the list taken from the copy kept here
-                    _q.sent();
+                    _s.sent();
                     return [4 /*yield*/, ownReports($)];
                 case 2:
-                    kept = _q.sent();
+                    kept = _s.sent();
                     listed = kept.find(function (one) { return paneOf(one) === e.requestId; });
                     if (!listed)
                         return [2 /*return*/, <Text dimColor>This result is no longer available.</Text>
@@ -365,49 +365,70 @@ var tabHooks = function (on) {
                         ];
                     _b = heldIn;
                     _c = [reportText, listed.id];
-                    if (!((_l = reportText.get(listed.id)) !== null && _l !== void 0)) return [3 /*break*/, 3];
-                    _d = _l;
+                    if (!((_o = reportText.get(listed.id)) !== null && _o !== void 0)) return [3 /*break*/, 3];
+                    _d = _o;
                     return [3 /*break*/, 5];
                 case 3: return [4 /*yield*/, readOr($, "".concat(reportPath(listed), "/report.md"))];
                 case 4:
-                    _d = (_q.sent());
-                    _q.label = 5;
+                    _d = (_s.sent());
+                    _s.label = 5;
                 case 5:
                     text = _b.apply(void 0, _c.concat([_d, TEXTS_HELD]));
-                    r = listed.agent ? __assign(__assign({}, listed), { gist: heldIn(gists, listed.id, (_m = gists.get(listed.id)) !== null && _m !== void 0 ? _m : (gistOf(text, listed.title) || listed.gist || ''), TEXTS_HELD) }) : listed;
-                    at = Math.min(Math.max(0, (_o = pictureAt.get(paneOf(r))) !== null && _o !== void 0 ? _o : 0), Math.max(0, r.files.length - 1));
-                    file = (_p = r.files[at]) !== null && _p !== void 0 ? _p : '';
-                    if (!(e.surface === 'terminal')) return [3 /*break*/, 6];
-                    _e = null;
-                    return [3 /*break*/, 13];
+                    r = listed.agent ? __assign(__assign({}, listed), { gist: heldIn(gists, listed.id, (_p = gists.get(listed.id)) !== null && _p !== void 0 ? _p : (gistOf(text, listed.title) || listed.gist || ''), TEXTS_HELD) }) : listed;
+                    at = Math.min(Math.max(0, (_q = pictureAt.get(paneOf(r))) !== null && _q !== void 0 ? _q : 0), Math.max(0, r.files.length - 1));
+                    file = (_r = r.files[at]) !== null && _r !== void 0 ? _r : '';
+                    g = e.surface === 'terminal' ? undefined : glanceOf(text);
+                    if (!g) return [3 /*break*/, 7];
+                    return [4 /*yield*/, glancePic($, g, r)];
                 case 6:
-                    if (!RASTER.test(file)) return [3 /*break*/, 8];
-                    return [4 /*yield*/, thumbOf($, thumbPath(r, file))];
+                    _e = _s.sent();
+                    return [3 /*break*/, 8];
                 case 7:
-                    _f = _q.sent();
-                    return [3 /*break*/, 12];
+                    _e = undefined;
+                    _s.label = 8;
                 case 8:
-                    if (!/\.svg$/i.test(file)) return [3 /*break*/, 10];
-                    return [4 /*yield*/, svgOf($, "".concat(reportPath(r), "/").concat(file))];
+                    pic = _e;
+                    if (!(g && r.agent)) return [3 /*break*/, 10];
+                    return [4 /*yield*/, read($, todos)];
                 case 9:
-                    _g = _q.sent();
+                    _f = (_s.sent()).find(function (one) { return one.id === r.agent; });
                     return [3 /*break*/, 11];
                 case 10:
-                    _g = null;
-                    _q.label = 11;
+                    _f = undefined;
+                    _s.label = 11;
                 case 11:
-                    _f = _g;
-                    _q.label = 12;
+                    card = _f;
+                    if (!(e.surface === 'terminal' || pic)) return [3 /*break*/, 12];
+                    _g = null;
+                    return [3 /*break*/, 19];
                 case 12:
-                    _e = _f;
-                    _q.label = 13;
+                    if (!RASTER.test(file)) return [3 /*break*/, 14];
+                    return [4 /*yield*/, thumbOf($, thumbPath(r, file))];
                 case 13:
-                    picture = _e;
-                    _h = reportShown;
-                    _j = [$, uiOf($, e), r, text || 'This result has no text.', kept];
+                    _h = _s.sent();
+                    return [3 /*break*/, 18];
+                case 14:
+                    if (!/\.svg$/i.test(file)) return [3 /*break*/, 16];
+                    return [4 /*yield*/, svgOf($, "".concat(reportPath(r), "/").concat(file))];
+                case 15:
+                    _j = _s.sent();
+                    return [3 /*break*/, 17];
+                case 16:
+                    _j = null;
+                    _s.label = 17;
+                case 17:
+                    _h = _j;
+                    _s.label = 18;
+                case 18:
+                    _g = _h;
+                    _s.label = 19;
+                case 19:
+                    picture = _g;
+                    _k = reportShown;
+                    _l = [$, uiOf($, e), r, text || 'This result has no text.', kept];
                     return [4 /*yield*/, nowOf($)];
-                case 14: return [2 /*return*/, (<Box flexDirection="column" gap={1} minHeight={e.props.scroll.bodyRows}>
-        {_h.apply(void 0, _j.concat([_q.sent(), at, picture, e.props.scroll.bodyRows, e.surface === 'terminal' ? { made: [] } : madeOfReport($, r, text), e.surface]))}
+                case 20: return [2 /*return*/, (<Box flexDirection="column" gap={1} minHeight={e.props.scroll.bodyRows}>
+        {_k.apply(void 0, _l.concat([_s.sent(), at, picture, e.props.scroll.bodyRows, e.surface === 'terminal' ? { made: [] } : madeOfReport($, r, text), e.surface, { pic: pic, card: card }]))}
       </Box>)];
             }
         });

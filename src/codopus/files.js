@@ -342,7 +342,17 @@ var madeBy = function ($_1, wrote_1, answer_1, since_1) {
 // What a task made in its whole life: listed now, with what it was listed with before (kept on its card and with each result it
 // gave) that the listing no longer finds. A thing of its own or a link stays; a changed file stays only once it is gone (its
 // worktree taken away once merged), with the lines it was counted with, as one still there that is no longer changed is not
-var listMade = function ($, one, answer) { return __awaiter(_this, void 0, void 0, function () {
+// and where each thing is, from the repos' facts it was placed with before where its folder is gone
+var listMade = function ($, one, answer) { return __awaiter(_this, void 0, void 0, function () { var _a, _b; var _c, _d; return __generator(this, function (_e) {
+    switch (_e.label) {
+        case 0:
+            _a = placeMade;
+            _b = [$];
+            return [4 /*yield*/, listedMade($, one, answer)];
+        case 1: return [2 /*return*/, _a.apply(void 0, _b.concat([_e.sent(), (_d = (_c = one.made) === null || _c === void 0 ? void 0 : _c.placed) === null || _d === void 0 ? void 0 : _d.repos]))];
+    }
+}); }); };
+var listedMade = function ($, one, answer) { return __awaiter(_this, void 0, void 0, function () {
     var now, earlier, _a, paths, kept, counted, gone, _i, _b, file, files, since, code, all;
     var _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p;
     return __generator(this, function (_q) {
@@ -395,7 +405,8 @@ var listMade = function ($, one, answer) { return __awaiter(_this, void 0, void 
 var MADE_AGAIN = 20000;
 var MADE_HOLD = 15000;
 // What a listing shows: nothing at all is the same as not listed yet
-var shownOf = function (files) { return (files && (files.made.length || files.code) ? JSON.stringify(files) : ''); };
+// (when its places were last looked at is no change)
+var shownOf = function (files) { var _a; return (files && (files.made.length || files.code) ? JSON.stringify(__assign(__assign({}, files), { placed: (_a = files.placed) === null || _a === void 0 ? void 0 : _a.repos })) : ''); };
 var madeOf = new Map();
 var madeLoading = new Set();
 var madeTurn = Promise.resolve();
@@ -437,7 +448,23 @@ var madeNow = function ($, one) {
             // The panel is drawn again only when what it shows changed
             .finally(function () { return (madeLoading.delete(one.id), isNew_1 ? redraw($) : undefined); });
     }
-    return (_f = was === null || was === void 0 ? void 0 : was.files) !== null && _f !== void 0 ? _f : one.made;
+    var shown = (_f = was === null || was === void 0 ? void 0 : was.files) !== null && _f !== void 0 ? _f : one.made;
+    if (shown)
+        placeSoon($, one.id, shown, function (files) { return __awaiter(_this, void 0, void 0, function () {
+            return __generator(this, function (_a) {
+                switch (_a.label) {
+                    case 0:
+                        madeOf.set(one.id, { key: key, at: Date.now(), files: files });
+                        if (!(shownOf(files) !== shownOf(one.made))) return [3 /*break*/, 2];
+                        return [4 /*yield*/, changeTodos($, function (list) { return list.map(function (card) { return (card.id === one.id ? __assign(__assign({}, card), { made: files }) : card); }); })];
+                    case 1:
+                        _a.sent();
+                        _a.label = 2;
+                    case 2: return [2 /*return*/];
+                }
+            });
+        }); });
+    return shown;
 };
 // What a result's pane draws: what its task made, kept with the result when it was saved. One saved before that is listed once, out
 // of the drawing (which writes nothing), from its task's card while that is kept and else from the paths its text names. A picture
@@ -446,6 +473,11 @@ var madeOfOld = new Map();
 var madeOfReport = function ($, r, text) {
     var _a, _b;
     var files = (_a = r.made) !== null && _a !== void 0 ? _a : madeOfOld.get(r.id);
+    // Where its work is, kept in its meta.json
+    if (files)
+        placeSoon($, r.id, files, function (placed) { return __awaiter(_this, void 0, void 0, function () { return __generator(this, function (_a) {
+            return [2 /*return*/, (r.made ? markReport($, r, { made: placed }) : madeOfOld.set(r.id, placed))];
+        }); }); });
     if (!files && !madeLoading.has(r.id)) {
         madeLoading.add(r.id);
         void (function () { return __awaiter(_this, void 0, void 0, function () {
@@ -473,6 +505,48 @@ var madeOfReport = function ($, r, text) {
     var names = new Set(made.map(function (one) { return one.name; }));
     var copies = r.files.filter(function (file) { return isInside(file) && !names.has(fileName(file)); }).map(function (file) { return ({ path: "".concat(reportPath(r), "/").concat(file), name: fileName(file), kind: madeKind(file).kind }); });
     return __assign(__assign({}, (files !== null && files !== void 0 ? files : {})), { made: __spreadArray(__spreadArray([], made, true), copies, true) });
+};
+// ---- Where each thing is ----
+// Worked out out of the drawing (places.ts makes the facts a place): placed again once due, the first time it is drawn, then while
+// not all live at most every PLACE_AGAIN, in turn with the listings, so a panel of many cards asks git of one at a time
+var computerWord = function () { return (isWindows || isLinux ? 'computer' : 'Mac'); };
+var placeSoon = function ($, id, files, keep) {
+    if (isSettled(files) || madeLoading.has(id))
+        return;
+    madeLoading.add(id);
+    var run = madeTurn.then(function () { return __awaiter(_this, void 0, void 0, function () {
+        var _a, _b;
+        var _c;
+        return __generator(this, function (_d) {
+            switch (_d.label) {
+                case 0:
+                    _a = files.placed;
+                    if (!_a) return [3 /*break*/, 2];
+                    return [4 /*yield*/, nowOf($)];
+                case 1:
+                    _a = (_d.sent()) - files.placed.at < PLACE_AGAIN;
+                    _d.label = 2;
+                case 2:
+                    if (_a)
+                        return [2 /*return*/];
+                    _b = keep;
+                    return [4 /*yield*/, placeMade($, files, (_c = files.placed) === null || _c === void 0 ? void 0 : _c.repos)];
+                case 3: return [4 /*yield*/, _b.apply(void 0, [_d.sent()])];
+                case 4:
+                    _d.sent();
+                    redraw($);
+                    return [2 /*return*/];
+            }
+        });
+    }); });
+    madeTurn = Promise.race([run.catch(function () { return undefined; }), $.clock.sleep(MADE_HOLD)]);
+    void run.catch(function () { return undefined; }).finally(function () { return madeLoading.delete(id); });
+};
+// What a task made, each with where it is (places.ts), git and the files looked at from here
+var placeMade = function ($, files, before) {
+    return placeWith({ exists: function (path) { return $.fs.exists(path); }, top: function (folder) { return repoTop($, folder); }, run: function (argv) { return runOn($, argv, { timeoutMs: 8000 }).catch(function () { return undefined; }); }, now: function () { return __awaiter(_this, void 0, void 0, function () { return __generator(this, function (_a) {
+            return [2 /*return*/, nowOf($)];
+        }); }); } }, files, before, MADE_LOOKED);
 };
 var faces = new Map();
 var facesLoading = new Set();
@@ -784,6 +858,7 @@ var madeChips = function ($, ui, one, key, onOpenWork) {
 // `owner`: the task or the result the files are of, which a file's tab goes back to
 // (`isLean`: no small copies on the tiles, in a Details tab drawn with less in it: drawingFits)
 var madeTiles = function ($, ui, files, pane, key, owner, surface, gen, isLean) {
+    var _a;
     if (gen === void 0) { gen = ''; }
     if (isLean === void 0) { isLean = false; }
     if (!files.made.length && !files.code)
@@ -814,9 +889,11 @@ var madeTiles = function ($, ui, files, pane, key, owner, surface, gen, isLean) 
       <Box flexDirection="row" flexWrap="wrap" columnGap={1} rowGap={1}>
         {shown.map(function (thing) {
             var row = "".concat(key, "-").concat(thing.key);
+            var where = thingWord(thing.files, computerWord());
             return (<Box key={row} flexDirection="column" alignItems="flex-start" width={canDraw ? TILE_COLUMNS : undefined} flexShrink={0}>
               {canDraw && table.Svg ? <table.Svg key={"".concat(row, "-svg")} source={thing.files.length > 1 ? pileTile(thing.files[0], faceOf(thing.files[0])) : oneTile(thing.files[0], faceOf(thing.files[0]))} alt={thing.label} width={TILE_SHOWN_W} height={TILE_SHOWN_H}/> : null}
               <Button key={"".concat(row, "-open-").concat(presses).concat(gen)} label={canDraw ? middleCut(thing.label, TILE_COLUMNS) : cut(thing.label, 60)} plain onPress={press(thing, row)}/>
+              {where ? canDraw && table.Svg ? <table.Svg key={"".concat(row, "-where")} source={placeSvg(where, SVG_FONT)} alt={where} width={PLACE_W} height={16}/> : <Text dimColor>{where}</Text> : null}
             </Box>);
         })}
       </Box>
@@ -824,7 +901,7 @@ var madeTiles = function ($, ui, files, pane, key, owner, surface, gen, isLean) 
       {fewer.length ? (<Box alignItems="flex-start">
           <Button key={"".concat(key, "-fewer-").concat(presses).concat(gen)} label="Show less" plain dimColor onPress={function () { return void ((presses += 1), fewer.forEach(function (kind) { return openPiles.delete("".concat(pane, ":").concat(kind)); }), redraw($)); }}/>
         </Box>) : null}
-      {files.code ? changedList($, ui, files.code, pane, key, canDraw, owner, gen) : null}
+      {files.code ? changedList($, ui, files.code, pane, key, canDraw, owner, gen, (_a = files.placed) === null || _a === void 0 ? void 0 : _a.repos) : null}
     </Box>);
 };
 // Under the tiles, the files the task changed in a repo, by kind: each kind's heading with its counts, then under a line for each
@@ -866,8 +943,9 @@ var escapeXml = function (text) { return text.replace(/&/g, '&amp;').replace(/</
 // The widths of a folder's line and a kind's heading, in pixels: a folder's 44 characters at most, a heading's few words
 var LINE_W = 320;
 var HEAD_W = 160;
-var changedList = function ($, ui, code, pane, key, canDraw, owner, gen) {
+var changedList = function ($, ui, code, pane, key, canDraw, owner, gen, repos) {
     var _a;
+    if (repos === void 0) { repos = []; }
     var Box = ui.Box, Button = ui.Button, Text = ui.Text;
     var table = ui;
     var Svg = canDraw ? table.Svg : undefined;
@@ -876,8 +954,10 @@ var changedList = function ($, ui, code, pane, key, canDraw, owner, gen) {
     var most = Math.max.apply(Math, __spreadArray([0], list.map(function (one) { return one.plus + one.minus; }), false));
     var groups = CODE_KINDS.map(function (group) {
         var all = list.filter(group.test);
-        return __assign(__assign({}, group), { all: all, sum: { plus: all.reduce(function (n, one) { return n + one.plus; }, 0), minus: all.reduce(function (n, one) { return n + one.minus; }, 0) } });
+        return __assign(__assign(__assign(__assign({}, group), { all: all }), groupPlace(all, repos, computerWord())), { sum: { plus: all.reduce(function (n, one) { return n + one.plus; }, 0), minus: all.reduce(function (n, one) { return n + one.minus; }, 0) } });
     }).filter(function (group) { return group.all.length; });
+    // Where a kind's files are, or one of them that is elsewhere, in grey at the list's size
+    var placeText = function (words, at) { return (!words ? null : Svg ? <Svg key={"".concat(at, "-where")} source={wordsSvg([{ words: words, color: '#9a9890' }], words.length * 9)} alt={words} width={words.length * 9} height={LIST_H}/> : <Text key={"".concat(at, "-where")} dimColor>{words}</Text>); };
     var filesWord = function (n) { return "".concat(n.toLocaleString('en-US'), " ").concat(n === 1 ? 'file' : 'files'); };
     // The counts at a row's right: a picture where the app draws them, else words and cells
     var countsOf = function (one, at, bar, isNew, isDim) {
@@ -915,6 +995,10 @@ var changedList = function ($, ui, code, pane, key, canDraw, owner, gen) {
               </Box>
               <Box flexShrink={0}>{countsOf(group.sum, "".concat(key, "-").concat(group.kind, "-sum"), undefined, false, true)}</Box>
             </Box>
+            {/* (under it, where they are, a press opening that page) */}
+            {group.url ? (<Box alignItems="flex-start">
+                <Button key={"".concat(key, "-").concat(group.kind, "-where-").concat(presses).concat(gen)} label={"".concat(group.where, " \u2197")} plain dimColor hover={{ underline: true }} onPress={function () { var _a; return void ((presses += 1), openOn($, (_a = group.url) !== null && _a !== void 0 ? _a : '')); }}/>
+              </Box>) : (placeText(group.where, "".concat(key, "-").concat(group.kind)))}
             {foldersOf(rows).map(function (_a) {
                     var folder = _a[0], inFolder = _a[1];
                     return (<Box key={"".concat(key, "-").concat(group.kind, "-in-").concat(mark(folder).replace(':', '-'))} flexDirection="column">
@@ -930,6 +1014,7 @@ var changedList = function ($, ui, code, pane, key, canDraw, owner, gen) {
                       <Box flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
                         <Button key={"".concat(row, "-open-").concat(presses).concat(gen)} label={fileName(one.path)} plain hover={{ underline: true }} onPress={function (press) { var _a; return void showFile($, one, (_a = code.since) !== null && _a !== void 0 ? _a : 0, owner, press.surface); }}/>
                       </Box>
+                      {placeText(ownWord(one, group.where, computerWord()), row)}
                       <Box flexShrink={0}>{countsOf(one, row, { most: most }, Boolean(one.isNew))}</Box>
                     </Box>);
                         })}

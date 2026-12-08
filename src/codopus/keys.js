@@ -357,7 +357,7 @@ var askedIn = function (text, listed) {
 };
 // The secret runner's calls in a text, by any path to it (bin/secret, ./secret from its folder, a doubled slash), each with the names
 // it takes and what it does with them; the word secret alone, as in a commit message or kubectl's, is none
-var SECRET_RUNS = /[\\/]secret['"]?\s+['"]?([A-Za-z_][A-Za-z0-9_,]*)['"]?\s+['"]?(--add|--forget|[^\s'"-][^\s'"]*)/g;
+var SECRET_RUNS = /[\\/]secret['"]?\s+['"]?([A-Za-z_][A-Za-z0-9_,]*)['"]?\s+['"]?(--add|--keep|--forget|[^\s'"-][^\s'"]*)/g;
 var keyAsked = function ($, e) { return __awaiter(_this, void 0, void 0, function () {
     var input, root, listed, name_2, one, said_1, about, fresh, one, command, texts, _a, mine, _i, texts_2, text, _b, _c, run, _loop_1, _d, _e, name_3, state_1;
     var _this = this;
@@ -427,8 +427,8 @@ var keyAsked = function ($, e) { return __awaiter(_this, void 0, void 0, functio
                     text = texts_2[_i];
                     for (_b = 0, _c = text.matchAll(SECRET_RUNS); _b < _c.length; _b++) {
                         run = _c[_b];
-                        // a forget asks for nothing
-                        if (run[2] === '--forget')
+                        // a forget asks for nothing, and a key kept from a page is the task's own, made now
+                        if (run[2] === '--forget' || run[2] === '--keep')
                             continue;
                         _loop_1 = function (name_3) {
                             var kept = mine.find(function (entry) { return entry.name === name_3; });

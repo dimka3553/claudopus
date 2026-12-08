@@ -94,9 +94,9 @@ var backAsked = function ($, id) { return __awaiter(_this, void 0, void 0, funct
 // button which restores codopus to the og state"). The tasks, their results, the stars, what is typed and not sent, memory and
 // whether the panel is open stay as they are
 var refreshPanel = function ($) { return __awaiter(_this, void 0, void 0, function () {
-    var _i, _a, kept, panes, others, _b, others_1, pane, isOpen, _c, _d, _e;
-    return __generator(this, function (_f) {
-        switch (_f.label) {
+    var _i, _a, kept, _b, panes, others, isOpen;
+    return __generator(this, function (_c) {
+        switch (_c.label) {
             case 0:
                 presses += 1;
                 tasksReset();
@@ -105,40 +105,21 @@ var refreshPanel = function ($) { return __awaiter(_this, void 0, void 0, functi
                     kept = _a[_i];
                     kept.clear();
                 }
-                return [4 /*yield*/, update($, view, function () { return ({ openId: '' }); })];
+                return [4 /*yield*/, Promise.all([update($, view, function () { return ({ openId: '' }); }), $.ui.panes().catch(function () { return []; })])];
             case 1:
-                _f.sent();
-                return [4 /*yield*/, $.ui.panes().catch(function () { return []; })];
-            case 2:
-                panes = _f.sent();
+                _b = _c.sent(), panes = _b[1];
                 others = panes.filter(function (pane) { return pane.id !== LIST; });
-                _b = 0, others_1 = others;
-                _f.label = 3;
-            case 3:
-                if (!(_b < others_1.length)) return [3 /*break*/, 6];
-                pane = others_1[_b];
-                return [4 /*yield*/, $.ui.close({ id: pane.id }).catch(function () { return undefined; })];
-            case 4:
-                _f.sent();
-                _f.label = 5;
-            case 5:
-                _b++;
-                return [3 /*break*/, 3];
-            case 6:
+                return [4 /*yield*/, Promise.all(others.map(function (pane) { return $.ui.close({ id: pane.id }).catch(function () { return undefined; }); }))];
+            case 2:
+                _c.sent();
                 isOpen = panes.some(function (pane) { return pane.id === LIST; });
-                _c = log;
-                _d = [$];
-                _e = "panel refreshed in chat ".concat;
-                return [4 /*yield*/, read($, me)];
-            case 7: return [4 /*yield*/, _c.apply(void 0, _d.concat([_e.apply("panel refreshed in chat ", [(_f.sent()).id || 'unknown', ": back to how it first opens"]).concat(others.length ? ", ".concat(others.length, " other ").concat(others.length === 1 ? 'tab' : 'tabs', " closed") : '').concat(isOpen ? ', the panel opened again' : '')]))];
-            case 8:
-                _f.sent();
-                if (!isOpen) return [3 /*break*/, 10];
+                void read($, me).then(function (m) { return log($, "panel refreshed in chat ".concat(m.id || 'unknown', ": back to how it first opens").concat(others.length ? ", ".concat(others.length, " other ").concat(others.length === 1 ? 'tab' : 'tabs', " closed") : '').concat(isOpen ? ', the panel opened again' : '')); }).catch(function () { return undefined; });
+                if (!isOpen) return [3 /*break*/, 4];
                 return [4 /*yield*/, backToPanel($, LIST)];
-            case 9:
-                _f.sent();
-                _f.label = 10;
-            case 10:
+            case 3:
+                _c.sent();
+                _c.label = 4;
+            case 4:
                 drawAgain($);
                 return [2 /*return*/];
         }
@@ -431,23 +412,29 @@ var panelHooks = function (on) {
                     _s.sent();
                     _s.label = 2;
                 case 2:
-                    if (paneId === LIST)
-                        ((listDrawing += 1), (listSurface = e.surface));
-                    if (!(paneId === LIST)) return [3 /*break*/, 4];
-                    return [4 /*yield*/, holdTest($)];
+                    if (!talkHeld.length) return [3 /*break*/, 4];
+                    return [4 /*yield*/, talkSendHeld($).catch(function (err) { return log($, "words said aloud not sent: ".concat(String(err))); })];
                 case 3:
                     _s.sent();
                     _s.label = 4;
                 case 4:
-                    _s.trys.push([4, , 32, 33]);
+                    if (paneId === LIST)
+                        ((listDrawing += 1), (listSurface = e.surface));
+                    if (!(paneId === LIST)) return [3 /*break*/, 6];
+                    return [4 /*yield*/, holdTest($)];
+                case 5:
+                    _s.sent();
+                    _s.label = 6;
+                case 6:
+                    _s.trys.push([6, , 34, 35]);
                     heldKey = "".concat(paneId, "|").concat(e.surface, "|").concat((_j = e.props.placement) !== null && _j !== void 0 ? _j : '', "|").concat(e.props.scroll.bodyRows, "|").concat((_k = e.props.bodyColumns) !== null && _k !== void 0 ? _k : '', "|").concat(e.props.isFocused ? 1 : 0, "|").concat(e.props.scroll.offset > 0 ? 1 : 0);
                     // (an ask that comes while this pane is being drawn waits for that drawing first: freshWaited)
                     return [4 /*yield*/, freshWaited($, withoutScroll(heldKey.replace(/\|[01]\|([01])$/, '|$1')))];
-                case 5:
+                case 7:
                     // (an ask that comes while this pane is being drawn waits for that drawing first: freshWaited)
                     _s.sent();
                     return [4 /*yield*/, nowOf($)];
-                case 6:
+                case 8:
                     heldAt_1 = _s.sent();
                     if (paneId === LIST)
                         drawnNow = heldAt_1;
@@ -470,17 +457,17 @@ var panelHooks = function (on) {
                             // (all the drawing reads of the chat's values, in one trip: seenNow)
                         ];
                     return [4 /*yield*/, seenNow($)];
-                case 7:
-                    lit_1 = _s.sent();
-                    if (!(paneId === LIST && e.surface === 'desktop')) return [3 /*break*/, 9];
-                    return [4 /*yield*/, personSign($, lit_1)];
-                case 8:
-                    _a = _s.sent();
-                    return [3 /*break*/, 10];
                 case 9:
-                    _a = '';
-                    _s.label = 10;
+                    lit_1 = _s.sent();
+                    if (!(paneId === LIST && e.surface === 'desktop')) return [3 /*break*/, 11];
+                    return [4 /*yield*/, personSign($, lit_1)];
                 case 10:
+                    _a = _s.sent();
+                    return [3 /*break*/, 12];
+                case 11:
+                    _a = '';
+                    _s.label = 12;
+                case 12:
                     sign = _a;
                     // (only a drawing made during this use: one kept from before, as of a scroll down after minutes at the top, is long out of date)
                     if (recent && sign && !isTyping && isInUse(heldAt_1, e.props.scroll.offset) && shownSigns.get(shownKey) === sign && heldAt_1 - ((_l = shownAts.get(shownKey)) !== null && _l !== void 0 ? _l : 0) < ENGAGED) {
@@ -490,12 +477,12 @@ var panelHooks = function (on) {
                         return [2 /*return*/, ((listHeldAt = heldAt_1), recent)];
                     }
                     _b = freshUnderWay.has(place);
-                    if (!_b) return [3 /*break*/, 12];
+                    if (!_b) return [3 /*break*/, 14];
                     return [4 /*yield*/, madeTogether($, paneLine, place)];
-                case 11:
+                case 13:
                     _b = (_s.sent());
-                    _s.label = 12;
-                case 12:
+                    _s.label = 14;
+                case 14:
                     together = _b;
                     if (together)
                         return [2 /*return*/, ((paneId === LIST && (listHeldAt = heldAt_1)), together)
@@ -512,28 +499,28 @@ var panelHooks = function (on) {
                     madeFrom = Date.now();
                     isMade = false;
                     doneDrawn_2 = [];
-                    _s.label = 13;
-                case 13:
-                    _s.trys.push([13, , 30, 31]);
+                    _s.label = 15;
+                case 15:
+                    _s.trys.push([15, , 32, 33]);
                     return [4 /*yield*/, paneShape($, paneId, lit_1)
                         // (a Details tab's live part moves with what its task and helpers do now, which no value holds)
                     ];
-                case 14:
+                case 16:
                     shape = _s.sent();
-                    if (!(paneId.startsWith(WORK_PANE) && paneWork.get(paneId))) return [3 /*break*/, 16];
+                    if (!(paneId.startsWith(WORK_PANE) && paneWork.get(paneId))) return [3 /*break*/, 18];
                     _d = [[(_o = paneWork.get(paneId)) !== null && _o !== void 0 ? _o : '']];
                     return [4 /*yield*/, drawnCards($, lit_1)];
-                case 15:
-                    _c = __spreadArray.apply(void 0, _d.concat([(_s.sent()).filter(function (kid) { return kid.parentId === paneWork.get(paneId); }).map(function (kid) { return kid.id; }), true]));
-                    return [3 /*break*/, 17];
-                case 16:
-                    _c = [];
-                    _s.label = 17;
                 case 17:
+                    _c = __spreadArray.apply(void 0, _d.concat([(_s.sent()).filter(function (kid) { return kid.parentId === paneWork.get(paneId); }).map(function (kid) { return kid.id; }), true]));
+                    return [3 /*break*/, 19];
+                case 18:
+                    _c = [];
+                    _s.label = 19;
+                case 19:
                     liveIds = _c;
                     _e = "".concat;
                     return [4 /*yield*/, paneContent($, lit_1)];
-                case 18:
+                case 20:
                     content = _e.apply("", [_s.sent()]).concat(liveIds.length ? liveSign(liveIds, heldAt_1) : '');
                     held_1 = heldDrawings.get(heldKey);
                     // While the mod is behind (lookHold), the pane is given as it was, so the drawing adds nothing to what holds Claude's helper
@@ -544,10 +531,10 @@ var panelHooks = function (on) {
                     during(paneId === LIST ? 'draw the panel' : 'draw a Details tab');
                     ticked = paneId === LIST ? read($, tick) : undefined;
                     drawFor = function (squeeze) { return __awaiter(_this, void 0, void 0, function () {
-                        var _a, Box, Button, Markdown, Text, large, back, from, _i, lateFrom_1, _b, key, value, from, _c, _d, _e, one, key, all, own, stage, otherChats, _f, _g, one, elsewhere, helpersThere, chat, at, resultsKept, resultOf, working, shownWork, keysHeldNow, shownIds, needsFor, keptUpNow, ours, _h, windowOf, isAbovePrompt, isFinishMoment, isFlowMoment, stood, offModel, glance, _j, picking, lead, facts, now, noteOf, stepNow, table, columns, room, perRow, live, askFocused, askChars, isListed, picsShown, treeRows, blockRows, askPictures, cardNeeds, needBlocks, answeredRow, cardNo, keyed, stepLine, canDismiss, questionLines, looksDelivered, small, edge, twigPicture, twigLines, twigRowOf, twigRow, isMore, MORE_COLOR, jobLines, twigRails, twigUnder, nowWord, jobStand, jobRow, endedMark, endedLines, canOpenEnded, openEnded, endedRow, endedBranches, isEndedFolded, endedGroupRow, withAll, jobBranches, withJobs, rowOf, endedRunsOf, treeUnder, flowMine, flowList, runningFlows, shownFlows, endedFlows, flowShown, agentsWord, flowGlance, roundsLabel, verdict, squaresRow, stateWord, flowModel, flowFacts, atWork, flowDots, roundRow, flowPassed, flowEnd, flowSmall, flowOpen, workId, open, fold, part, row, opener, askPart, todoPart, underTwig, helpersPart, copyButton, talk, liveNow, theirChat, openTheirs, resultPart, big, chatHead, left, isUpThere, endedElsewhere, shownOf, listedChats, finished, cardItem, finishedAll, finishedPart, tasksActs, starSeen, flowBig, picked, lines, _k, alone, talked, kept, ui, isInline, notices, isAsking, waiting2, waitsOn, isOpen, placeKey, isWaits, isKeptUp, cameAt, placeOf, isFinishing, finishFrom, isLeftUp, isUp, upSince, askingHere, askingThere, askCards, waitingNow, _l, _m, one, _o, _p, key, restHere, kindOf, shows, isHandedIn, planRank, restFlows, begun, whatOf, top, waitsCount, blocksSign, cardSign, drawTop, runningThere, head, mood, isKeyed, plans, _q, versions, _r, screen, _s, was, count, finishedNow, first, updated, _t, tasksCounts, _u, _v, one, outCard, _w, _x, _y;
-                        var _z, _0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10;
-                        return __generator(this, function (_11) {
-                            switch (_11.label) {
+                        var _a, Box, Button, Markdown, Text, large, back, from, _i, lateFrom_1, _b, key, value, from, _c, _d, _e, one, key, all, own, stage, otherChats, _f, _g, one, elsewhere, helpersThere, chat, at, resultsKept, resultOf, working, shownWork, keysHeldNow, shownIds, needsFor, keptUpNow, ours, _h, windowOf, isAbovePrompt, isFinishMoment, isFlowMoment, stood, offModel, glance, _j, picking, lead, facts, now, noteOf, stepNow, table, columns, room, perRow, live, askFocused, askChars, isListed, picsShown, treeRows, blockRows, askPictures, cardNeeds, needBlocks, answeredRow, cardNo, keyed, stepLine, canDismiss, questionLines, looksDelivered, placeRow, small, edge, twigPicture, twigLines, twigRowOf, twigRow, isMore, MORE_COLOR, jobLines, twigRails, twigUnder, nowWord, jobStand, jobRow, endedMark, endedLines, canOpenEnded, openEnded, endedRow, endedBranches, isEndedFolded, endedGroupRow, withAll, jobBranches, withJobs, rowOf, endedRunsOf, treeUnder, flowMine, flowList, runningFlows, shownFlows, endedFlows, flowShown, agentsWord, flowGlance, roundsLabel, verdict, squaresRow, stateWord, flowModel, flowFacts, atWork, flowDots, roundRow, flowPassed, flowEnd, flowSmall, flowOpen, workId, open, fold, part, row, opener, askPart, todoPart, underTwig, helpersPart, copyButton, talk, liveNow, theirChat, openTheirs, resultPart, big, chatHead, left, isUpThere, endedElsewhere, shownOf, listedChats, finished, cardItem, finishedAll, finishedPart, tasksActs, starSeen, flowBig, picked, lines, _k, alone, talked, kept, ui, isInline, notices, isAsking, waiting2, waitsOn, isOpen, placeKey, isWaits, isKeptUp, cameAt, placeOf, isFinishing, finishFrom, isLeftUp, isUp, upSince, askingHere, askingThere, askCards, waitingNow, _l, _m, one, _o, _p, key, restHere, kindOf, shows, isHandedIn, planRank, restFlows, begun, whatOf, top, waitsCount, blocksSign, cardSign, drawTop, runningThere, head, mood, isKeyed, plans, _q, versions, _r, screen, _s, was, count, finishedNow, first, updated, _t, tasksCounts, _u, _v, one, notice, _w, outCard, _x;
+                        var _y, _z, _0, _1, _2, _3, _4, _5, _6, _7, _8, _9;
+                        return __generator(this, function (_10) {
+                            switch (_10.label) {
                                 case 0:
                                     _a = uiOf($, e), Box = _a.Box, Button = _a.Button, Markdown = _a.Markdown, Text = _a.Text;
                                     large = pictureIn.get(paneId);
@@ -556,7 +543,7 @@ var panelHooks = function (on) {
                                     return [4 /*yield*/, pictureView($, e, large.path)];
                                 case 1: return [2 /*return*/, (<Box flexDirection="column" gap={1} minHeight={e.props.scroll.bodyRows}>
           {back('pic-back-top')}
-          {_11.sent()}
+          {_10.sent()}
           {back('pic-back-end')}
         </Box>)];
                                 case 2:
@@ -565,15 +552,15 @@ var panelHooks = function (on) {
                                         // The first drawing after a load begins the pauses of work that ended while it reloaded, and draws again as they end
                                     ];
                                 case 3:
-                                    drawnNow = _11.sent();
-                                    _11.label = 4;
+                                    drawnNow = _10.sent();
+                                    _10.label = 4;
                                 case 4:
                                     if (!(paneId === LIST && __spreadArray([], lateFrom.values(), true).includes(Infinity))) return [3 /*break*/, 6];
                                     return [4 /*yield*/, nowOf($)
                                         // Only while the reload is recent: a panel first opened long after shows no finish of then
                                     ];
                                 case 5:
-                                    from = _11.sent();
+                                    from = _10.sent();
                                     // Only while the reload is recent: a panel first opened long after shows no finish of then
                                     for (_i = 0, lateFrom_1 = lateFrom; _i < lateFrom_1.length; _i++) {
                                         _b = lateFrom_1[_i], key = _b[0], value = _b[1];
@@ -581,45 +568,45 @@ var panelHooks = function (on) {
                                             from - Number(key.split(':').at(-1)) < RELOAD_GRACE * 2 ? lateFrom.set(key, from) : lateFrom.delete(key);
                                     }
                                     $.clock.after(LINGER + 20, function () { return void (drawAgain($), update($, tick, function (n) { return n + 1; })); });
-                                    _11.label = 6;
+                                    _10.label = 6;
                                 case 6:
                                     if (!(paneId === LIST)) return [3 /*break*/, 12];
                                     return [4 /*yield*/, nowOf($)];
                                 case 7:
-                                    from = _11.sent();
+                                    from = _10.sent();
                                     _c = 0;
                                     _e = [__spreadArray([], lit_1.flows, true)];
                                     return [4 /*yield*/, drawnCards($, lit_1)];
                                 case 8:
-                                    _d = __spreadArray.apply(void 0, _e.concat([(_11.sent()).filter(function (card) { return !card.parentId; }), true]));
-                                    _11.label = 9;
+                                    _d = __spreadArray.apply(void 0, _e.concat([(_10.sent()).filter(function (card) { return !card.parentId; }), true]));
+                                    _10.label = 9;
                                 case 9:
                                     if (!(_c < _d.length)) return [3 /*break*/, 11];
                                     one = _d[_c];
                                     key = "".concat(one.id, ":").concat(one.endedAt);
                                     if (one.status !== 'working' && one.endedAt > listFreshAt && one.endedAt < listHeldAt && !lateFrom.has(key) && from - one.endedAt < RELOAD_GRACE * 2)
                                         (lateFrom.set(key, from), $.clock.after(LINGER + 20, function () { return void (drawAgain($), update($, tick, function (n) { return n + 1; })); }));
-                                    _11.label = 10;
+                                    _10.label = 10;
                                 case 10:
                                     _c++;
                                     return [3 /*break*/, 9];
                                 case 11:
                                     listFreshAt = from;
-                                    _11.label = 12;
+                                    _10.label = 12;
                                 case 12: return [4 /*yield*/, drawnCards($, lit_1)];
                                 case 13:
-                                    all = (_11.sent()).map(asPressed);
+                                    all = (_10.sent()).map(asPressed);
                                     own = all.filter(function (one) { return !one.parentId; });
                                     stage = function (one) { return stageOf(all, one); };
                                     return [4 /*yield*/, drawnOthers($, lit_1)
                                         // A reply in words left here holds its ask as acted on until that chat's own file carries it; from then its file says
                                     ];
                                 case 14:
-                                    otherChats = _11.sent();
+                                    otherChats = _10.sent();
                                     // A reply in words left here holds its ask as acted on until that chat's own file carries it; from then its file says
                                     for (_f = 0, _g = cardsOf(otherChats); _f < _g.length; _f++) {
                                         one = _g[_f];
-                                        if (((_z = one.ask) === null || _z === void 0 ? void 0 : _z.replied) && actingOn.get("".concat(one.id, ":").concat(one.ask.at)) === one.ask.replied.text)
+                                        if (((_y = one.ask) === null || _y === void 0 ? void 0 : _y.replied) && actingOn.get("".concat(one.id, ":").concat(one.ask.at)) === one.ask.replied.text)
                                             actingOn.delete("".concat(one.id, ":").concat(one.ask.at));
                                     }
                                     elsewhere = cardsOf(otherChats).map(function (one) { return (asksOf(one).some(function (ask) { return answeredHere.has("".concat(one.id, ":").concat(ask.at)); }) ? withAsks(one, asksOf(one).filter(function (ask) { return !answeredHere.has("".concat(one.id, ":").concat(ask.at)); })) : one); });
@@ -629,10 +616,10 @@ var panelHooks = function (on) {
                                         // The results kept: a card with one shows View report beside its other presses
                                     ];
                                 case 15:
-                                    at = _11.sent();
+                                    at = _10.sent();
                                     return [4 /*yield*/, ownReports($, lit_1).catch(function () { return []; })];
                                 case 16:
-                                    resultsKept = _11.sent();
+                                    resultsKept = _10.sent();
                                     resultOf = function (one) { return resultsKept.filter(function (r) { return r.agent === one.id; }).sort(function (a, b) { return b.at - a.at; })[0]; };
                                     // A card marked done begins its green moment once this drawing, the first to show it, is made (beginDoneMoment)
                                     if (paneId === LIST)
@@ -646,7 +633,7 @@ var panelHooks = function (on) {
                                     _h = modelName;
                                     return [4 /*yield*/, modelNow($)];
                                 case 17:
-                                    ours = _h.apply(void 0, [_11.sent()]);
+                                    ours = _h.apply(void 0, [_10.sent()]);
                                     windowOf = function (one) { var _a, _b; return (!one.chat && (one.isFork || (ours && modelName((_a = one.model) !== null && _a !== void 0 ? _a : '') === ours)) ? chat.window : windowFor((_b = one.model) !== null && _b !== void 0 ? _b : '', chat.window)); };
                                     isAbovePrompt = e.surface === 'terminal' && e.props.placement === 'inline';
                                     isFinishMoment = function (one) { return hasResult(stage(one)) && lingers(one, at); };
@@ -819,8 +806,17 @@ var panelHooks = function (on) {
         </Box>);
                                     };
                                     looksDelivered = function (one) { return stage(one) === 'delivered' || isDoneMoment(one, at); };
+                                    placeRow = function (one, p) {
+                                        return p.page ? (<Box key={"place-".concat(one.id)} flexDirection="row" minWidth={0}>
+          <Button key={"place-open-".concat(one.id, "-").concat(presses)} plain hover={{ scope: "place-".concat(one.id), underline: true }} onPress={function () { var _a; return void openOn($, (_a = p.page) !== null && _a !== void 0 ? _a : '').catch(function (err) { return log($, "branch page not opened: ".concat(String(err))); }); }}>
+            <Text dimColor wrap="wrap">{placeLine(p)}</Text>
+          </Button>
+        </Box>) : (<Box key={"place-".concat(one.id)} flexDirection="row" minWidth={0} paddingLeft={lead}>
+          <Text dimColor={p.where !== 'mac'} wrap="wrap">{placeLine(p)}</Text>
+        </Box>);
+                                    };
                                     small = function (one) {
-                                        var _a, _b, _c, _d, _e, _f;
+                                        var _a, _b, _c, _d;
                                         // In the terminal, while the letters are keys, the first nine cards are numbered and the number opens the card's Details
                                         // A card in its moment at the top is not numbered, so the others keep their numbers through it
                                         var isMomentNow = (isFinishMoment(one) && !keptUpNow.has(one.id) && !isDismissed(one)) || isDoneMoment(one, at);
@@ -854,7 +850,7 @@ var panelHooks = function (on) {
                 <Box flexGrow={1}/>
                 {starButton(table, one.id, function () { return void starPress($, starSeen(one)); })}
                 {one.status === 'working' && !one.chat ? (<Box flexShrink={0}>
-                    <Button key={"stop-".concat(one.id)} label="Stop" plain dimColor hover={{ scope: "stop-".concat(one.id), underline: true }} onPress={function () { return void stop($, one.id); }}/>
+                    <Button key={"stop-".concat(one.id)} label={stoppingCards.has(one.id) ? 'Stopping' : 'Stop'} plain dimColor hover={{ scope: "stop-".concat(one.id), underline: true }} onPress={function () { return stopPressed($, one.id); }}/>
                   </Box>) : null}
                 {/* Done, at the top or under Done: a press opens the box above the chat for what to change, where that bar
                                                 takes a box; the same task then carries on with what is typed */}
@@ -927,10 +923,13 @@ var panelHooks = function (on) {
                   </Box>) : (<Text wrap="wrap">{cut(noteOf(one), room) || stepNow(one) || (at - one.startedAt < 60000 ? 'Starting' : 'Working')}</Text>)}
               </Box>
             </Box>)}
-            {/* A meeting's call while it is open (its room.json), with Join again once its window is closed: plans-tab.tsx */}
-            {one.meet && !one.chat && one.status === 'working' && meetRoom($, one.meet.folder) ? (<Box key={"meet-".concat(one.id)} flexDirection="row" alignItems="center" gap={2} paddingLeft={lead}>
-                <Text color={stageColor('working')} wrap="truncate-end">{((_d = meetRoom($, one.meet.folder)) === null || _d === void 0 ? void 0 : _d.window) === 'closed' ? 'Meeting on · window closed' : 'Meeting on'}</Text>
-                {((_e = meetRoom($, one.meet.folder)) === null || _e === void 0 ? void 0 : _e.window) === 'closed' ? <Button key={"meet-join-".concat(one.id, "-").concat(presses)} label="Join again" variant="primary" onPress={function () { var _a, _b; return void ((presses += 1), meetJoin($, (_b = (_a = one.meet) === null || _a === void 0 ? void 0 : _a.folder) !== null && _b !== void 0 ? _b : '').catch(function (err) { return log($, "meeting not joined: ".concat(String(err))); })); }}/> : null}
+            {/* Under Done, where what its task built is, in one line: on main, saved on GitHub as a branch (a press opens the
+                                                branch's page there), or only on this Mac with what is not pushed or committed (keep.tsx placeWork) */}
+            {stage(one) === 'done' && one.place && !isMarkedNow ? placeRow(one, one.place) : null}
+            {/* Its own screen while it serves one (bin/screen), with the press that opens the person's window onto it: screens.tsx */}
+            {!one.chat && one.status === 'working' && screenOf(one) ? (<Box key={"screen-".concat(one.id)} flexDirection="row" alignItems="center" gap={2} paddingLeft={lead}>
+                <Text color={stageColor('working')} wrap="truncate-end">{SCREEN_LINE}</Text>
+                <Button key={"screen-view-".concat(one.id, "-").concat(presses)} label={VIEW_SCREEN} onPress={function () { return void ((presses += 1), viewScreen($, one).catch(function (err) { return log($, "screen not shown: ".concat(String(err))); })); }}/>
               </Box>) : null}
             {/* Its helpers, inside the card: its coloured edge runs down beside them */}
             {tree.length ? <Box key={"tree-".concat(one.id)} flexDirection="column" paddingLeft={lead}>{tree}</Box> : null}
@@ -943,9 +942,9 @@ var panelHooks = function (on) {
                                                 green moment (19 Nov, the person: "As soon as I click a button, the buttons should immediately disappear") */}
             {isMarkedNow ? <Box key={"delivered-".concat(one.id)} height={1}/> : null}
             {!isMarkedNow && looksDelivered(one) && (canDismiss(one) || resultOf(one) || (canChange(one) && 'Input' in table && repliesInBar(e.surface))) ? (<Box key={"delivered-".concat(one.id)} flexDirection="row" flexWrap="wrap" gap={1} paddingLeft={lead}>
-                {canChange(one) && 'Input' in table && repliesInBar(e.surface) ? (<Button key={"change-".concat(one.id, "-").concat(presses)} label={isBarOpen('change', one.id) ? 'Close' : ((_f = one.questions) === null || _f === void 0 ? void 0 : _f.length) ? 'Reply' : 'Give feedback'} variant={isBarOpen('change', one.id) ? undefined : 'primary'} onPress={function (press) { return openBar($, isBarOpen('change', one.id) ? undefined : { kind: 'change', id: one.id }, press.surface); }}/>) : null}
-                {/* Meet, about what it delivered: the box above the chat for what the meeting is for, then a meeting's task of its own (plans-tab.tsx) */}
-                {canDismiss(one) && isMeeting && !one.meet ? <Button key={"meet-".concat(one.id, "-").concat(presses)} label={meetBoxOn() === "task ".concat(one.id) ? 'Close' : 'Meet'} onPress={function (press) { return void ((presses += 1), meetDelivery($, one.id, press.surface).catch(function (err) { return log($, "meeting not started: ".concat(String(err))); })); }}/> : null}
+                {canChange(one) && 'Input' in table && repliesInBar(e.surface) ? (<Button key={"change-".concat(one.id, "-").concat(presses)} label={isBarOpen('change', one.id) ? 'Close' : ((_d = one.questions) === null || _d === void 0 ? void 0 : _d.length) ? 'Reply' : 'Give feedback'} variant={isBarOpen('change', one.id) ? undefined : 'primary'} onPress={function (press) { return openBar($, isBarOpen('change', one.id) ? undefined : { kind: 'change', id: one.id }, press.surface); }}/>) : null}
+                {/* Talk, about what it delivered: the talking window over the chat, about this task and its result (talking.tsx) */}
+                {canDismiss(one) && isMeeting ? <Button key={"meet-".concat(one.id, "-").concat(presses)} label={TALK_LABEL} onPress={function () { return void ((presses += 1), meetDelivery($, one.id).catch(function (err) { return log($, "talk not opened: ".concat(String(err))); })); }}/> : null}
                 {resultOf(one) ? <Button key={"view-report-".concat(one.id, "-").concat(presses)} label="View report" onPress={function () { var _a, _b; return openReport($, (_b = (_a = resultOf(one)) === null || _a === void 0 ? void 0 : _a.id) !== null && _b !== void 0 ? _b : ''); }}/> : null}
                 {canDismiss(one) ? <Button key={"dismiss-".concat(one.id, "-").concat(presses)} label="Mark as done" onPress={function () { return void ((presses += 1), dismiss($, one.id).catch(function (err) { return log($, "card not marked done: ".concat(String(err))); })); }}/> : null}
               </Box>) : null}
@@ -1467,8 +1466,8 @@ var panelHooks = function (on) {
         </Box>));
                                     };
                                     flowOpen = flowShown ? pickedOf(flowShown) : undefined;
-                                    workId = paneId === LIST ? '' : flowShown ? "".concat(flowShown.id, ":").concat((_0 = flowOpen === null || flowOpen === void 0 ? void 0 : flowOpen.id) !== null && _0 !== void 0 ? _0 : '') : ((_2 = (_1 = __spreadArray(__spreadArray(__spreadArray([], all, true), elsewhere, true), helpersThere, true).find(function (one) { return workPaneOf(one.id) === paneId; })) === null || _1 === void 0 ? void 0 : _1.id) !== null && _2 !== void 0 ? _2 : '');
-                                    open = (_3 = folds.get(workId)) !== null && _3 !== void 0 ? _3 : [];
+                                    workId = paneId === LIST ? '' : flowShown ? "".concat(flowShown.id, ":").concat((_z = flowOpen === null || flowOpen === void 0 ? void 0 : flowOpen.id) !== null && _z !== void 0 ? _z : '') : ((_1 = (_0 = __spreadArray(__spreadArray(__spreadArray([], all, true), elsewhere, true), helpersThere, true).find(function (one) { return workPaneOf(one.id) === paneId; })) === null || _0 === void 0 ? void 0 : _0.id) !== null && _1 !== void 0 ? _1 : '');
+                                    open = (_2 = folds.get(workId)) !== null && _2 !== void 0 ? _2 : [];
                                     fold = function (at) {
                                         var _a;
                                         presses += 1;
@@ -1764,7 +1763,7 @@ var panelHooks = function (on) {
                   {openTheirs(one, one.chat)}
                 </Box>) : null}
               {(one.status === 'working' && !one.chat) || left(one) || canDismissThere(one) || ((one.status === 'failed' || (one.status === 'stopped' && one.byYou)) && !one.chat) ? (<Box flexDirection="row" flexWrap="wrap" gap={1}>
-                  {one.status === 'working' && !one.chat ? <Button key={"stop-".concat(one.id)} label="Stop" onPress={function () { return void stop($, one.id); }}/> : null}
+                  {one.status === 'working' && !one.chat ? <Button key={"stop-".concat(one.id)} label={stoppingCards.has(one.id) ? 'Stopping' : 'Stop'} onPress={function () { return stopPressed($, one.id); }}/> : null}
                   {/* Cut off by the app's close: carried on by a fresh task */}
                   {isInterrupted(one) && !one.chat && !one.parentId ? <Button key={"carry-".concat(one.id)} label="Carry on" onPress={function () { return carryPress($, one.id); }}/> : null}
                   {/* Work the person stopped, or that failed, stays so until they start it again from here or ask in a message */}
@@ -1934,11 +1933,11 @@ var panelHooks = function (on) {
                                     if (!picked) return [3 /*break*/, 19];
                                     return [4 /*yield*/, flowTalkOf($, flowShown, picked).catch(function () { return undefined; })];
                                 case 18:
-                                    _k = _11.sent();
+                                    _k = _10.sent();
                                     return [3 /*break*/, 20];
                                 case 19:
                                     _k = undefined;
-                                    _11.label = 20;
+                                    _10.label = 20;
                                 case 20:
                                     lines = _k;
                                     return [2 /*return*/, (<Box flexDirection="column" gap={1} minHeight={e.props.scroll.bodyRows}>
@@ -1962,7 +1961,7 @@ var panelHooks = function (on) {
                                     talked = alone ? talks.get(alone.id) : undefined;
                                     return [4 /*yield*/, ownReports($, lit_1)];
                                 case 22:
-                                    kept = _11.sent();
+                                    kept = _10.sent();
                                     ui = uiOf($, e);
                                     isInline = e.surface === 'terminal' && e.props.placement === 'inline';
                                     notices = looseNeeds($, e.surface, function (card) { return Boolean(card && shownIds.has(card)); }, otherChats, !keysHeldNow()).map(function (need) { return ({ at: need.at, what: need.text, sign: "".concat(need.id, ":").concat(blockRows(need)), node: needBlock($, ui, need, { room: room, surface: e.surface }) }); });
@@ -2068,8 +2067,8 @@ var panelHooks = function (on) {
                                     return [3 /*break*/, 25];
                                 case 23: return [4 /*yield*/, plansShown($, ui, e.surface, at, e.props.bodyColumns)];
                                 case 24:
-                                    _q = _11.sent();
-                                    _11.label = 25;
+                                    _q = _10.sent();
+                                    _10.label = 25;
                                 case 25:
                                     plans = _q;
                                     keyed = isKeyed;
@@ -2080,8 +2079,8 @@ var panelHooks = function (on) {
                                     // Just moved to a newer version whose changes the person has not seen: one quiet line in the header, with What's new, until closed
                                 ];
                                 case 27:
-                                    _r = _11.sent();
-                                    _11.label = 28;
+                                    _r = _10.sent();
+                                    _10.label = 28;
                                 case 28:
                                     versions = _r;
                                     if (!alone) return [3 /*break*/, 29];
@@ -2091,20 +2090,20 @@ var panelHooks = function (on) {
                                     // A password or key box stays above it: the runner waits on it
                                 ];
                                 case 30:
-                                    _s = _11.sent();
-                                    _11.label = 31;
+                                    _s = _10.sent();
+                                    _10.label = 31;
                                 case 31:
                                     screen = _s;
                                     // A password or key box stays above it: the runner waits on it
                                     if (paneId === LIST && !alone) {
-                                        was = (_4 = listOffsets.get(e.surface)) !== null && _4 !== void 0 ? _4 : 0;
+                                        was = (_3 = listOffsets.get(e.surface)) !== null && _3 !== void 0 ? _3 : 0;
                                         listOffsets.set(e.surface, Math.max(0, e.props.scroll.offset));
                                         count = waitsCount;
                                         finishedNow = askCards.filter(isFinishing).map(titleOf);
                                         if (finishedNow.join('\n') !== finishedAtTop.join('\n'))
                                             ((finishedAtTop = finishedNow), drawAgain($));
-                                        first = (_6 = (_5 = top.find(function (one) { return one.rank === 0 && one.what; })) === null || _5 === void 0 ? void 0 : _5.what) !== null && _6 !== void 0 ? _6 : '';
-                                        if (count !== waitsAtTop || first !== firstAtTop || (was > 0) !== (((_7 = listOffsets.get(e.surface)) !== null && _7 !== void 0 ? _7 : 0) > 0))
+                                        first = (_5 = (_4 = top.find(function (one) { return one.rank === 0 && one.what; })) === null || _4 === void 0 ? void 0 : _4.what) !== null && _5 !== void 0 ? _5 : '';
+                                        if (count !== waitsAtTop || first !== firstAtTop || (was > 0) !== (((_6 = listOffsets.get(e.surface)) !== null && _6 !== void 0 ? _6 : 0) > 0))
                                             ((waitsAtTop = count), (firstAtTop = first), drawAgain($));
                                     }
                                     if (!(alone || !versions.version)) return [3 /*break*/, 32];
@@ -2115,8 +2114,8 @@ var panelHooks = function (on) {
                                     // How many each tab holds: the cards up as All draws them, and every task starred
                                 ];
                                 case 33:
-                                    _t = _11.sent();
-                                    _11.label = 34;
+                                    _t = _10.sent();
+                                    _10.label = 34;
                                 case 34:
                                     updated = _t;
                                     tasksCounts = function () {
@@ -2132,18 +2131,23 @@ var panelHooks = function (on) {
                                                 void starAdd($, starMoved(starSeen(one), at)).catch(function () { return undefined; });
                                         }
                                     if (!alone) return [3 /*break*/, 35];
-                                    _w = null;
-                                    return [3 /*break*/, 38];
-                                case 35:
-                                    _x = noticeCard;
-                                    _y = [$, ui];
-                                    return [4 /*yield*/, upKept($, 'n', function () { return noticeNow($, versions.version, versions.installed).catch(function () { return undefined; }); })];
-                                case 36: return [4 /*yield*/, _x.apply(void 0, _y.concat([_11.sent(), versions.version])).catch(function () { return null; })];
+                                    _w = undefined;
+                                    return [3 /*break*/, 37];
+                                case 35: return [4 /*yield*/, upKept($, 'n', function () { return noticeNow($, versions.version, versions.installed).catch(function () { return undefined; }); })];
+                                case 36:
+                                    _w = _10.sent();
+                                    _10.label = 37;
                                 case 37:
-                                    _w = (_9 = (_8 = (_11.sent())) !== null && _8 !== void 0 ? _8 : screen) !== null && _9 !== void 0 ? _9 : null;
-                                    _11.label = 38;
-                                case 38:
-                                    outCard = _w;
+                                    notice = _w;
+                                    if (!alone) return [3 /*break*/, 38];
+                                    _x = null;
+                                    return [3 /*break*/, 40];
+                                case 38: return [4 /*yield*/, noticeCard($, ui, notice, versions.version).catch(function () { return null; })];
+                                case 39:
+                                    _x = (_8 = (_7 = (_10.sent())) !== null && _7 !== void 0 ? _7 : screen) !== null && _8 !== void 0 ? _8 : null;
+                                    _10.label = 40;
+                                case 40:
+                                    outCard = _x;
                                     return [2 /*return*/, (<Box flexDirection="column" gap={isInline ? 0 : 1} minHeight={e.props.scroll.bodyRows}>
         {!alone ? (
                                             // The mark and its lines across the whole width, so the chat's size is read whole; the buttons on a row of their own under
@@ -2160,8 +2164,8 @@ var panelHooks = function (on) {
                     <Box flexShrink={0}>
                       <Text bold>Codopus</Text>
                     </Box>
-                    {/* The Mac has a newer copy than this chat runs: said beside the version, with what to type to switch to it */}
-                    {versions.version ? (<Text key="head-version" dimColor wrap="truncate-end">{"v".concat(versions.version).concat(versions.isWaiting ? " \u00B7 v".concat(versions.installed, " ready: /reload-plugins") : '')}</Text>) : null}
+                    {/* The Mac has a newer copy than this chat runs, and none newer is offered: said beside the version */}
+                    {versions.version ? (<Text key="head-version" dimColor wrap="truncate-end">{"v".concat(versions.version).concat(versions.isWaiting && !isPastReady(notice, versions.installed) ? " \u00B7 v".concat(versions.installed, " ready: /reload-plugins") : '')}</Text>) : null}
                   </Box>)}
                 {/* (what waits is amber, what was delivered is its own blue, on the one line) */}
                 <Box flexDirection="row" minWidth={0}>
@@ -2199,7 +2203,7 @@ var panelHooks = function (on) {
         {!alone && isWelcomeOpen ? welcomeCard($, ui) : null}
         {alone
                                                 ? big(alone, talked === null || talked === void 0 ? void 0 : talked.lines)
-                                                : __spreadArray(__spreadArray(__spreadArray(__spreadArray([], (listedChats.length && (restHere.length || restFlows.length) ? [chatHead('this', 'This chat', selfName() ? "on ".concat(selfName()) : '')] : []), true), __spreadArray(__spreadArray([], restHere.filter(function (one) { return shows(one) && !(plans === null || plans === void 0 ? void 0 : plans.ids.has(one.id)); }).map(function (one) { return (isHandedIn(one) ? { rank: 0, at: -one.endedAt, card: function () { return small(one); } } : { rank: 1, at: begun(one), card: function () { return small(one); } }); }), true), restFlows.filter(function (f) { return taskShows(f.status === 'working' ? 1 : 0, f.title); }).map(function (f) { return ({ rank: 1, at: f.startedAt, card: function () { return flowSmall(f); } }); }), true).sort(function (a, b) { return a.rank - b.rank || a.at - b.at; }).map(function (one) { return one.card(); }), true), ((_10 = plans === null || plans === void 0 ? void 0 : plans.live) !== null && _10 !== void 0 ? _10 : []).flatMap(function (g) { return (function (cards) { return (cards.length ? __spreadArray([g.head], cards.map(small), true) : []); })(__spreadArray(__spreadArray([], askCards, true), restHere, true).filter(function (one) { return g.ids.has(one.id) && shows(one); }).sort(function (a, b) { return planRank(a) - planRank(b) || b.endedAt - a.endedAt; })); }), true), listedChats.flatMap(function (c) {
+                                                : __spreadArray(__spreadArray(__spreadArray(__spreadArray([], (listedChats.length && (restHere.length || restFlows.length) ? [chatHead('this', 'This chat', selfName() ? "on ".concat(selfName()) : '')] : []), true), __spreadArray(__spreadArray([], restHere.filter(function (one) { return shows(one) && !(plans === null || plans === void 0 ? void 0 : plans.ids.has(one.id)); }).map(function (one) { return (isHandedIn(one) ? { rank: 0, at: -one.endedAt, card: function () { return small(one); } } : { rank: 1, at: begun(one), card: function () { return small(one); } }); }), true), restFlows.filter(function (f) { return taskShows(f.status === 'working' ? 1 : 0, f.title); }).map(function (f) { return ({ rank: 1, at: f.startedAt, card: function () { return flowSmall(f); } }); }), true).sort(function (a, b) { return a.rank - b.rank || a.at - b.at; }).map(function (one) { return one.card(); }), true), ((_9 = plans === null || plans === void 0 ? void 0 : plans.live) !== null && _9 !== void 0 ? _9 : []).flatMap(function (g) { return (function (cards) { return (cards.length ? __spreadArray([g.head], cards.map(small), true) : []); })(__spreadArray(__spreadArray([], askCards, true), restHere, true).filter(function (one) { return g.ids.has(one.id) && shows(one); }).sort(function (a, b) { return planRank(a) - planRank(b) || b.endedAt - a.endedAt; })); }), true), listedChats.flatMap(function (c) {
                                                     // (what was delivered first there too, the newest on top)
                                                     var handedIn = function (one) { return stageOf(shownOf(c), one) === 'delivered'; };
                                                     var cards = shownOf(c).filter(function (one) { return !isUp(one) && shows(one); }).sort(function (a, b) { return Number(handedIn(b)) - Number(handedIn(a)) || (handedIn(a) ? b.endedAt - a.endedAt : begun(a) - begun(b)); });
@@ -2218,32 +2222,32 @@ var panelHooks = function (on) {
                         lessTried.set(paneId, { columns: e.props.bodyColumns, at: heldAt_1 });
                     squeeze = isLessKept ? last : Math.max(0, last - 1);
                     return [4 /*yield*/, drawFor(squeeze)];
-                case 19:
+                case 21:
                     drawing = _s.sent();
                     return [4 /*yield*/, ticked];
-                case 20:
+                case 22:
                     _s.sent();
                     tooBig = drawingFits(drawing) ? undefined : drawing;
-                    _s.label = 21;
-                case 21:
-                    if (!((paneId === LIST || paneId.startsWith(WORK_PANE)) && !drawingFits(drawing) && squeeze < SQUEEZE_MOST)) return [3 /*break*/, 23];
+                    _s.label = 23;
+                case 23:
+                    if (!((paneId === LIST || paneId.startsWith(WORK_PANE)) && !drawingFits(drawing) && squeeze < SQUEEZE_MOST)) return [3 /*break*/, 25];
                     (doneDrawn_2.length = 0);
                     return [4 /*yield*/, drawFor((squeeze += 1))];
-                case 22:
+                case 24:
                     ((drawing = _s.sent()));
-                    return [3 /*break*/, 21];
-                case 23:
+                    return [3 /*break*/, 23];
+                case 25:
                     if (last !== squeeze)
                         (paneSqueezed.set(paneId, squeeze), void log($, "tab ".concat(paneId, " drawn with less in it (").concat(squeeze, " of ").concat(SQUEEZE_MOST, ") to fit what the app draws").concat(tooBig ? " (whole: ".concat(sizeSaid(tooBig), ", ").concat(e.props.bodyColumns, " columns wide)") : '')));
                     newestMade = paneNewest.get(paneLine);
                     _f = (newestMade === null || newestMade === void 0 ? void 0 : newestMade.key) === place && paneId === LIST;
-                    if (!_f) return [3 /*break*/, 25];
+                    if (!_f) return [3 /*break*/, 27];
                     _g = isPressHeld;
                     return [4 /*yield*/, nowOf($)];
-                case 24:
+                case 26:
                     _f = _g.apply(void 0, [_s.sent()]);
-                    _s.label = 25;
-                case 25:
+                    _s.label = 27;
+                case 27:
                     if (_f)
                         return [2 /*return*/, ((isPressMissed = true), newestMade.drawing)
                             // Overtaken by a newer drawing that is already made: not kept, and the newer one is given in its place
@@ -2255,16 +2259,16 @@ var panelHooks = function (on) {
                     shownSigns.set(shownKey, sign);
                     shownAts.set(shownKey, heldAt_1);
                     heldDrawings.set(heldKey, { shape: shape, content: content, at: heldAt_1, fresh: freshness, drawing: drawing });
-                    if (!paneId.startsWith(WORK_PANE)) return [3 /*break*/, 27];
+                    if (!paneId.startsWith(WORK_PANE)) return [3 /*break*/, 29];
                     return [4 /*yield*/, drawnCards($, lit_1)];
-                case 26:
+                case 28:
                     id = (_r = (_s.sent()).find(function (one) { return workPaneOf(one.id) === paneId && canChange(asPressed(one)); })) === null || _r === void 0 ? void 0 : _r.id;
                     if (id)
                         paneBoxHeld.set("".concat(paneId, "|").concat(e.surface), { id: id, shape: paneBoxShape(id), drawing: drawing });
                     else
                         paneBoxHeld.delete("".concat(paneId, "|").concat(e.surface));
-                    _s.label = 27;
-                case 27:
+                    _s.label = 29;
+                case 29:
                     paneNewest.set(paneLine, { key: place, drawing: drawing });
                     drawnPanes.set(paneId, { shape: shape, content: content, at: heldAt_1, side: sideSign() });
                     isMade = true;
@@ -2274,26 +2278,26 @@ var panelHooks = function (on) {
                             var path = _a[0];
                             return !path.includes('/reports/');
                         }))));
-                    if (!doneDrawn_2.length) return [3 /*break*/, 29];
+                    if (!doneDrawn_2.length) return [3 /*break*/, 31];
                     return [4 /*yield*/, nowOf($)];
-                case 28:
+                case 30:
                     madeAt = _s.sent();
                     for (_i = 0, doneDrawn_1 = doneDrawn_2; _i < doneDrawn_1.length; _i++) {
                         one = doneDrawn_1[_i];
                         beginDoneMoment($, one, madeAt);
                     }
-                    _s.label = 29;
-                case 29: return [2 /*return*/, drawing];
-                case 30:
+                    _s.label = 31;
+                case 31: return [2 /*return*/, drawing];
+                case 32:
                     // (a drawing given again from heldDrawings, or one that threw, counts as none made)
                     freshEnds($, place, isMade ? { at: heldAt_1, ms: drawnFor(madeFrom), fresh: freshness } : undefined, began);
                     return [7 /*endfinally*/];
-                case 31: return [3 /*break*/, 33];
-                case 32:
+                case 33: return [3 /*break*/, 35];
+                case 34:
                     if (paneId === LIST)
                         listDrawing -= 1;
                     return [7 /*endfinally*/];
-                case 33: return [2 /*return*/];
+                case 35: return [2 /*return*/];
             }
         });
     }); }).catch(function ($, e, next) { return (next.called ? next(e) : tabFailed($, e, next.error)); });

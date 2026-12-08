@@ -11,12 +11,8 @@ var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
 var NO_COPY = function () {
     return "Codopus never starts a task as a copy of this chat. Start a fresh agent instead: subagent_type \"codopus:quick\" for a clearly stated job, \"codopus:task\" for the rest, the model named (".concat(modelsShort(models, lean), "), and the task's instructions as the prompt.");
 };
-var NO_SWITCH = function (folder) {
-    return named("Not run: ".concat(folder, " holds the Codopus code {name}'s chats run, so Claude never changes what is checked out there. No checkout, switch, reset, merge or commit runs in it, except going back to main and a fast-forward to main online. To read another version, use git show <commit>:<path>. To change the code, make a worktree of your own."));
-};
-var NO_EDIT_OWN = function (folder) {
-    return named("Not changed: ".concat(folder, " holds the Codopus code {name}'s chats run, and a change there reaches every chat as it next loads, finished or not. Make a worktree of your own and change the file there."));
-};
+var NO_SWITCH = function (folder) { return named(NO_SWITCH_SAID(folder)); };
+var NO_EDIT_OWN = function (folder) { return named(NO_EDIT_OWN_SAID(folder)); };
 var NO_MEMORY_BASH = function () {
     return named("Claude changes {name}'s own settings and texts (config.json, the rules and roles in the memory folder, a repo's release.local) only with the Edit or Write tool, never with a command, so the change shows on the task's card and waits for {name} to press. To read one, use the Read tool, or cat or jq.");
 };
@@ -52,13 +48,6 @@ var CHANGE_ASKED = function (said) {
 var STOPPED_ASKED = function (said) {
     return "".concat(who(true), " stopped you, then wrote to you from your card, in their own words: ").concat(said, "\nWhat you were doing was cut off where it stood, and the commands and helpers you had running were stopped with it. Carry on with their words: bring your to-dos in line with them first, then continue, starting again whatever they still need.");
 };
-// What the person sees as a notice, and the chat's model reads, when an answer could not reach its task
-var ANSWER_FOR_CHAT = function (title, asked, said, isYou) {
-    if (isYou === void 0) { isYou = false; }
-    return isYou
-        ? "Your answer \u201C".concat(said, "\u201D to \u201C").concat(title, "\u201D (").concat(asked, ") couldn't reach its task. It goes with your next message here.")
-        : "{Name} answered, on its card, the question asked in \"".concat(title, "\" (").concat(asked, "): ").concat(said, ". The answer could not reach that task, so it waits here for {name}'s next message.");
-};
 // What the chat's model reads, and the person sees, when what they wrote to a task can't reach it, as the task can't be reached
 var LOST_FOR_CHAT = function (title, said) {
     return "{Name} wrote to the task \"".concat(title, "\" on its card: ").concat(said.map(function (text) { return "\u201C".concat(cut(text, 400), "\u201D"); }).join(', '), ". That task can't be reached any more, as its run is gone, so its card now says so, with Carry on, and none of these words reached it. Take them up here as {name}'s own, with {name}'s next message, alongside whatever that message asks.");
@@ -66,27 +55,6 @@ var LOST_FOR_CHAT = function (title, said) {
 var ASK_CLEARED = function (title, asked) {
     if (asked === void 0) { asked = ''; }
     return "Claude took back its question in \"".concat(title, "\"").concat(asked ? " (".concat(cut(asked, 160), ")") : '', ". You don't need to answer it.");
-};
-// What the work is told as a steer reaches it: it stops, decides what the steer is, and says so. The mod writes it into the work's
-// own chat: the call that sent the steer is left as it was made, since auto mode refuses a call a hook has changed
-var STEER = function (words, isWhole) {
-    if (isWhole === void 0) { isWhole = true; }
-    return "".concat(theirsAre(words, isWhole), " Stop: take no other step until you have thought about it. Decide which of three it is. More for this task, or anything it asks that you can do with what this task already has (its folder, files, sign-ins, pages or what you have learned): add it to your to-do list and do it here, as the chat sent it to you to be done. A new task of its own: only a request this task has nothing to do with, such as another project; do not do it; hand it back with the `note` tool, with its `task` set to the request in one line, and the chat starts it.").concat(isWhole ? '' : ' Do only what the chat\'s message asks of you: the chat has seen to the rest of what {name} said.', " A change in how you are working: change your to-dos to match. Then say with the `note` tool, in one plain line, what you did with their message, such as that you added it to your to-do list, and continue. Call it {name}'s message, by no other name.");
-};
-// Whose a message is that carries the person's words: the whole of it theirs only when it is their words and nothing more; else only
-// the words quoted are theirs, and the rest is the chat's own, which carries none of their say
-var theirsAre = function (words, isWhole) {
-    return isWhole
-        ? "The message sent to you just now that carries {name}'s words \"".concat(words, "\" is from {name}, in their own words, typed by them in the chat.")
-        : "The message sent to you just now carries {name}'s words \"".concat(words, "\", typed by them in the chat. Only those words are {name}'s: the chat wrote anything else in that message, and none of it is {name}'s.");
-};
-// What the work is told when it has gone on after a steer without saying what it decided
-// What work that had ended is told of the person's words that started it again: whose they are, nothing more
-var WOKE = function (words, isWhole) {
-    if (isWhole === void 0) { isWhole = true; }
-    return isWhole
-        ? "The message you just received, carrying {name}'s words \"".concat(words, "\", is from {name}, in their own words, typed by them in the chat.")
-        : "The message you just received carries {name}'s words \"".concat(words, "\", typed by them in the chat. Only those words are {name}'s: the chat wrote anything else in that message, not {name}.");
 };
 // The chat sends a steer in the person's words: a message carries them when it holds a stretch of what they wrote, word for word
 var STRETCH = 40;
@@ -123,14 +91,6 @@ var STUCK_IN_CHAT = function (title, mins, isHelpersAtWork) {
 // A part of its result a task hands in while it works (the `report` tool): what the task is told, the message Codopus sends the
 // chat for it, and what the chat reads with that message
 var PARTS_KEPT = 10;
-// A file sent from outside the chat's folder, which the person's click would not open: the copies to send instead (opening.tsx)
-var SENT_OPENABLE = function (made) {
-    var one = made.length === 1;
-    return "Not sent: the app opens a file on {name}'s click only inside this chat's folder, so ".concat(one ? 'this file' : 'these files', " would not have opened. Codopus copied ").concat(one ? 'it' : 'them', " there: ").concat(made.map(function (_a) {
-        var from = _a[0], to = _a[1];
-        return "".concat(to, " (a copy of ").concat(from, ")");
-    }).join('; '), ". Send the same call again with ").concat(one ? 'the copy in place of the original' : 'the copies in place of the originals', " and nothing else changed, and when you name ").concat(one ? 'it' : 'them', " in your words, give the copy's path.");
-};
 // The work is reminded after this many steps past a steer with no decision, and after this many without touching its to-dos
 var OWED_AFTER = 2;
 var QUIET_STEPS = 12;

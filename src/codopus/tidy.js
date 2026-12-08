@@ -320,15 +320,21 @@ var turnLeftovers = function ($, e) { return __awaiter(_this, void 0, void 0, fu
                 _e.sent();
                 return [2 /*return*/, CHROME_COPIED];
             case 5:
+                if (!(!isWindows && !isLinux && ((BROWSER_APP.test(plain) && /--remote-debugging-port\b/.test(plain) && !/--headless\b/.test(plain)) || __spreadArray([plain], scripts, true).some(function (text) { return APPLE_EVENTS_BROWSER.test(text); }) || scripts.some(function (text) { return WINDOWED_IN_SCRIPT.test(text); })))) return [3 /*break*/, 7];
+                return [4 /*yield*/, log($, "refused work ".concat(agent, "'s command that drives a browser on the person's own screen"))];
+            case 6:
+                _e.sent();
+                return [2 /*return*/, named(ON_THEIR_SCREEN(runnerAt(pluginRoot($), 'screen')))];
+            case 7:
                 if (!heavyOf(command, scripts) && jobKindOf(command, '') !== 'download')
                     return [2 /*return*/, ''];
                 return [4 /*yield*/, lookDisk($).catch(function () { return diskKept; })];
-            case 6:
+            case 8:
                 d = _e.sent();
                 if (!d || !isDiskFull(d))
                     return [2 /*return*/, ''];
                 return [4 /*yield*/, log($, "refused work ".concat(agent, "'s command while the disk has ").concat(gbText(d.free), " GB left"))];
-            case 7:
+            case 9:
                 _e.sent();
                 return [2 /*return*/, DISK_FULL(cut(oneLine(String((_d = input.description) !== null && _d !== void 0 ? _d : '')) || labelOf('', command), 120), d)];
         }
