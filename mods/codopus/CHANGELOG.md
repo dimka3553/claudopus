@@ -2,6 +2,12 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.429 · 8 December 2026
+- A task's question for a sign-in now always shows its boxes above the chat. Before, one that named a password or a link was refused in every wording, so the task gave up without asking you.
+- A sign-in's boxes keep Answer in words beside them while they are open, so you can tell the task something instead of typing a password.
+- A task may ask for your fingerprint for a password the Mac fills in; that question was refused for naming the password.
+- A task looks for a sign-in in the Mac's own Passwords before asking you to type one, and asks only for your fingerprint.
+
 ## 0.2.428 · 8 December 2026
 - A task never asks you to type a password on its screen: a sign-in asked that way, in any words, goes back to the task every time, and reaches you only as the boxes above the chat.
 - The passwords your Chrome has saved are used before you are asked: the task's browser has them through your Google account and fills them in itself, and the task presses Sign in. You are asked only for a site Chrome has nothing for, once.

@@ -210,6 +210,7 @@ const boxNeed = ($: EngineInterface, one: Asked, surface: string, canFocus = fal
   const isOpen = Boolean(barOpen && isBoxKind(barOpen.kind) && barOpen.id === one.id)
   const close = { key: `${id}-close-${boxPresses}`, label: 'Close', isPlain: true, isOpener: true, onPress: (press: { surface: string }) => openBar($, undefined, press.surface) }
   const refuse = { key: `${id}-cancel-${boxPresses}`, label: isKey ? DONT_GIVE : DONT_ALLOW, onPress: () => void cancelBox($, one.id) }
+  const respond = { key: `${id}-respond-${boxPresses}`, label: ANSWER_IN_WORDS, isPlain: true, isOpener: true, onPress: (press: { surface: string }) => openBar($, { kind: 'words', id: one.id }, press.surface) }
   // The admin command it is for, as the person allowed it; a key's command is the task's own and is not shown again
   const command = isKey ? '' : (adminCalls(one.command ?? '', pluginRoot($))[0]?.command ?? '')
   return {
@@ -222,13 +223,15 @@ const boxNeed = ($: EngineInterface, one: Asked, surface: string, canFocus = fal
     ...(command ? { command } : {}),
     ...(boxSaid.get(one.id) && !isOpen ? { said: boxSaid.get(one.id) } : {}),
     ...(isOpen || !boxHeldReply.has(one.id) ? {} : { extra: (ui: Ui) => heldReplyButtons($, ui, one.id, 'box') }),
+    // (Answer in words stays beside an open box too: a sign-in's boxes open by themselves, and the person who would rather say
+    // "it is in the Mac's Passwords, I only put my fingerprint" found no way to, 8 Dec)
     buttons: inBar
       ? isOpen
-        ? [close, refuse]
+        ? [close, refuse, ...(isKey ? [respond] : [])]
         : [
             { key: `${id}-paste-${boxPresses}`, label: isKey && one.name && !one.fields ? PASTE_IT : TYPE_IT, isOpener: true, onPress: (press: { surface: string }) => openBar($, { kind: barKindOf(one, 'key'), id: one.id }, press.surface) },
             refuse,
-            ...(isKey ? [{ key: `${id}-respond-${boxPresses}`, label: ANSWER_IN_WORDS, isPlain: true, isOpener: true, onPress: (press: { surface: string }) => openBar($, { kind: 'words', id: one.id }, press.surface) }] : []),
+            ...(isKey ? [respond] : []),
           ]
       : [
           refuse,

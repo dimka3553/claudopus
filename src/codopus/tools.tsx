@@ -175,7 +175,7 @@ const toolHooks = (on: On) => {
     const isOnScreen = input.screen === true || input.screen === 'true'
     const cardsNow = isWindows || isLinux ? [] : await read($, todos)
     const serving = screenOf(cardsNow.find(one => one.id === topOf(cardsNow, e.agentId ?? ''))) ?? ''
-    if (asked && !isWindows && !isLinux && !isOnScreen && !input.release && !input.command && (serving || !siteAsked.has(e.agentId ?? '')) && sendsToSite(`${asked}\n${given1}\n${typeof input.from === 'string' ? input.from : ''}`, asked)) {
+    if (asked && !isWindows && !isLinux && !isOnScreen && !input.login && !input.release && !input.command && (serving || !siteAsked.has(e.agentId ?? '')) && sendsToSite(`${asked}\n${given1}\n${typeof input.from === 'string' ? input.from : ''}`, asked)) {
       siteAsked.add(e.agentId ?? '')
       return { result: named(SITE_STEPS(runnerAt(pluginRoot($), 'screen'), runnerAt(pluginRoot($), 'secret'), serving)) }
     }

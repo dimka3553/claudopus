@@ -2526,7 +2526,7 @@ test("where the bar above the prompt takes a box, a key or a password has no fie
   await press(list, 'Paste it')
   const pasted = await until(async () => (await fieldsIn(bar, key))[0])
   expect(await oneBox(bar)).toEqual({ head: '↳ GITHUB_TOKEN for “Deploy the site”', fields: ['Paste it here'], enter: SENDS_KEY, buttons: ['Send', 'Close'] })
-  expect(await until(async () => ((await boxButtons(key)).includes('Close') ? boxButtons(key) : undefined))).toEqual(['Close', "Don't give it"])
+  expect(await until(async () => ((await boxButtons(key)).includes('Close') ? boxButtons(key) : undefined))).toEqual(['Close', "Don't give it", 'Answer in words'])
   expect(await list.findAll({ type: 'Input' } as never)).toEqual([])
   await bar.input({ key: pasted?.key ?? '', text: 'ghp_kept0nlyInKeychain' })
   expect(await until(async () => keychain.find(one => one.includes(key)))).toContain('-w "ghp_kept0nlyInKeychain"')
