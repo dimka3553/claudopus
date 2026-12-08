@@ -438,8 +438,8 @@ const gateAdmin = async ($: EngineInterface, e: ToolCallInput, next: { signal?: 
   return { grants }
 }
 
-// A release to main by a plan's task (or the chat) waits for the person's press on its card, as an admin command does, whatever Config
-// says of admin commands, and a task outside a plan's goes through with nothing asked (isTaskAlone): the
+// A release to main by any task (or the chat) waits for the person's press on its own card, as an admin command does, whatever Config
+// says of admin commands (8 Dec, the person: "What if I don't want it to be released yet, and I want to see the result first?"): the
 // release runner named by any spelling of its path, from the folder the command runs it in (a cd before it moves that). Allowed, it gets
 // a grant naming that worktree and its branch, which bin/release takes once; its --status asks nothing (its arguments: hooks/shell.ts)
 const releaseCalls =(command: string, root: string, from: string): ReleaseCall[] => {
@@ -509,13 +509,6 @@ const isReleased = async (git: (args: string[]) => Promise<string>, tips: string
   for (const tip of tips) if ((await git(['merge-base', tip, main])) === tip) return true
   return false
 }
-// Whether a card is a task of its own, outside any plan: a task of this chat, not a helper, whose instructions were kept and carry
-// no plan's line. One whose instructions can't be read counts as a plan's, so it is asked
-const isTaskAlone = async ($: EngineInterface, card: Todo) => {
-  if (card.chat || card.parentId) return false
-  const brief = (await readOr($, ledgerPart((await read($, me)).id, card.id, 'brief'))) || (card.chatWas ? await readOr($, ledgerPart(card.chatWas, card.id, 'brief')) : '')
-  return Boolean(brief.trim()) && !planLinkOf(brief)
-}
 const gateRelease = async ($: EngineInterface, e: ToolCallInput, next: { signal?: AbortSignal; budget?: { remainingMs: number } }): Promise<{ deny?: string; grants: string[] }> => {
   const calls = releaseCalls(String((e as { command?: unknown }).command ?? ''), pluginRoot($), cwd || dir.replace(/\/\.claude\/c(?:laud|od)opus$/, ''))
   if (!calls.length || !dir) return { grants: [] }
@@ -546,11 +539,9 @@ const gateRelease = async ($: EngineInterface, e: ToolCallInput, next: { signal?
       releaseAllowed.set(top, { ...allowed, tips: [...(allowed.tips ?? []), tip] })
       await log($, `release of ${branch} in ${name}: allowed by the press on its task's go-ahead${allowed.tips?.length ? ', run again as nothing went out before' : ''}`)
     }
-    // A task outside a plan releases with nothing asked once it is built and tested (6 Dec, the person: "if you do a task... you kind
-    // of want to release it right away"); a plan's task, whose main waits for the plan's own point, is asked as before
-    const isAlone = !isPressed && Boolean(card) && (await isTaskAlone($, card as Todo))
-    if (isAlone) await log($, `release of ${branch} in ${name}: let through with nothing asked, as its task is not part of a plan`)
-    const said = isPressed || isAlone ? 'once' : await holdGate($, next, { id, call: e.tool_use_id, kind: 'release', host: name, command: `${branch} from ${repo}`, folder: repo, branch, at: now, ...(/^\s*VERSION_FILE=\S/m.test(await readOr($, `${repo}/.release`).catch(() => '')) ? { isVersion: true } : {}), ...(e.agentId ? { from: e.agentId } : {}), ...(await releaseFacts(git, branch)), ...(call.title ? { reason: call.title } : {}) }, card ? top : '')
+    // Every other release is held on its card, a task's outside a plan too: 0.2.400 to 0.2.424 let those through with nothing
+    // asked (6 Dec: "if you do a task... you kind of want to release it right away"), which the person took back on 8 Dec
+    const said = isPressed ? 'once' : await holdGate($, next, { id, call: e.tool_use_id, kind: 'release', host: name, command: `${branch} from ${repo}`, folder: repo, branch, at: now, ...(/^\s*VERSION_FILE=\S/m.test(await readOr($, `${repo}/.release`).catch(() => '')) ? { isVersion: true } : {}), ...(e.agentId ? { from: e.agentId } : {}), ...(await releaseFacts(git, branch)), ...(call.title ? { reason: call.title } : {}) }, card ? top : '')
     if (said !== 'once') {
       await dropGrants($, grants)
       const gate = { kind: 'release' as const }

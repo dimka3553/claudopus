@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.425 · 8 December 2026
+- Every release waits for your press again. Since 0.2.400 a task outside a plan released its work as soon as it was built, without asking; now it saves its work on GitHub and asks you first, with what goes out and how to see it, and nothing reaches main until you press Release it on that task's card.
+
 ## 0.2.424 · 8 December 2026
 - When a newer version comes out before you reload, Codopus now offers only the newest. Before, it said the older one was ready and to type /reload-plugins, so you updated twice. One Update and one /reload-plugins now take you to the newest version.
 
