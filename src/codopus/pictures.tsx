@@ -467,7 +467,7 @@ const ASK_PICS_CHARS = 140_000
 // Each ask's pictures as last made, by the work, its ask and its pictures; made out of the drawing, which is drawn again once they are
 const askPics = new Map<string, Pic[]>()
 const askLoading = new Set<string>()
-const askPicsKey = (one: Todo) => `${one.id}:${one.ask?.at ?? 0}:${(one.ask?.pictures ?? []).join('|')}`
+const askPicsKey = (one: Todo, given?: string[]) => (given ? `${one.id}:${given.join('|')}` : `${one.id}:${one.ask?.at ?? 0}:${(one.ask?.pictures ?? []).join('|')}`)
 const askPicOf = async ($: EngineInterface, path: string): Promise<Pic | null> => {
   const stat = await $.fs.stat(path).catch(() => undefined)
   // A picture not on this Mac (an ask of a chat on another Mac names its own files) is left out
@@ -499,13 +499,15 @@ const askPicOf = async ($: EngineInterface, path: string): Promise<Pic | null> =
   return { name: fileName(path), path, thumb }
 }
 // What a card draws: its ask's pictures as made, or nothing yet while they are made
-const askPicturesOf = ($: EngineInterface, one: Todo): Pic[] | undefined => {
-  if (!one.ask?.pictures?.length) return []
-  const key = askPicsKey(one)
+// (`given`: pictures of its own of a block that has no question of the card's, a confirmation's, or of a question answered)
+const askPicturesOf = ($: EngineInterface, one: Todo, given?: string[]): Pic[] | undefined => {
+  const wanted = given ?? one.ask?.pictures ?? []
+  if (!wanted.length) return []
+  const key = askPicsKey(one, given)
   if (askPics.has(key)) return askPics.get(key)
   if (!askLoading.has(key)) {
     askLoading.add(key)
-    const paths = [...one.ask.pictures]
+    const paths = [...wanted]
     void (async () => {
       const made: Pic[] = []
       for (const path of paths) {

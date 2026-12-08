@@ -2225,13 +2225,15 @@ test('on Windows an admin command for this PC is refused at once, saying to run 
 })
 
 // What the task's own screen says a press on Slash's "Send payment" would hit (`screen NAME aim ...`), as it read the page on 8 Dec
-const SLASH_AIM = JSON.stringify({ need: true, site: 'app.slash.com', url: 'https://app.slash.com/payments/new', title: 'Send payment · Slash', button: 'Send payment', how: 'click', why: 'a money site', amounts: ['$100.00'], lines: ['heading "Review payment"', 'text "From"', 'text "FaceIQ Labs Checking ••5694"', 'text "To"', 'text "Clipify"', 'text "Amount"', 'text "$100.00"', 'text "Send by"', 'text "ACH"', 'button "Send payment"'], print: 'app.slash.com\nsend payment\n$100.00' })
+const SLASH_AIM = JSON.stringify({ need: true, site: 'app.slash.com', url: 'https://app.slash.com/payments/new', title: 'Send payment · Slash', button: 'Send payment', how: 'click', why: 'a money site', amounts: ['$100.00'], lines: ['heading "Review payment"', 'text "From"', 'text "FaceIQ Labs Checking ••5694"', 'text "To"', 'text "Clipify"', 'text "Amount"', 'text "$100.00"', 'text "Send by"', 'text "ACH"', 'button "Send payment"'], print: 'app.slash.com\nsend payment\n$100.00', box: [612, 540, 140, 36] })
 const screenAims = (on: On, aim: (argv: readonly string[]) => string | undefined) =>
   new Proxy(on, {
     apply: (to, self, args: unknown[]) => {
       const [name, handle] = args as [string, (c: unknown, e: { argv: readonly string[] }) => unknown]
       if (name !== 'process.run') return Reflect.apply(to as never, self, args)
       const run = (c: unknown, e: { argv: readonly string[] }) => {
+        // (a picture it takes is a file where it said)
+        if (/\/bin\/screen$/.test(String(e.argv[0])) && e.argv[2] === 'shot') aim(e.argv)
         const said = /\/bin\/screen$/.test(String(e.argv[0])) && e.argv[2] === 'aim' ? aim(e.argv) : undefined
         return said === undefined ? handle(c, e) : { value: { exitCode: 0, stdout: `${said}\n`, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
       }
@@ -2241,7 +2243,10 @@ const screenAims = (on: On, aim: (argv: readonly string[]) => string | undefined
 
 test('a payment waits for one clear confirmation, whatever the task called it: the Slash "Send payment" press of 8 Dec is held with a card that says what happens with the figures the page shows (amount, from, to, that it cannot be undone) and the command folded away; nothing runs and no grant is made without the press on it; Don\'t allow refuses it; its own yes lets that one press through with a grant for exactly that press, never the next; and Claude Code blocking it after the press runs it at once, with no second card', async ($, on) => {
   const aims: string[][] = []
-  const { bash, press, grants, files, list, pressRuns } = await gated($, screenAims(on, argv => (aims.push([...argv]), /Send|enter/.test(argv.join(' ')) ? SLASH_AIM : '{"need":false}')))
+  const shots: string[][] = []
+  let shoot = (_path: string) => undefined as unknown
+  const { bash, press, grants, files, list, pressRuns } = await gated($, screenAims(on, argv => (argv[2] === 'shot' ? (shots.push([...argv]), shoot(String(argv[3])), undefined) : (aims.push([...argv]), /Send|enter/.test(argv.join(' ')) ? SLASH_AIM : '{"need":false}'))))
+  shoot = path => files.set(path, 'png')
   const PRESS = "/plug/codopus/bin/screen pay-1 js \"[...document.querySelectorAll('button')].find(b => b.innerText.includes('Send payment')).click()\" && /plug/codopus/bin/screen pay-1 look"
   const ASK = 'Send $100.00 from FaceIQ Labs Checking ••5694 to Clipify?'
   const heldOn = async (id: string) => until(async () => keyed(list, `gate-${id}-c0-deny`))
@@ -2251,7 +2256,10 @@ test('a payment waits for one clear confirmation, whatever the task called it: t
   expect(aims[0]?.slice(1)).toEqual(['pay-1', 'aim', 'js', "[...document.querySelectorAll('button')].find(b => b.innerText.includes('Send payment')).click()"])
   expect(await texts()).toEqual(expect.arrayContaining([ASK, expect.stringMatching(/^Confirm/)]))
   const about = (await list.findAll({ type: 'Markdown' })).map(one => String(one.props.text ?? '')).join('\n')
-  for (const words of ['- From: FaceIQ Labs Checking ••5694', '- To: Clipify', '- Amount: $100.00', '- Method: ACH', "It can't be undone", 'not from what the task said']) expect(about).toContain(words)
+  for (const words of ['- From: FaceIQ Labs Checking ••5694', '- To: Clipify', '- Amount: $100.00', '- Method: ACH', "It can't be undone", 'not from what the task said', 'The picture is the task\'s screen as it is now, with “Send payment” marked in red.']) expect(about).toContain(words)
+  // with a picture of the task's screen taken as it asks, the press outlined where the screen read it, shown on the card
+  expect(shots[0]?.slice(1)).toEqual(['pay-1', 'shot', expect.stringMatching(/\/questions\/screen-s1-c0\.png$/), '--box', '612', '540', '140', '36'])
+  expect(await until(async () => (await list.findAll({ type: 'Button' })).find(one => /^⤢ .*screen-s1-c0\.png/.test(String(one.props.label ?? ''))))).toBeDefined()
   // (the command itself only under Show the command, and the task's own words for it nowhere)
   expect((await texts()).some(one => one.includes('querySelectorAll'))).toBe(false)
   expect(about).not.toContain('Finish the transfer')

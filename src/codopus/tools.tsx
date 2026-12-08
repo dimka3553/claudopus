@@ -244,6 +244,10 @@ const toolHooks = (on: On) => {
     const givenPics = [...new Set((Array.isArray(input.pictures) ? input.pictures : []).filter((one): one is string => typeof one === 'string').map(one => slashed(one.trim())).filter(one => IMAGE.test(one)))].slice(0, 8)
     const pictures: string[] = []
     for (const path of givenPics) if (isAbsPath(path) && (await $.fs.stat(path).catch(() => undefined))?.kind === 'file') pictures.push(path)
+    const lostPics = givenPics.length - pictures.length
+    // One about its own screen comes with a picture of that screen as it stands now, taken as it asks
+    const seen = screenName && text ? await screenPicture($, screenName, `${e.agentId ?? 'task'}-${await nowOf($)}`) : ''
+    if (seen) pictures.unshift(seen)
     const at = await nowOf($)
     const before = await read($, todos)
     const was = before.find(one => one.id === topOf(before, e.agentId ?? ''))?.ask
@@ -321,7 +325,7 @@ const toolHooks = (on: On) => {
     // A command for the person opens in a terminal only on their press of the card's button: nothing opens by itself
     const leavesOpen = (Array.isArray(input.choices) ? input.choices : []).some(one => typeof one === 'string' && LEAVES_OPEN.test(plainWords(one)))
     const screen = screenName ? SCREEN_ASKED(who(), runnerAt(pluginRoot($), 'screen'), screenName, Boolean(touch)) : screenName === '' ? SCREEN_MISSING(runnerAt(pluginRoot($), 'screen')) : ''
-    return { result: ASK_SHOWN({ who: who(), Who: who(true), mac: thisMac(), command, given0, copy, choices, details, isAfar: isRunFromAfar, isLinux, isWindows, isLong: text !== asked, isTooLong: whole.length > ASK_DETAILS, most: ASK_DETAILS, release, releaseGiven, leavesOpen, isScreen: Boolean(screenName), hadChoices: Array.isArray(input.choices) && input.choices.length > 0, drawn: Boolean(drawn), pictures: pictures.length, lost: givenPics.length - pictures.length, open: card ? asksOf(card).length : 1, gone: replaced.map(ask => cut(ask.text, 100)), screen }) }
+    return { result: ASK_SHOWN({ who: who(), Who: who(true), mac: thisMac(), command, given0, copy, choices, details, isAfar: isRunFromAfar, isLinux, isWindows, isLong: text !== asked, isTooLong: whole.length > ASK_DETAILS, most: ASK_DETAILS, release, releaseGiven, leavesOpen, isScreen: Boolean(screenName), hadChoices: Array.isArray(input.choices) && input.choices.length > 0, drawn: Boolean(drawn), pictures: pictures.length, lost: lostPics, open: card ? asksOf(card).length : 1, gone: replaced.map(ask => cut(ask.text, 100)), screen }) }
   })
 
   // A task keeps a part of its result that is finished while it goes on with the rest (20 Nov: "allow subagents to have multiple

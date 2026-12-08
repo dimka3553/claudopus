@@ -1,0 +1,3 @@
+- A confirmation for a press on a task's own screen now shows a picture of that screen as it asks, with the button it would press outlined in red, on the card, in the chat and in its Details after you answer.
+- A task's question about its own screen comes with a fresh picture of that screen too.
+- A confirmation says what the press really does: sending a message, buying, deleting or publishing. It speaks of money only when money moves (a message to Stripe's support no longer says "the money has left the account").

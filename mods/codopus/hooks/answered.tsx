@@ -21,11 +21,11 @@ export const withoutAnswered = <T extends Todo>(one: T, ask: { at: number; text:
 // A card that keeps what the person answered to a question of its own, or pressed on a permission held for it (`refused`), with
 // what it said whole, its command too, for every one it keeps: an answered question keeps the full context it was asked with
 // (8 Dec, the person: "these messages here should keep the full context even after being answered")
-export const withAnswered = <T extends Todo>(one: T, ask: Pick<Ask, 'at' | 'text' | 'details' | 'copy' | 'refused'>, said: string, answeredAt: number, isPress = false): T => ({
+export const withAnswered = <T extends Todo>(one: T, ask: Pick<Ask, 'at' | 'text' | 'details' | 'copy' | 'refused' | 'pictures'>, said: string, answeredAt: number, isPress = false): T => ({
   ...one,
   answered: [
     ...(withoutAnswered(one, ask).answered ?? []),
-    { at: ask.at, text: ask.text, ...(ask.details ? { details: ask.details } : {}), ...(ask.copy ? { command: ask.copy } : {}), said, ...(ask.refused ? { isPermission: true as const } : {}), ...(isPress ? { isPress: true as const } : {}), answeredAt },
+    { at: ask.at, text: ask.text, ...(ask.details ? { details: ask.details } : {}), ...(ask.copy ? { command: ask.copy } : {}), ...(ask.pictures?.length ? { pictures: ask.pictures } : {}), said, ...(ask.refused ? { isPermission: true as const } : {}), ...(isPress ? { isPress: true as const } : {}), answeredAt },
   ].slice(-ANSWERED_KEPT),
 })
 // The one grey line said of an answer; `said`: the person's words, cut as its place needs; `isPress`: a permission's own button
@@ -106,7 +106,8 @@ export const answeredMore = (ui: Ui, key: string, was: Answered | undefined, { i
   ) : null
 // The questions answered on a card, as its Details lists them: each whole, with what it was about where that is kept, and the
 // answer whole under it
-export const answeredInDetails = (ui: Ui, list: Answered[], fill: string) => (
+// (`pictures`: each one's pictures as the panel draws them, kept with it once answered)
+export const answeredInDetails = (ui: Ui, list: Answered[], fill: string, pictures?: (was: Answered) => JSX.Element | null) => (
   <ui.Box key="part-answered-kept" flexDirection="column" gap={1} backgroundColor={fill} flexShrink={0} paddingX={2} paddingY={1}>
     {list.map(was => (
       <ui.Box key={`answered-kept-${was.at}`} flexDirection="column" minWidth={0}>
@@ -114,6 +115,7 @@ export const answeredInDetails = (ui: Ui, list: Answered[], fill: string) => (
         <ui.Text wrap="wrap" bold>{was.text}</ui.Text>
         {was.details ? <ui.Markdown text={was.details} /> : null}
         {was.command ? <ui.Text mono wrap="wrap">{was.command}</ui.Text> : null}
+        {was.pictures?.length && pictures ? pictures(was) : null}
         <ui.Text dimColor wrap="wrap">{answeredLine(was.said, was.isPress)}</ui.Text>
       </ui.Box>
     ))}

@@ -274,6 +274,7 @@ const waitsToSay = async ($: EngineInterface) => {
     for (const need of needs) waitsSaid.add(`${need.id}:${need.at}`)
     lines.push(WAITS_LINE(titleOf(card)))
     for (const ask of asksOf(card)) if (fresh.some(need => isAnswerTo(need, ask))) pictures.push(...(ask.pictures ?? []))
+    for (const need of fresh) pictures.push(...(need.pictures ?? []))
   }
   if (lines.length) await log($, `said in the chat, with no model asked, what waits for ${who()}: ${lines.length === 1 ? 'one card' : `${lines.length} cards`}`)
   return { text: [...new Set(lines)].join('\n\n'), pictures: [...new Set(pictures)] }

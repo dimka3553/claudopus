@@ -12,7 +12,8 @@ const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
 
 // One act to confirm: the amber question, the yes button's words, what it is about (Markdown lines), and for a press on the task's
 // own screen what the grant names (the screen and the press as the screen read it)
-export type Act = { kind: 'money' | 'delete' | 'deploy' | 'email' | 'press'; ask: string; yes: string; lines: string[]; seal?: { screen: string; print: string } }
+// (`aim`: what the screen read of the press, for its card made again with the picture taken as it asks)
+export type Act = { kind: 'money' | 'delete' | 'deploy' | 'email' | 'press'; ask: string; yes: string; lines: string[]; seal?: { screen: string; print: string }; aim?: Aim }
 
 // ---- A press on the task's own screen ----
 // Its runner named in a command (by any path that ends in bin/screen, or the program itself), with a press: click, key, type, js
@@ -31,7 +32,7 @@ export const screenCalls = (command: string): ScreenCall[] =>
     return [{ name, verb, args }]
   })
 // What the screen says a press would hit (`screen NAME aim VERB ...`): nothing to confirm, or the press, the page and what it reads
-export type Aim = { need?: boolean; site?: string; url?: string; title?: string; button?: string; how?: string; why?: string; amounts?: string[]; lines?: string[]; print?: string }
+export type Aim = { need?: boolean; site?: string; url?: string; title?: string; button?: string; how?: string; why?: string; amounts?: string[]; lines?: string[]; print?: string; box?: number[] }
 export const aimOf = (stdout: string): Aim | undefined => {
   try {
     const one = JSON.parse(stdout.trim().split('\n').pop() ?? '') as Aim
@@ -49,6 +50,7 @@ const FACTS: [string, RegExp][] = [
   ['To', /^(?:to|pay to|send to|recipient|payee|beneficiary|destination|to account)$/],
   ['Method', /^(?:method|payment method|send by|via|payment type|delivery method)$/],
   ['Subject', /^subject$/],
+  ['Message', /^(?:message|your message|how can we help(?: you)?\??|describe (?:your|the) (?:issue|problem)|details|comment|your question|question|body|additional (?:details|information))$/],
   ['Memo', /^(?:memo|note|reference|description)$/],
 ]
 const AMOUNT = /[$€£]\s?\d[\d,]*(?:\.\d{1,2})?|\d[\d,]*(?:\.\d{1,2})?\s?(?:USD|EUR|GBP|CAD|AUD)\b/
@@ -69,41 +71,98 @@ export const pageFacts = (lines: string[]): Record<string, string> => {
       if (label.test(said)) {
         // its own value (a field, a list), else the next words that say something
         const next = part.value || parts.slice(n + 1, n + 4).map(one => one.value || one.name).find(one => one && !FACTS.some(([, other]) => other.test(one.replace(/\s*[:*]\s*$/, '').toLowerCase())))
-        if (next) facts[fact] = cut(oneLine(next), 80)
-      } else if (inline && label.test((inline[1] ?? '').trim().toLowerCase())) facts[fact] = cut(oneLine(inline[2] ?? ''), 80)
+        if (next) facts[fact] = cut(oneLine(next), fact === 'Message' ? 300 : 80)
+      } else if (inline && label.test((inline[1] ?? '').trim().toLowerCase())) facts[fact] = cut(oneLine(inline[2] ?? ''), fact === 'Message' ? 300 : 80)
     }
   })
   return facts
 }
 const MONEY_VERBS = ['send', 'pay', 'transfer', 'withdraw', 'wire', 'buy', 'purchase']
 const capital = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`
-// The card for a press the screen holds: its question says what happens with the figures the page shows, never the task's words
-export const pressAct = (aim: Aim, screen: string): Act | undefined => {
+// What a press does, by the words of the button it presses, never by the site alone (8 Dec: "Send message" to Stripe's support said
+// "once it goes, the money has left the account", as every page on stripe.com counted as a money site). Money moves only where the
+// button says so, or where it sends, confirms or approves on a page that shows the sum it sends
+const PRESS_MESSAGE = /\b(?:message|messages|reply|comment|post|chat|ticket|request|feedback|question|enquiry|inquiry|answer|review|form)\b/
+const PRESS_MONEY = /\b(?:pay|payment|transfer|withdraw|wire|buy|purchase|order|check ?out|money|funds|payout|top ?up)\b/
+const PRESS_DELETE = /\b(?:delete|remove|close (?:my |the |this )?account|deactivate|revoke|erase|cancel (?:my |the |this )?(?:subscription|plan|account|membership))\b/
+const PRESS_PUBLISH = /\b(?:publish|deploy|go live)\b/
+const PRESS_SENDS = /^(?:send|submit|post|confirm|approve|authori[sz]e|complete|subscribe|upgrade)\b/
+// What it does, said on its card: the question, its yes, what it does in a line, and why it can't be undone
+type PressDoes = { kind: Act['kind']; does: 'money' | 'email' | 'message' | 'delete' | 'publish' | 'sends' | 'press' }
+export const pressDoes = (aim: Pick<Aim, 'button' | 'why'>, amount: string): PressDoes => {
+  const label = (aim.button ?? '').toLowerCase()
+  const first = label.split(/\s+/)[0] ?? ''
+  if (/email site/.test(aim.why ?? '') && (first === 'send' || !label)) return { kind: 'email', does: 'email' }
+  if (PRESS_DELETE.test(label)) return { kind: 'delete', does: 'delete' }
+  if (PRESS_PUBLISH.test(label)) return { kind: 'press', does: 'publish' }
+  if (PRESS_MESSAGE.test(label) && !PRESS_MONEY.test(label)) return { kind: 'press', does: 'message' }
+  if (PRESS_MONEY.test(label) || (amount && (PRESS_SENDS.test(label) || !label))) return { kind: 'money', does: 'money' }
+  if (PRESS_SENDS.test(label)) return { kind: 'press', does: 'sends' }
+  return { kind: 'press', does: 'press' }
+}
+const PRESS_UNDO: Record<PressDoes['does'], string> = {
+  money: "It can't be undone: once it goes, the money has left the account.",
+  email: "It can't be undone: a sent email can't be taken back.",
+  message: "It can't be undone: a sent message can't be taken back.",
+  delete: "It can't be undone: what it deletes is gone.",
+  publish: "It can't simply be undone: once it is out, others can see it.",
+  sends: "It can't be undone: once sent, it can't be taken back.",
+  press: "It can't be undone.",
+}
+// The card for a press the screen holds: its question says what happens with the figures the page shows, never the task's words.
+// `pictured`: a picture of the task's screen goes with it, the press marked (gate.tsx)
+export const pressAct = (aim: Aim, screen: string, pictured = false): Act | undefined => {
   if (!aim.need || !aim.print) return undefined
   const facts = pageFacts(aim.lines ?? [])
   const amounts = aim.amounts ?? []
-  const amount = AMOUNT.exec(facts.Amount ?? '')?.[0] ?? (amounts.length === 1 ? amounts[0] : '')
+  const found = AMOUNT.exec(facts.Amount ?? '')?.[0] ?? (amounts.length === 1 ? amounts[0] : '')
   const button = aim.button ? `“${aim.button}”` : 'a script that presses or submits'
   const site = aim.site || 'a page'
   const first = (aim.button ?? '').toLowerCase().split(/\s+/)[0] ?? ''
-  const isEmail = /email site/.test(aim.why ?? '') && first === 'send'
-  const isMoney = !isEmail && (Boolean(amount) || /money/.test(aim.why ?? ''))
+  const { kind, does } = pressDoes(aim, found ?? '')
+  // (a sum is said as what it sends only when money moves)
+  const amount = does === 'money' ? (found ?? '') : ''
   const verb = MONEY_VERBS.includes(first) ? capital(first) : 'Pay'
-  const ask = isEmail
-    ? `Send this email${facts.To ? ` to ${facts.To}` : ''}?`
-    : isMoney && amount
-      ? `${verb} ${amount}${facts.From ? ` from ${facts.From}` : ''}${facts.To ? ` to ${facts.To}` : ''}?`
-      : `Press ${button} on ${site}?`
-  const yes = isEmail ? 'Send it' : isMoney && amount ? `${verb} ${amount}` : aim.button ? `Press “${cut(aim.button, 30)}”` : 'Run the script'
+  const short = aim.button ? cut(aim.button, 30) : ''
+  const ask =
+    does === 'email' ? `Send this email${facts.To ? ` to ${facts.To}` : ''}?`
+    : does === 'money' && amount ? `${verb} ${amount}${facts.From ? ` from ${facts.From}` : ''}${facts.To ? ` to ${facts.To}` : ''}?`
+    : does === 'money' ? `Pay with ${button} on ${site}?`
+    : does === 'message' ? `Send this message${facts.To ? ` to ${facts.To}` : ''} on ${site}?`
+    : does === 'delete' ? `Delete with ${button} on ${site}?`
+    : does === 'publish' ? `Publish with ${button} on ${site}?`
+    : does === 'sends' ? `Send what is filled in on ${site}?`
+    : `Press ${button} on ${site}?`
+  const yes =
+    does === 'email' || does === 'message' ? 'Send it'
+    : does === 'money' && amount ? `${verb} ${amount}`
+    : does === 'delete' ? 'Delete it'
+    : does === 'publish' ? 'Publish it'
+    : short ? `Press “${short}”` : 'Run the script'
   const how = aim.how === 'enter' ? `presses Enter, which presses ${button},` : aim.how === 'script' ? `runs a script that presses ${aim.button ? button : 'or submits'}` : `presses ${button}`
-  const shown = Object.entries(facts).filter(([fact]) => fact !== 'Amount' || !amount).map(([fact, value]) => `- ${fact}: ${value}`)
+  const what =
+    does === 'money' ? 'It moves money.'
+    : does === 'email' ? 'It sends the email.'
+    : does === 'message' ? `It sends the message typed on the page to ${site}.`
+    : does === 'delete' ? 'It deletes something.'
+    : does === 'publish' ? 'It puts something out where others see it.'
+    : does === 'sends' ? `It sends what is filled in on the page to ${site}.`
+    : ''
+  const shown = Object.entries(facts).filter(([fact]) => (fact !== 'Amount' || !amount) && (does === 'money' || fact !== 'Method')).map(([fact, value]) => `- ${fact}: ${value}`)
   const lines = [
-    `The task's next step ${how} on ${site}${aim.title ? ` (“${cut(oneLine(aim.title), 60)}”)` : ''}, on its own screen.`,
-    [...(amount ? [`- Amount: ${amount}`] : amounts.length > 1 ? [`- Amounts on the page: ${amounts.slice(0, 6).join(', ')}`] : []), ...shown].join('\n'),
-    isEmail ? "It can't be undone: a sent email can't be taken back." : isMoney ? "It can't be undone: once it goes, the money has left the account." : "It can't be undone.",
+    `The task's next step ${how} on ${site}${aim.title ? ` (“${cut(oneLine(aim.title), 60)}”)` : ''}, on its own screen. ${what}`.trim(),
+    [...(amount ? [`- Amount: ${amount}`] : does === 'money' && amounts.length > 1 ? [`- Amounts on the page: ${amounts.slice(0, 6).join(', ')}`] : []), ...shown].join('\n'),
+    pictured ? `The picture is the task's screen as it is now, ${aim.button ? `with ${button}` : 'with what it presses'} marked in red.` : '',
+    PRESS_UNDO[does],
     `Codopus read this from the page itself, not from what the task said. Only your press on ${yes} lets this one press through, once.`,
   ].filter(Boolean)
-  return { kind: isEmail ? 'email' : isMoney ? 'money' : 'press', ask, yes, lines, seal: { screen, print: aim.print } }
+  return { kind, ask, yes, lines, seal: { screen, print: aim.print }, aim }
+}
+// Where the picture of a task's screen for a card goes, kept with its question in the memory folder, and the screen's words that
+// take it with the press outlined (`box`, as the screen read it)
+export const screenShot = (memory: string, id: string, box?: number[]) => {
+  const path = `${memory}/questions/screen-${id.replace(/[^A-Za-z0-9_-]/g, '-').slice(-80)}.png`
+  return { path, args: ['shot', path, ...(Array.isArray(box) && box.length === 4 && box.every(one => Number.isFinite(one)) ? ['--box', ...box.map(one => String(Math.round(one)))] : [])] }
 }
 
 // ---- A command or a script that moves money, sends an email, deletes or deploys ----
