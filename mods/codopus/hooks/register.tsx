@@ -66,7 +66,7 @@ import { glanceActsOf, glanceDrawn, glanceOf, glancePresses, glanceRest, GLANCE_
 import { drawingFits, drawingSize, FIT_CHARS, FIT_DEEP, FIT_PARTS, sizeSaid } from './fit'
 import type { Glance, GlanceActs, GlancePic } from './glance'
 import { CC_REFUSALS, CHAT_SHAPES, hideKeys, KEY_ASK_SHOWN, linkName, MADE_KINDS, personMeant, usageSign } from './plain'
-import { NO_VIEW, opensView, SCREEN_ASKED, SCREEN_LINE, SCREEN_MISSING, screenOf, screenStop, screenView, screenWait, SCREEN_WAIT_MS, SCREEN_WAITS, HANDED_BACK, VIEW_SCREEN, SCREEN_CLOSED, CLOSED_LABEL, CLOSED_LINE, CLOSED_TOLD, PAGE_JS, pageBack } from './screen'
+import { NO_VIEW, opensView, SCREEN_ASKED, SCREEN_LINE, SCREEN_MISSING, screenOf, screenStop, screenView, screenWait, SCREEN_WAIT_MS, SCREEN_WAITS, HANDED_BACK, VIEW_SCREEN, HIDE_SCREEN, screenHide, screenClosing, viewing, viewLabel, watchOpen, SCREEN_CLOSED, CLOSED_LABEL, CLOSED_LINE, CLOSED_TOLD, PAGE_JS, pageBack } from './screen'
 const LIST = 'codopus'
 const LIST_TITLE = 'Codopus'
 const PANEL_ROWS = 24
@@ -11329,7 +11329,7 @@ return squareOutline(ui.Box, opts.isCompact ? undefined : need.isActing ? LIVE :
 {need.said ? <ui.Text key={`${need.id}-said`} color={NEEDS} wrap="wrap">{need.said}</ui.Text> : null}
 {one && ask?.screen && !ask.refused && !one.chat && screenOf(one) ? (
 <ui.Box key={`${need.id}-screen`} flexDirection="row">
-<ui.Button key={`${need.id}-screen-${presses}`} label={VIEW_SCREEN} onPress={() => void ((presses += 1), viewScreen($, one, true).catch(err => log($, `screen not shown: ${String(err)}`)))} />
+<ui.Button key={`${need.id}-screen-${presses}`} label={viewLabel(screenOf(one))} onPress={() => void ((presses += 1), pressScreen($, one, true).catch(err => log($, `screen not shown: ${String(err)}`)))} />
 </ui.Box>
 ) : null}
 {one && ask?.screen && ask.closed ? <ui.Text key={`${need.id}-closed`} color={NEEDS} wrap="wrap">{CLOSED_LINE}</ui.Text> : null}
@@ -11374,11 +11374,17 @@ button.onPress(press)
 </ui.Box>
 ))
 }
+const pressScreen = async ($: EngineInterface, one: Todo, isTheirs = false) => {
+const name = screenOf(one)
+if (name && viewing.has(name)) return void (await runOn($, screenHide(`${pluginRoot($)}/bin/screen`, name), { timeoutMs: 30_000 }))
+return viewScreen($, one, isTheirs)
+}
 const viewScreen = async ($: EngineInterface, one: Todo, isTheirs = false) => {
 const name = screenOf(one)
 if (!name) return
 const r = await runOn($, screenView(`${pluginRoot($)}/bin/screen`, name, isTheirs && one.ask ? cut(one.ask.text, 100) : titleOf(one), isTheirs), { timeoutMs: 30_000 })
 if (r.exitCode !== 0) return void (await log($, `screen not shown: ${cut(r.stderr || r.stdout, 200)}`))
+if (!viewing.has(name)) (viewing.add(name), drawAgain($), void watchOpen(name, () => runOn($, screenClosing(`${pluginRoot($)}/bin/screen`, name), { timeoutMs: 540_000 }).catch(() => undefined), () => drawAgain($)))
 if (isTheirs && one.ask) await screenHandedBack($, one, one.ask, name)
 }
 const screenWaits = new Set<string>()
@@ -16273,7 +16279,7 @@ return there && pressOf(there) ? (
 {!one.chat && one.status === 'working' && screenOf(one) ? (
 <Box key={`screen-${one.id}`} flexDirection="row" alignItems="center" gap={2} paddingLeft={lead}>
 <Text color={stageColor('working')} wrap="truncate-end">{SCREEN_LINE}</Text>
-<Button key={`screen-view-${one.id}-${presses}`} label={VIEW_SCREEN} onPress={() => void ((presses += 1), viewScreen($, one).catch(err => log($, `screen not shown: ${String(err)}`)))} />
+<Button key={`screen-view-${one.id}-${presses}`} label={viewLabel(screenOf(one))} onPress={() => void ((presses += 1), pressScreen($, one).catch(err => log($, `screen not shown: ${String(err)}`)))} />
 </Box>
 ) : null}
 {tree.length ? <Box key={`tree-${one.id}`} flexDirection="column" paddingLeft={lead}>{tree}</Box> : null}

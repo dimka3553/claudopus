@@ -14,6 +14,23 @@ export const screenOf = (card: { bg?: { cmd?: string }[] } | undefined): string 
 // The card's line while it has one, and the one button that opens the person's window onto it, on the card and on a question
 export const SCREEN_LINE = 'Using its own screen'
 export const VIEW_SCREEN = 'View screen'
+// While that window is open the same button reads this and closes it; `closing` ends when the window is closed by any means (exit 8: still open)
+export const HIDE_SCREEN = 'Hide screen'
+export const screenHide = (runner: string, name: string) => [runner, name, 'hide']
+export const screenClosing = (runner: string, name: string) => [runner, name, 'closing']
+export const CLOSING_OPEN = 8
+// The screens whose person's window is open now, by name: their button reads Hide screen; the window's end, any way, clears it
+export const viewing = new Set<string>()
+export const viewLabel = (name: string | undefined) => (name && viewing.has(name) ? HIDE_SCREEN : VIEW_SCREEN)
+// Asks `closing` again while it says the window is still open (each ask is cut short), then clears the name
+export const watchOpen = async (name: string, ask: () => Promise<{ exitCode?: number } | undefined>, done: () => void) => {
+  try {
+    while ((await ask())?.exitCode === CLOSING_OPEN) continue
+  } finally {
+    viewing.delete(name)
+    done()
+  }
+}
 
 // What the runner is given to open that window: with the person's hands on it for a question that asks for them
 export const screenView = (runner: string, name: string, title: string, isTheirs: boolean) => [runner, name, 'view', ...(isTheirs ? ['--control'] : []), '--title', title]

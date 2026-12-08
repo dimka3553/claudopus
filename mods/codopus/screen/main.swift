@@ -832,6 +832,8 @@ enum Focus { case none, app(pid_t) }
     // who has it
     private(set) var isPersons = false
     private var waiters: [([String: Any]) -> Void] = []
+    /// Asks of `closing`, answered when the person's window closes (any way) or the screen is removed
+    private var closers: [([String: Any]) -> Void] = []
     private var focus = Focus.none
 
     // the browser
@@ -1036,7 +1038,7 @@ enum Focus { case none, app(pid_t) }
         if let b = browser, !b.isTerminated { b.forceTerminate() }
         for a in apps where !a.isTerminated { a.forceTerminate() }
         if !usesKept, !profile.isEmpty { keepCopy(profile) }
-        for w in waiters { w(["ok": false, "text": "the screen was removed"]) }
+        for w in waiters + closers { w(["ok": false, "text": "the screen was removed"]) }
         display = nil
         unlink(socketPath(name)); unlink(statePath(name)); unlink(pidsPath(name))
         say("The screen is removed")
@@ -1299,6 +1301,19 @@ enum Focus { case none, app(pid_t) }
             case "wait":
                 if !isPersons { return ["ok": true, "text": "the task has the screen"] }
                 return await withCheckedContinuation { c in waiters.append { c.resume(returning: $0) } }
+            case "closing":
+                // ends when the person's window is closed, by Hide screen, its close button or the screen's end; at once when none is open
+                if window == nil { return ["ok": true, "text": "no window is open"] }
+                return await withCheckedContinuation { c in
+                    var left = true
+                    let once: ([String: Any]) -> Void = { if left { left = false; c.resume(returning: $0) } }
+                    closers.append(once)
+                    // (a long wait is cut and asked again by the caller: exit 8 says the window is still open)
+                    Task { @MainActor in try? await Task.sleep(nanoseconds: 500_000_000_000); once(["ok": false, "code": 8, "text": "the window is still open"]) }
+                }
+            case "hide":
+                window?.close()
+                return ["ok": true, "text": "the person's window is closed"]
             case "person-close":
                 // for tests: the person closes their window with its own close button
                 window?.close()
@@ -3395,6 +3410,8 @@ enum Focus { case none, app(pid_t) }
         stopStream()
         window = nil; glass = nil; word = nil; button = nil
         say("The person closed their window onto the screen")
+        let closed = closers; closers = []
+        for w in closed { w(["ok": true, "text": "the person's window is closed"]) }
         // closing their window while they have control gives the task its screen, so it can look, but is not their Hand back
         // (8 Dec, the person: "when I closed it, it assumed that I'm giving the control back to it ... Until it got what it
         // needed, I still didn't give it back")
@@ -4042,7 +4059,7 @@ case "person-type":
 case "person-stray":
     // for tests: an app of the screen in front by itself and a key of the person's just then; --clicked as from their Dock
     ask(name, ["do": verb, "clicked": flag("--clicked")])
-case "windows", "info", "wait", "back", "stop", "person-close":
+case "windows", "info", "wait", "back", "stop", "person-close", "closing", "hide":
     ask(name, ["do": verb])
 default:
     fail("screen: no such thing to do: \(verb)\n" + usage, 2)
