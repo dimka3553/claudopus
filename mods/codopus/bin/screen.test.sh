@@ -1,7 +1,8 @@
 #!/bin/bash
 # Tests bin/screen, a task's own screen. Everywhere: what it says to wrong words, and off a Mac that it is a Mac's. On a Mac
 # that lets it take pictures and has a browser for it (screen check), the real thing, out of sight: a screen is made, its browser
-# opened on it as a normal browser with no remote debugging, its page pressed, dragged and scrolled as a real mouse does and typed in,
+# opened on it as a normal browser with no remote debugging, its page read as a screen reader reads it, pressed (at a spot and by
+# a part's name), dragged and scrolled as a real mouse does and typed in, each saying what it did,
 # its picture taken; with the person's hands on it the task's are refused, the browser's window never leaves the screen, and the
 # person's click through their window and their typing reach the page, until they hand it back and their own app is in front again;
 # stop closes the browser and removes the screen; and a screen whose program is killed outright still has its browser closed and
@@ -72,6 +73,17 @@ x=$((wx + 200)); field=$((wy + bars + 75)); button=$((wy + bars + 225))
 ok 'a click and typing reach the page' '[ "$("$screen" t js "i.value")" = "typed by the task" ]'
 "$screen" t key cmd+a >/dev/null; "$screen" t type 'again' >/dev/null; "$screen" t key tab enter >/dev/null
 ok 'keys reach the page as a person'"'"'s: select all, type over, tab to the button, enter' '[ "$("$screen" t js "document.title")" = "pressed:again:true" ]'
+# read as a screen reader reads it: each part by its name, how it stands and where it is; a part pressed by its name; and each
+# press and typing saying what it did
+out=$("$screen" t look)
+ok 'look reads the page as a screen reader does: its field with what it holds and its button, each with its place' 'echo "$out" | grep -Eq "field .*holding \"again\".* at [0-9]+,[0-9]+" && echo "$out" | grep -Eq "button \"Button\".* at [0-9]+,[0-9]+"'
+"$screen" t js 'document.title="screen test"' >/dev/null
+out=$("$screen" t click Button)
+ok 'a part is pressed by its name, and the press says which part it was' 'echo "$out" | grep -q "^button \"Button\".*: clicked at" && [ "$("$screen" t js "document.title")" = "pressed:again:true" ]'
+"$screen" t click "$x" "$field" >/dev/null; out=$("$screen" t type ' more')
+ok 'typing says where it went and what the field holds now' 'echo "$out" | grep -q "into field.*which now holds \"again more\""'
+out=$(CODOPUS_SCREEN_BUILD=another "$screen" t info 2>&1)
+ok 'a screen started by another build of the program says so, and that it is to be started anew' 'echo "$out" | grep -q "started before Codopus was updated" && ! "$screen" t info 2>&1 | grep -q "started before"'
 # a real mouse's press, wheel and drag at a spot: a part that names nothing to a screen reader gets the press where it was made,
 # as a person's, the part under the wheel scrolls, and what is dragged follows
 "$screen" t click $((wx + 150)) $((wy + bars + 370)) >/dev/null
@@ -88,6 +100,7 @@ ok 'a picture of the screen is written at its size' 'echo "$out" | grep -q "shot
 where() { "$screen" t windows | grep -m1 " size " | sed 's/.* at /at /'; }
 "$screen" t js 'i.value=""; document.title="screen test"' >/dev/null
 before=$(where)
+"$screen" t click "$x" "$field" >/dev/null
 "$screen" t view --control --title 'Test' >/dev/null
 out=$("$screen" t click 10 10 2>&1); code=$?
 ok 'while the person has the screen the task is refused and told to carry on once it is handed back' '[ "$code" = 3 ] && echo "$out" | grep -q "screen t wait"'
@@ -99,7 +112,9 @@ out=$("$screen" t person-click "$px" "$py" 2>&1)
 typed=$("$screen" t person-type 'typed by the person' 2>&1)
 "$screen" t back >/dev/null
 ok 'the person'"'"'s click on their window and their typing reach the page' 'echo "$out" | grep -q "clicked at" && echo "$typed" | grep -q "^typed$" && until_ 5 "[ \"\$(\"$screen\" t js i.value)\" = \"typed by the person\" ]"'
-ok 'handed back, the browser'"'"'s window has not moved and the task goes on' '[ "$(where)" = "$before" ] && "$screen" t click "$x" "$button" >/dev/null && [ "$("$screen" t js "document.title")" = "pressed:typed by the person:true" ]'
+"$screen" t type ' after' >/dev/null
+ok 'handed back, the task'"'"'s typing goes into the page at once, with no click first' '[ "$("$screen" t js "document.hasFocus()")" = true ] && "$screen" t js i.value | grep -q " after$"'
+ok 'handed back, the browser'"'"'s window has not moved and the task goes on' '[ "$(where)" = "$before" ] && "$screen" t click "$x" "$button" >/dev/null && [ "$("$screen" t js "document.title")" = "pressed:typed by the person after:true" ]'
 ok 'the person'"'"'s own app is in front again' 'until_ 3 "! \"$screen\" person | grep -Eq \"front screen$|front-pid $browser$\""'
 "$screen" t stop >/dev/null
 ok 'stop closes its browser and removes the screen and its files' 'until_ 10 "! kill -0 $browser 2>/dev/null && ! kill -0 $daemon 2>/dev/null" && [ ! -e "$tmp/screens/t.json" ] && grep -q "The screen is removed" "$tmp/log"'
