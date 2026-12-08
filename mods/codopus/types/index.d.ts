@@ -101,7 +101,7 @@ export type Todo = {
   keyAsk?: { name: string; text: string; details: string; from: string; at: number; site?: string; fields?: { name: string; label: string; key?: string; value?: string }[] }
   // The task's earlier questions for a key not answered yet, oldest first: each its own box on the card beside the newest (keyAsk)
   keyAsksBefore?: { name: string; text: string; details: string; from: string; at: number; site?: string; fields?: { name: string; label: string; key?: string; value?: string }[] }[]
-  ask?: { text: string; details?: string; asked?: string; release?: string; copy?: string; isCommand?: boolean; cwd?: string; choices?: string[]; pictures?: string[]; screen?: boolean; from?: string; at: number; isResult?: boolean; refused?: boolean; rule?: string; replied?: { text: string; at: number; isWaking?: boolean }; talk?: Talk[] }
+  ask?: { text: string; details?: string; asked?: string; release?: string; copy?: string; isCommand?: boolean; cwd?: string; choices?: string[]; pictures?: string[]; screen?: boolean; closed?: number; from?: string; at: number; isResult?: boolean; refused?: boolean; rule?: string; replied?: { text: string; at: number; isWaking?: boolean }; talk?: Talk[] }
   // The questions asked before `ask` that are not answered yet, oldest first: every one stays on the card with its own buttons, box
   // or command until it is answered, and `ask` is always the newest of them (common.tsx, withAsks)
   asksBefore?: NonNullable<Todo['ask']>[]

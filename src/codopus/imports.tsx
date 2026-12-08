@@ -65,4 +65,4 @@ import { glanceActsOf, glanceDrawn, glanceOf, glancePresses, glanceRest, GLANCE_
 import { drawingFits, drawingSize, FIT_CHARS, FIT_DEEP, FIT_PARTS, sizeSaid } from './fit'
 import type { Glance, GlanceActs, GlancePic } from './glance'
 import { CC_REFUSALS, CHAT_SHAPES, hideKeys, KEY_ASK_SHOWN, linkName, MADE_KINDS, personMeant, usageSign } from './plain'
-import { NO_VIEW, opensView, SCREEN_ASKED, SCREEN_LINE, SCREEN_MISSING, screenOf, screenStop, screenView, screenWait, SCREEN_WAIT_MS, SCREEN_WAITS, HANDED_BACK, VIEW_SCREEN } from './screen'
+import { NO_VIEW, opensView, SCREEN_ASKED, SCREEN_LINE, SCREEN_MISSING, screenOf, screenStop, screenView, screenWait, SCREEN_WAIT_MS, SCREEN_WAITS, HANDED_BACK, VIEW_SCREEN, SCREEN_CLOSED, CLOSED_LABEL, CLOSED_LINE, CLOSED_TOLD } from './screen'

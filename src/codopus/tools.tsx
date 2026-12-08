@@ -175,7 +175,7 @@ const toolHooks = (on: On) => {
     const isOnScreen = input.screen === true || input.screen === 'true'
     const cardsNow = isWindows || isLinux ? [] : await read($, todos)
     const serving = screenOf(cardsNow.find(one => one.id === topOf(cardsNow, e.agentId ?? ''))) ?? ''
-    if (asked && !isWindows && !isLinux && !isOnScreen && !input.release && !input.command && (serving || !siteAsked.has(e.agentId ?? '')) && sendsToSite(`${asked}\n${given1}\n${typeof input.from === 'string' ? input.from : ''}`, asked)) {
+    if (asked && !isWindows && !isLinux && !isOnScreen && !input.login && !input.release && !input.command && (serving || !siteAsked.has(e.agentId ?? '')) && sendsToSite(`${asked}\n${given1}\n${typeof input.from === 'string' ? input.from : ''}`, asked)) {
       siteAsked.add(e.agentId ?? '')
       return { result: named(SITE_STEPS(runnerAt(pluginRoot($), 'screen'), runnerAt(pluginRoot($), 'secret'), serving)) }
     }
@@ -184,6 +184,8 @@ const toolHooks = (on: On) => {
     // (knownBack: one that asks them for a detail or a sign-in their details already hold is turned back with it, once for each)
     // (signInOf: a sign-in asked with `login` is its boxes above the chat; handsSignIn: one asked as a step on the task's screen is
     // turned back once)
+    // (before a sign-in is asked for, what their Chrome has saved is read again, the sites and names alone: bin/details)
+    if (asked && (input.login || isOnScreen) && !isWindows && !isLinux) await runOn($, [`${pluginRoot($)}/bin/details`, 'saved'], { timeoutMs: 20_000 }).catch(() => undefined)
     const held = await readOr($, `${dir}/${DETAILS_STATE}`)
     const sign = asked ? signInOf(e.agentId, input, given1, held, keptWhere(), pluginRoot($)) : undefined
     if (typeof sign === 'string') return { result: named(sign) }

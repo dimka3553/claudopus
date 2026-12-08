@@ -63,7 +63,7 @@ import { glanceActsOf, glanceDrawn, glanceOf, glancePresses, glanceRest, GLANCE_
 import { drawingFits, drawingSize, FIT_CHARS, FIT_DEEP, FIT_PARTS, sizeSaid } from './fit'
 import type { Glance, GlanceActs, GlancePic } from './glance'
 import { CC_REFUSALS, CHAT_SHAPES, hideKeys, KEY_ASK_SHOWN, linkName, MADE_KINDS, personMeant, usageSign } from './plain'
-import { NO_VIEW, opensView, SCREEN_ASKED, SCREEN_LINE, SCREEN_MISSING, screenOf, screenStop, screenView, screenWait, SCREEN_WAIT_MS, SCREEN_WAITS, HANDED_BACK, VIEW_SCREEN } from './screen'
+import { NO_VIEW, opensView, SCREEN_ASKED, SCREEN_LINE, SCREEN_MISSING, screenOf, screenStop, screenView, screenWait, SCREEN_WAIT_MS, SCREEN_WAITS, HANDED_BACK, VIEW_SCREEN, SCREEN_CLOSED, CLOSED_LABEL, CLOSED_LINE, CLOSED_TOLD } from './screen'
 const LIST = 'codopus'
 const LIST_TITLE = 'Codopus'
 const PANEL_ROWS = 24
@@ -11231,6 +11231,7 @@ const mode: BoxMode = (inBar ? undefined : boxModes.get(one.id)) ?? 'key'
 const isOpen = Boolean(barOpen && isBoxKind(barOpen.kind) && barOpen.id === one.id)
 const close = { key: `${id}-close-${boxPresses}`, label: 'Close', isPlain: true, isOpener: true, onPress: (press: { surface: string }) => openBar($, undefined, press.surface) }
 const refuse = { key: `${id}-cancel-${boxPresses}`, label: isKey ? DONT_GIVE : DONT_ALLOW, onPress: () => void cancelBox($, one.id) }
+const respond = { key: `${id}-respond-${boxPresses}`, label: ANSWER_IN_WORDS, isPlain: true, isOpener: true, onPress: (press: { surface: string }) => openBar($, { kind: 'words', id: one.id }, press.surface) }
 const command = isKey ? '' : (adminCalls(one.command ?? '', pluginRoot($))[0]?.command ?? '')
 return {
 id,
@@ -11244,11 +11245,11 @@ details: one.details,
 ...(isOpen || !boxHeldReply.has(one.id) ? {} : { extra: (ui: Ui) => heldReplyButtons($, ui, one.id, 'box') }),
 buttons: inBar
 ? isOpen
-? [close, refuse]
+? [close, refuse, ...(isKey ? [respond] : [])]
 : [
 { key: `${id}-paste-${boxPresses}`, label: isKey && one.name && !one.fields ? PASTE_IT : TYPE_IT, isOpener: true, onPress: (press: { surface: string }) => openBar($, { kind: barKindOf(one, 'key'), id: one.id }, press.surface) },
 refuse,
-...(isKey ? [{ key: `${id}-respond-${boxPresses}`, label: ANSWER_IN_WORDS, isPlain: true, isOpener: true, onPress: (press: { surface: string }) => openBar($, { kind: 'words', id: one.id }, press.surface) }] : []),
+...(isKey ? [respond] : []),
 ]
 : [
 refuse,
@@ -11351,6 +11352,7 @@ return squareOutline(ui.Box, opts.isCompact ? undefined : need.isActing ? LIVE :
 <ui.Button key={`${need.id}-screen-${presses}`} label={VIEW_SCREEN} onPress={() => void ((presses += 1), viewScreen($, one, true).catch(err => log($, `screen not shown: ${String(err)}`)))} />
 </ui.Box>
 ) : null}
+{one && ask?.screen && ask.closed ? <ui.Text key={`${need.id}-closed`} color={NEEDS} wrap="wrap">{CLOSED_LINE}</ui.Text> : null}
 {need.extra?.(ui) ?? null}
 {need.field && 'Input' in ui ? (
 <ui.Box width="100%" flexDirection="column">
@@ -11410,6 +11412,10 @@ const r = await runOn($, screenWait(`${pluginRoot($)}/bin/screen`, name), { time
 const card = (await read($, todos)).find(other => other.id === one.id)
 if (!card || !hasAsk(card, ask)) return
 if (r?.exitCode === 0) return void (await answerAsk($, askView(card, ask), HANDED_BACK))
+if (r?.exitCode === SCREEN_CLOSED) {
+await changeTodos($, list => list.map(o => (o.id === card.id && o.ask && isSameAsk(o.ask, ask) ? { ...o, ask: { ...o.ask, closed: at } } : o)))
+return void (await toTask($, card.id, ask.from ?? card.id, named(CLOSED_TOLD(`${pluginRoot($)}/bin/screen`, name)), CLOSED_LABEL, ask.text))
+}
 if (Date.now() - at < SCREEN_WAIT_MS - 30_000) return
 }
 } finally {
@@ -13624,6 +13630,8 @@ return one && !namesWhole(String(input.for ?? ''), one.name) ? KEY_KEPT(root, on
 }
 if (e.tool === `${TOOLS}ask`) {
 if (typeof (input as { key?: unknown }).key === 'string' && String((input as { key?: unknown }).key).trim()) return ''
+if ((input as { login?: unknown }).login) return ''
+if ((input as { screen?: unknown }).screen === true || (input as { screen?: unknown }).screen === 'true') return ''
 const said = `${String(input.text ?? '')} ${String(input.copy ?? '')}`
 const about = String(input.details ?? '')
 if (!/\b(?:key|token|password|secret|credentials?|login)s?\b/i.test(said) && !/[A-Z0-9]_[A-Z0-9]/.test(said)) return ''
@@ -14748,10 +14756,11 @@ const keyName = typeof input.key === 'string' ? input.key.trim() : ''
 const isOnScreen = input.screen === true || input.screen === 'true'
 const cardsNow = isWindows || isLinux ? [] : await read($, todos)
 const serving = screenOf(cardsNow.find(one => one.id === topOf(cardsNow, e.agentId ?? ''))) ?? ''
-if (asked && !isWindows && !isLinux && !isOnScreen && !input.release && !input.command && (serving || !siteAsked.has(e.agentId ?? '')) && sendsToSite(`${asked}\n${given1}\n${typeof input.from === 'string' ? input.from : ''}`, asked)) {
+if (asked && !isWindows && !isLinux && !isOnScreen && !input.login && !input.release && !input.command && (serving || !siteAsked.has(e.agentId ?? '')) && sendsToSite(`${asked}\n${given1}\n${typeof input.from === 'string' ? input.from : ''}`, asked)) {
 siteAsked.add(e.agentId ?? '')
 return { result: named(SITE_STEPS(runnerAt(pluginRoot($), 'screen'), runnerAt(pluginRoot($), 'secret'), serving)) }
 }
+if (asked && (input.login || isOnScreen) && !isWindows && !isLinux) await runOn($, [`${pluginRoot($)}/bin/details`, 'saved'], { timeoutMs: 20_000 }).catch(() => undefined)
 const held = await readOr($, `${dir}/${DETAILS_STATE}`)
 const sign = asked ? signInOf(e.agentId, input, given1, held, keptWhere(), pluginRoot($)) : undefined
 if (typeof sign === 'string') return { result: named(sign) }
