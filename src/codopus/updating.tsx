@@ -496,11 +496,6 @@ const updateShape = async ($: EngineInterface) =>
 const NOTICE_EDGE = '#80808070'
 // The last step, switching this chat, is no press: the header says to type /reload-plugins
 const STEPS = ['Download', 'Install'] as const
-// Why Update could not update this chat, where Update's own words differ from FAILS'
-const ONE_PRESS_FAILS: Partial<Record<Fail, string>> = {
-  'newer-out': 'a newer version came out while Codopus was updating',
-  gone: 'the new version is no longer there',
-}
 const noticeCard = async ($: EngineInterface, ui: Ui, n: Notice | undefined, loaded: string) => {
   const now = await nowOf($)
   const busy = now - busyAt < 10_000 ? <ui.Text key="update-busy" dimColor wrap="wrap">Another chat is updating Codopus. Try again in a moment.</ui.Text> : null
@@ -590,18 +585,12 @@ const noticeCard = async ($: EngineInterface, ui: Ui, n: Notice | undefined, loa
   // The Mac has it and this chat still runs the older one: the header says so beside the version, and to type /reload-plugins
   if (n.kind === 'reload') return null
   // A step that failed: what failed, and that what this chat runs is as it was
-  const detail = ''
   const which = isOne ? 'update' : n.step === 'download' ? 'download' : 'install'
   const why = (isOne ? ONE_PRESS_FAILS[n.fail] : undefined) ?? FAILS[n.fail]
-  const kept =
-    n.fail === 'installed-mismatch'
-      ? `New chats keep v${loaded}.`
-      : n.fail === 'kept-copy'
-        ? `This chat still runs v${loaded}.`
-        : `Nothing changed: this chat still runs v${loaded}.`
+  const kept = keptSaid(n.fail, loaded)
   return box(
     'failed',
-    [title(`Couldn't ${which} Codopus v${v}`), line('why', `${why.replace(/^./, c => c.toUpperCase())}${detail}. ${kept}`)],
+    [title(`Couldn't ${which} Codopus v${v}`), line('why', `${why.replace(/^./, c => c.toUpperCase())}. ${kept}`)],
     [<ui.Button key={`update-again-${presses}`} label="Try again" onPress={() => downloadPress($, v)} />, ...quiet('failed', v)],
   )
 }

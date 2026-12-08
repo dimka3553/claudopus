@@ -980,7 +980,7 @@ const gated = async ($: Parameters<TestBody>[0], on: On, config: Record<string, 
   w.files.set(`${MEMORY}/config.json`, JSON.stringify({ name: 'Sam', ...config }))
   await $.session.start(start)
   await $.prompt.submit({ text: 'fix the hosts file', wait: false, origin: composer })
-  // (a plan's task, whose release waits for the press, as a task outside a plan's goes out with nothing asked)
+  // (a plan's task, whose release waits for the press, as every task's does)
   await $.agent.spawn({ ...spawn, description: 'Fix the hosts file', prompt: 'fix the hosts file\nPlan to-do: hosts/1' } as never)
   const list = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
   const bash = (id: string, command: string, agentId = 'a1', more: Record<string, unknown> = {}) => $.tool.call({ tool: 'Bash', tool_use_id: id, command, agentId, ...more } as never)

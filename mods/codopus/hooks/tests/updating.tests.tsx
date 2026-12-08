@@ -980,7 +980,7 @@ const gated = async ($: Parameters<TestBody>[0], on: On, config: Record<string, 
   w.files.set(`${MEMORY}/config.json`, JSON.stringify({ name: 'Sam', ...config }))
   await $.session.start(start)
   await $.prompt.submit({ text: 'fix the hosts file', wait: false, origin: composer })
-  // (a plan's task, whose release waits for the press, as a task outside a plan's goes out with nothing asked)
+  // (a plan's task, whose release waits for the press, as every task's does)
   await $.agent.spawn({ ...spawn, description: 'Fix the hosts file', prompt: 'fix the hosts file\nPlan to-do: hosts/1' } as never)
   const list = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
   const bash = (id: string, command: string, agentId = 'a1', more: Record<string, unknown> = {}) => $.tool.call({ tool: 'Bash', tool_use_id: id, command, agentId, ...more } as never)
@@ -1258,6 +1258,14 @@ test('each step stands through a reload: a chat that loads finds the download wa
   await stopped.unmount()
   const behind = await $.ui.mount(listAt())
   await shownIn(behind, 'v0.1.0 · v0.1.2 ready: /reload-plugins')
+  // A still newer version comes out before this chat reloads: only that one is offered, and the one in between is no longer said to be ready
+  files.set(`${MEMORY}/update-seen.json`, JSON.stringify({ at: UPD_NOW, version: '0.1.3', result: 'seen' }))
+  await behind.unmount()
+  const newest = await $.ui.mount(listAt())
+  await shownIn(newest, 'Codopus v0.1.3 is out')
+  expect((await keyed(newest, 'update-download'))?.props.label).toBe('Update')
+  expect(await newest.find({ type: 'Text', text: /0\.1\.2 ready/ })).toBeUndefined()
+  await shownIn(newest, 'v0.1.0')
 })
 
 test('a steps file that says a download was checked, with no such download in the repo, is not believed: the panel offers the download again', SLOW, async ($, on) => {

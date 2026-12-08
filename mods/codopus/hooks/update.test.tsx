@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { copyOf, download, DOWNLOAD_REF, TREE_OF_FOLDER, windowsEngine, fetchProgress, folderMarketplace, folderReady, install, installedFrom, installedVersionOf, isNewer, isReloadDue, isUpdateDue, lookEveryOf, missedOn, noticeOf, publishedOf, RELOAD_AGAIN, scopeOf, sizeText, stampOf, STEP_STALE, stepsOf, UPDATE_EVERY, updatedArt, updatedFrom, updatedLook, updateSteps, UPDATED_FOR, UPDATED_LATE, UPDATED_SAYS, VERSION_PAGE, versionOnPage } from './update'
+import { copyOf, download, DOWNLOAD_REF, TREE_OF_FOLDER, windowsEngine, fetchProgress, folderMarketplace, folderReady, install, installedFrom, installedVersionOf, isNewer, isPastReady, isReloadDue, isUpdateDue, lookEveryOf, missedOn, noticeOf, publishedOf, RELOAD_AGAIN, scopeOf, sizeText, stampOf, STEP_STALE, stepsOf, UPDATE_EVERY, updatedArt, updatedFrom, updatedLook, updateSteps, UPDATED_FOR, UPDATED_LATE, UPDATED_SAYS, VERSION_PAGE, versionOnPage } from './update'
 import type { LookIo } from './update'
 
 test('only a copy installed from a marketplace is updated, read off its cache folder', async () => {
@@ -324,6 +324,16 @@ test('the notice says where updating stands for this chat: out, each step, a rel
   // A download of an older one than is out now: the newest is offered
   expect(noticeOf({ ...at, steps: { version: '0.2.120', stage: 'downloaded', commit: C, at: 1 } })?.kind).toBe('available')
   expect(noticeOf({ ...at, installed: '0.2.121' })).toEqual({ kind: 'reload', version: '0.2.121' })
+  // The Mac has a newer copy ready and a still newer one is out: the newest is offered, never the one in between, and its steps show;
+  // put off or skipped, what the Mac has is what is left
+  const between = { ...at, installed: '0.2.120' }
+  expect(noticeOf(between)).toEqual({ kind: 'available', version: '0.2.121', count: 3 })
+  expect(isPastReady(noticeOf(between), '0.2.120')).toBe(true)
+  expect(noticeOf({ ...between, steps: { version: '0.2.121', stage: 'downloading', at: 999_000, pct: 40 } })?.kind).toBe('downloading')
+  expect(noticeOf({ ...between, steps: { version: '0.2.120', stage: 'downloaded', commit: C, at: 1 } })?.kind).toBe('available')
+  expect(noticeOf({ ...between, later: { version: '0.2.121', until: 2_000_000 } })).toEqual({ kind: 'reload', version: '0.2.120' })
+  expect(noticeOf({ ...between, skipped: '0.2.121' })).toEqual({ kind: 'reload', version: '0.2.120' })
+  expect(isPastReady(noticeOf({ ...between, skipped: '0.2.121' }), '0.2.120')).toBe(false)
   expect(noticeOf({ ...at, cannot: { what: 'This chat runs from a worktree', why: 'merge main there' } })).toEqual({ kind: 'cannot', version: '0.2.121', what: 'This chat runs from a worktree', why: 'merge main there' })
   expect(noticeOf({ ...at, skipped: '0.2.121' })).toBeUndefined()
   expect(noticeOf({ ...at, skipped: '0.2.120' })?.version).toBe('0.2.121')

@@ -38,7 +38,8 @@ const versionsOf = async ($: EngineInterface) => {
 const aboutView = async ($: EngineInterface, ui: Ui, surface?: string) => {
   const { Box, Link, Text } = ui
   const app = await (async () => (await $.session.version()).version)().catch(() => '')
-  const { version, installed, isWaiting } = await versionsOf($)
+  const { version, installed, isWaiting: isHad } = await versionsOf($)
+  const isWaiting = isHad && !isPastReady(await noticeNow($, version, installed).catch(() => undefined), installed)
   const line = (key: string, name: string, body: JSX.Element) => (
     <Box key={key} flexDirection="row" alignItems="flex-start" gap={2} flexShrink={0}>
       <Box width={9} flexShrink={0}>
