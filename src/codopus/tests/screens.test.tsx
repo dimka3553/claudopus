@@ -30,6 +30,12 @@ test("a task serving a screen of its own says so on its card with View screen, w
   const early = await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k1', agentId: 'a1', text: 'Sign in to Google on my screen.', choices: ['I signed in'], screen: true } as never)
   expect(early.result).toContain('`screen` was left out: you have no screen of your own running')
   expect(await views()).toEqual([])
+  // A task's command or tool that would type, press or bring an app in front on the person's own desktop is refused, with where its
+  // own screen does it (8 Dec: its keystroke went into the person's chat box); the chat's own thread is not held to it
+  const typed = `B=/mods/codopus/bin/screen; S=make-a-song; osascript -e 'tell application id "com.apple.logic10" to activate'; $B $S click 560 260; osascript -e 'tell application "System Events" to tell process "Logic Pro" to keystroke "86 1 1 1"'`
+  expect(((await $.tool.call({ tool: 'Bash', tool_use_id: 'h1', agentId: 'a1', command: typed } as never)) as { deny?: string }).deny).toMatch(/^Not run: .*own desktop.*bin\/screen NAME app 'APP'/)
+  expect(((await $.tool.call({ tool: 'mcp__claude-in-chrome__computer', tool_use_id: 'h2', agentId: 'a1', action: 'screenshot' } as never)) as { deny?: string }).deny).toMatch(/^Not run: Claude in Chrome works/)
+  expect(((await $.tool.call({ tool: 'Bash', tool_use_id: 'h3', command: typed } as never)) as { deny?: string }).deny ?? '').not.toContain('own desktop')
   // Serving one: the card says so, and View screen opens the window, to watch
   await $.tool.call({ tool: 'Bash', tool_use_id: 's1', agentId: 'a1', command: "'/mods/codopus/bin/screen' fix-the-nose start --size 1280x800", description: 'Serve its own screen', run_in_background: true } as never)
   expect((await until(async () => pane.find({ type: 'Text', text: 'Using its own screen' })))?.text).toBe('Using its own screen')
