@@ -931,6 +931,8 @@ declare global {
   export import MADE_KINDS = M40.MADE_KINDS
   export import personMeant = M40.personMeant
   export import usageSign = M40.usageSign
+  export import isDesktopHands = M41.isDesktopHands
+  export import NO_DESKTOP = M41.NO_DESKTOP
   export import NO_VIEW = M41.NO_VIEW
   export import opensView = M41.opensView
   export import SCREEN_ASKED = M41.SCREEN_ASKED

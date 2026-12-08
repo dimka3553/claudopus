@@ -12,7 +12,7 @@ test("a task serving a screen of its own says so on its card with View screen, w
   // Computer use works the person's own desktop: a task is refused it, whichever of its tools, and sent to its own screen
   for (const tool of ['mcp__computer-use__left_click', 'mcp__computer-use__app_click', 'mcp__computer-use__screenshot']) {
     const r = (await $.tool.call({ tool, tool_use_id: `cu-${tool}`, agentId: 'a1', coordinate: [10, 10] } as never)) as { deny?: string }
-    expect(`${tool}: ${r.deny}`).toMatch(/^\S+: Not run: computer use works on \S+ own desktop, .*bin\/screen NAME app 'APP'/)
+    expect(`${tool}: ${r.deny}`).toMatch(/^\S+: Not run: computer use works on .+ own desktop, .*bin\/screen NAME app 'APP'/)
   }
   // A go-ahead that ends with its question is shown at once
   for (const [id, text, details] of [['w4', 'Buy the smallest pack on iproyal.com for about $7?', ''], ['w5', 'Turn on Bank transfers for Clipify Labs in Stripe?', 'https://dashboard.stripe.com/settings/payment_methods']]) {

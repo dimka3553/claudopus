@@ -65,7 +65,7 @@ import { glanceActsOf, glanceDrawn, glanceOf, glancePresses, glanceRest, GLANCE_
 import { drawingFits, drawingSize, FIT_CHARS, FIT_DEEP, FIT_PARTS, sizeSaid } from './fit'
 import type { Glance, GlanceActs, GlancePic } from './glance'
 import { CC_REFUSALS, CHAT_SHAPES, hideKeys, KEY_ASK_SHOWN, linkName, MADE_KINDS, personMeant, usageSign } from './plain'
-import { NO_VIEW, opensView, SCREEN_ASKED, SCREEN_LINE, SCREEN_MISSING, screenOf, screenStop, screenView, screenWait, SCREEN_WAIT_MS, SCREEN_WAITS, HANDED_BACK, VIEW_SCREEN, SCREEN_CLOSED, CLOSED_LABEL, CLOSED_LINE, CLOSED_TOLD } from './screen'
+import { isDesktopHands, NO_DESKTOP, NO_VIEW, opensView, SCREEN_ASKED, SCREEN_LINE, SCREEN_MISSING, screenOf, screenStop, screenView, screenWait, SCREEN_WAIT_MS, SCREEN_WAITS, HANDED_BACK, VIEW_SCREEN, SCREEN_CLOSED, CLOSED_LABEL, CLOSED_LINE, CLOSED_TOLD } from './screen'
 const LIST = 'codopus'
 const LIST_TITLE = 'Codopus'
 const PANEL_ROWS = 24
@@ -14095,6 +14095,10 @@ const crossed = await crossingOf($, e).catch(async err => (await log($, `crossin
 if (crossed.deny) {
 await log($, `refused work ${e.agentId}'s ${e.tool} that crosses another task's files`)
 return { deny: crossed.deny }
+}
+if (dir && !isOff && e.agentId !== undefined && isDesktopHands(e.tool)) {
+await log($, `refused work ${e.agentId}'s computer use on the person's desktop`)
+return { deny: NO_DESKTOP(who(), runnerAt(pluginRoot($), 'screen')) }
 }
 if (dir && !isOff && e.agentId !== undefined && isPersonWait(e as never, who()) && asksNow(await ownCards($), e.agentId)) {
 await log($, `refused work ${e.agentId}'s wait for the person: ${oneLine(String((e as { description?: unknown }).description ?? '')).slice(0, 80)}`)
