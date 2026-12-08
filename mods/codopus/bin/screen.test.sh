@@ -7,7 +7,9 @@
 # went, the pointer resting on a part); a page opened as an account in a Chrome profile of its own; with the person's hands on it the task's are refused, the browser's window never leaves the screen, and the
 # person's click through their window and their typing reach the page, until they hand it back and their own app is in front again;
 # a press that pays waits for the person's confirmation while a harmless one goes through; stop closes the browser and removes
-# the screen; and a screen whose program is killed outright still has its browser closed and its files cleared.
+# the screen; a screen whose program is killed outright still has its browser closed and its files cleared; a page's console
+# errors, failed loads and shaking are told in words; an unused browser is hidden, closed and back at the next step; and two
+# screens at once leave each other their pictures.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 screen="$here/screen"
@@ -166,6 +168,22 @@ sleep 1
 "$screen" t person-close >/dev/null
 wait "$waiter"; code=$?
 ok 'their window closed with their hands on the screen is no hand back: what waits for one ends saying so, and the task has its screen to look at' '[ "$code" = 6 ] && grep -q "closed their window before handing the screen back" "$tmp/wait.out" && "$screen" t info | grep -q "the task has it$"'
+# Hide screen: `closing` ends when their window is closed by any means, `hide` closes it, and with none open `closing` ends at once
+"$screen" t view --title 'Test' >/dev/null
+"$screen" t closing >"$tmp/closing.out" 2>&1 &
+closer=$!
+sleep 1
+ok '`closing` holds while their window is open' 'kill -0 "$closer" 2>/dev/null'
+"$screen" t hide >/dev/null
+wait "$closer"; code=$?
+ok '`hide` closes their window and ends `closing`' '[ "$code" = 0 ] && ! "$screen" t info | grep -q "person.s window is open"'
+ok '`closing` with no window open ends at once' '"$screen" t closing | grep -q "no window is open"'
+"$screen" t view --title 'Test' >/dev/null
+"$screen" t closing >/dev/null 2>&1 &
+closer=$!
+sleep 1
+"$screen" t person-close >/dev/null
+ok 'their own close button ends `closing` too' 'wait "$closer"'
 # a press that pays, on a page about it, waits for the person's confirmation on a card: aim says what it would hit, pressing
 # nothing; the press itself, at its name, its X Y, with Enter on it or from a script, is held and the page is untouched; a harmless
 # press on the same page goes through
@@ -277,5 +295,62 @@ ok 'and the person'"'"'s window opens within seconds with the screen in it, not 
 pause 1.5
 ok 'and goes on showing it' '"$screen" n person-sees | grep -q "shows the screen"'
 "$screen" n stop >/dev/null
+
+# What a developer would look up in the browser's tools, told in words with each step; a browser nobody uses is hidden, then
+# closed, and is back with its page and session at the next step; a page read a second time is told by what changed; and two
+# screens at once leave each other their pictures (8 Dec: six idle screens kept a whole processor busy between them)
+cat > "$tmp/dev.html" <<'HTML'
+<!doctype html><meta charset=utf-8><title>dev test</title>
+<style>body{margin:0;font:16px system-ui}#card{position:absolute;left:40px;top:60px;width:300px;padding:20px;background:#dde}p{margin:2px 40px}</style>
+<div id=card>Payout to Germany</div>
+<button style="position:absolute;left:40px;top:150px" onclick="nope.countries.length">Load</button>
+<img src="missing-flag.png" alt=flag style="position:absolute;left:200px;top:150px">
+<div style="position:absolute;top:200px"><p>Germany<p>France<p>Spain<p>Italy<p>Poland<p>Sweden<p>Norway<p>Finland<p>Austria<p>Ireland</div>
+<script>
+console.error('Payout countries failed to load')
+let n = 0; setInterval(() => { card.style.left = (40 + (n++ % 2 ? 6 : 0)) + 'px' }, 50)
+</script>
+HTML
+CODOPUS_SCREEN_UNUSED=2 CODOPUS_SCREEN_REST=3 CODOPUS_SCREEN_SLEEP=8 "$screen" d start --size 900x600 > "$tmp/log4" 2>&1 &
+daemon=$!; pids="$pids $daemon"
+until_ 15 '[ -f "$tmp/screens/d.json" ]'
+served() { sed -n 's/.*"pid" *: *\([0-9]*\).*/\1/p' "$tmp/screens/$1.json"; }
+ok 'a screen is served by a copy of the program of its own' 'ps -o comm= -p "$(served d)" | grep -q "/screens/own/"'
+out=$("$screen" d browser "file://$tmp/dev.html" 2>&1)
+ok 'opening a page says what its console said, what did not load and that something on it keeps moving' 'echo "$out" | grep -q "Payout countries failed to load" && echo "$out" | grep -q "did not load .*missing-flag.png" && echo "$out" | grep -q "keeps moving"'
+out=$("$screen" d click Load 2>&1)
+ok 'a press that throws says the error with its answer, and nothing of what was said before' 'echo "$out" | grep -q "Uncaught .*nope" && ! echo "$out" | grep -q "Payout countries"'
+out=$("$screen" d log --all 2>&1)
+ok 'log gives the console and what did not load whole' 'echo "$out" | grep -q "! \"Payout countries failed to load\"" && echo "$out" | grep -q "Uncaught .*nope" && echo "$out" | grep -q "missing-flag.png"'
+ok 'and nothing a second time, as all of it was read' '! "$screen" d log 2>&1 | grep -q "Payout countries"'
+out=$("$screen" d watch 1 --strip "$tmp/strip.png" 2>&1)
+ok 'watch says where the screen shakes, how often and by how much, and writes one picture of it' 'echo "$out" | grep -q "back and forth between two pictures" && echo "$out" | grep -q "#card .*shakes left and right by 6 px" && [ -s "$tmp/strip.png" ]'
+"$screen" d look >/dev/null 2>&1; out=$("$screen" d look 2>&1)
+ok 'a page read whole a second time is told by what changed, in a line' 'echo "$out" | sed -n 2p | grep -q "the same .* parts as at your last look" && [ "$(echo "$out" | wc -l)" -le 3 ]'
+ok 'and look --whole reads all of it again' '"$screen" d look --whole | grep -q "Poland"'
+"$screen" d js 'sessionStorage.setItem("k","kept")' >/dev/null 2>&1
+browser=$(tail -1 "$tmp/screens/d.pids")
+ok 'left unused, the card is told so and its moving page is hidden' 'until_ 15 "grep -q \"page moves with nobody looking\" \"$tmp/log4\"" && grep -q "Nothing is using the screen" "$tmp/log4" && "$screen" d info | grep -q "drawing nothing"'
+ok 'and then its browser is closed' 'until_ 25 "! kill -0 $browser 2>/dev/null" && until_ 5 "\"$screen\" d info | grep -q \"browser: closed\""'
+out=$("$screen" d js 'sessionStorage.getItem("k")+"|"+document.title' 2>&1)
+ok 'the next step opens it again with its page and its session, and says so' 'echo "$out" | grep -q "kept|dev test" && echo "$out" | grep -q "open again with the same pages" && grep -q "The task is at work on the screen" "$tmp/log4"'
+# a picture taken again says in words what is other than in the one before (the card stops shaking for it)
+"$screen" d js 'for (let i = 1; i < 1000; i++) clearInterval(i); card.style.left = "40px"; 1' >/dev/null 2>&1; pause 0.5
+"$screen" d shot "$tmp/s1.png" >/dev/null 2>&1; out=$("$screen" d shot "$tmp/s2.png" 2>&1)
+ok 'a second picture of a screen that did not change says so, in words' 'echo "$out" | grep -q "the same as in your last picture"'
+"$screen" d js 'card.textContent = "Reply from Stripe"; 1' >/dev/null 2>&1; pause 0.5
+out=$("$screen" d shot "$tmp/s3.png" 2>&1)
+ok 'and one of a screen that changed says where, and what reads there now' 'echo "$out" | grep -q "other than in your last picture" && echo "$out" | grep -q "Reply from Stripe"'
+"$screen" e start --size 640x480 > "$tmp/log5" 2>&1 &
+daemon=$!; pids="$pids $daemon"
+until_ 15 '[ -f "$tmp/screens/e.json" ]'
+began=$(date +%s)
+for i in 1 2 3; do "$screen" d shot "$tmp/d$i.png" >/dev/null 2>&1 & p1=$!; "$screen" e shot "$tmp/e$i.png" >/dev/null 2>&1 & p2=$!; wait $p1 $p2; done
+ok 'two screens at once leave each other their pictures: six taken side by side within seconds' '[ $(($(date +%s) - began)) -le 6 ] && [ -s "$tmp/d3.png" ] && [ -s "$tmp/e3.png" ]'
+spent() { ps -o cputime= -p "$(served d)" -p "$(served e)" | awk -F: '{ s += $(NF-1) * 60 + $NF } END { printf "%d", s * 100 }'; }
+was=$(spent); pause 5
+ok 'and neither keeps the processor busy while nothing is asked of it' '[ $(($(spent) - was)) -le 50 ]'
+"$screen" d stop >/dev/null; "$screen" e stop >/dev/null
+ok 'a stopped screen leaves no copy of the program behind' 'until_ 5 "[ -z \"\$(ls \"$tmp/screens/own\" 2>/dev/null)\" ]"'
 [ "$failed" = 0 ] && echo "all passed"
 exit $failed

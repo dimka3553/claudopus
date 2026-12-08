@@ -596,7 +596,9 @@ declare global {
   export import commandActs = M33.commandActs
   export import CONFIRM_DENIED = M33.CONFIRM_DENIED
   export import CONFIRM_RAN = M33.CONFIRM_RAN
+  export import deployFolder = M33.deployFolder
   export import HIDE_COMMAND = M33.HIDE_COMMAND
+  export import isReleased = M33.isReleased
   export import PLAIN_SYSTEM = M33.PLAIN_SYSTEM
   export import plainFallback = M33.plainFallback
   export import plainLines = M33.plainLines
@@ -605,6 +607,7 @@ declare global {
   export import promptWords = M33.promptWords
   export import REFUSAL_ANSWERED = M33.REFUSAL_ANSWERED
   export import REFUSAL_WORDS = M33.REFUSAL_WORDS
+  export import releaseFacts = M33.releaseFacts
   export import RUN_GONE = M33.RUN_GONE
   export import screenCalls = M33.screenCalls
   export import sealScript = M33.sealScript
@@ -862,6 +865,10 @@ declare global {
   export import TALK_TYPED = M27.TALK_TYPED
   export import TALK_KEY_TASK = M27.TALK_KEY_TASK
   export import TALK_START = M27.TALK_START
+  export import REPORT_TOOL_ABOUT = M27.REPORT_TOOL_ABOUT
+  export import NOTE_TOOL_ABOUT = M27.NOTE_TOOL_ABOUT
+  export import TODO_TOOL_ABOUT = M27.TODO_TOOL_ABOUT
+  export import CHAT_ONE_COMMAND = M27.CHAT_ONE_COMMAND
   export import adminCalls = M37.adminCalls
   export import BOX_READERS = M37.BOX_READERS
   export import BOX_WORDS = M37.BOX_WORDS
@@ -943,6 +950,7 @@ declare global {
   export import opensView = M42.opensView
   export import SCREEN_ASKED = M42.SCREEN_ASKED
   export import SCREEN_LINE = M42.SCREEN_LINE
+  export import SCREEN_IDLE = M42.SCREEN_IDLE
   export import SCREEN_MISSING = M42.SCREEN_MISSING
   export import screenOf = M42.screenOf
   export import screenStop = M42.screenStop
@@ -952,8 +960,16 @@ declare global {
   export import SCREEN_WAITS = M42.SCREEN_WAITS
   export import HANDED_BACK = M42.HANDED_BACK
   export import VIEW_SCREEN = M42.VIEW_SCREEN
+  export import HIDE_SCREEN = M42.HIDE_SCREEN
+  export import screenHide = M42.screenHide
+  export import screenClosing = M42.screenClosing
+  export import viewing = M42.viewing
+  export import viewLabel = M42.viewLabel
+  export import watchOpen = M42.watchOpen
   export import SCREEN_CLOSED = M42.SCREEN_CLOSED
   export import CLOSED_LABEL = M42.CLOSED_LABEL
   export import CLOSED_LINE = M42.CLOSED_LINE
   export import CLOSED_TOLD = M42.CLOSED_TOLD
+  export import PAGE_JS = M42.PAGE_JS
+  export import pageBack = M42.pageBack
 }

@@ -339,6 +339,8 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     if (tool === '/bin/sh' && rest[1] === 'echo $PPID') return ok('4242\n')
     // A lock of the mod's, a folder only one chat makes (takeLock): held while its time is in it
     if (tool === '/bin/sh' && String(rest[1]).startsWith('mkdir -p "$(dirname "$1")" && mkdir "$1"')) return files.has(`${rest[3]}/at`) ? ok('', 1) : (files.set(`${rest[3]}/at`, String(rest[4])), ok())
+    // A task's own screen: the page its browser shows, as the test lays it (screen:page), or none
+    if (tool?.endsWith('/bin/screen') && rest[1] === 'js') return files.has('screen:page') ? ok(files.get('screen:page')) : ok('', 1)
     if (tool === '/bin/sleep') return new Promise(done => sleepers.push(() => done(ok()))) as never
     // bin/run-it, as a command Claude Code refused is run on the person's press: started detached, it prints its process group's
     // number; it runs until the test lays run:gone; stopped, it is gone and its output says so
@@ -1559,7 +1561,8 @@ test("the press on a task's go-ahead for a release lets that task's next release
   const { list, files, grants, holding, appended, resumed, wake, press } = await gated($, on)
   files.set('git:top', '/repo/wt')
   files.set('git:branch', 'fix-it')
-  files.set('/repo/wt/.release', 'main\n')
+  // (a repo with no .release, released with no version, counts the press the same: 8 Dec, a second card after each Push it there)
+  files.set('/repo/wt/README.md', '')
   await $.agent.spawn({ ...spawn, description: 'Tidy the logs', prompt: 'tidy the logs\nPlan to-do: hosts/2' } as never)
   let asks = 0
   const goAhead = async () => {
@@ -1593,6 +1596,14 @@ test("the press on a task's go-ahead for a release lets that task's next release
   }
   await goAhead()
   await through('r1')
+  // The same press covers one deploy to production of that worktree, with no card; a second deploy is asked
+  const deploy = (id: string) => $.tool.call({ tool: 'Bash', tool_use_id: id, agentId: 'a1', command: 'cd /repo/wt && vercel --prod' } as never) as Promise<{ deny?: string }>
+  expect((await deploy('d1')).deny).toBeUndefined()
+  expect(await keyed(list, 'gate-d1-c0-deny')).toBeUndefined()
+  const second = deploy('d2')
+  expect(await until(async () => keyed(list, 'gate-d2-c0-deny'))).toBeDefined()
+  await press('gate-d2-c0-deny')
+  expect((await second).deny).toContain("pressed Don't allow on the confirmation card")
   // Once: the press allowed one run
   await asked('r2')
   // A new press, and still only that folder's release by that task: another worktree's and another task's are asked, and neither

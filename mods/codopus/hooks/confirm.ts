@@ -5,7 +5,7 @@
 // way deeper level than an agent thinking that it's a non-reversible action, so it has to be verified somehow.")
 // A press on a page is judged by the task's own screen as it presses (screen/main.swift: `aim`, and its refusal without a grant);
 // everything else here, by what the command, its scripts or the connector's call say.
-import { commandAt, progName, shellWords } from './shell'
+import { commandAt, pathOf as fullPath, progName, shellWords } from './shell'
 
 const cut = (text: string, most: number) => (text.length > most ? `${text.slice(0, most - 1).trimEnd()}…` : text)
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
@@ -142,9 +142,35 @@ const emailTo = (text: string) => /["']?to["']?\s*[=:]\s*\[?\s*(?:\{\s*["']?emai
 const subjectIn = (text: string) => /["']?subject["']?\s*[=:]\s*["']([^"']{1,120})["']/i.exec(text)?.[1] ?? /\s-s\s+["']([^"']{1,120})["']/.exec(text)?.[1] ?? ''
 // Words that say it is not the live one: a trial, staging or a preview is no deploy to production
 const NOT_LIVE = /\b(?:staging|preview|sandbox)\b|--dry-?run\b|\bdry_run\b|--(?:env|environment|target|stage)[=\s]+["']?(?:dev|development|test)\b/i
+// Vercel puts something live only by a deploy to production (`vercel --prod`, `vercel deploy --prod`, `vercel ./site --prod`), a
+// promote, a rollback or a redeploy to production: its other commands list, read, sign in or set up, `--prod` or not. (8 Dec: each
+// `vercel ls <project> --prod`, which lists the live deploys, asked "Put it live on Vercel?" five times in one task)
+const VERCEL_OTHER = new Set(['ls', 'list', 'inspect', 'logs', 'env', 'whoami', 'teams', 'team', 'switch', 'project', 'projects', 'domains', 'domain', 'dns', 'certs', 'cert', 'login', 'logout', 'link', 'pull', 'help', 'git', 'integration', 'integrations', 'telemetry', 'bisect', 'build', 'dev', 'init', 'open', 'curl', 'httpstat', 'target', 'targets', 'blob', 'cache', 'microfrontends', 'mcp', 'api', 'alias', 'aliases', 'rm', 'remove', 'secrets', 'webhooks', 'redirects', 'flags', 'upgrade', 'install', 'guidance'])
+// Its flags that take a value, so the value is not taken for a command or a folder
+const VERCEL_VALUED = new Set(['--scope', '-S', '--token', '-t', '--cwd', '--team', '-T', '-A', '--local-config', '-Q', '--global-config', '-e', '--env', '-b', '--build-env', '-m', '--meta', '--regions', '--archive', '--target', '--name', '-n'])
+const vercelGoesLive = (text: string) => {
+  for (const m of text.matchAll(/(?<![.\w-])vercel(?![.\w-])([^\n;&|]*)/g)) {
+    const words = (m[1] ?? '').split(/[\s"'`,[\]()]+/).filter(Boolean)
+    const plain: string[] = []
+    let isProd = false
+    for (let i = 0; i < words.length; i++) {
+      const word = words[i] ?? ''
+      if (word === '--prod' || word === '--target=production' || (word === '--target' && words[i + 1] === 'production')) isProd = true
+      if (!word.startsWith('-')) plain.push(word)
+      else if (VERCEL_VALUED.has(word)) i++
+    }
+    const sub = plain[0] ?? ''
+    if (sub === 'promote' || sub === 'rollback' || (isProd && !VERCEL_OTHER.has(sub))) return true
+  }
+  return false
+}
+// Programs that only read or print: a part of a command run by one of them moves, sends, deletes and deploys nothing, whatever words
+// it holds (`grep "vercel --prod" deploy.log`), unless the command hands what is printed to a shell
+const ONLY_READ = ['cat', 'head', 'tail', 'grep', 'egrep', 'fgrep', 'rg', 'ls', 'wc', 'less', 'more', 'echo', 'printf', 'sed', 'jq', 'sort', 'uniq', 'cut', 'tr', 'diff', 'file', 'stat', 'tree', 'du', 'which', 'test', '[', 'column', 'nl']
+const RUN_GIVEN = ['bash', 'sh', 'zsh', 'dash', 'ksh', 'fish', 'eval', 'source', '.']
 // Deploys to production and publishing, by the tool's own words
-const DEPLOYS: [RegExp, string][] = [
-  [/\bvercel\b[^\n;&|]*(?:--prod\b|\bpromote\b)/, 'Vercel'],
+const DEPLOYS: [RegExp | ((text: string) => boolean), string][] = [
+  [text => vercelGoesLive(text), 'Vercel'],
   [/\bnetlify\s+deploy\b[^\n;&|]*--prod\b/, 'Netlify'],
   [/\bfirebase\s+deploy\b/, 'Firebase'],
   [/\bfly(?:ctl)?\s+deploy\b/, 'Fly'],
@@ -177,7 +203,9 @@ export const commandActs = (command: string, scripts: string[], home: string, fo
   const add = (act: Act) => void (acts.some(one => one.ask === act.ask) || acts.push(act))
   const where = folder ? ` in ${folder.startsWith(`${home}/`) ? `~/${folder.slice(home.length + 1)}` : folder}` : ''
   for (const text of [command, ...scripts]) {
-    const pieces = text === command ? shellWords(command).map(words => words.join(' ')) : [text]
+    const parts = text === command ? shellWords(command) : []
+    const isRunGiven = parts.some(words => RUN_GIVEN.includes(progName(words[commandAt(words)] ?? '')))
+    const pieces = text === command ? parts.filter(words => isRunGiven || !ONLY_READ.includes(progName(words[commandAt(words)] ?? ''))).map(words => words.join(' ')) : [text]
     for (const piece of pieces) {
       for (const url of piece.match(URLS) ?? []) {
         const host = hostOf(url)
@@ -212,7 +240,7 @@ export const commandActs = (command: string, scripts: string[], home: string, fo
         add({ kind: 'delete', ask: `Delete with “${cut(oneLine(piece), 60)}”?`, yes: 'Delete it', lines: [`It deletes in a service or a database: ${said}${where}.`, NO_UNDO] })
       }
       for (const [test, name] of DEPLOYS) {
-        if (!test.test(piece) || NOT_LIVE.test(piece)) continue
+        if (!(typeof test === 'function' ? test(piece) : test.test(piece)) || NOT_LIVE.test(piece)) continue
         const isPublish = /publish|upload|gem push|release create|eas submit/.test(piece)
         add({ kind: 'deploy', ask: isPublish ? `Publish to ${name}?` : `Put it live on ${name}?`, yes: isPublish ? 'Publish it' : 'Put it live', lines: [`It runs ${cut(oneLine(piece), 120)}${where}.`, isPublish ? "It can't be undone: what is published stays out, and a new version is the only way past it." : "It can't simply be undone: it replaces what is live now, and only another deploy puts the old one back."] })
       }
@@ -224,6 +252,22 @@ export const commandActs = (command: string, scripts: string[], home: string, fo
       }
   }
   return acts
+}
+
+// Where a command's deploy runs: the folder its cd's leave it in at the part that deploys, or the one Vercel's --cwd names; for a deploy
+// inside a script it runs, the folder the command ends in (gate.tsx: the press on a task's go-ahead covers a deploy of that worktree)
+export const deployFolder = (command: string, home: string, from: string) => {
+  let folder = from
+  for (const words of shellWords(command)) {
+    const i = commandAt(words)
+    const name = progName(words[i] ?? '')
+    if ((name === 'cd' || name === 'pushd') && words[i + 1]) folder = fullPath(words[i + 1] ?? '', home, folder)
+    else if (commandActs(words.join(' '), [], home, '').some(one => one.kind === 'deploy')) {
+      const given = words[words.indexOf('--cwd') + 1] && words.includes('--cwd') ? words[words.indexOf('--cwd') + 1] : /^--cwd=(.+)$/.exec(words.find(one => one.startsWith('--cwd=')) ?? '')?.[1]
+      return given ? fullPath(given, home, folder) : folder
+    }
+  }
+  return folder
 }
 
 // A connector's tool that pays, sends an email, deletes or deploys, by its own name; reads and drafts are none
@@ -343,3 +387,24 @@ fi
 for m in "$@"; do
   printf '%s\\n%s' "$k" "$m" | /usr/bin/perl -MDigest::SHA=hmac_sha256_hex -e '$k = <STDIN>; chomp $k; local $/; $m = <STDIN>; print hmac_sha256_hex($m // "", $k), "\\n"' || exit 1
 done`
+// What a release puts on main, for its card (gate.tsx): the subjects of the branch's own commits that main lacks, the newest first,
+// and how many files it changes, against the remote's main (else the local one)
+const RELEASE_COMMITS_SHOWN = 8
+export const releaseFacts = async (git: (args: string[]) => Promise<string>, branch: string): Promise<{ commits?: string[]; more?: number; files?: number }> => {
+  const named = (await git(['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'])) || ((await git(['rev-parse', '--verify', '-q', 'refs/remotes/origin/main'])) ? 'origin/main' : 'main')
+  const subjects = (await git(['log', '--no-merges', '--format=%s', '-n', '200', `${named}..${branch}`])).split('\n').map(line => oneLine(line)).filter(Boolean)
+  const changed = (await git(['diff', '--name-only', `${named}...${branch}`])).split('\n').filter(Boolean).length
+  return {
+    ...(subjects.length ? { commits: subjects.slice(0, RELEASE_COMMITS_SHOWN).map(one => cut(one, 200)), ...(subjects.length > RELEASE_COMMITS_SHOWN ? { more: subjects.length - RELEASE_COMMITS_SHOWN } : {}) } : {}),
+    ...(changed ? { files: changed } : {}),
+  }
+}
+// Whether a run under a go-ahead went out: one of the tips it ran with is on main as the remote has it (the runner fetches main after
+// its push). A tip that could not be read counts as gone out, so nothing is let through on what was not seen
+export const isReleased = async (git: (args: string[]) => Promise<string>, tips: string[]) => {
+  if (!tips.length) return false
+  if (tips.some(tip => !tip)) return true
+  const main = (await git(['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'])) || 'origin/main'
+  for (const tip of tips) if ((await git(['merge-base', tip, main])) === tip) return true
+  return false
+}

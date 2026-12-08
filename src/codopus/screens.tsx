@@ -1,12 +1,27 @@
 // A task's own screen (bin/screen, hooks/screen.ts): the person's window onto it, and its end with its task
 
-// View screen, on the card or on a question: the runner opens the window, with the person's hands on it for a question's
+// Whether a card says its task is using its own screen now (screen.ts SCREEN_IDLE): what the screen's command wrote last
+const screenShown = (one: Todo) => {
+  const name = screenOf(one)
+  const id = one.bg?.find(b => screenOf({ bg: [b] }))?.id ?? ''
+  return Boolean(name) && (viewing.has(name ?? '') || Boolean(one.ask?.screen) || !SCREEN_IDLE.test((jobLog.get(id) ?? one.seenJobs?.[id])?.latest ?? ''))
+}
+
+const pressScreen = async ($: EngineInterface, one: Todo, isTheirs = false) => {
+  const name = screenOf(one)
+  if (name && viewing.has(name)) return void (await runOn($, screenHide(`${pluginRoot($)}/bin/screen`, name), { timeoutMs: 30_000 }))
+  return viewScreen($, one, isTheirs)
+}
+
+// View screen, on the card or on a question: the runner opens the window, with the person's hands on it for a question's, whose
+// words are its title, so it says what their hands are for
 // (`one`: the card with the question the press was on, which their hand back answers)
 const viewScreen = async ($: EngineInterface, one: Todo, isTheirs = false) => {
   const name = screenOf(one)
   if (!name) return
-  const r = await runOn($, screenView(`${pluginRoot($)}/bin/screen`, name, titleOf(one), isTheirs), { timeoutMs: 30_000 })
+  const r = await runOn($, screenView(`${pluginRoot($)}/bin/screen`, name, isTheirs && one.ask ? cut(one.ask.text, 100) : titleOf(one), isTheirs), { timeoutMs: 30_000 })
   if (r.exitCode !== 0) return void (await log($, `screen not shown: ${cut(r.stderr || r.stdout, 200)}`))
+  if (!viewing.has(name)) (viewing.add(name), drawAgain($), void watchOpen(name, () => runOn($, screenClosing(`${pluginRoot($)}/bin/screen`, name), { timeoutMs: 540_000 }).catch(() => undefined), () => drawAgain($)))
   if (isTheirs && one.ask) await screenHandedBack($, one, one.ask, name)
 }
 // Their hand back answers the question it was opened for (7 Dec: "as soon as I sign in and hand back, it should already know")

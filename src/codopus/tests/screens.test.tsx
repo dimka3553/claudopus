@@ -67,7 +67,7 @@ test("a task serving a screen of its own says so on its card with View screen, w
   const onAsk = await until(async () => (await views()).find(one => !/^screen-view-a1-/.test(one.key ?? '')))
   expect((await pane.findAll({ type: 'Button' })).some(one => one.props.label === 'I signed in')).toBe(false)
   await pane.press({ key: onAsk?.key ?? 'no View screen on the question' })
-  expect(await until(async () => ran.find(one => one.includes('--control')))).toBe('fix-the-nose view --control --title Fix the nose')
+  expect(await until(async () => ran.find(one => one.includes('--control')))).toBe('fix-the-nose view --control --title Sign in to Google on my screen.')
   // Their window closed without Hand back is no answer (8 Dec, the person: "when I closed it, it assumed that I'm giving the
   // control back to it ... Until it got what it needed, I still didn't give it back"): the question stays with View screen and
   // says so, and the task is told to look and to carry on only if the step is done
@@ -95,6 +95,74 @@ test("a task serving a screen of its own says so on its card with View screen, w
   expect(await until(async () => ran.find(one => one.endsWith(' stop')))).toBe('fix-the-nose stop')
   await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't2', reason: 'answer' } as never)
   expect(ran.filter(one => one.endsWith(' stop'))).toEqual(['fix-the-nose stop'])
+})
+
+test("while the person's window onto a task's screen is open its button reads Hide screen, which closes the window, and it reads View screen again once the window is closed by any means; each screen's own button keeps its own state", async ($, on) => {
+  const ran: string[] = []
+  const open: Record<string, () => void> = {}
+  const { appended } = world(on, {
+    slow: what => {
+      const m = /^run \S*bin\/screen (\S+) (\S+)/.exec(what)
+      if (!m?.[1]) return undefined
+      const who = m[1]
+      ran.push(`${who} ${m[2]}`)
+      // (`closing` is held until the window is closed: by `hide`, or by the test as the person's own close button)
+      if (m[2] === 'closing') return new Promise<void>(go => void (open[who] = go))
+      if (m[2] === 'hide') open[who]?.()
+      return undefined
+    },
+  })
+  void appended
+  await $.session.start(start)
+  await $.agent.spawn({ ...spawn, prompt: 'Fix the nose in /repo' } as never)
+  await $.agent.spawn({ ...spawn, agentId: 'a2', prompt: 'Fix the ear in /repo' } as never)
+  const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
+  for (const [id, name] of [['a1', 'fix-the-nose'], ['a2', 'fix-the-ear']]) await $.tool.call({ tool: 'Bash', tool_use_id: `s-${id}`, agentId: id, command: `'/mods/codopus/bin/screen' ${name} start`, description: 'Serve its own screen', run_in_background: true } as never)
+  const label = async (id: string) => (await until(async () => (await pane.findAll({ type: 'Button' })).find(one => new RegExp(`^screen-view-${id}-`).test(one.key ?? ''))))?.props.label
+  expect(await label('a1')).toBe('View screen')
+  expect(await label('a2')).toBe('View screen')
+  await pressed(pane, 'screen-view-a1')
+  expect(await until(async () => ((await label('a1')) === 'Hide screen' ? true : undefined))).toBe(true)
+  expect(await label('a2')).toBe('View screen')
+  // Hide screen closes the window and the button goes back
+  await pressed(pane, 'screen-view-a1')
+  expect(await until(async () => ran.find(one => one === 'fix-the-nose hide'))).toBe('fix-the-nose hide')
+  expect(await until(async () => ((await label('a1')) === 'View screen' ? true : undefined))).toBe(true)
+  // A window closed by the person's own close button, with the other screen's still open
+  await pressed(pane, 'screen-view-a1')
+  await pressed(pane, 'screen-view-a2')
+  expect(await until(async () => ((await label('a1')) === 'Hide screen' && (await label('a2')) === 'Hide screen' ? true : undefined))).toBe(true)
+  open['fix-the-ear']?.()
+  expect(await until(async () => ((await label('a2')) === 'View screen' ? true : undefined))).toBe(true)
+  expect(await label('a1')).toBe('Hide screen')
+})
+
+test("a card says its task is using its own screen, with View screen, only while it does: not while the screen stands ready, says nothing uses it or has closed its unused browser, and again once the task works there", SLOW, async ($, on) => {
+  // (8 Dec, the person: "sometimes it's using the screen, but it's doing nothing on that screen, so I'm confused"; a card read
+  // "Using its own screen" over "Serving · last: screen is ready, out of sight" while its task only watched a deploy)
+  let now = 1_700_000_000_000
+  let said = "Its own screen is ready, 1280 x 800, out of the person's sight\n"
+  const { clock } = world(on, { jobs: { output: () => said, wroteAt: () => now - 2_000 } })
+  const advance = async (ms: number) => ((now += ms), await clock.advance(ms))
+  await $.session.start(start)
+  await $.agent.spawn({ ...spawn, prompt: 'Fix the nose in /repo' } as never)
+  await $.tool.call({ tool: 'Bash', tool_use_id: 's1', agentId: 'a1', command: "'/mods/codopus/bin/screen' fix-the-nose start", description: 'Serve its own screen', run_in_background: true } as never)
+  const shows = async (want: boolean) =>
+    until(async () => {
+      await advance(20_000)
+      const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
+      const has = Boolean(await pane.find({ type: 'Text', text: 'Using its own screen' })) && (await pane.findAll({ type: 'Button' })).some(one => one.props.label === 'View screen')
+      const none = !(await pane.find({ type: 'Text', text: 'Using its own screen' })) && !(await pane.findAll({ type: 'Button' })).some(one => one.props.label === 'View screen')
+      // (its command's row stays, with what the screen said last)
+      const row = Boolean(await pane.find({ type: 'Text', text: /^Serving/ }))
+      await pane.unmount()
+      return row && (want ? has : none) ? true : undefined
+    })
+  expect(await shows(false)).toBe(true)
+  for (const [line, want] of [['Went to a page in its browser', true], ['Nothing is using the screen', false], ['The task is at work on the screen', true], ["Its browser's page moves with nobody looking: it draws nothing until the task next uses the screen", false], ['Clicked Save in Google Chrome', true], ["Closed its browser, unused for 10 minutes with nothing on it changing: it opens again with its pages at the task's next step", false]] as const) {
+    said += `${line}\n`
+    expect(`${line}: ${await shows(want)}`).toBe(`${line}: true`)
+  }
 })
 
 test('a question that asks the person for a value the task can get itself, a key\'s box too, is turned back once with where to get it: the 8 Dec box that asked them to paste FaceIQ\'s Slash account number from app.slash.com; what is theirs alone is shown at once', async ($, on) => {
@@ -147,5 +215,33 @@ test('a question that asks the person for a value the task can get itself, a key
   expect((await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'c4', agentId: 'a1', text: 'Touch ID: put your fingerprint so the Mac fills in the Example password on my screen.', details: ABOUT, screen: true } as never)).deny).toBeUndefined()
   // a question that only names what is recorded asks for none of it
   for (const [id, text] of [['d6', 'Send the email about the new payouts to every creator on 1 January?'], ['d7', 'Email Stripe support about the company name on the invoices?']] as const) expect(await ask(id, { text, details: ABOUT })).not.toContain('Not shown')
+  // A question for their hands on the screen waits until the screen stands where they are needed, read from the page there (8 Dec:
+  // a task asked them to top up fal.ai from fal's sign-in page, as it "did not know which sign-in method" the account used, and
+  // later signed in itself with Continue with Google): every time while it is a sign-in page, with each way to sign in it has;
+  // while it is not the page the question names; and while a payment's card field is not there, naming the press that is left
+  const page = (url: string, more: Record<string, unknown> = {}) => files.set('screen:page', JSON.stringify({ url, title: '', heading: '', password: false, user: false, code: false, typing: false, pay: false, names: [], ...more }))
+  const fal = { text: 'Top up the fal.ai balance (about 25 dollars) on the page I opened, so the 1 cent painting model works again', details: 'fal.ai answers "User is locked. Reason: Exhausted balance. Top up your balance at fal.ai/dashboard/billing." Sign in the way you normally do, add credit, then press Hand back.', screen: true }
+  page('https://fal.ai/login?returnTo=%2Fdashboard%2Fusage-billing%2Fbilling', { title: 'Login to fal', heading: 'Welcome to fal', names: ['Docs', 'Continue with GitHub', 'Continue with Google', 'Continue with Microsoft', 'Use SSO'] })
+  for (const id of ['f1', 'f2']) {
+    const signIn = await ask(id, fal)
+    expect(signIn).toMatch(/^Not shown: your screen is on a sign-in page \(https:\/\/fal\.ai\/login, "Login to fal"\).*the exact page and field where their hands are needed\. Sign in to fal\.ai yourself first/)
+    expect(signIn).toContain('- Their Chrome has no password saved for fal.ai.\n- The page offers "Continue with GitHub", "Continue with Google", "Continue with Microsoft": press them yourself')
+    expect(signIn).toMatch(/`\S*bin\/screen connect-slash accounts`.*\n- The Mac's own Passwords.*\nOnce in, record how.*`\S*bin\/details account fal\.ai --user EMAIL --signin HOW`/)
+  }
+  expect(await pane.find({ type: 'Text', text: /Top up the fal\.ai balance/ })).toBeUndefined()
+  page('https://accounts.google.com/v3/signin/accountchooser?client_id=1', { title: 'Sign in – Google accounts', heading: 'Choose an account', names: ['fal.ai'] })
+  expect(await ask('f3', fal)).toMatch(/^Not shown: your screen is on a sign-in page \(https:\/\/accounts\.google\.com\/v3\/signin\/accountchooser,.*Sign in to fal\.ai yourself first/)
+  page('https://github.com/settings/profile', { title: 'Your profile', names: ['Save'] })
+  expect(await ask('f4', fal)).toMatch(/^Not shown: your screen shows https:\/\/github\.com\/settings\/profile, "Your profile", not fal\.ai\/dashboard\/billing, the page your question is about\. Open it there yourself/)
+  page('https://fal.ai/dashboard/usage-billing/billing', { title: 'Billing | fal', names: ['Credits', 'Billing', 'Add credits'] })
+  expect(await ask('f5', fal)).toMatch(/^Not shown: your screen is on https:\/\/fal\.ai\/dashboard\/usage-billing\/billing, "Billing \| fal", which shows no card or payment field.*The page's own "Add credits" opens it: press it yourself/)
+  page('https://fal.ai/dashboard/usage-billing/credits#buy-credits', { title: 'Billing | fal', names: ['Add credits', 'Quick buy $25.00 credits'] })
+  expect(await ask('f6', fal)).toMatch(/^Not shown: .*where the last press looks to be "Quick buy \$25\.00 credits"\. Check the amount, then make that press yourself: Codopus asks the person on a confirmation card/)
+  // (what only their hands give passes on a sign-in page; a card's field on the page, or the typing cursor in theirs, passes)
+  page('https://fal.ai/login', { title: 'Login to fal', password: true })
+  expect(await ask('f7', { text: 'Touch ID: put your fingerprint so the Mac fills in the fal.ai password on my screen.', screen: true })).not.toContain('Not shown')
+  page('https://fal.ai/dashboard/usage-billing/billing', { title: 'Billing | fal', pay: true, names: ['Add credits', 'Save card'] })
+  expect(await ask('f8', fal)).not.toContain('Not shown')
+  files.delete('screen:page')
   await pane.unmount()
 })

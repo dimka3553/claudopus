@@ -2,6 +2,18 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.439 · 8 December 2026
+- A task can no longer ask for your hands on its screen too early. Before the question reaches you, Codopus reads the page on the task's screen and sends the question back while that page is a sign-in page, a different page from the one the question names, or a payment page with no card field showing. Each time it tells the task its next step: the sign-in buttons the page offers, what your Chrome, your Google accounts and the Mac's Passwords have, or the button that opens the payment. So when you press View screen, it already shows the field your hands are needed in.
+- When a card is already saved on the site and only the buy button is left, the task presses it itself, and you approve the amount on a confirmation card instead of on its screen.
+- The window onto a task's screen has the question's words as its title, so it says what your hands are needed for.
+
+## 0.2.438 · 8 December 2026
+- While you are viewing a task's screen, its View screen button reads Hide screen and closes the window; it goes back to View screen when the window closes, on the card and on a question.
+
+## 0.2.437 · 8 December 2026
+- A command that only reads, such as a look at a deploy's log or the list of live deploys, no longer asks you to put something live
+- Your Push it on a task's question now covers that push and the one deploy of the same change, in every project, so you are asked once
+
 ## 0.2.436 · 8 December 2026
 - View screen opens at once with the task's screen in it, every time: it used to wait for the Mac's live picture to start, which at times took a long while or never came, so a press seemed ignored and the window then stood black. When the Mac gives a screen's program no picture at all, the picture is now read another way, and it keeps coming while nothing on the screen moves.
 - A task's own screen is ready in about half the time, its first picture comes in a fraction of the time, and its browser opens faster: a second screen's browser no longer waits a second or more for its copy of your sign-ins, and the fixed waits around a browser's or an app's start are gone.

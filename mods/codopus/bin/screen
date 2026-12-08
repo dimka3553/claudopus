@@ -23,6 +23,12 @@
 # In its browser a click, a drag and the wheel are a real mouse's at that very spot, sent to the browser alone, so the person's
 # pointer stays theirs; --pointer borrows their pointer for a moment for the few things that take nothing else (a drop).
 #   screen NAME js CODE               screen NAME tabs | tab N       screen NAME windows      screen NAME info
+#   screen NAME log [WORDS] [--all]   what went wrong in its page since this was last read, as a developer reads it in the
+#                                     browser's tools: its console's lines, the requests that failed, the parts that jumped
+#                                     with no press, the moments it froze. Each step's answer already names what of these is new
+#   screen NAME watch [S] [--strip OUT.png] [--place N]   watches it for S seconds (2) and says in a few lines where it changed,
+#                                     how often and by how much (a flicker, a shake, a motion that runs on); --strip: one picture
+#                                     of the place that changed most, or of place N, moment by moment
 #   screen NAME aim click WORDS|X Y   what that press would hit, as one line of JSON, pressing nothing (also aim key, type, js)
 #   screen NAME view [--control] [--title T]   the person's window onto it; --control with their hands on it (a sign-in)
 #   screen NAME wait                  ends when the person hands the screen back         screen NAME back   takes it back
@@ -30,6 +36,9 @@
 #   screen list                       the screens there are    screen check   whether this Mac allows it     screen help
 # Exit 0 done, 1 it could not, 2 wrong words, 3 the person has the screen, 4 no such screen, 5 already there, 7 a press that waits for the
 # person's confirmation, 69 not on this system.
+# A screen nobody uses costs next to nothing: its browser is hidden while its page moves unseen, and closed once the screen has
+# stood still for ten minutes, to open again with its pages and sign-ins at the task's next step. Each screen is served by its own
+# copy of the program (screens/own/…), as programs from one file take each other's pictures of the screen away.
 # A Mac with macOS 14 or later only: the screen is a virtual display, and nothing like it is built for Linux or Windows yet.
 here=$(cd "$(dirname "$0")" && pwd)
 if [ "$(uname -s)" != Darwin ]; then echo "screen: a task's own screen is made on a Mac only" >&2; exit 69; fi
