@@ -310,6 +310,14 @@ export const stepsOf = (text: string): Steps | undefined => {
     return undefined
   }
 }
+// What a step that failed left as it was
+export const keptSaid = (fail: Fail, loaded: string) =>
+  fail === 'installed-mismatch' ? `New chats keep v${loaded}.` : fail === 'kept-copy' ? `This chat still runs v${loaded}.` : `Nothing changed: this chat still runs v${loaded}.`
+// Why Update could not update this chat, where Update's own words differ from FAILS'
+export const ONE_PRESS_FAILS: Partial<Record<Fail, string>> = {
+  'newer-out': 'a newer version came out while Codopus was updating',
+  gone: 'the new version is no longer there',
+}
 // A step under way that has said nothing for this long has stopped: its chat closed or reloaded mid-way
 export const STEP_STALE = 90_000
 
@@ -497,7 +505,9 @@ export const folderMarketplace = (known: string, root: string): string | undefin
 
 // What the panel says, worked out from what is true now: the version this chat runs, the version the Mac has (installed, or the
 // folder it runs from), what the last look saw, the steps file, and what the person put off or skipped. `reload` is a chat behind
-// what the Mac has; `cannot` a set-up a release never reaches
+// what the Mac has, said only while nothing newer than that is out; `cannot` a set-up a release never reaches
+// Whether a notice offers a version newer than the one the Mac has ready: that one is then not said to be ready
+export const isPastReady = (n: Notice | undefined, installed: string) => Boolean(n && n.kind !== 'reload' && isVersion(installed) && isNewer(n.version, installed))
 export type Notice =
   | { kind: 'available'; version: string; count: number }
   | { kind: 'downloading'; version: string; pct?: number; got?: number }
@@ -520,12 +530,15 @@ export const noticeOf = (at: {
   const { loaded, installed, steps, now } = at
   if (!isVersion(loaded)) return undefined
   const isPut = (version: string) => Boolean(at.later && at.later.version === version && now < at.later.until)
-  // The Mac has a newer copy than this chat runs: what is left is this chat's reload
-  if (isVersion(installed) && isNewer(installed, loaded)) return isPut(installed) ? undefined : { kind: 'reload', version: installed }
   const out = [at.seen, at.page?.version].filter(isVersion).sort((a, b) => (isNewer(a, b) ? -1 : 1))[0] ?? ''
   const isOut = (version: string) => isNewer(version, loaded) && !(isVersion(at.skipped) && !isNewer(version, at.skipped)) && !isPut(version)
-  // A step on this Mac, for a version still newer than this chat's and no older than the newest out
-  if (steps && isNewer(steps.version, loaded) && !(out && isNewer(out, steps.version))) {
+  // What the Mac has, when that is newer than this chat runs
+  const has = isVersion(installed) && isNewer(installed, loaded) ? installed : loaded
+  // The Mac has a newer copy than this chat runs: what is left is this chat's reload. Not while a still newer one is out (8 Dec: 0.2.422
+  // was said to be ready beside 0.2.423 out, two updates for one): then the newest is offered, and one update lands on it
+  if (has !== loaded && !(out && isNewer(out, has) && isOut(out))) return isPut(has) ? undefined : { kind: 'reload', version: has }
+  // A step on this Mac, for a version still newer than this chat's and the Mac's, and no older than the newest out
+  if (steps && isNewer(steps.version, has) && !(out && isNewer(out, steps.version))) {
     const isLive = now - steps.at < STEP_STALE && now >= steps.at
     if (steps.stage === 'downloading' || steps.stage === 'installing')
       return isLive

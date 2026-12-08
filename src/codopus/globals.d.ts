@@ -269,8 +269,11 @@ declare global {
   export import install = M7.install
   export import installedFrom = M7.installedFrom
   export import isNewer = M7.isNewer
+  export import isPastReady = M7.isPastReady
   export import isUpdateDue = M7.isUpdateDue
+  export import ONE_PRESS_FAILS = M7.ONE_PRESS_FAILS
   export import isVersion = M7.isVersion
+  export import keptSaid = M7.keptSaid
   export import lookEveryOf = M7.lookEveryOf
   export import LOOK_EVERY_HOURS = M7.LOOK_EVERY_HOURS
   export import missedOn = M7.missedOn

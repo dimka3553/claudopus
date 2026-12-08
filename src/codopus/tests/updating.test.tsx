@@ -178,6 +178,14 @@ test('each step stands through a reload: a chat that loads finds the download wa
   await stopped.unmount()
   const behind = await $.ui.mount(listAt())
   await shownIn(behind, 'v0.1.0 · v0.1.2 ready: /reload-plugins')
+  // A still newer version comes out before this chat reloads: only that one is offered, and the one in between is no longer said to be ready
+  files.set(`${MEMORY}/update-seen.json`, JSON.stringify({ at: UPD_NOW, version: '0.1.3', result: 'seen' }))
+  await behind.unmount()
+  const newest = await $.ui.mount(listAt())
+  await shownIn(newest, 'Codopus v0.1.3 is out')
+  expect((await keyed(newest, 'update-download'))?.props.label).toBe('Update')
+  expect(await newest.find({ type: 'Text', text: /0\.1\.2 ready/ })).toBeUndefined()
+  await shownIn(newest, 'v0.1.0')
 })
 
 test('a steps file that says a download was checked, with no such download in the repo, is not believed: the panel offers the download again', SLOW, async ($, on) => {

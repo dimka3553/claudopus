@@ -11,7 +11,7 @@ import type { Answer, Off } from './shared'
 import { accountFolders, accountsOf, ALERTS, syncAccounts, clearModel, configMore, configView, editing, fillModels, heavyModeOf, leanOf, modelsIn, modelsOf, modelsShort, parse, ROLES, SAME, TEXTS } from './config'
 import type { AccountFolder, Config, ConfigShown, HeavyMode, Lean, LeanKey, Models, Role } from './config'
 import type { Fail, LookIo, Notice, Published, Source, Steps } from './update'
-import { copyOf, download, windowsAppData, windowsEngine as windowsEngineOf, FAILS, folderMarketplace, folderReady, install, installedFrom, isNewer, isUpdateDue, isVersion, lookEveryOf, LOOK_EVERY_HOURS, missedOn, noticeOf, publishedOf, RELOAD_AGAIN, RELOAD_EVERY, scopeOf, sizeText, stampOf, stepsOf, UPDATE_AFTER, UPDATE_LOOK, updatedArt, updatedFrom, updatedLook, UPDATED_FOR, UPDATED_LATE, UPDATED_SAYS, VERSION_PAGE, VERSION_WAIT, versionOnPage } from './update'
+import { copyOf, download, windowsAppData, windowsEngine as windowsEngineOf, FAILS, folderMarketplace, folderReady, install, installedFrom, isNewer, isPastReady, isUpdateDue, ONE_PRESS_FAILS, isVersion, keptSaid, lookEveryOf, LOOK_EVERY_HOURS, missedOn, noticeOf, publishedOf, RELOAD_AGAIN, RELOAD_EVERY, scopeOf, sizeText, stampOf, stepsOf, UPDATE_AFTER, UPDATE_LOOK, updatedArt, updatedFrom, updatedLook, UPDATED_FOR, UPDATED_LATE, UPDATED_SAYS, VERSION_PAGE, VERSION_WAIT, versionOnPage } from './update'
 import { changelogOf, fitted, isScreenDue, missedOf, previousOf, seenIn, TAB_BUDGET } from './changelog'
 import type { Version } from './changelog'
 import { tabMoveQueue } from './tabmoves'
@@ -4923,7 +4923,8 @@ return { version, installed, isWaiting: Boolean(version && installed && isNewer(
 const aboutView = async ($: EngineInterface, ui: Ui, surface?: string) => {
 const { Box, Link, Text } = ui
 const app = await (async () => (await $.session.version()).version)().catch(() => '')
-const { version, installed, isWaiting } = await versionsOf($)
+const { version, installed, isWaiting: isHad } = await versionsOf($)
+const isWaiting = isHad && !isPastReady(await noticeNow($, version, installed).catch(() => undefined), installed)
 const line = (key: string, name: string, body: JSX.Element) => (
 <Box key={key} flexDirection="row" alignItems="flex-start" gap={2} flexShrink={0}>
 <Box width={9} flexShrink={0}>
@@ -7101,10 +7102,6 @@ busyAt,
 : ''
 const NOTICE_EDGE = '#80808070'
 const STEPS = ['Download', 'Install'] as const
-const ONE_PRESS_FAILS: Partial<Record<Fail, string>> = {
-'newer-out': 'a newer version came out while Codopus was updating',
-gone: 'the new version is no longer there',
-}
 const noticeCard = async ($: EngineInterface, ui: Ui, n: Notice | undefined, loaded: string) => {
 const now = await nowOf($)
 const busy = now - busyAt < 10_000 ? <ui.Text key="update-busy" dimColor wrap="wrap">Another chat is updating Codopus. Try again in a moment.</ui.Text> : null
@@ -7187,18 +7184,12 @@ return box(
 }
 if (n.kind === 'installing') return box('installing', [title(`Installing Codopus v${v}…`), track(1)], [])
 if (n.kind === 'reload') return null
-const detail = ''
 const which = isOne ? 'update' : n.step === 'download' ? 'download' : 'install'
 const why = (isOne ? ONE_PRESS_FAILS[n.fail] : undefined) ?? FAILS[n.fail]
-const kept =
-n.fail === 'installed-mismatch'
-? `New chats keep v${loaded}.`
-: n.fail === 'kept-copy'
-? `This chat still runs v${loaded}.`
-: `Nothing changed: this chat still runs v${loaded}.`
+const kept = keptSaid(n.fail, loaded)
 return box(
 'failed',
-[title(`Couldn't ${which} Codopus v${v}`), line('why', `${why.replace(/^./, c => c.toUpperCase())}${detail}. ${kept}`)],
+[title(`Couldn't ${which} Codopus v${v}`), line('why', `${why.replace(/^./, c => c.toUpperCase())}. ${kept}`)],
 [<ui.Button key={`update-again-${presses}`} label="Try again" onPress={() => downloadPress($, v)} />, ...quiet('failed', v)],
 )
 }
@@ -17496,7 +17487,8 @@ const n = (kind: number) => up.filter(one => kindOf(one) === kind).length
 return { waiting: notices.length + n(2), delivered: n(3), working: n(1) + restFlows.filter(f => f.status === 'working').length, starred: starredCount(), planned: plans?.n }
 }
 if (paneId === LIST && !alone) for (const one of [...own, ...elsewhere]) if (isStarred(one.id)) void starAdd($, starMoved(starSeen(one), at)).catch(() => undefined)
-const outCard = alone ? null : (await noticeCard($, ui, await upKept($, 'n', () => noticeNow($, versions.version, versions.installed).catch(() => undefined)), versions.version).catch(() => null)) ?? screen ?? null
+const notice = alone ? undefined : await upKept($, 'n', () => noticeNow($, versions.version, versions.installed).catch(() => undefined))
+const outCard = alone ? null : (await noticeCard($, ui, notice, versions.version).catch(() => null)) ?? screen ?? null
 return (
 <Box flexDirection="column" gap={isInline ? 0 : 1} minHeight={e.props.scroll.bodyRows}>
 {!alone ? (
@@ -17514,7 +17506,7 @@ nameLine(ui, updated)
 <Text bold>Codopus</Text>
 </Box>
 {versions.version ? (
-<Text key="head-version" dimColor wrap="truncate-end">{`v${versions.version}${versions.isWaiting ? ` · v${versions.installed} ready: /reload-plugins` : ''}`}</Text>
+<Text key="head-version" dimColor wrap="truncate-end">{`v${versions.version}${versions.isWaiting && !isPastReady(notice, versions.installed) ? ` · v${versions.installed} ready: /reload-plugins` : ''}`}</Text>
 ) : null}
 </Box>
 )}
