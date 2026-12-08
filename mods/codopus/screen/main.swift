@@ -1302,11 +1302,11 @@ enum Focus { case none, app(pid_t) }
         watch.setEventHandler { [weak self] in
             guard let self else { return }
             // (an unused screen looks at itself every two seconds, not twice a second)
-            ticks += self.paceFast ? 1 : 4
+            ticks += 1
             self.pace()
             self.keepMouseOut()
             self.keepDrawn()
-            if ticks % 4 == 0 {
+            if !self.paceFast || ticks % 4 == 0 {
                 self.mind()
                 // (and it stays in its far corner, should the Mac have put it elsewhere since)
                 self.tuck()
@@ -2752,6 +2752,7 @@ enum Focus { case none, app(pid_t) }
         Task { @MainActor in
             defer { isMinding = false }
             let one = await stirs()
+            mark("mind: unused \(Int(Date().timeIntervalSince(usedAt))) s, \(one.last == nil ? "no picture of its page" : one.isMoving ? "its page moves" : "its page stands")\(still.map { ", the same for \(Int(Date().timeIntervalSince($0.since))) s" } ?? "")")
             guard usedAt == used, steps == 0, !isPersons, window == nil, let b = one.last else { return }
             if one.isMoving {
                 // (what moves goes on moving: a change that is over a moment later was the browser's own, a tab's icon arriving)
@@ -2770,7 +2771,9 @@ enum Focus { case none, app(pid_t) }
             let unused = Date().timeIntervalSince(usedAt)
             let typed = typedAt.map { $0.url == (eye()?.url ?? $0.url) } ?? false
             let need = typed ? sleepAfter * 3 : sleepAfter
-            if unused >= need, Date().timeIntervalSince(s.since) >= need - every * 1.5 - 1 { await shut(unused: unused) }
+            // (the same for the last third of that time: a page that changed once on the way, a clock in it or a notice, is closed
+            // a little later, and one that goes on changing never)
+            if unused >= need, Date().timeIntervalSince(s.since) >= need / 3 { await shut(unused: unused) }
         }
     }
     /// Whether the screen's picture changes within a third of a second, and its last picture as squares: six pictures at once,
@@ -2789,7 +2792,11 @@ enum Focus { case none, app(pid_t) }
     private func browserArea() -> [CGRect] {
         guard let b = browser else { return [] }
         let o = bounds
-        return windowsHere().filter { $0.pid == b.processIdentifier && $0.layer == 0 }.map { $0.r.offsetBy(dx: -o.minX, dy: -o.minY) }
+        let wins = windowsHere().filter { $0.pid == b.processIdentifier && $0.layer == 0 }.map { $0.r.offsetBy(dx: -o.minX, dy: -o.minY) }
+        // (the page itself where its place is known, else the windows without their top, where the browser's own tabs and bar
+        // are, which change by themselves: an icon that arrives, a notice of the browser's)
+        if let a = pageArea?.r.offsetBy(dx: 0, dy: 0), wins.contains(where: { $0.intersects(a) }) { return [a] }
+        return wins.map { CGRect(x: $0.minX, y: $0.minY + 90, width: $0.width, height: max(0, $0.height - 90)) }.filter { $0.height > 0 }
     }
     /// Whether the browser's picture changes within a third of a second (more than a typing cursor's blink), and its picture
     /// as squares, those outside its windows left blank. Filmed, as two pictures a moment apart catch a part that flips in an
@@ -2976,7 +2983,9 @@ enum Focus { case none, app(pid_t) }
             if movingTold != e.url, !grabsOutside {
                 movingTold = e.url
                 // (a part that is still changing at the end of the moment: what only settled after the step is over by then)
-                if let d = await burst(0.25)?.first(where: { $0.when.count >= 3 && $0.last >= 0.15 && $0.box.width > 4 && $0.box.width * $0.box.height >= 256 })?.box {
+                let filmed = await burst(0.35)
+                mark("news: filmed \(filmed.map { "\($0.count) places" + $0.prefix(3).map { " \(Int($0.box.width))x\(Int($0.box.height)) \($0.when.count) times, last \(String(format: "%.2f", $0.last))" }.joined(separator: ";") } ?? "nothing")")
+                if let d = filmed?.first(where: { $0.when.count >= 3 && $0.last >= 0.2 && $0.box.width > 4 && $0.box.width * $0.box.height >= 256 })?.box {
                     s += "\nsomething on the screen keeps moving, around \(Int(d.midX)),\(Int(d.midY)) (\(Int(d.width)) x \(Int(d.height))): `screen \(name) watch` says what moves, how often and by how much"
                 }
             }
