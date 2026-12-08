@@ -4,21 +4,29 @@
 # by screen/build.sh); this runs it.
 #   screen NAME start [--size WxH]    make the screen and serve it until stopped: run it in the background. NAME is the task's own
 #                                     (its scratch folder's name), and the screen goes when this ends, however it ends
-#   screen NAME shot OUT.png          a picture of it          screen NAME browser [URL] [--new]   its browser, or a page in it
-#   screen NAME app APP [ARG...]      an app, opened there     screen NAME click X Y [--right] [--double] [--pointer] [--reader]
-#   screen NAME look [WORDS] [--wait S]   what is on it, read as a screen reader reads it: each part's name, state and place
-#   screen NAME click WORDS           a press on the part of that name, where it is drawn; click, type and key say what they did
-#   screen NAME type TEXT             screen NAME key KEYS...  screen NAME scroll X Y DY [DX]      screen NAME drag X1 Y1 X2 Y2 [--pointer]
+#   screen NAME browser [URL] [--new]   its browser, or a page in it, answered once it has loaded     screen NAME app APP [ARG...]
+#   screen NAME accounts              its browser's Chrome profiles and the Google account each is signed in to; `browser URL --as
+#                                     EMAIL` opens a page as one of them, or in a new profile kept for that account
+#   screen NAME look [WORDS] [--wait S] [--gone]   what is on it, read as a screen reader reads it (each part's name, state and
+#                                     place) and as the page itself knows it (a part with no role that takes a press, an icon's
+#                                     name, a list's choices, what scrolls and how far, a canvas's words, what it said and is
+#                                     gone again, whether it is still loading)
+#   screen NAME shot OUT.png [--zoom X Y [W H]] [--marks]   a picture of it; a part of it large with its X and Y; its parts numbered
+#   screen NAME click WORDS [--near WORDS] | X Y [--right] [--double] [--triple] [--shift] [--cmd] [--pointer] [--reader]
+#   screen NAME hover WORDS | X Y     screen NAME set WORDS VALUE     screen NAME drag A to B | X1 Y1 X2 Y2 [--pointer]
+#   screen NAME type TEXT             screen NAME key KEYS...  screen NAME scroll [X Y|NAME] DY|top|end|N% [--until WORDS]
+#                                     each of these says what it did once the page has settled: what shows now, what is gone,
+#                                     where the page went, what it said meanwhile, and whether the picture changed
 #   screen NAME type --key KEY        types the key or password saved as KEY into the field in front, straight from the keychain
 #                                     through the secret runner (which asks for one not saved yet, once): the value is in no
 #                                     command line and nothing printed, so a task signs in with a password it never reads
 # In its browser a click, a drag and the wheel are a real mouse's at that very spot, sent to the browser alone, so the person's
-# pointer stays theirs; --pointer borrows their pointer for a moment for the few things that take nothing else (a slider, a drop).
-#   screen NAME js CODE               screen NAME windows      screen NAME info
+# pointer stays theirs; --pointer borrows their pointer for a moment for the few things that take nothing else (a drop).
+#   screen NAME js CODE               screen NAME tabs | tab N       screen NAME windows      screen NAME info
 #   screen NAME view [--control] [--title T]   the person's window onto it; --control with their hands on it (a sign-in)
 #   screen NAME wait                  ends when the person hands the screen back         screen NAME back   takes it back
 #   screen NAME stop                  closes what is open on it and removes it
-#   screen list                       the screens there are    screen check   whether this Mac allows it
+#   screen list                       the screens there are    screen check   whether this Mac allows it     screen help
 # Exit 0 done, 1 it could not, 2 wrong words, 3 the person has the screen, 4 no such screen, 5 already there, 69 not on this system.
 # A Mac with macOS 14 or later only: the screen is a virtual display, and nothing like it is built for Linux or Windows yet.
 here=$(cd "$(dirname "$0")" && pwd)

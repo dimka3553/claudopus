@@ -1,0 +1,9 @@
+- A task now knows when a page on its screen is ready: each press, key, typing, hover, drag and scroll answers once the page has stopped changing, and says so when it is still loading or busy.
+- A message that shows for a moment and goes (a "Saved" in a corner, a tooltip, a warning) is no longer missed: the task is told what the page said since its last step, and for how long it showed.
+- A task sees more of a page: buttons that are only an icon are named by their icon ("trash", "pencil"), parts that take a press but are not real buttons are listed, a list shows its choices, a long list says how far it is scrolled and how many rows it has, and the words drawn in a canvas are read with where they are.
+- New for a task's hands on its screen: resting the pointer on a part to open a menu or tooltip, setting a slider, a date, a time, a list or a box in one step that reads the result back, dragging one part onto another by their names, scrolling a long list until given words show, and going to the top, the end or a place in it at once.
+- A press at a spot says what it landed on, a press by name says when something else lies over the part, and of several parts with the same name the task can pick the one beside given words. When nothing a screen reader reads changed, the task is told whether the picture did and what is drawn there now.
+- For small or crowded parts a task can take a picture of one area drawn large with the screen's own coordinates on it, or a picture with every pressable part numbered.
+- A button of a page that opens a menu of the page's own is pressed like any button; before, it got the typing cursor and no press.
+- A task can see which Google accounts its browser is signed in to and open a page as the one the work belongs to, each account in a Chrome profile of its own that keeps its sign-in from task to task.
+- A page's own "OK or Cancel" question is read once and answered by pressing its button by name.
