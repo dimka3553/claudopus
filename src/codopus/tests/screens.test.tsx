@@ -2,7 +2,9 @@
 
 test("a task serving a screen of its own says so on its card with View screen, which opens the person's window onto it; a question asked with `screen` has View screen too, which opens that window with their hands on it, and without a screen the task is told to start one; and a screen left serving is stopped once its task is delivered", async ($, on) => {
   const ran: string[] = []
-  const { appended } = world(on, { slow: what => (/bin\/screen /.test(what) ? void ran.push(what.replace(/^run \S*bin\/screen /, '')) : undefined) })
+  // (the first wait for their hand back ends as the runner's does when they close their window instead: exit 6)
+  let waits = 0
+  const { appended } = world(on, { slow: what => (/bin\/screen /.test(what) ? (ran.push(what.replace(/^run \S*bin\/screen /, '')), / wait$/.test(what) && ++waits === 1 ? 6 : undefined) : undefined) })
   await $.session.start(start)
   await $.agent.spawn({ ...spawn, prompt: 'Fix the nose in /repo' } as never)
   const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
@@ -55,8 +57,17 @@ test("a task serving a screen of its own says so on its card with View screen, w
   expect((await pane.findAll({ type: 'Button' })).some(one => one.props.label === 'I signed in')).toBe(false)
   await pane.press({ key: onAsk?.key ?? 'no View screen on the question' })
   expect(await until(async () => ran.find(one => one.includes('--control')))).toBe('fix-the-nose view --control --title Fix the nose')
-  // Handing the screen back is the answer: the task hears it at once, and the question goes
+  // Their window closed without Hand back is no answer (8 Dec, the person: "when I closed it, it assumed that I'm giving the
+  // control back to it ... Until it got what it needed, I still didn't give it back"): the question stays with View screen and
+  // says so, and the task is told to look and to carry on only if the step is done
   expect(await until(async () => ran.find(one => one.endsWith(' wait')))).toBe('fix-the-nose wait')
+  expect(await until(async () => appended.find(line => line.startsWith('a1: ') && line.includes('closed their window onto your screen without pressing Hand back')))).toMatch(/your question stays open on your card.*`\S*bin\/screen fix-the-nose look`.*If it is not, leave the page as it is and end your step/)
+  expect(await until(async () => pane.find({ type: 'Text', text: 'You closed the screen without Hand back, so this is still open. View screen opens it again.' }))).toBeDefined()
+  expect(appended.some(line => line.includes('pressed "Hand back"'))).toBe(false)
+  const again = await until(async () => (await views()).find(one => !/^screen-view-a1-/.test(one.key ?? '')))
+  await pane.press({ key: again?.key ?? 'no View screen on the question left open' })
+  // Handing the screen back is the answer: the task hears it at once, and the question goes
+  expect(await until(async () => (ran.filter(one => one.endsWith(' wait')).length === 2 ? true : undefined))).toBe(true)
   expect(await until(async () => appended.find(line => line.startsWith('a1: ') && line.includes('pressed "Hand back"')))).toContain('in answer to your question: Sign in to Google on my screen.')
   expect(await until(async () => ((await views()).some(one => !/^screen-view-a1-/.test(one.key ?? ''))) ? undefined : true)).toBe(true)
   // Delivered with the screen still serving: it is stopped, once
@@ -92,7 +103,7 @@ test('a question that asks the person for a value the task can get itself, a key
   // What the person's details already hold is never asked for: a detail a form asks for and an account's sign-in are turned back
   // with what is recorded, the password by the name it is saved under and how to type it unread; once each, so what is left
   // (a code from their phone) and a question that was for something else still reach them
-  files.set(`${MEMORY}/details.json`, JSON.stringify({ details: [{ label: 'Company name', value: 'Acme Films Ltd' }, { label: 'Email', value: 'sam@example.com' }], accounts: [{ site: 'stripe.com', user: 'sam@example.com', password: 'STRIPE_PASSWORD', for: 'payments' }, { site: 'slash.com', user: 'sam@example.com' }], keys: {} }))
+  files.set(`${MEMORY}/details.json`, JSON.stringify({ details: [{ label: 'Company name', value: 'Acme Films Ltd' }, { label: 'Email', value: 'sam@example.com' }], accounts: [{ site: 'stripe.com', user: 'sam@example.com', password: 'STRIPE_PASSWORD', for: 'payments' }, { site: 'slash.com', user: 'sam@example.com' }], keys: {}, chrome: [{ site: 'github.com', user: 'sam-hub' }] }))
   const held = await ask('d1', { text: "What's your company name for Stripe's onboarding form?", details: ABOUT })
   expect(held).toMatch(/^Not shown: the person's details already hold this, so they are not asked for it again\.\n- Company name: Acme Films Ltd\nFill it in yourself/)
   expect(held).toMatch(/`\S*bin\/details` prints all that is recorded/)
@@ -103,7 +114,14 @@ test('a question that asks the person for a value the task can get itself, a key
   expect(hands).toMatch(/^Not shown[^\n]*\n- stripe\.com \(payments\): signs in as sam@example\.com; its password is saved as STRIPE_PASSWORD[^\n]*`\S*bin\/screen NAME type --key STRIPE_PASSWORD` and never read\nFill it in yourself/)
   // what is left is a sign-in a password does, which is asked with its boxes above the chat, never as a step on the task's screen
   expect(await ask('d5', { text: 'Sign in to Slash and to Stripe on my screen.', screen: true })).toMatch(/^Not shown: a sign-in is asked for with `login`, never as a step on your screen/)
-  expect(await ask('d8', { text: 'Sign in to Slash and to Stripe on my screen.', screen: true })).not.toContain('Not shown')
+  // every time and in any words, the 8 Dec question that got through by naming Hand back too: no password is typed on a screen
+  for (const [id, text] of [['d8', 'Sign in to Slash and to Stripe on my screen.'], ['d9', "Sign in to Slash on my screen, then Hand back. I'll send the $10 to Clipify myself."], ['d10', 'Type your Slash password on my screen and approve it, then I pay.']] as const) expect(await ask(id, { text, screen: true })).toMatch(/^Not shown: a sign-in is asked for with `login`, never as a step on your screen, however it is worded/)
+  // (what no box can give is still asked for there)
+  expect(await ask('d11', { text: "Solve the captcha on Slash's sign-in page on my screen.", screen: true })).not.toContain('a sign-in is asked for with `login`')
+  // A sign-in their Chrome has saved is not asked for either: the task's browser fills it in. Asked again, as when the site
+  // refused it, it gets its boxes, with the name Chrome has it under filled in
+  expect(await ask('c1', { text: 'Sign in to GitHub?', details: ABOUT, login: 'github.com' })).toMatch(/^Not shown: the person is not asked to type a sign-in their Chrome has saved\. github\.com signs in as sam-hub with the password the person's Chrome has saved, which the browser on your own screen has too.*take Chrome's suggestion \(`key down`, `key enter`\); then press the page's own button/)
+  expect(await ask('c2', { text: 'Sign in to GitHub?', details: ABOUT, login: 'github.com' })).toMatch(/^Shown above the chat and on your card as boxes for github\.com: Email \(filled in: sam-hub\), Password/)
   // a question that only names what is recorded asks for none of it
   for (const [id, text] of [['d6', 'Send the email about the new payouts to every creator on 1 January?'], ['d7', 'Email Stripe support about the company name on the invoices?']] as const) expect(await ask(id, { text, details: ABOUT })).not.toContain('Not shown')
   await pane.unmount()

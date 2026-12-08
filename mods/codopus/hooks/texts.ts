@@ -493,16 +493,24 @@ export const fetchBack = (task: string | undefined, asked: string, details: stri
 // credentials, all of the emails, passwords, and keys... I don't even need to think about things"). Read here for the list of
 // keys' For column, and for a question that asks the person for what it already holds
 export const DETAILS_STATE = 'details.json'
-type KnownAccount = { site: string; user: string; password: string; signin: string; for: string }
+type KnownAccount = { site: string; user: string; password: string; signin: string; for: string; chrome?: boolean }
 type Known = { details: { label: string; value: string }[]; accounts: KnownAccount[]; keys: Record<string, { for: string; site: string; account: string }> }
 const flatLine = (x: unknown) => (typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, 200) : '')
+// A sign-in the person's Chrome has saved: the task's browser has it too, through their Google account's sync, and fills it in
+// there itself, so nobody types it (8 Dec, the person: "I of course have the keychain. Can we not use the keychain in that context to know
+// what's there and to prefill some details")
+const CHROME_FILLS =
+  "the password {name}'s Chrome has saved, which the browser on your own screen has too, through their Google account, and fills in itself: open the site's sign-in page there, click its email or password field, and where the fields are not filled already take Chrome's suggestion (`key down`, `key enter`)"
 export const knownOf = (text: string): Known => {
   const known: Known = { details: [], accounts: [], keys: {} }
   try {
-    const all = JSON.parse(text || '{}') as { details?: unknown; accounts?: unknown; keys?: unknown }
+    const all = JSON.parse(text || '{}') as { details?: unknown; accounts?: unknown; keys?: unknown; chrome?: unknown }
     const rows = (x: unknown) => (Array.isArray(x) ? x.filter((one): one is Record<string, unknown> => Boolean(one) && typeof one === 'object') : [])
     known.details = rows(all.details).map(one => ({ label: flatLine(one.label), value: flatLine(one.value) })).filter(one => one.label && one.value)
     known.accounts = rows(all.accounts).map(one => ({ site: flatLine(one.site).toLowerCase(), user: flatLine(one.user), password: flatLine(one.password), signin: flatLine(one.signin), for: flatLine(one.for) })).filter(one => one.site)
+    // (the sign-ins the person's Chrome has saved, by site, written there by the details runner: after the recorded accounts,
+    // which win where both name a site)
+    known.accounts.push(...rows(all.chrome).map(one => ({ site: flatLine(one.site).toLowerCase(), user: flatLine(one.user), password: '', signin: CHROME_FILLS, chrome: true, for: '' })).filter(one => one.site))
     if (all.keys && typeof all.keys === 'object' && !Array.isArray(all.keys))
       for (const [name, one] of Object.entries(all.keys as Record<string, unknown>)) if (one && typeof one === 'object') known.keys[name] = { for: flatLine((one as { for?: unknown }).for), site: flatLine((one as { site?: unknown }).site), account: flatLine((one as { account?: unknown }).account) }
   } catch {}
@@ -599,6 +607,13 @@ export const signInOf = (task: string | undefined, input: { login?: unknown; fie
     return [{ name, label: label.slice(0, 60), ...(value ? { value } : {}) }]
   })
   if (!fields.length) return LOGIN_BAD
+  // Their Chrome has it saved: turned back once, so the browser on the task's screen fills it in and nobody types it; one
+  // Chrome did not fill, or the site refused, is asked for again and gets its boxes, the email it is saved under filled in
+  const saved = account?.password ? undefined : known.accounts.find(one => one.chrome && (one.site === site || siteWord(one.site) === siteWord(site)))
+  if (saved && !signTold.has(`${task}:${site}`)) {
+    signTold.add(`${task}:${site}`)
+    return `Not shown: {name} is not asked to type a sign-in their Chrome has saved. ${saved.site}${saved.user ? ` signs in as ${saved.user}` : ''} with ${saved.signin}; then ${SIGN_AFTER} If Chrome asks for Touch ID before it fills it in, ask for that touch alone with \`screen: true\`. Ask again with \`login\` only if Chrome fills nothing in or the site refuses what it filled.`
+  }
   // All of it is saved already: turned back once, so one the site refused is asked for again
   const isSaved = Boolean(account?.user && account.password) && fields.every(one => (one.key ? one.key === account?.password : one.value))
   if (isSaved && !signTold.has(`${task}:${site}`)) {
@@ -625,14 +640,16 @@ export const SIGN_IN_GIVEN = (root: string, site: string, fields: SignField[], v
 export const SIGN_IN_HEAD = (site: string) => `↳ Sign in to ${site}`
 export const SIGN_IN_LABEL = 'Sign-in'
 export const signLabel = (one: SignField) => (one.value ? `${one.label} · ${one.value}, or type another` : one.label)
-// A sign-in asked for as a step of the person's hands on the task's screen, where boxes would do: turned back once for each task
-const BOXES_CANT = /captcha|puzzle|passkey|touch id|face id|fingerprint|security key|authenticator|approv|qr code|creates? (?:the|an|your) account|terms|pay|card\b|hand back/i
+// A sign-in asked for as a step of the person's hands on the task's screen, where boxes would do: turned back every time, as
+// no password is ever typed there. Only what no box can give passes, named in the question itself; the words "hand back", a
+// payment that follows or an approval do not make a sign-in one (8 Dec: "Sign in to Slash on my screen, then Hand back" passed,
+// and the person: "instead of asking me to type in the username and the password in the box ... It just asked me to type it on
+// the screen, which is the wrong use case")
+const BOXES_CANT = /captcha|puzzle|passkey|touch id|face id|fingerprint|security key|qr code|creates? (?:the|an|your) account|accept\w* (?:the |its |their )?terms|card (?:number|details)|payment details/i
 const HANDS_SIGN_IN = /\b(?:pass(?:word|code|phrase)|sign(?:ing)?[ -]?in|log(?:ging)?[ -]?in|login|verification code|2fa|code)\b/i
-const handsTold = new Set<string>()
-export const handsSignIn = (task: string | undefined, asked: string) => {
-  if (!HANDS_SIGN_IN.test(asked) || BOXES_CANT.test(asked) || handsTold.has(`${task}`)) return ''
-  handsTold.add(`${task}`)
-  return 'Not shown: a sign-in is asked for with `login`, never as a step on your screen: {name} types it in boxes above the chat and never has to look at your screen. Ask again with `login` set to the site (such as stripe.com) and `fields` listing what its page asks for, in order (["Email", "Password"] when left out; a code sent to their phone is a field too, such as "Code from your phone"). What their details hold is filled in, what they type is saved, a password in the keychain where you never read it, and you are told; then you type it into the page yourself, press its button and look at what the site says. `screen: true` is only for what no box can give: a captcha, a passkey, Touch ID, the press that creates an account or accepts terms, payment details.'
+export const handsSignIn = (_task: string | undefined, asked: string) => {
+  if (!HANDS_SIGN_IN.test(asked) || BOXES_CANT.test(asked)) return ''
+  return 'Not shown: a sign-in is asked for with `login`, never as a step on your screen, however it is worded: {name} types it in boxes above the chat and never has to look at your screen. First see whether it needs them at all: the browser on your screen has the passwords their Chrome has saved and fills them in itself (click the page\'s email or password field and take its suggestion; `details saved SITE` says whether the site is among them). Ask again with `login` set to the site (such as stripe.com) and `fields` listing what its page asks for, in order (["Email", "Password"] when left out; a code sent to their phone is a field too, such as "Code from your phone"). What their details hold is filled in, what they type is saved, a password in the keychain where you never read it, and you are told; then you type it into the page yourself, press its button and look at what the site says. `screen: true` is only for what no box can give: a captcha, a passkey, Touch ID, the press that creates an account or accepts terms, payment details.'
 }
 // A task whose key was pasted in its box is told how to use it, and to record what it is for
 export const KEY_GIVEN = (root: string, name: string) => {

@@ -22,6 +22,11 @@ const screenHandedBack = async ($: EngineInterface, one: Todo, ask: Ask, name: s
       const card = (await read($, todos)).find(other => other.id === one.id)
       if (!card || !hasAsk(card, ask)) return
       if (r?.exitCode === 0) return void (await answerAsk($, askView(card, ask), HANDED_BACK))
+      // (closed, not handed back: the question stays, marked, and the task is told to look. screen.ts, CLOSED_TOLD)
+      if (r?.exitCode === SCREEN_CLOSED) {
+        await changeTodos($, list => list.map(o => (o.id === card.id && o.ask && isSameAsk(o.ask, ask) ? { ...o, ask: { ...o.ask, closed: at } } : o)))
+        return void (await toTask($, card.id, ask.from ?? card.id, named(CLOSED_TOLD(`${pluginRoot($)}/bin/screen`, name)), CLOSED_LABEL, ask.text))
+      }
       if (Date.now() - at < SCREEN_WAIT_MS - 30_000) return
     }
   } finally {

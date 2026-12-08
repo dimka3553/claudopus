@@ -924,4 +924,8 @@ declare global {
   export import SCREEN_WAITS = M40.SCREEN_WAITS
   export import HANDED_BACK = M40.HANDED_BACK
   export import VIEW_SCREEN = M40.VIEW_SCREEN
+  export import SCREEN_CLOSED = M40.SCREEN_CLOSED
+  export import CLOSED_LABEL = M40.CLOSED_LABEL
+  export import CLOSED_LINE = M40.CLOSED_LINE
+  export import CLOSED_TOLD = M40.CLOSED_TOLD
 }

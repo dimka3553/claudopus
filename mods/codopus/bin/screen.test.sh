@@ -125,6 +125,15 @@ ok 'the person'"'"'s click on their window and their typing reach the page' 'ech
 ok 'handed back, the task'"'"'s typing goes into the page at once, with no click first' '[ "$("$screen" t js "document.hasFocus()")" = true ] && "$screen" t js i.value | grep -q " after$"'
 ok 'handed back, the browser'"'"'s window has not moved and the task goes on' '[ "$(where)" = "$before" ] && "$screen" t click "$x" "$button" >/dev/null && [ "$("$screen" t js "document.title")" = "pressed:typed by the person after:true" ]'
 ok 'the person'"'"'s own app is in front again' 'until_ 3 "! \"$screen\" person | grep -Eq \"front screen$|front-pid $browser$\""'
+# their window closed while their hands are on the screen is no hand back
+"$screen" t view --control --title 'Test' >/dev/null
+"$screen" t wait >"$tmp/wait.out" 2>&1 &
+waiter=$!
+until_ 5 '"$screen" t info | grep -q "the person has it"'
+sleep 1
+"$screen" t person-close >/dev/null
+wait "$waiter"; code=$?
+ok 'their window closed with their hands on the screen is no hand back: what waits for one ends saying so, and the task has its screen to look at' '[ "$code" = 6 ] && grep -q "closed their window before handing the screen back" "$tmp/wait.out" && "$screen" t info | grep -q "the task has it$"'
 "$screen" t stop >/dev/null
 ok 'stop closes its browser and removes the screen and its files' 'until_ 10 "! kill -0 $browser 2>/dev/null && ! kill -0 $daemon 2>/dev/null" && [ ! -e "$tmp/screens/t.json" ] && grep -q "The screen is removed" "$tmp/log"'
 

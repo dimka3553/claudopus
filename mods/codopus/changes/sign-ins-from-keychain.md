@@ -1,0 +1,5 @@
+- A task never asks you to type a password on its screen: a sign-in asked that way, in any words, goes back to the task every time, and reaches you only as the boxes above the chat.
+- The passwords your Chrome has saved are used before you are asked: the task's browser has them through your Google account and fills them in itself, and the task presses Sign in. You are asked only for a site Chrome has nothing for, once.
+- Closing the window onto a task's screen is no longer taken as Hand back: the question stays open and says so, and the task looks at its screen and carries on only if the step is done.
+- While your hands are on a task's screen its window stays in front: it no longer flashes behind Claude as you type or use Touch ID.
+- A task is told which Google mailboxes its browser is signed in to and which of your Chrome's it lacks, so a code sent to another mailbox is no longer looked for in the wrong one.

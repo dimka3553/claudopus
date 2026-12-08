@@ -768,6 +768,10 @@ enum Focus { case none, app(pid_t) }
             case "wait":
                 if !isPersons { return ["ok": true, "text": "the task has the screen"] }
                 return await withCheckedContinuation { c in waiters.append { c.resume(returning: $0) } }
+            case "person-close":
+                // for tests: the person closes their window with its own close button
+                window?.close()
+                return ["ok": true, "text": "closed"]
             case "back":
                 give(toPerson: false)
                 return ["ok": true, "text": "the task has the screen"]
@@ -1114,6 +1118,10 @@ enum Focus { case none, app(pid_t) }
             browserApp = app
             // one kept profile holds the sign-ins from task to task; a second screen at the same time gets a copy of it, as a
             // browser shares its profile with no second one: the same sign-ins, and what is signed in there goes with the copy
+            // (never a copy of the person's own Chrome folder: Chrome keeps the cookies and passwords of a data folder of its
+            // own under another key than its usual folder's, "v11" for "v10", so that nothing can lift a person's sign-ins out
+            // of their Chrome, and it drops every one it cannot read as it starts. Tried 8 Dec: 3,866 cookies copied, 4 left.
+            // What the person's Chrome has saved comes here through their Google account's sync instead, passwords and all)
             let kept = "\(screensDir)/chrome"
             usesKept = !isAlive(profileHolder(kept))
             profile = usesKept ? kept : "\(screensDir)/\(name).browser"
@@ -1651,7 +1659,7 @@ enum Focus { case none, app(pid_t) }
     /// the Mac's own (an app takes those as a hand's, where one sent to it in the background was never delivered, 7 Dec), and
     /// their keys go to the screen's app, which is put in front. Handing back puts their own app in front again.
     /// (7 Dec: moving the windows to the person put them on another desktop when their Claude was full screen.)
-    func give(toPerson: Bool) {
+    func give(toPerson: Bool, isClosed: Bool = false) {
         guard isPersons != toPerson else { return }
         isPersons = toPerson
         if toPerson {
@@ -1668,7 +1676,8 @@ enum Focus { case none, app(pid_t) }
         }
         yielded = Date()
         say(toPerson ? "The person took the screen" : "The task has the screen back")
-        if !toPerson { for w in waiters { w(["ok": true, "text": "the person handed the screen back"]) }; waiters = [] }
+        // (their window closed is no hand back: what waits for one is told so, exit 6, and the question it was opened for stays)
+        if !toPerson { for w in waiters { w(isClosed ? ["ok": false, "code": 6, "text": "the person closed their window before handing the screen back"] : ["ok": true, "text": "the person handed the screen back"]) }; waiters = [] }
         dress(); save()
         // a window opened for their hands closes as they hand back; one opened to watch goes on watching
         if !toPerson, forHands { window?.close() }
@@ -1682,7 +1691,10 @@ enum Focus { case none, app(pid_t) }
         // the person's window onto the screen is over the app they opened it from, and no other: it steps aside as they turn
         // to another app, and is back as they return (8 Dec, the person: "It should only open on top of Claude and no other app")
         if let win = window, let host = frontBefore {
-            if isMine || app.processIdentifier == host.processIdentifier { win.orderFrontRegardless() } else { win.orderOut(nil) }
+            // (while their hands are on the screen it never steps aside: a sheet of the Mac's own, as Touch ID's, or the screen's
+            // app coming in front as they type, hid it and showed it again. 8 Dec, the person: "the screen was flashing on and
+            // off, in front of or behind Claude. If I'm on the screen, I should obviously always see the screen")
+            if isPersons || isMine || app.processIdentifier == host.processIdentifier { win.orderFrontRegardless() } else { win.orderOut(nil) }
         }
         guard isMine else { personsFront = app; yielded = Date(); return }
         guard !isPersons, !isBorrowing, env["CODOPUS_SCREEN_FRONT"] == nil, Date().timeIntervalSince(actedAt) < 5, let f = personsFront, !f.isTerminated else { return }
@@ -1824,7 +1836,7 @@ enum Focus { case none, app(pid_t) }
         // in front of everything on their display, without this program or its window taking their keys
         NSApp.unhide(nil)
         // (asked for while the person is in another app than the one it was opened from, it waits there for their return)
-        if let f = NSWorkspace.shared.frontmostApplication?.processIdentifier, let host = frontBefore, f != host.processIdentifier, f != getpid(), !taskApps().contains(where: { $0.processIdentifier == f }) { return }
+        if !isPersons, let f = NSWorkspace.shared.frontmostApplication?.processIdentifier, let host = frontBefore, f != host.processIdentifier, f != getpid(), !taskApps().contains(where: { $0.processIdentifier == f }) { return }
         window?.orderFrontRegardless()
         // a window that is there and still does not show (8 Dec, the person: "when I pressed "View Screen," the screen didn't
         // show up in front of Claude", of one opened earlier that the Mac no longer drew on any desktop) is made anew, once
@@ -1844,8 +1856,10 @@ enum Focus { case none, app(pid_t) }
         stopStream()
         window = nil; glass = nil; word = nil; button = nil
         say("The person closed their window onto the screen")
-        // closing their window while they have control hands the screen back
-        if isPersons { forHands = false; give(toPerson: false) }
+        // closing their window while they have control gives the task its screen, so it can look, but is not their Hand back
+        // (8 Dec, the person: "when I closed it, it assumed that I'm giving the control back to it ... Until it got what it
+        // needed, I still didn't give it back")
+        if isPersons { forHands = false; give(toPerson: false, isClosed: true) }
         forHands = false
         save()
     }
@@ -2017,7 +2031,7 @@ case "person-type":
     // for tests: the person's own keyboard, typing into the app in front, refused unless that app is the screen's
     guard !rest.isEmpty else { fail("screen: person-type takes the words to type", 2) }
     ask(name, ["do": "person-type", "text": rest.joined(separator: " ")])
-case "windows", "info", "wait", "back", "stop":
+case "windows", "info", "wait", "back", "stop", "person-close":
     ask(name, ["do": verb])
 default:
     fail("screen: no such thing to do: \(verb)\n" + usage, 2)

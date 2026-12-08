@@ -16,6 +16,10 @@
 #   details key NAME [--site SITE] [--account EMAIL_OR_NAME] [--for TEXT] [--from WHERE]
 #                                                 what a saved key or password is for, and where it was made
 #   details forget LABEL | details forget account SITE [USER] | details forget key NAME
+#   details saved [SITE]                          reads again which sign-ins the person's Chrome has saved, as the browser on a
+#                                                 task's screen holds them (through their Google account), the sites and the
+#                                                 names alone, never a password; with SITE, prints the ones saved for it. That
+#                                                 browser fills them in itself, so nobody types them. On a Mac only
 # What is given again takes the place of what was there; what is left out stays. Exit 0 done, 1 it could not, 2 wrong words.
 set -u
 PATH=/usr/bin:/bin:/usr/sbin:/sbin
@@ -102,6 +106,18 @@ lists() {
         push @out, "| Site | Email or username | Password saved as | Signs in with | For | Note | Recorded |", "| --- | --- | --- | --- | --- | --- | --- |";
         push @out, "| " . join(" | ", map { $cell->($_) } $_->{site}, $_->{user}, $_->{password}, $_->{signin}, $_->{for}, $_->{note}, $_->{at}) . " |" for sort { $a->{site} cmp $b->{site} or lc($a->{user} // "") cmp lc($b->{user} // "") } @{ $all->{accounts} };
       } else { push @out, "Nothing recorded yet." }
+      push @out, "", "## Saved in Chrome", "";
+      my @chrome = @{ ref $all->{chrome} eq "ARRAY" ? $all->{chrome} : [] };
+      my %sites = map { $_->{site} => 1 } @chrome;
+      push @out, @chrome
+        ? "The browser on a task\x27s screen has " . @chrome . " sign-ins saved, for " . keys(%sites) . " sites: the ones the person\x27s own Chrome has saved, which come to it through their Google account. It fills them in itself, so nobody types them: open the site\x27s sign-in page there, click its email or password field, and where the fields are not filled already take Chrome\x27s suggestion (`key down`, `key enter`). Whether a site is among them, and under which name: `$runner saved SITE`."
+        : "None known yet: `$runner saved` reads them again. They are there once the person has signed in to Google in the browser on a task\x27s screen with sync on.";
+      my $g = ref $all->{google} eq "HASH" ? $all->{google} : {};
+      my @here = @{ ref $g->{here} eq "ARRAY" ? $g->{here} : [] };
+      my %is_here = map { $_ => 1 } @here;
+      my @lacks = grep { !$is_here{$_} } @{ ref $g->{theirs} eq "ARRAY" ? $g->{theirs} : [] };
+      push @out, "", "Google accounts signed in there, whose Gmail a task reads there: " . (@here ? join(", ", @here) : "none yet") . "." if @here || @lacks;
+      push @out, "The person\x27s own Chrome also has " . join(", ", @lacks) . ", each in a profile of its own, which the browser on a task\x27s screen is not signed in to: a code or a link sent to one of those is not in the mailboxes above. Add that account there (Gmail\x27s Add another account), asking for its sign-in with `login` and google.com, once." if @lacks;
       push @out, "", "## Keys and passwords", "";
       my @names = sort { lc $a cmp lc $b } keys %{ { map { $_ => 1 } @kept, keys %for } };
       if (@names) {
@@ -117,7 +133,37 @@ lists() {
 
     my $verb = shift @args // "";
     my $said = "";
-    if ($verb eq "set") {
+    if ($verb eq "saved") {
+      # What the browser on a task\x27s screen has saved: one line a sign-in, its site and its name; then the Google accounts
+      # signed in there, and those of the person\x27s own Chrome, which that browser may lack
+      my ($rows, $here, $theirs) = @args;
+      my (%seen, @chrome);
+      if (open my $in, "<:raw", $rows) {
+        while (my $line = <$in>) {
+          chomp $line; utf8::decode($line);
+          my ($realm, $user) = split /\t/, $line, 2;
+          next unless defined $realm && $realm =~ m{^https?://}i;
+          my $s = lc $realm; $s =~ s{^[a-z][a-z0-9+.-]*://}{}; $s =~ s{[/?#].*$}{}; $s =~ s/^www\.//; $s =~ s/:\d+$//;
+          $user //= ""; $user =~ s/[[:cntrl:]]//g; $user = substr($user, 0, 200);
+          next if !length $s || $seen{"$s\t" . lc $user}++;
+          push @chrome, { site => $s, user => $user };
+        }
+        close $in;
+      }
+      my $emails = sub {
+        my ($path, $pick) = @_;
+        open my $f, "<:raw", $path or return [];
+        local $/; my $o = eval { JSON::PP->new->utf8->decode(<$f>) }; close $f;
+        my %e = map { lc($_) => 1 } grep { defined && /\@/ } $pick->(ref $o eq "HASH" ? $o : {});
+        [sort keys %e];
+      };
+      $all->{chrome} = [sort { $a->{site} cmp $b->{site} or lc $a->{user} cmp lc $b->{user} } @chrome];
+      $all->{google} = {
+        here => $emails->($here, sub { map { $_->{email} } grep { ref eq "HASH" } @{ ref $_[0]{account_info} eq "ARRAY" ? $_[0]{account_info} : [] } }),
+        theirs => $emails->($theirs, sub { my $c = ref $_[0]{profile} eq "HASH" ? $_[0]{profile}{info_cache} : undef; map { $_->{user_name} } grep { ref eq "HASH" } values %{ ref $c eq "HASH" ? $c : {} } }),
+      };
+      $said = "Read again what Chrome has saved: " . @chrome . " sign-ins.";
+    } elsif ($verb eq "set") {
       my ($o, @w) = options({ note => 1 }, @args);
       wrong("set takes a label and its value, such as: details set Email sam\@example.com") unless @w == 2;
       my ($label, $value) = (plain("the label", $w[0], 60), plain("the value", $w[1], 500));
@@ -183,13 +229,55 @@ show() {
 
 case "${1:-}" in
   '' | show) show; exit ;;
+  saved) ;;
   set | account | key | forget) ;;
-  *) echo "usage: details | details set LABEL VALUE [--note TEXT] | details account SITE [--user U] [--password KEY] [--signin HOW] [--for TEXT] [--note TEXT] | details key NAME [--site SITE] [--account U] [--for TEXT] [--from WHERE] | details forget LABEL | details forget account SITE [USER] | details forget key NAME" >&2; exit 2 ;;
+  *) echo "usage: details | details saved [SITE] | details set LABEL VALUE [--note TEXT] | details account SITE [--user U] [--password KEY] [--signin HOW] [--for TEXT] [--note TEXT] | details key NAME [--site SITE] [--account U] [--for TEXT] [--from WHERE] | details forget LABEL | details forget account SITE [USER] | details forget key NAME" >&2; exit 2 ;;
 esac
 
 /bin/mkdir -p "$memory_dir" || exit 1
 said=$(mktemp "${TMPDIR:-/tmp}/codopus-details.XXXXXX") || exit 1
-trap '/bin/rm -f "$said" "$file.part" "$page.part"' EXIT
+trap '/bin/rm -f "$said" "$said.db" "$said.db-journal" "$said.rows" "$file.part" "$page.part"' EXIT
+# What Chrome has saved, read from a copy of the files the browser on a task's screen keeps (it holds them while it runs): the
+# site and the name of each sign-in, never its password, which stays in that file under Chrome's own key. Read again only when
+# those files changed, and the lists are written only when what they hold did
+if [ "$1" = saved ]; then
+  [ $# -le 2 ] || { echo "details: saved takes a site, or nothing" >&2; exit 2; }
+  [ "$(uname -s)" = Darwin ] || { echo "details: what Chrome has saved is read on a Mac only" >&2; exit 1; }
+  kept=${CODOPUS_SCREENS_DIR:-$own_home/.claude/codopus/screens}/chrome
+  theirs=${CODOPUS_DETAILS_CHROME:-$own_home/Library/Application Support/Google/Chrome}/Local\ State
+  mark=$(/usr/bin/stat -f '%m %z' "$kept/Default/Login Data" "$kept/Default/Login Data For Account" "$kept/Default/Preferences" "$theirs" 2>/dev/null | /usr/bin/tr '\n' ' ')
+  if [ "$mark" != "$(/bin/cat "$memory_dir/details.saved" 2>/dev/null)" ] || [ ! -f "$file" ]; then
+    : >"$said.rows"
+    for db in "$kept/Default/Login Data" "$kept/Default/Login Data For Account"; do
+      [ -f "$db" ] || continue
+      /bin/cp "$db" "$said.db" 2>/dev/null || continue
+      /usr/bin/sqlite3 -separator "$(printf '\t')" "$said.db" "select signon_realm, replace(replace(username_value, char(10), ''), char(9), ' ') from logins where blacklisted_by_user = 0 and length(password_value) > 0" >>"$said.rows" 2>/dev/null
+      /bin/rm -f "$said.db" "$said.db-journal"
+    done
+    changed=$(lists change "$file" saved "$said.rows" "$kept/Default/Preferences" "$theirs" 2>"$said") || { status=$?; /bin/cat "$said" >&2; exit "$status"; }
+    hidden=$(printf '%s' "$changed" | "$secret" --hide --json 2>/dev/null) && [ -n "$hidden" ] || { echo "details: what Chrome has saved was not recorded, as it could not be checked for saved keys and passwords." >&2; exit 1; }
+    printf '%s\n' "$hidden" >"$file.part" && /bin/mv "$file.part" "$file" || { echo "details: $file could not be written." >&2; exit 1; }
+    printf '%s' "$mark" >"$memory_dir/details.saved"
+    show >/dev/null
+  fi
+  if [ $# = 2 ]; then
+    /usr/bin/perl -MJSON::PP -e '
+      my ($file, $site) = @ARGV;
+      $site = lc $site; $site =~ s{^[a-z][a-z0-9+.-]*://}{}; $site =~ s{[/?#].*$}{}; $site =~ s/^www\.//;
+      my @parts = split /\./, $site;
+      my $word = @parts > 1 ? $parts[-2] : $parts[0];
+      open my $in, "<:raw", $file or exit 1;
+      local $/; my $all = eval { JSON::PP->new->utf8->decode(<$in>) } || {};
+      binmode STDOUT, ":utf8";
+      my @found = grep { $_->{site} eq $site || $_->{site} =~ /(?:^|\.)\Q$site\E$/ || (length($word // "") > 2 && $_->{site} =~ /(?:^|\.)\Q$word\E\.[a-z.]+$/) } @{ ref $all->{chrome} eq "ARRAY" ? $all->{chrome} : [] };
+      print "$_->{site}: " . (length $_->{user} ? $_->{user} : "(no name)") . "\n" for @found;
+      print "Chrome has no sign-in saved for $site.\n" unless @found;
+    ' "$file" "$2"
+  else
+    /usr/bin/perl -MJSON::PP -e 'open my $in, "<:raw", $ARGV[0] or exit 1; local $/; my $all = eval { JSON::PP->new->utf8->decode(<$in>) } || {}; my @c = @{ ref $all->{chrome} eq "ARRAY" ? $all->{chrome} : [] }; my %s = map { $_->{site} => 1 } @c; print "Chrome has " . @c . " sign-ins saved, for " . keys(%s) . " sites. Is a site among them: details saved SITE\n"' "$file"
+  fi
+  exit 0
+fi
 changed=$(lists change "$file" "$@" 2>"$said") || { status=$?; /bin/cat "$said" >&2; exit "$status"; }
 # Every kept value is hidden in what is recorded before it is written; unchecked, nothing is written
 hidden=$(printf '%s' "$changed" | "$secret" --hide --json 2>/dev/null) && [ -n "$hidden" ] || { echo "details: nothing was recorded, as it could not be checked for saved keys and passwords. Try again once the keychain answers." >&2; exit 1; }
