@@ -2,6 +2,13 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.428 · 8 December 2026
+- A task never asks you to type a password on its screen: a sign-in asked that way, in any words, goes back to the task every time, and reaches you only as the boxes above the chat.
+- The passwords your Chrome has saved are used before you are asked: the task's browser has them through your Google account and fills them in itself, and the task presses Sign in. You are asked only for a site Chrome has nothing for, once.
+- Closing the window onto a task's screen is no longer taken as Hand back: the question stays open and says so, and the task looks at its screen and carries on only if the step is done.
+- While your hands are on a task's screen its window stays in front: it no longer flashes behind Claude as you type or use Touch ID.
+- A task is told which Google mailboxes its browser is signed in to and which of your Chrome's it lacks, so a code sent to another mailbox is no longer looked for in the wrong one.
+
 ## 0.2.427 · 8 December 2026
 - A task no longer asks you for something it can get itself, such as an account number a site you are signed in to shows, a key, an id or a link: it reads it from that site on its own screen, your Gmail, a saved key or the service's API, and puts it where it goes. A question that asks you for one, a key's box too, is turned back to the task, and you are asked only for what is yours alone: a payment, a password only you know, a code from your phone, or the press that creates an account or accepts terms.
 - Codopus now remembers your details so you aren't asked for them twice: what forms ask for (your names, emails, company, addresses, phone), your accounts by site with the email that signs in, and what each saved key or password is for. A task fills in every sign-in and sign-up form from them, types a saved password straight from the keychain without ever reading it, and records what it learns or you give it. A question that asks you for something they already hold is turned back to the task.

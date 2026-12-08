@@ -63,7 +63,7 @@ import { glanceActsOf, glanceDrawn, glanceOf, glancePresses, glanceRest, GLANCE_
 import { drawingFits, drawingSize, FIT_CHARS, FIT_DEEP, FIT_PARTS, sizeSaid } from './fit'
 import type { Glance, GlanceActs, GlancePic } from './glance'
 import { CC_REFUSALS, CHAT_SHAPES, hideKeys, KEY_ASK_SHOWN, linkName, MADE_KINDS, personMeant, usageSign } from './plain'
-import { NO_VIEW, opensView, SCREEN_ASKED, SCREEN_LINE, SCREEN_MISSING, screenOf, screenStop, screenView, screenWait, SCREEN_WAIT_MS, SCREEN_WAITS, HANDED_BACK, VIEW_SCREEN } from './screen'
+import { NO_VIEW, opensView, SCREEN_ASKED, SCREEN_LINE, SCREEN_MISSING, screenOf, screenStop, screenView, screenWait, SCREEN_WAIT_MS, SCREEN_WAITS, HANDED_BACK, VIEW_SCREEN, SCREEN_CLOSED, CLOSED_LABEL, CLOSED_LINE, CLOSED_TOLD } from './screen'
 const LIST = 'codopus'
 const LIST_TITLE = 'Codopus'
 const PANEL_ROWS = 24
@@ -11351,6 +11351,7 @@ return squareOutline(ui.Box, opts.isCompact ? undefined : need.isActing ? LIVE :
 <ui.Button key={`${need.id}-screen-${presses}`} label={VIEW_SCREEN} onPress={() => void ((presses += 1), viewScreen($, one, true).catch(err => log($, `screen not shown: ${String(err)}`)))} />
 </ui.Box>
 ) : null}
+{one && ask?.screen && ask.closed ? <ui.Text key={`${need.id}-closed`} color={NEEDS} wrap="wrap">{CLOSED_LINE}</ui.Text> : null}
 {need.extra?.(ui) ?? null}
 {need.field && 'Input' in ui ? (
 <ui.Box width="100%" flexDirection="column">
@@ -11410,6 +11411,10 @@ const r = await runOn($, screenWait(`${pluginRoot($)}/bin/screen`, name), { time
 const card = (await read($, todos)).find(other => other.id === one.id)
 if (!card || !hasAsk(card, ask)) return
 if (r?.exitCode === 0) return void (await answerAsk($, askView(card, ask), HANDED_BACK))
+if (r?.exitCode === SCREEN_CLOSED) {
+await changeTodos($, list => list.map(o => (o.id === card.id && o.ask && isSameAsk(o.ask, ask) ? { ...o, ask: { ...o.ask, closed: at } } : o)))
+return void (await toTask($, card.id, ask.from ?? card.id, named(CLOSED_TOLD(`${pluginRoot($)}/bin/screen`, name)), CLOSED_LABEL, ask.text))
+}
 if (Date.now() - at < SCREEN_WAIT_MS - 30_000) return
 }
 } finally {
@@ -14752,6 +14757,7 @@ if (asked && !isWindows && !isLinux && !isOnScreen && !input.release && !input.c
 siteAsked.add(e.agentId ?? '')
 return { result: named(SITE_STEPS(runnerAt(pluginRoot($), 'screen'), runnerAt(pluginRoot($), 'secret'), serving)) }
 }
+if (asked && (input.login || isOnScreen) && !isWindows && !isLinux) await runOn($, [`${pluginRoot($)}/bin/details`, 'saved'], { timeoutMs: 20_000 }).catch(() => undefined)
 const held = await readOr($, `${dir}/${DETAILS_STATE}`)
 const sign = asked ? signInOf(e.agentId, input, given1, held, keptWhere(), pluginRoot($)) : undefined
 if (typeof sign === 'string') return { result: named(sign) }

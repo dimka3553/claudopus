@@ -359,6 +359,7 @@ const needBlock = ($: EngineInterface, ui: Ui, need: Need, opts: { isWhole?: boo
           <ui.Button key={`${need.id}-screen-${presses}`} label={VIEW_SCREEN} onPress={() => void ((presses += 1), viewScreen($, one, true).catch(err => log($, `screen not shown: ${String(err)}`)))} />
         </ui.Box>
       ) : null}
+      {one && ask?.screen && ask.closed ? <ui.Text key={`${need.id}-closed`} color={NEEDS} wrap="wrap">{CLOSED_LINE}</ui.Text> : null}
       {need.extra?.(ui) ?? null}
       {/* The one field a block keeps where the bar above the chat draws none */}
       {need.field && 'Input' in ui ? (
