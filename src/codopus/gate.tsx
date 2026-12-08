@@ -292,6 +292,7 @@ const answerGate = ($: EngineInterface, gate: Gate, said: GateSaid, card = '') =
     if (gatePressed.has(id)) return
     gatePressed.set(id, said)
     pressedLine($, card, gateLabel(said))
+    keepPress($, gate, said, card)
     redraw($)
     return void answerUndone($, gate, said)
       .catch(err => log($, `undone change not answered: ${String(err)}`))
@@ -302,9 +303,20 @@ const answerGate = ($: EngineInterface, gate: Gate, said: GateSaid, card = '') =
   if (gateHeld.has(id) && !gatePressed.has(id) && end) {
     gatePressed.set(id, said)
     pressedLine($, card, gateLabel(said, gate))
+    keepPress($, gate, said, card)
     end(said)
   }
   redraw($)
+}
+
+// A press on a permission held for a task, kept on its card with what the permission said, whole, so its line in the chat, the
+// card and its Details keep the question, what it said and the answer once it is gone (hooks/answered.tsx)
+const keepPress = ($: EngineInterface, gate: Gate, said: GateSaid, card: string) => {
+  if (!card) return
+  const need = gateNeed($, gate, card, false)
+  void Promise.resolve(nowOf($))
+    .then(at => changeTodos($, list => list.map(one => (one.id === card ? withAnswered(one, { at: gate.at, text: need.text, details: need.details, copy: need.command, refused: true }, gateLabel(said, gate), at, true) : one))))
+    .catch(err => log($, `press not kept on its card: ${String(err)}`))
 }
 
 // Words typed on a gate of a task's card (Answer in words): kept on its block, and to the task. A call still held ends with them,
@@ -345,6 +357,7 @@ const answerParked = ($: EngineInterface, gate: Gate, said: GateSaid, card: stri
   if (gatePressed.has(id)) return
   gatePressed.set(id, said)
   pressedLine($, card, gateLabel(said, gate))
+  keepPress($, gate, said, card)
   redraw($)
   const run = (async () => {
     const now = await nowOf($)

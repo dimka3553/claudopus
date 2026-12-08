@@ -2,6 +2,15 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.433 · 8 December 2026
+- A question or permission you answered keeps everything it said, in the chat and on its card, with your answer under it, after a reload too: on the card it is folded under Show the details.
+
+## 0.2.432 · 8 December 2026
+- A task can no longer type, press or bring an app in front on your own desktop: a command of its own that sends keystrokes or clicks (AppleScript, System Events, a script that posts key or mouse events), computer use and Claude in Chrome are all turned back, and the task is sent to its own screen. Before, such a keystroke went to whichever app you were using, and one was sent as a message in a chat.
+- A task's screen no longer takes your typing: your keys reach it only after you click into its window yourself. A window that opens for a question, by itself for a fingerprint too, leaves your typing where it was, an app on a task's screen that comes in front by itself gives way to your own app at once, and a key pressed in that moment still goes to your app.
+- A task that borrows your pointer for a drop now waits for a moment when your mouse and keyboard are still.
+- Clicking an app of a task's screen in your Dock, or picking it with Cmd Tab, now opens your window onto that screen, to watch, instead of an app whose windows you cannot see; your own app stays in front.
+
 ## 0.2.431 · 8 December 2026
 - Payments, sent emails, deletes and deploys now wait for one clear confirmation on the task's card, whichever task does them and however it words or splits them: it says what happens with the amount, from and to read from the page or the command itself, says it can't be undone, and only your press on its yes lets that one action through.
 - A task's own screen refuses to press Send, Pay, Confirm, Delete and the like on a money, email or account page unless you confirmed that very press, so a script or a key press can't get around the card.

@@ -337,10 +337,9 @@ const workHooks = (on: On) => {
       await log($, `refused work ${e.agentId}'s ${e.tool} that crosses another task's files`)
       return { deny: crossed.deny }
     }
-    if (dir && !isOff && e.agentId !== undefined && isDesktopHands(e.tool)) {
-      await log($, `refused work ${e.agentId}'s computer use on the person's desktop`)
-      return { deny: NO_DESKTOP(who(), runnerAt(pluginRoot($), 'screen')) }
-    }
+    // A task's hands stay on its own screen (hooks/hands.ts)
+    const hands = dir && !isOff && e.agentId !== undefined ? handsOutside(e as never, e.tool === 'Bash' ? await scriptsRun($, String((e as { command?: unknown }).command ?? '')) : [], who(), runnerAt(pluginRoot($), 'screen')) : ''
+    if (hands) return await log($, `refused work ${e.agentId}'s ${e.tool} outside its own screen`), { deny: hands }
     // (only while it, or the work it helps, has a question of its own open to the person: a wait said for them then is that)
     if (dir && !isOff && e.agentId !== undefined && isPersonWait(e as never, who()) && asksNow(await ownCards($), e.agentId)) {
       await log($, `refused work ${e.agentId}'s wait for the person: ${oneLine(String((e as { description?: unknown }).description ?? '')).slice(0, 80)}`)

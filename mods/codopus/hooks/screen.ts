@@ -40,12 +40,6 @@ export const opensView = (command: string) => VIEW.test(command)
 export const NO_VIEW = (who: string) =>
   `Not run: ${who}'s window onto your screen opens only from View screen, when you need them. Do your part there out of their sight, and when only they can do a step, open its page and ask with \`ask\` and \`screen: true\`, which gives your question that button.`
 
-// A task's computer use: those tools work the person's own desktop, mouse and apps. A task works on a screen of its own instead,
-// where any Mac app opens (8 Dec, the person: "any task that requires computer use must be in its own screen")
-export const isDesktopHands = (tool: string) => /^mcp__(?:[\w-]*_)?computer-use__/.test(tool)
-export const NO_DESKTOP = (who: string, runner: string) =>
-  `Not run: computer use works on ${who}'s own desktop, mouse and apps, and a task never does. Work on a screen of your own: start it in the background with \`${runner} NAME start\` (description \`Serve its own screen\`, NAME your scratch folder's name), open the app there with \`${runner} NAME app 'APP'\`, any Mac app, every window of which comes to your screen, and work it with \`look\`, \`click\`, \`type\`, \`key\`, \`menu\`, \`drag\`, \`scroll\` and \`shot\` (\`${runner} help\` lists them).`
-
 // What a task is told of a question asked with `screen`: shown with the button, or left out with no screen of its own running
 export const SCREEN_ASKED = (who: string, runner: string, name: string, isOpen = false) =>
   `${isOpen ? ` As it asks for a fingerprint, the window onto your screen was opened in front of ${who} at once, their hands on it, with no press of theirs.` : ''}`

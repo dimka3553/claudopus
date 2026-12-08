@@ -19,7 +19,7 @@ ok() { if eval "$2"; then echo "ok - $1"; else echo "NOT OK - $1"; failed=1; fi;
 pause() { perl -e 'select(undef, undef, undef, $ARGV[0])' "$1"; }
 # until SECONDS 'test': waits for the test to hold
 until_() { local n=0; while ! eval "$2"; do n=$((n + 1)); [ "$n" -gt $(($1 * 5)) ] && return 1; pause 0.2; done; }
-export CODOPUS_SCREENS_DIR="$tmp/screens" CODOPUS_SCREEN_QUIET=1
+export CODOPUS_SCREENS_DIR="$tmp/screens"
 
 out=$("$screen" 2>&1); code=$?
 if [ "$(uname -s)" != Darwin ]; then
@@ -122,13 +122,26 @@ ok 'the pointer rests on a part' '[ "$("$screen" t js "document.body.dataset.ove
 ok 'the person still has their own app in front' '! "$screen" person | grep -Eq "front screen$|front-pid $browser$"'
 out=$("$screen" t shot "$tmp/shot.png" 2>&1)
 ok 'a picture of the screen is written at its size' 'echo "$out" | grep -q "shot.png 1024x700$" && [ "$(sips -g pixelWidth "$tmp/shot.png" | tail -1 | tr -dc 0-9)" = 1024 ]'
+# the person's own keys stay theirs: an app of the screen that comes in front by itself, long after the task's last step, gets no
+# key of their keyboard (F20, which no app takes for anything), and gives way to their own app
+"$screen" t js 'addEventListener("keydown", e => { document.body.dataset.stray = e.code }, true); 0' >/dev/null
+out=$("$screen" t person-stray 2>&1)
+ok 'a key of the person'"'"'s keyboard, as an app of the screen comes in front by itself, is kept from the screen' 'echo "$out" | grep -q "in front yes, kept 1" && [ "$("$screen" t js "document.body.dataset.stray || \"none\"")" = none ]'
+ok 'and that app gives way to the person'"'"'s own, however long after the task'"'"'s last step' 'until_ 3 "! \"$screen\" person | grep -Eq \"front screen$|front-pid $browser$\""'
+# turned to by the person themselves, as from their Dock: their own app is in front again, and their window onto the screen opens
+# to watch, the task still at work on it
+"$screen" t person-stray --clicked >/dev/null 2>&1
+ok 'an app of the screen the person turns to themselves opens their window onto the screen, to watch, and their own app stays in front' 'until_ 5 "\"$screen\" t info | grep -q \"the task has it, the person.s window is open\"" && until_ 3 "! \"$screen\" person | grep -Eq \"front screen$|front-pid $browser$\""'
+"$screen" t person-close >/dev/null
 # their hands on it: the task's are refused, its windows stay on its screen, and the person's click on their window's picture and
-# their typing reach the page
+# their typing reach the page, which gets none of their keys before that click
 where() { "$screen" t windows | grep -m1 " size " | sed 's/.* at /at /'; }
 "$screen" t js 'i.value=""; document.title="screen test"' >/dev/null
 before=$(where)
 "$screen" t click "$x" "$field" >/dev/null
 "$screen" t view --control --title 'Test' >/dev/null
+pause 0.7
+ok 'a window opened for the person'"'"'s hands takes none of their keys: their own app stays in front until they press into it' '! "$screen" person | grep -Eq "front screen$|front-pid $browser$"'
 out=$("$screen" t click 10 10 2>&1); code=$?
 ok 'while the person has the screen the task is refused and told to carry on once it is handed back' '[ "$code" = 3 ] && echo "$out" | grep -q "screen t wait"'
 ok 'the person'"'"'s window is open over their display, and the browser'"'"'s window stays where it was on the task'"'"'s screen' '"$screen" t info | grep -q "the person has it, the person'"'"'s window is open" && [ "$(where)" = "$before" ]'
@@ -221,7 +234,7 @@ SWIFT
     front=$("$screen" person | sed -n 's/^front-pid //p')
     out=$("$screen" t app "$app" 2>&1)
     ok 'a Mac app opens on the screen, its window brought there' 'echo "$out" | grep -q "Probe is open on the screen" && until_ 5 "\"$screen\" t windows | grep -q \"^Probe: active=\""'
-    ok 'told it has the keys, it takes itself for the app in front: its menu item that needs that is not greyed out' 'until_ 3 "\"$screen\" t menu Tools | grep -q \"holds: Needs Active$\""'
+    ok 'told it has the keys, it takes itself for the app in front: its menu item that needs that is not greyed out' 'until_ 3 "\"$screen\" t menu Tools | grep -q \"holds: Needs Active, \""'
     "$screen" t menu Tools '>' Needs Active --quiet >/dev/null; "$screen" t key cmd+j --quiet >/dev/null
     ok 'its menu item is chosen and its shortcut works' 'until_ 3 "\"$screen\" t windows | grep -q \"hits=2 \""'
     "$screen" t click Press me --quiet >/dev/null
