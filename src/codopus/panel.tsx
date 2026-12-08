@@ -2195,8 +2195,6 @@ const panelHooks = (on: On) => {
     if (paneId === LIST && !alone) for (const one of [...own, ...elsewhere]) if (isStarred(one.id)) void starAdd($, starMoved(starSeen(one), at)).catch(() => undefined)
     const notice = alone ? undefined : await upKept($, 'n', () => noticeNow($, versions.version, versions.installed).catch(() => undefined))
     const outCard = alone ? null : (await noticeCard($, ui, notice, versions.version).catch(() => null)) ?? screen ?? null
-    // The copy the Mac has ready is said beside the version, unless a newer one than it is offered below: then only the newest is
-    const isReadySaid = versions.isWaiting && !isPastReady(notice, versions.installed)
 
     return (
       <Box flexDirection="column" gap={isInline ? 0 : 1} minHeight={e.props.scroll.bodyRows}>
@@ -2218,9 +2216,9 @@ const panelHooks = (on: On) => {
                     <Box flexShrink={0}>
                       <Text bold>Codopus</Text>
                     </Box>
-                    {/* The Mac has a newer copy than this chat runs: said beside the version, with what to type to switch to it */}
+                    {/* The Mac has a newer copy than this chat runs, and none newer is offered: said beside the version */}
                     {versions.version ? (
-                      <Text key="head-version" dimColor wrap="truncate-end">{`v${versions.version}${isReadySaid ? ` · v${versions.installed} ready: /reload-plugins` : ''}`}</Text>
+                      <Text key="head-version" dimColor wrap="truncate-end">{`v${versions.version}${versions.isWaiting && !isPastReady(notice, versions.installed) ? ` · v${versions.installed} ready: /reload-plugins` : ''}`}</Text>
                     ) : null}
                   </Box>
                 )}

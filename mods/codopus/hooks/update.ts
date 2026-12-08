@@ -310,6 +310,14 @@ export const stepsOf = (text: string): Steps | undefined => {
     return undefined
   }
 }
+// What a step that failed left as it was
+export const keptSaid = (fail: Fail, loaded: string) =>
+  fail === 'installed-mismatch' ? `New chats keep v${loaded}.` : fail === 'kept-copy' ? `This chat still runs v${loaded}.` : `Nothing changed: this chat still runs v${loaded}.`
+// Why Update could not update this chat, where Update's own words differ from FAILS'
+export const ONE_PRESS_FAILS: Partial<Record<Fail, string>> = {
+  'newer-out': 'a newer version came out while Codopus was updating',
+  gone: 'the new version is no longer there',
+}
 // A step under way that has said nothing for this long has stopped: its chat closed or reloaded mid-way
 export const STEP_STALE = 90_000
 
