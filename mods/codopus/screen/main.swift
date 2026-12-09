@@ -4389,13 +4389,24 @@ enum Focus { case none, app(pid_t) }
         guard isMine else { personsFront = app; if app.activationPolicy == .regular { hasKeys = false } else { guardKeys() }; yielded = Date(); return }
         guardKeys()
         guard !hasKeys, !isBorrowing, env["CODOPUS_SCREEN_FRONT"] == nil else { return }
+        // (the screen's copy in front while a copy started for the person is starting: that copy handed itself to the screen's
+        // and ended, or is about to, as an app that runs only once does. 9 Dec, Logic Pro: their press on it in the Dock started
+        // a second Logic, which handed itself back, again and again, and their display flashed between their desktop and their
+        // full-screen app "like crazy". Such an app is shown to them on the screen, from now on at once)
+        let key = app.bundleIdentifier ?? app.bundleURL?.path ?? ""
+        let handedBack = startedFor[key].map { $0.app.isTerminated && Date().timeIntervalSince($0.at) < 20 } ?? false
+        if launching.contains(key) || handedBack { runsOnce.insert(key); startedFor[key] = nil; return showScreen() }
         let isTheirs = isTheirSwitch()
-        giveWay()
         // turned to by the person themselves (its icon in their Dock, ⌘ Tab, a launcher), what they get is that app on their
         // own desktop, in a copy of their own, never the screen's (9 Dec, the person: "I want them to open on my own desktop...
-        // I'm clicking on Terminal, and it doesn't open Terminal")
-        if isTheirs { openTheirs(app) }
+        // I'm clicking on Terminal, and it doesn't open Terminal"); their own app is not put in front first, as that only
+        // flips their display back for a moment before their copy comes
+        if isTheirs { openTheirs(app) } else { giveWay() }
     }
+    /// Apps found to run only once, by bundle: the person turning to one of the screen's sees it on the screen
+    private var runsOnce = Set<String>()
+    /// The copy last started for the person, by bundle, and when
+    private var startedFor: [String: (app: NSRunningApplication, at: Date)] = [:]
 
     /// Whether the person turned to an app themselves just now, as far as can be told: their mouse button or a modifier key
     /// moved within the last second (a press on its Dock icon, ⌘ Tab let go), or a key (Enter in a launcher) with the task at
@@ -4432,6 +4443,7 @@ enum Focus { case none, app(pid_t) }
         // (the screen's copy in front again while theirs is starting is the same ask; a copy started for them that ended at
         // once is an app that runs only once: the screen is what they get)
         if launching.contains(key) { return }
+        if runsOnce.contains(key) { return showScreen() }
         if let at = redirected[key], Date().timeIntervalSince(at) < 6 { return showScreen() }
         redirected[key] = Date()
         launching.insert(key)
@@ -4445,10 +4457,16 @@ enum Focus { case none, app(pid_t) }
                 return self.showScreen()
             }
             for _ in 0..<200 where !a.isFinishedLaunching && !a.isTerminated { try? await Task.sleep(nanoseconds: 50_000_000) }
-            guard !a.isTerminated else {
+            // (and until it shows a window, or ends having handed itself to the screen's copy, for a few seconds at most: a
+            // heavy app ends only once it has started)
+            func showsOne() -> Bool { (CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []).contains { ($0[kCGWindowOwnerPID as String] as? Int32) == a.processIdentifier && ($0[kCGWindowLayer as String] as? Int) == 0 } }
+            for _ in 0..<80 where !a.isTerminated && !showsOne() && !self.runsOnce.contains(key) { try? await Task.sleep(nanoseconds: 100_000_000) }
+            guard !a.isTerminated, !self.runsOnce.contains(key) else {
+                self.runsOnce.insert(key)
                 self.say("The person asked for \(app.localizedName ?? "an app") of the screen, which runs only once: their window onto the screen shows it", unused: self.isSaidUnused)
                 return self.showScreen()
             }
+            self.startedFor[key] = (a, Date())
             self.say("The person asked for \(a.localizedName ?? "an app") of the screen: a copy of their own is open on their desktop", unused: self.isSaidUnused)
             self.bringTheirs(a, isNew: true)
         }
@@ -4550,7 +4568,8 @@ enum Focus { case none, app(pid_t) }
     /// person's into their window gives way to theirs, however it came there.
     private func keepKeys() {
         guardKeys()
-        guard !hasKeys, !isBorrowing, env["CODOPUS_SCREEN_FRONT"] == nil, let now = NSWorkspace.shared.frontmostApplication, taskApps().contains(where: { $0.processIdentifier == now.processIdentifier }) else { return }
+        // (not while a copy is starting for the person, which comes in front itself)
+        guard !hasKeys, !isBorrowing, launching.isEmpty, env["CODOPUS_SCREEN_FRONT"] == nil, let now = NSWorkspace.shared.frontmostApplication, taskApps().contains(where: { $0.processIdentifier == now.processIdentifier }) else { return }
         giveWay()
     }
     /// The person's own app in front again: the one they had there, or with that one gone, the app of theirs whose window is

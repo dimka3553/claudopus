@@ -279,6 +279,11 @@ final class D: NSObject, NSApplicationDelegate, NSMenuItemValidation {
   var win: NSWindow!, away: NSWindow?, hits = 0, presses = 0, sent = 0
   let field = NSTextField(frame: NSRect(x: 20, y: 20, width: 300, height: 24))
   func applicationDidFinishLaunching(_ n: Notification) {
+    // (one that runs only once, as Logic Pro: a second copy hands itself to the first and ends, showing nothing)
+    if Bundle.main.object(forInfoDictionaryKey: "RunsOnce") as? Bool == true, let first = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "").first(where: { $0 != NSRunningApplication.current }) {
+      DispatchQueue.main.asyncAfter(deadline: .now() + 1) { first.activate(); NSApp.terminate(nil) }
+      return
+    }
     let bar = NSMenu(), a = NSMenuItem(), p = NSMenuItem(); bar.addItem(a); bar.addItem(p)
     a.submenu = NSMenu(); a.submenu!.addItem(withTitle: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     p.submenu = NSMenu(title: "Tools"); p.submenu!.addItem(withTitle: "Needs Active", action: #selector(hit), keyEquivalent: "j").target = self
@@ -351,6 +356,20 @@ SWIFT
     ok 'one it puts out of sight elsewhere long after the last step comes back to the screen' 'until_ 30 "\"$screen\" t windows | grep -q \"^Probe: Away moved at \""'
     "$screen" t app "$app" >/dev/null 2>&1
     ok 'a second Mac app of the screen takes itself for the app in front too, and the first still does' 'until_ 5 "[ \"\$(\"$screen\" t windows | grep -c \"^Probe: active=1\")\" = 2 ]"'
+    # an app that runs only once (as Logic Pro, 9 Dec): the person pressing it in their Dock gets a copy that hands itself back,
+    # and is shown the screen where it is; pressed again, the screen at once, with no copy started again (the copies handing
+    # themselves back again and again had flashed their display between their desktop and their full-screen app)
+    once="$tmp/Once.app"; cp -R "$app" "$once"
+    plutil -replace CFBundleIdentifier -string dev.codopus.screen-test-once "$once/Contents/Info.plist"
+    plutil -replace CFBundleName -string Once "$once/Contents/Info.plist"; plutil -insert RunsOnce -bool true "$once/Contents/Info.plist"
+    codesign --force --sign - --entitlements "$tmp/probe.entitlements" "$once" 2>/dev/null
+    "$screen" t app "$once" >/dev/null 2>&1
+    out=$("$screen" t person-dock Once 2>&1)
+    ok 'an app that runs only once, pressed in the person Dock, is shown to them on the screen' 'echo "$out" | grep -q "the person.s window onto the screen"'
+    "$screen" t person-close >/dev/null; pause 7
+    out=$("$screen" t person-dock Once 2>&1)
+    ok 'pressed again, it is shown on the screen at once, with no copy started again' '! echo "$out" | grep -q "own copy" && [ "$(grep -c "asked for Once of the screen" "$tmp/log")" = 1 ] && echo "$out" | grep -q "the person.s window onto the screen"'
+    "$screen" t person-close >/dev/null
   else
     echo "ok - # skip: no Swift compiler for the Mac app checks"
   fi
