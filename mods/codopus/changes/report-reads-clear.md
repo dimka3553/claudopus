@@ -1,0 +1,4 @@
+- A report's page no longer folds anything away, and it says what was done: under your words it gives the answer, every picture drawn large, then the detail under `What I did`, `What changed` or `What I found`, `What I decided`, `What I left as it was` and `Not done or not checked`. Tasks now write their reports in those parts, with each picture under the part it shows.
+- A task that handed in more than once has one report of all of it, `The whole task`, at the top of its newest report's page: what you have now, how it got here and what is not done or open, written from all of its reports.
+- A report that answers a later message of yours stands under that message, not under what first started the task.
+- A report's Files are only what that report names, not everything its task ever made.

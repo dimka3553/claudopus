@@ -62,7 +62,7 @@ import { ASK_QUEUED, CONFIRM_ALREADY, foldActs, nextUp, pressEndOf, goesOf, with
 import { CHAT_GH, CHAT_GIT, CHAT_LOOKS, CURL_LOCAL, isChatCurl, isChatOpen } from './chat-looks'
 import { HANDBACK_PRESS, isAfterHandback, isBareNotice, isQuietTurn, lineTurned, noticesOf, quietNotices, resultMarks, resultsNotIn, resultTurnSays, RESULTS_SAID } from './notices'
 import { chosenBy, GO_AHEAD_MODEL, GO_AHEAD_SYSTEM, GO_AHEAD_WAIT, goAheadPrompt, goAheadRead, TYPED_GO_AHEAD, TYPED_NOT_GIVEN, TYPED_TALK, TYPED_WHICH_RELEASE, TYPED_WIDEST } from './typed-release'
-import { KEY_NOT_GIVEN, KEY_ANSWERED, BOX_AGAIN, sbosListed, plainName, KEY_WORDS, coreOf, sameKey, isKeyEntry, isKeyVariable, ENV_NAME, KEY_PASTE, KEY_WORD, isKeyName, namesWhole, askedIn, SECRET_RUNS, knownBack, keyNotes, KEY_GIVEN, DETAILS_STATE, signInOf, signRecord, SIGN_IN_GIVEN, SIGN_IN_HEAD, SIGN_IN_LABEL, signLabel, handsSignIn, diffCut, DIFF_OF, firstClause, BOX_LOOKS_KEY, WATCHER_STOPPED, NOT_STARTED, CATCH_UP_LOG, CATCH_UP_START, CATCH_UP_WINDOWS, BLOCKED_RELEASE_ASK, PRESS_ONLY, CONNECTOR_ASK, MOVED_SAID, UNREACHED, againWhy, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, OWN_TOOLS, ASK_RELAY, ASK_REPLIED, ASK_THIN, thinAsk, aboutOf, choicesOf, resultChoices, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, PUSH_ANSWERED, PUSH_PRESSED, PUSH_TOLD, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, SITE_STEPS, sendsToSite, stepsBack, fetchBack, KEY_NAME_BAD, KEY_FROM_LACKS, POINTS_BACK, ASK_SHOWN, BROWSER_APP, WINDOWED_IN_SCRIPT, APPLE_EVENTS_BROWSER, ON_THEIR_SCREEN, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED, notesIn, RUN_UNSEEN, SEAL_FOR, partsMissing, sitesIn, siteUnknown, NOT_HANDED_SITE, repeatOf, wordsBack, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf, AGENT_HEAD, PANEL_TOOLS, READ_TOOLS, WORK_TOOLS, KINDS, KIND_OF, ANSWER_FOR_CHAT, STEER, theirsAre, WOKE, SENT_OPENABLE, MEMORY_MOVE, NO_SWITCH_SAID, NO_EDIT_OWN_SAID, TALK_TURN, TALK_TYPED, TALK_KEY_TASK, TALK_START, CHAT_ONE_COMMAND, GATE_DENIED_TEXT, GATE_ENDED_TEXT, GATE_WORDS_TEXT, GATE_WORDS_AGAIN_TEXT, GATE_ALLOWED_LATER_TEXT, ADMIN_NOT_HERE_TEXT, NO_GATE_TOUCH_TEXT, PERSON_UNDONE_TEXT, RUN_NOT_STARTED, RUN_RUNNING, RUN_RAN } from './texts'
+import { WHOLE_SYSTEM, WHOLE_PROMPT, KEY_NOT_GIVEN, KEY_ANSWERED, BOX_AGAIN, sbosListed, plainName, KEY_WORDS, coreOf, sameKey, isKeyEntry, isKeyVariable, ENV_NAME, KEY_PASTE, KEY_WORD, isKeyName, namesWhole, askedIn, SECRET_RUNS, knownBack, keyNotes, KEY_GIVEN, DETAILS_STATE, signInOf, signRecord, SIGN_IN_GIVEN, SIGN_IN_HEAD, SIGN_IN_LABEL, signLabel, handsSignIn, diffCut, DIFF_OF, firstClause, BOX_LOOKS_KEY, WATCHER_STOPPED, NOT_STARTED, CATCH_UP_LOG, CATCH_UP_START, CATCH_UP_WINDOWS, BLOCKED_RELEASE_ASK, PRESS_ONLY, CONNECTOR_ASK, MOVED_SAID, UNREACHED, againWhy, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, OWN_TOOLS, ASK_RELAY, ASK_REPLIED, ASK_THIN, thinAsk, aboutOf, choicesOf, resultChoices, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, PUSH_ANSWERED, PUSH_PRESSED, PUSH_TOLD, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, SITE_STEPS, sendsToSite, stepsBack, fetchBack, KEY_NAME_BAD, KEY_FROM_LACKS, POINTS_BACK, ASK_SHOWN, BROWSER_APP, WINDOWED_IN_SCRIPT, APPLE_EVENTS_BROWSER, ON_THEIR_SCREEN, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED, notesIn, RUN_UNSEEN, SEAL_FOR, partsMissing, sitesIn, siteUnknown, NOT_HANDED_SITE, repeatOf, wordsBack, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf, AGENT_HEAD, PANEL_TOOLS, READ_TOOLS, WORK_TOOLS, KINDS, KIND_OF, ANSWER_FOR_CHAT, STEER, theirsAre, WOKE, SENT_OPENABLE, MEMORY_MOVE, NO_SWITCH_SAID, NO_EDIT_OWN_SAID, TALK_TURN, TALK_TYPED, TALK_KEY_TASK, TALK_START, CHAT_ONE_COMMAND, GATE_DENIED_TEXT, GATE_ENDED_TEXT, GATE_WORDS_TEXT, GATE_WORDS_AGAIN_TEXT, GATE_ALLOWED_LATER_TEXT, ADMIN_NOT_HERE_TEXT, NO_GATE_TOUCH_TEXT, PERSON_UNDONE_TEXT, RUN_NOT_STARTED, RUN_RUNNING, RUN_RAN } from './texts'
 import { adminCalls, BOX_READERS, BOX_WORDS, BOX_WRAPPERS, CHANGING_GIT, changesOf, commandAt, commandFolder, filesRun, isAdminPath, isDetaching, isPersonWait, KEYRING_PATH, KEYRING_WORD, releaseArgs, shellPieces, writtenBy, HOME_WORD, isKeychainRead, KEYCHAIN_READ, KEYCHAIN_READ_WINDOWS, MEMORY_OWN, MEMORY_PERSON, MEMORY_READERS, namesBoxes, namesMemory, pathOf, progName, pushesMain, RUNNERS, runnerAt, shellOs, shellWords, touchesBoxes, WINDOWS_HOME_WORD, WINDOWS_RUNNERS, windowsPath, wordIs, writesMemory } from './shell'
 import { meetDay, meetFolder, MEETINGS_DIR, TALK_PARKED, spokenOf, talkAbout, talkEventOf, talkTaken, TALK_SAID, typedMeet, typedPick } from './meetings'
 import type { Meet, MeetTask } from './meetings'
@@ -2966,6 +2966,9 @@ const chat = await read($, me)
 await $.fs.write(`${dir}/reports/${id}/report.md`, `${text.trim()}\n`)
 const files = await copyNamed($, text, into).catch(err => (void log($, `pictures of report ${id} not copied: ${String(err)}`), [] as string[]))
 await makeThumbs($, { id, files } as Report).catch(err => log($, `small copies of report ${id} not made: ${String(err)}`))
+const before = Math.max(0, ...kept.filter(r => r.agent === one.id).map(r => r.at))
+const since = one.entries.filter(entry => entry.kind === 'steer' && entry.at > before).map(entry => entry.text.trim()).filter(Boolean)
+const askedNow = before && since.length ? since.join('\n') : one.words.trim()
 const report: Report = {
 id,
 title,
@@ -2982,12 +2985,28 @@ files,
 agent: one.id,
 mark: marked,
 ...(one.from ? { from: one.from } : {}),
-...(one.words.trim() ? { asked: cut(one.words.trim(), ASKED_KEPT) } : {}),
+...(askedNow ? { asked: cut(askedNow, ASKED_KEPT) } : {}),
 }
 await $.fs.write(`${dir}/reports/${id}/meta.json`, `${JSON.stringify(report, null, 2)}\n`)
 await reportChanged($, id)
 await loadReports($)
+if (before) void wholeSoon($, one, id).catch(err => log($, `report of the whole task ${one.id} not written: ${String(err)}`))
 queueSoon($, { kind: 'result', task: one.id, report: id, title, topic: one.subject ?? '', files: files.filter(file => PICTURE.test(file)), text })
+}
+const WHOLE_READ = 12
+const WHOLE_EACH = 6000
+const wholePath = (r: Report) => `${reportPath(r)}/whole.md`
+const wholeSoon = async ($: EngineInterface, one: Todo, id: string) => {
+const all = (await loadReports($)).filter(r => r.agent === one.id).sort((a, b) => a.at - b.at)
+if (all.length < 2 || !dir) return
+const now = await nowOf($)
+const parts: string[] = []
+for (const r of all.slice(-WHOLE_READ)) parts.push(`Report of ${dated(r.at, now)}${r.asked && r !== all[0] ? `, after the person said: “${r.asked.slice(0, 600)}”` : ''}:\n${(await readOr($, `${reportPath(r)}/report.md`)).slice(0, WHOLE_EACH)}`)
+const r = await $.model.complete({ model: 'sonnet', system: WHOLE_SYSTEM, prompt: WHOLE_PROMPT(one.title, one.words.trim().slice(0, 1500), parts), maxTokens: 1200, timeoutMs: 120_000 }).catch(() => undefined)
+const text = r?.isAnswered ? r.text.trim() : ''
+if (text.length < 40) return
+await $.fs.write(`${dir}/reports/${id}/whole.md`, `${text}\n`)
+redraw($)
 }
 const thumbPath = (r: Report, file: string) => `${reportPath(r)}/thumbs/${file.replaceAll('/', '--')}.jpg`
 const makeThumbs = async ($: EngineInterface, r: Report) => {
@@ -3419,13 +3438,15 @@ fold: () => void ((presses += 1), glanceOpen.has(key) ? glanceOpen.delete(key) :
 }
 type Thumb = { source: string; width: number; height: number } | null
 const ASKED_SHOWN = 600
+const PICTURES_LARGE = 3
 const OWN_MOST = 6
 const ownAll = new Set<string>()
-const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: Report[], now: number, at: number, thumb: Thumb, height = 0, files: FilesMade = { made: [] }, surface = '', glance: { pic?: GlancePic; card?: Todo } = {}) => {
+const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: Report[], now: number, at: number, thumb: Thumb, height = 0, given: FilesMade = { made: [] }, surface = '', glance: { pic?: GlancePic; card?: Todo; whole?: string; more?: NonNullable<GlancePic>[] } = {}) => {
 const { Box, Button, Markdown, Text } = ui
 const g = glanceOf(text)
 const fullKey = `page-${r.id}`
-const isFull = !g || glanceOpen.has(fullKey)
+const isFull = true
+const files: FilesMade = { ...given, made: given.made.filter(one => (text.includes(one.path) || one.path.startsWith(`${reportPath(r)}/`)) && ![glance.pic, ...(glance.more ?? [])].some(drawn => drawn?.alt === one.name)) }
 const table = ui as Ui & { Svg?: (props: { key?: string; source: string; alt: string; width?: number; height?: number }) => JSX.Element }
 const rounds = (entriesOf(list.filter(one => Boolean(one.archived) === Boolean(r.archived))).find(entry => entry.some(one => one.id === r.id)) ?? []).filter(one => one.id !== r.id)
 const others = list.filter(one => one.id !== r.id && !rounds.includes(one) && (one.id === r.from || one.from === r.id || subjectOf(one) === subjectOf(r)))
@@ -3433,7 +3454,8 @@ const own = r.agent ? list.filter(one => one.agent === r.agent).sort((a, b) => b
 const ownShown = ownAll.has(r.agent ?? '') ? own : own.slice(0, OWN_MOST)
 const rest = [...rounds, ...others].filter(one => !own.includes(one))
 const kin = rest.slice(0, 8)
-const pictures = r.files.map(file => ({ file, path: `${reportPath(r)}/${file}`, href: `file://${encodeURI(`${reportPath(r)}/${file}`)}` }))
+const large = surface === 'terminal' ? [] : [glance.pic?.alt, ...(glance.more ?? []).map(one => one.alt)]
+const pictures = r.files.filter(file => !large.includes(fileName(file))).map(file => ({ file, path: `${reportPath(r)}/${file}`, href: `file://${encodeURI(`${reportPath(r)}/${file}`)}` }))
 const how = (one: Report) =>
 [one.id === r.from ? 'this result came from it' : one.from === r.id ? 'came from this result' : rounds.includes(one) ? (one.at < r.at ? 'earlier result' : 'later result') : '', one.archived ? 'archived' : ''].filter(Boolean).join(' · ')
 const pane = paneOf(r)
@@ -3450,6 +3472,9 @@ return (
 </Box>
 <Button key={`report-archive-${gen}`} label={r.archived ? 'Bring back' : 'Archive'} onPress={() => archiveReport($, r, !r.archived)} />
 </Box>
+{glance.whole
+? band(ui, 'report-whole', 'The whole task', `${own.length} reports`, <Markdown key={`report-whole-${r.id}`} text={glance.whole} />)
+: null}
 {own.length > 1
 ? band(
 ui,
@@ -3474,7 +3499,7 @@ one.id === r.id ? (
 ? band(
 ui,
 'report-asked',
-r.asked ? 'You asked' : 'Result',
+r.asked ? (own.length > 1 && own.at(-1)?.id !== r.id ? 'You said' : 'You asked') : 'Result',
 '',
 <Box flexDirection="column" gap={1}>
 {r.asked ? <Text dimColor wrap="wrap">{`“${quoted(r.asked, ASKED_SHOWN)}”`}</Text> : null}
@@ -3482,11 +3507,22 @@ r.asked ? 'You asked' : 'Result',
 </Box>,
 )
 : null}
-{g ? (
-<Box key="report-fold" flexDirection="column" backgroundColor={FILL} paddingX={2} paddingY={1} flexShrink={0}>
-<Button key={`report-fold-${gen}`} label={`${isFull ? '▾' : '▸'} In full`} plain onPress={() => void ((presses += 1), isFull ? glanceOpen.delete(fullKey) : glanceOpen.add(fullKey), redraw($))} />
+{glance.more?.length && table.Svg
+? band(
+ui,
+'report-more',
+'Pictures',
+'',
+<Box flexDirection="column" gap={1}>
+{glance.more.map((one, n) => (
+<Box key={`report-more-${n}`} flexDirection="column">
+<Text dimColor wrap="wrap">{bareName(one.alt).replace(/[-_]+/g, ' ')}</Text>
+{one.bands.map((source, band) => (table.Svg ? <table.Svg key={`report-more-${n}-${band}`} source={source} alt={`Picture: ${one.alt}`} /> : null))}
 </Box>
-) : null}
+))}
+</Box>,
+)
+: null}
 {isFull && hasTiles ? band(ui, 'report-files', 'Files', '', madeTiles($, ui, files, pane, `report-files-${r.id}`, r.id, undefined, `-${gen}`) ?? <Box />) : null}
 {isFull && waitsOf(r).length
 ? band(
@@ -3533,15 +3569,15 @@ ui,
 ),
 )
 : null}
-{isFull ? band(
+{isFull && (!g || g.rest.trim()) ? band(
 ui,
 'report-text',
-g ? 'The whole result' : 'In full',
+g ? 'In detail' : 'In full',
 '',
 <Box flexDirection="column" alignItems="flex-start" gap={1}>
 <Markdown
 key={`report-text-${r.id}`}
-text={text.length > REPORT_CHARS ? `${text.slice(0, REPORT_CHARS)}\n\n…` : text}
+text={(g ? g.rest.trim() : text).length > REPORT_CHARS ? `${(g ? g.rest.trim() : text).slice(0, REPORT_CHARS)}\n\n…` : g ? g.rest.trim() : text}
 onLinkPress={link => {
 const to = pictures.findIndex(one => link.href.endsWith(`/${fileName(one.file)}`) || link.href === one.path)
 if (to >= 0) show(to)
@@ -17590,10 +17626,20 @@ const file = r.files[at] ?? ''
 const g = e.surface === 'terminal' ? undefined : glanceOf(text)
 const pic = g ? await glancePic($, g, r) : undefined
 const card = g && r.agent ? (await read($, todos)).find(one => one.id === r.agent) : undefined
+const isNewest = Boolean(r.agent) && !kept.some(one => one.agent === r.agent && one.at > r.at)
+const whole = isNewest && kept.some(one => one.agent === r.agent && one.id !== r.id) ? (await readOr($, wholePath(r))).trim() : ''
+const more: NonNullable<GlancePic>[] = []
+if (e.surface !== 'terminal')
+for (const kept of r.files.filter(one => (RASTER.test(one) || /\.svg$/i.test(one)) && isInside(one) && !(pic && fileName(one) === pic.alt)).slice(0, PICTURES_LARGE)) {
+const at = `${reportPath(r)}/${kept}`
+const stat = await $.fs.stat(at).catch(() => undefined)
+const large = stat?.kind === 'file' ? largeOf($, at, `${at}:${stat.mtimeMs}:${stat.size}`) : undefined
+if (large) more.push({ bands: large.bands, alt: fileName(kept) })
+}
 const picture = e.surface === 'terminal' || pic ? null : RASTER.test(file) ? await thumbOf($, thumbPath(r, file)) : /\.svg$/i.test(file) ? await svgOf($, `${reportPath(r)}/${file}`) : null
 return (
 <Box flexDirection="column" gap={1} minHeight={e.props.scroll.bodyRows}>
-{reportShown($, uiOf($, e), r, text || 'This result has no text.', kept, await nowOf($), at, picture, e.props.scroll.bodyRows, e.surface === 'terminal' ? { made: [] } : madeOfReport($, r, text), e.surface, { pic, card })}
+{reportShown($, uiOf($, e), r, text || 'This result has no text.', kept, await nowOf($), at, picture, e.props.scroll.bodyRows, e.surface === 'terminal' ? { made: [] } : madeOfReport($, r, text), e.surface, { pic, card, whole, more })}
 </Box>
 )
 }).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))

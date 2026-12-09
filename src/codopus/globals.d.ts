@@ -715,6 +715,8 @@ declare global {
   export import TYPED_TALK = M39.TYPED_TALK
   export import TYPED_WHICH_RELEASE = M39.TYPED_WHICH_RELEASE
   export import TYPED_WIDEST = M39.TYPED_WIDEST
+  export import WHOLE_SYSTEM = M29.WHOLE_SYSTEM
+  export import WHOLE_PROMPT = M29.WHOLE_PROMPT
   export import KEY_NOT_GIVEN = M29.KEY_NOT_GIVEN
   export import KEY_ANSWERED = M29.KEY_ANSWERED
   export import BOX_AGAIN = M29.BOX_AGAIN

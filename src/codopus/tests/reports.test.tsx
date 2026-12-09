@@ -77,15 +77,15 @@ test('finished work leaves a result for good that asks nothing: its pictures cop
   await until(async () => opened.includes(id) || undefined)
   const one = await $.ui.mount({ ...LIST, requestId: id, props: { ...LIST.props, title: 'Weekly revenue', bodyColumns: 80 }, surface: 'desktop' } as never)
   const heads = (await one.findAll({ type: 'Text' })).filter(text => text.props.bold).map(text => text.text)
-  // It opens with what the person asked, in their own words, kept with the result. What its task made is under that, as tiles, and
-  // its picture is drawn in the result itself too, where it is seen without a press. Nothing in it waits: no part of questions,
+  // It opens with what the person asked, in their own words, kept with the result. Its picture is drawn large in the result
+  // itself, where it is seen without a press, and so is no tile under Files too. Nothing in it waits: no part of questions,
   // and no answer to press
   // (no Summary: it said again the first lines of In full)
-  expect(heads).toEqual(['Weekly revenue', 'You asked', 'Files', 'Pictures', 'In full', 'Follow-up'])
+  expect(heads).toEqual(['Weekly revenue', 'You asked', 'Pictures', 'In full', 'Follow-up'])
   expect((JSON.parse(files.get(metaPath ?? '') ?? '{}') as { asked?: string }).asked).toBe('how is revenue doing')
   expect(await one.find({ type: 'Text', text: '“how is revenue doing”' })).toBeDefined()
   expect((await one.findAll({ type: 'Button' })).filter(b => /^report-say-/.test(b.key ?? '') || ['Yes', 'No', 'Not now', 'Answer in words'].includes(String(b.props.label)))).toEqual([])
-  expect((await one.findAll({ type: 'Svg' })).map(svg => String(svg.props.alt))).toContain('revenue')
+  expect((await one.findAll({ type: 'Svg' })).map(svg => String(svg.props.alt))).toContain('Picture: revenue.png')
   expect((await one.find({ type: 'Markdown', text: /Revenue rose 12%/ }))?.props.text).toBe(`${report}\n`)
   // Its picture is shown in the pane, never handed to another app: where it cannot be drawn, its path is given as text
   expect(await keyed(one, 'report-page')).toBeUndefined()
@@ -240,7 +240,8 @@ test('on a Windows PC a result that names its pictures by Windows paths and by G
 })
 
 test('work started from a report keeps its own report linked to it, beside the older one on the same subject', async ($, on) => {
-  const { files, clock, opened } = world(on)
+  const whole = '**What you have now**\n- Revenue is counted with its refunds, up 6%.\n\n**How it got here**\n- First counted without refunds.'
+  const { files, clock, opened, completed } = world(on, { complete: e => (e.system?.includes('the one report of a whole task') ? whole : undefined) })
   const old = { id: '20261101-0900-revenue', title: 'Revenue', subject: 'Revenue', at: 1_600_000_000_000, chat: 'c', chatId: 'c', folder: '/repo', gist: 'Revenue was flat.', files: [], agent: '' }
   files.set(`${MEMORY}/reports/${old.id}/meta.json`, JSON.stringify(old))
   files.set(`${MEMORY}/reports/${old.id}/report.md`, 'Revenue was flat.\n')
@@ -266,11 +267,23 @@ test('work started from a report keeps its own report linked to it, beside the o
 
   // The same work reporting again, and the report it started from, are one row: the newest (the person's words start it again:
   // a task that is done reports again only from a run of its own)
+  await $.prompt.submit({ text: 'count the refunds too', wait: false, origin: composer })
   await $.tool.call({ tool: 'SendMessage', tool_use_id: 's1', to: 'a1', message: 'Sam: “count the refunds too”' } as never)
   for await (const _ of $.turn.step({ turnId: 't2', index: 0, model: 'claude-opus-5-5', messageCount: 2, agentId: 'a1' })) void _
   await $.turn.complete({ agentId: 'a1', answer: `Revenue rose 6% once the refunds are counted.\n\n${'Refunds are in the table. '.repeat(30)}`, durationMs: 1, isAborted: false, turnId: 't2', reason: 'answer' })
   await clock.advance(70_000)
   await until(async () => ([...files.keys()].filter(path => path.endsWith('/meta.json')).length === 3 ? true : undefined))
+
+  // The later report stands under the message it answers, not the task's first request, and the task's reports are written
+  // again as one, from their own words, by a smaller model (9 Dec, the person: "the report should contain everything done by a
+  // task... not just the latest small bit")
+  const last = [...files.keys()].filter(path => path.endsWith('/meta.json')).map(path => JSON.parse(files.get(path) ?? '{}') as { id: string; at: number; asked?: string }).sort((a, b) => b.at - a.at)[0]
+  expect(last?.asked).toBe('count the refunds too')
+  expect(await until(async () => files.get(`${MEMORY}/reports/${last?.id}/whole.md`))).toBe(`${whole}\n`)
+  const sent = completed.find(e => e.system?.includes('the one report of a whole task'))
+  expect(sent?.model).toBe('sonnet')
+  expect(sent?.prompt).toContain('Revenue rose 5% since the last look')
+  expect(sent?.prompt).toContain('count the refunds too')
 
   // Opened from its card, the newest names what it started from and its other rounds
   const pane = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
@@ -285,6 +298,10 @@ test('work started from a report keeps its own report linked to it, beside the o
   // own first words, as both have the task's title (9 Dec, the person, of a task with several reports: "the UX for that needs
   // to be much nicer")
   expect(await one.find({ type: 'Text', text: 'Reports from this task' })).toBeDefined()
+  // above them the whole task as one report, and this one under what was said for it
+  expect(await one.find({ type: 'Text', text: 'The whole task' })).toBeDefined()
+  expect((await one.findAll({ type: 'Markdown' })).some(m => String(m.props.text).includes('Revenue is counted with its refunds'))).toBe(true)
+  expect(await one.find({ type: 'Text', text: 'You said' })).toBeDefined()
   expect(kin.some(label => /^▸ .* · Revenue rose 6% once the refunds are counted/.test(label))).toBe(true)
   expect(kin.some(label => / · Revenue rose 5% since the last look/.test(label))).toBe(true)
   expect(kin.some(label => label.includes('earlier result'))).toBe(false)
@@ -588,7 +605,7 @@ test('a chat that loads draws its panel before its results are read and its work
   expect(await until(async () => tab.find({ type: 'Text', text: /^Old$/ }))).toBeDefined()
 })
 
-test('a result that says what you have, where it is and how to see it opens with that, in the chat and on its page: the answer in bold, where it is, its picture large, what is left for you, Try it, Push it and the presses of its card, the rest alone folded under In full; Push it presses the go-ahead its task asks for', async ($, on) => {
+test('a result that says what you have, where it is and how to see it opens with that, in the chat and on its page: the answer in bold, where it is, its picture large, what is left for you, Try it, Push it and the presses of its card, the rest alone folded under In full in the chat and open on its page; Push it presses the go-ahead its task asks for', async ($, on) => {
   const ASKED = 'Build the plans and redo the pricing page'
   const SHORT = ['You now have four plans with checkout, and a pricing page with a slider.', '', '/private/tmp/s/scratchpad/pricing.png', 'Where it is: on staging', 'Try it: open https://staging.example.com/pricing and move the slider.', 'For you to do: try one checkout.'].join('\n')
   const REPORT = `${SHORT}\n\n---\n\nYearly is 20% off.`
@@ -636,18 +653,20 @@ test('a result that says what you have, where it is and how to see it opens with
   expect(await until(async () => mcp.find(call => call.tool === 'navigate'))).toEqual({ server: 'Claude_Browser', tool: 'navigate', args: { url: 'https://staging.example.com/pricing' } })
   await pressed(reply, (await reply.findAll({ type: 'Button' })).find(b => /^glance-chip-open/.test(b.key ?? ''))?.key ?? '')
   expect(await until(async () => (mcp.filter(call => call.tool === 'navigate').length === 2 ? mcp.filter(call => call.tool === 'navigate').map(call => call.args) : undefined))).toEqual([{ url: 'https://staging.example.com/pricing' }, { url: 'https://staging.example.com/pricing' }])
-  // Its page opens the same way, with what you asked above it and the whole result under In full
+  // Its page opens the same way, with what you asked above it, and folds nothing away: its picture large and the rest of it
+  // under In detail, the short result not said twice (9 Dec, the person: "This report says almost nothing, and then, in full, it
+  // has a bunch of documents")
   // (opened from Result on the reply, as the person opens it)
   const id = `report-${[...files.keys()].find(path => path.startsWith(`${MEMORY}/reports/`) && path.endsWith('/meta.json'))?.split('/').slice(-2)[0]}`
   await pressed(reply, 'task-result-a1')
   await until(async () => opened.includes(id) || undefined)
   const one = await $.ui.mount({ ...LIST, requestId: id, props: { ...LIST.props, title: 'Pricing page', bodyColumns: 80 }, surface: 'desktop' } as never)
   await until(async () => one.find({ type: 'Text', text: '“Build the plans and redo the pricing page”' }))
-  expect((await one.findAll({ type: 'Text' })).filter(text => text.props.bold).map(text => text.text)).toEqual(['Pricing page', 'You asked', 'You now have four plans with checkout, and a pricing page with a slider.', 'For you to do', 'Follow-up'])
+  expect((await one.findAll({ type: 'Text' })).filter(text => text.props.bold).map(text => text.text)).toEqual(['Pricing page', 'You asked', 'You now have four plans with checkout, and a pricing page with a slider.', 'For you to do', 'In detail', 'Follow-up'])
   expect(await labels(one)).toEqual(['Try it', 'Push it', 'Give feedback'])
   expect(await one.find({ type: 'Text', text: 'Summary' })).toBeUndefined()
-  await pressed(one, (await one.findAll({ type: 'Button' })).find(b => /^report-fold-/.test(b.key ?? ''))?.key ?? '')
-  expect(await until(async () => one.find({ type: 'Text', text: 'The whole result' }))).toBeDefined()
+  expect((await one.findAll({ type: 'Button' })).some(b => /^report-fold-/.test(b.key ?? ''))).toBe(false)
+  expect(String((await one.find({ type: 'Markdown' }))?.props.text)).not.toContain('You now have four plans with checkout')
   // Push it presses the go-ahead its task asks for: the release is allowed and the task told, as the press on its card does
   await pressed(one, (await one.findAll({ type: 'Button' })).find(b => /^glance-push-/.test(b.key ?? ''))?.key ?? '')
   expect(await until(async () => [...resumed, ...appended].find(line => line.startsWith('a1: ') && line.includes('pressed "Push it" in answer to your question')))).toContain('Push the pricing page to main?')

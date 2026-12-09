@@ -315,15 +315,22 @@ const glanceActs = ($: EngineInterface, g: Glance, key: string, agent: string, c
 type Thumb = { source: string; width: number; height: number } | null
 // How much of what the person asked a result shows at its top
 const ASKED_SHOWN = 600
+// The most of a report's other pictures its page draws large
+const PICTURES_LARGE = 3
 // The most of a task's reports its page lists before `Show all`, and the tasks whose list is opened out
 const OWN_MOST = 6
 const ownAll = new Set<string>()
-const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: Report[], now: number, at: number, thumb: Thumb, height = 0, files: FilesMade = { made: [] }, surface = '', glance: { pic?: GlancePic; card?: Todo } = {}) => {
+const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: Report[], now: number, at: number, thumb: Thumb, height = 0, given: FilesMade = { made: [] }, surface = '', glance: { pic?: GlancePic; card?: Todo; whole?: string; more?: NonNullable<GlancePic>[] } = {}) => {
   const { Box, Button, Markdown, Text } = ui
   // A result that says what the person has, where it is and how to see it opens with that, the rest folded under In full
   const g = glanceOf(text)
   const fullKey = `page-${r.id}`
-  const isFull = !g || glanceOpen.has(fullKey)
+  // Nothing of it is folded away on its own page: the person opens it to understand what was done (9 Dec: "This report says
+  // almost nothing, and then, in full, it has a bunch of documents")
+  const isFull = true
+  // and it lists what this report names, never all its task made in its whole life (140 things under that report): those are
+  // in the task's Details. A picture drawn large on the page is no tile under it too
+  const files: FilesMade = { ...given, made: given.made.filter(one => (text.includes(one.path) || one.path.startsWith(`${reportPath(r)}/`)) && ![glance.pic, ...(glance.more ?? [])].some(drawn => drawn?.alt === one.name)) }
   const table = ui as Ui & { Svg?: (props: { key?: string; source: string; alt: string; width?: number; height?: number }) => JSX.Element }
   // The other rounds of its work first, as the list shows them as one row; then what it started from or started, and the subject's others
   const rounds = (entriesOf(list.filter(one => Boolean(one.archived) === Boolean(r.archived))).find(entry => entry.some(one => one.id === r.id)) ?? []).filter(one => one.id !== r.id)
@@ -334,7 +341,9 @@ const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: 
   const ownShown = ownAll.has(r.agent ?? '') ? own : own.slice(0, OWN_MOST)
   const rest = [...rounds, ...others].filter(one => !own.includes(one))
   const kin = rest.slice(0, 8)
-  const pictures = r.files.map(file => ({ file, path: `${reportPath(r)}/${file}`, href: `file://${encodeURI(`${reportPath(r)}/${file}`)}` }))
+  // (a picture the page draws large, its first or one of the next few, is not listed a second time)
+  const large = surface === 'terminal' ? [] : [glance.pic?.alt, ...(glance.more ?? []).map(one => one.alt)]
+  const pictures = r.files.filter(file => !large.includes(fileName(file))).map(file => ({ file, path: `${reportPath(r)}/${file}`, href: `file://${encodeURI(`${reportPath(r)}/${file}`)}` }))
   const how = (one: Report) =>
     [one.id === r.from ? 'this result came from it' : one.from === r.id ? 'came from this result' : rounds.includes(one) ? (one.at < r.at ? 'earlier result' : 'later result') : '', one.archived ? 'archived' : ''].filter(Boolean).join(' · ')
   const pane = paneOf(r)
@@ -356,6 +365,9 @@ const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: 
         </Box>
         <Button key={`report-archive-${gen}`} label={r.archived ? 'Bring back' : 'Archive'} onPress={() => archiveReport($, r, !r.archived)} />
       </Box>
+      {glance.whole
+        ? band(ui, 'report-whole', 'The whole task', `${own.length} reports`, <Markdown key={`report-whole-${r.id}`} text={glance.whole} />)
+        : null}
       {own.length > 1
         ? band(
             ui,
@@ -381,7 +393,7 @@ const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: 
         ? band(
             ui,
             'report-asked',
-            r.asked ? 'You asked' : 'Result',
+            r.asked ? (own.length > 1 && own.at(-1)?.id !== r.id ? 'You said' : 'You asked') : 'Result',
             '',
             <Box flexDirection="column" gap={1}>
               {r.asked ? <Text dimColor wrap="wrap">{`“${quoted(r.asked, ASKED_SHOWN)}”`}</Text> : null}
@@ -389,12 +401,23 @@ const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: 
             </Box>,
           )
         : null}
-      {/* The rest of it, folded under In full */}
-      {g ? (
-        <Box key="report-fold" flexDirection="column" backgroundColor={FILL} paddingX={2} paddingY={1} flexShrink={0}>
-          <Button key={`report-fold-${gen}`} label={`${isFull ? '▾' : '▸'} In full`} plain onPress={() => void ((presses += 1), isFull ? glanceOpen.delete(fullKey) : glanceOpen.add(fullKey), redraw($))} />
-        </Box>
-      ) : null}
+      {/* Its other pictures, each drawn large where the person reads, under its name */}
+      {glance.more?.length && table.Svg
+        ? band(
+            ui,
+            'report-more',
+            'Pictures',
+            '',
+            <Box flexDirection="column" gap={1}>
+              {glance.more.map((one, n) => (
+                <Box key={`report-more-${n}`} flexDirection="column">
+                  <Text dimColor wrap="wrap">{bareName(one.alt).replace(/[-_]+/g, ' ')}</Text>
+                  {one.bands.map((source, band) => (table.Svg ? <table.Svg key={`report-more-${n}-${band}`} source={source} alt={`Picture: ${one.alt}`} /> : null))}
+                </Box>
+              ))}
+            </Box>,
+          )
+        : null}
       {/* What its task made, right under its title: tiles side by side, each a press that opens it */}
       {isFull && hasTiles ? band(ui, 'report-files', 'Files', '', madeTiles($, ui, files, pane, `report-files-${r.id}`, r.id, undefined, `-${gen}`) ?? <Box />) : null}
       {/* A result kept from before that still lists questions: its lines, as text, with nothing to press */}
@@ -445,16 +468,16 @@ const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: 
             ),
           )
         : null}
-      {isFull ? band(
+      {isFull && (!g || g.rest.trim()) ? band(
         ui,
         'report-text',
-        g ? 'The whole result' : 'In full',
+        g ? 'In detail' : 'In full',
         '',
         // A link it names never leaves the app: one of its pictures is shown above, anything else stays as text
         <Box flexDirection="column" alignItems="flex-start" gap={1}>
           <Markdown
             key={`report-text-${r.id}`}
-            text={text.length > REPORT_CHARS ? `${text.slice(0, REPORT_CHARS)}\n\n…` : text}
+            text={(g ? g.rest.trim() : text).length > REPORT_CHARS ? `${(g ? g.rest.trim() : text).slice(0, REPORT_CHARS)}\n\n…` : g ? g.rest.trim() : text}
             onLinkPress={link => {
               const to = pictures.findIndex(one => link.href.endsWith(`/${fileName(one.file)}`) || link.href === one.path)
               if (to >= 0) show(to)

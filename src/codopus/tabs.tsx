@@ -146,10 +146,21 @@ const tabHooks = (on: On) => {
     const g = e.surface === 'terminal' ? undefined : glanceOf(text)
     const pic = g ? await glancePic($, g, r) : undefined
     const card = g && r.agent ? (await read($, todos)).find(one => one.id === r.agent) : undefined
+    // The report of its whole task, on the page of that task's newest report; and its other pictures, drawn large as its first is
+    const isNewest = Boolean(r.agent) && !kept.some(one => one.agent === r.agent && one.at > r.at)
+    const whole = isNewest && kept.some(one => one.agent === r.agent && one.id !== r.id) ? (await readOr($, wholePath(r))).trim() : ''
+    const more: NonNullable<GlancePic>[] = []
+    if (e.surface !== 'terminal')
+      for (const kept of r.files.filter(one => (RASTER.test(one) || /\.svg$/i.test(one)) && isInside(one) && !(pic && fileName(one) === pic.alt)).slice(0, PICTURES_LARGE)) {
+        const at = `${reportPath(r)}/${kept}`
+        const stat = await $.fs.stat(at).catch(() => undefined)
+        const large = stat?.kind === 'file' ? largeOf($, at, `${at}:${stat.mtimeMs}:${stat.size}`) : undefined
+        if (large) more.push({ bands: large.bands, alt: fileName(kept) })
+      }
     const picture = e.surface === 'terminal' || pic ? null : RASTER.test(file) ? await thumbOf($, thumbPath(r, file)) : /\.svg$/i.test(file) ? await svgOf($, `${reportPath(r)}/${file}`) : null
     return (
       <Box flexDirection="column" gap={1} minHeight={e.props.scroll.bodyRows}>
-        {reportShown($, uiOf($, e), r, text || 'This result has no text.', kept, await nowOf($), at, picture, e.props.scroll.bodyRows, e.surface === 'terminal' ? { made: [] } : madeOfReport($, r, text), e.surface, { pic, card })}
+        {reportShown($, uiOf($, e), r, text || 'This result has no text.', kept, await nowOf($), at, picture, e.props.scroll.bodyRows, e.surface === 'terminal' ? { made: [] } : madeOfReport($, r, text), e.surface, { pic, card, whole, more })}
       </Box>
     )
   }).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))
