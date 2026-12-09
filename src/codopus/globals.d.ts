@@ -1015,6 +1015,9 @@ declare global {
   export import opensView = M44.opensView
   export import SCREEN_ASKED = M44.SCREEN_ASKED
   export import SCREEN_LINE = M44.SCREEN_LINE
+  export import SCREEN_IDLE_LINE = M44.SCREEN_IDLE_LINE
+  export import SCREEN_ROW = M44.SCREEN_ROW
+  export import isScreenStart = M44.isScreenStart
   export import SCREEN_IDLE = M44.SCREEN_IDLE
   export import SCREEN_MISSING = M44.SCREEN_MISSING
   export import screenOf = M44.screenOf

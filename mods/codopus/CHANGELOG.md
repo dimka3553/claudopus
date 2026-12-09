@@ -2,6 +2,10 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.450 · 9 December 2026
+- A task's card keeps View screen for as long as its task has a screen of its own, so you can look at what it's doing whenever you want: the line says `Using its own screen` while the task works there and `Its own screen · not in use now` otherwise. View screen brings back a browser that was resting or closed, with its pages.
+- A task's screen is never called hidden: its command's row is always `Its own screen`, whatever the task called it, and what the screen says on the card no longer mentions being out of your sight.
+
 ## 0.2.449 · 9 December 2026
 - A confirmation card for a command now says in plain words what it removes or changes, where (such as your GitHub profile or your Stripe account in test mode), why the task is doing it, and whether it can really be undone, never the command itself as its question: swapping the claudopus.ai link on your GitHub profile for codopus.ai asks "Replace the link claudopus.ai on your GitHub profile with codopus.ai?" and says it can be put back.
 - One command asks one card, read whole: a removal and an addition in it read as one replace, and a link named in a command is no longer taken for something deleted on that site.
@@ -200,7 +204,7 @@ What changed in each version of Codopus (called Claudopus until December 2026), 
 - The talking window looks like a video call's own small window: her face across the top under her name and what she is doing ("Working on it" while the chat works, not only "Listening"), what is being said in large type as subtitles, Mute and a round End, and your conversation so far under them; the work shows in the panel, not in the window
 
 ## 0.2.408 · 7 December 2026
-- A task can no longer drive your own Chrome on your screen through Apple Events (running a page's script in your open tab): it works the site in Chrome on its own hidden screen instead.
+- A task can no longer drive your own Chrome on your screen through Apple Events (running a page's script in your open tab): it works the site in Chrome on its own screen instead.
 
 ## 0.2.407 · 7 December 2026
 - Each file and link in a result and in a task's Details now says where it is under its name: Live, In a pull request, Saved as a branch, On this Mac, On staging, Pull request, Release or Published. It's worked out from git and GitHub, and looked at again every few minutes until the work is live.

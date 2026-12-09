@@ -1,6 +1,6 @@
 {
   "name": "screen",
-  "description": "A task's own screen on this Mac, out of the person's sight: a browser (their own Chrome, its own profile that keeps sign-ins) and any Mac app, read as a screen reader reads them and worked with a hand's presses that reach nothing of the person's.",
+  "description": "A task's own screen on this Mac, which the person can look at from View screen on the task's card whenever they want: a browser (their own Chrome, its own profile that keeps sign-ins) and any Mac app, read as a screen reader reads them and worked with a hand's presses that reach nothing of the person's.",
   "call": "<plugin>/bin/screen NAME VERB [ARGS...] [--json]",
   "name_rule": "NAME is your scratch folder's name. Start the screen once with `screen NAME start` in the background; every other verb asks that running screen.",
   "answers": "Each verb answers once the page or app has settled, in plain lines: what it did, what shows now (with short names), what is gone, where the page went, what it said meanwhile (a message that came and went), whether it is still busy, new console errors, failed requests, jumps and freezes, and, where no named part changed, whether the picture did. With --json the answer is one line of JSON: {ok, code, text} plus `parts` for look and `aim` for a held press.",
