@@ -1237,7 +1237,13 @@ test('work that needs the person is heard once: its notification comes as the am
   await $.session.start(start)
   await $.prompt.submit({ text: 'make the repo private', wait: false, origin: composer })
   await $.agent.spawn({ ...spawn, description: 'Hide the repo', prompt: 'make the repo private' } as never)
-  const ask = (id: string, text: string) => $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: id, agentId: 'a1', text } as never)
+  // (each new question is asked once the one before is taken back: one asked while its own is open waits its turn, unheard, tools.tsx)
+  let open = ''
+  const ask = async (id: string, text: string) => {
+    if (open && open !== text) await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: `${id}-back`, agentId: 'a1', text: '' } as never)
+    open = text
+    return $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: id, agentId: 'a1', text } as never)
+  }
   const lead = (argv?: string[]) => argv?.slice(1, argv.indexOf('--title'))
 
   // The sound goes in the notification, so macOS plays it as the person set Codopus Asks and as a Focus allows; no second sound
@@ -1299,7 +1305,13 @@ test('on a Windows PC an ask comes as the notification bin/notify raises, openin
   await $.session.start(start)
   await $.prompt.submit({ text: 'make the repo private', wait: false, origin: composer })
   await $.agent.spawn({ ...spawn, description: 'Hide the repo', prompt: 'make the repo private' } as never)
-  const ask = (id: string, text: string) => $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: id, agentId: 'a1', text } as never)
+  // (each new question is asked once the one before is taken back: one asked while its own is open waits its turn, unheard, tools.tsx)
+  let open = ''
+  const ask = async (id: string, text: string) => {
+    if (open && open !== text) await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: `${id}-back`, agentId: 'a1', text: '' } as never)
+    open = text
+    return $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: id, agentId: 'a1', text } as never)
+  }
   await ask('k1', 'Paste the code.')
   expect(own.at(-1)?.slice(4, 6)).toEqual(['--asks', '--chime'])
   expect(own.at(-1)).toContain('claude://code/continue?session=local_ab12-cd34')
