@@ -293,23 +293,23 @@ const toolHooks = (on: On) => {
     // A go-ahead its person already pressed on its result (gate.tsx, pushPressed): answered by that press, with nothing on its card
     const pushTop = release ? topOf(before, e.agentId ?? '') : ''
     if (pushTop && (await pushedFor($, pushTop)) && (await allowRelease($, pushTop, release))) return (pushPressed.delete(pushTop), { result: named(PUSH_ANSWERED(before.find(one => one.id === pushTop)?.pushed?.label ?? choices[0] ?? '', release)) })
-    // A task asks one thing at a time: its new question takes the place of every earlier one of its own still open, which it is told
-    // to ask again once this one is answered (7 Dec, the person: "it's asking me two things at the same time, so that's obviously
-    // something that has to be fixed"). A helper's question, or its task's, stays beside it. Empty text clears the asker's own questions, never a helper's or its task's. A permission (a command or
-    // action Claude Code blocked) and a key's box are never taken away by the task: they stay until the person answers them (2 Dec:
-    // a task took its key's box off its card seven seconds after asking, a permission came up in its place, and the person, reaching
-    // for the box, saw an approval answer itself and then ask again)
+    // One thing at a time, never in place of one the person may be answering: asked while its own is open, it waits under it as next
+    // (keepAsks; 9 Dec: "it just asked a completely new question immediately"). Empty text takes back its own, said on the card.
+    // Permissions and key boxes stay until answered (2 Dec: a box taken off seven seconds after asking)
     const asker = e.agentId
     await colourBuild($, false).catch(() => undefined)
     const comesFrom = saidLast(topOf(before, asker ?? ''))
     const isOwnAsk = (one: Todo, ask: Ask) => (ask.from ?? one.id) === asker && !ask.refused && !ask.rule
     let cleared: Ask[] = []
-    let replaced: Ask[] = []
-    await change($, asker, one => {
-      if (!text) return ((cleared = asksOf(one).filter(ask => isOwnAsk(one, ask))), withAsks(one, asksOf(one).filter(ask => !isOwnAsk(one, ask))))
-      replaced = asksOf(one).filter(ask => isOwnAsk(one, ask) && !ask.isResult && !ask.replied && ask.text !== text)
+    let queuedUnder = ''
+    await change($, asker, (one, now) => {
+      const next = (one.asksNext ?? []).filter(ask => !isOwnAsk(one, ask))
+      const back = asksOf(one).findLast(ask => isOwnAsk(one, ask) && !ask.isResult && !ask.replied)
+      if (!text) return ((cleared = asksOf(one).filter(ask => isOwnAsk(one, ask))), { ...withAsks(one, asksOf(one).filter(ask => !isOwnAsk(one, ask))), asksNext: next.length ? next : undefined, ...(back ? { takenBack: { text: back.text, at: now } } : {}) })
+      const asked = { text, ...(comesFrom ? { asked: comesFrom } : {}), ...(release ? { release } : {}), ...(details ? { details } : {}), ...(copy ? { copy } : {}), ...(command ? { isCommand: true, cwd: folder } : {}), ...(choices.length ? { choices } : {}), from: asker, ...(pictures.length ? { pictures } : {}), ...(screenName ? { screen: true } : {}), at }
+      if (back && back.text !== text) return ((queuedUnder = back.text), { ...one, asksNext: [...(one.asksNext ?? []).filter(ask => !(isOwnAsk(one, ask) && ask.text === text)), asked] })
       const kept = asksOf(one).filter(ask => !ask.isResult && !isOwnAsk(one, ask))
-      return withAsks(one, [...kept, { text, ...(comesFrom ? { asked: comesFrom } : {}), ...(release ? { release } : {}), ...(details ? { details } : {}), ...(copy ? { copy } : {}), ...(command ? { isCommand: true, cwd: folder } : {}), ...(choices.length ? { choices } : {}), from: asker, ...(pictures.length ? { pictures } : {}), ...(screenName ? { screen: true } : {}), at }])
+      return withAsks(one, [...kept, asked])
     })
     const list = await read($, todos)
     const card = list.find(one => one.id === topOf(list, asker))
@@ -318,7 +318,7 @@ const toolHooks = (on: On) => {
       const stays = card ? [...asksOf(card).filter(ask => ask.from === asker && (ask.refused || ask.rule)), ...keyAsksOf(card).filter(ask => ask.from === asker)].length : 0
       return { result: `${cleared.length > 1 ? `Cleared: your card no longer has your ${cleared.length} questions.` : cleared.length || !stays ? 'Cleared: your card no longer has a question.' : 'Nothing cleared.'}${stays ? STAYS_ON_CARD(who()) : ''}` }
     }
-    if (card) for (const ask of replaced) await askGone($, card, undefined, ask)
+    if (queuedUnder) return (redraw($), { result: named(ASK_QUEUED(queuedUnder, who())) })
     // The same ask said again is not told again
     if (card && was?.text !== text) await askAloud($, card, text).catch(err => log($, `ask not told: ${String(err)}`))
     // A fingerprint asked for opens the window at once
@@ -330,7 +330,7 @@ const toolHooks = (on: On) => {
     // A command for the person opens in a terminal only on their press of the card's button: nothing opens by itself
     const leavesOpen = (Array.isArray(input.choices) ? input.choices : []).some(one => typeof one === 'string' && LEAVES_OPEN.test(plainWords(one)))
     const screen = screenName ? SCREEN_ASKED(who(), runnerAt(pluginRoot($), 'screen'), screenName, Boolean(touch)) : screenName === '' ? SCREEN_MISSING(runnerAt(pluginRoot($), 'screen')) : ''
-    return { result: ASK_SHOWN({ who: who(), Who: who(true), mac: thisMac(), command, given0, copy, choices, details, isAfar: isRunFromAfar, isLinux, isWindows, isLong: text !== asked, isTooLong: whole.length > ASK_DETAILS, most: ASK_DETAILS, release, releaseGiven, leavesOpen, isScreen: Boolean(screenName), hadChoices: Array.isArray(input.choices) && input.choices.length > 0, drawn: Boolean(drawn), pictures: pictures.length, lost: lostPics, open: card ? asksOf(card).length : 1, gone: replaced.map(ask => cut(ask.text, 100)), screen }) }
+    return { result: ASK_SHOWN({ who: who(), Who: who(true), mac: thisMac(), command, given0, copy, choices, details, isAfar: isRunFromAfar, isLinux, isWindows, isLong: text !== asked, isTooLong: whole.length > ASK_DETAILS, most: ASK_DETAILS, release, releaseGiven, leavesOpen, isScreen: Boolean(screenName), hadChoices: Array.isArray(input.choices) && input.choices.length > 0, drawn: Boolean(drawn), pictures: pictures.length, lost: lostPics, open: card ? asksOf(card).length : 1, screen }) }
   })
 
   // A task keeps a part of its result that is finished while it goes on with the rest (20 Nov: "allow subagents to have multiple
