@@ -1,0 +1,2 @@
+- View screen opens your window onto a task's screen at once and keeps it moving while the task works there: before, it could take seconds to come, its picture stood still and then jumped, and a second press meant to open it could close it instead.
+- On a screen whose browser was resting or closed, View screen shows the screen straight away and the browser comes back on it in front of you, instead of nothing showing until the browser had its pages again.

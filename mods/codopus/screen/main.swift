@@ -426,6 +426,19 @@ func axRead(_ el: AXUIElement) -> Read? {
     if x.role == "AXTable", x.rows == 0 { x.rows = Int(alone("AXARIARowCount")) ?? 0 }
     return x
 }
+/// What a date or time field holds, as its page shows it ("25/12/2026"), or nothing when it is not filled in.
+func dateWords(_ el: AXUIElement) -> String {
+    var s = "", any = false, queue = [el], n = 0
+    while !queue.isEmpty, n < 30 {
+        let e = queue.removeFirst(); n += 1
+        guard let y = axRead(e) else { continue }
+        // (a day, month or year not filled in reads as 0, below what it can be)
+        if y.role == "AXIncrementor" { let isSet = !y.value.isEmpty && (Double(y.value) ?? 0) >= (Double(y.low) ?? 0) && !(y.value == "0" && (Double(y.high) ?? 0) > 59); s += isSet ? y.value : "--"; any = any || (isSet && y.value != "0") }
+        else if y.role == "AXStaticText" { s += y.value }
+        else if y.role != "AXPopUpButton" { queue = y.kids + queue }
+    }
+    return any ? oneLine(s, 40) : ""
+}
 /// What a part is, in the words a task is told it by; nil for a part that only holds others.
 func partKind(_ x: Read, opensOwn: Bool = false) -> String? {
     switch x.role {
@@ -1513,11 +1526,15 @@ enum Focus { case none, app(pid_t) }
         steps += 1
         defer { steps -= 1; usedAt = Date() }
         if isSaidUnused { say("The task is at work on the screen") }
-        // its browser, hidden or closed while nobody used the screen, is there again before anything is asked of it
-        let note = await rouse(startsIt: !["accounts", "wait", "back", "person-close", "app", "menu"].contains(verb))
+        // its browser, hidden or closed while nobody used the screen, is there again before anything is asked of it; for the
+        // person's window, behind it once it is open, where they see it come back (9 Dec: a closed one kept View screen waiting
+        // five seconds and more, the window coming only once the browser had its pages again)
+        let isView = verb == "view"
+        let note = isView ? "" : await rouse(startsIt: !["accounts", "wait", "back", "person-close", "app", "menu"].contains(verb))
         var res = await act(req)
         usedAt = Date()
-        if !note.isEmpty { res["note"] = note }
+        if isView { Task { @MainActor in let n = await self.rouse(); if !n.isEmpty { self.rousedNote = n } } }
+        if !note.isEmpty { res["note"] = note } else if !isView, !rousedNote.isEmpty { res["note"] = rousedNote; rousedNote = "" }
         if loggedVerbs.contains(verb) { record(req, res) }
         return res
     }
@@ -1572,7 +1589,7 @@ enum Focus { case none, app(pid_t) }
                     img = m; more = ", the part at \(Int(b[0])),\(Int(b[1])) size \(Int(b[2]))x\(Int(b[3])) outlined"
                 } else if req["marks"] as? Bool == true {
                     // a number on each part that takes a press or typing, and what each number is
-                    let ps = parts().parts.filter { $0.isShown && !["window", "text", "heading", "picture", "table", "dialog", "scrolling area", "busy sign"].contains($0.kind) }.prefix(150)
+                    let ps = await parts().parts.filter { $0.isShown && !["window", "text", "heading", "picture", "table", "dialog", "scrolling area", "busy sign"].contains($0.kind) }.prefix(150)
                     guard let m = marked(img, ps.map { ($0.ref, $0.r) }) else { throw Trouble("could not draw on the picture") }
                     img = m; more = ", each part that takes a press or typing marked with its short name, which `click` takes (click e12):\n" + ps.map { "  \($0.line)" }.joined(separator: "\n")
                 } else if !isCards(path) {
@@ -1635,7 +1652,7 @@ enum Focus { case none, app(pid_t) }
                 if isGone { return ["ok": false, "text": "\"\(words)\" still shows\(num("wait") > 0 ? ", \(Int(num("wait"))) seconds on" : "")"] }
                 return ["ok": false, "text": words.isEmpty ? "nothing is open on the screen to read" : "nothing on the screen reads \"\(words)\"\(num("wait") > 0 ? ", \(Int(num("wait"))) seconds on" : ""): `screen \(name) look` reads all there is"]
             case "click":
-                let before = isQuiet ? nil : snap()
+                let before = isQuiet ? nil : await snap()
                 var p = CGPoint(x: num("x"), y: num("y")), named = "", note = ""
                 if let words = req["words"] as? String {
                     let part = try await find(words, in: before?.parts, near: req["near"] as? String ?? "")
@@ -1653,18 +1670,18 @@ enum Focus { case none, app(pid_t) }
                 return ["ok": true, "text": said]
             case "move", "hover":
                 // the pointer rests on a part, as a hand's does to see what a page shows only then: a menu, a tooltip
-                let before = isQuiet || verb == "move" ? nil : snap()
+                let before = isQuiet || verb == "move" ? nil : await snap()
                 var p = CGPoint(x: num("x"), y: num("y")), named = ""
                 if let words = req["words"] as? String { let part = try await find(words, in: before?.parts); p = part.at; named = part.said }
                 try await hover(p)
                 guard let before else { return ["ok": true, "text": ""] }
                 return ["ok": true, "text": (named.isEmpty ? "" : named + ": ") + "the pointer rests at \(Int(p.x)),\(Int(p.y))" + (named.isEmpty ? whatAt(p, before.parts) : "") + (await changes(since: before, nothing: "resting the pointer there shows nothing more"))]
             case "set":
-                let before = snap()
+                let before = await snap()
                 let said = try await set(req["words"] as? String ?? "", to: req["value"] as? String ?? "", before)
                 return ["ok": true, "text": said + (await changes(since: before, butCursor: true, nothing: "the page shows no other change"))]
             case "tabs", "tab":
-                let tabs = parts(all: true, page: false).parts.filter { $0.kind == "tab" && !$0.inPage }
+                let tabs = await parts(all: true, page: false).parts.filter { $0.kind == "tab" && !$0.inPage }
                 guard !tabs.isEmpty else { throw Trouble("its browser has no tabs open: `screen \(name) browser URL` opens it") }
                 if verb == "tab" {
                     let want = (req["words"] as? String ?? "").lowercased()
@@ -1677,7 +1694,7 @@ enum Focus { case none, app(pid_t) }
                 }
                 return ["ok": true, "text": tabs.enumerated().map { "\($0.offset + 1)  \"\($0.element.name)\"\($0.element.state.contains("chosen") ? ", in front" : "")" }.joined(separator: "\n") + "\n`screen \(name) tab N` or `tab WORDS` brings one in front"]
             case "drag":
-                let before = isQuiet ? nil : snap()
+                let before = isQuiet ? nil : await snap()
                 var a = CGPoint(x: num("x"), y: num("y")), b = CGPoint(x: num("x2"), y: num("y2")), named = ""
                 if let from = req["from"] as? String, let to = req["to"] as? String {
                     let f = try await find(from, in: before?.parts), t = try await find(to, in: before?.parts)
@@ -1714,7 +1731,7 @@ enum Focus { case none, app(pid_t) }
                 if let before { said += await changes(since: before, nothing: "the drag moved nothing. If it should have, `drag ... --pointer` does it with the person's pointer") }
                 return ["ok": true, "text": named + said]
             case "scroll":
-                let before = isQuiet ? nil : snap()
+                let before = isQuiet ? nil : await snap()
                 var p = CGPoint(x: num("x"), y: num("y"))
                 if let over = req["over"] as? String, !over.isEmpty { p = try await find(over, in: before?.parts).at }
                 else if req["x"] == nil { p = pageArea.map { CGPoint(x: $0.r.midX, y: $0.r.midY) } ?? CGPoint(x: size.width / 2, y: size.height / 2) }
@@ -1727,7 +1744,7 @@ enum Focus { case none, app(pid_t) }
             case "type":
                 let text = req["text"] as? String ?? ""
                 if let refused = await held(.type(text)) { return refused }
-                let before = isQuiet ? nil : snap()
+                let before = isQuiet ? nil : await snap()
                 try await type(text)
                 say("Typed \(text.count) characters")
                 var said = "typed \(text.count) characters"
@@ -1735,7 +1752,7 @@ enum Focus { case none, app(pid_t) }
                 return ["ok": true, "text": said]
             case "key":
                 if let refused = await held(.key(req["keys"] as? [String] ?? [])) { return refused }
-                let before = isQuiet ? nil : snap()
+                let before = isQuiet ? nil : await snap()
                 for w in req["keys"] as? [String] ?? [] {
                     guard let st = stroke(w) else { throw Trouble("no key \"\(w)\"") }
                     try await press(st)
@@ -1757,11 +1774,11 @@ enum Focus { case none, app(pid_t) }
                     mark("browser: page settled")
                     // (and its parts are read once, as the browser names a new page's parts fully only at the second reading)
                     // (read until two readings agree: a slider's range, a table's rows and a pressable part come a moment later)
-                    var was = parts(within: 2).parts.map(\.words)
+                    var was = await parts(within: 2).parts.map(\.words)
                     let until = Date().addingTimeInterval(4)
                     while Date() < until {
                         try? await Task.sleep(nanoseconds: 200_000_000)
-                        let now = parts(within: 2).parts.map(\.words)
+                        let now = await parts(within: 2).parts.map(\.words)
                         if now == was { break }
                         was = now
                     }
@@ -1781,7 +1798,7 @@ enum Focus { case none, app(pid_t) }
             case "menu":
                 let path = req["path"] as? [String] ?? []
                 if !path.isEmpty, let refused = await held(.menu(path)) { return refused }
-                let before = path.isEmpty || isQuiet ? nil : snap()
+                let before = path.isEmpty || isQuiet ? nil : await snap()
                 var said = try await menu(path)
                 if let before { pulls = 8; pullAll(); said += await changes(since: before) }
                 return ["ok": true, "text": said]
@@ -2028,7 +2045,7 @@ enum Focus { case none, app(pid_t) }
     }
     /// Where a point of the screen is in the page that shows, as its scripts count: nil outside it.
     private func inPage(_ p: CGPoint) -> (x: Double, y: Double)? {
-        if pageArea == nil { _ = parts(within: 1.5) }
+        if pageArea == nil { _ = partsNow(within: 1.5) }
         guard let a = pageArea, a.r.contains(p) else { return nil }
         return (Double((p.x - a.r.minX) / a.scale), Double((p.y - a.r.minY) / a.scale))
     }
@@ -2052,35 +2069,38 @@ enum Focus { case none, app(pid_t) }
         guard CGPreflightScreenCaptureAccess(), let img = displayImage?(id)?.takeRetainedValue(), img.width > 1 else { return nil }
         return img
     }
-    private func snap(within seconds: Double = 2.5) -> Seen {
-        let p = parts(within: seconds)
+    private func snap(within seconds: Double = 2.5) async -> Seen {
+        let p = await parts(within: seconds)
         return Seen(parts: p.parts, isWhole: p.isWhole, eye: lastEye, image: quickPicture(), bare: lastBare)
     }
-    /// What a date or time field holds, as its page shows it ("25/12/2026"), or nothing when it is not filled in.
-    private func dateWords(_ el: AXUIElement) -> String {
-        var s = "", any = false, queue = [el], n = 0
-        while !queue.isEmpty, n < 30 {
-            let e = queue.removeFirst(); n += 1
-            guard let y = axRead(e) else { continue }
-            // (a day, month or year not filled in reads as 0, below what it can be)
-            if y.role == "AXIncrementor" { let isSet = !y.value.isEmpty && (Double(y.value) ?? 0) >= (Double(y.low) ?? 0) && !(y.value == "0" && (Double(y.high) ?? 0) > 59); s += isSet ? y.value : "--"; any = any || (isSet && y.value != "0") }
-            else if y.role == "AXStaticText" { s += y.value }
-            else if y.role != "AXPopUpButton" { queue = y.kids + queue }
-        }
-        return any ? oneLine(s, 40) : ""
-    }
-
     /// Everything on the screen as a screen reader reads it, in reading order: each window, then its parts. A browser's own
     /// bars above its page are left out (its tabs and buttons a task does not need for a page), its bubbles are not. To that is
     /// joined what the page that shows says of itself (`page`). `isWhole` is false when there was more than could be read in
     /// the time given.
-    private func parts(all: Bool = false, within seconds: Double = 6, page: Bool = true) -> (parts: [Part], isWhole: Bool) {
-        var out: [Part] = [], seen = 0, isWhole = true
-        ownBars = []; lastEye = nil
-        let until = Date().addingTimeInterval(seconds), b = bounds
+    // (9 Dec, the person: "the screen doesn't show up. If I'm clicking a button to view the screen, the screen also flashes
+    // ... It seems to just be not consistent". Measured: reading a page this way held the program's main thread for a second
+    // and more at each step of a task, and their window is drawn, opened and closed on that thread, so while the task worked
+    // View screen waited seconds, a Hide pressed meanwhile came after it and closed what it had opened, and the window's
+    // picture stood still and then jumped. So the reading is done away from the main thread, which stays free for them.)
+    private func parts(all: Bool = false, within seconds: Double = 6, page: Bool = true) async -> (parts: [Part], isWhole: Bool) {
+        let apps = taskApps().map { ($0.processIdentifier, $0.processIdentifier == browser?.processIdentifier) }, b = bounds, until = Date().addingTimeInterval(seconds)
+        let read = await withCheckedContinuation { (c: CheckedContinuation<Walked, Never>) in
+            DispatchQueue.global(qos: .userInitiated).async { c.resume(returning: Screen.walk(apps, b, all: all, until: until)) }
+        }
+        return partsRead(read, page: page)
+    }
+    /// The same, read on the main thread, for what cannot wait: a few things that are not a task's step.
+    private func partsNow(within seconds: Double = 6) -> (parts: [Part], isWhole: Bool) {
+        let apps = taskApps().map { ($0.processIdentifier, $0.processIdentifier == browser?.processIdentifier) }
+        return partsRead(Screen.walk(apps, bounds, all: false, until: Date().addingTimeInterval(seconds)), page: true)
+    }
+    struct Walked { var out: [Part]; var isWhole: Bool; var bars: [CGRect]; var area: (title: String, r: CGRect, from: Int)? }
+    /// What a screen reader reads of the screen's apps (`apps`: each one's process, and whether it is the browser), with
+    /// nothing of the program's own: it runs on any thread.
+    nonisolated static func walk(_ apps: [(pid_t, Bool)], _ b: CGRect, all: Bool, until: Date) -> Walked {
+        var out: [Part] = [], seen = 0, isWhole = true, ownBars: [CGRect] = []
         var area: (title: String, r: CGRect, from: Int)?
-        for app in taskApps() {
-            let pid = app.processIdentifier, isBrowser = pid == browser?.processIdentifier
+        for (pid, isBrowser) in apps {
             if isBrowser { nameParts(pid) }
             guard let wins: [AXUIElement] = axValue(AXUIElementCreateApplication(pid), kAXWindowsAttribute) else { continue }
             var pageTop: CGFloat?, bars: [(Int, CGFloat)] = [], web: (String, CGRect)?
@@ -2193,6 +2213,13 @@ enum Focus { case none, app(pid_t) }
                 if isBrowser, area == nil, let web { area = (web.0, web.1.offsetBy(dx: -b.minX, dy: -b.minY), min(from, out.count)) }
             }
         }
+        return Walked(out: out, isWhole: isWhole, bars: ownBars, area: area)
+    }
+    /// What follows a reading, on the main thread: each part kept once, what the page says of itself joined, short names given.
+    private func partsRead(_ read: Walked, page: Bool) -> (parts: [Part], isWhole: Bool) {
+        var out = read.out, area = read.area
+        let isWhole = read.isWhole, b = bounds
+        ownBars = read.bars; lastEye = nil
         pageArea = nil
         // a window a page opens over itself (its own "OK or Cancel" question) is read twice, as a window and inside the
         // page's window: each of its parts is kept once, where it was read first
@@ -2252,18 +2279,20 @@ enum Focus { case none, app(pid_t) }
             }
             return nil
         }
-        guard let p = pick(read ?? parts().parts) ?? pick(parts().parts) else {
+        var p = read.flatMap(pick)
+        if p == nil { p = pick(await parts().parts) }
+        guard let p else {
             if let el = had.el, axRead(el) != nil {
                 AXUIElementPerformAction(el, "AXScrollToVisible" as CFString)
                 try? await Task.sleep(nanoseconds: 400_000_000)
-                if let again = parts().parts.first(where: { $0.el == el }), again.isShown { return (again.at, again.line + ", brought into view", again) }
+                if let again = await parts().parts.first(where: { $0.el == el }), again.isShown { return (again.at, again.line + ", brought into view", again) }
             }
             throw Trouble("e\(n) is no longer on the screen: `screen \(name) look` names what is there now")
         }
         guard !p.isShown, let el = p.el else { return (p.at, p.line, p) }
         AXUIElementPerformAction(el, "AXScrollToVisible" as CFString)
         try? await Task.sleep(nanoseconds: 400_000_000)
-        guard let again = parts().parts.first(where: { $0.el == el }), again.isShown else { throw Trouble("\(p.line) is out of view and did not come into it: scroll to it, then click it") }
+        guard let again = await parts().parts.first(where: { $0.el == el }), again.isShown else { throw Trouble("\(p.line) is out of view and did not come into it: scroll to it, then click it") }
         return (again.at, again.line + ", brought into view", again)
     }
 
@@ -2343,7 +2372,7 @@ enum Focus { case none, app(pid_t) }
     /// out of view too; then what the page says of itself: how far it is scrolled, whether it is still loading, and what it
     /// said since the task's last step that may be gone again. Nil when there is no such line.
     private func look(_ words: String, all: Bool, whole: Bool = false) async -> String? {
-        let (ps, isWhole) = parts(all: all), want = words.lowercased()
+        let (ps, isWhole) = await parts(all: all), want = words.lowercased()
         lastRead = ps
         let e = lastEye
         var out: [String] = [], head: String?, lines = 0, hidden = 0
@@ -2441,7 +2470,7 @@ enum Focus { case none, app(pid_t) }
         guard (try? VNImageRequestHandler(cgImage: img, options: [:]).perform([req])) != nil else { return [] }
         var out: [(text: String, r: CGRect)] = []
         let wins = windowsHere().filter { $0.layer == 0 }
-        if ownBars.isEmpty { _ = parts(within: 2) }
+        if ownBars.isEmpty { _ = await parts(within: 2) }
         for o in req.results ?? [] {
             guard let c = o.topCandidates(1).first, let range = c.string.range(of: want, options: [.caseInsensitive, .diacriticInsensitive]) else { continue }
             let bb = (try? c.boundingBox(for: range))?.boundingBox ?? o.boundingBox
@@ -2462,7 +2491,8 @@ enum Focus { case none, app(pid_t) }
     private func find(_ words: String, in read: [Part]?, near: String = "", isAgain: Bool = false) async throws -> (at: CGPoint, said: String, part: Part?) {
         let short = words.trimmingCharacters(in: .whitespaces).lowercased()
         if short.count > 1, short.hasPrefix("e"), let n = Int(short.dropFirst()) { return try await byRef(n, in: read) }
-        let all = read ?? parts().parts
+        let all: [Part]
+        if let read { all = read } else { all = await parts().parts }
         let ps = all.filter { $0.kind != "window" && !$0.calls.isEmpty }
         func named(_ want: String, _ kind: String?) -> [Part] {
             let of = ps.filter { kind == nil || $0.kind == kind }
@@ -2516,7 +2546,7 @@ enum Focus { case none, app(pid_t) }
                 if let el = best.el {
                     AXUIElementPerformAction(el, "AXScrollToVisible" as CFString)
                     try? await Task.sleep(nanoseconds: 400_000_000)
-                    if let again = parts().parts.first(where: { $0.el == el }), again.isShown { return (again.at, again.words + beside + ", brought into view", again) }
+                    if let again = await parts().parts.first(where: { $0.el == el }), again.isShown { return (again.at, again.words + beside + ", brought into view", again) }
                 }
                 throw Trouble("\(best.words) beside \"\(oneLine(anchor.name, 40))\" is out of view and did not come into it: scroll to it, then click it")
             }
@@ -2551,7 +2581,7 @@ enum Focus { case none, app(pid_t) }
         if let p = got.first(where: { !$0.isSaidOnly }), let el = p.el {
             AXUIElementPerformAction(el, "AXScrollToVisible" as CFString)
             try? await Task.sleep(nanoseconds: 400_000_000)
-            guard let again = parts().parts.first(where: { $0.el == el }), again.isShown else { throw Trouble("\(p.words) is out of view and did not come into it: scroll to it, then click it") }
+            guard let again = await parts().parts.first(where: { $0.el == el }), again.isShown else { throw Trouble("\(p.words) is out of view and did not come into it: scroll to it, then click it") }
             return (again.at, again.words + ", brought into view", again)
         }
         if let p = got.first { throw Trouble("\(p.words) is read out but drawn nowhere on the screen: choose it with the keys (down, up, enter; `look` says which is chosen), or click where a picture shows it") }
@@ -2604,7 +2634,7 @@ enum Focus { case none, app(pid_t) }
         await settle(known: before.eye?.busy ?? [])
         for n in 0..<2 {
             if n > 0 { try? await Task.sleep(nanoseconds: isSettling ? 450_000_000 : 600_000_000) }
-            var now = parts(within: 2.5)
+            var now = await parts(within: 2.5)
             if !now.isWhole { if n == 0 { continue }; break }
             // where the page answered for one reading only, the two are compared as a screen reader alone reads them
             var old = before.parts
@@ -2856,7 +2886,7 @@ enum Focus { case none, app(pid_t) }
         await wake()
         mark("browser: has keys")
         let readBy = Date().addingTimeInterval(6.5)
-        while Date() < readBy { _ = parts(within: 1); if !ownBars.isEmpty { break }; try? await Task.sleep(nanoseconds: 50_000_000) }
+        while Date() < readBy { _ = await parts(within: 1); if !ownBars.isEmpty { break }; try? await Task.sleep(nanoseconds: 50_000_000) }
         mark("browser: read")
     }
 
@@ -2984,12 +3014,18 @@ enum Focus { case none, app(pid_t) }
         savePids(); save()
         say("Closed its browser, unused for \(spell(unused)) with nothing on it changing: it opens again with its pages at the task's next step", unused: true)
     }
+    private var isRousing = false
+    /// What bringing the browser back behind the person's window told, for the task's next step
+    private var rousedNote = ""
     private func spell(_ seconds: Double) -> String { seconds >= 90 ? "\(Int((seconds / 60).rounded())) minutes" : "\(Int(seconds.rounded())) seconds" }
 
     /// The browser as the task left it, before its next step: shown again, or started again with the pages it had. What it
     /// says is told beside the step's answer.
     private func rouse(startsIt: Bool = true) async -> String {
-        while isClosing { try? await Task.sleep(nanoseconds: 50_000_000) }
+        // (one at a time: the person's window brings it back while the task's next step may come)
+        while isClosing || isRousing { try? await Task.sleep(nanoseconds: 50_000_000) }
+        isRousing = true
+        defer { isRousing = false }
         if isResting {
             isResting = false
             guard let b = browser, !b.isTerminated else { return "" }
@@ -3032,7 +3068,7 @@ enum Focus { case none, app(pid_t) }
                 try? appleEvent("core", "setd", direct: prop("URL ", of: activeTab()), params: ["data": NSAppleEventDescriptor(string: was.url)])
                 await settle(most: 6, least: 0.5)
             }
-            _ = parts(within: 2)
+            _ = await parts(within: 2)
             say("Opened its browser again with its pages")
             return "its browser had been closed, unused for \(spell(was.unused)), and is open again with the same pages and sign-ins, each page loaded afresh: what was typed into one and not sent is gone, so look before you go on"
         } catch {
@@ -3170,7 +3206,7 @@ enum Focus { case none, app(pid_t) }
     private func watched(_ w: Watch, _ page: [String: Any], strip: String, which: Int) throws -> String {
         let places = w.places(), span = (w.times.last ?? 0) - (w.times.first ?? 0)
         guard w.times.count >= 2 else { throw Trouble("the Mac gave no pictures of the screen to watch: `screen \(name) shot OUT.png` takes one") }
-        let seen = parts(within: 2).parts.filter { $0.isShown && $0.kind != "window" && !$0.name.isEmpty }
+        let seen = partsNow(within: 2).parts.filter { $0.isShown && $0.kind != "window" && !$0.name.isEmpty }
         func area(_ r: CGRect) -> CGFloat { r.isNull ? 0 : r.width * r.height }
         func named(_ box: CGRect) -> String {
             if let p = seen.filter({ area($0.r.intersection(box)) >= 0.6 * area(box) }).min(by: { area($0.r) < area($1.r) }) { return ", on \(p.kind) \"\(oneLine(p.name, 50))\"" }
@@ -3787,10 +3823,10 @@ enum Focus { case none, app(pid_t) }
     /// the rows in view, where what is further down is not there to read until it is scrolled to.
     private func scroll(at p: CGPoint, until words: String, up: Bool) async throws -> String {
         let want = oneLine(words, 200).lowercased()
-        func found() -> Part? { parts(within: 2.5).parts.first { $0.kind != "window" && $0.isShown && $0.calls.contains { $0.contains(want) } } }
+        func found() async -> Part? { await parts(within: 2.5).parts.first { $0.kind != "window" && $0.isShown && $0.calls.contains { $0.contains(want) } } }
         var steps = 0
         while true {
-            if let hit = found() { return "scrolled \(steps == 0 ? "nowhere: it shows already" : "\(steps) views \(up ? "up" : "down")"), and this shows now:\n  \(hit.line)" }
+            if let hit = await found() { return "scrolled \(steps == 0 ? "nowhere: it shows already" : "\(steps) views \(up ? "up" : "down")"), and this shows now:\n  \(hit.line)" }
             guard steps < 60 else { throw Trouble("60 views \(up ? "up" : "down") and nothing reads \"\(words)\" yet: `scroll X Y 50%` goes to a place in a long list at once, then scroll from there") }
             // a view less a little, so no row is passed over between two readings
             let view = lastEye.flatMap { e in e.items.compactMap { o -> CGFloat? in
@@ -3803,7 +3839,7 @@ enum Focus { case none, app(pid_t) }
             try? await Task.sleep(nanoseconds: 250_000_000)
             steps += 1
             if let old, let new = quickPicture(), pictureChange(old, new) == nil {
-                if let hit = found() { return "scrolled \(steps) views \(up ? "up" : "down"), and this shows now:\n  \(hit.line)" }
+                if let hit = await found() { return "scrolled \(steps) views \(up ? "up" : "down"), and this shows now:\n  \(hit.line)" }
                 throw Trouble("scrolled to its \(up ? "top" : "end"), \(steps - 1) views \(up ? "up" : "down"), and nothing there reads \"\(words)\"")
             }
         }
@@ -4950,7 +4986,7 @@ func aimRequest(_ words: [String]) -> [String: Any]? {
         label = oneLine(label, 100)
         guard appCommits(label, kind: kind, inBox: inBox) else { return Aim() }
         a.need = true; a.button = label; a.why = kind
-        let ps = read ?? parts(within: 2.5).parts
+        let ps = read ?? partsNow(within: 2.5).parts
         if let w = win, let i = ps.firstIndex(where: { $0.kind == "window" && $0.el == w }) {
             a.lines = ps[(i + 1)...].prefix { $0.kind != "window" }.prefix(200).map { String($0.words.prefix(160)) }
         }
@@ -4972,7 +5008,7 @@ func aimRequest(_ words: [String]) -> [String: Any]? {
         guard let b = browser, !b.isTerminated else { return none }
         let pid = b.processIdentifier, app = AXUIElementCreateApplication(pid)
         var seen = read
-        func all() -> [Part] { if seen == nil { seen = parts(within: 2.5).parts }; return seen! }
+        func all() -> [Part] { if seen == nil { seen = partsNow(within: 2.5).parts }; return seen! }
         /// The parts of the window a page is in, after that window's own line, and the window's name.
         func inWindow(_ page: AXUIElement) -> (title: String, parts: [Part]) {
             let ps = all(), win = axElement(page, "AXWindow")
