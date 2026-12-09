@@ -1,7 +1,7 @@
 # SHA-256 of the screen program and of what it is built from, written by build.sh; check.sh compares them.
 # Built with swift-driver version: 1.168.6 Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1), macOS SDK 27.2.
 # The same compiler and SDK give the same bytes; another gives another program, so a rebuild is compared with that in mind.
-91d9c1489f91d64aa5e1771fa14a3c1c14b4749cebd9920ae37a68ce4cc4b9e1  screen
-be574342f62b80204729e16346ae244c393884a314fe9821ca6dc152e3ff6256  main.swift
+541c4af2ef6ede0b9fe7fd072ea9f77a0b9e22b709c5346e2a429ea09350e7c2  screen
+35560accafee7093ccb38a9875d2fc26d0f1e4e1fdf16cd530fa9a10821b5677  main.swift
 5ec0fe0d8ec818bc4e2e024426636a6ba14dc2993d65838c6485e8e34f0be350  VirtualDisplay.h
 e1fde1de545d883a09e62a6fba3e30cc766ec5c5dd01cbbd5399b59be3c82701  build.sh

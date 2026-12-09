@@ -193,4 +193,3 @@ const appTitle = async ($: EngineInterface) => {
 }
 
 // Tells one version of the role text from another
-const mark = (text: string) => `${text.length}:${[...text].reduce((sum, ch) => (sum * 31 + ch.charCodeAt(0)) % 1_000_003, 7)}`

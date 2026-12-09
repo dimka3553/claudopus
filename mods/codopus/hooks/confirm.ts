@@ -16,9 +16,11 @@ const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
 export type Act = { kind: 'money' | 'delete' | 'deploy' | 'email' | 'press'; ask: string; yes: string; lines: string[]; seal?: { screen: string; print: string }; aim?: Aim }
 
 // ---- A press on the task's own screen ----
-// Its runner named in a command (by any path that ends in bin/screen, or the program itself), with a press: click, key, type, js
+// Its runner named in a command (by any path that ends in bin/screen, or the program itself), with a press: click, key, type, js, an
+// item of an app's menus, an app it opens, and a page it opens only where that is a file of this Mac's (a web page costs no `aim`)
 export type ScreenCall = { name: string; verb: string; args: string[] }
-const PRESS_VERBS = ['click', 'key', 'type', 'js']
+const PRESS_VERBS = ['click', 'key', 'type', 'js', 'menu', 'app']
+const isPress = (verb: string, args: string[]) => PRESS_VERBS.includes(verb) || (verb === 'browser' && args.some(one => /^file:/i.test(one)))
 export const screenCalls = (command: string): ScreenCall[] =>
   shellWords(command).flatMap(words => {
     const i = commandAt(words)
@@ -26,13 +28,15 @@ export const screenCalls = (command: string): ScreenCall[] =>
     if (['bash', 'sh', 'zsh'].includes(head) && words[i + 1] === '-c') return screenCalls(words[i + 2] ?? '')
     const at = ['bash', 'sh', 'zsh'].includes(head) ? i + 1 : i
     const [runner = '', name = '', verb = '', ...args] = words.slice(at)
-    if (!/(?:^|[\\/])(?:bin|screen)[\\/]screen$/.test(runner) || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name) || !PRESS_VERBS.includes(verb)) return []
+    if (!/(?:^|[\\/])(?:bin|screen)[\\/]screen$/.test(runner) || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name) || !isPress(verb, args)) return []
     // (a password typed from the keychain presses nothing)
     if (verb === 'type' && args[0] === '--key') return []
     return [{ name, verb, args }]
   })
-// What the screen says a press would hit (`screen NAME aim VERB ...`): nothing to confirm, or the press, the page and what it reads
-export type Aim = { need?: boolean; site?: string; url?: string; title?: string; button?: string; how?: string; why?: string; amounts?: string[]; lines?: string[]; print?: string; box?: number[] }
+// What the screen says a press would hit (`screen NAME aim VERB ...`): nothing to confirm, or the press, the page and what it reads.
+// `app`: the press is in a Mac app's window, `site` the app's name; `allow`: an app or a folder not on the person's list of those a
+// task's screen may use, which a press adds for good (`site` its name, the home shown as ~; `url` its full path)
+export type Aim = { need?: boolean; app?: boolean; allow?: string; site?: string; url?: string; title?: string; button?: string; how?: string; why?: string; amounts?: string[]; lines?: string[]; print?: string; box?: number[] }
 export const aimOf = (stdout: string): Aim | undefined => {
   try {
     const one = JSON.parse(stdout.trim().split('\n').pop() ?? '') as Aim
@@ -87,15 +91,19 @@ const capital = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1
 // button says so, or where it sends, confirms or approves on a page that shows the sum it sends
 const PRESS_MESSAGE = /\b(?:message|messages|reply|comment|post|chat|ticket|request|feedback|question|enquiry|inquiry|answer|review|form)\b/
 const PRESS_MONEY = /\b(?:pay|payment|transfer|withdraw|wire|buy|purchase|order|check ?out|money|funds|payout|top ?up)\b/
-const PRESS_DELETE = /\b(?:delete|remove|close (?:my |the |this )?account|deactivate|revoke|erase|cancel (?:my |the |this )?(?:subscription|plan|account|membership))\b/
+const PRESS_DELETE = /\b(?:delete|remove|empty (?:the )?(?:trash|bin)|close (?:my |the |this )?account|deactivate|revoke|erase|cancel (?:my |the |this )?(?:subscription|plan|account|membership))\b/
 const PRESS_PUBLISH = /\b(?:publish|deploy|go live)\b/
 const PRESS_SENDS = /^(?:send|submit|post|confirm|approve|authori[sz]e|complete|subscribe|upgrade)\b/
 // What it does, said on its card: the question, its yes, what it does in a line, and why it can't be undone
-type PressDoes = { kind: Act['kind']; does: 'money' | 'email' | 'message' | 'delete' | 'publish' | 'sends' | 'press' }
-export const pressDoes = (aim: Pick<Aim, 'button' | 'why'>, amount: string): PressDoes => {
-  const label = (aim.button ?? '').toLowerCase()
+// (in an app: Don't Save throws away unsaved changes, Replace overwrites what is there)
+type PressDoes = { kind: Act['kind']; does: 'money' | 'email' | 'message' | 'delete' | 'discard' | 'overwrite' | 'publish' | 'sends' | 'press' }
+export const pressDoes = (aim: Pick<Aim, 'button' | 'why' | 'how' | 'app'>, amount: string): PressDoes => {
+  const label = (aim.button ?? '').toLowerCase().replace(/’/g, "'")
   const first = label.split(/\s+/)[0] ?? ''
-  if (/email site/.test(aim.why ?? '') && (first === 'send' || !label)) return { kind: 'email', does: 'email' }
+  if (/email (?:site|app)/.test(aim.why ?? '') && (first === 'send' || !label)) return { kind: 'email', does: 'email' }
+  if (/messaging app/.test(aim.why ?? '') && (first === 'send' || !label || aim.how === 'enter')) return { kind: 'press', does: 'message' }
+  if (aim.app && /^don'?t save\b/.test(label)) return { kind: 'delete', does: 'discard' }
+  if (aim.app && /^replace\b/.test(label)) return { kind: 'delete', does: 'overwrite' }
   if (PRESS_DELETE.test(label)) return { kind: 'delete', does: 'delete' }
   if (PRESS_PUBLISH.test(label)) return { kind: 'press', does: 'publish' }
   if (PRESS_MESSAGE.test(label) && !PRESS_MONEY.test(label)) return { kind: 'press', does: 'message' }
@@ -108,6 +116,8 @@ const PRESS_UNDO: Record<PressDoes['does'], string> = {
   email: "It can't be undone: a sent email can't be taken back.",
   message: "It can't be undone: a sent message can't be taken back.",
   delete: "It can't be undone: what it deletes is gone.",
+  discard: "It can't be undone: the changes it throws away are gone.",
+  overwrite: "It can't be undone: what it overwrites is gone.",
   publish: "It can't simply be undone: once it is out, others can see it.",
   sends: "It can't be undone: once sent, it can't be taken back.",
   press: "It can't be undone.",
@@ -116,11 +126,15 @@ const PRESS_UNDO: Record<PressDoes['does'], string> = {
 // `pictured`: a picture of the task's screen goes with it, the press marked (gate.tsx)
 export const pressAct = (aim: Aim, screen: string, pictured = false): Act | undefined => {
   if (!aim.need || !aim.print) return undefined
+  if (aim.allow === 'app' || aim.allow === 'folder') return allowAct(aim, screen, pictured)
   const facts = pageFacts(aim.lines ?? [])
   const amounts = aim.amounts ?? []
   const found = AMOUNT.exec(facts.Amount ?? '')?.[0] ?? (amounts.length === 1 ? amounts[0] : '')
-  const button = aim.button ? `“${aim.button}”` : 'a script that presses or submits'
-  const site = aim.site || 'a page'
+  // (a press in a Mac app's window is "in Mail", one on a page "on example.com")
+  const isApp = aim.app === true
+  const button = aim.button ? `“${aim.button}”` : isApp ? 'a button' : 'a script that presses or submits'
+  const site = aim.site || (isApp ? 'an app' : 'a page')
+  const at = isApp ? 'in' : 'on'
   const first = (aim.button ?? '').toLowerCase().split(/\s+/)[0] ?? ''
   const { kind, does } = pressDoes(aim, found ?? '')
   // (a sum is said as what it sends only when money moves)
@@ -130,36 +144,67 @@ export const pressAct = (aim: Aim, screen: string, pictured = false): Act | unde
   const ask =
     does === 'email' ? `Send this email${facts.To ? ` to ${facts.To}` : ''}?`
     : does === 'money' && amount ? `${verb} ${amount}${facts.From ? ` from ${facts.From}` : ''}${facts.To ? ` to ${facts.To}` : ''}?`
-    : does === 'money' ? `Pay with ${button} on ${site}?`
-    : does === 'message' ? `Send this message${facts.To ? ` to ${facts.To}` : ''} on ${site}?`
-    : does === 'delete' ? `Delete with ${button} on ${site}?`
-    : does === 'publish' ? `Publish with ${button} on ${site}?`
-    : does === 'sends' ? `Send what is filled in on ${site}?`
-    : `Press ${button} on ${site}?`
+    : does === 'money' ? `Pay with ${button} ${at} ${site}?`
+    : does === 'message' ? `Send this message${facts.To ? ` to ${facts.To}` : ''} ${at} ${site}?`
+    : does === 'delete' ? `Delete with ${button} ${at} ${site}?`
+    : does === 'discard' ? `Throw away the unsaved changes in ${site}?`
+    : does === 'overwrite' ? `Overwrite what is there with ${button} in ${site}?`
+    : does === 'publish' ? `Publish with ${button} ${at} ${site}?`
+    : does === 'sends' ? `Send what is filled in ${at} ${site}?`
+    : `Press ${button} ${at} ${site}?`
   const yes =
     does === 'email' || does === 'message' ? 'Send it'
     : does === 'money' && amount ? `${verb} ${amount}`
     : does === 'delete' ? 'Delete it'
+    : does === 'discard' ? 'Throw them away'
+    : does === 'overwrite' ? 'Replace it'
     : does === 'publish' ? 'Publish it'
-    : short ? `Press “${short}”` : 'Run the script'
-  const how = aim.how === 'enter' ? `presses Enter, which presses ${button},` : aim.how === 'script' ? `runs a script that presses ${aim.button ? button : 'or submits'}` : `presses ${button}`
+    : short ? `Press “${short}”` : isApp ? 'Press it' : 'Run the script'
+  const item = aim.button ? button : 'an item'
+  const how =
+    aim.how === 'enter' ? (aim.button || !isApp ? `presses Enter, which presses ${button},` : 'presses Enter')
+    : aim.how === 'menu' ? `chooses ${item} from its menus`
+    : aim.how === 'key' ? `presses a key that chooses ${item}`
+    : aim.how === 'script' ? `runs a script that presses ${aim.button ? button : 'or submits'}`
+    : `presses ${button}`
   const what =
     does === 'money' ? 'It moves money.'
     : does === 'email' ? 'It sends the email.'
-    : does === 'message' ? `It sends the message typed on the page to ${site}.`
+    : does === 'message' ? (isApp ? `It sends the message typed in ${site}.` : `It sends the message typed on the page to ${site}.`)
     : does === 'delete' ? 'It deletes something.'
+    : does === 'discard' ? 'It throws away the unsaved changes.'
+    : does === 'overwrite' ? 'It overwrites what is there.'
     : does === 'publish' ? 'It puts something out where others see it.'
-    : does === 'sends' ? `It sends what is filled in on the page to ${site}.`
+    : does === 'sends' ? (isApp ? 'It sends what is filled in there.' : `It sends what is filled in on the page to ${site}.`)
     : ''
   const shown = Object.entries(facts).filter(([fact]) => (fact !== 'Amount' || !amount) && (does === 'money' || fact !== 'Method')).map(([fact, value]) => `- ${fact}: ${value}`)
+  // (a press in an app is outlined only where the screen found where it lands: a menu's item or a key has no place to outline)
+  const isMarked = !isApp || (Array.isArray(aim.box) && aim.box.length === 4)
   const lines = [
-    `The task's next step ${how} on ${site}${aim.title ? ` (“${cut(oneLine(aim.title), 60)}”)` : ''}, on its own screen. ${what}`.trim(),
+    `The task's next step ${how} ${at} ${site}${aim.title ? ` (“${cut(oneLine(aim.title), 60)}”)` : ''}, on its own screen. ${what}`.trim(),
     [...(amount ? [`- Amount: ${amount}`] : does === 'money' && amounts.length > 1 ? [`- Amounts on the page: ${amounts.slice(0, 6).join(', ')}`] : []), ...shown].join('\n'),
-    pictured ? `The picture is the task's screen as it is now, ${aim.button ? `with ${button}` : 'with what it presses'} marked in red.` : '',
+    pictured ? (isMarked ? `The picture is the task's screen as it is now, ${aim.button ? `with ${button}` : 'with what it presses'} marked in red.` : PICTURED) : '',
     PRESS_UNDO[does],
-    `Codopus read this from the page itself, not from what the task said. Only your press on ${yes} lets this one press through, once.`,
+    `Codopus read this from ${isApp ? 'the window' : 'the page'} itself, not from what the task said. Only your press on ${yes} lets this one press through, once.`,
   ].filter(Boolean)
   return { kind, ask, yes, lines, seal: { screen, print: aim.print }, aim }
+}
+const PICTURED = "The picture is the task's screen as it is now."
+// An app or a folder not on the person's list of those a task's screen may use without asking: their press adds it for good, for
+// every task, and a press in it that sends, pays or deletes still asks on its own card
+const allowAct = (aim: Aim, screen: string, pictured: boolean): Act => {
+  const isApp = aim.allow === 'app'
+  const what = cut(oneLine(aim.site || (isApp ? 'an app' : 'a folder')), 80)
+  const yes = isApp ? `Allow ${cut(what, 30)}` : 'Allow this folder'
+  const lines = [
+    `The task wants to open ${isApp ? what : `a file in ${what}`} on its own screen, out of your sight.`,
+    aim.url ? `- ${isApp ? 'App' : 'Folder'}: ${aim.url}` : '',
+    isApp ? `${what} isn't on your list of apps tasks may use there.` : "This folder isn't on your list of folders tasks may open files in there.",
+    `Once allowed, any task may ${isApp ? `use ${what}` : 'open files in it'} there, and a press in ${isApp ? 'it' : 'them'} that sends, pays or deletes still waits for your press.`,
+    pictured ? PICTURED : '',
+    `Codopus read this from the screen itself, not from what the task said. Only your press on ${yes} adds it to your list.`,
+  ].filter(Boolean)
+  return { kind: 'press', ask: isApp ? `Let tasks use ${what} on their own screens?` : `Let tasks open files in ${what} on their own screens?`, yes, lines, seal: { screen, print: aim.print ?? '' }, aim }
 }
 // Where the picture of a task's screen for a card goes, kept with its question in the memory folder, and the screen's words that
 // take it with the press outlined (`box`, as the screen read it)
@@ -230,6 +275,38 @@ const vercelGoesLive = (text: string) => {
 // it holds (`grep "vercel --prod" deploy.log`), unless the command hands what is printed to a shell
 const ONLY_READ = ['cat', 'head', 'tail', 'grep', 'egrep', 'fgrep', 'rg', 'ls', 'wc', 'less', 'more', 'echo', 'printf', 'sed', 'jq', 'sort', 'uniq', 'cut', 'tr', 'diff', 'file', 'stat', 'tree', 'du', 'which', 'test', '[', 'column', 'nl']
 const RUN_GIVEN = ['bash', 'sh', 'zsh', 'dash', 'ksh', 'fish', 'eval', 'source', '.']
+// (and osascript with no script of its own, which runs what it is handed: `echo '...' | osascript`)
+const runsInput = (words: string[]) => {
+  const i = commandAt(words)
+  return progName(words[i] ?? '') === 'osascript' && !words.slice(i + 1).some((one, n, all) => one === '-e' || (!one.startsWith('-') && all[n - 1] !== '-l'))
+}
+// AppleScript or JavaScript for Automation that tells a mail or messages app to send, or Finder to empty the Trash, by the app's
+// name or its id (`tell application "Mail"`, `tell app id "com.apple.MobileSMS"`, `Application("Mail")`)
+const TELL = (names: string) => new RegExp(`\\btell\\s+(?:application|app)\\s+(?:id\\s+)?["']?(?:${names})(?![\\w.])|\\bApplication\\(\\s*["'](?:${names})["']\\s*\\)`, 'i')
+const SCRIPT_SENDS: [RegExp, string, 'email' | 'message'][] = [
+  [TELL('mail|com\\.apple\\.mail'), 'Mail', 'email'],
+  [TELL('microsoft outlook|outlook|com\\.microsoft\\.outlook'), 'Microsoft Outlook', 'email'],
+  [TELL('messages|ichat|com\\.apple\\.(?:mobilesms|messages|ichat)'), 'Messages', 'message'],
+]
+const FINDER = TELL('finder|com\\.apple\\.finder')
+const scriptActs = (text: string): Act[] => {
+  const acts: Act[] = []
+  for (const [tells, app, kind] of SCRIPT_SENDS) {
+    const m = tells.exec(text)
+    if (!m || !/\bsend\b/i.test(text.slice(m.index))) continue
+    const to = /\baddress\s*:\s*["']?([^\s"',}]{3,80})/i.exec(text)?.[1] ?? /\b(?:buddy|participant)\s+(?:id\s+)?["']([^"']{3,80})["']/i.exec(text)?.[1] ?? ''
+    const subject = /\bsubject\s*:\s*["']([^"']{1,120})["']/i.exec(text)?.[1] ?? ''
+    const said = /\bsend\s+["']([^"']{1,300})["']/i.exec(text)?.[1] ?? ''
+    acts.push(
+      kind === 'email'
+        ? { kind: 'email', ask: `Send an email${to ? ` to ${to}` : ''}?`, yes: 'Send it', lines: [`It tells ${app} on this Mac to send an email.`, [to ? `- To: ${to}` : '', subject ? `- Subject: ${subject}` : ''].filter(Boolean).join('\n'), "It can't be undone: a sent email can't be taken back."].filter(Boolean) }
+        : { kind: 'press', ask: `Send a message${to ? ` to ${to}` : ''} in ${app}?`, yes: 'Send it', lines: [`It tells ${app} on this Mac to send a message.`, [to ? `- To: ${to}` : '', said ? `- Message: ${cut(oneLine(said), 300)}` : ''].filter(Boolean).join('\n'), "It can't be undone: a sent message can't be taken back."].filter(Boolean) },
+    )
+  }
+  const finder = FINDER.exec(text)
+  if (finder && /\bempty\s+(?:the\s+)?trash\b|\.empty\(\s*\)/i.test(text.slice(finder.index))) acts.push({ kind: 'delete', ask: 'Empty the Trash?', yes: 'Empty it', lines: ['It tells Finder to empty the Trash, which deletes every file in it.', "It can't be undone: what is in the Trash is gone."] })
+  return acts
+}
 // Deploys to production and publishing, by the tool's own words
 const DEPLOYS: [RegExp | ((text: string) => boolean), string][] = [
   [text => vercelGoesLive(text), 'Vercel'],
@@ -266,8 +343,10 @@ export const commandActs = (command: string, scripts: string[], home: string, fo
   const where = folder ? ` in ${folder.startsWith(`${home}/`) ? `~/${folder.slice(home.length + 1)}` : folder}` : ''
   for (const text of [command, ...scripts]) {
     const parts = text === command ? shellWords(command) : []
-    const isRunGiven = parts.some(words => RUN_GIVEN.includes(progName(words[commandAt(words)] ?? '')))
+    const isRunGiven = parts.some(words => RUN_GIVEN.includes(progName(words[commandAt(words)] ?? '')) || runsInput(words))
     const pieces = text === command ? parts.filter(words => isRunGiven || !ONLY_READ.includes(progName(words[commandAt(words)] ?? ''))).map(words => words.join(' ')) : [text]
+    // (read across its parts: a script fed in lines, as a here-document gives it, tells the app in one and sends in another)
+    for (const act of scriptActs(pieces.join('\n'))) add(act)
     for (const piece of pieces) {
       for (const url of piece.match(URLS) ?? []) {
         const host = hostOf(url)

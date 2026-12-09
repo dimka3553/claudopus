@@ -784,9 +784,13 @@ export const ASK_REPLIED = (title: string, said: string, asked = '') => `✓ {Na
 // Said back to a task whose empty question leaves on its card what only the person's own answer takes away (tools.tsx)
 export const STAYS_ON_CARD = (name: string) => ` What waits on your card for ${name}'s own answer (a command or action Claude Code blocked, a key's box) stays until ${name} answers it, and that answer comes to you as a message.`
 
+// What the feedback tool does (hooks/feedback.tsx)
+export const FEEDBACK_TOOL_ABOUT =
+  "Only for a feedback task Codopus started from its Feedback button: shows the feedback report file to {name} in the panel's Feedback tab, word for word, with Send and Don't send. It sends nothing: only {name}'s press of Send does."
 // The mod's own tools for tasks but `ask` (chat.tsx registers them): each its name, what it does and its fields; `named` puts the
 // person's name in (moved from the joined hooks file, which is at its size limit)
 export const OWN_TOOLS = (named: (text: string) => string) => [
+  { name: 'feedback', description: named(FEEDBACK_TOOL_ABOUT), inputSchema: { type: 'object' as const, properties: { id: { type: 'string' }, file: { type: 'string', description: 'The full path of the report' } }, required: ['id', 'file'] } },
   {
     name: 'update',
     description: UPDATE_TOOL,
@@ -1018,7 +1022,7 @@ export const AGENT_HEAD =
 export const PANEL_TOOLS = ['mcp__codopus__todo', 'mcp__codopus__note', 'mcp__codopus__report', 'mcp__codopus__ask', 'mcp__codopus__update', 'mcp__codopus__recall']
 export const READ_TOOLS = ['Read', 'Grep', 'Glob', 'Bash', 'WebFetch', 'WebSearch', 'ToolSearch', 'SubagentHandback']
 // ToolSearch loads the ones among these the engine holds back until asked (Monitor, SendMessage, TaskStop and the like)
-export const WORK_TOOLS = ['Bash', 'Read', 'Edit', 'Write', 'Grep', 'Glob', 'NotebookEdit', 'Agent', 'SendMessage', 'TaskStop', 'Monitor', 'WebFetch', 'WebSearch', 'ToolSearch', 'SubagentHandback', ...PANEL_TOOLS]
+export const WORK_TOOLS = ['Bash', 'Read', 'Edit', 'Write', 'Grep', 'Glob', 'NotebookEdit', 'Agent', 'SendMessage', 'TaskStop', 'Monitor', 'WebFetch', 'WebSearch', 'ToolSearch', 'SubagentHandback', ...PANEL_TOOLS, 'mcp__codopus__feedback']
 // The kinds, by their short name: the engine names each `codopus:<name>`
 export const KINDS = {
   task: { description: 'A background task the chat starts: builds, fixes, researches, releases. Starts with only its working tools.', tools: WORK_TOOLS, prompt: AGENT_HEAD },
@@ -1201,3 +1205,26 @@ export const REPORT_TOOL_ABOUT = "For background tasks: keeps a part that is fin
 export const NOTE_TOOL_ABOUT = 'For background tasks: says how far you have got, on your card, replacing the line before. Write it when you start and whenever that changes: what is done and what you are doing, in one plain sentence of at most 20 words, in the first person, speaking to {name} as "you", with no file names, commands or code.'
 export const TODO_TOOL_ABOUT = 'For background tasks: keeps the to-dos on your card in the panel {name} reads beside the chat. Adds `item`, or changes one already listed: `state` marks the one you are doing, ticks it done or drops it; `was` gives its earlier wording when you reword it.'
 export const CHAT_ONE_COMMAND = 'Not run: the chat runs only a single command with nothing joined to it (no `&&`, `;`, `|`, `>`, `$( )` or backticks), and only one that changes no file: a push, a fetch, a look with git or gh (`git -C <folder> log` for a topic\'s repo or a folder in the chat\'s), an `open` of a file or page, or a `curl` status check of a local server, sent with `run_in_background: true`. Start a task for anything else.'
+
+// ---- gate.tsx (moved from the joined hooks file, which is at its size limit): what a task is told of a gate, with {name} for named() ----
+export const GATE_DENIED_TEXT = (kind?: string) =>
+  `Refused by {name}: {name} pressed Don't allow on this ${kind === 'release' ? "release, so nothing was released. Don't try to release it another way" : kind === 'file' ? "change, so the file was not changed. Don't try to change it another way" : "admin command, so it didn't run. Don't try to run it another way"}. Continue without it, or say what it is needed for and ask again.`
+export const GATE_WORDS_TEXT = (noun: string, kind: string | undefined, words: string) =>
+  `This ${noun} did not run yet: {name} neither allowed nor refused it, and wrote to you about it instead, in their own words: “${words}”\nAnswer them with the \`ask\` tool: your answer in \`text\` (one plain line) and \`details\` (what it does and why, in everyday words), with no \`choices\`. Codopus shows it inside the permission on your card, under their words, where Allow and Don't allow stay until {name} presses one. Typed words never allow anything. Don't run it again until then: when {name} presses Allow, Codopus tells you, and your next run of exactly the same ${kind === 'file' ? 'change' : 'command'} goes through once, with nothing more asked. With nothing else to do, end your step.`
+export const GATE_WORDS_AGAIN_TEXT = (noun: string, what: string, words: string) =>
+  `{name} wrote to you again about the ${noun} that waits on your card (${what}), in their own words: “${words}”\nAnswer them with the \`ask\` tool as before, with no \`choices\`: Codopus shows it inside that permission, which stays until {name} presses Allow or Don't allow.`
+export const GATE_ALLOWED_LATER_TEXT = (noun: string, what: string, kind: string | undefined) =>
+  `{name} pressed Allow on the ${noun} that waited on your card (${what}). ${kind === 'file' ? 'Make exactly the same change again now' : 'Run exactly the same command again now, as your rules say'}: it goes through once, within the hour, with nothing more asked.`
+export const ADMIN_NOT_HERE_TEXT =
+  "This admin command didn't run: Windows has no admin runner, so Codopus can't run a command as admin on this PC. Ask {name} to run it in a terminal opened as administrator: give it whole in the `ask` tool's `command`, with the folder it runs in. An admin command on a Mac or Linux machine reached over SSH runs as before."
+export const NO_GATE_TOUCH_TEXT = 'Claude never reads or writes the list of admin commands {name} always allows, what {name} allowed, or the key that locks them. Only {name} adds to them, with a press on a card or in Config.'
+export const PERSON_UNDONE_TEXT = (names: string[]) =>
+  `This command changed ${names.join(', ')} in {name}'s memory folder, and the change was undone: {name}'s own settings and texts are changed only with the Edit or Write tool, which waits for {name}'s press on the task's card. Don't try to change them another way.`
+
+// ---- runit.tsx (moved as above): what a task is told of the command Claude Code refused it that the person's press ran ----
+export const RUN_NOT_STARTED = (allow: string, why: string) =>
+  `{Name} pressed "${allow}" on your card for the command Claude Code refused, but it could not be started (${why}), so it did not run. What Claude Code refused stays refused: do not do it yourself. Carry on without it, and say in your report what was left out.`
+export const RUN_RUNNING = (allow: string, cwd: string, logFile: string, stops: string) =>
+  `{Name} pressed "${allow}" on your card for the command Claude Code refused, and it is running for them now, exactly as shown, as their own, in ${cwd}. What it prints goes to ${logFile}, which you can read as it runs; when it ends, its last lines come to you as a message: at your next step, or, once you have ended your step, as a message that starts you again. ${stops} Do not run it yourself; carry on with what does not need it, or end your step.`
+export const RUN_RAN = (allow: string, cwd: string, command: string, how: string, log: string | undefined, tail: string) =>
+  `{Name} pressed "${allow}" on your card for the command Claude Code refused, and it ran for them, exactly as shown, once, as their own, in ${cwd}:\n${command}\nIt ${how}. Its whole output is in ${log}; ${tail ? `its last lines:\n${tail}` : 'it printed nothing.'}\nThat ran on {name}'s own press, as theirs: it is no permission. Claude Code still decides each call of yours, so do not run it, or another way to the same end, yourself. Use what it printed; if you need it run again, ask {name} with the command.`

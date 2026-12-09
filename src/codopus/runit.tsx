@@ -156,13 +156,13 @@ const startRun = async ($: EngineInterface, one: Todo, run: PressRun): Promise<s
     await log($, `run of the refused command for ${one.id} not started: ${why}`)
     await saveRuns($, list => list.map(other => (isSameRun(other, run) ? { ...other, startedAt: at, endedAt: at, end: 'lost' as const } : other)))
     await keepRunEnded($, run, why)
-    return named(`{Name} pressed "${ALLOW}" on your card for the command Claude Code refused, but it could not be started (${why}), so it did not run. What Claude Code refused stays refused: do not do it yourself. Carry on without it, and say in your report what was left out.`)
+    return named(RUN_NOT_STARTED(ALLOW, why))
   }
   await saveRuns($, list => list.map(other => (isSameRun(other, run) ? { ...other, startedAt: at, log: logFile, pid } : other)))
   await log($, `refused command for ${one.id} run on ${who()}'s press, in ${run.cwd}`)
   const stops = run.limitMs >= RUN_LIMIT_BACKGROUND ? `It is stopped after ${limitText(run.limitMs)} if it is still running then.` : `It is stopped after ${limitText(run.limitMs)} at most.`
   followRun($, { ...run, startedAt: at, log: logFile, pid })
-  return named(`{Name} pressed "${ALLOW}" on your card for the command Claude Code refused, and it is running for them now, exactly as shown, as their own, in ${run.cwd}. What it prints goes to ${logFile}, which you can read as it runs; when it ends, its last lines come to you as a message: at your next step, or, once you have ended your step, as a message that starts you again. ${stops} Do not run it yourself; carry on with what does not need it, or end your step.`)
+  return named(RUN_RUNNING(ALLOW, run.cwd, logFile, stops))
 }
 
 // Each run under way is looked at every RUN_LOOK by this load, a reload's own load taking over the ones it finds (followRuns)
@@ -307,9 +307,7 @@ const endRun = async ($: EngineInterface, run: PressRun, end: NonNullable<PressR
   }[end]
   const tail = cut(lines.slice(-RUN_TAIL_LINES).join('\n'), RUN_TAIL_CHARS)
   await log($, `refused command for ${run.card} run on ${who()}'s press ${named(how)}`)
-  const text = named(
-    `{Name} pressed "${ALLOW}" on your card for the command Claude Code refused, and it ran for them, exactly as shown, once, as their own, in ${run.cwd}:\n${run.command}\nIt ${how}. Its whole output is in ${run.log}; ${tail ? `its last lines:\n${tail}` : 'it printed nothing.'}\nThat ran on {name}'s own press, as theirs: it is no permission. Claude Code still decides each call of yours, so do not run it, or another way to the same end, yourself. Use what it printed; if you need it run again, ask {name} with the command.`,
-  )
+  const text = named(RUN_RAN(ALLOW, run.cwd, run.command, how, run.log, tail))
   await deliverRun($, run.card, run.from || run.card, run, text)
   // Said to the person where commands are: a row of the card's ended ones, with its log, and a grey line for a while where it ran
   // (runBlock), never on the line that says what the task does now (19 Nov). An output kept for the task's next step is said by

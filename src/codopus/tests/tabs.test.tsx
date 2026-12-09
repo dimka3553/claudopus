@@ -593,7 +593,7 @@ test('the bar keeps its buttons whole on a row of their own under the header, wr
   // A terminal's gap would be a whole blank line between the rows, so it has none
   const term = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 30 }, surface: 'terminal' } as never)
   expect((await term.findAll({ type: 'Box' })).find(one => one.key === 'head-buttons')?.props.rowGap).toBe(0)
-  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['Progress', 'Config', 'About', 'All', 'Planned', 'Waiting', 'Delivered', 'Working', 'Done', '🔍', '★'])
+  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['Progress', 'Config', 'About', 'Feedback', 'All', 'Planned', 'Waiting', 'Delivered', 'Working', 'Done', '🔍', '★'])
   // (a terminal has no box to type a search in, so no search icon; Done, empty, still says so under its own tab)
   expect((await term.findAll({ type: 'Button' })).map(b => b.props.label).slice(-2)).toEqual(['Done', '★'])
   await pressed(pane, 'tasks-finished')
@@ -1078,4 +1078,33 @@ parked("Talk on a plan, a phase of it, a task of it and in the bar opens the tal
   }
   // A message that only mentions a meeting opens none
   expect((await $.prompt.submit({ text: 'how did the meeting about pricing go?', wait: false, origin: composer })).context?.join('\n')).not.toMatch(/talking window/)
+})
+
+test("Feedback opens the box, Continue starts a task that reads the memory folder, its report waits word for word in the Feedback tab, taken out of as anonymized, and only Send sends exactly that", async ($, on) => {
+  const { files, boarded } = world(on)
+  files.set(`${MEMORY}/index.md`, '# Topics\n\n- Shop | /Users/sam/acme-shop |  | done | x\n')
+  await $.session.start(start)
+  const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
+  const band = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
+  await pressed(pane, 'feedback-open')
+  expect(await until(async () => band.find({ type: 'Text', text: "↳ What isn't working in Codopus?" }))).toBeDefined()
+  expect((await until(() => keyed(band, 'feedback-mode-anonymized')))?.props.variant).toBe('primary')
+  await band.input({ key: (await until(async () => (await band.findAll({ type: 'Input' })).find(one => String(one.key).startsWith('band-feedback-reply-feedback-'))))?.key ?? '', text: 'My acme-shop tasks stop' })
+  const told = await until(async () => prompts.find(text => text.includes('pressed Feedback in the Codopus panel')))
+  const id = /Feedback to write: (fb-[a-z0-9]+)/.exec(told ?? '')?.[1] ?? ''
+  expect(told).toContain('"My acme-shop tasks stop"')
+  expect(told).toContain(`all in ${MEMORY}`)
+  expect(JSON.parse(files.get(`${MEMORY}/feedback/${id}.json`) ?? '{}')).toMatchObject({ state: 'gathering', mode: 'anonymized' })
+  // The task hands its report to Codopus: nothing is sent, and the tab shows every word, with names and paths taken out
+  files.set('/scratch/feedback.md', '# Stops\nIn /Users/sam/acme-shop/a.ts the acme-shop task stops.')
+  const shown = (await $.tool.call({ tool: 'mcp__codopus__feedback', tool_use_id: 'f1', agentId: 'a1', id, file: '/scratch/feedback.md' } as never)) as { result?: string }
+  expect(shown.result).toContain('Nothing is sent until')
+  expect(boarded.filter(one => one.fn === 'feedback')).toEqual([])
+  const tab = await $.ui.mount({ ...LIST, requestId: 'feedback', props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
+  expect(await until(async () => tab.find({ type: 'Text', text: '# Stops\nIn <path> the <name> task stops.' }))).toBeDefined()
+  expect(await tab.find({ type: 'Text', text: 'My <name> tasks stop' })).toBeDefined()
+  files.set('board:feedback', '{"ok":true}\n200')
+  await pressed(tab, `feedback-send-${id}`)
+  expect(await until(async () => boarded.find(one => one.fn === 'feedback'))).toMatchObject({ body: { mode: 'anonymized', problem: 'My <name> tasks stop', report: '# Stops\nIn <path> the <name> task stops.' } })
+  expect(await until(async () => tab.find({ type: 'Text', text: /^✓ Sent / }))).toBeDefined()
 })
