@@ -8451,15 +8451,15 @@ const isGateFree = (one: Todo) => !one.admins?.some(gate => !gatePressed.has(gat
 const answeredOn = (one: Todo, now: number, isOver = false, most = 60): { ask: string; line: string; was?: Answered } | undefined => {
 const line = isAnswerShown(one) ? sentLine(one, now, most) : ''
 const last = one.answered?.at(-1)
-if (line) {
 const sent = sentReplies.get(one.id)
+const back = one.takenBack && (!last || one.takenBack.at > last.answeredAt) && !(line && (sent?.at ?? 0) > one.takenBack.at) && !isOver && !one.chat && !asksOf(one).length && isGateFree(one) ? one.takenBack : undefined
+if (line && !back) {
 const isOfSent = Boolean(sent && sent.to !== 'pressed' && sent.ask && sent.ask !== CHANGE_WHAT && now - sent.at <= ANSWER_SHOWN)
 const ask = one.ask?.replied ? one.ask.text : isOfSent ? (sent?.ask ?? '') : ''
 const was = ask ? one.answered?.findLast(was => was.text === ask) : sent?.to === 'pressed' && isGateFree(one) && last?.isPress && last.said === sent.text && (sent.at === Infinity || sent.at - last.answeredAt < ANSWER_SHOWN) ? last : undefined
 return { ask: ask || (was?.text ?? ''), line: `${line}${was && !sent?.whole ? goesOf(one, was) : ''}`, was }
 }
-const back = one.takenBack && (!last || one.takenBack.at > last.answeredAt) ? one.takenBack : undefined
-if (back && !isOver && !one.chat && !asksOf(one).length && isGateFree(one)) return { ask: back.text, line: WITHDRAWN_LINE }
+if (back) return { ask: back.text, line: WITHDRAWN_LINE }
 return last && !isOver && !one.chat && !asksOf(one).length && isGateFree(one) ? { ask: last.text, line: `${answeredLine(cut(last.said, most), last.isPress, last.came)}${goesOf(one, last)}`, was: last } : undefined
 }
 const answeredKept = (one: Todo, now: number) => {
@@ -15115,7 +15115,7 @@ if (open.kind === 'answer') {
 const one = barTarget(cards)
 const ask = one ? barAskOf(one) : undefined
 const which = one && ask && asksOf(one).length > 1 ? `: “${cut(ask.text, 60)}”` : ''
-return one && { head: `↳ Your answer to “${cut(titleOf(one), 60)}”${which}`, task: one.id, placeholder: 'Type your answer', draft: barDraft(), attachTo: one.id, send: value => void (((barBoxAt = 0), dropDrafts($, one.id, ask), replies.set(one.id, (replies.get(one.id) ?? 0) + 1), freeTimes($)), sendFromBar($, one.id, value).catch(err => log($, `reply not sent: ${String(err)}`))) }
+return one && { head: `↳ Your answer to “${cut(titleOf(one), 60)}”${which}`, task: one.id, placeholder: 'Type your answer', draft: barDraft(), attachTo: one.id, send: value => void (((barBoxAt = 0), dropDrafts($, one.id, ask), replies.set(one.id, (replies.get(one.id) ?? 0) + 1), freeTimes($)), sendFromBar($, one.id, value).catch(err => log($, `reply not sent: ${String(err)}`)), (barOpen = undefined)) }
 }
 if (open.kind === 'change') {
 const one = changeTarget(cards)

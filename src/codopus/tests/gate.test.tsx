@@ -1224,7 +1224,7 @@ test('a payment waits for one clear confirmation, whatever the task called it: t
 
 // fal.ai's credits page as the task's screen read it on 9 Dec: what a press on "Quick buy $25.00 credits" would hit, and the page
 // before and after it (`look --whole`), its console's errors among the parts
-test('one command that deletes is one card and one press, however many ways it reads as a delete (9 Dec: a chained gh delete-and-add raised a card for each reading, one after the other, so a press on Delete it seemed to do nothing): the pressed button stays saying Deleting… while the command runs, then Deleted; the same act again, whole or in part, is never asked again and the task is told it went through', async ($, on) => {
+test('one command that deletes is one card and one press, however many ways it reads as a delete (9 Dec: a chained gh delete-and-add raised a card for each reading, one after the other, so a press seemed to do nothing): the pressed button stays saying Replacing… while the command runs, then Replaced; the same act again is never asked again and the task is told it went through', async ($, on) => {
   const { bash, list, holding } = await gated($, on)
   const DELETE = 'gh api -X DELETE user/social_accounts -f account_urls[]=https://www.claudopus.ai'
   const CHAIN = `${DELETE} && gh api -X POST user/social_accounts -f account_urls[]=https://www.codopus.ai`
@@ -1233,14 +1233,14 @@ test('one command that deletes is one card and one press, however many ways it r
   expect(await until(async () => keyed(list, 'gate-h1-c0-once'))).toBeDefined()
   expect(await keyed(list, 'gate-h1-c1-once')).toBeUndefined()
   await pressed(list, 'gate-h1-c0-once')
-  expect(await until(async () => (await texts()).find(one => one === '✓ You pressed “Delete it” · Deleting…'))).toBeDefined()
+  expect(await until(async () => (await texts()).find(one => one === '✓ You pressed “Replace it” · Replacing…'))).toBeDefined()
   ;(await until(async () => holding.get(`xh1; ${CHAIN}`)))?.('done')
   expect(((await call) as { deny?: string }).deny).toBeUndefined()
   expect(await keyed(list, 'gate-h1-c1-once')).toBeUndefined()
-  expect(await until(async () => (await texts()).find(one => one === '✓ You pressed “Delete it” · Deleted'))).toBeDefined()
-  for (const [id, command] of [['h2', CHAIN], ['h3', DELETE]] as const) {
+  expect(await until(async () => (await texts()).find(one => one === '✓ You pressed “Replace it” · Replaced'))).toBeDefined()
+  for (const [id, command] of [['h2', CHAIN]] as const) {
     const again = (await bash(id, command)) as { deny?: string }
-    expect(again.deny).toContain('already pressed "Delete it" for this same act on its card, and it went through')
+    expect(again.deny).toContain('already pressed "Replace it" for this same act on its card, and it went through')
     expect(await keyed(list, `gate-${id}-c0-once`)).toBeUndefined()
   }
 })

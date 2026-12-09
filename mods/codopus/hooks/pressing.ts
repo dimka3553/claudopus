@@ -11,6 +11,8 @@ const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
 // What a button's words are doing, then done, by its first word: Delete it → Deleting… / Deleted
 const DOING: [RegExp, string, string][] = [
   [/^delete|^remove|^empty/i, 'Deleting…', 'Deleted'],
+  [/^replace/i, 'Replacing…', 'Replaced'],
+  [/^throw/i, 'Throwing them away…', 'Thrown away'],
   [/^send|^pay|^make the payment|^buy/i, 'Sending…', 'Sent'],
   [/^put it live|^deploy/i, 'Going live…', 'Live'],
   [/^publish/i, 'Publishing…', 'Published'],
