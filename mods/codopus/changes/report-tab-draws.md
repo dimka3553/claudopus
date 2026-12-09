@@ -1,0 +1,2 @@
+- A report with several large pictures opens again: its pictures share what one page can hold, each drawn as wide as the page, instead of the tab saying Codopus couldn't show it. A picture's name under Pictures opens it at full size.
+- Opening several reports at once no longer makes the panel slow: their pictures are made one at a time and kept, not made again at every redraw.

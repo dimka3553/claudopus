@@ -3409,14 +3409,14 @@ await log($, `${target} not opened beside the chat: ${cut(textOf(shown), 160)}`)
 const opened = await openOn($, target)
 if (opened.exitCode !== 0) await log($, `${target} not opened: ${opened.stderr}`)
 }
-const glancePic = async ($: EngineInterface, g: Glance, r?: Report): Promise<GlancePic> => {
+const glancePic = async ($: EngineInterface, g: Glance, r?: Report, most?: number): Promise<GlancePic> => {
 for (const path of g.see) {
 const kept = r?.files.find(file => fileName(file) === fileName(path))
 const at = kept && r ? `${reportPath(r)}/${kept}` : path
 const stat = await $.fs.stat(at).catch(() => undefined)
 if (stat?.kind !== 'file') continue
-const large = largeOf($, at, `${at}:${stat.mtimeMs}:${stat.size}`)
-return large ? { bands: large.bands, alt: fileName(at) } : undefined
+const large = largeOf($, at, `${at}:${stat.mtimeMs}:${stat.size}`, most)
+return large ? { bands: large.bands, alt: fileName(at), path: at } : undefined
 }
 return undefined
 }
@@ -3439,6 +3439,13 @@ fold: () => void ((presses += 1), glanceOpen.has(key) ? glanceOpen.delete(key) :
 type Thumb = { source: string; width: number; height: number } | null
 const ASKED_SHOWN = 600
 const PICTURES_LARGE = 3
+const PAGE_SHARES = [200_000, 150_000, 110_000, 80_000, 60_000, 45_000, 35_000, 25_000]
+const pageLess = new Map<string, number>()
+const pageShare = (words: number, count: number, less = 0) => {
+const room = (FIT_CHARS - 2 * Math.min(words, REPORT_CHARS) - 30_000) / Math.max(1, count)
+const at = PAGE_SHARES.findIndex(step => step <= room)
+return at < 0 ? 0 : (PAGE_SHARES[Math.min(PAGE_SHARES.length - 1, at + less)] ?? 0)
+}
 const OWN_MOST = 6
 const ownAll = new Set<string>()
 const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: Report[], now: number, at: number, thumb: Thumb, height = 0, given: FilesMade = { made: [] }, surface = '', glance: { pic?: GlancePic; card?: Todo; whole?: string; more?: NonNullable<GlancePic>[] } = {}) => {
@@ -3516,7 +3523,9 @@ ui,
 <Box flexDirection="column" gap={1}>
 {glance.more.map((one, n) => (
 <Box key={`report-more-${n}`} flexDirection="column">
-<Text dimColor wrap="wrap">{bareName(one.alt).replace(/[-_]+/g, ' ')}</Text>
+<Box flexDirection="row">
+<Button key={`report-more-open-${n}-${gen}`} label={bareName(one.alt).replace(/[-_]+/g, ' ')} plain dimColor hover={{ underline: true }} onPress={press => void ((presses += 1), showPicture($, one.path ?? '', pane, '', press.surface))} />
+</Box>
 {one.bands.map((source, band) => (table.Svg ? <table.Svg key={`report-more-${n}-${band}`} source={source} alt={`Picture: ${one.alt}`} /> : null))}
 </Box>
 ))}
@@ -5163,20 +5172,26 @@ const LARGE_SIZES: [number, number][] = [
 [1000, 70],
 [1000, 55],
 [800, 60],
+[800, 45],
 [600, 60],
+[600, 45],
+[480, 50],
 ]
 const LARGE_CHARS = 130_000
 const LARGE_TOTAL = 200_000
+const widestFor = (most: number) => (most >= 150_000 ? 2000 : most >= 80_000 ? 1400 : most >= 45_000 ? 1000 : 800)
 type Large = { bands: string[]; width: number; height: number } | null
+const LARGES_KEPT = 24
 const larges = new Map<string, Large>()
 const making = new Map<string, Promise<Large>>()
+let largeLine: Promise<unknown> = Promise.resolve()
 let largeMade = 0
-const makeLarge = async ($: EngineInterface, path: string, size: number): Promise<Large> => {
+const makeLarge = async ($: EngineInterface, path: string, size: number, budget = LARGE_TOTAL): Promise<Large> => {
 if (/\.svg$/i.test(path)) {
 if (size > LARGE_CHARS * 2) return null
 const text = await readOr($, path)
 const from = text.indexOf('<svg')
-return from >= 0 && text.length - from <= LARGE_CHARS ? { bands: [text.slice(from)], width: 0, height: 0 } : null
+return from >= 0 && text.length - from <= Math.min(LARGE_CHARS, budget) ? { bands: [text.slice(from)], width: 0, height: 0 } : null
 }
 if (!RASTER.test(path)) return null
 const got = await runOn($, [sips($), '-g', 'pixelWidth', '-g', 'pixelHeight', '-g', 'hasAlpha', path]).catch(() => ({ exitCode: 1, stdout: '' }))
@@ -5188,7 +5203,7 @@ largeMade += 1
 const base = `${dir}/thumbs/large-${Math.round(await nowOf($))}-${largeMade}`
 await runOn($, ['mkdir', '-p', `${dir}/thumbs`])
 try {
-const sizes = [...new Map(LARGE_SIZES.map(([w, quality]) => [`${Math.min(w, width)}:${quality}`, [Math.min(w, width), quality] as const])).values()]
+const sizes = [...new Map(LARGE_SIZES.filter(([w]) => w <= widestFor(budget)).map(([w, quality]) => [`${Math.min(w, width)}:${quality}`, [Math.min(w, width), quality] as const])).values()]
 for (const format of formats)
 for (const [most, quality] of format === 'png' ? [...new Map(sizes.map(([w]) => [w, [w, 0] as const])).values()] : sizes) {
 const wide = `${base}-${most}.png`
@@ -5216,7 +5231,7 @@ band = Math.max(16, Math.floor((rows * LARGE_CHARS * 0.9) / source.length))
 continue
 }
 total += source.length
-if (total > LARGE_TOTAL) {
+if (total > budget) {
 isTooMany = true
 break
 }
@@ -5233,21 +5248,25 @@ return null
 await runOn($, ['sh', '-c', 'rm -f "$1"-*', 'sh', base]).catch(() => undefined)
 }
 }
-const largeOf = ($: EngineInterface, path: string, id: string): Large | undefined => {
-if (larges.has(id)) return larges.get(id) ?? null
-if (!making.has(id))
+const largeOf = ($: EngineInterface, path: string, id: string, most = LARGE_TOTAL): Large | undefined => {
+const at = most === LARGE_TOTAL ? id : `${id}:${most}`
+if (larges.has(at)) return larges.get(at) ?? null
+if (!making.has(at)) {
+const made = largeLine.then(() => makeLarge($, path, Number(id.split(':').pop()) || 0, most))
+largeLine = made.catch(() => undefined)
 making.set(
-id,
-makeLarge($, path, Number(id.split(':').pop()) || 0)
+at,
+made
 .catch(err => (void log($, `large copy of ${path} not made: ${String(err)}`), null))
 .then(one => {
-if (larges.size >= 6) larges.delete(larges.keys().next().value ?? '')
-larges.set(id, one)
-making.delete(id)
+if (larges.size >= LARGES_KEPT) larges.delete(larges.keys().next().value ?? '')
+larges.set(at, one)
+making.delete(at)
 drawAgain($)
 return one
 }),
 )
+}
 return undefined
 }
 const pictureView = async ($: EngineInterface, e: Parameters<EngineInterface['ui']['resolve']>[0], path = pictureShown) => {
@@ -17631,24 +17650,37 @@ const r = listed.agent ? { ...listed, gist: heldIn(gists, listed.id, gists.get(l
 const at = Math.min(Math.max(0, pictureAt.get(paneOf(r)) ?? 0), Math.max(0, r.files.length - 1))
 const file = r.files[at] ?? ''
 const g = e.surface === 'terminal' ? undefined : glanceOf(text)
-const pic = g ? await glancePic($, g, r) : undefined
-const card = g && r.agent ? (await read($, todos)).find(one => one.id === r.agent) : undefined
 const isNewest = Boolean(r.agent) && !kept.some(one => one.agent === r.agent && one.at > r.at)
 const whole = isNewest && kept.some(one => one.agent === r.agent && one.id !== r.id) ? (await readOr($, wholePath(r))).trim() : ''
+const seen = g?.see.map(fileName) ?? []
+const others = e.surface === 'terminal' ? [] : r.files.filter(one => (RASTER.test(one) || /\.svg$/i.test(one)) && isInside(one) && !seen.includes(fileName(one))).slice(0, PICTURES_LARGE)
+const most = pageShare(text.length + whole.length, (g?.see.length ? 1 : 0) + others.length, pageLess.get(r.id) ?? 0)
+const pic = g && most ? await glancePic($, g, r, most) : undefined
+const card = g && r.agent ? (await read($, todos)).find(one => one.id === r.agent) : undefined
 const more: NonNullable<GlancePic>[] = []
-if (e.surface !== 'terminal')
-for (const kept of r.files.filter(one => (RASTER.test(one) || /\.svg$/i.test(one)) && isInside(one) && !(pic && fileName(one) === pic.alt)).slice(0, PICTURES_LARGE)) {
+for (const kept of most ? others.filter(one => !(pic && fileName(one) === pic.alt)) : []) {
 const at = `${reportPath(r)}/${kept}`
 const stat = await $.fs.stat(at).catch(() => undefined)
-const large = stat?.kind === 'file' ? largeOf($, at, `${at}:${stat.mtimeMs}:${stat.size}`) : undefined
-if (large) more.push({ bands: large.bands, alt: fileName(kept) })
+const large = stat?.kind === 'file' ? largeOf($, at, `${at}:${stat.mtimeMs}:${stat.size}`, most) : undefined
+if (large) more.push({ bands: large.bands, alt: fileName(kept), path: at })
 }
 const picture = e.surface === 'terminal' || pic ? null : RASTER.test(file) ? await thumbOf($, thumbPath(r, file)) : /\.svg$/i.test(file) ? await svgOf($, `${reportPath(r)}/${file}`) : null
-return (
+const now = await nowOf($)
+const made = e.surface === 'terminal' ? { made: [] } : madeOfReport($, r, text)
+const page = (glance: { pic?: GlancePic; more: NonNullable<GlancePic>[] }) => (
 <Box flexDirection="column" gap={1} minHeight={e.props.scroll.bodyRows}>
-{reportShown($, uiOf($, e), r, text || 'This result has no text.', kept, await nowOf($), at, picture, e.props.scroll.bodyRows, e.surface === 'terminal' ? { made: [] } : madeOfReport($, r, text), e.surface, { pic, card, whole, more })}
+{reportShown($, uiOf($, e), r, text || 'This result has no text.', kept, now, at, picture, e.props.scroll.bodyRows, made, e.surface, { ...glance, card, whole })}
 </Box>
 )
+let shown: { pic?: GlancePic; more: NonNullable<GlancePic>[] } = { pic, more }
+let drawing = page(shown)
+if (!drawingFits(drawing) && (pic || more.length)) {
+const less = Math.min(PAGE_SHARES.length - 1, (pageLess.get(r.id) ?? 0) + 1)
+pageLess.set(r.id, less)
+void log($, `report ${r.id} drawn with fewer pictures to fit what the app draws (${sizeSaid(drawing)}); its copies made smaller (${pageShare(text.length + whole.length, (g?.see.length ? 1 : 0) + others.length, less)} characters each)`)
+while (!drawingFits(drawing) && (shown.pic || shown.more.length)) ((shown = shown.more.length ? { pic: shown.pic, more: shown.more.slice(0, -1) } : { more: [] }), (drawing = page(shown)))
+}
+return drawing
 }).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))
 }
 const TAB_CHECKS = [2_000, 6_000, 15_000, 40_000]

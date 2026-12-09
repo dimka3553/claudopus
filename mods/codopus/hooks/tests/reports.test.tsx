@@ -1696,15 +1696,19 @@ test('a chat that loads draws its panel before its results are read and its work
 test('a result that says what you have, where it is and how to see it opens with that, in the chat and on its page: the answer in bold, where it is, its picture large, what is left for you, Try it, Push it and the presses of its card, the rest alone folded under In full in the chat and open on its page; Push it presses the go-ahead its task asks for', async ($, on) => {
   const ASKED = 'Build the plans and redo the pricing page'
   const SHORT = ['You now have four plans with checkout, and a pricing page with a slider.', '', '/private/tmp/s/scratchpad/pricing.png', 'Where it is: on staging', 'Try it: open https://staging.example.com/pricing and move the slider.', 'For you to do: try one checkout.'].join('\n')
-  const REPORT = `${SHORT}\n\n---\n\nYearly is 20% off.`
+  // (three more pictures under the line, each drawn large on its page too)
+  const REPORT = `${SHORT}\n\n---\n\nYearly is 20% off.\n\n/private/tmp/s/scratchpad/plans.png\n\n/private/tmp/s/scratchpad/checkout.png\n\n/private/tmp/s/scratchpad/slider.png`
   const talk: unknown[] = [
     { role: 'user', text: ASKED, toolUses: [] },
     { role: 'assistant', text: 'Starting a task.', uuid: 'r0', toolUses: [{ tool_use_id: 'launch', tool: 'Agent', input: { description: 'Pricing page' }, agentId: 'a1' }] },
     { role: 'user', text: '<task-notification>\n<task-id>a1</task-id>\n<status>completed</status>\n<summary>Agent "Pricing page" finished</summary>\n</task-notification>', toolUses: [] },
     { role: 'assistant', text: SHORT, uuid: 'r1', toolUses: [] },
   ]
-  const { files, clock, resumed, appended, opened, mcps: mcp } = world(on, { talk, sips: argv => (argv.includes('-g') ? 'pixelWidth: 400\npixelHeight: 300\nhasAlpha: no\n' : undefined), bytes: path => (/thumbs\/|-band\./.test(path) ? 'AAAA' : undefined) })
-  files.set('/private/tmp/s/scratchpad/pricing.png', 'PNG')
+  // Each picture is a wide screenshot, whose band of a large copy weighs 60 characters for each pixel across it was cut at
+  let cutAt = 0
+  const sips = (argv: string[]) => ((cutAt = argv.includes('-c') ? Number(argv[argv.indexOf('-c') + 2]) : cutAt), argv.includes('-g') ? 'pixelWidth: 3000\npixelHeight: 300\nhasAlpha: no\n' : undefined)
+  const { files, clock, resumed, appended, opened, mcps: mcp } = world(on, { talk, sips, bytes: path => (/-band\./.test(path) ? 'A'.repeat(cutAt * 60) : /thumbs\//.test(path) ? 'AAAA' : undefined) })
+  for (const name of ['pricing', 'plans', 'checkout', 'slider']) files.set(`/private/tmp/s/scratchpad/${name}.png`, 'PNG')
   await $.session.start(start)
   await $.prompt.submit({ text: ASKED, wait: false, origin: composer })
   await $.agent.spawn({ ...spawn, description: 'Pricing page', prompt: ASKED } as never)
@@ -1735,7 +1739,7 @@ test('a result that says what you have, where it is and how to see it opens with
   expect(await reply.find({ type: 'Markdown', text: /Yearly is 20% off/ })).toBeUndefined()
   const fold = (await reply.findAll({ type: 'Button' })).find(b => /^glance-fold-/.test(b.key ?? ''))
   await pressed(reply, fold?.key ?? '')
-  expect((await until(async () => reply.find({ type: 'Markdown', text: /Yearly is 20% off/ })))?.props.text).toBe('Yearly is 20% off.')
+  expect((await until(async () => reply.find({ type: 'Markdown', text: /Yearly is 20% off/ })))?.props.text).toBe(REPORT.split('---\n\n')[1])
   // Try it opens the page where it is: beside the chat in the app's browser
   await pressed(reply, (await reply.findAll({ type: 'Button' })).find(b => /^glance-try-/.test(b.key ?? ''))?.key ?? '')
   expect(await until(async () => mcp.find(call => call.tool === 'navigate'))).toEqual({ server: 'Claude_Browser', tool: 'navigate', args: { url: 'https://staging.example.com/pricing' } })
@@ -1750,7 +1754,16 @@ test('a result that says what you have, where it is and how to see it opens with
   await until(async () => opened.includes(id) || undefined)
   const one = await $.ui.mount({ ...LIST, requestId: id, props: { ...LIST.props, title: 'Pricing page', bodyColumns: 80 }, surface: 'desktop' } as never)
   await until(async () => one.find({ type: 'Text', text: '“Build the plans and redo the pricing page”' }))
-  expect((await one.findAll({ type: 'Text' })).filter(text => text.props.bold).map(text => text.text)).toEqual(['Pricing page', 'You asked', 'You now have four plans with checkout, and a pricing page with a slider.', 'For you to do', 'In detail', 'Follow-up'])
+  // Its four pictures are all drawn large: each the share of what one drawing holds that its words leave, so the page is drawn
+  // (9 Dec: four such pictures at the chat's size made a page over twice what the app draws, and the tab only said it couldn't
+  // show it), and each other picture's name opens it whole
+  const drawnLarge = ['pricing.png', 'plans.png', 'checkout.png', 'slider.png'].map(name => `Picture: ${name}`)
+  const altsOf = async () => (await one.findAll({ type: 'Svg' })).map(svg => String(svg.props.alt).split(',')[0] ?? '')
+  expect(await until(async () => ((alts: string[]) => (drawnLarge.every(alt => alts.includes(alt)) ? alts : undefined))(await altsOf()))).toHaveLength(4)
+  expect(await one.find({ type: 'Text', text: "Codopus couldn't show this tab" })).toBeUndefined()
+  expect((await one.findAll({ type: 'Svg' })).every(svg => Number(/width="(\d+)"/.exec(String(svg.props.source))?.[1]) <= 1000)).toBe(true)
+  expect((await one.findAll({ type: 'Button' })).filter(b => /^report-more-open-/.test(b.key ?? '')).map(b => String(b.props.label))).toEqual(['plans', 'checkout', 'slider'])
+  expect((await one.findAll({ type: 'Text' })).filter(text => text.props.bold).map(text => text.text)).toEqual(['Pricing page', 'You asked', 'You now have four plans with checkout, and a pricing page with a slider.', 'For you to do', 'Pictures', 'In detail', 'Follow-up'])
   expect(await labels(one)).toEqual(['Try it', 'Push it', 'Give feedback'])
   expect(await one.find({ type: 'Text', text: 'Summary' })).toBeUndefined()
   expect((await one.findAll({ type: 'Button' })).some(b => /^report-fold-/.test(b.key ?? ''))).toBe(false)
