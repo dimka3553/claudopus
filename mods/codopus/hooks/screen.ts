@@ -55,6 +55,9 @@ export const CLOSED_LINE = "You closed the screen without Hand back, so this is 
 export const CLOSED_TOLD = (runner: string, name: string) =>
   `{Name} closed their window onto your screen without pressing Hand back, so they have not said the step is done: your question stays open on your card with its View screen button, and the card tells them so. Read your screen now (\`${runner} ${name} look\`) and press nothing. If what you asked for is done there, carry on and clear the question (\`ask\` with empty \`text\`). If it is not, leave the page as it is and end your step: their Hand back from that window answers the question and starts you again. Do not ask again meanwhile.`
 export const screenStop = (runner: string, name: string) => [runner, name, 'stop']
+// The button beside View screen that stops every task screen on this Mac at once: the runner tells each task the person stopped it
+export const STOP_ALL_SCREENS = 'Stop all screens'
+export const screenStopAll = (runner: string) => [runner, 'stop-all']
 
 // A task's own command that opens the person's window onto its screen: that window is the person's, opened from View screen when
 // the task asks for them, never by the task (7 Dec, the person: "show me that screen only when it really needs me")

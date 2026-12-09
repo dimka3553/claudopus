@@ -230,7 +230,8 @@ export const filesRun = (command: string, home: string, from: string): string[] 
       return
     }
     if (RUNNERS.includes(name) || /^python3(?:\.\d+)?$/.test(name)) {
-      const rest = words.slice(i + 1).filter(word => word !== 'run')
+      // (osascript's -l names the language its script is in, never the script: `osascript -l JavaScript send.js`)
+      const rest = words.slice(i + 1).filter((word, n, all) => word !== 'run' && !(name === 'osascript' && (word === '-l' || all[n - 1] === '-l')))
       const fed = rest.findIndex(word => word.startsWith('<'))
       if (fed >= 0) take(rest[fed] === '<' ? (rest[fed + 1] ?? '') : rest[fed]!.slice(1))
       const at = rest.findIndex(word => !word.startsWith('-') && !word.startsWith('<'))

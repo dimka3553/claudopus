@@ -663,8 +663,8 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
       const said = rest[0] === '--list' ? `${kept ? 'API_KEY\n' : ''}${more.map(([name]) => `${name}\n`).join('')}` : hidden
       return { value: { exitCode: 0, stdout: said, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
     }
-    // The leaderboard's functions through curl, answered as the test lays board:<fn> ("<body>\n<status>"); none laid, curl couldn't connect
-    if (tool === 'curl' && String(e.argv.at(-1)).includes('/rest/v1/rpc/')) {
+    // The leaderboard's functions and the feedback function through curl, answered as the test lays board:<fn> ("<body>\n<status>"); none laid, curl couldn't connect
+    if (tool === 'curl' && /\/rest\/v1\/rpc\/|\/functions\/v1\//.test(String(e.argv.at(-1)))) {
       const fn = String(e.argv.at(-1)).split('/').at(-1) ?? ''
       boarded.push({ fn, body: JSON.parse(String(e.init?.stdin ?? '{}')) as Record<string, unknown> })
       const said = files.get(`board:${fn}`)
@@ -1139,6 +1139,9 @@ test("a task serving a screen of its own says so on its card with View screen, w
   for (const id of ['w6', 'w7']) expect(String((await $.tool.call({ ...proxy, tool_use_id: id } as never)).result)).toMatch(/^Not shown: .*on your own screen, which is running: `\S*bin\/screen fix-the-nose browser URL`/)
   await pressed(pane, 'screen-view-a1')
   expect(await until(async () => ran.find(one => one.includes(' view ')))).toBe('fix-the-nose view --title Fix the nose')
+  // Stop all screens beside it stops every task's screen on this Mac at once
+  await pressed(pane, 'screen-stop-all-a1')
+  expect(await until(async () => ran.find(one => one === 'stop-all'))).toBe('stop-all')
   // A question about its screen that hands the person steps the task does there itself is turned back, once for each kind: a
   // list of presses around the one thing that is theirs (7 Dec, the person: "I literally told it to do a specific set of things,
   // and it's telling me to do those things"), and a step that names nothing only they can give
@@ -1270,14 +1273,14 @@ test('a question that asks the person for a value the task can get itself, a key
   const ABOUT = "Slash's API gave me the account (Business Platinum, routing 121145307, account ending 5694), but it only shows the last four digits. Stripe's manual form needs the whole number. It goes straight into the keychain."
   const slash = { text: "Paste FaceIQ's Slash account number (the account ending 5694) so I can type it into Stripe's manual bank form.", details: ABOUT, key: 'SLASH_ACCOUNT_NUMBER', from: 'https://app.slash.com: open the Business Platinum account (ending 5694), then Account details, and copy the account number.' }
   const back = await ask('k1', slash)
-  expect(back).toMatch(/^Not shown: this question asks the person for a value you can get yourself, and anything you can get or do yourself you do, never asking them for it\. It is on https:\/\/app\.slash\.com: open that page on your own screen, which is running \(`\S*bin\/screen connect-slash browser URL`\)/)
+  expect(back).toMatch(/^Not shown: this question asks the person for a value you can get yourself, and what you can get or do yourself you never ask for\. It is on https:\/\/app\.slash\.com: open that page on your own screen, which is running \(`\S*bin\/screen connect-slash browser URL`\)/)
   expect(back).toContain("bin/secret KEY --keep`")
   expect(await pane.find({ type: 'Text', text: /Slash account number/ })).toBeUndefined()
   // Asked again, having looked, it reaches the person; so does each that is theirs alone, at once, and a plain question for a value
   // is turned back once too
   expect(await ask('k2', slash)).toContain('Shown on your card as the box for SLASH_ACCOUNT_NUMBER')
   for (const [id, more] of [['p1', { text: 'Paste your Slash password.', details: ABOUT, key: 'SLASH_PASSWORD', from: 'Your password manager, or your memory.' }], ['p2', { text: 'Send me the code Slash just texted to your phone.', details: ABOUT }], ['p3', { text: 'Move creators to the new payout account from 1 January?', details: ABOUT }]] as const) expect(await ask(id, more)).not.toContain('Not shown')
-  expect(await ask('v1', { text: "What's the Stripe account id for Clipify Labs?", details: ABOUT })).toMatch(/^Not shown: this question asks the person for a value you can get yourself.*Look for it where it is: on a site the person is signed in to, read on your own screen/)
+  expect(await ask('v1', { text: "What's the Stripe account id for Clipify Labs?", details: ABOUT })).toMatch(/^Not shown: this question asks the person for a value you can get yourself.*Look for it: on a site the person is signed in to, read on your own screen/)
   expect(await ask('v2', { text: "What's the Stripe account id for Clipify Labs?", details: ABOUT })).not.toContain('Not shown')
   // What the person's details already hold is never asked for: a detail a form asks for and an account's sign-in are turned back
   // with what is recorded, the password by the name it is saved under and how to type it unread; once each, so what is left

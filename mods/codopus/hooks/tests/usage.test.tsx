@@ -663,8 +663,8 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
       const said = rest[0] === '--list' ? `${kept ? 'API_KEY\n' : ''}${more.map(([name]) => `${name}\n`).join('')}` : hidden
       return { value: { exitCode: 0, stdout: said, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
     }
-    // The leaderboard's functions through curl, answered as the test lays board:<fn> ("<body>\n<status>"); none laid, curl couldn't connect
-    if (tool === 'curl' && String(e.argv.at(-1)).includes('/rest/v1/rpc/')) {
+    // The leaderboard's functions and the feedback function through curl, answered as the test lays board:<fn> ("<body>\n<status>"); none laid, curl couldn't connect
+    if (tool === 'curl' && /\/rest\/v1\/rpc\/|\/functions\/v1\//.test(String(e.argv.at(-1)))) {
       const fn = String(e.argv.at(-1)).split('/').at(-1) ?? ''
       boarded.push({ fn, body: JSON.parse(String(e.init?.stdin ?? '{}')) as Record<string, unknown> })
       const said = files.get(`board:${fn}`)
@@ -1553,7 +1553,7 @@ test("a disk nearly full says so at the top of the panel with Free up space and 
   expect(await bash('b8', 'cd /w && npm run build', 'Build the site')).toBeUndefined()
   expect(notified.filter(one => /disk space/.test(one))).toHaveLength(1)
   // The person's own Chrome started without a window is refused at any time, written in a command or in the script it runs
-  const COPIED = /^Not run: this starts your own Google Chrome app without a window\. Each start makes a copy of the whole app on the disk/
+  const COPIED = /^Not run: this starts your own Google Chrome app without a window, and each start leaves a copy of the whole app on the disk/
   expect(await bash('c1', '"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --screenshot=/w/a.png http://localhost:3000', 'Take a shot')).toMatch(COPIED)
   expect(await bash('c2', '/Applications/Google\\ Chrome.app/Contents/MacOS/Google\\ Chrome --headless --print-to-pdf=/w/a.pdf http://localhost:3000', 'Print the page')).toMatch(COPIED)
   files.set('/w/shoot.mjs', "import puppeteer from 'puppeteer'\nconst b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' })")

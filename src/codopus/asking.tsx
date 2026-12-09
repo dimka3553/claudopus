@@ -576,7 +576,7 @@ const isBarBox = (element: string | undefined) => /^band-.*-reply-/.test(element
 // while what it is for still waits: when a task puts a new question in place of the one the box was opened on, the box stays as it
 // is, with what is typed in it, and what is sent from it answers the question the task asks then (16 Nov, the person: "it should
 // just allow me to keep typing until I myself either close it or open the new question")
-type BarKind = 'answer' | 'change' | 'key' | 'words' | 'password' | 'continue' | 'permission' | 'plan'
+type BarKind = 'answer' | 'change' | 'key' | 'words' | 'password' | 'continue' | 'permission' | 'plan' | 'feedback'
 let barOpen: { kind: BarKind; id: string; mark: string } | undefined
 const isBarOpen = (kind: BarKind, id: string) => barOpen?.kind === kind && barOpen.id === id
 // The question of a card the box is open for: the one it was opened on, or, once that one is gone from the card (asked again in its

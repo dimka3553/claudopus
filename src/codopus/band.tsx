@@ -113,6 +113,8 @@ const barBoxOf = ($: EngineInterface, ui: Ui, cards: Todo[], kept: Report[]): Ba
   }
   // A plan talked over with Claude (plans-tab)
   if (open.kind === 'plan') return { head: plansView.talking, placeholder: 'Say what you want in the plan', draft: barDraft(), send: value => void (sent(open.id), (barOpen = undefined), redraw($), planTalk($, open.id, value).catch(err => log($, `plan message not sent: ${String(err)}`))) }
+  // What isn't working in Codopus, and how it goes (feedback.tsx)
+  if (open.kind === 'feedback') return { head: FEEDBACK_HEAD, placeholder: FEEDBACK_PLACEHOLDER, draft: barDraft(), start: FEEDBACK_START, extra: feedbackChoice(ui, feedbackView.mode, mode => ((feedbackView.mode = mode), (presses += 1), redraw($)), presses), send: value => void (value.trim() && (sent(open.id), (barOpen = undefined), redraw($), feedbackStart($, value, feedbackView.mode).catch(err => log($, `feedback not started: ${String(err)}`)))) }
   const box = boxes.find(one => one.id === open.id)
   if (!box) return undefined
   const mode: BoxMode = open.kind === 'words' ? 'reply' : 'key'

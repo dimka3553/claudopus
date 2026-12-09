@@ -51,29 +51,19 @@ const heldStep = ($: EngineInterface) => runOn($, ['/bin/sleep', String(HELD_STE
 let looseGates: Gate[] = []
 // The pieces of work allowed under "work", by card: taken out as the work ends (ended, in cards), so one that comes back asks again
 const workAllowed = new Set<string>()
-const GATE_DENIED = (gate?: Pick<Gate, 'kind'>) =>
-  gate?.kind === 'confirm' ? named(CONFIRM_DENIED) : named(`Refused by {name}: {name} pressed Don't allow on this ${gate?.kind === 'release' ? 'release, so nothing was released' : gate?.kind === 'file' ? 'change, so the file was not changed' : "admin command, so it didn't run"}. Don't do it another way. Continue without it, or say what it is needed for and ask again.`)
+const GATE_DENIED = (gate?: Pick<Gate, 'kind'>) => named(gate?.kind === 'confirm' ? CONFIRM_DENIED : GATE_DENIED_TEXT(gate?.kind))
 const gateNoun = (gate?: Pick<Gate, 'kind'>) => (gate?.kind === 'confirm' ? 'act, which waits for their confirmation,' : gate?.kind === 'release' ? 'release' : gate?.kind === 'file' ? 'change to their file' : 'admin command')
 // The held call's answer when the person wrote instead of pressing, and the words they write after: the permission stays on the card
-const GATE_WORDS = (gate: Pick<Gate, 'kind'>, words: string, note = '') =>
-  `${named(
-    `This ${gateNoun(gate)} did not run yet: {name} neither allowed nor refused it, and wrote to you instead: “${words}”\nAnswer with the \`ask\` tool (\`text\`, \`details\`, no \`choices\`): it shows in the permission on your card. Typed words never allow anything. Don't run it again until Codopus tells you {name} pressed Allow: then exactly the same ${gate.kind === 'file' ? 'change' : 'command'} goes through once. With nothing else to do, end your step.`,
-  )}${note}`
-const GATE_WORDS_AGAIN = (gate: Gate, words: string) =>
-  named(`{name} wrote to you again about the ${gateNoun(gate)} that waits on your card (${gateWhat(gate)}): “${words}”\nAnswer with the \`ask\` tool as before, with no \`choices\`.`)
-const GATE_ALLOWED_LATER = (gate: Gate) =>
-  named(
-    `{name} pressed Allow on the ${gateNoun(gate)} that waited on your card (${gateWhat(gate)}). ${gate.kind === 'file' ? 'Make exactly the same change again now' : 'Run exactly the same command again now'}: it goes through once, within the hour.`,
-  )
+const GATE_WORDS = (gate: Pick<Gate, 'kind'>, words: string, note = '') => `${named(GATE_WORDS_TEXT(gateNoun(gate), gate.kind, words))}${note}`
+const GATE_WORDS_AGAIN = (gate: Gate, words: string) => named(GATE_WORDS_AGAIN_TEXT(gateNoun(gate), gateWhat(gate), words))
+const GATE_ALLOWED_LATER = (gate: Gate) => named(GATE_ALLOWED_LATER_TEXT(gateNoun(gate), gateWhat(gate), gate.kind))
 const gateThing = (gate?: Pick<Gate, 'kind'>) => (gate?.kind === 'confirm' ? 'This did not happen' : gate?.kind === 'release' ? 'This release did not run' : gate?.kind === 'file' ? 'This change was not made' : 'This admin command did not run')
 const GATE_GONE = (gate?: Pick<Gate, 'kind'>) => named(`${gateThing(gate)}: the wait for {name} to allow it was interrupted. Run it again if it is still needed.`)
-const GATE_LATE = (gate?: Pick<Gate, 'kind'>) => named(`${gateThing(gate)}: {name} didn't answer in time. Run it again when needed, and Codopus asks {name} again.`)
+const GATE_LATE = (gate?: Pick<Gate, 'kind'>) => named(`${gateThing(gate)}: {name} didn't answer in time. Run it again when it is needed, and Codopus will ask {name} again.`)
 const GATE_BLIND = (gate?: Pick<Gate, 'kind'>) => named(`${gateThing(gate)}: Codopus asks {name} first, on a card in its panel, and this chat has no panel open.`)
-const ADMIN_NOT_HERE = () =>
-  named("This admin command didn't run: Windows has no admin runner. Ask {name} to run it in a terminal opened as administrator: give it whole in the `ask` tool's `command`, with its folder. An admin command on a Mac or Linux machine over SSH still runs.")
+const ADMIN_NOT_HERE = () => named(ADMIN_NOT_HERE_TEXT)
 const GATE_UNSEALED = () => `This admin command did not run: Codopus could not secure what was allowed in ${keptWhere()}. Run it again.`
-const NO_GATE_TOUCH = () =>
-  named('Claude never reads or writes the list of admin commands {name} always allows, what {name} allowed, or the key that locks them. Only {name} adds to them, with a press on a card or in Config.')
+const NO_GATE_TOUCH = () => named(NO_GATE_TOUCH_TEXT)
 
 // What a gate asks, in words, by its kind: the act, for a notification, and the one amber line of its block
 // A release is called what it is in its project: Release where the repo numbers its versions (its `.release` names a version file),
@@ -845,8 +835,7 @@ const personSeen = async ($: EngineInterface, e: ToolCallInput, before?: string 
   if (text !== personMeant(e, before)) return void log($, `${name} after an allowed ${e.tool} is not what it wrote: left for the look to put back`)
   await personWrote($, dir, name, text)
 }
-const PERSON_UNDONE = (names: string[]) =>
-  named(`This command changed ${names.join(', ')} in {name}'s memory folder, and the change was undone: {name}'s own settings and texts are changed only with the Edit or Write tool, which waits for {name}'s press on the task's card.`)
+const PERSON_UNDONE = (names: string[]) => named(PERSON_UNDONE_TEXT(names))
 // The change undone, on the card of the work whose command made it, else at the top: Allow makes it again. One card for each file:
 // a later change to it replaces the one shown
 const offerUndone = async ($: EngineInterface, by: ToolCallInput | undefined, name: string, text: string | null) => {

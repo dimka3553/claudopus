@@ -212,6 +212,32 @@ out=$("$screen" t js "document.querySelector('button').click()" 2>&1); code=$?
 ok 'a script that presses it is held' '[ "$code" = 7 ] && [ "$(title)" = ready ]'
 out=$("$screen" t aim click Review 2>&1)
 ok 'a harmless press on the same page needs nothing, and goes through' '[ "$out" = "{\"need\":false}" ] && "$screen" t click Review >/dev/null && [ "$(title)" = reviewed ]'
+# an app or a folder not on the person's list waits for their press on a card that allows it; one on it, or a file in a folder
+# on it, needs nothing
+out=$("$screen" t aim app Mail 2>&1)
+ok 'an app not on the person'"'"'s list waits for their press, and aim names it to allow' 'echo "$out" | grep -qF "\"need\":true" && echo "$out" | grep -qF "\"allow\":\"app\"" && echo "$out" | grep -qF "allow\\napp\\ncom.apple.mail"'
+out=$("$screen" t app Mail 2>&1); code=$?
+ok 'and opening it is held, the app not started' '[ "$code" = 7 ] && echo "$out" | grep -q "not on the person.s list of apps" && ! "$screen" t windows | grep -q "^Mail:"'
+ok 'a page of a file outside the folders on the list is held; one in a folder on it is not' '"$screen" t aim browser file:///etc/hosts | grep -qF "\"allow\":\"folder\"" && [ "$("$screen" t aim browser "file://$tmp/pay/send.html")" = "{\"need\":false}" ]'
+# each part has a short name that stays the same part when the page scrolls: of two buttons that read alike, the one meant is
+# pressed by it after a scroll; look --json gives the parts with their short names
+cat > "$tmp/pay/twins.html" <<'HTML'
+<!doctype html><meta charset=utf-8><title>twins</title><style>body{font:24px system-ui;margin:20px}</style>
+<div style="height:500px"></div><p>Chen Wei <button onclick="document.title='chen'">Edit</button></p>
+<p>Ana Ruiz <button onclick="document.title='ana'">Edit</button></p><div style="height:2000px"></div>
+HTML
+"$screen" t browser "file://$tmp/pay/twins.html" >/dev/null
+until_ 10 '[ "$("$screen" t js document.title 2>/dev/null)" = twins ]'
+ana=$("$screen" t look Edit | grep 'button "Edit"' | sed -n '2s/^ *\(e[0-9]*\) .*/\1/p')
+"$screen" t scroll 300 --quiet >/dev/null
+ok 'a part keeps its short name after the page scrolls' '[ -n "$ana" ] && [ "$("$screen" t look Edit | grep "button \"Edit\"" | sed -n "2s/^ *\(e[0-9]*\) .*/\1/p")" = "$ana" ]'
+out=$("$screen" t click "$ana" 2>&1)
+ok 'of two buttons that read alike, its short name presses the one meant, where it is after the scroll' 'echo "$out" | grep -q "^$ana button \"Edit\"" && [ "$(title)" = ana ]'
+out=$("$screen" t look Edit --json)
+ok 'look --json gives the parts with their short names, as JSON' 'echo "$out" | perl -MJSON::PP -e '"'"'my $o = decode_json(<STDIN>); my @b = grep { $_->{kind} eq "button" && $_->{id} =~ /^e\d+$/ } @{$o->{parts}}; exit !($o->{ok} && $o->{code} == 0 && @b == 2)'"'"''
+out=$("$screen" t click e999999 --json); code=$?
+ok 'a short name that names nothing is refused, in JSON too' '[ "$code" = 1 ] && echo "$out" | grep -qF "\"ok\":false" && echo "$out" | grep -q "no part is called e999999"'
+ok 'what was done is kept in the saved log, the held press too' '"$screen" actions 40 | grep -q "click $ana .*(done)" && "$screen" actions 40 | grep -q "click Send payment.*(held for the person.s press)" && "$screen" actions 40 | grep -q "app Mail.*(held for the person.s press)"'
 # a Mac app: its window, opened on the person's screen, comes to the task's; told it has the keys, it takes itself for the app in
 # front (its menu items that need that are not greyed out, its shortcut works) while the person's own app stays in front; a
 # click on its button and typing into its field land. A second app of the screen is told so too, the first staying so.
@@ -223,23 +249,26 @@ if command -v swiftc >/dev/null 2>&1; then
   cat > "$tmp/probe.swift" <<'SWIFT'
 import AppKit
 final class D: NSObject, NSApplicationDelegate, NSMenuItemValidation {
-  var win: NSWindow!, hits = 0, presses = 0
+  var win: NSWindow!, hits = 0, presses = 0, sent = 0
   let field = NSTextField(frame: NSRect(x: 20, y: 20, width: 300, height: 24))
   func applicationDidFinishLaunching(_ n: Notification) {
     let bar = NSMenu(), a = NSMenuItem(), p = NSMenuItem(); bar.addItem(a); bar.addItem(p)
     a.submenu = NSMenu(); a.submenu!.addItem(withTitle: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     p.submenu = NSMenu(title: "Tools"); p.submenu!.addItem(withTitle: "Needs Active", action: #selector(hit), keyEquivalent: "j").target = self
     p.submenu!.addItem(withTitle: "Save Box", action: #selector(save), keyEquivalent: "").target = self
+    p.submenu!.addItem(withTitle: "Delete Immediately", action: #selector(send), keyEquivalent: "").target = self
     NSApp.mainMenu = bar
     win = NSWindow(contentRect: NSRect(x: 120, y: 120, width: 520, height: 140), styleMask: [.titled], backing: .buffered, defer: false)
     let b = NSButton(title: "Press me", target: self, action: #selector(press)); b.frame = NSRect(x: 360, y: 16, width: 120, height: 32)
-    win.contentView!.addSubview(b); win.contentView!.addSubview(field); win.makeKeyAndOrderFront(nil)
+    let s = NSButton(title: "Send", target: self, action: #selector(send)); s.frame = NSRect(x: 360, y: 60, width: 120, height: 32)
+    win.contentView!.addSubview(b); win.contentView!.addSubview(s); win.contentView!.addSubview(field); win.makeKeyAndOrderFront(nil)
     Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in
-      self.win.title = "active=\(NSApp.isActive ? 1 : 0) hits=\(self.hits) presses=\(self.presses) field=\(self.field.stringValue)"
+      self.win.title = "active=\(NSApp.isActive ? 1 : 0) hits=\(self.hits) presses=\(self.presses) sent=\(self.sent) field=\(self.field.stringValue)"
     }
   }
   @objc func hit() { hits += 1 }
   @objc func press() { presses += 1 }
+  @objc func send() { sent += 1 }
   @objc func save() {
     let panel = NSSavePanel(); panel.nameFieldStringValue = "untitled"
     panel.directoryURL = URL(fileURLWithPath: Bundle.main.object(forInfoDictionaryKey: "SaveTo") as? String ?? "/tmp")
@@ -253,13 +282,21 @@ SWIFT
     front=$("$screen" person | sed -n 's/^front-pid //p')
     out=$("$screen" t app "$app" 2>&1)
     ok 'a Mac app opens on the screen, its window brought there' 'echo "$out" | grep -q "Probe is open on the screen" && until_ 5 "\"$screen\" t windows | grep -q \"^Probe: active=\""'
+    ok 'an app the task built itself needs no allowing, and its answer names the surer way into it' 'echo "$out" | grep -q "takes no AppleScript: choose from its menus"'
+    # in a Mac app too, a press that sends and a menu item that deletes for good wait for the person's press
+    out=$("$screen" t aim click Send 2>&1)
+    ok 'a Mac app'"'"'s Send waits for the person, aim says so, naming the app' 'echo "$out" | grep -qF "\"need\":true" && echo "$out" | grep -qF "\"app\":true" && echo "$out" | grep -qF "\"site\":\"Probe\"" && echo "$out" | grep -qF "\"button\":\"Send\""'
+    out=$("$screen" t click Send 2>&1); code=$?
+    ok 'and the press is held, the app untouched' '[ "$code" = 7 ] && echo "$out" | grep -q "Codopus holds this press: “Send” in Probe" && "$screen" t windows | grep -q "sent=0 "'
+    out=$("$screen" t menu Tools '>' Delete Immediately 2>&1); code=$?
+    ok 'a menu item that deletes for good is held' '[ "$code" = 7 ] && "$screen" t windows | grep -q "sent=0 "'
     ok 'told it has the keys, it takes itself for the app in front: its menu item that needs that is not greyed out' 'until_ 3 "\"$screen\" t menu Tools | grep -q \"holds: Needs Active, \""'
     "$screen" t menu Tools '>' Needs Active --quiet >/dev/null; "$screen" t key cmd+j --quiet >/dev/null
     ok 'its menu item is chosen and its shortcut works' 'until_ 3 "\"$screen\" t windows | grep -q \"hits=2 \""'
     "$screen" t click Press me --quiet >/dev/null
     read -r fx fy < <("$screen" t look field | sed -n 's/.*field.* at \([0-9]*\),\([0-9]*\).*/\1 \2/p' | head -1)
     "$screen" t click "${fx:-0}" "${fy:-0}" --quiet >/dev/null; "$screen" t type "by the task" --quiet >/dev/null
-    ok 'a click on its button and typing into its field land' 'until_ 3 "\"$screen\" t windows | grep -q \"presses=1 field=by the task\""'
+    ok 'a click on its button and typing into its field land' 'until_ 3 "\"$screen\" t windows | grep -q \"presses=1 sent=0 field=by the task\""'
     ok 'the person keeps their own app in front all along' '[ "$("$screen" person | sed -n "s/^front-pid //p")" = "$front" ]'
     # its Save box is drawn by another program of the Mac, as every sandboxed app's is: the name typed and the press on Save reach it
     "$screen" t menu Tools '>' Save Box --quiet >/dev/null
@@ -294,7 +331,9 @@ began=$(date +%s)
 ok 'and the person'"'"'s window opens within seconds with the screen in it, not black' '[ $(($(date +%s) - began)) -le 3 ] && "$screen" n person-sees | grep -q "shows the screen, 640x480"'
 pause 1.5
 ok 'and goes on showing it' '"$screen" n person-sees | grep -q "shows the screen"'
-"$screen" n stop >/dev/null
+# the person's Stop all screens: every screen stops at once, and its task is told the person stopped it
+out=$("$screen" stop-all)
+ok 'stop-all stops every screen at once, and the task is told the person stopped it' 'echo "$out" | grep -q "stopped 1 task screen: n" && until_ 10 "[ ! -e \"$tmp/screens/n.json\" ]" && grep -q "The person stopped every task.s screen" "$tmp/log3" && "$screen" actions 3 | grep -q "stop person"'
 
 # What a developer would look up in the browser's tools, told in words with each step; a browser nobody uses is hidden, then
 # closed, and is back with its page and session at the next step; a page read a second time is told by what changed; and two

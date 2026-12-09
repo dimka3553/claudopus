@@ -40,7 +40,14 @@
 # stood still for ten minutes, to open again with its pages and sign-ins at the task's next step. Each screen is served by its own
 # copy of the program (screens/own/…), as programs from one file take each other's pictures of the screen away.
 # A Mac with macOS 14 or later only: the screen is a virtual display, and nothing like it is built for Linux or Windows yet.
+#   screen stop-all                   stops every task screen at once (the panel's Stop all screens); each task is told why
+#   screen actions [N]                the last N steps done on task screens, from their saved log (screens/actions.log)
+#   screen allowed                    the apps and folders a screen opens without asking; anything else waits for the person's
+#                                     press on a card that allows it, once, for good
+#   screen schema                     every verb, its words, its answer and the exit codes, as JSON: the agent's manual
+# Each part look reads has a short name, e12, that click, hover, set, drag and scroll take; --json after any verb answers in JSON.
 here=$(cd "$(dirname "$0")" && pwd)
+if [ "${1:-}" = schema ]; then cat "$here/../screen/schema.json"; exit 0; fi
 if [ "$(uname -s)" != Darwin ]; then echo "screen: a task's own screen is made on a Mac only" >&2; exit 69; fi
 major=$(sw_vers -productVersion 2>/dev/null | cut -d. -f1)
 if [ "${major:-0}" -lt 14 ]; then echo "screen: a task's own screen needs macOS 14 or later" >&2; exit 69; fi
