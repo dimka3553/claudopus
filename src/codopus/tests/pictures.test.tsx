@@ -287,7 +287,10 @@ test("of what a task made its card names no file and has no press for any, whate
   await pressed(tab, 'files-a1-pdf-0-open')
   expect(await until(async () => (shown.length ? shown : undefined))).toEqual([['open', pdf]])
   const bold = (await tab.findAll({ type: 'Text' })).filter(text => text.props.bold).map(text => text.text)
-  expect(bold[1]).toBe('Files')
+  // (the head's own bold lines, its title and the to-do being done, are all that stand over it)
+  expect(bold.slice(0, bold.indexOf('Files') + 1).filter(one => one === 'Conversation' || one === 'Helpers' || one === 'Result')).toEqual([])
+  expect(bold.indexOf('Files')).toBeGreaterThan(0)
+  expect(bold.indexOf('Files')).toBeLessThan(3)
   const tiles = async () => (await tab.findAll({ type: 'Svg' })).filter(svg => svg.props.width === 96).map(svg => String(svg.props.alt))
   expect(await tiles()).toEqual(['3 pictures', 'vat-report'])
   // A stack opens out into a tile for each of its files, and folds again
