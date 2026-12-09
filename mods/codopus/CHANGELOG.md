@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.448 · 9 December 2026
+- Feedback now opens a tab of its own instead of the box above the chat. Type what you don't like, then press Gather evidence or Don't gather evidence. With evidence, the tab shows the task working and then its report. Submit with evidence, or Submit just my words. Every feedback now also carries the Codopus and Claude Code versions, the system, and whether you use the app or a terminal.
+
 ## 0.2.447 · 9 December 2026
 - Everything Codopus tells Claude (the rules for chats and tasks, its tools, its refusals and notices) says the same in far fewer words, so each chat and task starts lighter and leaves more room for the work.
 

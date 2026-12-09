@@ -786,7 +786,7 @@ export const STAYS_ON_CARD = (name: string) => ` What waits on your card for ${n
 
 // What the feedback tool does (hooks/feedback.tsx)
 export const FEEDBACK_TOOL_ABOUT =
-  "Only for a feedback task Codopus started from its Feedback button: shows the feedback report file to {name} in the panel's Feedback tab, word for word, with Send and Don't send. It sends nothing: only {name}'s press of Send does."
+  "Only for a feedback task Codopus started from its Feedback tab: shows the report file to {name} there word for word. It sends nothing: only {name}'s press of Submit does."
 // The mod's own tools for tasks but `ask` (chat.tsx registers them): each its name, what it does and its fields; `named` puts the
 // person's name in (moved from the joined hooks file, which is at its size limit)
 export const OWN_TOOLS = (named: (text: string) => string) => [
