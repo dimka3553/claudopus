@@ -409,7 +409,7 @@ test("a call Claude Code refuses a background task with no prompt, as auto mode 
   expect(await hasDeny()).toBe(true)
   expect(pressRuns).toEqual([])
   await deny()
-  const told = await until(async () => appended.find(one => one.startsWith('a1: ') && one.includes('don't do it, nor reach its result another way')))
+  const told = await until(async () => appended.find(one => one.startsWith('a1: ') && one.includes("don't do it, nor reach its result another way")))
   expect(told).toContain(`pressed "Don't allow" on the command Claude Code refused you (wc -l notes.md)`)
   expect(told).toContain('Carry on without it, and say in your report what was left out.')
   expect(await until(async () => ((await list.find({ type: 'Text', text: BLOCKED })) ? undefined : true))).toBe(true)
@@ -549,7 +549,7 @@ test("a connector's tool Claude Code refuses a task is asked on its card once, w
   await change('f3', 'Edit', '/home/sam/work/site/src/app.ts')
   expect(await until(async () => list.find({ type: 'Text', text: FOLDER }))).toBeDefined()
   await list.press({ key: (await list.findAll({ type: 'Button' })).find(b => String(b.key ?? '').startsWith('ask-a1-choice-1-'))?.key ?? '' })
-  expect(await until(async () => appended.find(one => one.startsWith('a1: ') && one.includes('pressed "Don\'t allow" when asked to let this chat work in /home/sam/work/site')))).toContain('Do not change files there')
+  expect(await until(async () => appended.find(one => one.startsWith('a1: ') && one.includes('pressed "Don\'t allow" when asked to let this chat work in /home/sam/work/site')))).toContain("Don't change files there")
   // Nothing ran in the person's place
   expect(pressRuns).toEqual([])
   await list.unmount()
@@ -600,7 +600,7 @@ test("a command Claude Code blocked a task from running is asked on its card as 
   expect(await buttons()).toEqual(['Allow', "Don't allow"])
   expect((await list.findAll({ type: 'Input' } as never)).map(one => one.props.placeholder)).toEqual(['Answer in words'])
   await pressOn('-deny-')
-  expect(await until(async () => appended.find(one => one.startsWith('a1: ') && one.includes('don't do it, nor reach its result another way')))).toBeDefined()
+  expect(await until(async () => appended.find(one => one.startsWith('a1: ') && one.includes("don't do it, nor reach its result another way")))).toBeDefined()
   expect(pressRuns).toEqual([])
   // Its Allow is there all the same when another copy of Codopus kept the command: one an update replaced, which saw the refusal
   // (27 Nov: a card came up 16 s after an update, and the new copy drew it with Don't allow alone). Pressed, it runs that command
@@ -634,14 +634,14 @@ test("a command Claude Code blocked a task from running is asked on its card as 
   expect(await until(async () => list.find({ type: 'Text', text: 'Claude Code blocked the release you allowed. Run it anyway?' }))).toBeDefined()
   expect((await details()).filter(one => one.startsWith('Runs once in '))).toEqual([expect.stringContaining("Your press allowed this release, then Claude Code's own safety check stopped it. Claude Code lets a command it blocked run only on a press on that command, so it needs this second press.")])
   await pressOn('-deny-')
-  expect(await until(async () => (appended.filter(one => one.startsWith('a1: ') && one.includes('don't do it, nor reach its result another way')).length === 2 ? true : undefined))).toBe(true)
+  expect(await until(async () => (appended.filter(one => one.startsWith('a1: ') && one.includes("don't do it, nor reach its result another way")).length === 2 ? true : undefined))).toBe(true)
   expect(pressRuns).toEqual([])
   // Blocked in a folder outside the chat's, its block says so and how to let tasks work there; in a folder the chat's settings
   // add, it says nothing of it
   files.set('/home/sam/work/site/.git', '')
   files.set('/repo/.claude/settings.local.json', JSON.stringify({ permissions: { additionalDirectories: ['~/shared'] } }))
   const OUTSIDE = 'This chat was opened in /repo, and ~/work/site is outside it, so Claude Code blocks what the task does there, one command at a time. To let tasks work there, type /add-dir /home/sam/work/site in the chat, or open a chat in ~/work/site or in a folder that holds both.'
-  const denied = async (n: number) => until(async () => (appended.filter(one => one.startsWith('a1: ') && one.includes('don't do it, nor reach its result another way')).length === n ? true : undefined))
+  const denied = async (n: number) => until(async () => (appended.filter(one => one.startsWith('a1: ') && one.includes("don't do it, nor reach its result another way")).length === n ? true : undefined))
   await refuse('b02', { command: 'cd ~/work/site/src && git push', description: 'Push the site' })
   expect(await until(async () => (await details()).find(one => one.includes(OUTSIDE)))).toContain(`${OUTSIDE}\n\nOnly your press on Allow runs it.`)
   expect(files.get(`${MEMORY}/log.md`) ?? '').toContain("refusal of Bash for a1 in /home/sam/work/site, outside the chat's folders (/repo)")
