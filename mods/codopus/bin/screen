@@ -81,7 +81,8 @@ fi
 if [ "${2:-}" = start ]; then
   locks="${CODOPUS_SCREEN_LOCKS:-/tmp/codopus-screens-$(id -u)}"
   mkdir -p -m 700 "$locks"
-  # (the lock is taken here and kept open into the screen's program, the same process, so it holds while the screen is there)
+  # (the lock is taken here and kept open into the screen's program, the same process, so it holds while the screen is there;
+  # the program numbers its display by the lock it holds, so the Mac sees a few displays it knows, never a new one each task)
   exec /usr/bin/perl -e '
     use Fcntl qw(:flock);
     $^F = 255;
@@ -90,7 +91,7 @@ if [ "${2:-}" = start ]; then
     while (1) {
       for my $n (0 .. $most - 1) {
         open(my $fh, ">>", "$locks/$n") or next;
-        if (flock($fh, LOCK_EX | LOCK_NB)) { exec { $cmd[0] } @cmd; exit 1 }
+        if (flock($fh, LOCK_EX | LOCK_NB)) { $ENV{CODOPUS_SCREEN_PLACE} = "$locks/$n"; exec { $cmd[0] } @cmd; exit 1 }
         close $fh;
       }
       unless ($told++) { $| = 1; print "Waiting for a screen: $most task screens are open, the most this Mac takes at once. This one opens as soon as another task\x27s closes\n" }

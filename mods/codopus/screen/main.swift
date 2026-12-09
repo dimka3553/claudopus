@@ -1346,7 +1346,12 @@ enum Focus { case none, app(pid_t) }
         var h: UInt32 = 2166136261
         // (and by the folder its screens are kept in: two runs of the test, each with a screen "t", once gave the Mac two
         // displays it took for one, and both runs failed)
-        for b in (name + "\n" + screensDir).utf8 { h = (h ^ UInt32(b)) &* 16777619 }
+        var key = name + "\n" + screensDir
+        // (started by bin/screen, it holds one of a few places there, which no other screen holds while it is there: its number
+        // is that place's and its size's, so the Mac knows it. 9 Dec, a display the Mac had never seen kept macOS's colour
+        // service busy for 51 s of processor, against 4 s for one it knew, and each task's name had made a new one)
+        if let place = env["CODOPUS_SCREEN_PLACE"] { key = "place \(place)\n\(Int(size.width))x\(Int(size.height))" }
+        for b in key.utf8 { h = (h ^ UInt32(b)) &* 16777619 }
         d.vendorID = 0xC0D0; d.productID = 0x5C01; d.serialNum = h
         d.redPrimary = CGPoint(x: 0.6797, y: 0.3203); d.greenPrimary = CGPoint(x: 0.2559, y: 0.6983)
         d.bluePrimary = CGPoint(x: 0.1494, y: 0.0557); d.whitePoint = CGPoint(x: 0.3125, y: 0.3291)
@@ -1450,7 +1455,7 @@ enum Focus { case none, app(pid_t) }
     }
 
     private func save() {
-        var st: [String: Any] = ["name": name, "pid": Int(getpid()), "sock": socketPath(name), "display": Int(id), "width": Int(size.width), "height": Int(size.height),
+        var st: [String: Any] = ["name": name, "pid": Int(getpid()), "sock": socketPath(name), "display": Int(id), "serial": Int(CGDisplaySerialNumber(id)), "width": Int(size.width), "height": Int(size.height),
                                  "started": Int(started.timeIntervalSince1970), "has": isPersons ? "person" : "task", "viewed": window != nil, "build": buildMark]
         if let b = browser, !b.isTerminated { st["browser"] = Int(b.processIdentifier) }
         if asleep != nil { st["asleep"] = true }

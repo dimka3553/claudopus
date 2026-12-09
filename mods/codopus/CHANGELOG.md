@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.458 · 9 December 2026
+- A task's screen now reuses one of a few displays your Mac already knows instead of making a new one each task: macOS's colour service did about 51 seconds of processor work for each new display and about 4 for a known one, the work that slowed the Mac and, with many screens at once, crashed it.
+
 ## 0.2.457 · 9 December 2026
 - Confirmation cards no longer say where their words came from (the line that began "Codopus read…" and "What happens is in the task's own words…" is gone): each card just says what you approve and why.
 - A card for money moved by a command now says where it comes from and who gets it, as read from the request (for a Stripe payout: which Stripe balance, and the account or bank it goes to), with the payment's own note, and its Why is always the task's own reason: a task that gives none must say how much, from where, to whom and why before the card reaches you.

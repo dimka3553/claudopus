@@ -31,8 +31,9 @@ pause() { perl -e 'select(undef, undef, undef, $ARGV[0])' "$1"; }
 # until SECONDS 'test': waits for the test to hold
 until_() { local n=0; while ! eval "$2"; do n=$((n + 1)); [ "$n" -gt $(($1 * 5)) ] && return 1; pause 0.2; done; }
 export CODOPUS_SCREENS_DIR="$tmp/screens"
-# (its own locks, and room for every screen it opens: how many there may be at once is tested by itself, at the end)
-export CODOPUS_SCREEN_LOCKS="$tmp/locks" CODOPUS_SCREENS_MOST=20
+# (its own locks, and room for every screen it opens: how many there may be at once is tested by itself, at the end. They stay
+# from run to run, one run at a time, so its screens are displays the Mac knows: one it has never seen costs it a minute's work)
+export CODOPUS_SCREEN_LOCKS="/tmp/codopus-screen-test-locks-$(id -u)" CODOPUS_SCREENS_MOST=20
 
 out=$("$screen" 2>&1); code=$?
 if [ "$(uname -s)" != Darwin ]; then
@@ -419,8 +420,10 @@ until_ 15 '[ -f "$tmp/screens/w1.json" ]'
 CODOPUS_SCREENS_MOST=1 "$screen" w2 start --size 640x480 > "$tmp/log7" 2>&1 &
 daemon=$!; pids="$pids $daemon"
 ok 'a screen past the most there may be at once waits its turn, and says so' 'until_ 5 "grep -q \"Waiting for a screen: 1 task screens are open\" \"$tmp/log7\"" && [ ! -f "$tmp/screens/w2.json" ]'
+known=$(plutil -extract serial raw "$tmp/screens/w1.json")
 "$screen" w1 stop >/dev/null
 ok 'and opens as soon as one of them ends' 'until_ 15 "[ -f \"$tmp/screens/w2.json\" ]"'
+ok 'as the display the Mac knows from the one before it, never a new one' '[ "$(plutil -extract serial raw "$tmp/screens/w2.json")" = "$known" ]'
 "$screen" w2 stop >/dev/null
 [ "$failed" = 0 ] && echo "all passed"
 exit $failed
