@@ -15944,7 +15944,7 @@ const isFlowMoment = (f: Flow) => f.status === 'done' && isLingering(f, at) && f
 const stood: Record<Flow['status'], string> = { working: '', done: 'Done', stopped: 'Stopped', failed: 'Failed' }
 const offModel = (one: Todo) => (one.flagged ? `a safety check stopped it, so it doesn't continue on ${one.flagged}` : one.moved ? `It was moved to ${one.moved}` : rightModel(one.model ?? '') ? "Tasks don't run on this model" : '')
 const glance = (one: Todo, count = '', isWhole = false) =>
-[isWhole && stage(one) !== 'working' ? `${STAGE_WORD[stage(one)]}${(stage(one) === 'failed' || stage(one) === 'interrupted') && one.why ? ` · ${one.why}` : ''}` : '', count, took((one.endedAt || at) - one.startedAt), modelName(one.model ?? ''), offModel(one), one.tokens ? share(one.tokens, windowOf(one)) : ''].filter(Boolean).join(' · ')
+[isWhole && stage(one) !== 'working' ? `${STAGE_WORD[stage(one)]}${(stage(one) === 'failed' || stage(one) === 'interrupted') && one.why ? ` · ${one.why}` : ''}` : '', modelName(one.model ?? ''), offModel(one), one.tokens ? share(one.tokens, windowOf(one)) : '', count, took((one.endedAt || at) - one.startedAt)].filter(Boolean).join(' · ')
 const { picking = '' } = lit.view
 const lead = e.surface === 'terminal' ? 0 : 'xs'
 const facts = (one: Todo, isWhole: boolean, count = '') => {
@@ -15971,13 +15971,9 @@ onPress={() => ((presses += 1), void choose($, one.id, model))}
 ))}
 </Box>
 )
-const first = [count, took(at - one.startedAt)].filter(Boolean).join(' · ')
-const rest = [offModel(one), one.tokens ? share(one.tokens, windowOf(one)) : ''].filter(Boolean).join(' · ')
+const rest = [offModel(one), one.tokens ? share(one.tokens, windowOf(one)) : '', count, took(at - one.startedAt)].filter(Boolean).join(' · ')
 return (
-<Box flexDirection="row" alignItems="center" paddingLeft={isWhole ? 0 : lead}>
-<Box flexShrink={0}>
-<Text dimColor>{`${first} ·`}</Text>
-</Box>
+<Box flexDirection="row" alignItems="flex-start">
 <Button
 key={`model-${one.id}-${presses}`}
 label={name}
@@ -15987,7 +15983,7 @@ hover={{ scope, underline: true }}
 onPress={() => ((presses += 1), void update($, view, v => ({ ...v, picking: one.id })))}
 />
 <Box flexShrink={1} minWidth={0}>
-<Text dimColor wrap={isWhole ? 'wrap' : 'truncate-end'}>{rest ? ` · ${rest}` : ''}</Text>
+<Text dimColor wrap={isWhole ? 'wrap' : 'truncate-end'}>{` · ${rest}`}</Text>
 </Box>
 </Box>
 )

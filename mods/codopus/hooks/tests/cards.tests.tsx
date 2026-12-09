@@ -1165,7 +1165,7 @@ test('a small card shows where the work is and a count of its to-dos; pressed, i
   expect((await pane.find({ type: 'Text', text: 'Now ·' }))?.props.dimColor).toBe(true)
   expect((await pane.find({ type: 'Text', text: /^Fit the/ }))?.props.dimColor).toBe(false)
   expect(await pane.find({ type: 'Text', text: /^Try the/ })).toBeUndefined()
-  expect((await pane.find({ type: 'Text', text: /of \d+ to-dos done/ }))?.text).toMatch(/^0 of 2 to-dos done · \d+s$/)
+  expect((await pane.find({ type: 'Text', text: /of \d+ to-dos done/ }))?.text).toMatch(/(^| · )0 of 2 to-dos done · \d+s$/)
   // Its edge is its to-dos, one part each: the one being done lighter than a done one, the rest a dim tint; a terminal's edge is whole
   const edgeOf = async (of: typeof pane) => (await of.findAll({ type: 'Box' })).map(b => String(b.props.backgroundColor)).filter(colour => colour.startsWith('#8A63F0'))
   expect(await edgeOf(pane)).toEqual(['#8A63F0AD', '#8A63F05C'])
@@ -1833,9 +1833,7 @@ test('the panel shows how full the context of this chat and of each piece of wor
   const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   expect((await pane.find({ type: 'Text', text: /This chat/ }))?.text).toBe('This chat is 22% full')
   expect((await keyed(pane, 'model-a1'))?.props.label).toBe('Opus 5.5')
-  // (its time comes before its model and how full it is)
-  expect((await pane.find({ type: 'Text', text: /^ · \d+% full/ }))?.text).toBe(' · 61% full')
-  expect(await pane.find({ type: 'Text', text: '0s ·' })).toBeDefined()
+  expect((await pane.find({ type: 'Text', text: /^ · \d+% full/ }))?.text).toBe(' · 61% full · 0s')
   // Work with no to-dos has a whole purple edge
   expect((await pane.findAll({ type: 'Box' })).filter(b => String(b.props.backgroundColor).startsWith('#8A63F0')).map(b => b.props.backgroundColor)).toEqual(['#8A63F0'])
   // A helper's row says its model and its time, in that order, never a count of tokens
@@ -1863,8 +1861,7 @@ test('the panel shows how full the context of this chat and of each piece of wor
     for await (const chunk of $.turn.step({ turnId: `turn-${agentId}`, index: 0, model: model!, messageCount: 2, agentId })) void chunk
   }
   const all = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
-  expect((await all.findAll({ type: 'Text', text: /^ · \d+% full/ })).map(t => t.text).sort()).toEqual([' · 31% full', ' · 61% full', ' · 61% full'])
-  expect((await all.findAll({ type: 'Text', text: /0s ·$/ })).map(t => t.text).sort()).toEqual(['0s ·', '0s ·', '3 of 16 to-dos done · 0s ·'])
+  expect((await all.findAll({ type: 'Text', text: /^ · \d+% full/ })).map(t => t.text).sort()).toEqual([' · 31% full · 0s', ' · 61% full · 0s', ' · 61% full · 3 of 16 to-dos done · 0s'])
   await all.unmount()
 })
 
@@ -2061,7 +2058,7 @@ test('the model a running work is on is pressed and another chosen: its next ste
   agents.a1 = 'completed'
   await $.turn.complete({ answer: 'Done.', durationMs: 1, isAborted: false, turnId: 'turn-2', reason: 'answer', agentId: 'a1' } as never)
   expect(await keyed(tab, 'model-a1')).toBeUndefined()
-  expect((await tab.find({ type: 'Text', text: /^Delivered/ }))?.text).toMatch(/^Delivered · \d+s · Fable 5\.2 · /)
+  expect((await tab.find({ type: 'Text', text: /^Delivered/ }))?.text).toMatch(/^Delivered · Fable 5\.2 · /)
   expect(logged).toEqual([])
   await tab.unmount()
   await pane.unmount()
@@ -2664,7 +2661,7 @@ test('work that ended before the mod kept it is read back from the chat\'s own r
   expect(await until(async () => pane.find({ type: 'Text', text: /^Done \d+$/ }))).toMatchObject({ text: 'Done 1' })
   expect((await pane.find({ type: 'Text', text: /The old line/ }))?.text).toBe(' · The old line')
   // (how full it is, read back too, even on a model this chat does not run on)
-  expect((await pane.find({ type: 'Text', text: /to-dos done ·/ }))?.text).toBe('1 of 1 to-dos done · 5m 00s · Opus 5.5 · 0% full')
+  expect((await pane.find({ type: 'Text', text: /to-dos done ·/ }))?.text).toBe('Opus 5.5 · 0% full · 1 of 1 to-dos done · 5m 00s')
   expect(await pane.find({ type: 'Text', text: /secret|not ours|helper/ })).toBeUndefined()
   await pane.unmount()
 })

@@ -357,10 +357,10 @@ const panelHooks = (on: On) => {
     // A card's top row is its facts alone: model, how full, to-dos and time, never its stage, which its colour and the line under
     // it say (18 Nov, the person: "This top row should never say 'waiting for its command'. It should only have context, model,
     // how many to-dos, and time"). Details, whose header is the whole card, still begins with how it ended
-    // The to-dos and the time come first, as what the person reads a card for; the model and how full it is follow (9 Dec, the
-    // person: "Ultimately, I care about the to-dos, the time")
+    // (9 Dec, the person, of this order: "I like the order of the bar much more as it is today: Fable, how much percentage it is
+    // full, the to-dos, the time")
     const glance = (one: Todo, count = '', isWhole = false) =>
-      [isWhole && stage(one) !== 'working' ? `${STAGE_WORD[stage(one)]}${(stage(one) === 'failed' || stage(one) === 'interrupted') && one.why ? ` · ${one.why}` : ''}` : '', count, took((one.endedAt || at) - one.startedAt), modelName(one.model ?? ''), offModel(one), one.tokens ? share(one.tokens, windowOf(one)) : ''].filter(Boolean).join(' · ')
+      [isWhole && stage(one) !== 'working' ? `${STAGE_WORD[stage(one)]}${(stage(one) === 'failed' || stage(one) === 'interrupted') && one.why ? ` · ${one.why}` : ''}` : '', modelName(one.model ?? ''), offModel(one), one.tokens ? share(one.tokens, windowOf(one)) : '', count, took((one.endedAt || at) - one.startedAt)].filter(Boolean).join(' · ')
     // The same line on running work, whose model's name is a control: dim like the rest, underlined under the pointer. Pressed,
     // the line becomes the three models, the one it runs on ticked; a press on one moves the work to it and closes the choice
     const { picking = '' } = lit.view
@@ -393,13 +393,9 @@ const panelHooks = (on: On) => {
             ))}
           </Box>
         )
-      const first = [count, took(at - one.startedAt)].filter(Boolean).join(' · ')
-      const rest = [offModel(one), one.tokens ? share(one.tokens, windowOf(one)) : ''].filter(Boolean).join(' · ')
+      const rest = [offModel(one), one.tokens ? share(one.tokens, windowOf(one)) : '', count, took(at - one.startedAt)].filter(Boolean).join(' · ')
       return (
-        <Box flexDirection="row" alignItems="center" paddingLeft={isWhole ? 0 : lead}>
-          <Box flexShrink={0}>
-            <Text dimColor>{`${first} ·`}</Text>
-          </Box>
+        <Box flexDirection="row" alignItems="flex-start">
           <Button
             key={`model-${one.id}-${presses}`}
             label={name}
@@ -409,7 +405,7 @@ const panelHooks = (on: On) => {
             onPress={() => ((presses += 1), void update($, view, v => ({ ...v, picking: one.id })))}
           />
           <Box flexShrink={1} minWidth={0}>
-            <Text dimColor wrap={isWhole ? 'wrap' : 'truncate-end'}>{rest ? ` · ${rest}` : ''}</Text>
+            <Text dimColor wrap={isWhole ? 'wrap' : 'truncate-end'}>{` · ${rest}`}</Text>
           </Box>
         </Box>
       )

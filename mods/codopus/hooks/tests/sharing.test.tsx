@@ -1217,7 +1217,7 @@ test("with another Mac named in config.json, its chats' work shows here under it
   expect(await until(async () => list.find({ type: 'Text', text: 'Robot arm' }))).toBeDefined()
   expect(await list.find({ type: 'Text', text: 'billing · on m4' })).toBeDefined()
   // Its running time is told on this Mac's clock: a minute and some, not an hour
-  expect(await list.find({ type: 'Text', text: /^(\d+ of \d+ to-dos done · )?1m \d\ds · Opus 5\.5$/ })).toBeDefined()
+  expect(await list.find({ type: 'Text', text: /^Opus 5\.5 · (\d+ of \d+ to-dos done · )?1m \d\ds$/ })).toBeDefined()
   // Its question is answered here: the press is left in that chat's folder of answers on the M4, over ssh
   const send = (await list.findAll({ type: 'Button' })).find(b => b.props.label === 'Send')
   await list.press({ key: String(send?.key) })
