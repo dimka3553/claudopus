@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Codopus · Graphite · results</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="ui.css">
+<link rel="stylesheet" href="screens-a.css">
+</head>
+<body>
+<div class="window">
+
+  <!-- ================= The chat ================= -->
+  <section class="col col-chat">
+    <div class="titlebar">
+      <div class="lights"><i></i><i></i><i></i></div>
+      <div class="title">Codopus</div>
+    </div>
+    <div class="chat">
+      <div class="chat-inner">
+        <div class="day">Today, 14:02</div>
+        <p class="msg-you">Fix the sign-in bug on Clipify, take the yellow test banner off staging, tighten the pricing page copy, and send the lawyer the invoice as a PDF.</p>
+        <p class="msg">I started four tasks. I'll tell you as each finishes.</p>
+        <div class="started">
+          <a class="started-row" href="#" data-state="waiting"><span class="g"><span class="dot dot-live"></span></span><span class="t">Sign-in fix for Clipify</span><span class="st"><b>Waiting</b><span>14m</span></span></a>
+          <a class="started-row" href="#" data-state="delivered"><span class="g"><svg class="ic ic-s"><use href="#half"/></svg></span><span class="t">Staging banner removed</span><span class="st"><b>Delivered</b><span>6m</span></span></a>
+          <a class="started-row" href="#" data-state="working"><span class="g"><span class="dots"><i></i><i></i><i></i></span></span><span class="t">Pricing page copy</span><span class="st"><b>Working</b><span>12m</span></span></a>
+          <a class="started-row" href="#" data-state="working"><span class="g"><span class="dots"><i></i><i></i><i></i></span></span><span class="t">Invoice email to the lawyer</span><span class="st"><b>Working</b><span>4m</span></span></a>
+        </div>
+        <article class="result" data-state="delivered">
+          <header class="result-head">
+            <span class="dot"></span>
+            <span class="name">Staging banner removed</span>
+            <span class="kind">Result</span>
+            <span class="fin"><svg class="ic ic-s"><use href="#check"/></svg>Finished</span>
+          </header>
+          <div class="result-body">
+            <p class="glance"><b>The yellow test banner no longer shows</b> on any page for signed-in customers.</p>
+            <div class="shots"><button class="shot" aria-label="Before">
+  <span class="pg">
+    <span class="pg-chrome"><i></i><i></i><i></i><span><b>staging.clipify.app/pricing</b></span></span>
+    <span class="pg-banner"><b>Test mode: payments on this page are not real</b><u>Switch to live</u></span>
+    <span class="pg-nav"><span class="pg-logo"><i></i><b>Clipify</b></span><span>Product</span><span>Pricing</span><span>Docs</span><i class="av"></i></span>
+    <span class="pg-hero"><b>Pricing that grows with you</b><span>Start free. Pay when your team does.</span></span>
+    <span class="pg-plans">
+      <span class="pg-plan"><b>Starter</b><strong>$0</strong><u></u><i></i><i></i><i></i></span>
+      <span class="pg-plan hot"><b>Team</b><strong>$12<small> / seat</small></strong><u></u><i></i><i></i><i></i></span>
+      <span class="pg-plan"><b>Studio</b><strong>$29<small> / seat</small></strong><u></u><i></i><i></i><i></i></span>
+    </span>
+  </span><span class="shot-mark"></span><span class="shot-tag">Before</span>
+</button><svg class="ic"><use href="#arrow"/></svg><button class="shot is-gone" aria-label="After">
+  <span class="pg">
+    <span class="pg-chrome"><i></i><i></i><i></i><span><b>staging.clipify.app/pricing</b></span></span>
+    <span class="pg-banner"><b>Test mode: payments on this page are not real</b><u>Switch to live</u></span>
+    <span class="pg-nav"><span class="pg-logo"><i></i><b>Clipify</b></span><span>Product</span><span>Pricing</span><span>Docs</span><i class="av"></i></span>
+    <span class="pg-hero"><b>Pricing that grows with you</b><span>Start free. Pay when your team does.</span></span>
+    <span class="pg-plans">
+      <span class="pg-plan"><b>Starter</b><strong>$0</strong><u></u><i></i><i></i><i></i></span>
+      <span class="pg-plan hot"><b>Team</b><strong>$12<small> / seat</small></strong><u></u><i></i><i></i><i></i></span>
+      <span class="pg-plan"><b>Studio</b><strong>$29<small> / seat</small></strong><u></u><i></i><i></i><i></i></span>
+    </span>
+  </span><span class="shot-tag">After</span>
+</button></div>
+            <footer class="result-foot">
+              <span class="place" data-state="waiting"><span class="dot"></span>On staging</span>
+              <a class="url linkish" href="#">staging.clipify.app/pricing<svg class="ic ic-xs"><use href="#out"/></svg></a>
+            </footer>
+          </div>
+          <div class="result-acts">
+            <button class="btn btn-sm"><svg class="ic ic-s"><use href="#reply"/></svg>Reply</button>
+            <button class="btn btn-sm">Result</button>
+            <span class="end"><button class="btn btn-sm btn-quiet">View more<svg class="ic ic-xs"><use href="#right"/></svg></button></span>
+          </div>
+        </article>
+        <p class="msg">I fixed the sign-in and tried it on staging. It needs your go-ahead.</p>
+      </div>
+    </div>
+    <div class="dock">
+      <div class="console">
+        <div class="fold" id="marker-fold"><div>
+          <div class="marker" data-state="waiting">
+            <span class="dot dot-live"></span>
+            <span class="n">1 waiting</span>
+            <span class="t">Sign-in fix for Clipify: <b>Can I push the sign-in fix to main?</b></span>
+            <span class="end">
+              <button class="btn btn-sm btn-quiet">Show</button>
+              <button class="btn btn-sm btn-main" data-push>Push it <span class="kbd">⌘↵</span></button>
+            </span>
+          </div>
+        </div></div>
+        <div class="figs">
+          <button class="fig has-tip"><svg class="ic ic-s"><use href="#memory"/></svg><span>12.4 GB</span><span class="lvl" style="--v:78%;--o:31%"><i class="all"></i><i class="own"></i></span><span class="tip">Memory</span></button>
+          <button class="fig has-tip"><svg class="ic ic-s"><use href="#cpu"/></svg><span>37%</span><span class="lvl" style="--v:37%;--o:22%"><i class="all"></i><i class="own"></i></span><span class="tip">Processor</span></button>
+          <button class="fig has-tip"><svg class="ic ic-s"><use href="#gpu"/></svg><span>12%</span><span class="lvl" style="--v:12%;--o:4%"><i class="all"></i><i class="own"></i></span><span class="tip">Graphics</span></button>
+          <button class="fig has-tip"><svg class="ic ic-s"><use href="#battery"/></svg><span>85% <span class="sub">· 4h 12m</span></span><span class="lvl ok" style="--v:85%;--o:0%"><i class="all"></i><i class="own"></i></span><span class="tip">Battery</span></button>
+          <button class="fig has-tip"><svg class="ic ic-s"><use href="#disk"/></svg><span>1.2 MB/s</span><span class="lvl" style="--v:24%;--o:18%"><i class="all"></i><i class="own"></i></span><span class="tip">Disk</span></button>
+          <button class="fig has-tip"><svg class="ic ic-s"><use href="#network"/></svg><span>300 KB/s</span><span class="lvl" style="--v:30%;--o:26%"><i class="all"></i><i class="own"></i></span><span class="tip">Network</span></button>
+          <span class="end">
+            <button class="btn btn-sm btn-icon btn-quiet has-tip" aria-label="Refresh"><svg class="ic ic-s"><use href="#refresh"/></svg><span class="tip">Refresh</span></button>
+            <button class="btn btn-sm btn-icon btn-quiet has-tip" aria-label="Close the panel"><svg class="ic ic-s"><use href="#panel"/></svg><span class="tip" style="left:auto;right:0;translate:0 0">Close the panel <span class="kbd">⌘\</span></span></button>
+          </span>
+        </div>
+        <div class="composer">
+          <textarea placeholder="Type or dictate what you want."></textarea>
+          <div class="composer-bar">
+            <button class="btn btn-icon btn-quiet has-tip" aria-label="Attach"><svg class="ic"><use href="#clip"/></svg><span class="tip">Attach</span></button>
+            <button class="btn btn-quiet">Paste</button>
+            <span class="end">
+              <span class="chat-full has-tip"><span class="gauge" style="--v:42"></span><span class="tip">This chat is 42% full</span></span>
+              <button class="btn btn-quiet" data-menu="model-menu">Opus 5.5<svg class="ic ic-xs"><use href="#down"/></svg></button>
+              <div class="menu up" id="model-menu" style="bottom: 44px; right: 78px;">
+                <div class="menu-head">Model for this chat</div>
+                <button class="menu-item">Opus 5.5 <span class="end"><svg class="ic ic-s"><use href="#check"/></svg></span></button>
+                <button class="menu-item">Sonnet 5.5</button>
+                <button class="menu-item">Fable 5.2</button>
+                <button class="menu-item">Haiku 5.5</button>
+              </div>
+              <button class="btn btn-icon btn-quiet has-tip" aria-label="Dictate"><svg class="ic"><use href="#mic"/></svg><span class="tip">Dictate</span></button>
+              <button class="btn btn-icon btn-main send has-tip" aria-label="Send"><svg class="ic"><use href="#up"/></svg><span class="tip" style="left:auto;right:0;translate:0 0">Send <span class="kbd">↵</span></span></button>
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= The panel ================= -->
+  <section class="col col-panel">
+    <div class="titlebar">
+      <nav class="paneltabs">
+        <button class="paneltab" aria-selected="false"><span class="mark" data-mood="waiting" aria-hidden="true"><svg><use href="#mark"/></svg></span>Codopus</button>
+        <button class="paneltab" aria-selected="false"><svg class="ic"><use href="#folder"/></svg>Files</button>
+        <button class="paneltab" aria-selected="false"><svg class="ic"><use href="#terminal"/></svg>Terminal</button>
+        <button class="paneltab" aria-selected="false"><svg class="ic"><use href="#globe"/></svg>Browser</button>
+        <span class="sep"></span>
+        <button class="paneltab" aria-selected="true" data-state="planned"><svg class="ic"><use href="#inbox"/></svg><span class="t">Results</span><span class="x" aria-label="Close"><svg class="ic ic-xs"><use href="#x"/></svg></span></button>
+      </nav>
+    </div>
+    <div class="page"><div class="page-inner">
+      <header class="page-head sticky-head results-head">
+        <div class="grow"><h1 class="page-title">Results<span class="title-count tick-num">213</span></h1></div>
+        <span class="end"><button class="btn btn-sm newbar"><svg class="ic ic-s"><use href="#up"/></svg>Show 3 new results</button></span>
+      </header>
+
+      <section class="rgroup is-open">
+        <div class="list-cap">Newest</div>
+        <div class="rgroup-rows">
+          <div class="fold slot is-closed"><div><div class="lrow"><span class="t">Pricing page copy, tightened</span><span class="a"><button class="btn btn-sm btn-quiet">Archive</button></span><time class="m">14:16</time></div></div></div>
+          <div class="fold slot is-closed"><div><div class="lrow"><span class="t">Invoice email to the lawyer</span><span class="a"><button class="btn btn-sm btn-quiet">Archive</button></span><time class="m">14:12</time></div></div></div>
+          <div class="fold slot is-closed"><div><div class="lrow"><span class="t">Checkout tests pass</span><span class="a"><button class="btn btn-sm btn-quiet">Archive</button></span><time class="m">14:10</time></div></div></div>
+          <div class="fold slot"><div><div class="lrow"><span class="t">Staging banner removed</span><span class="a"><button class="btn btn-sm btn-quiet">Archive</button></span><time class="m">14:08</time></div></div></div>
+          <div class="fold slot"><div><div class="lrow is-hover"><span class="t">Password reset email</span><span class="a"><button class="btn btn-sm btn-quiet">Archive</button></span><time class="m">13:20</time></div></div></div>
+          <div class="fold slot"><div><div class="lrow"><span class="t">November numbers, checked against Northwind</span><span class="a"><button class="btn btn-sm btn-quiet">Archive</button></span><time class="m">11:42</time></div></div></div>
+          <div class="fold slot"><div><div class="lrow"><span class="t">Lease filed, with a reminder before it renews</span><span class="a"><button class="btn btn-sm btn-quiet">Archive</button></span><time class="m">10:15</time></div></div></div>
+          <div class="fold slot"><div><div class="lrow"><span class="t">Old sign-in links go to the new page</span><span class="a"><button class="btn btn-sm btn-quiet">Archive</button></span><time class="m">09:31</time></div></div></div>
+        </div>
+      </section>
+
+      <section class="rgroup is-open">
+        <button class="list-cap">Earlier <span class="count">208</span><svg class="ic ic-xs"><use href="#right"/></svg></button>
+        <div class="rgroup-rows">
+          <div class="fold slot"><div><div class="lrow"><span class="t">Search for clips</span><span class="a"><button class="btn btn-sm btn-quiet">Archive</button></span><time class="m">Yesterday</time></div></div></div>
+          <div class="fold slot"><div><div class="lrow"><span class="t">Three plans and their prices, agreed</span><span class="a"><button class="btn btn-sm btn-quiet">Archive</button></span><time class="m">Yesterday</time></div></div></div>
+          <div class="fold slot"><div><div class="lrow"><span class="t">Why exports failed on long films</span><span class="a"><button class="btn btn-sm btn-quiet">Archive</button></span><time class="m">Yesterday</time></div></div></div>
+          <div class="fold slot"><div><div class="lrow"><span class="t">Demo film, first cut</span><span class="a"><button class="btn btn-sm btn-quiet">Archive</button></span><time class="m">6 Dec</time></div></div></div>
+          <div class="fold slot"><div><div class="lrow"><span class="t">October numbers</span><span class="a"><button class="btn btn-sm btn-quiet">Archive</button></span><time class="m">6 Dec</time></div></div></div>
+          <div class="fold slot"><div><div class="lrow"><span class="t">Terms of service, second draft</span><span class="a"><button class="btn btn-sm btn-quiet">Archive</button></span><time class="m">5 Dec</time></div></div></div>
+          <div class="fold slot"><div><div class="lrow"><span class="t">Faster thumbnails on the library page</span><span class="a"><button class="btn btn-sm btn-quiet">Archive</button></span><time class="m">5 Dec</time></div></div></div>
+          <div class="fold slot"><div><div class="lrow"><span class="t">The 47 test films, scored</span><span class="a"><button class="btn btn-sm btn-quiet">Archive</button></span><time class="m">4 Dec</time></div></div></div>
+          <div class="fold slot"><div><div class="lrow"><span class="t">Brand notes for the pricing page</span><span class="a"><button class="btn btn-sm btn-quiet">Archive</button></span><time class="m">4 Dec</time></div></div></div>
+          <div class="fold slot"><div><div class="lrow"><span class="t">Refund for the Harlow account</span><span class="a"><button class="btn btn-sm btn-quiet">Archive</button></span><time class="m">3 Dec</time></div></div></div>
+          <div class="fold slot"><div><div class="lrow"><span class="t">Clipify on phones: what breaks</span><span class="a"><button class="btn btn-sm btn-quiet">Archive</button></span><time class="m">3 Dec</time></div></div></div>
+          <div class="fold slot"><div><div class="lrow"><span class="t">Welcome email for new teams</span><span class="a"><button class="btn btn-sm btn-quiet">Archive</button></span><time class="m">2 Dec</time></div></div></div>
+          <div class="fold slot"><div><div class="lrow"><span class="t">Render queue, twice as fast</span><span class="a"><button class="btn btn-sm btn-quiet">Archive</button></span><time class="m">2 Dec</time></div></div></div>
+          <div class="fold slot"><div><div class="lrow"><span class="t">Trial length: 7 days against 14</span><span class="a"><button class="btn btn-sm btn-quiet">Archive</button></span><time class="m">1 Dec</time></div></div></div>
+        </div>
+      </section>
+    </div></div>
+    <div class="footbar"><button>Archived <span class="count tick-num">12</span><svg class="ic ic-xs"><use href="#right"/></svg></button><div class="fold is-closed"><div><div class="arch-rows">
+          <div class="fold slot is-closed"><div><div class="lrow"><span class="t">Password reset email</span><span class="a"><button class="btn btn-sm btn-quiet">Bring back</button></span><time class="m">13:20</time></div></div></div>
+          <div class="fold slot"><div><div class="lrow"><span class="t">Sign-in page, first sketch</span><span class="a"><button class="btn btn-sm btn-quiet">Bring back</button></span><time class="m">28 Nov</time></div></div></div>
+          <div class="fold slot"><div><div class="lrow"><span class="t">Old logo files, sorted</span><span class="a"><button class="btn btn-sm btn-quiet">Bring back</button></span><time class="m">27 Nov</time></div></div></div>
+          <div class="fold slot"><div><div class="lrow"><span class="t">Trial reminder email, not sent</span><span class="a"><button class="btn btn-sm btn-quiet">Bring back</button></span><time class="m">25 Nov</time></div></div></div>
+          <div class="fold slot"><div><div class="lrow"><span class="t">Why the build was slow in October</span><span class="a"><button class="btn btn-sm btn-quiet">Bring back</button></span><time class="m">21 Nov</time></div></div></div>
+          <div class="fold slot"><div><div class="lrow"><span class="t">Three names for the Studio plan</span><span class="a"><button class="btn btn-sm btn-quiet">Bring back</button></span><time class="m">19 Nov</time></div></div></div>
+          <div class="fold slot"><div><div class="lrow"><span class="t">Invoice template, first try</span><span class="a"><button class="btn btn-sm btn-quiet">Bring back</button></span><time class="m">14 Nov</time></div></div></div>
+          <div class="fold slot"><div><div class="lrow"><span class="t">Notes from the Harlow call</span><span class="a"><button class="btn btn-sm btn-quiet">Bring back</button></span><time class="m">12 Nov</time></div></div></div>
+          <div class="fold slot"><div><div class="lrow"><span class="t">Export presets nobody used</span><span class="a"><button class="btn btn-sm btn-quiet">Bring back</button></span><time class="m">9 Nov</time></div></div></div>
+          <div class="fold slot"><div><div class="lrow"><span class="t">Summer numbers, rough</span><span class="a"><button class="btn btn-sm btn-quiet">Bring back</button></span><time class="m">4 Nov</time></div></div></div>
+          <div class="fold slot"><div><div class="lrow"><span class="t">Landing page, version one</span><span class="a"><button class="btn btn-sm btn-quiet">Bring back</button></span><time class="m">30 Oct</time></div></div></div>
+          <div class="fold slot"><div><div class="lrow"><span class="t">Test films, first batch</span><span class="a"><button class="btn btn-sm btn-quiet">Bring back</button></span><time class="m">22 Oct</time></div></div></div>
+          <div class="fold slot"><div><div class="lrow"><span class="t">Privacy page, old wording</span><span class="a"><button class="btn btn-sm btn-quiet">Bring back</button></span><time class="m">15 Oct</time></div></div></div>
+        </div></div></div></div>
+  </section>
+</div>
+<script src="ui.js"></script>
+<script src="screens-a.js"></script>
+<script>
+// The marker line's own Push it answers the same block as the card's
+document.querySelector('[data-push]')?.addEventListener('click', () => document.querySelector('.wait [data-answer="Push it"]').click())
+document.addEventListener('click', e => {
+  const fold = document.getElementById('marker-fold'); if (!fold) return
+  if (e.target.closest('[data-answer]')) fold.classList.add('is-closed')
+  if (e.target.closest('[data-take-back]')) fold.classList.remove('is-closed')
+})
+</script>
+<script src="scene.js"></script>
+<script src="scenes/results-list.js"></script>
+</body>
+</html>
