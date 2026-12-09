@@ -3759,7 +3759,7 @@ test("a task is told its topic, that topic's page and what git says of its repo 
   files.set('git:since', '2026-11-29\tFix the bridge\tAda\n2026-11-29\tHeads 1.4.5: noses fit\tSam\n2026-11-28\tWiden nostrils\tAda\n')
   await $.agent.spawn({ ...spawn, description: 'Nose again', prompt: 'Carry on with Nose work' } as never)
   expect(files.get('git:fetched')).toBe('/repo/nose')
-  expect(prompts.at(-1)).toContain('\n  Since this topic\'s notes were last touched, on 2026-11-20, main gained 3 commits (Ada 2, Sam 1), the newest of each: Ada "Fix the bridge", Sam "Heads 1.4.5: noses fit". The notes hold only what tasks here recorded')
+  expect(prompts.at(-1)).toContain('\n  Since this topic\'s notes were last touched, on 2026-11-20, main gained 3 commits (Ada 2, Sam 1), the newest of each: Ada "Fix the bridge", Sam "Heads 1.4.5: noses fit". The notes know nothing of these')
 })
 
 test('a task is told what was set aside before in the area its words are about, and why', async ($, on) => {

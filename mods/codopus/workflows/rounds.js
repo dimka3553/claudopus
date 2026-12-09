@@ -30,13 +30,13 @@ while (round < cap) {
   phase('Make')
   await agent(
     round === 1
-      ? `${task}\n\nWork in ${folder}. A separate checker will test your work against this bar, so build to it and leave the testing to the checker:\n${bar}\n\nReply with one line saying what you built.`
-      : `The checker tested your work in ${folder} against the bar and found:\n${findings.map(one => `- ${one}`).join('\n')}\n\nThe bar:\n${bar}\n\nFix every one of them. Reply with one line saying what you changed.`,
+      ? `${task}\n\nWork in ${folder}. A separate checker tests your work against this bar, so build to it and leave the testing to them:\n${bar}\n\nReply with one line saying what you built.`
+      : `The checker tested your work in ${folder} against the bar and found:\n${findings.map(one => `- ${one}`).join('\n')}\n\nThe bar:\n${bar}\n\nFix each. Reply with one line saying what you changed.`,
     { label: 'maker', phase: 'Make', model: 'opus' },
   )
   phase('Check')
   verdict = await agent(
-    `You did not build this work and you hold it to its bar. The work is in ${folder}; what it was for:\n${task}\n\nThe bar:\n${bar}\n\nTest every part of the bar yourself: write your own checks and run them, and look at any picture the work made. Change none of the work. pass is true only when every part holds.`,
+    `You did not build this work: hold it to its bar. It is in ${folder}; what it was for:\n${task}\n\nThe bar:\n${bar}\n\nTest every part of the bar yourself: write your own checks and run them, and look at any picture the work made. Change none of the work.`,
     { label: 'checker', phase: 'Check', model: 'opus', schema: VERDICT },
   )
   log(`Round ${round} of ${cap}: ${verdict && verdict.pass ? 'passed' : 'failed'}${verdict ? `: ${verdict.why}` : ''}`)

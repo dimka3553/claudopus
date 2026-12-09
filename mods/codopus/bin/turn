@@ -254,7 +254,7 @@ watch_turn() {
     last_size=$size last_cpu=$cpu
     if [ $quiet -ge "$idle" ]; then
       rm -rf "$mine"
-      echo "It has printed nothing and used almost no processor for $(in_words "$idle"), so it may be stuck: it lets go of its turn so other tasks' commands run, and keeps running. Stop it if it is stuck."
+      echo "No output and almost no processor for $(in_words "$idle"), so it may be stuck: it lets go of its turn and keeps running. Stop it if it is stuck."
       return 0
     fi
   done
