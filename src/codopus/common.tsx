@@ -590,7 +590,7 @@ const isChecker = (description: string) => ONLY_CHECKS.test(description) || (CHE
 // Work a safety check flagged whose next steps the app would send to an older model: it is ended with this report instead, so its
 // parent starts what is left again on a current model. The steps of it answered so
 const FLAGGED = (on: string) =>
-  `Stopped by Codopus: a safety check flagged this agent's last message, and the app would have continued it on ${modelName(on) || on}, an older model Codopus doesn't run tasks on, so nothing after the flag was done. Start what is left again on the current model, leaving out what was flagged.`
+  `Stopped by Codopus: a safety check flagged this agent's last message, and the app would have moved it to ${modelName(on) || on}, an older model Codopus doesn't run tasks on. Nothing after the flag was done. Start what is left again on the current model, leaving out what was flagged.`
 const flaggedSteps = new Map<string, number>()
 // Work a safety check flagged once: its steps on an older model are never sent to a newer one, whatever it was started on
 const flaggedOnce = new Set<string>()

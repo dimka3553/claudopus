@@ -1,42 +1,42 @@
 // What chats and work are told: the brief rule, refusals, the work's panel rule, steers and reminders
 
 const NO_COPY = () =>
-  `Codopus never starts a task as a copy of this chat. Start a fresh agent instead: subagent_type "codopus:quick" for a clearly stated job, "codopus:task" for the rest, the model named (${modelsShort(models, lean)}), and the task's instructions as the prompt.`
+  `Not started: a task is never a copy of this chat. Start a fresh agent: subagent_type "codopus:quick" for a clearly stated job, else "codopus:task", the model named (${modelsShort(models, lean)}), the task's instructions as the prompt.`
 const NO_SWITCH = (folder: string) => named(NO_SWITCH_SAID(folder))
 const NO_EDIT_OWN = (folder: string) => named(NO_EDIT_OWN_SAID(folder))
 const NO_MEMORY_BASH = () =>
-  named("Claude changes {name}'s own settings and texts (config.json, the rules and roles in the memory folder, a repo's release.local) only with the Edit or Write tool, never with a command, so the change shows on the task's card and waits for {name} to press. To read one, use the Read tool, or cat or jq.")
+  named("Change {name}'s own settings and texts (config.json, the memory folder's rules and roles, a repo's release.local) only with the Edit or Write tool, never a command: the change then waits on the task's card for {name}'s press. To read one, use the Read tool, or cat or jq.")
 // How long the names of kept keys are trusted before they are asked again
 const SECRETS_MS = 60_000
 // The first line of what the mod adds to every brief: the work's own rules and where the chat's words are. The panel leaves it out
 const workHead = () => `What follows is what Codopus tells Claude in every task started from a chat for ${person ? `${person}, the person` : 'the person'} you work for.`
 // Where a chat's words are: the person's own messages on their own, and the whole conversation, too long to read whole
-const WORDS_LINE = (id: string) => `${who(true)}'s own messages in the chat, word for word, the newest last: ${dir}/words/${id}.said.md. The chat's saved words, Claude's replies too, too long to read whole (search them): ${dir}/words/${id}.md`
+const WORDS_LINE = (id: string) => `${who(true)}'s own messages in the chat, word for word, newest last: ${dir}/words/${id}.said.md. The whole chat, Claude's replies too (search it, never read it whole): ${dir}/words/${id}.md`
 // A task that needs a connector that is missing or needs signing in has the chat show the app's own Connect button, which only the
 // person's press uses (28 Nov: a task gave Dima steps through the app's Settings for Higgsfield, and "authenticate it" showed no button)
 const CONNECT_FOR_CHAT = (title: string, id: string, connector: string) =>
-  `The task "${title}" needs the connector ${connector}, which is not connected here or needs signing in. Show {name} the app's own Connect button for it now, as your rules say, and write no steps for it. Once {name} has connected it, tell that task with SendMessage to "${id}".`
+  `The task "${title}" needs the connector ${connector}, which is missing or needs signing in. Show {name} the app's Connect button for it now, with no steps written. Once it is connected, tell that task with SendMessage to "${id}".`
 // How long an answer given on the card counts as the one the chat would send again
 const ANSWER_ECHO = 60 * 60_000
 // The same box on a card at work: the person's words reach the task between its steps
 const MESSAGE_SENT = (said: string) =>
-  `${who(true)} wrote to you from your card, in their own words: ${said}\nThese are their own words to you, as a message of theirs in the chat would be: bring your to-dos in line with them first, then carry on.`
+  `${who(true)} wrote to you from your card, in their own words: ${said}\nBring your to-dos in line with them first, then carry on.`
 // Stop and send: the task was stopped mid-step to read this, which ended its commands and helpers
 // Messages sent before it that the task had not read yet go with it, in the order sent: Claude Code would give them only after it
 const MESSAGE_NOW = (said: string, earlier: string[] = []) =>
   `${
     earlier.length
-      ? `${who(true)} stopped you to write to you from your card. They had written to you before that, and you hadn't read it yet. Their messages, in the order they sent them, in their own words:\n${[...earlier, said].map((one, n) => `${n + 1}. ${one}`).join('\n')}\nThe earlier ones may reach you again after this: they are the same messages, not new ones.`
+      ? `${who(true)} stopped you to write to you from your card, after messages you hadn't read yet. Their messages in the order sent, in their own words:\n${[...earlier, said].map((one, n) => `${n + 1}. ${one}`).join('\n')}\nThe earlier ones may reach you again: they are the same, not new.`
       : `${who(true)} stopped you to write to you from your card, in their own words: ${said}`
-  }\nWhat you were doing was cut off where it stood, and the commands and helpers you had running were stopped with it. Bring your to-dos in line with their words first, then carry on, starting again whatever they still need.`
+  }\nYour step, commands and helpers were stopped with it. Bring your to-dos in line with their words first, then carry on, starting again whatever they still need.`
 const CHANGE_ASKED = (said: string) =>
-  `${who(true)} wrote to you from the card of your finished task, in their own words: ${said}\nYou had finished. Carry on with their words: tick or add to-dos for what they ask, do it, then hand back again with only what is new.`
+  `${who(true)} wrote to you from the card of your finished task, in their own words: ${said}\nTick or add to-dos for what they ask, do it, then hand in again with only what is new.`
 // The same box on a card the person stopped: their words carry it on from where it stopped
 const STOPPED_ASKED = (said: string) =>
-  `${who(true)} stopped you, then wrote to you from your card, in their own words: ${said}\nWhat you were doing was cut off where it stood, and the commands and helpers you had running were stopped with it. Carry on with their words: bring your to-dos in line with them first, then continue, starting again whatever they still need.`
+  `${who(true)} stopped you, then wrote to you from your card, in their own words: ${said}\nYour step, commands and helpers were stopped with it. Bring your to-dos in line with their words first, then carry on, starting again whatever they still need.`
 // What the chat's model reads, and the person sees, when what they wrote to a task can't reach it, as the task can't be reached
 const LOST_FOR_CHAT = (title: string, said: string[]) =>
-  `{Name} wrote to the task "${title}" on its card: ${said.map(text => `“${cut(text, 400)}”`).join(', ')}. That task can't be reached any more, as its run is gone, so its card now says so, with Carry on, and none of these words reached it. Take them up here as {name}'s own, with {name}'s next message, alongside whatever that message asks.`
+  `{Name} wrote to the task "${title}" on its card: ${said.map(text => `“${cut(text, 400)}”`).join(', ')}. That task can't be reached any more, so none of this reached it; its card says so, with Carry on. Take these words up here as {name}'s own, with {name}'s next message.`
 const ASK_CLEARED = (title: string, asked = '') => `Claude took back its question in "${title}"${asked ? ` (${cut(asked, 160)})` : ''}. You don't need to answer it.`
 // The chat sends a steer in the person's words: a message carries them when it holds a stretch of what they wrote, word for word
 const STRETCH = 40
@@ -64,7 +64,7 @@ const minutesSaid = (mins: number) => (mins >= 60 ? `${Math.floor(mins / 60)}h $
 // The chat is told once when nothing new has come back under a piece of work for a while
 // (`isHelpersAtWork`: a helper of its still runs something, which brought nothing back meanwhile)
 const STUCK_IN_CHAT = (title: string, mins: number, isHelpersAtWork = false) =>
-  `Nothing new from "${title}" for ${minutesSaid(mins)}${isHelpersAtWork ? ', though its helpers are still running something' : ''}. Claude may be stuck waiting for something. Its card shows how far it got.`
+  `Nothing new from "${title}" for ${minutesSaid(mins)}${isHelpersAtWork ? ', though its helpers still run something' : ''}. Claude may be stuck. Its card shows how far it got.`
 // A part of its result a task hands in while it works (the `report` tool): what the task is told, the message Codopus sends the
 // chat for it, and what the chat reads with that message
 
@@ -75,4 +75,4 @@ const QUIET_STEPS = 12
 // beside its dots is for the person to see that, and steps of to-dos alone leave it standing (19 Nov). Asked again no sooner
 const NOTE_STALE = 3 * 60_000
 const unnoted = (mins: number, last: string) =>
-  `${last ? `Your card has said "${cut(oneLine(last), 80)}" for ${minutesSaid(mins)}, while you have gone on working` : `Your card has not yet said what you are doing, ${minutesSaid(mins)} in`}: that line is how {name} sees what you are doing right now. In your next step, send a \`note\` saying in one plain line what you are doing now, together with your next working call in that same step, never in a step of its own.`
+  `${last ? `Your card has said "${cut(oneLine(last), 80)}" for ${minutesSaid(mins)} while you worked on` : `Your card doesn't yet say what you are doing, ${minutesSaid(mins)} in`}: {name} sees that line. In your next step send a \`note\` of one plain line saying what you are doing now, beside your next working call, never in a step of its own.`

@@ -372,5 +372,5 @@ const topicTold = async ($: EngineInterface, title: string, prompt: string) => {
 const asideTold = async ($: EngineInterface, title: string, prompt: string) => {
   const { areas, entries } = await readProgress($)
   const lines = asideLines(title, prompt, areas, entries)
-  return lines.length ? `What ${who()} set aside before in this area, kept as a data point: do not take it up again unless your instructions ask for it.\n${lines.join('\n')}` : ''
+  return lines.length ? `What ${who()} set aside before in this area: don't take it up again unless your instructions ask for it.\n${lines.join('\n')}` : ''
 }

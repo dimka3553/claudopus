@@ -1563,10 +1563,10 @@ test('a steer is sent as written and the work is told it is one, the work is rem
   // Its line is the decision; a task of its own goes back to the chat in the person's words, and nothing more is owed
   const noted = await step('mcp__codopus__note', { text: 'Your chart of the ears is a new task; I go on with the nose.', task: 'Make a chart of the ears' })
   // The work hands it to the chat itself, as its own message: the mod submits nothing that would show as the person's
-  expect(String(noted.result)).toContain('call SendMessage (load it with ToolSearch if needed) with to "main"')
-  expect(String(noted.result)).toContain('Start it as its own background task: Make a chart of the ears')
+  expect(String(noted.result)).toContain('with SendMessage (ToolSearch loads it) to "main"')
+  expect(String(noted.result)).toContain('Start it as a background task: Make a chart of the ears')
   expect(String(noted.result)).toContain('Also make me a chart of the ears.')
-  expect(String(noted.result)).toContain("don't do that new one here")
+  expect(String(noted.result)).toContain("don't do the new one")
   await clock.advance(10)
   expect(submitted).toHaveLength(0)
   for (let n = 0; n < 5; n += 1) await step('Bash')
@@ -1672,7 +1672,7 @@ test('work that takes many steps without touching its to-dos is reminded to brin
   await step('Bash')
   expect(appended).toHaveLength(3)
   expect(appended[2]).toContain('a1: Your card has said "Fitting the nostril" for 3m')
-  expect(appended[2]).toContain('send a `note` saying in one plain line what you are doing now')
+  expect(appended[2]).toContain('send a `note` of one plain line saying what you are doing now')
   await step('Bash')
   expect(appended).toHaveLength(3)
 })

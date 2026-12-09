@@ -441,7 +441,7 @@ const rankOf = (id: string) => (/opusplan/i.test(id) ? RANK.Sonnet! : (RANK[mode
 const NOT_CHECKS = /\b(status|comments?|balance|quota|usage|logs?)\b/i
 const isChecker = (description: string) => ONLY_CHECKS.test(description) || (CHECKS.test(description) && !NOT_CHECKS.test(description))
 const FLAGGED = (on: string) =>
-`Stopped by Codopus: a safety check flagged this agent's last message, and the app would have continued it on ${modelName(on) || on}, an older model Codopus doesn't run tasks on, so nothing after the flag was done. Start what is left again on the current model, leaving out what was flagged.`
+`Stopped by Codopus: a safety check flagged this agent's last message, and the app would have moved it to ${modelName(on) || on}, an older model Codopus doesn't run tasks on. Nothing after the flag was done. Start what is left again on the current model, leaving out what was flagged.`
 const flaggedSteps = new Map<string, number>()
 const flaggedOnce = new Set<string>()
 const startModel = (e: { model?: string; subagentType?: string; parentModel?: string; parentAgentId?: string; description?: string; fork: boolean; workflow?: unknown }): { model?: string; deny?: string } => {
@@ -771,31 +771,31 @@ return r
 })
 }
 const NO_COPY = () =>
-`Codopus never starts a task as a copy of this chat. Start a fresh agent instead: subagent_type "codopus:quick" for a clearly stated job, "codopus:task" for the rest, the model named (${modelsShort(models, lean)}), and the task's instructions as the prompt.`
+`Not started: a task is never a copy of this chat. Start a fresh agent: subagent_type "codopus:quick" for a clearly stated job, else "codopus:task", the model named (${modelsShort(models, lean)}), the task's instructions as the prompt.`
 const NO_SWITCH = (folder: string) => named(NO_SWITCH_SAID(folder))
 const NO_EDIT_OWN = (folder: string) => named(NO_EDIT_OWN_SAID(folder))
 const NO_MEMORY_BASH = () =>
-named("Claude changes {name}'s own settings and texts (config.json, the rules and roles in the memory folder, a repo's release.local) only with the Edit or Write tool, never with a command, so the change shows on the task's card and waits for {name} to press. To read one, use the Read tool, or cat or jq.")
+named("Change {name}'s own settings and texts (config.json, the memory folder's rules and roles, a repo's release.local) only with the Edit or Write tool, never a command: the change then waits on the task's card for {name}'s press. To read one, use the Read tool, or cat or jq.")
 const SECRETS_MS = 60_000
 const workHead = () => `What follows is what Codopus tells Claude in every task started from a chat for ${person ? `${person}, the person` : 'the person'} you work for.`
-const WORDS_LINE = (id: string) => `${who(true)}'s own messages in the chat, word for word, the newest last: ${dir}/words/${id}.said.md. The chat's saved words, Claude's replies too, too long to read whole (search them): ${dir}/words/${id}.md`
+const WORDS_LINE = (id: string) => `${who(true)}'s own messages in the chat, word for word, newest last: ${dir}/words/${id}.said.md. The whole chat, Claude's replies too (search it, never read it whole): ${dir}/words/${id}.md`
 const CONNECT_FOR_CHAT = (title: string, id: string, connector: string) =>
-`The task "${title}" needs the connector ${connector}, which is not connected here or needs signing in. Show {name} the app's own Connect button for it now, as your rules say, and write no steps for it. Once {name} has connected it, tell that task with SendMessage to "${id}".`
+`The task "${title}" needs the connector ${connector}, which is missing or needs signing in. Show {name} the app's Connect button for it now, with no steps written. Once it is connected, tell that task with SendMessage to "${id}".`
 const ANSWER_ECHO = 60 * 60_000
 const MESSAGE_SENT = (said: string) =>
-`${who(true)} wrote to you from your card, in their own words: ${said}\nThese are their own words to you, as a message of theirs in the chat would be: bring your to-dos in line with them first, then carry on.`
+`${who(true)} wrote to you from your card, in their own words: ${said}\nBring your to-dos in line with them first, then carry on.`
 const MESSAGE_NOW = (said: string, earlier: string[] = []) =>
 `${
     earlier.length
-      ? `${who(true)} stopped you to write to you from your card. They had written to you before that, and you hadn't read it yet. Their messages, in the order they sent them, in their own words:\n${[...earlier, said].map((one, n) => `${n + 1}. ${one}`).join('\n')}\nThe earlier ones may reach you again after this: they are the same messages, not new ones.`
+      ? `${who(true)} stopped you to write to you from your card, after messages you hadn't read yet. Their messages in the order sent, in their own words:\n${[...earlier, said].map((one, n) => `${n + 1}. ${one}`).join('\n')}\nThe earlier ones may reach you again: they are the same, not new.`
       : `${who(true)} stopped you to write to you from your card, in their own words: ${said}`
-  }\nWhat you were doing was cut off where it stood, and the commands and helpers you had running were stopped with it. Bring your to-dos in line with their words first, then carry on, starting again whatever they still need.`
+  }\nYour step, commands and helpers were stopped with it. Bring your to-dos in line with their words first, then carry on, starting again whatever they still need.`
 const CHANGE_ASKED = (said: string) =>
-`${who(true)} wrote to you from the card of your finished task, in their own words: ${said}\nYou had finished. Carry on with their words: tick or add to-dos for what they ask, do it, then hand back again with only what is new.`
+`${who(true)} wrote to you from the card of your finished task, in their own words: ${said}\nTick or add to-dos for what they ask, do it, then hand in again with only what is new.`
 const STOPPED_ASKED = (said: string) =>
-`${who(true)} stopped you, then wrote to you from your card, in their own words: ${said}\nWhat you were doing was cut off where it stood, and the commands and helpers you had running were stopped with it. Carry on with their words: bring your to-dos in line with them first, then continue, starting again whatever they still need.`
+`${who(true)} stopped you, then wrote to you from your card, in their own words: ${said}\nYour step, commands and helpers were stopped with it. Bring your to-dos in line with their words first, then carry on, starting again whatever they still need.`
 const LOST_FOR_CHAT = (title: string, said: string[]) =>
-`{Name} wrote to the task "${title}" on its card: ${said.map(text => `“${cut(text, 400)}”`).join(', ')}. That task can't be reached any more, as its run is gone, so its card now says so, with Carry on, and none of these words reached it. Take them up here as {name}'s own, with {name}'s next message, alongside whatever that message asks.`
+`{Name} wrote to the task "${title}" on its card: ${said.map(text => `“${cut(text, 400)}”`).join(', ')}. That task can't be reached any more, so none of this reached it; its card says so, with Carry on. Take these words up here as {name}'s own, with {name}'s next message.`
 const ASK_CLEARED = (title: string, asked = '') => `Claude took back its question in "${title}"${asked ? ` (${cut(asked, 160)})` : ''}. You don't need to answer it.`
 const STRETCH = 40
 const wordsOnly = (text: string) => ` ${flat(text).toLowerCase().replace(/[’‘']/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `
@@ -817,12 +817,12 @@ return !rest || [name, `${name} says`, `${name} said`, `${name} wrote`].includes
 }
 const minutesSaid = (mins: number) => (mins >= 60 ? `${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, '0')}m` : `${mins}m`)
 const STUCK_IN_CHAT = (title: string, mins: number, isHelpersAtWork = false) =>
-`Nothing new from "${title}" for ${minutesSaid(mins)}${isHelpersAtWork ? ', though its helpers are still running something' : ''}. Claude may be stuck waiting for something. Its card shows how far it got.`
+`Nothing new from "${title}" for ${minutesSaid(mins)}${isHelpersAtWork ? ', though its helpers still run something' : ''}. Claude may be stuck. Its card shows how far it got.`
 const OWED_AFTER = 2
 const QUIET_STEPS = 12
 const NOTE_STALE = 3 * 60_000
 const unnoted = (mins: number, last: string) =>
-`${last ? `Your card has said "${cut(oneLine(last), 80)}" for ${minutesSaid(mins)}, while you have gone on working` : `Your card has not yet said what you are doing, ${minutesSaid(mins)} in`}: that line is how {name} sees what you are doing right now. In your next step, send a \`note\` saying in one plain line what you are doing now, together with your next working call in that same step, never in a step of its own.`
+`${last ? `Your card has said "${cut(oneLine(last), 80)}" for ${minutesSaid(mins)} while you worked on` : `Your card doesn't yet say what you are doing, ${minutesSaid(mins)} in`}: {name} sees that line. In your next step send a \`note\` of one plain line saying what you are doing now, beside your next working call, never in a step of its own.`
 async function writeOwnText($: EngineInterface, memory: string, path: string, text: string) {
 await personWrote($, memory, path, text)
 if (path === 'rules/CLAUDE.md') return $.fs.write(`${memory}/rules/CLAUDE.md`, text)
@@ -1609,7 +1609,7 @@ return startTold(own, guessed, facts, behind, page, dir)
 const asideTold = async ($: EngineInterface, title: string, prompt: string) => {
 const { areas, entries } = await readProgress($)
 const lines = asideLines(title, prompt, areas, entries)
-return lines.length ? `What ${who()} set aside before in this area, kept as a data point: do not take it up again unless your instructions ask for it.\n${lines.join('\n')}` : ''
+return lines.length ? `What ${who()} set aside before in this area: don't take it up again unless your instructions ask for it.\n${lines.join('\n')}` : ''
 }
 const started = (id: string, parentId: string, title: string, words: string, at: number, isFork = false): Todo => ({
 id,
@@ -3031,7 +3031,7 @@ return all.filter(r => !r.archived && !(r.agent && told.has(r.agent)) && (r.agen
 }
 const reportsTold = (all: Report[], now: number, list = newestPerTask(all)) =>
 list.length
-? `Results saved (what finished tasks left for ${who()} to read or act on), newest first (title · topic · when · its file):\n${list
+? `Results of finished tasks, newest first (title · topic · when · file):\n${list
         .slice(0, REPORTS_TOLD)
         .map(r => `- ${[cut(r.title, 70), cut(r.subject, 40), `${dated(r.at, now)} (${ago(r.at, now)})`, `${reportPath(r)}/report.md`].join(' · ')}`)
         .join('\n')}`
@@ -14615,7 +14615,7 @@ const input = e as unknown as { name?: string; repo?: string; state?: string; su
 if (!input.name?.trim()) return { result: 'A topic needs a name.' }
 const name = await topicNamed($, input.name.trim())
 const known = (await readIndex($)).find(one => slug(one.name) === slug(name))
-if (isScratchTopic(input.repo?.trim() || known?.repo || '')) return { result: named(`Not recorded: ${input.repo?.trim() || known?.repo} is a test or scratch folder, and topics are for {name}'s own work.`) }
+if (isScratchTopic(input.repo?.trim() || known?.repo || '')) return { result: named(`Not recorded: ${input.repo?.trim() || known?.repo} is a test or scratch folder, not {name}'s own work.`) }
 const brief = input.brief?.trim() ?? ''
 const added = input.add?.trim() ?? ''
 const isLong = withoutLatest(brief).length > PAGE_CHARS
@@ -14631,7 +14631,7 @@ void shortenPage($, saved.name, brief && !isLong ? '' : added).catch(err => log(
 const said = [
 added ? `History: ${historyOf(saved.name)} (added to)` : '',
 `Page: ${page}${brief && !isLong ? ' (rewritten)' : ''}`,
-isLong ? `The page was not rewritten: \`brief\` was ${brief.length} characters, over the ${PAGE_CHARS} a page holds. Keep the page to what a fresh task needs first (where things are, where each line of work stands, what is decided, what is open) and put the detail in \`add\`.` : '',
+isLong ? `Page not rewritten: \`brief\` was ${brief.length} characters, over the ${PAGE_CHARS} a page holds. Keep it to what a fresh task needs first and put the detail in \`add\`.` : '',
 ].filter(Boolean)
 return { result: `- ${[saved.name, saved.repo, saved.session, saved.state, saved.summary].join(' | ')}\n${said.join('\n')}` }
 })
@@ -14682,7 +14682,7 @@ on('tool.call', { tool: 'mcp__codopus__todo' }, async ($, e) => {
 const input = e as unknown as { item?: string; state?: string; was?: string }
 const text = oneLine(input.item ?? '').slice(0, 200)
 if (!text) return { result: 'A to-do needs its words.' }
-if (e.agentId === undefined) return { result: "Only a background task has a to-do in the panel; the chat has none." }
+if (e.agentId === undefined) return { result: "Only a background task has to-dos." }
 const state: Item['state'] | undefined = input.state === 'done' || input.state === 'dropped' || input.state === 'open' || input.state === 'doing' ? input.state : undefined
 const old = slug(input.was?.trim() ? input.was : text)
 let items: Item[] = []
@@ -14751,7 +14751,7 @@ const given0 = oneLine(typeof input.command === 'string' ? input.command : '').s
 const givenCwd = typeof input.cwd === 'string' ? slashed(input.cwd.trim()) : ''
 const hasFolder = isAbsPath(givenCwd)
 if (given0 && !hasFolder && /^(?:\.{1,2}\/|[\w-][\w.-]*\/)/.test(given0)) {
-return { result: 'Not shown: the command starts with a path relative to a folder it does not name. Give `cwd`, the full path of the folder it runs in, or a full path, so it runs as it is wherever it is typed.' }
+return { result: 'Not shown: the command starts with a relative path. Give `cwd`, the full path of the folder it runs in, or a full path.' }
 }
 const command = given0 && hasFolder && !/^cd\s/.test(given0) ? `cd ${zshQuoted(givenCwd)} && ${given0}` : given0
 const given = (typeof input.copy === 'string' ? input.copy : '').trim().slice(0, 4000)
@@ -14794,7 +14794,7 @@ else if (refused) await changeTodos($, list => list.map(one => (one.id === own.i
 sentReplies.delete(own.id)
 redraw($)
 await askAloud($, own, text).catch(err => log($, `answer not told: ${String(err)}`))
-return { result: `Shown inside the permission on your card, under ${who()}'s words. It keeps Allow and Don't allow until ${who()} presses one, and that press comes back to you as a message. Don't run it again before then. With nothing else to do, end your step.` }
+return { result: `Shown inside the permission on your card. ${who(true)}'s press of Allow or Don't allow comes to you as a message: don't run it again before then. With nothing else to do, end your step.` }
 }
 const releaseGiven = typeof input.release === 'string' ? slashed(input.release.trim()) : ''
 const release = isAbsPath(releaseGiven) && choices.length && !before.find(one => one.id === e.agentId)?.parentId && (await $.fs.stat(releaseGiven).catch(() => undefined))?.kind === 'dir' ? releaseGiven : ''
@@ -14851,7 +14851,7 @@ const asked = Array.isArray(input.questions) ? input.questions.map(one => oneLin
 const answers = choicesOf(input.choices, LEAVES_OPEN)
 const text = oneLine(input.text ?? '').slice(0, NOTE_CHARS)
 if (!text) return { result: 'A note needs its text.' }
-if (e.agentId === undefined) return { result: "Only a background task keeps a log in the panel; the chat has none." }
+if (e.agentId === undefined) return { result: "Only a background task writes notes." }
 const about = cut(aboutOf(input.details), ASK_DETAILS)
 if (asked?.length) await colourBuild($, false).catch(() => undefined)
 const lacks = asked?.length && !(await asksUnchecked($)) ? thinAsk(about, resultChoices(asked, answers)) : ''
@@ -14866,8 +14866,8 @@ const list = await read($, todos)
 const card = list.find(one => one.id === topOf(list, e.agentId ?? ''))
 const words = [...(card?.entries ?? [])].reverse().find(entry => entry.kind === 'steer')?.text ?? ''
 said = words || task
-const handed = `A message from ${who()} to the task "${card?.title || 'in the background'}" is a new task of its own, not part of that task, and that task hasn't done it. Start it as its own background task: ${task}${words ? `\n${who(true)}'s words: “${words}”` : ''}`
-return { result: `Noted. Hand the task to the chat now: call SendMessage (load it with ToolSearch if needed) with to "main" and this message, exactly:\n${handed}\nThen continue your own task; don't do that new one here.` }
+const handed = `${who(true)} sent the task "${card?.title || 'in the background'}" a message that is a new task of its own, which that task hasn't done. Start it as a background task: ${task}${words ? `\n${who(true)}'s words: “${words}”` : ''}`
+return { result: `Noted. Now send the chat this message, exactly, with SendMessage (ToolSearch loads it) to "main":\n${handed}\nThen go on with your own task; don't do the new one.` }
 })
 }
 let usageKept: UsageKept | undefined
