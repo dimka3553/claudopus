@@ -302,6 +302,8 @@ const saveReport = async ($: EngineInterface, card: Todo, text: string, isPart =
 // from its reports' own words, the newest few whole and each cut where long; kept beside the newest, whose page opens with it
 const WHOLE_READ = 12
 const WHOLE_EACH = 6000
+// (the reports whose page asked for one, so each asks once)
+const wholeAsked = new Set<string>()
 const wholePath = (r: Report) => `${reportPath(r)}/whole.md`
 const wholeSoon = async ($: EngineInterface, one: Todo, id: string) => {
   const all = (await loadReports($)).filter(r => r.agent === one.id).sort((a, b) => a.at - b.at)

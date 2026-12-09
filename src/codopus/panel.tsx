@@ -321,11 +321,10 @@ const panelHooks = (on: On) => {
     // The results kept: a card with one shows View report beside its other presses
     const resultsKept = await ownReports($, lit).catch(() => [] as Report[])
     const resultOf = (one: Todo) => resultsKept.filter(r => r.agent === one.id).sort((a, b) => b.at - a.at)[0]
-    // Its one press for them, however many its task handed in (parts kept early, a round after each message): the newest opens,
-    // and its page lists them all (9 Dec, the person: "Just View report as a button is okay", and of a task with several:
-    // "the UX for that needs to be much nicer")
-    const reportsOf = (one: Todo) => resultsKept.filter(r => r.agent === one.id).length
-    const viewReport = (one: Todo) => <Button key={`view-report-${one.id}-${presses}`} label={reportsOf(one) > 1 ? `View ${reportsOf(one)} reports` : 'View report'} onPress={() => openReport($, resultOf(one)?.id ?? '')} />
+    // Its one press for them, however many times its task handed in: always View report, which opens the newest, whose page
+    // opens with the report of the whole task (9 Dec, the person, of `View 16 reports`: "It should just be View report ...
+    // it should just be objectively one report per task")
+    const viewReport = (one: Todo) => <Button key={`view-report-${one.id}-${presses}`} label="View report" onPress={() => openReport($, resultOf(one)?.id ?? '')} />
     // A card marked done begins its green moment once this drawing, the first to show it, is made (beginDoneMoment)
     if (paneId === LIST) doneDrawn.push(...own.filter(one => isDoneMoment(one, at)))
     const working = own.filter(one => one.status === 'working').sort((a, b) => a.startedAt - b.startedAt)
@@ -637,9 +636,8 @@ const panelHooks = (on: On) => {
     // are even named or how they're positioned ... Maybe they're not needed", then of a button for each thing a task chose: "No
     // chance are we having all of these buttons ... They should just be contained within the report"): what a task made is in
     // its result, which `View report` opens, and in its Details
-    // A task at work that has handed in a report already (a part kept early, or its result before the person's message) has
-    // View report too
-    const partOf = (one: Todo) => (one.status === 'working' && !one.chat ? resultOf(one) : undefined)
+    // A task at work has no View report, whatever it handed in before (9 Dec, the person: "I don't see the use case of me
+    // clicking this button ever in the middle of the task"): it is on its card once it has delivered
     // What a delivered card's result found, in its own first words, under the line of its stage: most results are never opened
     // (9 Dec: one View report press to dozens of results), so what came out is said where the person already looks
     const gistOf1 = (one: Todo) => (looksDelivered(one) && !one.chat ? (resultOf(one)?.gist ?? '') : '')
@@ -776,7 +774,6 @@ const panelHooks = (on: On) => {
                 <Box flexGrow={1} flexShrink={1} minWidth={0}><Text wrap="wrap">{cut(gistOf1(one), room)}</Text></Box>
               </Box>
             ) : null}
-            {partOf(one) ? <Box key={`part-${one.id}`} flexDirection="row" paddingLeft={lead}>{viewReport(one)}</Box> : null}
             {/* Under Done, where what its task built is, in one line: on main, saved on GitHub as a branch (a press opens the
                 branch's page there), or only on this Mac with what is not pushed or committed (keep.tsx placeWork) */}
             {stage(one) === 'done' && one.place && !isMarkedNow ? placeRow(one, one.place) : null}
@@ -2155,7 +2152,7 @@ const panelHooks = (on: On) => {
     const blocksSign = (one: Todo, isOwn = false) => {
       const isKept = (need: Need) => !isOwn || !isAskOf(need, one.id)
       const rows = cardNeeds(one).filter(isKept).map(need => ({ at: need.at, rows: blockRows(need) }))
-      return [one.id, partOf(one) ? 'part' : '', gistRows(one), one.items.some(item => item.state === 'doing') ? 'doing' : '', rows.sort((a, b) => a.at - b.at).map(block => block.rows).join(','), isOwn ? '' : (picsShown.get(one.id) ?? []).join('')].join(':')
+      return [one.id, gistRows(one), one.items.some(item => item.state === 'doing') ? 'doing' : '', rows.sort((a, b) => a.at - b.at).map(block => block.rows).join(','), isOwn ? '' : (picsShown.get(one.id) ?? []).join('')].join(':')
     }
     const cardSign = (one: Todo) =>
       [

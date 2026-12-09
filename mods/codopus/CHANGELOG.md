@@ -2,6 +2,10 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.469 · 9 December 2026
+- A card's button for what its task handed in always says `View report`, never `View 16 reports`, and a card whose task is still working has none.
+- A task's report page reads as one report: `The whole task` first, and each time the task handed in listed at the foot. A task that handed in several times before this update gets its whole-task report the first time you open its page.
+
 ## 0.2.468 · 9 December 2026
 - A report with several large pictures opens again: its pictures share what one page can hold, each drawn as wide as the page, instead of the tab saying Codopus couldn't show it. A picture's name under Pictures opens it at full size.
 - Opening several reports at once no longer makes the panel slow: their pictures are made one at a time and kept, not made again at every redraw.

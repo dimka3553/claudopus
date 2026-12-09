@@ -1385,7 +1385,7 @@ test('work started from a report keeps its own report linked to it, beside the o
   // Its own task's two reports are listed at its top, the newest first: the one open marked, the earlier one a press, each by its
   // own first words, as both have the task's title (9 Dec, the person, of a task with several reports: "the UX for that needs
   // to be much nicer")
-  expect(await one.find({ type: 'Text', text: 'Reports from this task' })).toBeDefined()
+  expect(await one.find({ type: 'Text', text: 'Each time it handed in' })).toBeDefined()
   // above them the whole task as one report, and this one under what was said for it
   expect(await one.find({ type: 'Text', text: 'The whole task' })).toBeDefined()
   expect((await one.findAll({ type: 'Markdown' })).some(m => String(m.props.text).includes('Revenue is counted with its refunds'))).toBe(true)
@@ -1393,8 +1393,8 @@ test('work started from a report keeps its own report linked to it, beside the o
   expect(kin.some(label => /^▸ .* · Revenue rose 6% once the refunds are counted/.test(label))).toBe(true)
   expect(kin.some(label => / · Revenue rose 5% since the last look/.test(label))).toBe(true)
   expect(kin.some(label => label.includes('earlier result'))).toBe(false)
-  // and its card's one press for them says how many
-  expect((await keyed(pane, 'view-report-a1'))?.props.label).toBe('View 2 reports')
+  // and its card's one press for them counts nothing (9 Dec, the person, of `View 16 reports`: "It should just be View report")
+  expect((await keyed(pane, 'view-report-a1'))?.props.label).toBe('View report')
 })
 
 test('a report opened when three are open closes the one opened longest ago', async ($, on) => {

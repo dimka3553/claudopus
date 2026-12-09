@@ -147,6 +147,12 @@ const tabHooks = (on: On) => {
     // The report of its whole task, on the page of that task's newest report; and its other pictures, drawn large as its first is
     const isNewest = Boolean(r.agent) && !kept.some(one => one.agent === r.agent && one.at > r.at)
     const whole = isNewest && kept.some(one => one.agent === r.agent && one.id !== r.id) ? (await readOr($, wholePath(r))).trim() : ''
+    // (a newest report kept before these were written has none: it is written now, once, and the page drawn again with it)
+    if (isNewest && !whole && kept.some(one => one.agent === r.agent && one.id !== r.id) && !wholeAsked.has(r.id)) {
+      wholeAsked.add(r.id)
+      const first = kept.filter(one => one.agent === r.agent).sort((a, b) => a.at - b.at)[0]
+      void wholeSoon($, { id: r.agent ?? '', title: r.title, words: first?.asked ?? '' } as Todo, r.id).catch(err => log($, `report of the whole task ${r.agent} not written: ${String(err)}`))
+    }
     // (its first picture is the first under See it, drawn at its top: glancePic; any other it names is among the rest)
     const first = g?.see.map(fileName).find(name => r.files.some(one => fileName(one) === name)) ?? ''
     const others = e.surface === 'terminal' ? [] : r.files.filter(one => (RASTER.test(one) || /\.svg$/i.test(one)) && isInside(one) && fileName(one) !== first).slice(0, PICTURES_LARGE)
