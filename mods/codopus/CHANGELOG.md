@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.467 · 9 December 2026
+- A plan can be marked done in one press, beside Talk about this plan. It moves to the foot of your plans under Done, still a press away, and Reopen brings it back. Remove plan still deletes one for good.
+
 ## 0.2.466 · 9 December 2026
 - A report's page no longer folds anything away, and it says what was done: under your words it gives the answer, every picture drawn large, then the detail under `What I did`, `What changed` or `What I found`, `What I decided`, `What I left as it was` and `Not done or not checked`. Tasks now write their reports in those parts, with each picture under the part it shows.
 - A task that handed in more than once has one report of all of it, `The whole task`, at the top of its newest report's page: what you have now, how it got here and what is not done or open, written from all of its reports.
