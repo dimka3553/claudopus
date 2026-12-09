@@ -902,54 +902,6 @@ final class Watch {
     }
 }
 
-/// Puts a display where the mouse does not reach it, touching the person's screens only at their far corner; whether it moved.
-@discardableResult func tuckAway(_ id: CGDirectDisplayID) -> Bool {
-    guard id != 0 else { return false }
-    var n: UInt32 = 0; CGGetOnlineDisplayList(0, nil, &n)
-    var ids = [CGDirectDisplayID](repeating: 0, count: Int(n)); CGGetOnlineDisplayList(n, &ids, &n)
-    var all = CGRect.null
-    for d in ids where d != id && CGDisplayVendorNumber(d) != 0xC0D0 { all = all.union(CGDisplayBounds(d)) }
-    guard !all.isNull else { return false }
-    let b = CGDisplayBounds(id)
-    if b.minX >= all.maxX && b.minY >= all.maxY { return false }
-    var cfg: CGDisplayConfigRef?
-    CGBeginDisplayConfiguration(&cfg)
-    CGConfigureDisplayOrigin(cfg, id, Int32(all.maxX) + 4000 + Int32(id % 16) * 3000, Int32(all.maxY) + 4000)
-    CGCompleteDisplayConfiguration(cfg, .forSession)
-    return true
-}
-/// A display of a task's, out of the person's sight. `serial` names it: the Mac keeps what it knew of each display by its
-/// serial number for good, its place and size too, so one number is never given to displays of different sizes (tried 8 Dec:
-/// a screen came up now and then at the size of the last one that had its number), nor to two there at once (two runs of the
-/// test, each given one display for its screen "t", both failed), and is given again and again, never one per screen: 1,397
-/// were kept by 9 Dec, one for each screen there had been.
-func makeDisplay(_ size: CGSize, serial: String) -> CGVirtualDisplay? {
-    let d = CGVirtualDisplayDescriptor()
-    d.queue = DispatchQueue.main
-    d.name = "Task screen"
-    // (no more pixels than it shows: it is never drawn at twice its size, so the Mac keeps no larger buffers for it)
-    d.maxPixelsWide = UInt32(size.width); d.maxPixelsHigh = UInt32(size.height)
-    d.sizeInMillimeters = CGSize(width: size.width * 0.27, height: size.height * 0.27)
-    var h: UInt32 = 2166136261
-    for b in serial.utf8 { h = (h ^ UInt32(b)) &* 16777619 }
-    d.vendorID = 0xC0D0; d.productID = 0x5C01; d.serialNum = h
-    d.redPrimary = CGPoint(x: 0.6797, y: 0.3203); d.greenPrimary = CGPoint(x: 0.2559, y: 0.6983)
-    d.bluePrimary = CGPoint(x: 0.1494, y: 0.0557); d.whitePoint = CGPoint(x: 0.3125, y: 0.3291)
-    guard let v = CGVirtualDisplay(descriptor: d) else { return nil }
-    let s = CGVirtualDisplaySettings(); s.hiDPI = 0
-    s.modes = [CGVirtualDisplayMode(width: UInt32(size.width), height: UInt32(size.height), refreshRate: 30)]
-    return v.apply(s) ? v : nil
-}
-
-// MARK: - How many task screens at once
-// No more than CODOPUS_SCREENS_MOST (three) task screens are there at once: a fourth waits for one to close. On 9 Dec seven
-// task displays at once had the Mac's colour service work for every display each time it was asked, so far behind that the
-// Mac's drawing waited on it for 40 s and was started again, closing every app. Each screen holds one of the numbers by a
-// lock on its file, which goes with its program however it ends, and its display's serial is made from that number and its
-// size, so the Mac sees the same few displays again and again (it keeps what it knew of each display for good: 1,397 by then).
-let screensDir_ = "/tmp/codopus-displays-\(getuid())"
-let screensMost = max(1, Int(env["CODOPUS_SCREENS_MOST"] ?? "") ?? 3)
-
 /// Watches one display for a stretch of seconds, as many pictures a second as the Mac gives, up to sixty.
 func film(display d: UInt32, seconds: Double, keeps: Bool) -> Watch {
     let watch = Watch(keeps: keeps), per = max(1.0 / 60, seconds / Double(Watch.most - 6)), start = Date()
@@ -1369,14 +1321,32 @@ enum Focus { case none, app(pid_t) }
         var woke: IOPMAssertionID = 0
         IOPMAssertionDeclareUserActivity("A task's own screen" as CFString, kIOPMUserActiveLocal, &woke)
         mark("woken")
-        // (its turn among the few screens there may be at once: see "How many task screens at once")
-        slot = takeSlot()
-        guard let v = makeDisplay(size, serial: "\(Int(size.width))x\(Int(size.height)) \(slot.n)") else { fail("screen: this Mac made no screen") }
-        display = v
+        let d = CGVirtualDisplayDescriptor()
+        d.queue = DispatchQueue.main
+        d.name = "Task screen"
+        // (no more pixels than it shows: it is never drawn at twice its size, so the Mac keeps no larger buffers for it)
+        d.maxPixelsWide = UInt32(size.width); d.maxPixelsHigh = UInt32(size.height)
+        d.sizeInMillimeters = CGSize(width: size.width * 0.27, height: size.height * 0.27)
+        // (a number of its own by its name: the Mac keeps what it knew of a display by its number, its size too, so one
+        // number is never shared by screens of different sizes. Tried 8 Dec: a few numbered screens the Mac kept the place
+        // of came up 0.35 s sooner, and now and then at the size of the last screen that had the number)
+        var h: UInt32 = 2166136261
+        // (and by the folder its screens are kept in: two runs of the test, each with a screen "t", once gave the Mac two
+        // displays it took for one, and both runs failed)
+        for b in (name + "\n" + screensDir).utf8 { h = (h ^ UInt32(b)) &* 16777619 }
+        d.vendorID = 0xC0D0; d.productID = 0x5C01; d.serialNum = h
+        d.redPrimary = CGPoint(x: 0.6797, y: 0.3203); d.greenPrimary = CGPoint(x: 0.2559, y: 0.6983)
+        d.bluePrimary = CGPoint(x: 0.1494, y: 0.0557); d.whitePoint = CGPoint(x: 0.3125, y: 0.3291)
+        guard let v = CGVirtualDisplay(descriptor: d) else { fail("screen: this Mac made no screen") }
         mark("display made")
+        let s = CGVirtualDisplaySettings(); s.hiDPI = 0
+        s.modes = [CGVirtualDisplayMode(width: UInt32(size.width), height: UInt32(size.height), refreshRate: 30)]
+        guard v.apply(s) else { fail("screen: this Mac made no screen") }
+        display = v
+        mark("mode applied")
         // (only until the Mac has it among its displays, not a fixed wait: 8 Dec, 0.4 s of the 1.05 s a screen took to make)
         let online = Date().addingTimeInterval(1)
-        while Date() < online, CGDisplayIsOnline(id) == 0 || CGDisplayBounds(id).width < 1 { RunLoop.main.run(until: Date().addingTimeInterval(0.005)) }
+        while Date() < online, CGDisplayIsOnline(v.displayID) == 0 || CGDisplayBounds(v.displayID).width < 1 { RunLoop.main.run(until: Date().addingTimeInterval(0.005)) }
         mark("waited")
         tuck()
         serve()
@@ -1442,30 +1412,22 @@ enum Focus { case none, app(pid_t) }
         Task { @MainActor in _ = await pictureNow(); mark("first picture read") }
     }
 
-    /// Its number among the screens there may be at once, held by a lock on its file that goes with this program however it
-    /// ends, so a screen killed outright frees it too: the lowest free one, waited for while every one is held.
-    private var slot = (n: 0, fd: Int32(-1))
-    private func takeSlot() -> (n: Int, fd: Int32) {
-        mkdir(screensDir_, 0o700)
-        var isTold = false
-        while true {
-            for n in 0..<screensMost {
-                let fd = open("\(screensDir_)/\(n)", O_RDWR | O_CREAT | O_CLOEXEC, 0o600)
-                guard fd >= 0 else { continue }
-                if flock(fd, LOCK_EX | LOCK_NB) == 0 { return (n, fd) }
-                close(fd)
-            }
-            if !isTold {
-                isTold = true
-                print("Waiting for a screen: \(screensMost) task screens are open, the most this Mac takes at once. This one opens as soon as another task's closes")
-                fflush(stdout)
-            }
-            sleep(1)
-        }
-    }
-
     /// Put the screen where the mouse does not reach it: touching the other screens only at their far corner.
-    private func tuck() { if tuckAway(id) { mark("moved to its corner") } }
+    private func tuck() {
+        guard id != 0 else { return }
+        var n: UInt32 = 0; CGGetOnlineDisplayList(0, nil, &n)
+        var ids = [CGDirectDisplayID](repeating: 0, count: Int(n)); CGGetOnlineDisplayList(n, &ids, &n)
+        var all = CGRect.null
+        for d in ids where d != id && CGDisplayVendorNumber(d) != 0xC0D0 { all = all.union(CGDisplayBounds(d)) }
+        guard !all.isNull else { return }
+        let b = bounds
+        if b.minX >= all.maxX && b.minY >= all.maxY { return }
+        var cfg: CGDisplayConfigRef?
+        CGBeginDisplayConfiguration(&cfg)
+        CGConfigureDisplayOrigin(cfg, id, Int32(all.maxX) + 4000 + Int32(id % 16) * 3000, Int32(all.maxY) + 4000)
+        CGCompleteDisplayConfiguration(cfg, .forSession)
+        mark("moved to its corner")
+    }
 
     private func keepMouseOut() {
         guard id != 0, let p = CGEvent(source: nil)?.location, bounds.contains(p) else { return }
@@ -1511,10 +1473,7 @@ enum Focus { case none, app(pid_t) }
         for a in apps where !a.isTerminated { a.forceTerminate() }
         if !usesKept, !profile.isEmpty { keepCopy(profile) }
         for w in waiters + closers { w(["ok": false, "text": "the screen was removed"]) }
-        // (its number is let go only once the Mac has let the display go: a screen made at once after would have the same)
-        let gone = id
         display = nil
-        for _ in 0..<100 where gone != 0 && CGDisplayIsOnline(gone) != 0 { try? await Task.sleep(nanoseconds: 10_000_000) }
         unlink(socketPath(name)); unlink(statePath(name)); unlink(pidsPath(name)); unlink(logPath)
         if asleep != nil, usesKept { try? FileManager.default.removeItem(atPath: "\(profile)/SingletonLock") }
         if let own = ownProgram { removeOwn(own) }

@@ -74,4 +74,26 @@ if [ "${2:-}" = type ] && [ "${3:-}" = --kept ] && [ $# = 3 ]; then
     exit($back->{code} // 1);
   ' "$1" "${CODOPUS_SCREENS_DIR:-$HOME/.claude/codopus/screens}"
 fi
+# No more than CODOPUS_SCREENS_MOST (three) task screens are there at once on this Mac: a fourth waits for one to close, holding
+# one of the numbered locks below while it is there (the lock goes with it however it ends). On 9 Dec seven task screens at once
+# had macOS's colour service work for every display each time it was asked, so far behind that the Mac's drawing waited on it
+# for 40 s and was started again, closing every app.
+if [ "${2:-}" = start ]; then
+  most=${CODOPUS_SCREENS_MOST:-3}
+  locks="${CODOPUS_SCREEN_LOCKS:-/tmp/codopus-screens-$(id -u)}"
+  mkdir -p -m 700 "$locks"
+  told=
+  while :; do
+    for n in $(seq 0 $((most - 1))); do
+      /usr/bin/lockf -k -s -t 0 "$locks/$n" "$here/../screen/screen" "$@"
+      code=$?
+      [ "$code" = 75 ] || exit "$code"
+    done
+    if [ -z "$told" ]; then
+      told=1
+      echo "Waiting for a screen: $most task screens are open, the most this Mac takes at once. This one opens as soon as another task's closes"
+    fi
+    sleep 1
+  done
+fi
 exec "$here/../screen/screen" "$@"
