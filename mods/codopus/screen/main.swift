@@ -946,11 +946,13 @@ func makeDisplay(_ size: CGSize, serial: String) -> CGVirtualDisplay? {
 // after a screen that had stood 15 s was removed, its AmbientDisplayAgent at 1,480%, the person's Mac standing still while a
 // test made and removed dozens). So a screen's display is not removed with it: one keeper program holds the displays, lends
 // one to each screen as it starts, takes it back as the screen ends, however it ends (the connection closes), and lends it
-// again to the next screen of that size. A display unused for CODOPUS_SCREEN_KEEP seconds (half an hour) goes, and the keeper
-// with the last one. Kept displays stay in their far corner, out of the mouse's way, as a screen's own does.
+// again to the next screen of that size. A display unused for CODOPUS_SCREEN_KEEP seconds (ten minutes) goes, as does one past
+// the two last given back, and the keeper with the last one. Kept displays stay in their far corner, out of the mouse's way,
+// as a screen's own does.
 let keeperDir = "/tmp/codopus-displays-\(getuid())"
 let keeperSock = keeperDir + "/keeper.sock"
-let keepFor = Double(env["CODOPUS_SCREEN_KEEP"] ?? "") ?? 1800
+let keepFor = Double(env["CODOPUS_SCREEN_KEEP"] ?? "") ?? 600
+let keptMost = 2
 /// A display of this size from the keeper, started when it is not there, and the connection that holds it; nil when it lends none.
 func borrowDisplay(_ size: CGSize) -> (fd: Int32, id: CGDirectDisplayID)? {
     guard keepFor > 0 else { return nil }
@@ -1037,7 +1039,10 @@ func runKeeper() -> Never {
     t.schedule(deadline: .now() + 2, repeating: 2, leeway: .milliseconds(500))
     t.setEventHandler {
         for k in kept where !k.isLent { tuckAway(k.v.displayID) }
-        kept.removeAll { !$0.isLent && Date().timeIntervalSince($0.freedAt) >= keepFor }
+        // (two kept at most, the last ones given back: each display there makes the Mac's colour service work for all of them
+        // whenever any screen takes a picture, about four times a second with seven there on 9 Dec)
+        let spare = kept.filter { !$0.isLent }.sorted { $0.freedAt > $1.freedAt }.dropFirst(keptMost).map { ObjectIdentifier($0) }
+        kept.removeAll { !$0.isLent && (Date().timeIntervalSince($0.freedAt) >= keepFor || spare.contains(ObjectIdentifier($0))) }
         if kept.isEmpty, Date().timeIntervalSince(keeperUsedAt) > 10 { unlink(keeperSock); exit(0) }
     }
     t.resume()
