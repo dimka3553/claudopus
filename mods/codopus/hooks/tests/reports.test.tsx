@@ -1369,7 +1369,15 @@ test('work started from a report keeps its own report linked to it, beside the o
   const one = await $.ui.mount({ ...LIST, requestId: id, props: { ...LIST.props, title: 'Revenue again', bodyColumns: 80 }, surface: 'desktop' } as never)
   const kin = (await one.findAll({ type: 'Button' })).map(button => String(button.props.label))
   expect(kin.some(label => label.includes('Revenue · this result came from it'))).toBe(true)
-  expect(kin.some(label => label.includes('Revenue again · earlier result'))).toBe(true)
+  // Its own task's two reports are listed at its top, the newest first: the one open marked, the earlier one a press, each by its
+  // own first words, as both have the task's title (9 Dec, the person, of a task with several reports: "the UX for that needs
+  // to be much nicer")
+  expect(await one.find({ type: 'Text', text: 'Reports from this task' })).toBeDefined()
+  expect(kin.some(label => /^▸ .* · Revenue rose 6% once the refunds are counted/.test(label))).toBe(true)
+  expect(kin.some(label => / · Revenue rose 5% since the last look/.test(label))).toBe(true)
+  expect(kin.some(label => label.includes('earlier result'))).toBe(false)
+  // and its card's one press for them says how many
+  expect((await keyed(pane, 'view-report-a1'))?.props.label).toBe('View 2 reports')
 })
 
 test('a report opened when three are open closes the one opened longest ago', async ($, on) => {

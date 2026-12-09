@@ -315,6 +315,9 @@ const glanceActs = ($: EngineInterface, g: Glance, key: string, agent: string, c
 type Thumb = { source: string; width: number; height: number } | null
 // How much of what the person asked a result shows at its top
 const ASKED_SHOWN = 600
+// The most of a task's reports its page lists before `Show all`, and the tasks whose list is opened out
+const OWN_MOST = 6
+const ownAll = new Set<string>()
 const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: Report[], now: number, at: number, thumb: Thumb, height = 0, files: FilesMade = { made: [] }, surface = '', glance: { pic?: GlancePic; card?: Todo } = {}) => {
   const { Box, Button, Markdown, Text } = ui
   // A result that says what the person has, where it is and how to see it opens with that, the rest folded under In full
@@ -325,7 +328,12 @@ const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: 
   // The other rounds of its work first, as the list shows them as one row; then what it started from or started, and the subject's others
   const rounds = (entriesOf(list.filter(one => Boolean(one.archived) === Boolean(r.archived))).find(entry => entry.some(one => one.id === r.id)) ?? []).filter(one => one.id !== r.id)
   const others = list.filter(one => one.id !== r.id && !rounds.includes(one) && (one.id === r.from || one.from === r.id || subjectOf(one) === subjectOf(r)))
-  const kin = [...rounds, ...others.slice(0, Math.max(0, 8 - rounds.length))]
+  // Every report its own task handed in, the newest first, listed at the top of each one's page: this one marked, the others a
+  // press each, said by when and by their own first words, as all share the task's title
+  const own = r.agent ? list.filter(one => one.agent === r.agent).sort((a, b) => b.at - a.at) : []
+  const ownShown = ownAll.has(r.agent ?? '') ? own : own.slice(0, OWN_MOST)
+  const rest = [...rounds, ...others].filter(one => !own.includes(one))
+  const kin = rest.slice(0, 8)
   const pictures = r.files.map(file => ({ file, path: `${reportPath(r)}/${file}`, href: `file://${encodeURI(`${reportPath(r)}/${file}`)}` }))
   const how = (one: Report) =>
     [one.id === r.from ? 'this result came from it' : one.from === r.id ? 'came from this result' : rounds.includes(one) ? (one.at < r.at ? 'earlier result' : 'later result') : '', one.archived ? 'archived' : ''].filter(Boolean).join(' · ')
@@ -348,6 +356,25 @@ const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: 
         </Box>
         <Button key={`report-archive-${gen}`} label={r.archived ? 'Bring back' : 'Archive'} onPress={() => archiveReport($, r, !r.archived)} />
       </Box>
+      {own.length > 1
+        ? band(
+            ui,
+            'report-own',
+            'Reports from this task',
+            `${own.length}`,
+            <Box flexDirection="column" alignItems="flex-start">
+              {ownShown.map(one =>
+                one.id === r.id ? (
+                  // (a press too, which does nothing, so it is drawn as the rows beside it are)
+                  <Button key={`report-own-${one.id}-${gen}`} label={`▸ ${dated(one.at, now)} · ${cut(one.gist || one.title, 70)}`} plain onPress={() => undefined} />
+                ) : (
+                  <Button key={`report-kin-${one.id}-${gen}`} label={`  ${dated(one.at, now)} · ${cut(one.gist || one.title, 70)}`} plain dimColor hover={{ underline: true }} onPress={() => openReport($, one.id)} />
+                ),
+              )}
+              {own.length > ownShown.length ? <Button key={`report-own-all-${gen}`} label={`Show all ${own.length}`} plain dimColor onPress={() => void ((presses += 1), ownAll.add(r.agent ?? ''), redraw($))} /> : null}
+            </Box>,
+          )
+        : null}
       {/* What the person asked, in their own words, before anything the task says of it; then the answer, where it is, its picture
           and what can be done with it */}
       {r.asked || g

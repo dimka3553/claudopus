@@ -405,14 +405,6 @@ const openMade = async ($: EngineInterface, one: Made, pane: string, row: string
 // The stacks opened out, by the pane and the kind
 const openPiles = new Set<string>()
 
-// What a card has for the person to open, as presses of its own (openrow.tsx): what the task itself chose, under its own words,
-// then each server it runs now. Never what its results name: that is in the result
-const PICKS_MOST = 3
-const serversOf = (one: Todo) => (one.chat ? [] : [...new Set(jobsOf(one).filter(job => job.kind === 'server' && job.port && !isScreenStart(job.cmd)).map(job => String(job.port)))])
-const seeItems = ($: EngineInterface, one: Todo): OpenItem[] => [
-  ...shownItems(one.shown, (made, surface) => void ((presses += 1), openMade($, made, '', '', surface as RenderSurface))),
-  ...serversOf(one).filter(port => !one.shown?.some(given => given.open.includes(`localhost:${port}`))).map(port => ({ key: `server-${port}`, label: `Open localhost:${port}`, kind: 'link' as const, alt: 'Server', onPress: () => void ((presses += 1), openOn($, `http://localhost:${port}`).catch(err => log($, `server page not opened: ${String(err)}`))) })),
-].slice(0, PICKS_MOST)
 // In a task's Details and in its result: the same things as tiles side by side, a small copy and a name each, each a press. A
 // stack opens out into a tile for each of its files. Where no picture can be drawn, a row each
 // `gen`, where the pane has one, is the mark of what its drawing shows, which every key carries

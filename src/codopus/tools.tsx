@@ -364,7 +364,6 @@ const toolHooks = (on: On) => {
     // (and the buttons that answer them, as an ask's are)
     const answers = choicesOf(input.choices, LEAVES_OPEN)
     const text = oneLine(input.text ?? '').slice(0, NOTE_CHARS)
-    const toShow = cardShows((e as { show?: unknown }).show)
     if (!text) return { result: 'A note needs its text.' }
     if (e.agentId === undefined) return { result: "Only a background task writes notes." }
     const about = cut(aboutOf(input.details), ASK_DETAILS)
@@ -382,7 +381,7 @@ const toolHooks = (on: On) => {
       if (off) return { result: named(off) }
     }
     const kind: Entry['kind'] = input.decision ? 'decision' : 'note'
-    await change($, e.agentId, (one, at) => ({ ...one, entries: [...one.entries, { at, kind, text }].slice(-ENTRIES_KEPT), ...(toShow && one.id === e.agentId ? { shown: toShow.length ? toShow : undefined } : {}), ...(asked && one.id === e.agentId ? { questions: asked.length ? asked : undefined, questionChoices: asked.length && answers.length ? answers : undefined, questionDetails: asked.length && about ? about : undefined } : {}) }))
+    await change($, e.agentId, (one, at) => ({ ...one, entries: [...one.entries, { at, kind, text }].slice(-ENTRIES_KEPT), ...(asked && one.id === e.agentId ? { questions: asked.length ? asked : undefined, questionChoices: asked.length && answers.length ? answers : undefined, questionDetails: asked.length && about ? about : undefined } : {}) }))
     // A steer the work found to be a new task of its own goes back to the chat, which starts it. The work sends it itself, as a
     // message to the chat: it arrives as the work's and wakes the chat, where a prompt the mod submitted would show as the person's own.
     // A session cannot send to itself, so the mod cannot send it for the work

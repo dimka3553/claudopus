@@ -208,8 +208,6 @@ export type Todo = {
   // What its result leaves open for the person, a line each, from its last note, and the buttons that answer them: as it hands in its
   // result they become its question (resultAsk), so the card waits for the person as any question does
   questions?: string[]
-  // What its notes gave to open from its card (openrow.tsx cardShows)
-  shown?: { what: string; open: string }[]
   questionChoices?: string[]
   // What those questions are about, in full, given with them: under the question they become (cards.tsx, resultAsk)
   questionDetails?: string
