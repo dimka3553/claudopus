@@ -1121,14 +1121,14 @@ test('what I ask for becomes a box in the panel, the panel opens once, and the c
     await pressed(pane, 'open-a1')
     expect(await until(async () => opened.includes('work-a1') || undefined)).toBe(true)
     const tab = await $.ui.mount({ ...LIST, requestId: 'work-a1', surface } as never)
-    expect((await tab.find({ type: 'Text', text: /^Started from$/ }))?.props.bold).toBe(true)
+    expect(await tab.find({ type: 'Text', text: /^You asked · / })).toBeDefined()
     expect((await tab.find({ type: 'Text', text: /flawed/ }))?.text).toBe('“The nose on head A is flawed, can you fix it?”')
     expect(await tab.find({ type: 'Text', text: /Check the ears/ })).toBeUndefined()
     // and has nothing that leads back: the list stays as it was in its own tab
     expect(await tab.find({ type: 'Button', key: 'back' })).toBeUndefined()
     await tab.unmount()
     expect((await pane.find({ type: 'Text', text: /Check the ears/ }))?.text).toBe('Check the ears')
-    expect(await pane.find({ type: 'Text', text: /^Started from$/ })).toBeUndefined()
+    expect(await pane.find({ type: 'Text', text: /^You asked · / })).toBeUndefined()
     await pane.unmount()
   }
   // Nothing about the work is written into the chat
@@ -1213,12 +1213,11 @@ test('a small card shows where the work is and a count of its to-dos; pressed, i
   await pressed(pane, 'open-a1')
   const tab = await $.ui.mount({ ...LIST, requestId: 'work-a1', surface: 'desktop' } as never)
   expect(await tab.findAll({ type: 'Svg' })).toHaveLength(1)
-  expect((await tab.find({ type: 'Text', text: /^To-dos$/ }))?.props.bold).toBe(true)
   expect((await tab.find({ type: 'Text', text: /^Conversation$/ }))?.props.bold).toBe(true)
-  expect((await tab.find({ type: 'Text', text: /of \d+ done$/ }))?.text).toBe('1 of 7 done')
+  expect((await tab.find({ type: 'Text', text: /of \d+ to-dos done$/ }))?.text).toBe('1 of 7 to-dos done')
   expect((await tab.find({ type: 'Text', text: /^Compare/ }))?.props.dimColor).toBe(false)
   expect((await tab.find({ type: 'Text', text: /^Check the left ear/ }))?.props.dimColor).toBe(true)
-  expect((await tab.find({ type: 'Text', text: /^The nostril is closed/ }))?.props.dimColor).toBe(true)
+  expect((await tab.find({ type: 'Text', text: /^The nostril is closed/ }))?.props.dimColor).toBeUndefined()
   expect(await tab.find({ type: 'Text', text: /^Now:$/ })).toBeUndefined()
   // Every to-do is listed in the order the work listed them: done ticked, dropped struck through, the rest dim
   expect(await tab.find({ type: 'Text', text: /^Later step 4$/ })).toBeDefined()

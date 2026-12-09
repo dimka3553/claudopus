@@ -580,7 +580,9 @@ declare global {
   export import placeWith = M27.placeWith
   export import thingWord = M27.thingWord
   export import answeredBlock = M28.answeredBlock
-  export import answeredInDetails = M28.answeredInDetails
+  export import answeredInTalk = M28.answeredInTalk
+  export import openAsked = M28.openAsked
+  export import withAsked = M28.withAsked
   export import answeredLine = M28.answeredLine
   export import answeredMore = M28.answeredMore
   export import isAnswerTo = M28.isAnswerTo
@@ -755,7 +757,6 @@ declare global {
   export import CATCH_UP_START = M29.CATCH_UP_START
   export import CATCH_UP_WINDOWS = M29.CATCH_UP_WINDOWS
   export import BLOCKED_RELEASE_ASK = M29.BLOCKED_RELEASE_ASK
-  export import PRESS_ONLY = M29.PRESS_ONLY
   export import CONNECTOR_ASK = M29.CONNECTOR_ASK
   export import MOVED_SAID = M29.MOVED_SAID
   export import UNREACHED = M29.UNREACHED

@@ -1,0 +1,3 @@
+- A task's own screen now reads from the top: one block says how the task stands, its to-dos and what it does this moment, moving as it happens.
+- A task's conversation is in the order things happened: it opens with what you asked, and each question or permission you answered stands where it was asked, folded to a few lines.
+- A command Claude Code blocked is asked in a few short lines instead of a wall of text.

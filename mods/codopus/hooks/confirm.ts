@@ -1064,16 +1064,16 @@ export const CONFIRM_SAID = "Codopus holds every payment, sent email, delete and
 // Asked of a small model, from the command alone and what the task said it is: what it does, what it changes, whether it can be
 // undone, and any money. The command itself stays under them, folded, for whoever wants it
 export const PLAIN_SYSTEM =
-  'You explain one shell command to a person who does not read code, before they decide whether to let it run. Answer with exactly four lines, each starting with its label. "Does:" what it does, in one plain sentence. "Changes:" what it changes on their computer, in an account or on a website, or "Nothing, it only reads". "Undo:" "Yes" or "No", then in a few words how or why not. "Money:" any amount, with from and to, or "None". Name sites, files and accounts plainly. No code, flags, jargon or guesses beyond what the command shows.'
+  'You explain one shell command to a person who does not read code, before they decide whether to let it run. Answer with exactly four lines, each starting with its label. "Does:" what it does, in one plain sentence of at most 20 words: what it is for, never each step. "Changes:" what it changes on their computer, in an account or on a website, in at most 15 words, or "Nothing, it only reads". "Undo:" "Yes" or "No", then in at most 8 words how or why not. "Money:" any amount, with from and to, or "None". Name sites, files and accounts plainly. No code, flags, jargon or guesses beyond what the command shows.'
 export const plainPrompt = (command: string, description: string, reason: string) =>
   `What the task called it: ${description || '(nothing)'}\nWhy Claude Code stopped it: ${reason || '(no reason given)'}\nThe command:\n${cut(command, 3000)}`
 export const plainLines = (answer: string): string[] | undefined => {
   const said = (label: string) => oneLine(new RegExp(`^\\s*\\**${label}\\**\\s*:\\s*(.+)$`, 'im').exec(answer)?.[1] ?? '').replace(/\*+/g, '')
   const [does, changes, undo, money] = ['Does', 'Changes', 'Undo', 'Money'].map(said)
   if (!does || !changes || !undo) return undefined
-  return [`**What it does:** ${cut(does, 300)}`, `**What it changes:** ${cut(changes, 300)}`, `**Can it be undone:** ${cut(undo, 200)}`, ...(money && !/^none\b/i.test(money) ? [`**Money:** ${cut(money, 200)}`] : [])]
+  return [`**What it does:** ${cut(does, 180)}`, `**What it changes:** ${cut(changes, 140)}`, `**Can it be undone:** ${cut(undo, 90)}`, ...(money && !/^none\b/i.test(money) ? [`**Money:** ${cut(money, 200)}`] : [])]
 }
-export const plainFallback = (description: string) => [`**What it does:** ${description ? cut(oneLine(description), 300) : "The task didn't say."}`, "Codopus couldn't put this command in plain words: read it under Show the command before you allow it."]
+export const plainFallback = (description: string) => [`**What it does:** ${description ? cut(oneLine(description), 180) : "The task didn't say."}`, "Codopus couldn't put this command in plain words: read it under Show the command before you allow it."]
 export const SHOW_COMMAND = 'Show the command'
 export const HIDE_COMMAND = 'Hide the command'
 
