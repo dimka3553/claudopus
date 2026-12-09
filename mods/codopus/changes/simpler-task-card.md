@@ -1,0 +1,4 @@
+- A task's card is shorter and reads top down: its name, then how many to-dos are done and how long it has run (before its model and how full it is), the to-do it is on, and its latest note.
+- The row of pictures, videos, PDFs, documents, links and changed files is off the card: all of it is in the task's Details, under Files.
+- A question you answered or a command you allowed leaves the card: one grey line says what you pressed and what came of it for a minute, then goes. Details keeps every question with its answer.
+- In the chat, a task's question and its answered block have rounded outlines, as the chat's own boxes do; square outlines are the panel's alone.

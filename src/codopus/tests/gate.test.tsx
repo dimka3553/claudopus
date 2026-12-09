@@ -129,10 +129,10 @@ test("asked each time: the call is held and its card has one block (Permission, 
   expect((await gateTexts(list)).filter(one => one.startsWith('✓ '))).toEqual([ALLOWED_DONE])
   expect(await gateGreens(list)).toBe(0)
   expect(await gateButtons(list, 'b1-0')).toEqual([])
-  // A minute on, it stays with its question, as an answered question does, while the card asks nothing else
+  // A minute on, both are gone from the card, which keeps no answered permission, as it keeps no answered question
   await clock.advance(61_000)
-  expect((await until(async () => list.find({ type: 'Text', text: ALLOWED_LINE })))?.props.dimColor).toBe(true)
-  expect((await list.find({ type: 'Text', text: 'Run this as admin on this Mac?' }))?.props.dimColor).toBe(true)
+  expect(await until(async () => ((await list.find({ type: 'Text', text: 'Run this as admin on this Mac?' })) ? undefined : true))).toBe(true)
+  expect(await list.find({ type: 'Text', text: ALLOWED_LINE })).toBeUndefined()
   // Once is once: the same command again is held again
   const again = bash('b2', `${ADMIN} here 'chmod 644 /etc/hosts'`)
   expect(await held('b2')).toBeDefined()
@@ -443,12 +443,10 @@ test('a release nobody pressed for is asked, once, for its own branch, with Allo
     expect(granted?.map(path => (({ host, command }) => [host, command])(JSON.parse(files.get(path) ?? '{}')))).toEqual([['release', '/repo/wt\nfix-it']])
     expect(await until(async () => list.find({ type: 'Text', text: ALLOWED_LINE }))).toBeDefined()
     ;(await until(async () => holding.get(`x${id}; /plug/codopus/bin/release${tail}`)))?.('released')
-    // Pressed, the card keeps the question in a grey row over the press, with what it put on main folded under one press, whole
-    // once open (8 Dec, the person: "these messages here should keep the full context even after being answered")
+    // Pressed, the card keeps the question in a grey row over the press for a minute, with nothing of what it said folded under
+    // it there: its Details and the chat keep that whole (9 Dec, the person: "It seems that this never goes off of the card")
     expect((await until(async () => list.find({ type: 'Text', text: 'Push fix-it to main?' })))?.props.dimColor).toBe(true)
-    await pressed(list, (await until(async () => (await list.findAll({ type: 'Button' })).find(one => one.props.label === 'Show the details')))?.key ?? '')
-    expect(await until(async () => ((await list.findAll({ type: 'Markdown' })).some(one => one.props.text === about) || undefined))).toBe(true)
-    await pressed(list, (await until(async () => (await list.findAll({ type: 'Button' })).find(one => one.props.label === 'Hide the details')))?.key ?? '')
+    expect((await list.findAll({ type: 'Button' })).some(one => one.props.label === 'Show the details')).toBe(false)
     expect((await call).deny).toBeUndefined()
   }
   // A repo whose .release names a VERSION_FILE releases a version: asked as a release, any other as a push

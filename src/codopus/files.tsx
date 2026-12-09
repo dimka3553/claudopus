@@ -9,8 +9,7 @@ const TEXT_DOC = /\.(md|txt|html?|csv)$/i
 // The most paths a task's card keeps of what its steps wrote or named, and the most looked at when its files are listed
 const WROTE_KEPT = 300
 const MADE_LOOKED = 300
-// The most things a card's row names before "and N more", and the most tiles a Files part draws before the same
-const CHIPS_MOST = 8
+// The most tiles a Files part draws before "and N more"
 const TILES_MOST = 24
 // The most small copies one Files part has made: the first tiles only, the rest keep their icon
 const FACES_MOST = 12
@@ -406,51 +405,6 @@ const openMade = async ($: EngineInterface, one: Made, pane: string, row: string
 // The stacks opened out, by the pane and the kind
 const openPiles = new Set<string>()
 
-// On a task's card, under its title: what it made side by side, an icon and a word or two each. A file opens on a press; several
-// of a kind open the task. No small copy is made for a card
-const madeChips = ($: EngineInterface, ui: Ui, one: Todo, key: string, onOpenWork: () => void) => {
-  const files = madeNow($, one)
-  if (!files || (!files.made.length && !files.code)) return null
-  const { Box, Button, Text } = ui
-  const table = ui as Ui & { Svg?: (props: { key?: string; source: string; alt: string; width?: number; height?: number }) => JSX.Element }
-  const things = thingsOf(files, () => false)
-  const shown = things.slice(0, CHIPS_MOST)
-  // The app draws no picture whose alt is blank, so each icon says its kind
-  const icon = (kind: MadeKind | 'code', at: string, path?: string) =>
-    table.Svg && !('isTerminal' in ui) ? <table.Svg key={`${at}-icon`} source={svgOfIcon(kind, 18, 20, path)} alt={kind === 'code' ? 'Code' : kind === 'link' ? 'Link' : kind === 'artifact' ? 'Artifact' : madeKindOf(kind).one.replace(/^\w/, c => c.toUpperCase())} width={18} height={20} /> : null
-  return (
-    <Box key={key} flexDirection="row" flexWrap="wrap" columnGap={2} rowGap={0}>
-      {shown.map(thing => (
-        <Box key={`${key}-${thing.key}`} flexDirection="row" alignItems="center" flexShrink={0} height={1} overflow="hidden">
-          {icon(thing.kind, `${key}-${thing.key}`, thing.files[0]?.path)}
-          <Button
-            key={`${key}-${thing.key}-open-${presses}`}
-            label={`${middleCut(thing.label, thing.kind === 'artifact' ? 26 : 18)}${thing.kind === 'link' ? ' ↗' : ''}`}
-            plain
-            onPress={press => void ((presses += 1), thing.files.length > 1 ? onOpenWork() : thing.files[0] ? openMade($, thing.files[0], '', '', press.surface) : undefined)}
-          />
-        </Box>
-      ))}
-      {/* (the rest are in its Details, which the press opens) */}
-      {things.length > shown.length ? <Button key={`${key}-more-${presses}`} label={`${things.length - shown.length} more`} plain dimColor hover={{ underline: true }} onPress={() => void ((presses += 1), onOpenWork())} /> : null}
-      {files.code ? (
-        <Box key={`${key}-code`} flexDirection="row" alignItems="center" gap={1} flexShrink={0} height={1} overflow="hidden">
-          {icon('code', `${key}-code`)}
-          <Button key={`${key}-code-open-${presses}`} label={countWord(files.code)} plain hover={{ underline: true }} onPress={() => void ((presses += 1), onOpenWork())} />
-          {/* (the counts drawn at the button's size, as in Details) */}
-          {table.Svg && !('isTerminal' in ui) ? (
-            <table.Svg key={`${key}-code-counts`} source={chipCountsSvg(files.code)} alt={linesWord(files.code)} width={chipCountsW(files.code)} height={LIST_H} />
-          ) : (
-            [
-              <Text key={`${key}-code-plus`} color="success">{`+${files.code.plus.toLocaleString('en-US')}`}</Text>,
-              files.code.minus ? <Text key={`${key}-code-minus`} color="error">{`−${files.code.minus.toLocaleString('en-US')}`}</Text> : null,
-            ]
-          )}
-        </Box>
-      ) : null}
-    </Box>
-  )
-}
 // In a task's Details and in its result: the same things as tiles side by side, a small copy and a name each, each a press. A
 // stack opens out into a tile for each of its files. Where no picture can be drawn, a row each
 // `gen`, where the pane has one, is the mark of what its drawing shows, which every key carries
@@ -518,14 +472,6 @@ const countsSvg = (one: { plus: number; minus: number }, bar?: { most: number },
     `<text x="${x}" y="${y}" font-size="${LIST_FONT}" ${SVG_FONT} fill="${color}" text-anchor="${anchor}">${words}</text>`
   const shown = barSvg({ path: '', inRepo: '', ...one }, bar?.most ?? 0)
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${COUNTS_W}" height="${LIST_H}" viewBox="0 0 ${COUNTS_W} ${LIST_H}">${isNew ? text(0, '#9a9890', 'new', 'start') : ''}${text(70, isDim ? '#57AB5A99' : ADDED, `+${one.plus.toLocaleString('en-US')}`)}${text(118, one.minus && !isDim ? REMOVED : '#E5534B80', `−${one.minus.toLocaleString('en-US')}`)}${bar ? `<g transform="translate(${COUNTS_W - BAR_W} ${(LIST_H - BAR_H) / 2})">${shown.replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g>` : ''}</svg>`
-}
-// The same counts on a card, side by side from the left, as wide as they are (a figure is about 8.5 pixels at the list's size)
-const FIGURE_W = 8.5
-const chipCountsW = (one: { plus: number; minus: number }) => Math.ceil((`+${one.plus.toLocaleString('en-US')}`.length + 1 + `−${one.minus.toLocaleString('en-US')}`.length) * FIGURE_W) + 4
-const chipCountsSvg = (one: { plus: number; minus: number }) => {
-  const plus = `+${one.plus.toLocaleString('en-US')}`
-  const y = LIST_H / 2 + LIST_FONT * 0.36
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${chipCountsW(one)}" height="${LIST_H}" viewBox="0 0 ${chipCountsW(one)} ${LIST_H}"><text x="0" y="${y}" font-size="${LIST_FONT}" ${SVG_FONT}><tspan fill="${ADDED}">${plus}</tspan><tspan fill="${one.minus ? REMOVED : '#E5534B80'}" x="${Math.ceil((plus.length + 1) * FIGURE_W)}">−${one.minus.toLocaleString('en-US')}</tspan></text></svg>`
 }
 // A line of words drawn at the list's size: a kind's heading (its name in white, its count in grey) or a folder (grey)
 const wordsSvg = (parts: { words: string; color: string; bold?: boolean }[], width: number) => {

@@ -67,6 +67,12 @@ const FILL = '#80808024'
 // them, so the outline is four thin filled strips round the card instead, whose corners are square. It takes no room of the card's
 // own beyond the strips; with no colour the card is drawn as it is
 const OUTLINE = 0.1
+// In the chat an outline is the app's own border, whose corners are round as those of the chat's own boxes and of a task's reply
+// there: square outlines are the panel's alone (9 Dec, the person: "The square ones are okay in the panel, but the rounded ones
+// should be in the chat"). The app pads a box with a border itself, so what is in it has no inset of its own
+const roundOutline = (Box: Ui['Box'], color: string, key: string, card: JSX.Element) => (
+  <Box key={`outline-${key}`} flexDirection="column" borderStyle="round" borderColor={color} paddingX={1} flexShrink={0}>{card}</Box>
+)
 const squareOutline = (Box: Ui['Box'], color: string | undefined, key: string, card: JSX.Element) =>
   color ? (
     <Box key={`outline-${key}`} flexDirection="column" flexShrink={0}>

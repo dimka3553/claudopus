@@ -309,16 +309,18 @@ const BLOCK_ROW = 24
 // The one drawing: an outlined amber block; a small dim label of its kind; the question in amber; what it is about; the command
 // in a row of its own, whole; then its buttons. `isWhole`: in Details and in the chat, where nothing is cut. `pictures`: the question's own
 // pictures, drawn by the pane (it keeps how much of them one drawing holds)
-const needBlock = ($: EngineInterface, ui: Ui, need: Need, opts: { isWhole?: boolean; isCompact?: boolean; room?: number; surface?: string; pictures?: JSX.Element | null; autoFocus?: boolean; moving?: string } = {}) => {
+const needBlock = ($: EngineInterface, ui: Ui, need: Need, opts: { isWhole?: boolean; isCompact?: boolean; isRound?: boolean; room?: number; surface?: string; pictures?: JSX.Element | null; autoFocus?: boolean; moving?: string } = {}) => {
   const { isWhole = false, room = 80 } = opts
   const one = need.card
   const ask = one?.ask
   const Link = (ui as Ui & { Link: ElementTable['Link'] }).Link
   const copyButton = one && ask?.copy && !ask.refused ? <ui.Button key={`${need.id}-copy-${presses}`} label={copiedKey === `${one.id}:${ask.at}` ? '✓ Copied' : 'Copy'} plain onPress={press => copyAsk($, `${one.id}:${ask.at}`, ask.copy ?? '', press.surface)} /> : null
   const terminalButton = one && ask && !ask.refused && canOpenTerminal(one) ? <ui.Button key={`${need.id}-terminal-${presses}`} label={openedKey === `${one.id}:${ask.at}:${ask.copy}` ? '✓ Typed, not run yet' : 'Open in Terminal'} plain onPress={() => void openTerminal($, one).catch(err => log($, `terminal not opened: ${String(err)}`))} /> : null
-  return squareOutline(ui.Box, opts.isCompact ? undefined : need.isActing ? LIVE : NEEDS, `need-outline-${need.id}`, (
+  // (`isRound`, in the chat: the outline's corners round, as every outline there)
+  const outlined = (block: JSX.Element) => (opts.isRound && !opts.isCompact ? roundOutline(ui.Box, need.isActing ? LIVE : NEEDS, `need-outline-${need.id}`, block) : squareOutline(ui.Box, opts.isCompact ? undefined : need.isActing ? LIVE : NEEDS, `need-outline-${need.id}`, block))
+  return outlined(
     // (compact, in the terminal's bar above the prompt, which has a few rows: no outline and no gaps)
-    <ui.Box key={`need-${need.id}`} flexDirection="column" flexShrink={0} {...(opts.isCompact ? {} : { gap: 1, paddingX: 1, paddingY: 1 })}>
+    <ui.Box key={`need-${need.id}`} flexDirection="column" flexShrink={0} {...(opts.isCompact ? {} : opts.isRound ? { gap: 1 } : { gap: 1, paddingX: 1, paddingY: 1 })}>
       {/* What the person started its task with, quiet, as a result opens with it */}
       {need.asked && !opts.isCompact ? <ui.Text key={`${need.id}-asked`} dimColor wrap="wrap">{askedLine(need, opts.room)}</ui.Text> : null}
       <ui.Text dimColor wrap="truncate-end">{`${need.label ?? NEED_LABEL[need.kind]}${need.from ? ` · ${need.from}` : ''}`}</ui.Text>
@@ -407,5 +409,5 @@ const needBlock = ($: EngineInterface, ui: Ui, need: Need, opts: { isWhole?: boo
       {/* What was last pressed or typed for it, while it is still there: a reply that left it open, an answer that did not go */}
       {need.line ? <ui.Text key={`${need.id}-sent`} dimColor wrap={isWhole ? 'wrap' : 'truncate-end'}>{isWhole ? (need.wholeLine ?? need.line) : need.line}</ui.Text> : null}
     </ui.Box>
-  ))
+  )
 }

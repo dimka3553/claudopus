@@ -404,7 +404,7 @@ const waitsIn = async ($: EngineInterface, e: { requestId: string; surface: stri
       const open = needs.find(need => isAnswerTo(need, item))
       // (whole, as in its Details: the chat has the room, and a question cut short there said the rest was elsewhere; 4 Dec, the
       // person: "so the rest is in details is super annoying just show the whole thing")
-      if (open) return { item, node: needBlock($, ui, open, { isWhole: true, surface: e.surface }) }
+      if (open) return { item, node: needBlock($, ui, open, { isWhole: true, isRound: true, surface: e.surface }) }
       const answer = waitAnswer(card, item, now)
       const was = card.answered?.find(one => isAnswerTo(one, item))
       // A task's own question that is neither open nor kept as answered was withdrawn by the task: it never reads "Answered"
@@ -414,7 +414,7 @@ const waitsIn = async ($: EngineInterface, e: { requestId: string; surface: stri
         // (what it said from its card where this line was kept before it kept that too)
         // Outlined in its task's colour as it stands now, as the open block was in amber: purple while the task works on, blue
         // delivered, green done (8 Dec, the person: "they should still be surrounded by the color of their task")
-        node: squareOutline(ui.Box, stageColor(stageOf(cards, card)) ?? QUIET_EDGE, `wa-${n}-${i}`, answeredBlock(ui, `waits-answered-${n}-${i}`, NEED_LABEL[item.kind], item.details || item.command || !was ? item : { ...waitShownOfAnswered(was), ...item }, said, foldOf($, `${shownKey}|${i}`), true)),
+        node: roundOutline(ui.Box, stageColor(stageOf(cards, card)) ?? QUIET_EDGE, `wa-${n}-${i}`, answeredBlock(ui, `waits-answered-${n}-${i}`, NEED_LABEL[item.kind], item.details || item.command || !was ? item : { ...waitShownOfAnswered(was), ...item }, said, foldOf($, `${shownKey}|${i}`))),
       }
     })
     if (shown.length && JSON.stringify(drawn.map(one => one.item)) !== JSON.stringify((await waitsShownNow($)).get(shownKey))) keepWaitsShown($, shownKey, drawn.map(one => one.item))

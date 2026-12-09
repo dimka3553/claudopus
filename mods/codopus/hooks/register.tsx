@@ -105,6 +105,9 @@ const TOLD_CHARS = 300
 const STEP_CHARS = 160
 const FILL = '#80808024'
 const OUTLINE = 0.1
+const roundOutline = (Box: Ui['Box'], color: string, key: string, card: JSX.Element) => (
+<Box key={`outline-${key}`} flexDirection="column" borderStyle="round" borderColor={color} paddingX={1} flexShrink={0}>{card}</Box>
+)
 const squareOutline = (Box: Ui['Box'], color: string | undefined, key: string, card: JSX.Element) =>
 color ? (
 <Box key={`outline-${key}`} flexDirection="column" flexShrink={0}>
@@ -3978,13 +3981,13 @@ const shown = (await waitsShownNow($)).get(shownKey) ?? (needs.length ? needs.ma
 for (const need of needs) if (shown.some(item => isAnswerTo(need, item))) waitsSaid.add(`${need.id}:${need.at}`)
 const drawn = shown.map((item, i) => {
 const open = needs.find(need => isAnswerTo(need, item))
-if (open) return { item, node: needBlock($, ui, open, { isWhole: true, surface: e.surface }) }
+if (open) return { item, node: needBlock($, ui, open, { isWhole: true, isRound: true, surface: e.surface }) }
 const answer = waitAnswer(card, item, now)
 const was = card.answered?.find(one => isAnswerTo(one, item))
 const said = answer?.line ?? item.said ?? (item.isAsk ? WITHDRAWN_LINE : '✓ Answered')
 return {
 item: answer?.isKept && item.said !== answer.line ? { ...item, said: answer.line } : item,
-node: squareOutline(ui.Box, stageColor(stageOf(cards, card)) ?? QUIET_EDGE, `wa-${n}-${i}`, answeredBlock(ui, `waits-answered-${n}-${i}`, NEED_LABEL[item.kind], item.details || item.command || !was ? item : { ...waitShownOfAnswered(was), ...item }, said, foldOf($, `${shownKey}|${i}`), true)),
+node: roundOutline(ui.Box, stageColor(stageOf(cards, card)) ?? QUIET_EDGE, `wa-${n}-${i}`, answeredBlock(ui, `waits-answered-${n}-${i}`, NEED_LABEL[item.kind], item.details || item.command || !was ? item : { ...waitShownOfAnswered(was), ...item }, said, foldOf($, `${shownKey}|${i}`))),
 }
 })
 if (shown.length && JSON.stringify(drawn.map(one => one.item)) !== JSON.stringify((await waitsShownNow($)).get(shownKey))) keepWaitsShown($, shownKey, drawn.map(one => one.item))
@@ -5613,7 +5616,6 @@ const madeKind = (path: string) => MADE_KINDS.find(one => one.test.test(path)) ?
 const TEXT_DOC = /\.(md|txt|html?|csv)$/i
 const WROTE_KEPT = 300
 const MADE_LOOKED = 300
-const CHIPS_MOST = 8
 const TILES_MOST = 24
 const FACES_MOST = 12
 const TILE_COLUMNS = 11
@@ -5921,46 +5923,6 @@ const opened = await openOn($, one.path)
 if (opened.exitCode !== 0) await log($, `${one.path} not opened: ${opened.stderr}`)
 }
 const openPiles = new Set<string>()
-const madeChips = ($: EngineInterface, ui: Ui, one: Todo, key: string, onOpenWork: () => void) => {
-const files = madeNow($, one)
-if (!files || (!files.made.length && !files.code)) return null
-const { Box, Button, Text } = ui
-const table = ui as Ui & { Svg?: (props: { key?: string; source: string; alt: string; width?: number; height?: number }) => JSX.Element }
-const things = thingsOf(files, () => false)
-const shown = things.slice(0, CHIPS_MOST)
-const icon = (kind: MadeKind | 'code', at: string, path?: string) =>
-table.Svg && !('isTerminal' in ui) ? <table.Svg key={`${at}-icon`} source={svgOfIcon(kind, 18, 20, path)} alt={kind === 'code' ? 'Code' : kind === 'link' ? 'Link' : kind === 'artifact' ? 'Artifact' : madeKindOf(kind).one.replace(/^\w/, c => c.toUpperCase())} width={18} height={20} /> : null
-return (
-<Box key={key} flexDirection="row" flexWrap="wrap" columnGap={2} rowGap={0}>
-{shown.map(thing => (
-<Box key={`${key}-${thing.key}`} flexDirection="row" alignItems="center" flexShrink={0} height={1} overflow="hidden">
-{icon(thing.kind, `${key}-${thing.key}`, thing.files[0]?.path)}
-<Button
-key={`${key}-${thing.key}-open-${presses}`}
-label={`${middleCut(thing.label, thing.kind === 'artifact' ? 26 : 18)}${thing.kind === 'link' ? ' ↗' : ''}`}
-plain
-onPress={press => void ((presses += 1), thing.files.length > 1 ? onOpenWork() : thing.files[0] ? openMade($, thing.files[0], '', '', press.surface) : undefined)}
-/>
-</Box>
-))}
-{things.length > shown.length ? <Button key={`${key}-more-${presses}`} label={`${things.length - shown.length} more`} plain dimColor hover={{ underline: true }} onPress={() => void ((presses += 1), onOpenWork())} /> : null}
-{files.code ? (
-<Box key={`${key}-code`} flexDirection="row" alignItems="center" gap={1} flexShrink={0} height={1} overflow="hidden">
-{icon('code', `${key}-code`)}
-<Button key={`${key}-code-open-${presses}`} label={countWord(files.code)} plain hover={{ underline: true }} onPress={() => void ((presses += 1), onOpenWork())} />
-{table.Svg && !('isTerminal' in ui) ? (
-<table.Svg key={`${key}-code-counts`} source={chipCountsSvg(files.code)} alt={linesWord(files.code)} width={chipCountsW(files.code)} height={LIST_H} />
-) : (
-[
-<Text key={`${key}-code-plus`} color="success">{`+${files.code.plus.toLocaleString('en-US')}`}</Text>,
-files.code.minus ? <Text key={`${key}-code-minus`} color="error">{`−${files.code.minus.toLocaleString('en-US')}`}</Text> : null,
-]
-)}
-</Box>
-) : null}
-</Box>
-)
-}
 const madeTiles = ($: EngineInterface, ui: Ui, files: FilesMade, pane: string, key: string, owner: string, surface?: RenderSurface, gen = '', isLean = false) => {
 if (!files.made.length && !files.code) return null
 const { Box, Button, Text } = ui
@@ -6016,13 +5978,6 @@ const text = (x: number, color: string, words: string, anchor = 'end') =>
 `<text x="${x}" y="${y}" font-size="${LIST_FONT}" ${SVG_FONT} fill="${color}" text-anchor="${anchor}">${words}</text>`
 const shown = barSvg({ path: '', inRepo: '', ...one }, bar?.most ?? 0)
 return `<svg xmlns="http://www.w3.org/2000/svg" width="${COUNTS_W}" height="${LIST_H}" viewBox="0 0 ${COUNTS_W} ${LIST_H}">${isNew ? text(0, '#9a9890', 'new', 'start') : ''}${text(70, isDim ? '#57AB5A99' : ADDED, `+${one.plus.toLocaleString('en-US')}`)}${text(118, one.minus && !isDim ? REMOVED : '#E5534B80', `−${one.minus.toLocaleString('en-US')}`)}${bar ? `<g transform="translate(${COUNTS_W - BAR_W} ${(LIST_H - BAR_H) / 2})">${shown.replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g>` : ''}</svg>`
-}
-const FIGURE_W = 8.5
-const chipCountsW = (one: { plus: number; minus: number }) => Math.ceil((`+${one.plus.toLocaleString('en-US')}`.length + 1 + `−${one.minus.toLocaleString('en-US')}`.length) * FIGURE_W) + 4
-const chipCountsSvg = (one: { plus: number; minus: number }) => {
-const plus = `+${one.plus.toLocaleString('en-US')}`
-const y = LIST_H / 2 + LIST_FONT * 0.36
-return `<svg xmlns="http://www.w3.org/2000/svg" width="${chipCountsW(one)}" height="${LIST_H}" viewBox="0 0 ${chipCountsW(one)} ${LIST_H}"><text x="0" y="${y}" font-size="${LIST_FONT}" ${SVG_FONT}><tspan fill="${ADDED}">${plus}</tspan><tspan fill="${one.minus ? REMOVED : '#E5534B80'}" x="${Math.ceil((plus.length + 1) * FIGURE_W)}">−${one.minus.toLocaleString('en-US')}</tspan></text></svg>`
 }
 const wordsSvg = (parts: { words: string; color: string; bold?: boolean }[], width: number) => {
 const y = LIST_H / 2 + LIST_FONT * 0.36
@@ -8449,11 +8404,11 @@ const sent = sentReplies.get(one.id)
 return !one.ask || isActingOnReply(one) || Boolean(sent?.ask && sent.ask !== CHANGE_WHAT && !asksOf(one).some(ask => ask.text === sent.ask))
 }
 const isGateFree = (one: Todo) => !one.admins?.some(gate => !gatePressed.has(gate.id))
-const answeredOn = (one: Todo, now: number, isOver = false, most = 60): { ask: string; line: string; was?: Answered } | undefined => {
+const answeredOn = (one: Todo, now: number, isOver = false, most = 60, isBrief = false): { ask: string; line: string; was?: Answered } | undefined => {
 const line = isAnswerShown(one) ? sentLine(one, now, most) : ''
 const last = one.answered?.at(-1)
 const sent = sentReplies.get(one.id)
-const back = one.takenBack && (!last || one.takenBack.at > last.answeredAt) && !(line && (sent?.at ?? 0) > one.takenBack.at) && !isOver && !one.chat && !asksOf(one).length && isGateFree(one) ? one.takenBack : undefined
+const back = one.takenBack && (!last || one.takenBack.at > last.answeredAt) && !(line && (sent?.at ?? 0) > one.takenBack.at) && !isOver && !one.chat && !asksOf(one).length && isGateFree(one) && !(isBrief && now - one.takenBack.at > ANSWER_SHOWN) ? one.takenBack : undefined
 if (line && !back) {
 const isOfSent = Boolean(sent && sent.to !== 'pressed' && sent.ask && sent.ask !== CHANGE_WHAT && now - sent.at <= ANSWER_SHOWN)
 const ask = one.ask?.replied ? one.ask.text : isOfSent ? (sent?.ask ?? '') : ''
@@ -8461,7 +8416,7 @@ const was = ask ? one.answered?.findLast(was => was.text === ask) : sent?.to ===
 return { ask: ask || (was?.text ?? ''), line: `${line}${was && !sent?.whole ? goesOf(one, was) : ''}`, was }
 }
 if (back) return { ask: back.text, line: WITHDRAWN_LINE }
-return last && !isOver && !one.chat && !asksOf(one).length && isGateFree(one) ? { ask: last.text, line: `${answeredLine(cut(last.said, most), last.isPress, last.came)}${goesOf(one, last)}`, was: last } : undefined
+return last && !isOver && !isBrief && !one.chat && !asksOf(one).length && isGateFree(one) ? { ask: last.text, line: `${answeredLine(cut(last.said, most), last.isPress, last.came)}${goesOf(one, last)}`, was: last } : undefined
 }
 const answeredKept = (one: Todo, now: number) => {
 const sent = sentReplies.get(one.id)
@@ -11261,15 +11216,16 @@ const BLOCK_GAP = 12
 const BLOCK_BUTTONS = 44
 const BLOCK_EDGE = 26
 const BLOCK_ROW = 24
-const needBlock = ($: EngineInterface, ui: Ui, need: Need, opts: { isWhole?: boolean; isCompact?: boolean; room?: number; surface?: string; pictures?: JSX.Element | null; autoFocus?: boolean; moving?: string } = {}) => {
+const needBlock = ($: EngineInterface, ui: Ui, need: Need, opts: { isWhole?: boolean; isCompact?: boolean; isRound?: boolean; room?: number; surface?: string; pictures?: JSX.Element | null; autoFocus?: boolean; moving?: string } = {}) => {
 const { isWhole = false, room = 80 } = opts
 const one = need.card
 const ask = one?.ask
 const Link = (ui as Ui & { Link: ElementTable['Link'] }).Link
 const copyButton = one && ask?.copy && !ask.refused ? <ui.Button key={`${need.id}-copy-${presses}`} label={copiedKey === `${one.id}:${ask.at}` ? '✓ Copied' : 'Copy'} plain onPress={press => copyAsk($, `${one.id}:${ask.at}`, ask.copy ?? '', press.surface)} /> : null
 const terminalButton = one && ask && !ask.refused && canOpenTerminal(one) ? <ui.Button key={`${need.id}-terminal-${presses}`} label={openedKey === `${one.id}:${ask.at}:${ask.copy}` ? '✓ Typed, not run yet' : 'Open in Terminal'} plain onPress={() => void openTerminal($, one).catch(err => log($, `terminal not opened: ${String(err)}`))} /> : null
-return squareOutline(ui.Box, opts.isCompact ? undefined : need.isActing ? LIVE : NEEDS, `need-outline-${need.id}`, (
-<ui.Box key={`need-${need.id}`} flexDirection="column" flexShrink={0} {...(opts.isCompact ? {} : { gap: 1, paddingX: 1, paddingY: 1 })}>
+const outlined = (block: JSX.Element) => (opts.isRound && !opts.isCompact ? roundOutline(ui.Box, need.isActing ? LIVE : NEEDS, `need-outline-${need.id}`, block) : squareOutline(ui.Box, opts.isCompact ? undefined : need.isActing ? LIVE : NEEDS, `need-outline-${need.id}`, block))
+return outlined(
+<ui.Box key={`need-${need.id}`} flexDirection="column" flexShrink={0} {...(opts.isCompact ? {} : opts.isRound ? { gap: 1 } : { gap: 1, paddingX: 1, paddingY: 1 })}>
 {need.asked && !opts.isCompact ? <ui.Text key={`${need.id}-asked`} dimColor wrap="wrap">{askedLine(need, opts.room)}</ui.Text> : null}
 <ui.Text dimColor wrap="truncate-end">{`${need.label ?? NEED_LABEL[need.kind]}${need.from ? ` · ${need.from}` : ''}`}</ui.Text>
 <ui.Text wrap="wrap" color={need.isActing ? LIVE : NEEDS} bold>{withLinks(Link, need.text, `${need.id}-text`, need.text)}</ui.Text>
@@ -11348,7 +11304,7 @@ button.onPress(press)
 {opts.moving && movedPresses.get(need.id) === need.at ? <ui.Text key={`${need.id}-moved`} color={NEEDS} wrap="wrap">{MOVED_SAID}</ui.Text> : null}
 {need.line ? <ui.Text key={`${need.id}-sent`} dimColor wrap={isWhole ? 'wrap' : 'truncate-end'}>{isWhole ? (need.wholeLine ?? need.line) : need.line}</ui.Text> : null}
 </ui.Box>
-))
+)
 }
 const screenShown = (one: Todo) => Boolean(screenOf(one))
 const screenLineOf = (one: Todo) => {
@@ -15988,7 +15944,7 @@ const isFlowMoment = (f: Flow) => f.status === 'done' && isLingering(f, at) && f
 const stood: Record<Flow['status'], string> = { working: '', done: 'Done', stopped: 'Stopped', failed: 'Failed' }
 const offModel = (one: Todo) => (one.flagged ? `a safety check stopped it, so it doesn't continue on ${one.flagged}` : one.moved ? `It was moved to ${one.moved}` : rightModel(one.model ?? '') ? "Tasks don't run on this model" : '')
 const glance = (one: Todo, count = '', isWhole = false) =>
-[isWhole && stage(one) !== 'working' ? `${STAGE_WORD[stage(one)]}${(stage(one) === 'failed' || stage(one) === 'interrupted') && one.why ? ` · ${one.why}` : ''}` : '', modelName(one.model ?? ''), offModel(one), one.tokens ? share(one.tokens, windowOf(one)) : '', count, took((one.endedAt || at) - one.startedAt)].filter(Boolean).join(' · ')
+[isWhole && stage(one) !== 'working' ? `${STAGE_WORD[stage(one)]}${(stage(one) === 'failed' || stage(one) === 'interrupted') && one.why ? ` · ${one.why}` : ''}` : '', count, took((one.endedAt || at) - one.startedAt), modelName(one.model ?? ''), offModel(one), one.tokens ? share(one.tokens, windowOf(one)) : ''].filter(Boolean).join(' · ')
 const { picking = '' } = lit.view
 const lead = e.surface === 'terminal' ? 0 : 'xs'
 const facts = (one: Todo, isWhole: boolean, count = '') => {
@@ -16015,9 +15971,13 @@ onPress={() => ((presses += 1), void choose($, one.id, model))}
 ))}
 </Box>
 )
-const rest = [offModel(one), one.tokens ? share(one.tokens, windowOf(one)) : '', count, took(at - one.startedAt)].filter(Boolean).join(' · ')
+const first = [count, took(at - one.startedAt)].filter(Boolean).join(' · ')
+const rest = [offModel(one), one.tokens ? share(one.tokens, windowOf(one)) : ''].filter(Boolean).join(' · ')
 return (
-<Box flexDirection="row" alignItems="flex-start">
+<Box flexDirection="row" alignItems="center" paddingLeft={isWhole ? 0 : lead}>
+<Box flexShrink={0}>
+<Text dimColor>{`${first} ·`}</Text>
+</Box>
 <Button
 key={`model-${one.id}-${presses}`}
 label={name}
@@ -16027,7 +15987,7 @@ hover={{ scope, underline: true }}
 onPress={() => ((presses += 1), void update($, view, v => ({ ...v, picking: one.id })))}
 />
 <Box flexShrink={1} minWidth={0}>
-<Text dimColor wrap={isWhole ? 'wrap' : 'truncate-end'}>{` · ${rest}`}</Text>
+<Text dimColor wrap={isWhole ? 'wrap' : 'truncate-end'}>{rest ? ` · ${rest}` : ''}</Text>
 </Box>
 </Box>
 )
@@ -16110,8 +16070,12 @@ return isWhole ? node : <Box key={`lead-${need.id}`} flexDirection="column" padd
 })
 return [...blocks, ...(one.asksNext ?? []).map(ask => <Box key={`next-${one.id}-${ask.at}`} paddingLeft={isWhole ? 0 : lead}><Text dimColor wrap="truncate-end">{NEXT_LINE(ask.text)}</Text></Box>)]
 }
+const answeredNow = (one: Todo) => {
+const said = answeredOn(one, at, looksDelivered(one) || Boolean(one.closedAt), 60, true)
+return said && !one.chat && runsShownOn(one, at).length && /^✓ You pressed “[^”]*”$/.test(said.line) ? undefined : said
+}
 const answeredRow = (one: Todo) => {
-const said = answeredOn(one, at, looksDelivered(one) || Boolean(one.closedAt))
+const said = answeredNow(one)
 if (!said) return null
 return (
 <Box key={`pressed-${one.id}`} flexDirection="column">
@@ -16122,7 +16086,6 @@ return (
 </Button>
 </Box>
 ) : null}
-{said.ask ? answeredMore(table, `answered-${one.id}`, said.was, foldOf($, `answered-${one.id}`)) : null}
 <Box flexDirection="row" gap={2} height={1} overflow="hidden">
 <Box flexShrink={1} minWidth={0} height={1} overflow="hidden">
 <Button key={`answered-${one.id}-${presses}`} plain dimColor hover={{ scope: `answered-${one.id}`, underline: true }} onPress={() => openWork($, one.id)}>
@@ -16140,14 +16103,14 @@ return (
 }
 let cardNo = 0
 let keyed = false
-const stepLine = (one: Todo, kept: Item[], done: number) => {
+const stepLine = (one: Todo, kept: Item[]) => {
 if (one.status !== 'working' || one.chat) return null
 const doing = kept.find(item => item.state === 'doing')
 if (!doing) return null
 return (
 <Box key={`step-${one.id}`} flexDirection="row" gap={1} height={1} overflow="hidden" paddingLeft={lead}>
 <Box flexShrink={0}>
-<Text dimColor>{`To-do ${done + 1} of ${kept.length} ·`}</Text>
+<Text dimColor>Now ·</Text>
 </Box>
 <Box flexShrink={1} minWidth={0}>
 <Text wrap="truncate-end" dimColor={false}>{doing.text}</Text>
@@ -16192,6 +16155,7 @@ const kept = one.items.filter(item => item.state !== 'dropped')
 const done = kept.filter(item => item.state === 'done').length
 const tree = treeUnder(one)
 treeRows.set(one.id, tree.length)
+void madeNow($, one)
 const scope = `card-${one.id}`
 drawnOrder.push(one.id)
 const isMoment = isMomentNow && !isAbovePrompt
@@ -16261,14 +16225,9 @@ return there && pressOf(there) ? (
 </Box>
 {facts(one, false, kept.length > 0 ? `${done} of ${kept.length} to-dos done` : '')}
 </Box>
-{/* What it made so far, right under its title: side by side, each a press that opens it (in Details alone, in the list
-                drawn with the least in it) */}
-{(madeNow($, one)?.made.length || madeNow($, one)?.code) && !(paneId === LIST && squeeze >= 3) ? (
-<Box key={`made-lead-${one.id}`} paddingLeft={lead}>
-{madeChips($, table, one, `made-${one.id}`, () => openWork($, one.id))}
-</Box>
-) : null}
-{stepLine(one, kept, done)}
+{/* What it made is in its Details alone, under Files: the card is its to-dos, its time and its line (9 Dec, the person:
+                "PDFs, documents, files. I don't think I ever click on that") */}
+{stepLine(one, kept)}
 {/* Every part under the title starts at the title's own left edge (lead). What the card waits on, each a block, in
                 the order it came */}
 {cardNeeds(one).length ? (
@@ -17444,14 +17403,13 @@ const waitsCount = notices.length + askCards.reduce((n, one) => n + waitsOn(one)
 const blocksSign = (one: Todo, isOwn = false) => {
 const isKept = (need: Need) => !isOwn || !isAskOf(need, one.id)
 const rows = cardNeeds(one).filter(isKept).map(need => ({ at: need.at, rows: blockRows(need) }))
-const made = madeNow($, one)
-return [one.id, made?.made.length || made?.code ? 'made' : '', one.items.some(item => item.state === 'doing') ? 'doing' : '', rows.sort((a, b) => a.at - b.at).map(block => block.rows).join(','), isOwn ? '' : (picsShown.get(one.id) ?? []).join('')].join(':')
+return [one.id, one.items.some(item => item.state === 'doing') ? 'doing' : '', rows.sort((a, b) => a.at - b.at).map(block => block.rows).join(','), isOwn ? '' : (picsShown.get(one.id) ?? []).join('')].join(':')
 }
 const cardSign = (one: Todo) =>
 [
 blocksSign(one),
 runsShownOn(one, at).length,
-(said => (said ? (said.ask ? `answered 2${said.was?.details || said.was?.command ? unfolded.has(`answered-${one.id}`) : ''}` : 'answered') : ''))(answeredOn(one, at, looksDelivered(one) || Boolean(one.closedAt))),
+(said => (said ? (said.ask ? 'answered 2' : 'answered') : ''))(answeredNow(one)),
 needsPerson(one) ? 0 : looksDelivered(one) ? 1 : 2,
 treeRows.get(one.id) ?? 0,
 looksDelivered(one) ? `asks ${one.questions?.length ?? 0}` : '',

@@ -1828,7 +1828,8 @@ test("a chat's own thread may only read, run a single command in the background,
     expect([question?.props.color, question?.props.bold, (await answered.find({ type: 'Text', text: '✓ You answered “Push it”' }))?.props.dimColor, Boolean(await answered.find({ type: 'Text', text: '✓ Answered' })), Boolean(await answered.find({ type: 'Markdown', text: ABOUT }))]).toEqual([undefined, undefined, true, false, true])
     // (outlined in its task's colour as it stands: purple, as the task works on with the answer; "they should still be surrounded
     // by the color of their task")
-    expect((await answered.findAll({ type: 'Box' })).filter(one => one.key === 'outline-top').map(one => one.props.backgroundColor)).toEqual(['#8A63F0'])
+    // (its corners round, as every outline in the chat: the app's own border, never the panel's square strips)
+    expect((await answered.findAll({ type: 'Box' })).filter(one => /^outline-/.test(one.key ?? '')).map(one => [one.props.borderStyle, one.props.borderColor])).toEqual([['round', '#8A63F0']])
     expect((await answered.findAll({ type: 'Button' })).some(b => b.props.label === 'Push it')).toBe(false)
     await answered.unmount()
   }

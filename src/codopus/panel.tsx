@@ -357,8 +357,10 @@ const panelHooks = (on: On) => {
     // A card's top row is its facts alone: model, how full, to-dos and time, never its stage, which its colour and the line under
     // it say (18 Nov, the person: "This top row should never say 'waiting for its command'. It should only have context, model,
     // how many to-dos, and time"). Details, whose header is the whole card, still begins with how it ended
+    // The to-dos and the time come first, as what the person reads a card for; the model and how full it is follow (9 Dec, the
+    // person: "Ultimately, I care about the to-dos, the time")
     const glance = (one: Todo, count = '', isWhole = false) =>
-      [isWhole && stage(one) !== 'working' ? `${STAGE_WORD[stage(one)]}${(stage(one) === 'failed' || stage(one) === 'interrupted') && one.why ? ` · ${one.why}` : ''}` : '', modelName(one.model ?? ''), offModel(one), one.tokens ? share(one.tokens, windowOf(one)) : '', count, took((one.endedAt || at) - one.startedAt)].filter(Boolean).join(' · ')
+      [isWhole && stage(one) !== 'working' ? `${STAGE_WORD[stage(one)]}${(stage(one) === 'failed' || stage(one) === 'interrupted') && one.why ? ` · ${one.why}` : ''}` : '', count, took((one.endedAt || at) - one.startedAt), modelName(one.model ?? ''), offModel(one), one.tokens ? share(one.tokens, windowOf(one)) : ''].filter(Boolean).join(' · ')
     // The same line on running work, whose model's name is a control: dim like the rest, underlined under the pointer. Pressed,
     // the line becomes the three models, the one it runs on ticked; a press on one moves the work to it and closes the choice
     const { picking = '' } = lit.view
@@ -391,9 +393,13 @@ const panelHooks = (on: On) => {
             ))}
           </Box>
         )
-      const rest = [offModel(one), one.tokens ? share(one.tokens, windowOf(one)) : '', count, took(at - one.startedAt)].filter(Boolean).join(' · ')
+      const first = [count, took(at - one.startedAt)].filter(Boolean).join(' · ')
+      const rest = [offModel(one), one.tokens ? share(one.tokens, windowOf(one)) : ''].filter(Boolean).join(' · ')
       return (
-        <Box flexDirection="row" alignItems="flex-start">
+        <Box flexDirection="row" alignItems="center" paddingLeft={isWhole ? 0 : lead}>
+          <Box flexShrink={0}>
+            <Text dimColor>{`${first} ·`}</Text>
+          </Box>
           <Button
             key={`model-${one.id}-${presses}`}
             label={name}
@@ -403,7 +409,7 @@ const panelHooks = (on: On) => {
             onPress={() => ((presses += 1), void update($, view, v => ({ ...v, picking: one.id })))}
           />
           <Box flexShrink={1} minWidth={0}>
-            <Text dimColor wrap={isWhole ? 'wrap' : 'truncate-end'}>{` · ${rest}`}</Text>
+            <Text dimColor wrap={isWhole ? 'wrap' : 'truncate-end'}>{rest ? ` · ${rest}` : ''}</Text>
           </Box>
         </Box>
       )
@@ -513,7 +519,7 @@ const panelHooks = (on: On) => {
     // A card's blocks, one under the other in the order they came; a newer one goes under the older, so nothing already on the
     // card moves. Each is the one drawing (needBlock), on the small card as in Details
     // A question the person answered, by a press or in their own words, folds at once to two grey rows in its place, the question
-    // and the answer (answeredRow), and Details keeps both whole (19 Nov, the person: "when I answer, there is no need to keep
+    // and the answer (answeredRow), which go after a minute, and Details keeps both whole (19 Nov, the person: "when I answer, there is no need to keep
     // showing the question", its block; 29 Nov: "the question should still remain, so I know what I've answered to and what my
     // answer was"). The card closes up at once, with no space held under the line: a space held for a moment
     // so nothing moved under the pointer was still seen as a gap after every answer (19 Nov, Dima: "Can you make it so that there is
@@ -531,15 +537,21 @@ const panelHooks = (on: On) => {
       // (and under them each question its task asked meanwhile, waiting its turn: tools.tsx)
       return [...blocks, ...(one.asksNext ?? []).map(ask => <Box key={`next-${one.id}-${ask.at}`} paddingLeft={isWhole ? 0 : lead}><Text dimColor wrap="truncate-end">{NEXT_LINE(ask.text)}</Text></Box>)]
     }
-    // What the person last pressed or answered on a small card, in one grey line cut to one row, with the press that takes a
-    // button's answer back, and the question it answered in a grey row over it. Both open the card's Details, where the question
-    // and the answer are whole. They stay while the card asks nothing else, until it hands in its result (answeredOn)
+    // What the person just pressed or answered on a small card, in one grey line cut to one row, with the press that takes a
+    // button's answer back, and the question it answered in a grey row over it. It says what a press is doing and what came of
+    // it, and both rows go a minute after (ANSWER_SHOWN): an answered question or a pressed permission never stays on the card
+    // (9 Dec, the person: "It seems that this never goes off of the card"), with nothing of what it said folded under it, and
+    // Details keeps each with all it said and its answer. A question still open under a reply stays as long as it is
+    // (a bare "You pressed Allow" is not said beside the line of the command it let run, which says the same)
+    const answeredNow = (one: Todo) => {
+      const said = answeredOn(one, at, looksDelivered(one) || Boolean(one.closedAt), 60, true)
+      return said && !one.chat && runsShownOn(one, at).length && /^✓ You pressed “[^”]*”$/.test(said.line) ? undefined : said
+    }
     const answeredRow = (one: Todo) => {
-      const said = answeredOn(one, at, looksDelivered(one) || Boolean(one.closedAt))
+      const said = answeredNow(one)
       if (!said) return null
       return (
         <Box key={`pressed-${one.id}`} flexDirection="column">
-          {/* The question it answers stays over it, in one grey row */}
           {said.ask ? (
             <Box key={`asked-${one.id}`} height={1} overflow="hidden">
               <Button key={`answered-ask-${one.id}-${presses}`} plain dimColor hover={{ scope: `answered-${one.id}`, underline: true }} onPress={() => openWork($, one.id)}>
@@ -547,8 +559,6 @@ const panelHooks = (on: On) => {
               </Button>
             </Box>
           ) : null}
-          {/* What it said, folded under one press, whole once open */}
-          {said.ask ? answeredMore(table, `answered-${one.id}`, said.was, foldOf($, `answered-${one.id}`)) : null}
           <Box flexDirection="row" gap={2} height={1} overflow="hidden">
             <Box flexShrink={1} minWidth={0} height={1} overflow="hidden">
               <Button key={`answered-${one.id}-${presses}`} plain dimColor hover={{ scope: `answered-${one.id}`, underline: true }} onPress={() => openWork($, one.id)}>
@@ -569,18 +579,17 @@ const panelHooks = (on: On) => {
     // part has a fixed number of rows and is clipped to them, so a card changes height only as that to-do row comes and goes
     let cardNo = 0
     let keyed = false
-    // One row under the facts while the work runs: the to-do being done, numbered done + 1 of all kept, which is how far along it
-    // is (the edge's lighter part), not its place in the Details list. None is said while none is marked doing: a to-do not begun,
-    // or every one ticked, is no current to-do, and the facts row already counts them (18 Nov: "Next to-do 6 of 10" read as
-    // Codopus's own bookkeeping beside "5 of 10 to-dos done")
-    const stepLine = (one: Todo, kept: Item[], done: number) => {
+    // One row under the facts while the work runs: the to-do being done, with no number of its own, as the facts row over it
+    // counts them. None is said while none is marked doing: a to-do not begun, or every one ticked, is no current to-do (18 Nov:
+    // "Next to-do 6 of 10" read as Codopus's own bookkeeping beside "5 of 10 to-dos done")
+    const stepLine = (one: Todo, kept: Item[]) => {
       if (one.status !== 'working' || one.chat) return null
       const doing = kept.find(item => item.state === 'doing')
       if (!doing) return null
       return (
         <Box key={`step-${one.id}`} flexDirection="row" gap={1} height={1} overflow="hidden" paddingLeft={lead}>
           <Box flexShrink={0}>
-            <Text dimColor>{`To-do ${done + 1} of ${kept.length} ·`}</Text>
+            <Text dimColor>Now ·</Text>
           </Box>
           <Box flexShrink={1} minWidth={0}>
             <Text wrap="truncate-end" dimColor={false}>{doing.text}</Text>
@@ -635,6 +644,8 @@ const panelHooks = (on: On) => {
       const done = kept.filter(item => item.state === 'done').length
       const tree = treeUnder(one)
       treeRows.set(one.id, tree.length)
+      // (what it made is listed as its card is drawn, for its Details, its result and the chat's ledger, though the card shows none)
+      void madeNow($, one)
       const scope = `card-${one.id}`
       drawnOrder.push(one.id)
       // Just finished, in its moment at the top: outlined in the green of what is done, as an allowed notice is. The outline takes
@@ -710,15 +721,10 @@ const panelHooks = (on: On) => {
               </Box>
               {facts(one, false, kept.length > 0 ? `${done} of ${kept.length} to-dos done` : '')}
             </Box>
-            {/* What it made so far, right under its title: side by side, each a press that opens it (in Details alone, in the list
-                drawn with the least in it) */}
-            {(madeNow($, one)?.made.length || madeNow($, one)?.code) && !(paneId === LIST && squeeze >= 3) ? (
-              <Box key={`made-lead-${one.id}`} paddingLeft={lead}>
-                {madeChips($, table, one, `made-${one.id}`, () => openWork($, one.id))}
-              </Box>
-            ) : null}
-            {/* The to-do it is on, numbered by how many are done, as the edge's lighter part is, so the edge, the count and the row agree */}
-            {stepLine(one, kept, done)}
+            {/* What it made is in its Details alone, under Files: the card is its to-dos, its time and its line (9 Dec, the person:
+                "PDFs, documents, files. I don't think I ever click on that") */}
+            {/* The to-do it is on */}
+            {stepLine(one, kept)}
             {/* Every part under the title starts at the title's own left edge (lead). What the card waits on, each a block, in
                 the order it came */}
             {cardNeeds(one).length ? (
@@ -2130,21 +2136,20 @@ const panelHooks = (on: On) => {
       ...askCards.map(one => ({ ...(isKeptUp(one) ? { rank: 0, at: placeOf(one), what: whatOf(one) } : isFinishing(one) ? { rank: 1, at: -finishFrom(one), what: '' } : { rank: 2, at: -Math.max(upSince(one), isLeftUp(one) ? one.endedAt : 0), what: '' }), draw: () => small(one), sign: () => cardSign(one), card: one as Todo | undefined })),
     ].sort((a, b) => a.rank - b.rank || a.at - b.at)
     const waitsCount = notices.length + askCards.reduce((n, one) => n + waitsOn(one), 0)
-    // What stands above a small card's blocks: its title's rows, what it made, its to-do line, then its blocks, each by its rows, and
+    // What stands above a small card's blocks: its title's rows, its to-do line, then its blocks, each by its rows, and
     // the pictures it draws (a block answered goes at once, with no space held, so the cards under it are marked moved). A whole card
     // adds what it shows under them too. Of a card's own blocks, its question's is left out (`isOwn`), pictures and all: that one
     // changing is the question itself, there before the person's eyes
     const blocksSign = (one: Todo, isOwn = false) => {
       const isKept = (need: Need) => !isOwn || !isAskOf(need, one.id)
       const rows = cardNeeds(one).filter(isKept).map(need => ({ at: need.at, rows: blockRows(need) }))
-      const made = madeNow($, one)
-      return [one.id, made?.made.length || made?.code ? 'made' : '', one.items.some(item => item.state === 'doing') ? 'doing' : '', rows.sort((a, b) => a.at - b.at).map(block => block.rows).join(','), isOwn ? '' : (picsShown.get(one.id) ?? []).join('')].join(':')
+      return [one.id, one.items.some(item => item.state === 'doing') ? 'doing' : '', rows.sort((a, b) => a.at - b.at).map(block => block.rows).join(','), isOwn ? '' : (picsShown.get(one.id) ?? []).join('')].join(':')
     }
     const cardSign = (one: Todo) =>
       [
         blocksSign(one),
         runsShownOn(one, at).length,
-        (said => (said ? (said.ask ? `answered 2${said.was?.details || said.was?.command ? unfolded.has(`answered-${one.id}`) : ''}` : 'answered') : ''))(answeredOn(one, at, looksDelivered(one) || Boolean(one.closedAt))),
+        (said => (said ? (said.ask ? 'answered 2' : 'answered') : ''))(answeredNow(one)),
         needsPerson(one) ? 0 : looksDelivered(one) ? 1 : 2,
         treeRows.get(one.id) ?? 0,
         looksDelivered(one) ? `asks ${one.questions?.length ?? 0}` : '',
