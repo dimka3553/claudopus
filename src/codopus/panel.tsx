@@ -575,9 +575,9 @@ const panelHooks = (on: On) => {
     // part has a fixed number of rows and is clipped to them, so a card changes height only as that to-do row comes and goes
     let cardNo = 0
     let keyed = false
-    // One row under the facts while the work runs: the to-do being done, with no number of its own, as the facts row over it
-    // counts them. None is said while none is marked doing: a to-do not begun, or every one ticked, is no current to-do (18 Nov:
-    // "Next to-do 6 of 10" read as Codopus's own bookkeeping beside "5 of 10 to-dos done")
+    // One row under the facts while the work runs: the to-do being done with its number among them, and the facts row over it
+    // then says no count, so the to-dos are said once (9 Dec, the person: "the to-dos, done, and now, which technically is also
+    // a to-do, are separate. They could probably be the same thing"). With none marked doing the facts row counts them
     const stepLine = (one: Todo, kept: Item[]) => {
       if (one.status !== 'working' || one.chat) return null
       const doing = kept.find(item => item.state === 'doing')
@@ -585,7 +585,7 @@ const panelHooks = (on: On) => {
       return (
         <Box key={`step-${one.id}`} flexDirection="row" gap={1} height={1} overflow="hidden" paddingLeft={lead}>
           <Box flexShrink={0}>
-            <Text dimColor>Now ·</Text>
+            <Text dimColor>{`To-do ${kept.filter(item => item.state === 'done').length + 1} of ${kept.length} ·`}</Text>
           </Box>
           <Box flexShrink={1} minWidth={0}>
             <Text wrap="truncate-end" dimColor={false}>{doing.text}</Text>
@@ -630,6 +630,15 @@ const panelHooks = (on: On) => {
           <Text dimColor={p.where !== 'mac'} wrap="wrap">{placeLine(p)}</Text>
         </Box>
       )
+    // What a card has to open: the part of its result a task at work handed in early, first, then seeItems
+    const toSee = (one: Todo): OpenItem[] => [
+      ...(one.status === 'working' && !one.chat && resultOf(one) ? [{ key: 'part', label: 'Result so far', kind: 'doc' as const, alt: 'Result', onPress: () => openReport($, resultOf(one)?.id ?? '') }] : []),
+      ...seeItems($, one, () => openWork($, one.id)),
+    ]
+    // What a delivered card's result found, in its own first words, under the line of its stage: most results are never opened
+    // (9 Dec: one View report press to dozens of results), so what came out is said where the person already looks
+    const gistOf1 = (one: Todo) => (looksDelivered(one) && !one.chat ? (resultOf(one)?.gist ?? '') : '')
+    const gistRows = (one: Todo) => (gistOf1(one) ? (gistOf1(one).length > perRow ? 2 : 1) : 0)
     const small = (one: Todo) => {
       // In the terminal, while the letters are keys, the first nine cards are numbered and the number opens the card's Details
       // A card in its moment at the top is not numbered, so the others keep their numbers through it
@@ -640,8 +649,7 @@ const panelHooks = (on: On) => {
       const done = kept.filter(item => item.state === 'done').length
       const tree = treeUnder(one)
       treeRows.set(one.id, tree.length)
-      // (what it made is listed as its card is drawn, for its Details, its result and the chat's ledger, though the card shows none)
-      void madeNow($, one)
+      const toOpen = toSee(one)
       const scope = `card-${one.id}`
       drawnOrder.push(one.id)
       // Just finished, in its moment at the top: outlined in the green of what is done, as an allowed notice is. The outline takes
@@ -715,10 +723,14 @@ const panelHooks = (on: On) => {
                   </Box>
                 ) : null}
               </Box>
-              {facts(one, false, kept.length > 0 ? `${done} of ${kept.length} to-dos done` : '')}
+              {facts(one, false, kept.length > 0 && !stepLine(one, kept) ? `${done} of ${kept.length} to-dos done` : '')}
             </Box>
-            {/* What it made is in its Details alone, under Files: the card is its to-dos, its time and its line (9 Dec, the person:
-                "PDFs, documents, files. I don't think I ever click on that") */}
+            {/* What it has for the person to open */}
+            {toOpen.length && !(paneId === LIST && squeeze >= 3) ? (
+              <Box key={`made-lead-${one.id}`} paddingLeft={lead}>
+                {openRow(table, `made-${one.id}`, toOpen, presses, () => void ((presses += 1), openWork($, one.id)))}
+              </Box>
+            ) : null}
             {/* The to-do it is on */}
             {stepLine(one, kept)}
             {/* Every part under the title starts at the title's own left edge (lead). What the card waits on, each a block, in
@@ -761,6 +773,11 @@ const panelHooks = (on: On) => {
               </Box>
             </Box>
             )}
+            {gistRows(one) ? (
+              <Box key={`gist-${one.id}`} flexDirection="row" alignItems="flex-start" height={gistRows(one)} flexShrink={0} overflow="hidden" paddingLeft={lead}>
+                <Box flexGrow={1} flexShrink={1} minWidth={0}><Text wrap="wrap">{cut(gistOf1(one), room)}</Text></Box>
+              </Box>
+            ) : null}
             {/* Under Done, where what its task built is, in one line: on main, saved on GitHub as a branch (a press opens the
                 branch's page there), or only on this Mac with what is not pushed or committed (keep.tsx placeWork) */}
             {stage(one) === 'done' && one.place && !isMarkedNow ? placeRow(one, one.place) : null}
@@ -2132,14 +2149,14 @@ const panelHooks = (on: On) => {
       ...askCards.map(one => ({ ...(isKeptUp(one) ? { rank: 0, at: placeOf(one), what: whatOf(one) } : isFinishing(one) ? { rank: 1, at: -finishFrom(one), what: '' } : { rank: 2, at: -Math.max(upSince(one), isLeftUp(one) ? one.endedAt : 0), what: '' }), draw: () => small(one), sign: () => cardSign(one), card: one as Todo | undefined })),
     ].sort((a, b) => a.rank - b.rank || a.at - b.at)
     const waitsCount = notices.length + askCards.reduce((n, one) => n + waitsOn(one), 0)
-    // What stands above a small card's blocks: its title's rows, its to-do line, then its blocks, each by its rows, and
+    // What stands above a small card's blocks: its title's rows, what it has to open, its to-do line, then its blocks, each by its rows, and
     // the pictures it draws (a block answered goes at once, with no space held, so the cards under it are marked moved). A whole card
     // adds what it shows under them too. Of a card's own blocks, its question's is left out (`isOwn`), pictures and all: that one
     // changing is the question itself, there before the person's eyes
     const blocksSign = (one: Todo, isOwn = false) => {
       const isKept = (need: Need) => !isOwn || !isAskOf(need, one.id)
       const rows = cardNeeds(one).filter(isKept).map(need => ({ at: need.at, rows: blockRows(need) }))
-      return [one.id, one.items.some(item => item.state === 'doing') ? 'doing' : '', rows.sort((a, b) => a.at - b.at).map(block => block.rows).join(','), isOwn ? '' : (picsShown.get(one.id) ?? []).join('')].join(':')
+      return [one.id, toSee(one).length ? 'made' : '', gistRows(one), one.items.some(item => item.state === 'doing') ? 'doing' : '', rows.sort((a, b) => a.at - b.at).map(block => block.rows).join(','), isOwn ? '' : (picsShown.get(one.id) ?? []).join('')].join(':')
     }
     const cardSign = (one: Todo) =>
       [

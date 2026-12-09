@@ -2,6 +2,13 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.461 · 9 December 2026
+- A task now puts on its card what is of use to you, of any kind and under its own words (`The home screen you asked for`, `Before and after`, `The page, live`): what you asked for, what shows the work is done, what answers your question. One press opens each.
+- After those, the card names only what you are meant to open: the address of a server it is running, then the documents, pictures and links its result points you to. A press opens each. Everything else it made stays in its Details, under Files.
+- A delivered card says what its result found, in the result's own first words, under its Delivered line, so you know what came out without opening the report.
+- A task that handed in a part of its result early has `Result so far` on its card, which opens that part.
+- A working card says its to-dos once: `To-do 3 of 4 · Lay out the brand book` in one line, in place of a count on the top line and a separate `Now` line.
+
 ## 0.2.460 · 9 December 2026
 - The Codopus brand books are on the website at codopus.ai/brand: the front page, the brand identity, the design system and every screen, with live motion.
 

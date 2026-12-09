@@ -37,7 +37,8 @@ export type Item = { text: string; state: 'open' | 'doing' | 'done' | 'dropped' 
 // Claude artifact, a staging address. `placed` keeps when that was worked out and each repo's facts, to look again from
 export type MadeKind = 'picture' | 'video' | 'pdf' | 'sheet' | 'doc' | 'file' | 'link' | 'artifact'
 export type MadePlace = 'live' | 'pull' | 'branch' | 'mac' | 'release' | 'published' | 'staging'
-export type Made = { path: string; name: string; kind: MadeKind; at?: number; where?: MadePlace }
+// (`isNamed`: one a result of its task names or a link it put up, which is what the person is pointed to)
+export type Made = { path: string; name: string; kind: MadeKind; at?: number; where?: MadePlace; isNamed?: true }
 export type CodeFile = { path: string; inRepo: string; plus: number; minus: number; isNew?: boolean; where?: MadePlace }
 export type CodeMade = { count: number; plus: number; minus: number; files?: CodeFile[]; since?: number }
 export type RepoPlace = { top: string; repo?: string; branch?: string; sha?: string; place: MadePlace; url?: string }
@@ -207,6 +208,8 @@ export type Todo = {
   // What its result leaves open for the person, a line each, from its last note, and the buttons that answer them: as it hands in its
   // result they become its question (resultAsk), so the card waits for the person as any question does
   questions?: string[]
+  // What its notes gave to open from its card (openrow.tsx cardShows)
+  shown?: { what: string; open: string }[]
   questionChoices?: string[]
   // What those questions are about, in full, given with them: under the question they become (cards.tsx, resultAsk)
   questionDetails?: string

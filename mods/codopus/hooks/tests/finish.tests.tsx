@@ -1879,6 +1879,10 @@ test('a task keeps a finished part of its result while it works on: its card kee
   expect(files.get(reportsOf()[0] ?? '')).toBe(`${part}\n`)
   expect(taken.result).toContain('not shown in the chat')
   expect(taken.result).not.toContain('SendMessage')
+  // Its card has it one press away while the task works on (9 Dec, the person: "If I need something, I can get it quickly")
+  const partList = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
+  expect(await until(async () => (await partList.findAll({ type: 'Button' })).find(one => one.props.label === 'Result so far'))).toBeDefined()
+  await partList.unmount()
   await clock.advance(1000)
   expect([...files.values()].some(text => text.includes('"partsForChat"'))).toBe(false)
   // The chat's next message carries no part, of this task or of another

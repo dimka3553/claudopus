@@ -42,6 +42,8 @@ import { HISTORY_MOST, PAGE_FRESH, PAGE_SYSTEM, factCalls, gainedSince, holdsSte
 import { readsOnly } from './reads'
 import { mark, madeKindOf, TILE_W, TILE_H, SVG_FONT, pageIcon, endingOf, ENDING_COLORS, iconOf, svgOfIcon, tileSvg, clipId, tilePicture, tilePlay, tileBadge, tileIcon, oneTile, pileTile, BAR_W, BAR_H, BAR_CELLS, ADDED, REMOVED, barShare, barSvg, barCells, linesWord, sharedStart, bareName } from './tiles'
 import type { Face } from './tiles'
+import { openRow, cardShows, shownItems } from './openrow'
+import type { OpenItem } from './openrow'
 import { feedbackBody, feedbackId, feedbackOf, feedbackPage, feedbackReady, feedbackSent, feedbackTask, feedbackText, feedbackView, FEEDBACK_API, FEEDBACK_DIR, FEEDBACK_EMPTY, FEEDBACK_NONE, FEEDBACK_PANE, FEEDBACK_SHOWN, FEEDBACK_TITLE, isFeedbackId, namesOf, PROBLEM_MOST, setupLine } from './feedback'
 import type { Feedback, FeedbackActs, FeedbackMode } from './feedback'
 import { groupPlace, isSettled, ownWord, PLACE_AGAIN, PLACE_W, placeSvg, placeWith, thingWord } from './places'
@@ -5725,13 +5727,13 @@ continue
 }
 if ((kind !== 'file' && !TEXT_DOC.test(path)) || isNamed) {
 if (!isNamed && (TEMP.test(path) || (dir && path.startsWith(`${dir}/`)))) continue
-made.push({ path, name: fileName(path), kind, at: Math.round(stat.mtimeMs) })
+made.push({ path, name: fileName(path), kind, at: Math.round(stat.mtimeMs), ...(isNamed ? { isNamed: true as const } : {}) })
 }
 }
 const order = new Map<string, number>()
 for (const [n, given] of [...named, ...wrote].entries()) if (!order.has(given.replace(/^\/private(?=\/(tmp|var)\/)/, ''))) order.set(given.replace(/^\/private(?=\/(tmp|var)\/)/, ''), n)
 made.sort((a, b) => (order.get(a.path) ?? 0) - (order.get(b.path) ?? 0))
-for (const link of [...new Set([...said.filter(isLink), ...linksIn(answer)])]) made.push(ARTIFACT.test(link) ? { path: link, name: titles[link] ?? 'Claude artifact', kind: 'artifact' } : { path: link, name: linkName(link), kind: 'link' })
+for (const link of [...new Set([...said.filter(isLink), ...linksIn(answer)])]) made.push(ARTIFACT.test(link) ? { path: link, name: titles[link] ?? 'Claude artifact', kind: 'artifact', isNamed: true } : { path: link, name: linkName(link), kind: 'link', isNamed: true })
 const code = byTop.size ? await codeOf($, byTop, since).catch(() => undefined) : undefined
 return { made, ...(code ? { code } : {}) }
 }
@@ -5923,6 +5925,19 @@ const opened = await openOn($, one.path)
 if (opened.exitCode !== 0) await log($, `${one.path} not opened: ${opened.stderr}`)
 }
 const openPiles = new Set<string>()
+const serversOf = (one: Todo) => (one.chat ? [] : [...new Set(jobsOf(one).filter(job => job.kind === 'server' && job.port && !isScreenStart(job.cmd)).map(job => String(job.port)))])
+const seeItems = ($: EngineInterface, one: Todo, onOpenWork: () => void): OpenItem[] => [
+...shownItems(one.shown, (made, surface) => void ((presses += 1), openMade($, made, '', '', surface as RenderSurface))),
+...serversOf(one).filter(port => !one.shown?.some(given => given.open.includes(`localhost:${port}`))).map(port => ({ key: `server-${port}`, label: `localhost:${port} ↗`, kind: 'link' as const, alt: 'Server', onPress: () => void ((presses += 1), openOn($, `http://localhost:${port}`).catch(err => log($, `server page not opened: ${String(err)}`))) })),
+...thingsOf({ made: (madeNow($, one)?.made ?? []).filter(made => made.isNamed && !one.shown?.some(given => given.open === made.path)) }, () => false).map(thing => ({
+key: thing.key,
+label: `${middleCut(thing.label, 26)}${thing.kind === 'link' ? ' ↗' : ''}`,
+kind: thing.kind,
+alt: thing.kind === 'link' ? 'Link' : thing.kind === 'artifact' ? 'Artifact' : madeKindOf(thing.kind).one.replace(/^\w/, c => c.toUpperCase()),
+path: thing.files[0]?.path,
+onPress: (press: { surface?: string }) => void ((presses += 1), thing.files.length > 1 ? onOpenWork() : thing.files[0] ? openMade($, thing.files[0], '', '', press.surface as RenderSurface) : undefined),
+})),
+]
 const madeTiles = ($: EngineInterface, ui: Ui, files: FilesMade, pane: string, key: string, owner: string, surface?: RenderSurface, gen = '', isLean = false) => {
 if (!files.made.length && !files.code) return null
 const { Box, Button, Text } = ui
@@ -14789,6 +14804,7 @@ const input = e as unknown as { text?: string; decision?: boolean; task?: string
 const asked = Array.isArray(input.questions) ? input.questions.map(one => oneLine(typeof one === 'string' ? one : '').slice(0, QUESTION_CHARS)).filter(Boolean).slice(0, QUESTIONS_KEPT) : undefined
 const answers = choicesOf(input.choices, LEAVES_OPEN)
 const text = oneLine(input.text ?? '').slice(0, NOTE_CHARS)
+const toShow = cardShows((e as { show?: unknown }).show)
 if (!text) return { result: 'A note needs its text.' }
 if (e.agentId === undefined) return { result: "Only a background task writes notes." }
 const about = cut(aboutOf(input.details), ASK_DETAILS)
@@ -14798,7 +14814,7 @@ if (lacks) {
 return { result: named(ASK_THIN(lacks, resultChoices(asked ?? [], answers).length > 0, true)) }
 }
 const kind: Entry['kind'] = input.decision ? 'decision' : 'note'
-await change($, e.agentId, (one, at) => ({ ...one, entries: [...one.entries, { at, kind, text }].slice(-ENTRIES_KEPT), ...(asked && one.id === e.agentId ? { questions: asked.length ? asked : undefined, questionChoices: asked.length && answers.length ? answers : undefined, questionDetails: asked.length && about ? about : undefined } : {}) }))
+await change($, e.agentId, (one, at) => ({ ...one, entries: [...one.entries, { at, kind, text }].slice(-ENTRIES_KEPT), ...(toShow && one.id === e.agentId ? { shown: toShow.length ? toShow : undefined } : {}), ...(asked && one.id === e.agentId ? { questions: asked.length ? asked : undefined, questionChoices: asked.length && answers.length ? answers : undefined, questionDetails: asked.length && about ? about : undefined } : {}) }))
 const task = oneLine(input.task ?? '').slice(0, 400)
 if (!task) return { result: 'Noted.' }
 const list = await read($, todos)
@@ -16109,7 +16125,7 @@ if (!doing) return null
 return (
 <Box key={`step-${one.id}`} flexDirection="row" gap={1} height={1} overflow="hidden" paddingLeft={lead}>
 <Box flexShrink={0}>
-<Text dimColor>Now ·</Text>
+<Text dimColor>{`To-do ${kept.filter(item => item.state === 'done').length + 1} of ${kept.length} ·`}</Text>
 </Box>
 <Box flexShrink={1} minWidth={0}>
 <Text wrap="truncate-end" dimColor={false}>{doing.text}</Text>
@@ -16146,6 +16162,12 @@ p.page ? (
 <Text dimColor={p.where !== 'mac'} wrap="wrap">{placeLine(p)}</Text>
 </Box>
 )
+const toSee = (one: Todo): OpenItem[] => [
+...(one.status === 'working' && !one.chat && resultOf(one) ? [{ key: 'part', label: 'Result so far', kind: 'doc' as const, alt: 'Result', onPress: () => openReport($, resultOf(one)?.id ?? '') }] : []),
+...seeItems($, one, () => openWork($, one.id)),
+]
+const gistOf1 = (one: Todo) => (looksDelivered(one) && !one.chat ? (resultOf(one)?.gist ?? '') : '')
+const gistRows = (one: Todo) => (gistOf1(one) ? (gistOf1(one).length > perRow ? 2 : 1) : 0)
 const small = (one: Todo) => {
 const isMomentNow = (isFinishMoment(one) && !keptUpNow.has(one.id) && !isDismissed(one)) || isDoneMoment(one, at)
 if (!isMomentNow) cardNo += 1
@@ -16154,7 +16176,7 @@ const kept = one.items.filter(item => item.state !== 'dropped')
 const done = kept.filter(item => item.state === 'done').length
 const tree = treeUnder(one)
 treeRows.set(one.id, tree.length)
-void madeNow($, one)
+const toOpen = toSee(one)
 const scope = `card-${one.id}`
 drawnOrder.push(one.id)
 const isMoment = isMomentNow && !isAbovePrompt
@@ -16222,10 +16244,13 @@ return there && pressOf(there) ? (
 </Box>
 ) : null}
 </Box>
-{facts(one, false, kept.length > 0 ? `${done} of ${kept.length} to-dos done` : '')}
+{facts(one, false, kept.length > 0 && !stepLine(one, kept) ? `${done} of ${kept.length} to-dos done` : '')}
 </Box>
-{/* What it made is in its Details alone, under Files: the card is its to-dos, its time and its line (9 Dec, the person:
-                "PDFs, documents, files. I don't think I ever click on that") */}
+{toOpen.length && !(paneId === LIST && squeeze >= 3) ? (
+<Box key={`made-lead-${one.id}`} paddingLeft={lead}>
+{openRow(table, `made-${one.id}`, toOpen, presses, () => void ((presses += 1), openWork($, one.id)))}
+</Box>
+) : null}
 {stepLine(one, kept)}
 {/* Every part under the title starts at the title's own left edge (lead). What the card waits on, each a block, in
                 the order it came */}
@@ -16263,6 +16288,11 @@ return there && pressOf(there) ? (
 </Box>
 </Box>
 )}
+{gistRows(one) ? (
+<Box key={`gist-${one.id}`} flexDirection="row" alignItems="flex-start" height={gistRows(one)} flexShrink={0} overflow="hidden" paddingLeft={lead}>
+<Box flexGrow={1} flexShrink={1} minWidth={0}><Text wrap="wrap">{cut(gistOf1(one), room)}</Text></Box>
+</Box>
+) : null}
 {/* Under Done, where what its task built is, in one line: on main, saved on GitHub as a branch (a press opens the
                 branch's page there), or only on this Mac with what is not pushed or committed (keep.tsx placeWork) */}
 {stage(one) === 'done' && one.place && !isMarkedNow ? placeRow(one, one.place) : null}
@@ -17402,7 +17432,7 @@ const waitsCount = notices.length + askCards.reduce((n, one) => n + waitsOn(one)
 const blocksSign = (one: Todo, isOwn = false) => {
 const isKept = (need: Need) => !isOwn || !isAskOf(need, one.id)
 const rows = cardNeeds(one).filter(isKept).map(need => ({ at: need.at, rows: blockRows(need) }))
-return [one.id, one.items.some(item => item.state === 'doing') ? 'doing' : '', rows.sort((a, b) => a.at - b.at).map(block => block.rows).join(','), isOwn ? '' : (picsShown.get(one.id) ?? []).join('')].join(':')
+return [one.id, toSee(one).length ? 'made' : '', gistRows(one), one.items.some(item => item.state === 'doing') ? 'doing' : '', rows.sort((a, b) => a.at - b.at).map(block => block.rows).join(','), isOwn ? '' : (picsShown.get(one.id) ?? []).join('')].join(':')
 }
 const cardSign = (one: Todo) =>
 [
