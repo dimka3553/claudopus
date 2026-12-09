@@ -3579,6 +3579,15 @@ enum Focus { case none, app(pid_t) }
                             self.hunts[id] = (t, Date().addingTimeInterval(min(pow(2, Double(t)) / 2, 15)))
                         }
                         for (i, w) in found.found.enumerated() { self.bringHere(w, i) }
+                        // one a screen reader has never been told of (born on a desktop of the person's that does not show, behind
+                        // their full-screen app) is not found by its number: it is chosen from the app's Window menu, as the person
+                        // would choose it there, which gives it the app's keys, and so the screen is told of it and brings it here
+                        // (9 Dec, the task itself chose Logic Pro's Window > Move to Task screen to bring its song's window over)
+                        let got = Set(found.found.compactMap { windowNumber($0) })
+                        for id in lost.subtracting(found.others).subtracting(got) {
+                            if let t = self.allWindows.list.first(where: { ($0[kCGWindowNumber as String] as? Int) == id })?[kCGWindowName as String] as? String,
+                               self.chooseFromWindowMenu(pid, t) { self.pulls = max(self.pulls, 8) }
+                        }
                     }
                 }
             }
@@ -3606,6 +3615,28 @@ enum Focus { case none, app(pid_t) }
     private var hunts: [Int: (tries: Int, next: Date)] = [:]
     private func isHuntable(_ id: Int) -> Bool { hunts[id].map { $0.tries < Screen.huntTries && Date() >= $0.next } ?? true }
     static let huntTries = 8, notAWindow = 99
+    /// A window of an app's chosen by its name from the app's Window menu (where the Mac lists each of its windows), so it has the
+    /// app's keys; never another menu's item of the same name. True when chosen.
+    private func chooseFromWindowMenu(_ pid: pid_t, _ title: String) -> Bool {
+        guard !title.isEmpty else { return false }
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 1)
+        guard let bar: AXUIElement = axElement(app, kAXMenuBarAttribute) else { return false }
+        func items(_ el: AXUIElement) -> [AXUIElement] {
+            let kids: [AXUIElement] = axValue(el, kAXChildrenAttribute) ?? []
+            if kids.count == 1, (axValue(kids[0], kAXRoleAttribute) as String?) == "AXMenu" { return axValue(kids[0], kAXChildrenAttribute) ?? [] }
+            return kids
+        }
+        func named(_ el: AXUIElement) -> String { (axValue(el, kAXTitleAttribute) as String?) ?? "" }
+        // (the Window menu: by its name, or by the Mac's own items in it that move a window to a display)
+        for top in items(bar).dropFirst(2).reversed() {
+            let inside = items(top)
+            guard named(top) == "Window" || inside.contains(where: { let n = named($0); return n.hasPrefix("Move to ") || n.hasPrefix("Move & Resize") }),
+                  let item = inside.first(where: { named($0) == title }) else { continue }
+            return AXUIElementPerformAction(item, kAXPressAction as CFString) == .success
+        }
+        return false
+    }
     /// The windows of the screen's apps that are not on it, by app and name: on the person's display or a desktop of theirs that
     /// does not show, while the screen brings them here (not one long looked for and never found, nor one that is no window a
     /// person uses)
@@ -3613,7 +3644,10 @@ enum Focus { case none, app(pid_t) }
         var out: [(app: String, name: String)] = []
         for a in apps where !a.isTerminated && a.processIdentifier != browser?.processIdentifier {
             let ids = strays(a.processIdentifier).filter { hunts[$0].map { $0.tries < Screen.huntTries } ?? true }
-            for w in allWindows.list where ids.contains(w[kCGWindowNumber as String] as? Int ?? -1) { out.append((a.localizedName ?? "an app", w[kCGWindowName as String] as? String ?? "")) }
+            // (a window with a name: one with none is the app's own, never shown, such as its menus' frames)
+            for w in allWindows.list where ids.contains(w[kCGWindowNumber as String] as? Int ?? -1) {
+                if let n = w[kCGWindowName as String] as? String, !n.isEmpty { out.append((a.localizedName ?? "an app", n)) }
+            }
         }
         return out
     }
@@ -3621,7 +3655,7 @@ enum Focus { case none, app(pid_t) }
     private func awaySaid() -> String {
         let w = away()
         guard !w.isEmpty else { return "" }
-        let names = w.prefix(4).map { "\($0.app)'s window\($0.name.isEmpty ? "" : " \"\($0.name)\"")" }.joined(separator: ", ")
+        let names = w.prefix(4).map { "\($0.app)'s window \"\($0.name)\"" }.joined(separator: ", ")
         return "\n\(names) \(w.count == 1 ? "is" : "are") not on the screen yet, so View screen does not show \(w.count == 1 ? "it" : "them"): the screen brings \(w.count == 1 ? "it" : "them") here as soon as the app answers (`screen \(name) windows` says when)"
     }
     /// The helper process that draws what is in a window of an app's, and its own window for it, when the Mac runs one for the

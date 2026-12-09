@@ -285,6 +285,8 @@ final class D: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     p.submenu!.addItem(withTitle: "Save Box", action: #selector(save), keyEquivalent: "").target = self
     p.submenu!.addItem(withTitle: "Delete Immediately", action: #selector(send), keyEquivalent: "").target = self
     p.submenu!.addItem(withTitle: "Away Later", action: #selector(goAway), keyEquivalent: "").target = self
+    // (and a Window menu, as a document's app has, which the Mac fills with its windows and a Move to each other display)
+    let wm = NSMenuItem(); wm.submenu = NSMenu(title: "Window"); bar.addItem(wm); NSApp.windowsMenu = wm.submenu
     NSApp.mainMenu = bar
     win = NSWindow(contentRect: NSRect(x: 120, y: 120, width: 520, height: 140), styleMask: [.titled], backing: .buffered, defer: false)
     let b = NSButton(title: "Press me", target: self, action: #selector(press)); b.frame = NSRect(x: 360, y: 16, width: 120, height: 32)
