@@ -1849,9 +1849,9 @@ test('a result that says what you have, where it is and how to see it opens with
   // Push it presses the go-ahead its task asks for: the release is allowed and the task told, as the press on its card does
   await pressed(one, (await one.findAll({ type: 'Button' })).find(b => /^glance-push-/.test(b.key ?? ''))?.key ?? '')
   expect(await until(async () => [...resumed, ...appended].find(line => line.startsWith('a1: ') && line.includes('pressed "Push it" in answer to your question')))).toContain('Push the pricing page to main?')
-  // and it shows at once that it was pressed: one grey line in the button's place, on its page and in the chat (9 Dec)
+  // and it shows at once that it was pressed: the button stays in its place, greyed, saying it is going, on its page and in the chat (9 Dec)
   for (const drawn of [one, reply]) {
-    expect((await until(async () => drawn.find({ type: 'Text', text: '✓ You pressed “Push it”' })))?.props.dimColor).toBe(true)
+    expect((await until(async () => (await drawn.findAll({ type: 'Button' })).find(b => /^glance-pushed-/.test(b.key ?? ''))))?.props).toMatchObject({ label: '✓ Pushing…', dimColor: true })
     expect((await drawn.findAll({ type: 'Button' })).some(b => /^glance-push-/.test(b.key ?? ''))).toBe(false)
   }
 })
@@ -1881,8 +1881,8 @@ const pushedWorld = async ($: Parameters<TestBody>[0], on: On) => {
   const push = await until(async () => (await reply.findAll({ type: 'Button' })).find(b => /^glance-push-/.test(b.key ?? '')))
   expect(push?.props.label).toBe('Push it')
   await pressed(reply, push?.key ?? '')
-  // At once, one grey line of what was pressed in its place, and the task is told the press is its go-ahead
-  expect((await until(async () => reply.find({ type: 'Text', text: '✓ You pressed “Push it”' })))?.props.dimColor).toBe(true)
+  // At once the button stays greyed, saying it is going, and the task is told the press is its go-ahead
+  expect((await until(async () => (await reply.findAll({ type: 'Button' })).find(b => /^glance-pushed-/.test(b.key ?? ''))))?.props).toMatchObject({ label: '✓ Pushing…', dimColor: true })
   expect((await reply.findAll({ type: 'Button' })).some(b => /^glance-push-/.test(b.key ?? ''))).toBe(false)
   expect(await until(async () => [...w.resumed, ...w.appended].find(line => line.startsWith('a1: ') && line.includes('Sam pressed "Push it" on your result')))).toContain('That press is their go-ahead')
   const release = (id: string) => $.tool.call({ tool: 'Bash', tool_use_id: id, agentId: 'a1', command: `hold x${id}; /plug/codopus/bin/release` } as never) as Promise<{ deny?: string }>

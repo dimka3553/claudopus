@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.444 · 9 December 2026
+- A pressed Push it on a result now stays in its place, greyed, and says how it stands: "✓ Pushing…" while the task puts it out, then "✓ Pushed" once it is out, instead of disappearing. Pressing it then opens the task.
+
 ## 0.2.443 · 9 December 2026
 - Push it on a result in the chat is now your real go-ahead, the same as the one on the task's card, even when the task had not asked for it yet: the task puts it out with no second question.
 - A pressed Push it no longer stays there looking unpressed: it turns at once into a grey "✓ You pressed “Push it”", and stays that way after a reload.

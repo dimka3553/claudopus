@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { glanceDrawn, glanceOf, glanceRest, isPushable, placeDetail, placeLinkOf, placeOf } from './glance'
+import { glanceDrawn, glanceOf, glanceRest, isPushable, placeDetail, placeLinkOf, placeOf, pushedSaid } from './glance'
 
 const PRICING = [
   'You now have four plans with checkout, and a pricing page where a brand moves a slider and sees what it would pay.',
@@ -116,4 +116,20 @@ test('changes that all went to one place show that place once, under them; chang
   }
   expect(tags(['Two things changed:', '- Bank top-ups (live on clipify.app)', '- Card top-ups (live on clipify.app)', 'Try it: nothing to try'])).toEqual([['glance-chip'], ['● Live · clipify.app ↗']])
   expect(tags(['Two things changed:', '- Bank top-ups (live on clipify.app)', '- The new plans (on staging)', 'Try it: nothing to try'])).toEqual([['glance-change-place-0', 'glance-change-place-1'], ['● Live · clipify.app ↗', '● On staging']])
+})
+
+test('a pressed go-ahead says on its button that it is going while its task works on it, done once its result says it is out, and nothing again for a go-ahead asked after it, a later result still not out, or a task that stopped', () => {
+  const pressed = { at: 100, label: 'Push it' }
+  const card = (status: string, reportAt: number, answer = '') => ({ status, reportAt, answer })
+  const cases: [Parameters<typeof pushedSaid>, string][] = [
+    [[undefined, 0, card('done', 50)], ''],
+    [[pressed, 0, card('done', 50)], '✓ Pushing…'],
+    [[pressed, 0, card('working', 200)], '✓ Pushing…'],
+    [[pressed, 0, card('done', 200, 'Done.\n\nWhere it is: live as 0.2.9')], '✓ Pushed'],
+    [[{ at: 100, label: 'Release it' }, 0, card('done', 200, 'Done.\n\nWhere it is: live as 0.2.9')], '✓ Released'],
+    [[pressed, 0, card('done', 200, 'Done.\n\nWhere it is: saved as a branch fix')], ''],
+    [[pressed, 150, card('working', 50)], ''],
+    [[pressed, 0, card('stopped', 50)], ''],
+  ]
+  expect(cases.map(([args]) => pushedSaid(...args))).toEqual(cases.map(([, said]) => said))
 })
