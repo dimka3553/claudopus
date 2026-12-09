@@ -158,7 +158,7 @@ test('finished work leaves a result for good that asks nothing: its pictures cop
 
   // The chat is told of the reports with each message, and reads one itself to answer from it
   const next = await $.prompt.submit({ text: 'what was revenue again', wait: false, origin: composer })
-  expect(next.context?.join('\n')).toContain('Results saved')
+  expect(next.context?.join('\n')).toContain('Results of finished tasks')
   expect(next.context?.join('\n')).toContain(`${folder}/report.md`)
   expect(next.context?.join('\n')).not.toContain('waiting on')
   expect((await $.tool.call({ tool: 'Read', tool_use_id: 'r1', file_path: `${folder}/report.md` } as never)).deny).toBeUndefined()

@@ -8,7 +8,7 @@ test('a chat gets its role once, is told to start a fresh agent from a brief for
   expect(first.context?.join('\n')).toContain('CHAT ROLE')
   expect(first.context?.join('\n')).toContain('Topics so far')
   // its words: the person's own messages on their own, the file a task reads, and the whole conversation, searched
-  expect(first.context?.join('\n')).toContain(`The person's own messages in the chat, word for word, the newest last: ${MEMORY}/words/engine-id.said.md. The chat's saved words, Claude's replies too, too long to read whole (search them): ${MEMORY}/words/engine-id.md`)
+  expect(first.context?.join('\n')).toContain(`The person's own messages in the chat, word for word, newest last: ${MEMORY}/words/engine-id.said.md. The whole chat, Claude's replies too (search it, never read it whole): ${MEMORY}/words/engine-id.md`)
   // and where the progress of the work is, so a question of how some work stands is answered from it at once
   expect(first.context?.join('\n')).toContain(`Progress of the person's work, kept by Codopus: ${MEMORY}/progress/areas.json`)
   expect(first.context?.join('\n')).toContain('start a fresh agent')
@@ -66,7 +66,7 @@ test('work starts as a fresh agent from written instructions, never as a copy of
   expect(told).toContain('`subagent_type: "codopus:task"`')
   expect(told).toContain('Never start a copy of this chat')
   expect(told).not.toContain('start a copy of this chat, the Agent tool')
-  expect((await $.tool.call({ tool: 'Agent', tool_use_id: 'a1', prompt: 'push it', subagent_type: 'fork' } as never)).deny).toContain('never starts a task as a copy')
+  expect((await $.tool.call({ tool: 'Agent', tool_use_id: 'a1', prompt: 'push it', subagent_type: 'fork' } as never)).deny).toContain('a task is never a copy of this chat')
   expect((await $.tool.call({ tool: 'Agent', tool_use_id: 'a2', prompt: 'fix the nose', subagent_type: 'general-purpose' } as never)).deny).toContain('the model named')
   expect((await $.tool.call({ tool: 'Agent', tool_use_id: 'a3', prompt: 'fix the nose', subagent_type: 'general-purpose', model: 'opus' } as never)).deny).toBeUndefined()
   expect(files.get(`${MEMORY}/log.md`)).toContain('refused an Agent call that copies the chat')
@@ -76,7 +76,7 @@ test('work starts as a fresh agent from written instructions, never as a copy of
   expect(prompts[0]?.startsWith('BRIEF')).toBe(true)
   expect(prompts[0]).toContain('WORK ROLE')
   expect(prompts[0]).toContain(`${MEMORY}/words/engine-id.md`)
-  expect(prompts[0]).toContain(`- The person's own messages in the chat, word for word, the newest last: ${MEMORY}/words/engine-id.said.md.`)
+  expect(prompts[0]).toContain(`- The person's own messages in the chat, word for word, newest last: ${MEMORY}/words/engine-id.said.md.`)
   expect(prompts[0]).toContain(`What the person said of each area of Progress: ${MEMORY}/progress/areas/<area id>.said.md`)
 })
 
@@ -1053,7 +1053,7 @@ test('the update tool records a topic, adds to its history with nothing read, re
   expect(files.get(`${MEMORY}/streams/3d-heads.md`)).toBe('Nose fixed.\n')
   // A page past its limit is not written, and the task is told why
   const long = await $.tool.call({ tool: 'mcp__codopus__update', tool_use_id: 't4', name: '3D heads', brief: 'x'.repeat(8001) } as never)
-  expect(String(long.result)).toContain('The page was not rewritten')
+  expect(String(long.result)).toContain('Page not rewritten')
   expect(files.get(`${MEMORY}/streams/3d-heads.md`)).toBe('Nose fixed.\n')
   // A topic in a test's or a scratch folder is not recorded, and one already in the index is not given to the chat
   for (const repo of [`${MEMORY}/notes/token-usage/runs/S1/work`, '/private/tmp/try/work']) {
