@@ -998,7 +998,7 @@ export const BLOCKED_SYSTEM =
 export type Blocked = { command: string; said: string; task: string; step: string; answer?: string | undefined; screen?: { presses: string[]; where: string; isSafe: boolean } | undefined; helper?: string; more?: string[] }
 export const blockedPrompt = (b: Blocked) => `The task: ${b.task || '(not named)'}\nIts step now: ${b.step || '(none)'}\nWhat the task called this command: ${b.said || '(nothing)'}\nThe command:\n${cut(b.command, 3000)}`
 export const BLOCKED_HELD = "Claude Code's safety check held this, so it runs only on your press."
-export const BLOCKED_COVERS = "Your Allow also covers this step's next presses on that screen. One that pays, sends or deletes always asks on a card of its own."
+export const BLOCKED_COVERS = "Allow also covers this step's next presses there."
 export const blockedCard = (b: Blocked): { ask: string; details: string } => {
   const said = oneLine(b.said).replace(/[.!?]+$/, '')
   const told = (label: string) => oneLine(new RegExp(`^\\s*\\**${label}\\**\\s*:\\s*(.+)$`, 'im').exec(b.answer ?? '')?.[1] ?? '').replace(/\*+/g, '')
@@ -1014,7 +1014,7 @@ export const blockedCard = (b: Blocked): { ask: string; details: string } => {
     : told('Does')
       ? [cut(told('Does'), 300), cut(told('Effect'), 300)]
       : ["Codopus couldn't put this command in plain words: read it under Show the command before you allow it."]
-  return { ask, details: [...lines, b.step && !ask.includes(goal) ? `It is part of the step “${goal}”.` : '', b.helper ? `A helper of this task wanted it: “${b.helper}”.` : '', ...(b.more ?? []), BLOCKED_HELD].filter(Boolean).join('\n\n') }
+  return { ask, details: [...lines, b.step && !ask.includes(goal) ? `For the step “${goal}”.` : '', b.helper ? `A helper of this task wanted it: “${b.helper}”.` : '', ...(b.more ?? []), BLOCKED_HELD].filter(Boolean).join('\n\n') }
 }
 // What a press of a held command lands on, in the screen's own words: the words it was aimed with, or the part drawn at its spot
 // (`parts`: what `screen NAME look --json` reads, each with its middle and size)
