@@ -1646,14 +1646,14 @@ const panelHooks = (on: On) => {
       const numbered = (lines ?? []).map(line => ({ ...line, at: line.isUse ? (uses += 1) : uses }))
       const shown = newest(isOwn ? withAsked(numbered, one.answered, one.entries.filter(isOwnEntry), NOTE_CHARS) : numbered, squeeze).filter(line => !(line.id && running?.has(line.id)))
       // (its instructions, when they are only the person's words again, are not said under those words)
-      const isSaidAbove = (text: string) => isOwn && Boolean(one.words.trim()) && flat(text) === flat(one.words)
+      const isSaidAbove = (text: string) => Boolean(one.words.trim()) && flat(text) === flat(one.words)
       const blocks = shown.reduce<Line[][]>((all, line) => {
         const last = all.at(-1)
         return line.kind === 'step' && last?.[0]?.kind === 'step' ? [...all.slice(0, -1), [...last, line]] : [...all, [line]]
       }, [])
       return (
         <Box flexDirection="column" gap={1}>
-          {isOwn && one.words.trim() ? askedBlock(one) : null}
+          {one.words.trim() ? askedBlock(one) : null}
           {lines ? null : <Text dimColor>The app didn't save this task's conversation.</Text>}
           {blocks.map((block, i) => {
             const first = block[0]
@@ -1877,6 +1877,8 @@ const panelHooks = (on: On) => {
               ) : null}
             </Box>
           </Box>
+          {/* What it made, right under its head, while it works and once it is done */}
+          {madeNow($, one)?.made.length || madeNow($, one)?.code ? part('part-files', 'Files', '', madeTiles($, table, madeNow($, one) ?? { made: [] }, paneId, `files-${one.id}`, one.id, e.surface, '', squeeze >= 2) ?? <Box />) : null}
           {needsFor(one).length ? (
             <Box key="part-needs" flexDirection="row" backgroundColor={FILL} flexShrink={0}>
               <Box width={1} flexShrink={0} backgroundColor={needsPerson(one) ? NEEDS : LIVE} />
@@ -1895,11 +1897,9 @@ const panelHooks = (on: On) => {
           {justAnswered(one)}
           {resultPart(one)}
           {stage(one) === 'delivered' && one.questions?.length ? part('part-questions', 'Questions', '', questionLines(one, 'asks-whole', 0) ?? <Box />) : null}
-          {/* What it made, while it works and once it is done */}
-          {madeNow($, one)?.made.length || madeNow($, one)?.code ? part('part-files', 'Files', '', madeTiles($, table, madeNow($, one) ?? { made: [] }, paneId, `files-${one.id}`, one.id, e.surface, '', squeeze >= 2) ?? <Box />) : null}
           {helpersPart(one)}
           {one.chat && !lines && (talks.has(one.id) || one.chat.host)
-            ? part('part-chat', 'Conversation', '', theirChat(one, one.chat))
+            ? part('part-chat', 'Conversation', '', <Box flexDirection="column" gap={1}>{one.words.trim() ? askedBlock(one) : null}{theirChat(one, one.chat)}</Box>)
             : part('part-chat', 'Conversation', lines && showing < lines.length ? `last ${showing} lines` : '', talks.has(one.id) ? talk(one, lines, shots.get(one.id)?.shots ?? new Map(), !one.chat) : <Text dimColor>Reading the conversation…</Text>)}
           {/* Every link the chat's replies about it gave, newest first, while links at the end are on (colours.tsx) */}
           {taskLinks($, one.id).length ? part('part-links', 'Links', '', <Markdown text={linkList(taskLinks($, one.id))} />) : null}
