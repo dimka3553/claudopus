@@ -1,0 +1,3 @@
+- A task's card now names only what you are meant to open, right under its top line: the address of a server it is running, then the documents, pictures and links its result points you to. A press opens each. Everything else it made stays in its Details, under Files.
+- A delivered card says what its result found, in the result's own first words, under its Delivered line, so you know what came out without opening the report.
+- A task that handed in a part of its result early has `Result so far` on its card, which opens that part.

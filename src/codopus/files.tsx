@@ -152,14 +152,14 @@ const madeBy = async ($: EngineInterface, wrote: string[], answer: string, since
     if ((kind !== 'file' && !TEXT_DOC.test(path)) || isNamed) {
       // What a step only wrote into a temporary folder or Codopus's own memory is its scratch, not what it made
       if (!isNamed && (TEMP.test(path) || (dir && path.startsWith(`${dir}/`)))) continue
-      made.push({ path, name: fileName(path), kind, at: Math.round(stat.mtimeMs) })
+      made.push({ path, name: fileName(path), kind, at: Math.round(stat.mtimeMs), ...(isNamed ? { isNamed: true as const } : {}) })
     }
   }
   // Shown in the order they were named and written, the oldest first
   const order = new Map<string, number>()
   for (const [n, given] of [...named, ...wrote].entries()) if (!order.has(given.replace(/^\/private(?=\/(tmp|var)\/)/, ''))) order.set(given.replace(/^\/private(?=\/(tmp|var)\/)/, ''), n)
   made.sort((a, b) => (order.get(a.path) ?? 0) - (order.get(b.path) ?? 0))
-  for (const link of [...new Set([...said.filter(isLink), ...linksIn(answer)])]) made.push(ARTIFACT.test(link) ? { path: link, name: titles[link] ?? 'Claude artifact', kind: 'artifact' } : { path: link, name: linkName(link), kind: 'link' })
+  for (const link of [...new Set([...said.filter(isLink), ...linksIn(answer)])]) made.push(ARTIFACT.test(link) ? { path: link, name: titles[link] ?? 'Claude artifact', kind: 'artifact', isNamed: true } : { path: link, name: linkName(link), kind: 'link', isNamed: true })
   const code = byTop.size ? await codeOf($, byTop, since).catch(() => undefined) : undefined
   return { made, ...(code ? { code } : {}) }
 }
@@ -405,6 +405,19 @@ const openMade = async ($: EngineInterface, one: Made, pane: string, row: string
 // The stacks opened out, by the pane and the kind
 const openPiles = new Set<string>()
 
+// What a card has for the person to open (openrow.tsx): each server it runs now, then what its results name and the links it put up
+const serversOf = (one: Todo) => (one.chat ? [] : [...new Set(jobsOf(one).filter(job => job.kind === 'server' && job.port && !isScreenStart(job.cmd)).map(job => String(job.port)))])
+const seeItems = ($: EngineInterface, one: Todo, onOpenWork: () => void): OpenItem[] => [
+  ...serversOf(one).map(port => ({ key: `server-${port}`, label: `localhost:${port} ↗`, kind: 'link' as const, alt: 'Server', onPress: () => void ((presses += 1), openOn($, `http://localhost:${port}`).catch(err => log($, `server page not opened: ${String(err)}`))) })),
+  ...thingsOf({ made: (madeNow($, one)?.made ?? []).filter(made => made.isNamed) }, () => false).map(thing => ({
+    key: thing.key,
+    label: `${middleCut(thing.label, 26)}${thing.kind === 'link' ? ' ↗' : ''}`,
+    kind: thing.kind,
+    alt: thing.kind === 'link' ? 'Link' : thing.kind === 'artifact' ? 'Artifact' : madeKindOf(thing.kind).one.replace(/^\w/, c => c.toUpperCase()),
+    path: thing.files[0]?.path,
+    onPress: (press: { surface?: string }) => void ((presses += 1), thing.files.length > 1 ? onOpenWork() : thing.files[0] ? openMade($, thing.files[0], '', '', press.surface as RenderSurface) : undefined),
+  })),
+]
 // In a task's Details and in its result: the same things as tiles side by side, a small copy and a name each, each a press. A
 // stack opens out into a tile for each of its files. Where no picture can be drawn, a row each
 // `gen`, where the pane has one, is the mark of what its drawing shows, which every key carries

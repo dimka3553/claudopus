@@ -1341,7 +1341,7 @@ test('on a Windows PC what a task wrote and named, each a Windows path, is in it
   await pane.unmount()
 })
 
-test("what a task made is never on its card (9 Dec, the person: \"PDFs, documents, files. I don't think I ever click on that\") and is tiles under the title in its Details: a file opens on a press, three of a kind are one stack that opens out, and the files it changed in a repo are a table by kind, an icon and a bar each, each shown in the app's Files pane on a press, or where it can't, what changed in it opens in a tab of the panel", async ($, on) => {
+test("of what a task made its card names only what the person is meant to open, what its results name, the links it put up and a server it runs (9 Dec, the person: \"otherwise it's just noise\"), and all of it is tiles under the title in its Details: a file opens on a press, three of a kind are one stack that opens out, and the files it changed in a repo are a table by kind, an icon and a bar each, each shown in the app's Files pane on a press, or where it can't, what changed in it opens in a tab of the panel", async ($, on) => {
   const { files, shown, logged, tabs, viewed } = world(on, {})
   const NEW = '9999999999999'
   const pdf = '/Users/me/out/vat-report.pdf'
@@ -1448,6 +1448,11 @@ test("what a task made is never on its card (9 Dec, the person: \"PDFs, document
   await until(async () => (await keyed(done, 'files-a1-link-0-open')) || undefined)
   const madeShown = async () => (await done.findAll({ type: 'Button' })).filter(one => /^files-a1-.*-open-/.test(String(one.key))).map(one => String(one.props.label)).filter(label => !/\.(ts|md)$/.test(label))
   expect(await madeShown()).toEqual(['3 pictures', 'vat-report', 'board', 'os report 9'])
+  // Its card now names what its result points the person to, each an icon and a name, and none of what its steps only wrote (the
+  // three pictures) nor its changed files
+  const cardShown = async () => (await pane.findAll({ type: 'Button' })).filter(one => String(one.key).startsWith('made-a1-')).map(one => String(one.props.label))
+  expect(await until(async () => ((await cardShown()).length ? cardShown() : undefined))).toEqual(['vat-report', 'board', 'os report 9 ↗'])
+  expect((await pane.findAll({ type: 'Svg' })).filter(svg => svg.props.width === 18).map(svg => String(svg.props.alt).trim())).toEqual(['PDF', 'Document', 'Link'])
   // Started again, it changes a file in a worktree of its own and opens a pull request, and its next result names that only by its
   // number: what its first result named stays, and the pull request is there from what the command printed (19 Nov: a card started
   // again showed only "3 changed files" of seven pull requests, a published page and a document)
@@ -1481,7 +1486,8 @@ test("what a task made is never on its card (9 Dec, the person: \"PDFs, document
   // The artifact comes first, by the title it was published under, with an icon of its own; an address to try a flaw on is no
   // thing it made
   expect(await madeShown()).toEqual(['Revie…acker', '3 pictures', 'vat-report', 'board', 'os report 9', 'web #284', 'web #285', 'clipify #70'])
-  expect(await onCard()).toEqual([])
+  // (on its card the first few, and the rest counted: they are in its Details)
+  expect(await until(async () => ((await cardShown()).includes('3 more') ? cardShown() : undefined))).toEqual(['Review Tracker', 'vat-report', 'board', 'os report 9 ↗', '3 more'])
   // It opens in the app's own artifact pane beside the chat, and in the browser where the app won't show it
   files.delete('ccd_view:refused')
   const opened = shown.length
@@ -1496,6 +1502,11 @@ test("what a task made is never on its card (9 Dec, the person: \"PDFs, document
   await pressed(done, 'files-a1-link-3-open')
   expect(await until(async () => (shown.at(-1)?.[1] === 'https://github.com/acme/clipify/pull/70' ? shown.at(-1) : undefined))).toEqual(['open', 'https://github.com/acme/clipify/pull/70'])
   await done.unmount()
+  // A server it runs now comes first on its card, by its address, and a press opens that page
+  await $.tool.call({ tool: 'Bash', tool_use_id: 'srv', agentId: 'a1', command: 'python3 -m http.server 8791', description: 'Serve the report', run_in_background: true } as never)
+  expect(await until(async () => ((await cardShown())[0] === 'localhost:8791 ↗' ? cardShown() : undefined))).toEqual(['localhost:8791 ↗', 'Review Tracker', 'vat-report', 'board', '4 more'])
+  await pressed(pane, 'made-a1-server-8791-open')
+  expect(await until(async () => (shown.at(-1)?.[1] === 'http://localhost:8791' ? shown.at(-1) : undefined))).toEqual(['open', 'http://localhost:8791'])
   await pane.unmount()
   expect(logged).toEqual([])
 })

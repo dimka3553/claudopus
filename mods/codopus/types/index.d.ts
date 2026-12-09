@@ -37,7 +37,8 @@ export type Item = { text: string; state: 'open' | 'doing' | 'done' | 'dropped' 
 // Claude artifact, a staging address. `placed` keeps when that was worked out and each repo's facts, to look again from
 export type MadeKind = 'picture' | 'video' | 'pdf' | 'sheet' | 'doc' | 'file' | 'link' | 'artifact'
 export type MadePlace = 'live' | 'pull' | 'branch' | 'mac' | 'release' | 'published' | 'staging'
-export type Made = { path: string; name: string; kind: MadeKind; at?: number; where?: MadePlace }
+// (`isNamed`: one a result of its task names or a link it put up, which is what the person is pointed to)
+export type Made = { path: string; name: string; kind: MadeKind; at?: number; where?: MadePlace; isNamed?: true }
 export type CodeFile = { path: string; inRepo: string; plus: number; minus: number; isNew?: boolean; where?: MadePlace }
 export type CodeMade = { count: number; plus: number; minus: number; files?: CodeFile[]; since?: number }
 export type RepoPlace = { top: string; repo?: string; branch?: string; sha?: string; place: MadePlace; url?: string }
