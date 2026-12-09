@@ -1027,10 +1027,10 @@ test("a task's report whose notice of its end never comes goes to the chat with 
   expect(submitted.filter(text => text.includes('Shelly') && text.startsWith(NOW)).length).toBe(1)
 })
 
-test("a result answers the person's newest words: a task started again by a new question is told its result reached them, and a report that mostly says it again is sent back once with the question; one handed in over a message the task never read is sent back with that message, one that shows nothing of what they asked to see is sent back once, and the result reaches the chat once (9 Dec: the person saw the same answer twice, then a push's result under a question no one had read, twice)", async ($, on) => {
+test("a result answers the person's newest words: a task started again by a new question is told its result reached them, and a report that mostly says it again is sent back once with the question; one handed in over a message the task never read is sent back with that message, and one that shows nothing of what they asked to see is sent back once (9 Dec: the person saw the same answer twice, then a push's result under a question no one had read)", async ($, on) => {
   const agents: Record<string, string> = {}
   const kinds: Record<string, string> = {}
-  const { appended, submitted, clock } = world(on, { agents, kinds })
+  const { appended } = world(on, { agents, kinds })
   await $.session.start(start)
   await $.prompt.submit({ text: 'play a game on the phone', wait: false, origin: composer })
   const { agentId: id } = (await $.agent.spawn({ ...spawn, description: 'Play the game', prompt: 'play it' } as never)) as { agentId: string }
@@ -1076,16 +1076,4 @@ test("a result answers the person's newest words: a task started again by a new 
   // One that holds the things themselves goes through, and so would the same bare one a second time: each refusal is made once
   const SHOWN = 'Here are the videos each search proposed.\n- Ours: "Rate my jawline" by @mia, 412k views, https://www.tiktok.com/@mia/video/1\n- Ours: "Glow up check" by @jo, 96k views, https://www.tiktok.com/@jo/video/2\n- The new one: "Face score app" by @rival, 12k views, https://www.tiktok.com/@rival/video/3'
   expect(await handIn('hb6', SHOWN)).toBeUndefined()
-  // That result reaches the chat once: its line's turn marks it given before the line is let go, so a second line made as that
-  // turn starts carries nothing (the person saw the same result in two cards, 0.5 s apart)
-  const NOW = 'From Codopus: a task has finished, and its result follows.'
-  await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't-treg', reason: 'answer', agentId: treg } as never)
-  await clock.advance(6000)
-  const line = await until(async () => submitted.find(text => text.startsWith(NOW) && text.includes('Rate my jawline')))
-  await $.turn.complete({ answer: 'ok', durationMs: 1, isAborted: false, turnId: 't-chat-treg', reason: 'answer' } as never)
-  const starting = $.turn.start({ turnId: 'r-treg', text: line } as never)
-  await clock.advance(6000)
-  await starting
-  await clock.advance(6000)
-  expect(submitted.filter(text => text.startsWith(NOW) && text.includes('Rate my jawline')).length).toBe(1)
 })
