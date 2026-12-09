@@ -1153,7 +1153,7 @@ test('a wait for something far away is a watch: sent in the background it runs, 
   const WAIT = 'until az ml job show -n fit-7 --query status -o tsv | grep -q Completed; do sleep 30; done'
   // Held open it keeps the task from everything else
   const held = (await call('w1', { command: WAIT, description: 'Check that the cloud job has ended' })).deny ?? ''
-  expect(held).toContain('Not run: this command only waits, and held open it keeps you from everything else')
+  expect(held).toContain('Not run: this command only waits. Send the same call again')
   expect(held).toContain('`run_in_background: true`')
   // A wait by the clock is refused wherever it runs: a table of bare sleeps
   const sleeps: [string, object][] = [['sleep 300', {}], ['sleep 300', { run_in_background: true }], ['sleep 45 && echo awake', {}], ['sleep 10m', { run_in_background: true }]]

@@ -1543,13 +1543,13 @@ test('a steer is sent as written and the work is told it is one, the work is rem
   expect(appended).toHaveLength(1)
   // The chat put a name before their words: only the words quoted are told as theirs
   expect(appended[0]).toContain('a1: The message sent to you just now carries the person\'s words "Also make me a chart of the ears.", typed by them in the chat. Only those words are the person\'s')
-  expect(appended[0]).toContain('Decide which of three it is')
-  expect(appended[0]).toContain('added it to your to-do list')
+  expect(appended[0]).toContain('decided which of three it is')
+  expect(appended[0]).toContain('what you did with their message')
   expect(appended.join('\n')).not.toMatch(/steer/i)
   // 17 Nov: a task handed back the person's "upload the second video like the first one" though it held the accounts to do it, and
   // parts of a message the chat had already seen to elsewhere: what the chat sends is done here, and only an unrelated request goes back
-  expect(appended[0]).toContain('do it here, as the chat sent it to you to be done')
-  expect(appended[0]).toContain('only a request this task has nothing to do with')
+  expect(appended[0]).toContain('add it to your to-do list and do it here')
+  expect(appended[0]).toContain('A request this task has nothing to do with')
   expect(appended[0]).toContain("Do only what the chat's message asks of you: the chat has seen to the rest of what the person said.")
 
   // The work goes on without saying what it decided: after two steps it is told so, once
@@ -1558,7 +1558,7 @@ test('a steer is sent as written and the work is told it is one, the work is rem
   await step('Bash')
   await step('Bash')
   expect(appended).toHaveLength(2)
-  expect(appended[1]).toContain('a1: A message from the person is waiting for your decision')
+  expect(appended[1]).toContain('a1: A message from the person waits for your decision')
 
   // Its line is the decision; a task of its own goes back to the chat in the person's words, and nothing more is owed
   const noted = await step('mcp__codopus__note', { text: 'Your chart of the ears is a new task; I go on with the nose.', task: 'Make a chart of the ears' })
@@ -1594,7 +1594,7 @@ test("only the person's words sent on by the chat are their steer: a helper's re
 
   // A helper replies to the work that started it, and that work writes to its helper
   await $.tool.call({ tool: 'SendMessage', tool_use_id: 's1', to: 'a1', message: 'There are two nostrils.', agentId: 'a3' } as never)
-  expect(appended.at(-1)).toBe('a1: The message sent to you just now that begins "There are two nostrils." is from your helper "Count nostrils", not from the person: that one is not theirs. Take it as your helper "Count nostrils"\'s and continue; a message that carries the person\'s own words stays theirs.')
+  expect(appended.at(-1)).toBe('a1: The message sent to you just now that begins "There are two nostrils." is from your helper "Count nostrils", not from the person. Take it as your helper "Count nostrils"\'s and continue; a message that carries the person\'s own words stays theirs.')
   await $.tool.call({ tool: 'SendMessage', tool_use_id: 's2', to: 'a3', message: 'Count them again.', agentId: 'a1' } as never)
   expect(appended.at(-1)).toContain('a3: The message sent to you just now that begins "Count them again." is from the task that started you, not from the person')
   // One piece of work writes to another
@@ -1617,7 +1617,7 @@ test("only the person's words sent on by the chat are their steer: a helper's re
   await $.tool.call({ tool: 'SendMessage', tool_use_id: 's5', to: 'a1', message: 'Sam on the nose, in their words: “Make the left nostril — a little wider than the right one”' } as never)
   expect(appended.at(-1)).toContain('carries the person\'s words "Make the left nostril a little wider than the right one.", typed by them in the chat. Only those words are the person\'s')
   await steps('a1')
-  expect(appended.at(-1)).toContain('a1: A message from the person is waiting for your decision')
+  expect(appended.at(-1)).toContain('a1: A message from the person waits for your decision')
   // The same words sent by a piece of work are still not the person's steer
   await $.tool.call({ tool: 'SendMessage', tool_use_id: 's6', to: 'a2', message: 'Make the left nostril a little wider than the right one.', agentId: 'a1' } as never)
   expect(appended.at(-1)).toContain('is from the task "Fix the nose"')
@@ -1642,7 +1642,7 @@ test("the person's words sent to work that has ended are theirs, and the chat's 
   // The work, started again, is working when the chat's own note follows: that line names the note, not their words
   await $.tool.call({ tool: 'Bash', tool_use_id: 'b1', agentId: 'a1' } as never)
   await $.tool.call({ tool: 'SendMessage', tool_use_id: 's2', to: 'a1', message: 'From the chat, not Sam: release through the release command.' } as never)
-  expect(appended.at(-1)).toContain('that begins "From the chat, not Sam: release through the release command." is from the chat, not from the person: that one is not theirs')
+  expect(appended.at(-1)).toContain('that begins "From the chat, not Sam: release through the release command." is from the chat, not from the person. Take it')
 })
 
 test('work that takes many steps without touching its to-dos is reminded to bring them up to date, and work whose card has said nothing of its own for minutes is asked to say what it does now', async ($, on) => {
@@ -2127,13 +2127,13 @@ test('a result is handed in only with every to-do ticked or dropped, no helper o
   await call('Bash', 'fit', { command: 'python3 fit.py', description: 'Fit the nostril again', run_in_background: true })
   await call('Bash', 'site', { command: 'npm run dev', description: 'Serve the site', run_in_background: true })
   await $.agent.spawn({ subagentType: 'general-purpose', background: true, description: 'Measure the nose', prompt: 'go', parentAgentId: 'a1' } as never)
-  const TODOS = (open: string) => `Not handed in: ${open}. Tick it, drop it, or ask: tick each one that is done, drop each one that will not be done and say why in your result, and put what only the person can do or decide to them with the \`ask\` tool before you finish.`
+  const TODOS = (open: string) => `Not handed in: ${open}. Tick each one that is done, drop each one that will not be done and say why in your result, and put what only the person can do or decide to them with the \`ask\` tool before you finish.`
   // What it is told at each hand-back, and what it then does about it: the to-dos first, then the helper, then the command
   const steps: [string, () => Promise<unknown>][] = [
     [TODOS('2 to-dos are still open: "Fit the nostril"; "Compare the head with the scan"'), () => call('mcp__codopus__todo', 't3', { item: 'Fit the nostril', state: 'done' })],
     [TODOS('a to-do is still open: "Compare the head with the scan"'), () => call('mcp__codopus__todo', 't4', { item: 'Compare the head with the scan', state: 'dropped' })],
     [
-      'Not handed in: a helper of yours is still at work: "Measure the nose". Its result comes to you as it ends: carry on with what needs nothing from it, or end your step until then. One you no longer need: tell it with SendMessage to hand in what it has now.',
+      'Not handed in: a helper of yours is still at work: "Measure the nose". Its result comes to you as it ends: carry on with what needs nothing from it, or end your step until then. Tell one you no longer need, with SendMessage, to hand in what it has now.',
       () => ((agents.a2 = 'completed'), $.turn.complete({ answer: 'It is 41 mm.', durationMs: 1, isAborted: false, turnId: 'th', reason: 'answer', agentId: 'a2' } as never)),
     ],
     [
@@ -3015,9 +3015,9 @@ test('nothing a task or its helper starts may only wait held open, pass time or 
   expect(await run('a1', 'u1', 'Bash', 'curl -T zips.zip https://example.com/up', 'Upload both zips to the folder (about 15 min)', true)).toBeUndefined()
   await $.tool.call({ tool: 'mcp__codopus__note', tool_use_id: 'n1', agentId: 'a1', text: 'The upload is about 40% done; it should finish in about 15 minutes.' } as never)
   await clock.advance(20_000)
-  const HELD = 'Not run: this command only waits, and held open it keeps you from everything else. Send the same call again with `run_in_background: true`'
+  const HELD = 'Not run: this command only waits. Send the same call again with `run_in_background: true`'
   const TIME = 'Not run: this command only passes time, and nothing you start may wait by the clock.'
-  const HELPERS = "Not run: this command only waits for your helpers. Each helper's result comes to you as a message, even after you end your step"
+  const HELPERS = 'Not run: this command only waits for your helpers. Each result comes to you as a message, even after you end your step'
   const DETACH = 'Not run: this command detaches what it starts (nohup, setsid, disown or a trailing &), so nothing would show it on your card or tell you when it ends. Send the command itself, without those, with `run_in_background: true`.'
   const FOLLOW = 'Not run: this only follows a log and would never end'
   const O = '/private/tmp/claude-501/x/tasks'
@@ -3143,7 +3143,7 @@ test('every run under a card says how it stands: a command that printed nothing 
   // output back (19 Nov: four cloud jobs at work read "No output yet · started 48m ago · idle")
   const cloud = (await texts()).filter(text => /cloud/.test(text) && !/^Remote command|^Run the fit/.test(text))
   expect(cloud.some(text => /^Nothing back from the cloud yet · started \d+m ago · still waiting on the cloud machine$/.test(text))).toBe(true)
-  expect(await until(async () => appended.find(line => /^a1: Your cloud job "Run the fit on the cloud machine" has sent nothing back for \d+m.*follow the job's log from its first line/.test(line)))).toBeDefined()
+  expect(await until(async () => appended.find(line => /^a1: Your cloud job "Run the fit on the cloud machine" has sent nothing back for \d+m.*follows the job's log from its first line/.test(line)))).toBeDefined()
   expect(appended.some(line => /Your command "Run the fit on the cloud machine" has printed nothing/.test(line))).toBe(false)
   // A press on a run's name opens its log in a tab of the panel, named after it: what it is, how it stands, and the end of what
   // it wrote as it wrote it, without colour codes (19 Nov: the log opened in the Terminal app, outside the panel)

@@ -587,8 +587,8 @@ test("a chat's own thread may only read, run a single command in the background,
   const { files, stepped, clock, appended, submitted, submittedContext } = world(on)
   await $.session.start(start)
   const told = await $.prompt.submit({ text: 'what does this function do', wait: false, origin: composer })
-  expect(told.context?.join('\n')).toContain('Answer a question that a few reads settle here')
-  expect(told.context?.join('\n')).toContain('For anything that changes a file, runs a command or takes more than a few reads')
+  expect(told.context?.join('\n')).toContain('Answer here, with Read, Grep and Glob, a question a few reads settle')
+  expect(told.context?.join('\n')).toContain('For anything that changes a file, runs a command or takes more reads')
 
   // A single command it runs itself, always in the background; reading a file, more than one command, or a runner is not that
   files.set('git:branch', 'fix-nose')
@@ -1024,7 +1024,7 @@ test('config.json names the person the work is for; without a name the texts say
   await $.prompt.submit({ text: 'fix the nose', wait: false, origin: composer })
   await $.agent.spawn({ ...spawn, prompt: 'fix the nose' } as never)
   expect(prompts[0]).toContain('started from a chat for Sam, the person you work for.')
-  expect(prompts[0]).toContain('Sam follows this task in a panel')
+  expect(prompts[0]).toContain('Sam follows this task on its card in a panel')
   expect(prompts[0]).toContain("Sam's own messages in the chat, word for word")
   expect(prompts[0]).not.toMatch(/the person(?! you work for)/i)
 })
@@ -1035,7 +1035,7 @@ test('without a name in config.json the work is told of the person', async ($, o
   await $.prompt.submit({ text: 'fix the nose', wait: false, origin: composer })
   await $.agent.spawn({ ...spawn, prompt: 'fix the nose' } as never)
   expect(prompts[0]).toContain('started from a chat for the person you work for.')
-  expect(prompts[0]).toContain('The person follows this task in a panel')
+  expect(prompts[0]).toContain('The person follows this task on its card in a panel')
 })
 
 test('the update tool records a topic, adds to its history with nothing read, rewrites its short page only within its limit, and keeps a test folder\'s topic out of the index; the Latest block at its top stays, a history past its limit has its older half moved once, the list is tidied each day and a topic long done is only named', async ($, on) => {
@@ -1299,7 +1299,7 @@ test('a chat the app runs on another Mac over ssh tells every conversation that 
   const ours = told.instructionFiles?.[0]?.content ?? ''
   expect(ours.startsWith(PRINCIPLES.trimEnd())).toBe(true)
   expect(ours).toContain('## This chat runs on another Mac')
-  expect(ours).toContain('a sign-in by device code, or a link that works when I open it on my device. Never a browser, window, dialog or keychain prompt on this Mac')
+  expect(ours).toContain('a sign-in by device code, or a link that works there. Never a browser, window, dialog or keychain prompt on this Mac')
   expect(ours).not.toContain('{name}')
   // A second copy of the mod that already added them, rule and all, does not make them go out twice
   const twice = await $.prompt.context({ blocks: [], instructionFiles: [{ path: '/other/copy/rules/CLAUDE.md', kind: 'user', content: ours }] })

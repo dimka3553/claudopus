@@ -152,7 +152,7 @@ test("a task may not stop with to-dos open, nothing of its own running and nothi
   await todo('Fit every scan', 'done')
   // (as it stops, Claude Code says what of its background work is still in flight)
   const stop = async (more: { background_tasks?: { id: string }[]; stop_hook_active?: boolean } = {}) => ((await ($ as unknown as { classic: { SubagentStop: (e: object) => Promise<{ block?: string }> } }).classic.SubagentStop({ hook_event_name: 'SubagentStop', agent_id: 'a1', background_tasks: [], ...more })) ?? {}).block
-  const STILL = 'You may not stop here: 3 to-dos are still open ("Draw new beside old"; "Second look"; "Check the licences"), nothing of yours is running and nothing waits for '
+  const STILL = 'You may not stop here: 3 to-dos are still open ("Draw new beside old"; "Second look"; "Check the licences"), with nothing of yours running and nothing waiting for '
   const kept = (await stop()) ?? ''
   expect(kept.slice(0, STILL.length)).toBe(STILL)
   expect(kept).toContain('or hand in your result with SubagentHandback after dropping what will not be done')

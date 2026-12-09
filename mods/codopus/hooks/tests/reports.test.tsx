@@ -1884,7 +1884,7 @@ const pushedWorld = async ($: Parameters<TestBody>[0], on: On) => {
   // At once the button stays greyed, saying it is going, and the task is told the press is its go-ahead
   expect((await until(async () => (await reply.findAll({ type: 'Button' })).find(b => /^glance-pushed-/.test(b.key ?? ''))))?.props).toMatchObject({ label: '✓ Pushing…', dimColor: true })
   expect((await reply.findAll({ type: 'Button' })).some(b => /^glance-push-/.test(b.key ?? ''))).toBe(false)
-  expect(await until(async () => [...w.resumed, ...w.appended].find(line => line.startsWith('a1: ') && line.includes('Sam pressed "Push it" on your result')))).toContain('That press is their go-ahead')
+  expect(await until(async () => [...w.resumed, ...w.appended].find(line => line.startsWith('a1: ') && line.includes('Sam pressed "Push it" on your result')))).toContain('their go-ahead, the same as a press on your card')
   const release = (id: string) => $.tool.call({ tool: 'Bash', tool_use_id: id, agentId: 'a1', command: `hold x${id}; /plug/codopus/bin/release` } as never) as Promise<{ deny?: string }>
   // Let through, with nothing put on its card
   const through = async (id: string) => {
