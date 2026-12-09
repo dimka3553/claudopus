@@ -2,6 +2,10 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.453 · 9 December 2026
+- A task you message after it has handed in its result now answers your new message first, instead of handing in its earlier result again with a line added: it is told its earlier result reached you.
+- A result that mostly says again what a task already handed in is sent back to the task once, with your newest message, before you see it.
+
 ## 0.2.452 · 9 December 2026
 - One command is one card and one press: a chained delete-and-add, or a delete that reads two ways, no longer asks you again right after you pressed.
 - After you press Delete it, Send it, Put it live or Allow, the line where the button was says what is happening ("Deleting…"), then what came of it ("Deleted", or why it didn't go through).

@@ -517,6 +517,7 @@ const workHooks = (on: On) => {
     let answer: { card: Todo; ask: NonNullable<Todo['ask']>; key: string; words: string; at: number } | undefined
     let message = ''
     let woke = ''
+    let isReported = false
     let words = ''
     let isWhole = false
     if (dir && e.tool === 'SendMessage') {
@@ -557,7 +558,7 @@ const workHooks = (on: On) => {
         woken = target.id
         // Their words are theirs whether the work is under way or is started again by them: ended work is told whose they are
         const isSteer = target.status === 'working' && Boolean(words) && !answered
-        if (target.status !== 'working' && words && !answered) woke = words
+        if (target.status !== 'working' && words && !answered) (woke = words), (isReported = Boolean(target.answer))
         if (target.status === 'working' && message && !isSteer) {
           const sender = list.find(one => one.id === e.agentId)
           const title = (one?: Todo) => (one?.title ? ` "${cut(oneLine(one.title), 60)}"` : '')
@@ -628,7 +629,7 @@ const workHooks = (on: On) => {
       // message of its own instead, read once it reaches it
       // Each line names the message it is about: a message queued behind another is read later than its line, and a line about the
       // chat's own note that landed after the person's words once marked their words as not theirs
-      const line = named(answered ? ANSWERED_IN_CHAT(answered, words, Boolean(answer && !settles(answer.ask, words, true)), isWhole) : woke ? WOKE(woke, isWhole) : from ? FROM(from, cut(oneLine(message), 80)) : STEER(words, isWhole))
+      const line = named(answered ? ANSWERED_IN_CHAT(answered, words, Boolean(answer && !settles(answer.ask, words, true)), isWhole) : woke ? WOKE(woke, isWhole, isReported) : from ? FROM(from, cut(oneLine(message), 80)) : STEER(words, isWhole))
       if (!sent.deny) void tell($, steered, line)
       return sent
     }
@@ -678,9 +679,13 @@ const workHooks = (on: On) => {
         await log($, `work ${agent} handed in the same report again: not given to the chat a second time`)
         return { result: { success: true, message: named(REPORT_TAKEN) } } as never
       }
+      // One mostly saying again the report the person read goes back, once (repeatOf)
+      const again = dir && !isOff && !flowAgents.has(agent) && !repeatAsked.has(agent) ? repeatOf(taken, report) : ''
+      if (again) return (repeatAsked.add(agent), { deny: named(again) })
       if (dir && !isOff && taken && !taken.parentId && !flowAgents.has(agent)) {
         handedBack.set(agent, report)
         longAsked.delete(agent)
+        repeatAsked.delete(agent)
         partsAsked.delete(agent)
         siteAsked.delete(agent)
         siteChecked.delete(agent)

@@ -1026,3 +1026,30 @@ test("a task's report whose notice of its end never comes goes to the chat with 
   await clock.advance(6000)
   expect(submitted.filter(text => text.includes('Shelly') && text.startsWith(NOW)).length).toBe(1)
 })
+
+test("a task that handed in its result and is started again by the person's new question is told that result reached them, and a report that mostly says it again is sent back once with their question; one that answers the question goes through (9 Dec: the person saw the same answer twice)", async ($, on) => {
+  const agents: Record<string, string> = {}
+  const kinds: Record<string, string> = {}
+  const { appended } = world(on, { agents, kinds })
+  await $.session.start(start)
+  await $.prompt.submit({ text: 'play a game on the phone', wait: false, origin: composer })
+  const { agentId: id } = (await $.agent.spawn({ ...spawn, description: 'Play the game', prompt: 'play it' } as never)) as { agentId: string }
+  agents[id] = 'waiting'
+  kinds[id] = 'general-purpose'
+  const hand = async (hb: string, message: string) => ((await $.tool.call({ tool: 'SubagentHandback', tool_use_id: hb, agentId: id, message } as never)) as { deny?: string }).deny
+  const MATCH = 'No, the screen is not good enough to play the game live. It reads the board and drops cards exactly where I aim, but each of my moves took about 14 seconds, and I lost the one battle 0-3 with about a minute left.\n- A look comes back in 0.08 s, and a press shows on the phone after about 1.5 s.\n- All 8 cards landed within about 5 pixels of where I aimed.'
+  expect(await hand('hb1', MATCH)).toBeUndefined()
+  const ASKED = 'How should the screen be set up so the AI sees the game in as little context as possible?'
+  const given = ((await $.prompt.submit({ text: ASKED, wait: false, origin: composer } as never)) as { context?: string[] }).context?.join('\n') ?? ''
+  expect(given).toContain('I lost the one battle 0-3')
+  await $.tool.call({ tool: 'SendMessage', tool_use_id: 'm1', to: id, message: ASKED } as never)
+  const woke = await until(async () => appended.find(one => one.startsWith(`${id}: The message you just received`)))
+  expect(woke).toContain('Your report before it reached the person, who has read it')
+  agents[id] = 'running'
+  await $.tool.call({ tool: 'Bash', tool_use_id: 'b1', agentId: id, command: 'ls' } as never)
+  const repeated = await hand('hb2', `${MATCH.replace('No, the screen is', 'No, the task screen is still')} The best setup lets the screen react by itself and wakes the AI only when something changes.`)
+  expect(repeated).toContain('says again what your report before it said')
+  expect(repeated).toContain(`newest message to you was "${ASKED}"`)
+  const ANSWER = 'Show the AI only the app, as one line of words read from the screen and a small picture at 60% size, about 150 units a look against the 1,100 each look took in the match.\n- The screen acts by itself on rules the AI gives it, in milliseconds.\n- It wakes the AI only when something on the board changes.'
+  expect(await hand('hb3', ANSWER)).toBeUndefined()
+})
