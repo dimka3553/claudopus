@@ -2,6 +2,10 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.455 · 9 December 2026
+- View screen opens your window onto a task's screen at once and keeps it moving while the task works there: before, it could take seconds to come, its picture stood still and then jumped, and a second press meant to open it could close it instead.
+- On a screen whose browser was resting or closed, View screen shows the screen straight away and the browser comes back on it in front of you, instead of nothing showing until the browser had its pages again.
+
 ## 0.2.454 · 9 December 2026
 - An app a task also has open on its screen, such as Terminal, now opens on your own desktop when you click it in your Dock, ⌘ Tab or a launcher: your own copy, in front, while the task's copy stays on its screen.
 - Your own windows no longer open on a task's hidden screen: Terminal opened its new windows where the task's Terminal last had one, out of your sight, and now any window of yours that lands on a task's screen comes to your display at once.
