@@ -1148,7 +1148,7 @@ const screenAims = (on: On, aim: (argv: readonly string[]) => string | undefined
       const run = (c: unknown, e: { argv: readonly string[] }) => {
         // (a picture it takes is a file where it said)
         if (/\/bin\/screen$/.test(String(e.argv[0])) && e.argv[2] === 'shot') aim(e.argv)
-        const said = /\/bin\/screen$/.test(String(e.argv[0])) && e.argv[2] === 'aim' ? aim(e.argv) : undefined
+        const said = /\/bin\/screen$/.test(String(e.argv[0])) && (e.argv[2] === 'aim' || e.argv[2] === 'look') ? aim(e.argv) : undefined
         return said === undefined ? handle(c, e) : { value: { exitCode: 0, stdout: `${said}\n`, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
       }
       return Reflect.apply(to as never, self, [name, run])
@@ -1177,7 +1177,7 @@ test('a payment waits for one clear confirmation, whatever the task called it: t
   // (the command itself only under Show the command, and the task's own words for it nowhere)
   expect((await texts()).some(one => one.includes('querySelectorAll'))).toBe(false)
   expect(about).not.toContain('Finish the transfer')
-  expect((await list.findAll({ type: 'Button' })).map(one => String(one.props.label ?? ''))).toEqual(expect.arrayContaining(['Send $100.00', "Don't allow", 'Show the command']))
+  expect((await list.findAll({ type: 'Button' })).map(one => String(one.props.label ?? ''))).toEqual(expect.arrayContaining(['Send $100.00', "Don't send", 'Show the command']))
   await list.press({ key: String((await list.findAll({ type: 'Button' })).find(one => one.props.label === 'Show the command')?.key) })
   expect(await until(async () => (await texts()).find(one => one.includes('querySelectorAll')))).toBeDefined()
   // Held, nothing ran and nothing was granted
@@ -1192,7 +1192,7 @@ test('a payment waits for one clear confirmation, whatever the task called it: t
   expect((await again).deny).toBeUndefined()
   const grant = JSON.parse(files.get(grants()[0] ?? '') ?? '{}') as { host?: string; command?: string }
   expect([grants().length, grant.host, grant.command]).toEqual([1, 'screen:pay-1', 'app.slash.com\nsend payment\n$100.00'])
-  expect(await texts()).toContain('✓ You pressed “Send $100.00”')
+  expect(await texts()).toContain('✓ You pressed “Send $100.00” · Sending $100.00 on app.slash.com…')
   // and a third is asked afresh: no press carries to another
   const third = bash('s3', PRESS)
   expect(await heldOn('s3')).toBeDefined()
@@ -1203,4 +1203,56 @@ test('a payment waits for one clear confirmation, whatever the task called it: t
   files.delete('auto-refuse')
   expect(await until(async () => (pressRuns.length ? pressRuns.map(argv => argv[2]) : undefined))).toEqual([PRESS])
   expect(await texts()).not.toContain('Claude Code blocked this command. Run it anyway?')
+})
+
+// fal.ai's credits page as the task's screen read it on 9 Dec: what a press on "Quick buy $25.00 credits" would hit, and the page
+// before and after it (`look --whole`), its console's errors among the parts
+const FAL_AIM = JSON.stringify({ need: true, site: 'fal.ai', url: 'https://fal.ai/dashboard/usage-billing/credits', title: 'Credits | fal', button: 'Quick buy $25.00 credits', how: 'click', why: 'a buy button', amounts: ['$6.26', '$250', '$500', '$25.00'], lines: ['button "Credits: $6.26"', 'heading "Pay as you go"', 'choice "$250 Approx. 3,125 images"', 'choice "$500 Approx. 6,250 images"', 'field "Custom credit amount in US dollars", empty', 'button "Quick buy $25.00 credits"'], print: 'fal.ai\nquick buy $25.00 credits\n$25.00', box: [700, 256, 168, 32] })
+const falPage = (balance: string, more = '') =>
+  `window "Credits | fal - Google Chrome - Dima", its page https://fal.ai/dashboard/usage-billing/credits\n  button "Credits: ${balance}", opens a menu or window of the page at 1080,188\n  text "Current balance" at 386,420\n  text "${balance}" at 377,449\n  button "Quick buy $25.00 credits" at 784,272\n${more}  "Uncaught (in promise) Error: Trying to find a selected account" (chunk-ALOBHJJ7.js:1)\n`
+
+test('a purchase on the task\'s own screen is one card and one press (9 Dec: fal.ai\'s "Quick buy $25.00 credits" took seven presses and bought nothing): the dollar sign the shell would take is turned back before anything is asked; the card names the sum, the site and what pays, on its button too, with Don\'t buy and View screen; that one press buys it though Claude Code blocks the command, with no second card; the card says Charging…, then Bought with the balance read from the page, or Not charged with the page\'s own words; and the task is told', async ($, on) => {
+  let page = falPage('$6.26')
+  const { bash, list, pressRuns, files, clock, appended } = await gated($, screenAims(on, argv => (argv[2] === 'shot' ? undefined : argv[2] === 'look' ? page : argv.slice(3).join(' ') === 'click button Quick buy $25.00 credits' ? FAL_AIM : '{"need":false}')))
+  const SCREEN = '/plug/codopus/bin/screen fal-1 click'
+  await $.tool.call({ tool: 'Bash', tool_use_id: 's0', agentId: 'a1', command: '/plug/codopus/bin/screen fal-1 start', description: 'Serve its own screen', run_in_background: true } as never)
+  const texts = async () => (await list.findAll({ type: 'Text' })).map(one => String(one.text ?? ''))
+  const labels = async () => (await list.findAll({ type: 'Button' })).map(one => String(one.props.label ?? ''))
+  const BUY = 'Buy $25.00 on fal.ai with your saved card'
+  // The command of 9 Dec, its words in double quotes: turned back with the words the shell would have pressed, nothing asked
+  const lost = (await bash('f1', `${SCREEN} button "Quick buy $25.00 credits" 2>&1 | tail -8`)) as { deny?: string }
+  expect(lost.deny).toBe(`Not run: the shell reads "$2" in "Quick buy $25.00 credits" as an empty value, so it would run as "Quick buy 5.00 credits". Put those words in single quotes ('Quick buy $25.00 credits') and run it again.`)
+  expect(await labels()).not.toContain(BUY)
+  // Written again in single quotes, its output cut by the shell: the one card, read from the page past the redirection
+  const buy = async (id: string) => {
+    files.set('auto-refuse', 'Bash')
+    const call = bash(id, `${SCREEN} 'button Quick buy $25.00 credits' 2>&1 | tail -8`)
+    expect(await until(async () => keyed(list, `gate-${id}-c0-once`))).toBeDefined()
+    return call
+  }
+  const call = await buy('f2')
+  expect(await texts()).toContain(`${BUY}?`)
+  expect(await labels()).toEqual(expect.arrayContaining([BUY, "Don't buy", 'View screen']))
+  const about = (await list.findAll({ type: 'Markdown' })).map(one => String(one.props.text ?? '')).join('\n')
+  for (const words of ["Pressing it charges $25.00 on fal.ai now, with your saved card: the task's own screen presses “Quick buy $25.00 credits”", 'Charging…, then Bought, or Not charged and why.', "It can't be undone"]) expect(about).toContain(words)
+  await pressed(list, String((await list.findAll({ type: 'Button' })).find(one => String(one.key).startsWith('gate-f2-c0-once'))?.key))
+  await call
+  files.delete('auto-refuse')
+  // that press alone runs it, as the person's own, with no card of Claude Code's block, and the card says it is charging
+  expect(await until(async () => (pressRuns.length ? pressRuns.map(argv => argv[2]) : undefined))).toEqual([`${SCREEN} 'button Quick buy $25.00 credits' 2>&1 | tail -8`])
+  expect(await texts()).not.toContain('Claude Code blocked this command. Run it anyway?')
+  expect(await until(async () => (await texts()).find(one => one === `✓ You pressed “${BUY}” · Charging $25.00 on fal.ai…`))).toBeDefined()
+  // fal.ai's balance rises: Bought, with the balance the page shows, said on the card and to the task
+  page = falPage('$31.26')
+  await clock.advance(3000)
+  expect(await until(async () => (await texts()).find(one => one === `✓ You pressed “${BUY}” · Bought $25.00 on fal.ai, balance $31.26`))).toBeDefined()
+  expect(await until(async () => appended.find(one => one.startsWith('a1: ') && one.includes('Codopus read the page after it: Bought $25.00 on fal.ai, balance $31.26'))) ).toBeDefined()
+  // A card the bank declines: Not charged, in the page's own words
+  const again = await buy('f3')
+  await pressed(list, String((await list.findAll({ type: 'Button' })).find(one => String(one.key).startsWith('gate-f3-c0-once'))?.key))
+  await again
+  files.delete('auto-refuse')
+  page = falPage('$31.26', '  alert "Your card was declined." at 640,300\n')
+  await clock.advance(3000)
+  expect(await until(async () => (await texts()).find(one => one === `✓ You pressed “${BUY}” · Not charged: fal.ai says “Your card was declined.”`))).toBeDefined()
 })

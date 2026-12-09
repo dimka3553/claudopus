@@ -242,21 +242,7 @@ const agentStarted = ($: EngineInterface, toolUseId: string | undefined) => {
 // by Claude Code and carries on without it. Only a file change in a folder outside the chat's asks, as a line typed in the chat
 // lets it through (refusedOutside)
 const BLOCKED_ASK = 'Claude Code blocked this command. Run it anyway?'
-// A check that gave no verdict is no refusal: Claude may try again as it is
-const NO_VERDICT = /gave no verdict|transient failure/i
-// Only Claude Code's own refusal counts, never a failing call whose output holds the same words (a search, a test); the reason kept
-// is only what Claude Code gave in its "Reason: [...]", never the rest of its words, which are for the model
-const refusalOf = (r: { deny?: unknown; result?: unknown; text?: unknown; isError?: unknown } | undefined): { who: string; reason: string } | undefined => {
-  if (!r) return undefined
-  const said = [r.deny, ...(r.isError ? [r.result, r.text] : [])].map(one => (typeof one === 'string' ? one.trim() : '')).filter(Boolean)
-  for (const words of said) {
-    const found = CC_REFUSALS.find(([start]) => words.startsWith(start))
-    if (!found || NO_VERDICT.test(words)) continue
-    const reason = /^[^\n]*?Reason: \[([^\]\n]{1,200})\]/.exec(words)?.[1] ?? ''
-    return { who: found[1], reason: cut(oneLine(reason), 120) }
-  }
-  return undefined
-}
+// (refusalOf: plain.ts)
 const refusedByClaudeCode = async ($: EngineInterface, agent: string, tool: string, call: Record<string, unknown>, r: Parameters<typeof refusalOf>[0]) => {
   const refusal = refusalOf(r)
   if (!refusal || !dir || isOff) return
@@ -295,12 +281,6 @@ const refusedByClaudeCode = async ($: EngineInterface, agent: string, tool: stri
 }
 const TRY_AGAIN = 'Try again'
 const connectorRuleOf = (tool: string) => (/^mcp__[A-Za-z0-9_-]+__[A-Za-z0-9_-]+$/.test(tool) && !tool.startsWith('mcp__codopus__') ? tool : '')
-// What the call was, in short: its own input, without the engine's own fields
-const connectorInput = (call: Record<string, unknown>) => {
-  const { tool: _tool, tool_use_id: _id, agentId: _agent, ...input } = call
-  const text = Object.keys(input).length ? JSON.stringify(input) : ''
-  return text ? cut(oneLine(text), 300) : ''
-}
 const refusedConnector = async ($: EngineInterface, agent: string, top: string, own: Todo | undefined, tool: string, call: Record<string, unknown>, reason: string) => {
   const rule = connectorRuleOf(tool)
   const name = rule.split('__').slice(2).join('__').replace(/_/g, ' ')

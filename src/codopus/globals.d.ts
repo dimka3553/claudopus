@@ -593,6 +593,9 @@ declare global {
   export import pageAnswer = M32.pageAnswer
   export import robotsRefusal = M32.robotsRefusal
   export import aimOf = M33.aimOf
+  export import askCommandBack = M33.askCommandBack
+  export import buyStarts = M33.buyStarts
+  export import lostDollar = M33.lostDollar
   export import commandActs = M33.commandActs
   export import CONFIRM_DENIED = M33.CONFIRM_DENIED
   export import CONFIRM_RAN = M33.CONFIRM_RAN
@@ -937,7 +940,8 @@ declare global {
   export import Glance = M39.Glance
   export import GlanceActs = M39.GlanceActs
   export import GlancePic = M39.GlancePic
-  export import CC_REFUSALS = M41.CC_REFUSALS
+  export import connectorInput = M41.connectorInput
+  export import refusalOf = M41.refusalOf
   export import CHAT_SHAPES = M41.CHAT_SHAPES
   export import hideKeys = M41.hideKeys
   export import KEY_ASK_SHOWN = M41.KEY_ASK_SHOWN

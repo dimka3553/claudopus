@@ -1,0 +1,6 @@
+- Buying is one card and one press: it names the sum, the site and what pays ("Buy $25.00 on fal.ai with your saved card"), says that pressing charges the money now, and that press does the whole purchase, even when Claude Code stops the task's command.
+- After your press the card says "Charging…", then what the page shows: "Bought $25.00 on fal.ai, balance $31.26", or "Not charged" with the site's own words.
+- The task's screen stays on its card with View screen while a payment waits for you, while it goes through and for ten minutes after.
+- A dollar sign in a task's command no longer turns "$25.00" into "5.00": such a command goes back to the task before you are asked anything.
+- A task no longer asks you to run a press on its screen yourself, or to tell it whether the payment went through.
+- Sending a message, submitting, deleting or publishing on a task's screen is one named button on the card too ("Send this message to support.stripe.com"), never a request to open View screen and press it yourself.

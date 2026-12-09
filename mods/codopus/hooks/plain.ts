@@ -90,3 +90,29 @@ export const usageSign = (f: UsageFigures) => {
   const meter = (claude: number, used: number) => [meterOf(claude, used, 18), meterOf(claude, used, USAGE_CELLS)]
   return JSON.stringify([gbText(f.memUsed), isMemoryHigh(f), meter(f.memClaude / f.memTotal, f.memUsed / f.memTotal), f.cpu === undefined ? 0 : [pctText(f.cpu), meter(f.cpuClaude ?? 0, f.cpu)], f.gpu === undefined ? 0 : [pctText(f.gpu), meter(f.gpuClaude ?? 0, f.gpu)], f.battery ? batteryShown(f.battery) : 0, f.disk === undefined ? 0 : rateText(f.disk), f.net === undefined ? 0 : rateText(f.net)])
 }
+
+// ---- Claude Code's refusal of a call, and a call's input in short (prompts.tsx): moved from the joined hooks file ----
+const cut = (text: string, most: number) => (text.length > most ? `${text.slice(0, most - 1).trimEnd()}…` : text)
+const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
+// A check that gave no verdict is no refusal: Claude may try again as it is
+const NO_VERDICT = /gave no verdict|transient failure/i
+// Only Claude Code's own refusal counts, never a failing call whose output holds the same words (a search, a test); the reason kept
+// is only what Claude Code gave in its "Reason: [...]", never the rest of its words, which are for the model
+export const refusalOf = (r: { deny?: unknown; result?: unknown; text?: unknown; isError?: unknown } | undefined): { who: string; reason: string } | undefined => {
+  if (!r) return undefined
+  const said = [r.deny, ...(r.isError ? [r.result, r.text] : [])].map(one => (typeof one === 'string' ? one.trim() : '')).filter(Boolean)
+  for (const words of said) {
+    const found = CC_REFUSALS.find(([start]) => words.startsWith(start))
+    if (!found || NO_VERDICT.test(words)) continue
+    const reason = /^[^\n]*?Reason: \[([^\]\n]{1,200})\]/.exec(words)?.[1] ?? ''
+    return { who: found[1], reason: cut(oneLine(reason), 120) }
+  }
+  return undefined
+}
+
+// What the call was, in short: its own input, without the engine's own fields
+export const connectorInput = (call: Record<string, unknown>) => {
+  const { tool: _tool, tool_use_id: _id, agentId: _agent, ...input } = call
+  const text = Object.keys(input).length ? JSON.stringify(input) : ''
+  return text ? cut(oneLine(text), 300) : ''
+}
