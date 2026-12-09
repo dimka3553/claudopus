@@ -51,17 +51,6 @@
     setInterval(() => { n = n >= words.length + 3 ? 4 : n + 1; draw() }, 420)
   })
 
-  // ---- The machine's hover card sits above its own figure
-  $$('.hover-anchor[data-fig]').forEach(a => {
-    const fig = $$('.figs .fig')[Number(a.dataset.fig)]
-    if (!fig) return
-    fig.classList.add('is-hover')
-    const left = fig.getBoundingClientRect().left - a.offsetParent.getBoundingClientRect().left
-    const x = Math.max(12, left - 4)
-    a.style.left = `${x}px`
-    a.querySelector('.hovercard')?.style.setProperty('--at', `${Math.round(left - x + fig.offsetWidth / 2 - 5)}px`)
-  })
-
   // ---- The narrow window: the panel is a sheet that a press opens and shuts
   $$('[data-sheet]').forEach(b => b.addEventListener('click', () => document.querySelector('.window.is-narrow').classList.toggle('is-shut')))
 

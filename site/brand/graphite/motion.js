@@ -91,8 +91,9 @@ Scene.define('arrive', async s => {
       await s.wait(900); slot.classList.remove('is-arriving')
     })
 Scene.define('states', async s => {
-      const slot = s.$('.m-slot'), card = s.$('.card'), ask = s.$('.m-ask'), line = s.$('.m-line')
-      const start = () => { card.dataset.state = 'working'; line.classList.remove('is-closed'); card.classList.remove('is-changing', 'is-moment', 'is-asking'); ask.classList.add('is-closed'); slot.classList.remove('is-closed', 'is-arriving') }
+      const slot = s.$('.m-slot'), card = s.$('.card'), ask = s.$('.m-ask'), line = s.$('.m-line'), more = s.$('.card-more')
+      const open = on => { card.classList.toggle('is-open', on); more.classList.toggle('is-closed', !on) }
+      const start = () => { card.dataset.state = 'working'; line.classList.remove('is-closed'); card.classList.remove('is-changing', 'is-moment', 'is-asking'); ask.classList.add('is-closed'); open(false); slot.classList.remove('is-closed', 'is-arriving') }
       s.quiet(start)
       await s.wait(1100)
       card.dataset.state = 'waiting'; line.classList.add('is-closed'); ask.classList.remove('is-closed'); s.replay(s.$('.wait'), 'is-appearing'); s.replay(card, 'is-asking')
@@ -100,12 +101,14 @@ Scene.define('states', async s => {
       await s.tap(s.$('.m-push')); ask.classList.add('is-closed'); line.classList.remove('is-closed'); card.dataset.state = 'working'; s.unpoint()
       await s.wait(1500)
       card.dataset.state = 'delivered'; s.replay(card, 'is-changing')
-      await s.wait(1900)
+      await s.wait(1500)
+      await s.tap(line); open(true)
+      await s.wait(1100)
       await s.tap(s.$('.m-done')); card.dataset.state = 'done'; s.replay(card, 'is-moment'); s.unpoint()
       await s.wait(2000)
       slot.classList.add('is-closed')
       await s.wait(900)
-      s.quiet(() => { card.dataset.state = 'working'; card.classList.remove('is-changing', 'is-moment', 'is-asking') })
+      s.quiet(() => { card.dataset.state = 'working'; open(false); card.classList.remove('is-changing', 'is-moment', 'is-asking') })
       slot.classList.remove('is-closed'); s.replay(slot, 'is-arriving')
       await s.wait(500); slot.classList.remove('is-arriving')
     })
@@ -142,27 +145,21 @@ Scene.define('ask', async s => {
       await s.wait(900)
     })
 Scene.define('chat', async s => {
-      const [you, msg, started, result] = [s.$('.msg-you'), s.$('.msg'), s.$('.started'), s.$('.result')], row = s.$('.started-row')
-      const work = '<span class="dots"><i></i><i></i><i></i></span>', half = '<svg class="ic ic-s"><use href="#half"/></svg>'
+      const [you, msg, result] = [s.$('.msg-you'), s.$('.msg'), s.$('.result')]
       const land = e => { e.style.visibility = ''; s.replay(e, 'is-landing') }
-      s.quiet(() => { [you, msg, started, result].forEach(e => { e.style.visibility = 'hidden'; e.classList.remove('is-landing') }); row.dataset.state = 'working'; row.querySelector('.g').innerHTML = work; row.querySelector('b').textContent = 'Working' })
+      s.quiet(() => { [you, msg, result].forEach(e => { e.style.visibility = 'hidden'; e.classList.remove('is-landing') }) })
       await s.wait(700); land(you)
-      await s.wait(900); land(msg); land(started)
-      await s.wait(1800); row.dataset.state = 'delivered'; row.querySelector('.g').innerHTML = half; row.querySelector('b').textContent = 'Delivered'
-      await s.wait(350); land(result)
+      await s.wait(900); land(msg)
+      await s.wait(1900); land(result)
       await s.wait(1200)
     })
 Scene.define('console', async s => {
-      const fold = s.$('.console > .fold'), lv = s.$$('.fig .lvl'), txt = s.$$('.fig > span:not(.lvl):not(.tip)')
-      const set = a => a.forEach(([v, o, t], i) => { lv[i].style.setProperty('--v', v + '%'); lv[i].style.setProperty('--o', o + '%'); txt[i].firstChild.textContent = t })
-      const A = [[78, 31, '12.4 GB'], [37, 22, '37%'], [12, 4, '12%']], B2 = [[84, 40, '13.6 GB'], [71, 58, '71%'], [38, 30, '38%']]
-      s.quiet(() => { fold.classList.add('is-closed'); set(A) })
-      await s.wait(800); set(B2)
+      const fold = s.$('.console > .fold')
+      s.quiet(() => fold.classList.add('is-closed'))
       await s.wait(1400); fold.classList.remove('is-closed')
-      await s.wait(2000)
+      await s.wait(2200)
       await s.tap(s.$('.marker .btn-main')); fold.classList.add('is-closed'); s.unpoint()
-      await s.wait(700); set(A)
-      await s.wait(1100)
+      await s.wait(1400)
     })
 Scene.define('menu', async s => {
       const btn = s.$('.m-open'), menu = s.$('.menu'), items = s.$$('.menu-item'), check = '<svg class="ic ic-s"><use href="#check"/></svg>'

@@ -18,6 +18,7 @@
         <button class="paneltab" aria-selected="false"><svg class="ic"><use href="#folder"/></svg>Files</button>
         <button class="paneltab" aria-selected="false"><svg class="ic"><use href="#terminal"/></svg>Terminal</button>
         <button class="paneltab" aria-selected="false"><svg class="ic"><use href="#globe"/></svg>Browser</button>
+        <button class="btn btn-sm btn-icon btn-quiet shut" aria-label="Close the panel" title="Close the panel  ⌘\"><svg class="ic ic-s"><use href="#panel"/></svg></button>
       </nav>
     </div></div>
   </div>
@@ -52,26 +53,25 @@
     </div></div>
   </div>
   <div class="urow">
-    <div class="ucap"><div class="no">01</div><h2>Question</h2><p>With choices and its pictures. The first choice is the one ink button; Answer in words is always there.</p></div>
+    <div class="ucap"><div class="no">01</div><h2>Question</h2><p>With choices and its pictures. The first choice is the one ink button; Answer in words is a quiet word.</p></div>
     <div class="ucell">
           <article class="card" data-state="waiting">
             <span class="strip"></span>
             <div class="card-body">
               <div class="card-head">
                 <button class="card-title">Landing page for Clipify</button>
-                <span class="card-acts">
+                <span class="card-end"><span class="st"></span><span class="card-acts">
                 <button class="btn btn-sm btn-icon btn-quiet" aria-label="Star" data-star><svg class="ic ic-s"><use href="#star"/></svg></button>
                 <button class="btn btn-sm btn-quiet">Message</button>
-              </span>
+              </span></span>
               </div>
-              <div class="facts"><button class="model">Opus 5.5<svg class="ic"><use href="#down"/></svg></button><span>9m</span></div>
+              <div class="fold only-queued"><div><div class="card-line">Which headline should the page lead with?</div></div></div>
             </div>
             <div class="zone">
               <div class="fold"><div>
               <div class="wait">
-                <div class="wait-label"><svg class="ic ic-s"><use href="#question"/></svg>Question</div>
                 <div class="wait-q">Which headline should the page lead with?</div>
-                <p class="wait-about">Both fit the hero at every width. The first tested better with the five customers you spoke to.</p>
+                <p class="wait-about">The first tested better with the five customers you spoke to.</p>
                 <div class="wait-pics"><figure><span class="shot is-gone">
   <span class="pg">
     <span class="pg-chrome"><i></i><i></i><i></i><span><b>staging.clipify.app</b></span></span>
@@ -120,24 +120,23 @@
             <div class="card-body">
               <div class="card-head">
                 <button class="card-title">Set up the build machine</button>
-                <span class="card-acts">
+                <span class="card-end"><span class="st"></span><span class="card-acts">
                 <button class="btn btn-sm btn-icon btn-quiet" aria-label="Star" data-star><svg class="ic ic-s"><use href="#star"/></svg></button>
                 <button class="btn btn-sm btn-quiet">Message</button>
-              </span>
+              </span></span>
               </div>
-              <div class="facts"><button class="model">Sonnet 5.5<svg class="ic"><use href="#down"/></svg></button><span>5m</span></div>
+              <div class="fold only-queued"><div><div class="card-line">Can I run this as admin?</div></div></div>
             </div>
             <div class="zone">
               <div class="fold"><div>
               <div class="wait">
-                <div class="wait-label"><svg class="ic ic-s"><use href="#shield"/></svg>Go-ahead</div>
                 <div class="wait-q">Can I run this as admin?</div>
                 <p class="wait-about">So the build script finds Node.</p>
                 <div class="cmd"><div class="cmd-head"><svg class="ic ic-xs"><use href="#right"/></svg>Show the command<span class="end"><button class="btn btn-sm btn-quiet"><svg class="ic ic-s"><use href="#copy"/></svg>Copy</button><button class="btn btn-sm btn-quiet"><svg class="ic ic-s"><use href="#terminal"/></svg>Open in Terminal</button></span></div><pre>sudo ln -s /opt/homebrew/bin/node /usr/local/bin/node</pre></div>
                 <div class="wait-acts">
                   <button class="btn btn-main" data-answer="Run it">Run it</button>
                   <button class="btn" data-answer="Don't run">Don't run</button>
-                  <button class="btn" data-answer="Always run it">Always run it</button>
+                  <button class="btn btn-quiet" data-answer="Always run it">Always run it</button>
                 </div>
               </div>
               </div></div>
@@ -156,17 +155,16 @@
             <div class="card-body">
               <div class="card-head">
                 <button class="card-title">Install the video tools</button>
-                <span class="card-acts">
+                <span class="card-end"><span class="st"></span><span class="card-acts">
                 <button class="btn btn-sm btn-icon btn-quiet" aria-label="Star" data-star><svg class="ic ic-s"><use href="#star"/></svg></button>
                 <button class="btn btn-sm btn-quiet">Message</button>
-              </span>
+              </span></span>
               </div>
-              <div class="facts"><button class="model">Sonnet 5.5<svg class="ic"><use href="#down"/></svg></button><span>2m</span></div>
+              <div class="fold only-queued"><div><div class="card-line">Can I run this as admin?</div></div></div>
             </div>
             <div class="zone">
               <div class="fold"><div>
               <div class="wait">
-                <div class="wait-label"><svg class="ic ic-s"><use href="#shield"/></svg>Go-ahead</div>
                 <div class="wait-q">Can I run this as admin?</div>
                 <p class="wait-about">To install the tool that cuts and joins films.</p>
                 <div class="cmd is-open"><div class="cmd-head"><svg class="ic ic-xs"><use href="#right"/></svg>Show the command<span class="end"><button class="btn btn-sm btn-quiet"><svg class="ic ic-s"><use href="#copy"/></svg>Copy</button><button class="btn btn-sm btn-quiet"><svg class="ic ic-s"><use href="#terminal"/></svg>Open in Terminal</button></span></div><pre>sudo installer -pkg ~/Downloads/ffmpeg-7.1.pkg -target / \
@@ -174,7 +172,7 @@
                 <div class="wait-acts">
                   <button class="btn btn-main" data-answer="Run it">Run it</button>
                   <button class="btn" data-answer="Don't run">Don't run</button>
-                  <button class="btn" data-answer="Always run it">Always run it</button>
+                  <button class="btn btn-quiet" data-answer="Always run it">Always run it</button>
                 </div>
               </div>
               </div></div>
@@ -193,17 +191,16 @@
             <div class="card-body">
               <div class="card-head">
                 <button class="card-title">Clean the build folder</button>
-                <span class="card-acts">
+                <span class="card-end"><span class="st"></span><span class="card-acts">
                 <button class="btn btn-sm btn-icon btn-quiet" aria-label="Star" data-star><svg class="ic ic-s"><use href="#star"/></svg></button>
                 <button class="btn btn-sm btn-quiet">Message</button>
-              </span>
+              </span></span>
               </div>
-              <div class="facts"><button class="model">Haiku 5.5<svg class="ic"><use href="#down"/></svg></button><span>1m</span></div>
+              <div class="fold only-queued"><div><div class="card-line">This deletes two build folders. Can I run it?</div></div></div>
             </div>
             <div class="zone">
               <div class="fold"><div>
               <div class="wait">
-                <div class="wait-label"><svg class="ic ic-s"><use href="#shield"/></svg>Go-ahead</div>
                 <div class="wait-q">This deletes two build folders. Can I run it?</div>
                 <div class="cmd is-open"><div class="cmd-head"><svg class="ic ic-xs"><use href="#right"/></svg>Show the command<span class="end"><button class="btn btn-sm btn-quiet"><svg class="ic ic-s"><use href="#copy"/></svg>Copy</button><button class="btn btn-sm btn-quiet"><svg class="ic ic-s"><use href="#terminal"/></svg>Open in Terminal</button></span></div><pre>rm -rf ./dist ./.next/cache</pre></div>
                 <div class="wait-acts">
@@ -221,27 +218,25 @@
     </div>
   </div>
   <div class="urow">
-    <div class="ucap"><div class="no">05</div><h2>A release</h2><p>The go-ahead to put a change on main. Its yes is also on the marker line above the message box.</p></div>
+    <div class="ucap"><div class="no">05</div><h2>A release</h2><p>The go-ahead to put a change on main: the question, one sentence of why, and its two answers.</p></div>
     <div class="ucell">
           <article class="card" data-state="waiting">
             <span class="strip"></span>
             <div class="card-body">
               <div class="card-head">
                 <button class="card-title">Sign-in fix for Clipify</button>
-                <span class="card-acts">
+                <span class="card-end"><span class="st"></span><span class="card-acts">
                 <button class="btn btn-sm btn-icon btn-quiet" aria-label="Star" data-star><svg class="ic ic-s"><use href="#star"/></svg></button>
                 <button class="btn btn-sm btn-quiet">Message</button>
-              </span>
+              </span></span>
               </div>
-              <div class="facts"><button class="model">Opus 5.5<svg class="ic"><use href="#down"/></svg></button><span>14m</span></div>
+              <div class="fold only-queued"><div><div class="card-line">Can I push the sign-in fix to main?</div></div></div>
             </div>
             <div class="zone">
               <div class="fold"><div>
               <div class="wait">
-                <div class="wait-label"><svg class="ic ic-s"><use href="#release"/></svg>Go-ahead</div>
                 <div class="wait-q">Can I push the sign-in fix to main?</div>
-                <p class="wait-about">Old sessions were sent back to sign in. I fixed that and tried it on staging with three accounts.</p>
-                <div class="wait-meta num">3 commits · 4 changed files · from clipify</div>
+                <p class="wait-about">So customers with an old session stay signed in.</p>
                 <div class="wait-acts">
                   <button class="btn btn-main" data-answer="Push it">Push it <span class="kbd">⌘↵</span></button>
                   <button class="btn" data-answer="Don't push">Don't push</button>
@@ -264,17 +259,16 @@
             <div class="card-body">
               <div class="card-head">
                 <button class="card-title">Pay the hosting invoice</button>
-                <span class="card-acts">
+                <span class="card-end"><span class="st"></span><span class="card-acts">
                 <button class="btn btn-sm btn-icon btn-quiet" aria-label="Star" data-star><svg class="ic ic-s"><use href="#star"/></svg></button>
                 <button class="btn btn-sm btn-quiet">Message</button>
-              </span>
+              </span></span>
               </div>
-              <div class="facts"><button class="model">Sonnet 5.5<svg class="ic"><use href="#down"/></svg></button><span>3m</span></div>
+              <div class="fold only-queued"><div><div class="card-line">Can I send $100.00 from Main ••5694 to Clipify?</div></div></div>
             </div>
             <div class="zone">
               <div class="fold"><div>
               <div class="wait">
-                <div class="wait-label"><svg class="ic ic-s"><use href="#card"/></svg>Go-ahead</div>
                 <div class="wait-q">Can I send $100.00 from Main ••5694 to Clipify?</div>
                 <dl class="kv kv-row"><div><dt>Amount</dt><dd class="big">$100.00</dd></div><div><dt>From</dt><dd>Main ••5694</dd></div><div><dt>To</dt><dd>Clipify</dd></div></dl>
                 <div class="wait-note"><svg class="ic ic-s"><use href="#alert"/></svg>I can't undo this</div>
@@ -300,17 +294,16 @@
             <div class="card-body">
               <div class="card-head">
                 <button class="card-title">Tidy the Desktop</button>
-                <span class="card-acts">
+                <span class="card-end"><span class="st"></span><span class="card-acts">
                 <button class="btn btn-sm btn-icon btn-quiet" aria-label="Star" data-star><svg class="ic ic-s"><use href="#star"/></svg></button>
                 <button class="btn btn-sm btn-quiet">Message</button>
-              </span>
+              </span></span>
               </div>
-              <div class="facts"><button class="model">Haiku 5.5<svg class="ic"><use href="#down"/></svg></button><span>2m</span></div>
+              <div class="fold only-queued"><div><div class="card-line">Can I delete 214 old screenshots from Desktop?</div></div></div>
             </div>
             <div class="zone">
               <div class="fold"><div>
               <div class="wait">
-                <div class="wait-label"><svg class="ic ic-s"><use href="#trash"/></svg>Go-ahead</div>
                 <div class="wait-q">Can I delete 214 old screenshots from Desktop?</div>
                 <dl class="kv kv-row"><div><dt>Files</dt><dd class="big">214 screenshots</dd></div><div><dt>From</dt><dd>Desktop</dd></div><div><dt>Size</dt><dd>1.8 GB</dd></div><div><dt>Oldest</dt><dd>3 Mar 2025</dd></div></dl>
                 <div class="wait-note"><svg class="ic ic-s"><use href="#alert"/></svg>I can't undo this</div>
@@ -336,17 +329,16 @@
             <div class="card-body">
               <div class="card-head">
                 <button class="card-title">Install the certificate</button>
-                <span class="card-acts">
+                <span class="card-end"><span class="st"></span><span class="card-acts">
                 <button class="btn btn-sm btn-icon btn-quiet" aria-label="Star" data-star><svg class="ic ic-s"><use href="#star"/></svg></button>
                 <button class="btn btn-sm btn-quiet">Message</button>
-              </span>
+              </span></span>
               </div>
-              <div class="facts"><button class="model">Sonnet 5.5<svg class="ic"><use href="#down"/></svg></button><span>4m</span></div>
+              <div class="fold only-queued"><div><div class="card-line">I need this Mac's password</div></div></div>
             </div>
             <div class="zone">
               <div class="fold"><div>
               <div class="wait">
-                <div class="wait-label"><svg class="ic ic-s"><use href="#lock"/></svg>Password</div>
                 <div class="wait-q">I need this Mac's password</div>
                 <p class="wait-about">To add the staging certificate to this Mac’s keychain.</p>
                 <div class="wait-acts">
@@ -370,19 +362,18 @@
             <div class="card-body">
               <div class="card-head">
                 <button class="card-title">Error reports</button>
-                <span class="card-acts">
+                <span class="card-end"><span class="st"></span><span class="card-acts">
                 <button class="btn btn-sm btn-icon btn-quiet" aria-label="Star" data-star><svg class="ic ic-s"><use href="#star"/></svg></button>
                 <button class="btn btn-sm btn-quiet">Message</button>
-              </span>
+              </span></span>
               </div>
-              <div class="facts"><button class="model">Sonnet 5.5<svg class="ic"><use href="#down"/></svg></button><span>1m</span></div>
+              <div class="fold only-queued"><div><div class="card-line">I need a Sentry key</div></div></div>
             </div>
             <div class="zone">
               <div class="fold"><div>
               <div class="wait">
-                <div class="wait-label"><svg class="ic ic-s"><use href="#key"/></svg>Key</div>
                 <div class="wait-q">I need a Sentry key</div>
-                <p class="wait-about">To read the error reports. Where to get it: <a class="linkish" href="#">sentry.io/settings/account/api/auth-tokens<svg class="ic ic-xs"><use href="#out"/></svg></a></p>
+                <p class="wait-about">To read the error reports. It's at <a class="linkish" href="#">sentry.io/settings/account/api/auth-tokens<svg class="ic ic-xs"><use href="#out"/></svg></a></p>
                 <div class="wait-meta num"><span class="mono">SENTRY_READ_TOKEN</span></div>
                 <div class="wait-acts">
                   <button class="btn btn-main" data-answer="Paste it">Paste it</button>
@@ -406,17 +397,16 @@
             <div class="card-body">
               <div class="card-head">
                 <button class="card-title">November payouts report</button>
-                <span class="card-acts">
+                <span class="card-end"><span class="st"></span><span class="card-acts">
                 <button class="btn btn-sm btn-icon btn-quiet" aria-label="Star" data-star><svg class="ic ic-s"><use href="#star"/></svg></button>
                 <button class="btn btn-sm btn-quiet">Message</button>
-              </span>
+              </span></span>
               </div>
-              <div class="facts"><button class="model">Sonnet 5.5<svg class="ic"><use href="#down"/></svg></button><span>2m</span></div>
+              <div class="fold only-queued"><div><div class="card-line">I need your northwind.example sign-in</div></div></div>
             </div>
             <div class="zone">
               <div class="fold"><div>
               <div class="wait">
-                <div class="wait-label"><svg class="ic ic-s"><use href="#user"/></svg>Sign-in</div>
                 <div class="wait-q">I need your northwind.example sign-in</div>
                 <div class="wait-fields">
                   <label><span class="label">Email</span><input class="field field-lg" value="alex@clipify.app"></label>
@@ -444,19 +434,18 @@
             <div class="card-body">
               <div class="card-head">
                 <button class="card-title">November payouts report</button>
-                <span class="card-acts">
+                <span class="card-end"><span class="st"></span><span class="card-acts">
                 <button class="btn btn-sm btn-icon btn-quiet" aria-label="Star" data-star><svg class="ic ic-s"><use href="#star"/></svg></button>
                 <button class="btn btn-sm btn-quiet">Message</button>
-              </span>
+              </span></span>
               </div>
-              <div class="facts"><button class="model">Sonnet 5.5<svg class="ic"><use href="#down"/></svg></button><span>3m</span></div>
+              <div class="fold only-queued"><div><div class="card-line">Tick “I am human” on Northwind’s sign-in page</div></div></div>
             </div>
             <div class="zone">
               <div class="fold"><div>
               <div class="wait">
-                <div class="wait-label"><svg class="ic ic-s"><use href="#screen"/></svg>Sign-in</div>
                 <div class="wait-q">Tick “I am human” on Northwind’s sign-in page</div>
-                <p class="wait-about">I opened the page on my screen and filled in your email and password. Only this tick needs you.</p>
+                <p class="wait-about">I filled in your email and password on my screen.</p>
                 <div class="wait-pic-one"><div class="tscreen"><div class="ts">
               <div class="ts-menu"><span>Chrome</span><span>File</span><span>Edit</span><span>View</span><span class="r">Tue 8 Dec  14:16</span></div>
               <div class="ts-win">

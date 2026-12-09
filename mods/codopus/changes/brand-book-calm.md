@@ -1,0 +1,1 @@
+- The brand books at codopus.ai/brand show a calmer home screen: everything is said once, and a task card stays closed until it needs you or you press it.

@@ -96,7 +96,6 @@ button.list-cap > .ic, .footbar > button > .ic { margin-left: 0; transition: rot
 
 /* ============ Cards in the other states ============ */
 .card-body .asks { padding-left: 0; margin-top: var(--sp-4); }
-.card-body .asks .cap { display: block; font-weight: var(--weight-medium); margin-bottom: var(--sp-1); }
 .said-rows { margin-top: var(--sp-2); display: grid; }
 .said-rows .answered.flat { min-height: 24px; }
 .said-rows .answered.flat > .ic { width: 16px; margin: 0; }
@@ -289,14 +288,6 @@ button.list-cap > .ic, .footbar > button > .ic { margin-left: 0; transition: rot
 .screencap { font-size: var(--text-xs); letter-spacing: var(--track-xs); line-height: var(--lh-xs); color: var(--text-3); display: flex; align-items: center; gap: var(--sp-3); font-variant-numeric: tabular-nums; }
 .screencap .ic { color: var(--text-4); }
 
-/* ============ The machine's hover card, above its figure ============ */
-.fig.is-hover { color: var(--text-1); background: var(--fill-1); }
-.fig.is-hover > .ic { color: var(--text-2); }
-.hover-anchor { position: absolute; z-index: 20; left: 12px; bottom: 148px; animation: card-in var(--dur-pop) var(--ease-settle) both; }
-@keyframes card-in { from { opacity: 0; translate: 0 4px; } }
-.hovercard .meter { margin-top: var(--sp-5); display: grid; }
-.hovercard .meter .bar > i { background: var(--done); }
-
 /* ============ A narrow window: one column, and the panel is a sheet over the chat with a handle ============ */
 .window.is-narrow { grid-template-columns: minmax(0, 1fr); position: relative; }
 .is-narrow .col-chat .chat-inner { width: 100%; max-width: 664px; margin: 0 auto; }
@@ -312,11 +303,9 @@ button.list-cap > .ic, .footbar > button > .ic { margin-left: 0; transition: rot
 .is-narrow.is-shut .sheet-scrim { opacity: 0; pointer-events: none; }
 .opener { position: absolute; right: var(--sp-5); top: 10px; z-index: 3; gap: var(--sp-3); padding: 0 var(--sp-4); }
 .opener .n { color: var(--waiting-text); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; }
-.opener .o { color: var(--text-3); font-weight: var(--weight-regular); font-variant-numeric: tabular-nums; }
 .edge-tab { position: absolute; right: 0; top: 50%; translate: 0 -50%; z-index: 3; width: 12px; height: 64px; border-radius: var(--r-md) 0 0 var(--r-md); background: var(--mat-raised); box-shadow: var(--lift-0); display: grid; place-items: center; cursor: ew-resize; opacity: 0; transition: opacity var(--dur-move); }
 .edge-tab::after { content: ""; width: 4px; height: 32px; border-radius: 2px; background: var(--fill-3); }
 .is-shut .edge-tab { opacity: 1; }
-.paneltabs .shut { margin-left: auto; color: var(--text-3); }
 
 /* ============ First run ============ */
 .welcome { border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--lift-0); padding: var(--sp-6) var(--sp-6) var(--sp-6) var(--sp-7); }

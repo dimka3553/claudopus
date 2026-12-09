@@ -278,6 +278,7 @@ textarea.field { height: auto; padding: 8px 10px; resize: none; line-height: 20p
 .paneltab .x { display: grid; place-items: center; width: 16px; height: 16px; margin: 0 -4px 0 -1px; border-radius: 4px; color: var(--text-3); transition: background var(--dur-hover), color var(--dur-hover); }
 .paneltab .x:hover { background: var(--fill-3); color: var(--text-1); }
 .paneltabs .sep { width: 1px; height: 16px; background: var(--border); margin: 0 6px; flex: none; }
+.paneltabs .shut { margin-left: auto; color: var(--text-3); }   /* shuts the panel; the chat then takes the window */
 
 /* ============ The header of the Codopus tab: one piece. The mark, two lines beside it, four buttons joined; the task tabs close it ============ */
 .top { background: var(--bg); box-shadow: 0 1px 0 var(--border); position: relative; z-index: 1; flex: none; }
@@ -303,11 +304,12 @@ textarea.field { height: auto; padding: 8px 10px; resize: none; line-height: 20p
 @keyframes view-in { from { opacity: 0; translate: 0 5px; } }
 .empty { color: var(--text-3); text-align: center; padding: 56px 0; }
 
-/* ============ The card: a plain fill and one hairline. The one that waits for you has an amber hairline and its question on a quiet amber ground; nothing else marks it ============ */
+/* ============ The card: a plain fill and one hairline. Closed, it is its strip, its title, one line and its state word. The rest of it
+   (.card-more) opens on a press. The one that waits for you is open: an amber hairline and its question on a quiet amber ground ============ */
 .card { position: relative; border-radius: var(--r-lg); background: var(--surface); box-shadow: 0 0 0 1px var(--border); transition: background-color var(--dur-state) var(--ease-settle), box-shadow var(--dur-state) var(--ease-settle); }
 .card[data-state="waiting"] { box-shadow: 0 0 0 1px var(--waiting-line); }
-.card-body { padding: 13px 12px 14px 28px; }
-.strip { position: absolute; left: 12px; top: 15px; bottom: 15px; width: 3px; border-radius: 2px; background: var(--s); display: flex; flex-direction: column; gap: 2px; transition: gap var(--dur-state) var(--ease-glide), background var(--dur-state); overflow: hidden; z-index: 1; }
+.card-body { padding: 11px 12px 12px 28px; }
+.strip { position: absolute; left: 12px; top: 13px; bottom: 13px; width: 3px; border-radius: 2px; background: var(--s); display: flex; flex-direction: column; gap: 2px; transition: gap var(--dur-state) var(--ease-glide), background var(--dur-state); overflow: hidden; z-index: 1; }
 .strip:has(i) { background: none; }
 .strip i { flex: 1; border-radius: 2px; background: var(--fill-3); position: relative; overflow: hidden; transition: background var(--dur-state); }
 .strip i.d { background: var(--s); }
@@ -316,7 +318,16 @@ textarea.field { height: auto; padding: 8px 10px; resize: none; line-height: 20p
 .card-title { font-size: var(--text-md); line-height: 20px; font-weight: var(--weight-strong); letter-spacing: -0.012em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 4px; }
 .card-title:hover { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
 .card-title:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.card-acts { margin-left: auto; display: flex; align-items: center; gap: 0; flex: none; }
+/* the head's right end: the state word, quiet; the card's actions take its place under the pointer or the keyboard */
+.card-end { margin-left: auto; flex: none; display: grid; align-items: center; justify-items: end; min-height: 24px; }
+.card-end > * { grid-area: 1 / 1; }
+.card .st { font-size: var(--text-xs); letter-spacing: var(--track-xs); line-height: 18px; font-weight: var(--weight-medium); color: var(--s-text, var(--text-3)); white-space: nowrap; transition: opacity var(--dur-hover) var(--ease-settle), color var(--dur-state) var(--ease-settle); }
+.card[data-state="working"] .st::before { content: "Working"; } .card[data-state="waiting"] .st::before { content: "Waiting"; } .card[data-state="delivered"] .st::before { content: "Delivered"; }
+.card[data-state="done"] .st::before { content: "Done"; } .card[data-state="stopped"] .st::before { content: "Stopped"; } .card[data-state="failed"] .st::before { content: "Failed"; } .card[data-state="interrupted"] .st::before { content: "Interrupted"; }
+.card[data-state] .st[data-word]::before { content: attr(data-word); }
+.card[data-state="waiting"]:not(.is-queued) .st { display: none; }   /* the open question and its amber ground say it */
+.card:hover .card-end:has(.card-acts > .btn) .st, .card:focus-within .card-end:has(.card-acts > .btn) .st { opacity: 0; }
+.card-acts { display: flex; align-items: center; gap: 0; flex: none; margin-right: -4px; }
 .card-acts > .btn { opacity: 0; transition: opacity var(--dur-hover) var(--ease-settle), background var(--dur-hover), color var(--dur-hover); }
 .card:hover .card-acts > .btn, .card:focus-within .card-acts > .btn, .card-acts > .btn.is-on, .card-acts.is-shown > .btn, .plan .card-acts > * { opacity: 1; }
 .card-acts .btn { color: var(--text-3); }
@@ -331,6 +342,20 @@ textarea.field { height: auto; padding: 8px 10px; resize: none; line-height: 20p
 .model > .ic { width: 12px; height: 12px; stroke-width: 1.9; opacity: 0.7; transition: translate var(--dur-hover) var(--ease-settle); }
 .model:hover > .ic { translate: 0 1px; opacity: 1; }
 .card .chips { margin-top: 9px; }
+/* the one line: what it is doing now, or what it delivered */
+.card-line { color: var(--text-2); line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-line .is-stalled { color: var(--waiting-text); }
+.card-line.states { display: grid; }
+.card-line.states > * { grid-area: 1 / 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; opacity: 0; translate: 0 6px; pointer-events: none; transition: opacity var(--dur-press) var(--ease-leave), translate var(--dur-move) var(--ease-settle); }
+/* what opens on a press: the model and the time, files, the to-do, helpers and commands, a delivered task's buttons */
+.card-more > div > :first-child { margin-top: 8px; }
+.card-more .facts + .rows { margin-top: 6px; }
+.card:has(> .card-body > .card-more) { cursor: default; }
+/* several wait: the first is open, the others are closed with their question as their line */
+.card:not(.is-queued) .only-queued, .card:not([data-state="waiting"]) .only-queued, .card.is-queued[data-state="waiting"] > .zone > .fold:first-child { grid-template-rows: 0fr; }
+.card:not(.is-queued) .only-queued > div, .card:not([data-state="waiting"]) .only-queued > div, .card.is-queued[data-state="waiting"] > .zone > .fold:first-child > div { opacity: 0; visibility: hidden; }
+.card.is-queued[data-state="waiting"] > .zone { background-color: transparent; }
+.card.is-queued .only-queued .card-line { color: var(--text-1); }
 
 /* Rows inside a card share one 16px gutter, so every glyph sits on one line down the card */
 .rows { margin-top: 8px; display: grid; row-gap: 2px; }
@@ -365,7 +390,7 @@ textarea.field { height: auto; padding: 8px 10px; resize: none; line-height: 20p
 .card[data-state="done"] .until-done, .card:not([data-state="working"]) .only-working, .card[data-state="working"] .from-delivered, .card[data-state="waiting"] .from-delivered { grid-template-rows: 0fr; }
 .card[data-state="done"] .until-done > div, .card:not([data-state="working"]) .only-working > div, .card[data-state="working"] .from-delivered > div, .card[data-state="waiting"] .from-delivered > div { opacity: 0; visibility: hidden; }
 .card:not([data-state="working"]) .strip { gap: 0; } .card:not([data-state="working"]) .strip i { background: var(--s); border-radius: 0; } .card:not([data-state="working"]) .strip i.c { animation: none; }
-.card-foot { display: flex; gap: 6px; padding-top: 11px; }
+.card-foot { display: flex; gap: 6px; padding-top: 11px; padding-bottom: 2px; }
 .asks { margin-top: 6px; padding-left: 24px; color: var(--text-2); }
 .asks .cap { color: var(--text-3); font-size: var(--text-xs); letter-spacing: var(--track-xs); }
 .asks ol { padding: 0; list-style: none; counter-reset: n; }
@@ -399,16 +424,16 @@ textarea.field { height: auto; padding: 8px 10px; resize: none; line-height: 20p
 /* ============ A block that waits. In a card it is the card's lower part, edge to edge; alone it is its own card ============ */
 .zone { position: relative; border-radius: 0 0 var(--r-lg) var(--r-lg); background-color: var(--waiting-wash); transition: background-color var(--dur-move); }
 .zone:has(> .fold.is-closed:first-child) { background-color: transparent; }
-.wait { padding: 13px 12px 16px 28px; position: relative; }
+.wait { padding: 12px 12px 14px 28px; position: relative; }
+.wait > .wait-q:first-child, .wait-solo > .wait-q:first-child { margin-top: 0; }
 .wait-solo { position: relative; border-radius: var(--r-lg); background: var(--waiting-wash); box-shadow: 0 0 0 1px var(--waiting-line); padding: 14px 16px 16px 16px; }
-.wait-label { display: flex; align-items: center; gap: 6px; font-size: var(--text-xs); letter-spacing: var(--track-xs); line-height: 16px; font-weight: var(--weight-strong); color: var(--waiting-text); }
-.wait-label > .ic { margin-left: -1px; }
-.wait-label .of { color: var(--text-3); font-weight: var(--weight-regular); }
+.wait-label { font-size: var(--text-xs); letter-spacing: var(--track-xs); line-height: 16px; color: var(--text-3); }   /* a block alone names its task */
 .wait-q { font-family: var(--font-display); font-size: 16px; line-height: 22px; font-weight: var(--weight-title); letter-spacing: -0.018em; margin-top: 6px; text-wrap: balance; }
 .wait-about { color: var(--text-2); margin-top: 3px; max-width: 86ch; text-wrap: pretty; }
 .wait-meta { color: var(--text-3); font-size: var(--text-xs); letter-spacing: var(--track-xs); margin-top: 6px; }
 .wait-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 14px; }
-.wait-acts .btn-quiet { margin-left: 2px; }
+.wait-acts .btn-quiet { margin-left: 2px; color: var(--text-3); }
+.wait-acts .btn-quiet:hover { color: var(--text-1); }
 .wait-note { color: var(--text-3); font-size: var(--text-xs); letter-spacing: var(--track-xs); margin-top: 9px; display: flex; align-items: center; gap: 6px; }
 .wait.is-appearing, .wait-solo.is-appearing { animation: rise var(--dur-arrive) var(--ease-settle) both; }
 .card.is-asking { animation: ask-ring 900ms var(--ease-settle); }
@@ -444,32 +469,17 @@ textarea.field { height: auto; padding: 8px 10px; resize: none; line-height: 20p
 .day { align-self: center; font-size: var(--text-2xs); letter-spacing: var(--track-2xs); line-height: 16px; font-weight: var(--weight-medium); color: var(--text-3); margin: 4px 0; font-variant-numeric: tabular-nums; }
 .when { font-size: var(--text-2xs); letter-spacing: var(--track-2xs); line-height: 14px; color: var(--text-4); font-variant-numeric: tabular-nums; margin-bottom: -9px; }
 
-/* The line of tasks a message started: each row is the live task, in its state */
-.started { border-radius: var(--r-lg); box-shadow: 0 0 0 1px var(--border); display: grid; margin-top: -4px; padding: 3px 0; overflow: hidden; }
-.started-row { position: relative; display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; column-gap: 10px; height: 30px; padding: 0 12px 0 12px; font-size: var(--text-sm); transition: background var(--dur-hover); }
-.started-row:hover { background: var(--fill-1); }
-.started-row > .g { display: grid; place-items: center; color: var(--s); }
-.started-row .t { font-weight: var(--weight-medium); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.started-row .st { font-size: var(--text-xs); letter-spacing: var(--track-xs); color: var(--text-3); display: inline-flex; gap: 8px; align-items: center; font-variant-numeric: tabular-nums; }
-.started-row .st b { color: var(--s-text); font-weight: var(--weight-medium); }
-.started-row .st > span { min-width: 26px; text-align: right; }
-
-/* A finished task's card in the chat: one hairline, no inner lines */
-.result { border-radius: var(--r-xl); background: var(--surface); box-shadow: 0 0 0 1px var(--border); }
-.result-head { display: flex; align-items: center; gap: 8px; height: 40px; padding: 2px 14px 0 14px; }
-.result-head .name { font-weight: var(--weight-strong); letter-spacing: -0.012em; font-size: var(--text-md); }
-.result-head .kind { color: var(--text-3); font-size: var(--text-xs); letter-spacing: var(--track-xs); }
-.result-head .fin { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; color: var(--done-text); font-size: var(--text-xs); letter-spacing: var(--track-xs); font-weight: var(--weight-medium); }
-.result-body { padding: 2px 14px 12px; }
-.glance { font-size: var(--text-base); line-height: var(--lh-base); color: var(--text-2); text-wrap: pretty; letter-spacing: var(--track-base); }
+/* A result in the chat: its title, one sentence, one picture, and one quiet way to open it. One hairline, and the whole of it is the press */
+.result { display: grid; row-gap: 2px; padding: 11px 14px 14px; border-radius: var(--r-lg); background: var(--surface); box-shadow: 0 0 0 1px var(--border); transition: box-shadow var(--dur-hover); }
+.result:hover { box-shadow: 0 0 0 1px var(--border-strong); }
+.result-head { display: flex; align-items: center; gap: 8px; min-height: 24px; }
+.result-head .name { font-weight: var(--weight-strong); letter-spacing: -0.012em; font-size: var(--text-md); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.result-head .open { margin-left: auto; margin-right: -6px; color: var(--text-3); }
+.result:hover .result-head .open { color: var(--text-1); }
+.glance { color: var(--text-2); text-wrap: pretty; }
 .glance b { color: var(--text-1); }
-.shots { display: grid; grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr); align-items: center; margin-top: 12px; }
-.shots > .ic { color: var(--text-4); justify-self: center; }
-.result-foot { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
-.result-foot .url { font-size: var(--text-xs); letter-spacing: var(--track-xs); color: var(--text-3); }
-.result-acts { display: flex; align-items: center; gap: 6px; padding: 0 10px 10px 14px; }
-.result-acts .end { gap: 6px; }
-
+.result > .shot { margin-top: 10px; }
+.result > .shot > .pg { aspect-ratio: 16 / 5; }   /* one picture, cut to the part that changed */
 /* A drawn page: a believable small screenshot. Everything inside is sized in em, and 1em is 1% of the picture's width */
 .shot { container-type: inline-size; display: block; width: 100%; position: relative; border-radius: var(--r-md); overflow: hidden; background: #fff; color: #16161a; text-align: left;
   box-shadow: 0 0 0 1px var(--border-strong); transition: box-shadow var(--dur-hover); }
@@ -507,7 +517,8 @@ button.shot:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .shot.is-gone .pg-banner { display: none; }
 .shot-mark { position: absolute; z-index: 1; left: 1em; right: 1em; top: 5.2em; height: 8em; border-radius: 1.2em; box-shadow: 0 0 0 0.45em #e5484d, 0 0 0 1.3em rgba(229, 72, 77, 0.16); font-size: 1cqw; pointer-events: none; }
 
-/* ============ The console: what waits, how the machine is doing, and the message field, as one piece with one hairline ============ */
+/* ============ The console: the message box, inside one hairline. Attach, the words, the model, dictate, send. The line of what waits sits on
+   it only where the card that asks is out of sight (the panel shut, a narrow window); one quiet line about this Mac only when something is wrong ============ */
 .dock { padding: 0 12px 12px; position: relative; flex: none; }
 .console { border-radius: var(--r-xl); background: var(--surface-raised); box-shadow: 0 0 0 1px var(--border-strong); position: relative; transition: box-shadow var(--dur-hover); }
 .console:focus-within { box-shadow: 0 0 0 1px light-dark(rgba(17, 17, 28, 0.3), rgba(255, 255, 255, 0.28)); }
@@ -517,20 +528,25 @@ button.shot:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .marker .t b { color: var(--text-1); font-weight: var(--weight-medium); }
 .marker .end { gap: 4px; }
 .marker > .ic { color: var(--s); margin-left: -2px; }
-.figs { display: flex; align-items: stretch; height: 32px; padding: 0 5px 0 4px; }
-.fig { flex: 1 1 auto; position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 9px; font-size: var(--text-xs); letter-spacing: var(--track-xs); font-weight: var(--weight-regular); color: var(--text-2); white-space: nowrap; border-radius: 6px; transition: color var(--dur-hover), background var(--dur-hover); }
-.fig > .ic { color: var(--text-3); transition: color var(--dur-hover); }
-.fig:hover { color: var(--text-1); background: var(--fill-1); }
-.fig:hover > .ic { color: var(--text-2); }
-.fig:focus-visible { outline: none; box-shadow: inset 0 0 0 1.5px var(--focus); }
-.fig .lvl { position: absolute; left: 9px; right: 9px; bottom: 2px; height: 2px; border-radius: 1px; background: var(--fill-2); overflow: hidden; }
-.fig .lvl i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 1px; transition: width 900ms var(--ease-glide); }
-.fig .lvl .all { width: var(--v, 0%); background: var(--text-4); }
-.fig .lvl .own { width: var(--o, 0%); background: var(--working); }
-.fig .lvl.ok .all { background: var(--done); }
-.fig .sub { color: var(--text-3); font-weight: var(--weight-regular); }
-.figs > .end { gap: 0; padding-left: 2px; }
-.figs > .end .btn { color: var(--text-3); }
+/* this Mac, when something is wrong: one quiet line. Its figures live in Config */
+.console-note { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 6px 0 14px; color: var(--text-3); font-size: var(--text-xs); letter-spacing: var(--track-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.console-note > .ic { color: var(--text-3); margin-left: -1px; }
+.console-note > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-2); }
+.console-note > .btn { margin-left: auto; color: var(--text-3); }
+/* A figure of this Mac, on Config's machine page: its name, its value, and a level whose violet part is Codopus's own share */
+.mach { display: grid; }
+.mach-row { position: relative; display: grid; grid-template-columns: 16px 132px minmax(0, 1fr) auto; column-gap: 10px; align-items: center; height: 36px; border-radius: var(--r-sm); font-variant-numeric: tabular-nums; text-align: left; transition: background var(--dur-hover); }
+.mach-row + .mach-row::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--border-faint); }
+.mach-row > .ic { color: var(--text-3); }
+.mach-row .name { font-weight: var(--weight-medium); color: var(--text-1); }
+.mach-row .v { color: var(--text-1); min-width: 148px; text-align: right; white-space: nowrap; }
+.mach-row .v .sub { color: var(--text-3); }
+.mach-row .lvl { position: relative; height: 4px; border-radius: 2px; background: var(--fill-2); overflow: hidden; }
+.mach-row .lvl i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; transition: width 900ms var(--ease-glide); }
+.mach-row .lvl .all { width: var(--v, 0%); background: var(--text-4); }
+.mach-row .lvl .own { width: var(--o, 0%); background: var(--working); }
+.mach-row.is-hover .name, .mach-row:hover .name { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+.mach-row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
 .composer textarea { display: block; width: 100%; height: 56px; padding: 12px 14px 0; border: 0; background: none; outline: none; resize: none; font-size: var(--text-md); line-height: var(--lh-md); letter-spacing: var(--track-md); color: var(--text-1); caret-color: var(--ink); }
 .composer textarea::placeholder { color: var(--text-4); }
@@ -538,8 +554,11 @@ button.shot:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .composer-bar .end { gap: 2px; }
 .composer-bar .btn-quiet { color: var(--text-3); }
 .composer-bar .btn-quiet:hover { color: var(--text-1); }
+/* Send is plain: ink is for the answer that waits. Its arrow is grey until there are words to send */
 .send { border-radius: var(--r-md); margin-left: 6px; }
-.send > .ic, .send:hover > .ic { color: var(--on-ink); }
+.send > .ic { color: var(--text-3); transition: color var(--dur-hover); }
+.send.is-ready > .ic, .send:hover > .ic, .composer:has(textarea:not(:placeholder-shown)) .send > .ic { color: var(--text-1); }
+.send.btn-main > .ic, .send.btn-main:hover > .ic { color: var(--on-ink); }
 .composer-head { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 6px 0 14px; color: var(--text-2); }
 .composer-head > .ic { color: var(--text-3); }
 .composer-head b { color: var(--text-1); font-weight: var(--weight-medium); }

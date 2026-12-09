@@ -339,10 +339,25 @@
       const fold = yes.closest('.fold'), row = fold.nextElementSibling
       row.querySelector('.said').textContent = `You pressed "${yes.dataset.answer}"`
       fold.classList.add('is-closed'); row.classList.remove('is-closed')
+      // the next card that waits opens: one question is open at a time
+      const mine = yes.closest('.card'), next = mine && $$('.card.is-queued[data-state="waiting"]', mine.closest('.cards, .panel-list, body')).find(c => c !== mine)
+      if (next) { next.classList.remove('is-queued'); replay(next.querySelector('.wait'), 'is-appearing') }
     }
     if (back) {
       const row = back.closest('.fold'), fold = row.previousElementSibling
       row.classList.add('is-closed'); fold.classList.remove('is-closed'); replay(fold.querySelector('.wait'), 'is-appearing')
+    }
+    // ---- A card opens in place on a press that is not on one of its controls, and closes the same way. A card that waits behind
+    // another one comes forward instead, and the one that was open steps back
+    const card = e.target.closest('.card')
+    if (card && !e.target.closest('button, a, input, textarea, label, .zone, .cmd')) {
+      if (card.classList.contains('is-queued')) {
+        $$('.card[data-state="waiting"]', card.closest('.cards, .panel-list, body')).forEach(c => { if (c.querySelector(':scope > .zone')) c.classList.toggle('is-queued', c !== card) })
+        replay(card.querySelector('.wait'), 'is-appearing')
+      } else {
+        const more = card.querySelector(':scope > .card-body > .card-more')
+        if (more) more.classList.toggle('is-closed', !card.classList.toggle('is-open'))
+      }
     }
     // ---- Mark as done: the card turns green for its two seconds, then leaves the list
     const done = e.target.closest('[data-done]')

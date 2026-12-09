@@ -27,34 +27,16 @@
         <div class="day">14:11</div>
         <p class="msg-you">Pull November's payouts from Northwind and check them against the bank.</p>
         <p class="msg">I started one task. I sign in to Northwind on my own screen, so yours stays free.</p>
-        <div class="started">
-          <a class="started-row" href="#" data-state="waiting"><span class="g"><span class="dot dot-live"></span></span><span class="t">November payouts report</span><span class="st"><b>Waiting</b><span>3m</span></span></a>
-        </div>
         <p class="msg">Northwind wants a tick only you can give. My screen is open in the panel and you have control. Hand it back once it's ticked.</p>
       </div>
     </div>
     <div class="dock">
       <div class="console">
-        <div class="fold" id="marker-fold"><div><div class="marker" data-state="waiting"><span class="dot dot-live"></span><span class="n">1 waiting</span><span class="t">November payouts report: <b>Tick “I am human” on Northwind’s sign-in page</b></span><span class="end"><button class="btn btn-sm">Show</button></span></div></div></div>
-        <div class="figs">
-          <button class="fig has-tip"><svg class="ic ic-s"><use href="#memory"/></svg><span>12.4 GB</span><span class="lvl" style="--v:78%;--o:31%"><i class="all"></i><i class="own"></i></span><span class="tip">Memory</span></button>
-          <button class="fig has-tip"><svg class="ic ic-s"><use href="#cpu"/></svg><span>37%</span><span class="lvl" style="--v:37%;--o:22%"><i class="all"></i><i class="own"></i></span><span class="tip">Processor</span></button>
-          <button class="fig has-tip"><svg class="ic ic-s"><use href="#gpu"/></svg><span>12%</span><span class="lvl" style="--v:12%;--o:4%"><i class="all"></i><i class="own"></i></span><span class="tip">Graphics</span></button>
-          <button class="fig has-tip"><svg class="ic ic-s"><use href="#battery"/></svg><span>85% <span class="sub">· 4h 12m</span></span><span class="lvl ok" style="--v:85%;--o:0%"><i class="all"></i><i class="own"></i></span><span class="tip">Battery</span></button>
-          <button class="fig has-tip"><svg class="ic ic-s"><use href="#disk"/></svg><span>1.2 MB/s</span><span class="lvl" style="--v:24%;--o:18%"><i class="all"></i><i class="own"></i></span><span class="tip">Disk</span></button>
-          <button class="fig has-tip"><svg class="ic ic-s"><use href="#network"/></svg><span>300 KB/s</span><span class="lvl" style="--v:30%;--o:26%"><i class="all"></i><i class="own"></i></span><span class="tip">Network</span></button>
-          <span class="end">
-            <button class="btn btn-sm btn-icon btn-quiet has-tip" aria-label="Refresh"><svg class="ic ic-s"><use href="#refresh"/></svg><span class="tip">Refresh</span></button>
-            <button class="btn btn-sm btn-icon btn-quiet has-tip" aria-label="Close the panel"><svg class="ic ic-s"><use href="#panel"/></svg><span class="tip" style="left:auto;right:0;translate:0 0">Close the panel <span class="kbd">⌘\</span></span></button>
-          </span>
-        </div>
         <div class="composer">
           <textarea placeholder="Type or dictate what you want."></textarea>
           <div class="composer-bar">
             <button class="btn btn-icon btn-quiet has-tip" aria-label="Attach"><svg class="ic"><use href="#clip"/></svg><span class="tip">Attach</span></button>
-            <button class="btn btn-quiet">Paste</button>
             <span class="end">
-              <span class="chat-full has-tip"><span class="gauge" style="--v:42"></span><span class="tip">This chat is 42% full</span></span>
               <button class="btn btn-quiet" data-menu="model-menu">Opus 5.5<svg class="ic ic-xs"><use href="#down"/></svg></button>
               <div class="menu up" id="model-menu" style="bottom: 44px; right: 78px;">
                 <div class="menu-head">Model for this chat</div>
@@ -64,7 +46,7 @@
                 <button class="menu-item">Haiku 5.5</button>
               </div>
               <button class="btn btn-icon btn-quiet has-tip" aria-label="Dictate"><svg class="ic"><use href="#mic"/></svg><span class="tip">Dictate</span></button>
-              <button class="btn btn-icon btn-main send has-tip" aria-label="Send"><svg class="ic"><use href="#up"/></svg><span class="tip" style="left:auto;right:0;translate:0 0">Send <span class="kbd">↵</span></span></button>
+              <button class="btn btn-icon send has-tip" aria-label="Send"><svg class="ic"><use href="#up"/></svg><span class="tip" style="left:auto;right:0;translate:0 0">Send <span class="kbd">↵</span></span></button>
             </span>
           </div>
         </div>
@@ -82,6 +64,7 @@
         <button class="paneltab" aria-selected="false"><svg class="ic"><use href="#globe"/></svg>Browser</button>
         <span class="sep"></span>
         <button class="paneltab" aria-selected="true" data-state="waiting"><svg class="ic"><use href="#screen"/></svg><span class="t">November payouts report</span><span class="x" aria-label="Close"><svg class="ic ic-xs"><use href="#x"/></svg></span></button>
+        <button class="btn btn-sm btn-icon btn-quiet shut" aria-label="Close the panel" title="Close the panel  ⌘\"><svg class="ic ic-s"><use href="#panel"/></svg></button>
       </nav>
     </div>
     <div class="viewer is-page" data-mode="yours">

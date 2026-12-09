@@ -481,3 +481,10 @@ body.is-sheet { position: relative; }
   .dayc > i.w, .caret { animation: none; }
 }
 .line > .hbar { gap: 1px; align-items: stretch; }
+
+/* ============ This Mac: the machine's figures as rows, and the hover card under the row it explains ============ */
+.mach { position: relative; margin-top: 20px; }
+.mach-card { position: absolute; z-index: 20; left: 150px; top: calc(var(--i) * 36px + 38px); animation: card-in var(--dur-pop) var(--ease-settle) both; }
+.mach-card .hovercard { --at: 24px; }
+@keyframes card-in { from { opacity: 0; translate: 0 4px; } }
+.hovercard .meter { margin-top: var(--sp-5); display: block; }
