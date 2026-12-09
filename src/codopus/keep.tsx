@@ -454,8 +454,7 @@ const carryText = async ($: EngineInterface, one: Todo, answer: string) => {
 const carrying = new Set<string>()
 const carryOn = ($: EngineInterface, id: string, answer = '', isSelf = false) => {
   const run = carryNow($, id, answer, isSelf)
-  answersOnWay.add(run)
-  void run.finally(() => answersOnWay.delete(run)).catch(() => undefined)
+  onWay(run)
   return run
 }
 const carryNow = async ($: EngineInterface, id: string, answer: string, isSelf = false) => {

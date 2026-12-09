@@ -1,0 +1,2 @@
+- Push it on a result in the chat is now your real go-ahead, the same as the one on the task's card, even when the task had not asked for it yet: the task puts it out with no second question.
+- A pressed Push it no longer stays there looking unpressed: it turns at once into a grey "✓ You pressed “Push it”", and stays that way after a reload.

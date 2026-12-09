@@ -71,6 +71,12 @@ export const ANSWER_ALREADY_SENT = (said: string) => `Not sent: "${said}" is the
 // Message on a Done card: what the box asks, what its task is told with the person's words, and what the chat is told
 export const CHANGE_WHAT = 'your message'
 export const CHANGE_TOLD = (title: string, said: string) => `✓ {Name} wrote to the task "${title}" on its card: ${said}. The task has their words and carries on with them itself: start nothing for it.`
+// A press on a result's go-ahead (Push it) while its task asks for none: what the task is told, what the chat is told, and what a task
+// that asks for the go-ahead after it is told (results-tab.tsx, pushResult)
+export const PUSH_PRESSED = (label: string) =>
+  `{Name} pressed "${label}" on your result in the chat. That press is their go-ahead, the same as their press on your card's go-ahead: put this work where it belongs now, as your rules say, with no question about it. Merge the newest main into your branch, build and test, then run the release runner from your worktree: it goes through with nothing more asked, within the hour, a run again after exit 2 or 3 too, until one has gone out. If you ask for the go-ahead with \`release\` all the same, this press answers it at once. Hand in your result once it has gone out.`
+export const PUSH_TOLD = (title: string, label: string) => `✓ {Name} pressed "${label}" on the result of the task "${title}", which is their go-ahead: the task puts it out itself. Start nothing for it.`
+export const PUSH_ANSWERED = (label: string, folder: string) => `{Name} already pressed "${label}" on your result, which is this go-ahead, so nothing was put on your card and {name} is not asked again. ${RELEASE_PRESSED(folder)}`
 export const RESUMED_BY_ANSWER = `You were paused or had finished. Continue the task with this answer, then end with your report as before.`
 export const LOST_FOR_YOU = (title: string) => `“${title}” can't be reached any more, so the chat has your message instead. Carry on, on its card, starts a fresh task in its place.`
 export const ANSWER_FOR_CHAT_RELAY = `With {name}'s next message here, continue that task with this answer, as you would with their own words, alongside whatever that message asks.`

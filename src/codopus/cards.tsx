@@ -549,8 +549,7 @@ const stop = async ($: EngineInterface, id: string) => {
 // Start again on a stopped or failed card lifts the hold and messages the task (a helper's: the task above it), nothing in the chat
 const startAgain = ($: EngineInterface, id: string) => {
   const run = startAgainNow($, id)
-  answersOnWay.add(run)
-  void run.finally(() => answersOnWay.delete(run)).catch(() => undefined)
+  onWay(run)
   return run
 }
 const startAgainNow = async ($: EngineInterface, id: string) => {

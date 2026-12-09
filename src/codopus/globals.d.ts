@@ -715,6 +715,9 @@ declare global {
   export import CARRY_PROMPT = M27.CARRY_PROMPT
   export import CHANGE_TOLD = M27.CHANGE_TOLD
   export import CHANGE_WHAT = M27.CHANGE_WHAT
+  export import PUSH_ANSWERED = M27.PUSH_ANSWERED
+  export import PUSH_PRESSED = M27.PUSH_PRESSED
+  export import PUSH_TOLD = M27.PUSH_TOLD
   export import CHAT_SEND_BACKGROUND = M27.CHAT_SEND_BACKGROUND
   export import CHECKS = M27.CHECKS
   export import CHROME_COPIED = M27.CHROME_COPIED
@@ -919,6 +922,7 @@ declare global {
   export import AdminCall = M37.AdminCall
   export import ReleaseCall = M37.ReleaseCall
   export import glanceActsOf = M39.glanceActsOf
+  export import pushedSaid = M39.pushedSaid
   export import glanceDrawn = M39.glanceDrawn
   export import glanceOf = M39.glanceOf
   export import glancePresses = M39.glancePresses

@@ -57,12 +57,12 @@ import type { Act } from './confirm'
 import { CHAT_GH, CHAT_GIT, CHAT_LOOKS, CURL_LOCAL, isChatCurl, isChatOpen } from './chat-looks'
 import { HANDBACK_PRESS, isAfterHandback, isBareNotice, isQuietTurn, noticesOf, quietNotices, resultMarks, resultsNotIn, resultTurnSays, RESULTS_SAID } from './notices'
 import { chosenBy, GO_AHEAD_MODEL, GO_AHEAD_SYSTEM, GO_AHEAD_WAIT, goAheadPrompt, goAheadRead, TYPED_GO_AHEAD, TYPED_NOT_GIVEN, TYPED_TALK, TYPED_WHICH_RELEASE, TYPED_WIDEST } from './typed-release'
-import { KEY_NOT_GIVEN, KEY_ANSWERED, BOX_AGAIN, sbosListed, plainName, KEY_WORDS, coreOf, sameKey, isKeyEntry, isKeyVariable, ENV_NAME, KEY_PASTE, KEY_WORD, isKeyName, namesWhole, askedIn, SECRET_RUNS, knownBack, keyNotes, KEY_GIVEN, DETAILS_STATE, signInOf, signRecord, SIGN_IN_GIVEN, SIGN_IN_HEAD, SIGN_IN_LABEL, signLabel, handsSignIn, diffCut, DIFF_OF, firstClause, BOX_LOOKS_KEY, WATCHER_STOPPED, NOT_STARTED, CATCH_UP_LOG, CATCH_UP_START, CATCH_UP_WINDOWS, BLOCKED_RELEASE_ASK, PRESS_ONLY, CONNECTOR_ASK, MOVED_SAID, UNREACHED, againWhy, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, OWN_TOOLS, ASK_RELAY, ASK_REPLIED, ASK_THIN, thinAsk, aboutOf, choicesOf, resultChoices, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, SITE_STEPS, sendsToSite, stepsBack, fetchBack, KEY_NAME_BAD, KEY_FROM_LACKS, POINTS_BACK, ASK_SHOWN, BROWSER_APP, WINDOWED_IN_SCRIPT, APPLE_EVENTS_BROWSER, ON_THEIR_SCREEN, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED, notesIn, RUN_UNSEEN, SEAL_FOR, partsMissing, sitesIn, siteUnknown, NOT_HANDED_SITE, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf, AGENT_HEAD, PANEL_TOOLS, READ_TOOLS, WORK_TOOLS, KINDS, KIND_OF, ANSWER_FOR_CHAT, STEER, theirsAre, WOKE, SENT_OPENABLE, MEMORY_MOVE, NO_SWITCH_SAID, NO_EDIT_OWN_SAID, TALK_TURN, TALK_TYPED, TALK_KEY_TASK, TALK_START, CHAT_ONE_COMMAND } from './texts'
+import { KEY_NOT_GIVEN, KEY_ANSWERED, BOX_AGAIN, sbosListed, plainName, KEY_WORDS, coreOf, sameKey, isKeyEntry, isKeyVariable, ENV_NAME, KEY_PASTE, KEY_WORD, isKeyName, namesWhole, askedIn, SECRET_RUNS, knownBack, keyNotes, KEY_GIVEN, DETAILS_STATE, signInOf, signRecord, SIGN_IN_GIVEN, SIGN_IN_HEAD, SIGN_IN_LABEL, signLabel, handsSignIn, diffCut, DIFF_OF, firstClause, BOX_LOOKS_KEY, WATCHER_STOPPED, NOT_STARTED, CATCH_UP_LOG, CATCH_UP_START, CATCH_UP_WINDOWS, BLOCKED_RELEASE_ASK, PRESS_ONLY, CONNECTOR_ASK, MOVED_SAID, UNREACHED, againWhy, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, OWN_TOOLS, ASK_RELAY, ASK_REPLIED, ASK_THIN, thinAsk, aboutOf, choicesOf, resultChoices, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, PUSH_ANSWERED, PUSH_PRESSED, PUSH_TOLD, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, SITE_STEPS, sendsToSite, stepsBack, fetchBack, KEY_NAME_BAD, KEY_FROM_LACKS, POINTS_BACK, ASK_SHOWN, BROWSER_APP, WINDOWED_IN_SCRIPT, APPLE_EVENTS_BROWSER, ON_THEIR_SCREEN, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED, notesIn, RUN_UNSEEN, SEAL_FOR, partsMissing, sitesIn, siteUnknown, NOT_HANDED_SITE, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf, AGENT_HEAD, PANEL_TOOLS, READ_TOOLS, WORK_TOOLS, KINDS, KIND_OF, ANSWER_FOR_CHAT, STEER, theirsAre, WOKE, SENT_OPENABLE, MEMORY_MOVE, NO_SWITCH_SAID, NO_EDIT_OWN_SAID, TALK_TURN, TALK_TYPED, TALK_KEY_TASK, TALK_START, CHAT_ONE_COMMAND } from './texts'
 import { adminCalls, BOX_READERS, BOX_WORDS, BOX_WRAPPERS, CHANGING_GIT, changesOf, commandAt, commandFolder, filesRun, isAdminPath, isDetaching, isPersonWait, KEYRING_PATH, KEYRING_WORD, releaseArgs, shellPieces, writtenBy, HOME_WORD, isKeychainRead, KEYCHAIN_READ, KEYCHAIN_READ_WINDOWS, MEMORY_OWN, MEMORY_PERSON, MEMORY_READERS, namesBoxes, namesMemory, pathOf, progName, pushesMain, RUNNERS, runnerAt, shellOs, shellWords, touchesBoxes, WINDOWS_HOME_WORD, WINDOWS_RUNNERS, windowsPath, wordIs, writesMemory } from './shell'
 import { meetDay, meetFolder, MEETINGS_DIR, TALK_PARKED, spokenOf, talkAbout, talkEventOf, talkTaken, TALK_SAID, typedMeet, typedPick } from './meetings'
 import type { Meet, MeetTask } from './meetings'
 import type { AdminCall, ReleaseCall } from './shell'
-import { glanceActsOf, glanceDrawn, glanceOf, glancePresses, glanceRest, GLANCE_NONE } from './glance'
+import { glanceActsOf, pushedSaid, glanceDrawn, glanceOf, glancePresses, glanceRest, GLANCE_NONE } from './glance'
 import { drawingFits, drawingSize, FIT_CHARS, FIT_DEEP, FIT_PARTS, sizeSaid } from './fit'
 import type { Glance, GlanceActs, GlancePic } from './glance'
 import { CC_REFUSALS, CHAT_SHAPES, hideKeys, KEY_ASK_SHOWN, linkName, MADE_KINDS, personMeant, usageSign } from './plain'
@@ -2019,8 +2019,7 @@ await saveKeep($).catch(err => log($, `work at work not kept: ${String(err)}`))
 }
 const startAgain = ($: EngineInterface, id: string) => {
 const run = startAgainNow($, id)
-answersOnWay.add(run)
-void run.finally(() => answersOnWay.delete(run)).catch(() => undefined)
+onWay(run)
 return run
 }
 const startAgainNow = async ($: EngineInterface, id: string) => {
@@ -3181,19 +3180,20 @@ const welcomeCard = ($: EngineInterface, ui: Ui) => (
 </ui.Box>
 )
 const CONTINUE_FROM = (r: Report, now: number, words: string) => `Continue from the result "${r.title}" (${dated(r.at, now)}), ${reportPath(r)}/report.md: ${words}`
-const continueFrom = ($: EngineInterface, id: string, words: string, files: string[] = []) => {
-const run = continueNow($, id, words, files)
-answersOnWay.add(run)
-void run.finally(() => answersOnWay.delete(run)).catch(() => undefined)
+const continueFrom = ($: EngineInterface, id: string, words: string, files: string[] = [], press = 0) => {
+const run = continueNow($, id, words, files, press)
+onWay(run)
 return run
 }
-const continueNow = async ($: EngineInterface, id: string, words: string, files: string[] = []): Promise<void> => {
+const continueNow = async ($: EngineInterface, id: string, words: string, files: string[] = [], press = 0): Promise<void> => {
 const r = (await ownReports($)).find(one => one.id === id)
 if (!r || (!words.trim() && !files.length)) return
 const card = r.agent ? (await read($, todos)).find(one => one.id === r.agent && canChange(one)) : undefined
 if (card) return changeTask($, card.id, words.trim(), files)
 const text = `${CONTINUE_FROM(r, await nowOf($), words.trim() || '(no words, only the files below)')}${filesNote(files)}`
-void panelStart($, { fork: false, background: true, subagentType: 'codopus:task', description: cut(r.title, 60), prompt: named(`{Name} wrote in the panel on a result whose task has ended. ${text}`) }, words.trim()).catch(err => log($, `result not continued: ${String(err)}`))
+void panelStart($, { fork: false, background: true, subagentType: 'codopus:task', description: cut(r.title, 60), prompt: named(`{Name} wrote in the panel on a result whose task has ended. ${text}${press ? `\n\n${PUSH_PRESSED(words.trim())}` : ''}`) }, words.trim())
+.then(started => void (press && started && pushPressed.set(started, press)))
+.catch(err => log($, `result not continued: ${String(err)}`))
 }
 const REPORTS_PANE = 'reports'
 const REPORTS_TITLE = 'Results'
@@ -3475,14 +3475,21 @@ return (
 )
 }
 const releaseAsk = (card?: Todo) => (card && needsPerson(card) ? asksOf(card).find(ask => ask.release && ask.choices?.[0]) : undefined)
-const pushResult = async ($: EngineInterface, agent: string, report = '') => {
+const pushedNow = new Map<string, { at: number; label: string }>()
+const pushedLine = (card?: Todo) => (card ? pushedSaid(pushedNow.get(card.id) ?? card.pushed, releaseAsk(card)?.at ?? 0, card) : '')
+const pushResult = ($: EngineInterface, agent: string, report = '', label = 'Push it') => onWay(pushNow($, agent, report, label))
+const pushNow = async ($: EngineInterface, agent: string, report: string, label: string) => {
 presses += 1
+const at = await nowOf($)
+pushedNow.set(agent, { at, label })
+redraw($)
 const card = (await read($, todos)).find(one => one.id === agent)
+if (card) await changeTodos($, list => list.map(one => (one.id === agent ? { ...one, pushed: { at, label } } : one)))
 const ask = releaseAsk(card)
 if (card && ask?.choices?.[0]) return answerAsk($, card, ask.choices[0])
+if (card && canChange(card)) return (pushPressed.set(agent, at), changeTask($, agent, label, [], false, named(PUSH_PRESSED(label))))
 const r = (await ownReports($)).find(one => (report ? one.id === report : one.agent === agent))
-if (r) return continueFrom($, r.id, 'Push it')
-if (card && canChange(card)) return changeTask($, agent, 'Push it')
+if (r) return continueFrom($, r.id, label, [], at)
 }
 const tryResult = async ($: EngineInterface, target: string, surface: string) => {
 presses += 1
@@ -3513,7 +3520,8 @@ const fail = (err: unknown) => void log($, `result press failed: ${String(err)}`
 const isUp = Boolean(card && !card.parentId && stageOf([], card) === 'delivered' && !dismissedNow.has(agent))
 return glanceActsOf(g, releaseAsk(card)?.choices?.[0], Boolean(made?.code?.count), Boolean(agent), glanceOpen.has(key), full, {
 open: (target, surface) => void tryResult($, target, surface).catch(fail),
-push: () => void pushResult($, agent, report).catch(fail),
+push: label => void pushResult($, agent, report, label).catch(fail),
+pushed: pushedLine(card),
 ask: onAsk,
 askLabel: card?.questions?.length ? 'Reply' : '',
 talk: isUp && isMeeting ? () => void ((presses += 1), meetDelivery($, agent)) : undefined,
@@ -3536,7 +3544,7 @@ const pictures = r.files.map(file => ({ file, path: `${reportPath(r)}/${file}`, 
 const how = (one: Report) =>
 [one.id === r.from ? 'this result came from it' : one.from === r.id ? 'came from this result' : rounds.includes(one) ? (one.at < r.at ? 'earlier result' : 'later result') : '', one.archived ? 'archived' : ''].filter(Boolean).join(' · ')
 const pane = paneOf(r)
-const gen = drawingMark(pane, [presses, height, r, isFull, glance.pic?.bands.length ?? 0, releaseAsk(glance.card)?.at ?? 0, repliesInBar(surface), isBarOpen('continue', r.id), mark(text), at, JSON.stringify(files), [...openPiles].join(), facesMade, thumb?.source.length ?? 0, ...pictures.map(one => pictureSaid.get(one.path) ?? null), dated(r.at, now), 'isTerminal' in ui, ...kin.map(one => `${one.id}|${one.title}|${dated(one.at, now)}|${how(one)}`)])
+const gen = drawingMark(pane, [presses, height, r, isFull, glance.pic?.bands.length ?? 0, releaseAsk(glance.card)?.at ?? 0, pushedLine(glance.card), repliesInBar(surface), isBarOpen('continue', r.id), mark(text), at, JSON.stringify(files), [...openPiles].join(), facesMade, thumb?.source.length ?? 0, ...pictures.map(one => pictureSaid.get(one.path) ?? null), dated(r.at, now), 'isTerminal' in ui, ...kin.map(one => `${one.id}|${one.title}|${dated(one.at, now)}|${how(one)}`)])
 const hasTiles = !('isTerminal' in ui) && Boolean(table.Svg) && (files.made.length > 0 || Boolean(files.code))
 const show = (to: number) => void ((presses += 1), hasTiles ? void showPicture($, pictures[to]?.path ?? '', pane, '') : (pictureAt.set(pane, to), redraw($)))
 const step = (to: number) => void ((presses += 1), pictureAt.set(pane, to), redraw($))
@@ -7755,11 +7763,11 @@ const actingOn = new Map<string, string>()
 const answeredAsks = new Set<string>()
 const answeredAt = new Map<string, number>()
 const answersOnWay = new Set<Promise<unknown>>()
+const onWay = <T,>(run: Promise<T>) => (answersOnWay.add(run), void run.finally(() => answersOnWay.delete(run)).catch(() => undefined), run)
 const answerAsk = ($: EngineInterface, one: Todo, choice: string, isReply = false, picked: string[] = [], files: string[] = picked) => {
 const run = answerNow($, one, choice, isReply, picked, files)
 if (one.chat) return run
-answersOnWay.add(run)
-void run.finally(() => answersOnWay.delete(run)).catch(() => undefined)
+onWay(run)
 return run
 }
 const plainWords = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
@@ -7847,16 +7855,14 @@ const files = [...new Set([...picked, ...(await pathsIn($, value))])]
 const ask = one ? (asksOf(one).find(other => askMark(other) === mark) ?? one.ask) : undefined
 if (one && ask && (value.trim() || files.length)) await answerAsk($, askView(one, ask), value, true, picked, files)
 })()
-answersOnWay.add(run)
-void run.finally(() => answersOnWay.delete(run)).catch(() => undefined)
+onWay(run)
 return run
 }
 const canChange = (one: Todo) => !one.chat && !one.parentId && (one.status === 'working' || one.status === 'done' || one.status === 'failed' || (one.status === 'stopped' && Boolean(one.byYou))) && !needsPerson(one)
 const sendChange = ($: EngineInterface, id: string, value: string, isNow = false) => {
 const files = takeAttached(id)
 const run = changeTask($, id, value.trim(), files, isNow)
-answersOnWay.add(run)
-void run.finally(() => answersOnWay.delete(run)).catch(() => undefined)
+onWay(run)
 return run
 }
 const attached = new Map<string, string[]>()
@@ -8135,7 +8141,7 @@ if ((await $.fs.stat(path).catch(() => undefined))?.kind === 'file') found.add(p
 }
 return [...found]
 }
-const changeTask = async ($: EngineInterface, id: string, said: string, picked: string[] = [], isNow = false) => {
+const changeTask = async ($: EngineInterface, id: string, said: string, picked: string[] = [], isNow = false, press = '') => {
 const card = (await read($, todos)).find(one => one.id === id)
 if (!card || (!said && !picked.length) || card.chat || card.parentId) return
 const wasHeld = isHeld(card)
@@ -8152,12 +8158,12 @@ await changeTodos($, list => list.map(one => (one.id === id ? { ...one, entries:
 await toEnded($, card, id, MESSAGE_NOW(words, earlier), { text: shown, ask: CHANGE_WHAT, at, line: lineOf(card), isCard: true })
 return void (await tellChat($, named(CHANGE_TOLD(titleOf(card), `“${cut(shown, 120)}”`))))
 }
-const text = card.status === 'working' ? MESSAGE_SENT(words) : wasHeld ? STOPPED_ASKED(words) : CHANGE_ASKED(words)
+const text = press || (card.status === 'working' ? MESSAGE_SENT(words) : wasHeld ? STOPPED_ASKED(words) : CHANGE_ASKED(words))
 const sent = { text: shown, ask: CHANGE_WHAT, at, line: lineOf(card), isCard: true }
 const told = (await read($, todos)).find(one => one.id === id)?.status === 'working' ? await tell($, id, text) : undefined
 if (told && !told.deny) (writtenIn($, id, id), sentReplies.set(id, { ...sent, to: 'work' }), redraw($))
 else await toEnded($, card, id, text, sent)
-await tellChat($, named(CHANGE_TOLD(titleOf(card), `“${cut(shown, 120)}”`)))
+await tellChat($, named(press ? PUSH_TOLD(titleOf(card), said) : CHANGE_TOLD(titleOf(card), `“${cut(shown, 120)}”`)))
 }
 const answerNow = async ($: EngineInterface, one: Todo, choice: string, isReply = false, picked: string[] = [], files: string[] = picked) => {
 if (one.chat) return answerElsewhere($, one, choice, isReply, files)
@@ -8250,8 +8256,7 @@ return Boolean(sent?.asked && !sent.isHeld && !['pressed', 'sending', 'chat'].in
 }
 const takeBack = ($: EngineInterface, one: Todo, at: number) => {
 const run = takeBackNow($, one, at)
-answersOnWay.add(run)
-void run.finally(() => answersOnWay.delete(run)).catch(() => undefined)
+onWay(run)
 return run
 }
 const takeBackNow = async ($: EngineInterface, one: Todo, shownAt: number) => {
@@ -9899,6 +9904,12 @@ return found
 const RELEASE_ALLOWED = 60 * 60_000
 const RELEASE_IT = 'Release it'
 const releaseAllowed = new Map<string, { folder: string; branch: string; at: number; tips?: string[]; deployed?: boolean }>()
+const pushPressed = new Map<string, number>()
+const pushedFor = async ($: EngineInterface, card: string) => {
+const at = pushPressed.get(card)
+if (at !== undefined && (await nowOf($)) - at < RELEASE_ALLOWED) return true
+return (pushPressed.delete(card), false)
+}
 const allowRelease = async ($: EngineInterface, card: string, folder: string) => {
 const git = (args: string[]) => runOn($, ['git', '-C', folder, ...args], { timeoutMs: 15_000 }).then(r => (r.exitCode === 0 ? r.stdout.trim() : '')).catch(() => '')
 const repo = await git(['rev-parse', '--show-toplevel'])
@@ -9924,6 +9935,7 @@ const id = `${e.tool_use_id}-r${n}`
 const common = await git(['rev-parse', '--path-format=absolute', '--git-common-dir'])
 const name = (/\/\.git$/.test(common) ? common.replace(/\/\.git$/, '') : repo).split('/').pop() || repo
 const now = await nowOf($)
+if (card && (await pushedFor($, top))) (releaseAllowed.set(top, { folder: repo, branch, at: now }), pushPressed.delete(top))
 const allowed = card ? releaseAllowed.get(top) : undefined
 const isSame = Boolean(allowed && allowed.folder === repo && allowed.branch === branch && now - allowed.at < RELEASE_ALLOWED)
 const isSpent = isSame && (await isReleased(git, allowed?.tips ?? []))
@@ -13267,8 +13279,7 @@ return named(carryDoc({ ...one, title: titleOf(one), model: one.model ? modelNam
 const carrying = new Set<string>()
 const carryOn = ($: EngineInterface, id: string, answer = '', isSelf = false) => {
 const run = carryNow($, id, answer, isSelf)
-answersOnWay.add(run)
-void run.finally(() => answersOnWay.delete(run)).catch(() => undefined)
+onWay(run)
 return run
 }
 const carryNow = async ($: EngineInterface, id: string, answer: string, isSelf = false) => {
@@ -14786,6 +14797,8 @@ return { result: `Shown inside the permission on your card, under ${who()}'s wor
 }
 const releaseGiven = typeof input.release === 'string' ? slashed(input.release.trim()) : ''
 const release = isAbsPath(releaseGiven) && choices.length && !before.find(one => one.id === e.agentId)?.parentId && (await $.fs.stat(releaseGiven).catch(() => undefined))?.kind === 'dir' ? releaseGiven : ''
+const pushTop = release ? topOf(before, e.agentId ?? '') : ''
+if (pushTop && (await pushedFor($, pushTop)) && (await allowRelease($, pushTop, release))) return (pushPressed.delete(pushTop), { result: named(PUSH_ANSWERED(before.find(one => one.id === pushTop)?.pushed?.label ?? choices[0] ?? '', release)) })
 const asker = e.agentId
 await colourBuild($, false).catch(() => undefined)
 const comesFrom = saidLast(topOf(before, asker ?? ''))

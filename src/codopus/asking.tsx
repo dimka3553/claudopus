@@ -518,13 +518,14 @@ const answeredAsks = new Set<string>()
 const answeredAt = new Map<string, number>()
 // Answers on their way, so a press hook can wait for the one its press started (a button's handler does not await it)
 const answersOnWay = new Set<Promise<unknown>>()
+// (kept there from the press itself until it settles)
+const onWay = <T,>(run: Promise<T>) => (answersOnWay.add(run), void run.finally(() => answersOnWay.delete(run)).catch(() => undefined), run)
 // `picked`: what was attached under the box, named on the card after the words; `files`: those and the files the words name, each
 // listed for the task with how to open it (filesNote)
 const answerAsk = ($: EngineInterface, one: Todo, choice: string, isReply = false, picked: string[] = [], files: string[] = picked) => {
   const run = answerNow($, one, choice, isReply, picked, files)
   if (one.chat) return run
-  answersOnWay.add(run)
-  void run.finally(() => answersOnWay.delete(run)).catch(() => undefined)
+  onWay(run)
   return run
 }
 // Whether an answer settles its ask: a press does, and so does a reply to an ask that wanted words (it gave no buttons of its own)
@@ -669,8 +670,7 @@ const sendFromBar = ($: EngineInterface, id: string, value: string) => {
     const ask = one ? (asksOf(one).find(other => askMark(other) === mark) ?? one.ask) : undefined
     if (one && ask && (value.trim() || files.length)) await answerAsk($, askView(one, ask), value, true, picked, files)
   })()
-  answersOnWay.add(run)
-  void run.finally(() => answersOnWay.delete(run)).catch(() => undefined)
+  onWay(run)
   return run
 }
 // Message, on a card of this chat's that works or has finished: the same box, opened for a card that asks nothing. What is sent from it
@@ -688,8 +688,7 @@ const canChange = (one: Todo) => !one.chat && !one.parentId && (one.status === '
 const sendChange = ($: EngineInterface, id: string, value: string, isNow = false) => {
   const files = takeAttached(id)
   const run = changeTask($, id, value.trim(), files, isNow)
-  answersOnWay.add(run)
-  void run.finally(() => answersOnWay.delete(run)).catch(() => undefined)
+  onWay(run)
   return run
 }
 // The files picked for a message to each task, by its card, until the message goes or the person takes one off
@@ -1018,7 +1017,8 @@ const pathsIn = async ($: EngineInterface, said: string) => {
   }
   return [...found]
 }
-const changeTask = async ($: EngineInterface, id: string, said: string, picked: string[] = [], isNow = false) => {
+// (`press`: what the task is told in place of the person's words, for a press on its result's go-ahead: pushResult)
+const changeTask = async ($: EngineInterface, id: string, said: string, picked: string[] = [], isNow = false, press = '') => {
   const card = (await read($, todos)).find(one => one.id === id)
   if (!card || (!said && !picked.length) || card.chat || card.parentId) return
   // A task the person stopped is carried on by their own message to it: the hold their Stop put on it is lifted for it alone
@@ -1040,12 +1040,12 @@ const changeTask = async ($: EngineInterface, id: string, said: string, picked: 
     await toEnded($, card, id, MESSAGE_NOW(words, earlier), { text: shown, ask: CHANGE_WHAT, at, line: lineOf(card), isCard: true })
     return void (await tellChat($, named(CHANGE_TOLD(titleOf(card), `“${cut(shown, 120)}”`))))
   }
-  const text = card.status === 'working' ? MESSAGE_SENT(words) : wasHeld ? STOPPED_ASKED(words) : CHANGE_ASKED(words)
+  const text = press || (card.status === 'working' ? MESSAGE_SENT(words) : wasHeld ? STOPPED_ASKED(words) : CHANGE_ASKED(words))
   const sent = { text: shown, ask: CHANGE_WHAT, at, line: lineOf(card), isCard: true }
   const told = (await read($, todos)).find(one => one.id === id)?.status === 'working' ? await tell($, id, text) : undefined
   if (told && !told.deny) (writtenIn($, id, id), sentReplies.set(id, { ...sent, to: 'work' }), redraw($))
   else await toEnded($, card, id, text, sent)
-  await tellChat($, named(CHANGE_TOLD(titleOf(card), `“${cut(shown, 120)}”`)))
+  await tellChat($, named(press ? PUSH_TOLD(titleOf(card), said) : CHANGE_TOLD(titleOf(card), `“${cut(shown, 120)}”`)))
 }
 const answerNow = async ($: EngineInterface, one: Todo, choice: string, isReply = false, picked: string[] = [], files: string[] = picked) => {
   // Another chat's question: the answer is left for that chat, which answers it as a press there would (sharing.tsx)
@@ -1172,8 +1172,7 @@ const canTakeBack = (one: Todo, now: number) => {
 const takeBack = ($: EngineInterface, one: Todo, at: number) => {
   const run = takeBackNow($, one, at)
   // The press hook sends what waits only once this is done (sendWakes), so the answer taken back is never sent
-  answersOnWay.add(run)
-  void run.finally(() => answersOnWay.delete(run)).catch(() => undefined)
+  onWay(run)
   return run
 }
 const takeBackNow = async ($: EngineInterface, one: Todo, shownAt: number) => {
