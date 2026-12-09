@@ -1,0 +1,63 @@
+{
+  "name": "screen",
+  "description": "A task's own screen on this Mac, out of the person's sight: a browser (their own Chrome, its own profile that keeps sign-ins) and any Mac app, read as a screen reader reads them and worked with a hand's presses that reach nothing of the person's.",
+  "call": "<plugin>/bin/screen NAME VERB [ARGS...] [--json]",
+  "name_rule": "NAME is your scratch folder's name. Start the screen once with `screen NAME start` in the background; every other verb asks that running screen.",
+  "answers": "Each verb answers once the page or app has settled, in plain lines: what it did, what shows now (with short names), what is gone, where the page went, what it said meanwhile (a message that came and went), whether it is still busy, new console errors, failed requests, jumps and freezes, and, where no named part changed, whether the picture did. With --json the answer is one line of JSON: {ok, code, text} plus `parts` for look and `aim` for a held press.",
+  "ids": "Every part `look` reads has a short name such as e12. It stays the same part from look to look, however it scrolls, moves or restyles, until it is gone. Prefer `click e12` over words when two parts read alike, and over X Y always: a spot is wrong after a scroll, a short name is not.",
+  "coordinates": "X and Y are pixels from the screen's top left corner, as look and its pictures give them.",
+  "exit_codes": {
+    "0": "done",
+    "1": "it could not (the answer says why)",
+    "2": "wrong words",
+    "3": "the person has the screen now: `screen NAME wait` ends when they hand it back",
+    "4": "no such screen: start it",
+    "5": "already there",
+    "7": "held for the person's press on a confirmation card: a press that pays, sends or deletes something that can't be undone (in a page or in any Mac app), or an app or a folder not on their list. Run the same command again through your Bash tool; Codopus asks them, and it goes through once they press",
+    "69": "not on this system (a Mac with macOS 14 or later only)"
+  },
+  "verbs": [
+    {"verb": "start", "args": "[--size WxH]", "does": "Make the screen (1280x800) and serve it. Run it in the background with the description `Serve its own screen`; it ends with `stop`, or when your task ends."},
+    {"verb": "browser", "args": "[URL] [--new] [--as EMAIL]", "does": "Open its browser, or go to URL (--new: a new tab); answers once the page has loaded. --as EMAIL opens it in the Chrome profile signed in to that Google account, or a new profile kept for it. A file:// page outside the allowed folders is held (exit 7)."},
+    {"verb": "accounts", "does": "The browser's Chrome profiles and the Google account each is signed in to."},
+    {"verb": "app", "args": "APP [ARG...]", "does": "Open a Mac app there by name, bundle id or path; every window it opens comes to the screen. Its answer names the surer route into it: the shell for files, its own AppleScript where it has one, else its menus. An app not on the person's list is held (exit 7) until they allow it, once, for good; an app you built yourself is not."},
+    {"verb": "menu", "args": "[A > B > C]", "does": "The menus of the app last worked in; with a path, that item chosen (menu File > New). A menu item stays where it is: choose from a menu before pressing at a spot."},
+    {"verb": "tabs", "does": "The browser's tabs."},
+    {"verb": "tab", "args": "N|WORDS", "does": "Bring a tab in front."},
+    {"verb": "look", "args": "[WORDS] [--wait S] [--gone] [--whole] [--all]", "does": "Read the screen: each window and every button, link, field, choice and line of words with its short name, how it stands (what a field holds, ticked, chosen, greyed out, marked wrong, has the typing cursor) and where it is; frames and popups too; what only the page knows (a part that takes a press with no role, an icon's name, a list's choices, what can be dragged, what scrolls and how far, words drawn in a canvas, whether it is loading, what it said since your last step). WORDS keeps the lines that hold them and says where those words are drawn. --wait S with WORDS: until they show; with none: until the page has settled. --gone --wait S: until nothing reads WORDS. A page looked at whole a second time is told by what changed; --whole reads all of it again."},
+    {"verb": "click", "args": "e12 | WORDS [--near WORDS] | X Y [--right] [--double] [--triple] [--shift] [--cmd] [--alt] [--ctrl] [--pointer] [--reader]", "does": "A real mouse's press where the part is drawn: by short name, by name or icon (click Continue, click button Close, click trash; --near tells several alike apart), or at a spot, saying what it landed on."},
+    {"verb": "hover", "args": "e12 | WORDS | X Y", "does": "Rest the pointer there, for what shows only then (a menu, a tooltip)."},
+    {"verb": "set", "args": "e12|WORDS VALUE", "does": "Set a part and read it back: a field typed over, a box or switch on or off, a slider to a number, a choice in a list, a date (2026-12-25) or time (14:30)."},
+    {"verb": "type", "args": "TEXT | --key KEY", "does": "Type into what has the typing cursor. --key KEY types the key or password saved as KEY straight from the keychain, unread."},
+    {"verb": "key", "args": "KEYS...", "does": "Keys such as enter, tab, escape, down, cmd+a. In a list of choices `key down` moves, the answer says which is chosen, `key enter` takes it."},
+    {"verb": "scroll", "args": "[X Y | e12 | NAME] DY|top|end|N% [--until WORDS]", "does": "Turn the wheel over a list or frame (or the page), by pixels down (negative: up) or to top, end, 40%; --until goes a view at a time until WORDS show."},
+    {"verb": "drag", "args": "e3 to e7 | A to B | X1 Y1 X2 Y2 [--pointer]", "does": "Drag by short names, names or spots."},
+    {"verb": "js", "args": "CODE", "does": "Run JavaScript in the page that shows (an expression or statements) and print what it gives."},
+    {"verb": "aim", "args": "click|key|type|js|menu|app|browser ...", "does": "What that step would hit, as one line of JSON, doing nothing: {\"need\":true,...} when it would wait for the person's press."},
+    {"verb": "shot", "args": "OUT.png [--zoom X Y [W H]] [--marks] [--box X Y W H]", "does": "A picture, for what words do not tell (a layout, a picture, a captcha), never to see what a step did. A second picture says in words what is other than in the one before. --zoom draws a part large with the screen's X and Y along its edges; --marks draws each part's short name on it."},
+    {"verb": "log", "args": "[WORDS] [--all]", "does": "What went wrong in the page since you last read it, as a developer reads the browser's tools: console lines, failed requests, jumps, freezes."},
+    {"verb": "watch", "args": "[SECONDS] [--strip OUT.png] [--place N]", "does": "Watch the screen (2 s) and say where it changed, how often and by how much (a flicker, a shake, a layout that jumps); --strip: one picture of that place moment by moment."},
+    {"verb": "windows", "does": "What is open on the screen."},
+    {"verb": "info", "does": "Its size and who has it."},
+    {"verb": "view", "args": "[--control] [--title T]", "does": "The person's window onto it. Never open it yourself: their View screen button does, when your question asks for their hands."},
+    {"verb": "wait", "does": "Ends when the person hands the screen back."},
+    {"verb": "back", "does": "Take the screen back from the person."},
+    {"verb": "stop", "does": "Close what is open on it and remove it. Do it once no step of yours needs it, and before you hand in."}
+  ],
+  "commands": [
+    {"command": "screen list", "does": "The screens there are."},
+    {"command": "screen stop-all", "does": "Stop every task screen at once, as the person's Stop all screens does. Never run it yourself."},
+    {"command": "screen actions [N] [--screen NAME]", "does": "The last N steps done on task screens, from their saved log, with what came of each and what waited for the person."},
+    {"command": "screen allowed [--forget APP|FOLDER]", "does": "The apps and folders a screen opens without asking, and those the person allowed."},
+    {"command": "screen check", "does": "Whether this Mac lets it take pictures and use apps, which browser it opens, and whether the unpublished Mac parts it uses are there."},
+    {"command": "screen help", "does": "All of it in words."}
+  ],
+  "rules": [
+    "Read each step's answer instead of taking a picture, and join steps that need no look between them with &&.",
+    "Wait with look WORDS --wait 60 (or --gone), never with a picture or a sleep.",
+    "In a Mac app, try the route its `app` answer names (the shell for files, its AppleScript, its menus) before pressing at spots.",
+    "When a press did nothing: press the middle of the part again, then the same press with --pointer, then --reader; only when all fail, tell the person which press and what you tried.",
+    "When an answer says the screen was started before an update: stop it, start it again and open the page again.",
+    "A key, token or proxy line a page shows goes straight to the keychain: screen NAME js '<code that returns it>' | <plugin>/bin/secret KEY --keep."
+  ]
+}

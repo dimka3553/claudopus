@@ -12,7 +12,9 @@
 // at the matching point of the screen, and their keys go to the screen's app in front. Nothing ever leaves the screen.
 import AppKit
 import CoreGraphics
+import CryptoKit
 import Darwin
+import Security
 import IOKit.pwr_mgt
 import ScreenCaptureKit
 import Vision
@@ -84,9 +86,16 @@ screen NAME wait                    ends when the person hands the screen back
 screen NAME back                    take the screen back from the person
 screen NAME stop                    close what is open on it and remove it
 screen list                         the screens there are
+screen stop-all                     stop every task screen of this Mac at once (the panel's Stop all screens)
+screen actions [N] [--screen NAME]  the last N things done on the task screens, from their saved log (actions.log)
+screen allowed [--forget X]         the apps and folders a screen opens without asking, and those the person allowed
+screen schema                       every verb, its words and its answer, as JSON (a tool schema)
 screen check                        whether this Mac lets it take pictures and use apps, and which browser it opens
+Each part `look` reads has a short name, as e12, kept while the part is there however it scrolls or moves: click, hover, set,
+drag and scroll take it in place of words (click e12). --json after any verb: the answer as one line of JSON.
 X and Y are pixels from the screen's top left corner, as in its pictures.
-Exit 7: a press that waits for the person's confirmation (one that pays, sends or deletes something that can't be undone).
+Exit 7: held for the person's press on a card: a press that pays, sends or deletes something that can't be undone, in a page
+or in any Mac app, or an app or a folder not on their list.
 A screen nobody uses costs next to nothing: its browser is hidden while its page moves unseen, and closed once the screen has
 stood still for ten minutes, to open again with the same pages and sign-ins at your next step, which then says so.
 """
@@ -94,6 +103,12 @@ stood still for ten minutes, to open again with the same pages and sign-ins at y
 // MARK: - Where things are
 
 let env = ProcessInfo.processInfo.environment
+/// `--json`: every answer printed as one line of JSON on its output, {"ok","code","text"} and what more the verb gives (`look`'s
+/// parts with their short names, a held press's `aim`), refusals too, so a program reads it without parsing words
+var asJSON = false
+func jsonLine(_ o: [String: Any]) -> String {
+    (try? JSONSerialization.data(withJSONObject: o, options: [.withoutEscapingSlashes, .sortedKeys])).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+}
 let screensDir = env["CODOPUS_SCREENS_DIR"] ?? (NSHomeDirectory() + "/.claude/codopus/screens")
 
 func statePath(_ name: String) -> String { "\(screensDir)/\(name).json" }
@@ -116,7 +131,10 @@ func isAlive(_ pid: Int32) -> Bool { pid > 0 && (kill(pid, 0) == 0 || errno == E
 let timesFrom = Date()
 let saysTimes = env["CODOPUS_SCREEN_TIMES"] != nil
 func mark(_ s: @autoclosure () -> String) { if saysTimes { FileHandle.standardError.write("time: \(Int(Date().timeIntervalSince(timesFrom) * 1000)) ms \(s())\n".data(using: .utf8)!) } }
-func fail(_ s: String, _ code: Int32 = 1) -> Never { FileHandle.standardError.write((s + "\n").data(using: .utf8)!); exit(code) }
+func fail(_ s: String, _ code: Int32 = 1) -> Never {
+    if asJSON { print(jsonLine(["ok": false, "code": Int(code), "text": s.hasPrefix("screen: ") ? String(s.dropFirst(8)) : s])); exit(code) }
+    FileHandle.standardError.write((s + "\n").data(using: .utf8)!); exit(code)
+}
 
 /// Which build of this program this is: a sum of its own file. A screen is served by the program that started it until it is
 /// stopped, so after an update a screen still open goes on working the old way; the asking side sees that its own build is
@@ -138,20 +156,37 @@ func unixAddress(_ path: String) -> sockaddr_un {
 
 // MARK: - The asking side
 
-func ask(_ name: String, _ req: [String: Any], waits: Bool = false) -> Never {
+/// One ask of a screen's program over its socket, and its answer; nil with why when it is not there or did not answer.
+func request(_ name: String, _ req: [String: Any]) -> (res: [String: Any]?, state: [String: Any]?, why: String) {
     guard let st = readState(name), let pid = st["pid"] as? Int, isAlive(Int32(pid)), let sock = st["sock"] as? String else {
-        fail("screen: \"\(name)\" is not there. Start it first, in the background: screen \(name) start", 4)
+        return (nil, nil, "screen: \"\(name)\" is not there. Start it first, in the background: screen \(name) start")
     }
     let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+    defer { close(fd) }
     var a = unixAddress(sock)
     let ok = withUnsafePointer(to: &a) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) } }
-    guard ok == 0 else { fail("screen: \"\(name)\" does not answer", 4) }
+    guard ok == 0 else { return (nil, st, "screen: \"\(name)\" does not answer") }
+    var req = req
+    if asJSON { req["json"] = true }
     var out = try! JSONSerialization.data(withJSONObject: req); out.append(10)
     out.withUnsafeBytes { _ = write(fd, $0.baseAddress, out.count) }
     var got = Data(); var buf = [UInt8](repeating: 0, count: 65536)
     while true { let n = read(fd, &buf, buf.count); if n <= 0 { break }; got.append(buf, count: n) }
-    guard let res = (try? JSONSerialization.jsonObject(with: got)) as? [String: Any] else { fail("screen: \"\(name)\" ended before it answered", 4) }
+    guard let res = (try? JSONSerialization.jsonObject(with: got)) as? [String: Any] else { return (nil, st, "screen: \"\(name)\" ended before it answered") }
+    return (res, st, "")
+}
+
+func ask(_ name: String, _ req: [String: Any], waits: Bool = false) -> Never {
+    let (got, state, why) = request(name, req)
+    guard let res = got, let st = state else { fail(why, 4) }
     let text = res["text"] as? String ?? ""
+    if asJSON {
+        var o = res
+        o["code"] = res["ok"] as? Bool == true ? 0 : (res["code"] as? Int ?? 1)
+        if !buildMark.isEmpty, st["build"] as? String != buildMark { o["old"] = true }
+        print(jsonLine(o))
+        exit(Int32(o["code"] as? Int ?? 1))
+    }
     if !buildMark.isEmpty, st["build"] as? String != buildMark, !["stop", "wait", "back"].contains(req["do"] as? String ?? "") {
         FileHandle.standardError.write("screen: \"\(name)\" was started before Codopus was updated and still works the old way, so a press or a key there can miss and what is new is not there. When you can, stop it (`screen \(name) stop`), start it again and open the page again: its browser keeps its sign-ins.\n".data(using: .utf8)!)
     }
@@ -426,6 +461,9 @@ struct Part {
     /// What a part with no name seems to be, from what its maker called its icon ("trash", "close"), and its tooltip.
     var hint = "", help = ""
     var isEnabled = true, inPage = false
+    /// Its short name, e12: the same part keeps it from look to look, scrolled, moved or restyled, for as long as it is there,
+    /// so a task presses it by that name (`click e12`) where two parts read alike or a spot would have moved. 0: none yet.
+    var ref = 0
 
     /// A part a page keeps for a screen reader alone, a dot of no size: it is read out, and drawn elsewhere or not at all
     /// (8 Dec: the choices of Stripe's bank search, all read at one spot under the field while drawn in a list below it).
@@ -435,7 +473,18 @@ struct Part {
     var words: String { kind + (name.isEmpty ? (kind == "text" ? "" : ["drawn area", "scrolling area", "dialog", "table", "busy sign", "date field", "time field"].contains(kind) ? "" : hint.isEmpty ? " with no name" : " with no name, its icon called \"\(hint)\"") : " \"\(name)\"") + (help.isEmpty || help == name ? "" : " (\(help))") + state }
     /// The words a task may call it by: its name, or what its icon or tooltip says.
     var calls: [String] { [name, hint, help].filter { !$0.isEmpty }.map { $0.lowercased() } }
-    var line: String { isSaidOnly ? "\(words) (read out only: `click` it by its name, which finds where it is drawn)" : "\(words) at \(Int(at.x)),\(Int(at.y))" }
+    var line: String { (ref > 0 ? "e\(ref) " : "") + (isSaidOnly ? "\(words) (read out only: `click` it by its name, which finds where it is drawn)" : "\(words) at \(Int(at.x)),\(Int(at.y))") }
+    /// As a program reads it (`--json`)
+    var json: [String: Any] {
+        var o: [String: Any] = ["kind": kind, "name": name, "x": Int(at.x), "y": Int(at.y), "w": Int(r.width), "h": Int(r.height), "shown": isShown]
+        if ref > 0 { o["id"] = "e\(ref)" }
+        let st = state.hasPrefix(", ") ? String(state.dropFirst(2)) : state
+        if !st.isEmpty { o["state"] = st }
+        if !hint.isEmpty { o["icon"] = hint }
+        if !isEnabled { o["enabled"] = false }
+        if isSaidOnly { o["readOutOnly"] = true }
+        return o
+    }
     /// A part the page's own script names, which a screen reader is told nothing of.
     init(seen kind: String, name: String, state: String, r: CGRect, hint: String = "") {
         el = nil; self.kind = kind; self.name = name; self.state = state; self.r = r; isShown = true; hasCursor = false; role = "page"; isSaidOnly = false; self.hint = hint
@@ -964,7 +1013,7 @@ func marked(_ img: CGImage, _ marks: [(n: Int, r: CGRect)]) -> CGImage? {
     for m in marks {
         let r = CGRect(x: m.r.minX, y: CGFloat(H) - m.r.maxY, width: m.r.width, height: m.r.height)
         ctx.setStrokeColor(CGColor(red: 0.85, green: 0, blue: 0.5, alpha: 0.9)); ctx.setLineWidth(1); ctx.stroke(r)
-        let label = "\(m.n)" as NSString, size = label.size(withAttributes: attrs)
+        let label = "e\(m.n)" as NSString, size = label.size(withAttributes: attrs)
         let tag = CGRect(x: max(0, r.minX - 1), y: min(CGFloat(H) - size.height - 1, r.maxY - 3), width: size.width + 4, height: size.height + 1)
         ctx.setFillColor(CGColor(red: 0.85, green: 0, blue: 0.5, alpha: 1)); ctx.fill(tag)
         label.draw(at: CGPoint(x: tag.minX + 2, y: tag.minY), withAttributes: attrs)
@@ -1236,6 +1285,14 @@ enum Focus { case none, app(pid_t) }
     /// The last picture of the whole screen the task took, to say in words what is other in its next
     private var lastShot: (img: CGImage, at: Date)?
     private func isCards(_ path: String) -> Bool { path.contains("/questions/screen-") }
+    // the parts' short names (e12): by the part itself, as accessibility gives it, which stays the same part however it is
+    // scrolled or moved; a part only the page names, by what it is, its name and how many alike come before it
+    private var refsByHash: [UInt: [(n: Int, el: AXUIElement)]] = [:]
+    private var refsByKey: [String: Int] = [:]
+    private var refAt: [Int: (el: AXUIElement?, key: String)] = [:]
+    private var nextRef = 1
+    /// The last whole reading `look` made, for its parts in `--json`
+    private var lastRead: [Part] = []
 
     init(name: String, size: CGSize) { self.name = name; self.size = size }
 
@@ -1389,9 +1446,11 @@ enum Focus { case none, app(pid_t) }
     }
 
     private var isEnding = false
-    func end() async {
+    /// `by`: "person" when they stopped every screen at once from the panel (`screen stop-all`)
+    func end(by: String = "") async {
         if isEnding { return }
         isEnding = true
+        record(["do": "stop", "by": by], ["ok": true, "text": by == "person" ? "the person stopped every screen" : "the screen is removed"])
         stopStream(); window?.orderOut(nil)
         // what is open here closes first, or it would land on the person's screen as this one goes
         browser?.terminate()
@@ -1408,7 +1467,7 @@ enum Focus { case none, app(pid_t) }
         unlink(socketPath(name)); unlink(statePath(name)); unlink(pidsPath(name)); unlink(logPath)
         if asleep != nil, usesKept { try? FileManager.default.removeItem(atPath: "\(profile)/SingletonLock") }
         if let own = ownProgram { removeOwn(own) }
-        say("The screen is removed")
+        say(by == "person" ? "The person stopped every task's screen at once from the panel, so this one is removed and what was open on it closed. Do not start it again unless they ask you to: carry on without it, and say in your report which step was left undone" : "The screen is removed")
         exit(0)
     }
 
@@ -1437,7 +1496,7 @@ enum Focus { case none, app(pid_t) }
                     let out = (try? JSONSerialization.data(withJSONObject: res)) ?? Data()
                     out.withUnsafeBytes { _ = write(c, $0.baseAddress, out.count) }
                     close(c)
-                    if req["do"] as? String == "stop" { await self.end() }
+                    if req["do"] as? String == "stop" { await self.end(by: req["by"] as? String ?? "") }
                 }
             }
         }
@@ -1459,7 +1518,33 @@ enum Focus { case none, app(pid_t) }
         var res = await act(req)
         usedAt = Date()
         if !note.isEmpty { res["note"] = note }
+        if loggedVerbs.contains(verb) { record(req, res) }
         return res
+    }
+
+    private let loggedVerbs: Set<String> = ["click", "hover", "set", "drag", "scroll", "type", "key", "browser", "app", "js", "menu", "tab", "view", "back"]
+    /// The saved log of what was done on the task screens of this Mac (actions.log beside them, one line of JSON each, kept
+    /// after the screen and the task are gone): each press, key, typing, page, app and menu item, what came of it, what waited
+    /// for the person and what they confirmed. Typing from the keychain, or asked to be quiet, is kept as a count of characters.
+    func record(_ req: [String: Any], _ res: [String: Any]) {
+        let verb = req["do"] as? String ?? ""
+        var o: [String: Any] = ["at": ISO8601DateFormatter().string(from: Date()), "screen": name, "do": verb, "ok": res["ok"] as? Bool == true]
+        if let c = res["code"] as? Int { o["code"] = c }
+        for k in ["words", "near", "x", "y", "x2", "y2", "keys", "path", "app", "args", "url", "from", "to", "value", "over", "dy", "until", "what", "by", "right", "double", "pointer"] {
+            if let v = req[k], !(v is NSNull), !((v as? Bool) == false), !((v as? String) == ""), !((v as? [Any])?.isEmpty ?? false) { o[k] = v }
+        }
+        if let t = req["text"] as? String { o["text"] = req["quiet"] as? Bool == true ? "(\(t.count) characters, not kept here)" : String(t.prefix(300)) }
+        if let c = req["code"] as? String { o["script"] = String(c.prefix(300)) }
+        o["said"] = String((res["text"] as? String ?? "").split(separator: "\n").first.map(String.init)?.prefix(300) ?? "")
+        let path = "\(screensDir)/actions.log"
+        if let size = (try? FileManager.default.attributesOfItem(atPath: path))?[.size] as? Int, size > 4_000_000 {
+            try? FileManager.default.removeItem(atPath: "\(screensDir)/actions.1.log")
+            try? FileManager.default.moveItem(atPath: path, toPath: "\(screensDir)/actions.1.log")
+        }
+        guard let line = (jsonLine(o) + "\n").data(using: .utf8) else { return }
+        if !FileManager.default.fileExists(atPath: path) { FileManager.default.createFile(atPath: path, contents: nil, attributes: [.posixPermissions: 0o600]) }
+        guard let f = FileHandle(forWritingAtPath: path) else { return }
+        f.seekToEndOfFile(); f.write(line); try? f.close()
     }
     private func act(_ req: [String: Any]) async -> [String: Any] {
         let verb = req["do"] as? String ?? ""
@@ -1488,8 +1573,8 @@ enum Focus { case none, app(pid_t) }
                 } else if req["marks"] as? Bool == true {
                     // a number on each part that takes a press or typing, and what each number is
                     let ps = parts().parts.filter { $0.isShown && !["window", "text", "heading", "picture", "table", "dialog", "scrolling area", "busy sign"].contains($0.kind) }.prefix(150)
-                    guard let m = marked(img, ps.enumerated().map { ($0.offset + 1, $0.element.r) }) else { throw Trouble("could not draw on the picture") }
-                    img = m; more = ", each part that takes a press or typing numbered:\n" + ps.enumerated().map { "  \($0.offset + 1)  \($0.element.line)" }.joined(separator: "\n")
+                    guard let m = marked(img, ps.map { ($0.ref, $0.r) }) else { throw Trouble("could not draw on the picture") }
+                    img = m; more = ", each part that takes a press or typing marked with its short name, which `click` takes (click e12):\n" + ps.map { "  \($0.line)" }.joined(separator: "\n")
                 } else if !isCards(path) {
                     // (8 Dec, the person: "it seems to take a lot of screenshots ... Wouldn't an agent just prefer to receive ... the
                     // different state of the screen as text"; a task had read eleven pictures of a support chat to see whether a
@@ -1537,7 +1622,12 @@ enum Focus { case none, app(pid_t) }
                     let text = await look(words, all: req["all"] as? Bool == true, whole: req["whole"] as? Bool == true)
                     // (gone is gone at two readings: what a press has just set off shows a moment after the press)
                     if isGone { if text == nil, await { try? await Task.sleep(nanoseconds: 500_000_000); return await look(words, all: false) == nil }() { return ["ok": true, "text": "nothing on the screen reads \"\(words)\" now"] } }
-                    else if let text { return ["ok": true, "text": text] }
+                    else if let text {
+                        guard req["json"] as? Bool == true else { return ["ok": true, "text": text] }
+                        let want = words.lowercased(), every = req["all"] as? Bool == true
+                        let ps = lastRead.filter { $0.kind == "window" || (want.isEmpty ? ($0.isShown || $0.isSaidOnly || every) : ($0.words.lowercased().contains(want) || "\($0.kind) \($0.name)".lowercased().contains(want))) }
+                        return ["ok": true, "text": text, "parts": ps.prefix(600).map(\.json)]
+                    }
                     if Date() >= until { break }
                     if !isPersons, ownBars.isEmpty { await wake() }
                     try? await Task.sleep(nanoseconds: 300_000_000)
@@ -1657,6 +1747,7 @@ enum Focus { case none, app(pid_t) }
             case "accounts":
                 return ["ok": true, "text": accounts()]
             case "browser":
+                if let u = req["url"] as? String, let refused = await held(.page(u)) { return refused }
                 let wasOpen = browser.map { !$0.isTerminated } ?? false
                 var said = try await openBrowser(req["url"] as? String, isNew: req["new"] as? Bool == true, as: req["as"] as? String ?? "")
                 mark("browser: open")
@@ -1685,9 +1776,11 @@ enum Focus { case none, app(pid_t) }
             case "aim":
                 return try await aimAnswer(req)
             case "app":
+                if let refused = await held(.open(req["app"] as? String ?? "", req["args"] as? [String] ?? [])) { return refused }
                 return ["ok": true, "text": try await openApp(req["app"] as? String ?? "", args: req["args"] as? [String] ?? [])]
             case "menu":
                 let path = req["path"] as? [String] ?? []
+                if !path.isEmpty, let refused = await held(.menu(path)) { return refused }
                 let before = path.isEmpty || isQuiet ? nil : snap()
                 var said = try await menu(path)
                 if let before { pulls = 8; pullAll(); said += await changes(since: before) }
@@ -2122,7 +2215,56 @@ enum Focus { case none, app(pid_t) }
             pageArea = (r, CGFloat(e.dpr))
             join(e, to: &out, from: area.from, at: r)
         }
+        giveRefs(&out)
         return (out, isWhole)
+    }
+
+    /// Gives each part its short name: the one it had before, or the next. (A long session that named more than 20000 parts
+    /// starts again from e1.)
+    private func giveRefs(_ out: inout [Part]) {
+        if nextRef > 20000 { refsByHash = [:]; refsByKey = [:]; refAt = [:]; nextRef = 1 }
+        var alike: [String: Int] = [:]
+        for i in out.indices where out[i].kind != "window" {
+            if let el = out[i].el {
+                let h = CFHash(el)
+                if let had = refsByHash[h]?.first(where: { $0.el == el }) { out[i].ref = had.n; continue }
+                out[i].ref = nextRef; refsByHash[h, default: []].append((nextRef, el)); refAt[nextRef] = (el, ""); nextRef += 1
+            } else {
+                let base = "\(out[i].kind)|\(out[i].name)|\(out[i].hint)"
+                let k = base + "|\(alike[base, default: 0])"
+                alike[base, default: 0] += 1
+                if let had = refsByKey[k] { out[i].ref = had; continue }
+                out[i].ref = nextRef; refsByKey[k] = nextRef; refAt[nextRef] = (nil, k); nextRef += 1
+            }
+        }
+    }
+
+    /// The part a short name (e12) names, where it is now: brought into view first when it is out of it.
+    private func byRef(_ n: Int, in read: [Part]?) async throws -> (at: CGPoint, said: String, part: Part?) {
+        guard let had = refAt[n] else { throw Trouble("no part is called e\(n): `screen \(name) look` gives each part its short name") }
+        func pick(_ ps: [Part]) -> Part? {
+            if let el = had.el { return ps.first { $0.el == el } }
+            var alike: [String: Int] = [:]
+            for p in ps where p.el == nil && p.kind != "window" {
+                let base = "\(p.kind)|\(p.name)|\(p.hint)", k = base + "|\(alike[base, default: 0])"
+                alike[base, default: 0] += 1
+                if k == had.key { return p }
+            }
+            return nil
+        }
+        guard let p = pick(read ?? parts().parts) ?? pick(parts().parts) else {
+            if let el = had.el, axRead(el) != nil {
+                AXUIElementPerformAction(el, "AXScrollToVisible" as CFString)
+                try? await Task.sleep(nanoseconds: 400_000_000)
+                if let again = parts().parts.first(where: { $0.el == el }), again.isShown { return (again.at, again.line + ", brought into view", again) }
+            }
+            throw Trouble("e\(n) is no longer on the screen: `screen \(name) look` names what is there now")
+        }
+        guard !p.isShown, let el = p.el else { return (p.at, p.line, p) }
+        AXUIElementPerformAction(el, "AXScrollToVisible" as CFString)
+        try? await Task.sleep(nanoseconds: 400_000_000)
+        guard let again = parts().parts.first(where: { $0.el == el }), again.isShown else { throw Trouble("\(p.line) is out of view and did not come into it: scroll to it, then click it") }
+        return (again.at, again.line + ", brought into view", again)
     }
 
     /// Joins what the page said of itself to what the screen reader read: names for icons, the choices of a list, and the
@@ -2202,6 +2344,7 @@ enum Focus { case none, app(pid_t) }
     /// said since the task's last step that may be gone again. Nil when there is no such line.
     private func look(_ words: String, all: Bool, whole: Bool = false) async -> String? {
         let (ps, isWhole) = parts(all: all), want = words.lowercased()
+        lastRead = ps
         let e = lastEye
         var out: [String] = [], head: String?, lines = 0, hidden = 0
         // what a canvas shows is read off the screen's picture, and so is a page that names next to nothing
@@ -2317,6 +2460,8 @@ enum Focus { case none, app(pid_t) }
     /// it is drawn. A part out of view is brought into view first. Of several alike, `near` says which: the one beside those
     /// words. And where something else lies over the spot, a spot of the part that is free is taken, or it is said.
     private func find(_ words: String, in read: [Part]?, near: String = "", isAgain: Bool = false) async throws -> (at: CGPoint, said: String, part: Part?) {
+        let short = words.trimmingCharacters(in: .whitespaces).lowercased()
+        if short.count > 1, short.hasPrefix("e"), let n = Int(short.dropFirst()) { return try await byRef(n, in: read) }
         let all = read ?? parts().parts
         let ps = all.filter { $0.kind != "window" && !$0.calls.isEmpty }
         func named(_ want: String, _ kind: String?) -> [Part] {
@@ -3203,15 +3348,7 @@ enum Focus { case none, app(pid_t) }
 
     private func openApp(_ app: String, args: [String]) async throws -> String {
         guard AXIsProcessTrusted() else { throw Trouble("this app may not control other apps: allow it in System Settings, Privacy & Security, Accessibility") }
-        let fm = FileManager.default
-        var url: URL?
-        if app.hasPrefix("/") || app.hasPrefix("~") { url = URL(fileURLWithPath: (app as NSString).expandingTildeInPath) }
-        else if app.contains("."), let u = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app) { url = u }
-        else {
-            let file = app.hasSuffix(".app") ? app : app + ".app"
-            for root in ["/Applications", "/System/Applications", "/System/Applications/Utilities", "/Applications/Utilities", NSHomeDirectory() + "/Applications"] where fm.fileExists(atPath: "\(root)/\(file)") { url = URL(fileURLWithPath: "\(root)/\(file)"); break }
-        }
-        guard let url, fm.fileExists(atPath: url.path) else { throw Trouble("no app \"\(app)\" on this Mac") }
+        guard let url = appURL(app) else { throw Trouble("no app \"\(app)\" on this Mac") }
         let bundle = Bundle(url: url)?.bundleIdentifier
         // an app the person already has open keeps its windows where they are: the task gets a copy of its own
         let isOpen = bundle != nil && NSWorkspace.shared.runningApplications.contains { $0.bundleIdentifier == bundle }
@@ -3239,7 +3376,39 @@ enum Focus { case none, app(pid_t) }
         }
         let nameShown = a.localizedName ?? app
         say("Opened \(nameShown) on the screen")
-        return moved > 0 ? "\(nameShown) is open on the screen" : "\(nameShown) started, with no window yet"
+        return (moved > 0 ? "\(nameShown) is open on the screen" : "\(nameShown) started, with no window yet") + route(url, bundle: bundle, name: nameShown)
+    }
+
+    /// The surer way into an app than pressing at spots, said as it opens: the shell for files, the app's own AppleScript where
+    /// it takes some (its own commands named), else its menus, which stay where they are. (9 Dec, a review: "Prefer AppleScript
+    /// or command-line routes for apps like Logic and Finder before clicking.")
+    private func route(_ url: URL, bundle: String?, name: String) -> String {
+        if bundle == "com.apple.finder" {
+            return "\nfor files the shell is surer than Finder's windows: mv, cp, ditto, open, mdfind, ls. Finder's own AppleScript works too (`osascript -e 'tell application \"Finder\" to …'`); emptying the Trash waits for the person's press"
+        }
+        let info = Bundle(url: url)?.infoDictionary ?? [:]
+        let enabled = info["NSAppleScriptEnabled"]
+        let scripted = info["OSAScriptingDefinition"] != nil || (enabled as? Bool) == true || (enabled as? String)?.uppercased() == "YES"
+        guard scripted, let id = bundle else {
+            return "\n\(name) takes no AppleScript: choose from its menus (`screen \(self.name) menu` lists them) and their shortcuts before pressing at spots, as a menu item stays where it is"
+        }
+        // its own commands, from its dictionary, those every app has left out
+        let p = Process(), out = Pipe()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/sdef"); p.arguments = [url.path]
+        p.standardOutput = out; p.standardError = FileHandle.nullDevice; p.standardInput = FileHandle.nullDevice
+        var names: [String] = []
+        if (try? p.run()) != nil {
+            let killer = DispatchWorkItem { if p.isRunning { p.terminate() } }
+            DispatchQueue.global().asyncAfter(deadline: .now() + 3, execute: killer)
+            let d = out.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit(); killer.cancel()
+            let every: Set<String> = ["open", "close", "save", "print", "quit", "count", "delete", "duplicate", "exists", "make", "move", "get", "set", "run", "reopen", "activate", "launch", "open location"]
+            if let re = try? NSRegularExpression(pattern: "<command name=\"([^\"]+)\""), let s = String(data: d, encoding: .utf8) {
+                for m in re.matches(in: s, range: NSRange(s.startIndex..., in: s)) {
+                    if let r = Range(m.range(at: 1), in: s) { let n = String(s[r]); if !every.contains(n), !names.contains(n) { names.append(n) } }
+                }
+            }
+        }
+        return "\n\(name) takes AppleScript, which is surer than pressing at spots: try `osascript -e 'tell application id \"\(id)\" to …'` first, making no window visible and never `activate`" + (names.isEmpty ? "" : " (its own commands: \(names.prefix(14).joined(separator: ", "))\(names.count > 14 ? ", …" : ""); `sdef '\(url.path)'` lists all)") + ". A script that sends, pays or deletes waits for the person's press as a click does"
     }
 
     /// Move an app's windows that are not on this screen onto it. Returns how many windows it has here.
@@ -4363,7 +4532,12 @@ enum Focus { case none, app(pid_t) }
 // card, and on the person's press write a sealed grant for it in admin-grants, which the press takes as it goes; without one the
 // press is held, exit 7. One decision serves both, so the card shows the very press that is held.
 
-enum Press { case click(CGPoint), key([String]), type(String), js(String) }
+// (8 Dec, then 9 Dec, a review: "the confirmation before Send, Pay or Delete only works inside its browser. In Mail, Messages,
+// Finder or Logic nothing stops a wrong press, and there's no list of allowed apps or folders") A press in any Mac app of the
+// screen is judged the same way: a press, a key, Enter or a menu item that sends from an email or messaging app, pays, empties
+// the Trash, deletes for good, throws away unsaved work or replaces a file. And a screen opens only the apps and the folders on
+// the person's list: another waits for their press on a card that allows it, once, for good.
+enum Press { case click(CGPoint), key([String]), type(String), js(String), menu([String]), open(String, [String]), page(String) }
 
 /// What a press would hit, as `aim` says it.
 struct Aim {
@@ -4371,15 +4545,145 @@ struct Aim {
     var amounts: [String] = [], lines: [String] = []
     /// Where on the screen the part it presses is drawn, for the picture on the person's card that marks it (`shot --box`).
     var box: CGRect?
-    /// What a grant names: the site, the button and the sums, so a grant for one press counts for no other.
-    var fingerprint: String { site + "\n" + (button.isEmpty ? "script" : button.lowercased()) + "\n" + amounts.joined(separator: ",") }
+    /// A press in a Mac app rather than a page; an app or a folder not on the person's list ("app", "folder"), and its name in
+    /// that list (a bundle's id, a folder's path)
+    var isApp = false, allow = "", allowed = ""
+    /// What a grant names: the site, the button and the sums, so a grant for one press counts for no other; for an app or a
+    /// folder to allow, that app or folder.
+    var fingerprint: String { !allow.isEmpty ? "allow\n\(allow)\n\(allowed)" : site + "\n" + (button.isEmpty ? "script" : button.lowercased()) + "\n" + amounts.joined(separator: ",") }
+    var dict: [String: Any] {
+        guard need else { return ["need": false] }
+        var o: [String: Any] = ["need": true, "site": site, "url": url, "title": title, "button": button, "how": how, "why": why, "amounts": amounts, "lines": lines, "print": fingerprint]
+        if let b = box { o["box"] = [b.minX, b.minY, b.width, b.height].map { Int($0.rounded()) } }
+        if isApp { o["app"] = true }
+        if !allow.isEmpty { o["allow"] = allow }
+        return o
+    }
     var json: String {
         guard need else { return "{\"need\":false}" }
         func j(_ v: Any) -> String { (try? JSONSerialization.data(withJSONObject: v, options: [.fragmentsAllowed, .withoutEscapingSlashes])).flatMap { String(data: $0, encoding: .utf8) } ?? "\"\"" }
-        var pairs: [(String, Any)] = [("need", true), ("site", site), ("url", url), ("title", title), ("button", button), ("how", how), ("why", why), ("amounts", amounts), ("lines", lines), ("print", fingerprint)]
-        if let b = box { pairs.append(("box", [b.minX, b.minY, b.width, b.height].map { Int($0.rounded()) })) }
-        return "{" + pairs.map { "\"\($0.0)\":\(j($0.1))" }.joined(separator: ",") + "}"
+        let order = ["need", "site", "url", "title", "button", "how", "why", "amounts", "lines", "print", "box", "app", "allow"], d = dict
+        return "{" + order.compactMap { k in d[k].map { "\"\(k)\":\(j($0))" } }.joined(separator: ",") + "}"
     }
+}
+
+// MARK: - The apps and folders a screen may use
+
+/// The person's home folder, from the user database: nothing in the environment points it elsewhere.
+let ownHome: String = { guard let pw = getpwuid(getuid()), let h = pw.pointee.pw_dir else { return NSHomeDirectory() }; return String(cString: h) }()
+/// Apps a screen opens without asking: its browser, and apps that hold no mail, messages, money or files of others
+let builtInApps: Set<String> = ["com.google.Chrome", "com.google.Chrome.beta", "com.google.Chrome.canary", "com.google.chrome.for.testing", "org.chromium.Chromium",
+                                "com.apple.TextEdit", "com.apple.Preview", "com.apple.calculator", "com.apple.QuickTimePlayerX", "com.apple.logic10", "com.apple.garageband10",
+                                "com.apple.FinalCut", "com.apple.iWork.Pages", "com.apple.iWork.Numbers", "com.apple.iWork.Keynote", "com.apple.iphonesimulator", "com.apple.dt.Xcode"]
+/// Folders a screen opens files in without asking: the person's own documents, music, films and pictures, downloads, the
+/// desktop, the system's temporary folders (a task's scratch folder) and where apps are kept
+let builtInFolders: [String] = ["Documents", "Desktop", "Downloads", "Music", "Movies", "Pictures"].map { ownHome + "/" + $0 }
+    + ["/private/tmp", "/tmp", "/private/var/folders", "/var/folders", "/Applications", "/System/Applications", "/Users/Shared"]
+/// The list the person added to with their presses: each entry sealed with the key in this Mac's keychain, so only their press
+/// on a card adds one (screen-allowed.json in the memory folder).
+let allowedPath = ownHome + "/.claude/codopus/screen-allowed.json"
+func fullPath(_ p: String) -> String { URL(fileURLWithPath: (p as NSString).expandingTildeInPath).standardizedFileURL.resolvingSymlinksInPath().path }
+func tilde(_ p: String) -> String { p == ownHome ? "~" : p.hasPrefix(ownHome + "/") ? "~" + p.dropFirst(ownHome.count) : p }
+func isUnder(_ p: String, _ folder: String) -> Bool { p == folder || p.hasPrefix(folder.hasSuffix("/") ? folder : folder + "/") }
+
+/// The key Codopus's hooks seal grants with (bin/keyring, as `takeGrant` reads it), or nil where there is none yet.
+func gateKey() -> String? {
+    let exe = URL(fileURLWithPath: Bundle.main.executablePath ?? CommandLine.arguments[0]).resolvingSymlinksInPath()
+    let keyring = exe.deletingLastPathComponent().appendingPathComponent("../bin/keyring").standardizedFileURL
+    let p = Process(), out = Pipe()
+    p.executableURL = keyring; p.arguments = ["get", "claudopus-admin-gate", "seal"]
+    p.standardInput = FileHandle.nullDevice; p.standardOutput = out; p.standardError = FileHandle.nullDevice
+    do { try p.run() } catch { return nil }
+    let d = out.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
+    let k = (String(data: d, encoding: .utf8) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    return p.terminationStatus == 0 && !k.isEmpty ? k : nil
+}
+func allowSeal(_ kind: String, _ value: String, key: String) -> String {
+    let mac = HMAC<SHA256>.authenticationCode(for: Data("screen-allow\n\(kind)\n\(value)".utf8), using: SymmetricKey(data: Data(key.utf8)))
+    return mac.map { String(format: "%02x", $0) }.joined()
+}
+/// What the person allowed, each entry checked against its seal; read again when the file changes.
+var allowedRead: (at: Date, apps: Set<String>, folders: [String]) = (.distantPast, [], [])
+func personAllowed() -> (apps: Set<String>, folders: [String]) {
+    let at = ((try? FileManager.default.attributesOfItem(atPath: allowedPath))?[.modificationDate] as? Date) ?? .distantPast
+    if at == allowedRead.at { return (allowedRead.apps, allowedRead.folders) }
+    var apps = Set<String>(), folders: [String] = []
+    if let d = FileManager.default.contents(atPath: allowedPath), let o = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any], let key = gateKey() {
+        for (v, seal) in o["apps"] as? [String: String] ?? [:] where seal == allowSeal("app", v, key: key) { apps.insert(v) }
+        for (v, seal) in o["folders"] as? [String: String] ?? [:] where seal == allowSeal("folder", v, key: key) { folders.append(v) }
+    }
+    allowedRead = (at, apps, folders)
+    return (apps, folders)
+}
+/// Adds an app or a folder to the person's list, sealed; on their press on the card that allowed it (`held`).
+@discardableResult func allow(_ kind: String, _ value: String) -> Bool {
+    guard ["app", "folder"].contains(kind), let key = gateKey() else { return false }
+    var o = (FileManager.default.contents(atPath: allowedPath).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]) ?? [:]
+    var list = o[kind + "s"] as? [String: String] ?? [:]
+    list[value] = allowSeal(kind, value, key: key)
+    o[kind + "s"] = list
+    guard let d = try? JSONSerialization.data(withJSONObject: o, options: [.prettyPrinted, .sortedKeys]) else { return false }
+    try? FileManager.default.createDirectory(atPath: (allowedPath as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+    guard (try? d.write(to: URL(fileURLWithPath: allowedPath), options: .atomic)) != nil else { return false }
+    chmod(allowedPath, 0o600)
+    allowedRead.at = .distantPast
+    return true
+}
+/// Takes an app or a folder off the person's list (`screen allowed --forget`): nothing is needed for that.
+func forget(_ value: String) -> Bool {
+    guard var o = FileManager.default.contents(atPath: allowedPath).flatMap({ try? JSONSerialization.jsonObject(with: $0) }) as? [String: Any] else { return false }
+    var gone = false
+    for k in ["apps", "folders"] { if var l = o[k] as? [String: String] { for v in l.keys where v == value || v == fullPath(value) { l[v] = nil; gone = true }; o[k] = l } }
+    if gone, let d = try? JSONSerialization.data(withJSONObject: o, options: [.prettyPrinted, .sortedKeys]) { try? d.write(to: URL(fileURLWithPath: allowedPath), options: .atomic) }
+    return gone
+}
+/// The folder a file is in, or the folder itself, when it is on no list: nil when it is on one.
+func folderNotAllowed(_ path: String) -> String? {
+    let p = fullPath(path)
+    if builtInFolders.contains(where: { isUnder(p, $0) }) || personAllowed().folders.contains(where: { isUnder(p, $0) }) { return nil }
+    var isDir: ObjCBool = false
+    return FileManager.default.fileExists(atPath: p, isDirectory: &isDir) && isDir.boolValue ? p : (p as NSString).deletingLastPathComponent
+}
+/// An app a task built itself, to try what it made: kept in a folder on the list, out of /Applications, and signed by no one
+/// (or only for this Mac), so it is no copy of an app of the person's.
+func isOwnBuild(_ url: URL) -> Bool {
+    let p = fullPath(url.path)
+    guard !isUnder(p, "/Applications"), !isUnder(p, "/System"), folderNotAllowed(p) == nil else { return false }
+    var code: SecStaticCode?
+    guard SecStaticCodeCreateWithPath(url as CFURL, [], &code) == errSecSuccess, let code else { return true }
+    var info: CFDictionary?
+    guard SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess, let d = info as? [String: Any] else { return true }
+    let flags = (d[kSecCodeInfoFlags as String] as? NSNumber)?.uint32Value ?? 0
+    return d[kSecCodeInfoIdentifier as String] == nil || flags & 0x2 != 0
+}
+/// The app a name, a bundle's id or a path names on this Mac, as `app` opens it.
+func appURL(_ app: String) -> URL? {
+    let fm = FileManager.default
+    if app.hasPrefix("/") || app.hasPrefix("~") { let u = URL(fileURLWithPath: (app as NSString).expandingTildeInPath); return fm.fileExists(atPath: u.path) ? u : nil }
+    if app.contains("."), !app.hasSuffix(".app"), let u = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app) { return u }
+    let file = app.hasSuffix(".app") ? app : app + ".app"
+    for root in ["/Applications", "/System/Applications", "/System/Applications/Utilities", "/Applications/Utilities", NSHomeDirectory() + "/Applications"] where fm.fileExists(atPath: "\(root)/\(file)") { return URL(fileURLWithPath: "\(root)/\(file)") }
+    return nil
+}
+func appName(_ url: URL) -> String { (Bundle(url: url)?.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String) ?? (Bundle(url: url)?.object(forInfoDictionaryKey: "CFBundleName") as? String) ?? url.deletingPathExtension().lastPathComponent }
+
+// MARK: - What a press in a Mac app does
+
+let mailApps: Set<String> = ["com.apple.mail", "com.microsoft.Outlook", "com.readdle.smartemail-Mac", "it.bloop.airmail2", "com.mimestream.Mimestream", "com.superhuman.electron", "com.google.Gmail"]
+let chatApps: Set<String> = ["com.apple.MobileSMS", "com.tinyspeck.slackmacgap", "net.whatsapp.WhatsApp", "desktop.WhatsApp", "ru.keepcoder.Telegram", "org.telegram.desktop", "com.hnc.Discord",
+                             "org.whispersystems.signal-desktop", "com.microsoft.teams2", "com.microsoft.teams", "com.facebook.archon", "us.zoom.xos", "com.apple.FaceTime"]
+func appKind(_ bundle: String) -> String {
+    mailApps.contains(bundle) ? "an email app" : chatApps.contains(bundle) ? "a messaging app" : bundle == "com.apple.finder" ? "a file manager" : "an app"
+}
+/// Whether a press of that label in an app of that kind can't be undone; `inBox`: it is in a sheet or dialog that asks.
+func appCommits(_ label: String, kind: String, inBox: Bool) -> Bool {
+    let l = labelWords(label)
+    if l.isEmpty || rx(l, "^(cancel|close|back|ok|done|keep|save|undo)$") { return false }
+    if isStrong(l) || rx(l, "\\b(empty (the )?(trash|bin)|delete immediately|erase|permanently|delete forever)\\b") { return true }
+    if rx(l, "\\b(pay|buy|purchase|subscribe|transfer|place (my )?order|check ?out|send money)\\b"), !rx(l, notCommitStart) { return true }
+    if inBox, rx(l, "^(don.?t save|discard|replace|overwrite|delete|remove)\\b") { return true }
+    if ["an email app", "a messaging app"].contains(kind), rx(l, "^(send|post|delete|remove)\\b"), !rx(l, "^send (me )?(a |the )?(new )?(code|link)") { return true }
+    return rx(l, "^(send|publish)$")
 }
 
 let moneySites = ["slash.com", "stripe.com", "mercury.com", "wise.com", "paypal.com", "venmo.com", "cash.app", "brex.com", "ramp.com", "revolut.com", "chase.com", "bankofamerica.com", "wellsfargo.com", "citi.com", "capitalone.com", "americanexpress.com", "schwab.com", "fidelity.com", "robinhood.com", "coinbase.com", "kraken.com", "binance.com", "plaid.com", "squareup.com", "payoneer.com", "relayfi.com", "novo.co", "bluevine.com", "usbank.com", "ally.com", "sofi.com", "monzo.com", "n26.com", "gusto.com", "deel.com", "rippling.com", "bill.com", "expensify.com", "intuit.com", "xero.com"]
@@ -4490,11 +4794,22 @@ func aimRequest(_ words: [String]) -> [String: Any]? {
     guard !left.isEmpty else { return nil }
     switch verb {
     case "click":
+        if let i = left.firstIndex(of: "--near"), i + 1 < left.count { req["near"] = left[i + 1]; left.removeSubrange(i...i + 1) }
+        for f in ["shift", "cmd", "alt", "ctrl", "triple"] { left.removeAll { $0 == "--" + f } }
         if left.count == 2, left.allSatisfy({ Double($0) != nil }) { req["x"] = Double(left[0])!; req["y"] = Double(left[1])! }
-        else if Double(left[0]) == nil { req["words"] = left.joined(separator: " ") } else { return nil }
+        else if !left.isEmpty, Double(left[0]) == nil { req["words"] = left.joined(separator: " ") } else { return nil }
     case "key": req["keys"] = left
     case "type": req["text"] = left.joined(separator: " ")
     case "js": req["code"] = left.joined(separator: " ")
+    case "menu":
+        let line = left.joined(separator: " ")
+        req["path"] = line.contains(">") ? line.split(separator: ">").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } : left
+    case "app": req["app"] = left[0]; req["args"] = Array(left.dropFirst())
+    case "browser":
+        left.removeAll { $0 == "--new" }
+        if let i = left.firstIndex(of: "--as"), i + 1 < left.count { left.removeSubrange(i...i + 1) }
+        guard let u = left.first else { return nil }
+        req["url"] = u.contains(":") ? u : "https://" + u
     default: return nil
     }
     return req
@@ -4513,29 +4828,147 @@ func aimRequest(_ words: [String]) -> [String: Any]? {
         case "key": press = .key(req["keys"] as? [String] ?? [])
         case "type": press = .type(req["text"] as? String ?? "")
         case "js": press = .js(req["code"] as? String ?? "")
-        default: return ["ok": false, "code": 2, "text": "aim takes what click, key, type or js would take, as in: screen \(name) aim click Send"]
+        case "menu": press = .menu(req["path"] as? [String] ?? [])
+        case "app": press = .open(req["app"] as? String ?? "", req["args"] as? [String] ?? [])
+        case "browser": press = .page(req["url"] as? String ?? "")
+        default: return ["ok": false, "code": 2, "text": "aim takes what click, key, type, js, menu, app or browser would take, as in: screen \(name) aim click Send"]
         }
         return ["ok": true, "text": await aim(press).json]
     }
 
-    /// Before a press: held, with what to say, when it would pay, send or delete something that can't be undone and the person
-    /// has not confirmed it; nil to go on. A grant for it is taken as it goes.
+    /// Before a press: held, with what to say, when it would pay, send or delete something that can't be undone, or open an app
+    /// or a folder not on the person's list, and the person has not confirmed it; nil to go on. A grant for it is taken as it
+    /// goes, and an app or a folder it allows goes on their list for good.
     func held(_ press: Press, read: [Part]? = nil) async -> [String: Any]? {
         let a = await aim(press, read: read)
-        guard a.need, !takeGrant(a.fingerprint) else { return nil }
-        let does = rx(a.button, "\\b(delete|remove|close|cancel|deactivate|revoke)\\b") ? "deletes something that can't be undone"
-            : a.why == "an email site" ? "sends something that can't be undone"
+        guard a.need else { return nil }
+        if takeGrant(a.fingerprint) {
+            if !a.allow.isEmpty { allow(a.allow, a.allowed) }
+            record(["do": "confirmed", "what": a.allow.isEmpty ? "\(a.button) in \(a.site)" : "\(a.allow) \(a.allowed) allowed"], ["ok": true, "text": "the person confirmed it on a card"])
+            return nil
+        }
+        if !a.allow.isEmpty {
+            say("Held for the person's press: \(a.site) is not on their list")
+            let what = a.allow == "app" ? "the app \(a.site) is not on the person's list of apps a task's screen may open" : "\(a.site) is not on the person's list of folders a task's screen may open files in"
+            return ["ok": false, "code": 7, "aim": a.dict, "text": "Codopus holds this: \(what), so it waits for their press on a card that allows it, once, for good. Run the same command again through your Bash tool, where Codopus asks them; it goes through once they allow it. Where there is another way that needs nothing outside the list, take that instead."]
+        }
+        let does = rx(a.button, "\\b(delete|remove|close|cancel|deactivate|revoke|erase|empty|discard|don.?t save|replace|overwrite)\\b") ? "deletes or overwrites something that can't be undone"
+            : ["an email site", "an email app"].contains(a.why) ? "sends something that can't be undone"
+            : a.why == "a messaging app" ? "sends a message that can't be taken back"
             : ["a money site", "a page about money"].contains(a.why) ? "pays or moves money, which can't be undone"
             : "pays, sends or deletes something that can't be undone"
         let what = a.button.isEmpty ? "a script that presses or submits" : "“\(a.button)”"
-        say("Held a press for the person's confirmation: \(a.button.isEmpty ? "a script" : a.button) on \(a.site.isEmpty ? "a page" : a.site)")
-        return ["ok": false, "code": 7, "text": "Codopus holds this press: \(what) on \(a.site.isEmpty ? "this page" : a.site) \(does), so it waits for the person's own press on a confirmation card. Run the same command again through your Bash tool, where Codopus asks them; it goes through once they confirm."]
+        let place = a.isApp ? "in \(a.site)" : "on \(a.site.isEmpty ? "this page" : a.site)"
+        say("Held a press for the person's confirmation: \(a.button.isEmpty ? "a script" : a.button) \(a.isApp ? "in" : "on") \(a.site.isEmpty ? "a page" : a.site)")
+        return ["ok": false, "code": 7, "aim": a.dict, "text": "Codopus holds this press: \(what) \(place) \(does), so it waits for the person's own press on a confirmation card. Run the same command again through your Bash tool, where Codopus asks them; it goes through once they confirm."]
+    }
+
+    /// An app or a folder off the person's list that a press would open; nil where all it opens is on it.
+    func toAllow(_ press: Press) -> Aim? {
+        var a = Aim(); a.need = true; a.how = "open"
+        switch press {
+        case .open(let app, let args):
+            guard let url = appURL(app) else { return nil }
+            let bundle = Bundle(url: url)?.bundleIdentifier ?? fullPath(url.path)
+            if !builtInApps.contains(bundle), !personAllowed().apps.contains(bundle), !isOwnBuild(url) {
+                a.allow = "app"; a.allowed = bundle; a.site = appName(url); a.url = url.path; a.button = "Open \(a.site)"; a.why = "an app not on your list"
+                return a
+            }
+            for arg in args where arg.hasPrefix("/") || arg.hasPrefix("~") || arg.hasPrefix("file:") {
+                let p = arg.hasPrefix("file:") ? (URL(string: arg)?.path ?? arg) : arg
+                if let f = folderNotAllowed(p) { a.allow = "folder"; a.allowed = f; a.site = tilde(f); a.url = f; a.button = "Open \(tilde(f))"; a.why = "a folder not on your list"; return a }
+            }
+            return nil
+        case .page(let u):
+            guard u.lowercased().hasPrefix("file:"), let p = URL(string: u)?.path, let f = folderNotAllowed(p) else { return nil }
+            a.allow = "folder"; a.allowed = f; a.site = tilde(f); a.url = f; a.button = "Open \(tilde(f))"; a.why = "a folder not on your list"
+            return a
+        default: return nil
+        }
+    }
+
+    /// The decision for a press in a Mac app of the screen (not its browser): nil when the press is not for one. A press on a
+    /// window whose document is in a folder off the list waits to allow that folder; one that sends from an email or messaging
+    /// app, pays, empties the Trash, deletes for good, throws away unsaved work or replaces a file waits for the person's press.
+    func appAim(_ press: Press, read: [Part]?) -> Aim? {
+        let bpid = browser.flatMap { $0.isTerminated ? nil : $0.processIdentifier }
+        var pid: pid_t = 0, label = "", how = "", hit: AXUIElement?, box: CGRect?
+        func focused(_ pid: pid_t) -> AXUIElement? { axElement(AXUIElementCreateApplication(keysOwner(pid)), kAXFocusedUIElementAttribute) }
+        func defaultButton(_ el: AXUIElement?, _ pid: pid_t) -> AXUIElement? {
+            let win = el.flatMap { axElement($0, kAXWindowAttribute) } ?? axElement(AXUIElementCreateApplication(keysOwner(pid)), kAXFocusedWindowAttribute)
+            guard let win else { return nil }
+            if let sheet = (axValue(win, kAXChildrenAttribute) as [AXUIElement]?)?.first(where: { axRole($0) == "AXSheet" }), let b = axElement(sheet, kAXDefaultButtonAttribute) { return b }
+            return axElement(win, kAXDefaultButtonAttribute)
+        }
+        /// Enter on what has the keys: a button is pressed; in a messaging app's field it sends; elsewhere it presses the
+        /// window's default button (a dialog's Empty Trash, Replace, Delete)
+        func enter(_ pid: pid_t, kind: String) {
+            let el = focused(pid), role = el.map(axRole) ?? ""
+            if let el, pressRoles.contains(role) { hit = el; label = pressLabel(el); return }
+            if let el, fieldRoles.contains(role), kind == "a messaging app", role != "AXSearchField", (axValue(el, kAXSubroleAttribute) as String?) != "AXSearchField" { hit = el; label = "Send"; return }
+            if role == "AXTextArea" { return }
+            if let b = defaultButton(el, pid) { hit = b; label = pressLabel(b) }
+        }
+        func bundle(_ pid: pid_t) -> String { NSRunningApplication(processIdentifier: pid)?.bundleIdentifier ?? "" }
+        switch press {
+        case .js, .open, .page: return nil
+        case .click(let p):
+            guard case .window(let wpid, _, let g, _, _) = spot(p), wpid != bpid else { return nil }
+            pid = helpers.contains(wpid) ? (responsibleFor?(wpid) ?? wpid) : wpid
+            guard taskApps().contains(where: { $0.processIdentifier == pid }) else { return nil }
+            var el: AXUIElement?
+            if AXUIElementCopyElementAtPosition(AXUIElementCreateApplication(wpid), Float(g.x), Float(g.y), &el) == .success, let el { hit = el; label = pressLabel(el) }
+            box = CGRect(x: p.x - 14, y: p.y - 14, width: 28, height: 28)
+            how = "click"
+        case .key(let keys):
+            guard let k = try? keysGo(), k != bpid else { return nil }
+            pid = k
+            for w in keys {
+                guard let st = stroke(w) else { continue }
+                if let item = menuItem(st, in: pid) { hit = item; label = ownText(item); how = "key"; break }
+                if st.key.key == "Enter" { enter(pid, kind: appKind(bundle(pid))); how = "enter"; break }
+                if st.key.key == " ", let el = focused(pid), pressRoles.contains(axRole(el)) { hit = el; label = pressLabel(el); how = "enter"; break }
+            }
+        case .type(let text):
+            guard text.contains("\n") || text.contains("\r"), let k = try? keysGo(), k != bpid else { return nil }
+            pid = k; enter(pid, kind: appKind(bundle(pid))); how = "enter"
+        case .menu(let path):
+            guard !path.isEmpty, let k = try? keysGo(), k != bpid else { return nil }
+            pid = k; label = path.last ?? ""; how = "menu"
+        }
+        let app = NSRunningApplication(processIdentifier: pid), kind = appKind(app?.bundleIdentifier ?? "")
+        let win = hit.flatMap { axElement($0, kAXWindowAttribute) } ?? axElement(AXUIElementCreateApplication(pid), kAXFocusedWindowAttribute)
+        let doc: String = win.flatMap { axValue($0, kAXDocumentAttribute) as String? }.flatMap { URL(string: $0)?.path } ?? ""
+        var a = Aim()
+        a.isApp = true; a.site = app?.localizedName ?? "an app"; a.url = doc; a.title = win.map { oneLine(ownText($0), 100) } ?? ""; a.how = how; a.box = box
+        if !doc.isEmpty, let f = folderNotAllowed(doc) {
+            a.need = true; a.allow = "folder"; a.allowed = f; a.site = tilde(f); a.url = f; a.button = "Open \(tilde(f))"; a.why = "a folder not on your list"; a.how = "open"
+            return a
+        }
+        var inBox = false, up = hit
+        for _ in 0..<12 { guard let u = up else { break }; let r = axRole(u); if r == "AXSheet" || (r == "AXWindow" && ["AXDialog", "AXSystemDialog"].contains(axValue(u, kAXSubroleAttribute) as String? ?? "")) { inBox = true; break }; up = axElement(u, kAXParentAttribute) }
+        label = oneLine(label, 100)
+        guard appCommits(label, kind: kind, inBox: inBox) else { return Aim() }
+        a.need = true; a.button = label; a.why = kind
+        let ps = read ?? parts(within: 2.5).parts
+        if let w = win, let i = ps.firstIndex(where: { $0.kind == "window" && $0.el == w }) {
+            a.lines = ps[(i + 1)...].prefix { $0.kind != "window" }.prefix(200).map { String($0.words.prefix(160)) }
+        }
+        a.amounts = amounts(in: a.lines.joined(separator: "\n"))
+        // where the part pressed is drawn, for the picture on the card: the smallest part that takes a press there
+        let pressable = ["button", "link", "menu item", "tab", "choice", "checkbox", "switch", "list of choices"]
+        if let h = hit, let r = ps.first(where: { $0.el == h && $0.r.width > 0 })?.r { a.box = r }
+        else if let b = a.box, let r = ps.filter({ pressable.contains($0.kind) && $0.r.contains(CGPoint(x: b.midX, y: b.midY)) && $0.r.width > 0 }).min(by: { $0.r.width * $0.r.height < $1.r.width * $1.r.height })?.r { a.box = r }
+        return a
     }
 
     /// The decision: whether a press lands in a page of the screen's browser on a button that commits something, on a page where
-    /// that can't be undone (or deletes an account or the like anywhere), and what the person is shown of it.
+    /// that can't be undone (or deletes an account or the like anywhere), and what the person is shown of it; for a press in a Mac
+    /// app, `appAim`; for an app or a folder to open, whether it is on the person's list.
     func aim(_ press: Press, read: [Part]? = nil) async -> Aim {
         let none = Aim()
+        if let a = toAllow(press) { return a }
+        if let a = appAim(press, read: read) { return a }
         guard let b = browser, !b.isTerminated else { return none }
         let pid = b.processIdentifier, app = AXUIElementCreateApplication(pid)
         var seen = read
@@ -4611,6 +5044,7 @@ func aimRequest(_ words: [String]) -> [String: Any]? {
             if let l = words.first(where: { isCommit($0) }) { label = oneLine(l, 100) }
             else if words.contains(where: { !isSelector($0) }), !rx(code, "submit") { return none }
             isScript = true; how = "script"
+        case .menu, .open, .page: return none
         }
         guard let page = pages.last else { return none }
         label = oneLine(label, 100)
@@ -4812,13 +5246,61 @@ func asItsOwn(_ name: String) {
 // MARK: - Start
 
 var args = Array(CommandLine.arguments.dropFirst())
+// (--json anywhere, but for words to type or a script, where only a last one counts)
+if let i = args.lastIndex(of: "--json"), i == args.count - 1 || !(args.count > 1 && ["type", "js"].contains(args[1])) { args.remove(at: i); asJSON = true }
 if args.isEmpty || ["-h", "--help", "help"].contains(args[0]) { print(usage); exit(args.isEmpty ? 2 : 0) }
+func liveScreens() -> [(name: String, state: [String: Any])] {
+    let names = ((try? FileManager.default.contentsOfDirectory(atPath: screensDir)) ?? []).filter { $0.hasSuffix(".json") && $0 != "allowed.json" }.map { String($0.dropLast(5)) }.sorted()
+    return names.compactMap { n in readState(n).flatMap { st in (st["pid"] as? Int).map { isAlive(Int32($0)) } == true ? (n, st) : nil } }
+}
 if args[0] == "list" {
-    let names = ((try? FileManager.default.contentsOfDirectory(atPath: screensDir)) ?? []).filter { $0.hasSuffix(".json") }.map { String($0.dropLast(5)) }.sorted()
-    for n in names {
-        guard let st = readState(n), let pid = st["pid"] as? Int, isAlive(Int32(pid)) else { continue }
-        print("\(n)\t\(st["width"] ?? 0)x\(st["height"] ?? 0)\t\(st["has"] ?? "task")")
+    let live = liveScreens()
+    if asJSON { print(jsonLine(["ok": true, "code": 0, "screens": live.map { ["name": $0.name, "width": $0.state["width"] ?? 0, "height": $0.state["height"] ?? 0, "has": $0.state["has"] ?? "task"] }])); exit(0) }
+    for (n, st) in live { print("\(n)\t\(st["width"] ?? 0)x\(st["height"] ?? 0)\t\(st["has"] ?? "task")") }
+    exit(0)
+}
+// stop-all: every task screen of this Mac stopped at once, as the person's Stop all screens in the panel does; each task is told
+// the person stopped it
+if args[0] == "stop-all" {
+    var stopped: [String] = []
+    for (n, st) in liveScreens() {
+        if request(n, ["do": "stop", "by": "person"]).res != nil { stopped.append(n) }
+        else if let pid = st["pid"] as? Int { kill(Int32(pid), SIGTERM); stopped.append(n) }
     }
+    let said = stopped.isEmpty ? "no task screen was open" : "stopped \(stopped.count) task screen\(stopped.count == 1 ? "" : "s"): \(stopped.joined(separator: ", "))"
+    if asJSON { print(jsonLine(["ok": true, "code": 0, "text": said, "stopped": stopped])) } else { print(said) }
+    exit(0)
+}
+// actions [N] [--screen NAME]: the last N things done on the task screens (20), from their saved log
+if args[0] == "actions" {
+    var rest = Array(args.dropFirst()), only = ""
+    if let i = rest.firstIndex(of: "--screen"), i + 1 < rest.count { only = rest[i + 1]; rest.removeSubrange(i...i + 1) }
+    let most = Int(rest.first ?? "") ?? 20
+    let text = ((try? String(contentsOfFile: "\(screensDir)/actions.1.log", encoding: .utf8)) ?? "") + ((try? String(contentsOfFile: "\(screensDir)/actions.log", encoding: .utf8)) ?? "")
+    let all = text.split(separator: "\n").compactMap { (try? JSONSerialization.jsonObject(with: Data($0.utf8))) as? [String: Any] }.filter { only.isEmpty || $0["screen"] as? String == only }
+    let last = Array(all.suffix(max(1, most)))
+    if asJSON { print(jsonLine(["ok": true, "code": 0, "actions": last])); exit(0) }
+    if last.isEmpty { print("nothing was done on a task screen yet (the log is \(screensDir)/actions.log)"); exit(0) }
+    for o in last {
+        let what = ["words", "keys", "path", "app", "url", "text", "script", "what", "by"].compactMap { k -> String? in
+            guard let v = o[k] else { return nil }
+            return (v as? [Any]).map { $0.map { "\($0)" }.joined(separator: k == "path" ? " > " : " ") } ?? "\(v)"
+        }.first ?? (o["x"] != nil ? "at \(o["x"]!),\(o["y"] ?? 0)" : "")
+        let how = o["code"] as? Int == 7 ? "held for the person's press" : o["ok"] as? Bool == true ? "done" : "failed"
+        print("\(o["at"] ?? "")  \(o["screen"] ?? "")  \(o["do"] ?? "") \(oneLine(what, 120))  (\(how)) \(oneLine(o["said"] as? String ?? "", 140))")
+    }
+    exit(0)
+}
+// allowed [--forget APP|FOLDER]: the apps and folders a task screen may open without asking, the built-in ones and those the
+// person allowed on a card
+if args[0] == "allowed" {
+    if args.count == 3, args[1] == "--forget" { print(forget(args[2]) ? "\(args[2]) is off the list: a screen asks the person again before it opens it" : "\(args[2]) is not among what the person allowed"); exit(0) }
+    let mine = personAllowed()
+    if asJSON { print(jsonLine(["ok": true, "code": 0, "apps": builtInApps.sorted(), "folders": builtInFolders, "allowedApps": mine.apps.sorted(), "allowedFolders": mine.folders.sorted()])); exit(0) }
+    print("apps a task screen opens without asking: \(builtInApps.sorted().joined(separator: ", ")), and an app a task built itself")
+    print("folders it opens files in without asking: \(builtInFolders.map(tilde).joined(separator: ", "))")
+    print("allowed by the person: \(mine.apps.isEmpty && mine.folders.isEmpty ? "nothing yet" : (mine.apps.sorted() + mine.folders.map(tilde).sorted()).joined(separator: ", "))")
+    print("anything else waits for the person's press on a card that allows it, once, for good")
     exit(0)
 }
 // person: where the person's own mouse is and which app they have in front, for a test that neither moved
@@ -4834,6 +5316,10 @@ if args[0] == "check" {
     print("takes pictures of the screen: \(records ? "yes" : "no, allow it in System Settings, Privacy & Security, Screen & System Audio Recording")")
     print("clicks and types in apps: \(controls ? "yes" : "no, allow it in System Settings, Privacy & Security, Accessibility")")
     print("browser: \(browser?.path ?? "none, install one with `npx playwright install chromium`")")
+    // the Mac's own parts it leans on that Apple does not publish: without the virtual display there is no screen; without the
+    // others a press goes through accessibility, and a window on a desktop that does not show is not found
+    let missing = [("a hand's press sent to one app", postHand != nil && postRecord != nil && setHandField != nil), ("windows on a hidden desktop", axByToken != nil && axWindowOf != nil), ("an app's Save box helper", responsibleFor != nil), ("the virtual display", NSClassFromString("CGVirtualDisplay") != nil)].filter { !$0.1 }.map(\.0)
+    print("unpublished Mac parts it uses: \(missing.isEmpty ? "all there" : "missing \(missing.joined(separator: ", "))")")
     exit(records && browser != nil ? 0 : 1)
 }
 // reap NAME PID: started by `start`, outside its group. Should that program be killed outright, its screen goes with it and
