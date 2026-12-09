@@ -1366,21 +1366,21 @@ test("a press inside the list gives it the keyboard, and the engine shows no new
 test("where the engine says of no tab that it is shown or holds the keyboard (a chat over ssh), every other tab lets go first, in its place, then Progress opens in front", async ($, on) => {
   const live = [
     { id: 'codopus', isShown: false, isPlaced: false },
-    { id: 'reports', isShown: false, isPlaced: false },
+    { id: 'config', isShown: false, isPlaced: false },
   ]
   const { opened, closed } = world(on, { live, blind: true, env: { CLAUDE_SSH_DAEMON_CHILD: '1' } })
   await $.session.start(start)
   const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   await pressed(pane, 'progress-open')
   expect(await until(async () => opened.includes('progress') || undefined)).toBe(true)
-  expect(closed).toEqual(expect.arrayContaining(['codopus', 'reports']))
+  expect(closed).toEqual(expect.arrayContaining(['codopus', 'config']))
   // Progress opened behind first, so the sidebar never stood empty, and last with the keyboard
   expect(opened.indexOf('progress')).toBeLessThan(opened.lastIndexOf('codopus'))
   expect(opened.lastIndexOf('codopus')).toBeLessThan(opened.lastIndexOf('progress'))
-  expect(opened.lastIndexOf('reports')).toBeLessThan(opened.lastIndexOf('progress'))
+  expect(opened.lastIndexOf('config')).toBeLessThan(opened.lastIndexOf('progress'))
   // The tabs stand as they stood, Progress after them
-  expect(live.map(one => one.id)).toEqual(['codopus', 'reports', 'progress'])
-  expect(closed.filter(id => id !== 'agents').sort()).toEqual(['codopus', 'progress', 'reports'])
+  expect(live.map(one => one.id)).toEqual(['codopus', 'config', 'progress'])
+  expect(closed.filter(id => id !== 'agents').sort()).toEqual(['codopus', 'config', 'progress'])
   await pane.unmount()
 })
 
@@ -1406,18 +1406,19 @@ test("with no tab holding the keyboard, a press opens its tab and leaves the lis
   await pane.unmount()
 })
 
-test("an empty tab an earlier version left open, not drawn, and Stats and Leaderboard, which are in Progress now, close as the mod loads; the list and drawn tabs stay", async ($, on) => {
+test("an empty tab an earlier version left open, not drawn, and Stats and Leaderboard, which are in Progress now, and the list of results, which is no more, close as the mod loads; the list and drawn tabs stay", async ($, on) => {
   const live = [
     { id: 'codopus', isShown: true, isPlaced: true },
     { id: 'work-a9', isShown: false, isPlaced: false },
     { id: 'reports', isShown: false, isPlaced: true },
+    { id: 'config', isShown: false, isPlaced: true },
     { id: 'stats', isShown: true, isPlaced: true },
     { id: 'leaderboard', isShown: false, isPlaced: true },
   ]
   const { closed } = world(on, { live })
   await $.session.start(start)
-  expect(await until(async () => (closed.length > 3 ? closed.filter(id => id !== 'agents').sort() : undefined))).toEqual(['leaderboard', 'stats', 'work-a9'])
-  expect(live.map(one => one.id)).toEqual(['codopus', 'reports'])
+  expect(await until(async () => (closed.length > 3 ? closed.filter(id => id !== 'agents').sort() : undefined))).toEqual(['leaderboard', 'reports', 'stats', 'work-a9'])
+  expect(live.map(one => one.id)).toEqual(['codopus', 'config'])
 })
 
 test("a reload while the panel stayed up gives every button a key no load before used, so the app takes each afresh and a press works", async ($, on) => {

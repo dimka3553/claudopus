@@ -14123,7 +14123,7 @@ longAsked.add(agent)
 await log($, `work ${agent}'s hand-back refused once: ${wordCountOf(given)} words with no short result at its start`)
 return { deny: named(NOT_HANDED_LONG(wordCountOf(given), false)) }
 }
-if (dir && !isOff && asker && !asker.parentId && !asker.flagged && !flowAgents.has(agent) && given && !asker.shown?.length && !longAsked.has(`${agent}:show`) && saidIn(shortOf(given)?.head ?? given, true).some(one => isLink(one) || madeKind(one).kind !== 'file')) {
+if (dir && !isOff && asker && !asker.parentId && !asker.flagged && !flowAgents.has(agent) && given && !asker.shown?.length && !longAsked.has(`${agent}:show`) && !(await asksUnchecked($)) && saidIn(shortOf(given)?.head ?? given, true).some(one => isLink(one) || madeKind(one).kind !== 'file')) {
 longAsked.add(`${agent}:show`)
 await log($, `work ${agent}'s hand-back refused once: it names things to open and its card names none`)
 return { deny: named(NOT_HANDED_BARE) }

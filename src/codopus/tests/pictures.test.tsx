@@ -421,15 +421,24 @@ test("of what a task made its card names only what the person is meant to open, 
   expect(await until(async () => ((await cardShown())[0] === 'localhost:8791 ↗' ? cardShown() : undefined))).toEqual(['localhost:8791 ↗', 'Review Tracker', 'vat-report', 'board', '4 more'])
   await pressed(pane, 'made-a1-server-8791-open')
   expect(await until(async () => (shown.at(-1)?.[1] === 'http://localhost:8791' ? shown.at(-1) : undefined))).toEqual(['open', 'http://localhost:8791'])
-  // What the task itself gives with a note leads the row, under its own words and of any kind, and one press opens it; what
-  // the row already had of it is not named twice, and an empty list takes it off (9 Dec, the person: "it should be things
+  // What the task itself gives with a note is the whole row, under its own words and of any kind, and one press opens it: what
+  // its results name is no longer there beside it, and an empty list gives that back (9 Dec, the person: "it should be things
   // that were requested by me ... Not just documents or a server. It could be anything that is useful")
   await $.tool.call({ tool: 'mcp__codopus__note', tool_use_id: 'show1', agentId: 'a1', text: 'The tracker is up.', show: [{ what: 'The tracker you asked for', open: 'http://localhost:8791/tracker' }, { what: 'no place' }, { what: 'Raw numbers', open: '/repo/out/numbers.json' }] } as never)
-  expect(await until(async () => ((await cardShown())[0] === 'The tracker you asked for ↗' ? cardShown() : undefined))).toEqual(['The tracker you asked for ↗', 'Raw numbers', 'Review Tracker', 'vat-report', '5 more'])
+  expect(await until(async () => ((await cardShown())[0] === 'The tracker you asked for ↗' ? cardShown() : undefined))).toEqual(['The tracker you asked for ↗', 'Raw numbers'])
   await pressed(pane, 'made-a1-shown-0-open')
   expect(await until(async () => (shown.at(-1)?.[1] === 'http://localhost:8791/tracker' ? shown.at(-1) : undefined))).toEqual(['open', 'http://localhost:8791/tracker'])
   await $.tool.call({ tool: 'mcp__codopus__note', tool_use_id: 'show2', agentId: 'a1', text: 'The tracker is up.', show: [] } as never)
   expect(await until(async () => ((await cardShown())[0] === 'localhost:8791 ↗' ? cardShown() : undefined))).toEqual(['localhost:8791 ↗', 'Review Tracker', 'vat-report', 'board', '4 more'])
+  // Pictures a result names are each there by name, never a count of them (9 Dec, the person, of `890 pictures`: "what do I do
+  // with that information?")
+  const faces = ['front', 'side', 'back'].map(name => `/Users/me/out/face-${name}.png`)
+  for (const path of faces) (files.set(path, 'PNG'), files.set(`mtime:${path}`, NEW))
+  await $.agent.spawn({ ...spawn, description: 'Draw the faces', prompt: 'Draw the faces.' } as never)
+  await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'hbf', agentId: 'a2', message: `Three faces are drawn.\n\n${faces.join('\n')}` } as never)
+  await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't9', reason: 'answer', agentId: 'a2' } as never)
+  const facesShown = async () => (await pane.findAll({ type: 'Button' })).filter(one => String(one.key).startsWith('made-a2-')).map(one => String(one.props.label))
+  expect(await until(async () => ((await facesShown()).length ? facesShown() : undefined))).toEqual(['front', 'side', 'back'])
   await pane.unmount()
   expect(logged).toEqual([])
 })

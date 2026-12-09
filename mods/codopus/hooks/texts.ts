@@ -115,7 +115,7 @@ export const HELPER_REPORT_TAKEN = 'Report delivered to the task that started yo
 // task that had ended, 6 Dec, the person: "why did it randomy send images while not finished", then "No need for early looks. It's
 // just confusing". The chat shows a task's result once, when it has finished)
 export const PART_TAKEN =
-  'Kept, with the pictures it names, and not shown in the chat: its first words are on your card, where a press opens it, so begin it with what it holds. your last report stands alone and says what this part holds. Send the chat no message about it; what {name} must see or decide now goes with the `ask` tool. Carry on with the rest, and end with SubagentHandback as before.'
+  'Kept, with the pictures it names, and not shown in the chat: its first words are on your card, where a press opens it, so begin it with what it holds. Your last report stands alone and says what this part holds. Send the chat no message about it; what {name} must see or decide now goes with the `ask` tool. Carry on with the rest, and end with SubagentHandback as before.'
 export const PART_FROM_HELPER = 'Not handed in: you are a helper, and your result goes to the task that started you. Hand it in with SubagentHandback when your part is done, or tell that task what is finished with SendMessage.'
 export const PART_SENT = (title: string) => `The task "${title}" handed in a part of its result, and is still working on the rest.`
 export const PART_FOR_CHAT = (title: string, id: string, report: string, shown: Shown = { isShort: false, kept: '' }) =>
