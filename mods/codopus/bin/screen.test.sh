@@ -6,6 +6,7 @@
 # its picture taken; what the page itself knows read and used (an icon's name, a slider set in one step, a message that came and
 # went, the pointer resting on a part); a page opened as an account in a Chrome profile of its own; with the person's hands on it the task's are refused, the browser's window never leaves the screen, and the
 # person's click through their window and their typing reach the page, until they hand it back and their own app is in front again;
+# an app of the screen the person presses in their Dock opens on their own desktop in a copy of their own, the screen's copy kept;
 # a press that pays waits for the person's confirmation while a harmless one goes through; stop closes the browser and removes
 # the screen; a screen whose program is killed outright still has its browser closed and its files cleared; a page's console
 # errors, failed loads and shaking are told in words; an unused browser is hidden, closed and back at the next step; and two
@@ -130,10 +131,20 @@ ok 'a picture of the screen is written at its size' 'echo "$out" | grep -q "shot
 out=$("$screen" t person-stray 2>&1)
 ok 'a key of the person'"'"'s keyboard, as an app of the screen comes in front by itself, is kept from the screen' 'echo "$out" | grep -q "in front yes, kept 1" && [ "$("$screen" t js "document.body.dataset.stray || \"none\"")" = none ]'
 ok 'and that app gives way to the person'"'"'s own, however long after the task'"'"'s last step' 'until_ 3 "! \"$screen\" person | grep -Eq \"front screen$|front-pid $browser$\""'
-# turned to by the person themselves, as from their Dock: their own app is in front again, and their window onto the screen opens
-# to watch, the task still at work on it
-"$screen" t person-stray --clicked >/dev/null 2>&1
-ok 'an app of the screen the person turns to themselves opens their window onto the screen, to watch, and their own app stays in front' 'until_ 5 "\"$screen\" t info | grep -q \"the task has it, the person.s window is open\"" && until_ 3 "! \"$screen\" person | grep -Eq \"front screen$|front-pid $browser$\""'
+# turned to by the person themselves, as from their Dock (its icon pressed, which brings the app forward and asks it to show a
+# window): they get that app on their own desktop, in front, in a copy of their own (theirs already open, or one started for them),
+# and the screen's copy keeps its windows on the screen; the Finder stays theirs and is not opened on a screen. (Calculator, an app
+# a screen opens with nothing to allow, stands for any: Terminal goes the same way once the person has allowed it.)
+"$screen" t app Calculator >/dev/null 2>&1
+term=$(for p in $(cat "$tmp/screens/t.pids"); do ps -o comm= -p "$p" | grep -q Calculator.app && echo "$p"; done | head -1)
+out=$("$screen" t person-dock Calculator 2>&1)
+echo "# $out"; grep -i "asked for" "$tmp/log" | sed 's/^/# /'
+theirs=$(echo "$out" | sed -n 's/.*own copy (\([0-9]*\).*/\1/p')
+ok 'an app of the screen the person presses in their Dock opens on their own desktop, in front, in a copy of their own, and the screen'"'"'s copy keeps its windows' '[ -n "$term" ] && echo "$out" | grep -q "the person.s own copy .* on their display" && [ -n "$theirs" ] && [ "$theirs" != "$term" ] && ! grep -qx "$theirs" "$tmp/screens/t.pids" && echo "$out" | grep -Eq "has ([1-9][0-9]*) windows on the screen before, \1 after"'
+ok 'and the person'"'"'s own app is in front again after' 'until_ 3 "! \"$screen\" person | grep -Eq \"front-pid ($term|$browser)$\""'
+ok 'the Finder stays the person'"'"'s and is not opened on a screen' '"$screen" t app com.apple.finder 2>&1 | grep -q "stays the person"'
+# (the screen's Calculator closed again, so what follows has the browser alone)
+kill "$term" 2>/dev/null; until_ 5 '! kill -0 "$term" 2>/dev/null'
 "$screen" t person-close >/dev/null
 # their hands on it: the task's are refused, its windows stay on its screen, and the person's click on their window's picture and
 # their typing reach the page, which gets none of their keys before that click
@@ -142,7 +153,7 @@ where() { "$screen" t windows | grep -m1 " size " | sed 's/.* at /at /'; }
 before=$(where)
 "$screen" t click "$x" "$field" >/dev/null
 "$screen" t view --control --title 'Test' >/dev/null
-ok 'the person'"'"'s window shows the screen as soon as it is open, not black' '"$screen" t person-sees | grep -q "shows the screen"'
+ok 'the person'"'"'s window shows the screen as soon as it is open, not black, as a normal window on one desktop' '"$screen" t person-sees | grep -q "shows the screen.*a normal window on one desktop"'
 pause 0.7
 ok 'a window opened for the person'"'"'s hands takes none of their keys: their own app stays in front until they press into it' '! "$screen" person | grep -Eq "front screen$|front-pid $browser$"'
 out=$("$screen" t click 10 10 2>&1); code=$?

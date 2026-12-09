@@ -1296,12 +1296,17 @@ struct Seen { var parts: [Part]; var isWhole: Bool; var eye: Eye?; var image: CG
     }
 }
 
-/// The person's window onto the screen: it shows over the app they opened it from, on whichever desktop that is, full screen too, never
+/// The person's window onto the screen: a window like their others, on the desktop it opened on, full screen too; it never
 /// becomes the window their keys go to, and never brings this program to the front: their typing stays in their own app until
 /// they press into this window, and then reaches the screen's app.
 final class PersonsPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
+    // (pressed while behind another app's window, it comes in front of it, as a window does)
+    override func sendEvent(_ e: NSEvent) {
+        if [.leftMouseDown, .rightMouseDown].contains(e.type) { orderFrontRegardless() }
+        super.sendEvent(e)
+    }
 }
 /// A button that takes the first press on a window that is not in front.
 final class FirstButton: NSButton {
@@ -1534,6 +1539,8 @@ enum Focus { case none, app(pid_t) }
                 self.pullAll()
             } else if self.pulls > 0 { self.pulls -= 1; self.pullAll() }
             else if self.hasStrays() { self.pullAll() }
+            // and the person's own windows stay on their displays
+            self.sendHome()
         }
         watch.resume(); sources.append(watch); timers.append(watch)
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
@@ -1549,6 +1556,9 @@ enum Focus { case none, app(pid_t) }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
             let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
             Task { @MainActor in self?.cameFront(app) }
+        }
+        for n in [NSWorkspace.didTerminateApplicationNotification, NSWorkspace.didHideApplicationNotification] {
+            NSWorkspace.shared.notificationCenter.addObserver(forName: n, object: nil, queue: .main) { [weak self] _ in Task { @MainActor in self?.leftAt = Date() } }
         }
         let reaper = Process()
         reaper.executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
@@ -1722,6 +1732,10 @@ enum Focus { case none, app(pid_t) }
             return ["ok": false, "code": 3, "text": "the person has this screen now. Carry on once they hand it back: `screen \(name) wait` ends then"]
         }
         if handVerbs.contains(verb) { actedAt = Date() }
+        // (an app or a page the task opens may come in front by itself as it starts: not the person turning to it)
+        let starts = ["browser", "app", "menu"].contains(verb)
+        if starts { starting += 1; startedAt = Date() }
+        defer { if starts { starting -= 1; startedAt = Date() } }
         if ["type", "set", "key"].contains(verb) { typedAt = (Date(), lastEye?.url ?? "") }
         let isQuiet = req["quiet"] as? Bool == true
         do {
@@ -1944,6 +1958,8 @@ enum Focus { case none, app(pid_t) }
             case "aim":
                 return try await aimAnswer(req)
             case "app":
+                // (refused before the person is asked to allow it: it is never opened on a screen)
+                if let u = appURL(req["app"] as? String ?? ""), Bundle(url: u)?.bundleIdentifier == "com.apple.finder" { throw Trouble(finderStays) }
                 if let refused = await held(.open(req["app"] as? String ?? "", req["args"] as? [String] ?? [])) { return refused }
                 return ["ok": true, "text": try await openApp(req["app"] as? String ?? "", args: req["args"] as? [String] ?? [])]
             case "menu":
@@ -1965,7 +1981,9 @@ enum Focus { case none, app(pid_t) }
                 if let path = req["path"] as? String, !path.isEmpty, let dest = CGImageDestinationCreateWithURL(URL(fileURLWithPath: path) as CFURL, "public.png" as CFString, 1, nil) {
                     CGImageDestinationAddImage(dest, img, nil); CGImageDestinationFinalize(dest)
                 }
-                return isDark(img) ? ["ok": false, "text": "the person's window is black"] : ["ok": true, "text": "the person's window shows the screen, \(img.width)x\(img.height)"]
+                // (and whether it is a window like their others: in the order of their windows, on one desktop)
+                let normal = window.map { $0.level == .normal && !$0.collectionBehavior.contains(.canJoinAllSpaces) } ?? false
+                return isDark(img) ? ["ok": false, "text": "the person's window is black"] : ["ok": true, "text": "the person's window shows the screen, \(img.width)x\(img.height)" + (normal ? ", a normal window on one desktop" : ", floating over every desktop")]
             case "view":
                 if let t = req["title"] as? String, !t.isEmpty { title = t }
                 try await view(control: req["control"] as? Bool == true)
@@ -2028,9 +2046,65 @@ enum Focus { case none, app(pid_t) }
                 for down in [true, false] { CGEvent(keyboardEventSource: hands, virtualKey: 90, keyDown: down)?.post(tap: .cghidEventTap) }
                 try? await Task.sleep(nanoseconds: 250_000_000)
                 isBorrowing = false
-                // (and with `clicked`, as when the person turned to it themselves from their Dock)
-                if req["clicked"] as? Bool == true { giveWay(); showScreen() }
                 return ["ok": true, "text": "in front \(inFront ? "yes" : "no"), kept \(keyGuard.kept - was)"]
+            case "person-dock":
+                // for tests: the person presses the Dock icon of an app of the screen, which brings that app forward and asks it to
+                // show a window, as the Dock does. It answers what is in front then: the person's own copy of the app with its
+                // window on their display, or the screen's copy, or their window onto the screen; and how many windows the
+                // screen's copy has on the screen before and after. With `hold`, it stays so that many seconds (for a picture),
+                // then the person's own app is in front again and a copy started for them is closed.
+                let want = (req["app"] as? String ?? "").lowercased()
+                guard let a = apps.first(where: { !$0.isTerminated && ($0.localizedName ?? "").lowercased() == want }) else { throw Trouble("no app \"\(want)\" is open on the screen") }
+                let pid = a.processIdentifier, before = NSWorkspace.shared.frontmostApplication, viewed = window != nil
+                let had = Set(NSWorkspace.shared.runningApplications.map { $0.processIdentifier })
+                let here = { self.windowsHere().filter { $0.pid == pid && $0.layer == 0 }.count }
+                let was = here()
+                actedAt = .distantPast; startedAt = .distantPast; redirected = [:]
+                forceTheirs = true
+                bringFront(pid, app: a)
+                let e = NSAppleEventDescriptor(eventClass: AEEventClass(kCoreEventClass), eventID: AEEventID(kAEReopenApplication), targetDescriptor: NSAppleEventDescriptor(processIdentifier: pid),
+                                               returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
+                _ = try? e.sendEvent(options: [.noReply], timeout: 2)
+                func theirWindow(_ q: pid_t) -> (id: Int, r: CGRect)? {
+                    let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+                    // (on a display of the person's: not a task's screen, nor off every display as the Mac moves to the desktop it is on)
+                    var n: UInt32 = 0; CGGetOnlineDisplayList(0, nil, &n)
+                    var ids = [CGDirectDisplayID](repeating: 0, count: Int(n)); CGGetOnlineDisplayList(n, &ids, &n)
+                    let theirs = ids.filter { CGDisplayVendorNumber($0) != 0xC0D0 && $0 != id }.map { CGDisplayBounds($0) }
+                    for w in list where (w[kCGWindowOwnerPID as String] as? Int32) == q && (w[kCGWindowLayer as String] as? Int) == 0 {
+                        guard let id = w[kCGWindowNumber as String] as? Int, let rd = w[kCGWindowBounds as String], let r = CGRect(dictionaryRepresentation: rd as! CFDictionary), r.width >= 100 else { continue }
+                        if theirs.contains(where: { $0.contains(CGPoint(x: r.midX, y: r.midY)) }) { return (id, r) }
+                    }
+                    return nil
+                }
+                var front: NSRunningApplication?, win: (id: Int, r: CGRect)?
+                for _ in 0..<150 {
+                    try? await Task.sleep(nanoseconds: 100_000_000)
+                    front = NSWorkspace.shared.frontmostApplication
+                    if let f = front, f.processIdentifier != pid, f.bundleIdentifier == a.bundleIdentifier, let w = theirWindow(f.processIdentifier) { win = w; break }
+                    if !viewed, window != nil, isDrawn(window!) { break }
+                }
+                forceTheirs = false
+                try? await Task.sleep(nanoseconds: 300_000_000)
+                let now = here()
+                var text: String
+                if let f = front, let win, f.processIdentifier != pid {
+                    text = "in front: \(f.localizedName ?? want), the person's own copy (\(f.processIdentifier)\(had.contains(f.processIdentifier) ? ", already open" : ", started for them")), its window \(win.id) at \(Int(win.r.minX)),\(Int(win.r.minY)) on their display"
+                } else if let w = window, !viewed {
+                    text = "in front: the person's window onto the screen, window \(w.windowNumber)"
+                } else {
+                    text = "in front: \(front?.localizedName ?? "nothing")\(front?.processIdentifier == pid ? ", the screen's copy" : ""), with no window on the person's display"
+                }
+                text += "; the screen's copy has \(was) windows on the screen before, \(now) after"
+                if let hold = (req["hold"] as? NSNumber)?.doubleValue, hold > 0 { try? await Task.sleep(nanoseconds: UInt64(hold * 1e9)) }
+                for f in NSWorkspace.shared.runningApplications where f.bundleIdentifier == a.bundleIdentifier && f.processIdentifier != pid && !had.contains(f.processIdentifier) {
+                    f.terminate()
+                    for _ in 0..<30 where !f.isTerminated { try? await Task.sleep(nanoseconds: 100_000_000) }
+                    if !f.isTerminated { f.forceTerminate() }
+                }
+                if !viewed { window?.close() }
+                if let b = before, !b.isTerminated { bringFront(b.processIdentifier, app: b) }
+                return ["ok": true, "text": text]
             case "log":
                 guard let b = browser, !b.isTerminated else { throw Trouble("its browser is not open: `screen \(name) browser URL` opens it") }
                 return ["ok": true, "text": pageLog(all: req["all"] as? Bool == true, words: req["words"] as? String ?? "")]
@@ -3518,6 +3592,8 @@ enum Focus { case none, app(pid_t) }
         guard AXIsProcessTrusted() else { throw Trouble("this app may not control other apps: allow it in System Settings, Privacy & Security, Accessibility") }
         guard let url = appURL(app) else { throw Trouble("no app \"\(app)\" on this Mac") }
         let bundle = Bundle(url: url)?.bundleIdentifier
+        // (the Finder is the person's, always open on their desktop, and runs once: a second copy would draw a second desktop)
+        if bundle == "com.apple.finder" { throw Trouble(finderStays) }
         // an app the person already has open keeps its windows where they are: the task gets a copy of its own
         let isOpen = bundle != nil && NSWorkspace.shared.runningApplications.contains { $0.bundleIdentifier == bundle }
         let a = try await launch(url, args: args, isNew: isOpen, hides: true)
@@ -3547,13 +3623,10 @@ enum Focus { case none, app(pid_t) }
         return (moved > 0 ? "\(nameShown) is open on the screen" : "\(nameShown) started, with no window yet") + route(url, bundle: bundle, name: nameShown)
     }
 
-    /// The surer way into an app than pressing at spots, said as it opens: the shell for files, the app's own AppleScript where
+    /// The surer way into an app than pressing at spots, said as it opens: the app's own AppleScript where
     /// it takes some (its own commands named), else its menus, which stay where they are. (9 Dec, a review: "Prefer AppleScript
     /// or command-line routes for apps like Logic and Finder before clicking.")
     private func route(_ url: URL, bundle: String?, name: String) -> String {
-        if bundle == "com.apple.finder" {
-            return "\nfor files the shell is surer than Finder's windows: mv, cp, ditto, open, mdfind, ls. Finder's own AppleScript works too (`osascript -e 'tell application \"Finder\" to …'`); emptying the Trash waits for the person's press"
-        }
         let info = Bundle(url: url)?.infoDictionary ?? [:]
         let enabled = info["NSAppleScriptEnabled"]
         let scripted = info["OSAScriptingDefinition"] != nil || (enabled as? Bool) == true || (enabled as? String)?.uppercased() == "YES"
@@ -4356,24 +4429,9 @@ enum Focus { case none, app(pid_t) }
         // app: their window stays as it is, and that app is never taken for theirs (8 Dec, the person, watching one task's
         // screen while another's browser worked: "the screen window, it keeps flashing on and off")
         if !isMine, isAnothersScreen(app.processIdentifier) { return }
-        // the person's window onto the screen is over the app they opened it from, and no other: it steps aside as they turn
-        // to another app, and is back as they return (8 Dec, the person: "It should only open on top of Claude and no other app")
-        if let win = window, let host = frontBefore {
-            // (while their hands are on the screen it never steps aside: a sheet of the Mac's own, as Touch ID's, or the screen's
-            // app coming in front as they type, hid it and showed it again. 8 Dec, the person: "the screen was flashing on and
-            // off, in front of or behind Claude. If I'm on the screen, I should obviously always see the screen")
-            if isPersons || isMine || app.processIdentifier == host.processIdentifier { win.orderFrontRegardless() } else {
-                // only once they have stayed there: an app in front for a moment (the browser's own second start that hands a
-                // page to the one running, a sheet of the Mac's) is not the person turning away, and hiding the window for it
-                // made it go and come back as the task worked (8 Dec, the person: "it literally disappears and appears")
-                let pid = app.processIdentifier
-                Task { @MainActor [weak self] in
-                    try? await Task.sleep(nanoseconds: 700_000_000)
-                    guard let self, !self.isPersons, let win = self.window, let now = NSWorkspace.shared.frontmostApplication, now.processIdentifier == pid, !now.isTerminated, now.activationPolicy == .regular else { return }
-                    win.orderOut(nil)
-                }
-            }
-        }
+        // (the person's window onto the screen is a window like any other of theirs: it stays where it is in the order of their
+        // windows, on the one desktop it is on, as they turn to other apps; 9 Dec, the person: "it's always detached and above
+        // every app even if lower apps are clicked")
         // (a sheet of the Mac's own in front, as Touch ID's, is not the person turning to another app: their keys stay where
         // they put them)
         guard isMine else { personsFront = app; if app.activationPolicy == .regular { hasKeys = false } else { guardKeys() }; yielded = Date(); return }
@@ -4381,18 +4439,143 @@ enum Focus { case none, app(pid_t) }
         guard !hasKeys, !isBorrowing, env["CODOPUS_SCREEN_FRONT"] == nil else { return }
         let isTheirs = isTheirSwitch()
         giveWay()
-        // turned to by the person themselves (its icon in their Dock, ⌘ Tab), what they get is their window onto the screen,
-        // to watch, never the app, whose windows are not on their display (8 Dec, the person: "if I'm on my Mac and I click
-        // an app that is running inside of a screen, it should open the screen in front of me rather than the app")
-        if isTheirs { showScreen() }
+        // turned to by the person themselves (its icon in their Dock, ⌘ Tab, a launcher), what they get is that app on their
+        // own desktop, in a copy of their own, never the screen's (9 Dec, the person: "I want them to open on my own desktop...
+        // I'm clicking on Terminal, and it doesn't open Terminal")
+        if isTheirs { openTheirs(app) }
     }
 
     /// Whether the person turned to an app themselves just now, as far as can be told: their mouse button or a modifier key
-    /// moved within the last second (a press on its Dock icon, ⌘ Tab let go), with the task at nothing for two.
+    /// moved within the last second (a press on its Dock icon, ⌘ Tab let go), or a key (Enter in a launcher) with the task at
+    /// nothing for two. Not while the task opens an app or a page, which may come in front by itself as it starts, nor as one
+    /// of the person's apps quits or hides (⌘ Q, ⌘ H), when the Mac itself puts the next app in front.
     private func isTheirSwitch() -> Bool {
-        guard Date().timeIntervalSince(actedAt) > 2 else { return false }
+        if forceTheirs { return true }
+        guard starting == 0, Date().timeIntervalSince(startedAt) > 3, Date().timeIntervalSince(leftAt) > 1.5 else { return false }
         func since(_ t: CGEventType) -> Double { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: t) }
-        return min(since(.leftMouseUp), since(.leftMouseDown), since(.flagsChanged)) < 1
+        if min(since(.leftMouseUp), since(.leftMouseDown), since(.flagsChanged)) < 1 { return true }
+        return Date().timeIntervalSince(actedAt) > 2 && since(.keyDown) < 1
+    }
+    private var forceTheirs = false
+    private var starting = 0, startedAt = Date.distantPast, leftAt = Date.distantPast
+    private var redirected: [String: Date] = [:]
+    private var launching = Set<String>()
+    private var rescues: [pid_t: Date] = [:]
+
+    /// The person turned to an app of the screen themselves: they get it on their own desktop, in front. Their own copy, when
+    /// one runs, comes in front, its windows brought to their display from any task's screen they were put on, and is asked to
+    /// show one as their Dock asks; with none running, a copy of its own is started for them. The screen's copy keeps its
+    /// windows where they are. An app that will not run twice (its second copy hands itself to the first and ends) shows them
+    /// their window onto the screen instead, where that app is.
+    private func openTheirs(_ app: NSRunningApplication) {
+        let key = app.bundleIdentifier ?? app.bundleURL?.path ?? ""
+        guard let url = app.bundleURL, !key.isEmpty else { return showScreen() }
+        // (a window the screen's copy opened at the Dock's ask comes back to the screen at once)
+        pulls = 20
+        let mine = Set(taskApps().map { $0.processIdentifier })
+        if let theirs = NSWorkspace.shared.runningApplications.first(where: { ($0.bundleIdentifier ?? $0.bundleURL?.path) == key && !mine.contains($0.processIdentifier) && !$0.isTerminated && !isAnothersScreen($0.processIdentifier) }) {
+            say("The person asked for \(theirs.localizedName ?? "an app") of the screen: their own copy of it is in front on their desktop", unused: isSaidUnused)
+            return bringTheirs(theirs, isNew: false)
+        }
+        // (the screen's copy in front again while theirs is starting is the same ask; a copy started for them that ended at
+        // once is an app that runs only once: the screen is what they get)
+        if launching.contains(key) { return }
+        if let at = redirected[key], Date().timeIntervalSince(at) < 6 { return showScreen() }
+        redirected[key] = Date()
+        launching.insert(key)
+        Task { @MainActor in
+            defer { self.launching.remove(key) }
+            let cfg = NSWorkspace.OpenConfiguration()
+            cfg.activates = true; cfg.createsNewApplicationInstance = true; cfg.addsToRecentItems = false
+            let a: NSRunningApplication
+            do { a = try await NSWorkspace.shared.openApplication(at: url, configuration: cfg) } catch {
+                self.say("The person asked for \(app.localizedName ?? "an app") of the screen, and a copy of their own would not start (\(error.localizedDescription)): their window onto the screen shows it", unused: self.isSaidUnused)
+                return self.showScreen()
+            }
+            for _ in 0..<200 where !a.isFinishedLaunching && !a.isTerminated { try? await Task.sleep(nanoseconds: 50_000_000) }
+            guard !a.isTerminated else {
+                self.say("The person asked for \(app.localizedName ?? "an app") of the screen, which runs only once: their window onto the screen shows it", unused: self.isSaidUnused)
+                return self.showScreen()
+            }
+            self.say("The person asked for \(a.localizedName ?? "an app") of the screen: a copy of their own is open on their desktop", unused: self.isSaidUnused)
+            self.bringTheirs(a, isNew: true)
+        }
+    }
+    private func bringTheirs(_ a: NSRunningApplication, isNew: Bool) {
+        rescues[a.processIdentifier] = Date().addingTimeInterval(5)
+        sendHome()
+        bringFront(a.processIdentifier, app: a)
+        // (a copy just started takes it only once it answers a screen reader: asked again for a moment until it is in front)
+        let pid = a.processIdentifier
+        Task { @MainActor [weak self] in
+            for _ in 0..<30 {
+                try? await Task.sleep(nanoseconds: 100_000_000)
+                guard let self, !a.isTerminated else { return }
+                if NSWorkspace.shared.frontmostApplication?.processIdentifier == pid { return }
+                self.sendHome()
+                self.bringFront(pid, app: a)
+            }
+        }
+        // (asked as their Dock asks, so a copy with no window shows one)
+        if !isNew {
+            let e = NSAppleEventDescriptor(eventClass: AEEventClass(kCoreEventClass), eventID: AEEventID(kAEReopenApplication), targetDescriptor: NSAppleEventDescriptor(processIdentifier: a.processIdentifier),
+                                           returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
+            _ = try? e.sendEvent(options: [.noReply], timeout: 2)
+        }
+    }
+
+    /// The person's own windows stay on their displays. A window of an app of theirs found on this screen goes to the display
+    /// their pointer is on, at the same place there: an app of theirs opens its next window where its copy on a screen last
+    /// left one (9 Dec: the person's Terminal opened its windows on a task's screen, out of their sight, at each press on its
+    /// Dock icon). For a while after the person asked for an app, its windows on any task's screen come to them too.
+    private func sendHome() {
+        rescues = rescues.filter { $0.value > Date() }
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        let mine = Set(taskApps().map { $0.processIdentifier }).union(helpers).union([getpid()])
+        let b = bounds
+        var others: [CGRect]?
+        var moved = 0, judged: [pid_t: Bool] = [:]
+        for w in list where (w[kCGWindowLayer as String] as? Int) == 0 {
+            guard let pid = w[kCGWindowOwnerPID as String] as? Int32, !mine.contains(pid), let id = w[kCGWindowNumber as String] as? Int,
+                  let rd = w[kCGWindowBounds as String], let r = CGRect(dictionaryRepresentation: rd as! CFDictionary), r.width >= 40, r.height >= 40 else { continue }
+            let mid = CGPoint(x: r.midX, y: r.midY)
+            var from: CGRect?
+            if b.contains(mid) { from = b }
+            else if rescues[pid] != nil { from = (others ?? { let o = taskDisplays(); others = o; return o }()).first { $0.contains(mid) } }
+            guard let from else { continue }
+            // (only a regular app's, the person's own: not another screen's, nor a helper the Mac runs for an app of this one)
+            let isTheirs = judged[pid] ?? {
+                let a = NSRunningApplication(processIdentifier: pid)
+                let ok = a?.activationPolicy == .regular && !isAnothersScreen(pid) && !(responsibleFor.map { mine.contains($0(pid)) } ?? false)
+                judged[pid] = ok
+                return ok
+            }()
+            guard isTheirs, let to = homeDisplay() else { continue }
+            let ax: [AXUIElement] = axValue(AXUIElementCreateApplication(pid), kAXWindowsAttribute) ?? []
+            guard let el = ax.first(where: { windowNumber($0) == id }) else { continue }
+            let top: CGFloat = 40
+            var p = CGPoint(x: to.minX + (r.minX - from.minX) + CGFloat(moved % 5) * 24, y: to.minY + max(top, r.minY - from.minY) + CGFloat(moved % 5) * 24)
+            p.x = max(to.minX, min(p.x, to.maxX - min(r.width, to.width)))
+            p.y = max(to.minY + top, min(p.y, to.maxY - min(r.height, to.height - top)))
+            if let v = AXValueCreate(.cgPoint, &p), AXUIElementSetAttributeValue(el, kAXPositionAttribute as CFString, v) == .success {
+                moved += 1
+                say("A window of the person's \(w[kCGWindowOwnerName as String] as? String ?? "app") was on a task's screen: it is on their own display now", unused: isSaidUnused)
+            }
+        }
+    }
+    /// Where every task's screen is, this one's too.
+    private func taskDisplays() -> [CGRect] {
+        var n: UInt32 = 0; CGGetOnlineDisplayList(0, nil, &n)
+        var ids = [CGDirectDisplayID](repeating: 0, count: Int(n)); CGGetOnlineDisplayList(n, &ids, &n)
+        return ids.filter { CGDisplayVendorNumber($0) == 0xC0D0 || $0 == id }.map { CGDisplayBounds($0) }
+    }
+    /// The person's display their pointer is on, or their main one: never a task's screen.
+    private func homeDisplay() -> CGRect? {
+        var n: UInt32 = 0; CGGetOnlineDisplayList(0, nil, &n)
+        var ids = [CGDirectDisplayID](repeating: 0, count: Int(n)); CGGetOnlineDisplayList(n, &ids, &n)
+        let real = ids.filter { CGDisplayVendorNumber($0) != 0xC0D0 && $0 != id }.map { CGDisplayBounds($0) }
+        let p = CGEvent(source: nil)?.location ?? .zero
+        return real.first { $0.contains(p) } ?? (real.contains(CGDisplayBounds(CGMainDisplayID())) ? CGDisplayBounds(CGMainDisplayID()) : real.first)
     }
     /// The person's window onto the screen, to watch, over the app they were in.
     private func showScreen() {
@@ -4564,9 +4747,11 @@ enum Focus { case none, app(pid_t) }
             forHands = forHands || control
             let w: CGFloat = 960, h = (960 * size.height / size.width).rounded()
             let win = PersonsPanel(contentRect: NSRect(x: 0, y: 0, width: w, height: h + barHeight), styleMask: [.titled, .closable, .resizable, .nonactivatingPanel], backing: .buffered, defer: false)
-            // over every Space of the person's display, a full-screen app's too, and over its windows
-            win.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-            win.level = .floating; win.isFloatingPanel = true; win.hidesOnDeactivate = false; win.isReleasedWhenClosed = false; win.delegate = self
+            // a window like any other of the person's: on the desktop it opens on (a full-screen app's too), moved to another in
+            // Mission Control, and behind the app they click (9 Dec, the person: "there's also no ability to move it to another
+            // desktop... and it's always detached and above every app even if lower apps are clicked")
+            win.collectionBehavior = [.managed, .participatesInCycle, .fullScreenAuxiliary]
+            win.level = .normal; win.isFloatingPanel = false; win.hidesOnDeactivate = false; win.isReleasedWhenClosed = false; win.delegate = self
             win.becomesKeyOnlyIfNeeded = true
             win.contentAspectRatio = NSSize(width: w, height: h + barHeight)
             let content = NSView(frame: NSRect(x: 0, y: 0, width: w, height: h + barHeight))
@@ -4595,10 +4780,8 @@ enum Focus { case none, app(pid_t) }
         }
         if control { give(toPerson: true) }
         dress(); save()
-        // in front of everything on their display, without this program or its window taking their keys
+        // in front of their windows as it opens, without this program or its window taking their keys
         NSApp.unhide(nil)
-        // (asked for while the person is in another app than the one it was opened from, it waits there for their return)
-        if !isPersons, let f = NSWorkspace.shared.frontmostApplication?.processIdentifier, let host = frontBefore, f != host.processIdentifier, f != getpid(), !taskApps().contains(where: { $0.processIdentifier == f }) { return }
         window?.orderFrontRegardless()
         // a window that is there and still does not show (8 Dec, the person: "when I pressed "View Screen," the screen didn't
         // show up in front of Claude", of one opened earlier that the Mac no longer drew on any desktop) is made anew, once
@@ -4825,6 +5008,8 @@ func isOwnBuild(_ url: URL) -> Bool {
     return d[kSecCodeInfoIdentifier as String] == nil || flags & 0x2 != 0
 }
 /// The app a name, a bundle's id or a path names on this Mac, as `app` opens it.
+/// (the Finder is the person's, always open on their desktop, and runs once: a second copy would draw a second desktop)
+let finderStays = "the Finder stays the person's and is not opened on a screen: for files the shell is surer (mv, cp, ditto, open, mdfind, ls); Finder's own AppleScript works too (`osascript -e 'tell application \"Finder\" to …'`), opening no window; emptying the Trash waits for the person's press"
 func appURL(_ app: String) -> URL? {
     let fm = FileManager.default
     if app.hasPrefix("/") || app.hasPrefix("~") { let u = URL(fileURLWithPath: (app as NSString).expandingTildeInPath); return fm.fileExists(atPath: u.path) ? u : nil }
@@ -5661,8 +5846,13 @@ case "person-type":
     guard !rest.isEmpty else { fail("screen: person-type takes the words to type", 2) }
     ask(name, ["do": "person-type", "text": rest.joined(separator: " ")])
 case "person-stray":
-    // for tests: an app of the screen in front by itself and a key of the person's just then; --clicked as from their Dock
-    ask(name, ["do": verb, "clicked": flag("--clicked")])
+    // for tests: an app of the screen in front by itself and a key of the person's just then
+    ask(name, ["do": verb])
+case "person-dock":
+    // for tests: the person presses the Dock icon of an app of the screen; --hold S keeps what came of it S seconds
+    let hold = Double(option("--hold") ?? "") ?? 0
+    guard let app = rest.first else { fail("screen: person-dock takes an app's name", 2) }
+    ask(name, ["do": verb, "app": app, "hold": hold])
 case "log":
     let all = flag("--all")
     ask(name, ["do": "log", "all": all, "words": rest.joined(separator: " ")])
