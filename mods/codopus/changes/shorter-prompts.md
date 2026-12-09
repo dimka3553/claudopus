@@ -1,0 +1,1 @@
+- Everything Codopus tells Claude (the rules for chats and tasks, its tools, its refusals and notices) says the same in far fewer words, so each chat and task starts lighter and leaves more room for the work.
