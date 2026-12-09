@@ -57,10 +57,9 @@ const gateNoun = (gate?: Pick<Gate, 'kind'>) => (gate?.kind === 'confirm' ? 'act
 const GATE_WORDS = (gate: Pick<Gate, 'kind'>, words: string, note = '') => `${named(GATE_WORDS_TEXT(gateNoun(gate), gate.kind, words))}${note}`
 const GATE_WORDS_AGAIN = (gate: Gate, words: string) => named(GATE_WORDS_AGAIN_TEXT(gateNoun(gate), gateWhat(gate), words))
 const GATE_ALLOWED_LATER = (gate: Gate) => named(GATE_ALLOWED_LATER_TEXT(gateNoun(gate), gateWhat(gate), gate.kind))
-const gateThing = (gate?: Pick<Gate, 'kind'>) => (gate?.kind === 'confirm' ? 'This did not happen' : gate?.kind === 'release' ? 'This release did not run' : gate?.kind === 'file' ? 'This change was not made' : 'This admin command did not run')
-const GATE_GONE = (gate?: Pick<Gate, 'kind'>) => named(`${gateThing(gate)}: the wait for {name} to allow it was interrupted. Run it again if it is still needed.`)
-const GATE_LATE = (gate?: Pick<Gate, 'kind'>) => named(`${gateThing(gate)}: {name} didn't answer in time. Run it again when it is needed, and Codopus will ask {name} again.`)
-const GATE_BLIND = (gate?: Pick<Gate, 'kind'>) => named(`${gateThing(gate)}: Codopus asks {name} first, on a card in its panel, and this chat has no panel open.`)
+const GATE_GONE = (gate?: Pick<Gate, 'kind'>) => named(GATE_ENDED_TEXT(gate?.kind, 'gone'))
+const GATE_LATE = (gate?: Pick<Gate, 'kind'>) => named(GATE_ENDED_TEXT(gate?.kind, 'late'))
+const GATE_BLIND = (gate?: Pick<Gate, 'kind'>) => named(GATE_ENDED_TEXT(gate?.kind, 'blind'))
 const ADMIN_NOT_HERE = () => named(ADMIN_NOT_HERE_TEXT)
 // What a held call ends with when it was not let through, by what ended its wait
 const gateRefused = (said: string, gate: Pick<Gate, 'kind'>, id: string) => (said === 'deny' ? GATE_DENIED(gate) : said === 'words' ? GATE_WORDS(gate, gateWords.get(id) ?? '', gateNotes.get(id)) : said === 'late' ? GATE_LATE(gate) : said === 'blind' ? GATE_BLIND(gate) : GATE_GONE(gate))
@@ -281,11 +280,9 @@ const pinPress = ($: EngineInterface, card: string, label: string, whole: string
 const pressEnd = ($: EngineInterface, id: string, call: unknown, r: { deny?: string; isError?: boolean; result?: unknown }) => {
   const one = pressFollow.get(id)
   if (!one) return
-  const isRefused = Boolean(refusalOf(r as never)) && confirmedCalls.has(id)
-  const isError = Boolean(r.deny || r.isError) && !isRefused
-  one.state = isError ? 'failed' : 'done'
+  const end = pressEndOf(r, call, confirmedCalls.has(id))
+  one.state = end.isError ? 'failed' : 'done'
   if (!one.at) pressFollow.delete(id)
-  const end = { isError, why: failedWhy(r.deny ?? r.result), isRefused, isBackground: Boolean((call as { run_in_background?: unknown }).run_in_background) }
   if (sentReplies.get(one.card)?.whole === pressGoing(one.label)) pressedLine($, one.card, one.label, '', pressEnded(one.label, end))
   // (and the press its card keeps says it too, for as long as it says the press)
   void changeTodos($, list => withCame(list, one.card, one.label, pressCame(one.label, end))).catch(() => undefined)
@@ -563,6 +560,12 @@ const gateConfirm = async ($: EngineInterface, e: ToolCallInput, next: { signal?
   const list = await ownCards($)
   const top = e.agentId === undefined ? '' : topOf(list, e.agentId)
   const card = list.find(one => one.id === top)
+  // One card for the whole call, saying what it removes or changes, where, why and whether it can be undone, or the task sent back
+  // to say in plain words what a command does that Codopus can't read (confirm.ts, plainCard; 9 Dec, the person: "I'm not
+  // understanding what it is deleting, where it is deleting, and why it is deleting")
+  const read = plainCard(acts, { said: String((e as { description?: unknown }).description ?? ''), task: card?.title ?? '', step: card?.items.find(one => one.state === 'doing')?.text ?? '', ...(e.tool === 'Bash' ? {} : { isRequest: true }) })
+  if (read.back) return { deny: named(read.back), grants: [] }
+  acts.splice(0, acts.length, ...read.acts)
   const shown = e.tool === 'Bash' ? command : `${e.tool} ${connectorInput(e as never)}`
   const grants: string[] = []
   // The press on this task's go-ahead also covers one deploy to production of the worktree it named, within RELEASE_ALLOWED: the

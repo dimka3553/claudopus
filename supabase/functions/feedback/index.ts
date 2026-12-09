@@ -1,4 +1,4 @@
-// Feedback from Codopus's panel: POST { mode: 'anonymized' | 'full', problem, report, version }, sent only on the person's own
+// Feedback from Codopus's panel: POST { mode: 'anonymized' | 'full', problem, report, version, setup }, report empty when only the person's words go, sent only on the person's own
 // press after they saw every word of it. Kept in the feedback table (supabase/feedback.sql) and opened as an issue in a private
 // repo (FEEDBACK_REPO), with a token that can only open issues there (FEEDBACK_GITHUB_TOKEN), held here and never in the plugin.
 // Answers { ok: true } or { ok: false, error }, where error is 'bad', 'too_many' or 'failed'
@@ -20,8 +20,8 @@ const senderOf = async (req: Request) => {
   return [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32)
 }
 const ISSUE_MOST = 60000
-const issueOf = (mode: string, problem: string, report: string, version: string) => {
-  const head = `**What they said:**\n\n${problem.split('\n').map(line => `> ${line}`).join('\n')}\n\n**Sent:** ${mode === 'full' ? 'in full' : 'anonymized'} · Codopus ${version || 'unknown'}\n\n---\n\n`
+const issueOf = (mode: string, problem: string, report: string, version: string, setup: string) => {
+  const head = `**What they said:**\n\n${problem.split('\n').map(line => `> ${line}`).join('\n')}\n\n**Sent:** ${mode === 'full' ? 'in full' : 'anonymized'} · ${report ? 'with evidence' : 'their words only'}\n\n**Setup:** ${setup || `Codopus ${version || 'unknown'}`}\n\n${report ? '---\n\n' : ''}`
   const room = ISSUE_MOST - head.length
   return head + (report.length > room ? `${report.slice(0, room - 80)}\n\n…(cut here; the whole report is in the feedback table)` : report)
 }
@@ -51,11 +51,12 @@ Deno.serve(async req => {
   const problem = text(got.problem).trim()
   const report = text(got.report)
   const version = text(got.version).slice(0, 40)
+  const setup = text(got.setup).replace(/\s+/g, ' ').slice(0, 300)
   if (!mode || !problem || problem.length > 4000 || report.length > 100_000) return answer({ ok: false, error: 'bad' }, 400)
-  const kept = (await call('fb_keep', { p_mode: mode, p_problem: problem, p_report: report, p_version: version, p_sender: await senderOf(req) })) as { id?: string; error?: string } | null
+  const kept = (await call('fb_keep', { p_mode: mode, p_problem: problem, p_report: report, p_version: version, p_sender: await senderOf(req), p_setup: setup })) as { id?: string; error?: string } | null
   if (!kept?.id) return answer({ ok: false, error: kept?.error === 'too_many' ? 'too_many' : 'failed' }, kept?.error === 'too_many' ? 429 : 500)
   const title = `Feedback: ${problem.replace(/\s+/g, ' ').slice(0, 80)}${problem.length > 80 ? '…' : ''}`
-  const issue = await open(title, issueOf(mode, problem, report, version), mode)
+  const issue = await open(title, issueOf(mode, problem, report, version, setup), mode)
   if (issue) await call('fb_issue', { p_id: kept.id, p_issue: issue })
   return answer({ ok: true })
 })

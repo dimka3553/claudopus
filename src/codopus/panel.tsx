@@ -762,10 +762,10 @@ const panelHooks = (on: On) => {
             {/* Under Done, where what its task built is, in one line: on main, saved on GitHub as a branch (a press opens the
                 branch's page there), or only on this Mac with what is not pushed or committed (keep.tsx placeWork) */}
             {stage(one) === 'done' && one.place && !isMarkedNow ? placeRow(one, one.place) : null}
-            {/* Its own screen while it works on one (bin/screen), with the press that opens the person's window onto it and the one that stops every task's screen: screens.tsx */}
+            {/* Its own screen for as long as it runs (bin/screen), saying whether the task uses it now, with the press that opens the person's window onto it and the one that stops every task's screen: screens.tsx */}
             {!one.chat && (one.status === 'working' || buying.has(one.id)) && screenShown(one) ? (
               <Box key={`screen-${one.id}`} flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={2} rowGap={1} paddingLeft={lead}>
-                <Text color={stageColor('working')} wrap="truncate-end">{SCREEN_LINE}</Text>
+                <Text color={stageColor('working')} wrap="truncate-end">{screenLineOf(one)}</Text>
                 <Button key={`screen-view-${one.id}-${presses}`} label={viewLabel(screenOf(one))} onPress={() => void ((presses += 1), pressScreen($, one).catch(err => log($, `screen not shown: ${String(err)}`)))} />
                 <Button key={`screen-stop-all-${one.id}-${presses}`} label={STOP_ALL_SCREENS} onPress={() => void ((presses += 1), stopAllScreens($).catch(err => log($, `screens not stopped: ${String(err)}`)))} />
               </Box>

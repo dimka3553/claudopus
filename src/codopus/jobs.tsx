@@ -27,11 +27,13 @@ const jobOf = (id: string, what: string, cmd: string, at: number, isWatch = fals
   const seen = jobLog.get(id) ?? theirs
   const said = describedOf(what)
   // (one the small model says is a cloud job runs on another computer, whatever its line looks like)
-  const told: JobKind = isWatch ? 'watch' : jobKindOf(cmd, what)
+  // (a task's own screen is a server named the same way always: screen.ts SCREEN_ROW)
+  const isScreen = isScreenStart(cmd)
+  const told: JobKind = isWatch ? 'watch' : isScreen ? 'server' : jobKindOf(cmd, what)
   const kind: JobKind = told === 'script' && named?.kind === 'cloud job' ? 'remote' : told
-  const label = labelOf(said.text || cmd, cmd)
+  const label = isScreen ? SCREEN_ROW : labelOf(said.text || cmd, cmd)
   const now = namedNow.get(id) ?? theirs?.now
-  return { id, label, isNamed: Boolean(what) && label !== labelOf('', cmd), cmd, kind, at, ...(seen ?? {}), port: portOf(cmd) ?? seen?.port, ...(named?.title ? { title: named.title, ...(named.kind ? { namedKind: named.kind } : {}) } : {}), ...(now ? { now } : {}) }
+  return { id, label, isNamed: Boolean(what) && label !== labelOf('', cmd), cmd, kind, at, ...(seen ?? {}), port: portOf(cmd) ?? seen?.port, ...(named?.title && !isScreen ? { title: named.title, ...(named.kind ? { namedKind: named.kind } : {}) } : {}), ...(now ? { now } : {}) }
 }
 // The rows a card has: what it sent to the background and Claude Code still tracks, and nothing else; jobs alike are one
 const jobsOf = (one: Todo): Job[] => foldJobs((one.bg ?? []).map(b => jobOf(b.id, b.what, b.cmd ?? b.what, b.at, b.isWatch, one.seenJobs?.[b.id], b.named)))

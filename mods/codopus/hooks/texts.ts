@@ -783,7 +783,7 @@ export const STAYS_ON_CARD = (name: string) => ` What waits on your card for ${n
 
 // What the feedback tool does (hooks/feedback.tsx)
 export const FEEDBACK_TOOL_ABOUT =
-  "Only for a feedback task Codopus started from its Feedback button: shows the feedback report file to {name} in the panel's Feedback tab, word for word, with Send and Don't send. It sends nothing: only {name}'s press of Send does."
+  "Only for a feedback task Codopus started from its Feedback tab: shows the report file to {name} there word for word. It sends nothing: only {name}'s press of Submit does."
 // The mod's own tools for tasks but `ask` (chat.tsx registers them): each its name, what it does and its fields; `named` puts the
 // person's name in (moved from the joined hooks file, which is at its size limit)
 export const OWN_TOOLS = (named: (text: string) => string) => [
@@ -1204,6 +1204,10 @@ export const TODO_TOOL_ABOUT = 'For background tasks: keeps the to-dos on your c
 export const CHAT_ONE_COMMAND = 'Not run: the chat runs only a single command with nothing joined to it (no `&&`, `;`, `|`, `>`, `$( )` or backticks) that changes no file: a push, a fetch, a look with git or gh (`git -C <folder> log` for a topic\'s repo or a folder in the chat\'s), an `open` of a file or page, or a `curl` status check of a local server, sent with `run_in_background: true`. Start a task for anything else.'
 
 // ---- gate.tsx (moved from the joined hooks file, which is at its size limit): what a task is told of a gate, with {name} for named() ----
+// What a held call ends with when its wait ended with no press: interrupted, too late, or with no panel to ask on
+const GATE_THING = (kind?: string) => (kind === 'confirm' ? 'This did not happen' : kind === 'release' ? 'This release did not run' : kind === 'file' ? 'This change was not made' : 'This admin command did not run')
+export const GATE_ENDED_TEXT = (kind: string | undefined, why: string) =>
+  `${GATE_THING(kind)}: ${why === 'late' ? "{name} didn't answer in time. Run it again when it is needed, and Codopus will ask {name} again." : why === 'blind' ? 'Codopus asks {name} first, on a card in its panel, and this chat has no panel open.' : 'the wait for {name} to allow it was interrupted. Run it again if it is still needed.'}`
 export const GATE_DENIED_TEXT = (kind?: string) =>
   `Refused by {name}: {name} pressed Don't allow on this ${kind === 'release' ? 'release, so nothing was released' : kind === 'file' ? 'change, so the file was not changed' : "admin command, so it didn't run"}. Don't do it another way. Continue without it, or say what it is needed for and ask again.`
 export const GATE_WORDS_TEXT = (noun: string, kind: string | undefined, words: string) =>

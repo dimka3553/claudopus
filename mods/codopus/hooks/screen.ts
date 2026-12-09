@@ -10,16 +10,23 @@ export const screenOf = (card: { bg?: { cmd?: string }[] } | undefined): string 
   }
   return undefined
 }
+export const isScreenStart = (cmd: string) => START.test(cmd)
+// Its command's row: always these words, never the task's or the small model's (9 Dec, a row read "Server · Start a separate
+// hidden screen for Codopus", and the person: "Can we not have such a concept as a hidden screen?")
+export const SCREEN_ROW = 'Its own screen'
 
 // The card's line while it has one, and the one button that opens the person's window onto it, on the card and on a question
 export const SCREEN_LINE = 'Using its own screen'
+export const SCREEN_IDLE_LINE = 'Its own screen · not in use now'
 export const VIEW_SCREEN = 'View screen'
-// The line and its button show only while the task works on its screen, the person's window onto it is open, or a question asks
-// for their hands there: never while it merely serves one (8 Dec, the person: "sometimes it's using the screen, but it's doing
-// nothing on that screen, so I'm confused. Why is it even needing the screen to do things? If it's actually doing something,
-// then maybe it should be seen"). The screen says so itself: its last line is one of these once nothing has used it for a minute,
-// from its start until its first use, and while its browser rests or is closed (screen/main.swift `say`, unused)
-export const SCREEN_IDLE = /^(Nothing is using the screen|Its own screen is ready|Closed its browser, unused|Its browser's page moves)/
+// The line and View screen show for as long as the task's screen runs (9 Dec, the person: "If it's using the screen, I should be
+// able to click View Screen, because otherwise, how do I know what it's doing?", "there should be a button for me to be able to
+// see it if I want to"). The line says Using only while the task works there, the person's window is open, or a question asks
+// for their hands there (8 Dec: "sometimes it's using the screen, but it's doing nothing on that screen, so I'm confused"). The
+// screen says so itself: its last line is one of these once nothing has used it for a minute, from its start until its first
+// use, and while its browser rests or is closed (screen/main.swift `say`, unused). View screen brings a resting or closed
+// browser back with its pages
+export const SCREEN_IDLE = /^(Nothing is using the screen|Its own screen is ready|Closed its browser, unused|Its browser rests)/
 // While that window is open the same button reads this and closes it; `closing` ends when the window is closed by any means (exit 8: still open)
 export const HIDE_SCREEN = 'Hide screen'
 export const screenHide = (runner: string, name: string) => [runner, name, 'hide']
@@ -64,7 +71,7 @@ export const screenStopAll = (runner: string) => [runner, 'stop-all']
 const VIEW = /(?:^|[\s'"/\\])bin[\\/]screen['"]?\s+[A-Za-z0-9][A-Za-z0-9._-]*\s+view\b/
 export const opensView = (command: string) => VIEW.test(command)
 export const NO_VIEW = (who: string) =>
-  `Not run: ${who}'s window onto your screen opens only from View screen, when you need them. Do your part there out of their sight, and when only they can do a step, open its page and ask with \`ask\` and \`screen: true\`, which gives your question that button.`
+  `Not run: ${who}'s window onto your screen opens only from View screen, when you need them, or whenever they want to look. Do your part there yourself, and when only they can do a step, open its page and ask with \`ask\` and \`screen: true\`, which gives your question that button.`
 
 // What a task is told of a question asked with `screen`: shown with the button, or left out with no screen of its own running
 export const SCREEN_ASKED = (who: string, runner: string, name: string, isOpen = false) =>

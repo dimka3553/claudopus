@@ -86,6 +86,8 @@ const nameJobs = async ($: EngineInterface, list: Todo[], texts: Record<string, 
       if (namingNow.size >= NAMING_AT_ONCE) return
       if (namingNow.has(b.id)) continue
       const cmd = b.cmd ?? b.what
+      // (a task's own screen has a name of its own: screen.ts SCREEN_ROW)
+      if (isScreenStart(cmd)) continue
       const folder = folderOf(cmd)
       const key = namingKey({ cmd, label: b.what, folder })
       const end = endedAs[b.id]

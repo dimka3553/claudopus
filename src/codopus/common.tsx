@@ -143,13 +143,12 @@ const withKeyAsks = <T extends Todo>(one: T, list: KeyAsk[]): T => {
 }
 // A card whose newest question went brings up the newest of those before it
 // (and a question queued under an open one of the same asker comes up, with its buttons, once none of that asker's is open: tools.tsx)
-const isOpenOf = (one: Todo, from: string) => asksOf(one).some(ask => (ask.from ?? one.id) === from && !ask.isResult && !ask.replied && !ask.refused && !ask.rule)
 let asksUp: string[] = []
 const keepAsks = (list: Todo[]) =>
   list.map(one => {
     let asks = !one.ask && one.asksBefore?.length ? withAsks(one, one.asksBefore) : one
-    for (const next of asks.asksNext ?? []) if (!isOpenOf(asks, next.from ?? one.id)) (asks = { ...withAsks(asks, [...asksOf(asks), next]), asksNext: asks.asksNext?.filter(other => other !== next) }), asksUp.push(one.id)
-    if (asks.asksNext && !asks.asksNext.length) asks = { ...asks, asksNext: undefined }
+    const next = asks.asksNext ? nextUp(one.id, asksOf(asks), asks.asksNext) : undefined
+    if (next?.up.length) (asks = { ...withAsks(asks, [...asksOf(asks), ...next.up]), asksNext: next.rest.length ? next.rest : undefined }), asksUp.push(one.id)
     return !asks.keyAsk && asks.keyAsksBefore?.length ? withKeyAsks(asks, asks.keyAsksBefore) : asks
   })
 // The words of the buttons every block of the panel answers with (docs/words.md)

@@ -42,7 +42,7 @@ import { HISTORY_MOST, PAGE_FRESH, PAGE_SYSTEM, factCalls, gainedSince, holdsSte
 import { readsOnly } from './reads'
 import { mark, madeKindOf, TILE_W, TILE_H, SVG_FONT, pageIcon, endingOf, ENDING_COLORS, iconOf, svgOfIcon, tileSvg, clipId, tilePicture, tilePlay, tileBadge, tileIcon, oneTile, pileTile, BAR_W, BAR_H, BAR_CELLS, ADDED, REMOVED, barShare, barSvg, barCells, linesWord, sharedStart, bareName } from './tiles'
 import type { Face } from './tiles'
-import { feedbackBody, feedbackChoice, feedbackId, feedbackOf, feedbackPage, feedbackReady, feedbackSent, feedbackTask, feedbackText, feedbackView, FEEDBACK_API, FEEDBACK_DIR, FEEDBACK_EMPTY, FEEDBACK_HEAD, FEEDBACK_NONE, FEEDBACK_PANE, FEEDBACK_PLACEHOLDER, FEEDBACK_SHOWN, FEEDBACK_START, FEEDBACK_TITLE, isFeedbackId, namesOf, PROBLEM_MOST } from './feedback'
+import { feedbackBody, feedbackId, feedbackOf, feedbackPage, feedbackReady, feedbackSent, feedbackTask, feedbackText, feedbackView, FEEDBACK_API, FEEDBACK_DIR, FEEDBACK_EMPTY, FEEDBACK_NONE, FEEDBACK_PANE, FEEDBACK_SHOWN, FEEDBACK_TITLE, isFeedbackId, namesOf, PROBLEM_MOST, setupLine } from './feedback'
 import type { Feedback, FeedbackActs, FeedbackMode } from './feedback'
 import { groupPlace, isSettled, ownWord, PLACE_AGAIN, PLACE_W, placeSvg, placeWith, thingWord } from './places'
 import { answeredBlock, answeredInDetails, answeredLine, answeredMore, isAnswerTo, releaseAbout, waitShownOf, waitShownOfAnswered, talkText, withAnswered, withoutAnswered } from './answered'
@@ -56,13 +56,13 @@ import type { StarSeen, TaskItem, TasksActs } from './tasks'
 import { addedFolders, CHANGE_TOOLS, FOLDER_ANSWERED, FOLDER_ASK, FOLDER_DETAILS, FOLDER_RULE, isInFolder, isOutsideAll, OUTSIDE_COMMAND, refusedAim } from './outside'
 import { handsOutside } from './hands'
 import { PAGE_ASK, PAGE_WAIT, pageAnswer, robotsRefusal } from './pages'
-import { aimOf, askCommandBack, buyStarts, lostDollar, commandActs, CONFIRM_DENIED, CONFIRM_RAN, deployFolder, HIDE_COMMAND, isReleased, PLAIN_SYSTEM, plainFallback, plainLines, plainPrompt, pressAct, promptWords, screenShot, REFUSAL_ANSWERED, REFUSAL_WORDS, releaseFacts, RUN_GONE, screenCalls, sealScript, SHOW_COMMAND, toolAct } from './confirm'
+import { aimOf, askCommandBack, buyStarts, lostDollar, commandActs, CONFIRM_DENIED, CONFIRM_RAN, deployFolder, HIDE_COMMAND, isReleased, PLAIN_SYSTEM, plainFallback, plainLines, plainPrompt, pressAct, promptWords, screenShot, REFUSAL_ANSWERED, REFUSAL_WORDS, releaseFacts, RUN_GONE, screenCalls, sealScript, SHOW_COMMAND, toolAct, plainCard } from './confirm'
 import type { Act } from './confirm'
-import { ASK_QUEUED, CONFIRM_ALREADY, failedWhy, foldActs, goesOf, withCame, isSameAct, NEXT_LINE, pressCame, pressEnded, pressGoing } from './pressing'
+import { ASK_QUEUED, CONFIRM_ALREADY, foldActs, nextUp, pressEndOf, goesOf, withCame, isSameAct, NEXT_LINE, pressCame, pressEnded, pressGoing } from './pressing'
 import { CHAT_GH, CHAT_GIT, CHAT_LOOKS, CURL_LOCAL, isChatCurl, isChatOpen } from './chat-looks'
 import { HANDBACK_PRESS, isAfterHandback, isBareNotice, isQuietTurn, noticesOf, quietNotices, resultMarks, resultsNotIn, resultTurnSays, RESULTS_SAID } from './notices'
 import { chosenBy, GO_AHEAD_MODEL, GO_AHEAD_SYSTEM, GO_AHEAD_WAIT, goAheadPrompt, goAheadRead, TYPED_GO_AHEAD, TYPED_NOT_GIVEN, TYPED_TALK, TYPED_WHICH_RELEASE, TYPED_WIDEST } from './typed-release'
-import { KEY_NOT_GIVEN, KEY_ANSWERED, BOX_AGAIN, sbosListed, plainName, KEY_WORDS, coreOf, sameKey, isKeyEntry, isKeyVariable, ENV_NAME, KEY_PASTE, KEY_WORD, isKeyName, namesWhole, askedIn, SECRET_RUNS, knownBack, keyNotes, KEY_GIVEN, DETAILS_STATE, signInOf, signRecord, SIGN_IN_GIVEN, SIGN_IN_HEAD, SIGN_IN_LABEL, signLabel, handsSignIn, diffCut, DIFF_OF, firstClause, BOX_LOOKS_KEY, WATCHER_STOPPED, NOT_STARTED, CATCH_UP_LOG, CATCH_UP_START, CATCH_UP_WINDOWS, BLOCKED_RELEASE_ASK, PRESS_ONLY, CONNECTOR_ASK, MOVED_SAID, UNREACHED, againWhy, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, OWN_TOOLS, ASK_RELAY, ASK_REPLIED, ASK_THIN, thinAsk, aboutOf, choicesOf, resultChoices, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, PUSH_ANSWERED, PUSH_PRESSED, PUSH_TOLD, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, SITE_STEPS, sendsToSite, stepsBack, fetchBack, KEY_NAME_BAD, KEY_FROM_LACKS, POINTS_BACK, ASK_SHOWN, BROWSER_APP, WINDOWED_IN_SCRIPT, APPLE_EVENTS_BROWSER, ON_THEIR_SCREEN, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED, notesIn, RUN_UNSEEN, SEAL_FOR, partsMissing, sitesIn, siteUnknown, NOT_HANDED_SITE, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf, AGENT_HEAD, PANEL_TOOLS, READ_TOOLS, WORK_TOOLS, KINDS, KIND_OF, ANSWER_FOR_CHAT, STEER, theirsAre, WOKE, SENT_OPENABLE, MEMORY_MOVE, NO_SWITCH_SAID, NO_EDIT_OWN_SAID, TALK_TURN, TALK_TYPED, TALK_KEY_TASK, TALK_START, CHAT_ONE_COMMAND, GATE_DENIED_TEXT, GATE_WORDS_TEXT, GATE_WORDS_AGAIN_TEXT, GATE_ALLOWED_LATER_TEXT, ADMIN_NOT_HERE_TEXT, NO_GATE_TOUCH_TEXT, PERSON_UNDONE_TEXT, RUN_NOT_STARTED, RUN_RUNNING, RUN_RAN } from './texts'
+import { KEY_NOT_GIVEN, KEY_ANSWERED, BOX_AGAIN, sbosListed, plainName, KEY_WORDS, coreOf, sameKey, isKeyEntry, isKeyVariable, ENV_NAME, KEY_PASTE, KEY_WORD, isKeyName, namesWhole, askedIn, SECRET_RUNS, knownBack, keyNotes, KEY_GIVEN, DETAILS_STATE, signInOf, signRecord, SIGN_IN_GIVEN, SIGN_IN_HEAD, SIGN_IN_LABEL, signLabel, handsSignIn, diffCut, DIFF_OF, firstClause, BOX_LOOKS_KEY, WATCHER_STOPPED, NOT_STARTED, CATCH_UP_LOG, CATCH_UP_START, CATCH_UP_WINDOWS, BLOCKED_RELEASE_ASK, PRESS_ONLY, CONNECTOR_ASK, MOVED_SAID, UNREACHED, againWhy, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, OWN_TOOLS, ASK_RELAY, ASK_REPLIED, ASK_THIN, thinAsk, aboutOf, choicesOf, resultChoices, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, PUSH_ANSWERED, PUSH_PRESSED, PUSH_TOLD, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, SITE_STEPS, sendsToSite, stepsBack, fetchBack, KEY_NAME_BAD, KEY_FROM_LACKS, POINTS_BACK, ASK_SHOWN, BROWSER_APP, WINDOWED_IN_SCRIPT, APPLE_EVENTS_BROWSER, ON_THEIR_SCREEN, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED, notesIn, RUN_UNSEEN, SEAL_FOR, partsMissing, sitesIn, siteUnknown, NOT_HANDED_SITE, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf, AGENT_HEAD, PANEL_TOOLS, READ_TOOLS, WORK_TOOLS, KINDS, KIND_OF, ANSWER_FOR_CHAT, STEER, theirsAre, WOKE, SENT_OPENABLE, MEMORY_MOVE, NO_SWITCH_SAID, NO_EDIT_OWN_SAID, TALK_TURN, TALK_TYPED, TALK_KEY_TASK, TALK_START, CHAT_ONE_COMMAND, GATE_DENIED_TEXT, GATE_ENDED_TEXT, GATE_WORDS_TEXT, GATE_WORDS_AGAIN_TEXT, GATE_ALLOWED_LATER_TEXT, ADMIN_NOT_HERE_TEXT, NO_GATE_TOUCH_TEXT, PERSON_UNDONE_TEXT, RUN_NOT_STARTED, RUN_RUNNING, RUN_RAN } from './texts'
 import { adminCalls, BOX_READERS, BOX_WORDS, BOX_WRAPPERS, CHANGING_GIT, changesOf, commandAt, commandFolder, filesRun, isAdminPath, isDetaching, isPersonWait, KEYRING_PATH, KEYRING_WORD, releaseArgs, shellPieces, writtenBy, HOME_WORD, isKeychainRead, KEYCHAIN_READ, KEYCHAIN_READ_WINDOWS, MEMORY_OWN, MEMORY_PERSON, MEMORY_READERS, namesBoxes, namesMemory, pathOf, progName, pushesMain, RUNNERS, runnerAt, shellOs, shellWords, touchesBoxes, WINDOWS_HOME_WORD, WINDOWS_RUNNERS, windowsPath, wordIs, writesMemory } from './shell'
 import { meetDay, meetFolder, MEETINGS_DIR, TALK_PARKED, spokenOf, talkAbout, talkEventOf, talkTaken, TALK_SAID, typedMeet, typedPick } from './meetings'
 import type { Meet, MeetTask } from './meetings'
@@ -70,8 +70,8 @@ import type { AdminCall, ReleaseCall } from './shell'
 import { glanceActsOf, pushedSaid, glanceDrawn, glanceOf, glancePresses, glanceRest, GLANCE_NONE } from './glance'
 import { drawingFits, drawingSize, FIT_CHARS, FIT_DEEP, FIT_PARTS, sizeSaid } from './fit'
 import type { Glance, GlanceActs, GlancePic } from './glance'
-import { connectorInput, refusalOf, CHAT_SHAPES, hideKeys, KEY_ASK_SHOWN, linkName, MADE_KINDS, personMeant, usageSign } from './plain'
-import { NO_VIEW, opensView, SCREEN_ASKED, SCREEN_LINE, SCREEN_IDLE, SCREEN_MISSING, screenOf, screenStop, STOP_ALL_SCREENS, screenStopAll, screenView, screenWait, SCREEN_WAIT_MS, SCREEN_WAITS, HANDED_BACK, VIEW_SCREEN, HIDE_SCREEN, screenHide, screenClosing, viewing, viewLabel, watchOpen, SCREEN_CLOSED, CLOSED_LABEL, CLOSED_LINE, CLOSED_TOLD, PAGE_JS, pageBack } from './screen'
+import { connectorInput, refusalOf, CHAT_SHAPES, hideKeys, KEY_ASK_SHOWN, linkName, MADE_KINDS, personMeant, usageSign, CC_REFUSALS } from './plain'
+import { NO_VIEW, opensView, SCREEN_ASKED, SCREEN_LINE, SCREEN_IDLE, SCREEN_MISSING, screenOf, screenStop, STOP_ALL_SCREENS, screenStopAll, screenView, screenWait, SCREEN_WAIT_MS, SCREEN_WAITS, HANDED_BACK, VIEW_SCREEN, HIDE_SCREEN, screenHide, screenClosing, viewing, viewLabel, watchOpen, SCREEN_CLOSED, CLOSED_LABEL, CLOSED_LINE, CLOSED_TOLD, PAGE_JS, pageBack, SCREEN_IDLE_LINE, SCREEN_ROW, isScreenStart } from './screen'
 const LIST = 'codopus'
 const LIST_TITLE = 'Codopus'
 const PANEL_ROWS = 24
@@ -156,13 +156,12 @@ const sorted = list.map((ask, n) => ({ ask, n })).sort((a, b) => a.ask.at - b.as
 const before = sorted.slice(0, -1)
 return { ...one, keyAsk: sorted.at(-1), keyAsksBefore: before.length ? before : undefined }
 }
-const isOpenOf = (one: Todo, from: string) => asksOf(one).some(ask => (ask.from ?? one.id) === from && !ask.isResult && !ask.replied && !ask.refused && !ask.rule)
 let asksUp: string[] = []
 const keepAsks = (list: Todo[]) =>
 list.map(one => {
 let asks = !one.ask && one.asksBefore?.length ? withAsks(one, one.asksBefore) : one
-for (const next of asks.asksNext ?? []) if (!isOpenOf(asks, next.from ?? one.id)) (asks = { ...withAsks(asks, [...asksOf(asks), next]), asksNext: asks.asksNext?.filter(other => other !== next) }), asksUp.push(one.id)
-if (asks.asksNext && !asks.asksNext.length) asks = { ...asks, asksNext: undefined }
+const next = asks.asksNext ? nextUp(one.id, asksOf(asks), asks.asksNext) : undefined
+if (next?.up.length) (asks = { ...withAsks(asks, [...asksOf(asks), ...next.up]), asksNext: next.rest.length ? next.rest : undefined }), asksUp.push(one.id)
 return !asks.keyAsk && asks.keyAsksBefore?.length ? withKeyAsks(asks, asks.keyAsksBefore) : asks
 })
 const ALLOW = 'Allow'
@@ -7747,7 +7746,7 @@ const repliesInBar = (surface: string) => barBoxes.has(surface)
 let barBoxAt = 0
 const BAR_BOX_HELD = 300_000
 const isBarBox = (element: string | undefined) => /^band-.*-reply-/.test(element ?? '')
-type BarKind = 'answer' | 'change' | 'key' | 'words' | 'password' | 'continue' | 'permission' | 'plan' | 'feedback'
+type BarKind = 'answer' | 'change' | 'key' | 'words' | 'password' | 'continue' | 'permission' | 'plan'
 let barOpen: { kind: BarKind; id: string; mark: string } | undefined
 const isBarOpen = (kind: BarKind, id: string) => barOpen?.kind === kind && barOpen.id === id
 const barAskOf = (one: Todo): Ask | undefined => (isBarOpen('answer', one.id) ? (asksOf(one).find(ask => askMark(ask) === barOpen?.mark) ?? one.ask) : undefined)
@@ -9533,10 +9532,9 @@ const gateNoun = (gate?: Pick<Gate, 'kind'>) => (gate?.kind === 'confirm' ? 'act
 const GATE_WORDS = (gate: Pick<Gate, 'kind'>, words: string, note = '') => `${named(GATE_WORDS_TEXT(gateNoun(gate), gate.kind, words))}${note}`
 const GATE_WORDS_AGAIN = (gate: Gate, words: string) => named(GATE_WORDS_AGAIN_TEXT(gateNoun(gate), gateWhat(gate), words))
 const GATE_ALLOWED_LATER = (gate: Gate) => named(GATE_ALLOWED_LATER_TEXT(gateNoun(gate), gateWhat(gate), gate.kind))
-const gateThing = (gate?: Pick<Gate, 'kind'>) => (gate?.kind === 'confirm' ? 'This did not happen' : gate?.kind === 'release' ? 'This release did not run' : gate?.kind === 'file' ? 'This change was not made' : 'This admin command did not run')
-const GATE_GONE = (gate?: Pick<Gate, 'kind'>) => named(`${gateThing(gate)}: the wait for {name} to allow it was interrupted. Run it again if it is still needed.`)
-const GATE_LATE = (gate?: Pick<Gate, 'kind'>) => named(`${gateThing(gate)}: {name} didn't answer in time. Run it again when it is needed, and Codopus will ask {name} again.`)
-const GATE_BLIND = (gate?: Pick<Gate, 'kind'>) => named(`${gateThing(gate)}: Codopus asks {name} first, on a card in its panel, and this chat has no panel open.`)
+const GATE_GONE = (gate?: Pick<Gate, 'kind'>) => named(GATE_ENDED_TEXT(gate?.kind, 'gone'))
+const GATE_LATE = (gate?: Pick<Gate, 'kind'>) => named(GATE_ENDED_TEXT(gate?.kind, 'late'))
+const GATE_BLIND = (gate?: Pick<Gate, 'kind'>) => named(GATE_ENDED_TEXT(gate?.kind, 'blind'))
 const ADMIN_NOT_HERE = () => named(ADMIN_NOT_HERE_TEXT)
 const gateRefused = (said: string, gate: Pick<Gate, 'kind'>, id: string) => (said === 'deny' ? GATE_DENIED(gate) : said === 'words' ? GATE_WORDS(gate, gateWords.get(id) ?? '', gateNotes.get(id)) : said === 'late' ? GATE_LATE(gate) : said === 'blind' ? GATE_BLIND(gate) : GATE_GONE(gate))
 const GATE_UNSEALED = () => `This admin command did not run: Codopus could not secure what was allowed in ${keptWhere()}. Run it again.`
@@ -9711,11 +9709,9 @@ const pinPress = ($: EngineInterface, card: string, label: string, whole: string
 const pressEnd = ($: EngineInterface, id: string, call: unknown, r: { deny?: string; isError?: boolean; result?: unknown }) => {
 const one = pressFollow.get(id)
 if (!one) return
-const isRefused = Boolean(refusalOf(r as never)) && confirmedCalls.has(id)
-const isError = Boolean(r.deny || r.isError) && !isRefused
-one.state = isError ? 'failed' : 'done'
+const end = pressEndOf(r, call, confirmedCalls.has(id))
+one.state = end.isError ? 'failed' : 'done'
 if (!one.at) pressFollow.delete(id)
-const end = { isError, why: failedWhy(r.deny ?? r.result), isRefused, isBackground: Boolean((call as { run_in_background?: unknown }).run_in_background) }
 if (sentReplies.get(one.card)?.whole === pressGoing(one.label)) pressedLine($, one.card, one.label, '', pressEnded(one.label, end))
 void changeTodos($, list => withCame(list, one.card, one.label, pressCame(one.label, end))).catch(() => undefined)
 }
@@ -9942,6 +9938,9 @@ if (!acts.length) return { grants: [] }
 const list = await ownCards($)
 const top = e.agentId === undefined ? '' : topOf(list, e.agentId)
 const card = list.find(one => one.id === top)
+const read = plainCard(acts, { said: String((e as { description?: unknown }).description ?? ''), task: card?.title ?? '', step: card?.items.find(one => one.state === 'doing')?.text ?? '', ...(e.tool === 'Bash' ? {} : { isRequest: true }) })
+if (read.back) return { deny: named(read.back), grants: [] }
+acts.splice(0, acts.length, ...read.acts)
 const shown = e.tool === 'Bash' ? command : `${e.tool} ${connectorInput(e as never)}`
 const grants: string[] = []
 const home = dir.replace(/\/\.claude\/c(?:laud|od)opus$/, '')
@@ -11350,10 +11349,11 @@ button.onPress(press)
 </ui.Box>
 ))
 }
-const screenShown = (one: Todo) => {
-const name = screenOf(one)
+const screenShown = (one: Todo) => Boolean(screenOf(one))
+const screenLineOf = (one: Todo) => {
+const name = screenOf(one) ?? ''
 const id = one.bg?.find(b => screenOf({ bg: [b] }))?.id ?? ''
-return Boolean(name) && (viewing.has(name ?? '') || buying.has(one.id) || Boolean(one.admins?.some(gate => gate.screen)) || Boolean(one.ask?.screen) || !SCREEN_IDLE.test((jobLog.get(id) ?? one.seenJobs?.[id])?.latest ?? ''))
+return viewing.has(name) || buying.has(one.id) || Boolean(one.admins?.some(gate => gate.screen)) || Boolean(one.ask?.screen) || !SCREEN_IDLE.test((jobLog.get(id) ?? one.seenJobs?.[id])?.latest ?? '') ? SCREEN_LINE : SCREEN_IDLE_LINE
 }
 const screenPicture = async ($: EngineInterface, name: string, id: string, box?: number[]) => {
 if (!dir || isWindows || isLinux) return ''
@@ -12192,7 +12192,7 @@ type EndedRun = NonNullable<Todo['endedRuns']>[number]
 const endedWord = (run: Pick<EndedRun, 'how' | 'code'>) => ({ finished: 'done', failed: 'failed', killed: 'stopped', stopped: 'stopped', 'timed out': 'ran out of time', ended: 'ended' })[run.how] ?? run.how
 const endedLine = (run: Pick<EndedRun, 'how' | 'code'>, ran: string) =>
 run.how === 'finished' ? `Done in ${ran}` : `${{ failed: 'Failed', killed: 'Stopped', stopped: 'Stopped', 'timed out': 'Ran out of time', ended: 'Ended' }[run.how] ?? 'Ended'} after ${ran}`
-const runLabel = (run: Pick<EndedRun, 'what' | 'cmd' | 'named'>) => run.named?.title || endedName(String(run.what ?? ''), run.cmd)
+const runLabel = (run: Pick<EndedRun, 'what' | 'cmd' | 'named'>) => (isScreenStart(run.cmd ?? '') ? SCREEN_ROW : run.named?.title) || endedName(String(run.what ?? ''), run.cmd)
 const endedSummary = (helpers: number, runs: Pick<EndedRun, 'how'>[], lost = 0) => {
 const n = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
 const head = helpers && runs.length ? `${n(helpers, 'helper')} and ${n(runs.length, 'command')} ended` : helpers ? `${n(helpers, 'helper')} ended` : `${n(runs.length, 'command')} ended`
@@ -12263,11 +12263,12 @@ const jobFiles = new Map<string, string>()
 const jobOf = (id: string, what: string, cmd: string, at: number, isWatch = false, theirs?: Seen & { now?: string }, named?: { title?: string; kind?: string }): Job => {
 const seen = jobLog.get(id) ?? theirs
 const said = describedOf(what)
-const told: JobKind = isWatch ? 'watch' : jobKindOf(cmd, what)
+const isScreen = isScreenStart(cmd)
+const told: JobKind = isWatch ? 'watch' : isScreen ? 'server' : jobKindOf(cmd, what)
 const kind: JobKind = told === 'script' && named?.kind === 'cloud job' ? 'remote' : told
-const label = labelOf(said.text || cmd, cmd)
+const label = isScreen ? SCREEN_ROW : labelOf(said.text || cmd, cmd)
 const now = namedNow.get(id) ?? theirs?.now
-return { id, label, isNamed: Boolean(what) && label !== labelOf('', cmd), cmd, kind, at, ...(seen ?? {}), port: portOf(cmd) ?? seen?.port, ...(named?.title ? { title: named.title, ...(named.kind ? { namedKind: named.kind } : {}) } : {}), ...(now ? { now } : {}) }
+return { id, label, isNamed: Boolean(what) && label !== labelOf('', cmd), cmd, kind, at, ...(seen ?? {}), port: portOf(cmd) ?? seen?.port, ...(named?.title && !isScreen ? { title: named.title, ...(named.kind ? { namedKind: named.kind } : {}) } : {}), ...(now ? { now } : {}) }
 }
 const jobsOf = (one: Todo): Job[] => foldJobs((one.bg ?? []).map(b => jobOf(b.id, b.what, b.cmd ?? b.what, b.at, b.isWatch, one.seenJobs?.[b.id], b.named)))
 const jobHead = (job: Job) => {
@@ -12635,6 +12636,7 @@ for (const b of one.bg ?? []) {
 if (namingNow.size >= NAMING_AT_ONCE) return
 if (namingNow.has(b.id)) continue
 const cmd = b.cmd ?? b.what
+if (isScreenStart(cmd)) continue
 const folder = folderOf(cmd)
 const key = namingKey({ cmd, label: b.what, folder })
 const end = endedAs[b.id]
@@ -15136,7 +15138,6 @@ const r = kept.find(one => one.id === open.id)
 return r && { head: `↳ Message to “${cut(r.title, 50)}”`, task: r.agent, placeholder: 'Type your message', draft: barDraft(), attachTo: r.id, send: value => void (sent(r.id), (barOpen = undefined), redraw($), continueFrom($, r.id, value, takeAttached(r.id)).catch(err => log($, `message from a result not sent: ${String(err)}`))) }
 }
 if (open.kind === 'plan') return { head: plansView.talking, placeholder: 'Say what you want in the plan', draft: barDraft(), send: value => void (sent(open.id), (barOpen = undefined), redraw($), planTalk($, open.id, value).catch(err => log($, `plan message not sent: ${String(err)}`))) }
-if (open.kind === 'feedback') return { head: FEEDBACK_HEAD, placeholder: FEEDBACK_PLACEHOLDER, draft: barDraft(), start: FEEDBACK_START, extra: feedbackChoice(ui, feedbackView.mode, mode => ((feedbackView.mode = mode), (presses += 1), redraw($)), presses), send: value => void (value.trim() && (sent(open.id), (barOpen = undefined), redraw($), feedbackStart($, value, feedbackView.mode).catch(err => log($, `feedback not started: ${String(err)}`)))) }
 const box = boxes.find(one => one.id === open.id)
 if (!box) return undefined
 const mode: BoxMode = open.kind === 'words' ? 'reply' : 'key'
@@ -15686,14 +15687,17 @@ return (await Promise.all(files.map(async one => feedbackOf(await readOr($, `${d
 const feedbackRead = async ($: EngineInterface, id: string) => (isFeedbackId(id) ? feedbackOf(await readOr($, feedbackPath(id))) : null)
 const feedbackWrite = async ($: EngineInterface, one: Feedback) => (await runOn($, ['mkdir', '-p', `${dir}/${FEEDBACK_DIR}`]), await $.fs.write(feedbackPath(one.id), feedbackText(one)), drawAgain($))
 const feedbackFront = ($: EngineInterface) => void front($, FEEDBACK_PANE, FEEDBACK_TITLE).catch(err => log($, `feedback tab not opened: ${String(err)}`))
-const feedbackStart = async ($: EngineInterface, typed: string, mode: FeedbackMode) => {
-const problem = typed.trim().slice(0, PROBLEM_MOST)
-if (!problem) return
-const one: Feedback = { id: feedbackId(Date.now()), at: Date.now(), mode, problem, state: 'gathering' }
+let feedbackSurface = 'desktop'
+const feedbackSetup = async ($: EngineInterface) => setupLine((await versionsOf($)).version, await $.session.version().then(v => v.version).catch(() => ''), isWindows ? 'Windows' : isLinux ? 'Linux' : 'macOS', feedbackSurface)
+const feedbackStart = async ($: EngineInterface, isGathering: boolean) => {
+const problem = feedbackView.typed.trim().slice(0, PROBLEM_MOST)
+feedbackView.said = problem ? '' : "Type what isn't working first."
+if (!problem) return drawAgain($)
+const one: Feedback = { id: feedbackId(Date.now()), at: Date.now(), mode: feedbackView.mode, problem, state: isGathering ? 'gathering' : 'ready' }
+;((feedbackView.typed = ''), (feedbackView.isNew = false), (feedbackView.n += 1))
 await feedbackWrite($, one)
-const task = await panelStart($, feedbackTask(one.id, problem, mode, who(true), dir, (await versionsOf($)).version), problem)
+const task = isGathering ? await panelStart($, feedbackTask(one.id, problem, one.mode, who(true), dir, (await versionsOf($)).version), problem) : ''
 if (task) await feedbackWrite($, { ...one, task })
-feedbackFront($)
 }
 const feedbackShow = async ($: EngineInterface, input: { id?: unknown; file?: unknown }) => {
 const one = await feedbackRead($, String(input.id ?? ''))
@@ -15705,22 +15709,39 @@ await feedbackWrite($, feedbackReady(one, report, { home, names: namesOf(await r
 feedbackFront($)
 return named(FEEDBACK_SHOWN)
 }
-const feedbackSend = async ($: EngineInterface, id: string) => {
+const feedbackSend = async ($: EngineInterface, id: string, withReport: boolean) => {
 const one = await feedbackRead($, id)
-if (one?.state !== 'ready') return
+if (!one || !['gathering', 'ready'].includes(one.state)) return
 await feedbackWrite($, { ...one, state: 'sending', said: '' })
-const body = JSON.stringify(feedbackBody(one, (await versionsOf($)).version))
+const body = JSON.stringify(feedbackBody(one, withReport, (await versionsOf($)).version, await feedbackSetup($)))
 const r = await runOn($, ['curl', '-q', '-sS', '-m', '30', '-X', 'POST', '-H', 'Content-Type: application/json', '--data-binary', '@-', '-w', '\n%{http_code}', FEEDBACK_API], { stdin: body, timeoutMs: 35_000 }).catch(() => ({ exitCode: 1, stdout: '' }))
-await feedbackWrite($, feedbackSent(one, r.exitCode ?? 1, r.stdout ?? '', Date.now()))
+await feedbackWrite($, feedbackSent(one, r.exitCode ?? 1, r.stdout ?? '', Date.now(), withReport))
 }
-const feedbackActs = ($: EngineInterface): FeedbackActs => ({
-send: id => void feedbackSend($, id).catch(err => log($, `feedback not sent: ${String(err)}`)),
-drop: id => void feedbackRead($, id).then(one => one && feedbackWrite($, { ...one, state: 'dropped' })).catch(err => log($, `feedback not dropped: ${String(err)}`)),
-again: surface => openBar($, { kind: 'feedback', id: 'feedback' }, surface),
-})
+const feedbackActs = ($: EngineInterface): FeedbackActs => {
+const fail = (what: string) => (err: unknown) => log($, `feedback ${what}: ${String(err)}`)
+return {
+typing: text => void (feedbackView.typed = text),
+pick: mode => void ((feedbackView.mode = mode), (presses += 1), drawAgain($)),
+start: isGathering => void feedbackStart($, isGathering).catch(fail('not started')),
+send: (id, withReport) => void feedbackSend($, id, withReport).catch(fail('not sent')),
+drop: id => void feedbackRead($, id).then(one => one && feedbackWrite($, { ...one, state: 'dropped' })).catch(fail('not dropped')),
+open: task => openWork($, task),
+fresh: () => void ((feedbackView.isNew = true), (presses += 1), drawAgain($)),
+}
+}
+const feedbackTab = async ($: EngineInterface, ui: Ui, surface: string) => {
+feedbackSurface = surface
+const cards = await ownCards($)
+const taskOf = (id: string) => {
+const card = cards.find(one => one.id === id)
+const stage = card && stageOf(cards, card)
+return card && stage ? { word: STAGE_WORD[stage], color: stageColor(stage), note: [...card.entries].reverse().find(entry => entry.kind === 'note')?.text } : undefined
+}
+return feedbackPage(ui, await feedbacksRead($), { setup: await feedbackSetup($), taskOf, presses }, feedbackActs($))
+}
 const feedbackButton = ($: EngineInterface, ui: Ui, isKeyed = false) => (
 <ui.Box key="feedback-button" flexShrink={0}>
-<ui.Button key={`feedback-open-${presses}`} label="Feedback" hotkey={isKeyed ? 'f' : undefined} plain={isKeyed ? true : undefined} onPress={press => void feedbacksRead($).then(list => (list.some(one => one.state === 'ready') ? feedbackFront($) : openBar($, { kind: 'feedback', id: 'feedback' }, press.surface))).catch(err => log($, `feedback not opened: ${String(err)}`))} />
+<ui.Button key={`feedback-open-${presses}`} label="Feedback" hotkey={isKeyed ? 'f' : undefined} plain={isKeyed ? true : undefined} onPress={() => feedbackFront($)} />
 </ui.Box>
 )
 const backToPanel = async ($: EngineInterface, id: string) => {
@@ -16284,7 +16305,7 @@ return there && pressOf(there) ? (
 {stage(one) === 'done' && one.place && !isMarkedNow ? placeRow(one, one.place) : null}
 {!one.chat && (one.status === 'working' || buying.has(one.id)) && screenShown(one) ? (
 <Box key={`screen-${one.id}`} flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={2} rowGap={1} paddingLeft={lead}>
-<Text color={stageColor('working')} wrap="truncate-end">{SCREEN_LINE}</Text>
+<Text color={stageColor('working')} wrap="truncate-end">{screenLineOf(one)}</Text>
 <Button key={`screen-view-${one.id}-${presses}`} label={viewLabel(screenOf(one))} onPress={() => void ((presses += 1), pressScreen($, one).catch(err => log($, `screen not shown: ${String(err)}`)))} />
 <Button key={`screen-stop-all-${one.id}-${presses}`} label={STOP_ALL_SCREENS} onPress={() => void ((presses += 1), stopAllScreens($).catch(err => log($, `screens not stopped: ${String(err)}`)))} />
 </Box>
@@ -17676,7 +17697,7 @@ return (
 }).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))
 on('ui.render', { component: 'Pane', requestId: FEEDBACK_PANE }, async ($, e) => {
 const { Box } = uiOf($, e)
-return <Box flexDirection="column" minHeight={e.props.scroll.bodyRows}>{feedbackPage(uiOf($, e), await feedbacksRead($), feedbackActs($), presses)}</Box>
+return <Box flexDirection="column" minHeight={e.props.scroll.bodyRows}>{await feedbackTab($, uiOf($, e), e.surface)}</Box>
 }).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))
 on('ui.render', { component: 'Pane', requestId: CHANGELOG_PANE }, async ($, e) => {
 const { Box } = uiOf($, e)

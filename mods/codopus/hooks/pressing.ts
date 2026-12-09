@@ -3,6 +3,7 @@
 // it's actually done it or not"). Pure: the gate (gate.tsx) and the call's end (work.tsx) use it
 import type { Act } from './confirm'
 import { pushedSaid } from './glance'
+import { refusalOf } from './plain'
 
 const cut = (text: string, most: number) => (text.length > most ? `${text.slice(0, most - 1).trimEnd()}…` : text)
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
@@ -63,4 +64,19 @@ export const withCame = <T extends { id: string; answered?: { isPress?: true; sa
 export const goesOf = (one: { status: string; reportAt?: number; answer: string }, was: { isPermission?: true; answeredAt: number; said: string }) => {
   const going = was.isPermission ? '' : pushedSaid({ at: was.answeredAt, label: was.said }, 0, one)
   return !going || /^✓ (?:Going…|Done)$/.test(going) ? '' : going.replace(/^✓ /, ' · ')
+}
+// How the call a press let through ended, from what came back: Claude Code's own block of a confirmed call is no failure, as Codopus
+// runs it then on that press (runit.tsx, runConfirmed)
+export const pressEndOf = (r: { deny?: string; isError?: boolean; result?: unknown }, call: unknown, isConfirmed: boolean): PressEnd => {
+  const isRefused = Boolean(refusalOf(r)) && isConfirmed
+  return { isError: Boolean(r.deny || r.isError) && !isRefused, why: failedWhy(r.deny ?? r.result), isRefused, isBackground: Boolean((call as { run_in_background?: unknown } | undefined)?.run_in_background) }
+}
+// A card's questions queued under an open one of the same asker that come up now: each once none of its asker's is open (`id`: the
+// card's own, the asker of a question that names none)
+type Asked = { from?: string; isResult?: boolean; replied?: unknown; refused?: boolean; rule?: string }
+export const nextUp = <A extends Asked>(id: string, asks: A[], next: A[]) => {
+  const isOpen = (list: A[], from: string) => list.some(ask => (ask.from ?? id) === from && !ask.isResult && !ask.replied && !ask.refused && !ask.rule)
+  const up: A[] = []
+  for (const ask of next) if (!isOpen([...asks, ...up], ask.from ?? id)) up.push(ask)
+  return { up, rest: next.filter(ask => !up.includes(ask)) }
 }

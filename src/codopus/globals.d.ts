@@ -549,7 +549,6 @@ declare global {
   export import bareName = M25.bareName
   export import Face = M25.Face
   export import feedbackBody = M26.feedbackBody
-  export import feedbackChoice = M26.feedbackChoice
   export import feedbackId = M26.feedbackId
   export import feedbackOf = M26.feedbackOf
   export import feedbackPage = M26.feedbackPage
@@ -561,16 +560,14 @@ declare global {
   export import FEEDBACK_API = M26.FEEDBACK_API
   export import FEEDBACK_DIR = M26.FEEDBACK_DIR
   export import FEEDBACK_EMPTY = M26.FEEDBACK_EMPTY
-  export import FEEDBACK_HEAD = M26.FEEDBACK_HEAD
   export import FEEDBACK_NONE = M26.FEEDBACK_NONE
   export import FEEDBACK_PANE = M26.FEEDBACK_PANE
-  export import FEEDBACK_PLACEHOLDER = M26.FEEDBACK_PLACEHOLDER
   export import FEEDBACK_SHOWN = M26.FEEDBACK_SHOWN
-  export import FEEDBACK_START = M26.FEEDBACK_START
   export import FEEDBACK_TITLE = M26.FEEDBACK_TITLE
   export import isFeedbackId = M26.isFeedbackId
   export import namesOf = M26.namesOf
   export import PROBLEM_MOST = M26.PROBLEM_MOST
+  export import setupLine = M26.setupLine
   export import Feedback = M26.Feedback
   export import FeedbackActs = M26.FeedbackActs
   export import FeedbackMode = M26.FeedbackMode
@@ -676,11 +673,13 @@ declare global {
   export import sealScript = M35.sealScript
   export import SHOW_COMMAND = M35.SHOW_COMMAND
   export import toolAct = M35.toolAct
+  export import plainCard = M35.plainCard
   export import Act = M35.Act
   export import ASK_QUEUED = M36.ASK_QUEUED
   export import CONFIRM_ALREADY = M36.CONFIRM_ALREADY
-  export import failedWhy = M36.failedWhy
   export import foldActs = M36.foldActs
+  export import nextUp = M36.nextUp
+  export import pressEndOf = M36.pressEndOf
   export import goesOf = M36.goesOf
   export import withCame = M36.withCame
   export import isSameAct = M36.isSameAct
@@ -941,6 +940,7 @@ declare global {
   export import TALK_START = M29.TALK_START
   export import CHAT_ONE_COMMAND = M29.CHAT_ONE_COMMAND
   export import GATE_DENIED_TEXT = M29.GATE_DENIED_TEXT
+  export import GATE_ENDED_TEXT = M29.GATE_ENDED_TEXT
   export import GATE_WORDS_TEXT = M29.GATE_WORDS_TEXT
   export import GATE_WORDS_AGAIN_TEXT = M29.GATE_WORDS_AGAIN_TEXT
   export import GATE_ALLOWED_LATER_TEXT = M29.GATE_ALLOWED_LATER_TEXT
@@ -1029,6 +1029,7 @@ declare global {
   export import MADE_KINDS = M44.MADE_KINDS
   export import personMeant = M44.personMeant
   export import usageSign = M44.usageSign
+  export import CC_REFUSALS = M44.CC_REFUSALS
   export import NO_VIEW = M45.NO_VIEW
   export import opensView = M45.opensView
   export import SCREEN_ASKED = M45.SCREEN_ASKED
@@ -1057,4 +1058,7 @@ declare global {
   export import CLOSED_TOLD = M45.CLOSED_TOLD
   export import PAGE_JS = M45.PAGE_JS
   export import pageBack = M45.pageBack
+  export import SCREEN_IDLE_LINE = M45.SCREEN_IDLE_LINE
+  export import SCREEN_ROW = M45.SCREEN_ROW
+  export import isScreenStart = M45.isScreenStart
 }
