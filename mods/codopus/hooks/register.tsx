@@ -17652,8 +17652,8 @@ const file = r.files[at] ?? ''
 const g = e.surface === 'terminal' ? undefined : glanceOf(text)
 const isNewest = Boolean(r.agent) && !kept.some(one => one.agent === r.agent && one.at > r.at)
 const whole = isNewest && kept.some(one => one.agent === r.agent && one.id !== r.id) ? (await readOr($, wholePath(r))).trim() : ''
-const seen = g?.see.map(fileName) ?? []
-const others = e.surface === 'terminal' ? [] : r.files.filter(one => (RASTER.test(one) || /\.svg$/i.test(one)) && isInside(one) && !seen.includes(fileName(one))).slice(0, PICTURES_LARGE)
+const first = g?.see.map(fileName).find(name => r.files.some(one => fileName(one) === name)) ?? ''
+const others = e.surface === 'terminal' ? [] : r.files.filter(one => (RASTER.test(one) || /\.svg$/i.test(one)) && isInside(one) && fileName(one) !== first).slice(0, PICTURES_LARGE)
 const most = pageShare(text.length + whole.length, (g?.see.length ? 1 : 0) + others.length, pageLess.get(r.id) ?? 0)
 const pic = g && most ? await glancePic($, g, r, most) : undefined
 const card = g && r.agent ? (await read($, todos)).find(one => one.id === r.agent) : undefined

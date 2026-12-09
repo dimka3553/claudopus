@@ -1695,9 +1695,9 @@ test('a chat that loads draws its panel before its results are read and its work
 
 test('a result that says what you have, where it is and how to see it opens with that, in the chat and on its page: the answer in bold, where it is, its picture large, what is left for you, Try it, Push it and the presses of its card, the rest alone folded under In full in the chat and open on its page; Push it presses the go-ahead its task asks for', async ($, on) => {
   const ASKED = 'Build the plans and redo the pricing page'
-  const SHORT = ['You now have four plans with checkout, and a pricing page with a slider.', '', '/private/tmp/s/scratchpad/pricing.png', 'Where it is: on staging', 'Try it: open https://staging.example.com/pricing and move the slider.', 'For you to do: try one checkout.'].join('\n')
-  // (three more pictures under the line, each drawn large on its page too)
-  const REPORT = `${SHORT}\n\n---\n\nYearly is 20% off.\n\n/private/tmp/s/scratchpad/plans.png\n\n/private/tmp/s/scratchpad/checkout.png\n\n/private/tmp/s/scratchpad/slider.png`
+  const SHORT = ['You now have four plans with checkout, and a pricing page with a slider.', '', '/private/tmp/s/scratchpad/pricing.png', '', '/private/tmp/s/scratchpad/plans.png', 'Where it is: on staging', 'Try it: open https://staging.example.com/pricing and move the slider.', 'For you to do: try one checkout.'].join('\n')
+  // (a second picture beside its first, and two more under the line, each drawn large on its page too)
+  const REPORT = `${SHORT}\n\n---\n\nYearly is 20% off.\n\n/private/tmp/s/scratchpad/checkout.png\n\n/private/tmp/s/scratchpad/slider.png`
   const talk: unknown[] = [
     { role: 'user', text: ASKED, toolUses: [] },
     { role: 'assistant', text: 'Starting a task.', uuid: 'r0', toolUses: [{ tool_use_id: 'launch', tool: 'Agent', input: { description: 'Pricing page' }, agentId: 'a1' }] },

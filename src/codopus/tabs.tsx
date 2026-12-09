@@ -147,8 +147,9 @@ const tabHooks = (on: On) => {
     // The report of its whole task, on the page of that task's newest report; and its other pictures, drawn large as its first is
     const isNewest = Boolean(r.agent) && !kept.some(one => one.agent === r.agent && one.at > r.at)
     const whole = isNewest && kept.some(one => one.agent === r.agent && one.id !== r.id) ? (await readOr($, wholePath(r))).trim() : ''
-    const seen = g?.see.map(fileName) ?? []
-    const others = e.surface === 'terminal' ? [] : r.files.filter(one => (RASTER.test(one) || /\.svg$/i.test(one)) && isInside(one) && !seen.includes(fileName(one))).slice(0, PICTURES_LARGE)
+    // (its first picture is the first under See it, drawn at its top: glancePic; any other it names is among the rest)
+    const first = g?.see.map(fileName).find(name => r.files.some(one => fileName(one) === name)) ?? ''
+    const others = e.surface === 'terminal' ? [] : r.files.filter(one => (RASTER.test(one) || /\.svg$/i.test(one)) && isInside(one) && fileName(one) !== first).slice(0, PICTURES_LARGE)
     // All of them share what one drawing of the page holds, each copy made for its share (pageShare)
     const most = pageShare(text.length + whole.length, (g?.see.length ? 1 : 0) + others.length, pageLess.get(r.id) ?? 0)
     const pic = g && most ? await glancePic($, g, r, most) : undefined
