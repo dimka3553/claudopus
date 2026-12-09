@@ -697,6 +697,7 @@ declare global {
   export import isAfterHandback = M38.isAfterHandback
   export import isBareNotice = M38.isBareNotice
   export import isQuietTurn = M38.isQuietTurn
+  export import lineTurned = M38.lineTurned
   export import noticesOf = M38.noticesOf
   export import quietNotices = M38.quietNotices
   export import resultMarks = M38.resultMarks
