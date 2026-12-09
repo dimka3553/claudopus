@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.445 · 9 December 2026
+- A Feedback button in the panel's top row: type what isn't working in Codopus, pick Anonymized or In full, and Claude reads how you use Codopus to find what's behind it. Its report opens in the Feedback tab with every word that would go, and it reaches the Codopus team only when you press Send.
+
 ## 0.2.444 · 9 December 2026
 - A pressed Push it on a result now stays in its place, greyed, and says how it stands: "✓ Pushing…" while the task puts it out, then "✓ Pushed" once it is out, instead of disappearing. Pressing it then opens the task.
 
