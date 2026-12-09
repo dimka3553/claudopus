@@ -187,21 +187,21 @@ test('a question that asks the person for a value the task can get itself, a key
   const ABOUT = "Slash's API gave me the account (Business Platinum, routing 121145307, account ending 5694), but it only shows the last four digits. Stripe's manual form needs the whole number. It goes straight into the keychain."
   const slash = { text: "Paste FaceIQ's Slash account number (the account ending 5694) so I can type it into Stripe's manual bank form.", details: ABOUT, key: 'SLASH_ACCOUNT_NUMBER', from: 'https://app.slash.com: open the Business Platinum account (ending 5694), then Account details, and copy the account number.' }
   const back = await ask('k1', slash)
-  expect(back).toMatch(/^Not shown: this question asks the person for a value you can get yourself, and anything you can get or do yourself you do, never asking them for it\. It is on https:\/\/app\.slash\.com: open that page on your own screen, which is running \(`\S*bin\/screen connect-slash browser URL`\)/)
+  expect(back).toMatch(/^Not shown: this question asks the person for a value you can get yourself, and what you can get or do yourself you never ask for\. It is on https:\/\/app\.slash\.com: open that page on your own screen, which is running \(`\S*bin\/screen connect-slash browser URL`\)/)
   expect(back).toContain("bin/secret KEY --keep`")
   expect(await pane.find({ type: 'Text', text: /Slash account number/ })).toBeUndefined()
   // Asked again, having looked, it reaches the person; so does each that is theirs alone, at once, and a plain question for a value
   // is turned back once too
   expect(await ask('k2', slash)).toContain('Shown on your card as the box for SLASH_ACCOUNT_NUMBER')
   for (const [id, more] of [['p1', { text: 'Paste your Slash password.', details: ABOUT, key: 'SLASH_PASSWORD', from: 'Your password manager, or your memory.' }], ['p2', { text: 'Send me the code Slash just texted to your phone.', details: ABOUT }], ['p3', { text: 'Move creators to the new payout account from 1 January?', details: ABOUT }]] as const) expect(await ask(id, more)).not.toContain('Not shown')
-  expect(await ask('v1', { text: "What's the Stripe account id for Clipify Labs?", details: ABOUT })).toMatch(/^Not shown: this question asks the person for a value you can get yourself.*Look for it where it is: on a site the person is signed in to, read on your own screen/)
+  expect(await ask('v1', { text: "What's the Stripe account id for Clipify Labs?", details: ABOUT })).toMatch(/^Not shown: this question asks the person for a value you can get yourself.*Look for it: on a site the person is signed in to, read on your own screen/)
   expect(await ask('v2', { text: "What's the Stripe account id for Clipify Labs?", details: ABOUT })).not.toContain('Not shown')
   // What the person's details already hold is never asked for: a detail a form asks for and an account's sign-in are turned back
   // with what is recorded, the password by the name it is saved under and how to type it unread; once each, so what is left
   // (a code from their phone) and a question that was for something else still reach them
   files.set(`${MEMORY}/details.json`, JSON.stringify({ details: [{ label: 'Company name', value: 'Acme Films Ltd' }, { label: 'Email', value: 'sam@example.com' }], accounts: [{ site: 'stripe.com', user: 'sam@example.com', password: 'STRIPE_PASSWORD', for: 'payments' }, { site: 'slash.com', user: 'sam@example.com' }], keys: {}, chrome: [{ site: 'github.com', user: 'sam-hub' }] }))
   const held = await ask('d1', { text: "What's your company name for Stripe's onboarding form?", details: ABOUT })
-  expect(held).toMatch(/^Not shown: the person's details already hold this, so they are not asked for it again\.\n- Company name: Acme Films Ltd\nFill it in yourself/)
+  expect(held).toMatch(/^Not shown: the person's details already hold this\.\n- Company name: Acme Films Ltd\nFill it in yourself/)
   expect(held).toMatch(/`\S*bin\/details` prints all that is recorded/)
   expect(held).not.toContain('sam@example.com')
   expect(await ask('d2', { text: "What's your company name for Stripe's onboarding form?", details: ABOUT })).not.toContain('Not shown')

@@ -133,7 +133,7 @@ const keysText = (root: string, state: KeysState) => {
   return [
     '# Keys',
     '',
-    `The keys, tokens and logins ${who()} has given, by name and where each is kept: never a value. Made again from each store's own list of names on ${dayOf(state.at)}; SBOS's as it last listed them${state.sbosAt ? ` on ${dayOf(state.sbosAt)}` : ' (not yet listed: call its `secrets`)'}. A key taken out of a store goes from here.`,
+    `The keys, tokens and logins ${who()} has given, by name and where each is kept: never a value. Made from each store's list of names on ${dayOf(state.at)}; SBOS's as last listed${state.sbosAt ? ` on ${dayOf(state.sbosAt)}` : ' (not yet listed: call its `secrets`)'}.`,
     '',
     '| Name | For | Store | State | Added | Last seen | How a task uses it |',
     '| --- | --- | --- | --- | --- | --- | --- |',

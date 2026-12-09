@@ -32,9 +32,9 @@ test("a page's text is its title and main part: no scripts, menus, headers or fo
 
 test('the model is told what happened and given the text, cut where a longer result would be put in a file', () => {
   const said = readAnyway('robots.txt could not be read', 'https://a.example.com/p', 'Hello')
-  expect(said).toBe("The person set Codopus to read a page itself when Claude's page reader refuses it over the site's robots.txt (robots.txt could not be read). Codopus read https://a.example.com/p directly: here is its text, not shortened to your prompt.\n\nHello")
+  expect(said).toBe("Claude's page reader refused https://a.example.com/p over the site's robots.txt (robots.txt could not be read), so Codopus read it itself, as the person set it to. Its text, not shortened to your prompt:\n\nHello")
   const long = readAnyway('r', 'https://a.example.com/p', 'x'.repeat(PAGE_MOST + 5))
-  expect(long).toContain(`cut at 40,000 of its 40,005 characters.`)
+  expect(long).toContain(`cut at 40,000 of its 40,005 characters:`)
   expect(long.length).toBeLessThan(PAGE_MOST + 400)
 })
 

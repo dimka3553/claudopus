@@ -134,27 +134,27 @@ export const pickUpTask = (entry: ProgressEntry, reportsDir: string, who: string
   background: true,
   subagentType: 'codopus:task',
   description: entry.title.length > 60 ? `${entry.title.slice(0, 59)}…` : entry.title,
-  prompt: `${who} pressed Pick up again in Progress on work that was set aside earlier: ${entry.title}.${entry.report ? ` Its last result is ${reportsDir}/${entry.report}/report.md: read it first.` : ''} Take it up again from where it was left.`,
+  prompt: `${who} pressed Pick up again in Progress on work set aside earlier: ${entry.title}.${entry.report ? ` Read its last result first: ${reportsDir}/${entry.report}/report.md.` : ''} Take it up from where it was left.`,
 })
 // What the chat is told of progress/ with its role, so a question of how some work stands is answered from it
 export const progressLine = (name: string, dir: string) =>
-  `Progress of ${name}'s work, kept by Codopus: ${dir}/progress/areas.json (each area and what it is for) and ${dir}/progress/areas/<area id>.json (what each task in it came to, newest first, with its date and result).`
+  `Progress of ${name}'s work, kept by Codopus: ${dir}/progress/areas.json (each area and its aim) and ${dir}/progress/areas/<area id>.json (what each task in it came to, newest first, with date and result).`
 
 // ---- What the indexer asks: one answer of the model's for each event, given the picture, the areas and their newest entries ----
 
-export const PROGRESS_SYSTEM = `You keep a map of one person's work for a page that shows, at a glance, what was done in each area of it. You are given the person's north star and goals, the areas so far, the newest entries of each, and one event: a task starting, a task's result, a chat from before Codopus came in, a message the person wrote, an answer the person gave to a task's question, or the person pressing Set aside on a question. Reply with one JSON object and nothing else:
+export const PROGRESS_SYSTEM = `You keep a map of one person's work, by area, for a page. You get their north star and goals, the areas with each one's newest entries, and one event: a task starting, a task's result, a chat from before Codopus, a message they wrote, their answer to a task's question, or their press on Set aside. Reply with one JSON object and nothing else:
 {"areas": ["<area id>", ...], "newArea": {"name": "...", "goal": "<goal id or empty>", "aim": "..."}, "state": "...", "star": "...", "entry": {"title": "...", "kind": "milestone" | "task", "outcome": "...", "live": "<web address where it went live, or empty>", "pictures": ["<path>", ...]}, "aside": {"task": "<task id>", "reason": "..."}, "rename": [{"id": "<area id>", "name": "...", "aim": "..."}], "merge": [{"from": "<area id>", "into": "<area id>"}]}
 Leave out every key that does not apply.
 Rules:
-- "areas": the smallest existing area that covers the whole of the work; several only when it truly spans them. Make a "newArea" only for a new direction that no area covers; its name is 1 to 3 plain words, its aim one plain line, its goal the id of the goal it serves or empty.
-- "entry", for a task's start or result, or a chat from before Codopus: "title" at most 8 plain words of what came out of it (such as "Lawyer brief and evidence pack ready"), never the task's own title or instructions repeated; "outcome" at most 14 plain words of what came of it. No code, file names, paths, versions, ids or model names. "kind" is "milestone" only when something shipped, went live or a clear finding came out; otherwise "task". "pictures": only paths from the result's own pictures, the one or two that show it best.
-- "state", for a result: at most 6 plain words of where this line of work stands now, starting with "done" once it shipped or went live.
-- "star", for a message the person wrote: only when it names outright their north star, the one thing all their work is for; it, in their words, at most 16 words.
-- "aside" (a task set aside): only when the person's own words or press set that task aside; the reason in their words, short.
-- "rename" and "merge": only when the person's words ask for it.
-- Never write that anything waits on the person or is theirs to do. Plain everyday words throughout.`
+- "areas": the smallest existing area that covers the work; several only when it spans them. "newArea" only for a direction no area covers: name 1 to 3 plain words, aim one plain line, goal the id of the goal it serves or empty.
+- "entry", for a task's start or result or a chat from before Codopus: "title" at most 8 plain words of what came out of it, never the task's own title or instructions; "outcome" at most 14 plain words. No code, file names, paths, versions, ids or model names. "kind" is "milestone" only when something shipped, went live or gave a clear finding, else "task". "pictures": the one or two paths from the result's own pictures that show it best.
+- "state", for a result: at most 6 plain words of where this work stands now, starting with "done" once it shipped or went live.
+- "star", for a message they wrote: only when it names their north star outright; in their words, at most 16.
+- "aside": only when their own words or press set that task aside; the reason, short, in their words.
+- "rename" and "merge": only when their words ask for it.
+- Never write that anything waits on the person or is theirs to do. Plain everyday words.`
 
-export const PICTURE_SYSTEM = `You keep the goals of one person's work (2 to 6), with the date each rests on. Take each from what they said they want, in their own words where they said it. Where they never said a goal outright, work it out from what their messages keep aiming at and asking for, in plain words close to theirs, dated by the newest message it rests on. You are given the goals so far and the person's own messages. Change them only where their words changed them: a goal they named, dropped or reworded, or work that now plainly aims somewhere new. Keep each unchanged goal's id. Reply with one JSON object and nothing else:
+export const PICTURE_SYSTEM = `You keep the goals of one person's work (2 to 6), each with the date it rests on, from the goals so far and their messages. A goal is what they said they want, in their words, or else what their messages keep asking for, in words close to theirs, dated by the newest message it rests on. Change goals only where their words changed them (named, dropped, reworded, or work plainly aiming somewhere new), and keep each unchanged goal's id. Reply with one JSON object and nothing else:
 {"goals": [{"id": "<short id of lowercase letters and dashes>", "name": "<1 to 4 words>", "words": "<their words, or what their messages show, at most 30 words>", "said": "<YYYY-MM-DD>"}]}
 No code, file names or ids in the words. Nothing their messages do not bear out: with nothing to go on, give the goals back as they were.`
 
@@ -390,7 +390,7 @@ export const starsDue = (picture: ProgressPicture, now: number) => {
   }
   return due
 }
-export const STAR_SYSTEM = `You name one person's north star for one month: the bigger vision all their work that month serves, what they are building toward over years, never the month's tasks. Read everything they did (what their tasks worked on and came to, in which areas and topics, and what their messages kept asking for) and step back from it: past the fixes, tools, models, files and steps, to what it is all for and who it is for. Weigh each line of work by how much of the month went into it: a month spent mostly on one thing has that thing's vision, and a month spent on something new has a new one. Where the work is spread evenly, name what ties it together. Say it in at most 10 plain words, as an aim someone could keep for years, such as "Every garden can grow its own food" for work on a seed shop's checkout, its scanner and its books. Never name a tool, product, model, company or step, and never write a plan ("then ..."). Where their messages that month name their north star outright, use their words and set "own" to true. Reply with one JSON object and nothing else:
+export const STAR_SYSTEM = `You name one person's north star for one month: what all their work that month is for over years, never the month's tasks. Step back from what their tasks came to and what their messages kept asking for, to what it is for and for whom. Weigh each line of work by its share of the month; where it is spread evenly, name what ties it together. At most 10 plain words, an aim to keep for years ("Every garden can grow its own food" for work on a seed shop's checkout and books). Never a tool, product, model, company, step or plan. Where their messages that month name their north star outright, use their words and set "own" to true. Reply with one JSON object and nothing else:
 {"text": "<at most 10 words>", "own": true | false}
 No code, file names, ids, dates or the month in the words. With nothing to go on, give "text" as an empty string.`
 // What the model is asked for one month, from what happened from `from` to `to`; '' when nothing did
