@@ -607,8 +607,10 @@ const chatHooks = (on: On) => {
     if (e.agentId === undefined && e.text.includes(RESULT_NOW)) {
       const lines = [...resultsOnWay].filter(([line]) => e.text.includes(line))
       const carried = handedIn(e.text).map(one => one.id)
-      for (const [line, one] of resultsOnWay) if (lines.some(([l]) => l === line) || one.ids.some(id => carried.includes(id))) resultsOnWay.delete(line)
+      // Marked given before its line is let go: a second line made between the two carried the same result again (9 Dec: one
+      // result, two cards in the chat)
       await resultsTaken($, carried, 'in a line of its own')
+      for (const [line, one] of resultsOnWay) if (lines.some(([l]) => l === line) || one.ids.some(id => carried.includes(id))) resultsOnWay.delete(line)
       const says = resultTurnSays(e.text, lines, quietHeld)
       if (says) (quietTurns.delete(e.turnId), resultTurns.set(e.turnId, says))
     }

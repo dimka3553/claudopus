@@ -1,0 +1,3 @@
+- A message you write to a task just as it finishes is no longer lost: the task's result is sent back to it with your words, and comes to you only once it answers them. Before, the result went out as it was and stood under your question as if it were the answer.
+- When you ask a task to show you something, a result that only says it is done, or names a branch, a commit or a file, goes back to the task: what you asked to see comes in the result itself, as the things or as pictures.
+- A task's result no longer shows twice in the chat.

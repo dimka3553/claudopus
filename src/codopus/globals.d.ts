@@ -858,6 +858,7 @@ declare global {
   export import siteUnknown = M29.siteUnknown
   export import NOT_HANDED_SITE = M29.NOT_HANDED_SITE
   export import repeatOf = M29.repeatOf
+  export import wordsBack = M29.wordsBack
   export import NOT_HANDED_RUNS = M29.NOT_HANDED_RUNS
   export import NOT_HANDED_TODOS = M29.NOT_HANDED_TODOS
   export import NOT_PASSING = M29.NOT_PASSING
