@@ -231,6 +231,40 @@ export const repeatOf = (card: { answer?: string; reportForChat?: string; parent
   const steer = card?.entries.findLast(one => one.kind === 'steer')?.text ?? ''
   return share >= REPEAT_SHARE ? NOT_HANDED_REPEAT(share, steer.length > 300 ? `${steer.slice(0, 299)}…` : steer) : ''
 }
+// ---- A result answers the person's own words ----
+// A message of the person's that no step of the task's model has read as it hands in (9 Dec: a question written on a card 1.6 s
+// before its task handed in was marked read by the step Codopus answers itself, the result went out as it was, and the chat
+// showed it under that question as its answer): the hand-back goes back with the words themselves, once for each message
+const unreadSaid = new Set<string>()
+export const NOT_HANDED_UNREAD = (words: string[]) =>
+  `Not handed in: {name} wrote to you while you were finishing, and you have not read it: ${words.map(one => `"${one}"`).join(', and then ')}. Those are {name}'s own words, typed on your card, and your result was written without them, so it has not gone to {name}. Do what they ask now, here, with what this task has (a request this task has nothing to do with goes back with the \`note\` tool, its \`task\` the request in one line). Then hand in one result: its short result begins with your full answer to those words, and what your result held comes after it, shorter. If the same words reach you again as a message, they are these.`
+// The person asked to see something, and the short result shows none of it (the same day: asked for the videos two searches
+// found, the person got "the note is on main as 2eccf694"): what asks to see, and what shows (a picture, a document or a link, or
+// the things themselves as three lines of a list)
+const WANTS_SEEN = /\bshow (?:me|us)\b|\b(?:i|we) (?:can |could |want to |wanted to |need to |would like to )?(?:actually |just )?see\b|\blet me see\b|\bexamples?\b|\bscreenshots?\b|\bpictures?\b|\blooks? like\b/i
+const SEEN_SHOWN = /\/.*\.(?:png|jpe?g|webp|gif|svg|mp4|mov|webm|pdf|html?)\b|https?:\/\/\S+/i
+export const showsIt = (head: string) => SEEN_SHOWN.test(head) || head.split('\n').filter(line => /^\s*(?:[-*•]|\d+[.)])\s+\S/.test(line)).length >= 3
+const seenSaid = new Set<string>()
+export const NOT_HANDED_SEEN = (words: string) =>
+  `Not handed in: {name} asked to see something ("${words}"), and your short result shows none of it: it says only that something was done, or where it is kept. {Name} reads the short result in the chat and opens nothing else, so put what they asked to see there, in front of them: the things themselves as short \`- \` lines, each with its link or the one fact that matters, or pictures by full path, each on a line of its own (draw them if none exist). Never point at a branch, a commit, a note or a file for {name} to go and find. Hand it in again so.`
+// What a task's hand-back is sent back with for the person's words, or nothing: first the messages it has not read (`isUnread`:
+// the refusal gives them, so they are read from then), then, for their newest message since its last result, what that asked
+// to see and the short result does not show. Each once; not for a helper or a task a safety check ended
+export const wordsBack = (card: { id: string; parentId?: string; flagged?: string; reportAt?: number; entries: { kind: string; text: string; at: number; isUnread?: boolean }[] } | undefined, report: string): { text: string; why: string; isUnread: boolean } | undefined => {
+  if (!card || card.parentId || card.flagged) return undefined
+  const short = (text: string) => (text.length > 600 ? `${text.slice(0, 599)}…` : text)
+  const unread = card.entries.filter(one => one.kind === 'steer' && one.isUnread && !unreadSaid.has(`${card.id}:${one.at}`))
+  if (unread.length) {
+    for (const one of unread) unreadSaid.add(`${card.id}:${one.at}`)
+    return { text: NOT_HANDED_UNREAD(unread.map(one => short(one.text))), why: `${unread.length === 1 ? 'a message' : `${unread.length} messages`} of the person's it had not read`, isUnread: true }
+  }
+  const newest = card.entries.findLast(one => one.kind === 'steer')
+  // (a press on a question is kept as "<button> — to: <question>": only what was pressed or typed is theirs)
+  const words = newest && newest.at > (card.reportAt ?? 0) ? (newest.text.split(' — to: ')[0] ?? '').trim() : ''
+  if (!words || seenSaid.has(`${card.id}:${newest?.at}`) || !WANTS_SEEN.test(words) || showsIt(shortOf(report)?.head ?? report)) return undefined
+  seenSaid.add(`${card.id}:${newest?.at}`)
+  return { text: NOT_HANDED_SEEN(short(words)), why: 'it shows nothing of what the person asked to see', isUnread: false }
+}
 export const NOT_HANDED_PARTS = (missing: string[]) =>
   `Not handed in: your task changed files, and its short result leaves out ${missing.map(one => (one.startsWith('a ') ? one : `\`${one}\``)).join(', ')}. As your rules say: begin with what {name} has now, in a user's words; name the before and after picture by its full path on a line of its own, or say there is nothing to see and the one fact that shows it works; then \`Where it is:\` with what names it (a version, an address, a pull request's link, a branch, a folder). Hand it in again so.`
 export const NOT_HANDED = (missing: string[], notes: string[]) => (missing.length ? NOT_HANDED_PARTS(missing) : NOT_HANDED_NOTES(notes))

@@ -702,6 +702,7 @@ declare global {
   export import isAfterHandback = M39.isAfterHandback
   export import isBareNotice = M39.isBareNotice
   export import isQuietTurn = M39.isQuietTurn
+  export import lineTurned = M39.lineTurned
   export import noticesOf = M39.noticesOf
   export import quietNotices = M39.quietNotices
   export import resultMarks = M39.resultMarks
@@ -863,6 +864,7 @@ declare global {
   export import siteUnknown = M30.siteUnknown
   export import NOT_HANDED_SITE = M30.NOT_HANDED_SITE
   export import repeatOf = M30.repeatOf
+  export import wordsBack = M30.wordsBack
   export import NOT_HANDED_RUNS = M30.NOT_HANDED_RUNS
   export import NOT_HANDED_TODOS = M30.NOT_HANDED_TODOS
   export import NOT_PASSING = M30.NOT_PASSING

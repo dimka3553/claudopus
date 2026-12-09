@@ -77,6 +77,16 @@ export const resultTurnSays = (text: string, lines: [string, { plain: string }][
   rest = rest.split(WAITS_NOW).join('').split(RESULT_NOW).join('').replace(NOTICE_HEADER, '')
   return lines.length && lines.every(([, one]) => one.plain) && !rest.trim() ? lines.map(([, one]) => one.plain).join('\n\n---\n\n') : undefined
 }
+// The turn of a line of Codopus's own has started: the results it carries are marked given first (`taken`), and only then are
+// the lines that held them let go (`onWay`), so nothing made between the two finds a result neither held nor given. Let go
+// first, a second line made in that moment carried the same result again (9 Dec: one result, two cards in the chat, 0.5 s
+// apart). The lines the turn's text holds
+export const lineTurned = async <T extends { ids: string[] }>(onWay: Map<string, T>, text: string, carried: string[], taken: (ids: string[]) => Promise<unknown>) => {
+  const lines = [...onWay].filter(([line]) => text.includes(line))
+  await taken(carried)
+  for (const [line, one] of onWay) if (lines.some(([l]) => l === line) || one.ids.some(id => carried.includes(id))) onWay.delete(line)
+  return lines
+}
 // How a chat's transcript shows a task's result reached it (resultsUnsaid): in the words Codopus hands a result to the chat's model
 // with, or as the chat says a short result with no model, by the start of its first line (up to a character the transcript escapes)
 export const resultMarks = (cards: { id: string; answer?: string }[]) =>

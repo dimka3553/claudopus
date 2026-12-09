@@ -2,6 +2,11 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.462 · 9 December 2026
+- A message you write to a task just as it finishes is no longer lost: the task's result is sent back to it with your words, and comes to you only once it answers them. Before, the result went out as it was and stood under your question as if it were the answer.
+- When you ask a task to show you something, a result that only says it is done, or names a branch, a commit or a file, goes back to the task: what you asked to see comes in the result itself, as the things or as pictures.
+- A task's result no longer shows twice in the chat.
+
 ## 0.2.461 · 9 December 2026
 - A task now puts on its card what is of use to you, of any kind and under its own words (`The home screen you asked for`, `Before and after`, `The page, live`): what you asked for, what shows the work is done, what answers your question. One press opens each.
 - After those, the card names only what you are meant to open: the address of a server it is running, then the documents, pictures and links its result points you to. A press opens each. Everything else it made stays in its Details, under Files.
