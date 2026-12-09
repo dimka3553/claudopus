@@ -31,20 +31,20 @@ const scratchName = (list: Todo[], title: string, now: number) => {
   return name
 }
 const SCRATCH_LINE = (name: string) =>
-  `- Your own folder for scratch files is \`${name}\` in the scratchpad directory you were given: make it, and give your helpers folders inside it. Every task of this chat shares that scratchpad, so never write at its top or into another task's folder.`
+  `- Your own folder for scratch files is \`${name}\` in the scratchpad you were given: make it, with a folder inside for each helper. Never write at the scratchpad's top or in another task's folder.`
 
 const SCRATCH_TOP = (name: string) =>
-  `Not written: the scratchpad's top is shared by every task of this chat, and a file of one task's there replaced another's. Put it in your own folder in the scratchpad, \`${name}\`, and run it from there.`
+  `Not written: every task of this chat shares the scratchpad's top. Put it in your own folder there, \`${name}\`, and run it from there.`
 const SCRATCH_THEIRS = (title: string, name: string) =>
-  `Not written: this folder in the scratchpad is the task "${title}"'s own, and that task is still working, so a file of yours there can replace one of its. Use your own folder, \`${name}\`. Codopus refuses this once: your next write into that folder goes through.`
+  `Not written: this scratchpad folder is the task "${title}"'s own, and it is still working. Use your own, \`${name}\`. Codopus refuses this once: your next write into that folder goes through.`
 const SAME_FILE = (title: string, when: string) =>
-  `Not written: the task "${title}", still working, changed this file ${when}, and a change of yours now can undo or break its half-done work. Work in a worktree or copy of your own. Codopus refuses this once: your next write to this same file goes through.`
+  `Not written: the task "${title}", still working, changed this file ${when}, and your change can break its half-done work. Work in a worktree or copy of your own. Codopus refuses this once: your next write to this file goes through.`
 const SAME_FOLDER = (title: string, root: string) =>
-  `Codopus: the task "${title}" is changing files in this same checkout (${root}) right now. Its half-done changes can break your build and yours its: make a worktree of your own (git worktree add) and work there.`
+  `Codopus: the task "${title}" is changing files in this same checkout (${root}) right now, and half-done changes break each other's builds: work in a worktree of your own (git worktree add).`
 const BROKE_TOLD = (title: string, file: string, when: string, line: string) =>
-  `From Codopus: a command of the task "${title}" failed in the checkout you share, with an error naming ${file}, which you changed ${when}: "${line}". Your change may have caused it: if so, finish it or put it back, so the checkout builds for both tasks.`
+  `From Codopus: a command of the task "${title}" failed in the checkout you share, with an error naming ${file}, which you changed ${when}: "${line}". If your change caused it, finish it or put it back.`
 const BROKE_HERE = (title: string, file: string, when: string) =>
-  `Codopus: this error names ${file}, which the task "${title}" changed ${when} in this same checkout and is still working on, so its change may be the cause; Codopus has told it. Rather than wait for it or change its file, carry on in a worktree of your own.`
+  `Codopus: this error names ${file}, which the task "${title}" changed ${when} in this same checkout and is still working on; Codopus has told it. Don't wait for it or change its file: carry on in a worktree of your own.`
 
 const crossAgo = (at: number, now: number) => {
   const minutes = Math.round(Math.max(0, now - at) / 60_000)

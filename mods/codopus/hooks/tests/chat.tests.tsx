@@ -1556,7 +1556,7 @@ test("tasks of one chat don't cross each other's files: each has its own scratch
   const call = async (id: string, agentId: string, input: Record<string, unknown>) => (await $.tool.call({ tool_use_id: id, agentId, ...input } as never)) as { deny?: string; context?: string[] }
 
   // 16 Nov: one task's shot.mjs at the scratchpad's top replaced another's; by Write, or by a command's redirect through a variable
-  expect((await call('w1', 'a1', { tool: 'Write', file_path: `${S}/shot.mjs`, content: 'x' })).deny).toContain("the scratchpad's top is shared by every task of this chat")
+  expect((await call('w1', 'a1', { tool: 'Write', file_path: `${S}/shot.mjs`, content: 'x' })).deny).toContain("every task of this chat shares the scratchpad's top")
   expect((await call('w1b', 'a1', { tool: 'Write', file_path: `${S}/shot.mjs`, content: 'x' })).deny).toContain('`fix-the-nose`')
   expect((await call('w2', 'a2', { tool: 'Bash', command: `S=${S}; cat > $S/shot.mjs <<'EOF'\nconst on = a => a > 1\nEOF\nnode $S/shot.mjs` })).deny).toContain('`fix-the-chin`')
   expect((await call('w3', 'a2', { tool: 'Bash', command: `cd ${S} && node render.mjs > page.png` })).deny).toContain("the scratchpad's top")
@@ -1575,7 +1575,7 @@ test("tasks of one chat don't cross each other's files: each has its own scratch
   expect((await call('w6c', 'a2', { tool: 'Write', file_path: `${S}/ten-faults/chin/a.md`, content: 'x' })).deny).toBeUndefined()
   // Another running task's own folder is refused once, with whose it is; its next write there goes through
   const theirs = await call('w7', 'a2', { tool: 'Write', file_path: `${S}/fix-the-nose/shot.mjs`, content: 'y' })
-  expect(theirs.deny).toContain('the task "Fix the nose"\'s own, and that task is still working')
+  expect(theirs.deny).toContain('the task "Fix the nose"\'s own, and it is still working')
   expect(theirs.deny).toContain('Codopus refuses this once: your next write into that folder goes through')
   expect((await call('w8', 'a2', { tool: 'Write', file_path: `${S}/fix-the-nose/other.mjs`, content: 'y' })).deny).toBeUndefined()
 
@@ -1585,7 +1585,7 @@ test("tasks of one chat don't cross each other's files: each has its own scratch
   expect((await call('e1', 'a1', { tool: 'Write', file_path: '/app/src/Button.tsx', content: "import './Button.module.css'" })).context ?? []).toEqual([])
   const same = await call('e2', 'a2', { tool: 'Edit', file_path: '/app/src/Button.tsx', old_string: 'a', new_string: 'b' })
   expect(same.deny).toContain('the task "Fix the nose", still working, changed this file less than a minute ago')
-  expect(same.deny).toContain('Codopus refuses this once: your next write to this same file goes through')
+  expect(same.deny).toContain('Codopus refuses this once: your next write to this file goes through')
   // The note on the shared checkout is given with the call that goes through, not used up by one refused after it
   expect((await call('e3', 'a3', { tool: 'Bash', command: 'echo x > /app/src/Card.tsx; echo y > /app/src/Button.tsx' })).deny).toContain('changed this file')
   const second = await call('e3b', 'a3', { tool: 'Write', file_path: '/app/src/Card.tsx', content: 'x' })
@@ -1607,7 +1607,7 @@ test("tasks of one chat don't cross each other's files: each has its own scratch
   expect(((await call('b1', 'a2', { tool: 'Bash', command: "cd /app && /p/mods/codopus/bin/turn 'npm run build' # fails" })).context ?? []).join(' ')).toContain('this error names src/Button.tsx, which the task "Fix the nose" changed less than a minute ago in this same checkout')
   const told = await until(async () => appended.find(one => one.startsWith('a1: From Codopus: a command of the task "Fix the chin" failed in the checkout you share')))
   expect(told).toContain('./src/Button.tsx:1:1')
-  expect(told).toContain('Your change may have caused it')
+  expect(told).toContain('If your change caused it')
   expect(appended.filter(one => one.startsWith('a1: From Codopus')).length).toBe(1)
 })
 
@@ -1619,7 +1619,7 @@ test("on Windows a chat's scratchpad is known however its path is written, and i
   await $.prompt.submit({ text: 'fix the nose', wait: false, origin: composer })
   await $.agent.spawn({ ...spawn, model: 'opus', prompt: 'NOSE' } as never)
   const call = async (id: string, input: Record<string, unknown>) => ((await $.tool.call({ tool_use_id: id, agentId: 'a1', ...input } as never)) as { deny?: string }).deny
-  expect(await call('w1', { tool: 'Write', file_path: 'C:\\tmp\\claude-0\\C--Users-sam-repo\\engine-id\\scratchpad\\shot.mjs', content: 'x' })).toContain("the scratchpad's top is shared by every task of this chat")
+  expect(await call('w1', { tool: 'Write', file_path: 'C:\\tmp\\claude-0\\C--Users-sam-repo\\engine-id\\scratchpad\\shot.mjs', content: 'x' })).toContain("every task of this chat shares the scratchpad's top")
   expect(await call('w2', { tool: 'Write', file_path: 'C:/tmp/claude-0/C--Users-sam-repo/engine-id/scratchpad/page.png', content: 'x' })).toContain("the scratchpad's top")
   expect(await call('w3', { tool: 'Bash', command: 'echo hi > /c/tmp/claude-0/C--Users-sam-repo/engine-id/scratchpad/shot.mjs' })).toContain("the scratchpad's top")
   // its own folder there, and another chat's scratchpad, are written as they are
