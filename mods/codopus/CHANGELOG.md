@@ -2,6 +2,12 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.454 · 9 December 2026
+- An app a task also has open on its screen, such as Terminal, now opens on your own desktop when you click it in your Dock, ⌘ Tab or a launcher: your own copy, in front, while the task's copy stays on its screen.
+- Your own windows no longer open on a task's hidden screen: Terminal opened its new windows where the task's Terminal last had one, out of your sight, and now any window of yours that lands on a task's screen comes to your display at once.
+- The window you watch a task's screen in is now a normal window: it stays on one desktop, moves to another in Mission Control, and goes behind the app you click.
+- The Finder is never opened on a task's screen: it stays yours, and tasks work on files with the shell.
+
 ## 0.2.453 · 9 December 2026
 - A task you message after it has handed in its result now answers your new message first, instead of handing in its earlier result again with a line added: it is told its earlier result reached you.
 - A result that mostly says again what a task already handed in is sent back to the task once, with your newest message, before you see it.
