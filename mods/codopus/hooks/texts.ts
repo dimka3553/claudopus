@@ -163,6 +163,25 @@ export const withShortRule = (report: string) => {
   return rule && rule.index > 0 && !/\n[ \t]*\n$/.test(report.slice(0, rule.index)) ? `${report.slice(0, rule.index)}\n${report.slice(rule.index)}` : report
 }
 export const wordCountOf = (text: string) => text.split(/\s+/).filter(Boolean).length
+// A task that handed in more than once has one report of all of it, written from its reports by a small model (9 Dec, the person:
+// "the report should contain everything done by a task ... not just the latest small bit ... Maybe the task doesn't even write
+// it, and let's say a smaller model looks at the task and writes the report ... I don't care what tools it calls ... but I do
+// care about, for example, the final output")
+export const WHOLE_SYSTEM = `You write the one report of a whole task for the person who asked for it. They did not watch it work and do not want to: they read this to know what they now have and to decide on it. You are given what they first asked, then each report the task handed in, oldest first, some after a further message of theirs. A later report replaces what an earlier one said of the same thing.
+
+Write plain everyday words, speaking to them as "you", with no code words (no branch, commit, file of code, function, test, worktree), under these bold lines, each on a line of its own, each only where it says something, as short "- " lines:
+
+**What you have now**
+Every thing the task made or changed as it stands at the end, the most important first, each with where it is in brackets at its end (live with its address or version, on staging, saved as a branch, only on this computer). Leave out what a later report replaced or undid.
+
+**How it got here**
+One line for each thing they asked along the way, oldest first: what they asked in a few words, then what came of it. At most ten lines; join small ones.
+
+**Not done or open**
+What they asked for and do not have, what was never tried, and what waits for their decision.
+
+Give the facts themselves (figures, names, addresses) and never invent one. At most 300 words. No heading but those three, no table, no opening or closing sentence.`
+export const WHOLE_PROMPT = (title: string, asked: string, reports: string[]) => `The task: ${title}\nWhat the person first asked: “${asked}”\n\n${reports.join('\n\n')}`
 export const NOT_HANDED_LONG = (words: number, isPart: boolean) =>
   `Not handed in: ${isPart ? 'this part' : 'your report'} is ${words} words long and does not begin with its short result. Begin with it as your rules say (the full answer to what {name} asked, in at most five short lines, up to twenty where the question needs more), then an empty line, a line holding only \`---\`, and the rest as you wrote it. Hand it in again so.`
 // A result of work that changed files shows what was made (6 Dec, the person: reports "should give me a full insight for me to make

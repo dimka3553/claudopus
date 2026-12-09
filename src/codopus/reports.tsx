@@ -263,6 +263,9 @@ const saveReport = async ($: EngineInterface, card: Todo, text: string, isPart =
   await $.fs.write(`${dir}/reports/${id}/report.md`, `${text.trim()}\n`)
   const files = await copyNamed($, text, into).catch(err => (void log($, `pictures of report ${id} not copied: ${String(err)}`), [] as string[]))
   await makeThumbs($, { id, files } as Report).catch(err => log($, `small copies of report ${id} not made: ${String(err)}`))
+  const before = Math.max(0, ...kept.filter(r => r.agent === one.id).map(r => r.at))
+  const since = one.entries.filter(entry => entry.kind === 'steer' && entry.at > before).map(entry => entry.text.trim()).filter(Boolean)
+  const askedNow = before && since.length ? since.join('\n') : one.words.trim()
   const report: Report = {
     id,
     title,
@@ -283,13 +286,34 @@ const saveReport = async ($: EngineInterface, card: Todo, text: string, isPart =
     ...(one.from ? { from: one.from } : {}),
     // What the person asked, in their own words (6 Dec, the person: "I don't really remember even what I asked"): of 40 results
     // read that day, 11 never said it, and none kept the words themselves
-    ...(one.words.trim() ? { asked: cut(one.words.trim(), ASKED_KEPT) } : {}),
+    // (a round after a message of theirs answers that message, not what first started the task: 9 Dec, a report on a redrawn home
+    // screen stood under the request for research the task began with weeks before)
+    ...(askedNow ? { asked: cut(askedNow, ASKED_KEPT) } : {}),
   }
   await $.fs.write(`${dir}/reports/${id}/meta.json`, `${JSON.stringify(report, null, 2)}\n`)
   await reportChanged($, id)
   await loadReports($)
+  if (before) void wholeSoon($, one, id).catch(err => log($, `report of the whole task ${one.id} not written: ${String(err)}`))
   // and goes into the queue of progress/, which makes it its area's entry (progress.tsx)
   queueSoon($, { kind: 'result', task: one.id, report: id, title, topic: one.subject ?? '', files: files.filter(file => PICTURE.test(file)), text })
+}
+
+// The one report of a whole task that handed in more than once (WHOLE_SYSTEM), written out of the way once each report is kept,
+// from its reports' own words, the newest few whole and each cut where long; kept beside the newest, whose page opens with it
+const WHOLE_READ = 12
+const WHOLE_EACH = 6000
+const wholePath = (r: Report) => `${reportPath(r)}/whole.md`
+const wholeSoon = async ($: EngineInterface, one: Todo, id: string) => {
+  const all = (await loadReports($)).filter(r => r.agent === one.id).sort((a, b) => a.at - b.at)
+  if (all.length < 2 || !dir) return
+  const now = await nowOf($)
+  const parts: string[] = []
+  for (const r of all.slice(-WHOLE_READ)) parts.push(`Report of ${dated(r.at, now)}${r.asked && r !== all[0] ? `, after the person said: “${r.asked.slice(0, 600)}”` : ''}:\n${(await readOr($, `${reportPath(r)}/report.md`)).slice(0, WHOLE_EACH)}`)
+  const r = await $.model.complete({ model: 'sonnet', system: WHOLE_SYSTEM, prompt: WHOLE_PROMPT(one.title, one.words.trim().slice(0, 1500), parts), maxTokens: 1200, timeoutMs: 120_000 }).catch(() => undefined)
+  const text = r?.isAnswered ? r.text.trim() : ''
+  if (text.length < 40) return
+  await $.fs.write(`${dir}/reports/${id}/whole.md`, `${text}\n`)
+  redraw($)
 }
 
 // The small copy of a picture the panel draws, kept beside the report
