@@ -2,6 +2,10 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.464 · 9 December 2026
+- A card has no button for the things a task made, such as `The brand book` or `Open localhost:8791`: they were on it for one version. What a task made is in its report, which View report opens, and in its Details.
+- A task that handed in several reports has one button, `View 3 reports`, which opens the newest. Each report's page lists them all at its top, newest first, by when each came and its own first words, so you move between them with one press. A working task that already handed in a report has View report too, in place of the `Ready now` line.
+
 ## 0.2.463 · 9 December 2026
 - The Results tab is gone from the panel. You had stopped opening it once Delivered cards kept every result in front of you: every task that ended is under Done, with its result a press away, and search finds the older ones.
 - A card no longer has a row of files, with their icons, names and counts such as `890 pictures`. What a task chose for you to open is a button on its card in the task's own few words, such as `The brand book`, next to Mark as done; a server it runs is `Open localhost:8791`. Everything else it made is in its result and its Details.
