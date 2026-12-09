@@ -796,7 +796,7 @@ test('a task keeps a finished part of its result while it works on: its card kee
   // Its card has it one press away while the task works on (9 Dec, the person: "If I need something, I can get it quickly")
   const partList = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   // under its own first words, never a name that says nothing of it (9 Dec, the person, of `Result so far`: "not descriptive")
-  expect((await until(async () => (await partList.findAll({ type: 'Button' })).find(one => String(one.key).startsWith('made-a1-part'))))?.props.label).toBe('The beard research is done: short beards fit the …')
+  expect((await until(async () => (await partList.findAll({ type: 'Button' })).find(one => String(one.key).startsWith('made-a1-part'))))?.props.label).toMatch(/^Ready now · The beard research/)
   expect((await partList.findAll({ type: 'Button' })).filter(one => one.props.label === 'Result so far')).toEqual([])
   await partList.unmount()
   await clock.advance(1000)
@@ -889,29 +889,6 @@ test('a task keeps a finished part of its result while it works on: its card kee
   expect(await hands('a11', 1, `${parts('/repo/out/ears-before-after.png')}\n\n---\n\nWhat the tests guard: the ears.\n\nBranch ears, worktree /repo-ears.`)).toContain('your report speaks of a worktree, a branch, what the tests guard.')
   await builds('a12', 'Ears, on a branch')
   expect(await hands('a12', 1, parts('/repo/out/ears-before-after.png').replace('only on this computer', 'saved as a branch, ears-fix'))).toBeUndefined()
-})
-
-test('a hand-back that names a picture or a link while its card names nothing to open is sent back once for the few the person should open, and passes at once where its card has them', async ($, on) => {
-  // (the tests' other hand-backs are not asked this: here one is checked as a task's is)
-  const { files } = world(on, { env: { CODOPUS_ASKS: '' } })
-  files.set('/Users/me/out/ears.png', 'PNG')
-  await $.session.start(start)
-  await $.prompt.submit({ text: 'draw the ears', wait: false, origin: composer })
-  const hands = async (id: string, n: number, message: string) => ((await $.tool.call({ tool: 'SubagentHandback', tool_use_id: `hb-${id}-${n}`, agentId: id, message } as never)) as { deny?: string }).deny
-  const RESULT = 'The ears are drawn.\nSee it: /Users/me/out/ears.png'
-  await $.agent.spawn({ ...spawn, description: 'Ears', prompt: 'draw them' } as never)
-  const refused = await hands('a1', 1, RESULT)
-  expect(refused).toContain('your result names things to open, and your card names none')
-  expect(refused).toContain('an empty list if none is worth opening')
-  expect(await hands('a1', 2, RESULT)).toBeUndefined()
-  // One whose card has what to open, and one that names nothing to open, pass at once; so does one with an empty list given
-  await $.agent.spawn({ ...spawn, description: 'Ears, shown', prompt: 'draw them' } as never)
-  await $.tool.call({ tool: 'mcp__codopus__note', tool_use_id: 'n2', agentId: 'a2', text: 'The ears are drawn.', show: [{ what: 'The ears, drawn', open: '/Users/me/out/ears.png' }] } as never)
-  expect(await hands('a2', 1, RESULT)).toBeUndefined()
-  await $.agent.spawn({ ...spawn, description: 'Ears, counted', prompt: 'count them' } as never)
-  expect(await hands('a3', 1, 'There are two ears on every face.')).toBeUndefined()
-  await $.agent.spawn({ ...spawn, description: 'Ears, online', prompt: 'find them' } as never)
-  expect(await hands('a4', 1, 'The ears are live: https://ears.example.com/all')).toContain('your card names none')
 })
 
 test("a task's report whose notice of its end never comes goes to the chat with the person's next message, once; a message to the task after its hand-back is a step of its own; a file it names or the chat sends from outside the chat's folder reaches the person as a copy inside it, which their click opens", async ($, on) => {

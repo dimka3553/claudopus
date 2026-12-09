@@ -656,13 +656,6 @@ const workHooks = (on: On) => {
         await log($, `work ${agent}'s hand-back refused once: ${wordCountOf(given)} words with no short result at its start`)
         return { deny: named(NOT_HANDED_LONG(wordCountOf(given), false)) }
       }
-      // One that names things to open while its card names none goes back, once, for the few the person should open, each under
-      // the task's own words (9 Dec, the person: "put the correct things on my screen right away"); an empty list passes
-      if (dir && !isOff && asker && !asker.parentId && !asker.flagged && !flowAgents.has(agent) && given && !asker.shown?.length && !longAsked.has(`${agent}:show`) && !(await asksUnchecked($)) && saidIn(shortOf(given)?.head ?? given, true).some(one => isLink(one) || madeKind(one).kind !== 'file')) {
-        longAsked.add(`${agent}:show`)
-        await log($, `work ${agent}'s hand-back refused once: it names things to open and its card names none`)
-        return { deny: named(NOT_HANDED_BARE) }
-      }
       // One of work that changed code has its parts, the picture among them: asked for again, once, as the short result is
       const head = shortOf(given)?.head
       if (dir && !isOff && asker && !asker.parentId && !asker.flagged && !flowAgents.has(agent) && head && !partsAsked.has(agent)) {
@@ -700,7 +693,6 @@ const workHooks = (on: On) => {
       if (dir && !isOff && taken && !taken.parentId && !flowAgents.has(agent)) {
         handedBack.set(agent, report)
         longAsked.delete(agent)
-        longAsked.delete(`${agent}:show`)
         repeatAsked.delete(agent)
         partsAsked.delete(agent)
         siteAsked.delete(agent)

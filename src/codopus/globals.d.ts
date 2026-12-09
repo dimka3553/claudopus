@@ -549,7 +549,6 @@ declare global {
   export import sharedStart = M25.sharedStart
   export import bareName = M25.bareName
   export import Face = M25.Face
-  export import openRow = M26.openRow
   export import cardShows = M26.cardShows
   export import shownItems = M26.shownItems
   export import OpenItem = M26.OpenItem
@@ -720,7 +719,6 @@ declare global {
   export import TYPED_TALK = M40.TYPED_TALK
   export import TYPED_WHICH_RELEASE = M40.TYPED_WHICH_RELEASE
   export import TYPED_WIDEST = M40.TYPED_WIDEST
-  export import NOT_HANDED_BARE = M30.NOT_HANDED_BARE
   export import KEY_NOT_GIVEN = M30.KEY_NOT_GIVEN
   export import KEY_ANSWERED = M30.KEY_ANSWERED
   export import BOX_AGAIN = M30.BOX_AGAIN
