@@ -3522,6 +3522,7 @@ return glanceActsOf(g, releaseAsk(card)?.choices?.[0], Boolean(made?.code?.count
 open: (target, surface) => void tryResult($, target, surface).catch(fail),
 push: label => void pushResult($, agent, report, label).catch(fail),
 pushed: pushedLine(card),
+track: () => void ((presses += 1), openWork($, agent)),
 ask: onAsk,
 askLabel: card?.questions?.length ? 'Reply' : '',
 talk: isUp && isMeeting ? () => void ((presses += 1), meetDelivery($, agent)) : undefined,

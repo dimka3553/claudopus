@@ -392,9 +392,9 @@ const reportsView = ($: EngineInterface, ui: Ui, all: Report[], now: number, lin
 // release (gate.tsx, pushPressed), and the task told so (9 Dec, the person: "I've pressed Push it multiple times, and the Push it
 // button didn't get clicked": each press reached the task as words, which allow nothing, so it asked again on its card)
 const releaseAsk = (card?: Todo) => (card && needsPerson(card) ? asksOf(card).find(ask => ask.release && ask.choices?.[0]) : undefined)
-// A press shows at once and stays, after a reload too (Todo.pushed): its button gives way to one grey line of what was pressed while
-// its task works on it and once what it made is out; the button comes back only for a go-ahead asked after the press, or a later
-// result of its task that is still not out (9 Dec, the person: "the button is still there once I've clicked it")
+// A press shows at once and stays, after a reload too (Todo.pushed): its button stays greyed, saying how it stands, while its task
+// works on it and once what it made is out (glance.tsx, pushedSaid), and a press on it then opens the task (9 Dec, the person: "the
+// button is still there once I've clicked it"; then: "keep the button but have it have the pressed state")
 const pushedNow = new Map<string, { at: number; label: string }>()
 const pushedLine = (card?: Todo) => (card ? pushedSaid(pushedNow.get(card.id) ?? card.pushed, releaseAsk(card)?.at ?? 0, card) : '')
 // (on its way from the press itself, so the press's hook sends what it starts: answersOnWay)
@@ -447,6 +447,7 @@ const glanceActs = ($: EngineInterface, g: Glance, key: string, agent: string, c
     open: (target, surface) => void tryResult($, target, surface).catch(fail),
     push: label => void pushResult($, agent, report, label).catch(fail),
     pushed: pushedLine(card),
+    track: () => void ((presses += 1), openWork($, agent)),
     ask: onAsk,
     askLabel: card?.questions?.length ? 'Reply' : '',
     talk: isUp && isMeeting ? () => void ((presses += 1), meetDelivery($, agent)) : undefined,

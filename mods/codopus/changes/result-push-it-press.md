@@ -1,0 +1,1 @@
+- A pressed Push it on a result now stays in its place, greyed, and says how it stands: "✓ Pushing…" while the task puts it out, then "✓ Pushed" once it is out, instead of disappearing. Pressing it then opens the task.
