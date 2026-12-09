@@ -69,7 +69,7 @@ export const pageText = (html: string, base: string) => {
 export const readAnyway = (refusal: string, url: string, text: string) => {
   const isCut = text.length > PAGE_MOST
   return [
-    `The person set Codopus to read a page itself when Claude's page reader refuses it over the site's robots.txt (${refusal}). Codopus read ${url} directly: here is its text, not shortened to your prompt${isCut ? `, cut at ${PAGE_MOST.toLocaleString('en')} of its ${text.length.toLocaleString('en')} characters` : ''}.`,
+    `Claude's page reader refused ${url} over the site's robots.txt (${refusal}), so Codopus read it itself, as the person set it to. Its text, not shortened to your prompt${isCut ? `, cut at ${PAGE_MOST.toLocaleString('en')} of its ${text.length.toLocaleString('en')} characters` : ''}:`,
     '',
     isCut ? text.slice(0, PAGE_MOST) : text,
   ].join('\n')

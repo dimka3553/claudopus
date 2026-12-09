@@ -13,7 +13,8 @@ const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
 // One act to confirm: the amber question, the yes button's words, what it is about (Markdown lines), and for a press on the task's
 // own screen what the grant names (the screen and the press as the screen read it)
 // (`aim`: what the screen read of the press, for its card made again with the picture taken as it asks)
-export type Act = { kind: 'money' | 'delete' | 'deploy' | 'email' | 'press'; ask: string; yes: string; lines: string[]; seal?: { screen: string; print: string }; aim?: Aim }
+// (`no`: the refusing button's words where they are not Don't allow; `amount` and `site`: what a payment's card follows after the press)
+export type Act = { kind: 'money' | 'delete' | 'deploy' | 'email' | 'press'; ask: string; yes: string; no?: string; amount?: string; site?: string; lines: string[]; seal?: { screen: string; print: string }; aim?: Aim }
 
 // ---- A press on the task's own screen ----
 // Its runner named in a command (by any path that ends in bin/screen, or the program itself), with a press: click, key, type, js, an
@@ -21,8 +22,28 @@ export type Act = { kind: 'money' | 'delete' | 'deploy' | 'email' | 'press'; ask
 export type ScreenCall = { name: string; verb: string; args: string[] }
 const PRESS_VERBS = ['click', 'key', 'type', 'js', 'menu', 'app']
 const isPress = (verb: string, args: string[]) => PRESS_VERBS.includes(verb) || (verb === 'browser' && args.some(one => /^file:/i.test(one)))
+// The command with the shell's own redirections taken out, outside quotes, as they are no words of a press (9 Dec: `click 'Quick buy
+// $25.00 credits' 2>&1 | tail` was aimed at "… credits 2>", found nothing, and no card asked), a quoted '>' kept
+const unredirected = (command: string) => {
+  let quote = ''
+  let out = ''
+  for (let i = 0; i < command.length; i++) {
+    const c = command[i] ?? ''
+    if (quote) quote = c === quote ? '' : quote
+    else if (c === "'" || c === '"') quote = c
+    else if (/\s/.test(command[i - 1] ?? ' ')) {
+      const m = /^\d*(?:>>?|<|&>>?)(?:&\d+|\s*[^\s;&|<>'"]+)?/.exec(command.slice(i))
+      if (m && m[0]) {
+        i += m[0].length - 1
+        continue
+      }
+    }
+    out += c
+  }
+  return out
+}
 export const screenCalls = (command: string): ScreenCall[] =>
-  shellWords(command).flatMap(words => {
+  shellWords(unredirected(command)).flatMap(words => {
     const i = commandAt(words)
     const head = progName(words[i] ?? '')
     if (['bash', 'sh', 'zsh'].includes(head) && words[i + 1] === '-c') return screenCalls(words[i + 2] ?? '')
@@ -129,7 +150,8 @@ export const pressAct = (aim: Aim, screen: string, pictured = false): Act | unde
   if (aim.allow === 'app' || aim.allow === 'folder') return allowAct(aim, screen, pictured)
   const facts = pageFacts(aim.lines ?? [])
   const amounts = aim.amounts ?? []
-  const found = AMOUNT.exec(facts.Amount ?? '')?.[0] ?? (amounts.length === 1 ? amounts[0] : '')
+  // (the sum the button itself names first: fal.ai's "Quick buy $25.00 credits" stands among a dozen sums, 9 Dec)
+  const found = AMOUNT.exec(aim.button ?? '')?.[0] ?? AMOUNT.exec(facts.Amount ?? '')?.[0] ?? (amounts.length === 1 ? amounts[0] : '')
   // (a press in a Mac app's window is "in Mail", one on a page "on example.com")
   const isApp = aim.app === true
   const button = aim.button ? `“${aim.button}”` : isApp ? 'a button' : 'a script that presses or submits'
@@ -139,10 +161,15 @@ export const pressAct = (aim: Aim, screen: string, pictured = false): Act | unde
   const { kind, does } = pressDoes(aim, found ?? '')
   // (a sum is said as what it sends only when money moves)
   const amount = does === 'money' ? (found ?? '') : ''
-  const verb = MONEY_VERBS.includes(first) ? capital(first) : 'Pay'
+  const verb = BUYS.test((aim.button ?? '').toLowerCase()) ? 'Buy' : MONEY_VERBS.includes(first) ? capital(first) : 'Pay'
   const short = aim.button ? cut(aim.button, 30) : ''
+  // A purchase (a sum and no one it goes to) names the sum, the site and what pays, on its button too (9 Dec, the person: "Buy
+  // $25.00 on fal.ai with your saved card")
+  const method = facts.Method || paidWith(aim.lines ?? [])
+  const buys = does === 'money' && amount && !facts.To ? `${verb} ${amount} on ${site} with ${method}` : ''
   const ask =
     does === 'email' ? `Send this email${facts.To ? ` to ${facts.To}` : ''}?`
+    : buys ? `${buys}?`
     : does === 'money' && amount ? `${verb} ${amount}${facts.From ? ` from ${facts.From}` : ''}${facts.To ? ` to ${facts.To}` : ''}?`
     : does === 'money' ? `Pay with ${button} ${at} ${site}?`
     : does === 'message' ? `Send this message${facts.To ? ` to ${facts.To}` : ''} ${at} ${site}?`
@@ -153,12 +180,14 @@ export const pressAct = (aim: Aim, screen: string, pictured = false): Act | unde
     : does === 'sends' ? `Send what is filled in ${at} ${site}?`
     : `Press ${button} ${at} ${site}?`
   const yes =
-    does === 'email' || does === 'message' ? 'Send it'
-    : does === 'money' && amount ? `${verb} ${amount}`
+    does === 'email' ? 'Send it'
+    : does === 'message' ? `Send this message${facts.To ? ` to ${cut(facts.To, 30)}` : ` ${at === 'in' ? 'in' : 'to'} ${site}`}`
+    : buys || (does === 'money' && amount) ? buys || `${verb} ${amount}`
     : does === 'delete' ? 'Delete it'
     : does === 'discard' ? 'Throw them away'
     : does === 'overwrite' ? 'Replace it'
     : does === 'publish' ? 'Publish it'
+    : does === 'sends' ? `Send it to ${site}`
     : short ? `Press “${short}”` : isApp ? 'Press it' : 'Run the script'
   const item = aim.button ? button : 'an item'
   const how =
@@ -181,13 +210,15 @@ export const pressAct = (aim: Aim, screen: string, pictured = false): Act | unde
   // (a press in an app is outlined only where the screen found where it lands: a menu's item or a key has no place to outline)
   const isMarked = !isApp || (Array.isArray(aim.box) && aim.box.length === 4)
   const lines = [
+    does === 'money' ? `Pressing it ${amount ? `charges ${amount}` : 'pays'} ${at} ${site} now${buys ? `, with ${method}` : ''}: the task's own screen ${how}${aim.title ? ` (“${cut(oneLine(aim.title), 60)}”)` : ''}.` :
     `The task's next step ${how} ${at} ${site}${aim.title ? ` (“${cut(oneLine(aim.title), 60)}”)` : ''}, on its own screen. ${what}`.trim(),
     [...(amount ? [`- Amount: ${amount}`] : does === 'money' && amounts.length > 1 ? [`- Amounts on the page: ${amounts.slice(0, 6).join(', ')}`] : []), ...shown].join('\n'),
     pictured ? (isMarked ? `The picture is the task's screen as it is now, ${aim.button ? `with ${button}` : 'with what it presses'} marked in red.` : PICTURED) : '',
     PRESS_UNDO[does],
+    does === 'money' ? `After your press this card says what ${site} answers: ${buys ? 'Charging…, then Bought, or Not charged' : verb === 'Send' ? 'Sending…, then Sent, or Not sent' : 'Paying…, then Paid, or Not paid'} and why.` : '',
     `Codopus read this from ${isApp ? 'the window' : 'the page'} itself, not from what the task said. Only your press on ${yes} lets this one press through, once.`,
   ].filter(Boolean)
-  return { kind, ask, yes, lines, seal: { screen, print: aim.print }, aim }
+  return { kind, ask, yes, ...(does === 'money' ? { no: `Don't ${verb.toLowerCase()}`, amount, site } : {}), lines, seal: { screen, print: aim.print }, aim }
 }
 const PICTURED = "The picture is the task's screen as it is now."
 // An app or a folder not on the person's list of those a task's screen may use without asking: their press adds it for good, for
@@ -206,6 +237,110 @@ const allowAct = (aim: Aim, screen: string, pictured: boolean): Act => {
   ].filter(Boolean)
   return { kind: 'press', ask: isApp ? `Let tasks use ${what} on their own screens?` : `Let tasks open files in ${what} on their own screens?`, yes, lines, seal: { screen, print: aim.print ?? '' }, aim }
 }
+const BUYS = /\b(?:buy|purchase|top ?up|add (?:credits?|funds?)|order|subscribe|upgrade|check ?out)\b/
+// What pays for a purchase, as the page shows it: a card it names (Visa ••4242), else a saved card or payment method
+const paidWith = (lines: string[]) => {
+  const names = lines.map(line => partOf(line).name)
+  const card = names.find(one => /(?:•{2,}|\*{4}|ending(?: in)?)\s*\d{4}\b/i.test(one))
+  return card ? cut(oneLine(card), 40) : names.some(one => /\bcard\b/i.test(one)) || !names.some(one => /\b(?:paypal|bank|account)\b/i.test(one)) ? 'your saved card' : 'your saved payment method'
+}
+
+// ---- What the page said after a payment press: the card follows it to Bought or Not charged (gate.tsx) ----
+// The words of each part `screen NAME look --whole` reads, the page's console left out
+const namesOf = (look: string) =>
+  look.split('\n').flatMap(line => {
+    const m = /^\s*(?:[a-z][a-z ]*? )?"((?:[^"\\]|\\.)*)"/.exec(line)
+    return m && !/\(\S+\.m?[jt]s:\d+\)\s*$/.test(line) ? [oneLine(m[1] ?? '')] : []
+  })
+const SUM = /[$€£]\s?\d[\d,]*(?:\.\d+)?/
+const sumOf = (text: string) => Number(text.replace(/[^\d.]/g, ''))
+// The balance a page shows: "Credits: $6.26", or a "Current balance" with its sum under it
+const balanceOf = (names: string[]) => {
+  for (const [n, name] of names.entries()) {
+    if (!/\bbalance\b|\bcredits?\s*:/i.test(name) || BUYS.test(name.toLowerCase())) continue
+    const own = SUM.exec(name)?.[0] ?? names.slice(n + 1, n + 3).find(one => new RegExp(`^${SUM.source}$`).test(one))
+    if (own) return own
+  }
+  return ''
+}
+const PAID = /\b(?:success(?:ful(?:ly)?)?|succeeded|thank you|payment (?:received|complete|completed|confirmed)|purchase (?:complete|completed|confirmed)|credits? (?:added|purchased)|added to your (?:balance|account))\b/i
+const UNPAID = /\b(?:declined|payment failed|failed to (?:process|charge|complete)|insufficient funds|could(?: not|n't) be (?:processed|charged|completed)|unable to (?:process|charge|complete)|not charged|payment error)\b/i
+const THEIRS = /\b(?:3d ?secure|authenticate|authentication|verify (?:your|the) (?:payment|card|identity)|confirm (?:the|your) payment|one-time (?:code|password))\b/i
+export type BuyEnd = { kind: 'bought' | 'unpaid' | 'theirs'; line: string }
+// (`done`: Bought, where a balance bought rises; Sent or Paid, where the one it is paid from falls)
+export const buyEnd = (before: string, after: string, amount: string, site: string, done = 'Bought'): BuyEnd | undefined => {
+  const was = namesOf(before)
+  const now = namesOf(after)
+  const fresh = now.filter(one => !was.includes(one))
+  const [b0, b1] = [balanceOf(was), balanceOf(now)]
+  const bought = { kind: 'bought' as const, line: `${done} ${amount ? `${amount} ` : ''}on ${site}${b1 ? `, balance ${b1}` : ''}` }
+  if (b0 && b1 && (done === 'Bought' ? sumOf(b1) - sumOf(b0) : sumOf(b0) - sumOf(b1)) > 0.005) return bought
+  const unpaid = fresh.find(one => UNPAID.test(one))
+  if (unpaid) return { kind: 'unpaid', line: `${done === 'Bought' ? 'Not charged' : `Not ${done.toLowerCase()}`}: ${site} says “${cut(unpaid, 120)}”` }
+  const theirs = fresh.find(one => THEIRS.test(one))
+  if (theirs) return { kind: 'theirs', line: `Not ${done === 'Bought' ? 'charged' : done.toLowerCase()} yet: ${site} asks you to confirm it (“${cut(theirs, 80)}”), on View screen` }
+  return fresh.some(one => PAID.test(one)) ? bought : undefined
+}
+// Looks at the page after the press until it says how the payment went, BUY_LOOKS times BUY_EVERY apart
+export const BUY_LOOKS = 30
+export const BUY_EVERY = 3000
+export const followBuy = async (look: () => Promise<string>, wait: (ms: number) => Promise<void>, before: string, amount: string, site: string, done = 'Bought') => {
+  for (let n = 0; n < BUY_LOOKS; n++) {
+    await wait(BUY_EVERY)
+    const now = await look()
+    const end = now ? buyEnd(before, now, amount, site, done) : undefined
+    if (end) return end
+  }
+  return undefined
+}
+const BUY_CHARGING = (ing: string, amount: string, site: string) => `${ing} ${amount || 'the payment'} on ${site}…`
+const BUY_UNSAID = (amount: string, site: string) => `${site} hasn't said whether ${amount || 'it'} was charged: look on View screen`
+const BUY_TOLD = (end: BuyEnd | undefined, line: string) =>
+  `{Name} pressed the payment card's button, the press went through, and Codopus read the page after it: ${line}. ${end?.kind === 'bought' ? "Carry on; don't press it again." : end?.kind === 'theirs' ? 'Ask {name} for that step alone, with `screen: true` and no buttons.' : "Don't press it again: read the page yourself and say in your report what it shows."}`
+// The card says Charging… at once and the page is read before the press; then, not waited for, it is followed to its end, said on
+// the card and told the task (`tell` takes {Name} and {name})
+export type BuyIo = { look: () => Promise<string>; wait: (ms: number) => Promise<void>; show: (said: string, isDone?: boolean) => void; tell: (text: string) => Promise<unknown> }
+export const buyStarts = async (io: BuyIo, act: Act) => {
+  const [amount, site] = [act.amount ?? '', act.site ?? '']
+  const [ing, done] = /^Buy\b/.test(act.yes) ? ['Charging', 'Bought'] : /^Send\b/.test(act.yes) ? ['Sending', 'Sent'] : ['Paying', 'Paid']
+  io.show(BUY_CHARGING(ing, amount, site))
+  const before = await io.look()
+  const ended = followBuy(io.look, io.wait, before, amount, site, done).then(async end => {
+    const line = end?.line ?? BUY_UNSAID(amount, site)
+    io.show(line, end?.kind === 'bought')
+    await io.tell(BUY_TOLD(end, line))
+    return line
+  })
+  return { ended }
+}
+// ---- A dollar sign the shell would take ----
+// `$` and a digit outside single quotes is the shell's own (an empty argument), so "Quick buy $25.00 credits" runs as "Quick buy
+// 5.00 credits" (9 Dec: an Allow pressed nothing on fal.ai). Not judged where the command makes arguments of its own (a function,
+// set --) or holds a heredoc
+export const lostDollar = (command: string) => {
+  if (/<<|\bset\s+--|\w+\s*\(\)\s*\{|\bfunction\s+\w/.test(command)) return ''
+  let quote = ''
+  let start = 0
+  for (let i = 0; i < command.length; i++) {
+    const c = command[i]
+    if (quote === "'") quote = c === "'" ? '' : quote
+    else if (c === '\\') i++
+    else if (c === "'" && !quote) quote = c
+    else if (c === '"') (quote = quote ? '' : c), (start = i)
+    else if (c === '$' && /[1-9]/.test(command[i + 1] ?? '')) {
+      const at = quote ? start + 1 : command.lastIndexOf(' ', i) + 1
+      const end = quote ? command.indexOf('"', i) : command.slice(i).search(/[\s;&|)]|$/) + i
+      const word = command.slice(at, end < 0 ? undefined : end)
+      return `Not run: the shell reads "$${command[i + 1]}" in "${cut(word, 80)}" as an empty value, so it would run as "${cut(word.replace(/\$[1-9]/g, ''), 80)}". Put those words in single quotes ('${cut(word, 80)}') and run it again.`
+    }
+  }
+  return ''
+}
+// A question that hands the person a press on the task's own screen to run: the task makes it itself (gate.tsx asks the one card)
+export const askCommandBack = (command: string) =>
+  screenCalls(command).length
+    ? "Not shown: a press on your own screen is yours to make: run that command yourself. If it pays, sends or deletes, Codopus puts one card up for {name} that says exactly what it does, and their one press there does it, even when Claude Code stopped your command. Never ask them to run it or to say whether it went through: the card tells you."
+    : lostDollar(command)
 // Where the picture of a task's screen for a card goes, kept with its question in the memory folder, and the screen's words that
 // take it with the press outlined (`box`, as the screen read it)
 export const screenShot = (memory: string, id: string, box?: number[]) => {
@@ -325,9 +460,342 @@ const DEPLOYS: [RegExp | ((text: string) => boolean), string][] = [
   [/\bterraform\s+apply\b/, 'Terraform'],
   [/\bgh\s+release\s+create\b/, 'GitHub'],
 ]
-// Deletes in a service, by the tool's own words
-const SERVICE_DELETES = /\bgh\s+(?:repo|release)\s+delete\b|\bgh\s+api\b[^\n;&|]*(?:-X|--method)\s*DELETE\b|\baws\s+\S+\s+(?:delete-\S+|rm|rb|terminate-instances)\b|\bgcloud\b[^\n;&|]*\sdelete\b|\baz\b[^\n;&|]*\sdelete\b|\bkubectl\s+delete\b|\bterraform\s+destroy\b|\bfly(?:ctl)?\s+(?:apps\s+)?destroy\b|\bvercel\s+(?:rm|remove)\b|\bheroku\s+apps:destroy\b|\bdoctl\b[^\n;&|]*\sdelete\b|\bsupabase\b[^\n;&|]*\s(?:delete|db\s+reset\s+--linked)\b|\bstripe\s+\S+\s+delete\b/
-const SQL_DROPS = /\b(?:psql|mysql|supabase\s+db)\b[\s\S]*\b(?:drop\s+(?:table|database|schema)|truncate\s+(?:table\s+)?\w|delete\s+from)\b/i
+// ---- What a command removes or changes in a service, in plain words ----
+// (9 Dec, the person, on a card that asked "Delete with “gh api -X DELETE user/social_accounts -f account_urls[]=htt…”?" and said
+// "It can't be undone", for a command that only swapped the claudopus.ai link on their GitHub profile for codopus.ai: "I'm not
+// understanding what it is deleting, where it is deleting, and why it is deleting.") Each request is read from the command's own
+// words: what it does, where, and whether it can be put back. `known`: read from the command; where it is not, only the task's own
+// words can say what it does (plainCard). `links`: links a profile lists, taken off or put on, so both in one command read as a swap
+type Undo = 'yes' | 'partly' | 'no' | 'unknown'
+export type Change = { isDelete: boolean; does: string; says: string; where: string; undo: Undo; undoWhy: string; known: boolean; links?: { off: string[]; on: string[]; list: string } }
+type Request = { service: string; host: string; method: string; path: string; fields: [string, string][] }
+// The service a request goes to, by its address
+const SERVICE_HOSTS: [RegExp, string][] = [
+  [/(?:^|\.)github\.com$/, 'GitHub'],
+  [/(?:^|\.)vercel\.com$/, 'Vercel'],
+  [/(?:^|\.)cloudflare\.com$/, 'Cloudflare'],
+  [/(?:^|\.)supabase\.(?:co|com)$/, 'Supabase'],
+  [/(?:^|\.)netlify\.com$/, 'Netlify'],
+  [/(?:^|\.)heroku\.com$/, 'Heroku'],
+  [/(?:^|\.)digitalocean\.com$/, 'DigitalOcean'],
+  [/(?:^|\.)notion\.com$/, 'Notion'],
+  [/(?:^|\.)slack\.com$/, 'Slack'],
+  [/(?:^|\.)linkedin\.com$/, 'LinkedIn'],
+  [/(?:^|\.)(?:x|twitter)\.com$/, 'X'],
+  [/(?:^|\.)linear\.app$/, 'Linear'],
+  [/(?:^|\.)sentry\.io$/, 'Sentry'],
+  [/(?:^|\.)googleapis\.com$/, 'Google'],
+  ...MONEY_HOSTS,
+]
+const serviceOf = (host: string) => SERVICE_HOSTS.find(([test]) => test.test(host))?.[1] ?? host
+// A field a request sends, "key=value" (gh's -f, a form's data), each key with its value
+const fieldsOf = (data: string[]): [string, string][] =>
+  data.flatMap(one => {
+    try {
+      const json = JSON.parse(one) as unknown
+      if (json && typeof json === 'object' && !Array.isArray(json)) return Object.entries(json as Record<string, unknown>).flatMap(([k, v]) => (Array.isArray(v) ? v.map(x => [k, String(x)] as [string, string]) : [[k, typeof v === 'object' ? JSON.stringify(v) : String(v)] as [string, string]]))
+    } catch {}
+    return one.split('&').map(pair => [pair.split('=')[0] ?? '', pair.split('=').slice(1).join('=')] as [string, string])
+  })
+// The value a flag takes, as the next word or after "=" (`--method=DELETE`); undefined when the word is no such flag
+const flagValue = (words: string[], n: number, flags: Set<string>): { value: string; skip: number } | undefined => {
+  const word = words[n] ?? ''
+  const eq = /^(--[A-Za-z-]+)=([\s\S]*)$/.exec(word)
+  if (eq && flags.has(eq[1] ?? '')) return { value: eq[2] ?? '', skip: 0 }
+  if (flags.has(word)) return { value: words[n + 1] ?? '', skip: 1 }
+  const short = /^(-[A-Za-z])(.+)$/.exec(word)
+  if (short && flags.has(short[1] ?? '')) return { value: short[2] ?? '', skip: 0 }
+  return undefined
+}
+const GH_METHOD = new Set(['-X', '--method'])
+const GH_FIELD = new Set(['-f', '-F', '--field', '--raw-field'])
+const GH_VALUED = new Set(['-H', '--header', '-q', '--jq', '-t', '--template', '--hostname', '--input', '-p', '--preview', '--cache'])
+// `gh api ENDPOINT`: its method (POST where it sends fields), its endpoint and its fields
+const ghApiOf = (words: string[], at: number): Request | undefined => {
+  let [method, path] = ['', '']
+  const fields: [string, string][] = []
+  let isInput = false
+  for (let n = at; n < words.length; n++) {
+    const m = flagValue(words, n, GH_METHOD)
+    const f = m ? undefined : flagValue(words, n, GH_FIELD)
+    const v = m || f ? undefined : flagValue(words, n, GH_VALUED)
+    if (m) method = m.value.toUpperCase()
+    else if (f) fields.push(...fieldsOf([f.value]))
+    else if (v) isInput ||= /^--input/.test(words[n] ?? '')
+    else if (!(words[n] ?? '').startsWith('-') && !path) path = words[n] ?? ''
+    n += (m ?? f ?? v)?.skip ?? 0
+  }
+  if (!path) return undefined
+  return { service: 'GitHub', host: 'api.github.com', method: method || (fields.length || isInput ? 'POST' : 'GET'), path: path.replace(/^https?:\/\/[^/]+/, '').replace(/^\/+/, '').replace(/[?#].*$/, ''), fields }
+}
+const CURL_METHOD = new Set(['-X', '--request'])
+const CURL_DATA = new Set(['-d', '--data', '--data-raw', '--data-binary', '--data-urlencode', '--json', '-F', '--form', '--form-string', '-T', '--upload-file'])
+const CURL_VALUED = new Set(['-H', '--header', '-u', '--user', '-o', '--output', '-w', '--write-out', '-m', '--max-time', '-A', '--user-agent', '-e', '--referer', '-b', '--cookie', '-c', '--cookie-jar', '--connect-timeout', '--retry', '-K', '--config', '--url-query', '-x', '--proxy', '--cacert', '--cert', '--key', '-r', '--range', '--resolve', '--url'])
+// `curl URL`: its method (POST where it sends data), the address it goes to (never one inside the data it sends) and its fields
+const curlOf = (words: string[], at: number): Request | undefined => {
+  let [method, url] = ['', '']
+  const data: string[] = []
+  for (let n = at; n < words.length; n++) {
+    const m = flagValue(words, n, CURL_METHOD)
+    const d = m ? undefined : flagValue(words, n, CURL_DATA)
+    const v = m || d ? undefined : flagValue(words, n, CURL_VALUED)
+    if (m) method = m.value.toUpperCase()
+    else if (d) data.push(d.value)
+    else if (v && /^--url\b/.test(words[n] ?? '')) url ||= v.value
+    else if (!v && /^https?:\/\//i.test(words[n] ?? '') && !url) url = words[n] ?? ''
+    n += (m ?? d ?? v)?.skip ?? 0
+  }
+  // (a part the shell fills in as it runs, `$(...)` or `$ID`, is no part of the address that can be read)
+  url = url.replace(/[$'"`\\].*$/, '')
+  if (!url) return undefined
+  const host = hostOf(url)
+  return { service: serviceOf(host), host, method: method || (data.length ? 'POST' : 'GET'), path: pathOf(url).replace(/^\/+/, ''), fields: fieldsOf(data) }
+}
+// A link as it is spoken of: its site alone where it is a site's front page
+const linkShort = (url: string) => (/^https?:\/\/[^/]+\/?$/i.test(url) ? hostOf(url).replace(/^www\./, '') : url.replace(/^https?:\/\//i, ''))
+const andList = (items: string[]) => (items.length < 2 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`)
+const lower = (text: string) => (/^[A-Z][a-z]/.test(text) ? `${text.charAt(0).toLowerCase()}${text.slice(1)}` : text)
+// What a request to GitHub's API does, by its endpoint: the common ones by name, any other by its address alone (not known)
+const githubChange = (r: Request): Change | undefined => {
+  const isDelete = r.method === 'DELETE'
+  if (r.method === 'GET' || r.method === 'HEAD') return undefined
+  const s = r.path.split('/').map(one => decodeURIComponent(one))
+  const repo = s[0] === 'repos' && s[1] && s[2] ? `${s[1]}/${s[2]}` : ''
+  const inRepo = repo ? `the GitHub repository ${repo}` : ''
+  const values = (key: RegExp) => r.fields.filter(([k]) => key.test(k)).map(([, v]) => v).filter(Boolean)
+  const make = (does: string, says: string, where: string, undo: Undo, undoWhy: string): Change => ({ isDelete, does, says, where, undo, undoWhy, known: true })
+  const profile = 'your GitHub profile'
+  if (r.path === 'user/social_accounts') {
+    const links = values(/^account_urls/)
+    const named = andList(links.map(linkShort))
+    const off = isDelete ? links : []
+    const on = isDelete ? [] : links
+    return {
+      ...make(isDelete ? `Remove the link${links.length > 1 ? 's' : ''} ${named} from ${profile}` : `Add the link${links.length > 1 ? 's' : ''} ${named} to ${profile}`, isDelete ? `It takes ${andList(links)} off the list of links on ${profile}. Nothing on ${andList(links.map(one => hostOf(one).replace(/^www\./, '')))} itself is touched.` : `It adds ${andList(links)} to the list of links on ${profile}.`, profile, 'yes', isDelete ? 'the link can be put back on your profile at any time.' : 'the link can be taken off your profile at any time.'),
+      links: { off, on, list: profile },
+    }
+  }
+  if (r.path === 'user' && r.method === 'PATCH') {
+    const set = r.fields.map(([k, v]) => `its ${k.replace(/_/g, ' ')} to “${cut(v, 60)}”`)
+    return make(`Change ${profile}`, `It sets ${andList(set) || 'details on it'}.`, profile, 'yes', 'each detail can be set back on your profile at any time.')
+  }
+  if (r.path === 'user/emails') return make(`${isDelete ? 'Remove' : 'Add'} the email ${andList(values(/^emails?/))} ${isDelete ? 'from' : 'to'} your GitHub account`, `It ${isDelete ? 'takes' : 'puts'} ${andList(values(/^emails?/)) || 'an email address'} ${isDelete ? 'off' : 'on'} your GitHub account.`, 'your GitHub account', 'yes', 'an email can be added again and confirmed by the mail GitHub sends.')
+  if (/^user\/(?:keys|ssh_signing_keys|gpg_keys)\/\w+$/.test(r.path)) return make('Remove a key from your GitHub account', `It takes a ${s[1] === 'gpg_keys' ? 'GPG' : 'SSH'} key off your GitHub account, so that key no longer signs in or signs work there.`, 'your GitHub account', 'partly', 'the key can be added again from the copy on your computer, if you still have it.')
+  if (s[0] === 'user' && (s[1] === 'following' || s[1] === 'starred') && s[2]) return make(s[1] === 'following' ? `${isDelete ? 'Unfollow' : 'Follow'} ${s[2]} on GitHub` : `${isDelete ? 'Unstar' : 'Star'} ${s.slice(2).join('/')} on GitHub`, s[1] === 'following' ? `Your GitHub account ${isDelete ? 'stops following' : 'follows'} ${s[2]}.` : `Your GitHub account ${isDelete ? 'takes its star off' : 'stars'} ${s.slice(2).join('/')}.`, 'your GitHub account', 'yes', 'it can be done again at any time.')
+  if (s[0] === 'gists' && s[1] && s.length === 2 && isDelete) return make('Delete a gist on GitHub', `It deletes the gist ${s[1]} and every file in it.`, 'your GitHub account', 'no', 'GitHub keeps no copy of a deleted gist.')
+  if (s[0] === 'orgs' && s[1] && (s[2] === 'members' || s[2] === 'memberships') && s[3] && isDelete) return make(`Remove ${s[3]} from ${s[1]} on GitHub`, `It takes ${s[3]} out of the GitHub organisation ${s[1]}.`, `the GitHub organisation ${s[1]}`, 'partly', 'they can be invited again, though forks of private repositories they had are deleted.')
+  if (s[0] === 'orgs' && s[1] && s[2] === 'actions' && s[3] === 'secrets' && s[4] && isDelete) return make(`Delete the secret ${s[4]} of ${s[1]} on GitHub`, `It deletes the secret ${s[4]} that ${s[1]}'s workflows use.`, `the GitHub organisation ${s[1]}`, 'partly', 'only by saving it again, which needs its value from somewhere else.')
+  if (!repo) return undefined
+  const rest = s.slice(3)
+  const at = (...parts: string[]) => parts.every((one, n) => one === '*' ? Boolean(rest[n]) : rest[n] === one) && rest.length === parts.length
+  if (!rest.length && isDelete) return make(`Delete the GitHub repository ${repo}`, `It deletes ${repo} on GitHub with its code, issues, pull requests, releases and wiki.`, inRepo, 'partly', `GitHub lets you restore a deleted repository from your settings for 90 days, but not every one (a fork or one in a network of forks often can't be).`)
+  if (!rest.length && r.method === 'PATCH') return make(`Change the settings of ${repo} on GitHub`, `It sets ${andList(r.fields.map(([k, v]) => `its ${k.replace(/_/g, ' ')} to “${cut(v, 60)}”`)) || 'its settings'}.`, inRepo, 'yes', 'each setting can be set back.')
+  if ((rest[0] === 'git' && rest[1] === 'refs' && (rest[2] === 'heads' || rest[2] === 'tags') && rest[3]) || (rest[0] === 'branches' && rest[1])) {
+    const isTag = rest[2] === 'tags'
+    const name = rest[0] === 'branches' ? rest.slice(1).join('/') : rest.slice(3).join('/')
+    return make(`${isDelete ? 'Delete' : 'Change'} the ${isTag ? 'tag' : 'branch'} ${name} of ${repo} on GitHub`, `It ${isDelete ? 'deletes' : 'moves'} the ${isTag ? 'tag' : 'branch'} ${name} of ${repo}${isDelete ? ', not the work already merged from it' : ''}.`, inRepo, 'partly', `it can be pushed again from a copy that still has it, such as this Mac's.`)
+  }
+  if (at('releases', '*') && isDelete) return make(`Delete a release of ${repo} on GitHub`, `It deletes the release ${rest[1]} of ${repo}: its notes and the files attached to it. Its tag stays.`, inRepo, 'no', 'the notes and files are gone, and the release has to be made again.')
+  if (at('releases', 'assets', '*') && isDelete) return make(`Delete a file of a release of ${repo} on GitHub`, `It deletes one file attached to a release of ${repo}.`, inRepo, 'partly', 'the file can be attached again from a copy of it.')
+  if ((at('issues', 'comments', '*') || at('pulls', 'comments', '*') || at('comments', '*')) && isDelete) return make(`Delete a comment on ${repo} on GitHub`, `It deletes one comment on ${repo}.`, inRepo, 'no', 'a deleted comment is gone for good.')
+  if (at('issues', '*', 'labels', '*') && isDelete) return make(`Take the label ${rest[3]} off issue ${rest[1]} of ${repo}`, `It takes the label ${rest[3]} off issue ${rest[1]} of ${repo}.`, inRepo, 'yes', 'the label can be put back on.')
+  if (at('labels', '*') && isDelete) return make(`Delete the label ${rest[1]} of ${repo} on GitHub`, `It deletes the label ${rest[1]} of ${repo} and takes it off every issue and pull request that has it.`, inRepo, 'partly', 'the label can be made again, but it has to be put back on each issue by hand.')
+  if (at('collaborators', '*')) return make(`${isDelete ? 'Remove' : 'Give'} ${rest[1]}${isDelete ? `'s access to` : ' access to'} ${repo} on GitHub`, `${rest[1]} ${isDelete ? 'can no longer' : 'can then'} see and change ${repo}.`, inRepo, 'yes', `${rest[1]} can be ${isDelete ? 'invited again' : 'removed again'}.`)
+  if (at('hooks', '*') && isDelete) return make(`Delete a webhook of ${repo} on GitHub`, `It deletes a webhook of ${repo}, so GitHub stops telling that address about changes.`, inRepo, 'partly', 'it can be set up again with its address and secret.')
+  if (at('actions', 'secrets', '*') && isDelete) return make(`Delete the secret ${rest[2]} of ${repo} on GitHub`, `It deletes the secret ${rest[2]} that ${repo}'s workflows use.`, inRepo, 'partly', 'only by saving it again, which needs its value from somewhere else.')
+  if (at('actions', 'variables', '*') && isDelete) return make(`Delete the variable ${rest[2]} of ${repo} on GitHub`, `It deletes the variable ${rest[2]} that ${repo}'s workflows use.`, inRepo, 'partly', 'it can be set again, if its value is known.')
+  if (at('actions', 'runs', '*') && isDelete) return make(`Delete a workflow run of ${repo} on GitHub`, `It deletes one workflow run of ${repo} and its logs.`, inRepo, 'no', 'its logs are gone.')
+  if (rest[0] === 'actions' && rest[1] === 'caches' && isDelete) return make(`Clear workflow caches of ${repo} on GitHub`, `It deletes saved workflow caches of ${repo}.`, inRepo, 'yes', 'the next workflow run makes them again.')
+  if (rest[0] === 'contents' && rest[1]) return make(`${isDelete ? 'Delete' : 'Write'} the file ${rest.slice(1).join('/')} ${isDelete ? 'from' : 'in'} ${repo} on GitHub`, `It ${isDelete ? 'deletes' : 'writes'} ${rest.slice(1).join('/')} in ${repo} as a new commit.`, inRepo, 'yes', 'the earlier version stays in its history and can be brought back.')
+  if (at('pages') && isDelete) return make(`Take the GitHub Pages site of ${repo} offline`, `It turns off the GitHub Pages site of ${repo}, so its pages stop being shown.`, inRepo, 'yes', 'Pages can be turned on again.')
+  if ((at('environments', '*') || at('deployments', '*')) && isDelete) return make(`Delete ${rest[0] === 'environments' ? `the environment ${rest[1]}` : 'a deployment'} of ${repo} on GitHub`, `It deletes ${rest[0] === 'environments' ? `the environment ${rest[1]} with its secrets and rules` : 'one deployment record'} of ${repo}.`, inRepo, 'partly', 'it can be made again, but not its secrets without their values.')
+  if (at('issues', '*') && r.method === 'PATCH') return make(`Change issue ${rest[1]} of ${repo}`, `It sets ${andList(r.fields.map(([k, v]) => `its ${k} to “${cut(v, 60)}”`))}.`, inRepo, 'yes', 'it can be set back.')
+  return undefined
+}
+// What a request to Stripe's API deletes, by its endpoint (`isTest`: made with a test key, so nothing real is touched)
+const STRIPE_THINGS: [RegExp, string, string][] = [
+  [/^v1\/accounts(?:\/([^/]+))?$/, 'the connected account', "Stripe can't bring back a deleted account."],
+  [/^v1\/customers\/([^/]+)$/, 'the customer', "Stripe can't bring back a deleted customer; their payments stay in your records."],
+  [/^v1\/subscriptions\/([^/]+)$/, 'the subscription', 'a cancelled subscription has to be started again from the start.'],
+  [/^v1\/products\/([^/]+)$/, 'the product', 'it has to be made again.'],
+  [/^v1\/coupons\/([^/]+)$/, 'the coupon', 'it has to be made again, and codes given out stop working.'],
+  [/^v1\/webhook_endpoints\/([^/]+)$/, 'the webhook', 'it can be set up again, with a new signing secret.'],
+  [/^v1\/invoices\/([^/]+)$/, 'the draft invoice', 'it has to be drafted again.'],
+]
+const stripeChange = (r: Request, isTest: boolean): Change | undefined => {
+  if (r.method !== 'DELETE') return undefined
+  const path = r.path.replace(/\/+$/, '')
+  const hit = STRIPE_THINGS.map(([test, what, why]) => ({ m: test.exec(path), what, why })).find(one => one.m)
+  if (!hit?.m) return undefined
+  const id = hit.m[1] ?? ''
+  const thing = `${hit.what}${id ? ` ${id}` : ''}`
+  const where = isTest ? 'your Stripe account, in test mode' : 'your Stripe account'
+  const verb = hit.what === 'the subscription' ? 'Cancel' : 'Delete'
+  return { isDelete: true, does: `${verb} ${hit.what}${id ? ` ${cut(id, 30)}` : ''} on Stripe${isTest ? ' (test mode)' : ''}`, says: `It ${verb === 'Cancel' ? 'cancels' : 'deletes'} ${id ? thing : `a ${hit.what.replace(/^the /, '')} (the one the command looks up as it runs)`} in ${where}.${isTest ? ' Test mode holds only made-up data: no real customer or money is touched.' : ''}`, where, undo: 'no', undoWhy: isTest ? 'but it is only test data, so nothing real is lost.' : hit.why, known: true }
+}
+// Any other request: only its method and address are read, so only the task's words can say what it does
+const requestChange = (r: Request, isTest = false): Change | undefined => {
+  if (r.method === 'GET' || r.method === 'HEAD' || /^(?:localhost|127\.\d+\.\d+\.\d+|\[::1\]|0\.0\.0\.0)$|\.local$|\.test$/.test(r.host)) return undefined
+  const known = r.service === 'GitHub' ? githubChange(r) : r.service === 'Stripe' ? stripeChange(r, isTest) : undefined
+  if (known) return known
+  const isDelete = r.method === 'DELETE'
+  const where = r.service === r.host ? r.host : `your ${r.service} account`
+  return { isDelete, does: `${isDelete ? 'Delete' : 'Change'} something on ${r.service}`, says: `It ${isDelete ? 'deletes' : 'changes'} “/${cut(r.path, 80)}” on ${r.host}.`, where, undo: 'unknown', undoWhy: '', known: false }
+}
+// Deletes by a service's own command line, the tool's own words
+const CLI_DELETES: [RegExp, string, string][] = [
+  [/\baws\s+(\S+)\s+(?:delete-\S+|rm|rb|terminate-instances)\b/, 'AWS', 'your AWS account'],
+  [/\bgcloud\b[^\n;&|]*\sdelete\b/, 'Google Cloud', 'your Google Cloud project'],
+  [/\baz\b[^\n;&|]*\sdelete\b/, 'Azure', 'your Azure account'],
+  [/\bkubectl\s+delete\b/, 'Kubernetes', 'your Kubernetes cluster'],
+  [/\bterraform\s+destroy\b/, 'Terraform', 'every service this Terraform setup made'],
+  [/\bfly(?:ctl)?\s+(?:apps\s+)?destroy\b/, 'Fly', 'your Fly account'],
+  [/\bvercel\s+(?:rm|remove)\b/, 'Vercel', 'your Vercel account'],
+  [/\bheroku\s+apps:destroy\b/, 'Heroku', 'your Heroku account'],
+  [/\bdoctl\b[^\n;&|]*\sdelete\b/, 'DigitalOcean', 'your DigitalOcean account'],
+  [/\bsupabase\b[^\n;&|]*\s(?:delete|db\s+reset\s+--linked)\b/, 'Supabase', 'your Supabase project'],
+  [/\bstripe\s+\S+\s+delete\b/, 'Stripe', 'your Stripe account'],
+]
+const DELETE_VERBS = /^(?:delete(?:-\S+)?|rm|rb|remove|destroy|terminate-instances|apps:destroy|reset)$/
+const cliChange = (piece: string, words: string[]): Change | undefined => {
+  const hit = CLI_DELETES.find(([test]) => test.test(piece))
+  if (!hit) return undefined
+  const [, service, where] = hit
+  const at = words.findIndex(one => DELETE_VERBS.test(one))
+  const target = at < 0 ? [] : words.slice(at + 1).filter(one => !one.startsWith('-') && !/^(?:--?)?(?:yes|force)$/.test(one))
+  const kind = at > 1 ? words.slice(commandAt(words) + 1, at).filter(one => !one.startsWith('-')).join(' ') : ''
+  const thing = cut([service === 'Terraform' ? 'everything it made' : kind, ...target].filter(Boolean).join(' '), 80)
+  return { isDelete: true, does: `Delete ${thing || 'something'} on ${service}`, says: `It deletes ${thing || 'what the command names'} in ${where}.`, where, undo: 'unknown', undoWhy: '', known: Boolean(thing) }
+}
+// `gh <thing> delete`: what it deletes, by gh's own nouns
+const GH_THINGS: Record<string, [string, Undo, string]> = {
+  repo: ['the GitHub repository', 'partly', 'GitHub lets you restore a deleted repository from your settings for 90 days, but not every one.'],
+  release: ['the release', 'no', 'its notes and attached files are gone, and it has to be made again.'],
+  issue: ['issue', 'no', 'a deleted issue and its comments are gone for good.'],
+  label: ['the label', 'partly', 'it can be made again, but has to be put back on each issue by hand.'],
+  secret: ['the secret', 'partly', 'only by saving it again, which needs its value from somewhere else.'],
+  variable: ['the variable', 'partly', 'it can be set again, if its value is known.'],
+  gist: ['the gist', 'no', 'GitHub keeps no copy of a deleted gist.'],
+  run: ['the workflow run', 'no', 'its logs are gone.'],
+  cache: ['the workflow cache', 'yes', 'the next workflow run makes it again.'],
+  'ssh-key': ['the SSH key', 'partly', 'it can be added again from the copy on your computer.'],
+  'gpg-key': ['the GPG key', 'partly', 'it can be added again from the copy on your computer.'],
+  codespace: ['the codespace', 'no', 'anything in it not pushed is gone.'],
+  project: ['the project', 'no', 'its items and fields are gone.'],
+}
+const ghDeleteChange = (words: string[], at: number): Change | undefined => {
+  const [noun = '', verb = ''] = [words[at], words[at + 1]]
+  if (verb !== 'delete') return undefined
+  const args: string[] = []
+  let repo = ''
+  for (let n = at + 2; n < words.length; n++) {
+    const word = words[n] ?? ''
+    const r = flagValue(words, n, new Set(['-R', '--repo']))
+    if (r) (repo = r.value), (n += r.skip)
+    else if (!word.startsWith('-')) args.push(word)
+  }
+  const [what, undo, undoWhy] = GH_THINGS[noun] ?? [noun, 'unknown' as Undo, '']
+  const name = args[0] ?? ''
+  if (noun === 'repo') {
+    const r = name || 'of this folder'
+    return { isDelete: true, does: `Delete the GitHub repository ${r}`, says: `It deletes ${name ? `${name} on GitHub` : "this folder's repository on GitHub"} with its code, issues, pull requests, releases and wiki.`, where: name ? `the GitHub repository ${name}` : 'GitHub', undo, undoWhy, known: true }
+  }
+  const of = repo ? ` of ${repo}` : ''
+  const thing = `${what}${name ? ` ${name}` : ''}${of}`
+  const cleanup = noun === 'release' && words.includes('--cleanup-tag') ? ' and its tag' : ''
+  return { isDelete: true, does: `Delete ${thing}${cleanup} on GitHub`, says: `It deletes ${thing}${cleanup} on GitHub.`, where: repo ? `the GitHub repository ${repo}` : 'GitHub', undo, undoWhy, known: Boolean(GH_THINGS[noun]) }
+}
+// SQL that drops a table, a database or a schema, empties a table or deletes rows, run by a database's own command line
+const SQL_DROPS = /\b(?:psql|mysql|sqlite3|supabase\s+db)\b[\s\S]*\b(?:drop\s+(?:table|database|schema)|truncate\s+(?:table\s+)?\w|delete\s+from)\b/i
+// (`whole`: the command as written, whose SQL the shell's splitting at brackets would cut short)
+const sqlChange = (piece: string, whole = piece): Change | undefined => {
+  if (!SQL_DROPS.test(piece)) return undefined
+  const db = /\b(?:psql|mysql|sqlite3)\s+(?:-\S+\s+)*["']?((?:postgres(?:ql)?|mysql):\/\/[^\s"']+|\$\{?\w+\}?|[\w./-]+\.(?:db|sqlite3?))/.exec(piece)?.[1] ?? ''
+  const shownDb = /^\w+:\/\//.test(db) ? `the database at ${hostOf(db.replace(/^\w+:\/\/(?:[^@/]*@)?/, 'http://'))}` : /^\$/.test(db) ? `the database the setting ${db.replace(/[${}]/g, '')} points to` : db ? `the database file ${db}` : 'a database'
+  const sql = whole.includes(piece.split(' ').slice(-3).join(' ')) ? whole : piece
+  const drop = /\bdrop\s+(table|database|schema)\s+(?:if\s+exists\s+)?([\w."]+)/i.exec(sql)
+  const empty = /\btruncate\s+(?:table\s+)?([\w."]+)/i.exec(sql)
+  const rows = /\bdelete\s+from\s+([\w."]+)(\s+where\s+([^;"]{1,80}))?/i.exec(sql)
+  const kind = drop?.[1]?.toLowerCase()
+  // (a name as SQL quotes it, or with the command's own closing quote after it, said bare)
+  for (const m of [drop, empty, rows]) if (m) m[m === drop ? 2 : 1] = (m[m === drop ? 2 : 1] ?? '').replace(/"/g, '')
+  const does = drop
+    ? kind === 'table' ? `Delete the table ${drop[2]} and all its rows from ${shownDb}` : `Delete the ${kind} ${drop[2]} and everything in it, in ${shownDb}`
+    : empty ? `Delete every row of the table ${empty[1]} in ${shownDb}`
+    : rows?.[2] ? `Delete the rows of the table ${rows[1]} where ${oneLine(rows[3] ?? '')}, in ${shownDb}`
+    : `Delete every row of the table ${rows?.[1] ?? ''} in ${shownDb}`
+  return { isDelete: true, does, says: `It ${does.replace(/^Delete/, 'deletes')}.`, where: shownDb, undo: 'no', undoWhy: 'only a backup of the database can bring it back.', known: true }
+}
+// The request, or delete, each part of a command makes
+const changesIn = (piece: string, words: string[] | undefined, whole = piece): Change[] => {
+  // (a request made with a test key touches only made-up data)
+  const isTest = /sk_test_|[A-Z]_TEST_[A-Z]|\bSTRIPE_TEST\b/.test(piece)
+  if (words) {
+    // (the tool itself, or one handed to a shell: `bash -c "gh api ..."`, `echo "gh repo delete x" | sh`)
+    const first = progName(words[commandAt(words)] ?? '')
+    const isHanded = [...RUN_GIVEN, 'echo', 'printf', 'secret', 'admin', 'turn'].includes(first)
+    if (isHanded) words = piece.split(/\s+/).filter(Boolean)
+    const i = isHanded ? words.findIndex(one => progName(one) === 'gh' || progName(one) === 'curl') : commandAt(words)
+    const head = i < 0 ? '' : progName(words[i] ?? '')
+    if (head === 'gh' && words[i + 1] === 'api') {
+      const r = ghApiOf(words, i + 2)
+      const change = r ? requestChange(r, isTest) : undefined
+      return change ? [change] : []
+    }
+    if (head === 'gh') return [ghDeleteChange(words, i + 1)].flatMap(one => (one ? [one] : []))
+    if (head === 'curl') {
+      const r = curlOf(words, i + 1)
+      const change = r && !MAIL_URL.test(`https://${r.host}/${r.path}`) ? requestChange(r, isTest) : undefined
+      return change ? [change] : []
+    }
+  }
+  const sql = sqlChange(piece, whole)
+  if (sql) return [sql]
+  const cli = words ? cliChange(piece, words.slice(commandAt(words))) : undefined
+  if (cli) return [cli]
+  // a script's own request (Python's requests.delete, fetch with method DELETE): its address is the first in it
+  const url = DELETES.test(piece) ? (piece.match(URLS) ?? [])[0]?.replace(/[$'"`\\].*$/, '') : undefined
+  if (url) {
+    const host = hostOf(url)
+    const change = requestChange({ service: serviceOf(host), host, method: 'DELETE', path: pathOf(url).replace(/^\/+/, ''), fields: [] }, isTest)
+    return change ? [change] : []
+  }
+  return []
+}
+const UNDO_SAID: Record<Undo, string> = { yes: 'Yes', partly: 'Only partly', no: 'No', unknown: '' }
+const UNDO_ORDER: Undo[] = ['unknown', 'no', 'partly', 'yes']
+const undoLine = (undo: Undo, why: string) => `**Can it be undone:** ${undo === 'unknown' ? "Codopus can't tell from the command, so take it as no." : `${UNDO_SAID[undo]}${why.startsWith('but ') ? ', ' : ': '}${why}`}`
+// The card for what a command removes and changes in services: one card for the whole command, a removal and an addition of the
+// same profile's links one swap, every other change of the command said with it
+// (`unread`: what Codopus could read of a command whose meaning it could not, which only the task's own words say on its card)
+export type CardAct = Act & { unread?: string[] }
+const changeAct = (all: Change[]): CardAct => {
+  const swaps = all.filter(one => one.links)
+  const list = swaps[0]?.links?.list ?? ''
+  const off = swaps.flatMap(one => one.links?.off ?? [])
+  const on = swaps.flatMap(one => one.links?.on ?? [])
+  const swap: Change | undefined = off.length && on.length
+    ? { isDelete: true, does: `Replace the link ${andList(off.map(linkShort))} on ${list} with ${andList(on.map(linkShort))}`, says: `It takes ${andList(off)} off the list of links on ${list} and puts ${andList(on)} there in its place. Nothing on ${andList(off.map(one => hostOf(one).replace(/^www\./, '')))} itself is touched.`, where: list, undo: 'yes', undoWhy: 'the old link can be put back on your profile at any time.', known: true }
+    : undefined
+  const changes = swap ? [swap, ...all.filter(one => !one.links)] : all
+  const [first] = changes
+  const isOne = changes.length === 1 && first
+  const wheres = [...new Set(changes.map(one => one.where))]
+  const ask = isOne ? `${first.does}?` : changes.length === 2 ? `${changes[0]?.does} and ${lower(changes[1]?.does ?? '')}?` : `Make ${changes.length} changes${wheres.length === 1 ? ` in ${wheres[0]}` : ''}?`
+  const worst = UNDO_ORDER.map(undo => changes.find(one => one.undo === undo)).find(Boolean) ?? first
+  const verb = /^(\w+)/.exec(first?.does ?? '')?.[1] ?? 'Do'
+  return {
+    kind: 'delete',
+    ask,
+    yes: isOne ? `${verb} it` : changes.length === 2 ? 'Do both' : `Do all ${changes.length}`,
+    lines: [
+      `**What happens:** ${isOne ? first.says : `\n${changes.map(one => `- ${one.says}`).join('\n')}`}`,
+      `**Where:** ${andList(wheres)}.`,
+      undoLine(worst?.undo ?? 'unknown', worst?.undoWhy ?? ''),
+    ],
+    ...(changes.some(one => !one.known) ? { unread: changes.filter(one => !one.known).map(one => one.says) } : {}),
+  }
+}
 const MAIL_COMMANDS = /(?:^|[\s;&|(])(?:sendmail|mail\s+-s|mailx\s+-s|mutt\s|msmtp\s|swaks\s)|\baws\s+(?:ses|sesv2)\s+send-(?:raw-)?email\b|\bsmtplib\b[\s\S]*\.(?:sendmail|send_message)\s*\(|\bnodemailer\b[\s\S]*\.sendMail\s*\(/
 // rm of a whole folder of the home, the home itself or the disk's own top: no Bin, nothing to put back
 const rmWhole = (words: string[], home: string) => {
@@ -337,17 +805,48 @@ const rmWhole = (words: string[], home: string) => {
   return tops.find(one => one === '/' || one === home || /^\/[^/]+$/.test(one) || /^\/Users\/[^/]+$/.test(one) || (one.startsWith(`${home}/`) && !one.slice(home.length + 1).includes('/') && !one.slice(home.length + 1).startsWith('.'))) ?? ''
 }
 const NO_UNDO = "It can't be undone."
-export const commandActs = (command: string, scripts: string[], home: string, folder: string): Act[] => {
-  const acts: Act[] = []
-  const add = (act: Act) => void (acts.some(one => one.ask === act.ask) || acts.push(act))
-  const where = folder ? ` in ${folder.startsWith(`${home}/`) ? `~/${folder.slice(home.length + 1)}` : folder}` : ''
+// A here-document is read as what takes it: text written into a file (`cat > notes.sql <<EOF`) runs nothing; a database's own
+// tool runs it with that line; Python, Node and the like run it as a script of theirs; a shell or osascript runs it line by line.
+// (9 Dec: a task writing a SQL file that held "DROP TABLE", and one writing code that named `gem push`, each asked a card)
+const HERE_DB = ['psql', 'mysql', 'sqlite3', 'supabase']
+const HERE_SCRIPT = ['python', 'python3', 'node', 'ruby', 'perl', 'php', 'deno', 'bun', 'swift', 'tsx', 'npx']
+export const hereDocs = (command: string): { command: string; scripts: string[] } => {
+  const lines = command.split('\n')
+  const kept: string[] = []
+  const scripts: string[] = []
+  for (let n = 0; n < lines.length; n++) {
+    const line = lines[n] ?? ''
+    const m = /<<(-?)\s*(['"]?)([A-Za-z_][\w-]*)\2/.exec(line)
+    if (!m) {
+      kept.push(line)
+      continue
+    }
+    const end = lines.findIndex((one, k) => k > n && (m[1] ? one.trim() : one) === m[3])
+    const body = lines.slice(n + 1, end < 0 ? undefined : end)
+    const words = shellWords(line.slice(0, m.index).split(/[;&|(]/).pop() ?? '')[0] ?? []
+    const head = progName(words[commandAt(words)] ?? '')
+    if (RUN_GIVEN.includes(head) || head === 'osascript') kept.push(line, ...body)
+    else if (HERE_DB.includes(head)) kept.push(`${line} ${body.join(' ')}`)
+    else (HERE_SCRIPT.includes(head) && scripts.push(body.join('\n')), kept.push(line))
+    n = end < 0 ? lines.length : end
+  }
+  return { command: kept.join('\n'), scripts }
+}
+export const commandActs = (whole: string, given: string[], home: string, folder: string): CardAct[] => {
+  const { command, scripts: written } = hereDocs(whole)
+  const scripts = [...given, ...written]
+  const acts: CardAct[] = []
+  const add = (act: CardAct) => void (acts.some(one => one.ask === act.ask) || acts.push(act))
+  const shownFolder = folder.startsWith(`${home}/`) ? `~/${folder.slice(home.length + 1)}` : folder
+  const changes: Change[] = []
   for (const text of [command, ...scripts]) {
     const parts = text === command ? shellWords(command) : []
     const isRunGiven = parts.some(words => RUN_GIVEN.includes(progName(words[commandAt(words)] ?? '')) || runsInput(words))
-    const pieces = text === command ? parts.filter(words => isRunGiven || !ONLY_READ.includes(progName(words[commandAt(words)] ?? ''))).map(words => words.join(' ')) : [text]
+    const kept = parts.filter(words => isRunGiven || !ONLY_READ.includes(progName(words[commandAt(words)] ?? '')))
+    const pieces = text === command ? kept.map(words => words.join(' ')) : [text]
     // (read across its parts: a script fed in lines, as a here-document gives it, tells the app in one and sends in another)
     for (const act of scriptActs(pieces.join('\n'))) add(act)
-    for (const piece of pieces) {
+    for (const [n, piece] of pieces.entries()) {
       for (const url of piece.match(URLS) ?? []) {
         const host = hostOf(url)
         const service = MONEY_HOSTS.find(([test]) => test.test(host))?.[1]
@@ -357,9 +856,7 @@ export const commandActs = (command: string, scripts: string[], home: string, fo
           const to = emailTo(piece)
           const subject = subjectIn(piece)
           add({ kind: 'email', ask: `Send an email${to ? ` to ${to}` : ''}?`, yes: 'Send it', lines: [`It sends an email through ${host}.`, [to ? `- To: ${to}` : '', subject ? `- Subject: ${subject}` : ''].filter(Boolean).join('\n'), "It can't be undone: a sent email can't be taken back."].filter(Boolean) })
-        } else if (DELETES.test(piece)) {
-          add({ kind: 'delete', ask: `Delete ${cut(pathOf(url), 60)} on ${host}?`, yes: 'Delete it', lines: [`It asks ${service ?? host} to delete ${cut(pathOf(url), 120)}.`, NO_UNDO] })
-        } else if (WRITES.test(piece) && (MONEY_PATH.test(pathOf(url)) || (service && MONEY_PATH.test(url)))) {
+        } else if (!DELETES.test(piece) && WRITES.test(piece) && (MONEY_PATH.test(pathOf(url)) || (service && MONEY_PATH.test(url)))) {
           const name = service ?? host
           const amount = amountIn(piece, name === 'Stripe')
           const to = toIn(piece)
@@ -376,22 +873,26 @@ export const commandActs = (command: string, scripts: string[], home: string, fo
         const subject = subjectIn(piece)
         add({ kind: 'email', ask: `Send an email${to ? ` to ${to}` : ''}?`, yes: 'Send it', lines: [`It sends an email from this Mac.`, [to ? `- To: ${to}` : '', subject ? `- Subject: ${subject}` : ''].filter(Boolean).join('\n'), "It can't be undone: a sent email can't be taken back."].filter(Boolean) })
       }
-      if (SERVICE_DELETES.test(piece) || SQL_DROPS.test(piece)) {
-        const said = cut(oneLine(piece), 160)
-        add({ kind: 'delete', ask: `Delete with “${cut(oneLine(piece), 60)}”?`, yes: 'Delete it', lines: [`It deletes in a service or a database: ${said}${where}.`, NO_UNDO] })
-      }
+      changes.push(...changesIn(piece, text === command ? kept[n] : undefined, text))
       for (const [test, name] of DEPLOYS) {
         if (!(typeof test === 'function' ? test(piece) : test.test(piece)) || NOT_LIVE.test(piece)) continue
         const isPublish = /publish|upload|gem push|release create|eas submit/.test(piece)
-        add({ kind: 'deploy', ask: isPublish ? `Publish to ${name}?` : `Put it live on ${name}?`, yes: isPublish ? 'Publish it' : 'Put it live', lines: [`It runs ${cut(oneLine(piece), 120)}${where}.`, isPublish ? "It can't be undone: what is published stays out, and a new version is the only way past it." : "It can't simply be undone: it replaces what is live now, and only another deploy puts the old one back."] })
+        // (the folder it runs in, past the command's own cd's; deployFolder reads acts with no folder, so this asks nothing again)
+        const runsIn = folder ? deployFolder(command, home, folder) : ''
+        const at = runsIn.startsWith(`${home}/`) ? `~/${runsIn.slice(home.length + 1)}` : runsIn || shownFolder
+        const what = at ? `what is in ${at}` : 'this project'
+        const tag = /\bgh\s+release\s+create\s+([^\s-]\S*)/.exec(piece)?.[1]
+        add({ kind: 'deploy', ask: isPublish ? `Publish to ${name}?` : `Put it live on ${name}?`, yes: isPublish ? 'Publish it' : 'Put it live', lines: [tag ? `**What happens:** It publishes the release ${tag} of the repository in ${at || 'this folder'} on GitHub, where others can see it.` : isPublish ? `**What happens:** It publishes ${what} to ${name}, where others can get it.` : `**What happens:** It puts ${what} live on ${name}, in place of what is live there now.`, isPublish ? '**Can it be undone:** No: what is published stays out, and a new version is the only way past it.' : '**Can it be undone:** Not simply: only another deploy puts the old one back.'] })
       }
     }
     if (text === command)
       for (const words of shellWords(command)) {
         const gone = rmWhole(words, home)
-        if (gone) add({ kind: 'delete', ask: `Delete ${gone.startsWith(`${home}/`) ? `~/${gone.slice(home.length + 1)}` : gone === home ? 'your whole home folder' : gone} and everything in it?`, yes: 'Delete it', lines: [`It removes ${gone} and every file in it.`, "It can't be undone: nothing goes to the Bin."] })
+        if (gone) add({ kind: 'delete', ask: `Delete ${gone.startsWith(`${home}/`) ? `~/${gone.slice(home.length + 1)}` : gone === home ? 'your whole home folder' : gone} and everything in it?`, yes: 'Delete it', lines: [`**What happens:** It removes ${gone} and every file in it, on this Mac.`, "**Can it be undone:** No: nothing goes to the Bin."] })
       }
   }
+  // (only a command that deletes asks; whatever else it changes in services is said on the same card)
+  if (changes.some(one => one.isDelete)) add(changeAct(changes))
   return acts
 }
 
@@ -433,16 +934,60 @@ export const toolAct = (tool: string, input: Record<string, unknown>): Act | und
   return { kind, ask: `${capital(what)} with ${from}?`, yes: verb, lines: [`It uses “${what}” from ${from}.`, facts.join('\n'), kind === 'email' ? "It can't be undone: a sent email can't be taken back." : kind === 'money' ? "It can't be undone: once it goes, the money has left the account." : NO_UNDO].filter(Boolean) }
 }
 
+// ---- One card for the whole call, saying why ----
+// What the task said of the call (the command's own description), the task it is part of and the step it is on; `isRequest`: a
+// connector's tool, not a command
+export type CardWhy = { said: string; task: string; step: string; isRequest?: boolean }
+// Words of the task that say what a call does: a few plain words, never the command itself
+export const isPlainSaid = (said: string) => oneLine(said).split(' ').length >= 4 && !/[`$={}|<>\\]|--|&&|\b(?:gh|curl|psql|mysql|aws|gcloud|kubectl|http|wget)\s+\S/.test(said)
+export const PLAIN_BACK =
+  "Not run yet: Codopus can't tell from this command what it removes or changes, so {name}'s confirmation card couldn't say it. Run the same command again with a `description` that says in plain words what it removes or changes, in which service or account, and why, such as \"Remove the old claudopus.ai link from your GitHub profile, as the site moved to codopus.ai\". The card shows those words as yours."
+const KIND_ORDER: Act['kind'][] = ['money', 'email', 'delete', 'deploy', 'press']
+const UNDO_LINE = /^\*\*Can it be undone:\*\*|^It can't/
+// Every act of one call on one card (a press on the task's screen keeps a card of its own, as its grant is for that press): what it
+// does, where and whether it can be undone as read from the call, and why, from the task. Where the call could not be read, the
+// task's own words say what it does, and a task that gave none plainly is sent back to say it (`back`) before anything is asked
+export const plainCard = (acts: CardAct[], why: CardWhy): { acts: CardAct[]; back?: string } => {
+  const plain = acts.filter(one => !one.seal)
+  if (!plain.length) return { acts }
+  const said = oneLine(why.said).replace(/[.!]+$/, '')
+  const isSaid = isPlainSaid(said)
+  if (plain.some(one => one.unread?.length) && !isSaid) return { acts, back: PLAIN_BACK }
+  const told = plain.map(act =>
+    act.unread?.length
+      ? { ...act, ask: `${capital(said)}?`, lines: [`**What happens:** The task says: “${said}.” From the command itself Codopus reads only this: ${act.unread.join(' ')}`, ...act.lines.filter(line => !line.startsWith('**What happens:**'))] }
+      : act,
+  )
+  const [first] = told
+  const card: CardAct =
+    told.length === 1 && first
+      ? first
+      : {
+          kind: KIND_ORDER.find(kind => told.some(one => one.kind === kind)) ?? 'delete',
+          ask: `${told.map((one, n) => (n ? lower(one.ask.replace(/\?$/, '')) : one.ask.replace(/\?$/, ''))).join(told.length > 2 ? ', ' : ' and ').replace(/, ([^,]*)$/, ' and $1')}?`,
+          yes: told.every(one => one.yes === first?.yes) ? (first?.yes ?? 'Do it') : told.length === 2 ? 'Do both' : `Do all ${told.length}`,
+          lines: told.flatMap(one => [`**${one.ask}**`, ...one.lines]),
+        }
+  const isTold = told.some(one => one.unread?.length)
+  const part = why.task ? ` It is part of the task “${cut(oneLine(why.task), 120)}”${why.step ? `, at its step “${cut(oneLine(why.step), 120)}”` : ''}.` : ''
+  const whyLine = isSaid && !isTold ? `**Why:** “${said}”, in the task's own words.${part}` : part ? `**Why:**${part}` : ''
+  // (before whether it can be undone on a card of one act; after all of them on a card of several)
+  const at = told.length === 1 ? card.lines.findIndex(line => UNDO_LINE.test(line)) : -1
+  const lines = whyLine ? (at < 0 ? [...card.lines, whyLine] : [...card.lines.slice(0, at), whyLine, ...card.lines.slice(at)]) : card.lines
+  const source = isTold ? "What happens is in the task's own words, as Codopus couldn't read it from the command, which is under Show the command." : `Codopus read what happens from the ${why.isRequest ? 'request' : 'command'} itself, not from what the task said${isSaid ? '; only the why is in its words' : ''}.`
+  return { acts: [{ ...card, lines: [...lines, source] }, ...acts.filter(one => one.seal)] }
+}
+
 // What the task is told: the press it needs, and that typed words or another press never stand in for it
-export const CONFIRM_DENIED = "Refused by {name}: {name} pressed Don't allow on the confirmation card, so it did not happen. Don't do it another way, nor in steps. Carry on without it, and say in your report what was left out."
-export const CONFIRM_RAN = (yes: string) => `{name} pressed "${yes}" on the confirmation card, and Claude Code's own check then stopped your call, so Codopus ran exactly that command once for them, as their own: what it printed comes to you as a message. Don't run it again yourself.`
-export const CONFIRM_SAID = "Codopus holds every payment, sent email, delete and deploy for the person's own press on a confirmation card that says exactly what happens. Don't ask them first: prepare everything up to the last press, then make it, and Codopus asks."
+export const CONFIRM_DENIED = "Refused by {name}: {name} pressed Don't allow on the confirmation card. Don't do it another way, nor in steps. Carry on without it, and say in your report what was left out."
+export const CONFIRM_RAN = (yes: string) => `{name} pressed "${yes}" on the confirmation card, then Claude Code's own check stopped your call, so Codopus ran that command once as theirs: its output comes to you as a message. Don't run it again.`
+export const CONFIRM_SAID = "Codopus holds every payment, sent email, delete and deploy for the person's own press on a confirmation card. Don't ask them first: prepare everything up to the last press, then make it, and Codopus asks."
 
 // ---- The plain words of a command Claude Code blocked ----
 // Asked of a small model, from the command alone and what the task said it is: what it does, what it changes, whether it can be
 // undone, and any money. The command itself stays under them, folded, for whoever wants it
 export const PLAIN_SYSTEM =
-  'You explain one shell command to a person who does not read code, before they decide whether to let it run. Answer with exactly four lines, each starting with its label. "Does:" what it does, in one plain sentence. "Changes:" what it changes on their computer, in an account or on a website, or "Nothing, it only reads". "Undo:" "Yes" or "No", then in a few words how or why not. "Money:" any amount, with from and to, or "None". Name sites, files and accounts plainly. No code, no flags, no jargon, no guesses beyond what the command shows.'
+  'You explain one shell command to a person who does not read code, before they decide whether to let it run. Answer with exactly four lines, each starting with its label. "Does:" what it does, in one plain sentence. "Changes:" what it changes on their computer, in an account or on a website, or "Nothing, it only reads". "Undo:" "Yes" or "No", then in a few words how or why not. "Money:" any amount, with from and to, or "None". Name sites, files and accounts plainly. No code, flags, jargon or guesses beyond what the command shows.'
 export const plainPrompt = (command: string, description: string, reason: string) =>
   `What the task called it: ${description || '(nothing)'}\nWhy Claude Code stopped it: ${reason || '(no reason given)'}\nThe command:\n${cut(command, 3000)}`
 export const plainLines = (answer: string): string[] | undefined => {
@@ -491,11 +1036,11 @@ export const promptWords = (tool: string, input: unknown, workNamed: (id: string
 // ---- Moved from the joined hooks file, which is at its size limit ----
 // What a task is told of the person's answer on a card for a command Claude Code refused it (asking.tsx), with {Name} for named()
 export const REFUSAL_ANSWERED = (command: string, said: string, isReply: boolean) =>
-  `${isReply ? `{Name} replied, in their own words, when asked whether to run the command Claude Code refused you (${cut(oneLine(command), 200)}): ${said}` : `{Name} pressed "Don't allow" when asked whether to run the command Claude Code refused you (${cut(oneLine(command), 200)}).`} What Claude Code refused stays refused: do not do it, nor reach its result by other means. Carry on without it, and say in your report what was left out.`
+  `${isReply ? `{Name} replied in words when asked whether to run the command Claude Code refused you (${cut(oneLine(command), 200)}): ${said}` : `{Name} pressed "Don't allow" on the command Claude Code refused you (${cut(oneLine(command), 200)}).`} It stays refused: don't do it, nor reach its result another way. Carry on without it, and say in your report what was left out.`
 export const RUN_GONE = (command: string) =>
-  `{Name} pressed "Allow" on your card for the command Claude Code refused you (${cut(oneLine(command), 200)}), but Codopus no longer keeps that command, so it did not run. If you still need it, run exactly the same command once more: Claude Code refuses it again, and your card asks {name} afresh, where their press runs it. Do not reach its result another way.`
+  `{Name} pressed "Allow" for the command Claude Code refused you (${cut(oneLine(command), 200)}), but Codopus no longer keeps that command, so it did not run. If you still need it, run exactly the same command again: Claude Code refuses it, your card asks {name} afresh, and their press runs it. Don't reach its result another way.`
 export const REFUSAL_WORDS = (command: string, said: string) =>
-  `{Name} wrote to you, in their own words, about the command Claude Code refused you (${cut(oneLine(command), 200)}), which waits on your card for their Allow: “${said}”\nAnswer them with the \`ask\` tool: your answer in \`text\` (one plain line) and \`details\` (what it does and why, in everyday words), with no \`choices\`. Codopus shows it inside that permission, which keeps Allow and Don't allow: only their press runs the command, once, as theirs. Do not run it, or another way to the same end, yourself. With nothing else to do, end your step.`
+  `{Name} wrote to you about the command Claude Code refused you (${cut(oneLine(command), 200)}), which waits on your card for their Allow: “${said}”\nAnswer them with the \`ask\` tool: \`text\` (one plain line) and \`details\` (what it does and why, in everyday words), no \`choices\`. Codopus shows it inside that permission: only their press on Allow runs the command. Don't run it, or another way to the same end, yourself. With nothing else to do, end your step.`
 // The admin gate's seal: one HMAC per message under the gate's own key (gate.tsx)
 export const sealScript = (GATE_SERVICE: string) => `set -u
 PATH=/usr/bin:/bin
@@ -549,3 +1094,4 @@ export const isReleased = async (git: (args: string[]) => Promise<string>, tips:
   for (const tip of tips) if ((await git(['merge-base', tip, main])) === tip) return true
   return false
 }
+

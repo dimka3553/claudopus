@@ -26,7 +26,7 @@ let driver: Parameters<TestBody>[0] | undefined
 // which it is and how many there are. The build gives each test of the area its piece, so the pieces take about as long as each
 // other (by src/codopus/tests/seconds.json); a test it could not name, one a loop makes, goes by its place, the nth to piece n
 const PIECE = (globalThis as { codopusPiece?: readonly [number, number] }).codopusPiece ?? [0, 1]
-const PIECE_OF: { readonly [name: string]: number } = {"a finished card in the middle of a dozen comes to the top at once, outlined for two seconds on time, and stays there over what works, delivered and never under Done, after an hour and after another task finishes; only Mark as done puts it under Done; delivered, it has only Give feedback and Mark as done to press, at its bottom, failed Message and Dismiss at its top right, and neither press tells its task anything":0,"stopped and failed work is not brought up nor green: it stays in its place, the stopped one grey and the failed one in red, saying why, with Start again, each until it is dismissed":1,"a finished card that left a server running stays at the top after its moment, the server its row with a Stop, never back among the running, and stays there an hour on":2,"work that hands in its result with everything it set out to do done, leaving a server of its own running, has finished: green, and the server stays a row under its done card, with its Stop, until it is stopped":3,"work that hands in an answer while a copy of its own still runs, with that copy still its to-do, is refused and stays at work, its copy a row on its card; it finishes only when the copy is checked and it hands in its result":4,"the octopus turns happy and green when work finishes, for its pause, then goes back to work or to rest; stopped work, a closed panel and a reload leave none behind":4,"work that hands in its result with nothing of its own running finishes, though Claude Code still lists its run: the 14 Nov Azure card, which an answer passed on twice kept at work for hours, its clock running":4,"work that ended its step in words while a watch of its own runs has not finished: stopped by the chat or the engine, it is stopped, not done; a hand-back ends it done at once":3,"a finish while an ask waits goes right under the ask, never above it, and stays there, over what works":4,"scrolled down, a finish at the top is pointed at in green above the prompt for its two seconds, beside what waits":2,"a finish while a reply is being typed still shows at the top in green, under the ask being typed into, its words kept":4,"a task's report whose notice of its end never comes goes to the chat with the person's next message, once; a message to the task after its hand-back is a step of its own; a file it names or the chat sends from outside the chat's folder reaches the person as a copy inside it, which their click opens":2,"two that finish close together stack at the top newest first, each for its own two seconds":1,"a task keeps a finished part of its result while it works on: its card keeps working with its to-dos and helper, the part is kept as a result of its own and nothing of it goes into the chat; its last report still ends it":4,"the same words as a card answer still go when they answer a newer question, or when the person typed them in the chat":2}
+const PIECE_OF: { readonly [name: string]: number } = {"a finished card in the middle of a dozen comes to the top at once, outlined for two seconds on time, and stays there over what works, delivered and never under Done, after an hour and after another task finishes; only Mark as done puts it under Done; delivered, it has only Give feedback and Mark as done to press, at its bottom, failed Message and Dismiss at its top right, and neither press tells its task anything":0,"stopped and failed work is not brought up nor green: it stays in its place, the stopped one grey and the failed one in red, saying why, with Start again, each until it is dismissed":1,"a finished card that left a server running stays at the top after its moment, the server its row with a Stop, never back among the running, and stays there an hour on":2,"work that hands in its result with everything it set out to do done, leaving a server of its own running, has finished: green, and the server stays a row under its done card, with its Stop, until it is stopped":3,"work that hands in an answer while a copy of its own still runs, with that copy still its to-do, is refused and stays at work, its copy a row on its card; it finishes only when the copy is checked and it hands in its result":4,"the octopus turns happy and green when work finishes, for its pause, then goes back to work or to rest; stopped work, a closed panel and a reload leave none behind":4,"work that hands in its result with nothing of its own running finishes, though Claude Code still lists its run: the 14 Nov Azure card, which an answer passed on twice kept at work for hours, its clock running":4,"work that ended its step in words while a watch of its own runs has not finished: stopped by the chat or the engine, it is stopped, not done; a hand-back ends it done at once":3,"a finish while an ask waits goes right under the ask, never above it, and stays there, over what works":4,"scrolled down, a finish at the top is pointed at in green above the prompt for its two seconds, beside what waits":2,"a finish while a reply is being typed still shows at the top in green, under the ask being typed into, its words kept":4,"a task's report whose notice of its end never comes goes to the chat with the person's next message, once; a message to the task after its hand-back is a step of its own; a file it names or the chat sends from outside the chat's folder reaches the person as a copy inside it, which their click opens":2,"two that finish close together stack at the top newest first, each for its own two seconds":1,"a task keeps a finished part of its result while it works on: its card keeps working with its to-dos and helper, the part is kept as a result of its own and nothing of it goes into the chat; its last report still ends it":4,"a task that handed in its result and is started again by the person's new question is told that result reached them, and a report that mostly says it again is sent back once with their question; one that answers the question goes through (9 Dec: the person saw the same answer twice)":2,"the same words as a card answer still go when they answer a newer question, or when the person typed them in the chat":1}
 let declared = 0
 function test(name: string, body: TestBody): void
 function test(name: string, options: { timeoutMs?: number }, body: TestBody): void
@@ -1870,14 +1870,14 @@ test('a task keeps a finished part of its result while it works on: its card kee
   const reportsOf = () => [...files.keys()].filter(path => path.startsWith(`${MEMORY}/reports/`) && path.endsWith('/report.md'))
   const part = 'The beard research is done: short beards fit the films best.'
   const taken = (await $.tool.call({ tool: 'mcp__codopus__report', tool_use_id: 'r1', agentId: 'a1', message: part } as never)) as { result?: string }
-  expect(taken.result).toContain('Your task goes on')
+  expect(taken.result).toContain('Carry on with the rest')
   // A helper's result goes to its task, never to the chat
   expect(((await $.tool.call({ tool: 'mcp__codopus__report', tool_use_id: 'r2', agentId: 'a2', message: 'Half a jaw.' } as never)) as { result?: string }).result).toContain('you are a helper')
   // Kept at once as a result of its own, however short, and out of the chat: the task is told to send the chat no message about
   // it, and nothing on its card is held for the chat (6 Dec, the person: "No need for early looks. It's just confusing")
   expect(await until(async () => (reportsOf().length === 1 ? reportsOf() : undefined))).toHaveLength(1)
   expect(files.get(reportsOf()[0] ?? '')).toBe(`${part}\n`)
-  expect(taken.result).toContain('It is not shown in the chat')
+  expect(taken.result).toContain('not shown in the chat')
   expect(taken.result).not.toContain('SendMessage')
   await clock.advance(1000)
   expect([...files.values()].some(text => text.includes('"partsForChat"'))).toBe(false)
@@ -1921,8 +1921,8 @@ test('a task keeps a finished part of its result while it works on: its card kee
   expect((all ?? []).map(path => files.get(path)).some(text => text === `${short}\n\n---\n${rest.trim()}\n`)).toBe(true)
   const end = ((await $.prompt.submit({ text: '<task-notification>\n<task-id>a1</task-id>\n<status>completed</status>\n<summary>Agent "Beards and jawline" finished</summary>\n</task-notification>', wait: false, origin: { kind: 'task-notification' } } as never)) as { context?: string[] }).context?.join('\n') ?? ''
   expect(end).toContain('has finished, and its report follows')
-  expect(end).toContain('This is its short result, all of it that goes into the chat: pass it on to ')
-  expect(end).toContain(` opens it with Result on your reply, and it is in ${(all ?? []).find(path => files.get(path)?.includes('How it was built'))}`)
+  expect(end).toContain('This is its short result, all that goes into the chat: pass it on to ')
+  expect(end).toContain(` opens the rest with Result on your reply; it is in ${(all ?? []).find(path => files.get(path)?.includes('How it was built'))}`)
   expect(end).toContain('  It is not live yet.')
   expect(end).not.toContain('It holds at every angle')
   // One handed in again still without it goes through, and the chat is given it whole, to tell in a few lines
@@ -1931,7 +1931,7 @@ test('a task keeps a finished part of its result while it works on: its card kee
   expect(((await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'hb3', agentId: 'a4', message: long } as never)) as { deny?: string }).deny).toContain('does not begin with its short result')
   expect(((await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'hb4', agentId: 'a4', message: long } as never)) as { deny?: string }).deny).toBeUndefined()
   const whole = ((await $.prompt.submit({ text: '<task-notification>\n<task-id>a4</task-id>\n<status>completed</status>\n<summary>Agent "Chin" finished</summary>\n</task-notification>', wait: false, origin: { kind: 'task-notification' } } as never)) as { context?: string[] }).context?.join('\n') ?? ''
-  expect(whole).toContain(' its result now in the report\'s own words, first the full answer to what the person asked')
+  expect(whole).toContain(' its result now in the report\'s own words: the full answer to what the person asked')
   expect(whole).toContain('It holds at every angle')
   // A result of work that changed code shows what was made: one that does not say where it is, or names no picture and does not
   // say there is nothing to see, is asked for again, once, and told which; so is one that speaks of how the work was kept (7 Dec,
@@ -2057,8 +2057,8 @@ test("a task's report whose notice of its end never comes goes to the chat with 
     kinds[id] = 'general-purpose'
     await $.tool.call({ tool: 'SubagentHandback', tool_use_id: `hb-${id}`, agentId: id, message } as never)
     const told = await withMessage()
-    expect([id, told.includes('The rest of it names this file, which the person can open: /repo/.claudopus-files/Documents/posts/reddit.md. If one is the result itself')]).toEqual([id, listed])
-    expect([id, told.includes('send it to the person with SendUserFile in this same turn')]).toEqual([id, listed])
+    expect([id, told.includes('The rest names this file, which the person can open: /repo/.claudopus-files/Documents/posts/reddit.md. If one is the result itself')]).toEqual([id, listed])
+    expect([id, told.includes('send it with SendUserFile in this same turn')]).toEqual([id, listed])
   }
   expect(files.get('/repo/.claudopus-files/Documents/posts/reddit.md')).toBe('# The post')
   // Pictures the person asked for show in the chat with the result: each picture a result names, and those in a folder it names,
@@ -2075,7 +2075,7 @@ test("a task's report whose notice of its end never comes goes to the chat with 
   kinds.a5 = 'general-purpose'
   await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'hb-a5', agentId: 'a5', message: `Coupons before and after, in 3 screenshots.\nSee it:\n/repo/.claudopus-files/shots/\n\n---\n\nThe mockup:\n- ${HOME}/Documents/mock.webp\nThe set:\n${HOME}/data/faces` } as never)
   const shown = await withMessage()
-  expect(shown).toContain('It names 3 pictures, which the person sees only when you show them here')
+  expect(shown).toContain('It names 3 pictures, which the person sees only when you show them')
   expect(shown).toContain('display "render"), these files in this order: /repo/.claudopus-files/shots/2-before.png, /repo/.claudopus-files/shots/10-after.png, /repo/.claudopus-files/Documents/mock.webp.')
   expect(shown).not.toContain('faces/0.jpg')
   // (the label the pictures' folder stood under goes with it, as the reply shows them: no line counts them)
@@ -2111,4 +2111,31 @@ test("a task's report whose notice of its end never comes goes to the chat with 
   await $.turn.complete({ answer: 'ok', durationMs: 1, isAborted: false, turnId: 't-chat2', reason: 'answer' } as never)
   await clock.advance(6000)
   expect(submitted.filter(text => text.includes('Shelly') && text.startsWith(NOW)).length).toBe(1)
+})
+
+test("a task that handed in its result and is started again by the person's new question is told that result reached them, and a report that mostly says it again is sent back once with their question; one that answers the question goes through (9 Dec: the person saw the same answer twice)", async ($, on) => {
+  const agents: Record<string, string> = {}
+  const kinds: Record<string, string> = {}
+  const { appended } = world(on, { agents, kinds })
+  await $.session.start(start)
+  await $.prompt.submit({ text: 'play a game on the phone', wait: false, origin: composer })
+  const { agentId: id } = (await $.agent.spawn({ ...spawn, description: 'Play the game', prompt: 'play it' } as never)) as { agentId: string }
+  agents[id] = 'waiting'
+  kinds[id] = 'general-purpose'
+  const hand = async (hb: string, message: string) => ((await $.tool.call({ tool: 'SubagentHandback', tool_use_id: hb, agentId: id, message } as never)) as { deny?: string }).deny
+  const MATCH = 'No, the screen is not good enough to play the game live. It reads the board and drops cards exactly where I aim, but each of my moves took about 14 seconds, and I lost the one battle 0-3 with about a minute left.\n- A look comes back in 0.08 s, and a press shows on the phone after about 1.5 s.\n- All 8 cards landed within about 5 pixels of where I aimed.'
+  expect(await hand('hb1', MATCH)).toBeUndefined()
+  const ASKED = 'How should the screen be set up so the AI sees the game in as little context as possible?'
+  const given = ((await $.prompt.submit({ text: ASKED, wait: false, origin: composer } as never)) as { context?: string[] }).context?.join('\n') ?? ''
+  expect(given).toContain('I lost the one battle 0-3')
+  await $.tool.call({ tool: 'SendMessage', tool_use_id: 'm1', to: id, message: ASKED } as never)
+  const woke = await until(async () => appended.find(one => one.startsWith(`${id}: The message you just received`)))
+  expect(woke).toContain('Your report before it reached the person, who has read it')
+  agents[id] = 'running'
+  await $.tool.call({ tool: 'Bash', tool_use_id: 'b1', agentId: id, command: 'ls' } as never)
+  const repeated = await hand('hb2', `${MATCH.replace('No, the screen is', 'No, the task screen is still')} The best setup lets the screen react by itself and wakes the AI only when something changes.`)
+  expect(repeated).toContain('says again what your report before it said')
+  expect(repeated).toContain(`newest message to you was "${ASKED}"`)
+  const ANSWER = 'Show the AI only the app, as one line of words read from the screen and a small picture at 60% size, about 150 units a look against the 1,100 each look took in the match.\n- The screen acts by itself on rules the AI gives it, in milliseconds.\n- It wakes the AI only when something on the board changes.'
+  expect(await hand('hb3', ANSWER)).toBeUndefined()
 })

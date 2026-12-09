@@ -356,7 +356,7 @@ const newestPerTask = (all: Report[]) => {
 }
 const reportsTold = (all: Report[], now: number, list = newestPerTask(all)) =>
   list.length
-    ? `Results saved (what finished tasks left for ${who()} to read or act on), newest first (title · topic · when · its file):\n${list
+    ? `Results of finished tasks, newest first (title · topic · when · file):\n${list
         .slice(0, REPORTS_TOLD)
         .map(r => `- ${[cut(r.title, 70), cut(r.subject, 40), `${dated(r.at, now)} (${ago(r.at, now)})`, `${reportPath(r)}/report.md`].join(' · ')}`)
         .join('\n')}`

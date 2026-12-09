@@ -1095,6 +1095,9 @@ const textsOf = async (pane: PromptPane) => (await pane.findAll({ type: 'Text' }
 const labelsOf = async (pane: PromptPane) => (await pane.findAll({ type: 'Button' })).map(one => String(one.props.label ?? ''))
 // The grey lines that say what was pressed, each with how it is drawn
 const pressedLines = async (pane: PromptPane) => (await pane.findAll({ type: 'Text' })).filter(one => String(one.text ?? '').startsWith('✓ You pressed'))
+// A blocked command's block still on a1's card: its question not dim, or its Allow or Don't allow (a press leaves the question as a
+// dim row over the line of the press)
+const blockWaits = async (pane: PromptPane) => (await pane.findAll({ type: 'Text' })).some(one => one.text === BLOCKED && !one.props.dimColor) || (await pane.findAll({ type: 'Button' })).some(one => /^ask-a1-(allow|deny)-/.test(one.key ?? ''))
 // A held call's answer, which must come with the press alone: no second let go by wake(), no move of the clock
 const answered = async <T,>(call: Promise<T>) => Promise.race([call, new Promise<'still held'>(resolve => setTimeout(() => resolve('still held'), 10_000))])
 
@@ -1476,7 +1479,7 @@ test("a call Claude Code refuses a background task with no prompt, as auto mode 
   // it, never to get there another way, and runs nothing
   const deny = async () => list.press({ key: (await until(async () => (await list.findAll({ type: 'Button' })).find(one => /^ask-a1-deny-/.test(one.key ?? ''))))?.key ?? '' })
   await deny()
-  expect(await until(async () => ((await list.find({ type: 'Text', text: BLOCKED })) ? undefined : true))).toBe(true)
+  expect(await until(async () => ((await blockWaits(list)) ? undefined : true))).toBe(true)
   expect(pressRuns).toEqual([])
   await $.tool.call({ tool: 'Bash', agentId: 'a1', tool_use_id: 'b1', command: 'wc -l notes.md', description: 'Count the lines' } as never)
   await clock.advance(1000)
@@ -1495,10 +1498,10 @@ test("a call Claude Code refuses a background task with no prompt, as auto mode 
   expect(await hasDeny()).toBe(true)
   expect(pressRuns).toEqual([])
   await deny()
-  const told = await until(async () => appended.find(one => one.startsWith('a1: ') && one.includes('do not do it, nor reach its result by other means')))
-  expect(told).toContain(`pressed "Don't allow" when asked whether to run the command Claude Code refused you (wc -l notes.md)`)
+  const told = await until(async () => appended.find(one => one.startsWith('a1: ') && one.includes("don't do it, nor reach its result another way")))
+  expect(told).toContain(`pressed "Don't allow" on the command Claude Code refused you (wc -l notes.md)`)
   expect(told).toContain('Carry on without it, and say in your report what was left out.')
-  expect(await until(async () => ((await list.find({ type: 'Text', text: BLOCKED })) ? undefined : true))).toBe(true)
+  expect(await until(async () => ((await blockWaits(list)) ? undefined : true))).toBe(true)
   expect((await pressedLines(list)).map(one => [one.text, one.props.dimColor])).toEqual([["✓ You pressed “Don't allow”", true]])
   // (its next step reads that, so nothing of the press is left to send it when it ends)
   await steps($, 1, 'm', 'a1')
@@ -1517,7 +1520,7 @@ test("a call Claude Code refuses a background task with no prompt, as auto mode 
   const before = appended.filter(one => one.startsWith('a1: ')).length
   await deny()
   await clock.advance(5000)
-  expect(await until(async () => ((await list.find({ type: 'Text', text: BLOCKED })) ? undefined : true))).toBe(true)
+  expect(await until(async () => ((await blockWaits(list)) ? undefined : true))).toBe(true)
   expect([resumed.filter(one => one.startsWith('a1: ')), appended.filter(one => one.startsWith('a1: ')).length]).toEqual([[], before])
   expect(pressRuns).toEqual([])
   await list.unmount()
@@ -1631,11 +1634,11 @@ test("a connector's tool Claude Code refuses a task is asked on its card once, w
   expect(await until(async () => (log().includes('refusal of a change in /home/sam/work/site for a1 not put on its card: the same folder waits on it already') ? true : undefined))).toBe(true)
   expect((await textsOf(list)).filter(one => one === FOLDER)).toHaveLength(1)
   await list.press({ key: (await list.findAll({ type: 'Button' })).find(b => b.props.label === 'Try again')?.key ?? '' })
-  expect(await until(async () => appended.find(one => one.startsWith('a1: ') && one.includes('work in /home/sam/work/site. Make the same change once more now, exactly as before.')))).toContain('pressed "Try again" after being shown the line that lets this chat\'s tasks work in')
+  expect(await until(async () => appended.find(one => one.startsWith('a1: ') && one.includes('work in /home/sam/work/site. Make the same change again now, exactly as before.')))).toContain('pressed "Try again" after being shown the line that lets this chat\'s tasks work in')
   await change('f3', 'Edit', '/home/sam/work/site/src/app.ts')
   expect(await until(async () => list.find({ type: 'Text', text: FOLDER }))).toBeDefined()
   await list.press({ key: (await list.findAll({ type: 'Button' })).find(b => String(b.key ?? '').startsWith('ask-a1-choice-1-'))?.key ?? '' })
-  expect(await until(async () => appended.find(one => one.startsWith('a1: ') && one.includes('pressed "Don\'t allow" when asked to let this chat work in /home/sam/work/site')))).toContain('Do not change files there')
+  expect(await until(async () => appended.find(one => one.startsWith('a1: ') && one.includes('pressed "Don\'t allow" when asked to let this chat work in /home/sam/work/site')))).toContain("Don't change files there")
   // Nothing ran in the person's place
   expect(pressRuns).toEqual([])
   await list.unmount()
@@ -1686,7 +1689,7 @@ test("a command Claude Code blocked a task from running is asked on its card as 
   expect(await buttons()).toEqual(['Allow', "Don't allow"])
   expect((await list.findAll({ type: 'Input' } as never)).map(one => one.props.placeholder)).toEqual(['Answer in words'])
   await pressOn('-deny-')
-  expect(await until(async () => appended.find(one => one.startsWith('a1: ') && one.includes('do not do it, nor reach its result by other means')))).toBeDefined()
+  expect(await until(async () => appended.find(one => one.startsWith('a1: ') && one.includes("don't do it, nor reach its result another way")))).toBeDefined()
   expect(pressRuns).toEqual([])
   // Its Allow is there all the same when another copy of Codopus kept the command: one an update replaced, which saw the refusal
   // (27 Nov: a card came up 16 s after an update, and the new copy drew it with Don't allow alone). Pressed, it runs that command
@@ -1711,7 +1714,7 @@ test("a command Claude Code blocked a task from running is asked on its card as 
   await clock.advance(21_000)
   expect(await until(async () => ((await buttons()).includes('Allow') ? buttons() : undefined))).toEqual(['Allow', "Don't allow"])
   await pressOn('-allow-')
-  expect(await until(async () => appended.find(one => one.startsWith('a1: ') && one.includes('(dig +short TXT example.net)') && one.includes('no longer keeps that command, so it did not run')))).toContain('run exactly the same command once more')
+  expect(await until(async () => appended.find(one => one.startsWith('a1: ') && one.includes('(dig +short TXT example.net)') && one.includes('no longer keeps that command, so it did not run')))).toContain('run exactly the same command again')
   expect(pressRuns).toEqual([])
   await steps($, 1, 'txt', 'a1')
   view.hidden = []
@@ -1720,14 +1723,14 @@ test("a command Claude Code blocked a task from running is asked on its card as 
   expect(await until(async () => list.find({ type: 'Text', text: 'Claude Code blocked the release you allowed. Run it anyway?' }))).toBeDefined()
   expect((await details()).filter(one => one.startsWith('Runs once in '))).toEqual([expect.stringContaining("Your press allowed this release, then Claude Code's own safety check stopped it. Claude Code lets a command it blocked run only on a press on that command, so it needs this second press.")])
   await pressOn('-deny-')
-  expect(await until(async () => (appended.filter(one => one.startsWith('a1: ') && one.includes('do not do it, nor reach its result by other means')).length === 2 ? true : undefined))).toBe(true)
+  expect(await until(async () => (appended.filter(one => one.startsWith('a1: ') && one.includes("don't do it, nor reach its result another way")).length === 2 ? true : undefined))).toBe(true)
   expect(pressRuns).toEqual([])
   // Blocked in a folder outside the chat's, its block says so and how to let tasks work there; in a folder the chat's settings
   // add, it says nothing of it
   files.set('/home/sam/work/site/.git', '')
   files.set('/repo/.claude/settings.local.json', JSON.stringify({ permissions: { additionalDirectories: ['~/shared'] } }))
   const OUTSIDE = 'This chat was opened in /repo, and ~/work/site is outside it, so Claude Code blocks what the task does there, one command at a time. To let tasks work there, type /add-dir /home/sam/work/site in the chat, or open a chat in ~/work/site or in a folder that holds both.'
-  const denied = async (n: number) => until(async () => (appended.filter(one => one.startsWith('a1: ') && one.includes('do not do it, nor reach its result by other means')).length === n ? true : undefined))
+  const denied = async (n: number) => until(async () => (appended.filter(one => one.startsWith('a1: ') && one.includes("don't do it, nor reach its result another way")).length === n ? true : undefined))
   await refuse('b02', { command: 'cd ~/work/site/src && git push', description: 'Push the site' })
   expect(await until(async () => (await details()).find(one => one.includes(OUTSIDE)))).toContain(`${OUTSIDE}\n\nOnly your press on Allow runs it.`)
   expect(files.get(`${MEMORY}/log.md`) ?? '').toContain("refusal of Bash for a1 in /home/sam/work/site, outside the chat's folders (/repo)")
@@ -1774,12 +1777,12 @@ test("a command Claude Code blocked a task from running is asked on its card as 
   expect([String(runner).endsWith('/bin/run-it'), how, ran, folder]).toEqual([true, 'start', command, '/repo'])
   expect(String(out)).toMatch(/\/runs\/.+\.log$/)
   // The task, still at work, is told it runs, where its output goes, and that its end comes as a message
-  expect(await until(async () => appended.find(one => one.startsWith('a1: ') && one.includes('pressed "Allow" on your card') && one.includes('it is running for them now') && one.includes(`What it prints goes to ${out}`)))).toBeDefined()
+  expect(await until(async () => appended.find(one => one.startsWith('a1: ') && one.includes('pressed "Allow" on your card') && one.includes('it is running for them now') && one.includes(`Its output goes to ${out}`)))).toBeDefined()
   expect((await check('chk-2')).decision).toBe('ask')
   // (its next step reads that, so nothing of the press is left to send it when it ends)
   await steps($, 1, 'm', 'a1')
   // The block went with the press: one grey line says what was pressed
-  expect(await until(async () => ((await list.find({ type: 'Text', text: BLOCKED })) ? undefined : true))).toBe(true)
+  expect(await until(async () => ((await blockWaits(list)) ? undefined : true))).toBe(true)
   expect((await pressedLines(list)).map(one => [one.text, one.props.dimColor])).toEqual([['✓ You pressed “Allow”', true]])
   // Running: one quiet line with how long it has run, and Stop; the command is not shown again
   files.set(String(out), 'ns1.example.net.\n')
@@ -1817,9 +1820,9 @@ test("a command Claude Code blocked a task from running is asked on its card as 
   await clock.advance(5000)
   // (each look draws the panel, the hook it goes from)
   const woke = await until(async () => ((await list.find({ type: 'Text', text: /./ })), resumed.find(one => one.startsWith('a1: ') && one.includes('ns2.example.net.'))))
-  expect(woke).toContain(`ran for them, exactly as shown, once, as their own, in /repo:\n${command}\nIt ended well after`)
+  expect(woke).toContain(`ran for them once, as their own, in /repo:\n${command}\nIt ended well after`)
   expect(woke).toContain(`Its whole output is in ${out}`)
-  expect(woke).toContain('it is no permission')
+  expect(woke).toContain('That press is no permission')
   expect(woke).toContain('this message starts you again')
   expect(files.get(`${MEMORY}/log.md`)).toContain('the message that waited for a1 went from a hook')
   expect(pressRuns).toHaveLength(1)

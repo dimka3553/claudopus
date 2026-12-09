@@ -46,7 +46,7 @@ const toolHooks = (on: On) => {
     const name = await topicNamed($, input.name.trim())
     // A test's or a scratch folder's topic is kept out of the index every chat is given
     const known = (await readIndex($)).find(one => slug(one.name) === slug(name))
-    if (isScratchTopic(input.repo?.trim() || known?.repo || '')) return { result: named(`Not recorded: ${input.repo?.trim() || known?.repo} is a test or scratch folder, and topics are for {name}'s own work.`) }
+    if (isScratchTopic(input.repo?.trim() || known?.repo || '')) return { result: named(`Not recorded: ${input.repo?.trim() || known?.repo} is a test or scratch folder, not {name}'s own work.`) }
     const brief = input.brief?.trim() ?? ''
     const added = input.add?.trim() ?? ''
     const isLong = withoutLatest(brief).length > PAGE_CHARS
@@ -65,7 +65,7 @@ const toolHooks = (on: On) => {
     const said = [
       added ? `History: ${historyOf(saved.name)} (added to)` : '',
       `Page: ${page}${brief && !isLong ? ' (rewritten)' : ''}`,
-      isLong ? `The page was not rewritten: \`brief\` was ${brief.length} characters, over the ${PAGE_CHARS} a page holds. Keep the page to what a fresh task needs first (where things are, where each line of work stands, what is decided, what is open) and put the detail in \`add\`.` : '',
+      isLong ? `Page not rewritten: \`brief\` was ${brief.length} characters, over the ${PAGE_CHARS} a page holds. Keep it to what a fresh task needs first and put the detail in \`add\`.` : '',
     ].filter(Boolean)
     return { result: `- ${[saved.name, saved.repo, saved.session, saved.state, saved.summary].join(' | ')}\n${said.join('\n')}` }
   })
@@ -128,7 +128,7 @@ const toolHooks = (on: On) => {
     const input = e as unknown as { item?: string; state?: string; was?: string }
     const text = oneLine(input.item ?? '').slice(0, 200)
     if (!text) return { result: 'A to-do needs its words.' }
-    if (e.agentId === undefined) return { result: "Only a background task has a to-do in the panel; the chat has none." }
+    if (e.agentId === undefined) return { result: "Only a background task has to-dos." }
     const state: Item['state'] | undefined = input.state === 'done' || input.state === 'dropped' || input.state === 'open' || input.state === 'doing' ? input.state : undefined
     const old = slug(input.was?.trim() ? input.was : text)
     let items: Item[] = []
@@ -219,13 +219,15 @@ const toolHooks = (on: On) => {
     }
     if (!given1 && POINTS_AWAY.test(asked)) return { result: named(POINTS_BACK) }
     const given0 = oneLine(typeof input.command === 'string' ? input.command : '').slice(0, 1000)
+    const pressBack = askCommandBack(given0)
+    if (pressBack) return { result: named(pressBack) }
     // (a folder as Windows writes it, C:\x, is kept with forward slashes, which every shell there takes)
     const givenCwd = typeof input.cwd === 'string' ? slashed(input.cwd.trim()) : ''
     const hasFolder = isAbsPath(givenCwd)
     // A command is given whole, runnable as it is wherever the person types it: it starts in its folder, and one that starts with a
     // path relative to a folder never named is refused, since the person types it somewhere else
     if (given0 && !hasFolder && /^(?:\.{1,2}\/|[\w-][\w.-]*\/)/.test(given0)) {
-      return { result: 'Not shown: the command starts with a path relative to a folder it does not name. Give `cwd`, the full path of the folder it runs in, or a full path, so it runs as it is wherever it is typed.' }
+      return { result: 'Not shown: the command starts with a relative path. Give `cwd`, the full path of the folder it runs in, or a full path.' }
     }
     const command = given0 && hasFolder && !/^cd\s/.test(given0) ? `cd ${zshQuoted(givenCwd)} && ${given0}` : given0
     // Copy is for text pasted elsewhere: a sentence of instructions, or the ask's own words, gets none
@@ -284,30 +286,30 @@ const toolHooks = (on: On) => {
       sentReplies.delete(own.id)
       redraw($)
       await askAloud($, own, text).catch(err => log($, `answer not told: ${String(err)}`))
-      return { result: `Shown inside the permission on your card, under ${who()}'s words. It keeps Allow and Don't allow until ${who()} presses one, and that press comes back to you as a message. Don't run it again before then. With nothing else to do, end your step.` }
+      return { result: `Shown inside the permission on your card. ${who(true)}'s press of Allow or Don't allow comes to you as a message: don't run it again before then. With nothing else to do, end your step.` }
     }
     const releaseGiven = typeof input.release === 'string' ? slashed(input.release.trim()) : ''
     const release = isAbsPath(releaseGiven) && choices.length && !before.find(one => one.id === e.agentId)?.parentId && (await $.fs.stat(releaseGiven).catch(() => undefined))?.kind === 'dir' ? releaseGiven : ''
     // A go-ahead its person already pressed on its result (gate.tsx, pushPressed): answered by that press, with nothing on its card
     const pushTop = release ? topOf(before, e.agentId ?? '') : ''
     if (pushTop && (await pushedFor($, pushTop)) && (await allowRelease($, pushTop, release))) return (pushPressed.delete(pushTop), { result: named(PUSH_ANSWERED(before.find(one => one.id === pushTop)?.pushed?.label ?? choices[0] ?? '', release)) })
-    // A task asks one thing at a time: its new question takes the place of every earlier one of its own still open, which it is told
-    // to ask again once this one is answered (7 Dec, the person: "it's asking me two things at the same time, so that's obviously
-    // something that has to be fixed"). A helper's question, or its task's, stays beside it. Empty text clears the asker's own questions, never a helper's or its task's. A permission (a command or
-    // action Claude Code blocked) and a key's box are never taken away by the task: they stay until the person answers them (2 Dec:
-    // a task took its key's box off its card seven seconds after asking, a permission came up in its place, and the person, reaching
-    // for the box, saw an approval answer itself and then ask again)
+    // One thing at a time, never in place of one the person may be answering: asked while its own is open, it waits under it as next
+    // (keepAsks; 9 Dec: "it just asked a completely new question immediately"). Empty text takes back its own, said on the card.
+    // Permissions and key boxes stay until answered (2 Dec: a box taken off seven seconds after asking)
     const asker = e.agentId
     await colourBuild($, false).catch(() => undefined)
     const comesFrom = saidLast(topOf(before, asker ?? ''))
     const isOwnAsk = (one: Todo, ask: Ask) => (ask.from ?? one.id) === asker && !ask.refused && !ask.rule
     let cleared: Ask[] = []
-    let replaced: Ask[] = []
-    await change($, asker, one => {
-      if (!text) return ((cleared = asksOf(one).filter(ask => isOwnAsk(one, ask))), withAsks(one, asksOf(one).filter(ask => !isOwnAsk(one, ask))))
-      replaced = asksOf(one).filter(ask => isOwnAsk(one, ask) && !ask.isResult && !ask.replied && ask.text !== text)
+    let queuedUnder = ''
+    await change($, asker, (one, now) => {
+      const next = (one.asksNext ?? []).filter(ask => !isOwnAsk(one, ask))
+      const back = asksOf(one).findLast(ask => isOwnAsk(one, ask) && !ask.isResult && !ask.replied)
+      if (!text) return ((cleared = asksOf(one).filter(ask => isOwnAsk(one, ask))), { ...withAsks(one, asksOf(one).filter(ask => !isOwnAsk(one, ask))), asksNext: next.length ? next : undefined, ...(back ? { takenBack: { text: back.text, at: now } } : {}) })
+      const asked = { text, ...(comesFrom ? { asked: comesFrom } : {}), ...(release ? { release } : {}), ...(details ? { details } : {}), ...(copy ? { copy } : {}), ...(command ? { isCommand: true, cwd: folder } : {}), ...(choices.length ? { choices } : {}), from: asker, ...(pictures.length ? { pictures } : {}), ...(screenName ? { screen: true } : {}), at }
+      if (back && back.text !== text) return ((queuedUnder = back.text), { ...one, asksNext: [...(one.asksNext ?? []).filter(ask => !(isOwnAsk(one, ask) && ask.text === text)), asked] })
       const kept = asksOf(one).filter(ask => !ask.isResult && !isOwnAsk(one, ask))
-      return withAsks(one, [...kept, { text, ...(comesFrom ? { asked: comesFrom } : {}), ...(release ? { release } : {}), ...(details ? { details } : {}), ...(copy ? { copy } : {}), ...(command ? { isCommand: true, cwd: folder } : {}), ...(choices.length ? { choices } : {}), from: asker, ...(pictures.length ? { pictures } : {}), ...(screenName ? { screen: true } : {}), at }])
+      return withAsks(one, [...kept, asked])
     })
     const list = await read($, todos)
     const card = list.find(one => one.id === topOf(list, asker))
@@ -316,7 +318,7 @@ const toolHooks = (on: On) => {
       const stays = card ? [...asksOf(card).filter(ask => ask.from === asker && (ask.refused || ask.rule)), ...keyAsksOf(card).filter(ask => ask.from === asker)].length : 0
       return { result: `${cleared.length > 1 ? `Cleared: your card no longer has your ${cleared.length} questions.` : cleared.length || !stays ? 'Cleared: your card no longer has a question.' : 'Nothing cleared.'}${stays ? STAYS_ON_CARD(who()) : ''}` }
     }
-    if (card) for (const ask of replaced) await askGone($, card, undefined, ask)
+    if (queuedUnder) return (redraw($), { result: named(ASK_QUEUED(queuedUnder, who())) })
     // The same ask said again is not told again
     if (card && was?.text !== text) await askAloud($, card, text).catch(err => log($, `ask not told: ${String(err)}`))
     // A fingerprint asked for opens the window at once
@@ -328,7 +330,7 @@ const toolHooks = (on: On) => {
     // A command for the person opens in a terminal only on their press of the card's button: nothing opens by itself
     const leavesOpen = (Array.isArray(input.choices) ? input.choices : []).some(one => typeof one === 'string' && LEAVES_OPEN.test(plainWords(one)))
     const screen = screenName ? SCREEN_ASKED(who(), runnerAt(pluginRoot($), 'screen'), screenName, Boolean(touch)) : screenName === '' ? SCREEN_MISSING(runnerAt(pluginRoot($), 'screen')) : ''
-    return { result: ASK_SHOWN({ who: who(), Who: who(true), mac: thisMac(), command, given0, copy, choices, details, isAfar: isRunFromAfar, isLinux, isWindows, isLong: text !== asked, isTooLong: whole.length > ASK_DETAILS, most: ASK_DETAILS, release, releaseGiven, leavesOpen, isScreen: Boolean(screenName), hadChoices: Array.isArray(input.choices) && input.choices.length > 0, drawn: Boolean(drawn), pictures: pictures.length, lost: lostPics, open: card ? asksOf(card).length : 1, gone: replaced.map(ask => cut(ask.text, 100)), screen }) }
+    return { result: ASK_SHOWN({ who: who(), Who: who(true), mac: thisMac(), command, given0, copy, choices, details, isAfar: isRunFromAfar, isLinux, isWindows, isLong: text !== asked, isTooLong: whole.length > ASK_DETAILS, most: ASK_DETAILS, release, releaseGiven, leavesOpen, isScreen: Boolean(screenName), hadChoices: Array.isArray(input.choices) && input.choices.length > 0, drawn: Boolean(drawn), pictures: pictures.length, lost: lostPics, open: card ? asksOf(card).length : 1, screen }) }
   })
 
   // A task keeps a part of its result that is finished while it goes on with the rest (20 Nov: "allow subagents to have multiple
@@ -363,7 +365,7 @@ const toolHooks = (on: On) => {
     const answers = choicesOf(input.choices, LEAVES_OPEN)
     const text = oneLine(input.text ?? '').slice(0, NOTE_CHARS)
     if (!text) return { result: 'A note needs its text.' }
-    if (e.agentId === undefined) return { result: "Only a background task keeps a log in the panel; the chat has none." }
+    if (e.agentId === undefined) return { result: "Only a background task writes notes." }
     const about = cut(aboutOf(input.details), ASK_DETAILS)
     if (asked?.length) await colourBuild($, false).catch(() => undefined)
     const lacks = asked?.length && !(await asksUnchecked($)) ? thinAsk(about, resultChoices(asked, answers)) : ''
@@ -381,9 +383,9 @@ const toolHooks = (on: On) => {
     const card = list.find(one => one.id === topOf(list, e.agentId ?? ''))
     const words = [...(card?.entries ?? [])].reverse().find(entry => entry.kind === 'steer')?.text ?? ''
     said = words || task
-    const handed = `A message from ${who()} to the task "${card?.title || 'in the background'}" is a new task of its own, not part of that task, and that task hasn't done it. Start it as its own background task: ${task}${words ? `\n${who(true)}'s words: “${words}”` : ''}`
+    const handed = `${who(true)} sent the task "${card?.title || 'in the background'}" a message that is a new task of its own, which that task hasn't done. Start it as a background task: ${task}${words ? `\n${who(true)}'s words: “${words}”` : ''}`
 
-    return { result: `Noted. Hand the task to the chat now: call SendMessage (load it with ToolSearch if needed) with to "main" and this message, exactly:\n${handed}\nThen continue your own task; don't do that new one here.` }
+    return { result: `Noted. Now send the chat this message, exactly, with SendMessage (ToolSearch loads it) to "main":\n${handed}\nThen go on with your own task; don't do the new one.` }
   })
 
 }

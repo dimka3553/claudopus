@@ -120,7 +120,7 @@ The panel's header has these buttons (Results once there is a result):
 | **Progress** | A switch at its top shows one of three. **Progress**: each goal's month of results, an area for each line of work, and an area's own timeline. **Stats**: tokens, cost at API prices, tasks done and time saved, from Claude Code's own records. **Leaderboard**: the board's top 10 for today, 7 days, 30 days or all time; join it there with a username of your own, choose whether your stats are public, and leave whenever you like; nothing is sent before you join. |
 | **Config** | Every setting, and the rules (below). Each shows what is in force, and **Reset** puts it back to what shipped. Its **Memory** opens the memory folder `~/.claude/codopus`: your messages word for word, results, notes on each topic, and a list of the keys you've given by name and where each is saved (never a value). |
 | **About** | What Codopus is, the version this chat runs, what changed in each version, and links. |
-| **Feedback** | Tell the Codopus team what isn't working. Claude reads how you use Codopus and writes what it finds; you see every word and choose Anonymized or In full, and nothing is sent until you press Send. |
+| **Feedback** | Tell the Codopus team what you don't like. Send just your words, or have Claude gather evidence from how you use Codopus first; you see every word, choose Anonymized or In full, and nothing is sent until you press Submit. |
 
 `/codopus` opens the panel; `/servers` lists the local servers running from your home folder and names the chat that started each, where it can.
 
@@ -176,7 +176,7 @@ More on each in the [guide](mods/codopus/docs/guide.md#settings).
 ## Privacy
 
 - Everything Codopus saves is in `~/.claude/codopus` on your machine. Delete the folder and it's gone.
-- Codopus sends data only to Claude, through Claude Code, and to your own Macs over SSH if you name them. It reads the version page on codopus.ai to check for updates, and it contacts GitHub only when you press Download or Install. Feedback goes to the Codopus team only when you press Send in the Feedback tab, word for word as it shows there. There is no telemetry.
+- Codopus sends data only to Claude, through Claude Code, and to your own Macs over SSH if you name them. It reads the version page on codopus.ai to check for updates, and it contacts GitHub only when you press Download or Install. Feedback goes to the Codopus team only when you press Submit in the Feedback tab, word for word as it shows there. There is no telemetry.
 - Keys stay in this Mac's keychain, or on Linux and Windows in files under `~/.local/share/claudopus/keyring` that only you can read. Codopus never saves an admin password. An admin command runs only after you allow it on its card, with the system's own `PATH`.
 - The two small notification apps are committed built; `mods/codopus/notifier/checksums.txt` holds the SHA-256 of each of their files, and every release checks the committed apps still match it.
 

@@ -242,21 +242,7 @@ const agentStarted = ($: EngineInterface, toolUseId: string | undefined) => {
 // by Claude Code and carries on without it. Only a file change in a folder outside the chat's asks, as a line typed in the chat
 // lets it through (refusedOutside)
 const BLOCKED_ASK = 'Claude Code blocked this command. Run it anyway?'
-// A check that gave no verdict is no refusal: Claude may try again as it is
-const NO_VERDICT = /gave no verdict|transient failure/i
-// Only Claude Code's own refusal counts, never a failing call whose output holds the same words (a search, a test); the reason kept
-// is only what Claude Code gave in its "Reason: [...]", never the rest of its words, which are for the model
-const refusalOf = (r: { deny?: unknown; result?: unknown; text?: unknown; isError?: unknown } | undefined): { who: string; reason: string } | undefined => {
-  if (!r) return undefined
-  const said = [r.deny, ...(r.isError ? [r.result, r.text] : [])].map(one => (typeof one === 'string' ? one.trim() : '')).filter(Boolean)
-  for (const words of said) {
-    const found = CC_REFUSALS.find(([start]) => words.startsWith(start))
-    if (!found || NO_VERDICT.test(words)) continue
-    const reason = /^[^\n]*?Reason: \[([^\]\n]{1,200})\]/.exec(words)?.[1] ?? ''
-    return { who: found[1], reason: cut(oneLine(reason), 120) }
-  }
-  return undefined
-}
+// (refusalOf: plain.ts)
 const refusedByClaudeCode = async ($: EngineInterface, agent: string, tool: string, call: Record<string, unknown>, r: Parameters<typeof refusalOf>[0]) => {
   const refusal = refusalOf(r)
   if (!refusal || !dir || isOff) return
@@ -295,12 +281,6 @@ const refusedByClaudeCode = async ($: EngineInterface, agent: string, tool: stri
 }
 const TRY_AGAIN = 'Try again'
 const connectorRuleOf = (tool: string) => (/^mcp__[A-Za-z0-9_-]+__[A-Za-z0-9_-]+$/.test(tool) && !tool.startsWith('mcp__codopus__') ? tool : '')
-// What the call was, in short: its own input, without the engine's own fields
-const connectorInput = (call: Record<string, unknown>) => {
-  const { tool: _tool, tool_use_id: _id, agentId: _agent, ...input } = call
-  const text = Object.keys(input).length ? JSON.stringify(input) : ''
-  return text ? cut(oneLine(text), 300) : ''
-}
 const refusedConnector = async ($: EngineInterface, agent: string, top: string, own: Todo | undefined, tool: string, call: Record<string, unknown>, reason: string) => {
   const rule = connectorRuleOf(tool)
   const name = rule.split('__').slice(2).join('__').replace(/_/g, ' ')
@@ -361,10 +341,10 @@ const CONNECTOR_ANSWERED = (rule: string, said: string, isReply: boolean) =>
   rule.startsWith(FOLDER_RULE)
     ? FOLDER_ANSWERED(rule.slice(FOLDER_RULE.length), said, isReply, who(true), TRY_AGAIN, DONT_ALLOW)
     : isReply
-    ? `${who(true)} replied, in their own words, when asked to let your tasks use ${rule}, which Claude Code refused you: ${said}\nTheir words do not let it through: only the rule in their own Claude Code settings does, which the command on your card adds. If they say they have added it, call it once more exactly as before; otherwise answer them with the \`ask\` tool, or carry on without it.`
+    ? `${who(true)} replied, in their own words, when asked to let your tasks use ${rule}, which Claude Code refused you: ${said}\nWords do not let it through: only the rule in their Claude Code settings does, which the command on your card adds. If they say they added it, call it once more exactly as before; otherwise answer with the \`ask\` tool, or carry on without it.`
     : said === TRY_AGAIN
-      ? `${who(true)} pressed "${TRY_AGAIN}" after being shown the command that adds ${rule} to their Claude Code settings. Call it once more now, exactly as before. If Claude Code refuses it again, the rule is not in yet and your card asks again: do not ask in words, and do not reach its result another way.`
-      : `${who(true)} pressed "${DONT_ALLOW}" when asked to let your tasks use ${rule}, which Claude Code refused you. Do not do it, nor reach its result by other means. Carry on without it, and say in your report what was left out.`
+      ? `${who(true)} pressed "${TRY_AGAIN}" after being shown the command that adds ${rule} to their Claude Code settings. Call it once more now, exactly as before. If Claude Code refuses it again, your card asks again: do not ask in words or reach its result another way.`
+      : `${who(true)} pressed "${DONT_ALLOW}" when asked to let your tasks use ${rule}, which Claude Code refused you. Do not do it or reach its result another way. Carry on without it, and say in your report what was left out.`
 
 // What the task is told of the person's answer to that card: what was refused stays refused
 // Allow pressed on a card whose command Codopus no longer keeps (runit.tsx, runIt): nothing ran, and the same command tried again

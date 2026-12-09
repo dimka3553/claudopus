@@ -1,6 +1,6 @@
 #!/bin/bash
-# A task's own screen: a display out of the person's sight where the task opens a browser and apps, clicks, types and takes
-# pictures, so the person's own screen, mouse and keyboard stay theirs. The program is screen/screen (built from screen/main.swift
+# A task's own screen: a display of its own where the task opens a browser and apps, clicks, types and takes pictures, so the
+# person's own screen, mouse and keyboard stay theirs, and they look at it from View screen on the task's card whenever they want. The program is screen/screen (built from screen/main.swift
 # by screen/build.sh); this runs it.
 #   screen NAME start [--size WxH]    make the screen and serve it until stopped: run it in the background. NAME is the task's own
 #                                     (its scratch folder's name), and the screen goes when this ends, however it ends
@@ -36,8 +36,8 @@
 #   screen list                       the screens there are    screen check   whether this Mac allows it     screen help
 # Exit 0 done, 1 it could not, 2 wrong words, 3 the person has the screen, 4 no such screen, 5 already there, 7 a press that waits for the
 # person's confirmation, 69 not on this system.
-# A screen nobody uses costs next to nothing: its browser is hidden while its page moves unseen, and closed once the screen has
-# stood still for ten minutes, to open again with its pages and sign-ins at the task's next step. Each screen is served by its own
+# A screen nobody uses costs next to nothing: its browser rests, drawing nothing, while its page moves, and closes once the screen
+# has stood still for ten minutes (View screen brings it back), to open again with its pages and sign-ins at the task's next step. Each screen is served by its own
 # copy of the program (screens/own/…), as programs from one file take each other's pictures of the screen away.
 # A Mac with macOS 14 or later only: the screen is a virtual display, and nothing like it is built for Linux or Windows yet.
 #   screen stop-all                   stops every task screen at once (the panel's Stop all screens); each task is told why
