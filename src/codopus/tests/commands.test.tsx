@@ -168,8 +168,8 @@ test("a page Claude's page reader refused for its robots.txt is read by Codopus 
     expect(r.isError).toBeUndefined()
     expect(r.result?.code).toBe(200)
     const text = String(r.result?.result)
-    expect(text).toContain("The person set Codopus to read a page itself when Claude's page reader refuses it over the site's robots.txt (")
-    expect(text).toContain(`Codopus read ${url.replace('http:', 'https:')} directly`)
+    expect(text).toContain(`Claude's page reader refused ${url.replace('http:', 'https:')} over the site's robots.txt (`)
+    expect(text).toContain('so Codopus read it itself, as the person set it to')
     expect(text).toContain('# Plans\n\nBasic is €9 & up — see Pro (https://shop.example.com/pro)')
     expect(text).not.toContain('steal()')
   }

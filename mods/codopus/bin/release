@@ -126,7 +126,7 @@ if [ "$granted" != granted ] && [ -z "${CLAUDECODE:-}" ] && [ -t 0 ] && [ -t 2 ]
   read -r -t 300 yes </dev/tty || yes=
   case $yes in y | Y | yes | Yes) granted=granted ;; esac
 fi
-[ "$granted" = granted ] || die "refused: nothing was released, because this release was not allowed on its card in the Codopus panel. Run it as one Bash call of its own from the work's worktree, cd there first if need be: cd $top && $0. The card then shows it and asks." 6
+[ "$granted" = granted ] || die "refused: this release was not allowed on its card in the Codopus panel, so nothing was released. Send it as one Bash call of its own from the work's worktree: cd $top && $0. The card then asks." 6
 
 # The guard: in this repo a push of main from inside Claude Code that does not come from release is refused. Put in once,
 # only where the repo has no pre-push hook of its own; a person pushing outside Claude Code is never stopped

@@ -361,10 +361,10 @@ const CONNECTOR_ANSWERED = (rule: string, said: string, isReply: boolean) =>
   rule.startsWith(FOLDER_RULE)
     ? FOLDER_ANSWERED(rule.slice(FOLDER_RULE.length), said, isReply, who(true), TRY_AGAIN, DONT_ALLOW)
     : isReply
-    ? `${who(true)} replied, in their own words, when asked to let your tasks use ${rule}, which Claude Code refused you: ${said}\nTheir words do not let it through: only the rule in their own Claude Code settings does, which the command on your card adds. If they say they have added it, call it once more exactly as before; otherwise answer them with the \`ask\` tool, or carry on without it.`
+    ? `${who(true)} replied, in their own words, when asked to let your tasks use ${rule}, which Claude Code refused you: ${said}\nWords do not let it through: only the rule in their Claude Code settings does, which the command on your card adds. If they say they added it, call it once more exactly as before; otherwise answer with the \`ask\` tool, or carry on without it.`
     : said === TRY_AGAIN
-      ? `${who(true)} pressed "${TRY_AGAIN}" after being shown the command that adds ${rule} to their Claude Code settings. Call it once more now, exactly as before. If Claude Code refuses it again, the rule is not in yet and your card asks again: do not ask in words, and do not reach its result another way.`
-      : `${who(true)} pressed "${DONT_ALLOW}" when asked to let your tasks use ${rule}, which Claude Code refused you. Do not do it, nor reach its result by other means. Carry on without it, and say in your report what was left out.`
+      ? `${who(true)} pressed "${TRY_AGAIN}" after being shown the command that adds ${rule} to their Claude Code settings. Call it once more now, exactly as before. If Claude Code refuses it again, your card asks again: do not ask in words or reach its result another way.`
+      : `${who(true)} pressed "${DONT_ALLOW}" when asked to let your tasks use ${rule}, which Claude Code refused you. Do not do it or reach its result another way. Carry on without it, and say in your report what was left out.`
 
 // What the task is told of the person's answer to that card: what was refused stays refused
 // Allow pressed on a card whose command Codopus no longer keeps (runit.tsx, runIt): nothing ran, and the same command tried again

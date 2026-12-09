@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.447 · 9 December 2026
+- Everything Codopus tells Claude (the rules for chats and tasks, its tools, its refusals and notices) says the same in far fewer words, so each chat and task starts lighter and leaves more room for the work.
+
 ## 0.2.446 · 9 December 2026
 - A task's press that sends, pays or deletes now waits for your press on a card in any Mac app on its own screen, not only in its browser: Send in Mail or Messages, Enter in a chat, Empty Trash in Finder, Don't Save or Replace in a dialog, and the same menu items and shortcuts.
 - A task's screen opens only the apps and folders on your list. Its browser and apps such as TextEdit, Preview and Logic Pro are on it from the start; anything else, such as Mail, Messages, Finder or a folder outside your documents, waits for your press on a card that allows it once, for good.

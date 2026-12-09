@@ -26,7 +26,7 @@ test('a task the person stopped on its card stays stopped, grey, its helpers and
   // The engine's notice of the stop: the chat is told it was the person's
   const notice = '<task-notification>\n<task-id>a1</task-id>\n<status>killed</status>\n<summary>Agent "Bar above the input box disappeared" was stopped by Claude</summary>\n</task-notification>'
   const told = (await $.prompt.submit({ text: notice, wait: false, origin: { kind: 'task-notification' } } as never)) as { context?: string[] }
-  expect((told.context ?? []).join('\n')).toContain('The person stopped this, not you: do not restart it, message it or start the same task again unless the person asks')
+  expect((told.context ?? []).join('\n')).toContain('do not restart it, message it or start the same task again unless the person asks')
 
   // The chat sends it a message: refused
   const message = await $.tool.call({ tool: 'SendMessage', tool_use_id: 'm1', to: 'a1', message: 'Carry on from where you stood.' } as never)
@@ -104,7 +104,7 @@ test('a stop that was not the person\'s, by the chat or the engine, is not held'
   await $.tool.call({ tool: 'TaskStop', tool_use_id: 's1', task_id: 'a1' } as never)
   const notice = '<task-notification><task-id>a1</task-id><status>killed</status></task-notification>'
   const told = (await $.prompt.submit({ text: notice, wait: false, origin: { kind: 'task-notification' } } as never)) as { context?: string[] }
-  expect((told.context ?? []).join('\n')).not.toContain('stopped this')
+  expect((told.context ?? []).join('\n')).not.toContain('do not restart it')
   const message = await $.tool.call({ tool: 'SendMessage', tool_use_id: 'm1', to: 'a1', message: 'go on' } as never)
   expect(message.deny).toBeUndefined()
 })
@@ -154,7 +154,7 @@ test('a stop holds while the chat\'s turn for that message is still open, by nam
   await $.tool.call({ tool: 'TaskStop', tool_use_id: 's1', task_id: 'a1' } as never)
   const notice = '<task-notification><task-id>a1</task-id><status>killed</status></task-notification>'
   const told = (await $.prompt.submit({ text: notice, wait: false, origin: { kind: 'task-notification' } } as never)) as { context?: string[] }
-  expect((told.context ?? []).join('\n')).not.toContain('stopped this')
+  expect((told.context ?? []).join('\n')).not.toContain('do not restart it')
   // Its card is stopped all the same, grey, but with no Start again: that is for a stop of the person's own
   expect((await until(async () => pane.find({ type: 'Text', text: 'Stopped' })))?.props.dimColor).toBe(true)
   expect(await keyed(pane, 'again-small-a1')).toBeUndefined()

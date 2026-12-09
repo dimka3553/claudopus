@@ -46,7 +46,7 @@ const toolHooks = (on: On) => {
     const name = await topicNamed($, input.name.trim())
     // A test's or a scratch folder's topic is kept out of the index every chat is given
     const known = (await readIndex($)).find(one => slug(one.name) === slug(name))
-    if (isScratchTopic(input.repo?.trim() || known?.repo || '')) return { result: named(`Not recorded: ${input.repo?.trim() || known?.repo} is a test or scratch folder, and topics are for {name}'s own work.`) }
+    if (isScratchTopic(input.repo?.trim() || known?.repo || '')) return { result: named(`Not recorded: ${input.repo?.trim() || known?.repo} is a test or scratch folder, not {name}'s own work.`) }
     const brief = input.brief?.trim() ?? ''
     const added = input.add?.trim() ?? ''
     const isLong = withoutLatest(brief).length > PAGE_CHARS
@@ -65,7 +65,7 @@ const toolHooks = (on: On) => {
     const said = [
       added ? `History: ${historyOf(saved.name)} (added to)` : '',
       `Page: ${page}${brief && !isLong ? ' (rewritten)' : ''}`,
-      isLong ? `The page was not rewritten: \`brief\` was ${brief.length} characters, over the ${PAGE_CHARS} a page holds. Keep the page to what a fresh task needs first (where things are, where each line of work stands, what is decided, what is open) and put the detail in \`add\`.` : '',
+      isLong ? `Page not rewritten: \`brief\` was ${brief.length} characters, over the ${PAGE_CHARS} a page holds. Keep it to what a fresh task needs first and put the detail in \`add\`.` : '',
     ].filter(Boolean)
     return { result: `- ${[saved.name, saved.repo, saved.session, saved.state, saved.summary].join(' | ')}\n${said.join('\n')}` }
   })
@@ -128,7 +128,7 @@ const toolHooks = (on: On) => {
     const input = e as unknown as { item?: string; state?: string; was?: string }
     const text = oneLine(input.item ?? '').slice(0, 200)
     if (!text) return { result: 'A to-do needs its words.' }
-    if (e.agentId === undefined) return { result: "Only a background task has a to-do in the panel; the chat has none." }
+    if (e.agentId === undefined) return { result: "Only a background task has to-dos." }
     const state: Item['state'] | undefined = input.state === 'done' || input.state === 'dropped' || input.state === 'open' || input.state === 'doing' ? input.state : undefined
     const old = slug(input.was?.trim() ? input.was : text)
     let items: Item[] = []
@@ -225,7 +225,7 @@ const toolHooks = (on: On) => {
     // A command is given whole, runnable as it is wherever the person types it: it starts in its folder, and one that starts with a
     // path relative to a folder never named is refused, since the person types it somewhere else
     if (given0 && !hasFolder && /^(?:\.{1,2}\/|[\w-][\w.-]*\/)/.test(given0)) {
-      return { result: 'Not shown: the command starts with a path relative to a folder it does not name. Give `cwd`, the full path of the folder it runs in, or a full path, so it runs as it is wherever it is typed.' }
+      return { result: 'Not shown: the command starts with a relative path. Give `cwd`, the full path of the folder it runs in, or a full path.' }
     }
     const command = given0 && hasFolder && !/^cd\s/.test(given0) ? `cd ${zshQuoted(givenCwd)} && ${given0}` : given0
     // Copy is for text pasted elsewhere: a sentence of instructions, or the ask's own words, gets none
@@ -284,7 +284,7 @@ const toolHooks = (on: On) => {
       sentReplies.delete(own.id)
       redraw($)
       await askAloud($, own, text).catch(err => log($, `answer not told: ${String(err)}`))
-      return { result: `Shown inside the permission on your card, under ${who()}'s words. It keeps Allow and Don't allow until ${who()} presses one, and that press comes back to you as a message. Don't run it again before then. With nothing else to do, end your step.` }
+      return { result: `Shown inside the permission on your card. ${who(true)}'s press of Allow or Don't allow comes to you as a message: don't run it again before then. With nothing else to do, end your step.` }
     }
     const releaseGiven = typeof input.release === 'string' ? slashed(input.release.trim()) : ''
     const release = isAbsPath(releaseGiven) && choices.length && !before.find(one => one.id === e.agentId)?.parentId && (await $.fs.stat(releaseGiven).catch(() => undefined))?.kind === 'dir' ? releaseGiven : ''
@@ -363,7 +363,7 @@ const toolHooks = (on: On) => {
     const answers = choicesOf(input.choices, LEAVES_OPEN)
     const text = oneLine(input.text ?? '').slice(0, NOTE_CHARS)
     if (!text) return { result: 'A note needs its text.' }
-    if (e.agentId === undefined) return { result: "Only a background task keeps a log in the panel; the chat has none." }
+    if (e.agentId === undefined) return { result: "Only a background task writes notes." }
     const about = cut(aboutOf(input.details), ASK_DETAILS)
     if (asked?.length) await colourBuild($, false).catch(() => undefined)
     const lacks = asked?.length && !(await asksUnchecked($)) ? thinAsk(about, resultChoices(asked, answers)) : ''
@@ -381,9 +381,9 @@ const toolHooks = (on: On) => {
     const card = list.find(one => one.id === topOf(list, e.agentId ?? ''))
     const words = [...(card?.entries ?? [])].reverse().find(entry => entry.kind === 'steer')?.text ?? ''
     said = words || task
-    const handed = `A message from ${who()} to the task "${card?.title || 'in the background'}" is a new task of its own, not part of that task, and that task hasn't done it. Start it as its own background task: ${task}${words ? `\n${who(true)}'s words: “${words}”` : ''}`
+    const handed = `${who(true)} sent the task "${card?.title || 'in the background'}" a message that is a new task of its own, which that task hasn't done. Start it as a background task: ${task}${words ? `\n${who(true)}'s words: “${words}”` : ''}`
 
-    return { result: `Noted. Hand the task to the chat now: call SendMessage (load it with ToolSearch if needed) with to "main" and this message, exactly:\n${handed}\nThen continue your own task; don't do that new one here.` }
+    return { result: `Noted. Now send the chat this message, exactly, with SendMessage (ToolSearch loads it) to "main":\n${handed}\nThen go on with your own task; don't do the new one.` }
   })
 
 }

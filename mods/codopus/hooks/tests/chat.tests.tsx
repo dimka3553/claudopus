@@ -1094,7 +1094,7 @@ test('a chat gets its role once, is told to start a fresh agent from a brief for
   expect(first.context?.join('\n')).toContain('CHAT ROLE')
   expect(first.context?.join('\n')).toContain('Topics so far')
   // its words: the person's own messages on their own, the file a task reads, and the whole conversation, searched
-  expect(first.context?.join('\n')).toContain(`The person's own messages in the chat, word for word, the newest last: ${MEMORY}/words/engine-id.said.md. The chat's saved words, Claude's replies too, too long to read whole (search them): ${MEMORY}/words/engine-id.md`)
+  expect(first.context?.join('\n')).toContain(`The person's own messages in the chat, word for word, newest last: ${MEMORY}/words/engine-id.said.md. The whole chat, Claude's replies too (search it, never read it whole): ${MEMORY}/words/engine-id.md`)
   // and where the progress of the work is, so a question of how some work stands is answered from it at once
   expect(first.context?.join('\n')).toContain(`Progress of the person's work, kept by Codopus: ${MEMORY}/progress/areas.json`)
   expect(first.context?.join('\n')).toContain('start a fresh agent')
@@ -1152,7 +1152,7 @@ test('work starts as a fresh agent from written instructions, never as a copy of
   expect(told).toContain('`subagent_type: "codopus:task"`')
   expect(told).toContain('Never start a copy of this chat')
   expect(told).not.toContain('start a copy of this chat, the Agent tool')
-  expect((await $.tool.call({ tool: 'Agent', tool_use_id: 'a1', prompt: 'push it', subagent_type: 'fork' } as never)).deny).toContain('never starts a task as a copy')
+  expect((await $.tool.call({ tool: 'Agent', tool_use_id: 'a1', prompt: 'push it', subagent_type: 'fork' } as never)).deny).toContain('a task is never a copy of this chat')
   expect((await $.tool.call({ tool: 'Agent', tool_use_id: 'a2', prompt: 'fix the nose', subagent_type: 'general-purpose' } as never)).deny).toContain('the model named')
   expect((await $.tool.call({ tool: 'Agent', tool_use_id: 'a3', prompt: 'fix the nose', subagent_type: 'general-purpose', model: 'opus' } as never)).deny).toBeUndefined()
   expect(files.get(`${MEMORY}/log.md`)).toContain('refused an Agent call that copies the chat')
@@ -1162,7 +1162,7 @@ test('work starts as a fresh agent from written instructions, never as a copy of
   expect(prompts[0]?.startsWith('BRIEF')).toBe(true)
   expect(prompts[0]).toContain('WORK ROLE')
   expect(prompts[0]).toContain(`${MEMORY}/words/engine-id.md`)
-  expect(prompts[0]).toContain(`- The person's own messages in the chat, word for word, the newest last: ${MEMORY}/words/engine-id.said.md.`)
+  expect(prompts[0]).toContain(`- The person's own messages in the chat, word for word, newest last: ${MEMORY}/words/engine-id.said.md.`)
   expect(prompts[0]).toContain(`What the person said of each area of Progress: ${MEMORY}/progress/areas/<area id>.said.md`)
 })
 
@@ -1556,7 +1556,7 @@ test("tasks of one chat don't cross each other's files: each has its own scratch
   const call = async (id: string, agentId: string, input: Record<string, unknown>) => (await $.tool.call({ tool_use_id: id, agentId, ...input } as never)) as { deny?: string; context?: string[] }
 
   // 16 Nov: one task's shot.mjs at the scratchpad's top replaced another's; by Write, or by a command's redirect through a variable
-  expect((await call('w1', 'a1', { tool: 'Write', file_path: `${S}/shot.mjs`, content: 'x' })).deny).toContain("the scratchpad's top is shared by every task of this chat")
+  expect((await call('w1', 'a1', { tool: 'Write', file_path: `${S}/shot.mjs`, content: 'x' })).deny).toContain("every task of this chat shares the scratchpad's top")
   expect((await call('w1b', 'a1', { tool: 'Write', file_path: `${S}/shot.mjs`, content: 'x' })).deny).toContain('`fix-the-nose`')
   expect((await call('w2', 'a2', { tool: 'Bash', command: `S=${S}; cat > $S/shot.mjs <<'EOF'\nconst on = a => a > 1\nEOF\nnode $S/shot.mjs` })).deny).toContain('`fix-the-chin`')
   expect((await call('w3', 'a2', { tool: 'Bash', command: `cd ${S} && node render.mjs > page.png` })).deny).toContain("the scratchpad's top")
@@ -1575,7 +1575,7 @@ test("tasks of one chat don't cross each other's files: each has its own scratch
   expect((await call('w6c', 'a2', { tool: 'Write', file_path: `${S}/ten-faults/chin/a.md`, content: 'x' })).deny).toBeUndefined()
   // Another running task's own folder is refused once, with whose it is; its next write there goes through
   const theirs = await call('w7', 'a2', { tool: 'Write', file_path: `${S}/fix-the-nose/shot.mjs`, content: 'y' })
-  expect(theirs.deny).toContain('the task "Fix the nose"\'s own, and that task is still working')
+  expect(theirs.deny).toContain('the task "Fix the nose"\'s own, and it is still working')
   expect(theirs.deny).toContain('Codopus refuses this once: your next write into that folder goes through')
   expect((await call('w8', 'a2', { tool: 'Write', file_path: `${S}/fix-the-nose/other.mjs`, content: 'y' })).deny).toBeUndefined()
 
@@ -1585,7 +1585,7 @@ test("tasks of one chat don't cross each other's files: each has its own scratch
   expect((await call('e1', 'a1', { tool: 'Write', file_path: '/app/src/Button.tsx', content: "import './Button.module.css'" })).context ?? []).toEqual([])
   const same = await call('e2', 'a2', { tool: 'Edit', file_path: '/app/src/Button.tsx', old_string: 'a', new_string: 'b' })
   expect(same.deny).toContain('the task "Fix the nose", still working, changed this file less than a minute ago')
-  expect(same.deny).toContain('Codopus refuses this once: your next write to this same file goes through')
+  expect(same.deny).toContain('Codopus refuses this once: your next write to this file goes through')
   // The note on the shared checkout is given with the call that goes through, not used up by one refused after it
   expect((await call('e3', 'a3', { tool: 'Bash', command: 'echo x > /app/src/Card.tsx; echo y > /app/src/Button.tsx' })).deny).toContain('changed this file')
   const second = await call('e3b', 'a3', { tool: 'Write', file_path: '/app/src/Card.tsx', content: 'x' })
@@ -1607,7 +1607,7 @@ test("tasks of one chat don't cross each other's files: each has its own scratch
   expect(((await call('b1', 'a2', { tool: 'Bash', command: "cd /app && /p/mods/codopus/bin/turn 'npm run build' # fails" })).context ?? []).join(' ')).toContain('this error names src/Button.tsx, which the task "Fix the nose" changed less than a minute ago in this same checkout')
   const told = await until(async () => appended.find(one => one.startsWith('a1: From Codopus: a command of the task "Fix the chin" failed in the checkout you share')))
   expect(told).toContain('./src/Button.tsx:1:1')
-  expect(told).toContain('Your change may have caused it')
+  expect(told).toContain('If your change caused it')
   expect(appended.filter(one => one.startsWith('a1: From Codopus')).length).toBe(1)
 })
 
@@ -1619,7 +1619,7 @@ test("on Windows a chat's scratchpad is known however its path is written, and i
   await $.prompt.submit({ text: 'fix the nose', wait: false, origin: composer })
   await $.agent.spawn({ ...spawn, model: 'opus', prompt: 'NOSE' } as never)
   const call = async (id: string, input: Record<string, unknown>) => ((await $.tool.call({ tool_use_id: id, agentId: 'a1', ...input } as never)) as { deny?: string }).deny
-  expect(await call('w1', { tool: 'Write', file_path: 'C:\\tmp\\claude-0\\C--Users-sam-repo\\engine-id\\scratchpad\\shot.mjs', content: 'x' })).toContain("the scratchpad's top is shared by every task of this chat")
+  expect(await call('w1', { tool: 'Write', file_path: 'C:\\tmp\\claude-0\\C--Users-sam-repo\\engine-id\\scratchpad\\shot.mjs', content: 'x' })).toContain("every task of this chat shares the scratchpad's top")
   expect(await call('w2', { tool: 'Write', file_path: 'C:/tmp/claude-0/C--Users-sam-repo/engine-id/scratchpad/page.png', content: 'x' })).toContain("the scratchpad's top")
   expect(await call('w3', { tool: 'Bash', command: 'echo hi > /c/tmp/claude-0/C--Users-sam-repo/engine-id/scratchpad/shot.mjs' })).toContain("the scratchpad's top")
   // its own folder there, and another chat's scratchpad, are written as they are
@@ -1673,8 +1673,8 @@ test("a chat's own thread may only read, run a single command in the background,
   const { files, stepped, clock, appended, submitted, submittedContext } = world(on)
   await $.session.start(start)
   const told = await $.prompt.submit({ text: 'what does this function do', wait: false, origin: composer })
-  expect(told.context?.join('\n')).toContain('Answer a question that a few reads settle here')
-  expect(told.context?.join('\n')).toContain('For anything that changes a file, runs a command or takes more than a few reads')
+  expect(told.context?.join('\n')).toContain('Answer here, with Read, Grep and Glob, a question a few reads settle')
+  expect(told.context?.join('\n')).toContain('For anything that changes a file, runs a command or takes more reads')
 
   // A single command it runs itself, always in the background; reading a file, more than one command, or a runner is not that
   files.set('git:branch', 'fix-nose')
@@ -2110,7 +2110,7 @@ test('config.json names the person the work is for; without a name the texts say
   await $.prompt.submit({ text: 'fix the nose', wait: false, origin: composer })
   await $.agent.spawn({ ...spawn, prompt: 'fix the nose' } as never)
   expect(prompts[0]).toContain('started from a chat for Sam, the person you work for.')
-  expect(prompts[0]).toContain('Sam follows this task in a panel')
+  expect(prompts[0]).toContain('Sam follows this task on its card in a panel')
   expect(prompts[0]).toContain("Sam's own messages in the chat, word for word")
   expect(prompts[0]).not.toMatch(/the person(?! you work for)/i)
 })
@@ -2121,7 +2121,7 @@ test('without a name in config.json the work is told of the person', async ($, o
   await $.prompt.submit({ text: 'fix the nose', wait: false, origin: composer })
   await $.agent.spawn({ ...spawn, prompt: 'fix the nose' } as never)
   expect(prompts[0]).toContain('started from a chat for the person you work for.')
-  expect(prompts[0]).toContain('The person follows this task in a panel')
+  expect(prompts[0]).toContain('The person follows this task on its card in a panel')
 })
 
 test('the update tool records a topic, adds to its history with nothing read, rewrites its short page only within its limit, and keeps a test folder\'s topic out of the index; the Latest block at its top stays, a history past its limit has its older half moved once, the list is tidied each day and a topic long done is only named', async ($, on) => {
@@ -2139,7 +2139,7 @@ test('the update tool records a topic, adds to its history with nothing read, re
   expect(files.get(`${MEMORY}/streams/3d-heads.md`)).toBe('Nose fixed.\n')
   // A page past its limit is not written, and the task is told why
   const long = await $.tool.call({ tool: 'mcp__codopus__update', tool_use_id: 't4', name: '3D heads', brief: 'x'.repeat(8001) } as never)
-  expect(String(long.result)).toContain('The page was not rewritten')
+  expect(String(long.result)).toContain('Page not rewritten')
   expect(files.get(`${MEMORY}/streams/3d-heads.md`)).toBe('Nose fixed.\n')
   // A topic in a test's or a scratch folder is not recorded, and one already in the index is not given to the chat
   for (const repo of [`${MEMORY}/notes/token-usage/runs/S1/work`, '/private/tmp/try/work']) {
@@ -2385,7 +2385,7 @@ test('a chat the app runs on another Mac over ssh tells every conversation that 
   const ours = told.instructionFiles?.[0]?.content ?? ''
   expect(ours.startsWith(PRINCIPLES.trimEnd())).toBe(true)
   expect(ours).toContain('## This chat runs on another Mac')
-  expect(ours).toContain('a sign-in by device code, or a link that works when I open it on my device. Never a browser, window, dialog or keychain prompt on this Mac')
+  expect(ours).toContain('a sign-in by device code, or a link that works there. Never a browser, window, dialog or keychain prompt on this Mac')
   expect(ours).not.toContain('{name}')
   // A second copy of the mod that already added them, rule and all, does not make them go out twice
   const twice = await $.prompt.context({ blocks: [], instructionFiles: [{ path: '/other/copy/rules/CLAUDE.md', kind: 'user', content: ours }] })

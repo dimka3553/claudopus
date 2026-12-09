@@ -281,7 +281,7 @@ release_grant() {
 $3" "$at" "$s" >"$memory/admin-grants/$1.json"
 }
 release() { (cd "$r/work" && "$here/release"); }
-RELEASE_REFUSED='nothing was released, because this release was not allowed on its card'
+RELEASE_REFUSED='this release was not allowed on its card in the Codopus panel, so nothing was released'
 expect 'a release with no grant: refused' 6 "$RELEASE_REFUSED" -- release
 release_grant rel1 release-grant other-branch
 expect 'a release granted for another branch: refused' 6 "$RELEASE_REFUSED" -- release

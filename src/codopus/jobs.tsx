@@ -217,8 +217,8 @@ const canStopJob = (job: Job) => !isRunFromAfar && !job.id.startsWith('more-')
 const stoppingJobs = new Set<string>()
 const RUN_STOPPED = (what: string, silent: string) =>
   silent
-    ? `${who(true)} stopped your command "${what}" from the panel because it looked stuck: it had printed nothing for ${silent}. Don't start it again as it was: find out why it stalled, make it print a plain \`progress:\` line as it goes, and start it again only if it is still needed.`
-    : `${who(true)} stopped your command "${what}" from the panel. Don't start it again unless ${who()} asks for it. Continue without it, or ask them if you need it.`
+    ? `${who(true)} stopped your command "${what}" from the panel because it looked stuck: it had printed nothing for ${silent}. Don't start it again as it was: find why it stalled, make it print a \`progress:\` line as it goes, and start it again only if still needed.`
+    : `${who(true)} stopped your command "${what}" from the panel. Don't start it again unless ${who()} asks. Continue without it, or ask them if you need it.`
 const stopJob = async ($: EngineInterface, owner: string, job: Job) => {
   if (!canStopJob(job) || stoppingJobs.has(job.id)) return
   stoppingJobs.add(job.id)

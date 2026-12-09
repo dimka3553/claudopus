@@ -72,7 +72,7 @@ export const PATHS_SAID = /(?:file:\/\/)?(\/(?:\\ |[^\s'"`<>])+)|'(\/[^'\n]+)'|"
 // What the task is told with the files: each path, and how a task opens one of its kind
 export const filesNote = (files: string[]) =>
   files.length
-    ? `\n\nFiles with this message, on this computer: open each one before you act on the message.\n${files
+    ? `\n\nFiles with this message, on this computer: open each before you act on it.\n${files
         .map(path => {
           const kind = fileKind(path)
           const how =
@@ -81,7 +81,7 @@ export const filesNote = (files: string[]) =>
               : kind === 'picture-other'
                 ? 'turn it into a PNG in your scratch folder (sips -s format png on a Mac, convert on Linux, magick on Windows), then open that with Read'
                 : kind === 'video'
-                  ? 'take stills from it into your scratch folder with ffmpeg (one a second, or more where it moves fast), then open them with Read; ffprobe gives its length'
+                  ? 'take stills from it into your scratch folder with ffmpeg (one a second, more where it moves fast), then open them with Read; ffprobe gives its length'
                   : 'read it as its kind needs'
           return `- ${path} (${how})`
         })
