@@ -270,8 +270,13 @@ if command -v swiftc >/dev/null 2>&1; then
   printf '%s' '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>com.apple.security.app-sandbox</key><true/><key>com.apple.security.files.user-selected.read-write</key><true/></dict></plist>' > "$tmp/probe.entitlements"
   cat > "$tmp/probe.swift" <<'SWIFT'
 import AppKit
+// (a window it moves away is one no screen reader is told of, as one on a desktop of the person's that does not show)
+final class App: NSApplication {
+  var hidesAway = false
+  override func accessibilityWindows() -> [Any]? { (super.accessibilityWindows() ?? []).filter { !(hidesAway && (($0 as? NSWindow)?.title.hasPrefix("Away") ?? false)) } }
+}
 final class D: NSObject, NSApplicationDelegate, NSMenuItemValidation {
-  var win: NSWindow!, hits = 0, presses = 0, sent = 0
+  var win: NSWindow!, away: NSWindow?, hits = 0, presses = 0, sent = 0
   let field = NSTextField(frame: NSRect(x: 20, y: 20, width: 300, height: 24))
   func applicationDidFinishLaunching(_ n: Notification) {
     let bar = NSMenu(), a = NSMenuItem(), p = NSMenuItem(); bar.addItem(a); bar.addItem(p)
@@ -279,6 +284,7 @@ final class D: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     p.submenu = NSMenu(title: "Tools"); p.submenu!.addItem(withTitle: "Needs Active", action: #selector(hit), keyEquivalent: "j").target = self
     p.submenu!.addItem(withTitle: "Save Box", action: #selector(save), keyEquivalent: "").target = self
     p.submenu!.addItem(withTitle: "Delete Immediately", action: #selector(send), keyEquivalent: "").target = self
+    p.submenu!.addItem(withTitle: "Away Later", action: #selector(goAway), keyEquivalent: "").target = self
     NSApp.mainMenu = bar
     win = NSWindow(contentRect: NSRect(x: 120, y: 120, width: 520, height: 140), styleMask: [.titled], backing: .buffered, defer: false)
     let b = NSButton(title: "Press me", target: self, action: #selector(press)); b.frame = NSRect(x: 360, y: 16, width: 120, height: 32)
@@ -291,6 +297,17 @@ final class D: NSObject, NSApplicationDelegate, NSMenuItemValidation {
   @objc func hit() { hits += 1 }
   @objc func press() { presses += 1 }
   @objc func send() { sent += 1 }
+  // a window opened now, which 17 seconds on (long after the task's step) goes to the person's display, out of a screen reader's sight
+  @objc func goAway() {
+    let w = NSWindow(contentRect: NSRect(x: 160, y: 320, width: 360, height: 120), styleMask: [.titled], backing: .buffered, defer: false)
+    w.title = "Away"; w.isReleasedWhenClosed = false; w.orderFront(nil); away = w
+    DispatchQueue.main.asyncAfter(deadline: .now() + 17) {
+      (NSApp as? App)?.hidesAway = true
+      w.title = "Away moved"
+      let m = NSScreen.screens[0].frame
+      w.setFrameOrigin(NSPoint(x: m.minX + 80, y: m.minY + 80))
+    }
+  }
   @objc func save() {
     let panel = NSSavePanel(); panel.nameFieldStringValue = "untitled"
     panel.directoryURL = URL(fileURLWithPath: Bundle.main.object(forInfoDictionaryKey: "SaveTo") as? String ?? "/tmp")
@@ -298,7 +315,7 @@ final class D: NSObject, NSApplicationDelegate, NSMenuItemValidation {
   }
   func validateMenuItem(_ m: NSMenuItem) -> Bool { m.action != #selector(hit) || NSApp.isActive }
 }
-let d = D(); NSApplication.shared.delegate = d; NSApplication.shared.setActivationPolicy(.regular); NSApplication.shared.run()
+let a = App.shared; let d = D(); a.delegate = d; a.setActivationPolicy(.regular); a.run()
 SWIFT
   if swiftc -O -o "$app/Contents/MacOS/Probe" "$tmp/probe.swift" 2>/dev/null && codesign --force --sign - --entitlements "$tmp/probe.entitlements" "$app" 2>/dev/null; then
     front=$("$screen" person | sed -n 's/^front-pid //p')
@@ -325,6 +342,11 @@ SWIFT
     until_ 5 "\"$screen\" t look Save | grep -q 'button \"Save\"'"
     "$screen" t key cmd+a --quiet >/dev/null; "$screen" t type "from the box" --quiet >/dev/null; "$screen" t click button Save --quiet >/dev/null
     ok 'a name typed into its Save box and a press on Save, both drawn by another program, save the file' 'until_ 5 "[ -f \"$tmp/saved/from the box\" ]"'
+    # a window the app opens is brought to the screen, and so is one it puts where no screen reader is told of it (as on a desktop
+    # of the person that does not show) long after the last step of the task, as Logic Pro did with a song on 9 Dec
+    "$screen" t menu Tools '>' Away Later --quiet >/dev/null
+    ok 'a window the app opens comes to the screen' 'until_ 6 "\"$screen\" t windows | grep -q \"^Probe: Away at \""'
+    ok 'one it puts out of sight elsewhere long after the last step comes back to the screen' 'until_ 30 "\"$screen\" t windows | grep -q \"^Probe: Away moved at \""'
     "$screen" t app "$app" >/dev/null 2>&1
     ok 'a second Mac app of the screen takes itself for the app in front too, and the first still does' 'until_ 5 "[ \"\$(\"$screen\" t windows | grep -c \"^Probe: active=1\")\" = 2 ]"'
   else

@@ -1,0 +1,2 @@
+- A Mac app a task works in on its own screen, such as Logic Pro, has its windows there and in View screen, even one it opens minutes later or puts behind your full-screen app.
+- A task can no longer say on its card that an app is open on its screen while View screen doesn't show it.

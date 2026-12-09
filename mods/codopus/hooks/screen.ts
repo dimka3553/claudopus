@@ -167,3 +167,28 @@ export const pageBack = (out: string, asked: string, about: string, held: string
   const opener = p.names.find(one => OPENS_PAY.test(one))
   return `Not shown: your screen is on ${shown}, which shows no card or payment field, and the typing cursor is in no field. ${opener ? `The page's own "${opener}" opens it: press it yourself` : 'Find where the site takes the payment yourself (its Credits, Billing or Plans page, or a button such as Add credits or Top up) and open it'}, choose or type the amount, fill in every field you know (their details hold the name, address and email), and ask once the card or payment field shows, with the typing cursor in it, so View screen shows {name} only that. If the site keeps a card and only the last press is left, make that press yourself: Codopus asks {name} on a confirmation card with the amount.`
 }
+
+// A note that says what shows on the task's own screen is read against what shows there, as {name} sees it from View screen (9 Dec:
+// a card said "The song is open in Logic Pro on my own screen" while View screen showed only the screen's empty desktop, Logic's
+// window being on their desktop behind their full-screen app). One that says it is under way, or not there, claims nothing
+const ON_SCREEN = /\b(?:on|onto|in)\s+(?:my|its|the|our)\s+(?:own\s+)?screen\b/i
+const UNDER_WAY = /\b(?:not|no|off|outside|elsewhere|yet|opening|starting|launching|moving|bringing|bring|move|waiting|will|going|trying|missing|lost|isn't|aren't|hasn't|didn't|wasn't|can't|won't)\b/i
+export const claimsScreen = (text: string) => ON_SCREEN.test(text) && !UNDER_WAY.test(text)
+type Shown = { apps?: { app?: string; shows?: boolean }[]; away?: { app?: string; name?: string }[]; here?: unknown[] }
+// What `screen NAME windows --json` answered: the note is turned back when it names an app of the screen of which no window shows
+// there, or when nothing shows there while an app's window is elsewhere; else ''. A screen started before it answered so says nothing
+export const screenClaimBack = (text: string, out: string, runner: string, name: string): string => {
+  let got: Shown
+  try { got = JSON.parse(out) as Shown } catch { return '' }
+  if (!Array.isArray(got.apps)) return ''
+  const lower = text.toLowerCase()
+  const says = (app: string) => {
+    const whole = app.toLowerCase(), first = whole.split(/\s+/)[0] ?? ''
+    return lower.includes(whole) || (first.length >= 4 && new RegExp(`\\b${first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(lower))
+  }
+  const missing = got.apps.filter(a => a.app && !a.shows && says(a.app)).map(a => a.app as string)
+  const away = (got.away ?? []).filter(w => w.app)
+  if (!missing.length && (away.length === 0 || (got.here ?? []).length > 0)) return ''
+  const elsewhere = away.length ? ` ${away.map(w => `${w.app}'s window${w.name ? ` "${w.name}"` : ''}`).join(', ')} ${away.length === 1 ? 'is' : 'are'} elsewhere, and the screen brings ${away.length === 1 ? 'it' : 'them'} there as soon as the app answers.` : ''
+  return `Not noted: your screen shows ${missing.length ? `no window of ${missing.join(' or ')}` : 'nothing'} now, and {name} sees that from View screen.${elsewhere} Note only what shows there: \`${runner} ${name} windows\` says what does.`
+}

@@ -287,10 +287,15 @@ func windowNumber(_ el: AXUIElement) -> Int? {
 }
 
 /// An app's windows by their numbers, as a screen reader would have them were they in sight: each element of the app is asked
-/// for by its own number in turn until those windows are found, for a second and a half at most.
-func unseenWindows(_ pid: pid_t, _ want: Set<Int>) -> [AXUIElement] {
-    guard let byToken = axByToken else { return [] }
-    var out: [AXUIElement] = [], left = want
+/// for by its own number in turn until those windows are found, for a second and a half at most. Beside them, the numbers found
+/// to be no window a person uses; nil while the app answers nothing (busy opening what it was asked to), when nothing is learnt.
+func unseenWindows(_ pid: pid_t, _ want: Set<Int>) -> (found: [AXUIElement], others: Set<Int>)? {
+    guard let byToken = axByToken else { return ([], []) }
+    let app = AXUIElementCreateApplication(pid)
+    AXUIElementSetMessagingTimeout(app, 1)
+    var role: CFTypeRef?
+    if AXUIElementCopyAttributeValue(app, kAXRoleAttribute as CFString, &role) == .cannotComplete { return nil }
+    var out: [AXUIElement] = [], others = Set<Int>(), left = want
     let until = Date().addingTimeInterval(1.5)
     var id: UInt64 = 0
     while !left.isEmpty, id < 100_000, Date() < until {
@@ -301,10 +306,10 @@ func unseenWindows(_ pid: pid_t, _ want: Set<Int>) -> [AXUIElement] {
         // (a window a person would see and use: a document's, a dialog, a panel; not one the app keeps out of sight for itself)
         guard let el = byToken(d as CFData)?.takeRetainedValue(), (axValue(el, kAXRoleAttribute) as String?) == "AXWindow", let n = windowNumber(el), left.contains(n) else { continue }
         left.remove(n)
-        guard ["AXStandardWindow", "AXDialog", "AXSystemDialog", "AXFloatingWindow"].contains(axValue(el, kAXSubroleAttribute) as String? ?? "") else { continue }
+        guard ["AXStandardWindow", "AXDialog", "AXSystemDialog", "AXFloatingWindow"].contains(axValue(el, kAXSubroleAttribute) as String? ?? "") else { others.insert(n); continue }
         out.append(el)
     }
-    return out
+    return (out, others)
 }
 
 /// Tells an app one of its windows has the keys, as the window server does when a person clicks it, without bringing the app
@@ -1639,8 +1644,16 @@ enum Focus { case none, app(pid_t) }
                 return ["ok": true, "text": "wrote \(path) \(img.width)x\(img.height)\(more)"]
             case "windows":
                 pullAll()
-                let rows = windowsHere().filter { (0..<20).contains($0.layer) }.map { "\($0.owner): \($0.name.isEmpty ? "a window" : $0.name) at \(Int($0.r.minX - bounds.minX)),\(Int($0.r.minY - bounds.minY)) size \(Int($0.r.width))x\(Int($0.r.height))" }
-                return ["ok": true, "text": rows.isEmpty ? "nothing is open on the screen" : rows.joined(separator: "\n")]
+                let here = windowsHere().filter { (0..<20).contains($0.layer) }
+                let rows = here.map { "\($0.owner): \($0.name.isEmpty ? "a window" : $0.name) at \(Int($0.r.minX - bounds.minX)),\(Int($0.r.minY - bounds.minY)) size \(Int($0.r.width))x\(Int($0.r.height))" }
+                let text = (rows.isEmpty ? "nothing is open on the screen" : rows.joined(separator: "\n")) + awaySaid()
+                guard req["json"] as? Bool == true else { return ["ok": true, "text": text] }
+                // (as JSON, what shows and what is elsewhere by app, which the task's notes are read against)
+                let shown = taskApps().map { a -> [String: Any] in
+                    let pid = a.processIdentifier
+                    return ["app": a.localizedName ?? "", "shows": here.contains { $0.pid == pid || self.helpers.contains($0.pid) && responsibleFor?($0.pid) == pid }]
+                }
+                return ["ok": true, "text": text, "apps": shown, "away": away().map { ["app": $0.app, "name": $0.name] }, "here": here.map { ["app": $0.owner, "name": $0.name] }]
             case "info":
                 var t = "screen \(name): \(Int(size.width))x\(Int(size.height)), \(isPersons ? "the person has it" : "the task has it")\(window != nil ? ", the person's window is open" : "")"
                 if let b = browser, !b.isTerminated { t += "\nbrowser: \(b.localizedName ?? "open")" + (isResting ? ", drawing nothing while nobody uses the screen" : "") }
@@ -1670,7 +1683,7 @@ enum Focus { case none, app(pid_t) }
                     try? await Task.sleep(nanoseconds: 300_000_000)
                 }
                 if isGone { return ["ok": false, "text": "\"\(words)\" still shows\(num("wait") > 0 ? ", \(Int(num("wait"))) seconds on" : "")"] }
-                return ["ok": false, "text": words.isEmpty ? "nothing is open on the screen to read" : "nothing on the screen reads \"\(words)\"\(num("wait") > 0 ? ", \(Int(num("wait"))) seconds on" : ""): `screen \(name) look` reads all there is"]
+                return ["ok": false, "text": (words.isEmpty ? "nothing is open on the screen to read" : "nothing on the screen reads \"\(words)\"\(num("wait") > 0 ? ", \(Int(num("wait"))) seconds on" : ""): `screen \(name) look` reads all there is") + awaySaid()]
             case "click":
                 let before = isQuiet ? nil : await snap()
                 var p = CGPoint(x: num("x"), y: num("y")), named = "", note = ""
@@ -3493,8 +3506,11 @@ enum Focus { case none, app(pid_t) }
             await holdKeys(a.processIdentifier)
         }
         let nameShown = a.localizedName ?? app
-        say("Opened \(nameShown) on the screen")
-        return (moved > 0 ? "\(nameShown) is open on the screen" : "\(nameShown) started, with no window yet") + route(url, bundle: bundle, name: nameShown)
+        // (said open on the screen only once a window of it shows there: a window it could not move, or none yet, is said as it is)
+        let shows = windowsHere().contains { $0.pid == a.processIdentifier && (0..<20).contains($0.layer) }
+        say(shows ? "Opened \(nameShown) on the screen" : "Started \(nameShown)")
+        let elsewhere = awaySaid()
+        return (shows ? "\(nameShown) is open on the screen" : elsewhere.isEmpty ? "\(nameShown) started, with no window yet: one it opens comes to the screen (`screen \(name) look --wait 30` waits for it)" : "\(nameShown) started") + elsewhere + route(url, bundle: bundle, name: nameShown)
     }
 
     /// The surer way into an app than pressing at spots, said as it opens: the app's own AppleScript where
@@ -3539,21 +3555,30 @@ enum Focus { case none, app(pid_t) }
         // screen reader is not told of: it is looked for by its number, out of the way of the screen's answers, and brought
         // here unseen (8 Dec: a Mac app's new window stayed on the person's hidden desktop, and the task's screen showed nothing)
         let known = Set(wins.compactMap { windowNumber($0) })
-        // (only for a while after a step of the task's, which is when an app opens windows: an idle screen costs nothing)
-        let lost = Date().timeIntervalSince(actedAt) < 15 ? strays(pid).subtracting(known).filter(isHuntable) : Set<Int>()
+        // (whenever the screen looks at its apps, every two seconds or so, and not only for a while after a step of the task's: an
+        // app can take minutes to open what it was asked to. 9 Dec, Logic Pro opened a song's window a minute after the task's
+        // step, on the person's desktop behind their full-screen app, and View screen showed only the screen's empty desktop while
+        // the task said the song was open there. Each window is looked for a few times, less often each time, so it costs little)
         // (not the browser's: it opens where it is told, and the windows it keeps out of sight are its own business)
-        if !lost.isEmpty, !hunting.contains(pid), pid != browser?.processIdentifier {
+        let lost = pid == browser?.processIdentifier ? Set<Int>() : strays(pid).subtracting(known).filter(isHuntable)
+        if !lost.isEmpty, !hunting.contains(pid) {
             hunting.insert(pid)
             DispatchQueue.global(qos: .userInitiated).async {
                 let found = unseenWindows(pid, lost)
                 DispatchQueue.main.async {
                     MainActor.assumeIsolated {
                         self.hunting.remove(pid)
+                        // (an app busy opening what it was asked to answers nothing: looked for again in a moment, no try counted)
+                        guard let found else { for id in lost { self.hunts[id] = (self.hunts[id]?.tries ?? 0, Date().addingTimeInterval(2)) }; return }
                         // each window is looked for a few times at most, less often each time (one made a moment ago is not yet
-                        // known by number), then left for good: an app keeps windows of its own that never show, and looking for them
-                        // again and again kept a quarter of a processor busy
-                        for id in lost { let t = (self.hunts[id]?.tries ?? 0) + 1; self.hunts[id] = (t, Date().addingTimeInterval(pow(2, Double(t)) / 2)) }
-                        for (i, w) in found.enumerated() { self.bringHere(w, i) }
+                        // known by number), for about a minute, then left for good: an app keeps windows of its own that never show,
+                        // and looking for them again and again kept a quarter of a processor busy. One found to be no window a person
+                        // uses is left at once
+                        for id in lost {
+                            let t = found.others.contains(id) ? Screen.notAWindow : (self.hunts[id]?.tries ?? 0) + 1
+                            self.hunts[id] = (t, Date().addingTimeInterval(min(pow(2, Double(t)) / 2, 15)))
+                        }
+                        for (i, w) in found.found.enumerated() { self.bringHere(w, i) }
                     }
                 }
             }
@@ -3579,7 +3604,26 @@ enum Focus { case none, app(pid_t) }
     private var hunting = Set<pid_t>()
     private var allWindows: (at: Date, list: [[String: Any]]) = (.distantPast, [])
     private var hunts: [Int: (tries: Int, next: Date)] = [:]
-    private func isHuntable(_ id: Int) -> Bool { hunts[id].map { $0.tries < 4 && Date() >= $0.next } ?? true }
+    private func isHuntable(_ id: Int) -> Bool { hunts[id].map { $0.tries < Screen.huntTries && Date() >= $0.next } ?? true }
+    static let huntTries = 8, notAWindow = 99
+    /// The windows of the screen's apps that are not on it, by app and name: on the person's display or a desktop of theirs that
+    /// does not show, while the screen brings them here (not one long looked for and never found, nor one that is no window a
+    /// person uses)
+    private func away() -> [(app: String, name: String)] {
+        var out: [(app: String, name: String)] = []
+        for a in apps where !a.isTerminated && a.processIdentifier != browser?.processIdentifier {
+            let ids = strays(a.processIdentifier).filter { hunts[$0].map { $0.tries < Screen.huntTries } ?? true }
+            for w in allWindows.list where ids.contains(w[kCGWindowNumber as String] as? Int ?? -1) { out.append((a.localizedName ?? "an app", w[kCGWindowName as String] as? String ?? "")) }
+        }
+        return out
+    }
+    /// Said where the screen shows less than the task may think: an app's window that is not on it yet
+    private func awaySaid() -> String {
+        let w = away()
+        guard !w.isEmpty else { return "" }
+        let names = w.prefix(4).map { "\($0.app)'s window\($0.name.isEmpty ? "" : " \"\($0.name)\"")" }.joined(separator: ", ")
+        return "\n\(names) \(w.count == 1 ? "is" : "are") not on the screen yet, so View screen does not show \(w.count == 1 ? "it" : "them"): the screen brings \(w.count == 1 ? "it" : "them") here as soon as the app answers (`screen \(name) windows` says when)"
+    }
     /// The helper process that draws what is in a window of an app's, and its own window for it, when the Mac runs one for the
     /// app there (an app's Save and Open box is drawn inside the app's window by a helper, which alone takes a hand's press,
     /// wheel and keys for it, in a window of its own of the same size that never shows): else nil.
