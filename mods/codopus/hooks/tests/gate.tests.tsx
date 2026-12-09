@@ -663,8 +663,8 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
       const said = rest[0] === '--list' ? `${kept ? 'API_KEY\n' : ''}${more.map(([name]) => `${name}\n`).join('')}` : hidden
       return { value: { exitCode: 0, stdout: said, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
     }
-    // The leaderboard's functions through curl, answered as the test lays board:<fn> ("<body>\n<status>"); none laid, curl couldn't connect
-    if (tool === 'curl' && String(e.argv.at(-1)).includes('/rest/v1/rpc/')) {
+    // The leaderboard's functions and the feedback function through curl, answered as the test lays board:<fn> ("<body>\n<status>"); none laid, curl couldn't connect
+    if (tool === 'curl' && /\/rest\/v1\/rpc\/|\/functions\/v1\//.test(String(e.argv.at(-1)))) {
       const fn = String(e.argv.at(-1)).split('/').at(-1) ?? ''
       boarded.push({ fn, body: JSON.parse(String(e.init?.stdin ?? '{}')) as Record<string, unknown> })
       const said = files.get(`board:${fn}`)

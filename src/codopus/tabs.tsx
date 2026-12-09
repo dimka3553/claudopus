@@ -106,6 +106,10 @@ const tabHooks = (on: On) => {
     )
   }).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))
 
+  on('ui.render', { component: 'Pane', requestId: FEEDBACK_PANE }, async ($, e) => {
+    const { Box } = uiOf($, e)
+    return <Box flexDirection="column" minHeight={e.props.scroll.bodyRows}>{feedbackPage(uiOf($, e), await feedbacksRead($), feedbackActs($), presses)}</Box>
+  }).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))
   // The changelog, in a pane of its own
   on('ui.render', { component: 'Pane', requestId: CHANGELOG_PANE }, async ($, e) => {
     const { Box } = uiOf($, e)

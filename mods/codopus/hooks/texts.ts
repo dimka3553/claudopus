@@ -784,9 +784,13 @@ export const ASK_REPLIED = (title: string, said: string, asked = '') => `✓ {Na
 // Said back to a task whose empty question leaves on its card what only the person's own answer takes away (tools.tsx)
 export const STAYS_ON_CARD = (name: string) => ` What waits on your card for ${name}'s own answer (a command or action Claude Code blocked, a key's box) stays until ${name} answers it, and that answer comes to you as a message.`
 
+// What the feedback tool does (hooks/feedback.tsx)
+export const FEEDBACK_TOOL_ABOUT =
+  "Only for a feedback task Codopus started from its Feedback button: shows the feedback report file to {name} in the panel's Feedback tab, word for word, with Send and Don't send. It sends nothing: only {name}'s press of Send does."
 // The mod's own tools for tasks but `ask` (chat.tsx registers them): each its name, what it does and its fields; `named` puts the
 // person's name in (moved from the joined hooks file, which is at its size limit)
 export const OWN_TOOLS = (named: (text: string) => string) => [
+  { name: 'feedback', description: named(FEEDBACK_TOOL_ABOUT), inputSchema: { type: 'object' as const, properties: { id: { type: 'string' }, file: { type: 'string', description: 'The full path of the report' } }, required: ['id', 'file'] } },
   {
     name: 'update',
     description: UPDATE_TOOL,
@@ -1018,7 +1022,7 @@ export const AGENT_HEAD =
 export const PANEL_TOOLS = ['mcp__codopus__todo', 'mcp__codopus__note', 'mcp__codopus__report', 'mcp__codopus__ask', 'mcp__codopus__update', 'mcp__codopus__recall']
 export const READ_TOOLS = ['Read', 'Grep', 'Glob', 'Bash', 'WebFetch', 'WebSearch', 'ToolSearch', 'SubagentHandback']
 // ToolSearch loads the ones among these the engine holds back until asked (Monitor, SendMessage, TaskStop and the like)
-export const WORK_TOOLS = ['Bash', 'Read', 'Edit', 'Write', 'Grep', 'Glob', 'NotebookEdit', 'Agent', 'SendMessage', 'TaskStop', 'Monitor', 'WebFetch', 'WebSearch', 'ToolSearch', 'SubagentHandback', ...PANEL_TOOLS]
+export const WORK_TOOLS = ['Bash', 'Read', 'Edit', 'Write', 'Grep', 'Glob', 'NotebookEdit', 'Agent', 'SendMessage', 'TaskStop', 'Monitor', 'WebFetch', 'WebSearch', 'ToolSearch', 'SubagentHandback', ...PANEL_TOOLS, 'mcp__codopus__feedback']
 // The kinds, by their short name: the engine names each `codopus:<name>`
 export const KINDS = {
   task: { description: 'A background task the chat starts: builds, fixes, researches, releases. Starts with only its working tools.', tools: WORK_TOOLS, prompt: AGENT_HEAD },
