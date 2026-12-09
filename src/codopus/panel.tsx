@@ -321,6 +321,11 @@ const panelHooks = (on: On) => {
     // The results kept: a card with one shows View report beside its other presses
     const resultsKept = await ownReports($, lit).catch(() => [] as Report[])
     const resultOf = (one: Todo) => resultsKept.filter(r => r.agent === one.id).sort((a, b) => b.at - a.at)[0]
+    // Its one press for them, however many its task handed in (parts kept early, a round after each message): the newest opens,
+    // and its page lists them all (9 Dec, the person: "Just View report as a button is okay", and of a task with several:
+    // "the UX for that needs to be much nicer")
+    const reportsOf = (one: Todo) => resultsKept.filter(r => r.agent === one.id).length
+    const viewReport = (one: Todo) => <Button key={`view-report-${one.id}-${presses}`} label={reportsOf(one) > 1 ? `View ${reportsOf(one)} reports` : 'View report'} onPress={() => openReport($, resultOf(one)?.id ?? '')} />
     // A card marked done begins its green moment once this drawing, the first to show it, is made (beginDoneMoment)
     if (paneId === LIST) doneDrawn.push(...own.filter(one => isDoneMoment(one, at)))
     const working = own.filter(one => one.status === 'working').sort((a, b) => a.startedAt - b.startedAt)
@@ -628,13 +633,12 @@ const panelHooks = (on: On) => {
           <Text dimColor={p.where !== 'mac'} wrap="wrap">{placeLine(p)}</Text>
         </Box>
       )
-    // A card names no files (9 Dec, the person, of the row of them: "I really don't like how the files are even named or how
-    // they're positioned ... Maybe they're not needed"; 30 presses on them out of 3,884). What a task itself chose for the person
-    // to open, and a server it runs, are presses among the card's own, under the task's own words; what its result names is in
-    // the result
-    const picks = (one: Todo): OpenItem[] => (one.chat ? [] : seeItems($, one))
-    const pickButtons = (one: Todo) => picks(one).map(item => <Button key={`made-${one.id}-${item.key}-open-${presses}`} label={item.label} onPress={item.onPress as never} />)
-    // The part of its result a task at work handed in early, in that part's own first words, which open it
+    // A card names no files and has no press for any (9 Dec, the person, of the row of them: "I really don't like how the files
+    // are even named or how they're positioned ... Maybe they're not needed", then of a button for each thing a task chose: "No
+    // chance are we having all of these buttons ... They should just be contained within the report"): what a task made is in
+    // its result, which `View report` opens, and in its Details
+    // A task at work that has handed in a report already (a part kept early, or its result before the person's message) has
+    // View report too
     const partOf = (one: Todo) => (one.status === 'working' && !one.chat ? resultOf(one) : undefined)
     // What a delivered card's result found, in its own first words, under the line of its stage: most results are never opened
     // (9 Dec: one View report press to dozens of results), so what came out is said where the person already looks
@@ -772,15 +776,7 @@ const panelHooks = (on: On) => {
                 <Box flexGrow={1} flexShrink={1} minWidth={0}><Text wrap="wrap">{cut(gistOf1(one), room)}</Text></Box>
               </Box>
             ) : null}
-            {partOf(one) ? (
-              <Box key={`part-${one.id}`} flexDirection="row" alignItems="flex-start" height={1} flexShrink={0} overflow="hidden">
-                <Button key={`made-${one.id}-part-open-${presses}`} label={cut(`Ready now · ${partOf(one)?.gist || partOf(one)?.title || ''}`, Math.max(24, perRow - 2))} plain hover={{ scope: `part-${one.id}`, underline: true }} onPress={() => openReport($, partOf(one)?.id ?? '')} />
-              </Box>
-            ) : null}
-            {/* While it works, what it chose for the person to open, as presses */}
-            {!looksDelivered(one) && picks(one).length && !(paneId === LIST && squeeze >= 3) ? (
-              <Box key={`made-lead-${one.id}`} flexDirection="row" flexWrap="wrap" gap={1} paddingLeft={lead}>{pickButtons(one)}</Box>
-            ) : null}
+            {partOf(one) ? <Box key={`part-${one.id}`} flexDirection="row" paddingLeft={lead}>{viewReport(one)}</Box> : null}
             {/* Under Done, where what its task built is, in one line: on main, saved on GitHub as a branch (a press opens the
                 branch's page there), or only on this Mac with what is not pushed or committed (keep.tsx placeWork) */}
             {stage(one) === 'done' && one.place && !isMarkedNow ? placeRow(one, one.place) : null}
@@ -802,15 +798,14 @@ const panelHooks = (on: On) => {
             {/* Marked done, its presses go at once, the choice made: an empty row of their height holds the card's shape through its
                 green moment (19 Nov, the person: "As soon as I click a button, the buttons should immediately disappear") */}
             {isMarkedNow ? <Box key={`delivered-${one.id}`} height={1} /> : null}
-            {!isMarkedNow && looksDelivered(one) && (canDismiss(one) || resultOf(one) || picks(one).length || (canChange(one) && 'Input' in table && repliesInBar(e.surface))) ? (
+            {!isMarkedNow && looksDelivered(one) && (canDismiss(one) || resultOf(one) || (canChange(one) && 'Input' in table && repliesInBar(e.surface))) ? (
               <Box key={`delivered-${one.id}`} flexDirection="row" flexWrap="wrap" gap={1} paddingLeft={lead}>
                 {canChange(one) && 'Input' in table && repliesInBar(e.surface) ? (
                   <Button key={`change-${one.id}-${presses}`} label={isBarOpen('change', one.id) ? 'Close' : one.questions?.length ? 'Reply' : 'Give feedback'} variant={isBarOpen('change', one.id) ? undefined : 'primary'} onPress={press => openBar($, isBarOpen('change', one.id) ? undefined : { kind: 'change', id: one.id }, press.surface)} />
                 ) : null}
                 {/* Talk, about what it delivered: the talking window over the chat, about this task and its result (talking.tsx) */}
                 {canDismiss(one) && isMeeting ? <Button key={`meet-${one.id}-${presses}`} label={TALK_LABEL} onPress={() => void ((presses += 1), meetDelivery($, one.id).catch(err => log($, `talk not opened: ${String(err)}`)))} /> : null}
-                {pickButtons(one)}
-                {resultOf(one) ? <Button key={`view-report-${one.id}-${presses}`} label="View report" onPress={() => openReport($, resultOf(one)?.id ?? '')} /> : null}
+                {resultOf(one) ? viewReport(one) : null}
                 {canDismiss(one) ? <Button key={`dismiss-${one.id}-${presses}`} label="Mark as done" onPress={() => void ((presses += 1), dismiss($, one.id).catch(err => log($, `card not marked done: ${String(err)}`)))} /> : null}
               </Box>
             ) : null}
@@ -2160,7 +2155,7 @@ const panelHooks = (on: On) => {
     const blocksSign = (one: Todo, isOwn = false) => {
       const isKept = (need: Need) => !isOwn || !isAskOf(need, one.id)
       const rows = cardNeeds(one).filter(isKept).map(need => ({ at: need.at, rows: blockRows(need) }))
-      return [one.id, `${picks(one).length}${partOf(one) ? 'p' : ''}`, gistRows(one), one.items.some(item => item.state === 'doing') ? 'doing' : '', rows.sort((a, b) => a.at - b.at).map(block => block.rows).join(','), isOwn ? '' : (picsShown.get(one.id) ?? []).join('')].join(':')
+      return [one.id, partOf(one) ? 'part' : '', gistRows(one), one.items.some(item => item.state === 'doing') ? 'doing' : '', rows.sort((a, b) => a.at - b.at).map(block => block.rows).join(','), isOwn ? '' : (picsShown.get(one.id) ?? []).join('')].join(':')
     }
     const cardSign = (one: Todo) =>
       [

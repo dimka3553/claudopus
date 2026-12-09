@@ -1341,7 +1341,7 @@ test('on a Windows PC what a task wrote and named, each a Windows path, is in it
   await pane.unmount()
 })
 
-test("of what a task made its card names no file: only what the task itself chose for the person to open and a server it runs, as presses (9 Dec, the person: \"otherwise it's just noise\"), and all of it is tiles under the title in its Details: a file opens on a press, three of a kind are one stack that opens out, and the files it changed in a repo are a table by kind, an icon and a bar each, each shown in the app's Files pane on a press, or where it can't, what changed in it opens in a tab of the panel", async ($, on) => {
+test("of what a task made its card names no file and has no press for any, whatever the task gives to show (9 Dec, the person: \"otherwise it's just noise\"), and all of it is tiles under the title in its Details: a file opens on a press, three of a kind are one stack that opens out, and the files it changed in a repo are a table by kind, an icon and a bar each, each shown in the app's Files pane on a press, or where it can't, what changed in it opens in a tab of the panel", async ($, on) => {
   const { files, shown, logged, tabs, viewed } = world(on, {})
   const NEW = '9999999999999'
   const pdf = '/Users/me/out/vat-report.pdf'
@@ -1501,20 +1501,12 @@ test("of what a task made its card names no file: only what the task itself chos
   await pressed(done, 'files-a1-link-3-open')
   expect(await until(async () => (shown.at(-1)?.[1] === 'https://github.com/acme/clipify/pull/70' ? shown.at(-1) : undefined))).toEqual(['open', 'https://github.com/acme/clipify/pull/70'])
   await done.unmount()
-  // A server it runs now is a press on its card, by its address, and opens that page
+  // A server it runs, and what the task gives with a note to open, put no press on its card (9 Dec, the person: "No chance are
+  // we having all of these buttons ... They should just be contained within the report")
   await $.tool.call({ tool: 'Bash', tool_use_id: 'srv', agentId: 'a1', command: 'python3 -m http.server 8791', description: 'Serve the report', run_in_background: true } as never)
-  expect(await until(async () => ((await cardShown())[0] === 'Open localhost:8791' ? cardShown() : undefined))).toEqual(['Open localhost:8791'])
-  await pressed(pane, 'made-a1-server-8791-open')
-  expect(await until(async () => (shown.at(-1)?.[1] === 'http://localhost:8791' ? shown.at(-1) : undefined))).toEqual(['open', 'http://localhost:8791'])
-  // What the task itself gives with a note is a press each, under its own words and of any kind, and one press opens it; an
-  // empty list takes them away (9 Dec, the person: "it should be things
-  // that were requested by me ... Not just documents or a server. It could be anything that is useful")
-  await $.tool.call({ tool: 'mcp__codopus__note', tool_use_id: 'show1', agentId: 'a1', text: 'The tracker is up.', show: [{ what: 'The tracker you asked for', open: 'http://localhost:8791/tracker' }, { what: 'no place' }, { what: 'Raw numbers', open: '/repo/out/numbers.json' }] } as never)
-  expect(await until(async () => ((await cardShown())[0] === 'The tracker you asked for' ? cardShown() : undefined))).toEqual(['The tracker you asked for', 'Raw numbers'])
-  await pressed(pane, 'made-a1-shown-0-open')
-  expect(await until(async () => (shown.at(-1)?.[1] === 'http://localhost:8791/tracker' ? shown.at(-1) : undefined))).toEqual(['open', 'http://localhost:8791/tracker'])
-  await $.tool.call({ tool: 'mcp__codopus__note', tool_use_id: 'show2', agentId: 'a1', text: 'The tracker is up.', show: [] } as never)
-  expect(await until(async () => ((await cardShown())[0] === 'Open localhost:8791' ? cardShown() : undefined))).toEqual(['Open localhost:8791'])
+  await $.tool.call({ tool: 'mcp__codopus__note', tool_use_id: 'show1', agentId: 'a1', text: 'The tracker is up.', show: [{ what: 'The tracker you asked for', open: 'http://localhost:8791/tracker' }] } as never)
+  await until(async () => pane.find({ type: 'Text', text: /The tracker is up/ }))
+  expect(await cardShown()).toEqual([])
   // Pictures a result names are not on its card, by name or by count (9 Dec, the person, of `890 pictures`: "what do I do
   // with that information?")
   const faces = ['front', 'side', 'back'].map(name => `/Users/me/out/face-${name}.png`)

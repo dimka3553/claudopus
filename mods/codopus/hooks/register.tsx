@@ -42,8 +42,6 @@ import { HISTORY_MOST, PAGE_FRESH, PAGE_SYSTEM, factCalls, gainedSince, holdsSte
 import { readsOnly } from './reads'
 import { mark, madeKindOf, TILE_W, TILE_H, SVG_FONT, pageIcon, endingOf, ENDING_COLORS, iconOf, svgOfIcon, tileSvg, clipId, tilePicture, tilePlay, tileBadge, tileIcon, oneTile, pileTile, BAR_W, BAR_H, BAR_CELLS, ADDED, REMOVED, barShare, barSvg, barCells, linesWord, sharedStart, bareName } from './tiles'
 import type { Face } from './tiles'
-import { cardShows, shownItems } from './openrow'
-import type { OpenItem } from './openrow'
 import { feedbackBody, feedbackId, feedbackOf, feedbackPage, feedbackReady, feedbackSent, feedbackTask, feedbackText, feedbackView, FEEDBACK_API, FEEDBACK_DIR, FEEDBACK_EMPTY, FEEDBACK_NONE, FEEDBACK_PANE, FEEDBACK_SHOWN, FEEDBACK_TITLE, isFeedbackId, namesOf, PROBLEM_MOST, setupLine } from './feedback'
 import type { Feedback, FeedbackActs, FeedbackMode } from './feedback'
 import { groupPlace, isSettled, ownWord, PLACE_AGAIN, PLACE_W, placeSvg, placeWith, thingWord } from './places'
@@ -3421,6 +3419,8 @@ fold: () => void ((presses += 1), glanceOpen.has(key) ? glanceOpen.delete(key) :
 }
 type Thumb = { source: string; width: number; height: number } | null
 const ASKED_SHOWN = 600
+const OWN_MOST = 6
+const ownAll = new Set<string>()
 const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: Report[], now: number, at: number, thumb: Thumb, height = 0, files: FilesMade = { made: [] }, surface = '', glance: { pic?: GlancePic; card?: Todo } = {}) => {
 const { Box, Button, Markdown, Text } = ui
 const g = glanceOf(text)
@@ -3429,7 +3429,10 @@ const isFull = !g || glanceOpen.has(fullKey)
 const table = ui as Ui & { Svg?: (props: { key?: string; source: string; alt: string; width?: number; height?: number }) => JSX.Element }
 const rounds = (entriesOf(list.filter(one => Boolean(one.archived) === Boolean(r.archived))).find(entry => entry.some(one => one.id === r.id)) ?? []).filter(one => one.id !== r.id)
 const others = list.filter(one => one.id !== r.id && !rounds.includes(one) && (one.id === r.from || one.from === r.id || subjectOf(one) === subjectOf(r)))
-const kin = [...rounds, ...others.slice(0, Math.max(0, 8 - rounds.length))]
+const own = r.agent ? list.filter(one => one.agent === r.agent).sort((a, b) => b.at - a.at) : []
+const ownShown = ownAll.has(r.agent ?? '') ? own : own.slice(0, OWN_MOST)
+const rest = [...rounds, ...others].filter(one => !own.includes(one))
+const kin = rest.slice(0, 8)
 const pictures = r.files.map(file => ({ file, path: `${reportPath(r)}/${file}`, href: `file://${encodeURI(`${reportPath(r)}/${file}`)}` }))
 const how = (one: Report) =>
 [one.id === r.from ? 'this result came from it' : one.from === r.id ? 'came from this result' : rounds.includes(one) ? (one.at < r.at ? 'earlier result' : 'later result') : '', one.archived ? 'archived' : ''].filter(Boolean).join(' · ')
@@ -3447,6 +3450,24 @@ return (
 </Box>
 <Button key={`report-archive-${gen}`} label={r.archived ? 'Bring back' : 'Archive'} onPress={() => archiveReport($, r, !r.archived)} />
 </Box>
+{own.length > 1
+? band(
+ui,
+'report-own',
+'Reports from this task',
+`${own.length}`,
+<Box flexDirection="column" alignItems="flex-start">
+{ownShown.map(one =>
+one.id === r.id ? (
+<Button key={`report-own-${one.id}-${gen}`} label={`▸ ${dated(one.at, now)} · ${cut(one.gist || one.title, 70)}`} plain onPress={() => undefined} />
+) : (
+<Button key={`report-kin-${one.id}-${gen}`} label={`  ${dated(one.at, now)} · ${cut(one.gist || one.title, 70)}`} plain dimColor hover={{ underline: true }} onPress={() => openReport($, one.id)} />
+),
+)}
+{own.length > ownShown.length ? <Button key={`report-own-all-${gen}`} label={`Show all ${own.length}`} plain dimColor onPress={() => void ((presses += 1), ownAll.add(r.agent ?? ''), redraw($))} /> : null}
+</Box>,
+)
+: null}
 {/* What the person asked, in their own words, before anything the task says of it; then the answer, where it is, its picture
           and what can be done with it */}
 {r.asked || g
@@ -5800,12 +5821,6 @@ const opened = await openOn($, one.path)
 if (opened.exitCode !== 0) await log($, `${one.path} not opened: ${opened.stderr}`)
 }
 const openPiles = new Set<string>()
-const PICKS_MOST = 3
-const serversOf = (one: Todo) => (one.chat ? [] : [...new Set(jobsOf(one).filter(job => job.kind === 'server' && job.port && !isScreenStart(job.cmd)).map(job => String(job.port)))])
-const seeItems = ($: EngineInterface, one: Todo): OpenItem[] => [
-...shownItems(one.shown, (made, surface) => void ((presses += 1), openMade($, made, '', '', surface as RenderSurface))),
-...serversOf(one).filter(port => !one.shown?.some(given => given.open.includes(`localhost:${port}`))).map(port => ({ key: `server-${port}`, label: `Open localhost:${port}`, kind: 'link' as const, alt: 'Server', onPress: () => void ((presses += 1), openOn($, `http://localhost:${port}`).catch(err => log($, `server page not opened: ${String(err)}`))) })),
-].slice(0, PICKS_MOST)
 const madeTiles = ($: EngineInterface, ui: Ui, files: FilesMade, pane: string, key: string, owner: string, surface?: RenderSurface, gen = '', isLean = false) => {
 if (!files.made.length && !files.code) return null
 const { Box, Button, Text } = ui
@@ -14672,7 +14687,6 @@ const input = e as unknown as { text?: string; decision?: boolean; task?: string
 const asked = Array.isArray(input.questions) ? input.questions.map(one => oneLine(typeof one === 'string' ? one : '').slice(0, QUESTION_CHARS)).filter(Boolean).slice(0, QUESTIONS_KEPT) : undefined
 const answers = choicesOf(input.choices, LEAVES_OPEN)
 const text = oneLine(input.text ?? '').slice(0, NOTE_CHARS)
-const toShow = cardShows((e as { show?: unknown }).show)
 if (!text) return { result: 'A note needs its text.' }
 if (e.agentId === undefined) return { result: "Only a background task writes notes." }
 const about = cut(aboutOf(input.details), ASK_DETAILS)
@@ -14682,7 +14696,7 @@ if (lacks) {
 return { result: named(ASK_THIN(lacks, resultChoices(asked ?? [], answers).length > 0, true)) }
 }
 const kind: Entry['kind'] = input.decision ? 'decision' : 'note'
-await change($, e.agentId, (one, at) => ({ ...one, entries: [...one.entries, { at, kind, text }].slice(-ENTRIES_KEPT), ...(toShow && one.id === e.agentId ? { shown: toShow.length ? toShow : undefined } : {}), ...(asked && one.id === e.agentId ? { questions: asked.length ? asked : undefined, questionChoices: asked.length && answers.length ? answers : undefined, questionDetails: asked.length && about ? about : undefined } : {}) }))
+await change($, e.agentId, (one, at) => ({ ...one, entries: [...one.entries, { at, kind, text }].slice(-ENTRIES_KEPT), ...(asked && one.id === e.agentId ? { questions: asked.length ? asked : undefined, questionChoices: asked.length && answers.length ? answers : undefined, questionDetails: asked.length && about ? about : undefined } : {}) }))
 const task = oneLine(input.task ?? '').slice(0, 400)
 if (!task) return { result: 'Noted.' }
 const list = await read($, todos)
@@ -15814,6 +15828,8 @@ const chat = lit.me
 const at = await nowOf($)
 const resultsKept = await ownReports($, lit).catch(() => [] as Report[])
 const resultOf = (one: Todo) => resultsKept.filter(r => r.agent === one.id).sort((a, b) => b.at - a.at)[0]
+const reportsOf = (one: Todo) => resultsKept.filter(r => r.agent === one.id).length
+const viewReport = (one: Todo) => <Button key={`view-report-${one.id}-${presses}`} label={reportsOf(one) > 1 ? `View ${reportsOf(one)} reports` : 'View report'} onPress={() => openReport($, resultOf(one)?.id ?? '')} />
 if (paneId === LIST) doneDrawn.push(...own.filter(one => isDoneMoment(one, at)))
 const working = own.filter(one => one.status === 'working').sort((a, b) => a.startedAt - b.startedAt)
 const shownWork = own.filter(one => !isDismissed(one) || isDoneMoment(one, at)).filter(one => stage(one) === 'working' || stage(one) === 'waiting' || staysUp(one) || isLingering(one, at) || isDoneMoment(one, at) || runningOn(one.id).length > 0)
@@ -16028,8 +16044,6 @@ p.page ? (
 <Text dimColor={p.where !== 'mac'} wrap="wrap">{placeLine(p)}</Text>
 </Box>
 )
-const picks = (one: Todo): OpenItem[] => (one.chat ? [] : seeItems($, one))
-const pickButtons = (one: Todo) => picks(one).map(item => <Button key={`made-${one.id}-${item.key}-open-${presses}`} label={item.label} onPress={item.onPress as never} />)
 const partOf = (one: Todo) => (one.status === 'working' && !one.chat ? resultOf(one) : undefined)
 const gistOf1 = (one: Todo) => (looksDelivered(one) && !one.chat ? (resultOf(one)?.gist ?? '') : '')
 const gistRows = (one: Todo) => (gistOf1(one) ? (gistOf1(one).length > perRow ? 2 : 1) : 0)
@@ -16152,14 +16166,7 @@ return there && pressOf(there) ? (
 <Box flexGrow={1} flexShrink={1} minWidth={0}><Text wrap="wrap">{cut(gistOf1(one), room)}</Text></Box>
 </Box>
 ) : null}
-{partOf(one) ? (
-<Box key={`part-${one.id}`} flexDirection="row" alignItems="flex-start" height={1} flexShrink={0} overflow="hidden">
-<Button key={`made-${one.id}-part-open-${presses}`} label={cut(`Ready now · ${partOf(one)?.gist || partOf(one)?.title || ''}`, Math.max(24, perRow - 2))} plain hover={{ scope: `part-${one.id}`, underline: true }} onPress={() => openReport($, partOf(one)?.id ?? '')} />
-</Box>
-) : null}
-{!looksDelivered(one) && picks(one).length && !(paneId === LIST && squeeze >= 3) ? (
-<Box key={`made-lead-${one.id}`} flexDirection="row" flexWrap="wrap" gap={1} paddingLeft={lead}>{pickButtons(one)}</Box>
-) : null}
+{partOf(one) ? <Box key={`part-${one.id}`} flexDirection="row" paddingLeft={lead}>{viewReport(one)}</Box> : null}
 {/* Under Done, where what its task built is, in one line: on main, saved on GitHub as a branch (a press opens the
                 branch's page there), or only on this Mac with what is not pushed or committed (keep.tsx placeWork) */}
 {stage(one) === 'done' && one.place && !isMarkedNow ? placeRow(one, one.place) : null}
@@ -16179,14 +16186,13 @@ return there && pressOf(there) ? (
 {/* Marked done, its presses go at once, the choice made: an empty row of their height holds the card's shape through its
                 green moment (19 Nov, the person: "As soon as I click a button, the buttons should immediately disappear") */}
 {isMarkedNow ? <Box key={`delivered-${one.id}`} height={1} /> : null}
-{!isMarkedNow && looksDelivered(one) && (canDismiss(one) || resultOf(one) || picks(one).length || (canChange(one) && 'Input' in table && repliesInBar(e.surface))) ? (
+{!isMarkedNow && looksDelivered(one) && (canDismiss(one) || resultOf(one) || (canChange(one) && 'Input' in table && repliesInBar(e.surface))) ? (
 <Box key={`delivered-${one.id}`} flexDirection="row" flexWrap="wrap" gap={1} paddingLeft={lead}>
 {canChange(one) && 'Input' in table && repliesInBar(e.surface) ? (
 <Button key={`change-${one.id}-${presses}`} label={isBarOpen('change', one.id) ? 'Close' : one.questions?.length ? 'Reply' : 'Give feedback'} variant={isBarOpen('change', one.id) ? undefined : 'primary'} onPress={press => openBar($, isBarOpen('change', one.id) ? undefined : { kind: 'change', id: one.id }, press.surface)} />
 ) : null}
 {canDismiss(one) && isMeeting ? <Button key={`meet-${one.id}-${presses}`} label={TALK_LABEL} onPress={() => void ((presses += 1), meetDelivery($, one.id).catch(err => log($, `talk not opened: ${String(err)}`)))} /> : null}
-{pickButtons(one)}
-{resultOf(one) ? <Button key={`view-report-${one.id}-${presses}`} label="View report" onPress={() => openReport($, resultOf(one)?.id ?? '')} /> : null}
+{resultOf(one) ? viewReport(one) : null}
 {canDismiss(one) ? <Button key={`dismiss-${one.id}-${presses}`} label="Mark as done" onPress={() => void ((presses += 1), dismiss($, one.id).catch(err => log($, `card not marked done: ${String(err)}`)))} /> : null}
 </Box>
 ) : null}
@@ -17300,7 +17306,7 @@ const waitsCount = notices.length + askCards.reduce((n, one) => n + waitsOn(one)
 const blocksSign = (one: Todo, isOwn = false) => {
 const isKept = (need: Need) => !isOwn || !isAskOf(need, one.id)
 const rows = cardNeeds(one).filter(isKept).map(need => ({ at: need.at, rows: blockRows(need) }))
-return [one.id, `${picks(one).length}${partOf(one) ? 'p' : ''}`, gistRows(one), one.items.some(item => item.state === 'doing') ? 'doing' : '', rows.sort((a, b) => a.at - b.at).map(block => block.rows).join(','), isOwn ? '' : (picsShown.get(one.id) ?? []).join('')].join(':')
+return [one.id, partOf(one) ? 'part' : '', gistRows(one), one.items.some(item => item.state === 'doing') ? 'doing' : '', rows.sort((a, b) => a.at - b.at).map(block => block.rows).join(','), isOwn ? '' : (picsShown.get(one.id) ?? []).join('')].join(':')
 }
 const cardSign = (one: Todo) =>
 [

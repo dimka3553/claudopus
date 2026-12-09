@@ -1,0 +1,2 @@
+- A card has no button for the things a task made, such as `The brand book` or `Open localhost:8791`: they were on it for one version. What a task made is in its report, which View report opens, and in its Details.
+- A task that handed in several reports has one button, `View 3 reports`, which opens the newest. Each report's page lists them all at its top, newest first, by when each came and its own first words, so you move between them with one press. A working task that already handed in a report has View report too, in place of the `Ready now` line.
