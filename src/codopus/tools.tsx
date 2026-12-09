@@ -288,6 +288,9 @@ const toolHooks = (on: On) => {
     }
     const releaseGiven = typeof input.release === 'string' ? slashed(input.release.trim()) : ''
     const release = isAbsPath(releaseGiven) && choices.length && !before.find(one => one.id === e.agentId)?.parentId && (await $.fs.stat(releaseGiven).catch(() => undefined))?.kind === 'dir' ? releaseGiven : ''
+    // A go-ahead its person already pressed on its result (gate.tsx, pushPressed): answered by that press, with nothing on its card
+    const pushTop = release ? topOf(before, e.agentId ?? '') : ''
+    if (pushTop && (await pushedFor($, pushTop)) && (await allowRelease($, pushTop, release))) return (pushPressed.delete(pushTop), { result: named(PUSH_ANSWERED(before.find(one => one.id === pushTop)?.pushed?.label ?? choices[0] ?? '', release)) })
     // A task asks one thing at a time: its new question takes the place of every earlier one of its own still open, which it is told
     // to ask again once this one is answered (7 Dec, the person: "it's asking me two things at the same time, so that's obviously
     // something that has to be fixed"). A helper's question, or its task's, stays beside it. Empty text clears the asker's own questions, never a helper's or its task's. A permission (a command or

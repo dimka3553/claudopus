@@ -210,7 +210,7 @@ export type GlancePic = { bands: string[]; alt: string } | undefined
 // `onAsk`: the box that writes to its task, under the name its card gives that press (`askLabel`: Give feedback, or Reply while it
 // left questions); `onTalk` and `onDone`: Talk and Mark as done, while its card has them (7 Dec, the person, of Ask about it on a
 // result beside Give feedback on its card: "It's the same thing... it should literally have the same buttons as the task itself")
-export type GlanceActs = { onTry?: (surface: string) => void; push?: { label: string; onPress: () => void }; onAsk: (surface: string) => void; askLabel?: string; onTalk?: () => void; onDone?: () => void; onOpen: (path: string, surface: string) => void; fold?: { isOpen: boolean; onPress: () => void; full: JSX.Element } }
+export type GlanceActs = { onTry?: (surface: string) => void; push?: { label: string; onPress: () => void; pressed?: string }; onAsk: (surface: string) => void; askLabel?: string; onTalk?: () => void; onDone?: () => void; onOpen: (path: string, surface: string) => void; fold?: { isOpen: boolean; onPress: () => void; full: JSX.Element } }
 export const ASK_LABEL = 'Give feedback'
 export const GLANCE_NONE: Glance = { lead: '', changes: [], files: [], see: [], seeSaid: '', tryIt: '', target: '', where: '', place: '', notDone: '', yourMove: '', labelled: '', rest: '' }
 const TODO_COLOUR = '#E5A50A'
@@ -218,7 +218,14 @@ const TODO_COLOUR = '#E5A50A'
 export const glancePresses = (ui: Ui, acts: GlanceActs, gen: string) => (
   <ui.Box key="glance-acts" flexDirection="row" flexWrap="wrap" gap={1}>
     {acts.onTry ? <ui.Button key={`glance-try-${gen}`} label="Try it" onPress={press => acts.onTry?.(press.surface)} /> : null}
-    {acts.push ? <ui.Button key={`glance-push-${gen}`} label={acts.push.label} onPress={() => acts.push?.onPress()} /> : null}
+    {/* (once pressed, one grey line of what was pressed in its place: glanceActsOf) */}
+    {acts.push?.pressed ? (
+      <ui.Text key="glance-pushed" dimColor>
+        {acts.push.pressed}
+      </ui.Text>
+    ) : acts.push ? (
+      <ui.Button key={`glance-push-${gen}`} label={acts.push.label} onPress={() => acts.push?.onPress()} />
+    ) : null}
     <ui.Button key={`glance-ask-${gen}`} label={acts.askLabel || ASK_LABEL} onPress={press => acts.onAsk(press.surface)} />
     {acts.onTalk ? <ui.Button key={`glance-talk-${gen}`} label="🎙 Talk" onPress={() => acts.onTalk?.()} /> : null}
     {acts.onDone ? <ui.Button key={`glance-done-${gen}`} label="Mark as done" onPress={() => acts.onDone?.()} /> : null}
@@ -303,13 +310,20 @@ export const glanceDrawn = (ui: Ui, key: string, g: Glance, pic: GlancePic, acts
 }
 
 // The presses of a result's top, from what the parts give: `asked`, the first button of the go-ahead its task asks for now; Push it
-// while what it made is not live yet, or while its task asks for that go-ahead, where it has a task to push it
-export type GlanceDo = { open: (target: string, surface: string) => void; push: () => void; ask: (surface: string) => void; fold: () => void; askLabel?: string; talk?: (() => void) | undefined; done?: (() => void) | undefined }
+// while what it made is not live yet, or while its task asks for that go-ahead, where it has a task to push it; `pushed`: the grey
+// line it gives way to once pressed (results-tab.tsx, pushedLine)
+export type GlanceDo = { open: (target: string, surface: string) => void; push: (label: string) => void; pushed?: string; ask: (surface: string) => void; fold: () => void; askLabel?: string; talk?: (() => void) | undefined; done?: (() => void) | undefined }
+// What a result's pressed go-ahead says in its button's place: nothing for a go-ahead its task asked after the press (`askAt`), or
+// for a later result of its task that is still not out
+export const PUSH_SHOWN = (label: string) => `✓ You pressed “${label}”`
+export const pushedSaid = (p: { at: number; label: string } | undefined, askAt: number, card: { status: string; reportAt?: number; answer: string }) =>
+  !p || askAt > p.at ? '' : card.status !== 'working' && (card.reportAt ?? 0) > p.at && glanceOf(card.answer)?.place !== 'live' ? '' : PUSH_SHOWN(p.label)
 export const glanceActsOf = (g: Glance, asked: string | undefined, isCode: boolean, hasTask: boolean, isOpen: boolean, full: JSX.Element | undefined, act: GlanceDo): GlanceActs => {
   const isPush = hasTask && (Boolean(asked) || (isPushable(g.place) && (isCode || ['staging', 'pr', 'branch'].includes(g.place))))
+  const label = asked || (g.changes.length > 1 ? 'Push all' : 'Push it')
   return {
     ...(g.target ? { onTry: (surface: string) => act.open(g.target, surface) } : {}),
-    ...(isPush ? { push: { label: asked || (g.changes.length > 1 ? 'Push all' : 'Push it'), onPress: act.push } } : {}),
+    ...(isPush ? { push: { label, onPress: () => act.push(label), ...(act.pushed ? { pressed: act.pushed } : {}) } } : {}),
     onAsk: act.ask,
     ...(act.askLabel ? { askLabel: act.askLabel } : {}),
     ...(act.talk ? { onTalk: act.talk } : {}),

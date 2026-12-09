@@ -109,6 +109,9 @@ export type Todo = {
   // pressed or wrote, so the card, its Details and the chat keep saying both once the question is gone (asking.tsx, withAnswered).
   // What it said and its command are kept whole for every one; `isPermission`: a permission (a command Claude Code blocked, or one
   // held for the person's press, kept with `isPress`)
+  // The person's press on a result's go-ahead (Push it, or the label its task's go-ahead gave): when, and its words. The result
+  // draws it pressed from this (results-tab.tsx, pushedLine); what the press allows is kept only in memory (gate.tsx, pushPressed)
+  pushed?: { at: number; label: string }
   answered?: { at: number; text: string; details?: string; command?: string; pictures?: string[]; said: string; isPermission?: true; isPress?: true; answeredAt: number }[]
   // Admin commands it, or a helper of it, wants to run, each held until the person presses Allow or Deny on this card: the Mac
   // (`here` or an ssh host), the exact command, the agent that runs it, and whether Allow covers the whole piece of work

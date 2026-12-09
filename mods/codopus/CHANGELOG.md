@@ -2,6 +2,10 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.443 · 9 December 2026
+- Push it on a result in the chat is now your real go-ahead, the same as the one on the task's card, even when the task had not asked for it yet: the task puts it out with no second question.
+- A pressed Push it no longer stays there looking unpressed: it turns at once into a grey "✓ You pressed “Push it”", and stays that way after a reload.
+
 ## 0.2.442 · 9 December 2026
 - A task's screen that nobody is using now costs next to nothing. Its browser stops drawing a page that moves with nobody looking, and after ten minutes with nothing changing the browser is closed. It opens again with the same pages and sign-ins at the task's next step, in a few seconds.
 - Several task screens at once no longer keep the processor busy. Six idle screens took a whole processor core between them; they now take under a hundredth of one.

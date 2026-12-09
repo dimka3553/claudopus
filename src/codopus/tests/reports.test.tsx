@@ -763,5 +763,65 @@ test('a result that says what you have, where it is and how to see it opens with
   // Push it presses the go-ahead its task asks for: the release is allowed and the task told, as the press on its card does
   await pressed(one, (await one.findAll({ type: 'Button' })).find(b => /^glance-push-/.test(b.key ?? ''))?.key ?? '')
   expect(await until(async () => [...resumed, ...appended].find(line => line.startsWith('a1: ') && line.includes('pressed "Push it" in answer to your question')))).toContain('Push the pricing page to main?')
+  // and it shows at once that it was pressed: one grey line in the button's place, on its page and in the chat (9 Dec)
+  for (const drawn of [one, reply]) {
+    expect((await until(async () => drawn.find({ type: 'Text', text: '✓ You pressed “Push it”' })))?.props.dimColor).toBe(true)
+    expect((await drawn.findAll({ type: 'Button' })).some(b => /^glance-push-/.test(b.key ?? ''))).toBe(false)
+  }
+})
+
+// A finished task whose result says it is saved as a branch, and asks nothing: its result in the chat, with Push it
+const pushedWorld = async ($: Parameters<TestBody>[0], on: On) => {
+  const ASKED = 'Put proper textures on the heads'
+  const SHORT = ['You now have proper textures on every head.', '', 'Where it is: saved as a branch head-texture-sheet'].join('\n')
+  const talk: unknown[] = [
+    { role: 'user', text: ASKED, toolUses: [] },
+    { role: 'assistant', text: 'Starting a task.', uuid: 'r0', toolUses: [{ tool_use_id: 'launch', tool: 'Agent', input: { description: 'Head textures' }, agentId: 'a1' }] },
+    { role: 'user', text: '<task-notification>\n<task-id>a1</task-id>\n<status>completed</status>\n<summary>Agent "Head textures" finished</summary>\n</task-notification>', toolUses: [] },
+    { role: 'assistant', text: SHORT, uuid: 'r1', toolUses: [] },
+  ]
+  const w = world(on, { talk })
+  w.files.set(`${MEMORY}/config.json`, JSON.stringify({ name: 'Sam' }))
+  await $.session.start(start)
+  await $.prompt.submit({ text: ASKED, wait: false, origin: composer })
+  await $.agent.spawn({ ...spawn, description: 'Head textures', prompt: ASKED } as never)
+  w.files.set('git:top', '/repo/wt')
+  w.files.set('git:branch', 'head-texture-sheet')
+  w.files.set('/repo/wt/README.md', '')
+  await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'h1', agentId: 'a1', message: SHORT } as never)
+  await $.turn.complete({ agentId: 'a1', answer: SHORT, durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' })
+  await w.clock.advance(10)
+  const reply = await $.ui.mount({ plugin: 'codopus', component: 'AssistantMessage', requestId: 'r1', props: { text: SHORT, isFirstOfReply: true }, surface: 'desktop' } as never)
+  const push = await until(async () => (await reply.findAll({ type: 'Button' })).find(b => /^glance-push-/.test(b.key ?? '')))
+  expect(push?.props.label).toBe('Push it')
+  await pressed(reply, push?.key ?? '')
+  // At once, one grey line of what was pressed in its place, and the task is told the press is its go-ahead
+  expect((await until(async () => reply.find({ type: 'Text', text: '✓ You pressed “Push it”' })))?.props.dimColor).toBe(true)
+  expect((await reply.findAll({ type: 'Button' })).some(b => /^glance-push-/.test(b.key ?? ''))).toBe(false)
+  expect(await until(async () => [...w.resumed, ...w.appended].find(line => line.startsWith('a1: ') && line.includes('Sam pressed "Push it" on your result')))).toContain('That press is their go-ahead')
+  const release = (id: string) => $.tool.call({ tool: 'Bash', tool_use_id: id, agentId: 'a1', command: `hold x${id}; /plug/codopus/bin/release` } as never) as Promise<{ deny?: string }>
+  // Let through, with nothing put on its card
+  const through = async (id: string) => {
+    const call = release(id)
+    const run = await until(async () => w.held.get(`x${id}; /plug/codopus/bin/release`))
+    expect(run).toBeDefined()
+    expect((await read$todos(w.files)).ask).toBeUndefined()
+    run?.('released')
+    expect((await call).deny).toBeUndefined()
+  }
+  return { ...w, reply, through }
+}
+
+test("a result's Push it pressed while its task asks for nothing is that task's go-ahead all the same: its release goes through with no question on its card", async ($, on) => {
+  const { through } = await pushedWorld($, on)
+  await through('rl1')
+})
+
+test("a result's Push it pressed while its task asks for nothing answers the go-ahead that task asks for after it, with nothing on its card, and lets its release through", async ($, on) => {
+  const { through, files } = await pushedWorld($, on)
+  const asked = (await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'q1', agentId: 'a1', text: 'Push the head textures to main?', details: 'It puts the head textures on main.\nPush it: they go on main.', choices: ['Push it'], release: '/repo/wt' } as never)) as { result?: string }
+  expect(asked.result).toContain('Sam already pressed "Push it" on your result, which is this go-ahead')
+  expect((await read$todos(files)).ask).toBeUndefined()
+  await through('rl1')
 })
 

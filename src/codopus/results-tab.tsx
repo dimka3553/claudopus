@@ -4,13 +4,14 @@
 // while its card can be changed, else to a fresh task the panel starts itself, told the result by its path. Nothing is said in the chat
 const CONTINUE_FROM = (r: Report, now: number, words: string) => `Continue from the result "${r.title}" (${dated(r.at, now)}), ${reportPath(r)}/report.md: ${words}`
 // (on its way from the press's own hook, which waits for it before it sends what the press left to send: answersOnWay)
-const continueFrom = ($: EngineInterface, id: string, words: string, files: string[] = []) => {
-  const run = continueNow($, id, words, files)
-  answersOnWay.add(run)
-  void run.finally(() => answersOnWay.delete(run)).catch(() => undefined)
+const continueFrom = ($: EngineInterface, id: string, words: string, files: string[] = [], press = 0) => {
+  const run = continueNow($, id, words, files, press)
+  onWay(run)
   return run
 }
-const continueNow = async ($: EngineInterface, id: string, words: string, files: string[] = []): Promise<void> => {
+// (`press`: when the person pressed the result's go-ahead, words being its label: the fresh task is told that press counts, as
+// its own card's would, and its release is let through by it, gate.tsx pushPressed)
+const continueNow = async ($: EngineInterface, id: string, words: string, files: string[] = [], press = 0): Promise<void> => {
   const r = (await ownReports($)).find(one => one.id === id)
   if (!r || (!words.trim() && !files.length)) return
   // To that result's own task while its card is still there to carry on from; else to a fresh task, with the words as theirs
@@ -18,7 +19,9 @@ const continueNow = async ($: EngineInterface, id: string, words: string, files:
   if (card) return changeTask($, card.id, words.trim(), files)
   const text = `${CONTINUE_FROM(r, await nowOf($), words.trim() || '(no words, only the files below)')}${filesNote(files)}`
   // (after the press's hook, which waits for this: a start from inside it waits on that hook for good)
-  void panelStart($, { fork: false, background: true, subagentType: 'codopus:task', description: cut(r.title, 60), prompt: named(`{Name} wrote in the panel on a result whose task has ended. ${text}`) }, words.trim()).catch(err => log($, `result not continued: ${String(err)}`))
+  void panelStart($, { fork: false, background: true, subagentType: 'codopus:task', description: cut(r.title, 60), prompt: named(`{Name} wrote in the panel on a result whose task has ended. ${text}${press ? `\n\n${PUSH_PRESSED(words.trim())}` : ''}`) }, words.trim())
+    .then(started => void (press && started && pushPressed.set(started, press)))
+    .catch(err => log($, `result not continued: ${String(err)}`))
 }
 // ---- Reports in panes of their own: the list as "Reports", and each report opened as a pane titled with its name ----
 
@@ -385,16 +388,29 @@ const reportsView = ($: EngineInterface, ui: Ui, all: Report[], now: number, lin
 
 // ---- A result at a glance (glance.tsx): its answer first, in the chat's Result box and at the top of its page ----
 
-// Push it: the go-ahead its task asks for now, pressed as on its card; else the task is told to
+// Push it: the go-ahead its task asks for now, pressed as on its card; else that task's go-ahead all the same, kept for its next
+// release (gate.tsx, pushPressed), and the task told so (9 Dec, the person: "I've pressed Push it multiple times, and the Push it
+// button didn't get clicked": each press reached the task as words, which allow nothing, so it asked again on its card)
 const releaseAsk = (card?: Todo) => (card && needsPerson(card) ? asksOf(card).find(ask => ask.release && ask.choices?.[0]) : undefined)
-const pushResult = async ($: EngineInterface, agent: string, report = '') => {
+// A press shows at once and stays, after a reload too (Todo.pushed): its button gives way to one grey line of what was pressed while
+// its task works on it and once what it made is out; the button comes back only for a go-ahead asked after the press, or a later
+// result of its task that is still not out (9 Dec, the person: "the button is still there once I've clicked it")
+const pushedNow = new Map<string, { at: number; label: string }>()
+const pushedLine = (card?: Todo) => (card ? pushedSaid(pushedNow.get(card.id) ?? card.pushed, releaseAsk(card)?.at ?? 0, card) : '')
+// (on its way from the press itself, so the press's hook sends what it starts: answersOnWay)
+const pushResult = ($: EngineInterface, agent: string, report = '', label = 'Push it') => onWay(pushNow($, agent, report, label))
+const pushNow = async ($: EngineInterface, agent: string, report: string, label: string) => {
   presses += 1
+  const at = await nowOf($)
+  pushedNow.set(agent, { at, label })
+  redraw($)
   const card = (await read($, todos)).find(one => one.id === agent)
+  if (card) await changeTodos($, list => list.map(one => (one.id === agent ? { ...one, pushed: { at, label } } : one)))
   const ask = releaseAsk(card)
   if (card && ask?.choices?.[0]) return answerAsk($, card, ask.choices[0])
+  if (card && canChange(card)) return (pushPressed.set(agent, at), changeTask($, agent, label, [], false, named(PUSH_PRESSED(label))))
   const r = (await ownReports($)).find(one => (report ? one.id === report : one.agent === agent))
-  if (r) return continueFrom($, r.id, 'Push it')
-  if (card && canChange(card)) return changeTask($, agent, 'Push it')
+  if (r) return continueFrom($, r.id, label, [], at)
 }
 // Try it: a page in the browser beside the chat (a server on this Mac in its preview), else the system's; a file as files open
 const tryResult = async ($: EngineInterface, target: string, surface: string) => {
@@ -429,7 +445,8 @@ const glanceActs = ($: EngineInterface, g: Glance, key: string, agent: string, c
   const isUp = Boolean(card && !card.parentId && stageOf([], card) === 'delivered' && !dismissedNow.has(agent))
   return glanceActsOf(g, releaseAsk(card)?.choices?.[0], Boolean(made?.code?.count), Boolean(agent), glanceOpen.has(key), full, {
     open: (target, surface) => void tryResult($, target, surface).catch(fail),
-    push: () => void pushResult($, agent, report).catch(fail),
+    push: label => void pushResult($, agent, report, label).catch(fail),
+    pushed: pushedLine(card),
     ask: onAsk,
     askLabel: card?.questions?.length ? 'Reply' : '',
     talk: isUp && isMeeting ? () => void ((presses += 1), meetDelivery($, agent)) : undefined,
@@ -459,7 +476,7 @@ const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: 
     [one.id === r.from ? 'this result came from it' : one.from === r.id ? 'came from this result' : rounds.includes(one) ? (one.at < r.at ? 'earlier result' : 'later result') : '', one.archived ? 'archived' : ''].filter(Boolean).join(' · ')
   const pane = paneOf(r)
   // As in the list: each key carries a mark of what this drawing shows, so the app never keeps a button whose handle is gone
-  const gen = drawingMark(pane, [presses, height, r, isFull, glance.pic?.bands.length ?? 0, releaseAsk(glance.card)?.at ?? 0, repliesInBar(surface), isBarOpen('continue', r.id), mark(text), at, JSON.stringify(files), [...openPiles].join(), facesMade, thumb?.source.length ?? 0, ...pictures.map(one => pictureSaid.get(one.path) ?? null), dated(r.at, now), 'isTerminal' in ui, ...kin.map(one => `${one.id}|${one.title}|${dated(one.at, now)}|${how(one)}`)])
+  const gen = drawingMark(pane, [presses, height, r, isFull, glance.pic?.bands.length ?? 0, releaseAsk(glance.card)?.at ?? 0, pushedLine(glance.card), repliesInBar(surface), isBarOpen('continue', r.id), mark(text), at, JSON.stringify(files), [...openPiles].join(), facesMade, thumb?.source.length ?? 0, ...pictures.map(one => pictureSaid.get(one.path) ?? null), dated(r.at, now), 'isTerminal' in ui, ...kin.map(one => `${one.id}|${one.title}|${dated(one.at, now)}|${how(one)}`)])
   // Where pictures can be drawn, what the task made is tiles under the title, its pictures among them; the terminal keeps its rows
   const hasTiles = !('isTerminal' in ui) && Boolean(table.Svg) && (files.made.length > 0 || Boolean(files.code))
   const show = (to: number) => void ((presses += 1), hasTiles ? void showPicture($, pictures[to]?.path ?? '', pane, '') : (pictureAt.set(pane, to), redraw($)))

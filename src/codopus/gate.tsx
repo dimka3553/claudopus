@@ -464,6 +464,15 @@ const RELEASE_ALLOWED = 60 * 60_000
 const RELEASE_IT = 'Release it'
 // (`deployed`: the one deploy to production of that worktree the same press covers, gateConfirm)
 const releaseAllowed = new Map<string, { folder: string; branch: string; at: number; tips?: string[]; deployed?: boolean }>()
+// A press on a result's go-ahead while its task asked for none (results-tab.tsx, pushResult): that task's go-ahead all the same,
+// for RELEASE_ALLOWED, only in this code's memory. Its next ask for the go-ahead is answered by it at once (tools.tsx), and its next
+// run of the release runner goes through as one after its card's press would (gateRelease)
+const pushPressed = new Map<string, number>()
+const pushedFor = async ($: EngineInterface, card: string) => {
+  const at = pushPressed.get(card)
+  if (at !== undefined && (await nowOf($)) - at < RELEASE_ALLOWED) return true
+  return (pushPressed.delete(card), false)
+}
 const allowRelease = async ($: EngineInterface, card: string, folder: string) => {
   const git = (args: string[]) => runOn($, ['git', '-C', folder, ...args], { timeoutMs: 15_000 }).then(r => (r.exitCode === 0 ? r.stdout.trim() : '')).catch(() => '')
   const repo = await git(['rev-parse', '--show-toplevel'])
@@ -495,6 +504,7 @@ const gateRelease = async ($: EngineInterface, e: ToolCallInput, next: { signal?
     // The person's press on this task's own go-ahead for this folder is the permission: no second box (allowRelease). It is
     // used once, by this card alone, within RELEASE_ALLOWED; any other release is asked on its card
     const now = await nowOf($)
+    if (card && (await pushedFor($, top))) (releaseAllowed.set(top, { folder: repo, branch, at: now }), pushPressed.delete(top))
     const allowed = card ? releaseAllowed.get(top) : undefined
     const isSame = Boolean(allowed && allowed.folder === repo && allowed.branch === branch && now - allowed.at < RELEASE_ALLOWED)
     const isSpent = isSame && (await isReleased(git, allowed?.tips ?? []))
