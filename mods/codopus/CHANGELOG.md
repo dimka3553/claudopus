@@ -2,6 +2,12 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.449 · 9 December 2026
+- A confirmation card for a command now says in plain words what it removes or changes, where (such as your GitHub profile or your Stripe account in test mode), why the task is doing it, and whether it can really be undone, never the command itself as its question: swapping the claudopus.ai link on your GitHub profile for codopus.ai asks "Replace the link claudopus.ai on your GitHub profile with codopus.ai?" and says it can be put back.
+- One command asks one card, read whole: a removal and an addition in it read as one replace, and a link named in a command is no longer taken for something deleted on that site.
+- When Codopus can't tell from a command what it does, the task says it in plain words first, and the card shows those words as the task's.
+- Writing a file that only mentions a delete or a publish (a SQL file, code) no longer asks you anything.
+
 ## 0.2.448 · 9 December 2026
 - Feedback now opens a tab of its own instead of the box above the chat. Type what you don't like, then press Gather evidence or Don't gather evidence. With evidence, the tab shows the task working and then its report. Submit with evidence, or Submit just my words. Every feedback now also carries the Codopus and Claude Code versions, the system, and whether you use the app or a terminal.
 

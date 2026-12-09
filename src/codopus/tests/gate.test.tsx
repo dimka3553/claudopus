@@ -518,6 +518,20 @@ test("the press on a task's go-ahead for a release lets that task's next release
   expect(await until(async () => keyed(list, 'gate-d2-c0-deny'))).toBeDefined()
   await press('gate-d2-c0-deny')
   expect((await second).deny).toContain("pressed Don't allow on the confirmation card")
+  // A delete in a service is one card for the whole command, saying what, where, why (the task's words, its task and step) and
+  // whether it can be undone, never the command (9 Dec: a swap of a GitHub profile link asked "Delete with “gh api -X DELETE …”?"
+  // and "Delete / on www.claudopus.ai?"); one Codopus can't read sends the task back to say it in plain words first
+  const swap = $.tool.call({ tool: 'Bash', tool_use_id: 's1', agentId: 'a1', command: "gh api -X DELETE user/social_accounts -f 'account_urls[]=https://www.claudopus.ai' && gh api -X POST user/social_accounts -f 'account_urls[]=https://www.codopus.ai'", description: 'Swap the profile link from claudopus.ai to codopus.ai' } as never) as Promise<{ deny?: string }>
+  expect(await until(async () => keyed(list, 'gate-s1-c0-deny'))).toBeDefined()
+  expect(await keyed(list, 'gate-s1-c1-deny')).toBeUndefined()
+  expect((await list.findAll({ type: 'Text' })).map(one => String(one.text ?? ''))).toContain('Replace the link claudopus.ai on your GitHub profile with codopus.ai?')
+  const told = (await list.findAll({ type: 'Markdown' })).map(one => String(one.props.text ?? '')).join('\n')
+  for (const words of ['**Where:** your GitHub profile.', '**Why:** “Swap the profile link from claudopus.ai to codopus.ai”, in the task\'s own words. It is part of the task “Fix the hosts file”.', '**Can it be undone:** Yes:']) expect(told).toContain(words)
+  await press('gate-s1-c0-deny')
+  await swap
+  const unread = (await $.tool.call({ tool: 'Bash', tool_use_id: 'u1', agentId: 'a1', command: 'curl -X DELETE https://api.vercel.com/v9/projects/abc', description: 'Run curl' } as never)) as { deny?: string }
+  expect(unread.deny).toContain("Not run yet: Codopus can't tell from this command what it removes or changes")
+  expect(await keyed(list, 'gate-u1-c0-deny')).toBeUndefined()
   // Once: the press allowed one run
   await asked('r2')
   // A new press, and still only that folder's release by that task: another worktree's and another task's are asked, and neither

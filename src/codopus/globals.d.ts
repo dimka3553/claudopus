@@ -655,6 +655,7 @@ declare global {
   export import HIDE_COMMAND = M35.HIDE_COMMAND
   export import isReleased = M35.isReleased
   export import PLAIN_SYSTEM = M35.PLAIN_SYSTEM
+  export import plainCard = M35.plainCard
   export import plainFallback = M35.plainFallback
   export import plainLines = M35.plainLines
   export import plainPrompt = M35.plainPrompt
