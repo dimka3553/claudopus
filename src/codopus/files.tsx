@@ -408,8 +408,9 @@ const openPiles = new Set<string>()
 // What a card has for the person to open (openrow.tsx): each server it runs now, then what its results name and the links it put up
 const serversOf = (one: Todo) => (one.chat ? [] : [...new Set(jobsOf(one).filter(job => job.kind === 'server' && job.port && !isScreenStart(job.cmd)).map(job => String(job.port)))])
 const seeItems = ($: EngineInterface, one: Todo, onOpenWork: () => void): OpenItem[] => [
-  ...serversOf(one).map(port => ({ key: `server-${port}`, label: `localhost:${port} ↗`, kind: 'link' as const, alt: 'Server', onPress: () => void ((presses += 1), openOn($, `http://localhost:${port}`).catch(err => log($, `server page not opened: ${String(err)}`))) })),
-  ...thingsOf({ made: (madeNow($, one)?.made ?? []).filter(made => made.isNamed) }, () => false).map(thing => ({
+  ...shownItems(one.shown, (made, surface) => void ((presses += 1), openMade($, made, '', '', surface as RenderSurface))),
+  ...serversOf(one).filter(port => !one.shown?.some(given => given.open.includes(`localhost:${port}`))).map(port => ({ key: `server-${port}`, label: `localhost:${port} ↗`, kind: 'link' as const, alt: 'Server', onPress: () => void ((presses += 1), openOn($, `http://localhost:${port}`).catch(err => log($, `server page not opened: ${String(err)}`))) })),
+  ...thingsOf({ made: (madeNow($, one)?.made ?? []).filter(made => made.isNamed && !one.shown?.some(given => given.open === made.path)) }, () => false).map(thing => ({
     key: thing.key,
     label: `${middleCut(thing.label, 26)}${thing.kind === 'link' ? ' ↗' : ''}`,
     kind: thing.kind,

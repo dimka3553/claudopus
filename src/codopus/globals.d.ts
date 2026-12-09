@@ -550,6 +550,8 @@ declare global {
   export import bareName = M25.bareName
   export import Face = M25.Face
   export import openRow = M26.openRow
+  export import cardShows = M26.cardShows
+  export import shownItems = M26.shownItems
   export import OpenItem = M26.OpenItem
   export import feedbackBody = M27.feedbackBody
   export import feedbackId = M27.feedbackId

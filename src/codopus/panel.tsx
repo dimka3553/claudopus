@@ -575,9 +575,9 @@ const panelHooks = (on: On) => {
     // part has a fixed number of rows and is clipped to them, so a card changes height only as that to-do row comes and goes
     let cardNo = 0
     let keyed = false
-    // One row under the facts while the work runs: the to-do being done, with no number of its own, as the facts row over it
-    // counts them. None is said while none is marked doing: a to-do not begun, or every one ticked, is no current to-do (18 Nov:
-    // "Next to-do 6 of 10" read as Codopus's own bookkeeping beside "5 of 10 to-dos done")
+    // One row under the facts while the work runs: the to-do being done with its number among them, and the facts row over it
+    // then says no count, so the to-dos are said once (9 Dec, the person: "the to-dos, done, and now, which technically is also
+    // a to-do, are separate. They could probably be the same thing"). With none marked doing the facts row counts them
     const stepLine = (one: Todo, kept: Item[]) => {
       if (one.status !== 'working' || one.chat) return null
       const doing = kept.find(item => item.state === 'doing')
@@ -585,7 +585,7 @@ const panelHooks = (on: On) => {
       return (
         <Box key={`step-${one.id}`} flexDirection="row" gap={1} height={1} overflow="hidden" paddingLeft={lead}>
           <Box flexShrink={0}>
-            <Text dimColor>Now ·</Text>
+            <Text dimColor>{`To-do ${kept.filter(item => item.state === 'done').length + 1} of ${kept.length} ·`}</Text>
           </Box>
           <Box flexShrink={1} minWidth={0}>
             <Text wrap="truncate-end" dimColor={false}>{doing.text}</Text>
@@ -638,7 +638,7 @@ const panelHooks = (on: On) => {
     // What a delivered card's result found, in its own first words, under the line of its stage: most results are never opened
     // (9 Dec: one View report press to dozens of results), so what came out is said where the person already looks
     const gistOf1 = (one: Todo) => (looksDelivered(one) && !one.chat ? (resultOf(one)?.gist ?? '') : '')
-    const gistRows = (one: Todo) => (gistOf1(one) ? 1 : 0)
+    const gistRows = (one: Todo) => (gistOf1(one) ? (gistOf1(one).length > perRow ? 2 : 1) : 0)
     const small = (one: Todo) => {
       // In the terminal, while the letters are keys, the first nine cards are numbered and the number opens the card's Details
       // A card in its moment at the top is not numbered, so the others keep their numbers through it
@@ -723,7 +723,7 @@ const panelHooks = (on: On) => {
                   </Box>
                 ) : null}
               </Box>
-              {facts(one, false, kept.length > 0 ? `${done} of ${kept.length} to-dos done` : '')}
+              {facts(one, false, kept.length > 0 && !stepLine(one, kept) ? `${done} of ${kept.length} to-dos done` : '')}
             </Box>
             {/* What it has for the person to open */}
             {toOpen.length && !(paneId === LIST && squeeze >= 3) ? (
@@ -774,8 +774,8 @@ const panelHooks = (on: On) => {
             </Box>
             )}
             {gistRows(one) ? (
-              <Box key={`gist-${one.id}`} flexDirection="row" height={1} flexShrink={0} overflow="hidden" paddingLeft={lead}>
-                <Box flexGrow={1} flexShrink={1} minWidth={0}><Text wrap="truncate-end">{cut(gistOf1(one), room)}</Text></Box>
+              <Box key={`gist-${one.id}`} flexDirection="row" alignItems="flex-start" height={gistRows(one)} flexShrink={0} overflow="hidden" paddingLeft={lead}>
+                <Box flexGrow={1} flexShrink={1} minWidth={0}><Text wrap="wrap">{cut(gistOf1(one), room)}</Text></Box>
               </Box>
             ) : null}
             {/* Under Done, where what its task built is, in one line: on main, saved on GitHub as a branch (a press opens the
