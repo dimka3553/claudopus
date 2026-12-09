@@ -2,6 +2,14 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.446 · 9 December 2026
+- A task's press that sends, pays or deletes now waits for your press on a card in any Mac app on its own screen, not only in its browser: Send in Mail or Messages, Enter in a chat, Empty Trash in Finder, Don't Save or Replace in a dialog, and the same menu items and shortcuts.
+- A task's screen opens only the apps and folders on your list. Its browser and apps such as TextEdit, Preview and Logic Pro are on it from the start; anything else, such as Mail, Messages, Finder or a folder outside your documents, waits for your press on a card that allows it once, for good.
+- Every part a task reads on its screen has a short name such as e12 that it presses directly, so two buttons with the same name, or a page that scrolled, no longer make it press the wrong one.
+- Tasks read their screen's manual when they first need it, and can get every answer as JSON: each task's own instructions are 6.6 KB shorter.
+- Everything a task does on its screens is kept in a log you can read, and Stop all screens on a task's card stops every task's screen at once.
+- When a task opens a Mac app, it is told the surer way in first: the shell for files, the app's own AppleScript, or its menus, before pressing at spots. An AppleScript that sends mail or messages, or empties the Trash, waits for your press too.
+
 ## 0.2.445 · 9 December 2026
 - A Feedback button in the panel's top row: type what isn't working in Codopus, pick Anonymized or In full, and Claude reads how you use Codopus to find what's behind it. Its report opens in the Feedback tab with every word that would go, and it reaches the Codopus team only when you press Send.
 

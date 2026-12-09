@@ -925,6 +925,16 @@ declare global {
   export import TALK_KEY_TASK = M29.TALK_KEY_TASK
   export import TALK_START = M29.TALK_START
   export import CHAT_ONE_COMMAND = M29.CHAT_ONE_COMMAND
+  export import GATE_DENIED_TEXT = M29.GATE_DENIED_TEXT
+  export import GATE_WORDS_TEXT = M29.GATE_WORDS_TEXT
+  export import GATE_WORDS_AGAIN_TEXT = M29.GATE_WORDS_AGAIN_TEXT
+  export import GATE_ALLOWED_LATER_TEXT = M29.GATE_ALLOWED_LATER_TEXT
+  export import ADMIN_NOT_HERE_TEXT = M29.ADMIN_NOT_HERE_TEXT
+  export import NO_GATE_TOUCH_TEXT = M29.NO_GATE_TOUCH_TEXT
+  export import PERSON_UNDONE_TEXT = M29.PERSON_UNDONE_TEXT
+  export import RUN_NOT_STARTED = M29.RUN_NOT_STARTED
+  export import RUN_RUNNING = M29.RUN_RUNNING
+  export import RUN_RAN = M29.RUN_RAN
   export import adminCalls = M39.adminCalls
   export import BOX_READERS = M39.BOX_READERS
   export import BOX_WORDS = M39.BOX_WORDS
@@ -1011,6 +1021,8 @@ declare global {
   export import SCREEN_MISSING = M44.SCREEN_MISSING
   export import screenOf = M44.screenOf
   export import screenStop = M44.screenStop
+  export import STOP_ALL_SCREENS = M44.STOP_ALL_SCREENS
+  export import screenStopAll = M44.screenStopAll
   export import screenView = M44.screenView
   export import screenWait = M44.screenWait
   export import SCREEN_WAIT_MS = M44.SCREEN_WAIT_MS
