@@ -44,7 +44,7 @@ import { HISTORY_MOST, PAGE_FRESH, PAGE_SYSTEM, factCalls, gainedSince, holdsSte
 import { readsOnly } from './reads'
 import { mark, madeKindOf, TILE_W, TILE_H, SVG_FONT, pageIcon, endingOf, ENDING_COLORS, iconOf, svgOfIcon, tileSvg, clipId, tilePicture, tilePlay, tileBadge, tileIcon, oneTile, pileTile, BAR_W, BAR_H, BAR_CELLS, ADDED, REMOVED, barShare, barSvg, barCells, linesWord, sharedStart, bareName } from './tiles'
 import type { Face } from './tiles'
-import { feedbackBody, feedbackChoice, feedbackId, feedbackOf, feedbackPage, feedbackReady, feedbackSent, feedbackTask, feedbackText, feedbackView, FEEDBACK_API, FEEDBACK_DIR, FEEDBACK_EMPTY, FEEDBACK_HEAD, FEEDBACK_NONE, FEEDBACK_PANE, FEEDBACK_PLACEHOLDER, FEEDBACK_SHOWN, FEEDBACK_START, FEEDBACK_TITLE, isFeedbackId, namesOf, PROBLEM_MOST } from './feedback'
+import { feedbackBody, feedbackId, feedbackOf, feedbackPage, feedbackReady, feedbackSent, feedbackTask, feedbackText, feedbackView, FEEDBACK_API, FEEDBACK_DIR, FEEDBACK_EMPTY, FEEDBACK_NONE, FEEDBACK_PANE, FEEDBACK_SHOWN, FEEDBACK_TITLE, isFeedbackId, namesOf, PROBLEM_MOST, setupLine } from './feedback'
 import type { Feedback, FeedbackActs, FeedbackMode } from './feedback'
 import { groupPlace, isSettled, ownWord, PLACE_AGAIN, PLACE_W, placeSvg, placeWith, thingWord } from './places'
 import { answeredBlock, answeredInDetails, answeredLine, answeredMore, isAnswerTo, releaseAbout, waitShownOf, waitShownOfAnswered, talkText, withAnswered, withoutAnswered } from './answered'

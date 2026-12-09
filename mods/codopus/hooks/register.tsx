@@ -42,7 +42,7 @@ import { HISTORY_MOST, PAGE_FRESH, PAGE_SYSTEM, factCalls, gainedSince, holdsSte
 import { readsOnly } from './reads'
 import { mark, madeKindOf, TILE_W, TILE_H, SVG_FONT, pageIcon, endingOf, ENDING_COLORS, iconOf, svgOfIcon, tileSvg, clipId, tilePicture, tilePlay, tileBadge, tileIcon, oneTile, pileTile, BAR_W, BAR_H, BAR_CELLS, ADDED, REMOVED, barShare, barSvg, barCells, linesWord, sharedStart, bareName } from './tiles'
 import type { Face } from './tiles'
-import { feedbackBody, feedbackChoice, feedbackId, feedbackOf, feedbackPage, feedbackReady, feedbackSent, feedbackTask, feedbackText, feedbackView, FEEDBACK_API, FEEDBACK_DIR, FEEDBACK_EMPTY, FEEDBACK_HEAD, FEEDBACK_NONE, FEEDBACK_PANE, FEEDBACK_PLACEHOLDER, FEEDBACK_SHOWN, FEEDBACK_START, FEEDBACK_TITLE, isFeedbackId, namesOf, PROBLEM_MOST } from './feedback'
+import { feedbackBody, feedbackId, feedbackOf, feedbackPage, feedbackReady, feedbackSent, feedbackTask, feedbackText, feedbackView, FEEDBACK_API, FEEDBACK_DIR, FEEDBACK_EMPTY, FEEDBACK_NONE, FEEDBACK_PANE, FEEDBACK_SHOWN, FEEDBACK_TITLE, isFeedbackId, namesOf, PROBLEM_MOST, setupLine } from './feedback'
 import type { Feedback, FeedbackActs, FeedbackMode } from './feedback'
 import { groupPlace, isSettled, ownWord, PLACE_AGAIN, PLACE_W, placeSvg, placeWith, thingWord } from './places'
 import { answeredBlock, answeredInDetails, answeredLine, answeredMore, isAnswerTo, releaseAbout, waitShownOf, waitShownOfAnswered, talkText, withAnswered, withoutAnswered } from './answered'
@@ -7741,7 +7741,7 @@ const repliesInBar = (surface: string) => barBoxes.has(surface)
 let barBoxAt = 0
 const BAR_BOX_HELD = 300_000
 const isBarBox = (element: string | undefined) => /^band-.*-reply-/.test(element ?? '')
-type BarKind = 'answer' | 'change' | 'key' | 'words' | 'password' | 'continue' | 'permission' | 'plan' | 'feedback'
+type BarKind = 'answer' | 'change' | 'key' | 'words' | 'password' | 'continue' | 'permission' | 'plan'
 let barOpen: { kind: BarKind; id: string; mark: string } | undefined
 const isBarOpen = (kind: BarKind, id: string) => barOpen?.kind === kind && barOpen.id === id
 const barAskOf = (one: Todo): Ask | undefined => (isBarOpen('answer', one.id) ? (asksOf(one).find(ask => askMark(ask) === barOpen?.mark) ?? one.ask) : undefined)
@@ -15105,7 +15105,6 @@ const r = kept.find(one => one.id === open.id)
 return r && { head: `↳ Message to “${cut(r.title, 50)}”`, task: r.agent, placeholder: 'Type your message', draft: barDraft(), attachTo: r.id, send: value => void (sent(r.id), (barOpen = undefined), redraw($), continueFrom($, r.id, value, takeAttached(r.id)).catch(err => log($, `message from a result not sent: ${String(err)}`))) }
 }
 if (open.kind === 'plan') return { head: plansView.talking, placeholder: 'Say what you want in the plan', draft: barDraft(), send: value => void (sent(open.id), (barOpen = undefined), redraw($), planTalk($, open.id, value).catch(err => log($, `plan message not sent: ${String(err)}`))) }
-if (open.kind === 'feedback') return { head: FEEDBACK_HEAD, placeholder: FEEDBACK_PLACEHOLDER, draft: barDraft(), start: FEEDBACK_START, extra: feedbackChoice(ui, feedbackView.mode, mode => ((feedbackView.mode = mode), (presses += 1), redraw($)), presses), send: value => void (value.trim() && (sent(open.id), (barOpen = undefined), redraw($), feedbackStart($, value, feedbackView.mode).catch(err => log($, `feedback not started: ${String(err)}`)))) }
 const box = boxes.find(one => one.id === open.id)
 if (!box) return undefined
 const mode: BoxMode = open.kind === 'words' ? 'reply' : 'key'
@@ -15655,14 +15654,17 @@ return (await Promise.all(files.map(async one => feedbackOf(await readOr($, `${d
 const feedbackRead = async ($: EngineInterface, id: string) => (isFeedbackId(id) ? feedbackOf(await readOr($, feedbackPath(id))) : null)
 const feedbackWrite = async ($: EngineInterface, one: Feedback) => (await runOn($, ['mkdir', '-p', `${dir}/${FEEDBACK_DIR}`]), await $.fs.write(feedbackPath(one.id), feedbackText(one)), drawAgain($))
 const feedbackFront = ($: EngineInterface) => void front($, FEEDBACK_PANE, FEEDBACK_TITLE).catch(err => log($, `feedback tab not opened: ${String(err)}`))
-const feedbackStart = async ($: EngineInterface, typed: string, mode: FeedbackMode) => {
-const problem = typed.trim().slice(0, PROBLEM_MOST)
-if (!problem) return
-const one: Feedback = { id: feedbackId(Date.now()), at: Date.now(), mode, problem, state: 'gathering' }
+let feedbackSurface = 'desktop'
+const feedbackSetup = async ($: EngineInterface) => setupLine((await versionsOf($)).version, await $.session.version().then(v => v.version).catch(() => ''), isWindows ? 'Windows' : isLinux ? 'Linux' : 'macOS', feedbackSurface)
+const feedbackStart = async ($: EngineInterface, isGathering: boolean) => {
+const problem = feedbackView.typed.trim().slice(0, PROBLEM_MOST)
+feedbackView.said = problem ? '' : "Type what isn't working first."
+if (!problem) return drawAgain($)
+const one: Feedback = { id: feedbackId(Date.now()), at: Date.now(), mode: feedbackView.mode, problem, state: isGathering ? 'gathering' : 'ready' }
+;((feedbackView.typed = ''), (feedbackView.isNew = false), (feedbackView.n += 1))
 await feedbackWrite($, one)
-const task = await panelStart($, feedbackTask(one.id, problem, mode, who(true), dir, (await versionsOf($)).version), problem)
+const task = isGathering ? await panelStart($, feedbackTask(one.id, problem, one.mode, who(true), dir, (await versionsOf($)).version), problem) : ''
 if (task) await feedbackWrite($, { ...one, task })
-feedbackFront($)
 }
 const feedbackShow = async ($: EngineInterface, input: { id?: unknown; file?: unknown }) => {
 const one = await feedbackRead($, String(input.id ?? ''))
@@ -15674,22 +15676,39 @@ await feedbackWrite($, feedbackReady(one, report, { home, names: namesOf(await r
 feedbackFront($)
 return named(FEEDBACK_SHOWN)
 }
-const feedbackSend = async ($: EngineInterface, id: string) => {
+const feedbackSend = async ($: EngineInterface, id: string, withReport: boolean) => {
 const one = await feedbackRead($, id)
-if (one?.state !== 'ready') return
+if (!one || !['gathering', 'ready'].includes(one.state)) return
 await feedbackWrite($, { ...one, state: 'sending', said: '' })
-const body = JSON.stringify(feedbackBody(one, (await versionsOf($)).version))
+const body = JSON.stringify(feedbackBody(one, withReport, (await versionsOf($)).version, await feedbackSetup($)))
 const r = await runOn($, ['curl', '-q', '-sS', '-m', '30', '-X', 'POST', '-H', 'Content-Type: application/json', '--data-binary', '@-', '-w', '\n%{http_code}', FEEDBACK_API], { stdin: body, timeoutMs: 35_000 }).catch(() => ({ exitCode: 1, stdout: '' }))
-await feedbackWrite($, feedbackSent(one, r.exitCode ?? 1, r.stdout ?? '', Date.now()))
+await feedbackWrite($, feedbackSent(one, r.exitCode ?? 1, r.stdout ?? '', Date.now(), withReport))
 }
-const feedbackActs = ($: EngineInterface): FeedbackActs => ({
-send: id => void feedbackSend($, id).catch(err => log($, `feedback not sent: ${String(err)}`)),
-drop: id => void feedbackRead($, id).then(one => one && feedbackWrite($, { ...one, state: 'dropped' })).catch(err => log($, `feedback not dropped: ${String(err)}`)),
-again: surface => openBar($, { kind: 'feedback', id: 'feedback' }, surface),
-})
+const feedbackActs = ($: EngineInterface): FeedbackActs => {
+const fail = (what: string) => (err: unknown) => log($, `feedback ${what}: ${String(err)}`)
+return {
+typing: text => void (feedbackView.typed = text),
+pick: mode => void ((feedbackView.mode = mode), (presses += 1), drawAgain($)),
+start: isGathering => void feedbackStart($, isGathering).catch(fail('not started')),
+send: (id, withReport) => void feedbackSend($, id, withReport).catch(fail('not sent')),
+drop: id => void feedbackRead($, id).then(one => one && feedbackWrite($, { ...one, state: 'dropped' })).catch(fail('not dropped')),
+open: task => openWork($, task),
+fresh: () => void ((feedbackView.isNew = true), (presses += 1), drawAgain($)),
+}
+}
+const feedbackTab = async ($: EngineInterface, ui: Ui, surface: string) => {
+feedbackSurface = surface
+const cards = await ownCards($)
+const taskOf = (id: string) => {
+const card = cards.find(one => one.id === id)
+const stage = card && stageOf(cards, card)
+return card && stage ? { word: STAGE_WORD[stage], color: stageColor(stage), note: [...card.entries].reverse().find(entry => entry.kind === 'note')?.text } : undefined
+}
+return feedbackPage(ui, await feedbacksRead($), { setup: await feedbackSetup($), taskOf, presses }, feedbackActs($))
+}
 const feedbackButton = ($: EngineInterface, ui: Ui, isKeyed = false) => (
 <ui.Box key="feedback-button" flexShrink={0}>
-<ui.Button key={`feedback-open-${presses}`} label="Feedback" hotkey={isKeyed ? 'f' : undefined} plain={isKeyed ? true : undefined} onPress={press => void feedbacksRead($).then(list => (list.some(one => one.state === 'ready') ? feedbackFront($) : openBar($, { kind: 'feedback', id: 'feedback' }, press.surface))).catch(err => log($, `feedback not opened: ${String(err)}`))} />
+<ui.Button key={`feedback-open-${presses}`} label="Feedback" hotkey={isKeyed ? 'f' : undefined} plain={isKeyed ? true : undefined} onPress={() => feedbackFront($)} />
 </ui.Box>
 )
 const backToPanel = async ($: EngineInterface, id: string) => {
@@ -17645,7 +17664,7 @@ return (
 }).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))
 on('ui.render', { component: 'Pane', requestId: FEEDBACK_PANE }, async ($, e) => {
 const { Box } = uiOf($, e)
-return <Box flexDirection="column" minHeight={e.props.scroll.bodyRows}>{feedbackPage(uiOf($, e), await feedbacksRead($), feedbackActs($), presses)}</Box>
+return <Box flexDirection="column" minHeight={e.props.scroll.bodyRows}>{await feedbackTab($, uiOf($, e), e.surface)}</Box>
 }).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))
 on('ui.render', { component: 'Pane', requestId: CHANGELOG_PANE }, async ($, e) => {
 const { Box } = uiOf($, e)
