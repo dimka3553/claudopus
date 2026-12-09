@@ -2,12 +2,13 @@
 
 // The height of one line of the app's text, in its pixels: a mark drawn this tall with its shape in the middle sits on the first line of the text beside it
 const LINE = 20
-// Three dots that pulse while work runs, for a surface that can draw them
+// Three dots that pulse a few times as work starts or its card changes, then stand lit, for a surface that can draw them: a
+// picture that moves for good keeps the app drawing its window many times a second, and the Mac's with it (9 Dec, the fans)
 const dots = (color: string, height: number) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="22" height="${height}" viewBox="0 0 22 ${height}">${[0, 1, 2]
     .map(
       i =>
-        `<circle cx="${3 + i * 8}" cy="${height / 2}" r="2.5" fill="${color}"><animate attributeName="opacity" values="0.25;1;0.25" dur="1.2s" begin="${i * 0.2}s" repeatCount="indefinite"/></circle>`,
+        `<circle cx="${3 + i * 8}" cy="${height / 2}" r="2.5" fill="${color}"><animate attributeName="opacity" values="1;0.25;1" dur="1.2s" begin="${i * 0.2}s" repeatCount="4"/></circle>`,
     )
     .join('')}</svg>`
 // Codopus purple, the colour of work that is under way: Claude is orange, its opposite purple

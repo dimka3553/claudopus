@@ -1631,11 +1631,11 @@ test('helpers hang inside their work\'s card as a tree, one slim row each that o
   expect(svgs[0]?.source).toContain('d="M9 0V20M9 10H22M27 15V20"')
   expect(svgs[1]?.source).toContain('d="M9 0V20M27 0V5Q27 10 32 10H40"')
   // A row at work has its dot and its slow ring round it as a picture of its own, over its lines and with nothing else in it, so
-  // the lines change as rows come and go and the ring goes on turning; the closing row of those that ended is still
+  // the lines change as rows come and go and the ring plays its three rounds; the closing row of those that ended is still
   const marks = (await drawn.findAll({ type: 'Svg' })).map(svg => String(svg.props.source)).filter(source => source.includes('<animate attributeName="r"'))
   expect(marks).toHaveLength(2)
   expect(marks[1]).toContain('<circle cx="45" cy="10" r="3.5" fill="#8A63F0"/>')
-  expect(marks[1]).toContain('<animate attributeName="r" values="3.5;8" dur="2.4s" repeatCount="indefinite"/>')
+  expect(marks[1]).toContain('<animate attributeName="r" values="3.5;8" dur="2.4s" repeatCount="3"/>')
   expect(marks[1]).not.toContain('<path')
   expect(svgs.map(svg => svg.source).filter(source => source.includes('<animate'))).toEqual([])
   expect(svgs[2]?.source).toContain('d="M9 0V5Q9 10 14 10H22"')

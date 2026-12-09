@@ -2,6 +2,10 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.456 · 9 December 2026
+- Many task screens at once can no longer freeze your Mac or close every app. On 9 Dec seven hidden task screens swamped macOS's colour service until the Mac's drawing stalled for 40 seconds and restarted, closing everything. Now at most three task screens are open at once, and a fourth task waits its turn until one closes.
+- The panel's moving marks (the working octopus, a card's three dots, a helper's ring, a workflow's square) play a few times when work starts or changes and then rest, so the app no longer redraws its window many times a second while tasks work.
+
 ## 0.2.455 · 9 December 2026
 - View screen opens your window onto a task's screen at once and keeps it moving while the task works there: before, it could take seconds to come, its picture stood still and then jumped, and a second press meant to open it could close it instead.
 - On a screen whose browser was resting or closed, View screen shows the screen straight away and the browser comes back on it in front of you, instead of nothing showing until the browser had its pages again.

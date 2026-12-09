@@ -167,7 +167,7 @@ export const squaresSvg = (groups: Square[][], height: number) => {
       if (j) x += STEP_GAP
       const color = SQUARE_COLOR[one]
       const isOpen = one === 'waiting' || one === 'broke'
-      const pulse = one === 'running' ? '<animate attributeName="opacity" values="1;0.7;1" dur="1.6s" repeatCount="indefinite"/>' : ''
+      const pulse = one === 'running' ? '<animate attributeName="opacity" values="1;0.7;1" dur="1.6s" repeatCount="3"/>' : ''
       shapes.push(
         isOpen
           ? `<rect x="${x + 0.75}" y="${y + 0.75}" width="${SQUARE - 1.5}" height="${SQUARE - 1.5}" rx="2.5" fill="none" stroke="${color}" stroke-width="1.5" opacity="${one === 'waiting' ? 0.7 : 1}"/>`

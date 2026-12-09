@@ -181,7 +181,7 @@ const twigSvg = (t: Twig, line: number, dot: string, isMoving = false, shape: 'c
     t.isLast ? `M${own} 0V${mid - 5}Q${own} ${mid} ${own + 5} ${mid}H${at - 5}` : `M${own} 0V${line}M${own} ${mid}H${at - 5}`,
     ...(t.hasKids ? [`M${at} ${mid + 5}V${line}`] : []),
   ]
-  const ring = `<circle cx="${at}" cy="${mid}" r="3.5" fill="${dot}" opacity="0"><animate attributeName="r" values="3.5;8" dur="2.4s" repeatCount="indefinite"/><animate attributeName="opacity" values="0.7;0" dur="2.4s" repeatCount="indefinite"/></circle>`
+  const ring = `<circle cx="${at}" cy="${mid}" r="3.5" fill="${dot}" opacity="0"><animate attributeName="r" values="3.5;8" dur="2.4s" repeatCount="3"/><animate attributeName="opacity" values="0.7;0" dur="2.4s" repeatCount="3"/></circle>`
   // A job's mark is its own shape, so only a helper has a round dot
   const shaped = {
     circle: `<circle cx="${at}" cy="${mid}" r="3.5" fill="${dot}"/>`,

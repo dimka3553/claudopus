@@ -12,6 +12,14 @@
 # errors, failed loads and shaking are told in words; an unused browser is hidden, closed and back at the next step; and two
 # screens at once leave each other their pictures.
 set -u
+# One run of this test at a time on a Mac: it makes and removes screens, opens apps and films them, and two runs at once beside
+# tasks' own screens kept macOS's colour service so busy that the Mac's drawing stalled and restarted, closing every app (9 Dec)
+if [ "$(uname -s)" = Darwin ] && [ -z "${CODOPUS_SCREEN_TEST_HELD:-}" ]; then
+  export CODOPUS_SCREEN_TEST_HELD=1
+  lock="/tmp/codopus-screen-test-$(id -u).lock"
+  /usr/bin/lockf -k -s -t 0 "$lock" true || echo "Waiting for another run of the screen test to end"
+  exec /usr/bin/lockf -k "$lock" bash "$0" "$@"
+fi
 here=$(cd "$(dirname "$0")" && pwd)
 screen="$here/screen"
 tmp=$(mktemp -d /tmp/codopus-screen-test.XXXXXX)
@@ -23,6 +31,8 @@ pause() { perl -e 'select(undef, undef, undef, $ARGV[0])' "$1"; }
 # until SECONDS 'test': waits for the test to hold
 until_() { local n=0; while ! eval "$2"; do n=$((n + 1)); [ "$n" -gt $(($1 * 5)) ] && return 1; pause 0.2; done; }
 export CODOPUS_SCREENS_DIR="$tmp/screens"
+# (its own locks, and room for every screen it opens: how many there may be at once is tested by itself, at the end)
+export CODOPUS_SCREEN_LOCKS="$tmp/locks" CODOPUS_SCREENS_MOST=20
 
 out=$("$screen" 2>&1); code=$?
 if [ "$(uname -s)" != Darwin ]; then
@@ -402,5 +412,15 @@ was=$(spent); pause 5
 ok 'and neither keeps the processor busy while nothing is asked of it, which the card is told' '[ $(($(spent) - was)) -le 50 ] && grep -q "Nothing is using the screen" "$tmp/log4"'
 "$screen" d stop >/dev/null; "$screen" e stop >/dev/null
 ok 'a stopped screen leaves no copy of the program behind' 'until_ 5 "[ -z \"\$(ls \"$tmp/screens/own\" 2>/dev/null)\" ]"'
+# no more screens at once than the Mac is given: one past them waits, says so, and opens once one of them ends
+CODOPUS_SCREENS_MOST=1 "$screen" w1 start --size 640x480 > "$tmp/log6" 2>&1 &
+daemon=$!; pids="$pids $daemon"
+until_ 15 '[ -f "$tmp/screens/w1.json" ]'
+CODOPUS_SCREENS_MOST=1 "$screen" w2 start --size 640x480 > "$tmp/log7" 2>&1 &
+daemon=$!; pids="$pids $daemon"
+ok 'a screen past the most there may be at once waits its turn, and says so' 'until_ 5 "grep -q \"Waiting for a screen: 1 task screens are open\" \"$tmp/log7\"" && [ ! -f "$tmp/screens/w2.json" ]'
+"$screen" w1 stop >/dev/null
+ok 'and opens as soon as one of them ends' 'until_ 15 "[ -f \"$tmp/screens/w2.json\" ]"'
+"$screen" w2 stop >/dev/null
 [ "$failed" = 0 ] && echo "all passed"
 exit $failed
