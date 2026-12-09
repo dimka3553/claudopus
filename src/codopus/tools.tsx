@@ -353,6 +353,7 @@ const toolHooks = (on: On) => {
     return { result: named(PART_TAKEN) }
   })
 
+  on('tool.call', { tool: 'mcp__codopus__feedback' }, async ($, e) => ({ result: await feedbackShow($, e as never) })).catch(() => ({ result: FEEDBACK_EMPTY }))
   // The work writes its own log, on purpose, in plain words: what it starts and what it decides
   on('tool.call', { tool: 'mcp__codopus__note' }, async ($, e) => {
     const input = e as unknown as { text?: string; decision?: boolean; task?: string; questions?: unknown; choices?: unknown; details?: unknown }

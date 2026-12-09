@@ -118,6 +118,7 @@ When a chat moves to a newer version, the octopus in the panel's header turns bl
 - Work on several Macs or Claude accounts counts as one row on the leaderboard: press Link another account in the Leaderboard tab, and enter the code it shows on the other Mac or account, in the box under Join. Accounts on one Mac that share Claude Code's folder are counted together already.
 - Memory, in Config, opens Finder at the folder where Codopus saves what it remembers.
 - About, beside Config, waves hello once. It says what Codopus is and shows its version and Claude Code's, the website, the licence and the GitHub repo.
+- Feedback, beside About, opens a box where you type what isn't working in Codopus and pick Anonymized or In full. Continue starts a task that reads how you use Codopus on this computer and writes what it finds behind the problem. Its report opens in the Feedback tab, every word that would go, with Send and Don't send. Nothing leaves your computer until you press Send. Anonymized leaves out names, emails, paths, links, project names and keys; In full keeps names and paths but never keys.
 - `/servers` shows the local servers running on your machine and which chat started each.
 
 ### Admin passwords and commands

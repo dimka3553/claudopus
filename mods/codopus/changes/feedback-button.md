@@ -1,0 +1,1 @@
+- A Feedback button in the panel's top row: type what isn't working in Codopus, pick Anonymized or In full, and Claude reads how you use Codopus to find what's behind it. Its report opens in the Feedback tab with every word that would go, and it reaches the Codopus team only when you press Send.
