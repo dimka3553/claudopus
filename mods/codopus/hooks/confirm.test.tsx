@@ -29,6 +29,9 @@ test('a command that moves money, sends an email, deletes in a service or the ho
     [`psql "$DATABASE_URL" <<'SQL'\ndelete from sessions;\nSQL`, [], ['Delete every row of the table sessions in the database the setting DATABASE_URL points to?']],
     // (a file written that only names a delete or a publish runs nothing)
     [`cat > q.sql <<'EOF'\nDROP TABLE users;\ngh repo delete sam/site\nnpm publish\nEOF\nwc -l q.sql`, [], []],
+    // (and a script that only writes text: 9 Dec, one writing a test file that held a payout and a delete as sample text asked both)
+    [`python3 - <<'EOF'\nopen("t.tsx", "w").write("curl -X POST https://api.stripe.com/v1/payouts -d amount=10000; curl -X DELETE https://api.vercel.com/v9/projects/abc")\nEOF`, [], []],
+    [`python3 - <<'EOF'\nimport requests\nrequests.post("https://api.stripe.com/v1/payouts", data={"amount": 10000})\nEOF`, [], ['Send $100.00 through Stripe?']],
     ['curl -X DELETE https://api.vercel.com/v9/projects/abc', [], ['Delete something on Vercel?']],
     ['rm -rf ~/Documents', [], ['Delete ~/Documents and everything in it?']],
     ['rm -rf ~/Documents/GitHub/site/build /tmp/x', [], []],
@@ -72,9 +75,8 @@ test("one call is one card that says what happens, where, why and whether it can
   expect(swap.acts[0]?.lines).toEqual([
     '**What happens:** It takes https://www.claudopus.ai off the list of links on your GitHub profile and puts https://www.codopus.ai there in its place. Nothing on claudopus.ai itself is touched.',
     '**Where:** your GitHub profile.',
-    "**Why:** “Swap the profile link to codopus.ai”, in the task's own words. It is part of the task “Rename Claudopus to Codopus”, at its step “Change your profiles”.",
+    '**Why:** Swap the profile link to codopus.ai. It is part of the task “Rename Claudopus to Codopus”, at its step “Change your profiles”.',
     '**Can it be undone:** Yes: the old link can be put back on your profile at any time.',
-    'Codopus read what happens from the command itself, not from what the task said; only the why is in its words.',
   ])
   // several acts of one command are one card, each said under its own question
   const both = card('vercel --prod && gh repo delete sam/old --yes', 'Deploy, then delete the old repository')
@@ -82,8 +84,24 @@ test("one call is one card that says what happens, where, why and whether it can
   expect(both.acts[0]?.lines).toEqual(expect.arrayContaining(['**Put it live on Vercel?**', '**Delete the GitHub repository sam/old?**', expect.stringMatching(/^\*\*Can it be undone:\*\* Only partly: GitHub lets you restore/)]))
   // a delete Codopus can't read: in the task's plain words, or the task is sent back for them
   const told = card('curl -X DELETE https://api.vercel.com/v9/projects/abc', 'Delete the old preview project on Vercel')
-  expect([told.back, told.acts[0]?.ask, told.acts[0]?.lines[0], told.acts[0]?.lines.at(-2)]).toEqual([undefined, 'Delete the old preview project on Vercel?', '**What happens:** The task says: “Delete the old preview project on Vercel.” From the command itself Codopus reads only this: It deletes “/v9/projects/abc” on api.vercel.com.', "**Can it be undone:** Codopus can't tell from the command, so take it as no."])
+  expect([told.back, told.acts[0]?.ask, told.acts[0]?.lines[0], told.acts[0]?.lines.at(-1)]).toEqual([undefined, 'Delete the old preview project on Vercel?', '**What happens:** Delete the old preview project on Vercel. It deletes “/v9/projects/abc” on api.vercel.com.', '**Can it be undone:** Take it as no.'])
+  // (a card says what is approved and why, never where its words were read from: 9 Dec, the person: "What is the point of that?")
+  for (const one of [swap, told]) expect(one.acts[0]?.lines.join('\n')).not.toMatch(/Codopus (?:read|can)|own words|The task says/)
   for (const said of ['', 'Run curl', 'curl -X DELETE the project']) expect([said, card('curl -X DELETE https://api.vercel.com/v9/projects/abc', said).back]).toEqual([said, expect.stringContaining("Not run yet: Codopus can't tell from this command what it removes or changes")])
+  // Money says from where, to whom and why, the why in the task's plain words (a sum in them is plain), or the task is sent back for
+  // them first (9 Dec: "Send $100.00 through Stripe?" with only the amount: "It doesn't tell me to whom, it doesn't tell me why")
+  const payout = `/x/bin/secret CLIPIFY_STRIPE_KEY here 'curl -s -X POST https://api.stripe.com/v1/payouts -u "$CLIPIFY_STRIPE_KEY:" -d amount=10000 -d currency=usd -d payout_method=fa_65VtzMs5pkBaU9nxig516VeDP025 -d "description=Clipify payouts: first Treasury top-up"'`
+  const paid = card(payout, "Move $100 of Clipify's Stripe balance into its own Treasury account")
+  expect([paid.back, paid.acts.map(one => [one.ask, one.yes, one.lines])]).toEqual([undefined, [['Send $100.00 through Stripe?', 'Send $100.00', [
+    'It pays money out of a Stripe balance.',
+    '- Amount: $100.00\n- From: the Stripe balance of the account your key CLIPIFY_STRIPE_KEY opens\n- To: the Stripe financial account fa_65VtzMs5pkBaU9nxig516VeDP025\n- Its note: “Clipify payouts: first Treasury top-up”',
+    "**Why:** Move $100 of Clipify's Stripe balance into its own Treasury account. It is part of the task “Rename Claudopus to Codopus”, at its step “Change your profiles”.",
+    "It can't be undone: once it goes, the money has left the account.",
+  ]]]])
+  expect(card('stripe payouts create --amount 2500', 'Pay out $25 to the bank account on file').acts[0]?.lines[1]).toBe('- Amount: $25.00\n- From: the Stripe balance\n- To: the bank account set as the default for payouts in that Stripe account')
+  expect(card('curl https://api.stripe.com/v1/transfers -d amount=1000 -d destination=acct_9Zq -H "Stripe-Account: acct_1Ab"', 'Send the creator their share for March').acts[0]?.lines[1]).toBe('- Amount: $10.00\n- From: the Stripe balance of the connected account acct_1Ab\n- To: the connected account acct_9Zq')
+  for (const said of ['', 'Run curl', 'curl -X POST payouts']) expect([said, card(payout, said).back]).toEqual([said, expect.stringContaining('Not run yet: this command moves money')])
+  expect(plainCard(commandActs(payout, [], HOME, HOME), { said: '', task: 'T', step: '', isRequest: true }).back).toBeUndefined()
 })
 
 test("a press on the task's own screen is found however its runner is named or wrapped, an app's menu item, an app it opens and a file of this Mac it opens too; a password typed from the keychain and a web page it opens press nothing", () => {
@@ -135,7 +153,7 @@ test('the confirmation of a press says what happens with the figures the page it
   const app = (button: string, how: string, why: string, site: string, lines: string[] = [], box?: number[]) =>
     pressAct({ need: true, app: true, site, url: '', title: 'Invoice', button, how, why, amounts: [], lines, print: 'x', ...(box ? { box } : {}) }, 't', true)
   const apps: [ReturnType<typeof app>, string, string, string, string[]][] = [
-    [app('Send', 'key', 'an email app', 'Mail', ['field "To:", holding "anna@x.com"', 'field "Subject:", holding "Invoice for March"']), 'email', 'Send this email to anna@x.com?', 'Send it', ['presses a key that chooses “Send” in Mail (“Invoice”), on its own screen. It sends the email.', '- Subject: Invoice for March', "a sent email can't be taken back", 'Codopus read this from the window itself']],
+    [app('Send', 'key', 'an email app', 'Mail', ['field "To:", holding "anna@x.com"', 'field "Subject:", holding "Invoice for March"']), 'email', 'Send this email to anna@x.com?', 'Send it', ['presses a key that chooses “Send” in Mail (“Invoice”), on its own screen. It sends the email.', '- Subject: Invoice for March', "a sent email can't be taken back", 'Only your press on Send it lets this one press through, once.']],
     [app('', 'enter', 'a messaging app', 'Messages'), 'press', 'Send this message in Messages?', 'Send this message in Messages', ['presses Enter in Messages', 'It sends the message typed in Messages.', "a sent message can't be taken back"]],
     [app('Empty Trash', 'menu', 'a file manager', 'Finder'), 'delete', 'Delete with “Empty Trash” in Finder?', 'Delete it', ['chooses “Empty Trash” from its menus in Finder', 'It deletes something.', "The picture is the task's screen as it is now."]],
     [app('Don’t Save', 'click', 'an app', 'TextEdit', [], [10, 10, 80, 24]), 'delete', 'Throw away the unsaved changes in TextEdit?', 'Throw them away', ['It throws away the unsaved changes.', "the changes it throws away are gone", 'with “Don’t Save” marked in red']],
@@ -144,7 +162,7 @@ test('the confirmation of a press says what happens with the figures the page it
   for (const [act, kind, ask, yes, words] of apps) {
     expect([act?.kind, act?.ask, act?.yes]).toEqual([kind, ask, yes])
     for (const one of words) expect([ask, act?.lines.join('\n')]).toEqual([ask, expect.stringContaining(one)])
-    expect([ask, / on (?:Mail|Messages|Finder|TextEdit)\b|money/.test(act?.lines.join('\n') ?? '')]).toEqual([ask, false])
+    expect([ask, / on (?:Mail|Messages|Finder|TextEdit)\b|money|Codopus read/.test(act?.lines.join('\n') ?? '')]).toEqual([ask, false])
   }
   expect(apps[2]?.[0]?.lines.join('\n')).not.toContain('marked in red')
 })
@@ -159,7 +177,8 @@ test("an app or a folder not on the person's list of those a task's screen may u
     const act = pressAct({ need: true, allow, site, url, button: `Open ${site}`, how: 'open', why: `a${allow === 'app' ? 'n app' : ' folder'} not on your list`, lines: [], amounts: [], print }, 't')
     expect([act?.kind, act?.ask, act?.yes, act?.seal]).toEqual(['press', ask, yes, { screen: 't', print }])
     const said = act?.lines.join('\n') ?? ''
-    for (const one of [...words, `Codopus read this from the screen itself, not from what the task said. Only your press on ${yes} adds it to your list.`]) expect(said).toContain(one)
+    for (const one of [...words, `Only your press on ${yes} adds it to your list.`]) expect(said).toContain(one)
+    expect(said).not.toContain('Codopus read')
     expect(said).not.toContain("can't be undone")
   }
 })

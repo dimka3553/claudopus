@@ -2,6 +2,11 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.457 · 9 December 2026
+- Confirmation cards no longer say where their words came from (the line that began "Codopus read…" and "What happens is in the task's own words…" is gone): each card just says what you approve and why.
+- A card for money moved by a command now says where it comes from and who gets it, as read from the request (for a Stripe payout: which Stripe balance, and the account or bank it goes to), with the payment's own note, and its Why is always the task's own reason: a task that gives none must say how much, from where, to whom and why before the card reaches you.
+- A task's script that only writes text into files no longer raises a card for the payments, deletes or deploys its text happens to name.
+
 ## 0.2.456 · 9 December 2026
 - Many task screens at once can no longer freeze your Mac or close every app. On 9 Dec seven hidden task screens swamped macOS's colour service until the Mac's drawing stalled for 40 seconds and restarted, closing everything. Now at most three task screens are open at once, and a fourth task waits its turn until one closes.
 - The panel's moving marks (the working octopus, a card's three dots, a helper's ring, a workflow's square) play a few times when work starts or changes and then rest, so the app no longer redraws its window many times a second while tasks work.

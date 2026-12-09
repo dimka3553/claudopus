@@ -216,7 +216,7 @@ export const pressAct = (aim: Aim, screen: string, pictured = false): Act | unde
     pictured ? (isMarked ? `The picture is the task's screen as it is now, ${aim.button ? `with ${button}` : 'with what it presses'} marked in red.` : PICTURED) : '',
     PRESS_UNDO[does],
     does === 'money' ? `After your press this card says what ${site} answers: ${buys ? 'Charging…, then Bought, or Not charged' : verb === 'Send' ? 'Sending…, then Sent, or Not sent' : 'Paying…, then Paid, or Not paid'} and why.` : '',
-    `Codopus read this from ${isApp ? 'the window' : 'the page'} itself, not from what the task said. Only your press on ${yes} lets this one press through, once.`,
+    `Only your press on ${yes} lets this one press through, once.`,
   ].filter(Boolean)
   return { kind, ask, yes, ...(does === 'money' ? { no: `Don't ${verb.toLowerCase()}`, amount, site } : {}), lines, seal: { screen, print: aim.print }, aim }
 }
@@ -233,7 +233,7 @@ const allowAct = (aim: Aim, screen: string, pictured: boolean): Act => {
     isApp ? `${what} isn't on your list of apps tasks may use there.` : "This folder isn't on your list of folders tasks may open files in there.",
     `Once allowed, any task may ${isApp ? `use ${what}` : 'open files in it'} there, and a press in ${isApp ? 'it' : 'them'} that sends, pays or deletes still waits for your press.`,
     pictured ? PICTURED : '',
-    `Codopus read this from the screen itself, not from what the task said. Only your press on ${yes} adds it to your list.`,
+    `Only your press on ${yes} adds it to your list.`,
   ].filter(Boolean)
   return { kind: 'press', ask: isApp ? `Let tasks use ${what} on their own screens?` : `Let tasks open files in ${what} on their own screens?`, yes, lines, seal: { screen, print: aim.print ?? '' }, aim }
 }
@@ -379,7 +379,74 @@ const amountIn = (text: string, isCents: boolean) => {
   const shown = value.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(value) && !isCents ? 0 : 2, maximumFractionDigits: 2 })
   return currency === 'USD' ? `$${shown}` : currency === 'EUR' ? `€${shown}` : currency === 'GBP' ? `£${shown}` : `${shown} ${currency}`
 }
-const toIn = (text: string) => /["']?(?:destination|recipient(?:_id)?|counterparty(?:_id)?|beneficiary|payee|to)["']?\s*[=:]\s*["']?([\w.@-]{3,60})/i.exec(text)?.[1] ?? ''
+// Where money comes from and goes to, read from the request itself (9 Dec, the person, of "Send $100.00 through Stripe?" with only
+// the amount and "It asks Stripe to move money: /v1/payouts.": "It doesn't tell me to whom, it doesn't tell me why"): Stripe's money
+// calls by their endpoint, any other service by the fields it sends
+const fieldIn = (text: string, key: string) => new RegExp(`["']?\\b${key}["']?\\s*[=:]\\s*["']?([\\w.@-]{3,80})`, 'i').exec(text)?.[1] ?? ''
+const noteIn = (text: string) => oneLine(/["']?\bdescription["']?\s*[=:]\s*["']?([^"'&\n]{1,120}?)(?=["'&\n]| --?[a-zA-Z]|$)/i.exec(text)?.[1] ?? '')
+// (whole, as the card's copy button beside an id copies what is shown)
+const idShort = (id: string) => cut(id, 80)
+const STRIPE_HELD: [RegExp, string][] = [
+  [/^fa_/, 'the Stripe financial account'],
+  [/^ba_/, 'the bank account'],
+  [/^card_/, 'the debit card'],
+  [/^acct_/, 'the connected account'],
+  [/^cus_/, 'the customer'],
+  [/^(?:ch|py)_/, 'the payment'],
+  [/^pi_/, 'the payment'],
+  [/^(?:src|pm)_/, 'the card or account'],
+]
+const stripeHeld = (id: string) => `${STRIPE_HELD.find(([test]) => test.test(id))?.[1] ?? 'the account'} ${idShort(id)}`
+// (the key a command is run with, by the secret runner, names whose account it is: `secret CLIPIFY_STRIPE_KEY here '...'`)
+const keyIn = (text: string, service: string) => {
+  const names = /\bsecret\s+([A-Z][A-Z0-9_]*(?:,[A-Z][A-Z0-9_]*)*)\s/.exec(text)?.[1]?.split(',') ?? []
+  return names.find(one => one.includes(service.toUpperCase())) ?? names[0] ?? ''
+}
+type Money = { says: string; from: string; to: string; toShort: string }
+const moneyOf = (text: string, service: string, path: string): Money => {
+  const key = keyIn(text, service)
+  const of = /\bStripe-Account:\s*(acct_\w+)/i.exec(text)?.[1]
+  const whose = of ? ` of the connected account ${idShort(of)}` : key ? ` of the account your key ${key} opens` : ''
+  if (service === 'Stripe') {
+    const balance = `the Stripe balance${whose}`
+    const endpoint = /^\/?v1\/(\w+)/.exec(path)?.[1] ?? ''
+    if (endpoint === 'payouts') {
+      const to = fieldIn(text, 'payout_method') || fieldIn(text, 'destination')
+      return { says: 'It pays money out of a Stripe balance.', from: balance, to: to ? stripeHeld(to) : 'the bank account set as the default for payouts in that Stripe account', toShort: to ? idShort(to) : '' }
+    }
+    if (endpoint === 'transfers') {
+      const to = fieldIn(text, 'destination')
+      return { says: 'It moves money from a Stripe balance to another Stripe account.', from: balance, to: to ? stripeHeld(to) : '', toShort: to ? idShort(to) : '' }
+    }
+    if (endpoint === 'refunds') {
+      const paid = fieldIn(text, 'payment_intent') || fieldIn(text, 'charge')
+      return { says: 'It gives money back for a payment, through Stripe.', from: balance, to: paid ? `whoever paid ${stripeHeld(paid)}` : '', toShort: '' }
+    }
+    if (endpoint === 'charges' || endpoint === 'payment_intents' || endpoint === 'invoices') {
+      const payer = fieldIn(text, 'customer') || fieldIn(text, 'source') || fieldIn(text, 'payment_method')
+      return { says: 'It takes a payment through Stripe.', from: payer ? stripeHeld(payer) : '', to: balance, toShort: '' }
+    }
+    if (endpoint === 'topups') return { says: 'It adds money to a Stripe balance from a bank account.', from: 'the bank account linked to that Stripe account', to: balance, toShort: '' }
+  }
+  const to = fieldIn(text, '(?:destination|recipient(?:_id)?|counterparty(?:_id)?|beneficiary|payee|to)')
+  const from = fieldIn(text, '(?:source(?:_account)?(?:_id)?|from(?:_account)?(?:_id)?|account_id|funding_account)')
+  return { says: `It asks ${service} to move money (${cut(path, 100)}).`, from: from ? `${from}${key ? `, with your key ${key}` : ''}` : key ? `the ${service} account your key ${key} opens` : '', to, toShort: to ? idShort(to) : '' }
+}
+const moneyAct = (text: string, service: string, path: string, amount: string): CardAct => {
+  const money = moneyOf(text, service, path)
+  const note = noteIn(text)
+  return {
+    kind: 'money',
+    // (a Stripe id is no name to put in the question: its To line says what it is)
+    ask: amount ? `Send ${amount} through ${service}${money.toShort && !/^[a-z]{2,5}_\w{6,}/.test(money.toShort) ? ` to ${money.toShort}` : ''}?` : `Make a payment through ${service}?`,
+    yes: amount ? `Send ${amount}` : 'Make the payment',
+    lines: [
+      money.says,
+      [`- Amount: ${amount || 'not in the command'}`, `- From: ${money.from || 'not in the command'}`, `- To: ${money.to || 'not in the command'}`, note ? `- Its note: “${cut(note, 120)}”` : ''].filter(Boolean).join('\n'),
+      "It can't be undone: once it goes, the money has left the account.",
+    ],
+  }
+}
 const emailTo = (text: string) => /["']?to["']?\s*[=:]\s*\[?\s*(?:\{\s*["']?email["']?\s*:\s*)?["']?([^\s"',;<>\]]+@[^\s"',;<>\]]+)/i.exec(text)?.[1] ?? /[\w.+-]+@[\w-]+\.[\w.-]+/.exec(text.replace(/-f\s+\S+|from\s*[=:]\s*\S+/gi, ''))?.[0] ?? ''
 const subjectIn = (text: string) => /["']?subject["']?\s*[=:]\s*["']([^"']{1,120})["']/i.exec(text)?.[1] ?? /\s-s\s+["']([^"']{1,120})["']/.exec(text)?.[1] ?? ''
 // Words that say it is not the live one: a trial, staging or a preview is no deploy to production
@@ -764,7 +831,7 @@ const changesIn = (piece: string, words: string[] | undefined, whole = piece): C
 }
 const UNDO_SAID: Record<Undo, string> = { yes: 'Yes', partly: 'Only partly', no: 'No', unknown: '' }
 const UNDO_ORDER: Undo[] = ['unknown', 'no', 'partly', 'yes']
-const undoLine = (undo: Undo, why: string) => `**Can it be undone:** ${undo === 'unknown' ? "Codopus can't tell from the command, so take it as no." : `${UNDO_SAID[undo]}${why.startsWith('but ') ? ', ' : ': '}${why}`}`
+const undoLine = (undo: Undo, why: string) => `**Can it be undone:** ${undo === 'unknown' ? 'Take it as no.' : `${UNDO_SAID[undo]}${why.startsWith('but ') ? ', ' : ': '}${why}`}`
 // The card for what a command removes and changes in services: one card for the whole command, a removal and an addition of the
 // same profile's links one swap, every other change of the command said with it
 // (`unread`: what Codopus could read of a command whose meaning it could not, which only the task's own words say on its card)
@@ -832,9 +899,13 @@ export const hereDocs = (command: string): { command: string; scripts: string[] 
   }
   return { command: kept.join('\n'), scripts }
 }
+// A script handed to Python, Node and the like in a here-document that can run a program, reach the network or remove a file: one
+// with none of these only works on text and files of its own, so the commands and addresses written in its strings run nothing (9 Dec: a Python script that wrote a test file holding a
+// $100 Stripe payout and a Vercel delete as sample text asked the person to send the money and delete the project)
+const CAN_ACT = /\b(?:subprocess|os\.(?:system|popen|exec\w*|spawn\w*|remove|unlink|rmdir|removedirs)|shutil\.(?:rmtree|move)|pty\.spawn|child_process|exec(?:Sync|File(?:Sync)?)?\s*\(|spawn(?:Sync)?\s*\(|requests\.|import requests|httpx|urllib\d?|aiohttp|http\.client|socket\.|smtplib|fetch\s*\(|axios|https?\.(?:request|get)\s*\(|XMLHttpRequest|WebSocket|(?:import|from)\s+stripe\b|require\(\s*["']stripe|boto3|Net::HTTP|open-uri|system\s*\(|IO\.popen|Kernel\.|curl_exec|shell_exec|passthru|proc_open|Process\s*\(|NSTask|URLSession|Deno\.(?:run|Command)|Bun\.(?:spawn|\$)|unlink(?:Sync)?\s*\(|rm(?:Sync)?\s*\(|rmdir(?:Sync)?\s*\()|\$`/
 export const commandActs = (whole: string, given: string[], home: string, folder: string): CardAct[] => {
   const { command, scripts: written } = hereDocs(whole)
-  const scripts = [...given, ...written]
+  const scripts = [...given, ...written.filter(one => CAN_ACT.test(one))]
   const acts: CardAct[] = []
   const add = (act: CardAct) => void (acts.some(one => one.ask === act.ask) || acts.push(act))
   const shownFolder = folder.startsWith(`${home}/`) ? `~/${folder.slice(home.length + 1)}` : folder
@@ -859,14 +930,14 @@ export const commandActs = (whole: string, given: string[], home: string, folder
         } else if (!DELETES.test(piece) && WRITES.test(piece) && (MONEY_PATH.test(pathOf(url)) || (service && MONEY_PATH.test(url)))) {
           const name = service ?? host
           const amount = amountIn(piece, name === 'Stripe')
-          const to = toIn(piece)
-          add({ kind: 'money', ask: amount ? `Send ${amount} through ${name}${to ? ` to ${to}` : ''}?` : `Make a payment through ${name}?`, yes: amount ? `Send ${amount}` : 'Make the payment', lines: [`It asks ${name} to move money: ${cut(pathOf(url), 100)}.`, [amount ? `- Amount: ${amount}` : '- Amount: not in the command', to ? `- To: ${to}` : ''].filter(Boolean).join('\n'), "It can't be undone: once it goes, the money has left the account."] })
+          add(moneyAct(piece, name, pathOf(url), amount))
         }
       }
       const stripe = /\bstripe\s+(transfers|payouts|charges|refunds|payment_intents|topups)\s+(create|confirm|capture)\b/.exec(piece)
       if (stripe) {
-        const amount = amountIn(piece.replace(/--amount[=\s]/g, 'amount='), true)
-        add({ kind: 'money', ask: amount ? `Send ${amount} through Stripe?` : `Make a ${stripe[1]?.replace(/_/g, ' ').replace(/s$/, '')} through Stripe?`, yes: amount ? `Send ${amount}` : 'Make the payment', lines: [`It runs Stripe's ${stripe[1]} ${stripe[2]}.`, amount ? `- Amount: ${amount}` : '', "It can't be undone: once it goes, the money has left the account."].filter(Boolean) })
+        // (its flags read as the API's fields: `--amount 2500 --destination acct_1` as amount=2500, destination=acct_1)
+        const fields = piece.replace(/--([a-z_]+)[=\s]/g, '$1=')
+        add(moneyAct(fields, 'Stripe', `/v1/${stripe[1]}`, amountIn(fields, true)))
       }
       if (MAIL_COMMANDS.test(piece)) {
         const to = emailTo(piece)
@@ -939,9 +1010,13 @@ export const toolAct = (tool: string, input: Record<string, unknown>): Act | und
 // connector's tool, not a command
 export type CardWhy = { said: string; task: string; step: string; isRequest?: boolean }
 // Words of the task that say what a call does: a few plain words, never the command itself
-export const isPlainSaid = (said: string) => oneLine(said).split(' ').length >= 4 && !/[`$={}|<>\\]|--|&&|\b(?:gh|curl|psql|mysql|aws|gcloud|kubectl|http|wget)\s+\S/.test(said)
+export const isPlainSaid = (said: string) => oneLine(said).split(' ').length >= 4 && !/[`={}|<>\\]|\$(?!\d)|--|&&|\b(?:gh|curl|psql|mysql|aws|gcloud|kubectl|http|wget)\s+\S/.test(said)
+// A command that moves money waits for the task's plain words for why, so its card says it in full the first time (9 Dec, the person,
+// of a $100 payout whose card gave no why: "The permission needs to be explaining everything fully right away")
+export const MONEY_BACK =
+  "Not run yet: this command moves money, and {name}'s confirmation card must say why before they decide. Run the same command again with a `description` that says in plain words how much goes, from which account, to whom, and why, such as \"Move $100 of Clipify's Stripe balance into its own Treasury account, so creators can be paid from it\". The card shows that sentence as the why, beside the amount, the From and the To read from the command."
 export const PLAIN_BACK =
-  "Not run yet: Codopus can't tell from this command what it removes or changes, so {name}'s confirmation card couldn't say it. Run the same command again with a `description` that says in plain words what it removes or changes, in which service or account, and why, such as \"Remove the old claudopus.ai link from your GitHub profile, as the site moved to codopus.ai\". The card shows those words as yours."
+  "Not run yet: Codopus can't tell from this command what it removes or changes, so {name}'s confirmation card couldn't say it. Run the same command again with a `description` that says in one plain sentence what it removes or changes, in which service or account, and why it needs doing, such as \"Remove the old claudopus.ai link from your GitHub profile, as the site moved to codopus.ai\". The card shows that sentence as what happens."
 const KIND_ORDER: Act['kind'][] = ['money', 'email', 'delete', 'deploy', 'press']
 const UNDO_LINE = /^\*\*Can it be undone:\*\*|^It can't/
 // Every act of one call on one card (a press on the task's screen keeps a card of its own, as its grant is for that press): what it
@@ -953,9 +1028,10 @@ export const plainCard = (acts: CardAct[], why: CardWhy): { acts: CardAct[]; bac
   const said = oneLine(why.said).replace(/[.!]+$/, '')
   const isSaid = isPlainSaid(said)
   if (plain.some(one => one.unread?.length) && !isSaid) return { acts, back: PLAIN_BACK }
+  if (plain.some(one => one.kind === 'money') && !why.isRequest && !isSaid) return { acts, back: MONEY_BACK }
   const told = plain.map(act =>
     act.unread?.length
-      ? { ...act, ask: `${capital(said)}?`, lines: [`**What happens:** The task says: “${said}.” From the command itself Codopus reads only this: ${act.unread.join(' ')}`, ...act.lines.filter(line => !line.startsWith('**What happens:**'))] }
+      ? { ...act, ask: `${capital(said)}?`, lines: [`**What happens:** ${capital(said)}. ${act.unread.join(' ')}`, ...act.lines.filter(line => !line.startsWith('**What happens:**'))] }
       : act,
   )
   const [first] = told
@@ -970,12 +1046,13 @@ export const plainCard = (acts: CardAct[], why: CardWhy): { acts: CardAct[]; bac
         }
   const isTold = told.some(one => one.unread?.length)
   const part = why.task ? ` It is part of the task “${cut(oneLine(why.task), 120)}”${why.step ? `, at its step “${cut(oneLine(why.step), 120)}”` : ''}.` : ''
-  const whyLine = isSaid && !isTold ? `**Why:** “${said}”, in the task's own words.${part}` : part ? `**Why:**${part}` : ''
+  // (said plainly, never where the words came from: 9 Dec, the person: "It should just tell me what I am approving, and it should
+  // explain to me exactly why this needs to be done")
+  const whyLine = isSaid && !isTold ? `**Why:** ${capital(said)}.${part}` : part ? `**Why:**${part}` : ''
   // (before whether it can be undone on a card of one act; after all of them on a card of several)
   const at = told.length === 1 ? card.lines.findIndex(line => UNDO_LINE.test(line)) : -1
   const lines = whyLine ? (at < 0 ? [...card.lines, whyLine] : [...card.lines.slice(0, at), whyLine, ...card.lines.slice(at)]) : card.lines
-  const source = isTold ? "What happens is in the task's own words, as Codopus couldn't read it from the command, which is under Show the command." : `Codopus read what happens from the ${why.isRequest ? 'request' : 'command'} itself, not from what the task said${isSaid ? '; only the why is in its words' : ''}.`
-  return { acts: [{ ...card, lines: [...lines, source] }, ...acts.filter(one => one.seal)] }
+  return { acts: [{ ...card, lines }, ...acts.filter(one => one.seal)] }
 }
 
 // What the task is told: the press it needs, and that typed words or another press never stand in for it
