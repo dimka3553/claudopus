@@ -548,7 +548,6 @@ declare global {
   export import bareName = M25.bareName
   export import Face = M25.Face
   export import feedbackBody = M26.feedbackBody
-  export import feedbackChoice = M26.feedbackChoice
   export import feedbackId = M26.feedbackId
   export import feedbackOf = M26.feedbackOf
   export import feedbackPage = M26.feedbackPage
@@ -560,16 +559,14 @@ declare global {
   export import FEEDBACK_API = M26.FEEDBACK_API
   export import FEEDBACK_DIR = M26.FEEDBACK_DIR
   export import FEEDBACK_EMPTY = M26.FEEDBACK_EMPTY
-  export import FEEDBACK_HEAD = M26.FEEDBACK_HEAD
   export import FEEDBACK_NONE = M26.FEEDBACK_NONE
   export import FEEDBACK_PANE = M26.FEEDBACK_PANE
-  export import FEEDBACK_PLACEHOLDER = M26.FEEDBACK_PLACEHOLDER
   export import FEEDBACK_SHOWN = M26.FEEDBACK_SHOWN
-  export import FEEDBACK_START = M26.FEEDBACK_START
   export import FEEDBACK_TITLE = M26.FEEDBACK_TITLE
   export import isFeedbackId = M26.isFeedbackId
   export import namesOf = M26.namesOf
   export import PROBLEM_MOST = M26.PROBLEM_MOST
+  export import setupLine = M26.setupLine
   export import Feedback = M26.Feedback
   export import FeedbackActs = M26.FeedbackActs
   export import FeedbackMode = M26.FeedbackMode

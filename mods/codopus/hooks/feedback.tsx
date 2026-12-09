@@ -1,9 +1,11 @@
 // Feedback: the panel's Feedback button (9 Dec, the person: "people can say what they don't like about Codopus. It gathers the
-// evidence of that issue and sends it so it can be fixed"). The button opens the box above the chat, where the person types what is
-// not working and picks Anonymized or In full; Continue starts a task that reads their own use of Codopus in its memory folder and
-// writes a report of the gaps it finds; the task hands the report to Codopus (the feedback tool), which opens the Feedback tab with
-// every word that would go, and only the person's press of Send there sends it, from the panel's own code, never the task's. Each one
-// is a file, ~/.claude/codopus/feedback/<id>.json. It goes to the feedback edge function of Codopus's Supabase project
+// evidence of that issue and sends it so it can be fixed"). It opens the Feedback tab, a thing of its own, never the box above the
+// chat (9 Dec, the person: "It should be almost like a separate thing"): the person types what they don't like and picks Anonymized
+// or In full, then Gather evidence or Don't gather evidence. Gather evidence starts a task that reads their own use of Codopus in its
+// memory folder and writes a report of the gaps it finds; the tab shows that task working, and the task hands the report to Codopus
+// (the feedback tool), which shows it there word for word. Only the person's press of Submit (with evidence, or just their words)
+// sends it, from the panel's own code, never the task's, with the versions, the system and where Codopus runs. Each one is a file,
+// ~/.claude/codopus/feedback/<id>.json. It goes to the feedback edge function of Codopus's Supabase project
 // (supabase/functions/feedback), which keeps it and opens it as an issue in a private repo: no key for either is in the plugin.
 // Anonymized, Codopus takes out of the report and the person's words what it can find of names, emails, paths, links, project
 // folders and keys before showing them (scrubbed), on top of the task being told to leave them out; in full, keys alone.
@@ -13,7 +15,7 @@ import type { ElementTable } from 'claude-code'
 type Ui = ElementTable
 type JSXEl = ReturnType<Ui['Box']>
 type Part = (props: Record<string, unknown>) => JSXEl
-type Parts = { Box: Part; Text: Part; Button: Part }
+type Parts = { Box: Part; Text: Part; Button: Part; Input?: Part }
 
 export const FEEDBACK_PANE = 'feedback'
 export const FEEDBACK_TITLE = 'Feedback'
@@ -25,9 +27,9 @@ export const PROBLEM_MOST = 4000
 export const REPORT_MOST = 90_000
 export type FeedbackMode = 'anonymized' | 'full'
 export type FeedbackState = 'gathering' | 'ready' | 'sending' | 'sent' | 'dropped'
-export type Feedback = { id: string; at: number; mode: FeedbackMode; problem: string; state: FeedbackState; task?: string; report?: string; said?: string; sentAt?: number }
-// The choice in the box, kept while the panel runs
-export const feedbackView = { mode: 'anonymized' as FeedbackMode }
+export type Feedback = { id: string; at: number; mode: FeedbackMode; problem: string; state: FeedbackState; task?: string; report?: string; said?: string; sentAt?: number; withReport?: boolean }
+// The tab's own state while the panel runs: the choice, what is typed and not yet started, what went wrong with it, and New feedback pressed
+export const feedbackView = { mode: 'anonymized' as FeedbackMode, typed: '', said: '', isNew: false, n: 0 }
 
 export const feedbackId = (at: number) => `fb-${at.toString(36)}`
 export const isFeedbackId = (id: string) => /^fb-[a-z0-9]{4,16}$/.test(id)
@@ -95,15 +97,17 @@ export const feedbackReady = (one: Feedback, report: string, known: Known): Feed
 
 // ---- Sending ----
 
-// What is sent: exactly what the tab shows, and the version
-export const feedbackBody = (one: Feedback, version: string) => ({ mode: one.mode, problem: one.problem, report: one.report ?? '', version })
+// What goes with every feedback: the versions, the system and where Codopus runs
+export const setupLine = (version: string, app: string, system: string, surface: string) => `Codopus ${version || 'unknown'} · Claude Code ${app || 'unknown'} · ${system} · ${surface === 'terminal' ? 'a terminal' : 'the Claude app'}`
+// What is sent: exactly what the tab shows, the report only when the person chose to send it, and the setup
+export const feedbackBody = (one: Feedback, withReport: boolean, version: string, setup: string) => ({ mode: one.mode, problem: one.problem, report: withReport ? (one.report ?? '') : '', version, setup })
 // The feedback once the send ended: curl's exit and what it printed, its last line the answer's status
-export const feedbackSent = (one: Feedback, exit: number, out: string, now: number): Feedback => {
+export const feedbackSent = (one: Feedback, exit: number, out: string, now: number, withReport = false): Feedback => {
   const cut = out.lastIndexOf('\n')
   const status = Number(out.slice(cut + 1)) || 0
-  if (exit === 0 && status >= 200 && status < 300) return { ...one, state: 'sent', sentAt: now, said: '' }
-  const said = status === 429 ? "Couldn't send it: too many were sent from here today. Try again tomorrow." : exit !== 0 ? "Couldn't send it: no answer from the feedback server. Check your connection and press Send again." : "Couldn't send it: the feedback server refused it. Press Send again, or Don't send."
-  return { ...one, state: 'ready', said }
+  if (exit === 0 && status >= 200 && status < 300) return { ...one, state: 'sent', sentAt: now, said: '', withReport }
+  const said = status === 429 ? "Couldn't send it: too many were sent from here today. Try again tomorrow." : exit !== 0 ? "Couldn't send it: no answer from the feedback server. Check your connection and submit again." : "Couldn't send it: the feedback server refused it. Submit again, or Don't send."
+  return { ...one, state: one.report ? 'ready' : one.task ? 'gathering' : 'ready', said }
 }
 
 // ---- The task ----
@@ -112,10 +116,10 @@ export const feedbackTask = (id: string, problem: string, mode: FeedbackMode, wh
   fork: false,
   background: true,
   subagentType: 'codopus:task',
-  description: 'Gather feedback on Codopus',
+  description: 'Gather evidence for your feedback',
   prompt: [
-    `${who} pressed Feedback in the Codopus panel and wrote what isn't working for them in Codopus: "${problem.replace(/"/g, "'")}"`,
-    `They chose to send it ${mode === 'full' ? 'in full' : 'anonymized'}. Your job: gather evidence from their own use of Codopus on this computer, find the gaps behind that problem, and write a report the Codopus team can fix it from. Change no repo and no file, and send nothing yourself: Codopus shows your report to them word for word in the panel's Feedback tab, and sends it only on their own press of Send there.`,
+    `${who} wrote in Codopus's Feedback tab what isn't working for them in Codopus, and pressed Gather evidence: "${problem.replace(/"/g, "'")}"`,
+    `They chose to send it ${mode === 'full' ? 'in full' : 'anonymized'}. Your job: gather evidence from their own use of Codopus on this computer, find the gaps behind that problem, and write a report the Codopus team can fix it from. Change no repo and no file, and send nothing yourself: Codopus shows your report to them word for word in the Feedback tab, and sends it only on their own press of Submit there.`,
     '',
     `Where to look, all in ${folder} (only read; search rather than read whole files, and give long reading to helpers):`,
     '- index.md and streams/<topic>.md: what they use Codopus for, in which projects.',
@@ -135,110 +139,126 @@ export const feedbackTask = (id: string, problem: string, mode: FeedbackMode, wh
       ? 'In full: names of projects, folders and sites may stay where they help, but never a key, token, password, card or account number.'
       : 'Anonymized: leave out every name of a person, company, product, project, repo, folder, topic or site of theirs, every email, path, link to their own pages, account, number and key; say "a web app", "project A", "a client\'s site" instead, and quote their words only with those taken out. Codopus also takes out what it finds of them before showing it.',
     '',
-    `Then load the feedback tool (ToolSearch "select:mcp__codopus__feedback") and call it with id "${id}" and file the full path of feedback.md: Codopus opens it in the panel's Feedback tab with Send and Don't send. Then hand in your result: in a few lines what you found, and that the Feedback tab shows every word that would go, which goes only when they press Send there. Record no topic.`,
+    `Then load the feedback tool (ToolSearch "select:mcp__codopus__feedback") and call it with id "${id}" and file the full path of feedback.md: Codopus shows it in the Feedback tab with Submit with evidence. Then hand in your result: in a few lines what you found, and that the Feedback tab shows every word that would go, which goes only when they submit it there. Record no topic.`,
     `${FEEDBACK_LINE} ${id}`,
   ].join('\n'),
 })
 
 // ---- What the tool answers ----
 
-export const FEEDBACK_SHOWN = "The Feedback tab shows it now, word for word, with Send and Don't send. Nothing is sent until {name} presses Send. Hand in your result."
+export const FEEDBACK_SHOWN = "The Feedback tab shows it now, word for word, with Submit with evidence. Nothing is sent until {name} submits it. Hand in your result."
 export const FEEDBACK_NONE = 'No feedback waits under that id: give the id your instructions end with.'
 export const FEEDBACK_EMPTY = 'That file is empty or not there: write the report to it first, then call this again with its full path.'
 
-// ---- The box and the tab ----
+// ---- The tab ----
 
-export const FEEDBACK_HEAD = "↳ What isn't working in Codopus?"
-export const FEEDBACK_PLACEHOLDER = 'Type the problem you have'
-export const FEEDBACK_START = 'Continue'
-// Under the box: how it goes, and the choice
-export const feedbackChoice = (ui: Ui, mode: FeedbackMode, pick: (mode: FeedbackMode) => void, presses: number) => {
-  const { Box, Button, Text } = ui as unknown as Parts
-  return (
-  <Box key="feedback-choice" flexDirection="column" flexShrink={0} marginTop={1} gap={1}>
-    <Box flexDirection="row" alignItems="center" flexWrap="wrap" gap={1}>
-      <Text>Send it</Text>
-      {(['anonymized', 'full'] as const).map(one => (
-        <Button key={`feedback-mode-${one}-${presses}`} label={one === 'full' ? 'In full' : 'Anonymized'} {...(one === mode ? { variant: 'primary' } : { plain: true })} onPress={() => pick(one)} />
-      ))}
-    </Box>
-    <Text dimColor wrap="wrap">
-      {mode === 'full'
-        ? 'Claude reads how you use Codopus and writes what it finds, with your project names and paths. Keys are always left out.'
-        : 'Claude reads how you use Codopus and writes what it finds, leaving out names, emails, paths, project names and keys.'}{' '}
-      You see every word before anything is sent.
-    </Text>
-  </Box>
-  )
-}
-export type FeedbackActs = { send: (id: string) => void; drop: (id: string) => void; again: (surface: string) => void }
+// What the tab is told of each feedback's task, as its card stands now
+export type TaskShown = { word: string; color?: string; note?: string }
+export type FeedbackLook = { setup: string; taskOf: (id: string) => TaskShown | undefined; presses: number }
+export type FeedbackActs = { typing: (text: string) => void; pick: (mode: FeedbackMode) => void; start: (isGathering: boolean) => void; send: (id: string, withReport: boolean) => void; drop: (id: string) => void; open: (task: string) => void; fresh: () => void }
 const dateOf = (at: number) => {
   const d = new Date(at)
   return `${d.getDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()]}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
-const quoted = (ui: Ui, key: string, text: string) => {
-  const { Text } = ui as unknown as Parts
+const isOpen = (one: Feedback) => one.state === 'gathering' || one.state === 'ready' || one.state === 'sending'
+// 1. What you don't like, how it goes, and whether Claude gathers evidence
+const newOne = (ui: Ui, look: FeedbackLook, acts: FeedbackActs) => {
+  const { Box, Button, Text, Input } = ui as unknown as Parts
+  const mode = feedbackView.mode
   return (
-  <Text key={key} dimColor wrap="wrap">
-    “{text}”
-  </Text>
+    <Box key="feedback-new" flexDirection="column" gap={1} flexShrink={0}>
+      <Text bold>What don't you like in Codopus?</Text>
+      {Input ? <Input key={`feedback-words-${feedbackView.n}`} value={feedbackView.typed} placeholder="Type what isn't working for you" rows={5} onInput={(value: string) => acts.typing(value)} onSubmit={(value: string) => acts.typing(value)} /> : null}
+      <Box flexDirection="row" alignItems="center" flexWrap="wrap" gap={1}>
+        <Text>Send it</Text>
+        {(['anonymized', 'full'] as const).map(one => (
+          <Button key={`feedback-mode-${one}-${look.presses}`} label={one === 'full' ? 'In full' : 'Anonymized'} {...(one === mode ? { variant: 'primary' } : { plain: true })} onPress={() => acts.pick(one)} />
+        ))}
+      </Box>
+      <Text dimColor wrap="wrap">{mode === 'full' ? 'Your project names and paths stay in. Keys are always left out.' : 'Names, emails, paths, links, project names and keys are left out.'}</Text>
+      <Box flexDirection="row" alignItems="center" flexWrap="wrap" gap={1}>
+        <Button key={`feedback-gather-${look.presses}`} label="Gather evidence" variant="primary" onPress={() => acts.start(true)} />
+        <Button key={`feedback-plain-${look.presses}`} label="Don't gather evidence" onPress={() => acts.start(false)} />
+      </Box>
+      {feedbackView.said ? <Text color="red" wrap="wrap">{feedbackView.said}</Text> : null}
+      <Text dimColor wrap="wrap">Gather evidence starts a task that reads how you use Codopus and writes what it finds. Nothing is sent until you press Submit.</Text>
+    </Box>
   )
 }
-const oneShown = (ui: Ui, one: Feedback, acts: FeedbackActs, presses: number) => {
+const words = (ui: Ui, one: Feedback, withReport: boolean) => {
+  const { Box, Text } = ui as unknown as Parts
+  return (
+    <Box key={`feedback-${one.id}-words`} flexDirection="column" borderStyle="round" paddingX={1} flexShrink={0}>
+      <Text bold>Your words</Text>
+      <Text wrap="wrap">{one.problem}</Text>
+      {withReport ? [<Text key="gap"> </Text>, <Text key="head" bold>Evidence</Text>, <Text key="report" wrap="wrap">{one.report ?? ''}</Text>] : null}
+    </Box>
+  )
+}
+// 2. One feedback on its way: its task working, then what can be submitted
+const oneShown = (ui: Ui, one: Feedback, look: FeedbackLook, acts: FeedbackActs) => {
   const { Box, Button, Text } = ui as unknown as Parts
   const how = one.mode === 'full' ? 'In full' : 'Anonymized'
+  const p = look.presses
   if (one.state === 'sent')
     return (
       <Box key={`feedback-${one.id}`} flexDirection="column" flexShrink={0}>
-        <Text color="green">✓ Sent {dateOf(one.sentAt ?? one.at)} · {how}</Text>
-        {quoted(ui, `feedback-${one.id}-said`, one.problem)}
+        <Text color="green">✓ Sent {dateOf(one.sentAt ?? one.at)} · {one.withReport ? 'with evidence' : 'your words only'} · {how}</Text>
+        <Text dimColor wrap="wrap">“{one.problem}”</Text>
       </Box>
     )
-  if (one.state === 'gathering')
-    return (
-      <Box key={`feedback-${one.id}`} flexDirection="column" flexShrink={0} gap={1}>
-        <Text bold>Gathering evidence · {how}</Text>
-        {quoted(ui, `feedback-${one.id}-said`, one.problem)}
-        <Text dimColor wrap="wrap">Claude is reading how you use Codopus. Its report shows here, and nothing is sent until you press Send.</Text>
-        <Button key={`feedback-drop-${one.id}-${presses}`} label="Don't send" plain dimColor onPress={() => acts.drop(one.id)} />
-      </Box>
-    )
+  const task = one.task ? look.taskOf(one.task) : undefined
+  const isReport = Boolean(one.report)
+  const drop = <Button key={`feedback-drop-${one.id}-${p}`} label="Don't send" plain dimColor onPress={() => acts.drop(one.id)} />
   return (
-    <Box key={`feedback-${one.id}`} flexDirection="column" flexShrink={0} gap={1}>
-      <Text bold>Ready to send · {how}</Text>
-      <Text dimColor wrap="wrap">This is every word that goes to the Codopus team, with your Codopus version.</Text>
-      <Box flexDirection="column" borderStyle="round" paddingX={1} flexShrink={0}>
-        <Text bold>Your words</Text>
-        <Text wrap="wrap">{one.problem}</Text>
-        <Text> </Text>
-        <Text bold>Report</Text>
-        <Text wrap="wrap">{one.report ?? ''}</Text>
-      </Box>
+    <Box key={`feedback-${one.id}`} flexDirection="column" gap={1} flexShrink={0}>
+      {one.state === 'gathering' ? (
+        <Box flexDirection="column" flexShrink={0}>
+          <Box flexDirection="row" alignItems="center" gap={1}>
+            <Text bold>Gathering evidence</Text>
+            <Text color={task?.color}>· {task?.word ?? 'Working'}</Text>
+            {one.task ? <Button key={`feedback-task-${one.id}-${p}`} label="Details" plain onPress={() => acts.open(one.task ?? '')} /> : null}
+          </Box>
+          <Text dimColor wrap="wrap">{task?.note ?? 'Claude is reading how you use Codopus.'}</Text>
+        </Box>
+      ) : (
+        <Text bold>{isReport ? `Evidence gathered · ${how}` : 'Ready to submit'}</Text>
+      )}
+      {words(ui, one, isReport)}
+      <Text dimColor wrap="wrap">Goes with it: {look.setup}</Text>
       {one.said ? <Text color="red" wrap="wrap">{one.said}</Text> : null}
-      <Box flexDirection="row" gap={1} flexShrink={0}>
+      <Box flexDirection="row" alignItems="center" flexWrap="wrap" gap={1} flexShrink={0}>
         {one.state === 'sending' ? (
           <Text dimColor>Sending…</Text>
-        ) : (
+        ) : isReport ? (
           [
-            <Button key={`feedback-send-${one.id}-${presses}`} label="Send" variant="primary" onPress={() => acts.send(one.id)} />,
-            <Button key={`feedback-drop-${one.id}-${presses}`} label="Don't send" plain dimColor onPress={() => acts.drop(one.id)} />,
+            <Button key={`feedback-send-${one.id}-${p}`} label="Submit with evidence" variant="primary" onPress={() => acts.send(one.id, true)} />,
+            <Button key={`feedback-words-${one.id}-${p}`} label="Submit just my words" onPress={() => acts.send(one.id, false)} />,
+            drop,
           ]
+        ) : (
+          [<Button key={`feedback-words-${one.id}-${p}`} label={one.state === 'gathering' ? 'Submit just my words' : 'Submit feedback'} {...(one.state === 'gathering' ? {} : { variant: 'primary' })} onPress={() => acts.send(one.id, false)} />, drop]
         )}
       </Box>
     </Box>
   )
 }
-export const feedbackPage = (ui: Ui, list: Feedback[], acts: FeedbackActs, presses: number) => {
+export const feedbackPage = (ui: Ui, list: Feedback[], look: FeedbackLook, acts: FeedbackActs) => {
   const { Box, Button, Text } = ui as unknown as Parts
   const shown = list.filter(one => one.state !== 'dropped').sort((a, b) => b.at - a.at)
+  const open = shown.filter(isOpen)
+  const sent = shown.filter(one => one.state === 'sent')
+  const isNew = !open.length || feedbackView.isNew
   return (
-    <Box key="feedback-page" flexDirection="column" gap={1} flexShrink={0}>
+    <Box key="feedback-page" flexDirection="column" gap={2} flexShrink={0} paddingX={2} paddingTop={1}>
       <Box flexDirection="row" alignItems="center" gap={2} flexShrink={0}>
         <Text bold>Feedback</Text>
         <Box flexGrow={1} />
-        <Button key={`feedback-again-${presses}`} label="New feedback" plain onPress={(press: { surface: string }) => acts.again(press.surface)} />
+        {isNew ? null : <Button key={`feedback-fresh-${look.presses}`} label="New feedback" plain onPress={() => acts.fresh()} />}
       </Box>
-      {shown.length ? shown.map(one => oneShown(ui, one, acts, presses)) : <Text dimColor>Tell the Codopus team what isn't working. Press New feedback to start.</Text>}
+      {isNew ? newOne(ui, look, acts) : null}
+      {open.map(one => oneShown(ui, one, look, acts))}
+      {sent.length ? <Box key="feedback-sent" flexDirection="column" gap={1} flexShrink={0}>{sent.map(one => oneShown(ui, one, look, acts))}</Box> : null}
     </Box>
   )
 }
