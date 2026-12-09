@@ -410,7 +410,9 @@ const serversOf = (one: Todo) => (one.chat ? [] : [...new Set(jobsOf(one).filter
 const seeItems = ($: EngineInterface, one: Todo, onOpenWork: () => void): OpenItem[] => [
   ...shownItems(one.shown, (made, surface) => void ((presses += 1), openMade($, made, '', '', surface as RenderSurface))),
   ...serversOf(one).filter(port => !one.shown?.some(given => given.open.includes(`localhost:${port}`))).map(port => ({ key: `server-${port}`, label: `localhost:${port} ↗`, kind: 'link' as const, alt: 'Server', onPress: () => void ((presses += 1), openOn($, `http://localhost:${port}`).catch(err => log($, `server page not opened: ${String(err)}`))) })),
-  ...thingsOf({ made: (madeNow($, one)?.made ?? []).filter(made => made.isNamed && !one.shown?.some(given => given.open === made.path)) }, () => false).map(thing => ({
+  // (where the task chose, that is the whole list; else each by its name, never a count of a kind: 9 Dec, the person, of
+  // `890 pictures`: "what do I do with that information?")
+  ...thingsOf({ made: one.shown?.length ? [] : (madeNow($, one)?.made ?? []).filter(made => made.isNamed) }, () => true).map(thing => ({
     key: thing.key,
     label: `${middleCut(thing.label, 26)}${thing.kind === 'link' ? ' ↗' : ''}`,
     kind: thing.kind,

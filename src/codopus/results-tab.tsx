@@ -1,4 +1,5 @@
-// The Results tab and each result's own tab: the list, a result drawn whole, put away and brought back
+// Each result's own tab: a result drawn whole, put away and brought back. There is no list of them: every task that ended is
+// under Done with its result a press away (9 Dec: 6 presses in the Results tab in 13 days, against about 50 results a day)
 
 // Message on a result: the box above the chat opens (openBar), and what is typed there goes to the result's own task
 // while its card can be changed, else to a fresh task the panel starts itself, told the result by its path. Nothing is said in the chat
@@ -27,8 +28,6 @@ const continueNow = async ($: EngineInterface, id: string, words: string, files:
 
 // The list's pane; a report's pane is named after the report. At most this many reports are open as panes: opening one more
 // closes the one opened longest ago
-const REPORTS_PANE = 'reports'
-const REPORTS_TITLE = 'Results'
 const REPORT_PANES = 3
 // A pane's id is at most 64 letters, digits, '_' and '-': a longer one keeps its head and a mark of the whole, so two never meet
 const paneOf = (r: Report) => {
@@ -141,6 +140,8 @@ const frontAsked = async ($: EngineInterface, id: string, title: string) => {
 // Only while a surface places this chat's panes (one of them is drawn): with none attached every pane waits undrawn, rightly
 const closeUndrawn = async ($: EngineInterface) => {
   const panes = await $.ui.panes().catch(() => [])
+  // (the list of results, a tab until 0.2.461, is no more: one left open is closed)
+  if (panes.some(pane => pane.id === 'reports')) await $.ui.close({ id: 'reports' }).catch(() => undefined)
   if (!panes.some(pane => pane.isPlaced)) return
   for (const pane of panes) {
     if (pane.id === LIST || pane.isPlaced) continue
@@ -190,8 +191,6 @@ const archiveReport = ($: EngineInterface, r: Report, isArchived: boolean) => {
     // Each round is marked even when another's mark fails, so the press leaves as little half done as it can
     // Brought back keeps when, so another Mac that has it put away follows the later of the two
     for (const one of rounds) await markReport($, one, isArchived ? { archived: now } : { archived: undefined, broughtBack: now }).catch(err => log($, `result ${one.id} not ${isArchived ? 'archived' : 'brought back'}: ${String(err)}`))
-    // One brought back is listed in its place, even one that came after the list was opened
-    if (!isArchived && reportsListed.size) reportsListed = new Set([...reportsListed, ...rounds.map(one => one.id)])
     if (isArchived) {
       const tabs = new Set(rounds.map(paneOf))
       for (const pane of (await $.ui.panes()).filter(one => tabs.has(one.id))) await $.ui.close({ id: pane.id }).catch(() => undefined)
@@ -201,9 +200,6 @@ const archiveReport = ($: EngineInterface, r: Report, isArchived: boolean) => {
     .finally(() => (archiving.delete(entry), redraw($)))
 }
 
-// The reports shown when the list was last opened from the Codopus pane. One that arrives while the person reads the list waits,
-// counted in its heading, so no row moves under the pointer
-let reportsListed = new Set<string>()
 // A subject in letters the slug drops stands alone, by its id
 const subjectOf = (r: Report) => slug(r.subject || r.title) || r.id
 // One entry per piece of work, its newest report first and its earlier rounds after it. Rounds of one work are: the same work
@@ -241,150 +237,8 @@ const entriesOf = (list: Report[]) => {
 // What a report waits on now: an earlier round's open items were asked again, or not, by its newest round
 // Words that say what a piece of work is about, for telling whether a brief that names a report goes on with that work
 const aboutWords = (text: string) => new Set(slug(text).split('-').filter(word => word.length >= 4 && !['with', 'from', 'that', 'this', 'into', 'your', 'what', 'when', 'work'].includes(word)))
-const openReports = ($: EngineInterface) => {
-  presses += 1
-  return comingTab(
-    (async () => {
-      reportsListed = new Set((await ownReports($)).map(r => r.id))
-      redraw($)
-      await front($, REPORTS_PANE, REPORTS_TITLE)
-    })(),
-  )
-}
 const day = (at: number, now: number) => dated(at, now).split(',')[0] ?? ''
 const time = (at: number, now: number) => (day(at, now) === day(now, now) ? (dated(at, now).split(', ')[1] ?? '') : dated(at, now))
-
-// On the Codopus pane the reports are one small button. It sits on the line above the cards, beside the chat's own size, so
-// nothing below it moves when a report arrives
-const reportsButton = ($: EngineInterface, ui: Ui, all: Report[], isKeyed = false) => {
-  const { Box, Button } = ui
-  const list = all.filter(r => !r.archived)
-  if (!list.length) return null
-  return (
-    <Box key="reports-button" flexDirection="row" alignItems="center" gap={1} flexShrink={0}>
-      <Button key={`reports-open-${presses}`} label={`Results ${entriesOf(list).length}`} hotkey={isKeyed ? 'r' : undefined} plain={isKeyed ? true : undefined} onPress={() => void openReports($).catch(err => log($, `reports not opened: ${String(err)}`))} />
-    </Box>
-  )
-}
-
-// The list, one line a row: the title, when, and Archive at its right, a mark while it waits on the person. First what waits on
-// the person, then the few newest, then the rest folded into one row, "Earlier N", and those put away into "Archived N". Rounds of
-// one work are one row, its newest; the earlier rounds are listed inside its tab
-const RECENT = 5
-let isEarlierOpen = false
-let isArchivedOpen = false
-// Unfolded, Earlier and Archived list this many rows at first and a row that shows as many more: a thousand results in one drawing
-// were past what the app draws, and it showed "Nothing to show yet" (drawingFits). Fewer, while the drawing would not fit
-const RESULTS_PAGE = 50
-let earlierMost = RESULTS_PAGE
-let archivedMost = RESULTS_PAGE
-// Each one page less, for a drawing that would not fit; false once both are at one page
-const fewerResults = () => {
-  if (earlierMost <= RESULTS_PAGE && archivedMost <= RESULTS_PAGE) return false
-  earlierMost = Math.max(RESULTS_PAGE, earlierMost - RESULTS_PAGE)
-  archivedMost = Math.max(RESULTS_PAGE, archivedMost - RESULTS_PAGE)
-  return true
-}
-// When, as short as it fits its place: the time today, the day this year, the year before that
-const when = (at: number, now: number) => (day(at, now) === day(now, now) ? time(at, now) : new Date(at).getFullYear() === new Date(now).getFullYear() ? day(at, now) : String(new Date(at).getFullYear()))
-const reportsView = ($: EngineInterface, ui: Ui, all: Report[], now: number, line: number, height = 0) => {
-  const { Box, Button, Text } = ui
-  const list = all.filter(r => !r.archived)
-  const gone = entriesOf(all.filter(r => r.archived))
-  // A new round of an entry already listed shows in its place; a new entry waits
-  const shown = reportsListed.size ? entriesOf(list).filter(entry => entry.some(r => reportsListed.has(r.id))).flat() : list
-  const entries = entriesOf(shown)
-  const fresh = entriesOf(list).length - entries.length
-  const [recent, earlier] = [entries.slice(0, RECENT), entries.slice(RECENT)]
-  // The app keeps each button it drew by its key, with the handle of its first drawing; the engine gives every button a new handle
-  // whenever anything in the drawing changes (a result arriving, a fold, a time). A key that stayed then pressed a dead handle and
-  // nothing opened, press after press. So every key here carries a mark of what the drawing shows, which moves whenever it changes
-  const gen = drawingMark(REPORTS_PANE, [presses, line, height, fresh, isEarlierOpen, isArchivedOpen, earlierMost, archivedMost, 'isTerminal' in ui, earlier.length, gone.length, ...[recent, isEarlierOpen ? earlier.slice(0, earlierMost) : [], isArchivedOpen ? gone.slice(0, archivedMost) : []].map(group => group.map(entry => (entry[0] ? `${entry[0].id}|${entry[0].title}|${when(entry[0].at, now)}` : '')))])
-  const fold = (key: string, label: string, isOpen: boolean, onPress: () => void) => (
-    <Box key={key} flexDirection="row" gap={1} height={1} overflow="hidden" alignItems="flex-start" flexShrink={0}>
-      {/* In the rows' title column */}
-      <Box width={1} flexShrink={0} />
-      <Button key={`${key}-${gen}`} label={`${isOpen ? '▾' : '▸'} ${label}`} plain dimColor onPress={() => void ((presses += 1), onPress(), redraw($))} />
-    </Box>
-  )
-  // One row, one line: the title pressed opens it; when and Archive sit at the right, the same width on every row
-  let rowNo = 0
-  const row = (entry: Report[]) => {
-    const r = entry[0]
-    if (!r) return null
-    // In the terminal the first nine rows are numbered, and the number opens the result
-    rowNo += 1
-    const digit = 'isTerminal' in ui && rowNo <= 9 ? String(rowNo) : undefined
-    return (
-      <Box key={`entry-${r.id}`} flexDirection="row" alignItems="center" gap={2} height={1} overflow="hidden" flexShrink={0}>
-        <Box flexDirection="row" alignItems="center" gap={1} flexGrow={1} flexShrink={1} minWidth={0}>
-          {/* In the column the folded rows' labels start in */}
-          <Box width={1} flexShrink={0} />
-          <Box flexGrow={1} flexShrink={1} minWidth={0} alignItems="flex-start">
-            <Button key={`report-${r.id}-${gen}`} label={cut(r.title, line - (digit ? 25 : 22))} plain hotkey={digit} onPress={() => openReport($, r.id)} />
-          </Box>
-        </Box>
-        <Box width={6} flexShrink={0} justifyContent="flex-end">
-          <Text dimColor>{when(r.at, now)}</Text>
-        </Box>
-        <Button key={`archive-${r.id}-${gen}`} label="Archive" plain dimColor onPress={() => archiveReport($, r, true)} />
-      </Box>
-    )
-  }
-  const rows = (group: Report[][]) => (
-    <Box flexDirection="column" flexShrink={0}>
-      {group.map(row)}
-    </Box>
-  )
-  // Under a page of unfolded rows, the row that shows the next page
-  const more = (key: string, left: number, onPress: () => void) =>
-    left > 0 ? (
-      <Box key={key} flexDirection="row" gap={1} height={1} overflow="hidden" alignItems="flex-start" flexShrink={0}>
-        <Box width={1} flexShrink={0} />
-        <Button key={`${key}-${gen}`} label={`Show ${Math.min(RESULTS_PAGE, left)} more`} plain dimColor onPress={() => void ((presses += 1), onPress(), redraw($))} />
-      </Box>
-    ) : null
-  return (
-    <Box key="reports" flexDirection="column" gap={1} flexGrow={1}>
-      <Box key="reports-head" flexDirection="row" alignItems="center" gap={2} backgroundColor={FILL} paddingX={2} paddingY={1} flexShrink={0}>
-        <Box flexGrow={1} flexShrink={1} minWidth={0} flexDirection="row" alignItems="center" gap={1}>
-          <Text bold>Results</Text>
-          <Text dimColor>{`${entries.length}`}</Text>
-        </Box>
-        {fresh ? <Button key={`reports-fresh-${gen}`} label={`Show ${fresh} new ${fresh === 1 ? 'result' : 'results'}`} onPress={() => void openReports($).catch(err => log($, `reports not opened: ${String(err)}`))} /> : null}
-      </Box>
-      {!shown.length && !gone.length ? <Text dimColor>No results yet.</Text> : null}
-      {recent.length ? band(ui, 'reports-recent', 'Newest', '', rows(recent)) : null}
-      {earlier.length || gone.length ? (
-        <Box key="reports-folded" flexDirection="column" backgroundColor={FILL} paddingX={2} paddingY={1} flexShrink={0}>
-          {earlier.length ? fold('earlier-fold', `Earlier ${earlier.length}`, isEarlierOpen, () => ((isEarlierOpen = !isEarlierOpen), (earlierMost = RESULTS_PAGE))) : null}
-          {earlier.length && isEarlierOpen ? rows(earlier.slice(0, earlierMost)) : null}
-          {isEarlierOpen ? more('earlier-more', earlier.length - earlierMost, () => (earlierMost += RESULTS_PAGE)) : null}
-          {gone.length ? fold('archived-fold', `Archived ${gone.length}`, isArchivedOpen, () => ((isArchivedOpen = !isArchivedOpen), (archivedMost = RESULTS_PAGE))) : null}
-          {gone.length && isArchivedOpen
-            ? gone.slice(0, archivedMost).map(entry => {
-                const r = entry[0]
-                if (!r) return null
-                return (
-                  <Box key={`archived-${r.id}`} flexDirection="row" alignItems="center" gap={2} height={1} overflow="hidden" flexShrink={0}>
-                    <Box flexDirection="row" gap={1} flexGrow={1} flexShrink={1} minWidth={0} alignItems="flex-start">
-                      <Box width={1} flexShrink={0} />
-                      <Button key={`report-${r.id}-${gen}`} label={cut(r.title, line - 24)} plain dimColor onPress={() => openReport($, r.id)} />
-                    </Box>
-                    <Box width={6} flexShrink={0} justifyContent="flex-end">
-                      <Text dimColor>{when(r.at, now)}</Text>
-                    </Box>
-                    <Button key={`unarchive-${r.id}-${gen}`} label="Bring back" plain onPress={() => archiveReport($, r, false)} />
-                  </Box>
-                )
-              })
-            : null}
-          {isArchivedOpen ? more('archived-more', gone.length - archivedMost, () => (archivedMost += RESULTS_PAGE)) : null}
-        </Box>
-      ) : null}
-    </Box>
-  )
-}
 
 // ---- A result at a glance (glance.tsx): its answer first, in the chat's Result box and at the top of its page ----
 

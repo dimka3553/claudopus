@@ -20,7 +20,6 @@ const backAsked = async ($: EngineInterface, id: string) => {
 const refreshPanel = async ($: EngineInterface) => {
   presses += 1
   tasksReset()
-  ;((isEarlierOpen = false), (isArchivedOpen = false), (earlierMost = RESULTS_PAGE), (archivedMost = RESULTS_PAGE))
   for (const kept of [folds, pictureIn, openPiles, diffWhole, flowPicked, paneSqueezed, lessTried, tooBigLogged, tabFails, topPlaces, listOffsets, heldDrawings, drawnPanes, shownSigns, shownAts, freshUnderWay, freshDrawn, madeAgain]) kept.clear()
   // (side by side, and the log written beside them: each trip to Claude's engine, one after another, came before the panel showed it)
   const [, panes] = await Promise.all([update($, view, () => ({ openId: '' })), $.ui.panes().catch(() => [])])
@@ -147,7 +146,7 @@ const panelHooks = (on: On) => {
     const id = e.requestId ?? ''
     // Every ask for a tab's drawing passes here first, and is noted (watchTabs)
     await noteTabAsked($, id)
-    const isTab = [REPORTS_PANE, PROGRESS_PANE, CONFIG_PANE, ABOUT_PANE, FEEDBACK_PANE, CHANGELOG_PANE, PICTURE_PANE, PANE].includes(id) || [WORK_PANE, FLOW_PANE, MEMORY_PANE, LOG_PANE, DIFF_PANE, PLAN_PANE, 'report-'].some(start => id.startsWith(start))
+    const isTab = [PROGRESS_PANE, CONFIG_PANE, ABOUT_PANE, FEEDBACK_PANE, CHANGELOG_PANE, PICTURE_PANE, PANE].includes(id) || [WORK_PANE, FLOW_PANE, MEMORY_PANE, LOG_PANE, DIFF_PANE, PLAN_PANE, 'report-'].some(start => id.startsWith(start))
     // A tab of the mod's on the desktop, Settings, About, Results and the rest, but for a work's or a workflow's Details, which are
     // drawn with the panel below: every drawing of the panel draws it again too, so under load its buttons went as the panel's did
     // (16 Nov: Settings' Reset pressed, never reached the mod). Held the same way: given again through a click, and while its
@@ -188,7 +187,6 @@ const panelHooks = (on: On) => {
       <Box flexDirection="column" gap={1}>
         <Box key="tab-back-row" flexDirection="row" gap={2} height={1} flexShrink={0} paddingX={2}>
           <Button key="tab-back" label="Close" plain hotkey="x" onPress={() => void backToPanel($, id).catch(err => log($, `not back to the panel: ${String(err)}`))} />
-          {id.startsWith('report-') ? <Button key="tab-results" label="Results" plain hotkey="r" onPress={() => void openReports($).catch(err => log($, `reports not opened: ${String(err)}`))} /> : null}
           <Text dimColor wrap="truncate-end">{e.props.isFocused ? 'Esc: back to the chat' : 'ctrl+x then Tab to use the keys'}</Text>
         </Box>
         {body}
@@ -630,9 +628,10 @@ const panelHooks = (on: On) => {
           <Text dimColor={p.where !== 'mac'} wrap="wrap">{placeLine(p)}</Text>
         </Box>
       )
-    // What a card has to open: the part of its result a task at work handed in early, first, then seeItems
+    // What a card has to open: the part of its result a task at work handed in early, first, under that part's own first words
+    // (9 Dec, the person, of `Result so far`: "not descriptive"), then seeItems
     const toSee = (one: Todo): OpenItem[] => [
-      ...(one.status === 'working' && !one.chat && resultOf(one) ? [{ key: 'part', label: 'Result so far', kind: 'doc' as const, alt: 'Result', onPress: () => openReport($, resultOf(one)?.id ?? '') }] : []),
+      ...(one.status === 'working' && !one.chat && resultOf(one) ? [{ key: 'part', label: cut(resultOf(one)?.gist || resultOf(one)?.title || 'Ready now', 48), kind: 'doc' as const, alt: 'Ready now', onPress: () => openReport($, resultOf(one)?.id ?? '') }] : []),
       ...seeItems($, one, () => openWork($, one.id)),
     ]
     // What a delivered card's result found, in its own first words, under the line of its stage: most results are never opened
@@ -2277,7 +2276,6 @@ const panelHooks = (on: On) => {
             {outCard}
             {/* Wrapped rows keep the same gap as the buttons beside each other; a terminal's gap would be a whole blank line, so it has none */}
             <Box key="head-buttons" flexDirection="row" flexWrap="wrap" columnGap={isKeyed ? 2 : 1} rowGap={e.surface === 'terminal' ? 0 : 1}>
-              {reportsButton($, ui, kept, isKeyed)}
               {progressButton($, ui, isKeyed)}
               {configButton($, ui, isKeyed)}
               {aboutButton($, ui, isKeyed)}

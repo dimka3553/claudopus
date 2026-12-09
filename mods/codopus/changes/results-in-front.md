@@ -1,0 +1,4 @@
+- The Results tab is gone from the panel. You had stopped opening it once Delivered cards kept every result in front of you: every task that ended is under Done, with its result a press away, and search finds the older ones.
+- A part a task hands in early is on its card under its own first words, such as `Three sample cuts are ready`, in place of `Result so far`.
+- A card never counts files at you (`890 pictures`, `9 videos`). Where the task chose what you should open, those are all the card names, each under the task's own words; otherwise each file its result names is there by name.
+- A task that hands in a result naming things to open, with none chosen for its card, is asked once to say which few you should open and what each is.
