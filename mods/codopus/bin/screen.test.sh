@@ -133,15 +133,17 @@ ok 'a key of the person'"'"'s keyboard, as an app of the screen comes in front b
 ok 'and that app gives way to the person'"'"'s own, however long after the task'"'"'s last step' 'until_ 3 "! \"$screen\" person | grep -Eq \"front screen$|front-pid $browser$\""'
 # turned to by the person themselves, as from their Dock (its icon pressed, which brings the app forward and asks it to show a
 # window): they get that app on their own desktop, in front, in a copy of their own (theirs already open, or one started for them),
-# and the screen's copy keeps its windows on the screen; the Finder stays theirs and is not opened on a screen
-"$screen" t app Terminal >/dev/null 2>&1
-term=$(for p in $(cat "$tmp/screens/t.pids"); do ps -o comm= -p "$p" | grep -q Terminal.app && echo "$p"; done | head -1)
-out=$("$screen" t person-dock Terminal 2>&1)
+# and the screen's copy keeps its windows on the screen; the Finder stays theirs and is not opened on a screen. (Calculator, an app
+# a screen opens with nothing to allow, stands for any: Terminal goes the same way once the person has allowed it.)
+"$screen" t app Calculator >/dev/null 2>&1
+term=$(for p in $(cat "$tmp/screens/t.pids"); do ps -o comm= -p "$p" | grep -q Calculator.app && echo "$p"; done | head -1)
+out=$("$screen" t person-dock Calculator 2>&1)
+echo "# $out"; grep -i "asked for" "$tmp/log" | sed 's/^/# /'
 theirs=$(echo "$out" | sed -n 's/.*own copy (\([0-9]*\).*/\1/p')
 ok 'an app of the screen the person presses in their Dock opens on their own desktop, in front, in a copy of their own, and the screen'"'"'s copy keeps its windows' '[ -n "$term" ] && echo "$out" | grep -q "the person.s own copy .* on their display" && [ -n "$theirs" ] && [ "$theirs" != "$term" ] && ! grep -qx "$theirs" "$tmp/screens/t.pids" && echo "$out" | grep -Eq "has ([1-9][0-9]*) windows on the screen before, \1 after"'
 ok 'and the person'"'"'s own app is in front again after' 'until_ 3 "! \"$screen\" person | grep -Eq \"front-pid ($term|$browser)$\""'
 ok 'the Finder stays the person'"'"'s and is not opened on a screen' '"$screen" t app com.apple.finder 2>&1 | grep -q "stays the person"'
-# (the screen's Terminal closed again, so what follows has the browser alone)
+# (the screen's Calculator closed again, so what follows has the browser alone)
 kill "$term" 2>/dev/null; until_ 5 '! kill -0 "$term" 2>/dev/null'
 "$screen" t person-close >/dev/null
 # their hands on it: the task's are refused, its windows stay on its screen, and the person's click on their window's picture and
