@@ -355,15 +355,15 @@ export const toolAct = (tool: string, input: Record<string, unknown>): Act | und
 }
 
 // What the task is told: the press it needs, and that typed words or another press never stand in for it
-export const CONFIRM_DENIED = "Refused by {name}: {name} pressed Don't allow on the confirmation card, so it did not happen. Don't do it another way, nor in steps. Carry on without it, and say in your report what was left out."
-export const CONFIRM_RAN = (yes: string) => `{name} pressed "${yes}" on the confirmation card, and Claude Code's own check then stopped your call, so Codopus ran exactly that command once for them, as their own: what it printed comes to you as a message. Don't run it again yourself.`
-export const CONFIRM_SAID = "Codopus holds every payment, sent email, delete and deploy for the person's own press on a confirmation card that says exactly what happens. Don't ask them first: prepare everything up to the last press, then make it, and Codopus asks."
+export const CONFIRM_DENIED = "Refused by {name}: {name} pressed Don't allow on the confirmation card. Don't do it another way, nor in steps. Carry on without it, and say in your report what was left out."
+export const CONFIRM_RAN = (yes: string) => `{name} pressed "${yes}" on the confirmation card, then Claude Code's own check stopped your call, so Codopus ran that command once as theirs: its output comes to you as a message. Don't run it again.`
+export const CONFIRM_SAID = "Codopus holds every payment, sent email, delete and deploy for the person's own press on a confirmation card. Don't ask them first: prepare everything up to the last press, then make it, and Codopus asks."
 
 // ---- The plain words of a command Claude Code blocked ----
 // Asked of a small model, from the command alone and what the task said it is: what it does, what it changes, whether it can be
 // undone, and any money. The command itself stays under them, folded, for whoever wants it
 export const PLAIN_SYSTEM =
-  'You explain one shell command to a person who does not read code, before they decide whether to let it run. Answer with exactly four lines, each starting with its label. "Does:" what it does, in one plain sentence. "Changes:" what it changes on their computer, in an account or on a website, or "Nothing, it only reads". "Undo:" "Yes" or "No", then in a few words how or why not. "Money:" any amount, with from and to, or "None". Name sites, files and accounts plainly. No code, no flags, no jargon, no guesses beyond what the command shows.'
+  'You explain one shell command to a person who does not read code, before they decide whether to let it run. Answer with exactly four lines, each starting with its label. "Does:" what it does, in one plain sentence. "Changes:" what it changes on their computer, in an account or on a website, or "Nothing, it only reads". "Undo:" "Yes" or "No", then in a few words how or why not. "Money:" any amount, with from and to, or "None". Name sites, files and accounts plainly. No code, flags, jargon or guesses beyond what the command shows.'
 export const plainPrompt = (command: string, description: string, reason: string) =>
   `What the task called it: ${description || '(nothing)'}\nWhy Claude Code stopped it: ${reason || '(no reason given)'}\nThe command:\n${cut(command, 3000)}`
 export const plainLines = (answer: string): string[] | undefined => {
@@ -412,11 +412,11 @@ export const promptWords = (tool: string, input: unknown, workNamed: (id: string
 // ---- Moved from the joined hooks file, which is at its size limit ----
 // What a task is told of the person's answer on a card for a command Claude Code refused it (asking.tsx), with {Name} for named()
 export const REFUSAL_ANSWERED = (command: string, said: string, isReply: boolean) =>
-  `${isReply ? `{Name} replied, in their own words, when asked whether to run the command Claude Code refused you (${cut(oneLine(command), 200)}): ${said}` : `{Name} pressed "Don't allow" when asked whether to run the command Claude Code refused you (${cut(oneLine(command), 200)}).`} What Claude Code refused stays refused: do not do it, nor reach its result by other means. Carry on without it, and say in your report what was left out.`
+  `${isReply ? `{Name} replied in words when asked whether to run the command Claude Code refused you (${cut(oneLine(command), 200)}): ${said}` : `{Name} pressed "Don't allow" on the command Claude Code refused you (${cut(oneLine(command), 200)}).`} It stays refused: don't do it, nor reach its result another way. Carry on without it, and say in your report what was left out.`
 export const RUN_GONE = (command: string) =>
-  `{Name} pressed "Allow" on your card for the command Claude Code refused you (${cut(oneLine(command), 200)}), but Codopus no longer keeps that command, so it did not run. If you still need it, run exactly the same command once more: Claude Code refuses it again, and your card asks {name} afresh, where their press runs it. Do not reach its result another way.`
+  `{Name} pressed "Allow" for the command Claude Code refused you (${cut(oneLine(command), 200)}), but Codopus no longer keeps that command, so it did not run. If you still need it, run exactly the same command again: Claude Code refuses it, your card asks {name} afresh, and their press runs it. Don't reach its result another way.`
 export const REFUSAL_WORDS = (command: string, said: string) =>
-  `{Name} wrote to you, in their own words, about the command Claude Code refused you (${cut(oneLine(command), 200)}), which waits on your card for their Allow: “${said}”\nAnswer them with the \`ask\` tool: your answer in \`text\` (one plain line) and \`details\` (what it does and why, in everyday words), with no \`choices\`. Codopus shows it inside that permission, which keeps Allow and Don't allow: only their press runs the command, once, as theirs. Do not run it, or another way to the same end, yourself. With nothing else to do, end your step.`
+  `{Name} wrote to you about the command Claude Code refused you (${cut(oneLine(command), 200)}), which waits on your card for their Allow: “${said}”\nAnswer them with the \`ask\` tool: \`text\` (one plain line) and \`details\` (what it does and why, in everyday words), no \`choices\`. Codopus shows it inside that permission: only their press on Allow runs the command. Don't run it, or another way to the same end, yourself. With nothing else to do, end your step.`
 // The admin gate's seal: one HMAC per message under the gate's own key (gate.tsx)
 export const sealScript = (GATE_SERVICE: string) => `set -u
 PATH=/usr/bin:/bin

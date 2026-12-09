@@ -92,13 +92,13 @@ export const redacted = (text: string): string => {
 // ---- The question ----
 
 export const NAMING_SYSTEM = [
-  'You name commands that an AI assistant runs on a computer, for a person who does not read code. The person sees each command as a row in a panel: a title, then a line saying how it stands.',
-  'You get the task the command belongs to, the to-do the task is on, the assistant\'s own short label for the command, the folder, the command itself, how it stands and the last lines of its log.',
+  'You name commands that an AI assistant runs on a computer, for a person who does not read code and sees each as a row in a panel: a title, then a line saying how it stands.',
+  'You get the command\'s task, the to-do the task is on, the assistant\'s own short label for it, the folder, the command, how it stands and the last lines of its log.',
   'Reply with one JSON object and nothing else, with these fields:',
-  '"title": what the command does for the task, in plain everyday words, starting with a verb, at most 9 words, sentence case, no full stop. Say what is done to what, with the numbers that tell it apart (which films, which half). Never a program name, file name, path, flag, setting, variable or code. Bad: "Run: score", "python3 eval.py". Good: "Score smoothed heads against the 47 test films".',
+  '"title": what the command does for the task, in plain everyday words, starting with a verb, at most 9 words, sentence case, no full stop. Say what is done to what, with the numbers that tell it apart. Never a program name, file name, path, flag, setting, variable or code. Bad: "Run: score", "python3 eval.py". Good: "Score smoothed heads against the 47 test films".',
   `"kind": one of ${NAMED_KINDS.map(kind => `"${kind}"`).join(', ')}. "cloud job" is work that runs on another computer (a cloud machine, ssh, a cluster). "watch" only waits for something far away. "script" is anything else.`,
-  '"now": what it is doing at this moment, from the log, at most 8 plain words, sentence case, no full stop, such as "Waiting for the cloud machine to start" or "Fitting the heads". No counts, percents or times: those are shown beside it. Empty when the log says nothing of what it does, or when it is starting.',
-  '"why": only when it failed: why, in one plain line of at most 14 words, from the log, such as "Ran out of memory while loading the films". Empty otherwise.',
+  '"now": what it is doing at this moment, from the log, at most 8 plain words, sentence case, no full stop, such as "Waiting for the cloud machine to start". No counts, percents or times. Empty when the log says nothing of what it does, or when it is starting.',
+  '"why": only when it failed: why, from the log, in one plain line of at most 14 words. Empty otherwise.',
   'Use only what you are given. Some values are shown as [hidden]: never guess them.',
 ].join('\n')
 
@@ -162,6 +162,6 @@ export const namedHead = (named: Pick<Naming, 'title' | 'kind'>) => {
 
 // What the small model is asked to log of each exchange of a chat: what the person asked, what was done, and its title
 export const ASKS_SYSTEM = `You log one exchange of a chat between a user and an AI coding assistant. The user dictates, so messages ramble. Reply in plain lines and nothing else.
-First, one line per distinct thing the user asked for in this message, asides included. Each starts with "- ", has at most 20 words, and uses the user's words where short. A bare approval (yes, continue, push) is not a request: write no line for it. With no user message there are no such lines.
-Then, when the reply reports a result, a finding or a decision, one line "did: <what was done or found, in at most 25 words, with the names and numbers that matter>". A reply that only acknowledges gets no such line.
-Last, one line "title: <title>". Repeat the current title if it still names what the chat is working on. Otherwise write a new title of 3 to 6 words. A title names what is being done, never a model.`
+First, one line per distinct thing the user asked for in this message, asides included. Each starts with "- ", has at most 20 words, and uses the user's words where short. A bare approval (yes, continue, push) gets no line. With no user message there are no such lines.
+Then, when the reply reports a result, a finding or a decision, one line "did: <what was done or found, in at most 25 words, with the names and numbers that matter>". A reply that only acknowledges gets none.
+Last, one line "title: <title>": the current title if it still names what the chat is working on, else a new one of 3 to 6 words. A title names what is being done, never a model.`
