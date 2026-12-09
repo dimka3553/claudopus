@@ -181,7 +181,7 @@ test("a card shows its task's own screen with View screen for as long as it runs
 
 test('a question that asks the person for a value the task can get itself, a key\'s box too, is turned back once with where to get it: the 8 Dec box that asked them to paste FaceIQ\'s Slash account number from app.slash.com; what is theirs alone is shown at once', async ($, on) => {
   // (the tests' other questions are a line each: here they are checked as a task's are)
-  const { files } = world(on, { env: { CODOPUS_ASKS: '' } })
+  const { files, settle } = world(on, { env: { CODOPUS_ASKS: '' } })
   await $.session.start(start)
   await $.agent.spawn({ ...spawn, description: 'Connect Slash', prompt: 'Connect the Slash account to FaceIQ on Clipify' } as never)
   const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
@@ -251,6 +251,12 @@ test('a question that asks the person for a value the task can get itself, a key
   expect(await ask('f5', fal)).toMatch(/^Not shown: your screen is on https:\/\/fal\.ai\/dashboard\/usage-billing\/billing, "Billing \| fal", which shows no card or payment field.*The page's own "Add credits" opens it: press it yourself/)
   page('https://fal.ai/dashboard/usage-billing/credits#buy-credits', { title: 'Billing | fal', names: ['Add credits', 'Quick buy $25.00 credits'] })
   expect(await ask('f6', fal)).toMatch(/^Not shown: .*where the last press looks to be "Quick buy \$25\.00 credits"\. Check the amount, then make that press yourself: Codopus asks the person on a confirmation card/)
+  // nor is that press handed to them as a command to run (9 Dec: its Run it and It is bought bought nothing)
+  // and a press that sends is the task's to make, never their hands' (9 Dec: "Press Send message on my screen", View screen alone)
+  page('https://support.stripe.com/contact/email', { title: 'Stripe: Help & Support', names: ['Search for', 'Send message'] })
+  expect(await ask('f6c', { text: 'Press Send message on my screen to send the Global Payouts request to Stripe support', details: fal.details, screen: true })).toMatch(/^Not shown: your question asks the person to press "Send message" on your screen \(https:\/\/support\.stripe\.com\/contact\/email, "Stripe: Help & Support"\)\. Make that press yourself/)
+  page('https://fal.ai/dashboard/usage-billing/credits#buy-credits', { title: 'Billing | fal', names: ['Add credits', 'Quick buy $25.00 credits'] })
+  expect(await ask('f6b', { text: 'Run this once more: the buy press did not land.', details: fal.details, command: "/plug/codopus/bin/screen connect-slash click 'button Quick buy $25.00 credits'" })).toMatch(/^Not shown: a press on your own screen is yours to make/)
   // (what only their hands give passes on a sign-in page; a card's field on the page, or the typing cursor in theirs, passes)
   page('https://fal.ai/login', { title: 'Login to fal', password: true })
   expect(await ask('f7', { text: 'Touch ID: put your fingerprint so the Mac fills in the fal.ai password on my screen.', screen: true })).not.toContain('Not shown')
@@ -258,4 +264,5 @@ test('a question that asks the person for a value the task can get itself, a key
   expect(await ask('f8', fal)).not.toContain('Not shown')
   files.delete('screen:page')
   await pane.unmount()
+  await settle()
 })

@@ -6,7 +6,7 @@ const screenShown = (one: Todo) => Boolean(screenOf(one))
 const screenLineOf = (one: Todo) => {
   const name = screenOf(one) ?? ''
   const id = one.bg?.find(b => screenOf({ bg: [b] }))?.id ?? ''
-  return viewing.has(name) || Boolean(one.ask?.screen) || !SCREEN_IDLE.test((jobLog.get(id) ?? one.seenJobs?.[id])?.latest ?? '') ? SCREEN_LINE : SCREEN_IDLE_LINE
+  return viewing.has(name) || buying.has(one.id) || Boolean(one.admins?.some(gate => gate.screen)) || Boolean(one.ask?.screen) || !SCREEN_IDLE.test((jobLog.get(id) ?? one.seenJobs?.[id])?.latest ?? '') ? SCREEN_LINE : SCREEN_IDLE_LINE
 }
 
 // A picture of a task's own screen as it stands now, for the card that asks about it (a confirmation, a question about its

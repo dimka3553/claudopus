@@ -156,7 +156,7 @@ const gateNeed = ($: EngineInterface, gate: Gate, card: string, elsewhere: boole
     buttons: isHeld && !isActing
       ? [
           { key: `${id}-once-${loadMark}`, label: gate.yes ?? ALLOW, onPress: () => answerGate($, gate, 'once', card) },
-          { key: `${id}-deny-${loadMark}`, label: DONT_ALLOW, onPress: () => answerGate($, gate, 'deny', card) },
+          { key: `${id}-deny-${loadMark}`, label: gate.no ?? DONT_ALLOW, onPress: () => answerGate($, gate, 'deny', card) },
           // (a release and a change to a file are asked each time)
           ...(gate.kind ? [] : [{ key: `${id}-always-${loadMark}`, label: ALWAYS_ALLOW, isPlain: true, onPress: () => answerGate($, gate, 'always', card) }]),
           ...(words?.buttons ?? []),

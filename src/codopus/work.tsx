@@ -440,6 +440,9 @@ const workHooks = (on: On) => {
       await log($, "refused the chat's own command held open")
       return { deny: CHAT_SEND_BACKGROUND }
     }
+    // (a dollar sign the shell would take: confirm.ts)
+    const lost = e.tool === 'Bash' && dir && !isOff ? lostDollar(String((e as { command?: unknown }).command ?? '')) : ''
+    if (lost) return { deny: lost }
     if (e.tool === 'Bash' && !isRefusedHere) {
       const gated = await gateAdmin($, e, raw as never)
       if (gated.deny) return { deny: gated.deny }
