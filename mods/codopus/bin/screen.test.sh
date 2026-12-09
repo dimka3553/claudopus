@@ -369,7 +369,7 @@ ok 'a page read whole a second time is told by what changed, in a line' 'echo "$
 ok 'and look --whole reads all of it again' '"$screen" d look --whole | grep -q "Poland"'
 "$screen" d js 'sessionStorage.setItem("k","kept")' >/dev/null 2>&1
 browser=$(tail -1 "$tmp/screens/d.pids")
-ok 'left unused, the card is told so and its moving page is hidden' 'until_ 15 "grep -q \"page moves with nobody looking\" \"$tmp/log4\"" && "$screen" d info | grep -q "drawing nothing"'
+ok 'left unused, the card is told so and its moving page is hidden' 'until_ 15 "grep -q \"Its browser rests while nothing uses the screen\" \"$tmp/log4\"" && "$screen" d info | grep -q "drawing nothing"'
 ok 'and then its browser is closed' 'until_ 25 "! kill -0 $browser 2>/dev/null" && until_ 5 "\"$screen\" d info | grep -q \"browser: closed\""'
 out=$("$screen" d js 'sessionStorage.getItem("k")+"|"+document.title' 2>&1)
 ok 'the next step opens it again with its page and its session, and says so' 'echo "$out" | grep -q "kept|dev test" && echo "$out" | grep -q "open again with the same pages" && grep -q "The task is at work on the screen" "$tmp/log4"'

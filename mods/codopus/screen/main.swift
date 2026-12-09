@@ -1529,7 +1529,8 @@ enum Focus { case none, app(pid_t) }
         // its browser, hidden or closed while nobody used the screen, is there again before anything is asked of it; for the
         // person's window, behind it once it is open, where they see it come back (9 Dec: a closed one kept View screen waiting
         // five seconds and more, the window coming only once the browser had its pages again)
-        let isView = verb == "view"
+        // (one opened for their hands, for a step only they can do there, waits for it as before: the step needs its page)
+        let isView = verb == "view" && req["control"] as? Bool != true
         let note = isView ? "" : await rouse(startsIt: !["accounts", "wait", "back", "person-close", "app", "menu"].contains(verb))
         var res = await act(req)
         usedAt = Date()
