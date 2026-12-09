@@ -2995,6 +2995,7 @@ queueSoon($, { kind: 'result', task: one.id, report: id, title, topic: one.subje
 }
 const WHOLE_READ = 12
 const WHOLE_EACH = 6000
+const wholeAsked = new Set<string>()
 const wholePath = (r: Report) => `${reportPath(r)}/whole.md`
 const wholeSoon = async ($: EngineInterface, one: Todo, id: string) => {
 const all = (await loadReports($)).filter(r => r.agent === one.id).sort((a, b) => a.at - b.at)
@@ -3480,25 +3481,7 @@ return (
 <Button key={`report-archive-${gen}`} label={r.archived ? 'Bring back' : 'Archive'} onPress={() => archiveReport($, r, !r.archived)} />
 </Box>
 {glance.whole
-? band(ui, 'report-whole', 'The whole task', `${own.length} reports`, <Markdown key={`report-whole-${r.id}`} text={glance.whole} />)
-: null}
-{own.length > 1
-? band(
-ui,
-'report-own',
-'Reports from this task',
-`${own.length}`,
-<Box flexDirection="column" alignItems="flex-start">
-{ownShown.map(one =>
-one.id === r.id ? (
-<Button key={`report-own-${one.id}-${gen}`} label={`▸ ${dated(one.at, now)} · ${cut(one.gist || one.title, 70)}`} plain onPress={() => undefined} />
-) : (
-<Button key={`report-kin-${one.id}-${gen}`} label={`  ${dated(one.at, now)} · ${cut(one.gist || one.title, 70)}`} plain dimColor hover={{ underline: true }} onPress={() => openReport($, one.id)} />
-),
-)}
-{own.length > ownShown.length ? <Button key={`report-own-all-${gen}`} label={`Show all ${own.length}`} plain dimColor onPress={() => void ((presses += 1), ownAll.add(r.agent ?? ''), redraw($))} /> : null}
-</Box>,
-)
+? band(ui, 'report-whole', 'The whole task', '', <Markdown key={`report-whole-${r.id}`} text={glance.whole} />)
 : null}
 {/* What the person asked, in their own words, before anything the task says of it; then the answer, where it is, its picture
           and what can be done with it */}
@@ -3595,6 +3578,24 @@ if (to >= 0) show(to)
 {pasteRow($, ui, `report-${r.id}`, text, '', 80, 8)}
 </Box>,
 ) : null}
+{own.length > 1
+? band(
+ui,
+'report-own',
+'Each time it handed in',
+`${own.length}`,
+<Box flexDirection="column" alignItems="flex-start">
+{ownShown.map(one =>
+one.id === r.id ? (
+<Button key={`report-own-${one.id}-${gen}`} label={`▸ ${dated(one.at, now)} · ${cut(one.gist || one.title, 70)}`} plain onPress={() => undefined} />
+) : (
+<Button key={`report-kin-${one.id}-${gen}`} label={`  ${dated(one.at, now)} · ${cut(one.gist || one.title, 70)}`} plain dimColor hover={{ underline: true }} onPress={() => openReport($, one.id)} />
+),
+)}
+{own.length > ownShown.length ? <Button key={`report-own-all-${gen}`} label={`Show all ${own.length}`} plain dimColor onPress={() => void ((presses += 1), ownAll.add(r.agent ?? ''), redraw($))} /> : null}
+</Box>,
+)
+: null}
 {band(
 ui,
 'report-carry',
@@ -15891,8 +15892,7 @@ const chat = lit.me
 const at = await nowOf($)
 const resultsKept = await ownReports($, lit).catch(() => [] as Report[])
 const resultOf = (one: Todo) => resultsKept.filter(r => r.agent === one.id).sort((a, b) => b.at - a.at)[0]
-const reportsOf = (one: Todo) => resultsKept.filter(r => r.agent === one.id).length
-const viewReport = (one: Todo) => <Button key={`view-report-${one.id}-${presses}`} label={reportsOf(one) > 1 ? `View ${reportsOf(one)} reports` : 'View report'} onPress={() => openReport($, resultOf(one)?.id ?? '')} />
+const viewReport = (one: Todo) => <Button key={`view-report-${one.id}-${presses}`} label="View report" onPress={() => openReport($, resultOf(one)?.id ?? '')} />
 if (paneId === LIST) doneDrawn.push(...own.filter(one => isDoneMoment(one, at)))
 const working = own.filter(one => one.status === 'working').sort((a, b) => a.startedAt - b.startedAt)
 const shownWork = own.filter(one => !isDismissed(one) || isDoneMoment(one, at)).filter(one => stage(one) === 'working' || stage(one) === 'waiting' || staysUp(one) || isLingering(one, at) || isDoneMoment(one, at) || runningOn(one.id).length > 0)
@@ -16107,7 +16107,6 @@ p.page ? (
 <Text dimColor={p.where !== 'mac'} wrap="wrap">{placeLine(p)}</Text>
 </Box>
 )
-const partOf = (one: Todo) => (one.status === 'working' && !one.chat ? resultOf(one) : undefined)
 const gistOf1 = (one: Todo) => (looksDelivered(one) && !one.chat ? (resultOf(one)?.gist ?? '') : '')
 const gistRows = (one: Todo) => (gistOf1(one) ? (gistOf1(one).length > perRow ? 2 : 1) : 0)
 const small = (one: Todo) => {
@@ -16229,7 +16228,6 @@ return there && pressOf(there) ? (
 <Box flexGrow={1} flexShrink={1} minWidth={0}><Text wrap="wrap">{cut(gistOf1(one), room)}</Text></Box>
 </Box>
 ) : null}
-{partOf(one) ? <Box key={`part-${one.id}`} flexDirection="row" paddingLeft={lead}>{viewReport(one)}</Box> : null}
 {/* Under Done, where what its task built is, in one line: on main, saved on GitHub as a branch (a press opens the
                 branch's page there), or only on this Mac with what is not pushed or committed (keep.tsx placeWork) */}
 {stage(one) === 'done' && one.place && !isMarkedNow ? placeRow(one, one.place) : null}
@@ -17369,7 +17367,7 @@ const waitsCount = notices.length + askCards.reduce((n, one) => n + waitsOn(one)
 const blocksSign = (one: Todo, isOwn = false) => {
 const isKept = (need: Need) => !isOwn || !isAskOf(need, one.id)
 const rows = cardNeeds(one).filter(isKept).map(need => ({ at: need.at, rows: blockRows(need) }))
-return [one.id, partOf(one) ? 'part' : '', gistRows(one), one.items.some(item => item.state === 'doing') ? 'doing' : '', rows.sort((a, b) => a.at - b.at).map(block => block.rows).join(','), isOwn ? '' : (picsShown.get(one.id) ?? []).join('')].join(':')
+return [one.id, gistRows(one), one.items.some(item => item.state === 'doing') ? 'doing' : '', rows.sort((a, b) => a.at - b.at).map(block => block.rows).join(','), isOwn ? '' : (picsShown.get(one.id) ?? []).join('')].join(':')
 }
 const cardSign = (one: Todo) =>
 [
@@ -17653,6 +17651,11 @@ const file = r.files[at] ?? ''
 const g = e.surface === 'terminal' ? undefined : glanceOf(text)
 const isNewest = Boolean(r.agent) && !kept.some(one => one.agent === r.agent && one.at > r.at)
 const whole = isNewest && kept.some(one => one.agent === r.agent && one.id !== r.id) ? (await readOr($, wholePath(r))).trim() : ''
+if (isNewest && !whole && kept.some(one => one.agent === r.agent && one.id !== r.id) && !wholeAsked.has(r.id)) {
+wholeAsked.add(r.id)
+const first = kept.filter(one => one.agent === r.agent).sort((a, b) => a.at - b.at)[0]
+void wholeSoon($, { id: r.agent ?? '', title: r.title, words: first?.asked ?? '' } as Todo, r.id).catch(err => log($, `report of the whole task ${r.agent} not written: ${String(err)}`))
+}
 const first = g?.see.map(fileName).find(name => r.files.some(one => fileName(one) === name)) ?? ''
 const others = e.surface === 'terminal' ? [] : r.files.filter(one => (RASTER.test(one) || /\.svg$/i.test(one)) && isInside(one) && fileName(one) !== first).slice(0, PICTURES_LARGE)
 const most = pageShare(text.length + whole.length, (g?.see.length ? 1 : 0) + others.length, pageLess.get(r.id) ?? 0)

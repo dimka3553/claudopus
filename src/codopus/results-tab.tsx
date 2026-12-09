@@ -379,26 +379,7 @@ const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: 
         <Button key={`report-archive-${gen}`} label={r.archived ? 'Bring back' : 'Archive'} onPress={() => archiveReport($, r, !r.archived)} />
       </Box>
       {glance.whole
-        ? band(ui, 'report-whole', 'The whole task', `${own.length} reports`, <Markdown key={`report-whole-${r.id}`} text={glance.whole} />)
-        : null}
-      {own.length > 1
-        ? band(
-            ui,
-            'report-own',
-            'Reports from this task',
-            `${own.length}`,
-            <Box flexDirection="column" alignItems="flex-start">
-              {ownShown.map(one =>
-                one.id === r.id ? (
-                  // (a press too, which does nothing, so it is drawn as the rows beside it are)
-                  <Button key={`report-own-${one.id}-${gen}`} label={`▸ ${dated(one.at, now)} · ${cut(one.gist || one.title, 70)}`} plain onPress={() => undefined} />
-                ) : (
-                  <Button key={`report-kin-${one.id}-${gen}`} label={`  ${dated(one.at, now)} · ${cut(one.gist || one.title, 70)}`} plain dimColor hover={{ underline: true }} onPress={() => openReport($, one.id)} />
-                ),
-              )}
-              {own.length > ownShown.length ? <Button key={`report-own-all-${gen}`} label={`Show all ${own.length}`} plain dimColor onPress={() => void ((presses += 1), ownAll.add(r.agent ?? ''), redraw($))} /> : null}
-            </Box>,
-          )
+        ? band(ui, 'report-whole', 'The whole task', '', <Markdown key={`report-whole-${r.id}`} text={glance.whole} />)
         : null}
       {/* What the person asked, in their own words, before anything the task says of it; then the answer, where it is, its picture
           and what can be done with it */}
@@ -503,6 +484,26 @@ const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: 
           {pasteRow($, ui, `report-${r.id}`, text, '', 80, 8)}
         </Box>,
       ) : null}
+      {/* Each time its task handed in, at the foot: the page reads as one report, and these are how it got there */}
+      {own.length > 1
+        ? band(
+            ui,
+            'report-own',
+            'Each time it handed in',
+            `${own.length}`,
+            <Box flexDirection="column" alignItems="flex-start">
+              {ownShown.map(one =>
+                one.id === r.id ? (
+                  // (a press too, which does nothing, so it is drawn as the rows beside it are)
+                  <Button key={`report-own-${one.id}-${gen}`} label={`▸ ${dated(one.at, now)} · ${cut(one.gist || one.title, 70)}`} plain onPress={() => undefined} />
+                ) : (
+                  <Button key={`report-kin-${one.id}-${gen}`} label={`  ${dated(one.at, now)} · ${cut(one.gist || one.title, 70)}`} plain dimColor hover={{ underline: true }} onPress={() => openReport($, one.id)} />
+                ),
+              )}
+              {own.length > ownShown.length ? <Button key={`report-own-all-${gen}`} label={`Show all ${own.length}`} plain dimColor onPress={() => void ((presses += 1), ownAll.add(r.agent ?? ''), redraw($))} /> : null}
+            </Box>,
+          )
+        : null}
       {band(
         ui,
         'report-carry',

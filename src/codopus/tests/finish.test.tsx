@@ -793,10 +793,11 @@ test('a task keeps a finished part of its result while it works on: its card kee
   expect(files.get(reportsOf()[0] ?? '')).toBe(`${part}\n`)
   expect(taken.result).toContain('not shown in the chat')
   expect(taken.result).not.toContain('SendMessage')
-  // Its card has it one press away while the task works on (9 Dec, the person: "If I need something, I can get it quickly")
+  // Its card has no press for it while the task works on (9 Dec, the person: "I don't see the use case of me clicking this
+  // button ever in the middle of the task"): View report comes with the delivered card
   const partList = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
-  // as View report, the one press a card has for what its task handed in (9 Dec, the person: "Just View report as a button is okay")
-  expect((await until(async () => keyed(partList, 'view-report-a1')))?.props.label).toBe('View report')
+  await until(async () => ((await partList.findAll({ type: 'Text' })).length ? true : undefined))
+  expect(await keyed(partList, 'view-report-a1')).toBeUndefined()
   expect((await partList.findAll({ type: 'Button' })).filter(one => /Result so far|Ready now/.test(String(one.props.label)))).toEqual([])
   await partList.unmount()
   await clock.advance(1000)

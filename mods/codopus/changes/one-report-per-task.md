@@ -1,0 +1,2 @@
+- A card's button for what its task handed in always says `View report`, never `View 16 reports`, and a card whose task is still working has none.
+- A task's report page reads as one report: `The whole task` first, and each time the task handed in listed at the foot. A task that handed in several times before this update gets its whole-task report the first time you open its page.
