@@ -112,8 +112,10 @@ const offerRun = async ($: EngineInterface, card: string, from: string, askAt: n
   await saveRuns($, list => [...list.filter(one => !isSameRun(one, { card, askAt })), { card, from, askAt, ...runnable }])
   if (dir) void runOn($, ['find', `${dir}/runs`, '-type', 'f', '-name', '*.log', '-mtime', '+1', '-delete'], { timeoutMs: 15_000 }).catch(() => undefined)
 }
-// What the card and the chat say of it before the press (where and for how long are said under the command: runWhere)
-const runDetails = (run: { cwd: string; limitMs: number }, reason = '') => `Runs once in ${shortPath(run.cwd, 60)}, for at most ${limitText(run.limitMs)}${reason ? ` · blocked as “${reason}”` : ''}.`
+// An Allow for presses on a task's own screen that pay, send and delete nothing also covers the same step's next such presses
+// there, for RELEASE_ALLOWED, in this code's memory alone (prompts.tsx): what was offered with each card, and what a press made of it
+const coverOffers = new Map<string, { screen: string; step: string }>()
+const screenCover = new Map<string, { screen: string; step: string; at: number }>()
 
 // Allow on the card in this chat's own panel: the one way a run starts. The question is answered first, as any press answers
 // it; only once it has been cleared does the command start (answerCleared calls startRun). A press whose answer could not be
@@ -135,12 +137,12 @@ const runIt = async ($: EngineInterface, one: Todo) => {
   }
 }
 // A command the person confirmed that Claude Code then refused runs at once on that same press, the screen's grant made again for it
-const runConfirmed = async ($: EngineInterface, top: Todo, agent: string, runnable: NonNullable<ReturnType<typeof runnableOf>>, acts: Act[]) => {
+const runConfirmed = async ($: EngineInterface, top: Todo, agent: string, runnable: NonNullable<ReturnType<typeof runnableOf>>, acts: Act[], said = CONFIRM_RAN(acts[0]?.yes ?? ALLOW)) => {
   for (const act of acts) if (act.seal) await issueGrant($, `${agent}-run`, { host: `screen:${act.seal.screen}`, command: act.seal.print }, 'confirm-grant')
   const at = await nowOf($)
   await offerRun($, top.id, agent, at, runnable)
   const run = runList.find(one => isSameRun(one, { card: top.id, askAt: at }))
-  if (run) await tell($, agent, `${named(CONFIRM_RAN(acts[0]?.yes ?? ALLOW))}\n${await startRun($, top, run)}`).catch(err => log($, `confirmed run not told: ${String(err)}`))
+  if (run) await tell($, agent, `${named(said)}\n${await startRun($, top, run)}`).catch(err => log($, `confirmed run not told: ${String(err)}`))
 }
 // Started once its question is cleared, on that press; whatever goes wrong is said on the card. Answers what the task is told
 const startRun = async ($: EngineInterface, one: Todo, run: PressRun): Promise<string> => {
@@ -160,6 +162,8 @@ const startRun = async ($: EngineInterface, one: Todo, run: PressRun): Promise<s
   }
   await saveRuns($, list => list.map(other => (isSameRun(other, run) ? { ...other, startedAt: at, log: logFile, pid } : other)))
   await log($, `refused command for ${one.id} run on ${who()}'s press, in ${run.cwd}`)
+  const covers = coverOffers.get(runKey(run))
+  if (covers) (screenCover.set(one.id, { ...covers, at }), coverOffers.delete(runKey(run)))
   const stops = run.limitMs >= RUN_LIMIT_BACKGROUND ? `It is stopped after ${limitText(run.limitMs)} if it is still running then.` : `It is stopped after ${limitText(run.limitMs)} at most.`
   followRun($, { ...run, startedAt: at, log: logFile, pid })
   return named(RUN_RUNNING(ALLOW, run.cwd, logFile, stops))

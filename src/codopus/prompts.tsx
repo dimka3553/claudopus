@@ -241,7 +241,6 @@ const agentStarted = ($: EngineInterface, toolUseId: string | undefined) => {
 // A blocked call that is no command the person could run leaves nothing to decide, so nothing waits for them: the task was told
 // by Claude Code and carries on without it. Only a file change in a folder outside the chat's asks, as a line typed in the chat
 // lets it through (refusedOutside)
-const BLOCKED_ASK = 'Claude Code blocked this command. Run it anyway?'
 // (refusalOf: plain.ts)
 const refusedByClaudeCode = async ($: EngineInterface, agent: string, tool: string, call: Record<string, unknown>, r: Parameters<typeof refusalOf>[0]) => {
   const refusal = refusalOf(r)
@@ -261,12 +260,23 @@ const refusedByClaudeCode = async ($: EngineInterface, agent: string, tool: stri
   // One the person has just confirmed on its card is run at once on that press, with no second card (gateConfirm)
   const confirmed = confirmedCalls.get(String(call.tool_use_id ?? ''))
   if (confirmed) return void (await runConfirmed($, top, agent, runnable, confirmed))
+  // A release the person's press allowed runs on that press, with no second card (9 Dec: "Claude Code blocked the release you
+  // allowed. Run it anyway?", four times in two days)
+  const released = releasedCalls.get(String(call.tool_use_id ?? ''))
+  if (released) return void (releasedCalls.delete(String(call.tool_use_id ?? '')), await issueGrant($, `${agent}-run`, { host: 'release', command: released }, 'release-grant'), await runConfirmed($, top, agent, runnable, [], RELEASE_RAN))
   const isRelease = releaseCalls(runnable.command, pluginRoot($), runnable.cwd).length > 0
-  // What it does in plain words, then where and why, the command itself folded under them (8 Dec: an Allow that showed only a command)
-  const told = await $.model.complete({ model: NAMING_MODEL, system: PLAIN_SYSTEM, prompt: plainPrompt(runnable.command, runnable.description, refusal.reason), maxTokens: 300, effort: 'low', timeoutMs: 20_000 }).catch(() => undefined)
-  const plain = (told?.isAnswered ? plainLines(told.text) : undefined) ?? plainFallback(runnable.description)
-  const details = [...plain, runDetails(runnable, refusal.reason), isRelease ? RELEASE_SECOND_PRESS : '', own?.parentId ? `A helper of this task wanted it: “${titleOf(own)}”.` : '', outside ? OUTSIDE_COMMAND(shortPath(cwd, 80), shortPath(outside, 80), outside) : '', PRESS_ONLY].filter(Boolean).join('\n\n')
-  const asked = isRelease ? BLOCKED_RELEASE_ASK : BLOCKED_ASK
+  const step = top.items.find(one => one.state === 'doing')?.text ?? ''
+  // Presses on the task's own screen are named by what they press, as the screen reads it, never by their spots; whether one pays,
+  // sends or deletes is the screen's own answer, and such a press is held there whoever runs the command (confirm.ts, blockedRead)
+  const seen = await blockedRead(runnable.command, `${pluginRoot($)}/bin/screen`, argv => runOn($, argv, { timeoutMs: 20_000 }))
+  // The person's Allow for this step's presses on that screen covers the next ones of the same step: nothing is asked again
+  const cover = screenCover.get(top.id)
+  if (seen.isSafe && cover && cover.screen === seen.only && cover.step === step && (await nowOf($)) - cover.at < RELEASE_ALLOWED) return void (await runConfirmed($, top, agent, runnable, [], COVERED_RAN))
+  const blocked = { command: runnable.command, said: runnable.description, task: titleOf(top), step, screen: seen.screen }
+  const told = seen.screen ? undefined : await $.model.complete({ model: NAMING_MODEL, system: BLOCKED_SYSTEM, prompt: blockedPrompt(blocked), maxTokens: 300, effort: 'low', timeoutMs: 20_000 }).catch(() => undefined)
+  const put = blockedCard({ ...blocked, answer: told?.isAnswered ? told.text : '', helper: own?.parentId ? titleOf(own) : '', more: [isRelease ? RELEASE_SECOND_PRESS : '', outside ? OUTSIDE_COMMAND(shortPath(cwd, 80), shortPath(outside, 80), outside) : ''] })
+  const details = put.details
+  const asked = isRelease ? BLOCKED_RELEASE_ASK : put.ask
   const at = await nowOf($)
   // Beside any question waiting on the person, which it never replaces; only the same command already waiting for its Allow is not
   // put up twice
@@ -274,6 +284,7 @@ const refusedByClaudeCode = async ($: EngineInterface, agent: string, tool: stri
   await change($, agent, one => ((isPut = !asksOf(one).some(ask => ask.refused && ask.copy === runnable.command && !ask.replied)), isPut ? withAsks(one, [...asksOf(one), { text: asked, details, copy: runnable.command, isCommand: true, cwd: runnable.cwd, from: agent, at, refused: true }]) : one))
   if (!isPut) return void (await log($, `refusal of ${tool} for ${agent} not put on its card: the same command waits on it already`))
   await offerRun($, top.id, agent, at, runnable)
+  if (seen.isSafe) coverOffers.set(runKey({ card: top.id, askAt: at }), { screen: seen.only, step })
   await log($, `refusal of ${tool} for ${agent} put to the person on its card`)
   const card = (await read($, todos)).find(one => one.id === top.id)
   if (card) await askAloud($, card, asked).catch(err => log($, `ask not told: ${String(err)}`))
@@ -289,9 +300,7 @@ const refusedConnector = async ($: EngineInterface, agent: string, top: string, 
   // (on Windows a command for Git Bash, which the person copies, as no Terminal opens there)
   const command = `${isWindows ? 'bash ' : ''}${zshQuoted(`${pluginRoot($)}/bin/allow-tool`)} ${rule}`
   const details = [
-    `It wanted to ${name}${input ? `: ${input}` : '.'}`,
-    `${reason ? `Blocked as “${reason}”. ` : ''}Claude Code never counts a yes on this card or in the chat as yours for this: only your own Claude Code settings let it through.`,
-    `${isWindows ? 'Copy the command, paste it in Git Bash and press Return' : 'Open in Terminal and press Return'}: it adds ${rule} to your Claude Code settings, so your tasks may do this from now on, and nothing else. Then press ${TRY_AGAIN}.`,
+    ...CONNECTOR_SAID(name, input, reason, rule, isWindows, TRY_AGAIN),
     own?.parentId ? `A helper of this task wanted it: “${titleOf(own)}”.` : '',
   ].filter(Boolean).join('\n\n')
   const at = await nowOf($)

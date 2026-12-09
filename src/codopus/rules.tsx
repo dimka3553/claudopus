@@ -4,8 +4,7 @@ const NO_COPY = () =>
   `Not started: a task is never a copy of this chat. Start a fresh agent: subagent_type "codopus:quick" for a clearly stated job, else "codopus:task", the model named (${modelsShort(models, lean)}), the task's instructions as the prompt.`
 const NO_SWITCH = (folder: string) => named(NO_SWITCH_SAID(folder))
 const NO_EDIT_OWN = (folder: string) => named(NO_EDIT_OWN_SAID(folder))
-const NO_MEMORY_BASH = () =>
-  named("Change {name}'s own settings and texts (config.json, the memory folder's rules and roles, a repo's release.local) only with the Edit or Write tool, never a command: the change then waits on the task's card for {name}'s press. To read one, use the Read tool, or cat or jq.")
+const NO_MEMORY_BASH = () => named(NO_MEMORY_BASH_SAID)
 // How long the names of kept keys are trusted before they are asked again
 const SECRETS_MS = 60_000
 // The first line of what the mod adds to every brief: the work's own rules and where the chat's words are. The panel leaves it out

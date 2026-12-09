@@ -42,8 +42,15 @@ const unredirected = (command: string) => {
   }
   return out
 }
-export const screenCalls = (command: string): ScreenCall[] =>
-  shellWords(unredirected(command)).flatMap(words => {
+// A command's own short names read as what they stand for (9 Dec: `B=…/bin/screen; N=its-screen; $B $N click 640 414` was read as
+// no press at all, and its card spoke of two spots on a window)
+export const withVars = (command: string) => {
+  const vars = new Map<string, string>()
+  for (const m of command.matchAll(/(?:^|[;\n]|&&)\s*([A-Za-z_]\w*)=([^\s;&|'"$`()<>]+)(?=\s*(?:;|\n|&&|$))/g)) vars.set(m[1] ?? '', m[2] ?? '')
+  return vars.size ? command.replace(/\$\{?([A-Za-z_]\w*)\}?/g, (all, name: string) => vars.get(name) ?? all) : command
+}
+export const screenCalls = (given: string): ScreenCall[] =>
+  shellWords(unredirected(withVars(given))).flatMap(words => {
     const i = commandAt(words)
     const head = progName(words[i] ?? '')
     if (['bash', 'sh', 'zsh'].includes(head) && words[i + 1] === '-c') return screenCalls(words[i + 2] ?? '')
@@ -145,9 +152,9 @@ const PRESS_UNDO: Record<PressDoes['does'], string> = {
 }
 // The card for a press the screen holds: its question says what happens with the figures the page shows, never the task's words.
 // `pictured`: a picture of the task's screen goes with it, the press marked (gate.tsx)
-export const pressAct = (aim: Aim, screen: string, pictured = false): Act | undefined => {
+export const pressAct = (aim: Aim, screen: string): Act | undefined => {
   if (!aim.need || !aim.print) return undefined
-  if (aim.allow === 'app' || aim.allow === 'folder') return allowAct(aim, screen, pictured)
+  if (aim.allow === 'app' || aim.allow === 'folder') return allowAct(aim, screen)
   const facts = pageFacts(aim.lines ?? [])
   const amounts = aim.amounts ?? []
   // (the sum the button itself names first: fal.ai's "Quick buy $25.00 credits" stands among a dozen sums, 9 Dec)
@@ -207,23 +214,17 @@ export const pressAct = (aim: Aim, screen: string, pictured = false): Act | unde
     : does === 'sends' ? (isApp ? 'It sends what is filled in there.' : `It sends what is filled in on the page to ${site}.`)
     : ''
   const shown = Object.entries(facts).filter(([fact]) => (fact !== 'Amount' || !amount) && (does === 'money' || fact !== 'Method')).map(([fact, value]) => `- ${fact}: ${value}`)
-  // (a press in an app is outlined only where the screen found where it lands: a menu's item or a key has no place to outline)
-  const isMarked = !isApp || (Array.isArray(aim.box) && aim.box.length === 4)
   const lines = [
-    does === 'money' ? `Pressing it ${amount ? `charges ${amount}` : 'pays'} ${at} ${site} now${buys ? `, with ${method}` : ''}: the task's own screen ${how}${aim.title ? ` (“${cut(oneLine(aim.title), 60)}”)` : ''}.` :
+    does === 'money' ? `Your press ${amount ? `charges ${amount}` : 'pays'} ${at} ${site} now${buys ? `, with ${method}` : ''}: the task ${how} on its own screen.` :
     `The task's next step ${how} ${at} ${site}${aim.title ? ` (“${cut(oneLine(aim.title), 60)}”)` : ''}, on its own screen. ${what}`.trim(),
     [...(amount ? [`- Amount: ${amount}`] : does === 'money' && amounts.length > 1 ? [`- Amounts on the page: ${amounts.slice(0, 6).join(', ')}`] : []), ...shown].join('\n'),
-    pictured ? (isMarked ? `The picture is the task's screen as it is now, ${aim.button ? `with ${button}` : 'with what it presses'} marked in red.` : PICTURED) : '',
     PRESS_UNDO[does],
-    does === 'money' ? `After your press this card says what ${site} answers: ${buys ? 'Charging…, then Bought, or Not charged' : verb === 'Send' ? 'Sending…, then Sent, or Not sent' : 'Paying…, then Paid, or Not paid'} and why.` : '',
-    `Codopus read this from ${isApp ? 'the window' : 'the page'} itself, not from what the task said. Only your press on ${yes} lets this one press through, once.`,
   ].filter(Boolean)
   return { kind, ask, yes, ...(does === 'money' ? { no: `Don't ${verb.toLowerCase()}`, amount, site } : {}), lines, seal: { screen, print: aim.print }, aim }
 }
-const PICTURED = "The picture is the task's screen as it is now."
 // An app or a folder not on the person's list of those a task's screen may use without asking: their press adds it for good, for
 // every task, and a press in it that sends, pays or deletes still asks on its own card
-const allowAct = (aim: Aim, screen: string, pictured: boolean): Act => {
+const allowAct = (aim: Aim, screen: string): Act => {
   const isApp = aim.allow === 'app'
   const what = cut(oneLine(aim.site || (isApp ? 'an app' : 'a folder')), 80)
   const yes = isApp ? `Allow ${cut(what, 30)}` : 'Allow this folder'
@@ -232,8 +233,6 @@ const allowAct = (aim: Aim, screen: string, pictured: boolean): Act => {
     aim.url ? `- ${isApp ? 'App' : 'Folder'}: ${aim.url}` : '',
     isApp ? `${what} isn't on your list of apps tasks may use there.` : "This folder isn't on your list of folders tasks may open files in there.",
     `Once allowed, any task may ${isApp ? `use ${what}` : 'open files in it'} there, and a press in ${isApp ? 'it' : 'them'} that sends, pays or deletes still waits for your press.`,
-    pictured ? PICTURED : '',
-    `Codopus read this from the screen itself, not from what the task said. Only your press on ${yes} adds it to your list.`,
   ].filter(Boolean)
   return { kind: 'press', ask: isApp ? `Let tasks use ${what} on their own screens?` : `Let tasks open files in ${what} on their own screens?`, yes, lines, seal: { screen, print: aim.print ?? '' }, aim }
 }
@@ -379,6 +378,7 @@ const amountIn = (text: string, isCents: boolean) => {
   const shown = value.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(value) && !isCents ? 0 : 2, maximumFractionDigits: 2 })
   return currency === 'USD' ? `$${shown}` : currency === 'EUR' ? `€${shown}` : currency === 'GBP' ? `£${shown}` : `${shown} ${currency}`
 }
+const isNothing = (amount: string) => /\d/.test(amount) && !/[1-9]/.test(amount)
 const toIn = (text: string) => /["']?(?:destination|recipient(?:_id)?|counterparty(?:_id)?|beneficiary|payee|to)["']?\s*[=:]\s*["']?([\w.@-]{3,60})/i.exec(text)?.[1] ?? ''
 const emailTo = (text: string) => /["']?to["']?\s*[=:]\s*\[?\s*(?:\{\s*["']?email["']?\s*:\s*)?["']?([^\s"',;<>\]]+@[^\s"',;<>\]]+)/i.exec(text)?.[1] ?? /[\w.+-]+@[\w-]+\.[\w.-]+/.exec(text.replace(/-f\s+\S+|from\s*[=:]\s*\S+/gi, ''))?.[0] ?? ''
 const subjectIn = (text: string) => /["']?subject["']?\s*[=:]\s*["']([^"']{1,120})["']/i.exec(text)?.[1] ?? /\s-s\s+["']([^"']{1,120})["']/.exec(text)?.[1] ?? ''
@@ -764,7 +764,7 @@ const changesIn = (piece: string, words: string[] | undefined, whole = piece): C
 }
 const UNDO_SAID: Record<Undo, string> = { yes: 'Yes', partly: 'Only partly', no: 'No', unknown: '' }
 const UNDO_ORDER: Undo[] = ['unknown', 'no', 'partly', 'yes']
-const undoLine = (undo: Undo, why: string) => `**Can it be undone:** ${undo === 'unknown' ? "Codopus can't tell from the command, so take it as no." : `${UNDO_SAID[undo]}${why.startsWith('but ') ? ', ' : ': '}${why}`}`
+const undoLine = (undo: Undo, why: string) => `**Can it be undone:** ${undo === 'unknown' ? "Take it as no: the command doesn't show." : `${UNDO_SAID[undo]}${why.startsWith('but ') ? ', ' : ': '}${why}`}`
 // The card for what a command removes and changes in services: one card for the whole command, a removal and an addition of the
 // same profile's links one swap, every other change of the command said with it
 // (`unread`: what Codopus could read of a command whose meaning it could not, which only the task's own words say on its card)
@@ -789,8 +789,7 @@ const changeAct = (all: Change[]): CardAct => {
     ask,
     yes: isOne ? `${verb} it` : changes.length === 2 ? 'Do both' : `Do all ${changes.length}`,
     lines: [
-      `**What happens:** ${isOne ? first.says : `\n${changes.map(one => `- ${one.says}`).join('\n')}`}`,
-      `**Where:** ${andList(wheres)}.`,
+      ...(isOne && first.known ? [] : [`**What happens:** ${isOne ? first.says : `\n${changes.map(one => `- ${one.says}`).join('\n')}`}`]),
       undoLine(worst?.undo ?? 'unknown', worst?.undoWhy ?? ''),
     ],
     ...(changes.some(one => !one.known) ? { unread: changes.filter(one => !one.known).map(one => one.says) } : {}),
@@ -859,14 +858,17 @@ export const commandActs = (whole: string, given: string[], home: string, folder
         } else if (!DELETES.test(piece) && WRITES.test(piece) && (MONEY_PATH.test(pathOf(url)) || (service && MONEY_PATH.test(url)))) {
           const name = service ?? host
           const amount = amountIn(piece, name === 'Stripe')
+          // (a sum of nothing moves no money: a task trying what a new key may do with a payout of 0 was asked "Send $0.00 through
+          // Stripe?" and told the money had left the account, 9 Dec)
+          if (isNothing(amount)) continue
           const to = toIn(piece)
-          add({ kind: 'money', ask: amount ? `Send ${amount} through ${name}${to ? ` to ${to}` : ''}?` : `Make a payment through ${name}?`, yes: amount ? `Send ${amount}` : 'Make the payment', lines: [`It asks ${name} to move money: ${cut(pathOf(url), 100)}.`, [amount ? `- Amount: ${amount}` : '- Amount: not in the command', to ? `- To: ${to}` : ''].filter(Boolean).join('\n'), "It can't be undone: once it goes, the money has left the account."] })
+          add({ kind: 'money', ask: amount ? `Send ${amount} through ${name}${to ? ` to ${to}` : ''}?` : `Make a payment through ${name}?`, yes: amount ? `Send ${amount}` : 'Make the payment', lines: [amount ? '' : 'The command itself does not say how much.', "It can't be undone: once it goes, the money has left the account."].filter(Boolean) })
         }
       }
       const stripe = /\bstripe\s+(transfers|payouts|charges|refunds|payment_intents|topups)\s+(create|confirm|capture)\b/.exec(piece)
-      if (stripe) {
-        const amount = amountIn(piece.replace(/--amount[=\s]/g, 'amount='), true)
-        add({ kind: 'money', ask: amount ? `Send ${amount} through Stripe?` : `Make a ${stripe[1]?.replace(/_/g, ' ').replace(/s$/, '')} through Stripe?`, yes: amount ? `Send ${amount}` : 'Make the payment', lines: [`It runs Stripe's ${stripe[1]} ${stripe[2]}.`, amount ? `- Amount: ${amount}` : '', "It can't be undone: once it goes, the money has left the account."].filter(Boolean) })
+      const amount = stripe ? amountIn(piece.replace(/--amount[=\s]/g, 'amount='), true) : ''
+      if (stripe && !isNothing(amount)) {
+        add({ kind: 'money', ask: amount ? `Send ${amount} through Stripe?` : `Make a ${stripe[1]?.replace(/_/g, ' ').replace(/s$/, '')} through Stripe?`, yes: amount ? `Send ${amount}` : 'Make the payment', lines: ["It can't be undone: once it goes, the money has left the account."] })
       }
       if (MAIL_COMMANDS.test(piece)) {
         const to = emailTo(piece)
@@ -949,9 +951,9 @@ const UNDO_LINE = /^\*\*Can it be undone:\*\*|^It can't/
 // task's own words say what it does, and a task that gave none plainly is sent back to say it (`back`) before anything is asked
 export const plainCard = (acts: CardAct[], why: CardWhy): { acts: CardAct[]; back?: string } => {
   const plain = acts.filter(one => !one.seal)
-  if (!plain.length) return { acts }
   const said = oneLine(why.said).replace(/[.!]+$/, '')
   const isSaid = isPlainSaid(said)
+  if (!plain.length) return { acts: acts.map(one => withWhy(one, isSaid ? said : '')) }
   if (plain.some(one => one.unread?.length) && !isSaid) return { acts, back: PLAIN_BACK }
   const told = plain.map(act =>
     act.unread?.length
@@ -969,13 +971,15 @@ export const plainCard = (acts: CardAct[], why: CardWhy): { acts: CardAct[]; bac
           lines: told.flatMap(one => [`**${one.ask}**`, ...one.lines]),
         }
   const isTold = told.some(one => one.unread?.length)
-  const part = why.task ? ` It is part of the task “${cut(oneLine(why.task), 120)}”${why.step ? `, at its step “${cut(oneLine(why.step), 120)}”` : ''}.` : ''
-  const whyLine = isSaid && !isTold ? `**Why:** “${said}”, in the task's own words.${part}` : part ? `**Why:**${part}` : ''
-  // (before whether it can be undone on a card of one act; after all of them on a card of several)
+  // Why, in the task's own words, on a press on its screen too; nothing of who read what, nor the task's name, which heads the card
+  const whyLine = isSaid && !isTold ? `**Why:** ${capital(said)}.` : ''
   const at = told.length === 1 ? card.lines.findIndex(line => UNDO_LINE.test(line)) : -1
   const lines = whyLine ? (at < 0 ? [...card.lines, whyLine] : [...card.lines.slice(0, at), whyLine, ...card.lines.slice(at)]) : card.lines
-  const source = isTold ? "What happens is in the task's own words, as Codopus couldn't read it from the command, which is under Show the command." : `Codopus read what happens from the ${why.isRequest ? 'request' : 'command'} itself, not from what the task said${isSaid ? '; only the why is in its words' : ''}.`
-  return { acts: [{ ...card, lines: [...lines, source] }, ...acts.filter(one => one.seal)] }
+  return { acts: [{ ...card, lines: isTold ? [...lines, "What happens is in the task's own words: the command is under Show the command."] : lines }, ...acts.filter(one => one.seal).map(one => withWhy(one, isSaid ? said : ''))] }
+}
+const withWhy = (act: CardAct, said: string): CardAct => {
+  const at = act.lines.findIndex(line => UNDO_LINE.test(line))
+  return said && at >= 0 ? { ...act, lines: [...act.lines.slice(0, at), `**Why:** ${capital(said)}.`, ...act.lines.slice(at)] } : act
 }
 
 // What the task is told: the press it needs, and that typed words or another press never stand in for it
@@ -983,20 +987,85 @@ export const CONFIRM_DENIED = "Refused by {name}: {name} pressed Don't allow on 
 export const CONFIRM_RAN = (yes: string) => `{name} pressed "${yes}" on the confirmation card, then Claude Code's own check stopped your call, so Codopus ran that command once as theirs: its output comes to you as a message. Don't run it again.`
 export const CONFIRM_SAID = "Codopus holds every payment, sent email, delete and deploy for the person's own press on a confirmation card. Don't ask them first: prepare everything up to the last press, then make it, and Codopus asks."
 
-// ---- The plain words of a command Claude Code blocked ----
-// Asked of a small model, from the command alone and what the task said it is: what it does, what it changes, whether it can be
-// undone, and any money. The command itself stays under them, folded, for whoever wants it
-export const PLAIN_SYSTEM =
-  'You explain one shell command to a person who does not read code, before they decide whether to let it run. Answer with exactly four lines, each starting with its label. "Does:" what it does, in one plain sentence. "Changes:" what it changes on their computer, in an account or on a website, or "Nothing, it only reads". "Undo:" "Yes" or "No", then in a few words how or why not. "Money:" any amount, with from and to, or "None". Name sites, files and accounts plainly. No code, flags, jargon or guesses beyond what the command shows.'
-export const plainPrompt = (command: string, description: string, reason: string) =>
-  `What the task called it: ${description || '(nothing)'}\nWhy Claude Code stopped it: ${reason || '(no reason given)'}\nThe command:\n${cut(command, 3000)}`
-export const plainLines = (answer: string): string[] | undefined => {
-  const said = (label: string) => oneLine(new RegExp(`^\\s*\\**${label}\\**\\s*:\\s*(.+)$`, 'im').exec(answer)?.[1] ?? '').replace(/\*+/g, '')
-  const [does, changes, undo, money] = ['Does', 'Changes', 'Undo', 'Money'].map(said)
-  if (!does || !changes || !undo) return undefined
-  return [`**What it does:** ${cut(does, 300)}`, `**What it changes:** ${cut(changes, 300)}`, `**Can it be undone:** ${cut(undo, 200)}`, ...(money && !/^none\b/i.test(money) ? [`**Money:** ${cut(money, 200)}`] : [])]
+// ---- The card of a command Claude Code held ----
+// One question in the task's own words for the step (its command's description, which every task gives before the card exists),
+// then what really happens, and nothing of how it was held but one quiet line. Four cards before it opened with "Claude Code
+// blocked this command. Run it anyway?" and a small model's guess from the command alone ("click two spots on a window …
+// likely a passkey choice", 9 Dec). Presses on the task's own screen are named by what they press, read from the screen; any
+// other command is put in plain words by a small model that is told what the task is for
+export const BLOCKED_SYSTEM =
+  'You tell a person who does not read code what one step of their assistant\'s task does, before they let it run. You are given what the task is for, the step it is on, what the task called this command, and the command. Answer with exactly three lines, each starting with its label. "Ask:" one question of at most 14 words that begins with a verb and says what happens in the real world and to what end, as the task means it. "Does:" what the command itself does, in one plain sentence. "Effect:" what it changes for the person and whether that can be undone, in one sentence, with any money and its amount; "Nothing changes: it only reads." when it only reads or checks. Name sites, apps and accounts plainly. No code, flags, file paths, coordinates, tool names or guesses beyond what you are given.'
+export type Blocked = { command: string; said: string; task: string; step: string; answer?: string | undefined; screen?: { presses: string[]; where: string; isSafe: boolean } | undefined; helper?: string; more?: string[] }
+export const blockedPrompt = (b: Blocked) => `The task: ${b.task || '(not named)'}\nIts step now: ${b.step || '(none)'}\nWhat the task called this command: ${b.said || '(nothing)'}\nThe command:\n${cut(b.command, 3000)}`
+export const BLOCKED_HELD = "Claude Code's safety check held this, so it runs only on your press."
+export const BLOCKED_COVERS = "Your Allow also covers this step's next presses on that screen. One that pays, sends or deletes always asks on a card of its own."
+export const blockedCard = (b: Blocked): { ask: string; details: string } => {
+  const said = oneLine(b.said).replace(/[.!?]+$/, '')
+  const told = (label: string) => oneLine(new RegExp(`^\\s*\\**${label}\\**\\s*:\\s*(.+)$`, 'im').exec(b.answer ?? '')?.[1] ?? '').replace(/\*+/g, '')
+  const goal = cut(oneLine(b.step || b.task), 100)
+  const asked = told('Ask').replace(/[.?]+$/, '')
+  const ask = isPlainSaid(said) ? `${capital(said)}?` : asked ? `${cut(asked, 140)}?` : goal ? `Go on with “${goal}”?` : 'Let the task take its next step?'
+  const quoted = (b.screen?.presses ?? []).map(one => `“${cut(one, 40)}”`)
+  const lines = b.screen
+    ? [
+        `On its own screen the task ${quoted.length ? `presses ${andList(quoted)}` : 'works'}${b.screen.where ? ` in “${cut(b.screen.where, 60)}”` : ''}.`,
+        b.screen.isSafe ? `Nothing here pays, sends or deletes. ${BLOCKED_COVERS}` : '',
+      ]
+    : told('Does')
+      ? [cut(told('Does'), 300), cut(told('Effect'), 300)]
+      : ["Codopus couldn't put this command in plain words: read it under Show the command before you allow it."]
+  return { ask, details: [...lines, b.step && !ask.includes(goal) ? `It is part of the step “${goal}”.` : '', b.helper ? `A helper of this task wanted it: “${b.helper}”.` : '', ...(b.more ?? []), BLOCKED_HELD].filter(Boolean).join('\n\n') }
 }
-export const plainFallback = (description: string) => [`**What it does:** ${description ? cut(oneLine(description), 300) : "The task didn't say."}`, "Codopus couldn't put this command in plain words: read it under Show the command before you allow it."]
+// What a press of a held command lands on, in the screen's own words: the words it was aimed with, or the part drawn at its spot
+// (`parts`: what `screen NAME look --json` reads, each with its middle and size)
+export type ScreenPart = { kind?: string; name?: string; x?: number; y?: number; w?: number; h?: number }
+const PRESSABLE = ['button', 'link', 'menu item', 'tab', 'choice', 'checkbox', 'switch', 'list of choices', 'field']
+export const pressNames = (calls: ScreenCall[], parts: ScreenPart[]) => {
+  const names = calls.flatMap(({ verb, args }) => {
+    if (verb !== 'click') return []
+    const words = args.filter((one, n) => !one.startsWith('--') && args[n - 1] !== '--near')
+    const [x, y] = words.map(Number)
+    if (words.length !== 2 || x === undefined || y === undefined || Number.isNaN(x) || Number.isNaN(y)) return /^e\d+$/.test(words[0] ?? '') ? [] : [words.join(' ').replace(new RegExp(`^(?:${PRESSABLE.join('|')}) `), '')]
+    const under = parts.filter(one => one.name && PRESSABLE.includes(one.kind ?? '') && Math.abs((one.x ?? 0) - x) <= (one.w ?? 0) / 2 && Math.abs((one.y ?? 0) - y) <= (one.h ?? 0) / 2)
+    const hit = under.sort((a, c) => (a.w ?? 0) * (a.h ?? 0) - (c.w ?? 0) * (c.h ?? 0))[0]
+    return hit?.name ? [oneLine(hit.name)] : []
+  })
+  return { presses: [...new Set(names.filter(Boolean))].slice(0, 4), where: oneLine(parts.find(one => one.kind === 'window')?.name ?? '').replace(/ [-–—] Google Chrome.*$/, '') }
+}
+// The screen a command works on and nothing else: every part of it that screen's own verbs (none that runs code, opens an app
+// or ends it) or a filter that only reads, with nothing written anywhere and nothing the shell fills in. Only such a command is
+// covered by the person's earlier Allow for the same step (prompts.tsx)
+const SCREEN_VERBS = ['click', 'key', 'type', 'look', 'shot', 'scroll', 'hover', 'set', 'tabs', 'tab', 'windows', 'info', 'log', 'watch', 'drag', 'browser']
+export const screenOnly = (given: string) => {
+  const command = withVars(given)
+  const bare = command.replace(/'[^']*'|"[^"$`]*"/g, '').replace(/\d?>\s*\/dev\/null|2>&1/g, '')
+  if (/[<>`$]|\bsed\b[^|;&]*\s-i/.test(bare)) return ''
+  const names = new Set<string>()
+  for (const words of shellWords(unredirected(command))) {
+    const i = commandAt(words)
+    const [runner = '', name = '', verb = ''] = words.slice(i)
+    if (!runner || /^[A-Za-z_]\w*=/.test(runner) || ONLY_READ.includes(progName(runner))) continue
+    if (!/(?:^|[\\/])(?:bin|screen)[\\/]screen$/.test(runner) || !SCREEN_VERBS.includes(verb)) return ''
+    names.add(name)
+  }
+  return names.size === 1 ? ([...names][0] ?? '') : ''
+}
+// What a held command does on a task's screen, asked of that screen (`run`: the screen's runner): nothing when it works on none
+export const blockedRead = async (command: string, bin: string, run: (argv: string[]) => Promise<{ exitCode: number; stdout: string }>): Promise<{ only: string; isSafe: boolean; screen?: NonNullable<Blocked['screen']> }> => {
+  const presses = screenCalls(command)
+  const only = screenOnly(command)
+  const name = presses[0]?.name ?? only
+  if (!name) return { only: '', isSafe: false }
+  let isSafe = Boolean(only)
+  for (const one of presses) isSafe = (await run([bin, one.name, 'aim', one.verb, ...one.args]).then(r => r.exitCode === 0 && aimOf(r.stdout)?.need === false, () => false)) && isSafe
+  const parts = await run([bin, name, 'look', '--json']).then(r => (JSON.parse(r.stdout) as { parts?: ScreenPart[] }).parts ?? [], () => [])
+  return { only, isSafe, screen: { ...pressNames(presses, parts), isSafe } }
+}
+export const COVERED_RAN = "Claude Code's own check stopped your call. {name}'s Allow for this step's presses on your screen covers it, so Codopus ran that command once as theirs: its output comes to you as a message. Don't run it again."
+export const RELEASE_RAN = "{name}'s press allowed this release, then Claude Code's own check stopped your call, so Codopus ran that command once as theirs: its output comes to you as a message. Don't run it again."
+// A command that only goes to a folder and runs the release runner there, with nothing the shell fills in: what the person's press
+// on the release's go-ahead allowed, whole
+export const onlyRelease = (command: string) => !/`|\$\(/.test(command) && shellWords(command).every(words => ['cd', 'release'].includes(progName(words[commandAt(words)] ?? '')))
 export const SHOW_COMMAND = 'Show the command'
 export const HIDE_COMMAND = 'Hide the command'
 

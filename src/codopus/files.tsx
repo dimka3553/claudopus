@@ -53,7 +53,7 @@ const repoTop = async ($: EngineInterface, folder: string) => {
 // only the files it wrote itself are counted, so what a merge brought in is left out. A file new since then counts every line, as
 // does every file of a repo with no commit from before the task (one it made); a file it deleted is no longer there to count
 const COUNT_LINES =
-  'cd "$1" || exit 1; since=$2; shift 2; base=$(git rev-list -1 --before="$since" HEAD 2>/dev/null); [ -n "$base" ] || base=4b825dc642cb6eb9a060e54bf8d69288fbee4904; for f in "$@"; do if git cat-file -e "$base:$f" 2>/dev/null; then git diff --numstat "$base" -- "$f"; elif [ -f "$f" ]; then printf \'%s\\t0\\t%s\\tnew\\n\' "$(grep -c \'\' "$f")" "$f"; fi; done'
+  CHANGED_SCRIPT
 // Each file listed, the most changed first, its counts kept with the whole
 const codeOf = async ($: EngineInterface, byTop: Map<string, string[]>, since: number): Promise<CodeMade | undefined> => {
   const files: CodeFile[] = []

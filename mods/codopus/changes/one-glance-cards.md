@@ -1,0 +1,6 @@
+- A card that asks for your press now asks in one sentence what is about to happen, in the task's own words for that step, such as "Choose the passkey and continue?", never "Claude Code blocked this command. Run it anyway?" over a guess made from the command.
+- Presses on a task's own screen are named by the buttons they press, read from the page, never by their spots, and the card says when none of them pays, sends or deletes.
+- Once you allow such presses, the same step's next presses on that screen run without asking again; one that pays, sends or deletes still asks on a card of its own.
+- A release you allowed runs on that press: Claude Code holding it no longer asks a second time.
+- A payment of nothing, as a task sends to find out what a new key may do, moves no money and asks nothing; "Send $0.00 through Stripe?" is gone. Tasks are now told to find out what a key may do by reading.
+- Confirmation cards are a question and two short lines, why and whether it can be undone: the lines about where it happens, which task it is part of and how Codopus read it are gone.

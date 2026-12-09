@@ -658,11 +658,14 @@ declare global {
   export import deployFolder = M35.deployFolder
   export import HIDE_COMMAND = M35.HIDE_COMMAND
   export import isReleased = M35.isReleased
-  export import PLAIN_SYSTEM = M35.PLAIN_SYSTEM
   export import plainCard = M35.plainCard
-  export import plainFallback = M35.plainFallback
-  export import plainLines = M35.plainLines
-  export import plainPrompt = M35.plainPrompt
+  export import BLOCKED_SYSTEM = M35.BLOCKED_SYSTEM
+  export import blockedCard = M35.blockedCard
+  export import blockedPrompt = M35.blockedPrompt
+  export import blockedRead = M35.blockedRead
+  export import onlyRelease = M35.onlyRelease
+  export import COVERED_RAN = M35.COVERED_RAN
+  export import RELEASE_RAN = M35.RELEASE_RAN
   export import pressAct = M35.pressAct
   export import promptWords = M35.promptWords
   export import screenShot = M35.screenShot
@@ -714,6 +717,10 @@ declare global {
   export import TYPED_TALK = M39.TYPED_TALK
   export import TYPED_WHICH_RELEASE = M39.TYPED_WHICH_RELEASE
   export import TYPED_WIDEST = M39.TYPED_WIDEST
+  export import CONNECTOR_SAID = M29.CONNECTOR_SAID
+  export import DISK_LOOK = M29.DISK_LOOK
+  export import NO_MEMORY_BASH_SAID = M29.NO_MEMORY_BASH_SAID
+  export import CHANGED_SCRIPT = M29.CHANGED_SCRIPT
   export import KEY_NOT_GIVEN = M29.KEY_NOT_GIVEN
   export import KEY_ANSWERED = M29.KEY_ANSWERED
   export import BOX_AGAIN = M29.BOX_AGAIN
@@ -752,7 +759,6 @@ declare global {
   export import CATCH_UP_START = M29.CATCH_UP_START
   export import CATCH_UP_WINDOWS = M29.CATCH_UP_WINDOWS
   export import BLOCKED_RELEASE_ASK = M29.BLOCKED_RELEASE_ASK
-  export import PRESS_ONLY = M29.PRESS_ONLY
   export import CONNECTOR_ASK = M29.CONNECTOR_ASK
   export import MOVED_SAID = M29.MOVED_SAID
   export import UNREACHED = M29.UNREACHED

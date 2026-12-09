@@ -952,7 +952,6 @@ export const CATCH_UP_WINDOWS = `${CATCH_UP_LOG}exec nice -n 10 "$@" >> "$l" 2>&
 // one: a Release it press that ran the release itself would take every release out of Claude Code's own check
 export const BLOCKED_RELEASE_ASK = 'Claude Code blocked the release you allowed. Run it anyway?'
 // Said on its card: a typed allow in the chat answers other blocks, never this one (typed.tsx)
-export const PRESS_ONLY = "Only your press on Allow runs it. Typing allow in the chat doesn't."
 // A connector's tool Claude Code refused, such as a cost to confirm (21 Nov: Supabase's confirm_cost, refused six times after Dima's
 // yes on the card and once after his yes in the chat). Claude Code counts no yes that reaches a task through the panel or the chat
 // as the person's, and Codopus does not call the tool in the task's place: only a rule in the person's own Claude Code settings,
@@ -1257,3 +1256,15 @@ export const RUN_RUNNING = (allow: string, cwd: string, logFile: string, stops: 
   `{Name} pressed "${allow}" on your card for the command Claude Code refused, and it is running for them now, as their own, in ${cwd}. Its output goes to ${logFile}, which you can read as it runs; when it ends, its last lines come to you as a message, which starts you again if you ended your step. ${stops} Do not run it yourself: carry on with what does not need it, or end your step.`
 export const RUN_RAN = (allow: string, cwd: string, command: string, how: string, log: string | undefined, tail: string) =>
   `{Name} pressed "${allow}" on your card for the command Claude Code refused, and it ran for them once, as their own, in ${cwd}:\n${command}\nIt ${how}. Its whole output is in ${log}; ${tail ? `its last lines:\n${tail}` : 'it printed nothing.'}\nThat press is no permission: Claude Code still decides each call of yours, so do not run it, or another way to the same end, yourself. Use what it printed; to have it run again, ask {name} with the command.`
+// Texts of the hooks parts kept here, as the joined hooks file has a size the engine stops reading at (build.mjs)
+export const DISK_LOOK =
+  "# disk left\ndf -Pk \"$HOME\" 2>/dev/null | tail -n 1; echo @@POWER@@; if [ -d /sys/class/power_supply ]; then grep -H '' /sys/class/power_supply/*/type /sys/class/power_supply/*/scope /sys/class/power_supply/*/capacity /sys/class/power_supply/*/status 2>/dev/null; else pmset -g batt 2>/dev/null; fi; true"
+export const NO_MEMORY_BASH_SAID =
+  "Change {name}'s own settings and texts (config.json, the memory folder's rules and roles, a repo's release.local) only with the Edit or Write tool, never a command: the change then waits on the task's card for {name}'s press. To read one, use the Read tool, or cat or jq."
+export const CHANGED_SCRIPT =
+  'cd "$1" || exit 1; since=$2; shift 2; base=$(git rev-list -1 --before="$since" HEAD 2>/dev/null); [ -n "$base" ] || base=4b825dc642cb6eb9a060e54bf8d69288fbee4904; for f in "$@"; do if git cat-file -e "$base:$f" 2>/dev/null; then git diff --numstat "$base" -- "$f"; elif [ -f "$f" ]; then printf \'%s\\t0\\t%s\\tnew\\n\' "$(grep -c \'\' "$f")" "$f"; fi; done'
+export const CONNECTOR_SAID = (name: string, input: string, reason: string, rule: string, isWindows: boolean, TRY_AGAIN: string) => [
+    `It wanted to ${name}${input ? `: ${input}` : '.'}`,
+    `${reason ? `Blocked as “${reason}”. ` : ''}Claude Code never counts a yes on this card or in the chat as yours for this: only your own Claude Code settings let it through.`,
+    `${isWindows ? 'Copy the command, paste it in Git Bash and press Return' : 'Open in Terminal and press Return'}: it adds ${rule} to your Claude Code settings, so your tasks may do this from now on, and nothing else. Then press ${TRY_AGAIN}.`,
+]

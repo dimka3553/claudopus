@@ -471,6 +471,8 @@ const RELEASE_ALLOWED = 60 * 60_000
 const RELEASE_IT = 'Release it'
 // (`deployed`: the one deploy to production of that worktree the same press covers, gateConfirm)
 const releaseAllowed = new Map<string, { folder: string; branch: string; at: number; tips?: string[]; deployed?: boolean }>()
+// The calls a press let through that only release, with what their grant names: one Claude Code then refuses runs on that press (prompts.tsx)
+const releasedCalls = new Map<string, string>()
 // A press on a result's go-ahead while its task asked for none (results-tab.tsx, pushResult): that task's go-ahead all the same,
 // for RELEASE_ALLOWED, only in this code's memory. Its next ask for the go-ahead is answered by it at once (tools.tsx), and its next
 // run of the release runner goes through as one after its card's press would (gateRelease)
@@ -537,6 +539,7 @@ const gateRelease = async ($: EngineInterface, e: ToolCallInput, next: { signal?
       return { deny: GATE_UNSEALED(), grants: [] }
     }
     grants.push(grant)
+    if (calls.length === 1 && onlyRelease(String((e as { command?: unknown }).command ?? ''))) releasedCalls.set(e.tool_use_id, `${repo}\n${branch}`)
   }
   return { grants }
 }
@@ -587,7 +590,7 @@ const gateConfirm = async ($: EngineInterface, e: ToolCallInput, next: { signal?
     // A press on its screen is asked with a picture of that screen as it stands now, the press outlined (8 Dec, the person: "it would
     // be useful also to receive a screenshot of the thing that it's trying to do")
     const picture = !isOnce && first.aim && first.seal ? await screenPicture($, first.seal.screen, id, first.aim.box) : ''
-    const act = picture && first.aim && first.seal ? (pressAct(first.aim, first.seal.screen, true) ?? first) : first
+    const act = first
     const said = isOnce ? 'once' : await holdGate($, next, { id, call: e.tool_use_id, kind: 'confirm', host: act.ask, command: shown, ask: act.ask, about: act.lines.join('\n\n'), yes: act.yes, ...(act.no ? { no: act.no } : {}), ...(act.seal ? { screen: act.seal.screen } : {}), ...(picture ? { pictures: [picture] } : {}), at: await nowOf($), ...(e.agentId ? { from: e.agentId } : {}) }, card ? top : '')
     const gate = { kind: 'confirm' as const }
     if (said !== 'once') return (await dropGrants($, grants), { deny: gateRefused(said, gate, id), grants: [] })
