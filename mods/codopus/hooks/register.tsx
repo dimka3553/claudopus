@@ -42,7 +42,7 @@ import { HISTORY_MOST, PAGE_FRESH, PAGE_SYSTEM, factCalls, gainedSince, holdsSte
 import { readsOnly } from './reads'
 import { mark, madeKindOf, TILE_W, TILE_H, SVG_FONT, pageIcon, endingOf, ENDING_COLORS, iconOf, svgOfIcon, tileSvg, clipId, tilePicture, tilePlay, tileBadge, tileIcon, oneTile, pileTile, BAR_W, BAR_H, BAR_CELLS, ADDED, REMOVED, barShare, barSvg, barCells, linesWord, sharedStart, bareName } from './tiles'
 import type { Face } from './tiles'
-import { openRow, cardShows, shownItems } from './openrow'
+import { cardShows, shownItems } from './openrow'
 import type { OpenItem } from './openrow'
 import { feedbackBody, feedbackId, feedbackOf, feedbackPage, feedbackReady, feedbackSent, feedbackTask, feedbackText, feedbackView, FEEDBACK_API, FEEDBACK_DIR, FEEDBACK_EMPTY, FEEDBACK_NONE, FEEDBACK_PANE, FEEDBACK_SHOWN, FEEDBACK_TITLE, isFeedbackId, namesOf, PROBLEM_MOST, setupLine } from './feedback'
 import type { Feedback, FeedbackActs, FeedbackMode } from './feedback'
@@ -3209,8 +3209,6 @@ void panelStart($, { fork: false, background: true, subagentType: 'codopus:task'
 .then(started => void (press && started && pushPressed.set(started, press)))
 .catch(err => log($, `result not continued: ${String(err)}`))
 }
-const REPORTS_PANE = 'reports'
-const REPORTS_TITLE = 'Results'
 const REPORT_PANES = 3
 const paneOf = (r: Report) => {
 const id = `report-${r.id.replace(/[^A-Za-z0-9_-]/g, '-')}`
@@ -3288,6 +3286,7 @@ await log($, `front ${id} again: shown ${Boolean(now?.isShown)}, drawn ${Boolean
 }
 const closeUndrawn = async ($: EngineInterface) => {
 const panes = await $.ui.panes().catch(() => [])
+if (panes.some(pane => pane.id === 'reports')) await $.ui.close({ id: 'reports' }).catch(() => undefined)
 if (!panes.some(pane => pane.isPlaced)) return
 for (const pane of panes) {
 if (pane.id === LIST || pane.isPlaced) continue
@@ -3325,7 +3324,6 @@ const kept = (await ownReports($)).filter(one => Boolean(one.archived) !== isArc
 const rounds = entriesOf(kept).find(entry => entry.some(one => one.id === r.id)) ?? []
 const now = await nowOf($)
 for (const one of rounds) await markReport($, one, isArchived ? { archived: now } : { archived: undefined, broughtBack: now }).catch(err => log($, `result ${one.id} not ${isArchived ? 'archived' : 'brought back'}: ${String(err)}`))
-if (!isArchived && reportsListed.size) reportsListed = new Set([...reportsListed, ...rounds.map(one => one.id)])
 if (isArchived) {
 const tabs = new Set(rounds.map(paneOf))
 for (const pane of (await $.ui.panes()).filter(one => tabs.has(one.id))) await $.ui.close({ id: pane.id }).catch(() => undefined)
@@ -3334,7 +3332,6 @@ for (const pane of (await $.ui.panes()).filter(one => tabs.has(one.id))) await $
 .catch(err => log($, `result ${r.id} not ${isArchived ? 'archived' : 'brought back'}: ${String(err)}`))
 .finally(() => (archiving.delete(entry), redraw($)))
 }
-let reportsListed = new Set<string>()
 const subjectOf = (r: Report) => slug(r.subject || r.title) || r.id
 const ENTRIES_HELD = 6
 const entriesHeld = new Map<string, number[][]>()
@@ -3364,130 +3361,8 @@ const places = [...list.reduce((all, r, n) => all.set(find(r.id), [...(all.get(f
 return heldIn(entriesHeld, key, places, ENTRIES_HELD).map(entry => entry.map(n => list[n] as Report))
 }
 const aboutWords = (text: string) => new Set(slug(text).split('-').filter(word => word.length >= 4 && !['with', 'from', 'that', 'this', 'into', 'your', 'what', 'when', 'work'].includes(word)))
-const openReports = ($: EngineInterface) => {
-presses += 1
-return comingTab(
-(async () => {
-reportsListed = new Set((await ownReports($)).map(r => r.id))
-redraw($)
-await front($, REPORTS_PANE, REPORTS_TITLE)
-})(),
-)
-}
 const day = (at: number, now: number) => dated(at, now).split(',')[0] ?? ''
 const time = (at: number, now: number) => (day(at, now) === day(now, now) ? (dated(at, now).split(', ')[1] ?? '') : dated(at, now))
-const reportsButton = ($: EngineInterface, ui: Ui, all: Report[], isKeyed = false) => {
-const { Box, Button } = ui
-const list = all.filter(r => !r.archived)
-if (!list.length) return null
-return (
-<Box key="reports-button" flexDirection="row" alignItems="center" gap={1} flexShrink={0}>
-<Button key={`reports-open-${presses}`} label={`Results ${entriesOf(list).length}`} hotkey={isKeyed ? 'r' : undefined} plain={isKeyed ? true : undefined} onPress={() => void openReports($).catch(err => log($, `reports not opened: ${String(err)}`))} />
-</Box>
-)
-}
-const RECENT = 5
-let isEarlierOpen = false
-let isArchivedOpen = false
-const RESULTS_PAGE = 50
-let earlierMost = RESULTS_PAGE
-let archivedMost = RESULTS_PAGE
-const fewerResults = () => {
-if (earlierMost <= RESULTS_PAGE && archivedMost <= RESULTS_PAGE) return false
-earlierMost = Math.max(RESULTS_PAGE, earlierMost - RESULTS_PAGE)
-archivedMost = Math.max(RESULTS_PAGE, archivedMost - RESULTS_PAGE)
-return true
-}
-const when = (at: number, now: number) => (day(at, now) === day(now, now) ? time(at, now) : new Date(at).getFullYear() === new Date(now).getFullYear() ? day(at, now) : String(new Date(at).getFullYear()))
-const reportsView = ($: EngineInterface, ui: Ui, all: Report[], now: number, line: number, height = 0) => {
-const { Box, Button, Text } = ui
-const list = all.filter(r => !r.archived)
-const gone = entriesOf(all.filter(r => r.archived))
-const shown = reportsListed.size ? entriesOf(list).filter(entry => entry.some(r => reportsListed.has(r.id))).flat() : list
-const entries = entriesOf(shown)
-const fresh = entriesOf(list).length - entries.length
-const [recent, earlier] = [entries.slice(0, RECENT), entries.slice(RECENT)]
-const gen = drawingMark(REPORTS_PANE, [presses, line, height, fresh, isEarlierOpen, isArchivedOpen, earlierMost, archivedMost, 'isTerminal' in ui, earlier.length, gone.length, ...[recent, isEarlierOpen ? earlier.slice(0, earlierMost) : [], isArchivedOpen ? gone.slice(0, archivedMost) : []].map(group => group.map(entry => (entry[0] ? `${entry[0].id}|${entry[0].title}|${when(entry[0].at, now)}` : '')))])
-const fold = (key: string, label: string, isOpen: boolean, onPress: () => void) => (
-<Box key={key} flexDirection="row" gap={1} height={1} overflow="hidden" alignItems="flex-start" flexShrink={0}>
-<Box width={1} flexShrink={0} />
-<Button key={`${key}-${gen}`} label={`${isOpen ? '▾' : '▸'} ${label}`} plain dimColor onPress={() => void ((presses += 1), onPress(), redraw($))} />
-</Box>
-)
-let rowNo = 0
-const row = (entry: Report[]) => {
-const r = entry[0]
-if (!r) return null
-rowNo += 1
-const digit = 'isTerminal' in ui && rowNo <= 9 ? String(rowNo) : undefined
-return (
-<Box key={`entry-${r.id}`} flexDirection="row" alignItems="center" gap={2} height={1} overflow="hidden" flexShrink={0}>
-<Box flexDirection="row" alignItems="center" gap={1} flexGrow={1} flexShrink={1} minWidth={0}>
-<Box width={1} flexShrink={0} />
-<Box flexGrow={1} flexShrink={1} minWidth={0} alignItems="flex-start">
-<Button key={`report-${r.id}-${gen}`} label={cut(r.title, line - (digit ? 25 : 22))} plain hotkey={digit} onPress={() => openReport($, r.id)} />
-</Box>
-</Box>
-<Box width={6} flexShrink={0} justifyContent="flex-end">
-<Text dimColor>{when(r.at, now)}</Text>
-</Box>
-<Button key={`archive-${r.id}-${gen}`} label="Archive" plain dimColor onPress={() => archiveReport($, r, true)} />
-</Box>
-)
-}
-const rows = (group: Report[][]) => (
-<Box flexDirection="column" flexShrink={0}>
-{group.map(row)}
-</Box>
-)
-const more = (key: string, left: number, onPress: () => void) =>
-left > 0 ? (
-<Box key={key} flexDirection="row" gap={1} height={1} overflow="hidden" alignItems="flex-start" flexShrink={0}>
-<Box width={1} flexShrink={0} />
-<Button key={`${key}-${gen}`} label={`Show ${Math.min(RESULTS_PAGE, left)} more`} plain dimColor onPress={() => void ((presses += 1), onPress(), redraw($))} />
-</Box>
-) : null
-return (
-<Box key="reports" flexDirection="column" gap={1} flexGrow={1}>
-<Box key="reports-head" flexDirection="row" alignItems="center" gap={2} backgroundColor={FILL} paddingX={2} paddingY={1} flexShrink={0}>
-<Box flexGrow={1} flexShrink={1} minWidth={0} flexDirection="row" alignItems="center" gap={1}>
-<Text bold>Results</Text>
-<Text dimColor>{`${entries.length}`}</Text>
-</Box>
-{fresh ? <Button key={`reports-fresh-${gen}`} label={`Show ${fresh} new ${fresh === 1 ? 'result' : 'results'}`} onPress={() => void openReports($).catch(err => log($, `reports not opened: ${String(err)}`))} /> : null}
-</Box>
-{!shown.length && !gone.length ? <Text dimColor>No results yet.</Text> : null}
-{recent.length ? band(ui, 'reports-recent', 'Newest', '', rows(recent)) : null}
-{earlier.length || gone.length ? (
-<Box key="reports-folded" flexDirection="column" backgroundColor={FILL} paddingX={2} paddingY={1} flexShrink={0}>
-{earlier.length ? fold('earlier-fold', `Earlier ${earlier.length}`, isEarlierOpen, () => ((isEarlierOpen = !isEarlierOpen), (earlierMost = RESULTS_PAGE))) : null}
-{earlier.length && isEarlierOpen ? rows(earlier.slice(0, earlierMost)) : null}
-{isEarlierOpen ? more('earlier-more', earlier.length - earlierMost, () => (earlierMost += RESULTS_PAGE)) : null}
-{gone.length ? fold('archived-fold', `Archived ${gone.length}`, isArchivedOpen, () => ((isArchivedOpen = !isArchivedOpen), (archivedMost = RESULTS_PAGE))) : null}
-{gone.length && isArchivedOpen
-? gone.slice(0, archivedMost).map(entry => {
-const r = entry[0]
-if (!r) return null
-return (
-<Box key={`archived-${r.id}`} flexDirection="row" alignItems="center" gap={2} height={1} overflow="hidden" flexShrink={0}>
-<Box flexDirection="row" gap={1} flexGrow={1} flexShrink={1} minWidth={0} alignItems="flex-start">
-<Box width={1} flexShrink={0} />
-<Button key={`report-${r.id}-${gen}`} label={cut(r.title, line - 24)} plain dimColor onPress={() => openReport($, r.id)} />
-</Box>
-<Box width={6} flexShrink={0} justifyContent="flex-end">
-<Text dimColor>{when(r.at, now)}</Text>
-</Box>
-<Button key={`unarchive-${r.id}-${gen}`} label="Bring back" plain onPress={() => archiveReport($, r, false)} />
-</Box>
-)
-})
-: null}
-{isArchivedOpen ? more('archived-more', gone.length - archivedMost, () => (archivedMost += RESULTS_PAGE)) : null}
-</Box>
-) : null}
-</Box>
-)
-}
 const releaseAsk = (card?: Todo) => (card && needsPerson(card) ? asksOf(card).find(ask => ask.release && ask.choices?.[0]) : undefined)
 const pushedNow = new Map<string, { at: number; label: string }>()
 const pushedLine = (card?: Todo) => (card ? pushedSaid(pushedNow.get(card.id) ?? card.pushed, releaseAsk(card)?.at ?? 0, card) : '')
@@ -4977,7 +4852,7 @@ ui,
 '',
 <Box flexDirection="column" gap={1}>
 <Text wrap="wrap">Each message you send in a chat starts a task that Claude does in the background, so the chat stays small and free for your next message.</Text>
-<Text wrap="wrap">This panel shows each task as a card with its to-dos. When a task finishes, Codopus saves its result under Results.</Text>
+<Text wrap="wrap">This panel shows each task as a card with its to-dos. When a task finishes, its card says what it found, and it stays under Done with its result.</Text>
 <Text wrap="wrap">Codopus saves your words, the topics you work on and every result as plain files under Memory. Stats adds up what your tasks cost and the time they saved.</Text>
 </Box>,
 )}
@@ -5925,19 +5800,12 @@ const opened = await openOn($, one.path)
 if (opened.exitCode !== 0) await log($, `${one.path} not opened: ${opened.stderr}`)
 }
 const openPiles = new Set<string>()
+const PICKS_MOST = 3
 const serversOf = (one: Todo) => (one.chat ? [] : [...new Set(jobsOf(one).filter(job => job.kind === 'server' && job.port && !isScreenStart(job.cmd)).map(job => String(job.port)))])
-const seeItems = ($: EngineInterface, one: Todo, onOpenWork: () => void): OpenItem[] => [
+const seeItems = ($: EngineInterface, one: Todo): OpenItem[] => [
 ...shownItems(one.shown, (made, surface) => void ((presses += 1), openMade($, made, '', '', surface as RenderSurface))),
-...serversOf(one).filter(port => !one.shown?.some(given => given.open.includes(`localhost:${port}`))).map(port => ({ key: `server-${port}`, label: `localhost:${port} ↗`, kind: 'link' as const, alt: 'Server', onPress: () => void ((presses += 1), openOn($, `http://localhost:${port}`).catch(err => log($, `server page not opened: ${String(err)}`))) })),
-...thingsOf({ made: (madeNow($, one)?.made ?? []).filter(made => made.isNamed && !one.shown?.some(given => given.open === made.path)) }, () => false).map(thing => ({
-key: thing.key,
-label: `${middleCut(thing.label, 26)}${thing.kind === 'link' ? ' ↗' : ''}`,
-kind: thing.kind,
-alt: thing.kind === 'link' ? 'Link' : thing.kind === 'artifact' ? 'Artifact' : madeKindOf(thing.kind).one.replace(/^\w/, c => c.toUpperCase()),
-path: thing.files[0]?.path,
-onPress: (press: { surface?: string }) => void ((presses += 1), thing.files.length > 1 ? onOpenWork() : thing.files[0] ? openMade($, thing.files[0], '', '', press.surface as RenderSurface) : undefined),
-})),
-]
+...serversOf(one).filter(port => !one.shown?.some(given => given.open.includes(`localhost:${port}`))).map(port => ({ key: `server-${port}`, label: `Open localhost:${port}`, kind: 'link' as const, alt: 'Server', onPress: () => void ((presses += 1), openOn($, `http://localhost:${port}`).catch(err => log($, `server page not opened: ${String(err)}`))) })),
+].slice(0, PICKS_MOST)
 const madeTiles = ($: EngineInterface, ui: Ui, files: FilesMade, pane: string, key: string, owner: string, surface?: RenderSurface, gen = '', isLean = false) => {
 if (!files.made.length && !files.code) return null
 const { Box, Button, Text } = ui
@@ -15736,7 +15604,6 @@ await $.ui.open({ id: LIST, title: LIST_TITLE, rows: PANEL_ROWS, focus: true })
 const refreshPanel = async ($: EngineInterface) => {
 presses += 1
 tasksReset()
-;((isEarlierOpen = false), (isArchivedOpen = false), (earlierMost = RESULTS_PAGE), (archivedMost = RESULTS_PAGE))
 for (const kept of [folds, pictureIn, openPiles, diffWhole, flowPicked, paneSqueezed, lessTried, tooBigLogged, tabFails, topPlaces, listOffsets, heldDrawings, drawnPanes, shownSigns, shownAts, freshUnderWay, freshDrawn, madeAgain]) kept.clear()
 const [, panes] = await Promise.all([update($, view, () => ({ openId: '' })), $.ui.panes().catch(() => [])])
 const others = panes.filter(pane => pane.id !== LIST)
@@ -15819,7 +15686,7 @@ const panelHooks = (on: On) => {
 on('ui.render', { component: 'Pane' }, async ($, e, next) => (await givenIfDrawn($, e, await (async () => {
 const id = e.requestId ?? ''
 await noteTabAsked($, id)
-const isTab = [REPORTS_PANE, PROGRESS_PANE, CONFIG_PANE, ABOUT_PANE, FEEDBACK_PANE, CHANGELOG_PANE, PICTURE_PANE, PANE].includes(id) || [WORK_PANE, FLOW_PANE, MEMORY_PANE, LOG_PANE, DIFF_PANE, PLAN_PANE, 'report-'].some(start => id.startsWith(start))
+const isTab = [PROGRESS_PANE, CONFIG_PANE, ABOUT_PANE, FEEDBACK_PANE, CHANGELOG_PANE, PICTURE_PANE, PANE].includes(id) || [WORK_PANE, FLOW_PANE, MEMORY_PANE, LOG_PANE, DIFF_PANE, PLAN_PANE, 'report-'].some(start => id.startsWith(start))
 if (e.surface === 'desktop' && isTab && !id.startsWith(WORK_PANE) && !id.startsWith(FLOW_PANE)) {
 heldTabs.add(id)
 const key = `${id}|${e.surface}|${e.props.scroll.bodyRows}|${(e.props as { bodyColumns?: number }).bodyColumns ?? ''}|${e.props.scroll.offset > 0 ? 1 : 0}`
@@ -15855,7 +15722,6 @@ return (
 <Box flexDirection="column" gap={1}>
 <Box key="tab-back-row" flexDirection="row" gap={2} height={1} flexShrink={0} paddingX={2}>
 <Button key="tab-back" label="Close" plain hotkey="x" onPress={() => void backToPanel($, id).catch(err => log($, `not back to the panel: ${String(err)}`))} />
-{id.startsWith('report-') ? <Button key="tab-results" label="Results" plain hotkey="r" onPress={() => void openReports($).catch(err => log($, `reports not opened: ${String(err)}`))} /> : null}
 <Text dimColor wrap="truncate-end">{e.props.isFocused ? 'Esc: back to the chat' : 'ctrl+x then Tab to use the keys'}</Text>
 </Box>
 {body}
@@ -16162,10 +16028,9 @@ p.page ? (
 <Text dimColor={p.where !== 'mac'} wrap="wrap">{placeLine(p)}</Text>
 </Box>
 )
-const toSee = (one: Todo): OpenItem[] => [
-...(one.status === 'working' && !one.chat && resultOf(one) ? [{ key: 'part', label: 'Result so far', kind: 'doc' as const, alt: 'Result', onPress: () => openReport($, resultOf(one)?.id ?? '') }] : []),
-...seeItems($, one, () => openWork($, one.id)),
-]
+const picks = (one: Todo): OpenItem[] => (one.chat ? [] : seeItems($, one))
+const pickButtons = (one: Todo) => picks(one).map(item => <Button key={`made-${one.id}-${item.key}-open-${presses}`} label={item.label} onPress={item.onPress as never} />)
+const partOf = (one: Todo) => (one.status === 'working' && !one.chat ? resultOf(one) : undefined)
 const gistOf1 = (one: Todo) => (looksDelivered(one) && !one.chat ? (resultOf(one)?.gist ?? '') : '')
 const gistRows = (one: Todo) => (gistOf1(one) ? (gistOf1(one).length > perRow ? 2 : 1) : 0)
 const small = (one: Todo) => {
@@ -16176,7 +16041,6 @@ const kept = one.items.filter(item => item.state !== 'dropped')
 const done = kept.filter(item => item.state === 'done').length
 const tree = treeUnder(one)
 treeRows.set(one.id, tree.length)
-const toOpen = toSee(one)
 const scope = `card-${one.id}`
 drawnOrder.push(one.id)
 const isMoment = isMomentNow && !isAbovePrompt
@@ -16246,11 +16110,6 @@ return there && pressOf(there) ? (
 </Box>
 {facts(one, false, kept.length > 0 && !stepLine(one, kept) ? `${done} of ${kept.length} to-dos done` : '')}
 </Box>
-{toOpen.length && !(paneId === LIST && squeeze >= 3) ? (
-<Box key={`made-lead-${one.id}`} paddingLeft={lead}>
-{openRow(table, `made-${one.id}`, toOpen, presses, () => void ((presses += 1), openWork($, one.id)))}
-</Box>
-) : null}
 {stepLine(one, kept)}
 {/* Every part under the title starts at the title's own left edge (lead). What the card waits on, each a block, in
                 the order it came */}
@@ -16293,6 +16152,14 @@ return there && pressOf(there) ? (
 <Box flexGrow={1} flexShrink={1} minWidth={0}><Text wrap="wrap">{cut(gistOf1(one), room)}</Text></Box>
 </Box>
 ) : null}
+{partOf(one) ? (
+<Box key={`part-${one.id}`} flexDirection="row" alignItems="flex-start" height={1} flexShrink={0} overflow="hidden">
+<Button key={`made-${one.id}-part-open-${presses}`} label={cut(`Ready now · ${partOf(one)?.gist || partOf(one)?.title || ''}`, Math.max(24, perRow - 2))} plain hover={{ scope: `part-${one.id}`, underline: true }} onPress={() => openReport($, partOf(one)?.id ?? '')} />
+</Box>
+) : null}
+{!looksDelivered(one) && picks(one).length && !(paneId === LIST && squeeze >= 3) ? (
+<Box key={`made-lead-${one.id}`} flexDirection="row" flexWrap="wrap" gap={1} paddingLeft={lead}>{pickButtons(one)}</Box>
+) : null}
 {/* Under Done, where what its task built is, in one line: on main, saved on GitHub as a branch (a press opens the
                 branch's page there), or only on this Mac with what is not pushed or committed (keep.tsx placeWork) */}
 {stage(one) === 'done' && one.place && !isMarkedNow ? placeRow(one, one.place) : null}
@@ -16312,12 +16179,13 @@ return there && pressOf(there) ? (
 {/* Marked done, its presses go at once, the choice made: an empty row of their height holds the card's shape through its
                 green moment (19 Nov, the person: "As soon as I click a button, the buttons should immediately disappear") */}
 {isMarkedNow ? <Box key={`delivered-${one.id}`} height={1} /> : null}
-{!isMarkedNow && looksDelivered(one) && (canDismiss(one) || resultOf(one) || (canChange(one) && 'Input' in table && repliesInBar(e.surface))) ? (
+{!isMarkedNow && looksDelivered(one) && (canDismiss(one) || resultOf(one) || picks(one).length || (canChange(one) && 'Input' in table && repliesInBar(e.surface))) ? (
 <Box key={`delivered-${one.id}`} flexDirection="row" flexWrap="wrap" gap={1} paddingLeft={lead}>
 {canChange(one) && 'Input' in table && repliesInBar(e.surface) ? (
 <Button key={`change-${one.id}-${presses}`} label={isBarOpen('change', one.id) ? 'Close' : one.questions?.length ? 'Reply' : 'Give feedback'} variant={isBarOpen('change', one.id) ? undefined : 'primary'} onPress={press => openBar($, isBarOpen('change', one.id) ? undefined : { kind: 'change', id: one.id }, press.surface)} />
 ) : null}
 {canDismiss(one) && isMeeting ? <Button key={`meet-${one.id}-${presses}`} label={TALK_LABEL} onPress={() => void ((presses += 1), meetDelivery($, one.id).catch(err => log($, `talk not opened: ${String(err)}`)))} /> : null}
+{pickButtons(one)}
 {resultOf(one) ? <Button key={`view-report-${one.id}-${presses}`} label="View report" onPress={() => openReport($, resultOf(one)?.id ?? '')} /> : null}
 {canDismiss(one) ? <Button key={`dismiss-${one.id}-${presses}`} label="Mark as done" onPress={() => void ((presses += 1), dismiss($, one.id).catch(err => log($, `card not marked done: ${String(err)}`)))} /> : null}
 </Box>
@@ -17432,7 +17300,7 @@ const waitsCount = notices.length + askCards.reduce((n, one) => n + waitsOn(one)
 const blocksSign = (one: Todo, isOwn = false) => {
 const isKept = (need: Need) => !isOwn || !isAskOf(need, one.id)
 const rows = cardNeeds(one).filter(isKept).map(need => ({ at: need.at, rows: blockRows(need) }))
-return [one.id, toSee(one).length ? 'made' : '', gistRows(one), one.items.some(item => item.state === 'doing') ? 'doing' : '', rows.sort((a, b) => a.at - b.at).map(block => block.rows).join(','), isOwn ? '' : (picsShown.get(one.id) ?? []).join('')].join(':')
+return [one.id, `${picks(one).length}${partOf(one) ? 'p' : ''}`, gistRows(one), one.items.some(item => item.state === 'doing') ? 'doing' : '', rows.sort((a, b) => a.at - b.at).map(block => block.rows).join(','), isOwn ? '' : (picsShown.get(one.id) ?? []).join('')].join(':')
 }
 const cardSign = (one: Todo) =>
 [
@@ -17527,7 +17395,6 @@ nameLine(ui, updated)
 </Box>
 {outCard}
 <Box key="head-buttons" flexDirection="row" flexWrap="wrap" columnGap={isKeyed ? 2 : 1} rowGap={e.surface === 'terminal' ? 0 : 1}>
-{reportsButton($, ui, kept, isKeyed)}
 {progressButton($, ui, isKeyed)}
 {configButton($, ui, isKeyed)}
 {aboutButton($, ui, isKeyed)}
@@ -17639,22 +17506,6 @@ if (answersOnWay.size || wakes.length) await sendWakes($, true).catch(err => log
 if (heldSends.length) await sendHeld($).catch(err => log($, `message not sent: ${String(err)}`))
 return r
 })
-on('ui.render', { component: 'Pane', requestId: REPORTS_PANE }, async ($, e) => {
-const { Box } = uiOf($, e)
-void reportsLooked($).catch(() => undefined)
-await read($, reportsMark)
-const kept = await ownReports($)
-const line = Math.max(24, Math.floor((e.props.bodyColumns - 8) * (e.surface === 'terminal' ? 1 : 1.25)))
-const now = await nowOf($)
-const drawn = () => (
-<Box flexDirection="column" gap={1} minHeight={e.props.scroll.bodyRows}>
-{reportsView($, uiOf($, e), kept, now, line, e.props.scroll.bodyRows)}
-</Box>
-)
-let drawing = drawn()
-while (!drawingFits(drawing) && fewerResults()) drawing = drawn()
-return drawing
-}).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))
 on('ui.render', { component: 'Pane', requestId: PROGRESS_PANE }, async ($, e) => {
 const ui = uiOf($, e)
 const px = e.props.bodyColumns * 7.4 - 32

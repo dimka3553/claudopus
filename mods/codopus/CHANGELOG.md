@@ -2,6 +2,11 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.463 · 9 December 2026
+- The Results tab is gone from the panel. You had stopped opening it once Delivered cards kept every result in front of you: every task that ended is under Done, with its result a press away, and search finds the older ones.
+- A card no longer has a row of files, with their icons, names and counts such as `890 pictures`. What a task chose for you to open is a button on its card in the task's own few words, such as `The brand book`, next to Mark as done; a server it runs is `Open localhost:8791`. Everything else it made is in its result and its Details.
+- A part a task hands in early is one line on its card, `Ready now` and that part's own first words, in place of `Result so far`.
+
 ## 0.2.462 · 9 December 2026
 - A message you write to a task just as it finishes is no longer lost: the task's result is sent back to it with your words, and comes to you only once it answers them. Before, the result went out as it was and stood under your question as if it were the answer.
 - When you ask a task to show you something, a result that only says it is done, or names a branch, a commit or a file, goes back to the task: what you asked to see comes in the result itself, as the things or as pictures.

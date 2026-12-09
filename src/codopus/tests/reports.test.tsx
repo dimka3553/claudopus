@@ -1,6 +1,6 @@
 // Results: kept, listed, opened, changed, put away and brought back, and rounds of one work
 
-test('finished work leaves a result for good that asks nothing: its pictures copied, listed under Results, opened, changed from the one box above the chat by its own task, named to the chat, and its card dismissed', async ($, on) => {
+test('finished work leaves a result for good that asks nothing: its pictures copied, opened from its card, changed from the one box above the chat by its own task, named to the chat, and its card dismissed', async ($, on) => {
   // (its picture's small copy can be read and measured, so the result draws it)
   const { files, submitted, clock, copied, opened, resumed, kindTools } = world(on, { sips: argv => (argv.includes('-g') ? 'pixelWidth: 160\npixelHeight: 120\n' : undefined), bytes: path => (path.includes('/thumbs/') ? 'AAAA' : undefined) })
   // A write of the cards held until the test lets it land (below, a Dismiss)
@@ -59,9 +59,9 @@ test('finished work leaves a result for good that asks nothing: its pictures cop
 
   const bar = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
   const pane = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
-  // On the Codopus pane the reports are one small button, with no mark
+  // The Codopus pane has no list of results and no button for one
   expect(await pane.find({ type: 'Text', text: /^Results$/ })).toBeUndefined()
-  expect((await keyed(pane, 'reports-open'))?.props.label).toBe('Results 1')
+  expect((await pane.findAll({ type: 'Button' })).filter(b => /^Results/.test(String(b.props.label)) || /^reports-open/.test(b.key ?? ''))).toEqual([])
   expect(await pane.find({ type: 'Text', text: /^●$/ })).toBeUndefined()
   // Its task is done, in green, and waits for nobody: no question from its result on the card, nothing to press for one, and the
   // header counts nothing as waiting
@@ -70,22 +70,9 @@ test('finished work leaves a result for good that asks nothing: its pictures cop
   expect(await pane.find({ type: 'Text', text: /^Result ready|Shall I send it to the team/ })).toBeUndefined()
   expect((await pane.findAll({ type: 'Box' })).filter(b => b.props.backgroundColor === '#E5A50A').length).toBe(0)
   expect((await pane.findAll({ type: 'Button' })).filter(b => /^result-ask-/.test(b.key ?? '') || ['Yes', 'No', 'Not now', 'Answer in words'].includes(String(b.props.label)))).toEqual([])
-  // Pressed, it opens the list as a pane of its own; the Codopus pane stays as it was
-  await pressed(pane, 'reports-open')
-  expect(opened).toContain('reports')
-  expect(await pane.find({ type: 'Text', text: /^Results$/ })).toBeUndefined()
-  const list = await $.ui.mount({ ...LIST, requestId: 'reports', props: { ...LIST.props, title: 'Reports', bodyColumns: 80 }, surface: 'desktop' } as never)
-  expect((await list.find({ type: 'Text', text: /^Results$/ }))?.props.bold).toBe(true)
-  expect(await list.find({ type: 'Text', text: /^Waiting$/ })).toBeUndefined()
-  // One line a row: its title, when, and Archive; nothing under it, and no mark
-  expect((await keyed(list, `report-${folder.split('/').pop()}`))?.props.label).toBe('Weekly revenue')
-  expect(await list.find({ type: 'Text', text: /^\d\d:\d\d$/ })).toBeDefined()
-  expect(await list.find({ type: 'Text', text: /^●$/ })).toBeUndefined()
-  expect(await list.find({ type: 'Text', text: /Revenue rose/ })).toBeUndefined()
-  expect((await keyed(list, `archive-${folder.split('/').pop()}`))?.props.label).toBe('Archive')
-
-  // A report opens as a pane of its own, named after it: what its task made, the finding, the report, how to go on from it
-  await pressed(list, `report-${folder.split('/').pop()}`)
+  // Its card's View report opens the result as a pane of its own, named after it: what its task made, the finding, the report,
+  // how to go on from it
+  await pressed(pane, 'view-report-a1')
   const id = `report-${folder.split('/').pop()}`
   await until(async () => opened.includes(id) || undefined)
   const one = await $.ui.mount({ ...LIST, requestId: id, props: { ...LIST.props, title: 'Weekly revenue', bodyColumns: 80 }, surface: 'desktop' } as never)
@@ -285,19 +272,11 @@ test('work started from a report keeps its own report linked to it, beside the o
   await clock.advance(70_000)
   await until(async () => ([...files.keys()].filter(path => path.endsWith('/meta.json')).length === 3 ? true : undefined))
 
-  const list = await $.ui.mount({ ...LIST, requestId: 'reports', props: { ...LIST.props, title: 'Reports', bodyColumns: 80 }, surface: 'desktop' } as never)
-  const rows = (await list.findAll({ type: 'Button' })).filter(one => /^report-\d{8}/.test(one.key ?? ''))
-  expect(rows.map(one => one.props.label)).toEqual(['Revenue again'])
-  expect((await list.find({ type: 'Text', text: /^Results$/ }))?.props.bold).toBe(true)
-  expect(await list.find({ type: 'Text', text: /^1$/ })).toBeDefined()
-  // No subject heading, no line under the row, no fold of rounds in the list
-  expect((await list.findAll({ type: 'Text' })).filter(text => text.text === 'Revenue' || /Revenue rose/.test(text.text))).toHaveLength(0)
-  expect((await list.findAll({ type: 'Button' })).some(one => /^rounds-/.test(one.key ?? ''))).toBe(false)
-
-  // Opened, a report names what it started from and its other rounds; a fourth report pane closes the one opened longest ago
-  const newest = (await list.findAll({ type: 'Button' })).filter(one => /^report-\d{8}/.test(one.key ?? ''))[0]
-  await list.press({ key: newest?.key ?? '' })
-  const id = `report-${String(newest?.key).replace(/^report-/, '').replace(/-\d+$/, '')}`
+  // Opened from its card, the newest names what it started from and its other rounds
+  const pane = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
+  await until(async () => keyed(pane, 'view-report-a1'))
+  await pressed(pane, 'view-report-a1')
+  const id = (await until(async () => opened.find(one => one.startsWith('report-')))) ?? ''
   await until(async () => opened.includes(id) || undefined)
   const one = await $.ui.mount({ ...LIST, requestId: id, props: { ...LIST.props, title: 'Revenue again', bodyColumns: 80 }, surface: 'desktop' } as never)
   const kin = (await one.findAll({ type: 'Button' })).map(button => String(button.props.label))
@@ -306,18 +285,22 @@ test('work started from a report keeps its own report linked to it, beside the o
 })
 
 test('a report opened when three are open closes the one opened longest ago', async ($, on) => {
-  const { files, opened, closed } = world(on, { panes: ['codopus', 'report-a', 'reports', 'report-b', 'report-c'] })
-  const r = { id: 'd', title: 'Fourth', subject: 'Fourth', at: 1_600_000_000_000, chat: 'c', chatId: 'c', folder: '/repo', gist: 'It was found.', files: [], agent: '' }
-  files.set(`${MEMORY}/reports/d/meta.json`, JSON.stringify(r))
-  files.set(`${MEMORY}/reports/d/report.md`, 'It was found.\n')
+  const { files, opened, closed } = world(on, { panes: ['codopus', 'report-a', 'report-b', 'report-c'] })
+  const base = { chat: 'c', chatId: 'c', folder: '/repo', gist: 'It was found.', files: [], agent: '' }
+  // (a result with no card left is opened from the result that came from it)
+  for (const r of [{ ...base, id: 'd', title: 'Fourth', subject: 'Fourth', at: 1_600_000_000_000 }, { ...base, id: 'e', title: 'Fifth', subject: 'Fourth', at: 1_600_000_100_000, from: 'd' }]) {
+    files.set(`${MEMORY}/reports/${r.id}/meta.json`, JSON.stringify(r))
+    files.set(`${MEMORY}/reports/${r.id}/report.md`, 'It was found.\n')
+  }
   await $.session.start(start)
-  const list = await $.ui.mount({ ...LIST, requestId: 'reports', props: { ...LIST.props, title: 'Reports', bodyColumns: 80 }, surface: 'desktop' } as never)
-  await pressed(list, 'report-d')
+  const tab = await $.ui.mount({ ...LIST, requestId: 'report-e', props: { ...LIST.props, title: 'Fifth', bodyColumns: 80 }, surface: 'desktop' } as never)
+  await until(async () => keyed(tab, 'report-kin-d'))
+  await pressed(tab, 'report-kin-d')
   await until(async () => opened.includes('report-d') || undefined)
   expect(closed.filter(id => id.startsWith('report-'))).toEqual(['report-a'])
 })
 
-test('a result saved earlier that lists questions shows them as plain text under Questions it left, with nothing to press; the list has no group of what waits, the chat is told of no question, and a change asked of it goes as the person\'s message', async ($, on) => {
+test('a result saved earlier that lists questions shows them as plain text under Questions it left, with nothing to press; the chat is told of no question, and a change asked of it goes as the person\'s message', async ($, on) => {
   const { files, submitted, resumed } = world(on)
   const filled: string[] = []
   on('prompt.fill', (_, e) => (filled.push(e.text), { isFilled: true }))
@@ -334,14 +317,8 @@ test('a result saved earlier that lists questions shows them as plain text under
   await $.session.start(start)
   // The panel counts none of them as waiting
   const pane = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
-  expect((await keyed(pane, 'reports-open'))?.props.label).toBe('Results 3')
   expect(await pane.find({ type: 'Text', text: /\d waiting/ })).toBeUndefined()
   await pane.unmount()
-  // The list is newest first, whatever a result lists
-  const list = await $.ui.mount({ ...LIST, requestId: 'reports', props: { ...LIST.props, title: 'Reports', bodyColumns: 80 }, surface: 'desktop' } as never)
-  expect(await list.find({ type: 'Text', text: /^3$/ })).toBeDefined()
-  expect(await list.find({ type: 'Text', text: /^Waiting$/ })).toBeUndefined()
-  expect((await list.findAll({ type: 'Button' })).filter(one => /^report-/.test(one.key ?? '')).map(one => one.props.label)).toEqual(['Ends', 'Two', 'Old'])
   // Opened, each shows what it listed as dim text between its title and its summary, in the order it listed them, and no button
   // but Archive and Continue; one that lists nothing has no such part
   const cases: { id: string; heads: string[]; left: string[] }[] = [
@@ -379,8 +356,8 @@ test('a result saved earlier that lists questions shows them as plain text under
   expect(told).not.toContain('Shall I go on?')
 })
 
-test('a result archived with one press leaves the list, its tab, the count and the note, keeps its text, and comes back from the folded Archived row', async ($, on) => {
-  const { files, closed } = world(on, { panes: ['codopus', 'reports', 'report-b'] })
+test('a result archived with one press on its own tab closes the tab and leaves the note, every round of its work with it, keeps its text, and comes back with Bring back there', async ($, on) => {
+  const { files, closed } = world(on, { panes: ['codopus', 'report-b', 'report-a1'] })
   const base = { subject: 'S', chat: 'c', chatId: 'c', folder: '/repo', files: [] }
   const reps = [
     { ...base, id: 'a0', title: 'Revenue', at: 1_600_000_000_000, gist: 'Revenue was flat.', agent: 'w1' },
@@ -392,27 +369,27 @@ test('a result archived with one press leaves the list, its tab, the count and t
     files.set(`${MEMORY}/reports/${r.id}/meta.json`, JSON.stringify(r))
     files.set(`${MEMORY}/reports/${r.id}/report.md`, `${r.gist}\n`)
   }
+  const archived = (id: string) => JSON.parse(files.get(`${MEMORY}/reports/${id}/meta.json`) ?? '{}').archived
   await $.session.start(start)
   const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
-  const list = await $.ui.mount({ ...LIST, requestId: 'reports', props: { ...LIST.props, title: 'Reports', bodyColumns: 80 }, surface: 'desktop' } as never)
-  expect(await list.find({ type: 'Text', text: /^3$/ })).toBeDefined()
 
   // From its tab: the tab closes, and the text stays as it was
   const tab = await $.ui.mount({ ...LIST, requestId: 'report-b', surface: 'desktop' } as never)
+  expect((await keyed(tab, 'report-archive'))?.props.label).toBe('Archive')
   await pressed(tab, 'report-archive')
   await until(async () => closed.includes('report-b') || undefined)
-  expect(JSON.parse(files.get(`${MEMORY}/reports/b/meta.json`) ?? '{}').archived).toBe(1_700_000_000_000)
+  expect(archived('b')).toBe(1_700_000_000_000)
   expect(files.get(`${MEMORY}/reports/b/report.md`)).toBe('A bot wave.\n')
-  expect(await until(async () => list.find({ type: 'Text', text: /^2$/ }))).toBeDefined()
-  expect((await keyed(pane, 'reports-open'))?.props.label).toBe('Results 2')
   expect(await pane.find({ type: 'Text', text: '●' })).toBeUndefined()
+  await tab.unmount()
 
-  // From its row: every round of that work goes
-  await pressed(list, 'archive-a1')
-  await until(async () => (JSON.parse(files.get(`${MEMORY}/reports/a0/meta.json`) ?? '{}').archived ? true : undefined))
-  expect(JSON.parse(files.get(`${MEMORY}/reports/a1/meta.json`) ?? '{}').archived).toBeDefined()
-  expect(await until(async () => list.find({ type: 'Text', text: /^1$/ }))).toBeDefined()
-  expect(await keyed(list, 'report-a1')).toBeUndefined()
+  // Every round of that work goes with its newest
+  const rounds = await $.ui.mount({ ...LIST, requestId: 'report-a1', surface: 'desktop' } as never)
+  await pressed(rounds, 'report-archive')
+  await until(async () => (archived('a0') ? true : undefined))
+  expect(archived('a1')).toBeDefined()
+  await until(async () => closed.includes('report-a1') || undefined)
+  await rounds.unmount()
 
   // The chat is told only of the one kept, and of no question
   const told = (await $.prompt.submit({ text: 'what is new', wait: false, origin: composer })).context?.join('\n') ?? ''
@@ -421,38 +398,18 @@ test('a result archived with one press leaves the list, its tab, the count and t
   expect(told).not.toContain('reports/a1/')
   expect(told).not.toContain('Block them?')
 
-  // The way back: one folded row, unfolded to each with Bring back
-  expect((await keyed(list, 'archived-fold'))?.props.label).toBe('▸ Archived 2')
-  expect(await keyed(list, 'unarchive-b')).toBeUndefined()
-  await pressed(list, 'archived-fold')
-  expect((await keyed(list, 'archived-fold'))?.props.label).toBe('▾ Archived 2')
-  await pressed(list, 'unarchive-b')
-  await until(async () => (JSON.parse(files.get(`${MEMORY}/reports/b/meta.json`) ?? '{}').archived ? undefined : true))
-  expect(await until(async () => list.find({ type: 'Text', text: /^2$/ }))).toBeDefined()
-  expect(await list.find({ type: 'Text', text: /^Waiting$/ })).toBeUndefined()
-  expect((await keyed(list, 'archived-fold'))?.props.label).toBe('▾ Archived 1')
-
-  // An archived one opened from the row says so, with Bring back in place of Archive
-  const old = await $.ui.mount({ ...LIST, requestId: 'report-a1', surface: 'desktop' } as never)
+  // An archived one opened says so, with Bring back in place of Archive; pressed, it is kept again
+  const old = await $.ui.mount({ ...LIST, requestId: 'report-b', surface: 'desktop' } as never)
   expect((await keyed(old, 'report-archive'))?.props.label).toBe('Bring back')
   expect(await old.find({ type: 'Text', text: /· archived$/ })).toBeDefined()
-
-  // One that came after the list was opened, archived and brought back, is listed in its place
-  await pressed(pane, 'reports-open')
-  const d = { ...base, id: 'd', title: 'Later', subject: 'Later', at: 1_600_000_400_000, gist: 'Came later.', agent: '' }
-  files.set(`${MEMORY}/reports/d/meta.json`, JSON.stringify(d))
-  files.set(`${MEMORY}/reports/d/report.md`, 'Came later.\n')
   await pressed(old, 'report-archive')
-  const later = await $.ui.mount({ ...LIST, requestId: 'report-d', surface: 'desktop' } as never)
-  await until(async () => ((await keyed(later, 'report-archive'))?.props.label === 'Archive' ? true : undefined))
-  await pressed(later, 'report-archive')
-  await until(async () => keyed(list, 'unarchive-d'))
-  await pressed(list, 'unarchive-d')
-  expect(await until(async () => keyed(list, 'report-d'))).toBeDefined()
+  await until(async () => (archived('b') ? undefined : true))
+  expect(await until(async () => ((await keyed(old, 'report-archive'))?.props.label === 'Archive' ? true : undefined))).toBe(true)
+  expect(archived('a1')).toBeDefined()
 })
 
-test('the results list is one line a row, newest first with no group of what waits: the five newest, the rest folded, rounds of one work as one row, archived and told as one', async ($, on) => {
-  const { files } = world(on, { panes: ['codopus', 'reports'] })
+test('rounds of one work by several tasks, each started from the one before, are one: the newest lists the earlier ones, they are archived together, and the chat is told of the newest alone and of no question any lists', async ($, on) => {
+  const { files } = world(on, { panes: ['codopus'] })
   const base = { chat: 'c', chatId: 'c', folder: '/repo', files: [], gist: 'A long line that no row shows.' }
   const at = (n: number) => 1_700_000_000_000 - n * 60_000
   const reps = [
@@ -471,29 +428,6 @@ test('the results list is one line a row, newest first with no group of what wai
     files.set(`${MEMORY}/reports/${r.id}/report.md`, `${r.gist}\n`)
   }
   await $.session.start(start)
-  const list = await $.ui.mount({ ...LIST, requestId: 'reports', props: { ...LIST.props, title: 'Results', bodyColumns: 80 }, surface: 'desktop' } as never)
-  const titles = async () => (await list.findAll({ type: 'Button' })).filter(one => /^report-/.test(one.key ?? '')).map(one => String(one.props.label))
-  // 13 reports are 10 rows: the video one, the index one, eight panel changes
-  expect(await list.find({ type: 'Text', text: /^10$/ })).toBeDefined()
-  expect((await list.findAll({ type: 'Text' })).filter(one => one.props.bold).map(one => one.text)).toEqual(['Results', 'Newest'])
-  expect(await titles()).toEqual(['Video third cut', 'Panel change 0', 'Panel change 1', 'Panel change 2', 'Panel change 3'])
-  // Nothing under a title: no finding, no subject, no question it lists, no mark; the time, Archive
-  expect(await list.find({ type: 'Text', text: /long line|waiting|Keep the|Claude workflow/ })).toBeUndefined()
-  expect((await list.findAll({ type: 'Text', text: /^●$/ })).length).toBe(0)
-  const rowBoxes = (await list.drawn()) as unknown as { props?: { key?: string; height?: number }; children?: unknown[] }
-  const heights: number[] = []
-  const walk = (n: unknown) => {
-    const one = n as { props?: { key?: string; height?: number }; children?: unknown[] }
-    if (one?.props?.key?.startsWith('entry-')) heights.push(one.props.height ?? 0)
-    for (const child of one?.children ?? []) walk(child)
-  }
-  walk(rowBoxes)
-  expect(heights).toEqual([1, 1, 1, 1, 1])
-  // The rest is one row that unfolds
-  expect((await keyed(list, 'earlier-fold'))?.props.label).toBe('▸ Earlier 5')
-  await pressed(list, 'earlier-fold')
-  expect((await titles()).slice(5)).toEqual(['Panel change 4', 'Panel change 5', 'Panel change 6', 'Panel change 7', 'Old-chat index: second'])
-
   // The chat is told of the results, and of no question any of them lists
   const told = (await $.prompt.submit({ text: 'what waits', wait: false, origin: composer })).context?.join('\n') ?? ''
   expect(told).toContain('reports/v3/report.md')
@@ -507,12 +441,10 @@ test('the results list is one line a row, newest first with no group of what wai
   expect(kin.some(label => label.includes('Video second cut · this result came from it'))).toBe(true)
   expect(kin.some(label => label.includes('Explainer video · earlier result'))).toBe(true)
 
-  // Archived from its row, every round goes
-  await pressed(list, 'archive-v3')
+  // Archived from its tab, every round goes
+  await pressed(tab, 'report-archive')
   await until(async () => (JSON.parse(files.get(`${MEMORY}/reports/v1/meta.json`) ?? '{}').archived ? true : undefined))
   expect(['v1', 'v2', 'v3'].map(id => Boolean(JSON.parse(files.get(`${MEMORY}/reports/${id}/meta.json`) ?? '{}').archived))).toEqual([true, true, true])
-  expect(await until(async () => keyed(list, 'archived-fold'))).toBeDefined()
-  expect((await keyed(list, 'archived-fold'))?.props.label).toBe('▸ Archived 1')
   // A task that handed in again is told once, its newest
   files.set(`${MEMORY}/reports/p0b/meta.json`, JSON.stringify({ ...base, id: 'p0b', title: 'Panel change 0 again', subject: 'Claude workflow', at: at(1), agent: 'x0' }))
   files.set(`${MEMORY}/reports/p0b/report.md`, 'Again.\n')
@@ -520,44 +452,6 @@ test('the results list is one line a row, newest first with no group of what wai
   const again = (await $.prompt.submit({ text: 'and now', wait: false, origin: composer })).context?.join('\n') ?? ''
   expect(again).toContain('reports/p0b/report.md')
   expect(again).not.toContain('reports/p0/report.md')
-})
-
-// 20 Nov: with about a thousand results, Earlier unfolded every one of them, past what the app draws: the tab said only that it
-// couldn't be shown, and Earlier seemed to do nothing
-test('Earlier and Archived unfold a page of results at a time, with a row that shows more, so the tab is always drawn', async ($, on) => {
-  const { files } = world(on)
-  const base = { subject: 'S', chat: 'c', chatId: 'c', folder: '/repo', files: [], gist: 'Done.' }
-  for (let n = 0; n < 700; n++) {
-    const r = { ...base, id: `2026111${n % 10}-${String(1000 + n)}-result-${n}`, title: `Result number ${n} with a title of a usual length`, at: 1_700_000_000_000 - n * 60_000, agent: `w${n}`, ...(n >= 600 ? { archived: true } : {}) }
-    files.set(`${MEMORY}/reports/${r.id}/meta.json`, JSON.stringify(r))
-    files.set(`${MEMORY}/reports/${r.id}/report.md`, 'Done.\n')
-  }
-  await $.session.start(start)
-  const list = await $.ui.mount({ ...LIST, requestId: 'reports', props: { ...LIST.props, title: 'Results', bodyColumns: 80 }, surface: 'desktop' } as never)
-  const titles = async () => (await list.findAll({ type: 'Button' })).filter(one => /^report-/.test(one.key ?? '')).length
-  expect(await until(async () => keyed(list, 'earlier-fold'))).toBeDefined()
-  expect((await keyed(list, 'earlier-fold'))?.props.label).toBe('▸ Earlier 595')
-  await pressed(list, 'earlier-fold')
-  expect(await until(async () => ((await titles()) === 55 ? true : undefined))).toBe(true)
-  expect(appDraws(await list.drawn()).isDrawn).toBe(true)
-  expect((await keyed(list, 'earlier-more'))?.props.label).toBe('Show 50 more')
-  await pressed(list, 'earlier-more')
-  expect(await until(async () => ((await titles()) === 105 ? true : undefined))).toBe(true)
-  // Shown past what the app draws, it takes pages back until it fits, never the tab's message alone
-  for (let n = 0; n < 12; n++) await pressed(list, 'earlier-more')
-  expect(await until(async () => ((await titles()) > 105 ? true : undefined))).toBe(true)
-  expect(appDraws(await list.drawn()).isDrawn).toBe(true)
-  expect(await list.find({ type: 'Text', text: "Codopus couldn't show this tab" })).toBeUndefined()
-  // Folded and unfolded again, it starts at one page
-  await pressed(list, 'earlier-fold')
-  await pressed(list, 'earlier-fold')
-  expect(await until(async () => ((await titles()) === 55 ? true : undefined))).toBe(true)
-  // Archived the same way
-  await pressed(list, 'archived-fold')
-  expect(await until(async () => ((await titles()) === 105 ? true : undefined))).toBe(true)
-  expect((await keyed(list, 'archived-more'))?.props.label).toBe('Show 50 more')
-  expect(appDraws(await list.drawn()).isDrawn).toBe(true)
-  await list.unmount()
 })
 
 test('work whose brief names one result on what it is about is a round of that work; one naming several, or one on something else, is not', async ($, on) => {
@@ -578,8 +472,8 @@ test('work whose brief names one result on what it is about is a round of that w
   expect(['a1', 'a2', 'a3'].map(id => metas?.find(one => one.agent === id)?.from ?? '')).toEqual(['20261111-1853-explainer-video', '', ''])
 })
 
-test('every button of the results list and of a result takes a new key whenever its drawing changes, and keeps it while nothing does, so the app never presses a handle that is gone', async ($, on) => {
-  const { files, clock, opened } = world(on, { panes: ['codopus', 'reports'] })
+test('every button of a result takes a new key whenever its drawing changes, and keeps it while nothing does, so the app never presses a handle that is gone', async ($, on) => {
+  const { files, clock } = world(on, { panes: ['codopus'] })
   const base = { subject: 'S', chat: 'c', chatId: 'c', folder: '/repo', files: [], agent: '' }
   const put = (r: { id: string; title: string; at: number; waiting?: { text: string }[] }) => {
     files.set(`${MEMORY}/reports/${r.id}/meta.json`, JSON.stringify({ ...base, gist: 'It was found.', ...r }))
@@ -588,33 +482,19 @@ test('every button of the results list and of a result takes a new key whenever 
   put({ id: 'bucket', title: 'FaceIQ bucket migration plan', at: 1_699_000_000_000, waiting: [{ text: 'Start step 0?' }] })
   put({ id: 'header', title: 'Rethink the panel header', at: 1_699_000_100_000, waiting: [{ text: 'Reopen the M4 chat?' }] })
   await $.session.start(start)
-  const list = await $.ui.mount({ ...LIST, requestId: 'reports', props: { ...LIST.props, title: 'Results', bodyColumns: 80 }, surface: 'desktop' } as never)
-  const keys = async () => (await list.findAll({ type: 'Button' })).map(one => String(one.key))
-  const first = await keys()
-  expect(first.some(key => /^report-bucket-\d+$/.test(key))).toBe(true)
-  // Drawn again with nothing changed: the same keys, so the handles the app holds stay good
-  await clock.advance(5000)
-  expect(await keys()).toEqual(first)
-  // A result arriving from another chat changes the drawing: no key stays, so the app takes every button afresh
-  put({ id: 'fresh', title: 'Something new', at: 1_700_000_000_000 })
-  // (a search of the memory reads the results again, as the panel's own look does)
-  await $.tool.call({ tool: 'mcp__codopus__recall', tool_use_id: 't1', query: 'found' } as never)
-  expect(await until(async () => ((await list.findAll({ type: 'Button' })).some(one => /^report-fresh-\d+$/.test(String(one.key))) || undefined))).toBe(true)
-  const after = await keys()
-  expect(after.filter(key => first.includes(key))).toEqual([])
-  // and a press on either named result opens it, drawn
-  await pressed(list, 'report-bucket')
-  expect(await until(async () => opened.includes('report-bucket') || undefined)).toBe(true)
-  await pressed(list, 'report-header')
-  expect(await until(async () => opened.includes('report-header') || undefined)).toBe(true)
   const tab = await $.ui.mount({ ...LIST, requestId: 'report-header', props: { ...LIST.props, title: 'Rethink the panel header', bodyColumns: 80 }, surface: 'desktop' } as never)
   expect(await tab.find({ type: 'Text', text: /^Rethink the panel header$/ })).toBeDefined()
-  const tabKeys = (await tab.findAll({ type: 'Button' })).map(one => String(one.key))
-  // The result's own tab follows the same rule: changed on another Mac, it changes with no press here, and every key moves
+  const keys = async () => (await tab.findAll({ type: 'Button' })).map(one => String(one.key))
+  const tabKeys = await keys()
+  expect(tabKeys.some(key => /^report-archive-/.test(key))).toBe(true)
+  // Drawn again with nothing changed: the same keys, so the handles the app holds stay good
+  await clock.advance(5000)
+  expect(await keys()).toEqual(tabKeys)
+  // Changed on another Mac, it changes with no press here, and every key moves
   expect(await tab.find({ type: 'Text', text: 'Reopen the M4 chat?' })).toBeDefined()
   put({ id: 'header', title: 'Rethink the panel header', at: 1_699_000_100_000, waiting: [] })
-  // (a result changed where it lies, with no new folder and no word of the change, is read again by a search or a drawing of
-  // the Results tab once every result was last read over a minute ago)
+  // (a result changed where it lies, with no new folder and no word of the change, is read again by a search once every result
+  // was last read over a minute ago)
   await clock.advance(61_000)
   await $.tool.call({ tool: 'mcp__codopus__recall', tool_use_id: 't2', query: 'found' } as never)
   expect(await until(async () => ((await tab.find({ type: 'Text', text: 'Reopen the M4 chat?' })) ? undefined : true))).toBe(true)
@@ -682,7 +562,7 @@ test("each task is sorted into an area of the work in the background: its start 
   )
 })
 
-test('a chat that loads draws its panel before its results are read and its work is checked for kept keys, and counts the results once read', async ($, on) => {
+test('a chat that loads draws its panel before its results are read and its work is checked for kept keys, and shows a result once they are read', async ($, on) => {
   // (both held until the test lets them go, as a Mac under load is slow to give them: read first, they held the panel at nothing)
   let free = () => {}
   const held = new Promise<void>(done => (free = done))
@@ -695,9 +575,9 @@ test('a chat that loads draws its panel before its results are read and its work
   const pane = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
   // (drawn whole, with no results yet)
   expect(await keyed(pane, 'config-open')).toBeDefined()
-  expect(await keyed(pane, 'reports-open')).toBeUndefined()
   free()
-  expect(await until(async () => (await keyed(pane, 'reports-open'))?.props.label === 'Results 1' || undefined)).toBe(true)
+  const tab = await $.ui.mount({ ...LIST, requestId: 'report-old', props: { ...LIST.props, title: 'Old', bodyColumns: 80 }, surface: 'desktop' } as never)
+  expect(await until(async () => tab.find({ type: 'Text', text: /^Old$/ }))).toBeDefined()
 })
 
 test('a result that says what you have, where it is and how to see it opens with that, in the chat and on its page: the answer in bold, where it is, its picture large, what is left for you, Try it, Push it and the presses of its card, the rest alone folded under In full; Push it presses the go-ahead its task asks for', async ($, on) => {

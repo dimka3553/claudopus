@@ -1,4 +1,4 @@
-// The mod's other tabs: Results, Progress (with Stats and the leaderboard), Config, About, and a result in a tab of its own
+// The mod's other tabs: Progress (with Stats and the leaderboard), Config, About, and a result in a tab of its own
 
 const tabHooks = (on: On) => {
 
@@ -43,27 +43,6 @@ const tabHooks = (on: On) => {
     if (heldSends.length) await sendHeld($).catch(err => log($, `message not sent: ${String(err)}`))
     return r
   })
-
-  // The reports, in a pane of their own
-  on('ui.render', { component: 'Pane', requestId: REPORTS_PANE }, async ($, e) => {
-    const { Box } = uiOf($, e)
-    void reportsLooked($).catch(() => undefined)
-    // Drawn again when the list is written: its mark is read, and the list taken from the copy kept here
-    await read($, reportsMark)
-    const kept = await ownReports($)
-    // What one row holds: the pane's cells less the block's padding. The app's letters are narrower than a cell
-    const line = Math.max(24, Math.floor((e.props.bodyColumns - 8) * (e.surface === 'terminal' ? 1 : 1.25)))
-    const now = await nowOf($)
-    const drawn = () => (
-      <Box flexDirection="column" gap={1} minHeight={e.props.scroll.bodyRows}>
-        {reportsView($, uiOf($, e), kept, now, line, e.props.scroll.bodyRows)}
-      </Box>
-    )
-    // Pages unfolded past what the app draws are taken back until it fits (fewerResults)
-    let drawing = drawn()
-    while (!drawingFits(drawing) && fewerResults()) drawing = drawn()
-    return drawing
-  }).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))
 
   // Plans, in a pane of its own: every plan, or one opened with its to-dos
 

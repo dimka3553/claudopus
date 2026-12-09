@@ -20,7 +20,6 @@ const backAsked = async ($: EngineInterface, id: string) => {
 const refreshPanel = async ($: EngineInterface) => {
   presses += 1
   tasksReset()
-  ;((isEarlierOpen = false), (isArchivedOpen = false), (earlierMost = RESULTS_PAGE), (archivedMost = RESULTS_PAGE))
   for (const kept of [folds, pictureIn, openPiles, diffWhole, flowPicked, paneSqueezed, lessTried, tooBigLogged, tabFails, topPlaces, listOffsets, heldDrawings, drawnPanes, shownSigns, shownAts, freshUnderWay, freshDrawn, madeAgain]) kept.clear()
   // (side by side, and the log written beside them: each trip to Claude's engine, one after another, came before the panel showed it)
   const [, panes] = await Promise.all([update($, view, () => ({ openId: '' })), $.ui.panes().catch(() => [])])
@@ -147,7 +146,7 @@ const panelHooks = (on: On) => {
     const id = e.requestId ?? ''
     // Every ask for a tab's drawing passes here first, and is noted (watchTabs)
     await noteTabAsked($, id)
-    const isTab = [REPORTS_PANE, PROGRESS_PANE, CONFIG_PANE, ABOUT_PANE, FEEDBACK_PANE, CHANGELOG_PANE, PICTURE_PANE, PANE].includes(id) || [WORK_PANE, FLOW_PANE, MEMORY_PANE, LOG_PANE, DIFF_PANE, PLAN_PANE, 'report-'].some(start => id.startsWith(start))
+    const isTab = [PROGRESS_PANE, CONFIG_PANE, ABOUT_PANE, FEEDBACK_PANE, CHANGELOG_PANE, PICTURE_PANE, PANE].includes(id) || [WORK_PANE, FLOW_PANE, MEMORY_PANE, LOG_PANE, DIFF_PANE, PLAN_PANE, 'report-'].some(start => id.startsWith(start))
     // A tab of the mod's on the desktop, Settings, About, Results and the rest, but for a work's or a workflow's Details, which are
     // drawn with the panel below: every drawing of the panel draws it again too, so under load its buttons went as the panel's did
     // (16 Nov: Settings' Reset pressed, never reached the mod). Held the same way: given again through a click, and while its
@@ -188,7 +187,6 @@ const panelHooks = (on: On) => {
       <Box flexDirection="column" gap={1}>
         <Box key="tab-back-row" flexDirection="row" gap={2} height={1} flexShrink={0} paddingX={2}>
           <Button key="tab-back" label="Close" plain hotkey="x" onPress={() => void backToPanel($, id).catch(err => log($, `not back to the panel: ${String(err)}`))} />
-          {id.startsWith('report-') ? <Button key="tab-results" label="Results" plain hotkey="r" onPress={() => void openReports($).catch(err => log($, `reports not opened: ${String(err)}`))} /> : null}
           <Text dimColor wrap="truncate-end">{e.props.isFocused ? 'Esc: back to the chat' : 'ctrl+x then Tab to use the keys'}</Text>
         </Box>
         {body}
@@ -630,11 +628,14 @@ const panelHooks = (on: On) => {
           <Text dimColor={p.where !== 'mac'} wrap="wrap">{placeLine(p)}</Text>
         </Box>
       )
-    // What a card has to open: the part of its result a task at work handed in early, first, then seeItems
-    const toSee = (one: Todo): OpenItem[] => [
-      ...(one.status === 'working' && !one.chat && resultOf(one) ? [{ key: 'part', label: 'Result so far', kind: 'doc' as const, alt: 'Result', onPress: () => openReport($, resultOf(one)?.id ?? '') }] : []),
-      ...seeItems($, one, () => openWork($, one.id)),
-    ]
+    // A card names no files (9 Dec, the person, of the row of them: "I really don't like how the files are even named or how
+    // they're positioned ... Maybe they're not needed"; 30 presses on them out of 3,884). What a task itself chose for the person
+    // to open, and a server it runs, are presses among the card's own, under the task's own words; what its result names is in
+    // the result
+    const picks = (one: Todo): OpenItem[] => (one.chat ? [] : seeItems($, one))
+    const pickButtons = (one: Todo) => picks(one).map(item => <Button key={`made-${one.id}-${item.key}-open-${presses}`} label={item.label} onPress={item.onPress as never} />)
+    // The part of its result a task at work handed in early, in that part's own first words, which open it
+    const partOf = (one: Todo) => (one.status === 'working' && !one.chat ? resultOf(one) : undefined)
     // What a delivered card's result found, in its own first words, under the line of its stage: most results are never opened
     // (9 Dec: one View report press to dozens of results), so what came out is said where the person already looks
     const gistOf1 = (one: Todo) => (looksDelivered(one) && !one.chat ? (resultOf(one)?.gist ?? '') : '')
@@ -649,7 +650,6 @@ const panelHooks = (on: On) => {
       const done = kept.filter(item => item.state === 'done').length
       const tree = treeUnder(one)
       treeRows.set(one.id, tree.length)
-      const toOpen = toSee(one)
       const scope = `card-${one.id}`
       drawnOrder.push(one.id)
       // Just finished, in its moment at the top: outlined in the green of what is done, as an allowed notice is. The outline takes
@@ -725,12 +725,6 @@ const panelHooks = (on: On) => {
               </Box>
               {facts(one, false, kept.length > 0 && !stepLine(one, kept) ? `${done} of ${kept.length} to-dos done` : '')}
             </Box>
-            {/* What it has for the person to open */}
-            {toOpen.length && !(paneId === LIST && squeeze >= 3) ? (
-              <Box key={`made-lead-${one.id}`} paddingLeft={lead}>
-                {openRow(table, `made-${one.id}`, toOpen, presses, () => void ((presses += 1), openWork($, one.id)))}
-              </Box>
-            ) : null}
             {/* The to-do it is on */}
             {stepLine(one, kept)}
             {/* Every part under the title starts at the title's own left edge (lead). What the card waits on, each a block, in
@@ -778,6 +772,15 @@ const panelHooks = (on: On) => {
                 <Box flexGrow={1} flexShrink={1} minWidth={0}><Text wrap="wrap">{cut(gistOf1(one), room)}</Text></Box>
               </Box>
             ) : null}
+            {partOf(one) ? (
+              <Box key={`part-${one.id}`} flexDirection="row" alignItems="flex-start" height={1} flexShrink={0} overflow="hidden">
+                <Button key={`made-${one.id}-part-open-${presses}`} label={cut(`Ready now · ${partOf(one)?.gist || partOf(one)?.title || ''}`, Math.max(24, perRow - 2))} plain hover={{ scope: `part-${one.id}`, underline: true }} onPress={() => openReport($, partOf(one)?.id ?? '')} />
+              </Box>
+            ) : null}
+            {/* While it works, what it chose for the person to open, as presses */}
+            {!looksDelivered(one) && picks(one).length && !(paneId === LIST && squeeze >= 3) ? (
+              <Box key={`made-lead-${one.id}`} flexDirection="row" flexWrap="wrap" gap={1} paddingLeft={lead}>{pickButtons(one)}</Box>
+            ) : null}
             {/* Under Done, where what its task built is, in one line: on main, saved on GitHub as a branch (a press opens the
                 branch's page there), or only on this Mac with what is not pushed or committed (keep.tsx placeWork) */}
             {stage(one) === 'done' && one.place && !isMarkedNow ? placeRow(one, one.place) : null}
@@ -799,13 +802,14 @@ const panelHooks = (on: On) => {
             {/* Marked done, its presses go at once, the choice made: an empty row of their height holds the card's shape through its
                 green moment (19 Nov, the person: "As soon as I click a button, the buttons should immediately disappear") */}
             {isMarkedNow ? <Box key={`delivered-${one.id}`} height={1} /> : null}
-            {!isMarkedNow && looksDelivered(one) && (canDismiss(one) || resultOf(one) || (canChange(one) && 'Input' in table && repliesInBar(e.surface))) ? (
+            {!isMarkedNow && looksDelivered(one) && (canDismiss(one) || resultOf(one) || picks(one).length || (canChange(one) && 'Input' in table && repliesInBar(e.surface))) ? (
               <Box key={`delivered-${one.id}`} flexDirection="row" flexWrap="wrap" gap={1} paddingLeft={lead}>
                 {canChange(one) && 'Input' in table && repliesInBar(e.surface) ? (
                   <Button key={`change-${one.id}-${presses}`} label={isBarOpen('change', one.id) ? 'Close' : one.questions?.length ? 'Reply' : 'Give feedback'} variant={isBarOpen('change', one.id) ? undefined : 'primary'} onPress={press => openBar($, isBarOpen('change', one.id) ? undefined : { kind: 'change', id: one.id }, press.surface)} />
                 ) : null}
                 {/* Talk, about what it delivered: the talking window over the chat, about this task and its result (talking.tsx) */}
                 {canDismiss(one) && isMeeting ? <Button key={`meet-${one.id}-${presses}`} label={TALK_LABEL} onPress={() => void ((presses += 1), meetDelivery($, one.id).catch(err => log($, `talk not opened: ${String(err)}`)))} /> : null}
+                {pickButtons(one)}
                 {resultOf(one) ? <Button key={`view-report-${one.id}-${presses}`} label="View report" onPress={() => openReport($, resultOf(one)?.id ?? '')} /> : null}
                 {canDismiss(one) ? <Button key={`dismiss-${one.id}-${presses}`} label="Mark as done" onPress={() => void ((presses += 1), dismiss($, one.id).catch(err => log($, `card not marked done: ${String(err)}`)))} /> : null}
               </Box>
@@ -2156,7 +2160,7 @@ const panelHooks = (on: On) => {
     const blocksSign = (one: Todo, isOwn = false) => {
       const isKept = (need: Need) => !isOwn || !isAskOf(need, one.id)
       const rows = cardNeeds(one).filter(isKept).map(need => ({ at: need.at, rows: blockRows(need) }))
-      return [one.id, toSee(one).length ? 'made' : '', gistRows(one), one.items.some(item => item.state === 'doing') ? 'doing' : '', rows.sort((a, b) => a.at - b.at).map(block => block.rows).join(','), isOwn ? '' : (picsShown.get(one.id) ?? []).join('')].join(':')
+      return [one.id, `${picks(one).length}${partOf(one) ? 'p' : ''}`, gistRows(one), one.items.some(item => item.state === 'doing') ? 'doing' : '', rows.sort((a, b) => a.at - b.at).map(block => block.rows).join(','), isOwn ? '' : (picsShown.get(one.id) ?? []).join('')].join(':')
     }
     const cardSign = (one: Todo) =>
       [
@@ -2277,7 +2281,6 @@ const panelHooks = (on: On) => {
             {outCard}
             {/* Wrapped rows keep the same gap as the buttons beside each other; a terminal's gap would be a whole blank line, so it has none */}
             <Box key="head-buttons" flexDirection="row" flexWrap="wrap" columnGap={isKeyed ? 2 : 1} rowGap={e.surface === 'terminal' ? 0 : 1}>
-              {reportsButton($, ui, kept, isKeyed)}
               {progressButton($, ui, isKeyed)}
               {configButton($, ui, isKeyed)}
               {aboutButton($, ui, isKeyed)}
