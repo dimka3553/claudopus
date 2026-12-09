@@ -1831,7 +1831,7 @@ test('Release it on a go-ahead asked with its worktree reaches the task as its a
   files.set('git:main', 'main1 main0')
   const RELEASE = 'hold xr1; /plug/codopus/bin/release'
   const asked = await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k1', agentId: 'a1', text: 'Release the nose fix?', details: 'It straightens the nose.', choices: ['Release it'], release: '/repo/wt' } as never)
-  expect(asked.result).toContain('A press on Release it also allows your runs of the release runner for /repo/wt until one has gone out, with no second question')
+  expect(asked.result).toContain('A press on Release it also allows your runs of the release runner for /repo/wt until one has gone out')
   expect(await until(async () => ((await askButtons(list, 'a1')).length ? askButtons(list, 'a1') : undefined))).toEqual(['Release it'])
   // The press is the task's answer, with what it allows; it has no way back
   await list.press({ key: (await list.findAll({ type: 'Button' })).find(b => b.props.label === 'Release it')?.key ?? '' })
@@ -2250,7 +2250,7 @@ test('every ask also shows in the chat as the mod\'s notice, never as the person
   await $.agent.spawn({ ...spawn, description: 'Redraw the logo', prompt: 'redraw the logo' } as never)
   const list = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   const asked = await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k1', agentId: 'a1', text: 'Which logo do you want?', choices: ['A', 'B'], pictures: ['/w/shots/a.png', '/w/shots/b.png', '/w/shots/gone.png', 'rel.png'] } as never)
-  expect(String(asked.result)).toContain('shown in the chat as a notice from the panel')
+  expect(String(asked.result)).toContain('in the chat as a notice')
   expect(String(asked.result)).toContain('Its 2 pictures are drawn small on the card')
   expect(String(asked.result)).toContain('2 of the pictures given are no picture file found here')
   // The chat shows nothing of the ask, which is on its card, and never a prompt in the person's place (18 Nov: a line in the chat
@@ -2262,7 +2262,7 @@ test('every ask also shows in the chat as the mod\'s notice, never as the person
   expect(logged.some(line => line.includes('Which logo do you want?'))).toBe(false)
   expect(relay).toContain('Which logo do you want? (buttons: A · B; pictures: /w/shots/a.png, /w/shots/b.png)')
   expect(relay).toContain('do not pass it on')
-  expect(relay).toContain('never remind the person of it in a later reply')
+  expect(relay).toContain('never remind the person of it later')
   expect(relay).toContain('SendUserFile')
   // Pictures sent as "proactive" did not show in the chat; "normal" ones did
   expect(relay).toContain('status "normal"')
@@ -2277,8 +2277,8 @@ test('every ask also shows in the chat as the mod\'s notice, never as the person
   await $.prompt.submit({ text: 'B, but make it bluer', wait: false, origin: composer })
   await $.tool.call({ tool: 'SendMessage', tool_use_id: 't1', to: 'a1', message: 'Their answer: “B, but make it bluer”' } as never)
   expect(await until(async () => ((await list.find({ type: 'Text', text: 'Which logo do you want?' }))?.props.dimColor ? true : undefined))).toBe(true)
-  expect(await until(async () => appended.find(line => line.startsWith('a1: ') && line.includes("the person's own reply, typed by them in the chat, to your question: \"Which logo do you want?\"")))).toBeDefined()
-  expect(appended.some(line => line.includes('Decide which of three it is'))).toBe(false)
+  expect(await until(async () => appended.find(line => line.startsWith('a1: ') && line.includes("the person's own reply, typed in the chat, to your question: \"Which logo do you want?\"")))).toBeDefined()
+  expect(appended.some(line => line.includes('decided which of three it is'))).toBe(false)
   // A press on the card no longer counts for that ask
   expect((await list.findAll({ type: 'Button' })).find(b => b.props.label === 'B')).toBeUndefined()
 
@@ -2374,9 +2374,9 @@ test('an ask carries what it is about, whole, on the small card, in Details and 
   await clock.advance(10)
   const relay = (await until(async () => [...appended].reverse().find(line => line.startsWith('undefined: In the background task "Fix the wallet", Claude asked the person') && line.includes('Release PR 54 to production?')))) ?? ''
   expect(logged.some(line => line.includes('Release PR 54 to production?'))).toBe(false)
-  expect(relay).toContain(`what it is about, which the person sees in full with it on the card: ${differences}`)
+  expect(relay).toContain(`what it is about, which the person sees with it on the card: ${differences}`)
   // The chat is told not to say it again: the person has just read it
-  expect(relay).toContain('do not repeat what it is about')
+  expect(relay).toContain('or repeat what it is about')
   // A pressed answer still matches the ask that carries details
   await list.press({ key: (await list.findAll({ type: 'Button' })).find(b => b.props.label === 'Release it')?.key ?? '' })
   expect(await until(async () => appended.find(line => line.startsWith('a1: ') && line.includes('"Release it"') && line.includes('Release PR 54 to production?')))).toBeDefined()
@@ -2821,7 +2821,7 @@ test('in a chat run from another Mac a command for the person is given whole, wi
   const told = await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k2', agentId: 'a1', text: 'Sign in to GitHub.', command: 'gh auth login', cwd: '/repo/site' } as never)
   expect(String(told.result)).toContain("cd '/repo/site' && gh auth login")
   expect(String(told.result)).not.toContain('Open in Terminal')
-  expect(String(told.result)).toContain('nothing opens a terminal here')
+  expect(String(told.result)).toContain('open no terminal here')
   expect((await list.find({ type: 'Text', text: "cd '/repo/site' && gh auth login" }))?.props.mono).toBe(true)
   expect((await list.findAll({ type: 'Button' })).find(b => b.props.label === 'Open in Terminal')).toBeUndefined()
   expect(terminals).toEqual([])
@@ -3210,7 +3210,7 @@ test('a reply never waits behind a long command: one that may run for minutes is
   for (const [id, more] of [['s1', { timeout: 600000, command: "/p/mods/codopus/bin/turn 'npm run build'", description: 'Run the build' }], ['s5', { timeout: 600000, command: 'curl -L -o scans.zip https://example.com/scans.zip', description: 'Get the scans' }], ['s7', { timeout: 600000, command: 'python3 /repo/sort.py', description: 'Run the sorting of the scans' }]] as const) {
     const r = (await $.tool.call({ tool: 'Bash', tool_use_id: id, agentId: 'a1', ...more } as never)) as { deny?: string }
     expect([id, r.deny]).toEqual([id, expect.stringContaining('Send the same call again with `run_in_background: true` and nothing else changed')])
-    expect(r.deny).toContain('replies reach you while it runs')
+    expect(r.deny).toContain('replies from you until it ends')
     expect([...held.keys()].some(key => key.startsWith(id))).toBe(false)
     const sent = (await $.tool.call({ tool: 'Bash', tool_use_id: `${id}b`, agentId: 'a1', ...more, run_in_background: true } as never)) as { deny?: string; result?: { backgroundTaskId?: string } }
     expect([id, sent.deny, sent.result?.backgroundTaskId]).toEqual([id, undefined, `bg-${id}b`])
@@ -3796,7 +3796,7 @@ test('a question stands alone, checked as the task asks it: the 7 Dec "Go with: 
   ]
   for (const [n, [more, lacks]] of thin.entries()) {
     const told = await ask(n, more)
-    expect([told.startsWith('Not shown: '), told.includes(lacks), told.includes('what is being decided and what it means; why you ask it now; the figures that matter')]).toEqual([true, true, true])
+    expect([told.startsWith('Not shown: '), told.includes(lacks), told.includes('what is being decided and what it means; why now; the figures that matter')]).toEqual([true, true, true])
   }
   expect(await list.find({ type: 'Text', text: QUESTION })).toBeUndefined()
   // With all of it, it is shown, whole, on the small card

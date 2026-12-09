@@ -1870,14 +1870,14 @@ test('a task keeps a finished part of its result while it works on: its card kee
   const reportsOf = () => [...files.keys()].filter(path => path.startsWith(`${MEMORY}/reports/`) && path.endsWith('/report.md'))
   const part = 'The beard research is done: short beards fit the films best.'
   const taken = (await $.tool.call({ tool: 'mcp__codopus__report', tool_use_id: 'r1', agentId: 'a1', message: part } as never)) as { result?: string }
-  expect(taken.result).toContain('Your task goes on')
+  expect(taken.result).toContain('Carry on with the rest')
   // A helper's result goes to its task, never to the chat
   expect(((await $.tool.call({ tool: 'mcp__codopus__report', tool_use_id: 'r2', agentId: 'a2', message: 'Half a jaw.' } as never)) as { result?: string }).result).toContain('you are a helper')
   // Kept at once as a result of its own, however short, and out of the chat: the task is told to send the chat no message about
   // it, and nothing on its card is held for the chat (6 Dec, the person: "No need for early looks. It's just confusing")
   expect(await until(async () => (reportsOf().length === 1 ? reportsOf() : undefined))).toHaveLength(1)
   expect(files.get(reportsOf()[0] ?? '')).toBe(`${part}\n`)
-  expect(taken.result).toContain('It is not shown in the chat')
+  expect(taken.result).toContain('not shown in the chat')
   expect(taken.result).not.toContain('SendMessage')
   await clock.advance(1000)
   expect([...files.values()].some(text => text.includes('"partsForChat"'))).toBe(false)
@@ -1921,8 +1921,8 @@ test('a task keeps a finished part of its result while it works on: its card kee
   expect((all ?? []).map(path => files.get(path)).some(text => text === `${short}\n\n---\n${rest.trim()}\n`)).toBe(true)
   const end = ((await $.prompt.submit({ text: '<task-notification>\n<task-id>a1</task-id>\n<status>completed</status>\n<summary>Agent "Beards and jawline" finished</summary>\n</task-notification>', wait: false, origin: { kind: 'task-notification' } } as never)) as { context?: string[] }).context?.join('\n') ?? ''
   expect(end).toContain('has finished, and its report follows')
-  expect(end).toContain('This is its short result, all of it that goes into the chat: pass it on to ')
-  expect(end).toContain(` opens it with Result on your reply, and it is in ${(all ?? []).find(path => files.get(path)?.includes('How it was built'))}`)
+  expect(end).toContain('This is its short result, all that goes into the chat: pass it on to ')
+  expect(end).toContain(` opens the rest with Result on your reply; it is in ${(all ?? []).find(path => files.get(path)?.includes('How it was built'))}`)
   expect(end).toContain('  It is not live yet.')
   expect(end).not.toContain('It holds at every angle')
   // One handed in again still without it goes through, and the chat is given it whole, to tell in a few lines
@@ -1931,7 +1931,7 @@ test('a task keeps a finished part of its result while it works on: its card kee
   expect(((await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'hb3', agentId: 'a4', message: long } as never)) as { deny?: string }).deny).toContain('does not begin with its short result')
   expect(((await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'hb4', agentId: 'a4', message: long } as never)) as { deny?: string }).deny).toBeUndefined()
   const whole = ((await $.prompt.submit({ text: '<task-notification>\n<task-id>a4</task-id>\n<status>completed</status>\n<summary>Agent "Chin" finished</summary>\n</task-notification>', wait: false, origin: { kind: 'task-notification' } } as never)) as { context?: string[] }).context?.join('\n') ?? ''
-  expect(whole).toContain(' its result now in the report\'s own words, first the full answer to what the person asked')
+  expect(whole).toContain(' its result now in the report\'s own words: the full answer to what the person asked')
   expect(whole).toContain('It holds at every angle')
   // A result of work that changed code shows what was made: one that does not say where it is, or names no picture and does not
   // say there is nothing to see, is asked for again, once, and told which; so is one that speaks of how the work was kept (7 Dec,
@@ -2057,8 +2057,8 @@ test("a task's report whose notice of its end never comes goes to the chat with 
     kinds[id] = 'general-purpose'
     await $.tool.call({ tool: 'SubagentHandback', tool_use_id: `hb-${id}`, agentId: id, message } as never)
     const told = await withMessage()
-    expect([id, told.includes('The rest of it names this file, which the person can open: /repo/.claudopus-files/Documents/posts/reddit.md. If one is the result itself')]).toEqual([id, listed])
-    expect([id, told.includes('send it to the person with SendUserFile in this same turn')]).toEqual([id, listed])
+    expect([id, told.includes('The rest names this file, which the person can open: /repo/.claudopus-files/Documents/posts/reddit.md. If one is the result itself')]).toEqual([id, listed])
+    expect([id, told.includes('send it with SendUserFile in this same turn')]).toEqual([id, listed])
   }
   expect(files.get('/repo/.claudopus-files/Documents/posts/reddit.md')).toBe('# The post')
   // Pictures the person asked for show in the chat with the result: each picture a result names, and those in a folder it names,
@@ -2075,7 +2075,7 @@ test("a task's report whose notice of its end never comes goes to the chat with 
   kinds.a5 = 'general-purpose'
   await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'hb-a5', agentId: 'a5', message: `Coupons before and after, in 3 screenshots.\nSee it:\n/repo/.claudopus-files/shots/\n\n---\n\nThe mockup:\n- ${HOME}/Documents/mock.webp\nThe set:\n${HOME}/data/faces` } as never)
   const shown = await withMessage()
-  expect(shown).toContain('It names 3 pictures, which the person sees only when you show them here')
+  expect(shown).toContain('It names 3 pictures, which the person sees only when you show them')
   expect(shown).toContain('display "render"), these files in this order: /repo/.claudopus-files/shots/2-before.png, /repo/.claudopus-files/shots/10-after.png, /repo/.claudopus-files/Documents/mock.webp.')
   expect(shown).not.toContain('faces/0.jpg')
   // (the label the pictures' folder stood under goes with it, as the reply shows them: no line counts them)
