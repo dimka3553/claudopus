@@ -1730,7 +1730,7 @@ const paths = [
 t.isLast ? `M${own} 0V${mid - 5}Q${own} ${mid} ${own + 5} ${mid}H${at - 5}` : `M${own} 0V${line}M${own} ${mid}H${at - 5}`,
 ...(t.hasKids ? [`M${at} ${mid + 5}V${line}`] : []),
 ]
-const ring = `<circle cx="${at}" cy="${mid}" r="3.5" fill="${dot}" opacity="0"><animate attributeName="r" values="3.5;8" dur="2.4s" repeatCount="indefinite"/><animate attributeName="opacity" values="0.7;0" dur="2.4s" repeatCount="indefinite"/></circle>`
+const ring = `<circle cx="${at}" cy="${mid}" r="3.5" fill="${dot}" opacity="0"><animate attributeName="r" values="3.5;8" dur="2.4s" repeatCount="3"/><animate attributeName="opacity" values="0.7;0" dur="2.4s" repeatCount="3"/></circle>`
 const shaped = {
 circle: `<circle cx="${at}" cy="${mid}" r="3.5" fill="${dot}"/>`,
 square: `<rect x="${at - 3.5}" y="${mid - 3.5}" width="7" height="7" rx="1" fill="${dot}"/>`,
@@ -4997,7 +4997,7 @@ const dots = (color: string, height: number) =>
 `<svg xmlns="http://www.w3.org/2000/svg" width="22" height="${height}" viewBox="0 0 22 ${height}">${[0, 1, 2]
     .map(
       i =>
-        `<circle cx="${3 + i * 8}" cy="${height / 2}" r="2.5" fill="${color}"><animate attributeName="opacity" values="0.25;1;0.25" dur="1.2s" begin="${i * 0.2}s" repeatCount="indefinite"/></circle>`,
+        `<circle cx="${3 + i * 8}" cy="${height / 2}" r="2.5" fill="${color}"><animate attributeName="opacity" values="1;0.25;1" dur="1.2s" begin="${i * 0.2}s" repeatCount="4"/></circle>`,
     )
     .join('')}</svg>`
 const LIVE = '#8A63F0'

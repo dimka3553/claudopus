@@ -192,7 +192,7 @@ var squaresSvg = function (groups, height) {
                 x += STEP_GAP;
             var color = exports.SQUARE_COLOR[one];
             var isOpen = one === 'waiting' || one === 'broke';
-            var pulse = one === 'running' ? '<animate attributeName="opacity" values="1;0.7;1" dur="1.6s" repeatCount="indefinite"/>' : '';
+            var pulse = one === 'running' ? '<animate attributeName="opacity" values="1;0.7;1" dur="1.6s" repeatCount="3"/>' : '';
             shapes.push(isOpen
                 ? "<rect x=\"".concat(x + 0.75, "\" y=\"").concat(y + 0.75, "\" width=\"").concat(SQUARE - 1.5, "\" height=\"").concat(SQUARE - 1.5, "\" rx=\"2.5\" fill=\"none\" stroke=\"").concat(color, "\" stroke-width=\"1.5\" opacity=\"").concat(one === 'waiting' ? 0.7 : 1, "\"/>")
                 : "<rect x=\"".concat(x, "\" y=\"").concat(y, "\" width=\"").concat(SQUARE, "\" height=\"").concat(SQUARE, "\" rx=\"2.5\" fill=\"").concat(color, "\">").concat(pulse, "</rect>"));

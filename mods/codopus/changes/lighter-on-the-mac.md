@@ -1,0 +1,2 @@
+- Your Mac no longer stalls when a task's own screen closes. Each time a hidden screen went away, macOS worked every core for several seconds over it, so a screen test with dozens of screens could freeze the Mac for minutes. Hidden screens are now kept for half an hour and reused by the next task.
+- The panel's moving marks (the working octopus, a card's three dots, a helper's ring, a workflow's square) play a few times when work starts or changes and then rest, so the app no longer redraws its window many times a second while tasks work.
