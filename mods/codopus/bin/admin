@@ -91,7 +91,7 @@ gate=$(gate_key | perl -MJSON::PP -MDigest::SHA=hmac_sha256_hex -e '
 case $gate in
 never | granted) ;;
 *)
-  echo "Refused: this admin command did not run, because it was not allowed on its card in the Codopus panel. Run it as one Bash call of its own, written out in full with nothing for the shell to fill in: $0 here|<ssh host> '<command>'. The card then shows it and asks." >&2
+  echo "Refused: this admin command was not allowed on its card in the Codopus panel, so it did not run. Send it as one Bash call of its own, written out in full with nothing for the shell to fill in: $0 here|<ssh host> '<command>'. The card then asks." >&2
   exit 6
   ;;
 esac

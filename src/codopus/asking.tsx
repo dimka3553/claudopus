@@ -576,7 +576,7 @@ const isBarBox = (element: string | undefined) => /^band-.*-reply-/.test(element
 // while what it is for still waits: when a task puts a new question in place of the one the box was opened on, the box stays as it
 // is, with what is typed in it, and what is sent from it answers the question the task asks then (16 Nov, the person: "it should
 // just allow me to keep typing until I myself either close it or open the new question")
-type BarKind = 'answer' | 'change' | 'key' | 'words' | 'password' | 'continue' | 'permission' | 'plan' | 'feedback'
+type BarKind = 'answer' | 'change' | 'key' | 'words' | 'password' | 'continue' | 'permission' | 'plan'
 let barOpen: { kind: BarKind; id: string; mark: string } | undefined
 const isBarOpen = (kind: BarKind, id: string) => barOpen?.kind === kind && barOpen.id === id
 // The question of a card the box is open for: the one it was opened on, or, once that one is gone from the card (asked again in its
@@ -1211,7 +1211,7 @@ const takeBackNow = async ($: EngineInterface, one: Todo, shownAt: number) => {
   if (!waiting) await tell($, target, TAKEN_BACK(sent.text, ask.text)).catch(err => log($, `work not told of an answer taken back: ${String(err)}`))
 }
 const TAKEN_BACK = (said: string, asked: string) =>
-  `${who(true)} took back their answer "${said}" to your question ("${asked}"): it was pressed by mistake. Do not act on it, and undo what you already did on it if you can. The question is on your card again, and their answer comes to you as a message.`
+  `${who(true)} took back their answer "${said}" to your question ("${asked}"): it was pressed by mistake. Do not act on it, and undo what you did on it if you can. The question is on your card again: their answer comes as a message.`
 // A reply in the person's own words that does not settle the ask: the ask stays on the card, its question with the reply under it,
 // and the work is told so; its card stays among the running cards while the work acts on it. The person has answered, so its
 // buttons and box go at once, and come back only when the work asks again, or ends with the ask still open
@@ -1412,7 +1412,7 @@ const replyAfter = async ($: EngineInterface, one: Todo, said: string, asked: st
   const told = one.status === 'working' ? await tell($, one.id, `${who(true)} added, in their own words, to their answer to your question ("${asked}"): ${said}`) : undefined
   if (told && !told.deny) return
   const at = await nowOf($)
-  await toEnded($, one, one.id, `${who(true)} added, in their own words, to their answer to your ask ("${asked}"): ${said}\n${RESUMED_BY_ANSWER}`, { text: said, ask: asked, at, line: lineOf(one) })
+  await toEnded($, one, one.id, `${who(true)} added, in their own words, to their answer to your question ("${asked}"): ${said}\n${RESUMED_BY_ANSWER}`, { text: said, ask: asked, at, line: lineOf(one) })
 }
 // The work an answer was written into starts its next step: that step reads it. What a command the person allowed printed, kept
 // for this step, is written in now (runsAtStep)

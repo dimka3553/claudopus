@@ -147,7 +147,7 @@ test("Don't allow refuses the call with a line that says the person refused it, 
   expect(await list.find({ type: 'Text', text: 'Run this as admin on m4?' })).toBeDefined()
   await pressed(list, 'gate-b1-0-deny')
   const r = await call
-  expect(r.deny).toBe("Refused by Sam: Sam pressed Don't allow on this admin command, so it didn't run. Don't try to run it another way. Continue without it, or say what it is needed for and ask again.")
+  expect(r.deny).toBe("Refused by Sam: Sam pressed Don't allow on this admin command, so it didn't run. Don't do it another way. Continue without it, or say what it is needed for and ask again.")
   expect(admins).toEqual([])
   expect(grants()).toEqual([])
   expect((await list.find({ type: 'Text', text: 'Run this as admin on m4?' }))?.props.color).toBeUndefined()
@@ -506,7 +506,7 @@ test("the press on a task's go-ahead for a release lets that task's next release
     expect(await gateButtons(list, `${id}-r0`)).toEqual(['Allow', "Don't allow"])
     expect(grants()).toEqual([])
     await press(`gate-${id}-r0-deny`)
-    expect((await call).deny).toBe("Refused by Sam: Sam pressed Don't allow on this release, so nothing was released. Don't try to release it another way. Continue without it, or say what it is needed for and ask again.")
+    expect((await call).deny).toBe("Refused by Sam: Sam pressed Don't allow on this release, so nothing was released. Don't do it another way. Continue without it, or say what it is needed for and ask again.")
   }
   await goAhead()
   await through('r1')
@@ -518,6 +518,20 @@ test("the press on a task's go-ahead for a release lets that task's next release
   expect(await until(async () => keyed(list, 'gate-d2-c0-deny'))).toBeDefined()
   await press('gate-d2-c0-deny')
   expect((await second).deny).toContain("pressed Don't allow on the confirmation card")
+  // A delete in a service is one card for the whole command, saying what, where, why (the task's words, its task and step) and
+  // whether it can be undone, never the command (9 Dec: a swap of a GitHub profile link asked "Delete with “gh api -X DELETE …”?"
+  // and "Delete / on www.claudopus.ai?"); one Codopus can't read sends the task back to say it in plain words first
+  const swap = $.tool.call({ tool: 'Bash', tool_use_id: 's1', agentId: 'a1', command: "gh api -X DELETE user/social_accounts -f 'account_urls[]=https://www.claudopus.ai' && gh api -X POST user/social_accounts -f 'account_urls[]=https://www.codopus.ai'", description: 'Swap the profile link from claudopus.ai to codopus.ai' } as never) as Promise<{ deny?: string }>
+  expect(await until(async () => keyed(list, 'gate-s1-c0-deny'))).toBeDefined()
+  expect(await keyed(list, 'gate-s1-c1-deny')).toBeUndefined()
+  expect((await list.findAll({ type: 'Text' })).map(one => String(one.text ?? ''))).toContain('Replace the link claudopus.ai on your GitHub profile with codopus.ai?')
+  const told = (await list.findAll({ type: 'Markdown' })).map(one => String(one.props.text ?? '')).join('\n')
+  for (const words of ['**Where:** your GitHub profile.', '**Why:** “Swap the profile link from claudopus.ai to codopus.ai”, in the task\'s own words. It is part of the task “Fix the hosts file”.', '**Can it be undone:** Yes:']) expect(told).toContain(words)
+  await press('gate-s1-c0-deny')
+  await swap
+  const unread = (await $.tool.call({ tool: 'Bash', tool_use_id: 'u1', agentId: 'a1', command: 'curl -X DELETE https://api.vercel.com/v9/projects/abc', description: 'Run curl' } as never)) as { deny?: string }
+  expect(unread.deny).toContain("Not run yet: Codopus can't tell from this command what it removes or changes")
+  expect(await keyed(list, 'gate-u1-c0-deny')).toBeUndefined()
   // Once: the press allowed one run
   await asked('r2')
   // A new press, and still only that folder's release by that task: another worktree's and another task's are asked, and neither
@@ -544,8 +558,8 @@ test("a permission on a task's card is answered in words before any press: the h
   await held('w1')
   await words('w1-0', 'What is this for?')
   const said = (await call).deny ?? ''
-  expect(said).toContain('neither allowed nor refused it, and wrote to you about it instead, in their own words: “What is this for?”')
-  expect(said).toContain("Don't run it again until then")
+  expect(said).toContain('neither allowed nor refused it, and wrote to you instead: “What is this for?”')
+  expect(said).toContain("Don't run it again until Codopus tells you Sam pressed Allow")
   expect(grants()).toEqual([])
   // While the task answers, the card folds the permission to the one grey line of the words, with nothing to press (19 Nov, the
   // person: "it didn't remove the buttons that I already answered"), and the card waits on nobody
@@ -1057,7 +1071,7 @@ test("a short answer the person types in the chat is their press on the newest b
   expect(await until(async () => keyed(list, 'gate-r1-r0-once'))).toBeDefined()
   const switched = await say('release it and switch now so I can test')
   expect(switched).toContain('Sam\'s message "release it and switch now so I can test" is their go-ahead, taken as their press on "Allow" on the task "Fix the nose"\'s question: Push fix-nose to main?')
-  expect(switched).toContain("if it asks for anything beyond the release, send those words to that task once, as Sam's words")
+  expect(switched).toContain("If the message asks for anything beyond the release, send those words to that task once, as Sam's words")
   ;(await until(async () => holding.get('xr1; /plug/codopus/bin/release')))?.('released')
   expect((await gate).deny).toBeUndefined()
   // Then a task's go-ahead asked with its worktree: a question or a hold presses nothing and the chat says it is not pushed yet;
@@ -1074,7 +1088,7 @@ test("a short answer the person types in the chat is their press on the newest b
   const asked = await goAhead()
   for (const typed of ['is now all pushed?', "don't push yet"]) {
     const told = await say(typed)
-    expect(told).toContain(`From Codopus: the release of the task "Fix the hosts file" waits for Sam's go-ahead, and their message "${typed}" did not give it. If the message is about that release, begin your reply with one short line saying it is not pushed yet and waits for their yes, which they give by typing yes in the chat or pressing Release it, then a line of its own holding only \`“Fix the hosts file” is waiting for you.\`, which Codopus draws as that card's question with its buttons, then answer the rest of the message; if it is about something else, say nothing of the release.`)
+    expect(told).toContain(`From Codopus: the release of the task "Fix the hosts file" waits for Sam's go-ahead, and their message "${typed}" did not give it. If the message is about that release, begin your reply with one short line saying it is not pushed yet and waits for their yes, given by typing yes in the chat or pressing Release it, then a line of its own holding only \`“Fix the hosts file” is waiting for you.\`, which Codopus draws as that card's question with its buttons, then answer the rest; otherwise say nothing of the release.`)
     expect(told).toContain('A message of yours to the task approves nothing.')
   }
   // A message about something else, though it holds a word such as push, presses nothing and tells the chat nothing; one the
@@ -1091,13 +1105,13 @@ test("a short answer the person types in the chat is their press on the newest b
   expect([typedLog().length, readings().length, Boolean(await list.find({ type: 'Text', text: asked }))]).toEqual([taken, read, true])
   const yes = await say('yes, go')
   expect(yes).toContain(`is their go-ahead, taken as their press on "Release it" on the task "Fix the hosts file"'s question: ${asked}`)
-  expect(yes).toContain('send it to no task')
+  expect(yes).toContain('send this message to no task')
   expect(await gone(asked)).toBe(true)
   // Two waiting: unnamed, the chat asks which, saying "all" works; "all" presses both
   const [one, two] = [await goAhead('a1'), await goAhead('a2')]
   const which = await say('push it so I can test')
   expect(which).toContain('released nothing, as more than one release waits for their go-ahead: the task "Fix the hosts file", the task "Fix the nose".')
-  expect(which).toContain('or "release all" for every one')
+  expect(which).toContain('("release <a word of its name>", or "release all")')
   expect(Boolean(await list.find({ type: 'Text', text: one })) && Boolean(await list.find({ type: 'Text', text: two }))).toBe(true)
   const both = await say('OK to all go push it')
   expect([both.includes(one), both.includes(two)]).toEqual([true, true])

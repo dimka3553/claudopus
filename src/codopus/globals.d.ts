@@ -548,7 +548,6 @@ declare global {
   export import bareName = M25.bareName
   export import Face = M25.Face
   export import feedbackBody = M26.feedbackBody
-  export import feedbackChoice = M26.feedbackChoice
   export import feedbackId = M26.feedbackId
   export import feedbackOf = M26.feedbackOf
   export import feedbackPage = M26.feedbackPage
@@ -560,16 +559,14 @@ declare global {
   export import FEEDBACK_API = M26.FEEDBACK_API
   export import FEEDBACK_DIR = M26.FEEDBACK_DIR
   export import FEEDBACK_EMPTY = M26.FEEDBACK_EMPTY
-  export import FEEDBACK_HEAD = M26.FEEDBACK_HEAD
   export import FEEDBACK_NONE = M26.FEEDBACK_NONE
   export import FEEDBACK_PANE = M26.FEEDBACK_PANE
-  export import FEEDBACK_PLACEHOLDER = M26.FEEDBACK_PLACEHOLDER
   export import FEEDBACK_SHOWN = M26.FEEDBACK_SHOWN
-  export import FEEDBACK_START = M26.FEEDBACK_START
   export import FEEDBACK_TITLE = M26.FEEDBACK_TITLE
   export import isFeedbackId = M26.isFeedbackId
   export import namesOf = M26.namesOf
   export import PROBLEM_MOST = M26.PROBLEM_MOST
+  export import setupLine = M26.setupLine
   export import Feedback = M26.Feedback
   export import FeedbackActs = M26.FeedbackActs
   export import FeedbackMode = M26.FeedbackMode
@@ -661,6 +658,7 @@ declare global {
   export import HIDE_COMMAND = M35.HIDE_COMMAND
   export import isReleased = M35.isReleased
   export import PLAIN_SYSTEM = M35.PLAIN_SYSTEM
+  export import plainCard = M35.plainCard
   export import plainFallback = M35.plainFallback
   export import plainLines = M35.plainLines
   export import plainPrompt = M35.plainPrompt
@@ -1021,6 +1019,9 @@ declare global {
   export import opensView = M44.opensView
   export import SCREEN_ASKED = M44.SCREEN_ASKED
   export import SCREEN_LINE = M44.SCREEN_LINE
+  export import SCREEN_IDLE_LINE = M44.SCREEN_IDLE_LINE
+  export import SCREEN_ROW = M44.SCREEN_ROW
+  export import isScreenStart = M44.isScreenStart
   export import SCREEN_IDLE = M44.SCREEN_IDLE
   export import SCREEN_MISSING = M44.SCREEN_MISSING
   export import screenOf = M44.screenOf

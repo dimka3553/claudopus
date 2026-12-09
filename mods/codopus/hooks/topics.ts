@@ -182,7 +182,7 @@ export const gainedSince = (log: string, since: number) => {
   const people = top.map(([name, n]) => `${name} ${n}`).join(', ')
   // (each person's newest that is no release, so the work of the one who made least is still named)
   const shown = top.map(([name]) => `${name} "${(rows.find(one => one.by === name && !RELEASE.test(one.subject)) ?? rows.find(one => one.by === name))?.subject}"`).join(', ')
-  return `Since this topic's notes were last touched, on ${new Date(since).toISOString().slice(0, 10)}, main gained ${rows.length >= SINCE_MOST ? `over ${SINCE_MOST}` : rows.length} ${rows.length === 1 ? 'commit' : 'commits'} (${people}), the newest of each: ${shown}. The notes hold only what tasks here recorded, so they know nothing of what someone else changed: look at what bears on your work with \`git log\` and \`git diff\` before you rely on them, and say in \`add\` what it changes.`
+  return `Since this topic's notes were last touched, on ${new Date(since).toISOString().slice(0, 10)}, main gained ${rows.length >= SINCE_MOST ? `over ${SINCE_MOST}` : rows.length} ${rows.length === 1 ? 'commit' : 'commits'} (${people}), the newest of each: ${shown}. The notes know nothing of these: check what bears on your work with \`git log\` and \`git diff\` before you rely on them, and say in \`add\` what it changes.`
 }
 // What is true of a repo now, on one line, and under it what its main gained since the notes; nothing for a folder git says nothing of
 export const liveFacts = (repo: string, releases: string, newest: string, gained = '') => {
@@ -247,24 +247,24 @@ export const startTold = (named: Topic[], guessed: Topic[], facts: string[], beh
     ...named.slice(1).map(one => `- Also named: ${topicLine(one, dir)}`),
     guessed.length ? `- Your instructions name no topic. They seem to be about ${guessed.length === 1 ? 'this one' : 'one of these, the likeliest first'}: read its page before you start, and record it under that name with \`update\` at the end.\n${guessed.map(one => `  - ${topicLine(one, dir)}`).join('\n')}` : '',
     now.length ? `- True now, read from git as you started:\n${now.map(line => `  ${line}`).join('\n')}` : '',
-    behind ? `- ${behind}: where it differs from these lines or from its own Latest block, they are right, and say in \`add\` at the end what in it no longer holds, and Codopus puts the page right.` : '',
-    now.length ? '- A version, a count or a date in a topic\'s page, its history, a file of notes or an earlier result was true when it was written: these lines win over it. Any other figure that changes, read from its source as you use it, and say in your report where it came from.' : '',
+    behind ? `- ${behind}: where it differs from these lines or its own Latest block, they are right. Say in \`add\` at the end what in it no longer holds.` : '',
+    now.length ? '- These lines win over any version, count or date in a topic\'s page, its history, notes or an earlier result. Read any other figure that changes from its source as you use it, and say in your report where it came from.' : '',
     own && page.trim() ? `The page of "${own.name}", whole${page.length > PAGE_GIVEN ? ' but for its end' : ''}, so do not read it again:\n"""\n${page.slice(0, PAGE_GIVEN).trim()}\n"""` : '',
   ].filter(Boolean).join('\n')
 }
 
 // ---- The texts a model is asked with to keep a topic's page: made short once it has grown, and brought up to date after each record ----
 
-export const PAGE_SYSTEM = `You keep the notes page of one topic of a person's work, which a fresh AI agent reads before it starts work on that topic. The page has grown too long; the whole of it is kept in the topic's history file, which agents search when they need the past. Write the new short page from it: plain markdown, at most 6000 characters, in this order:
+export const PAGE_SYSTEM = `You keep the notes page of one topic of a person's work, which a fresh AI agent reads before starting work on it. The page has grown too long; all of it is kept in the topic's history file, which agents search for the past. Write the new short page from it: plain markdown, at most 6000 characters, in this order:
 1. "# <topic name>" and one line on what the topic is for.
 2. Where things are: repos, branches that matter now, key folders and files, by full path or name.
-3. Now: the current state of each line of work, newest facts winning over older ones.
+3. Now: the state of each line of work, the newest facts winning.
 4. Decided: standing decisions and the person's preferences an agent must not undo, with short quotes of their own words where they set a rule.
 5. Open: what is waiting, on whom, and the next step for each.
 6. Last line: "History: everything before <date> is in <history file>; search it with recall or grep."
-Keep only what a fresh agent needs to start correctly. Never invent anything; where the page contradicts itself, the newest entry wins. Reply with the page and nothing else.`
+Keep only what a fresh agent needs to start correctly. Never invent anything. Reply with the page and nothing else.`
 // What brings a page up to date with what a task has just recorded
-export const PAGE_FRESH = `You keep the notes page of one topic of a person's work, which a fresh AI agent reads before it starts work on that topic. A task has just finished and recorded what it found, decided, built and left open. Bring the page up to date with that record: plain markdown, at most 6000 characters, in the page's own order ("# <topic name>" and one line on what the topic is for; Where things are; Now; Decided; Open; the History line).
-Change only what the record changes: put in what is new, and correct or take out what it made untrue or finished (an open point now done, a state that moved on, a branch merged or removed, a path that changed). Keep everything else word for word, above all Decided and the person's own words. Where the record and the page disagree, the record wins.
-Name no version, count or other figure as the newest or the current one: the agent is given those, read live, as it starts, so take such a line out or say where the figure is read. A version may still name a dated event.
+export const PAGE_FRESH = `You keep the notes page of one topic of a person's work, which a fresh AI agent reads before starting work on it. Bring it up to date with what a task has just recorded: plain markdown, at most 6000 characters, in the page's own order ("# <topic name>" and one line on what the topic is for; Where things are; Now; Decided; Open; the History line).
+Change only what the record changes: add what is new, and correct or take out what it made untrue or finished. Keep everything else word for word, above all Decided and the person's own words. Where the record and the page disagree, the record wins.
+Name no version, count or other figure as the newest or current: the agent gets those live as it starts, so take such a line out or say where the figure is read. A version may still name a dated event.
 With no page yet, write one from the record, ending with "History: streams/<file given>; search it with recall or grep." Never invent anything. Reply with the page and nothing else.`

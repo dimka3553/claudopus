@@ -545,6 +545,12 @@ const gateConfirm = async ($: EngineInterface, e: ToolCallInput, next: { signal?
   const list = await ownCards($)
   const top = e.agentId === undefined ? '' : topOf(list, e.agentId)
   const card = list.find(one => one.id === top)
+  // One card for the whole call, saying what it removes or changes, where, why and whether it can be undone, or the task sent back
+  // to say in plain words what a command does that Codopus can't read (confirm.ts, plainCard; 9 Dec, the person: "I'm not
+  // understanding what it is deleting, where it is deleting, and why it is deleting")
+  const read = plainCard(acts, { said: String((e as { description?: unknown }).description ?? ''), task: card?.title ?? '', step: card?.items.find(one => one.state === 'doing')?.text ?? '', ...(e.tool === 'Bash' ? {} : { isRequest: true }) })
+  if (read.back) return { deny: named(read.back), grants: [] }
+  acts.splice(0, acts.length, ...read.acts)
   const shown = e.tool === 'Bash' ? command : `${e.tool} ${connectorInput(e as never)}`
   const grants: string[] = []
   // The press on this task's go-ahead also covers one deploy to production of the worktree it named, within RELEASE_ALLOWED: the

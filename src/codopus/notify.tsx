@@ -284,5 +284,5 @@ const cardsNow = async ($: EngineInterface) => {
 if (sign === cardsSent) return ''
 cardsSent = sign
 if (!facts.length) return ''
-  return `What the latest task cards show now, for when {name} asks how things stand: answer from this, not from memory, and leave it out of a reply about something else. Never remind {name} of a card that waits for them, at the end of a reply or anywhere in it: {name} sees the waiting cards in the panel and is still deciding. Name a card's question only when {name} asks how things stand:\n${facts.map(f => f.row).join('\n')}`
+  return `What the latest task cards show now, for when {name} asks how things stand: only then answer from this, not from memory. Never remind {name} of a card that waits for them: they see it in the panel and are still deciding.\n${facts.map(f => f.row).join('\n')}`
 }
