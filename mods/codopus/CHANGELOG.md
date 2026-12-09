@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.460 · 9 December 2026
+- The Codopus brand books are on the website at codopus.ai/brand: the front page, the brand identity, the design system and every screen, with live motion.
+
 ## 0.2.459 · 9 December 2026
 - A task's card is shorter: its name, its line of model, fullness, to-dos and time as before, the to-do it is on (`Now · …`, with no second count), and its latest note.
 - The row of pictures, videos, PDFs, documents, links and changed files is off the card: all of it is in the task's Details, under Files.

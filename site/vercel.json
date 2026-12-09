@@ -60,6 +60,11 @@
       "source": "/tour",
       "destination": "/tour.html",
       "permanent": false
+    },
+    {
+      "source": "/brand",
+      "destination": "/brand/",
+      "permanent": false
     }
   ],
   "functions": {

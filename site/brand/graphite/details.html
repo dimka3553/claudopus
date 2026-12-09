@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Codopus · Graphite · details</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="ui.css">
+<style>
+.pg-task .page .page-head .end { gap: 4px; align-items: center; }
+.pg-task .page .page-head .seg { margin-right: 4px; }
+.pg-task .page .quote { padding-left: 0; }
+.pg-task .page .quote::before { display: none; }
+.pg-task .page .band-head { margin-bottom: 2px; }
+.pg-task .page .lede { margin-top: 0; }
+.pg-task .page .changes li { min-height: 28px; }
+.pg-task .page .changes .at { color: var(--text-3); font-size: var(--text-xs); letter-spacing: var(--track-xs); }
+.pg-task .page .place { height: 20px; padding: 0; box-shadow: none; }
+.pg-task .page .placeline { margin-top: 10px; gap: 8px; font-size: var(--text-xs); letter-spacing: var(--track-xs); line-height: 20px; }
+.pg-task .page .todo-you { display: block; margin-top: 20px; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+.pg-task .page .todo-you b { color: var(--text-2); font-weight: var(--weight-strong); line-height: 20px; margin-bottom: 2px; }
+.pg-task .page .notdone { display: block; margin-top: 12px; }
+.pg-task .page .figure { margin-top: 20px; padding: 0; border-radius: 0; background: none; }
+.pg-task .page .acts { margin-top: 20px; }
+.pg-task .page .disclose { margin-top: 12px; }
+.pg-task .page .filerow { height: 36px; }
+.pg-task .page .tree { margin: 0; padding: 0; background: none; }
+.pg-task .page .tree .row > .now { padding-right: 0; }
+.pg-task .page .started-from { padding: 0; border-radius: 0; background: none; color: var(--text-2); }
+.pg-task .page .started-from b { color: var(--text-1); font-weight: var(--weight-medium); }
+.pg-task .page .answered .btn, .pg-task .page .tree .btn { opacity: 0; transition: opacity var(--dur-hover) var(--ease-settle), background var(--dur-hover), color var(--dur-hover); }
+.pg-task .page .band:hover .answered .btn, .pg-task .page .answered .btn:focus-visible, .pg-task .page .tree .row:hover .btn, .pg-task .page .tree .btn:focus-visible { opacity: 1; }
+.pg-task .page .sent { padding: 0 0 8px; }
+.pg-task .page .band-head .d { display: inline-flex; gap: 6px; }
+.pg-task .page .band-head .add { color: var(--added); } .pg-task .page .band-head .rem { color: var(--removed); }
+.pg-task .page .disclose > .ic { transition: rotate var(--dur-move) var(--ease-glide); }
+.pg-task .page .disclose.is-open > .ic { rotate: 90deg; }
+.pg-task .page .fold .prose { margin-top: 0; padding: 2px 0 4px; }
+</style>
+</head>
+<body class="pg-task">
+<div class="window">
+
+  <!-- ================= The chat ================= -->
+  <section class="col col-chat">
+    <div class="titlebar">
+      <div class="lights"><i></i><i></i><i></i></div>
+      <div class="title">Codopus</div>
+    </div>
+    <div class="chat">
+      <div class="chat-inner">
+        <div class="day">Today, 14:02</div>
+        <p class="msg-you">Fix the sign-in bug on Clipify, take the yellow test banner off staging, tighten the pricing page copy, and send the lawyer the invoice as a PDF.</p>
+        <p class="msg">I started four tasks. I'll tell you as each finishes.</p>
+        <div class="started">
+          <a class="started-row" href="#" data-state="waiting"><span class="g"><span class="dot dot-live"></span></span><span class="t">Sign-in fix for Clipify</span><span class="st"><b>Waiting</b><span>14m</span></span></a>
+          <a class="started-row" href="#" data-state="delivered"><span class="g"><svg class="ic ic-s"><use href="#half"/></svg></span><span class="t">Staging banner removed</span><span class="st"><b>Delivered</b><span>6m</span></span></a>
+          <a class="started-row" href="#" data-state="working"><span class="g"><span class="dots"><i></i><i></i><i></i></span></span><span class="t">Pricing page copy</span><span class="st"><b>Working</b><span>12m</span></span></a>
+          <a class="started-row" href="#" data-state="working"><span class="g"><span class="dots"><i></i><i></i><i></i></span></span><span class="t">Invoice email to the lawyer</span><span class="st"><b>Working</b><span>4m</span></span></a>
+        </div>
+        <article class="result" data-state="delivered">
+          <header class="result-head">
+            <span class="dot"></span>
+            <span class="name">Staging banner removed</span>
+            <span class="kind">Result</span>
+            <span class="fin"><svg class="ic ic-s"><use href="#check"/></svg>Finished</span>
+          </header>
+          <div class="result-body">
+            <p class="glance"><b>The yellow test banner no longer shows</b> on any page for signed-in customers.</p>
+            <div class="shots"><button class="shot" aria-label="Before">
+  <span class="pg">
+    <span class="pg-chrome"><i></i><i></i><i></i><span><b>staging.clipify.app/pricing</b></span></span>
+    <span class="pg-banner"><b>Test mode: payments on this page are not real</b><u>Switch to live</u></span>
+    <span class="pg-nav"><span class="pg-logo"><i></i><b>Clipify</b></span><span>Product</span><span>Pricing</span><span>Docs</span><i class="av"></i></span>
+    <span class="pg-hero"><b>Pricing that grows with you</b><span>Start free. Pay when your team does.</span></span>
+    <span class="pg-plans">
+      <span class="pg-plan"><b>Starter</b><strong>$0</strong><u></u><i></i><i></i><i></i></span>
+      <span class="pg-plan hot"><b>Team</b><strong>$12<small> / seat</small></strong><u></u><i></i><i></i><i></i></span>
+      <span class="pg-plan"><b>Studio</b><strong>$29<small> / seat</small></strong><u></u><i></i><i></i><i></i></span>
+    </span>
+  </span><span class="shot-mark"></span><span class="shot-tag">Before</span>
+</button><svg class="ic"><use href="#arrow"/></svg><button class="shot is-gone" aria-label="After">
+  <span class="pg">
+    <span class="pg-chrome"><i></i><i></i><i></i><span><b>staging.clipify.app/pricing</b></span></span>
+    <span class="pg-banner"><b>Test mode: payments on this page are not real</b><u>Switch to live</u></span>
+    <span class="pg-nav"><span class="pg-logo"><i></i><b>Clipify</b></span><span>Product</span><span>Pricing</span><span>Docs</span><i class="av"></i></span>
+    <span class="pg-hero"><b>Pricing that grows with you</b><span>Start free. Pay when your team does.</span></span>
+    <span class="pg-plans">
+      <span class="pg-plan"><b>Starter</b><strong>$0</strong><u></u><i></i><i></i><i></i></span>
+      <span class="pg-plan hot"><b>Team</b><strong>$12<small> / seat</small></strong><u></u><i></i><i></i><i></i></span>
+      <span class="pg-plan"><b>Studio</b><strong>$29<small> / seat</small></strong><u></u><i></i><i></i><i></i></span>
+    </span>
+  </span><span class="shot-tag">After</span>
+</button></div>
+            <footer class="result-foot">
+              <span class="place" data-state="waiting"><span class="dot"></span>On staging</span>
+              <a class="url linkish" href="#">staging.clipify.app/pricing<svg class="ic ic-xs"><use href="#out"/></svg></a>
+            </footer>
+          </div>
+          <div class="result-acts">
+            <button class="btn btn-sm"><svg class="ic ic-s"><use href="#reply"/></svg>Reply</button>
+            <button class="btn btn-sm">Result</button>
+            <span class="end"><button class="btn btn-sm btn-quiet">View more<svg class="ic ic-xs"><use href="#right"/></svg></button></span>
+          </div>
+        </article>
+        <p class="msg">I fixed the sign-in and tried it on staging. It needs your go-ahead.</p>
+      </div>
+    </div>
+    <div class="dock">
+      <div class="console">
+        <div class="fold" id="marker-fold"><div>
+          <div class="marker" data-state="waiting">
+            <span class="dot dot-live"></span>
+            <span class="n">1 waiting</span>
+            <span class="t">Sign-in fix for Clipify: <b>Can I push the sign-in fix to main?</b></span>
+            <span class="end">
+              <button class="btn btn-sm btn-quiet">Show</button>
+              <button class="btn btn-sm btn-main" data-push>Push it <span class="kbd">⌘↵</span></button>
+            </span>
+          </div>
+        </div></div>
+        <div class="figs">
+          <button class="fig has-tip"><svg class="ic ic-s"><use href="#memory"/></svg><span>12.4 GB</span><span class="lvl" style="--v:78%;--o:31%"><i class="all"></i><i class="own"></i></span><span class="tip">Memory</span></button>
+          <button class="fig has-tip"><svg class="ic ic-s"><use href="#cpu"/></svg><span>37%</span><span class="lvl" style="--v:37%;--o:22%"><i class="all"></i><i class="own"></i></span><span class="tip">Processor</span></button>
+          <button class="fig has-tip"><svg class="ic ic-s"><use href="#gpu"/></svg><span>12%</span><span class="lvl" style="--v:12%;--o:4%"><i class="all"></i><i class="own"></i></span><span class="tip">Graphics</span></button>
+          <button class="fig has-tip"><svg class="ic ic-s"><use href="#battery"/></svg><span>85% <span class="sub">· 4h 12m</span></span><span class="lvl ok" style="--v:85%;--o:0%"><i class="all"></i><i class="own"></i></span><span class="tip">Battery</span></button>
+          <button class="fig has-tip"><svg class="ic ic-s"><use href="#disk"/></svg><span>1.2 MB/s</span><span class="lvl" style="--v:24%;--o:18%"><i class="all"></i><i class="own"></i></span><span class="tip">Disk</span></button>
+          <button class="fig has-tip"><svg class="ic ic-s"><use href="#network"/></svg><span>300 KB/s</span><span class="lvl" style="--v:30%;--o:26%"><i class="all"></i><i class="own"></i></span><span class="tip">Network</span></button>
+          <span class="end">
+            <button class="btn btn-sm btn-icon btn-quiet has-tip" aria-label="Refresh"><svg class="ic ic-s"><use href="#refresh"/></svg><span class="tip">Refresh</span></button>
+            <button class="btn btn-sm btn-icon btn-quiet has-tip" aria-label="Close the panel"><svg class="ic ic-s"><use href="#panel"/></svg><span class="tip" style="left:auto;right:0;translate:0 0">Close the panel <span class="kbd">⌘\</span></span></button>
+          </span>
+        </div>
+        <div class="composer">
+          <textarea placeholder="Type or dictate what you want."></textarea>
+          <div class="composer-bar">
+            <button class="btn btn-icon btn-quiet has-tip" aria-label="Attach"><svg class="ic"><use href="#clip"/></svg><span class="tip">Attach</span></button>
+            <button class="btn btn-quiet">Paste</button>
+            <span class="end">
+              <span class="chat-full has-tip"><span class="gauge" style="--v:42"></span><span class="tip">This chat is 42% full</span></span>
+              <button class="btn btn-quiet" data-menu="model-menu">Opus 5.5<svg class="ic ic-xs"><use href="#down"/></svg></button>
+              <div class="menu up" id="model-menu" style="bottom: 44px; right: 78px;">
+                <div class="menu-head">Model for this chat</div>
+                <button class="menu-item">Opus 5.5 <span class="end"><svg class="ic ic-s"><use href="#check"/></svg></span></button>
+                <button class="menu-item">Sonnet 5.5</button>
+                <button class="menu-item">Fable 5.2</button>
+                <button class="menu-item">Haiku 5.5</button>
+              </div>
+              <button class="btn btn-icon btn-quiet has-tip" aria-label="Dictate"><svg class="ic"><use href="#mic"/></svg><span class="tip">Dictate</span></button>
+              <button class="btn btn-icon btn-main send has-tip" aria-label="Send"><svg class="ic"><use href="#up"/></svg><span class="tip" style="left:auto;right:0;translate:0 0">Send <span class="kbd">↵</span></span></button>
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= The panel ================= -->
+  <section class="col col-panel">
+    <div class="titlebar">
+      <nav class="paneltabs">
+        <button class="paneltab" aria-selected="false"><span class="mark" data-mood="waiting" aria-hidden="true"><svg><use href="#mark"/></svg></span>Codopus</button>
+        <button class="paneltab" aria-selected="false"><svg class="ic"><use href="#folder"/></svg>Files</button>
+        <button class="paneltab" aria-selected="false"><svg class="ic"><use href="#terminal"/></svg>Terminal</button>
+        <button class="paneltab" aria-selected="false"><svg class="ic"><use href="#globe"/></svg>Browser</button>
+        <span class="sep"></span>
+        <button class="paneltab" aria-selected="true" data-state="working"><span class="dot"></span><span class="t">Pricing page copy</span><span class="x" aria-label="Close"><svg class="ic ic-xs"><use href="#x"/></svg></span></button>
+      </nav>
+    </div>
+    <div class="page"><div class="page-inner">
+      <header class="page-head">
+        <div class="grow">
+          <h1 class="page-title">Pricing page copy</h1>
+          <div class="page-sub"><span class="pill" data-state="working"><span class="dots"><i></i><i></i><i></i></span>Working</span><div class="facts"><button class="model">Opus 5.5<svg class="ic"><use href="#down"/></svg></button><span>12m</span></div></div>
+        </div>
+        <span class="end"><span class="seg"><span class="seg-thumb"></span><button aria-pressed="false" data-show="result">Result</button><button aria-pressed="true" data-show="details">Details</button></span><button class="btn"><svg class="ic ic-s"><use href="#stop"/></svg>Stop</button><button class="btn btn-quiet">Dismiss</button></span>
+      </header>
+
+      <section class="band" data-state="working">
+        <div class="band-head">To-dos<span class="side">3 of 6 done</span></div>
+        <div class="todos">
+          <div class="row is-done"><span class="g"><svg class="ic"><use href="#check"/></svg></span><span class="txt">Read the page as it is and the brand notes</span></div>
+          <div class="row is-done"><span class="g"><svg class="ic"><use href="#check"/></svg></span><span class="txt">Rewrite the hero and the plans table</span></div>
+          <div class="row is-done"><span class="g"><svg class="ic"><use href="#check"/></svg></span><span class="txt">Check the copy against three competitors</span></div>
+          <div class="row is-now"><span class="g"><span class="dots"><i></i><i></i><i></i></span></span><span class="txt">Shorten the questions section<span class="sub live-text">I rewrote the plans table. Now I'm cutting the questions to five.</span></span><span class="now">4m</span></div>
+          <div class="row"><span class="g"><span class="circle"></span></span><span class="txt">Build the site and look at the page at three widths</span></div>
+          <div class="row"><span class="g"><span class="circle"></span></span><span class="txt">Hand in with a before and after</span></div>
+        </div>
+      </section>
+
+      <section class="band" data-state="working">
+        <div class="band-head">Helpers and commands<span class="side">2</span></div>
+        <div class="tree">
+          <div class="row"><span class="g"><span class="dot dot-live"></span></span><span class="txt">Read the three competitors’ pricing pages<span class="meta">Sonnet 5.5 · 3m</span></span><span class="now">Searching the web</span></div>
+          <div class="row"><span class="g"><svg class="ic ic-s"><use href="#terminal"/></svg></span><span class="txt"><span class="k">Build</span>Build the site to check the page</span><span class="now">2m 10s</span></div>
+          <div class="row row-2" data-creep="41/63"><span></span><span class="bar bar-live" style="--v:65%"><i></i></span><span class="meta num">41 of 63 pages · 65%</span><button class="btn btn-sm btn-quiet">Stop</button></div>
+        </div>
+      </section>
+
+      <section class="band">
+        <div class="band-head">Question<span class="side">Answered 14:06</span></div>
+        <div class="sent"><span class="txt">Keep three plans, or add a free one?</span></div>
+        <div class="answered flat"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">You pressed "Keep three plans"</span><button class="btn btn-sm btn-quiet"><svg class="ic ic-s"><use href="#undo"/></svg>Take back</button></div>
+      </section>
+
+      <section class="band">
+        <div class="band-head">Files<span class="side">4</span></div>
+        <div class="filetable">
+          <button class="filerow"><svg class="ic ic-s"><use href="#image"/></svg><span class="n">pricing-draft.png</span><span class="d">Picture · 14:11</span></button>
+          <button class="filerow"><svg class="ic ic-s"><use href="#code"/></svg><span class="n">pricing.tsx</span><span class="d"><span class="add">+41</span><span class="rem">−63</span></span></button>
+          <button class="filerow"><svg class="ic ic-s"><use href="#code"/></svg><span class="n">plans.ts</span><span class="d"><span class="add">+12</span><span class="rem">−4</span></span></button>
+          <button class="filerow"><svg class="ic ic-s"><use href="#file"/></svg><span class="n">questions.md</span><span class="d">Text · 14:09</span></button>
+        </div>
+      </section>
+
+      <section class="band" data-state="working">
+        <div class="band-head">Conversation</div>
+        <div class="convo">
+          <button class="run"><svg class="ic ic-xs"><use href="#right"/></svg>Ran 3 commands</button>
+          <div class="say">The plans table now leads with what each plan is for, not its limits. Next I'm cutting the questions from eleven to five.<button class="btn btn-sm btn-icon btn-quiet has-tip" aria-label="Copy"><svg class="ic ic-s"><use href="#copy"/></svg><span class="tip">Copy</span></button></div>
+          <button class="run"><svg class="ic ic-xs"><use href="#right"/></svg>Thought for 12s</button>
+          <div class="livenow"><span class="dots"><i></i><i></i><i></i></span><span class="live-text">Running a command · 40s</span></div>
+        </div>
+      </section>
+
+      <section class="band">
+        <div class="band-head">Links<span class="side">2</span></div>
+        <div class="filetable">
+          <a class="filerow" href="#"><svg class="ic ic-s"><use href="#globe"/></svg><span class="n">staging.clipify.app/pricing</span><span class="d">Staging</span><svg class="ic ic-xs"><use href="#out"/></svg></a>
+          <a class="filerow" href="#"><svg class="ic ic-s"><use href="#link"/></svg><span class="n">github.com/clipify/site/pull/212</span><span class="d">Pull request</span><svg class="ic ic-xs"><use href="#out"/></svg></a>
+        </div>
+      </section>
+
+      <section class="band">
+        <div class="band-head">Started from</div>
+        <p class="started-from">Fix the sign-in bug on Clipify, take the yellow test banner off staging, <b>tighten the pricing page copy</b>, and send the lawyer the invoice as a PDF.</p>
+      </section>
+
+      <section class="band">
+        <div class="band-head">Message</div>
+        <div class="sent"><span class="txt">Keep the tone plain, no exclamation marks.</span><span class="rd"><svg class="ic ic-xs"><use href="#check"/></svg>Read 14:20</span></div>
+        <div class="msgbox">
+          <textarea placeholder="Message this task"></textarea>
+          <div class="composer-bar"><button class="btn btn-sm btn-icon btn-quiet" aria-label="Attach"><svg class="ic ic-s"><use href="#clip"/></svg></button><button class="btn btn-sm btn-quiet">Paste</button><span class="end"><button class="btn btn-sm btn-main">Send <span class="kbd">↵</span></button></span></div>
+        </div>
+      </section>
+    </div></div>
+  </section>
+</div>
+<script src="ui.js"></script>
+<script>
+// The marker line's own Push it answers the same block as the card's
+document.querySelector('[data-push]')?.addEventListener('click', () => document.querySelector('.wait [data-answer="Push it"]').click())
+document.addEventListener('click', e => {
+  const fold = document.getElementById('marker-fold'); if (!fold) return
+  if (e.target.closest('[data-answer]')) fold.classList.add('is-closed')
+  if (e.target.closest('[data-take-back]')) fold.classList.remove('is-closed')
+})
+</script>
+<script src="scene.js"></script>
+</body>
+</html>

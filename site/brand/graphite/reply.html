@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Codopus · Graphite · the message box</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="ui.css">
+<link rel="stylesheet" href="screens-a.css">
+</head>
+<body class="is-sheet">
+<div class="sheet-a">
+  <header class="sheet-a-head">
+    <span class="brand"><span class="mark mark-tile" data-mood="idle" aria-hidden="true"><svg><use href="#mark"/></svg></span><span class="wordmark">Codopus</span><span class="dim">Graphite 3</span></span>
+    <h1>The message box, in each of its states</h1>
+    <p>Drawn at the width it has in the window, without the marker line and the machine figures above it. A heading appears only when the words go to one task; everything else about the box stays where it is.</p>
+  </header>
+  <div class="reply-grid">
+    <div class="reply-cell">
+      <div class="ucap"><span class="no">01</span><h2>Plain</h2><p>At rest. Attach and Paste at the left; the model, dictation and Send at the right.</p></div>
+      <div class="console">
+        <div class="composer">
+          <textarea placeholder="Type or dictate what you want."></textarea>
+          <div class="composer-bar">
+            <button class="btn btn-icon btn-quiet has-tip" aria-label="Attach"><svg class="ic"><use href="#clip"/></svg><span class="tip">Attach</span></button>
+            <button class="btn btn-quiet">Paste</button>
+            <span class="end">
+              <button class="btn btn-quiet">Opus 5.5<svg class="ic ic-xs"><use href="#down"/></svg></button>
+              <button class="btn btn-icon btn-quiet has-tip" aria-label="Dictate"><svg class="ic"><use href="#mic"/></svg><span class="tip">Dictate</span></button>
+              <button class="btn btn-icon btn-main send has-tip" aria-label="Send"><svg class="ic"><use href="#up"/></svg><span class="tip is-end">Send <span class="kbd">↵</span></span></button>
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="reply-cell has-menu">
+      <div class="ucap"><span class="no">02</span><h2>The model menu open</h2><p>It grows from the button, upward. The tick marks the model this chat runs on.</p></div>
+      <div class="console">
+        <div class="composer">
+          <textarea placeholder="Type or dictate what you want."></textarea>
+          <div class="composer-bar">
+            <button class="btn btn-icon btn-quiet has-tip" aria-label="Attach"><svg class="ic"><use href="#clip"/></svg><span class="tip">Attach</span></button>
+            <button class="btn btn-quiet">Paste</button>
+            <span class="end">
+              <button class="btn btn-quiet is-pressed is-held">Opus 5.5<svg class="ic ic-xs"><use href="#down"/></svg></button>
+              <div class="menu up is-open is-kept" style="bottom: 44px; right: 78px;">
+                <div class="menu-head">Model for this chat</div>
+                <button class="menu-item">Opus 5.5 <span class="end"><svg class="ic ic-s"><use href="#check"/></svg></span></button>
+                <button class="menu-item is-hover">Sonnet 5.5</button>
+                <button class="menu-item">Fable 5.2</button>
+                <button class="menu-item">Haiku 5.5</button>
+              </div>
+              <button class="btn btn-icon btn-quiet has-tip" aria-label="Dictate"><svg class="ic"><use href="#mic"/></svg><span class="tip">Dictate</span></button>
+              <button class="btn btn-icon btn-main send has-tip" aria-label="Send"><svg class="ic"><use href="#up"/></svg><span class="tip is-end">Send <span class="kbd">↵</span></span></button>
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="reply-cell">
+      <div class="ucap"><span class="no">03</span><h2>Your answer to a task that waits</h2><p>Answer in words on a card brings the box here with its heading. Close puts it back.</p></div>
+      <div class="console">
+        <div class="composer"><div class="composer-head"><svg class="ic ic-s"><use href="#reply"/></svg><span>Your answer to <b>“Sign-in fix for Clipify”</b></span><span class="end"><button class="btn btn-sm">Send</button><button class="btn btn-sm btn-icon btn-quiet has-tip" aria-label="Close"><svg class="ic ic-s"><use href="#x"/></svg><span class="tip is-end">Close <span class="kbd">esc</span></span></button></span></div>
+          <div class="typed">Push it, but keep old sessions alive until Friday so nobody is signed out mid-week.<i class="caret"></i></div>
+          <div class="composer-bar">
+            <button class="btn btn-icon btn-quiet has-tip" aria-label="Attach"><svg class="ic"><use href="#clip"/></svg><span class="tip">Attach</span></button>
+            <button class="btn btn-quiet">Paste</button>
+            <span class="end">
+              <button class="btn btn-quiet">Opus 5.5<svg class="ic ic-xs"><use href="#down"/></svg></button>
+              <button class="btn btn-icon btn-quiet has-tip" aria-label="Dictate"><svg class="ic"><use href="#mic"/></svg><span class="tip">Dictate</span></button>
+              <button class="btn btn-icon btn-main send has-tip" aria-label="Send"><svg class="ic"><use href="#up"/></svg><span class="tip is-end">Send <span class="kbd">↵</span></span></button>
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="reply-cell">
+      <div class="ucap"><span class="no">04</span><h2>Message to a task that works</h2><p>Send leaves it for the task’s next step. Stop and send interrupts it first.</p></div>
+      <div class="console">
+        <div class="composer"><div class="composer-head"><svg class="ic ic-s"><use href="#reply"/></svg><span>Message to <b>“Pricing page copy”</b></span><span class="end"><button class="btn btn-sm btn-quiet">Stop and send</button><button class="btn btn-sm">Send</button><button class="btn btn-sm btn-icon btn-quiet has-tip" aria-label="Close"><svg class="ic ic-s"><use href="#x"/></svg><span class="tip is-end">Close <span class="kbd">esc</span></span></button></span></div>
+          <div class="typed">Keep the tone plain, no exclamation marks.<i class="caret"></i></div>
+          <div class="composer-bar">
+            <button class="btn btn-icon btn-quiet has-tip" aria-label="Attach"><svg class="ic"><use href="#clip"/></svg><span class="tip">Attach</span></button>
+            <button class="btn btn-quiet">Paste</button>
+            <span class="end">
+              <button class="btn btn-quiet">Opus 5.5<svg class="ic ic-xs"><use href="#down"/></svg></button>
+              <button class="btn btn-icon btn-quiet has-tip" aria-label="Dictate"><svg class="ic"><use href="#mic"/></svg><span class="tip">Dictate</span></button>
+              <button class="btn btn-icon btn-main send has-tip" aria-label="Send"><svg class="ic"><use href="#up"/></svg><span class="tip is-end">Send <span class="kbd">↵</span></span></button>
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="reply-cell">
+      <div class="ucap"><span class="no">05</span><h2>Reply to a delivered task</h2><p>The same heading for a reply to a result.</p></div>
+      <div class="console">
+        <div class="composer"><div class="composer-head"><svg class="ic ic-s"><use href="#reply"/></svg><span>Reply to <b>“Staging banner removed”</b></span><span class="end"><button class="btn btn-sm">Send</button><button class="btn btn-sm btn-icon btn-quiet has-tip" aria-label="Close"><svg class="ic ic-s"><use href="#x"/></svg><span class="tip is-end">Close <span class="kbd">esc</span></span></button></span></div>
+          <div class="typed">Yes to both. The team should see it on the live site too.<i class="caret"></i></div>
+          <div class="composer-bar">
+            <button class="btn btn-icon btn-quiet has-tip" aria-label="Attach"><svg class="ic"><use href="#clip"/></svg><span class="tip">Attach</span></button>
+            <button class="btn btn-quiet">Paste</button>
+            <span class="end">
+              <button class="btn btn-quiet">Opus 5.5<svg class="ic ic-xs"><use href="#down"/></svg></button>
+              <button class="btn btn-icon btn-quiet has-tip" aria-label="Dictate"><svg class="ic"><use href="#mic"/></svg><span class="tip">Dictate</span></button>
+              <button class="btn btn-icon btn-main send has-tip" aria-label="Send"><svg class="ic"><use href="#up"/></svg><span class="tip is-end">Send <span class="kbd">↵</span></span></button>
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="reply-cell">
+      <div class="ucap"><span class="no">06</span><h2>A key being pasted</h2><p>The box takes one line, shows only its first characters, and says where the key goes. Nothing else can be attached.</p></div>
+      <div class="console">
+        <div class="composer"><div class="composer-head"><svg class="ic ic-s"><use href="#reply"/></svg><span>Key <span class="mono">SENTRY_READ_TOKEN</span> for <b>“Error reports”</b></span><span class="end"><button class="btn btn-sm btn-icon btn-quiet has-tip" aria-label="Close"><svg class="ic ic-s"><use href="#x"/></svg><span class="tip is-end">Close <span class="kbd">esc</span></span></button></span></div>
+          <div class="keyline">sntrys_eyJpYXQi<span class="mask">••••••••••••••••••••••••••••••••••••</span><i class="caret"></i></div>
+          <div class="composer-bar">
+            <span class="keynote"><svg class="ic ic-s"><use href="#lock"/></svg>I keep it only in this Mac's keychain.</span>
+            <span class="end"><button class="btn btn-quiet">Paste</button><button class="btn btn-icon btn-main send has-tip" aria-label="Send"><svg class="ic"><use href="#up"/></svg><span class="tip is-end">Send <span class="kbd">↵</span></span></button>
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="reply-cell">
+      <div class="ucap"><span class="no">07</span><h2>Files attached, and a long paste</h2><p>Each file is a chip with a remove mark; a picture shows a small view of itself. A paste too long to read in the box becomes a file.</p></div>
+      <div class="console">
+        <div class="composer"><div class="composer-files"><span class="chip"><i class="thumb"></i>pricing-draft.png<span class="x"><svg class="ic ic-xs"><use href="#x"/></svg></span></span><span class="chip"><svg class="ic ic-s"><use href="#pdf"/></svg>invoice-november.pdf<span class="x"><svg class="ic ic-xs"><use href="#x"/></svg></span></span><span class="chip"><svg class="ic ic-s"><use href="#paste"/></svg>Pasted text · 184 lines<span class="x"><svg class="ic ic-xs"><use href="#x"/></svg></span></span></div>
+          <div class="typed">Use these for the launch email. The pasted text is what customers said in the interviews.<i class="caret"></i></div>
+          <div class="composer-bar">
+            <button class="btn btn-icon btn-quiet has-tip" aria-label="Attach"><svg class="ic"><use href="#clip"/></svg><span class="tip">Attach</span></button>
+            <button class="btn btn-quiet">Paste</button>
+            <span class="end">
+              <button class="btn btn-quiet">Opus 5.5<svg class="ic ic-xs"><use href="#down"/></svg></button>
+              <button class="btn btn-icon btn-quiet has-tip" aria-label="Dictate"><svg class="ic"><use href="#mic"/></svg><span class="tip">Dictate</span></button>
+              <button class="btn btn-icon btn-main send has-tip" aria-label="Send"><svg class="ic"><use href="#up"/></svg><span class="tip is-end">Send <span class="kbd">↵</span></span></button>
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="reply-cell">
+      <div class="ucap"><span class="no">08</span><h2>While dictating</h2><p>A live level beside the time. Words that are sure are ink, the ones still being heard are grey.</p></div>
+      <div class="console">
+        <div class="composer">
+          <div class="typed" data-dictate="Move the questions under the plans table and cut them down to five, then show me the page at three widths before anything goes to staging" data-from="13"><span class="said"></span><span class="hearing"></span><i class="caret"></i></div>
+          <div class="composer-bar">
+            <button class="btn btn-icon btn-quiet has-tip" aria-label="Attach"><svg class="ic"><use href="#clip"/></svg><span class="tip">Attach</span></button>
+            <button class="btn btn-quiet">Paste</button>
+            <span class="end"><span class="level"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="dict-time">0:08</span>
+              <button class="btn btn-quiet">Opus 5.5<svg class="ic ic-xs"><use href="#down"/></svg></button>
+              <button class="btn btn-icon btn-quiet mic-live has-tip" aria-label="Dictate"><svg class="ic"><use href="#mic"/></svg><span class="tip">Dictate</span></button>
+              <button class="btn btn-icon btn-main send has-tip" aria-label="Send"><svg class="ic"><use href="#up"/></svg><span class="tip is-end">Send <span class="kbd">↵</span></span></button>
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="ui.js"></script>
+<script src="screens-a.js"></script>
+<script src="scene.js"></script>
+</body>
+</html>
