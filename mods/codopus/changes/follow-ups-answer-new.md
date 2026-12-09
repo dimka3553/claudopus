@@ -1,0 +1,2 @@
+- A task you message after it has handed in its result now answers your new message first, instead of handing in its earlier result again with a line added: it is told its earlier result reached you.
+- A result that mostly says again what a task already handed in is sent back to the task once, with your newest message, before you see it.

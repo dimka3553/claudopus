@@ -207,6 +207,22 @@ export const siteUnknown = (named: { domain: string; name: string }[], known: st
 }
 export const NOT_HANDED_SITE = (wrong: { domain: string; instead: string[] }[]) =>
   `Not handed in: your short result names ${wrong.map(one => `${one.domain}, but the project, its files and its notes name ${one.instead.join(' and ')} and never ${one.domain}`).join('; and ')}. Name the site the work is really on, as the project names it, open it to check it is there, then hand it in again.`
+// A report whose short result mostly says again the one before it, which the person has read (9 Dec: a task asked a new question
+// after its result handed in that result again with one sentence added, and the person saw the same answer twice): the share of
+// word pairs the two short results have in common, of the smaller, or 0 where either is too short to tell
+export const REPEAT_SHARE = 0.4
+const pairsOf = (text: string) => {
+  const words = (shortOf(text)?.head ?? text).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ')
+  return new Set(words.slice(1).map((word, i) => `${words[i]} ${word}`))
+}
+export const repeatShare = (before: string, now: string) => {
+  const was = pairsOf(before)
+  const is = pairsOf(now)
+  const same = [...is].filter(one => was.has(one)).length
+  return was.size < 20 || is.size < 20 ? 0 : same / Math.min(was.size, is.size)
+}
+export const NOT_HANDED_REPEAT = (share: number, words: string) =>
+  `Not handed in: ${Math.round(Math.min(share, 1) * 100)}% of your short result says again what your report before it said, and {name} has already read that report. ${words ? `{name}'s newest message to you was "${words}". Begin your short result with your full answer to it` : 'Begin your short result with only what is new since that report'}, and say nothing again of what that report said, in the short result or the rest. Hand it in again so.`
 export const NOT_HANDED_PARTS = (missing: string[]) =>
   `Not handed in: your task changed files, and its short result leaves out ${missing.map(one => (one.startsWith('a ') ? one : `\`${one}\``)).join(', ')}. As your rules say: begin with what {name} has now, in a user's words; name the before and after picture by its full path on a line of its own, or say there is nothing to see and the one fact that shows it works; then \`Where it is:\` with what names it (a version, an address, a pull request's link, a branch, a folder). Hand it in again so.`
 export const NOT_HANDED = (missing: string[], notes: string[]) => (missing.length ? NOT_HANDED_PARTS(missing) : NOT_HANDED_NOTES(notes))
@@ -1065,10 +1081,14 @@ export const theirsAre = (words: string, isWhole: boolean) =>
     : `The message sent to you just now carries {name}'s words "${words}", typed by them in the chat. Only those words are {name}'s: the chat wrote the rest of that message.`
 // What the work is told when it has gone on after a steer without saying what it decided
 // What work that had ended is told of the person's words that started it again: whose they are, nothing more
-export const WOKE = (words: string, isWhole = true) =>
-  isWhole
+// Work that had handed in its report is told that report reached the person: Claude Code presses a task whose hand-back Codopus
+// took with "Your report has not been delivered", and the task woken by a new question took those presses at their word and
+// handed in its old report again, the answer to the question added at its end (9 Dec)
+export const WOKE = (words: string, isWhole = true, isReported = false) =>
+  (isWhole
     ? `The message you just received, carrying {name}'s words "${words}", is from {name}, in their own words, typed by them in the chat.`
-    : `The message you just received carries {name}'s words "${words}", typed by them in the chat. Only those words are {name}'s: the chat wrote the rest of that message.`
+    : `The message you just received carries {name}'s words "${words}", typed by them in the chat. Only those words are {name}'s: the chat wrote the rest of that message.`) +
+  (isReported ? ` Your report before it reached {name}, who has read it: the lines after it saying it was not delivered were Claude Code's, and wrong. This message is new: do what it asks, and begin your next report's short result with your answer to it, saying nothing again of what that report said.` : '')
 // A file sent from outside the chat's folder, which the person's click would not open: the copies to send instead (opening.tsx)
 export const SENT_OPENABLE = (made: [string, string][]) => {
   const one = made.length === 1
