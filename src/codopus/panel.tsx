@@ -528,7 +528,8 @@ const panelHooks = (on: On) => {
         // (on the small card each block starts at the title's left edge; the grey line is a press, which the app moves in itself)
         return isWhole ? node : <Box key={`lead-${need.id}`} flexDirection="column" paddingLeft={lead}>{node}</Box>
       })
-      return blocks
+      // (and under them each question its task asked meanwhile, waiting its turn: tools.tsx)
+      return [...blocks, ...(one.asksNext ?? []).map(ask => <Box key={`next-${one.id}-${ask.at}`} paddingLeft={isWhole ? 0 : lead}><Text dimColor wrap="truncate-end">{NEXT_LINE(ask.text)}</Text></Box>)]
     }
     // What the person last pressed or answered on a small card, in one grey line cut to one row, with the press that takes a
     // button's answer back, and the question it answered in a grey row over it. Both open the card's Details, where the question

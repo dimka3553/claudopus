@@ -29,7 +29,7 @@ export const withAnswered = <T extends Todo>(one: T, ask: Pick<Ask, 'at' | 'text
   ].slice(-ANSWERED_KEPT),
 })
 // The one grey line said of an answer; `said`: the person's words, cut as its place needs; `isPress`: a permission's own button
-export const answeredLine = (said: string, isPress = false) => `✓ You ${isPress ? 'pressed' : 'answered'} “${said}”`
+export const answeredLine = (said: string, isPress = false, came = '') => `✓ You ${isPress ? 'pressed' : 'answered'} “${said}”${came ? ` · ${came}` : ''}`
 
 // What the person and the task said on a permission, under what it is about: the person's words, then the task's answer to them
 // (kept with it once it is answered)

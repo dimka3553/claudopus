@@ -57,10 +57,9 @@ const gateNoun = (gate?: Pick<Gate, 'kind'>) => (gate?.kind === 'confirm' ? 'act
 const GATE_WORDS = (gate: Pick<Gate, 'kind'>, words: string, note = '') => `${named(GATE_WORDS_TEXT(gateNoun(gate), gate.kind, words))}${note}`
 const GATE_WORDS_AGAIN = (gate: Gate, words: string) => named(GATE_WORDS_AGAIN_TEXT(gateNoun(gate), gateWhat(gate), words))
 const GATE_ALLOWED_LATER = (gate: Gate) => named(GATE_ALLOWED_LATER_TEXT(gateNoun(gate), gateWhat(gate), gate.kind))
-const gateThing = (gate?: Pick<Gate, 'kind'>) => (gate?.kind === 'confirm' ? 'This did not happen' : gate?.kind === 'release' ? 'This release did not run' : gate?.kind === 'file' ? 'This change was not made' : 'This admin command did not run')
-const GATE_GONE = (gate?: Pick<Gate, 'kind'>) => named(`${gateThing(gate)}: the wait for {name} to allow it was interrupted. Run it again if it is still needed.`)
-const GATE_LATE = (gate?: Pick<Gate, 'kind'>) => named(`${gateThing(gate)}: {name} didn't answer in time. Run it again when it is needed, and Codopus will ask {name} again.`)
-const GATE_BLIND = (gate?: Pick<Gate, 'kind'>) => named(`${gateThing(gate)}: Codopus asks {name} first, on a card in its panel, and this chat has no panel open.`)
+const GATE_GONE = (gate?: Pick<Gate, 'kind'>) => named(GATE_ENDED_TEXT(gate?.kind, 'gone'))
+const GATE_LATE = (gate?: Pick<Gate, 'kind'>) => named(GATE_ENDED_TEXT(gate?.kind, 'late'))
+const GATE_BLIND = (gate?: Pick<Gate, 'kind'>) => named(GATE_ENDED_TEXT(gate?.kind, 'blind'))
 const ADMIN_NOT_HERE = () => named(ADMIN_NOT_HERE_TEXT)
 // What a held call ends with when it was not let through, by what ended its wait
 const gateRefused = (said: string, gate: Pick<Gate, 'kind'>, id: string) => (said === 'deny' ? GATE_DENIED(gate) : said === 'words' ? GATE_WORDS(gate, gateWords.get(id) ?? '', gateNotes.get(id)) : said === 'late' ? GATE_LATE(gate) : said === 'blind' ? GATE_BLIND(gate) : GATE_GONE(gate))
@@ -274,6 +273,20 @@ const holdGate = async ($: EngineInterface, next: { signal?: AbortSignal; budget
 // The words of each press on a gate's block, and what did not happen when one came to nothing
 const gateLabel = (said: GateSaid, gate?: Pick<Gate, 'yes' | 'no'>) => (said === 'deny' ? (gate?.no ?? DONT_ALLOW) : said === 'always' ? ALWAYS_ALLOW : (gate?.yes ?? ALLOW))
 const gateNothing = (gate: Pick<Gate, 'kind'>) => (gate.kind === 'confirm' ? "it didn't happen" : gate.kind === 'release' ? 'nothing was released' : gate.kind === 'file' ? 'nothing changed' : "it didn't run")
+// Calls a press let through: its line says what happens, then what came of it, and the same act is not asked again (9 Dec: "I've
+// been clicking Delete two or three times")
+const pressFollow = new Map<string, { card: string; label: string; command: string; asks: string[]; at: number; state: 'running' | 'done' | 'failed' }>()
+const pinPress = ($: EngineInterface, card: string, label: string, whole: string) => (sentReplies.set(card, { text: label, ask: '', to: 'pressed', at: Infinity, isCard: true, whole }), redraw($))
+const pressEnd = ($: EngineInterface, id: string, call: unknown, r: { deny?: string; isError?: boolean; result?: unknown }) => {
+  const one = pressFollow.get(id)
+  if (!one) return
+  const end = pressEndOf(r, call, confirmedCalls.has(id))
+  one.state = end.isError ? 'failed' : 'done'
+  if (!one.at) pressFollow.delete(id)
+  if (sentReplies.get(one.card)?.whole === pressGoing(one.label)) pressedLine($, one.card, one.label, '', pressEnded(one.label, end))
+  // (and the press its card keeps says it too, for as long as it says the press)
+  void changeTodos($, list => withCame(list, one.card, one.label, pressCame(one.label, end))).catch(() => undefined)
+}
 // The gates pressed and not yet let go by their wait, with what was pressed: the panel draws each answered from the press itself.
 // Only the first press counts: a second, on a drawing a moment old, sends nothing
 const gatePressed = new Map<string, GateSaid>()
@@ -296,7 +309,9 @@ const answerGate = ($: EngineInterface, gate: Gate, said: GateSaid, card = '') =
   const end = gateWaits.get(id)
   if (gateHeld.has(id) && !gatePressed.has(id) && end) {
     gatePressed.set(id, said)
-    pressedLine($, card, gateLabel(said, gate))
+    if (said !== 'deny' && card && gate.call) pressFollow.set(gate.call, { card, label: gateLabel(said, gate), command: gate.command, asks: [], at: 0, state: 'running' })
+    if (said !== 'deny' && card && gate.call) pinPress($, card, gateLabel(said, gate), pressGoing(gateLabel(said, gate)))
+    else pressedLine($, card, gateLabel(said, gate))
     keepPress($, gate, said, card)
     end(said)
   }
@@ -559,9 +574,16 @@ const gateConfirm = async ($: EngineInterface, e: ToolCallInput, next: { signal?
   const allowed = card && e.tool === 'Bash' && acts.some(one => one.kind === 'deploy') ? releaseAllowed.get(top) : undefined
   const isLive = Boolean(allowed && !allowed.deployed && (await nowOf($)) - allowed.at < RELEASE_ALLOWED && (await runOn($, ['git', '-C', deployFolder(command, home, cwd || home), 'rev-parse', '--show-toplevel'], { timeoutMs: 15_000 }).then(r => r.stdout.trim(), () => '')) === allowed.folder)
   if (isLive && allowed) (allowed.deployed = true), await log($, `deploy of ${allowed.folder}: allowed by the press on its task's go-ahead`)
-  for (const [n, first] of acts.entries()) {
+  // The same act again after its press is never asked again: refused while it runs or once it went through, let through if it failed
+  const asks = acts.map(one => one.ask)
+  const now = await nowOf($)
+  const pressedFor = card && !acts.some(one => one.seal) ? [...pressFollow].find(([, one]) => one.card === top && one.at && now - one.at < RELEASE_ALLOWED && isSameAct(one, shown, asks)) : undefined
+  if (pressedFor && pressedFor[1].state !== 'failed') return (await log($, `the same act again for ${top}: not asked again`), { deny: named(CONFIRM_ALREADY(pressedFor[1].label, pressedFor[1].state === 'running')), grants: [] })
+  if (pressedFor) (pressFollow.delete(pressedFor[0]), pressFollow.set(e.tool_use_id, { ...pressedFor[1], at: now, state: 'running' }), pinPress($, top, pressedFor[1].label, pressGoing(pressedFor[1].label)))
+  // and one call is one card (foldActs), but a press on a task's screen
+  for (const [n, first] of [...foldActs(acts.filter(one => !one.seal)), ...acts.filter(one => one.seal)].entries()) {
     const id = `${e.tool_use_id}-c${n}`
-    const isOnce = (isLive && first.kind === 'deploy') || (card && (await takeOnce($, top, 'confirm', first.ask, shown)))
+    const isOnce = Boolean(pressedFor) || (isLive && first.kind === 'deploy') || (card && (await takeOnce($, top, 'confirm', first.ask, shown)))
     // A press on its screen is asked with a picture of that screen as it stands now, the press outlined (8 Dec, the person: "it would
     // be useful also to receive a screenshot of the thing that it's trying to do")
     const picture = !isOnce && first.aim && first.seal ? await screenPicture($, first.seal.screen, id, first.aim.box) : ''
@@ -575,6 +597,9 @@ const gateConfirm = async ($: EngineInterface, e: ToolCallInput, next: { signal?
     if (act.kind === 'money' && act.seal && card) await buyOn($, top, e.agentId ?? top, act)
   }
   confirmedCalls.set(e.tool_use_id, acts)
+  const followed = pressFollow.get(e.tool_use_id)
+  if (followed) (followed.command = shown), (followed.asks = asks), (followed.at = now)
+  for (const [id, one] of pressFollow) if (one.at && now - one.at > RELEASE_ALLOWED) pressFollow.delete(id)
   return { grants }
 }
 // A payment pressed on its card: Charging…, then what the page says of it (confirm.ts, buyStarts); its screen stays on the card

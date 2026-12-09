@@ -1495,16 +1495,19 @@ const isGateFree = (one: Todo) => !one.admins?.some(gate => !gatePressed.has(gat
 const answeredOn = (one: Todo, now: number, isOver = false, most = 60): { ask: string; line: string; was?: Answered } | undefined => {
   const line = isAnswerShown(one) ? sentLine(one, now, most) : ''
   const last = one.answered?.at(-1)
-  if (line) {
-    const sent = sentReplies.get(one.id)
+  const sent = sentReplies.get(one.id)
+  // (a question its task took back since is said so in its place, never gone without a word: tools.tsx)
+  const back = one.takenBack && (!last || one.takenBack.at > last.answeredAt) && !(line && (sent?.at ?? 0) > one.takenBack.at) && !isOver && !one.chat && !asksOf(one).length && isGateFree(one) ? one.takenBack : undefined
+  if (line && !back) {
     const isOfSent = Boolean(sent && sent.to !== 'pressed' && sent.ask && sent.ask !== CHANGE_WHAT && now - sent.at <= ANSWER_SHOWN)
     const ask = one.ask?.replied ? one.ask.text : isOfSent ? (sent?.ask ?? '') : ''
     // (a press on a permission held for the task has the permission over it once its card keeps it, gate.tsx keepPress, while
     // nothing else waits there)
-    const was = ask ? one.answered?.findLast(was => was.text === ask) : sent?.to === 'pressed' && isGateFree(one) && last?.isPress && last.said === sent.text && sent.at - last.answeredAt < ANSWER_SHOWN ? last : undefined
-    return { ask: ask || (was?.text ?? ''), line, was }
+    const was = ask ? one.answered?.findLast(was => was.text === ask) : sent?.to === 'pressed' && isGateFree(one) && last?.isPress && last.said === sent.text && (sent.at === Infinity || sent.at - last.answeredAt < ANSWER_SHOWN) ? last : undefined
+    return { ask: ask || (was?.text ?? ''), line: `${line}${was && !sent?.whole ? goesOf(one, was) : ''}`, was }
   }
-  return last && !isOver && !one.chat && !asksOf(one).length && isGateFree(one) ? { ask: last.text, line: answeredLine(cut(last.said, most), last.isPress), was: last } : undefined
+  if (back) return { ask: back.text, line: WITHDRAWN_LINE }
+  return last && !isOver && !one.chat && !asksOf(one).length && isGateFree(one) ? { ask: last.text, line: `${answeredLine(cut(last.said, most), last.isPress, last.came)}${goesOf(one, last)}`, was: last } : undefined
 }
 // The questions a card keeps answered that its Details lists under the one just answered, which it shows with Take back
 const answeredKept = (one: Todo, now: number) => {

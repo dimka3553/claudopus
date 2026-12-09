@@ -483,6 +483,7 @@ const workHooks = (on: On) => {
     const nextHere = async (asked: typeof e) => {
       const call = asked
       const r = await run(call)
+      pressEnd($, e.tool_use_id, call, r)
       // Ended work a message starts again is at work from now: its card leaves Done while it acts on the message
       if (woken && !r.deny && !r.isError) await wakeCard($, woken)
       if (dir && e.agentId !== undefined && !r.deny && !r.isError) await keepBackground($, e.agentId, call as never, r.result).catch(err => log($, `background work not followed: ${String(err)}`))
