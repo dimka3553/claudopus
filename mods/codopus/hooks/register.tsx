@@ -58,6 +58,7 @@ import { handsOutside } from './hands'
 import { PAGE_ASK, PAGE_WAIT, pageAnswer, robotsRefusal } from './pages'
 import { aimOf, askCommandBack, buyStarts, lostDollar, commandActs, CONFIRM_DENIED, CONFIRM_RAN, deployFolder, HIDE_COMMAND, isReleased, PLAIN_SYSTEM, plainFallback, plainLines, plainPrompt, pressAct, promptWords, screenShot, REFUSAL_ANSWERED, REFUSAL_WORDS, releaseFacts, RUN_GONE, screenCalls, sealScript, SHOW_COMMAND, toolAct } from './confirm'
 import type { Act } from './confirm'
+import { ASK_QUEUED, CONFIRM_ALREADY, failedWhy, foldActs, goesOf, withCame, isSameAct, NEXT_LINE, pressCame, pressEnded, pressGoing } from './pressing'
 import { CHAT_GH, CHAT_GIT, CHAT_LOOKS, CURL_LOCAL, isChatCurl, isChatOpen } from './chat-looks'
 import { HANDBACK_PRESS, isAfterHandback, isBareNotice, isQuietTurn, noticesOf, quietNotices, resultMarks, resultsNotIn, resultTurnSays, RESULTS_SAID } from './notices'
 import { chosenBy, GO_AHEAD_MODEL, GO_AHEAD_SYSTEM, GO_AHEAD_WAIT, goAheadPrompt, goAheadRead, TYPED_GO_AHEAD, TYPED_NOT_GIVEN, TYPED_TALK, TYPED_WHICH_RELEASE, TYPED_WIDEST } from './typed-release'
@@ -155,9 +156,13 @@ const sorted = list.map((ask, n) => ({ ask, n })).sort((a, b) => a.ask.at - b.as
 const before = sorted.slice(0, -1)
 return { ...one, keyAsk: sorted.at(-1), keyAsksBefore: before.length ? before : undefined }
 }
+const isOpenOf = (one: Todo, from: string) => asksOf(one).some(ask => (ask.from ?? one.id) === from && !ask.isResult && !ask.replied && !ask.refused && !ask.rule)
+let asksUp: string[] = []
 const keepAsks = (list: Todo[]) =>
 list.map(one => {
-const asks = !one.ask && one.asksBefore?.length ? withAsks(one, one.asksBefore) : one
+let asks = !one.ask && one.asksBefore?.length ? withAsks(one, one.asksBefore) : one
+for (const next of asks.asksNext ?? []) if (!isOpenOf(asks, next.from ?? one.id)) (asks = { ...withAsks(asks, [...asksOf(asks), next]), asksNext: asks.asksNext?.filter(other => other !== next) }), asksUp.push(one.id)
+if (asks.asksNext && !asks.asksNext.length) asks = { ...asks, asksNext: undefined }
 return !asks.keyAsk && asks.keyAsksBefore?.length ? withKeyAsks(asks, asks.keyAsksBefore) : asks
 })
 const ALLOW = 'Allow'
@@ -236,6 +241,7 @@ keptText = isNext ? [written, nextText] : undefined
 const sign = drawnSign(written)
 if (sign !== markSign) ((markSign = sign), await update($, todosMark, n => n + 1))
 settled()
+for (const id of new Set(asksUp.splice(0))) { const card = written.find(one => one.id === id); if (card?.ask) void askAloud($, card, card.ask.text).then(() => askInChat($, card)).catch(() => undefined) }
 saveLedgerSoon($)
 return written
 } finally {
@@ -3933,8 +3939,8 @@ $.clock.after(0, () => void update($, waitsKept, () => Object.fromEntries(waitsS
 export const WITHDRAWN_LINE = '✓ Withdrawn by the task · no answer needed'
 const waitAnswer = (card: Todo, item: WaitShown, now: number): { line: string; isKept: boolean } | undefined => {
 const was = card.answered?.find(one => isAnswerTo(one, item))
-if (was) return { line: answeredLine(was.said, was.isPress), isKept: true }
 const sent = sentReplies.get(card.id)
+if (was) return { line: was.isPress && sent?.to === 'pressed' && sent.at === Infinity && sent.whole && sent.text === was.said ? `${sent.isBare ? "" : "✓ "}${sent.whole}` : `${answeredLine(was.said, was.isPress, was.came)}${goesOf(card, was)}`, isKept: true }
 if (!sent || now - sent.at > ANSWER_SHOWN) return undefined
 if (item.isAsk) return sent.ask === item.text && !['pressed', 'failed', 'lost'].includes(sent.to) ? { line: answeredLine(sent.text, sent.isPress), isKept: false } : undefined
 return sent.to === 'pressed' ? { line: `✓ ${sent.whole || `You pressed “${sent.text}”`}`, isKept: true } : undefined
@@ -8450,10 +8456,12 @@ if (line) {
 const sent = sentReplies.get(one.id)
 const isOfSent = Boolean(sent && sent.to !== 'pressed' && sent.ask && sent.ask !== CHANGE_WHAT && now - sent.at <= ANSWER_SHOWN)
 const ask = one.ask?.replied ? one.ask.text : isOfSent ? (sent?.ask ?? '') : ''
-const was = ask ? one.answered?.findLast(was => was.text === ask) : sent?.to === 'pressed' && isGateFree(one) && last?.isPress && last.said === sent.text && sent.at - last.answeredAt < ANSWER_SHOWN ? last : undefined
-return { ask: ask || (was?.text ?? ''), line, was }
+const was = ask ? one.answered?.findLast(was => was.text === ask) : sent?.to === 'pressed' && isGateFree(one) && last?.isPress && last.said === sent.text && (sent.at === Infinity || sent.at - last.answeredAt < ANSWER_SHOWN) ? last : undefined
+return { ask: ask || (was?.text ?? ''), line: `${line}${was && !sent?.whole ? goesOf(one, was) : ''}`, was }
 }
-return last && !isOver && !one.chat && !asksOf(one).length && isGateFree(one) ? { ask: last.text, line: answeredLine(cut(last.said, most), last.isPress), was: last } : undefined
+const back = one.takenBack && (!last || one.takenBack.at > last.answeredAt) ? one.takenBack : undefined
+if (back && !isOver && !one.chat && !asksOf(one).length && isGateFree(one)) return { ask: back.text, line: WITHDRAWN_LINE }
+return last && !isOver && !one.chat && !asksOf(one).length && isGateFree(one) ? { ask: last.text, line: `${answeredLine(cut(last.said, most), last.isPress, last.came)}${goesOf(one, last)}`, was: last } : undefined
 }
 const answeredKept = (one: Todo, now: number) => {
 const sent = sentReplies.get(one.id)
@@ -9698,6 +9706,19 @@ return said
 }
 const gateLabel = (said: GateSaid, gate?: Pick<Gate, 'yes' | 'no'>) => (said === 'deny' ? (gate?.no ?? DONT_ALLOW) : said === 'always' ? ALWAYS_ALLOW : (gate?.yes ?? ALLOW))
 const gateNothing = (gate: Pick<Gate, 'kind'>) => (gate.kind === 'confirm' ? "it didn't happen" : gate.kind === 'release' ? 'nothing was released' : gate.kind === 'file' ? 'nothing changed' : "it didn't run")
+const pressFollow = new Map<string, { card: string; label: string; command: string; asks: string[]; at: number; state: 'running' | 'done' | 'failed' }>()
+const pinPress = ($: EngineInterface, card: string, label: string, whole: string) => (sentReplies.set(card, { text: label, ask: '', to: 'pressed', at: Infinity, isCard: true, whole }), redraw($))
+const pressEnd = ($: EngineInterface, id: string, call: unknown, r: { deny?: string; isError?: boolean; result?: unknown }) => {
+const one = pressFollow.get(id)
+if (!one) return
+const isRefused = Boolean(refusalOf(r as never)) && confirmedCalls.has(id)
+const isError = Boolean(r.deny || r.isError) && !isRefused
+one.state = isError ? 'failed' : 'done'
+if (!one.at) pressFollow.delete(id)
+const end = { isError, why: failedWhy(r.deny ?? r.result), isRefused, isBackground: Boolean((call as { run_in_background?: unknown }).run_in_background) }
+if (sentReplies.get(one.card)?.whole === pressGoing(one.label)) pressedLine($, one.card, one.label, '', pressEnded(one.label, end))
+void changeTodos($, list => withCame(list, one.card, one.label, pressCame(one.label, end))).catch(() => undefined)
+}
 const gatePressed = new Map<string, GateSaid>()
 const answerGate = ($: EngineInterface, gate: Gate, said: GateSaid, card = '') => {
 presses += 1
@@ -9716,7 +9737,9 @@ if (gateParked.has(id)) return answerParked($, gate, said, gateParked.get(id) ??
 const end = gateWaits.get(id)
 if (gateHeld.has(id) && !gatePressed.has(id) && end) {
 gatePressed.set(id, said)
-pressedLine($, card, gateLabel(said, gate))
+if (said !== 'deny' && card && gate.call) pressFollow.set(gate.call, { card, label: gateLabel(said, gate), command: gate.command, asks: [], at: 0, state: 'running' })
+if (said !== 'deny' && card && gate.call) pinPress($, card, gateLabel(said, gate), pressGoing(gateLabel(said, gate)))
+else pressedLine($, card, gateLabel(said, gate))
 keepPress($, gate, said, card)
 end(said)
 }
@@ -9925,9 +9948,14 @@ const home = dir.replace(/\/\.claude\/c(?:laud|od)opus$/, '')
 const allowed = card && e.tool === 'Bash' && acts.some(one => one.kind === 'deploy') ? releaseAllowed.get(top) : undefined
 const isLive = Boolean(allowed && !allowed.deployed && (await nowOf($)) - allowed.at < RELEASE_ALLOWED && (await runOn($, ['git', '-C', deployFolder(command, home, cwd || home), 'rev-parse', '--show-toplevel'], { timeoutMs: 15_000 }).then(r => r.stdout.trim(), () => '')) === allowed.folder)
 if (isLive && allowed) (allowed.deployed = true), await log($, `deploy of ${allowed.folder}: allowed by the press on its task's go-ahead`)
-for (const [n, first] of acts.entries()) {
+const asks = acts.map(one => one.ask)
+const now = await nowOf($)
+const pressedFor = card && !acts.some(one => one.seal) ? [...pressFollow].find(([, one]) => one.card === top && one.at && now - one.at < RELEASE_ALLOWED && isSameAct(one, shown, asks)) : undefined
+if (pressedFor && pressedFor[1].state !== 'failed') return (await log($, `the same act again for ${top}: not asked again`), { deny: named(CONFIRM_ALREADY(pressedFor[1].label, pressedFor[1].state === 'running')), grants: [] })
+if (pressedFor) (pressFollow.delete(pressedFor[0]), pressFollow.set(e.tool_use_id, { ...pressedFor[1], at: now, state: 'running' }), pinPress($, top, pressedFor[1].label, pressGoing(pressedFor[1].label)))
+for (const [n, first] of [...foldActs(acts.filter(one => !one.seal)), ...acts.filter(one => one.seal)].entries()) {
 const id = `${e.tool_use_id}-c${n}`
-const isOnce = (isLive && first.kind === 'deploy') || (card && (await takeOnce($, top, 'confirm', first.ask, shown)))
+const isOnce = Boolean(pressedFor) || (isLive && first.kind === 'deploy') || (card && (await takeOnce($, top, 'confirm', first.ask, shown)))
 const picture = !isOnce && first.aim && first.seal ? await screenPicture($, first.seal.screen, id, first.aim.box) : ''
 const act = picture && first.aim && first.seal ? (pressAct(first.aim, first.seal.screen, true) ?? first) : first
 const said = isOnce ? 'once' : await holdGate($, next, { id, call: e.tool_use_id, kind: 'confirm', host: act.ask, command: shown, ask: act.ask, about: act.lines.join('\n\n'), yes: act.yes, ...(act.no ? { no: act.no } : {}), ...(act.seal ? { screen: act.seal.screen } : {}), ...(picture ? { pictures: [picture] } : {}), at: await nowOf($), ...(e.agentId ? { from: e.agentId } : {}) }, card ? top : '')
@@ -9939,6 +9967,9 @@ if (act.seal) grants.push(grant)
 if (act.kind === 'money' && act.seal && card) await buyOn($, top, e.agentId ?? top, act)
 }
 confirmedCalls.set(e.tool_use_id, acts)
+const followed = pressFollow.get(e.tool_use_id)
+if (followed) (followed.command = shown), (followed.asks = asks), (followed.at = now)
+for (const [id, one] of pressFollow) if (one.at && now - one.at > RELEASE_ALLOWED) pressFollow.delete(id)
 return { grants }
 }
 const buying = new Set<string>()
@@ -14108,6 +14139,7 @@ return nextHere(asked)
 const nextHere = async (asked: typeof e) => {
 const call = asked
 const r = await run(call)
+pressEnd($, e.tool_use_id, call, r)
 if (woken && !r.deny && !r.isError) await wakeCard($, woken)
 if (dir && e.agentId !== undefined && !r.deny && !r.isError) await keepBackground($, e.agentId, call as never, r.result).catch(err => log($, `background work not followed: ${String(err)}`))
 await keysLearn($, call, r).catch(err => log($, `keys not made again: ${String(err)}`))
@@ -14742,12 +14774,15 @@ await colourBuild($, false).catch(() => undefined)
 const comesFrom = saidLast(topOf(before, asker ?? ''))
 const isOwnAsk = (one: Todo, ask: Ask) => (ask.from ?? one.id) === asker && !ask.refused && !ask.rule
 let cleared: Ask[] = []
-let replaced: Ask[] = []
-await change($, asker, one => {
-if (!text) return ((cleared = asksOf(one).filter(ask => isOwnAsk(one, ask))), withAsks(one, asksOf(one).filter(ask => !isOwnAsk(one, ask))))
-replaced = asksOf(one).filter(ask => isOwnAsk(one, ask) && !ask.isResult && !ask.replied && ask.text !== text)
+let queuedUnder = ''
+await change($, asker, (one, now) => {
+const next = (one.asksNext ?? []).filter(ask => !isOwnAsk(one, ask))
+const back = asksOf(one).findLast(ask => isOwnAsk(one, ask) && !ask.isResult && !ask.replied)
+if (!text) return ((cleared = asksOf(one).filter(ask => isOwnAsk(one, ask))), { ...withAsks(one, asksOf(one).filter(ask => !isOwnAsk(one, ask))), asksNext: next.length ? next : undefined, ...(back ? { takenBack: { text: back.text, at: now } } : {}) })
+const asked = { text, ...(comesFrom ? { asked: comesFrom } : {}), ...(release ? { release } : {}), ...(details ? { details } : {}), ...(copy ? { copy } : {}), ...(command ? { isCommand: true, cwd: folder } : {}), ...(choices.length ? { choices } : {}), from: asker, ...(pictures.length ? { pictures } : {}), ...(screenName ? { screen: true } : {}), at }
+if (back && back.text !== text) return ((queuedUnder = back.text), { ...one, asksNext: [...(one.asksNext ?? []).filter(ask => !(isOwnAsk(one, ask) && ask.text === text)), asked] })
 const kept = asksOf(one).filter(ask => !ask.isResult && !isOwnAsk(one, ask))
-return withAsks(one, [...kept, { text, ...(comesFrom ? { asked: comesFrom } : {}), ...(release ? { release } : {}), ...(details ? { details } : {}), ...(copy ? { copy } : {}), ...(command ? { isCommand: true, cwd: folder } : {}), ...(choices.length ? { choices } : {}), from: asker, ...(pictures.length ? { pictures } : {}), ...(screenName ? { screen: true } : {}), at }])
+return withAsks(one, [...kept, asked])
 })
 const list = await read($, todos)
 const card = list.find(one => one.id === topOf(list, asker))
@@ -14756,7 +14791,7 @@ if (card) for (const ask of cleared) await askGone($, card, undefined, ask)
 const stays = card ? [...asksOf(card).filter(ask => ask.from === asker && (ask.refused || ask.rule)), ...keyAsksOf(card).filter(ask => ask.from === asker)].length : 0
 return { result: `${cleared.length > 1 ? `Cleared: your card no longer has your ${cleared.length} questions.` : cleared.length || !stays ? 'Cleared: your card no longer has a question.' : 'Nothing cleared.'}${stays ? STAYS_ON_CARD(who()) : ''}` }
 }
-if (card) for (const ask of replaced) await askGone($, card, undefined, ask)
+if (queuedUnder) return (redraw($), { result: named(ASK_QUEUED(queuedUnder, who())) })
 if (card && was?.text !== text) await askAloud($, card, text).catch(err => log($, `ask not told: ${String(err)}`))
 const touch = card?.ask && screenName && was?.text !== text && /touch id|fingerprint|passkey/i.test(text + details)
 if (touch) void viewScreen($, card, true).catch(() => 0)
@@ -14764,7 +14799,7 @@ if (wantsPicture && !isSameAsk && pictures[0]) await openQuestionPicture($, pict
 if (card) await askInChat($, card)
 const leavesOpen = (Array.isArray(input.choices) ? input.choices : []).some(one => typeof one === 'string' && LEAVES_OPEN.test(plainWords(one)))
 const screen = screenName ? SCREEN_ASKED(who(), runnerAt(pluginRoot($), 'screen'), screenName, Boolean(touch)) : screenName === '' ? SCREEN_MISSING(runnerAt(pluginRoot($), 'screen')) : ''
-return { result: ASK_SHOWN({ who: who(), Who: who(true), mac: thisMac(), command, given0, copy, choices, details, isAfar: isRunFromAfar, isLinux, isWindows, isLong: text !== asked, isTooLong: whole.length > ASK_DETAILS, most: ASK_DETAILS, release, releaseGiven, leavesOpen, isScreen: Boolean(screenName), hadChoices: Array.isArray(input.choices) && input.choices.length > 0, drawn: Boolean(drawn), pictures: pictures.length, lost: lostPics, open: card ? asksOf(card).length : 1, gone: replaced.map(ask => cut(ask.text, 100)), screen }) }
+return { result: ASK_SHOWN({ who: who(), Who: who(true), mac: thisMac(), command, given0, copy, choices, details, isAfar: isRunFromAfar, isLinux, isWindows, isLong: text !== asked, isTooLong: whole.length > ASK_DETAILS, most: ASK_DETAILS, release, releaseGiven, leavesOpen, isScreen: Boolean(screenName), hadChoices: Array.isArray(input.choices) && input.choices.length > 0, drawn: Boolean(drawn), pictures: pictures.length, lost: lostPics, open: card ? asksOf(card).length : 1, screen }) }
 })
 on('tool.call', { tool: 'mcp__codopus__report' }, async ($, e) => {
 const text = withShortRule(String((e as unknown as { message?: unknown }).message ?? '').trim())
@@ -16047,7 +16082,7 @@ const autoFocus = isOwnField && e.surface === 'terminal' && !askFocused && !boxT
 const node = needBlock($, table, need, { isWhole, room, surface: e.surface, pictures: need.card ? askPictures(need.card, need.id, isWhole) : need.pictures ? askPictures(one, need.id, isWhole, need.pictures) : null, autoFocus, moving: isListed && !isWhole && (need.card || isDrawTimed) ? one.id : '' })
 return isWhole ? node : <Box key={`lead-${need.id}`} flexDirection="column" paddingLeft={lead}>{node}</Box>
 })
-return blocks
+return [...blocks, ...(one.asksNext ?? []).map(ask => <Box key={`next-${one.id}-${ask.at}`} paddingLeft={isWhole ? 0 : lead}><Text dimColor wrap="truncate-end">{NEXT_LINE(ask.text)}</Text></Box>)]
 }
 const answeredRow = (one: Todo) => {
 const said = answeredOn(one, at, looksDelivered(one) || Boolean(one.closedAt))
