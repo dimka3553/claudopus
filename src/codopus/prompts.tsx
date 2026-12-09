@@ -284,7 +284,7 @@ const refusedByClaudeCode = async ($: EngineInterface, agent: string, tool: stri
   await change($, agent, one => ((isPut = !asksOf(one).some(ask => ask.refused && ask.copy === runnable.command && !ask.replied)), isPut ? withAsks(one, [...asksOf(one), { text: asked, details, copy: runnable.command, isCommand: true, cwd: runnable.cwd, from: agent, at, refused: true }]) : one))
   if (!isPut) return void (await log($, `refusal of ${tool} for ${agent} not put on its card: the same command waits on it already`))
   await offerRun($, top.id, agent, at, runnable)
-  if (seen.isSafe) coverOffers.set(runKey({ card: top.id, askAt: at }), { screen: seen.only, step })
+  if (seen.isSafe && step) coverOffers.set(runKey({ card: top.id, askAt: at }), { screen: seen.only, step })
   await log($, `refusal of ${tool} for ${agent} put to the person on its card`)
   const card = (await read($, todos)).find(one => one.id === top.id)
   if (card) await askAloud($, card, asked).catch(err => log($, `ask not told: ${String(err)}`))

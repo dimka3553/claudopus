@@ -217,7 +217,7 @@ export const pressAct = (aim: Aim, screen: string): Act | undefined => {
   const lines = [
     does === 'money' ? `Your press ${amount ? `charges ${amount}` : 'pays'} ${at} ${site} now${buys ? `, with ${method}` : ''}: the task ${how} on its own screen.` :
     `The task's next step ${how} ${at} ${site}${aim.title ? ` (“${cut(oneLine(aim.title), 60)}”)` : ''}, on its own screen. ${what}`.trim(),
-    [...(amount ? [`- Amount: ${amount}`] : does === 'money' && amounts.length > 1 ? [`- Amounts on the page: ${amounts.slice(0, 6).join(', ')}`] : []), ...shown].join('\n'),
+    [...(amount ? (ask.includes(amount) ? [] : [`- Amount: ${amount}`]) : does === 'money' && amounts.length > 1 ? [`- Amounts on the page: ${amounts.slice(0, 6).join(', ')}`] : []), ...shown].join('\n'),
     PRESS_UNDO[does],
   ].filter(Boolean)
   return { kind, ask, yes, ...(does === 'money' ? { no: `Don't ${verb.toLowerCase()}`, amount, site } : {}), lines, seal: { screen, print: aim.print }, aim }
@@ -371,14 +371,16 @@ const hostOf = (url: string) => /^https?:\/\/([^/?#:]+)/.exec(url)?.[1]?.toLower
 const pathOf = (url: string) => /^https?:\/\/[^/?#]+(\/[^?#]*)?/.exec(url)?.[1] ?? '/'
 // A figure a request sends: Stripe's in cents, every other as written
 const amountIn = (text: string, isCents: boolean) => {
-  const n = /["']?amount["']?\s*[=:]\s*["']?(\d+(?:\.\d+)?)/i.exec(text)?.[1]
+  // (the sum under the name `amount` itself before one a longer name ends in: `application_fee_amount=0` beside `amount=2000`)
+  const n = (/(?<![\w-])amount["']?\s*[=:]\s*["']?(\d+(?:\.\d+)?)/i.exec(text) ?? /["']?amount["']?\s*[=:]\s*["']?(\d+(?:\.\d+)?)/i.exec(text))?.[1]
   if (!n) return ''
   const currency = (/["']?currency["']?\s*[=:]\s*["']?([a-z]{3})/i.exec(text)?.[1] ?? 'usd').toUpperCase()
   const value = isCents ? Number(n) / 100 : Number(n)
   const shown = value.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(value) && !isCents ? 0 : 2, maximumFractionDigits: 2 })
   return currency === 'USD' ? `$${shown}` : currency === 'EUR' ? `€${shown}` : currency === 'GBP' ? `£${shown}` : `${shown} ${currency}`
 }
-const isNothing = (amount: string) => /\d/.test(amount) && !/[1-9]/.test(amount)
+// (nothing only where the sum read is zero and no other sum in the call is more: a fee of 0 beside a payout of 2000 still asks)
+const isNothing = (amount: string, text: string) => /\d/.test(amount) && !/[1-9]/.test(amount) && [...text.matchAll(/amount["']?\s*[=:]\s*["']?(\d+(?:\.\d+)?)/gi)].every(m => Number(m[1]) === 0)
 const toIn = (text: string) => /["']?(?:destination|recipient(?:_id)?|counterparty(?:_id)?|beneficiary|payee|to)["']?\s*[=:]\s*["']?([\w.@-]{3,60})/i.exec(text)?.[1] ?? ''
 const emailTo = (text: string) => /["']?to["']?\s*[=:]\s*\[?\s*(?:\{\s*["']?email["']?\s*:\s*)?["']?([^\s"',;<>\]]+@[^\s"',;<>\]]+)/i.exec(text)?.[1] ?? /[\w.+-]+@[\w-]+\.[\w.-]+/.exec(text.replace(/-f\s+\S+|from\s*[=:]\s*\S+/gi, ''))?.[0] ?? ''
 const subjectIn = (text: string) => /["']?subject["']?\s*[=:]\s*["']([^"']{1,120})["']/i.exec(text)?.[1] ?? /\s-s\s+["']([^"']{1,120})["']/.exec(text)?.[1] ?? ''
@@ -860,14 +862,15 @@ export const commandActs = (whole: string, given: string[], home: string, folder
           const amount = amountIn(piece, name === 'Stripe')
           // (a sum of nothing moves no money: a task trying what a new key may do with a payout of 0 was asked "Send $0.00 through
           // Stripe?" and told the money had left the account, 9 Dec)
-          if (isNothing(amount)) continue
+          if (isNothing(amount, piece)) continue
           const to = toIn(piece)
           add({ kind: 'money', ask: amount ? `Send ${amount} through ${name}${to ? ` to ${to}` : ''}?` : `Make a payment through ${name}?`, yes: amount ? `Send ${amount}` : 'Make the payment', lines: [amount ? '' : 'The command itself does not say how much.', "It can't be undone: once it goes, the money has left the account."].filter(Boolean) })
         }
       }
       const stripe = /\bstripe\s+(transfers|payouts|charges|refunds|payment_intents|topups)\s+(create|confirm|capture)\b/.exec(piece)
-      const amount = stripe ? amountIn(piece.replace(/--amount[=\s]/g, 'amount='), true) : ''
-      if (stripe && !isNothing(amount)) {
+      const given = piece.replace(/--amount[=\s]/g, 'amount=')
+      const amount = stripe ? amountIn(given, true) : ''
+      if (stripe && !isNothing(amount, given)) {
         add({ kind: 'money', ask: amount ? `Send ${amount} through Stripe?` : `Make a ${stripe[1]?.replace(/_/g, ' ').replace(/s$/, '')} through Stripe?`, yes: amount ? `Send ${amount}` : 'Make the payment', lines: ["It can't be undone: once it goes, the money has left the account."] })
       }
       if (MAIL_COMMANDS.test(piece)) {
@@ -1009,7 +1012,7 @@ export const blockedCard = (b: Blocked): { ask: string; details: string } => {
   const lines = b.screen
     ? [
         `On its own screen the task ${quoted.length ? `presses ${andList(quoted)}` : 'works'}${b.screen.where ? ` in “${cut(b.screen.where, 60)}”` : ''}.`,
-        b.screen.isSafe ? `Nothing here pays, sends or deletes. ${BLOCKED_COVERS}` : '',
+        b.screen.isSafe ? `Nothing here pays, sends or deletes.${b.step ? ` ${BLOCKED_COVERS}` : ''}` : '',
       ]
     : told('Does')
       ? [cut(told('Does'), 300), cut(told('Effect'), 300)]
@@ -1065,7 +1068,12 @@ export const COVERED_RAN = "Claude Code's own check stopped your call. {name}'s 
 export const RELEASE_RAN = "{name}'s press allowed this release, then Claude Code's own check stopped your call, so Codopus ran that command once as theirs: its output comes to you as a message. Don't run it again."
 // A command that only goes to a folder and runs the release runner there, with nothing the shell fills in: what the person's press
 // on the release's go-ahead allowed, whole
-export const onlyRelease = (command: string) => !/`|\$\(/.test(command) && shellWords(command).every(words => ['cd', 'release'].includes(progName(words[commandAt(words)] ?? '')))
+// (one run of it, nothing set before a word of it, no command inside another: a second program named release, `PATH=… release` and
+// `release <(…)` are no part of what was allowed)
+export const onlyRelease = (command: string) => {
+  const heads = shellWords(command).map(words => (commandAt(words) === 0 ? progName(words[0] ?? '') : ''))
+  return !/`|\$\(|[<>]\(/.test(command) && heads.every(one => one === 'cd' || one === 'release') && heads.filter(one => one === 'release').length === 1
+}
 export const SHOW_COMMAND = 'Show the command'
 export const HIDE_COMMAND = 'Hide the command'
 
