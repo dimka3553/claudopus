@@ -235,6 +235,7 @@ test('work that needs the person\'s hands asks: its card stands out first with t
   await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k6', agentId: 'a2', text: 'Open the plugin directory and submit the form.', copy: 'Open the plugin directory page and fill in the form with the details' } as never)
   expect((await list.findAll({ type: 'Button' })).some(b => b.props.label === 'Copy')).toBe(false)
   // A web address in the ask is a link to press, on the card and in Details, and one to paste is a link beside its Copy
+  await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k6c', agentId: 'a2', text: '' } as never)
   await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k7', agentId: 'a2', text: 'Is https://claude.ai/directory/manage the page for the listing?', copy: 'https://github.com/dimka3553/codopus' } as never)
   const hrefs = async (pane: typeof list) => (await pane.findAll({ type: 'Link' })).map(one => one.props.href)
   expect(await until(async () => ((await hrefs(list)).includes('https://claude.ai/directory/manage') ? true : undefined))).toBe(true)
@@ -243,6 +244,7 @@ test('work that needs the person\'s hands asks: its card stands out first with t
 
   // A command for the person to type is shown with its Copy and an Open in Terminal button; nothing opens by itself, and the work
   // is told to open none
+  await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k7c', agentId: 'a2', text: '' } as never)
   const told = await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k4', agentId: 'a2', text: 'Sign in to GitHub.', command: "gh auth login --hostname 'github.com'", cwd: '/repo/site' } as never)
   expect(told.result).not.toContain('mcp__terminal__open_terminal_tab')
   expect(told.result).toContain('Do not open a terminal for it')
@@ -266,6 +268,7 @@ test('work that needs the person\'s hands asks: its card stands out first with t
   expect(await until(async () => (await list.findAll({ type: 'Button' })).find(b => b.props.label === '✓ Typed, not run yet'))).toBeDefined()
   expect(terminals).toEqual([])
   // A folder with a quote in its name is quoted whole
+  await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k4c', agentId: 'a2', text: '' } as never)
   await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k4b', agentId: 'a2', text: 'Run it here.', command: 'make', cwd: "/repo/it's here" } as never)
   const before2 = shown.length
   await list.press({ key: (await list.findAll({ type: 'Button' })).find(b => b.props.label === 'Open in Terminal')?.key ?? '' })
@@ -991,7 +994,7 @@ test('a button answer pressed by mistake is taken back from its card while the c
   await list.unmount()
 })
 
-test('a task asks the person one thing at a time: its new question takes the place of its own earlier one still open, which it is told to ask again once this one is answered, and the chat hears the earlier one was taken back; a key box stays beside it, and an answer goes to the question shown: the 7 Dec card that asked "Am I signed in?" beside another question', async ($, on) => {
+test('a task asks the person one thing at a time, and never in place of the one they may be answering: a question asked while its own is open waits its turn under it, shown as next, and comes up with its buttons once that one is answered, with nothing taken back in the chat; a key box stays beside it, an answer goes to the question shown, and the same question asked again takes its own place: the 9 Dec "Put the Codopus name live on dima.ua?" swapped for another while the person answered it', async ($, on) => {
   const { appended, clock } = world(on)
   await $.session.start(start)
   await $.prompt.submit({ text: 'fix the security findings', wait: false, origin: composer })
@@ -1004,38 +1007,47 @@ test('a task asks the person one thing at a time: its new question takes the pla
   const KEY = 'You paste a Cloudflare token for the mail record'
   const ask = (id: string, fields: Record<string, unknown>) => $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: id, agentId: 'a1', ...fields } as never)
   const texts = async () => (await list.findAll({ type: 'Text' })).filter(one => !one.props.dimColor).map(one => String(one.text ?? '')).filter(one => [SANDBOX, CONSENT, KEY, DOMAIN].includes(one))
+  const nexts = async () => (await list.findAll({ type: 'Text' })).map(one => String(one.text ?? '')).filter(one => one.startsWith('Next: '))
   await ask('q1', { text: SANDBOX, details: 'Only this Mac reaches the sandbox.', choices: ['Release it'] })
   expect(await until(async () => ((await texts()).includes(SANDBOX) ? true : undefined))).toBe(true)
   await clock.advance(1000)
   const second = String((await ask('q2', { text: CONSENT, details: 'The consent screen says what is kept.', choices: ['Release it', "Don't release"] })).result)
-  expect(second).toContain(`Your earlier question ("${SANDBOX}") is off your card: a task asks the person one thing at a time. Ask it again once this one is answered`)
-  expect(second).not.toContain('open questions')
-  expect(await until(async () => ((await texts()).includes(SANDBOX) ? undefined : await texts()))).toEqual([CONSENT])
-  expect(await askButtons(list, 'a1')).toEqual(['Release it', "Don't release", 'Answer in words'])
-  // The chat is told the first one was taken back, so it does not pass on an answer to it
-  expect(await until(async () => appended.find(line => line.includes('took back its question') && line.includes(SANDBOX)))).toBeDefined()
-  // A key's box stays beside the question, and the next question takes the place of the one before
+  expect(second).toContain(`Queued on your card under your open question ("${SANDBOX}")`)
+  await clock.advance(1000)
+  expect(await texts()).toEqual([SANDBOX])
+  expect(await nexts()).toEqual([`Next: “${CONSENT}” · after this one`])
+  expect(await askButtons(list, 'a1')).toEqual(['Release it', 'Answer in words'])
+  expect(appended.some(line => line.includes('took back its question'))).toBe(false)
+  // A key's box stays beside the question, and a third question waits behind the second
   await clock.advance(1000)
   await ask('q3', { text: KEY, key: 'CLOUDFLARE_DNS_TOKEN', from: 'https://dash.cloudflare.com/profile/api-tokens' })
   await clock.advance(1000)
   await ask('q4', { text: DOMAIN })
-  expect(await until(async () => ((await texts()).includes(CONSENT) ? undefined : await texts()))).toEqual([KEY, DOMAIN])
+  expect(await until(async () => ((await texts()).includes(KEY) ? await texts() : undefined))).toEqual([SANDBOX, KEY])
+  expect(await nexts()).toEqual([`Next: “${CONSENT}” · after this one`, `Next: “${DOMAIN}” · after this one`])
   expect((await list.findAll({ type: 'Button' })).some(one => one.props.label === 'Paste it')).toBe(true)
-  // An answer in words goes to the question shown (pressed once the card has stood still)
+  // Answered, the open one goes and the next comes up with its own buttons, and in the chat
+  await clock.advance(2000)
+  await list.press({ key: String((await list.findAll({ type: 'Button' })).find(one => String(one.key ?? '').startsWith('ask-a1-') && one.props.label === 'Release it')?.key) })
+  expect(await until(async () => ((await texts()).includes(CONSENT) ? await texts() : undefined))).toEqual([CONSENT, KEY])
+  expect(await until(async () => appended.find(line => line.includes(CONSENT) && !line.includes('Queued')))).toBeDefined()
+  expect(await nexts()).toEqual([`Next: “${DOMAIN}” · after this one`])
+  // An answer in words goes to the question shown, and brings the last one up
   await clock.advance(2000)
   await pressed(list, 'ask-a1-inbar')
   const box = await until(async () => (await bar.findAll({ type: 'Input' })).find(one => (one.key ?? '').startsWith('band-a1-reply-answer-')))
-  expect((await oneBox(bar)).head).toBe('↳ Your answer to “Fix the security findings”')
-  await bar.input({ key: box?.key ?? '', text: 'codopus.ai' })
-  expect(await until(async () => appended.find(line => line.startsWith('a1: ') && line.includes('codopus.ai')))).toContain(`replied to your question ("${DOMAIN}")`)
-  expect(await until(async () => ((await texts()).includes(DOMAIN) ? undefined : await texts()))).toEqual([KEY])
-  // Asked again once that is answered, the earlier one is back, once, and the same question said again takes its own place
+  await bar.input({ key: box?.key ?? '', text: 'keep it short' })
+  expect(await until(async () => appended.find(line => line.startsWith('a1: ') && line.includes('keep it short')))).toContain(`replied to your question ("${CONSENT}")`)
+  expect(await until(async () => ((await texts()).includes(DOMAIN) ? await texts() : undefined))).toEqual([KEY, DOMAIN])
+  // The same question said again takes its own place, never a turn behind itself
   await clock.advance(1000)
-  await ask('q5', { text: CONSENT, details: 'The consent screen says what is kept.', choices: ['Release it', "Don't release"] })
-  const again = String((await ask('q6', { text: CONSENT, details: 'The consent screen says what is kept.', choices: ['Release it', "Don't release"] })).result)
-  expect(again).not.toContain('off your card')
+  const again = String((await ask('q5', { text: DOMAIN })).result)
+  expect(again).not.toContain('Queued')
   await clock.advance(1000)
-  expect((await texts()).filter(one => one === CONSENT)).toHaveLength(1)
+  expect((await texts()).filter(one => one === DOMAIN)).toHaveLength(1)
+  // Taken back, the card says so where its answer would be, never dropping it without a word
+  await ask('q6', { text: '' })
+  expect(await until(async () => list.find({ type: 'Text', text: '✓ Withdrawn by the task · no answer needed' }))).toBeDefined()
   await Promise.all([list.unmount(), bar.unmount()])
 })
 
@@ -1204,6 +1216,8 @@ test('every ask also shows in the chat as the mod\'s notice, never as the person
   await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k2b', agentId: 'a1', text: 'May I push it now?', choices: ['Push', 'Wait'] } as never)
   expect(made).toEqual([])
   ownSet(files, 'config.json', JSON.stringify({ askPictures: true }))
+  // (taken back first: a question asked while its own is open waits its turn, tools.tsx)
+  await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k2c', agentId: 'a1', text: '' } as never)
   const pushed = await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k3', agentId: 'a1', text: 'May I push it?', details: 'What goes out: the bluer logo.\n- Push: it goes to main now\n- Wait: it stays on its branch', choices: ['Push', 'Wait'] } as never)
   expect(made).toHaveLength(1)
   expect(made[0]).toMatch(new RegExp(`^${MEMORY}/questions/a1-\\d+\\.png$`))
@@ -1229,6 +1243,7 @@ test('every ask also shows in the chat as the mod\'s notice, never as the person
   // A question with no buttons has no picture, nor does any once Config's Pictures of questions is off again
   expect(made).toHaveLength(1)
   ownSet(files, 'config.json', JSON.stringify({}))
+  await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k4c', agentId: 'a1', text: '' } as never)
   await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k4b', agentId: 'a1', text: 'Keep the old logo too?', choices: ['Keep it', 'Delete it'] } as never)
   expect(made).toHaveLength(1)
   await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k5', agentId: 'a1', text: '' } as never)
@@ -1272,6 +1287,7 @@ test('an ask carries what it is about, whole, on the small card, in Details and 
   // Asks about something shown, such as a code on a page or a picture, are not taken for one
   for (const text of ['Paste the code shown in your terminal.', 'Pick the logo shown in the pictures.', 'Should I post the summary in the chat?', 'Move the summary above the chart?', 'Add these numbers in the report?']) {
     expect(String((await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: `k-${text}`, agentId: 'a1', text } as never)).result)).toContain('Shown on your card')
+    await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: `k-back-${text}`, agentId: 'a1', text: '' } as never)
   }
   // Asked with its explanation: shown whole under the question on the small card and in Details
   const differences = '**Refunds**\n\n- Today: a refund blocks every payout.\n- After: it is taken off the balance.\n\n**Screens**\n\n- "Compensation credits" becomes "Referral earnings".'
@@ -1308,6 +1324,7 @@ test('an ask carries what it is about, whole, on the small card, in Details and 
   // Long details: whole in Details, on the small card and in the model's row, with nothing cut and no pointer to the rest (7 Dec,
   // the person: "there should not be such a thing. The rest is in details. It should just show the whole text"), never in the notice
   const many = Array.from({ length: 120 }, (_, n) => `- Line ${n + 1} of what changes on the payout screens.`).join('\n')
+  await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k3c', agentId: 'a1', text: '' } as never)
   await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k4', agentId: 'a1', text: 'Release the payout screens?', details: many, choices: ['Release it'] } as never)
   expect(await big.find({ type: 'Markdown', text: many })).toBeDefined()
   expect(await list.find({ type: 'Markdown', text: many })).toBeDefined()
@@ -1789,7 +1806,7 @@ test("a press on an ask shows it answered in the press's own drawing, before the
   expect(await until(async () => (s.answers().length ? s.answers() : undefined))).toHaveLength(1)
   // The one grey line stays as it was drawn: nothing green, and nothing of who reads it
   const line = await until(async () => s.list.find({ type: 'Text', text: /^✓ You answered “Release it”/ }))
-  expect([line?.text, line?.props.dimColor, line?.props.color]).toEqual(['✓ You answered “Release it”', true, undefined])
+  expect([line?.text, line?.props.dimColor, line?.props.color]).toEqual(['✓ You answered “Release it” · Releasing…', true, undefined])
 })
 
 test('an answer that could not be written says so on the card and puts its buttons back; pressed again it goes', async ($, on) => {
@@ -2370,17 +2387,19 @@ test("where the bar above the prompt takes a box, a card's answers end with Answ
   expect(await until(async () => ((await boxesIn(again)).length === 0 ? true : undefined))).toBe(true)
   await list.press({ key: (await labelled(list, OPEN))[0]?.key ?? '' })
   expect(await until(async () => ((await boxesIn(again))[0]?.props.value === 'Nov 20' ? true : undefined))).toBe(true)
-  // A new question from the same task takes the place of the one the box was opened on, as a task asks one thing at a time
-  // (7 Dec): that question goes, the box stays with what was typed, and what is sent from it answers the question now shown
+  // A new question from the same task waits its turn under the one the box was opened on, as a task asks one thing at a time
+  // (9 Dec): that question stays, the box stays with what was typed, what is sent from it answers the question shown, and the new
+  // one comes up after
   const [second] = await boxesIn(again)
   await clock.advance(2000)
   await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k3', agentId: 'a2', text: 'Which year?', choices: ['2025', '2026'] } as never)
-  expect(await until(async () => list.find({ type: 'Text', text: 'Which year?' }))).toBeDefined()
-  expect(await until(async () => ((await list.find({ type: 'Text', text: 'Which month?' })) ? undefined : true))).toBe(true)
+  expect(await until(async () => list.find({ type: 'Text', text: 'Next: “Which year?” · after this one' }))).toBeDefined()
+  expect(await list.find({ type: 'Text', text: 'Which month?' })).toBeDefined()
   expect((await boxesIn(again)).map(one => [one.key, one.props.value])).toEqual([[second?.key, 'Nov 20']])
-  await again.input({ key: second?.key ?? '', text: '2026' })
-  expect(await until(async () => appended.find(line => line.startsWith('a2: ') && line.includes('in their own words: 2026')))).toContain('("Which year?")')
+  await again.input({ key: second?.key ?? '', text: 'Nov 20' })
+  expect(await until(async () => appended.find(line => line.startsWith('a2: ') && line.includes('in their own words: Nov 20')))).toContain('("Which month?")')
   expect(await until(async () => ((await boxesIn(again)).length === 0 ? true : undefined))).toBe(true)
+  expect(await until(async () => list.find({ type: 'Text', text: 'Which year?' }))).toBeDefined()
   await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k3c', agentId: 'a2', text: '' } as never)
   await clock.advance(2000)
   await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k4', agentId: 'a2', text: 'Which day?', choices: ['Monday', 'Friday'] } as never)

@@ -483,6 +483,7 @@ const workHooks = (on: On) => {
     const nextHere = async (asked: typeof e) => {
       const call = asked
       const r = await run(call)
+      pressEnd($, e.tool_use_id, call, r)
       // Ended work a message starts again is at work from now: its card leaves Done while it acts on the message
       if (woken && !r.deny && !r.isError) await wakeCard($, woken)
       if (dir && e.agentId !== undefined && !r.deny && !r.isError) await keepBackground($, e.agentId, call as never, r.result).catch(err => log($, `background work not followed: ${String(err)}`))
@@ -678,13 +679,9 @@ const workHooks = (on: On) => {
         await log($, `work ${agent} handed in the same report again: not given to the chat a second time`)
         return { result: { success: true, message: named(REPORT_TAKEN) } } as never
       }
-      // One that mostly says again the report the person read is sent back, once, with their newest message (NOT_HANDED_REPEAT)
-      const share = dir && !isOff && taken?.answer && !taken.reportForChat && !taken.parentId && !taken.flagged && !flowAgents.has(agent) && !repeatAsked.has(agent) ? repeatShare(taken.answer, report) : 0
-      if (taken && share >= REPEAT_SHARE) {
-        repeatAsked.add(agent)
-        await log($, `work ${agent}'s hand-back refused once: ${Math.round(share * 100)}% of it says again its last report`)
-        return { deny: named(NOT_HANDED_REPEAT(share, cut(taken.entries.findLast(one => one.kind === 'steer')?.text ?? '', 300))) }
-      }
+      // One mostly saying again the report the person read goes back, once (repeatOf)
+      const again = dir && !isOff && !flowAgents.has(agent) && !repeatAsked.has(agent) ? repeatOf(taken, report) : ''
+      if (again) return (repeatAsked.add(agent), { deny: named(again) })
       if (dir && !isOff && taken && !taken.parentId && !flowAgents.has(agent)) {
         handedBack.set(agent, report)
         longAsked.delete(agent)

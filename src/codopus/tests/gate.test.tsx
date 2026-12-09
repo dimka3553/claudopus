@@ -20,6 +20,8 @@ const gateTexts = async (pane: GateDrawn) => (await pane.findAll({ type: 'Text' 
 // The labels of one gate's own buttons, in the order drawn
 const gateButtons = async (pane: GateDrawn, id: string) => (await pane.findAll({ type: 'Button' })).filter(one => (one.key ?? '').startsWith(`gate-${id}-`)).map(one => String(one.props.label ?? ''))
 const ALLOWED_LINE = '✓ You pressed “Allow”'
+// (a yes that let a command through says what happens, then what came of it)
+const ALLOWED_DONE = '✓ You pressed “Allow” · Done'
 const REFUSED_LINE = "✓ You pressed “Don't allow”"
 
 test('an admin command is held however the runner is reached, and nothing else is taken for one', async ($, on) => {
@@ -124,7 +126,7 @@ test("asked each time: the call is held and its card has one block (Permission, 
   expect((await list.find({ type: 'Text', text: 'Run this as admin on this Mac?' }))?.props.color).toBeUndefined()
   expect((await until(async () => list.find({ type: 'Text', text: ALLOWED_LINE })))?.props.dimColor).toBe(true)
   expect((await until(async () => list.find({ type: 'Text', text: 'Run this as admin on this Mac?' })))?.props.dimColor).toBe(true)
-  expect((await gateTexts(list)).filter(one => one.startsWith('✓ '))).toEqual([ALLOWED_LINE])
+  expect((await gateTexts(list)).filter(one => one.startsWith('✓ '))).toEqual([ALLOWED_DONE])
   expect(await gateGreens(list)).toBe(0)
   expect(await gateButtons(list, 'b1-0')).toEqual([])
   // A minute on, it stays with its question, as an answered question does, while the card asks nothing else
@@ -677,8 +679,8 @@ test('a gate answered on its card says what was pressed in that same card, in on
   expect(((await list.findAll({ type: 'Box' })) as { key?: string; props: Record<string, unknown> }[]).filter(one => one.key === 'outline-top' || (one.key ?? '').startsWith('done-gate-'))).toEqual([])
   const drawn = await textOrder(list)
   // In its card, under the work's title, not a line of its own at the top
-  expect(drawn.indexOf('Fix the hosts file')).toBeLessThan(drawn.indexOf(ALLOWED_LINE))
-  expect(drawn.filter(one => one === ALLOWED_LINE).length).toBe(1)
+  expect(drawn.indexOf('Fix the hosts file')).toBeLessThan(drawn.indexOf(ALLOWED_DONE))
+  expect(drawn.filter(one => one === ALLOWED_DONE).length).toBe(1)
   // Another work's gate comes in while the grey line is still said: its card, which waits, is drawn above the answered one
   await $.agent.spawn({ ...spawn, description: 'Tidy the logs', prompt: 'tidy the logs\nPlan to-do: hosts/2' } as never)
   const call2 = bash('b2', `${ADMIN} here 'id -u'`, 'a2')
@@ -686,7 +688,7 @@ test('a gate answered on its card says what was pressed in that same card, in on
   const now = await textOrder(list)
   expect(now.indexOf('Tidy the logs')).toBeGreaterThan(-1)
   expect(now.indexOf('Tidy the logs')).toBeLessThan(now.indexOf('Fix the hosts file'))
-  expect(now.indexOf(ALLOWED_LINE)).toBeGreaterThan(now.indexOf('Tidy the logs'))
+  expect(now.indexOf(ALLOWED_DONE)).toBeGreaterThan(now.indexOf('Tidy the logs'))
   await press('gate-b2-0-deny')
   await call2
 })
@@ -920,12 +922,13 @@ test("a press on a gate takes its block away in the press's own drawing and leav
   const w = await gated($, counted.on)
   w.files.set('git:top', '/repo/wt')
   w.files.set('git:branch', 'fix-it')
-  for (const [id, command, button, question, said, ends] of [
-    ['p1', `${ADMIN} here 'chmod 644 /etc/hosts'`, '0-once', 'Run this as admin on this Mac?', ALLOWED_LINE, 'ran'],
-    ['p2', `${ADMIN} here 'chmod 600 /etc/hosts'`, '0-always', 'Run this as admin on this Mac?', '✓ You pressed “Always allow this command”', 'ran'],
-    ['p3', `${ADMIN} here 'chmod 755 /etc/hosts'`, '0-deny', 'Run this as admin on this Mac?', REFUSED_LINE, 'refused'],
-    ['p4', 'hold xp4; /plug/codopus/bin/release', 'r0-once', 'Push fix-it to main?', ALLOWED_LINE, 'held'],
-    ['p5', 'hold xp5; /plug/codopus/bin/release', 'r0-deny', 'Push fix-it to main?', REFUSED_LINE, 'refused'],
+  // (a yes says what happens while its command runs, then what came of it)
+  for (const [id, command, button, question, said, ends, last] of [
+    ['p1', `${ADMIN} here 'chmod 644 /etc/hosts'`, '0-once', 'Run this as admin on this Mac?', ALLOWED_LINE, 'ran', ALLOWED_DONE],
+    ['p2', `${ADMIN} here 'chmod 600 /etc/hosts'`, '0-always', 'Run this as admin on this Mac?', '✓ You pressed “Always allow this command”', 'ran', '✓ You pressed “Always allow this command” · Done'],
+    ['p3', `${ADMIN} here 'chmod 755 /etc/hosts'`, '0-deny', 'Run this as admin on this Mac?', REFUSED_LINE, 'refused', REFUSED_LINE],
+    ['p4', 'hold xp4; /plug/codopus/bin/release', 'r0-once', 'Push fix-it to main?', ALLOWED_LINE, 'held', ALLOWED_DONE],
+    ['p5', 'hold xp5; /plug/codopus/bin/release', 'r0-deny', 'Push fix-it to main?', REFUSED_LINE, 'refused', REFUSED_LINE],
   ] as const) {
     const before = counted.seen.sleeps
     const call = w.bash(id, command)
@@ -934,7 +937,7 @@ test("a press on a gate takes its block away in the press's own drawing and leav
     expect(await w.list.find({ type: 'Text', text: question })).toBeDefined()
     // Pressed: the very next look at the panel has the line, with nothing left to press and nothing that still asks
     await pressed(w.list, base)
-    expect((await w.list.find({ type: 'Text', text: said }))?.props.dimColor).toBe(true)
+    expect((await w.list.find({ type: 'Text', text: new RegExp(`^${said.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) }))?.props.dimColor).toBe(true)
     expect((await w.list.findAll({ type: 'Button' })).some(b => (b.key ?? '').startsWith(`gate-${id}-`))).toBe(false)
     // (the question stays only in a grey row over the line, once its card keeps it)
     expect((await w.list.findAll({ type: 'Text', text: question })).some(one => one.props.color)).toBe(false)
@@ -947,7 +950,7 @@ test("a press on a gate takes its block away in the press's own drawing and leav
     // One wait was in flight while it was held, and the press started no other
     expect(counted.seen.sleeps - before).toBe(1)
     // The one line of the card is of the last press alone
-    expect((await gateTexts(w.list)).filter(one => one.startsWith('✓ '))).toEqual([said])
+    expect(await until(async () => ((await gateTexts(w.list)).includes(last) ? (await gateTexts(w.list)).filter(one => one.startsWith('✓ ')) : undefined))).toEqual([last])
   }
   w.wake()
 })
@@ -968,7 +971,7 @@ test('two presses on a gate send one answer: the first, as drawn', async ($, on)
   const r = (await call) as { deny?: string }
   expect(r.deny).toBeUndefined()
   expect(admins.length).toBe(1)
-  expect((await gateTexts(list)).filter(one => one.startsWith('✓ '))).toEqual([ALLOWED_LINE])
+  expect((await gateTexts(list)).filter(one => one.startsWith('✓ '))).toEqual([ALLOWED_DONE])
   wake()
 })
 
@@ -1221,6 +1224,27 @@ test('a payment waits for one clear confirmation, whatever the task called it: t
 
 // fal.ai's credits page as the task's screen read it on 9 Dec: what a press on "Quick buy $25.00 credits" would hit, and the page
 // before and after it (`look --whole`), its console's errors among the parts
+test('one command that deletes is one card and one press, however many ways it reads as a delete (9 Dec: a chained gh delete-and-add raised a card for each reading, one after the other, so a press seemed to do nothing): the pressed button stays saying Replacing… while the command runs, then Replaced; the same act again is never asked again and the task is told it went through', async ($, on) => {
+  const { bash, list, holding } = await gated($, on)
+  const DELETE = 'gh api -X DELETE user/social_accounts -f account_urls[]=https://www.claudopus.ai'
+  const CHAIN = `${DELETE} && gh api -X POST user/social_accounts -f account_urls[]=https://www.codopus.ai`
+  const texts = async () => (await list.findAll({ type: 'Text' })).map(one => String(one.text ?? ''))
+  const call = bash('h1', `hold xh1; ${CHAIN}`)
+  expect(await until(async () => keyed(list, 'gate-h1-c0-once'))).toBeDefined()
+  expect(await keyed(list, 'gate-h1-c1-once')).toBeUndefined()
+  await pressed(list, 'gate-h1-c0-once')
+  expect(await until(async () => (await texts()).find(one => one === '✓ You pressed “Replace it” · Replacing…'))).toBeDefined()
+  ;(await until(async () => holding.get(`xh1; ${CHAIN}`)))?.('done')
+  expect(((await call) as { deny?: string }).deny).toBeUndefined()
+  expect(await keyed(list, 'gate-h1-c1-once')).toBeUndefined()
+  expect(await until(async () => (await texts()).find(one => one === '✓ You pressed “Replace it” · Replaced'))).toBeDefined()
+  for (const [id, command] of [['h2', CHAIN]] as const) {
+    const again = (await bash(id, command)) as { deny?: string }
+    expect(again.deny).toContain('already pressed "Replace it" for this same act on its card, and it went through')
+    expect(await keyed(list, `gate-${id}-c0-once`)).toBeUndefined()
+  }
+})
+
 const FAL_AIM = JSON.stringify({ need: true, site: 'fal.ai', url: 'https://fal.ai/dashboard/usage-billing/credits', title: 'Credits | fal', button: 'Quick buy $25.00 credits', how: 'click', why: 'a buy button', amounts: ['$6.26', '$250', '$500', '$25.00'], lines: ['button "Credits: $6.26"', 'heading "Pay as you go"', 'choice "$250 Approx. 3,125 images"', 'choice "$500 Approx. 6,250 images"', 'field "Custom credit amount in US dollars", empty', 'button "Quick buy $25.00 credits"'], print: 'fal.ai\nquick buy $25.00 credits\n$25.00', box: [700, 256, 168, 32] })
 const falPage = (balance: string, more = '') =>
   `window "Credits | fal - Google Chrome - Dima", its page https://fal.ai/dashboard/usage-billing/credits\n  button "Credits: ${balance}", opens a menu or window of the page at 1080,188\n  text "Current balance" at 386,420\n  text "${balance}" at 377,449\n  button "Quick buy $25.00 credits" at 784,272\n${more}  "Uncaught (in promise) Error: Trying to find a selected account" (chunk-ALOBHJJ7.js:1)\n`

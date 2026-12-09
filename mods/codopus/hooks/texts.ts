@@ -223,6 +223,14 @@ export const repeatShare = (before: string, now: string) => {
 }
 export const NOT_HANDED_REPEAT = (share: number, words: string) =>
   `Not handed in: ${Math.round(Math.min(share, 1) * 100)}% of your short result says again what your report before it said, and {name} has already read that report. ${words ? `{name}'s newest message to you was "${words}". Begin your short result with your full answer to it` : 'Begin your short result with only what is new since that report'}, and say nothing again of what that report said, in the short result or the rest. Hand it in again so.`
+// What a task's hand-back is sent back with when it mostly says again the report before it, which the person read (the card's
+// `answer`, with nothing waiting to go to the chat), naming the person's newest message to it; else ''. Not for a helper or a
+// task a safety check ended
+export const repeatOf = (card: { answer?: string; reportForChat?: string; parentId?: string; flagged?: string; entries: { kind: string; text: string }[] } | undefined, now: string) => {
+  const share = card?.answer && !card.reportForChat && !card.parentId && !card.flagged ? repeatShare(card.answer, now) : 0
+  const steer = card?.entries.findLast(one => one.kind === 'steer')?.text ?? ''
+  return share >= REPEAT_SHARE ? NOT_HANDED_REPEAT(share, steer.length > 300 ? `${steer.slice(0, 299)}…` : steer) : ''
+}
 export const NOT_HANDED_PARTS = (missing: string[]) =>
   `Not handed in: your task changed files, and its short result leaves out ${missing.map(one => (one.startsWith('a ') ? one : `\`${one}\``)).join(', ')}. As your rules say: begin with what {name} has now, in a user's words; name the before and after picture by its full path on a line of its own, or say there is nothing to see and the one fact that shows it works; then \`Where it is:\` with what names it (a version, an address, a pull request's link, a branch, a folder). Hand it in again so.`
 export const NOT_HANDED = (missing: string[], notes: string[]) => (missing.length ? NOT_HANDED_PARTS(missing) : NOT_HANDED_NOTES(notes))
@@ -447,7 +455,7 @@ export const resultChoices = (asked: string[], given: string[]) => {
   return given.length ? given : isYesNo ? ['Yes', 'No'] : []
 }
 // What a task is told of the question it asked, as the card shows it (tools.tsx, the ask tool)
-export const ASK_SHOWN = (o: { who: string; Who: string; mac: string; command: string; given0: string; copy: string; choices: string[]; details: string; isAfar: boolean; isLinux: boolean; isWindows: boolean; isLong: boolean; isTooLong: boolean; most: number; release: string; releaseGiven: string; leavesOpen: boolean; isScreen: boolean; hadChoices: boolean; drawn: boolean; pictures: number; lost: number; open: number; gone: string[]; screen: string }) => {
+export const ASK_SHOWN = (o: { who: string; Who: string; mac: string; command: string; given0: string; copy: string; choices: string[]; details: string; isAfar: boolean; isLinux: boolean; isWindows: boolean; isLong: boolean; isTooLong: boolean; most: number; release: string; releaseGiven: string; leavesOpen: boolean; isScreen: boolean; hadChoices: boolean; drawn: boolean; pictures: number; lost: number; open: number; screen: string }) => {
   const { who, choices } = o
   const isOther = o.isLinux || o.isWindows
   const terminal = o.command ? (o.isAfar ? ` ${o.Who} is on another device and types it in their own session to ${o.mac}: open no terminal here.` : isOther ? ` Do not open a terminal for it: ${o.isWindows ? 'on Windows' : 'on Linux'} the card gives it with a Copy button, and ${who} runs it in a terminal of their own.` : ` Do not open a terminal for it: the card's Open in Terminal button does, with the command typed, when ${who} presses it.`) : ''
@@ -460,12 +468,9 @@ export const ASK_SHOWN = (o: { who: string; Who: string; mac: string; command: s
   const released = o.release ? ` A press on ${choices[0]} also allows your runs of the release runner for ${o.release} until one has gone out: run it then, in your background.` : o.releaseGiven ? ' `release` was left out: it needs buttons, and the full path of a folder that is there.' : ''
   const seen = o.drawn ? ` Codopus drew your question and its buttons as one picture, opened on ${who}'s screen and shown with the question on your card and in the chat: make no picture of it yourself.` : o.pictures ? ` Its ${o.pictures === 1 ? 'picture is' : `${o.pictures} pictures are`} drawn small on the card, opening large on a press, and the chat shows ${o.pictures === 1 ? 'it' : 'them'} in its next reply.` : ''
   const missing = o.lost ? ` ${o.lost} of the pictures given ${o.lost === 1 ? 'is' : 'are'} no picture file found here, by full path, and ${o.lost === 1 ? 'was' : 'were'} left out.` : ''
-  // Its own earlier questions it took the place of, and others' still open beside it: said back, so the task neither asks them
-  // again at once nor thinks them answered (7 Dec, the person: "it's asking me two things at the same time, so that's obviously
-  // something that has to be fixed")
-  const gone = o.gone.length ? ` ${o.gone.length === 1 ? `Your earlier question ("${o.gone[0]}") is` : `Your ${o.gone.length} earlier questions (${o.gone.map(one => `"${one}"`).join(', ')}) are`} off your card: a task asks ${who} one thing at a time. Ask ${o.gone.length === 1 ? 'it' : 'them'} again once this one is answered, or put what belongs together into one question.` : ''
+  // Others still open beside it: said back, so the task neither asks them again at once nor thinks them answered
   const beside = o.open > 1 ? ` Your card now holds ${o.open} open questions, each with its own answer, which comes to you naming its question. Put what belongs together into one question, and don't ask again one that is still open.` : ''
-  return `Shown on your card with ${o.details ? 'what it is about under it, ' : ''}${shown}, and in the chat as a notice, where ${who} can answer it too.${seen}${missing}${long}${tooLong}${plain}${leftOut}${released}${gone}${beside}${o.screen} It stays until ${who} answers, and the answer comes to you as a message: never wait for it with a command or a timer, and with nothing else to do, end your step. Clear it with empty text only once you have seen it done.${terminal}`
+  return `Shown on your card with ${o.details ? 'what it is about under it, ' : ''}${shown}, and in the chat as a notice, where ${who} can answer it too.${seen}${missing}${long}${tooLong}${plain}${leftOut}${released}${beside}${o.screen} It stays until ${who} answers, and the answer comes to you as a message: never wait for it with a command or a timer, and with nothing else to do, end your step. Clear it with empty text only once you have seen it done.${terminal}`
 }
 // A question about the task's own screen that hands the person steps the task does there itself: one that names nothing only
 // they can give (a password, a code, a card, an account's making), or a list of presses around the one thing that is theirs
@@ -1227,6 +1232,10 @@ export const TODO_TOOL_ABOUT = 'For background tasks: keeps the to-dos on your c
 export const CHAT_ONE_COMMAND = 'Not run: the chat runs only a single command with nothing joined to it (no `&&`, `;`, `|`, `>`, `$( )` or backticks) that changes no file: a push, a fetch, a look with git or gh (`git -C <folder> log` for a topic\'s repo or a folder in the chat\'s), an `open` of a file or page, or a `curl` status check of a local server, sent with `run_in_background: true`. Start a task for anything else.'
 
 // ---- gate.tsx (moved from the joined hooks file, which is at its size limit): what a task is told of a gate, with {name} for named() ----
+// What a held call ends with when its wait ended with no press: interrupted, too late, or with no panel to ask on
+const GATE_THING = (kind?: string) => (kind === 'confirm' ? 'This did not happen' : kind === 'release' ? 'This release did not run' : kind === 'file' ? 'This change was not made' : 'This admin command did not run')
+export const GATE_ENDED_TEXT = (kind: string | undefined, why: string) =>
+  `${GATE_THING(kind)}: ${why === 'late' ? "{name} didn't answer in time. Run it again when it is needed, and Codopus will ask {name} again." : why === 'blind' ? 'Codopus asks {name} first, on a card in its panel, and this chat has no panel open.' : 'the wait for {name} to allow it was interrupted. Run it again if it is still needed.'}`
 export const GATE_DENIED_TEXT = (kind?: string) =>
   `Refused by {name}: {name} pressed Don't allow on this ${kind === 'release' ? 'release, so nothing was released' : kind === 'file' ? 'change, so the file was not changed' : "admin command, so it didn't run"}. Don't do it another way. Continue without it, or say what it is needed for and ask again.`
 export const GATE_WORDS_TEXT = (noun: string, kind: string | undefined, words: string) =>

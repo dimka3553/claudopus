@@ -2,6 +2,14 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.452 · 9 December 2026
+- One command is one card and one press: a chained delete-and-add, or a delete that reads two ways, no longer asks you again right after you pressed.
+- After you press Delete it, Send it, Put it live or Allow, the line where the button was says what is happening ("Deleting…"), then what came of it ("Deleted", or why it didn't go through).
+- The same act from the same task is never asked again after your press: the task is told it already went through.
+- A task's new question never replaces the one you are reading or answering: it waits under it as "Next", and comes up with its own buttons once you answer.
+- A question a task takes back says "Withdrawn by the task" on its card instead of vanishing.
+- The answer box above the chat closes once you send, so what you type next never goes to a question you already answered.
+
 ## 0.2.451 · 9 December 2026
 - Buying is one card and one press: it names the sum, the site and what pays ("Buy $25.00 on fal.ai with your saved card"), says that pressing charges the money now, and that press does the whole purchase, even when Claude Code stops the task's command.
 - After your press the card says "Charging…", then what the page shows: "Bought $25.00 on fal.ai, balance $31.26", or "Not charged" with the site's own words.

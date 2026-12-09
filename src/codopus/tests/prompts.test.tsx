@@ -9,6 +9,9 @@ const textsOf = async (pane: PromptPane) => (await pane.findAll({ type: 'Text' }
 const labelsOf = async (pane: PromptPane) => (await pane.findAll({ type: 'Button' })).map(one => String(one.props.label ?? ''))
 // The grey lines that say what was pressed, each with how it is drawn
 const pressedLines = async (pane: PromptPane) => (await pane.findAll({ type: 'Text' })).filter(one => String(one.text ?? '').startsWith('✓ You pressed'))
+// A blocked command's block still on a1's card: its question not dim, or its Allow or Don't allow (a press leaves the question as a
+// dim row over the line of the press)
+const blockWaits = async (pane: PromptPane) => (await pane.findAll({ type: 'Text' })).some(one => one.text === BLOCKED && !one.props.dimColor) || (await pane.findAll({ type: 'Button' })).some(one => /^ask-a1-(allow|deny)-/.test(one.key ?? ''))
 // A held call's answer, which must come with the press alone: no second let go by wake(), no move of the clock
 const answered = async <T,>(call: Promise<T>) => Promise.race([call, new Promise<'still held'>(resolve => setTimeout(() => resolve('still held'), 10_000))])
 
@@ -390,7 +393,7 @@ test("a call Claude Code refuses a background task with no prompt, as auto mode 
   // it, never to get there another way, and runs nothing
   const deny = async () => list.press({ key: (await until(async () => (await list.findAll({ type: 'Button' })).find(one => /^ask-a1-deny-/.test(one.key ?? ''))))?.key ?? '' })
   await deny()
-  expect(await until(async () => ((await list.find({ type: 'Text', text: BLOCKED })) ? undefined : true))).toBe(true)
+  expect(await until(async () => ((await blockWaits(list)) ? undefined : true))).toBe(true)
   expect(pressRuns).toEqual([])
   await $.tool.call({ tool: 'Bash', agentId: 'a1', tool_use_id: 'b1', command: 'wc -l notes.md', description: 'Count the lines' } as never)
   await clock.advance(1000)
@@ -412,7 +415,7 @@ test("a call Claude Code refuses a background task with no prompt, as auto mode 
   const told = await until(async () => appended.find(one => one.startsWith('a1: ') && one.includes("don't do it, nor reach its result another way")))
   expect(told).toContain(`pressed "Don't allow" on the command Claude Code refused you (wc -l notes.md)`)
   expect(told).toContain('Carry on without it, and say in your report what was left out.')
-  expect(await until(async () => ((await list.find({ type: 'Text', text: BLOCKED })) ? undefined : true))).toBe(true)
+  expect(await until(async () => ((await blockWaits(list)) ? undefined : true))).toBe(true)
   expect((await pressedLines(list)).map(one => [one.text, one.props.dimColor])).toEqual([["✓ You pressed “Don't allow”", true]])
   // (its next step reads that, so nothing of the press is left to send it when it ends)
   await steps($, 1, 'm', 'a1')
@@ -431,7 +434,7 @@ test("a call Claude Code refuses a background task with no prompt, as auto mode 
   const before = appended.filter(one => one.startsWith('a1: ')).length
   await deny()
   await clock.advance(5000)
-  expect(await until(async () => ((await list.find({ type: 'Text', text: BLOCKED })) ? undefined : true))).toBe(true)
+  expect(await until(async () => ((await blockWaits(list)) ? undefined : true))).toBe(true)
   expect([resumed.filter(one => one.startsWith('a1: ')), appended.filter(one => one.startsWith('a1: ')).length]).toEqual([[], before])
   expect(pressRuns).toEqual([])
   await list.unmount()
@@ -693,7 +696,7 @@ test("a command Claude Code blocked a task from running is asked on its card as 
   // (its next step reads that, so nothing of the press is left to send it when it ends)
   await steps($, 1, 'm', 'a1')
   // The block went with the press: one grey line says what was pressed
-  expect(await until(async () => ((await list.find({ type: 'Text', text: BLOCKED })) ? undefined : true))).toBe(true)
+  expect(await until(async () => ((await blockWaits(list)) ? undefined : true))).toBe(true)
   expect((await pressedLines(list)).map(one => [one.text, one.props.dimColor])).toEqual([['✓ You pressed “Allow”', true]])
   // Running: one quiet line with how long it has run, and Stop; the command is not shown again
   files.set(String(out), 'ns1.example.net.\n')

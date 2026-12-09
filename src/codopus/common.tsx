@@ -142,9 +142,13 @@ const withKeyAsks = <T extends Todo>(one: T, list: KeyAsk[]): T => {
   return { ...one, keyAsk: sorted.at(-1), keyAsksBefore: before.length ? before : undefined }
 }
 // A card whose newest question went brings up the newest of those before it
+// (and a question queued under an open one of the same asker comes up, with its buttons, once none of that asker's is open: tools.tsx)
+let asksUp: string[] = []
 const keepAsks = (list: Todo[]) =>
   list.map(one => {
-    const asks = !one.ask && one.asksBefore?.length ? withAsks(one, one.asksBefore) : one
+    let asks = !one.ask && one.asksBefore?.length ? withAsks(one, one.asksBefore) : one
+    const next = asks.asksNext ? nextUp(one.id, asksOf(asks), asks.asksNext) : undefined
+    if (next?.up.length) (asks = { ...withAsks(asks, [...asksOf(asks), ...next.up]), asksNext: next.rest.length ? next.rest : undefined }), asksUp.push(one.id)
     return !asks.keyAsk && asks.keyAsksBefore?.length ? withKeyAsks(asks, asks.keyAsksBefore) : asks
   })
 // The words of the buttons every block of the panel answers with (docs/words.md)
@@ -277,6 +281,8 @@ const changeTodos = async ($: EngineInterface, fn: (list: Todo[]) => Todo[]) => 
   const sign = drawnSign(written)
   if (sign !== markSign) ((markSign = sign), await update($, todosMark, n => n + 1))
   settled()
+  // (a question that came up from the queue is said as a new one is: aloud and in the chat)
+  for (const id of new Set(asksUp.splice(0))) { const card = written.find(one => one.id === id); if (card?.ask) void askAloud($, card, card.ask.text).then(() => askInChat($, card)).catch(() => undefined) }
   // (and the ledger on disk with it, so a quit or a crash loses nothing: keep.tsx)
   saveLedgerSoon($)
   return written

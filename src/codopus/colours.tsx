@@ -346,8 +346,9 @@ const keepWaitsShown = ($: EngineInterface, key: string, list: WaitShown[]) => {
 export const WITHDRAWN_LINE = '✓ Withdrawn by the task · no answer needed'
 const waitAnswer = (card: Todo, item: WaitShown, now: number): { line: string; isKept: boolean } | undefined => {
   const was = card.answered?.find(one => isAnswerTo(one, item))
-  if (was) return { line: answeredLine(was.said, was.isPress), isKept: true }
   const sent = sentReplies.get(card.id)
+  // (with what its press is doing, then what came of it, as its card says: gate.tsx, pressEnd; asking.tsx, goesOf)
+  if (was) return { line: was.isPress && sent?.to === 'pressed' && sent.at === Infinity && sent.whole && sent.text === was.said ? `${sent.isBare ? "" : "✓ "}${sent.whole}` : `${answeredLine(was.said, was.isPress, was.came)}${goesOf(card, was)}`, isKept: true }
   if (!sent || now - sent.at > ANSWER_SHOWN) return undefined
   if (item.isAsk) return sent.ask === item.text && !['pressed', 'failed', 'lost'].includes(sent.to) ? { line: answeredLine(sent.text, sent.isPress), isKept: false } : undefined
   return sent.to === 'pressed' ? { line: `✓ ${sent.whole || `You pressed “${sent.text}”`}`, isKept: true } : undefined
