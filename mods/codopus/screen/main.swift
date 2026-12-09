@@ -946,13 +946,15 @@ func makeDisplay(_ size: CGSize, serial: String) -> CGVirtualDisplay? {
 // after a screen that had stood 15 s was removed, its AmbientDisplayAgent at 1,480%, the person's Mac standing still while a
 // test made and removed dozens). So a screen's display is not removed with it: one keeper program holds the displays, lends
 // one to each screen as it starts, takes it back as the screen ends, however it ends (the connection closes), and lends it
-// again to the next screen of that size. A display unused for CODOPUS_SCREEN_KEEP seconds (ten minutes) goes, as does one past
-// the two last given back, and the keeper with the last one. Kept displays stay in their far corner, out of the mouse's way,
-// as a screen's own does.
+// again to the next screen of that size. A display unused for CODOPUS_SCREEN_KEEP seconds (ten minutes) goes, as does any but
+// the last given back, and the keeper with the last one. Kept displays stay in their far corner, out of the mouse's way, as a
+// screen's own does. No more than CODOPUS_SCREENS_MOST (three) are lent at once, kept ones counted: a fourth screen waits for
+// one, as seven task displays at once had the Mac's drawing stall and start again, closing every app (9 Dec).
 let keeperDir = "/tmp/codopus-displays-\(getuid())"
 let keeperSock = keeperDir + "/keeper.sock"
 let keepFor = Double(env["CODOPUS_SCREEN_KEEP"] ?? "") ?? 600
-let keptMost = 2
+let keptMost = 1
+let screensMost = max(1, Int(env["CODOPUS_SCREENS_MOST"] ?? "") ?? 3)
 /// A display of this size from the keeper, started when it is not there, and the connection that holds it; nil when it lends none.
 func borrowDisplay(_ size: CGSize) -> (fd: Int32, id: CGDirectDisplayID)? {
     guard keepFor > 0 else { return nil }
@@ -971,6 +973,13 @@ func borrowDisplay(_ size: CGSize) -> (fd: Int32, id: CGDirectDisplayID)? {
         var got = [UInt8](), b = [UInt8](repeating: 0, count: 64)
         while !got.contains(10) { let n = read(fd, &b, b.count); if n <= 0 { break }; got += b[0..<n] }
         tv = timeval(tv_sec: 0, tv_usec: 0); setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
+        // as many screens as the Mac takes at once are there: this one waits its turn, however long
+        if String(decoding: got, as: UTF8.self).hasPrefix("wait") {
+            print("Waiting for a screen: \(screensMost) task screens are open, the most this Mac takes at once. This one opens as soon as another task's closes")
+            fflush(stdout)
+            got = []
+            while !got.contains(10) { let n = read(fd, &b, b.count); if n <= 0 { break }; got += b[0..<n] }
+        }
         guard let d = UInt32(String(decoding: got, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)), d != 0 else { close(fd); return nil }
         return (fd, d)
     }
@@ -1003,9 +1012,13 @@ func runKeeper() -> Never {
     let ok = withUnsafePointer(to: &a) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.bind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) } }
     guard ok == 0, listen(fd, 16) == 0 else { exit(1) }
     chmod(keeperSock, 0o600)
-    func lend(_ w: Int, _ h: Int) -> CGDirectDisplayID {
+    /// A display for a screen of this size; nil while as many as the Mac takes are lent, 0 when the Mac made none.
+    func lend(_ w: Int, _ h: Int) -> CGDirectDisplayID? {
         keeperUsedAt = Date()
         if let k = kept.first(where: { !$0.isLent && $0.w == w && $0.h == h }) { k.isLent = true; return k.v.displayID }
+        if kept.filter({ $0.isLent }).count >= screensMost { return nil }
+        // (a kept one of another size goes first, so there are never more than the most)
+        while kept.count >= screensMost, let i = kept.firstIndex(where: { !$0.isLent }) { kept.remove(at: i) }
         // with the person away and their display asleep the Mac makes no new display, or takes ten seconds over it
         var woke: IOPMAssertionID = 0
         IOPMAssertionDeclareUserActivity("A task's own screen" as CFString, kIOPMUserActiveLocal, &woke)
@@ -1024,14 +1037,21 @@ func runKeeper() -> Never {
             while !got.contains(10), got.count < 64 { let n = read(c, &b, b.count); if n <= 0 { break }; got += b[0..<n] }
             let p = String(decoding: got, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines).split(separator: "x").compactMap { Int($0) }
             guard p.count == 2, (640...2560).contains(p[0]), (480...1600).contains(p[1]) else { close(c); return }
-            var d: CGDirectDisplayID = 0
-            DispatchQueue.main.sync { d = lend(p[0], p[1]) }
-            let out = Array("\(d)\n".utf8)
+            var d: CGDirectDisplayID? = nil, told = false
+            while true {
+                DispatchQueue.main.sync { d = lend(p[0], p[1]) }
+                if d != nil { break }
+                if !told { told = true; let w = Array("wait\n".utf8); if (w.withUnsafeBytes { write(c, $0.baseAddress, w.count) }) < 0 { close(c); return } }
+                // (looked at again each second, and given up should the screen that waits have gone)
+                var pfd = pollfd(fd: c, events: Int16(POLLIN), revents: 0)
+                if poll(&pfd, 1, 1000) > 0 { close(c); return }
+            }
+            let out = Array("\(d ?? 0)\n".utf8)
             _ = out.withUnsafeBytes { write(c, $0.baseAddress, out.count) }
             // (held while the screen is there: its end, however it ends, closes the connection)
-            while d != 0, read(c, &b, b.count) > 0 {}
+            while (d ?? 0) != 0, read(c, &b, b.count) > 0 {}
             close(c)
-            DispatchQueue.main.async { if let k = kept.first(where: { $0.v.displayID == d }) { k.isLent = false; k.freedAt = Date(); keeperUsedAt = Date() } }
+            DispatchQueue.main.async { if let k = kept.first(where: { $0.v.displayID == (d ?? 0) }) { k.isLent = false; k.freedAt = Date(); keeperUsedAt = Date() } }
         }
     }
     src.resume()
@@ -1039,8 +1059,9 @@ func runKeeper() -> Never {
     t.schedule(deadline: .now() + 2, repeating: 2, leeway: .milliseconds(500))
     t.setEventHandler {
         for k in kept where !k.isLent { tuckAway(k.v.displayID) }
-        // (two kept at most, the last ones given back: each display there makes the Mac's colour service work for all of them
-        // whenever any screen takes a picture, about four times a second with seven there on 9 Dec)
+        // (one kept at most, the last given back: each display there makes the Mac's colour service work for all of them each
+        // time it is asked, and with seven there on 9 Dec it fell so far behind that the Mac's drawing waited on it 40 s and was
+        // started again, closing every app)
         let spare = kept.filter { !$0.isLent }.sorted { $0.freedAt > $1.freedAt }.dropFirst(keptMost).map { ObjectIdentifier($0) }
         kept.removeAll { !$0.isLent && (Date().timeIntervalSince($0.freedAt) >= keepFor || spare.contains(ObjectIdentifier($0))) }
         if kept.isEmpty, Date().timeIntervalSince(keeperUsedAt) > 10 { unlink(keeperSock); exit(0) }
