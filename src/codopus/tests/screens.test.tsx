@@ -201,7 +201,7 @@ test('a question that asks the person for a value the task can get itself, a key
   // (a code from their phone) and a question that was for something else still reach them
   files.set(`${MEMORY}/details.json`, JSON.stringify({ details: [{ label: 'Company name', value: 'Acme Films Ltd' }, { label: 'Email', value: 'sam@example.com' }], accounts: [{ site: 'stripe.com', user: 'sam@example.com', password: 'STRIPE_PASSWORD', for: 'payments' }, { site: 'slash.com', user: 'sam@example.com' }], keys: {}, chrome: [{ site: 'github.com', user: 'sam-hub' }] }))
   const held = await ask('d1', { text: "What's your company name for Stripe's onboarding form?", details: ABOUT })
-  expect(held).toMatch(/^Not shown: the person's details already hold this, so they are not asked for it again\.\n- Company name: Acme Films Ltd\nFill it in yourself/)
+  expect(held).toMatch(/^Not shown: the person's details already hold this\.\n- Company name: Acme Films Ltd\nFill it in yourself/)
   expect(held).toMatch(/`\S*bin\/details` prints all that is recorded/)
   expect(held).not.toContain('sam@example.com')
   expect(await ask('d2', { text: "What's your company name for Stripe's onboarding form?", details: ABOUT })).not.toContain('Not shown')
