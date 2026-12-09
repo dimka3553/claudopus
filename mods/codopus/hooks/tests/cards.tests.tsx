@@ -1161,7 +1161,8 @@ test('a small card shows where the work is and a count of its to-dos; pressed, i
   // as the edge's lighter part, the rest only counted
   expect(await pane.findAll({ type: 'Svg' })).toHaveLength(1)
   expect(await pane.find({ type: 'Text', text: /^Now:$/ })).toBeUndefined()
-  expect((await pane.find({ type: 'Text', text: /^To-do / }))?.text).toBe('To-do 1 of 2 ·')
+  expect(await pane.find({ type: 'Text', text: /^To-do / })).toBeUndefined()
+  expect((await pane.find({ type: 'Text', text: 'Now ·' }))?.props.dimColor).toBe(true)
   expect((await pane.find({ type: 'Text', text: /^Fit the/ }))?.props.dimColor).toBe(false)
   expect(await pane.find({ type: 'Text', text: /^Try the/ })).toBeUndefined()
   expect((await pane.find({ type: 'Text', text: /of \d+ to-dos done/ }))?.text).toMatch(/(^| · )0 of 2 to-dos done · \d+s$/)
@@ -1375,7 +1376,7 @@ test('past the parts the edge has, it is one bar in three shades, and the step b
   const edge = (await pane.findAll({ type: 'Box' })).filter(b => String(b.props.backgroundColor).startsWith('#8A63F0'))
   expect(edge.map(b => [b.props.backgroundColor, b.props.flexGrow])).toEqual([['#8A63F0', 12], ['#8A63F0AD', 1], ['#8A63F05C', 3]])
   expect((await pane.find({ type: 'Text', text: /of \d+ to-dos done/ }))?.text).toContain('12 of 16 to-dos done')
-  expect((await pane.find({ type: 'Text', text: /^To-do / }))?.text).toBe('To-do 13 of 16 ·')
+  expect((await pane.find({ type: 'Text', text: /^(To-do|Now) / }))?.text).toBe('Now ·')
   expect(await pane.find({ type: 'Text', text: /^Round step 13$/ })).toBeDefined()
   expect(await pane.find({ type: 'Text', text: /^Round step 14$/ })).toBeUndefined()
   // With nothing being done, the bar has no lighter part and no to-do is named, nor once every one is ticked: the facts row counts them

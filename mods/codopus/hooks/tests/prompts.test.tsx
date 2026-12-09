@@ -1781,9 +1781,9 @@ test("a command Claude Code blocked a task from running is asked on its card as 
   expect((await check('chk-2')).decision).toBe('ask')
   // (its next step reads that, so nothing of the press is left to send it when it ends)
   await steps($, 1, 'm', 'a1')
-  // The block went with the press: one grey line says what was pressed
+  // The block went with the press, and the line of the running command under it says it all: no "You pressed Allow" beside it
   expect(await until(async () => ((await blockWaits(list)) ? undefined : true))).toBe(true)
-  expect((await pressedLines(list)).map(one => [one.text, one.props.dimColor])).toEqual([['✓ You pressed “Allow”', true]])
+  expect((await pressedLines(list)).map(one => [one.text, one.props.dimColor])).toEqual([])
   // Running: one quiet line with how long it has run, and Stop; the command is not shown again
   files.set(String(out), 'ns1.example.net.\n')
   await clock.advance(5000)

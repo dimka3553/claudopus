@@ -928,11 +928,12 @@ test('once the person has answered, by a button or in their own words, the quest
   expect(await until(async () => pressedThere.find({ type: 'Text', text: ASK }))).toBeDefined()
   expect(await pressedThere.find({ type: 'Markdown', text: DETAILS } as never)).toBeDefined()
   await pressedThere.unmount()
-  // Long after the minute the answer was said for, both rows are still on the card, and Details still has the question, what it
-  // was about and the answer whole
+  // Long after the minute the answer was said for, both rows are gone from the card (9 Dec, the person: "It seems that this never
+  // goes off of the card"), and Details still has the question, what it was about and the answer whole
+  expect((await list.find({ type: 'Text', text: ASK }))?.props).toMatchObject({ dimColor: true, wrap: 'truncate-end' })
   await clock.advance(10 * 60_000)
-  expect((await until(async () => list.find({ type: 'Text', text: ASK })))?.props).toMatchObject({ dimColor: true, wrap: 'truncate-end' })
-  expect((await list.find({ type: 'Text', text: '✓ You answered “Stop it”' }))?.props.dimColor).toBe(true)
+  expect(await until(async () => ((await list.find({ type: 'Text', text: ASK })) ? undefined : true))).toBe(true)
+  expect(await list.find({ type: 'Text', text: '✓ You answered “Stop it”' })).toBeUndefined()
   const keptThere = await $.ui.mount({ ...LIST, requestId: 'work-a1', surface: 'desktop' } as never)
   expect((await until(async () => keptThere.find({ type: 'Text', text: ASK })))?.props.bold).toBe(true)
   expect([Boolean(await keptThere.find({ type: 'Markdown', text: DETAILS } as never)), Boolean(await keptThere.find({ type: 'Text', text: '✓ You answered “Stop it”' }))]).toEqual([true, true])
@@ -1951,6 +1952,11 @@ test('while the person uses the panel its running times stand still, and move ag
   const asked = JSON.stringify((await list.findAll({ type: 'Text' })).map(one => one.text))
   await clock.advance(30_000)
   expect(JSON.stringify((await list.findAll({ type: 'Text' })).map(one => one.text))).not.toBe(asked)
+  // A minute after the answer both grey rows are gone from the card, which keeps no answered question (9 Dec, the person: "It
+  // seems that this never goes off of the card")
+  await clock.advance(40_000)
+  expect(await until(async () => ((await list.find({ type: 'Text', text: 'May I go on?' })) ? undefined : true))).toBe(true)
+  expect(await list.find({ type: 'Text', text: '✓ You answered “Approve”' })).toBeUndefined()
   // with what came meanwhile, and its own height again
   expect(await until(async () => list.find({ type: 'Text', text: 'Check the chin' }))).toBeDefined()
   expect(await tall()).toBe(50)

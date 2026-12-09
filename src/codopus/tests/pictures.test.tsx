@@ -230,8 +230,8 @@ test("an ask's pictures are drawn small on its card, in the list and in Details,
 // On Windows, where the engine and Claude's tools name a file as Windows writes it (C:\Users\sam\repo\src\app.ts): a file a task
 // wrote in its repo is counted there and a file its command names is shown, each kept with forward slashes, and a press opens the
 // file in Explorer, by its own path with backslashes
-test('on a Windows PC what a task wrote and named, each a Windows path, is on its card: a changed file counted in its repo, a PDF shown, and a press opens it in Explorer', async ($, on) => {
-  const { files, windowsRuns } = world(on, { windows: true })
+test('on a Windows PC what a task wrote and named, each a Windows path, is in its Details: a changed file counted in its repo, a PDF shown, and a press opens it in Explorer', async ($, on) => {
+  const { files, windowsRuns, tabs } = world(on, { windows: true })
   const NEW = '9999999999999'
   const pdf = 'C:/Users/sam/out/vat-report.pdf'
   for (const path of [pdf, 'C:/Users/sam/repo/src/app.ts']) (files.set(path, 'x'), files.set(`mtime:${path}`, NEW))
@@ -243,17 +243,19 @@ test('on a Windows PC what a task wrote and named, each a Windows path, is on it
   await $.tool.call({ tool: 'Write', tool_use_id: 'w1', agentId: 'a1', file_path: 'C:\\Users\\sam\\repo\\src\\app.ts', content: 'x' } as never)
   await $.tool.call({ tool: 'Bash', tool_use_id: 'b1', agentId: 'a1', command: 'render "C:\\Users\\sam\\out\\vat-report.pdf"', description: 'Run the render of the report' } as never)
   const pane = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
-  await until(async () => (await keyed(pane, 'made-a1-pdf-0-open')) || undefined)
-  const chips = (await pane.findAll({ type: 'Button' })).filter(one => String(one.key).startsWith('made-a1-')).map(one => String(one.props.label))
-  expect(chips).toEqual(['vat-report', '1 changed file'])
+  await pressed(pane, 'open-a1')
+  expect(await until(async () => tabs.find(one => one.startsWith('work-a1')))).toBeDefined()
+  const tab = await $.ui.mount({ ...LIST, requestId: 'work-a1', props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
+  await until(async () => (await keyed(tab, 'files-a1-pdf-0-open')) || undefined)
   // (counted against its repo by its path inside it)
   expect(windowsRuns.some(argv => argv.includes('C:/Users/sam/repo') && argv.at(-1) === 'src/app.ts')).toBe(true)
-  await pressed(pane, 'made-a1-pdf-0-open')
+  await pressed(tab, 'files-a1-pdf-0-open')
+  await tab.unmount()
   expect(await until(async () => windowsRuns.find(argv => argv[0] === 'explorer.exe'))).toEqual(['explorer.exe', 'C:\\Users\\sam\\out\\vat-report.pdf'])
   await pane.unmount()
 })
 
-test("what a task made is on its card under its title, side by side, and as tiles under the title in its Details: a file opens on a press, three of a kind are one stack that opens out, and the files it changed in a repo are a table by kind, an icon and a bar each, each shown in the app's Files pane on a press, or where it can't, what changed in it opens in a tab of the panel", async ($, on) => {
+test("what a task made is never on its card (9 Dec, the person: \"PDFs, documents, files. I don't think I ever click on that\") and is tiles under the title in its Details: a file opens on a press, three of a kind are one stack that opens out, and the files it changed in a repo are a table by kind, an icon and a bar each, each shown in the app's Files pane on a press, or where it can't, what changed in it opens in a tab of the panel", async ($, on) => {
   const { files, shown, logged, tabs, viewed } = world(on, {})
   const NEW = '9999999999999'
   const pdf = '/Users/me/out/vat-report.pdf'
@@ -272,25 +274,18 @@ test("what a task made is on its card under its title, side by side, and as tile
   await $.tool.call({ tool: 'Write', tool_use_id: 'w3', agentId: 'a1', file_path: '/repo/README.md', content: 'x' } as never)
   await $.tool.call({ tool: 'Bash', tool_use_id: 'b1', agentId: 'a1', command: `render ${[pdf, ...shots, '/Users/me/out/old.pdf'].join(' ')}`, description: 'Run the render of the report' } as never)
   const pane = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
-  // While it still works: its files right under its title, each an icon and a word or two
-  await until(async () => (await keyed(pane, 'made-a1-pdf-0-open')) || undefined)
-  const chips = (await pane.findAll({ type: 'Button' })).filter(one => String(one.key).startsWith('made-a1-')).map(one => String(one.props.label))
-  expect(chips).toEqual(['3 pictures', 'vat-report', '2 changed files'])
-  // Each has its icon, which the app draws only with words of its own (it drops a picture whose alt is blank)
-  const icons = (await pane.findAll({ type: 'Svg' })).filter(svg => svg.props.width === 18)
-  expect(icons.map(svg => String(svg.props.alt).trim())).toEqual(['Picture', 'PDF', 'Code'])
-  // its changed files' counts drawn at the size of the button beside them
-  expect((await pane.findAll({ type: 'Svg' })).map(one => String(one.props.alt)).filter(alt => alt.includes('added'))).toEqual(['52 added, 3 removed'])
-  expect((await pane.findAll({ type: 'Text' })).some(one => /\/Users\/me|\/repo\/src|scratch|old/.test(String(one.text)))).toBe(false)
-  // Its changed files are a count that opens its Details (19 Nov: "1 code file" could not be pressed)
-  await pressed(pane, 'made-a1-code-open')
+  await pressed(pane, 'open-a1')
   expect(await until(async () => tabs.find(one => one.startsWith('work-a1')))).toBeDefined()
-  // A file opens on a press, as the system opens it
-  await pressed(pane, 'made-a1-pdf-0-open')
-  expect(shown).toEqual([['open', pdf]])
-  // In its Details: the same things as tiles, right under the title and above everything else
+  // In its Details: what it made as tiles, right under the title and above everything else
   const tab = await $.ui.mount({ ...LIST, requestId: 'work-a1', props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
   await until(async () => (await keyed(tab, 'files-a1-pile-picture-open')) || undefined)
+  // While it still works its card names none of them, with no icon and no count of its changed files
+  const onCard = async () => [...(await pane.findAll({ type: 'Button' })).map(one => String(one.props.label)), ...(await pane.findAll({ type: 'Svg' })).map(one => String(one.props.alt))].filter(word => /picture|vat-report|changed file|added|board|#28|Tracker|↗/i.test(word))
+  expect(await onCard()).toEqual([])
+  expect((await pane.findAll({ type: 'Text' })).some(one => /\/Users\/me|\/repo\/src|scratch|old/.test(String(one.text)))).toBe(false)
+  // A file opens on a press, as the system opens it
+  await pressed(tab, 'files-a1-pdf-0-open')
+  expect(await until(async () => (shown.length ? shown : undefined))).toEqual([['open', pdf]])
   const bold = (await tab.findAll({ type: 'Text' })).filter(text => text.props.bold).map(text => text.text)
   expect(bold[1]).toBe('Files')
   const tiles = async () => (await tab.findAll({ type: 'Svg' })).filter(svg => svg.props.width === 96).map(svg => String(svg.props.alt))
@@ -363,9 +358,10 @@ test("what a task made is on its card under its title, side by side, and as tile
   files.set(board, 'x')
   await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'hb', agentId: 'a1', message: `The report is made: ${pdf}. The fix is in /repo/src/app.ts.\nSee it: nothing to see beyond the PDF.\nTry it: open the PDF.\nWhere it is: only on this computer\nNot done: nothing\nYour move: nothing\n\n---\n\nReport added: https://os.example.com/reports/9\nSee the guide at https://docs.example.com/guide\n\nThe board is unchanged:\n\n${board}\n\nSources:\n- [State AG: settlement with Meta](https://ag.example.gov/news/releases/settlement-meta)` } as never)
   await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't2', reason: 'answer', agentId: 'a1' } as never)
-  await until(async () => (await keyed(pane, 'made-a1-link-0-open')) || undefined)
-  const madeShown = async () => (await pane.findAll({ type: 'Button' })).filter(one => String(one.key).startsWith('made-a1-')).map(one => String(one.props.label))
-  expect(await madeShown()).toEqual(['3 pictures', 'vat-report', 'board', 'os report 9 ↗', '2 changed files'])
+  const done = await $.ui.mount({ ...LIST, requestId: 'work-a1', props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
+  await until(async () => (await keyed(done, 'files-a1-link-0-open')) || undefined)
+  const madeShown = async () => (await done.findAll({ type: 'Button' })).filter(one => /^files-a1-.*-open-/.test(String(one.key))).map(one => String(one.props.label)).filter(label => !/\.(ts|md)$/.test(label))
+  expect(await madeShown()).toEqual(['3 pictures', 'vat-report', 'board', 'os report 9'])
   // Started again, it changes a file in a worktree of its own and opens a pull request, and its next result names that only by its
   // number: what its first result named stays, and the pull request is there from what the command printed (19 Nov: a card started
   // again showed only "3 changed files" of seven pull requests, a published page and a document)
@@ -378,8 +374,8 @@ test("what a task made is on its card under its title, side by side, and as tile
   await $.tool.call({ tool: 'Bash', tool_use_id: 'b2', agentId: 'a1', command: 'gh pr create --fill', description: 'Open the pull request' } as never)
   await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'hb2', agentId: 'a1', message: 'The fix is in pull request #284.' } as never)
   await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't3', reason: 'answer', agentId: 'a1' } as never)
-  await until(async () => ((await madeShown()).includes('web #284 ↗') ? true : undefined))
-  expect(await madeShown()).toEqual(['3 pictures', 'vat-report', 'board', 'os report 9 ↗', 'web #284 ↗', '3 changed files'])
+  await until(async () => ((await madeShown()).includes('web #284') ? true : undefined))
+  expect(await madeShown()).toEqual(['3 pictures', 'vat-report', 'board', 'os report 9', 'web #284'])
   // Started a third time: its worktree is taken away once merged, a step ends with words of its own, and its result lists pull
   // requests in a table and a published page with no word saying it made them. The file it changed there stays with its count, and
   // a page it only cites is still no thing it made
@@ -395,24 +391,25 @@ test("what a task made is on its card under its title, side by side, and as tile
   await $.tool.call({ tool: 'Artifact', tool_use_id: 'ar2', agentId: 'a1', action: 'read', url: 'https://claude.ai/artifact/SOMEONE' } as never)
   await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'hb3', agentId: 'a1', message: 'Two upgrades are open.\n\n---\n\n| App | Pull request |\n|---|---|\n| Main app | https://github.com/acme/web/pull/285 |\n| Clipify | https://github.com/acme/clipify/pull/70 |\n\nTracker page: https://claude.ai/artifact/NP6UV\nSee https://docs.example.com/guide\nTo see the flaw live today: https://shop.example.com/api/validate?redirect=/x' } as never)
   await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't5', reason: 'answer', agentId: 'a1' } as never)
-  await until(async () => ((await madeShown()).includes('clipify #70 ↗') ? true : undefined))
+  await until(async () => ((await madeShown()).includes('clipify #70') ? true : undefined))
   // The artifact comes first, by the title it was published under, with an icon of its own; an address to try a flaw on is no
   // thing it made
-  expect(await madeShown()).toEqual(['Review Tracker', '3 pictures', 'vat-report', 'board', 'os report 9 ↗', 'web #284 ↗', 'web #285 ↗', 'clipify #70 ↗', '3 changed files'])
-  expect((await pane.findAll({ type: 'Svg' })).filter(svg => svg.props.width === 18).map(svg => String(svg.props.alt).trim())[0]).toBe('Artifact')
+  expect(await madeShown()).toEqual(['Revie…acker', '3 pictures', 'vat-report', 'board', 'os report 9', 'web #284', 'web #285', 'clipify #70'])
+  expect(await onCard()).toEqual([])
   // It opens in the app's own artifact pane beside the chat, and in the browser where the app won't show it
   files.delete('ccd_view:refused')
   const opened = shown.length
-  await pressed(pane, 'made-a1-artifact-0-open')
+  await pressed(done, 'files-a1-artifact-0-open')
   expect(await until(async () => ((viewed.at(-1) as { pane?: string } | undefined)?.pane === 'artifact' ? viewed.at(-1) : undefined))).toEqual({ pane: 'artifact' })
   expect(shown.length).toBe(opened)
   files.set('ccd_view:refused', 'No artifact pane here.')
-  await pressed(pane, 'made-a1-artifact-0-open')
+  await pressed(done, 'files-a1-artifact-0-open')
   expect(await until(async () => (shown.at(-1)?.[1] === 'https://claude.ai/artifact/NP6UV' ? shown.at(-1) : undefined))).toEqual(['open', 'https://claude.ai/artifact/NP6UV'])
   files.delete('ccd_view:refused')
   // A link opens on a press, as the system opens it
-  await pressed(pane, 'made-a1-link-3-open')
-  expect(shown.at(-1)).toEqual(['open', 'https://github.com/acme/clipify/pull/70'])
+  await pressed(done, 'files-a1-link-3-open')
+  expect(await until(async () => (shown.at(-1)?.[1] === 'https://github.com/acme/clipify/pull/70' ? shown.at(-1) : undefined))).toEqual(['open', 'https://github.com/acme/clipify/pull/70'])
+  await done.unmount()
   await pane.unmount()
   expect(logged).toEqual([])
 })

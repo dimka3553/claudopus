@@ -2,6 +2,12 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.459 · 9 December 2026
+- A task's card is shorter: its name, its line of model, fullness, to-dos and time as before, the to-do it is on (`Now · …`, with no second count), and its latest note.
+- The row of pictures, videos, PDFs, documents, links and changed files is off the card: all of it is in the task's Details, under Files.
+- A question you answered or a command you allowed leaves the card: one grey line says what you pressed and what came of it for a minute, then goes. Details keeps every question with its answer.
+- In the chat, a task's question and its answered block have rounded outlines, as the chat's own boxes do; square outlines are the panel's alone.
+
 ## 0.2.458 · 9 December 2026
 - A task's screen now reuses one of a few displays your Mac already knows instead of making a new one each task: macOS's colour service did about 51 seconds of processor work for each new display and about 4 for a known one, the work that slowed the Mac and, with many screens at once, crashed it.
 
