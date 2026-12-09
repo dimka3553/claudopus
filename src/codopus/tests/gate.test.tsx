@@ -1192,7 +1192,7 @@ test('a payment waits for one clear confirmation, whatever the task called it: t
   expect((await again).deny).toBeUndefined()
   const grant = JSON.parse(files.get(grants()[0] ?? '') ?? '{}') as { host?: string; command?: string }
   expect([grants().length, grant.host, grant.command]).toEqual([1, 'screen:pay-1', 'app.slash.com\nsend payment\n$100.00'])
-  expect(await texts()).toContain('✓ You pressed “Send $100.00” · Sending $100.00 on app.slash.com…')
+  expect(await texts()).toContain('Sending $100.00 on app.slash.com…')
   // and a third is asked afresh: no press carries to another
   const third = bash('s3', PRESS)
   expect(await heldOn('s3')).toBeDefined()
@@ -1241,11 +1241,11 @@ test('a purchase on the task\'s own screen is one card and one press (9 Dec: fal
   // that press alone runs it, as the person's own, with no card of Claude Code's block, and the card says it is charging
   expect(await until(async () => (pressRuns.length ? pressRuns.map(argv => argv[2]) : undefined))).toEqual([`${SCREEN} 'button Quick buy $25.00 credits' 2>&1 | tail -8`])
   expect(await texts()).not.toContain('Claude Code blocked this command. Run it anyway?')
-  expect(await until(async () => (await texts()).find(one => one === `✓ You pressed “${BUY}” · Charging $25.00 on fal.ai…`))).toBeDefined()
+  expect(await until(async () => (await texts()).find(one => one === 'Charging $25.00 on fal.ai…'))).toBeDefined()
   // fal.ai's balance rises: Bought, with the balance the page shows, said on the card and to the task
   page = falPage('$31.26')
   await clock.advance(3000)
-  expect(await until(async () => (await texts()).find(one => one === `✓ You pressed “${BUY}” · Bought $25.00 on fal.ai, balance $31.26`))).toBeDefined()
+  expect(await until(async () => (await texts()).find(one => one === '✓ Bought $25.00 on fal.ai, balance $31.26'))).toBeDefined()
   expect(await until(async () => appended.find(one => one.startsWith('a1: ') && one.includes('Codopus read the page after it: Bought $25.00 on fal.ai, balance $31.26'))) ).toBeDefined()
   // A card the bank declines: Not charged, in the page's own words
   const again = await buy('f3')
@@ -1254,5 +1254,5 @@ test('a purchase on the task\'s own screen is one card and one press (9 Dec: fal
   files.delete('auto-refuse')
   page = falPage('$31.26', '  alert "Your card was declined." at 640,300\n')
   await clock.advance(3000)
-  expect(await until(async () => (await texts()).find(one => one === `✓ You pressed “${BUY}” · Not charged: fal.ai says “Your card was declined.”`))).toBeDefined()
+  expect(await until(async () => (await texts()).find(one => one === 'Not charged: fal.ai says “Your card was declined.”'))).toBeDefined()
 })

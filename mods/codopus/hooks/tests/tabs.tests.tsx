@@ -26,7 +26,7 @@ let driver: Parameters<TestBody>[0] | undefined
 // which it is and how many there are. The build gives each test of the area its piece, so the pieces take about as long as each
 // other (by src/codopus/tests/seconds.json); a test it could not name, one a loop makes, goes by its place, the nth to piece n
 const PIECE = (globalThis as { codopusPiece?: readonly [number, number] }).codopusPiece ?? [0, 1]
-const PIECE_OF: { readonly [name: string]: number } = {"Stats draws whatever the history: the timeline of 240 pieces of work at once, each busy a minute in ten, in one drawing the app takes, and the rest of the tab as ever":0,"the Leaderboard tab shows the board and is where you join with a username nobody has; nothing is sent before, then your sums go every few minutes, public or private, until you leave":1,"Stats keeps what it summed in files the engine reads whole, however much a chat did, and opened again adds nothing up twice: a transcript is summed again only once it changes":1,"the list too big for the app at a wide pane is drawn with less in it, every card still there, and the log says by how much":1,"on a Windows PC Stats reads the chat's records with the jq winget installed, its program given in a file":1,"a Details tab too big for the app is drawn with less in it, its ended commands folded; one too big even so says so, with the way back":0,"the Progress tab opens from its button beside Results: one month's chart under the north star whose rows are the areas, a square for each result, an earlier month a press away, an area opened with its timeline and no next steps, and nothing says anything waits":1,"a chat that moved to a newer version than the one whose changes were seen says so in one quiet note in the header, with What's new, until closed":0,"a first install starts the record of changes seen at its own version, and shows no update screen":1,"a tab left open as the mod loads, after an update or a reload, is drawn again if the app does not ask for it, and the log names the chat":0,"a tab opened but not asked for its drawing is drawn again within seconds, and one asked for costs nothing more":1,"About opens the changelog in a tab of its own, every version newest first, the one this chat runs marked":0,"About says what Codopus is, its version and the app's, and links the site, the code and its licence":1,"another Mac or Claude account links to a name already on the board with a code made there, and from then on sends its own work, which the board adds to that row; it leaves the stats and timeline settings to the account that joined, and Off unlinks only it":0,"Plans stand in the panel's own list under Planned, each with how far it has got; a plan and each task of it open in a tab of their own, every task of it has Start, a task goes from Planned through its card's stages to Done once the person marks it done, and no press puts a message in the chat":1,"Stats opens from the switch at the top of Progress, beside its own page and the leaderboard, and adds up this chat's work from its records: tokens, work, time saved, cost":0,"the bar keeps its buttons whole on a row of their own under the header, wrapping in a narrow pane":1,"the Codopus tab stays first whichever tabs are opened, closed and opened again after it":0,"the header names the version this chat loaded beside Codopus, and a newer one the Mac has installed, on the same line":1,"the leaderboard is sent the work in the records where Claude Code keeps them, CLAUDE_CONFIG_DIR when it is set, since the memory folder was made, and a chat whose records were not found is looked for again a day later":0}
+const PIECE_OF: { readonly [name: string]: number } = {"Stats draws whatever the history: the timeline of 240 pieces of work at once, each busy a minute in ten, in one drawing the app takes, and the rest of the tab as ever":0,"the Leaderboard tab shows the board and is where you join with a username nobody has; nothing is sent before, then your sums go every few minutes, public or private, until you leave":1,"Stats keeps what it summed in files the engine reads whole, however much a chat did, and opened again adds nothing up twice: a transcript is summed again only once it changes":1,"the list too big for the app at a wide pane is drawn with less in it, every card still there, and the log says by how much":1,"on a Windows PC Stats reads the chat's records with the jq winget installed, its program given in a file":1,"a Details tab too big for the app is drawn with less in it, its ended commands folded; one too big even so says so, with the way back":0,"the Progress tab opens from its button beside Results: one month's chart under the north star whose rows are the areas, a square for each result, an earlier month a press away, an area opened with its timeline and no next steps, and nothing says anything waits":1,"a chat that moved to a newer version than the one whose changes were seen says so in one quiet note in the header, with What's new, until closed":0,"a first install starts the record of changes seen at its own version, and shows no update screen":1,"a tab left open as the mod loads, after an update or a reload, is drawn again if the app does not ask for it, and the log names the chat":0,"a tab opened but not asked for its drawing is drawn again within seconds, and one asked for costs nothing more":1,"About opens the changelog in a tab of its own, every version newest first, the one this chat runs marked":0,"About says what Codopus is, its version and the app's, and links the site, the code and its licence":1,"another Mac or Claude account links to a name already on the board with a code made there, and from then on sends its own work, which the board adds to that row; it leaves the stats and timeline settings to the account that joined, and Off unlinks only it":0,"Feedback opens the box, Continue starts a task that reads the memory folder, its report waits word for word in the Feedback tab, taken out of as anonymized, and only Send sends exactly that":1,"Plans stand in the panel's own list under Planned, each with how far it has got; a plan and each task of it open in a tab of their own, every task of it has Start, a task goes from Planned through its card's stages to Done once the person marks it done, and no press puts a message in the chat":0,"Stats opens from the switch at the top of Progress, beside its own page and the leaderboard, and adds up this chat's work from its records: tokens, work, time saved, cost":1,"the bar keeps its buttons whole on a row of their own under the header, wrapping in a narrow pane":0,"the Codopus tab stays first whichever tabs are opened, closed and opened again after it":1,"the header names the version this chat loaded beside Codopus, and a newer one the Mac has installed, on the same line":0,"the leaderboard is sent the work in the records where Claude Code keeps them, CLAUDE_CONFIG_DIR when it is set, since the memory folder was made, and a chat whose records were not found is looked for again a day later":1}
 let declared = 0
 function test(name: string, body: TestBody): void
 function test(name: string, options: { timeoutMs?: number }, body: TestBody): void
@@ -663,8 +663,8 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
       const said = rest[0] === '--list' ? `${kept ? 'API_KEY\n' : ''}${more.map(([name]) => `${name}\n`).join('')}` : hidden
       return { value: { exitCode: 0, stdout: said, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
     }
-    // The leaderboard's functions through curl, answered as the test lays board:<fn> ("<body>\n<status>"); none laid, curl couldn't connect
-    if (tool === 'curl' && String(e.argv.at(-1)).includes('/rest/v1/rpc/')) {
+    // The leaderboard's functions and the feedback function through curl, answered as the test lays board:<fn> ("<body>\n<status>"); none laid, curl couldn't connect
+    if (tool === 'curl' && /\/rest\/v1\/rpc\/|\/functions\/v1\//.test(String(e.argv.at(-1)))) {
       const fn = String(e.argv.at(-1)).split('/').at(-1) ?? ''
       boarded.push({ fn, body: JSON.parse(String(e.init?.stdin ?? '{}')) as Record<string, unknown> })
       const said = files.get(`board:${fn}`)
@@ -1679,7 +1679,7 @@ test('the bar keeps its buttons whole on a row of their own under the header, wr
   // A terminal's gap would be a whole blank line between the rows, so it has none
   const term = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 30 }, surface: 'terminal' } as never)
   expect((await term.findAll({ type: 'Box' })).find(one => one.key === 'head-buttons')?.props.rowGap).toBe(0)
-  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['Progress', 'Config', 'About', 'All', 'Planned', 'Waiting', 'Delivered', 'Working', 'Done', '🔍', '★'])
+  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['Progress', 'Config', 'About', 'Feedback', 'All', 'Planned', 'Waiting', 'Delivered', 'Working', 'Done', '🔍', '★'])
   // (a terminal has no box to type a search in, so no search icon; Done, empty, still says so under its own tab)
   expect((await term.findAll({ type: 'Button' })).map(b => b.props.label).slice(-2)).toEqual(['Done', '★'])
   await pressed(pane, 'tasks-finished')
@@ -2164,4 +2164,33 @@ parked("Talk on a plan, a phase of it, a task of it and in the bar opens the tal
   }
   // A message that only mentions a meeting opens none
   expect((await $.prompt.submit({ text: 'how did the meeting about pricing go?', wait: false, origin: composer })).context?.join('\n')).not.toMatch(/talking window/)
+})
+
+test("Feedback opens the box, Continue starts a task that reads the memory folder, its report waits word for word in the Feedback tab, taken out of as anonymized, and only Send sends exactly that", async ($, on) => {
+  const { files, boarded } = world(on)
+  files.set(`${MEMORY}/index.md`, '# Topics\n\n- Shop | /Users/sam/acme-shop |  | done | x\n')
+  await $.session.start(start)
+  const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
+  const band = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
+  await pressed(pane, 'feedback-open')
+  expect(await until(async () => band.find({ type: 'Text', text: "↳ What isn't working in Codopus?" }))).toBeDefined()
+  expect((await until(() => keyed(band, 'feedback-mode-anonymized')))?.props.variant).toBe('primary')
+  await band.input({ key: (await until(async () => (await band.findAll({ type: 'Input' })).find(one => String(one.key).startsWith('band-feedback-reply-feedback-'))))?.key ?? '', text: 'My acme-shop tasks stop' })
+  const told = await until(async () => prompts.find(text => text.includes('pressed Feedback in the Codopus panel')))
+  const id = /Feedback to write: (fb-[a-z0-9]+)/.exec(told ?? '')?.[1] ?? ''
+  expect(told).toContain('"My acme-shop tasks stop"')
+  expect(told).toContain(`all in ${MEMORY}`)
+  expect(JSON.parse(files.get(`${MEMORY}/feedback/${id}.json`) ?? '{}')).toMatchObject({ state: 'gathering', mode: 'anonymized' })
+  // The task hands its report to Codopus: nothing is sent, and the tab shows every word, with names and paths taken out
+  files.set('/scratch/feedback.md', '# Stops\nIn /Users/sam/acme-shop/a.ts the acme-shop task stops.')
+  const shown = (await $.tool.call({ tool: 'mcp__codopus__feedback', tool_use_id: 'f1', agentId: 'a1', id, file: '/scratch/feedback.md' } as never)) as { result?: string }
+  expect(shown.result).toContain('Nothing is sent until')
+  expect(boarded.filter(one => one.fn === 'feedback')).toEqual([])
+  const tab = await $.ui.mount({ ...LIST, requestId: 'feedback', props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
+  expect(await until(async () => tab.find({ type: 'Text', text: '# Stops\nIn <path> the <name> task stops.' }))).toBeDefined()
+  expect(await tab.find({ type: 'Text', text: 'My <name> tasks stop' })).toBeDefined()
+  files.set('board:feedback', '{"ok":true}\n200')
+  await pressed(tab, `feedback-send-${id}`)
+  expect(await until(async () => boarded.find(one => one.fn === 'feedback'))).toMatchObject({ body: { mode: 'anonymized', problem: 'My <name> tasks stop', report: '# Stops\nIn <path> the <name> task stops.' } })
+  expect(await until(async () => tab.find({ type: 'Text', text: /^✓ Sent / }))).toBeDefined()
 })

@@ -663,8 +663,8 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
       const said = rest[0] === '--list' ? `${kept ? 'API_KEY\n' : ''}${more.map(([name]) => `${name}\n`).join('')}` : hidden
       return { value: { exitCode: 0, stdout: said, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
     }
-    // The leaderboard's functions through curl, answered as the test lays board:<fn> ("<body>\n<status>"); none laid, curl couldn't connect
-    if (tool === 'curl' && String(e.argv.at(-1)).includes('/rest/v1/rpc/')) {
+    // The leaderboard's functions and the feedback function through curl, answered as the test lays board:<fn> ("<body>\n<status>"); none laid, curl couldn't connect
+    if (tool === 'curl' && /\/rest\/v1\/rpc\/|\/functions\/v1\//.test(String(e.argv.at(-1)))) {
       const fn = String(e.argv.at(-1)).split('/').at(-1) ?? ''
       boarded.push({ fn, body: JSON.parse(String(e.init?.stdin ?? '{}')) as Record<string, unknown> })
       const said = files.get(`board:${fn}`)
@@ -1139,6 +1139,9 @@ test("a task serving a screen of its own says so on its card with View screen, w
   for (const id of ['w6', 'w7']) expect(String((await $.tool.call({ ...proxy, tool_use_id: id } as never)).result)).toMatch(/^Not shown: .*on your own screen, which is running: `\S*bin\/screen fix-the-nose browser URL`/)
   await pressed(pane, 'screen-view-a1')
   expect(await until(async () => ran.find(one => one.includes(' view ')))).toBe('fix-the-nose view --title Fix the nose')
+  // Stop all screens beside it stops every task's screen on this Mac at once
+  await pressed(pane, 'screen-stop-all-a1')
+  expect(await until(async () => ran.find(one => one === 'stop-all'))).toBe('stop-all')
   // A question about its screen that hands the person steps the task does there itself is turned back, once for each kind: a
   // list of presses around the one thing that is theirs (7 Dec, the person: "I literally told it to do a specific set of things,
   // and it's telling me to do those things"), and a step that names nothing only they can give

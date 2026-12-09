@@ -40,6 +40,10 @@ import type { ProgressActs, ProgressData, ProgressLook, ProgressPictureRef, Prog
 import { answerJson, applyProgress, areasFrom, chatEventOf, asideLines, entriesFrom, ENTRIES_MOST, EVENT_CHARS, isAreaId, pickUpTask, pickUpText, PICK_UP_AGAIN, PICTURE_SYSTEM, pictureFrom, pictureOf, picturePrompt, PROGRESS_SYSTEM, progressLine, progressPrompt, progressThumb, STAR_SYSTEM, starOf, starPrompt, starsDue, monthKey, withStar, topicState, wordsIn } from './progress'
 import { HISTORY_MOST, PAGE_FRESH, PAGE_SYSTEM, factCalls, gainedSince, holdsStems, latestBlock, latestIn, listChanges, listKeys, liveFacts, pageBehind, recallStems, saidEntry, splitHistory, startTold, tidyTopics, topicsFor, topicsShown, withLatest, withoutLatest } from './topics'
 import { readsOnly } from './reads'
+import { mark, madeKindOf, TILE_W, TILE_H, SVG_FONT, pageIcon, endingOf, ENDING_COLORS, iconOf, svgOfIcon, tileSvg, clipId, tilePicture, tilePlay, tileBadge, tileIcon, oneTile, pileTile, BAR_W, BAR_H, BAR_CELLS, ADDED, REMOVED, barShare, barSvg, barCells, linesWord, sharedStart, bareName } from './tiles'
+import type { Face } from './tiles'
+import { feedbackBody, feedbackChoice, feedbackId, feedbackOf, feedbackPage, feedbackReady, feedbackSent, feedbackTask, feedbackText, feedbackView, FEEDBACK_API, FEEDBACK_DIR, FEEDBACK_EMPTY, FEEDBACK_HEAD, FEEDBACK_NONE, FEEDBACK_PANE, FEEDBACK_PLACEHOLDER, FEEDBACK_SHOWN, FEEDBACK_START, FEEDBACK_TITLE, isFeedbackId, namesOf, PROBLEM_MOST } from './feedback'
+import type { Feedback, FeedbackActs, FeedbackMode } from './feedback'
 import { groupPlace, isSettled, ownWord, PLACE_AGAIN, PLACE_W, placeSvg, placeWith, thingWord } from './places'
 import { answeredBlock, answeredInDetails, answeredLine, answeredMore, isAnswerTo, releaseAbout, waitShownOf, waitShownOfAnswered, talkText, withAnswered, withoutAnswered } from './answered'
 import type { Answered, WaitShown } from './answered'
@@ -57,7 +61,7 @@ import type { Act } from './confirm'
 import { CHAT_GH, CHAT_GIT, CHAT_LOOKS, CURL_LOCAL, isChatCurl, isChatOpen } from './chat-looks'
 import { HANDBACK_PRESS, isAfterHandback, isBareNotice, isQuietTurn, noticesOf, quietNotices, resultMarks, resultsNotIn, resultTurnSays, RESULTS_SAID } from './notices'
 import { chosenBy, GO_AHEAD_MODEL, GO_AHEAD_SYSTEM, GO_AHEAD_WAIT, goAheadPrompt, goAheadRead, TYPED_GO_AHEAD, TYPED_NOT_GIVEN, TYPED_TALK, TYPED_WHICH_RELEASE, TYPED_WIDEST } from './typed-release'
-import { KEY_NOT_GIVEN, KEY_ANSWERED, BOX_AGAIN, sbosListed, plainName, KEY_WORDS, coreOf, sameKey, isKeyEntry, isKeyVariable, ENV_NAME, KEY_PASTE, KEY_WORD, isKeyName, namesWhole, askedIn, SECRET_RUNS, knownBack, keyNotes, KEY_GIVEN, DETAILS_STATE, signInOf, signRecord, SIGN_IN_GIVEN, SIGN_IN_HEAD, SIGN_IN_LABEL, signLabel, handsSignIn, diffCut, DIFF_OF, firstClause, BOX_LOOKS_KEY, WATCHER_STOPPED, NOT_STARTED, CATCH_UP_LOG, CATCH_UP_START, CATCH_UP_WINDOWS, BLOCKED_RELEASE_ASK, PRESS_ONLY, CONNECTOR_ASK, MOVED_SAID, UNREACHED, againWhy, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, OWN_TOOLS, ASK_RELAY, ASK_REPLIED, ASK_THIN, thinAsk, aboutOf, choicesOf, resultChoices, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, PUSH_ANSWERED, PUSH_PRESSED, PUSH_TOLD, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, SITE_STEPS, sendsToSite, stepsBack, fetchBack, KEY_NAME_BAD, KEY_FROM_LACKS, POINTS_BACK, ASK_SHOWN, BROWSER_APP, WINDOWED_IN_SCRIPT, APPLE_EVENTS_BROWSER, ON_THEIR_SCREEN, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED, notesIn, RUN_UNSEEN, SEAL_FOR, partsMissing, sitesIn, siteUnknown, NOT_HANDED_SITE, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf, AGENT_HEAD, PANEL_TOOLS, READ_TOOLS, WORK_TOOLS, KINDS, KIND_OF, ANSWER_FOR_CHAT, STEER, theirsAre, WOKE, SENT_OPENABLE, MEMORY_MOVE, NO_SWITCH_SAID, NO_EDIT_OWN_SAID, TALK_TURN, TALK_TYPED, TALK_KEY_TASK, TALK_START, CHAT_ONE_COMMAND } from './texts'
+import { KEY_NOT_GIVEN, KEY_ANSWERED, BOX_AGAIN, sbosListed, plainName, KEY_WORDS, coreOf, sameKey, isKeyEntry, isKeyVariable, ENV_NAME, KEY_PASTE, KEY_WORD, isKeyName, namesWhole, askedIn, SECRET_RUNS, knownBack, keyNotes, KEY_GIVEN, DETAILS_STATE, signInOf, signRecord, SIGN_IN_GIVEN, SIGN_IN_HEAD, SIGN_IN_LABEL, signLabel, handsSignIn, diffCut, DIFF_OF, firstClause, BOX_LOOKS_KEY, WATCHER_STOPPED, NOT_STARTED, CATCH_UP_LOG, CATCH_UP_START, CATCH_UP_WINDOWS, BLOCKED_RELEASE_ASK, PRESS_ONLY, CONNECTOR_ASK, MOVED_SAID, UNREACHED, againWhy, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, OWN_TOOLS, ASK_RELAY, ASK_REPLIED, ASK_THIN, thinAsk, aboutOf, choicesOf, resultChoices, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, PUSH_ANSWERED, PUSH_PRESSED, PUSH_TOLD, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, SITE_STEPS, sendsToSite, stepsBack, fetchBack, KEY_NAME_BAD, KEY_FROM_LACKS, POINTS_BACK, ASK_SHOWN, BROWSER_APP, WINDOWED_IN_SCRIPT, APPLE_EVENTS_BROWSER, ON_THEIR_SCREEN, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED, notesIn, RUN_UNSEEN, SEAL_FOR, partsMissing, sitesIn, siteUnknown, NOT_HANDED_SITE, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf, AGENT_HEAD, PANEL_TOOLS, READ_TOOLS, WORK_TOOLS, KINDS, KIND_OF, ANSWER_FOR_CHAT, STEER, theirsAre, WOKE, SENT_OPENABLE, MEMORY_MOVE, NO_SWITCH_SAID, NO_EDIT_OWN_SAID, TALK_TURN, TALK_TYPED, TALK_KEY_TASK, TALK_START, CHAT_ONE_COMMAND, GATE_DENIED_TEXT, GATE_WORDS_TEXT, GATE_WORDS_AGAIN_TEXT, GATE_ALLOWED_LATER_TEXT, ADMIN_NOT_HERE_TEXT, NO_GATE_TOUCH_TEXT, PERSON_UNDONE_TEXT, RUN_NOT_STARTED, RUN_RUNNING, RUN_RAN } from './texts'
 import { adminCalls, BOX_READERS, BOX_WORDS, BOX_WRAPPERS, CHANGING_GIT, changesOf, commandAt, commandFolder, filesRun, isAdminPath, isDetaching, isPersonWait, KEYRING_PATH, KEYRING_WORD, releaseArgs, shellPieces, writtenBy, HOME_WORD, isKeychainRead, KEYCHAIN_READ, KEYCHAIN_READ_WINDOWS, MEMORY_OWN, MEMORY_PERSON, MEMORY_READERS, namesBoxes, namesMemory, pathOf, progName, pushesMain, RUNNERS, runnerAt, shellOs, shellWords, touchesBoxes, WINDOWS_HOME_WORD, WINDOWS_RUNNERS, windowsPath, wordIs, writesMemory } from './shell'
 import { meetDay, meetFolder, MEETINGS_DIR, TALK_PARKED, spokenOf, talkAbout, talkEventOf, talkTaken, TALK_SAID, typedMeet, typedPick } from './meetings'
 import type { Meet, MeetTask } from './meetings'
@@ -66,7 +70,7 @@ import { glanceActsOf, pushedSaid, glanceDrawn, glanceOf, glancePresses, glanceR
 import { drawingFits, drawingSize, FIT_CHARS, FIT_DEEP, FIT_PARTS, sizeSaid } from './fit'
 import type { Glance, GlanceActs, GlancePic } from './glance'
 import { connectorInput, refusalOf, CHAT_SHAPES, hideKeys, KEY_ASK_SHOWN, linkName, MADE_KINDS, personMeant, usageSign } from './plain'
-import { NO_VIEW, opensView, SCREEN_ASKED, SCREEN_LINE, SCREEN_IDLE, SCREEN_MISSING, screenOf, screenStop, screenView, screenWait, SCREEN_WAIT_MS, SCREEN_WAITS, HANDED_BACK, VIEW_SCREEN, HIDE_SCREEN, screenHide, screenClosing, viewing, viewLabel, watchOpen, SCREEN_CLOSED, CLOSED_LABEL, CLOSED_LINE, CLOSED_TOLD, PAGE_JS, pageBack } from './screen'
+import { NO_VIEW, opensView, SCREEN_ASKED, SCREEN_LINE, SCREEN_IDLE, SCREEN_MISSING, screenOf, screenStop, STOP_ALL_SCREENS, screenStopAll, screenView, screenWait, SCREEN_WAIT_MS, SCREEN_WAITS, HANDED_BACK, VIEW_SCREEN, HIDE_SCREEN, screenHide, screenClosing, viewing, viewLabel, watchOpen, SCREEN_CLOSED, CLOSED_LABEL, CLOSED_LINE, CLOSED_TOLD, PAGE_JS, pageBack } from './screen'
 const LIST = 'codopus'
 const LIST_TITLE = 'Codopus'
 const PANEL_ROWS = 24
@@ -1301,7 +1305,6 @@ return (JSON.parse(textOf(await $.mcp.call('ccd_session_mgmt', 'get_session', { 
 return undefined
 }
 }
-const mark = (text: string) => `${text.length}:${[...text].reduce((sum, ch) => (sum * 31 + ch.charCodeAt(0)) % 1_000_003, 7)}`
 const progressDir = () => `${dir}/progress`
 const progressChanged = atom({ plugin: 'codopus', key: 'progress' } as const, 0, { shape: 'progress-1' })
 const readPicture = async ($: EngineInterface): Promise<ProgressPicture> => pictureFrom(await readOr($, `${progressDir()}/picture.json`))
@@ -5601,15 +5604,12 @@ const r = await openOn($, path)
 if (r.exitCode !== 0) await log($, `picture of a question not opened: ${oneLine(r.stderr ?? '').slice(0, 160)}`)
 }
 const madeKind = (path: string) => MADE_KINDS.find(one => one.test.test(path)) ?? MADE_KINDS[MADE_KINDS.length - 1]!
-const madeKindOf = (kind: MadeKind) => MADE_KINDS.find(one => one.kind === kind) ?? MADE_KINDS[MADE_KINDS.length - 1]!
 const TEXT_DOC = /\.(md|txt|html?|csv)$/i
 const WROTE_KEPT = 300
 const MADE_LOOKED = 300
 const CHIPS_MOST = 8
 const TILES_MOST = 24
 const FACES_MOST = 12
-const TILE_W = 112
-const TILE_H = 84
 const TILE_COLUMNS = 11
 const TILE_SHOWN_W = 96
 const TILE_SHOWN_H = 72
@@ -5818,7 +5818,6 @@ void run.catch(() => undefined).finally(() => madeLoading.delete(id))
 }
 const placeMade = ($: EngineInterface, files: FilesMade, before?: RepoPlace[]) =>
 placeWith({ exists: path => $.fs.exists(path), top: folder => repoTop($, folder), run: argv => runOn($, argv, { timeoutMs: 8000 }).catch(() => undefined), now: async () => nowOf($) }, files, before, MADE_LOOKED)
-type Face = { base64: string } | null
 const faces = new Map<string, Face>()
 const facesLoading = new Set<string>()
 const faceKey = (one: Made) => `${one.path}:${one.at ?? 0}`
@@ -5878,55 +5877,6 @@ facesLoading.delete(faceKey(one))
 }
 return faces
 }
-const SVG_FONT = 'font-family="-apple-system,Helvetica,sans-serif"'
-const pageIcon = (badge: string, color: string) =>
-`<path d="M4.5 1.5h13l7 7v21a1 1 0 0 1-1 1h-19a1 1 0 0 1-1-1v-27a1 1 0 0 1 1-1z" fill="#3b3b39" stroke="#9a9890" stroke-width="1.2"/><path d="M17.5 1.5v7h7" fill="none" stroke="#9a9890" stroke-width="1.2"/>${badge ? `<rect x="1" y="15" width="${badge.length > 3 ? 22 : 19}" height="10" rx="2" fill="${color}"/><text x="${badge.length > 3 ? 12 : 10.5}" y="22.6" font-size="7" ${SVG_FONT} font-weight="700" fill="#fff" text-anchor="middle">${badge}</text>` : ''}`
-const endingOf = (path = '') => (/\.([a-z0-9]{1,4})$/i.exec(path)?.[1] ?? '').toUpperCase()
-const ENDING_COLORS: Record<string, string> = { TS: '#3178C6', TSX: '#3178C6', JS: '#B8A11E', JSX: '#B8A11E', MJS: '#B8A11E', PY: '#3572A5', SH: '#4E9A2A', JSON: '#8A7A2E', CSS: '#663399', HTML: '#D24E2B', MD: '#6B6A65', SWIFT: '#E0583A', GO: '#00879A', RS: '#B7410E', RB: '#B22222', C: '#555BA8', H: '#555BA8', CPP: '#555BA8', ZIP: '#8A6D3B', MP3: '#C2416B', WAV: '#C2416B', M4A: '#C2416B' }
-const iconOf = (kind: MadeKind | 'code', path?: string) =>
-kind === 'code' ? CODE_ICON : kind === 'link' ? LINK_ICON : kind === 'artifact' ? ARTIFACT_ICON : pageIcon(kind === 'file' ? endingOf(path) : madeKindOf(kind).badge, kind === 'file' ? (ENDING_COLORS[endingOf(path)] ?? madeKindOf(kind).color) : madeKindOf(kind).color)
-const svgOfIcon = (kind: MadeKind | 'code', width: number, height: number, path?: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 28 32">${iconOf(kind, path)}</svg>`
-const tileSvg = (inner: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="${TILE_W}" height="${TILE_H}" viewBox="0 0 ${TILE_W} ${TILE_H}">${inner}</svg>`
-const clipId = (one: Made) => `t${mark(one.path).replace(':', '-')}`
-const tilePicture = (face: { base64: string }, x: number, y: number, w: number, h: number, id: string) =>
-`<clipPath id="${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4"/></clipPath><g clip-path="url(#${id})"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff"/><image href="data:image/jpeg;base64,${face.base64}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMin slice"/></g><rect x="${x + 0.5}" y="${y + 0.5}" width="${w - 1}" height="${h - 1}" rx="4" fill="none" stroke="#ffffff30"/>`
-const tilePlay = (cx: number, cy: number) => `<circle cx="${cx}" cy="${cy}" r="12" fill="#000a"/><path d="M${cx - 4} ${cy - 6}l10 6-10 6z" fill="#fff"/>`
-const tileBadge = (kind: MadeKind) => {
-const { badge, color } = madeKindOf(kind)
-return kind === 'pdf' || kind === 'sheet' || kind === 'doc' ? `<rect x="4" y="${TILE_H - 17}" width="${badge.length * 6 + 8}" height="13" rx="3" fill="${color}"/><text x="8" y="${TILE_H - 7.5}" font-size="8.5" ${SVG_FONT} font-weight="700" fill="#fff">${badge}</text>` : ''
-}
-const tileIcon = (kind: MadeKind | 'code', path?: string) => `<rect width="${TILE_W}" height="${TILE_H}" rx="4" fill="#ffffff12"/><g transform="translate(${TILE_W / 2 - 17.5} ${TILE_H / 2 - 20}) scale(1.25)">${iconOf(kind, path)}</g>`
-const oneTile = (one: Made, face: Face | undefined) => tileSvg(face ? tilePicture(face, 0, 0, TILE_W, TILE_H, clipId(one)) + (one.kind === 'video' ? tilePlay(TILE_W / 2, TILE_H / 2) : '') + tileBadge(one.kind) : tileIcon(one.kind, one.path))
-const pileTile = (first: Made, face: Face | undefined) =>
-tileSvg(
-`<rect x="8" y="0" width="${TILE_W - 8}" height="${TILE_H - 8}" rx="4" fill="#55554f"/><rect x="4" y="4" width="${TILE_W - 8}" height="${TILE_H - 8}" rx="4" fill="#77766f"/>` +
-(face ? tilePicture(face, 0, 8, TILE_W - 8, TILE_H - 8, clipId(first)) + (first.kind === 'video' ? tilePlay((TILE_W - 8) / 2, 8 + (TILE_H - 8) / 2) : '') : `<rect x="0" y="8" width="${TILE_W - 8}" height="${TILE_H - 8}" rx="4" fill="#3b3b39" stroke="#ffffff30"/><g transform="translate(${(TILE_W - 8) / 2 - 17.5} ${8 + (TILE_H - 8) / 2 - 20}) scale(1.25)">${iconOf(first.kind, first.path)}</g>`),
-)
-const BAR_W = 64
-const BAR_H = 8
-const BAR_CELLS = 6
-const ADDED = '#57AB5A'
-const REMOVED = '#E5534B'
-const barShare = (one: CodeFile, most: number) => (most > 0 ? Math.sqrt((one.plus + one.minus) / most) : 0)
-const barSvg = (one: CodeFile, most: number) => {
-const long = one.plus + one.minus ? Math.max(4, Math.round(BAR_W * barShare(one, most))) : 0
-const green = one.plus + one.minus ? Math.round((long * one.plus) / (one.plus + one.minus)) : 0
-return `<svg xmlns="http://www.w3.org/2000/svg" width="${BAR_W}" height="${BAR_H}" viewBox="0 0 ${BAR_W} ${BAR_H}"><rect width="${BAR_W}" height="${BAR_H}" rx="2" fill="#ffffff14"/>${green ? `<rect width="${green}" height="${BAR_H}" rx="2" fill="${ADDED}"/>` : ''}${long - green ? `<rect x="${green}" width="${long - green}" height="${BAR_H}" rx="2" fill="${REMOVED}"/>` : ''}</svg>`
-}
-const barCells = (one: CodeFile, most: number) => {
-const long = one.plus + one.minus ? Math.max(1, Math.round(BAR_CELLS * barShare(one, most))) : 0
-const green = one.plus + one.minus ? Math.round((long * one.plus) / (one.plus + one.minus)) : 0
-return { green: '■'.repeat(green), red: '■'.repeat(long - green), rest: '·'.repeat(BAR_CELLS - long) }
-}
-const linesWord = (one: { plus: number; minus: number }) => `${one.plus.toLocaleString('en-US')} added, ${one.minus.toLocaleString('en-US')} removed`
-const sharedStart = (names: string[]) => {
-if (names.length < 2) return 0
-let n = 0
-while (names.every(name => name[n] !== undefined && name[n] === names[0]?.[n])) n += 1
-const cut = (names[0] ?? '').slice(0, n).search(/[-_ ][^-_ ]*$/)
-return cut < 0 ? 0 : cut + 1
-}
-const bareName = (name: string) => name.replace(/\.[a-z0-9]+$/i, '')
 type Thing = { key: string; label: string; kind: MadeKind; files: Made[] }
 const thingsOf = (files: FilesMade, opened: (kind: MadeKind) => boolean): Thing[] => {
 const isPage = (one: { kind: MadeKind }) => one.kind === 'link' || one.kind === 'artifact'
@@ -7753,7 +7703,7 @@ const live = Object.entries(kept).filter(([key, value]) => typeof value === 'str
 for (const [key, value] of live) if (!drafts.has(key)) drafts.set(key, value)
 if (live.length !== Object.keys(kept).length) await update($, draftsKept, () => Object.fromEntries(live))
 }
-type Sent = { text: string; ask: string; details?: string; to: 'sending' | 'work' | 'read' | 'chat' | 'pressed' | 'lost' | 'failed'; at: number; line?: string; isHeld?: boolean; isCard?: boolean; isPress?: boolean; said?: string; whole?: string; askAt?: number; asked?: NonNullable<Todo['ask']>; target?: string }
+type Sent = { text: string; ask: string; details?: string; to: 'sending' | 'work' | 'read' | 'chat' | 'pressed' | 'lost' | 'failed'; at: number; line?: string; isHeld?: boolean; isCard?: boolean; isPress?: boolean; said?: string; whole?: string; isBare?: boolean; askAt?: number; asked?: NonNullable<Todo['ask']>; target?: string }
 const lineOf = (one: Todo) => { const last = ownNote(one); return last ? `${last.at}:${last.text}` : '' }
 const ANSWER_SHOWN = 60_000
 const ASK_TEXT = 300
@@ -7791,7 +7741,7 @@ const repliesInBar = (surface: string) => barBoxes.has(surface)
 let barBoxAt = 0
 const BAR_BOX_HELD = 300_000
 const isBarBox = (element: string | undefined) => /^band-.*-reply-/.test(element ?? '')
-type BarKind = 'answer' | 'change' | 'key' | 'words' | 'password' | 'continue' | 'permission' | 'plan'
+type BarKind = 'answer' | 'change' | 'key' | 'words' | 'password' | 'continue' | 'permission' | 'plan' | 'feedback'
 let barOpen: { kind: BarKind; id: string; mark: string } | undefined
 const isBarOpen = (kind: BarKind, id: string) => barOpen?.kind === kind && barOpen.id === id
 const barAskOf = (one: Todo): Ask | undefined => (isBarOpen('answer', one.id) ? (asksOf(one).find(ask => askMark(ask) === barOpen?.mark) ?? one.ask) : undefined)
@@ -8481,7 +8431,7 @@ const message = sent.ask === CHANGE_WHAT && !one.ask ? one.entries.findLast(entr
 if (message?.isUnread && one.status === 'working') return `✓ You wrote “${cut(sent.text, most)}” · not read yet${one.running ? ` · its step has run ${took(now - one.running.at)}` : ''}`
 if (message?.readAt && now - message.readAt < ANSWER_SHOWN) return `✓ You wrote “${cut(sent.text, most)}” · read`
 if (now - sent.at > ANSWER_SHOWN) return heldLine
-if (sent.to === 'pressed') return `✓ ${sent.whole || `You pressed “${sent.text}”`}${sent.said ? ` · ${sent.said}` : ''}`
+if (sent.to === 'pressed') return `${sent.isBare ? '' : '✓ '}${sent.whole || `You pressed “${sent.text}”`}${sent.said ? ` · ${sent.said}` : ''}`
 const isHeld = Boolean(one.ask && one.ask.text === sent.ask && (sent.isHeld || one.ask.replied?.text === sent.text))
 if (asksOf(one).some(ask => ask.text === sent.ask) && !isHeld) return ''
 if (sent.to === 'chat') return `✓ You answered “${cut(sent.text, most)}” · it couldn't reach the task, so it goes with your next message`
@@ -9570,29 +9520,19 @@ const HELD_STEP = 60
 const heldStep = ($: EngineInterface) => runOn($, ['/bin/sleep', String(HELD_STEP)], { timeoutMs: (HELD_STEP + 10) * 1000 }).then(() => undefined, () => undefined)
 let looseGates: Gate[] = []
 const workAllowed = new Set<string>()
-const GATE_DENIED = (gate?: Pick<Gate, 'kind'>) =>
-gate?.kind === 'confirm' ? named(CONFIRM_DENIED) : named(`Refused by {name}: {name} pressed Don't allow on this ${gate?.kind === 'release' ? "release, so nothing was released. Don't try to release it another way" : gate?.kind === 'file' ? "change, so the file was not changed. Don't try to change it another way" : "admin command, so it didn't run. Don't try to run it another way"}. Continue without it, or say what it is needed for and ask again.`)
+const GATE_DENIED = (gate?: Pick<Gate, 'kind'>) => named(gate?.kind === 'confirm' ? CONFIRM_DENIED : GATE_DENIED_TEXT(gate?.kind))
 const gateNoun = (gate?: Pick<Gate, 'kind'>) => (gate?.kind === 'confirm' ? 'act, which waits for their confirmation,' : gate?.kind === 'release' ? 'release' : gate?.kind === 'file' ? 'change to their file' : 'admin command')
-const GATE_WORDS = (gate: Pick<Gate, 'kind'>, words: string, note = '') =>
-`${named(
-    `This ${gateNoun(gate)} did not run yet: {name} neither allowed nor refused it, and wrote to you about it instead, in their own words: “${words}”\nAnswer them with the \`ask\` tool: your answer in \`text\` (one plain line) and \`details\` (what it does and why, in everyday words), with no \`choices\`. Codopus shows it inside the permission on your card, under their words, where Allow and Don't allow stay until {name} presses one. Typed words never allow anything. Don't run it again until then: when {name} presses Allow, Codopus tells you, and your next run of exactly the same ${gate.kind === 'file' ? 'change' : 'command'} goes through once, with nothing more asked. With nothing else to do, end your step.`,
-  )}${note}`
-const GATE_WORDS_AGAIN = (gate: Gate, words: string) =>
-named(`{name} wrote to you again about the ${gateNoun(gate)} that waits on your card (${gateWhat(gate)}), in their own words: “${words}”\nAnswer them with the \`ask\` tool as before, with no \`choices\`: Codopus shows it inside that permission, which stays until {name} presses Allow or Don't allow.`)
-const GATE_ALLOWED_LATER = (gate: Gate) =>
-named(
-`{name} pressed Allow on the ${gateNoun(gate)} that waited on your card (${gateWhat(gate)}). ${gate.kind === 'file' ? 'Make exactly the same change again now' : 'Run exactly the same command again now, as your rules say'}: it goes through once, within the hour, with nothing more asked.`,
-)
+const GATE_WORDS = (gate: Pick<Gate, 'kind'>, words: string, note = '') => `${named(GATE_WORDS_TEXT(gateNoun(gate), gate.kind, words))}${note}`
+const GATE_WORDS_AGAIN = (gate: Gate, words: string) => named(GATE_WORDS_AGAIN_TEXT(gateNoun(gate), gateWhat(gate), words))
+const GATE_ALLOWED_LATER = (gate: Gate) => named(GATE_ALLOWED_LATER_TEXT(gateNoun(gate), gateWhat(gate), gate.kind))
 const gateThing = (gate?: Pick<Gate, 'kind'>) => (gate?.kind === 'confirm' ? 'This did not happen' : gate?.kind === 'release' ? 'This release did not run' : gate?.kind === 'file' ? 'This change was not made' : 'This admin command did not run')
 const GATE_GONE = (gate?: Pick<Gate, 'kind'>) => named(`${gateThing(gate)}: the wait for {name} to allow it was interrupted. Run it again if it is still needed.`)
 const GATE_LATE = (gate?: Pick<Gate, 'kind'>) => named(`${gateThing(gate)}: {name} didn't answer in time. Run it again when it is needed, and Codopus will ask {name} again.`)
 const GATE_BLIND = (gate?: Pick<Gate, 'kind'>) => named(`${gateThing(gate)}: Codopus asks {name} first, on a card in its panel, and this chat has no panel open.`)
-const ADMIN_NOT_HERE = () =>
-named("This admin command didn't run: Windows has no admin runner, so Codopus can't run a command as admin on this PC. Ask {name} to run it in a terminal opened as administrator: give it whole in the `ask` tool's `command`, with the folder it runs in. An admin command on a Mac or Linux machine reached over SSH runs as before.")
+const ADMIN_NOT_HERE = () => named(ADMIN_NOT_HERE_TEXT)
 const gateRefused = (said: string, gate: Pick<Gate, 'kind'>, id: string) => (said === 'deny' ? GATE_DENIED(gate) : said === 'words' ? GATE_WORDS(gate, gateWords.get(id) ?? '', gateNotes.get(id)) : said === 'late' ? GATE_LATE(gate) : said === 'blind' ? GATE_BLIND(gate) : GATE_GONE(gate))
 const GATE_UNSEALED = () => `This admin command did not run: Codopus could not secure what was allowed in ${keptWhere()}. Run it again.`
-const NO_GATE_TOUCH = () =>
-named('Claude never reads or writes the list of admin commands {name} always allows, what {name} allowed, or the key that locks them. Only {name} adds to them, with a press on a card or in Config.')
+const NO_GATE_TOUCH = () => named(NO_GATE_TOUCH_TEXT)
 const releaseVerb = (gate: Pick<Gate, 'isVersion'>) => (gate.isVersion ? 'Release' : 'Push')
 const gateAct = (gate: Gate) =>
 gate.kind === 'confirm' ? (gate.ask ?? '').replace(/\?$/, '') : gate.isUndone ? `Make the change to ${gate.host} again` : gate.kind === 'release' ? `${releaseVerb(gate)} ${gate.host} to main` : gate.kind === 'file' ? `Change ${gate.host}` : `Run an admin command on ${gate.host === 'here' ? thisMac() : gate.host}`
@@ -10005,7 +9945,7 @@ const buying = new Set<string>()
 const buyOn = async ($: EngineInterface, card: string, agent: string, act: Act) => {
 buying.add(card)
 const look = () => runOn($, [`${pluginRoot($)}/bin/screen`, act.seal?.screen ?? '', 'look', '--whole'], { timeoutMs: 20_000 }).then(r => (r.exitCode === 0 ? r.stdout : ''), () => '')
-const { ended } = await buyStarts({ look, wait: ms => new Promise(done => void $.clock.after(ms, done)), show: said => (sentReplies.set(card, { text: act.yes, ask: '', to: 'pressed', at: Infinity, isCard: true, said }), redraw($)), tell: text => tell($, agent, named(text)) }, act)
+const { ended } = await buyStarts({ look, wait: ms => new Promise(done => void $.clock.after(ms, done)), show: (said, isDone) => (sentReplies.set(card, { text: act.yes, ask: '', to: 'pressed', at: Infinity, isCard: true, whole: said, isBare: !isDone }), redraw($)), tell: text => tell($, agent, named(text)) }, act)
 void ended.catch(err => log($, `payment not followed: ${String(err)}`)).finally(() => $.clock.after(600_000, () => (buying.delete(card), drawAgain($))))
 }
 const ownFileOf = (path: string) => {
@@ -10225,8 +10165,7 @@ if (text === undefined) return
 if (text !== personMeant(e, before)) return void log($, `${name} after an allowed ${e.tool} is not what it wrote: left for the look to put back`)
 await personWrote($, dir, name, text)
 }
-const PERSON_UNDONE = (names: string[]) =>
-named(`This command changed ${names.join(', ')} in {name}'s memory folder, and the change was undone: {name}'s own settings and texts are changed only with the Edit or Write tool, which waits for {name}'s press on the task's card. Don't try to change them another way.`)
+const PERSON_UNDONE = (names: string[]) => named(PERSON_UNDONE_TEXT(names))
 const offerUndone = async ($: EngineInterface, by: ToolCallInput | undefined, name: string, text: string | null) => {
 const list = await ownCards($)
 const top = by?.agentId === undefined ? '' : topOf(list, by.agentId)
@@ -10698,13 +10637,13 @@ const why = cut(oneLine(r.stderr), 100) || 'no reason given'
 await log($, `run of the refused command for ${one.id} not started: ${why}`)
 await saveRuns($, list => list.map(other => (isSameRun(other, run) ? { ...other, startedAt: at, endedAt: at, end: 'lost' as const } : other)))
 await keepRunEnded($, run, why)
-return named(`{Name} pressed "${ALLOW}" on your card for the command Claude Code refused, but it could not be started (${why}), so it did not run. What Claude Code refused stays refused: do not do it yourself. Carry on without it, and say in your report what was left out.`)
+return named(RUN_NOT_STARTED(ALLOW, why))
 }
 await saveRuns($, list => list.map(other => (isSameRun(other, run) ? { ...other, startedAt: at, log: logFile, pid } : other)))
 await log($, `refused command for ${one.id} run on ${who()}'s press, in ${run.cwd}`)
 const stops = run.limitMs >= RUN_LIMIT_BACKGROUND ? `It is stopped after ${limitText(run.limitMs)} if it is still running then.` : `It is stopped after ${limitText(run.limitMs)} at most.`
 followRun($, { ...run, startedAt: at, log: logFile, pid })
-return named(`{Name} pressed "${ALLOW}" on your card for the command Claude Code refused, and it is running for them now, exactly as shown, as their own, in ${run.cwd}. What it prints goes to ${logFile}, which you can read as it runs; when it ends, its last lines come to you as a message: at your next step, or, once you have ended your step, as a message that starts you again. ${stops} Do not run it yourself; carry on with what does not need it, or end your step.`)
+return named(RUN_RUNNING(ALLOW, run.cwd, logFile, stops))
 }
 const followed = new Set<string>()
 const followRuns = async ($: EngineInterface) => {
@@ -10827,9 +10766,7 @@ lost: `stopped after ${ran} without saying how it ended`,
 }[end]
 const tail = cut(lines.slice(-RUN_TAIL_LINES).join('\n'), RUN_TAIL_CHARS)
 await log($, `refused command for ${run.card} run on ${who()}'s press ${named(how)}`)
-const text = named(
-`{Name} pressed "${ALLOW}" on your card for the command Claude Code refused, and it ran for them, exactly as shown, once, as their own, in ${run.cwd}:\n${run.command}\nIt ${how}. Its whole output is in ${run.log}; ${tail ? `its last lines:\n${tail}` : 'it printed nothing.'}\nThat ran on {name}'s own press, as theirs: it is no permission. Claude Code still decides each call of yours, so do not run it, or another way to the same end, yourself. Use what it printed; if you need it run again, ask {name} with the command.`,
-)
+const text = named(RUN_RAN(ALLOW, run.cwd, run.command, how, run.log, tail))
 await deliverRun($, run.card, run.from || run.card, run, text)
 await keepRunEnded($, run)
 }
@@ -11427,6 +11364,10 @@ if (Date.now() - at < SCREEN_WAIT_MS - 30_000) return
 } finally {
 screenWaits.delete(name)
 }
+}
+const stopAllScreens = async ($: EngineInterface) => {
+const r = await runOn($, screenStopAll(`${pluginRoot($)}/bin/screen`), { timeoutMs: 60_000 })
+if (r.exitCode !== 0) await log($, `screens not stopped: ${cut(r.stderr || r.stdout, 200)}`)
 }
 const screensEnded = new Set<string>()
 const endScreens = ($: EngineInterface, list: Todo[]) => {
@@ -14841,6 +14782,7 @@ await saveReport($, card, text, true).catch(err => log($, `part of ${card.id}'s 
 await log($, `part of ${card.id}'s result kept, out of the chat`)
 return { result: named(PART_TAKEN) }
 })
+on('tool.call', { tool: 'mcp__codopus__feedback' }, async ($, e) => ({ result: await feedbackShow($, e as never) })).catch(() => ({ result: FEEDBACK_EMPTY }))
 on('tool.call', { tool: 'mcp__codopus__note' }, async ($, e) => {
 const input = e as unknown as { text?: string; decision?: boolean; task?: string; questions?: unknown; choices?: unknown; details?: unknown }
 const asked = Array.isArray(input.questions) ? input.questions.map(one => oneLine(typeof one === 'string' ? one : '').slice(0, QUESTION_CHARS)).filter(Boolean).slice(0, QUESTIONS_KEPT) : undefined
@@ -15159,6 +15101,7 @@ const r = kept.find(one => one.id === open.id)
 return r && { head: `↳ Message to “${cut(r.title, 50)}”`, task: r.agent, placeholder: 'Type your message', draft: barDraft(), attachTo: r.id, send: value => void (sent(r.id), (barOpen = undefined), redraw($), continueFrom($, r.id, value, takeAttached(r.id)).catch(err => log($, `message from a result not sent: ${String(err)}`))) }
 }
 if (open.kind === 'plan') return { head: plansView.talking, placeholder: 'Say what you want in the plan', draft: barDraft(), send: value => void (sent(open.id), (barOpen = undefined), redraw($), planTalk($, open.id, value).catch(err => log($, `plan message not sent: ${String(err)}`))) }
+if (open.kind === 'feedback') return { head: FEEDBACK_HEAD, placeholder: FEEDBACK_PLACEHOLDER, draft: barDraft(), start: FEEDBACK_START, extra: feedbackChoice(ui, feedbackView.mode, mode => ((feedbackView.mode = mode), (presses += 1), redraw($)), presses), send: value => void (value.trim() && (sent(open.id), (barOpen = undefined), redraw($), feedbackStart($, value, feedbackView.mode).catch(err => log($, `feedback not started: ${String(err)}`)))) }
 const box = boxes.find(one => one.id === open.id)
 if (!box) return undefined
 const mode: BoxMode = open.kind === 'words' ? 'reply' : 'key'
@@ -15700,6 +15643,51 @@ if (!m) return ''
 await talkOpen($, m)
 return TALK_TYPED(cut(m.title, 80))
 }
+const feedbackPath = (id: string) => `${dir}/${FEEDBACK_DIR}/${id}.json`
+const feedbacksRead = async ($: EngineInterface) => {
+const files = (await $.fs.list(`${dir}/${FEEDBACK_DIR}`).catch(() => [])).filter(one => one.kind === 'file' && one.name.endsWith('.json'))
+return (await Promise.all(files.map(async one => feedbackOf(await readOr($, `${dir}/${FEEDBACK_DIR}/${one.name}`))))).filter((one): one is Feedback => Boolean(one))
+}
+const feedbackRead = async ($: EngineInterface, id: string) => (isFeedbackId(id) ? feedbackOf(await readOr($, feedbackPath(id))) : null)
+const feedbackWrite = async ($: EngineInterface, one: Feedback) => (await runOn($, ['mkdir', '-p', `${dir}/${FEEDBACK_DIR}`]), await $.fs.write(feedbackPath(one.id), feedbackText(one)), drawAgain($))
+const feedbackFront = ($: EngineInterface) => void front($, FEEDBACK_PANE, FEEDBACK_TITLE).catch(err => log($, `feedback tab not opened: ${String(err)}`))
+const feedbackStart = async ($: EngineInterface, typed: string, mode: FeedbackMode) => {
+const problem = typed.trim().slice(0, PROBLEM_MOST)
+if (!problem) return
+const one: Feedback = { id: feedbackId(Date.now()), at: Date.now(), mode, problem, state: 'gathering' }
+await feedbackWrite($, one)
+const task = await panelStart($, feedbackTask(one.id, problem, mode, who(true), dir, (await versionsOf($)).version), problem)
+if (task) await feedbackWrite($, { ...one, task })
+feedbackFront($)
+}
+const feedbackShow = async ($: EngineInterface, input: { id?: unknown; file?: unknown }) => {
+const one = await feedbackRead($, String(input.id ?? ''))
+if (!one || !['gathering', 'ready'].includes(one.state)) return FEEDBACK_NONE
+const report = String(input.file ?? '').startsWith('/') ? await readOr($, String(input.file)) : ''
+if (!report.trim()) return FEEDBACK_EMPTY
+const home = await homeOf($)
+await feedbackWrite($, feedbackReady(one, report, { home, names: namesOf(await readOr($, `${dir}/index.md`), [person, home.split('/').pop() ?? '']) }))
+feedbackFront($)
+return named(FEEDBACK_SHOWN)
+}
+const feedbackSend = async ($: EngineInterface, id: string) => {
+const one = await feedbackRead($, id)
+if (one?.state !== 'ready') return
+await feedbackWrite($, { ...one, state: 'sending', said: '' })
+const body = JSON.stringify(feedbackBody(one, (await versionsOf($)).version))
+const r = await runOn($, ['curl', '-q', '-sS', '-m', '30', '-X', 'POST', '-H', 'Content-Type: application/json', '--data-binary', '@-', '-w', '\n%{http_code}', FEEDBACK_API], { stdin: body, timeoutMs: 35_000 }).catch(() => ({ exitCode: 1, stdout: '' }))
+await feedbackWrite($, feedbackSent(one, r.exitCode ?? 1, r.stdout ?? '', Date.now()))
+}
+const feedbackActs = ($: EngineInterface): FeedbackActs => ({
+send: id => void feedbackSend($, id).catch(err => log($, `feedback not sent: ${String(err)}`)),
+drop: id => void feedbackRead($, id).then(one => one && feedbackWrite($, { ...one, state: 'dropped' })).catch(err => log($, `feedback not dropped: ${String(err)}`)),
+again: surface => openBar($, { kind: 'feedback', id: 'feedback' }, surface),
+})
+const feedbackButton = ($: EngineInterface, ui: Ui, isKeyed = false) => (
+<ui.Box key="feedback-button" flexShrink={0}>
+<ui.Button key={`feedback-open-${presses}`} label="Feedback" hotkey={isKeyed ? 'f' : undefined} plain={isKeyed ? true : undefined} onPress={press => void feedbacksRead($).then(list => (list.some(one => one.state === 'ready') ? feedbackFront($) : openBar($, { kind: 'feedback', id: 'feedback' }, press.surface))).catch(err => log($, `feedback not opened: ${String(err)}`))} />
+</ui.Box>
+)
 const backToPanel = async ($: EngineInterface, id: string) => {
 if (tabMoves.isPressing()) return tabMoves.handOver({ kind: 'back', id })
 await backAsked($, id)
@@ -15795,7 +15783,7 @@ const panelHooks = (on: On) => {
 on('ui.render', { component: 'Pane' }, async ($, e, next) => (await givenIfDrawn($, e, await (async () => {
 const id = e.requestId ?? ''
 await noteTabAsked($, id)
-const isTab = [REPORTS_PANE, PROGRESS_PANE, CONFIG_PANE, ABOUT_PANE, CHANGELOG_PANE, PICTURE_PANE, PANE].includes(id) || [WORK_PANE, FLOW_PANE, MEMORY_PANE, LOG_PANE, DIFF_PANE, PLAN_PANE, 'report-'].some(start => id.startsWith(start))
+const isTab = [REPORTS_PANE, PROGRESS_PANE, CONFIG_PANE, ABOUT_PANE, FEEDBACK_PANE, CHANGELOG_PANE, PICTURE_PANE, PANE].includes(id) || [WORK_PANE, FLOW_PANE, MEMORY_PANE, LOG_PANE, DIFF_PANE, PLAN_PANE, 'report-'].some(start => id.startsWith(start))
 if (e.surface === 'desktop' && isTab && !id.startsWith(WORK_PANE) && !id.startsWith(FLOW_PANE)) {
 heldTabs.add(id)
 const key = `${id}|${e.surface}|${e.props.scroll.bodyRows}|${(e.props as { bodyColumns?: number }).bodyColumns ?? ''}|${e.props.scroll.offset > 0 ? 1 : 0}`
@@ -16260,9 +16248,10 @@ return there && pressOf(there) ? (
                 branch's page there), or only on this Mac with what is not pushed or committed (keep.tsx placeWork) */}
 {stage(one) === 'done' && one.place && !isMarkedNow ? placeRow(one, one.place) : null}
 {!one.chat && (one.status === 'working' || buying.has(one.id)) && screenShown(one) ? (
-<Box key={`screen-${one.id}`} flexDirection="row" alignItems="center" gap={2} paddingLeft={lead}>
+<Box key={`screen-${one.id}`} flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={2} rowGap={1} paddingLeft={lead}>
 <Text color={stageColor('working')} wrap="truncate-end">{SCREEN_LINE}</Text>
 <Button key={`screen-view-${one.id}-${presses}`} label={viewLabel(screenOf(one))} onPress={() => void ((presses += 1), pressScreen($, one).catch(err => log($, `screen not shown: ${String(err)}`)))} />
+<Button key={`screen-stop-all-${one.id}-${presses}`} label={STOP_ALL_SCREENS} onPress={() => void ((presses += 1), stopAllScreens($).catch(err => log($, `screens not stopped: ${String(err)}`)))} />
 </Box>
 ) : null}
 {tree.length ? <Box key={`tree-${one.id}`} flexDirection="column" paddingLeft={lead}>{tree}</Box> : null}
@@ -17494,6 +17483,7 @@ nameLine(ui, updated)
 {progressButton($, ui, isKeyed)}
 {configButton($, ui, isKeyed)}
 {aboutButton($, ui, isKeyed)}
+{feedbackButton($, ui, isKeyed)}
 {isInline && !e.props.isFocused ? <Text key="head-keys-short" dimColor>ctrl+x then Tab to use the keys</Text> : null}
 </Box>
 {/* The terminal reaches a pane from the keys only after ctrl+x Tab, which nothing else tells; once it holds them each
@@ -17648,6 +17638,10 @@ return (
 {await aboutView($, uiOf($, e), e.surface)}
 </Box>
 )
+}).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))
+on('ui.render', { component: 'Pane', requestId: FEEDBACK_PANE }, async ($, e) => {
+const { Box } = uiOf($, e)
+return <Box flexDirection="column" minHeight={e.props.scroll.bodyRows}>{feedbackPage(uiOf($, e), await feedbacksRead($), feedbackActs($), presses)}</Box>
 }).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))
 on('ui.render', { component: 'Pane', requestId: CHANGELOG_PANE }, async ($, e) => {
 const { Box } = uiOf($, e)

@@ -35,6 +35,18 @@ test('a command that moves money, sends an email, deletes in a service or the ho
     ['npm publish --access public', [], ['Publish to npm?']],
     ['git push origin my-branch', [], []],
     ['echo "Send the payment of $100 now"', [], []],
+    // AppleScript or JavaScript for Automation that tells Mail, Outlook or Messages to send, or Finder to empty the Trash, inline, in
+    // a script it runs, as a here-document or handed to osascript; one that only reads, or a read-only program's words, is none
+    [`osascript -e 'tell application "Mail"' -e 'set m to make new outgoing message with properties {subject:"Invoice", visible:false}' -e 'tell m to make new to recipient with properties {address:"ana@example.com"}' -e 'send m' -e 'end tell'`, [], ['Send an email to ana@example.com?']],
+    [`osascript -e 'tell app id "com.microsoft.Outlook" to send (make new outgoing message)'`, [], ['Send an email?']],
+    [`osascript -e 'tell application "Messages" to send "On my way" to buddy "+15551234567"'`, [], ['Send a message to +15551234567 in Messages?']],
+    [`osascript -l JavaScript -e 'const m = Application("Mail"); const o = m.OutgoingMessage({subject: "Hi"}); m.outgoingMessages.push(o); o.send()'`, [], ['Send an email?']],
+    ['osascript ~/send.applescript', ['tell application "Mail"\n  set m to make new outgoing message\n  send m\nend tell'], ['Send an email?']],
+    [`osascript <<'EOF'\ntell application "Finder"\nempty the trash\nend tell\nEOF`, [], ['Empty the Trash?']],
+    [`echo 'tell application "Finder" to empty trash' | osascript`, [], ['Empty the Trash?']],
+    [`osascript -e 'tell application "Mail" to get name of every account'`, [], []],
+    [`echo 'tell application "Mail" to send m'`, [], []],
+    [`grep -n 'tell application "Messages" to send' notes.txt`, [], []],
   ]
   for (const [command, scripts, said] of cases) expect([command, asks(command, scripts)]).toEqual([command, said])
   // and where a deploy runs, for the press on a task's go-ahead that covers a deploy of its worktree
@@ -42,15 +54,22 @@ test('a command that moves money, sends an email, deletes in a service or the ho
   expect(deployFolder('vercel --prod --cwd ../web', HOME, `${HOME}/repo`)).toBe(`${HOME}/web`)
 })
 
-test("a press on the task's own screen is found however its runner is named or wrapped, and a password typed from the keychain presses nothing", () => {
-  expect(screenCalls(`/plug/codopus/bin/screen pay-1 click Send payment && /plug/codopus/bin/screen pay-1 look`)).toEqual([{ name: 'pay-1', verb: 'click', args: ['Send', 'payment'] }])
-  expect(screenCalls(`bash -c "~/.claude/plugins/cache/x/codopus/0.2.1/bin/screen t key enter"`)).toEqual([{ name: 't', verb: 'key', args: ['enter'] }])
-  expect(screenCalls(`/plug/codopus/screen/screen t js "document.querySelector('button').click()"`)).toEqual([{ name: 't', verb: 'js', args: ["document.querySelector('button').click()"] }])
-  expect(screenCalls('/plug/codopus/bin/screen t type --key SLASH_PASSWORD')).toEqual([])
-  expect(screenCalls('screen -r work')).toEqual([])
-  // (the shell's redirections are no words of the press: 9 Dec, fal.ai's buy press was aimed at "… credits 2>" and asked nothing)
-  expect(screenCalls(`/plug/codopus/bin/screen t click 'button Quick buy $25.00 credits' 2>&1 | tail -8`)).toEqual([{ name: 't', verb: 'click', args: ['button Quick buy $25.00 credits'] }])
-  expect(screenCalls('/plug/codopus/bin/screen t click Save > out.txt')).toEqual([{ name: 't', verb: 'click', args: ['Save'] }])
+test("a press on the task's own screen is found however its runner is named or wrapped, an app's menu item, an app it opens and a file of this Mac it opens too; a password typed from the keychain and a web page it opens press nothing", () => {
+  const cases: [string, { name: string; verb: string; args: string[] }[]][] = [
+    ['/plug/codopus/bin/screen pay-1 click Send payment && /plug/codopus/bin/screen pay-1 look', [{ name: 'pay-1', verb: 'click', args: ['Send', 'payment'] }]],
+    ['bash -c "~/.claude/plugins/cache/x/codopus/0.2.1/bin/screen t key enter"', [{ name: 't', verb: 'key', args: ['enter'] }]],
+    [`/plug/codopus/screen/screen t js "document.querySelector('button').click()"`, [{ name: 't', verb: 'js', args: ["document.querySelector('button').click()"] }]],
+    ["/plug/codopus/bin/screen t menu Message '>' Send", [{ name: 't', verb: 'menu', args: ['Message', '>', 'Send'] }]],
+    ['/plug/codopus/bin/screen t app Mail', [{ name: 't', verb: 'app', args: ['Mail'] }]],
+    ['/plug/codopus/bin/screen t browser file:///Users/sam/Library/Foo/index.html', [{ name: 't', verb: 'browser', args: ['file:///Users/sam/Library/Foo/index.html'] }]],
+    ['/plug/codopus/bin/screen t browser https://example.com --as sam@example.com', []],
+    ['/plug/codopus/bin/screen t type --key SLASH_PASSWORD', []],
+    ['screen -r work', []],
+    // (the shell's redirections are no words of the press: 9 Dec, fal.ai's buy press was aimed at "… credits 2>" and asked nothing)
+    ["/plug/codopus/bin/screen t click 'button Quick buy $25.00 credits' 2>&1 | tail -8", [{ name: 't', verb: 'click', args: ['button Quick buy $25.00 credits'] }]],
+    ['/plug/codopus/bin/screen t click Save > out.txt', [{ name: 't', verb: 'click', args: ['Save'] }]],
+  ]
+  for (const [command, calls] of cases) expect([command, screenCalls(command)]).toEqual([command, calls])
   // A dollar sign and a digit the shell would take is said back; one in single quotes, or one the command gives itself, is not
   expect(lostDollar('echo "costs $5 now"')).toContain('it would run as "costs  now"')
   for (const fine of ["echo 'costs $5 now'", 'echo "costs \\$5"', 'f() { echo "$1"; }; f x', 'echo "$HOME $@ $#"', "awk '{print $1}' x"]) expect(lostDollar(fine)).toBe('')
@@ -78,6 +97,39 @@ test('the confirmation of a press says what happens with the figures the page it
   expect([others('Buy now', ['$7.00'])?.kind, others('Buy now', ['$7.00'])?.ask, others('Buy now', ['$7.00'])?.no]).toEqual(['money', 'Buy $7.00 on dashboard.stripe.com with your saved card?', "Don't buy"])
   expect([others('Confirm', ['$40.00'])?.kind, others('Submit')?.kind, /money/.test(others('Submit')?.lines.join(' ') ?? 'money')]).toEqual(['money', 'press', false])
   expect(pressAct({ need: false }, 't')).toBeUndefined()
+  // A press in a Mac app on its own screen: Send in an email app is an email, read from its "To:" and "Subject:" fields, and in a
+  // messaging app a message, Enter there too; Empty Trash deletes, Don't Save throws away the unsaved changes, Replace overwrites;
+  // a menu's item and its key are said as what they are, and the press is "in" the app
+  const app = (button: string, how: string, why: string, site: string, lines: string[] = [], box?: number[]) =>
+    pressAct({ need: true, app: true, site, url: '', title: 'Invoice', button, how, why, amounts: [], lines, print: 'x', ...(box ? { box } : {}) }, 't', true)
+  const apps: [ReturnType<typeof app>, string, string, string, string[]][] = [
+    [app('Send', 'key', 'an email app', 'Mail', ['field "To:", holding "anna@x.com"', 'field "Subject:", holding "Invoice for March"']), 'email', 'Send this email to anna@x.com?', 'Send it', ['presses a key that chooses “Send” in Mail (“Invoice”), on its own screen. It sends the email.', '- Subject: Invoice for March', "a sent email can't be taken back", 'Codopus read this from the window itself']],
+    [app('', 'enter', 'a messaging app', 'Messages'), 'press', 'Send this message in Messages?', 'Send it', ['presses Enter in Messages', 'It sends the message typed in Messages.', "a sent message can't be taken back"]],
+    [app('Empty Trash', 'menu', 'a file manager', 'Finder'), 'delete', 'Delete with “Empty Trash” in Finder?', 'Delete it', ['chooses “Empty Trash” from its menus in Finder', 'It deletes something.', "The picture is the task's screen as it is now."]],
+    [app('Don’t Save', 'click', 'an app', 'TextEdit', [], [10, 10, 80, 24]), 'delete', 'Throw away the unsaved changes in TextEdit?', 'Throw them away', ['It throws away the unsaved changes.', "the changes it throws away are gone", 'with “Don’t Save” marked in red']],
+    [app('Replace', 'enter', 'a file manager', 'Finder'), 'delete', 'Overwrite what is there with “Replace” in Finder?', 'Replace it', ['presses Enter, which presses “Replace”, in Finder', 'It overwrites what is there.']],
+  ]
+  for (const [act, kind, ask, yes, words] of apps) {
+    expect([act?.kind, act?.ask, act?.yes]).toEqual([kind, ask, yes])
+    for (const one of words) expect([ask, act?.lines.join('\n')]).toEqual([ask, expect.stringContaining(one)])
+    expect([ask, / on (?:Mail|Messages|Finder|TextEdit)\b|money/.test(act?.lines.join('\n') ?? '')]).toEqual([ask, false])
+  }
+  expect(apps[2]?.[0]?.lines.join('\n')).not.toContain('marked in red')
+})
+
+test("an app or a folder not on the person's list of those a task's screen may use asks once to allow it for good, saying what that allows and what still asks", () => {
+  const cases: [string, string, string, string, string, string[]][] = [
+    ['app', 'Mail', '/System/Applications/Mail.app', 'Let tasks use Mail on their own screens?', 'Allow Mail', ['The task wants to open Mail on its own screen, out of your sight.', '- App: /System/Applications/Mail.app', "Mail isn't on your list of apps tasks may use there.", 'Once allowed, any task may use Mail there, and a press in it that sends, pays or deletes still waits for your press.']],
+    ['folder', '~/Library/Foo', '/Users/sam/Library/Foo', 'Let tasks open files in ~/Library/Foo on their own screens?', 'Allow this folder', ['The task wants to open a file in ~/Library/Foo on its own screen, out of your sight.', '- Folder: /Users/sam/Library/Foo', "This folder isn't on your list of folders tasks may open files in there.", 'Once allowed, any task may open files in it there, and a press in them that sends, pays or deletes still waits for your press.']],
+  ]
+  for (const [allow, site, url, ask, yes, words] of cases) {
+    const print = `allow\n${allow}\n${allow === 'app' ? 'com.apple.mail' : url}`
+    const act = pressAct({ need: true, allow, site, url, button: `Open ${site}`, how: 'open', why: `a${allow === 'app' ? 'n app' : ' folder'} not on your list`, lines: [], amounts: [], print }, 't')
+    expect([act?.kind, act?.ask, act?.yes, act?.seal]).toEqual(['press', ask, yes, { screen: 't', print }])
+    const said = act?.lines.join('\n') ?? ''
+    for (const one of [...words, `Codopus read this from the screen itself, not from what the task said. Only your press on ${yes} adds it to your list.`]) expect(said).toContain(one)
+    expect(said).not.toContain("can't be undone")
+  }
 })
 
 test("a connector's tool that pays, sends an email, deletes or deploys is found by its name; reads and drafts are not, nor Codopus's own", () => {

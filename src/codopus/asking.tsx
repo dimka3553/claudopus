@@ -498,7 +498,7 @@ const readDrafts = async ($: EngineInterface) => {
 // what came of it when it came to nothing); the rest an answer to a question on its way
 // ('sending'), written into or sent to its task ('work', 'read'), not sent ('failed', 'lost') or left for the chat ('chat')
 // A button's answer keeps the ask it answered and the work it went to (asked, target), so it can be taken back (takeBack)
-type Sent = { text: string; ask: string; details?: string; to: 'sending' | 'work' | 'read' | 'chat' | 'pressed' | 'lost' | 'failed'; at: number; line?: string; isHeld?: boolean; isCard?: boolean; isPress?: boolean; said?: string; whole?: string; askAt?: number; asked?: NonNullable<Todo['ask']>; target?: string }
+type Sent = { text: string; ask: string; details?: string; to: 'sending' | 'work' | 'read' | 'chat' | 'pressed' | 'lost' | 'failed'; at: number; line?: string; isHeld?: boolean; isCard?: boolean; isPress?: boolean; said?: string; whole?: string; isBare?: boolean; askAt?: number; asked?: NonNullable<Todo['ask']>; target?: string }
 // The line the work last wrote about itself, as it stood when the answer was given: a newer one takes the answer's place
 const lineOf = (one: Todo) => { const last = ownNote(one); return last ? `${last.at}:${last.text}` : '' }
 // How long the card says what was answered, unless the work writes a newer line first
@@ -576,7 +576,7 @@ const isBarBox = (element: string | undefined) => /^band-.*-reply-/.test(element
 // while what it is for still waits: when a task puts a new question in place of the one the box was opened on, the box stays as it
 // is, with what is typed in it, and what is sent from it answers the question the task asks then (16 Nov, the person: "it should
 // just allow me to keep typing until I myself either close it or open the new question")
-type BarKind = 'answer' | 'change' | 'key' | 'words' | 'password' | 'continue' | 'permission' | 'plan'
+type BarKind = 'answer' | 'change' | 'key' | 'words' | 'password' | 'continue' | 'permission' | 'plan' | 'feedback'
 let barOpen: { kind: BarKind; id: string; mark: string } | undefined
 const isBarOpen = (kind: BarKind, id: string) => barOpen?.kind === kind && barOpen.id === id
 // The question of a card the box is open for: the one it was opened on, or, once that one is gone from the card (asked again in its
@@ -1472,7 +1472,7 @@ const sentLine = (one: Todo, now: number, most = 60) => {
   if (message?.isUnread && one.status === 'working') return `✓ You wrote “${cut(sent.text, most)}” · not read yet${one.running ? ` · its step has run ${took(now - one.running.at)}` : ''}`
   if (message?.readAt && now - message.readAt < ANSWER_SHOWN) return `✓ You wrote “${cut(sent.text, most)}” · read`
   if (now - sent.at > ANSWER_SHOWN) return heldLine
-  if (sent.to === 'pressed') return `✓ ${sent.whole || `You pressed “${sent.text}”`}${sent.said ? ` · ${sent.said}` : ''}`
+  if (sent.to === 'pressed') return `${sent.isBare ? '' : '✓ '}${sent.whole || `You pressed “${sent.text}”`}${sent.said ? ` · ${sent.said}` : ''}`
   const isHeld = Boolean(one.ask && one.ask.text === sent.ask && (sent.isHeld || one.ask.replied?.text === sent.text))
   // (said while the question it answered is gone from the card, though others are still open there)
   if (asksOf(one).some(ask => ask.text === sent.ask) && !isHeld) return ''
