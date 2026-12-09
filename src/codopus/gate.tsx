@@ -62,6 +62,8 @@ const GATE_GONE = (gate?: Pick<Gate, 'kind'>) => named(`${gateThing(gate)}: the 
 const GATE_LATE = (gate?: Pick<Gate, 'kind'>) => named(`${gateThing(gate)}: {name} didn't answer in time. Run it again when it is needed, and Codopus will ask {name} again.`)
 const GATE_BLIND = (gate?: Pick<Gate, 'kind'>) => named(`${gateThing(gate)}: Codopus asks {name} first, on a card in its panel, and this chat has no panel open.`)
 const ADMIN_NOT_HERE = () => named(ADMIN_NOT_HERE_TEXT)
+// What a held call ends with when it was not let through, by what ended its wait
+const gateRefused = (said: string, gate: Pick<Gate, 'kind'>, id: string) => (said === 'deny' ? GATE_DENIED(gate) : said === 'words' ? GATE_WORDS(gate, gateWords.get(id) ?? '', gateNotes.get(id)) : said === 'late' ? GATE_LATE(gate) : said === 'blind' ? GATE_BLIND(gate) : GATE_GONE(gate))
 const GATE_UNSEALED = () => `This admin command did not run: Codopus could not secure what was allowed in ${keptWhere()}. Run it again.`
 const NO_GATE_TOUCH = () => named(NO_GATE_TOUCH_TEXT)
 
@@ -270,7 +272,7 @@ const holdGate = async ($: EngineInterface, next: { signal?: AbortSignal; budget
   return said
 }
 // The words of each press on a gate's block, and what did not happen when one came to nothing
-const gateLabel = (said: GateSaid, gate?: Pick<Gate, 'yes'>) => (said === 'deny' ? DONT_ALLOW : said === 'always' ? ALWAYS_ALLOW : (gate?.yes ?? ALLOW))
+const gateLabel = (said: GateSaid, gate?: Pick<Gate, 'yes' | 'no'>) => (said === 'deny' ? (gate?.no ?? DONT_ALLOW) : said === 'always' ? ALWAYS_ALLOW : (gate?.yes ?? ALLOW))
 const gateNothing = (gate: Pick<Gate, 'kind'>) => (gate.kind === 'confirm' ? "it didn't happen" : gate.kind === 'release' ? 'nothing was released' : gate.kind === 'file' ? 'nothing changed' : "it didn't run")
 // The gates pressed and not yet let go by their wait, with what was pressed: the panel draws each answered from the press itself.
 // Only the first press counts: a second, on a drawing a moment old, sends nothing
@@ -283,7 +285,7 @@ const answerGate = ($: EngineInterface, gate: Gate, said: GateSaid, card = '') =
   if (gate.isUndone) {
     if (gatePressed.has(id)) return
     gatePressed.set(id, said)
-    pressedLine($, card, gateLabel(said))
+    pressedLine($, card, gateLabel(said, gate))
     keepPress($, gate, said, card)
     redraw($)
     return void answerUndone($, gate, said)
@@ -393,7 +395,7 @@ const gateAdmin = async ($: EngineInterface, e: ToolCallInput, next: { signal?: 
       const said = await holdGate($, next, { id: `${e.tool_use_id}-${n}`, call: e.tool_use_id, host: call.host, command: call.command, at: await nowOf($), ...(e.agentId ? { from: e.agentId } : {}), ...(isWork ? { isWork: true } : {}) }, card ? top : '')
       if (said !== 'once' && said !== 'always') {
         await dropGrants($, grants)
-        return { deny: said === 'deny' ? GATE_DENIED() : said === 'words' ? GATE_WORDS({}, gateWords.get(`${e.tool_use_id}-${n}`) ?? '', gateNotes.get(`${e.tool_use_id}-${n}`)) : said === 'late' ? GATE_LATE() : said === 'blind' ? GATE_BLIND() : GATE_GONE(), grants: [] }
+        return { deny: gateRefused(said, {}, `${e.tool_use_id}-${n}`), grants: [] }
       }
       if (said === 'always')
         await allowAlways($, call).catch(async err => {
@@ -511,7 +513,7 @@ const gateRelease = async ($: EngineInterface, e: ToolCallInput, next: { signal?
     if (said !== 'once') {
       await dropGrants($, grants)
       const gate = { kind: 'release' as const }
-      return { deny: said === 'deny' ? GATE_DENIED(gate) : said === 'words' ? GATE_WORDS(gate, gateWords.get(id) ?? '', gateNotes.get(id)) : said === 'late' ? GATE_LATE(gate) : said === 'blind' ? GATE_BLIND(gate) : GATE_GONE(gate), grants: [] }
+      return { deny: gateRefused(said, gate, id), grants: [] }
     }
     const grant = await issueGrant($, id, { host: 'release', command: `${repo}\n${branch}` }, 'release-grant')
     if (!grant) {
@@ -533,7 +535,8 @@ const gateConfirm = async ($: EngineInterface, e: ToolCallInput, next: { signal?
   const command = String((e as { command?: unknown }).command ?? '')
   const scripts = e.tool === 'Bash' ? await scriptsRun($, command) : []
   const acts = e.tool === 'Bash' ? commandActs(command, scripts, dir.replace(/\/\.claude\/c(?:laud|od)opus$/, ''), cwd) : [toolAct(e.tool, e as never)].flatMap(one => (one ? [one] : []))
-  for (const call of [command, ...scripts].flatMap(screenCalls)) {
+  // (a press is read from a command alone: a question that names one is turned back, tools.tsx)
+  for (const call of (e.tool === 'Bash' ? [command, ...scripts] : []).flatMap(screenCalls)) {
     const r = await runOn($, [`${pluginRoot($)}/bin/screen`, call.name, 'aim', call.verb, ...call.args], { timeoutMs: 20_000 }).catch(() => undefined)
     const act = r?.exitCode === 0 ? pressAct(aimOf(r.stdout) ?? {}, call.name) : undefined
     if (act) acts.push(act)
@@ -557,15 +560,25 @@ const gateConfirm = async ($: EngineInterface, e: ToolCallInput, next: { signal?
     // be useful also to receive a screenshot of the thing that it's trying to do")
     const picture = !isOnce && first.aim && first.seal ? await screenPicture($, first.seal.screen, id, first.aim.box) : ''
     const act = picture && first.aim && first.seal ? (pressAct(first.aim, first.seal.screen, true) ?? first) : first
-    const said = isOnce ? 'once' : await holdGate($, next, { id, call: e.tool_use_id, kind: 'confirm', host: act.ask, command: shown, ask: act.ask, about: act.lines.join('\n\n'), yes: act.yes, ...(picture ? { pictures: [picture] } : {}), at: await nowOf($), ...(e.agentId ? { from: e.agentId } : {}) }, card ? top : '')
+    const said = isOnce ? 'once' : await holdGate($, next, { id, call: e.tool_use_id, kind: 'confirm', host: act.ask, command: shown, ask: act.ask, about: act.lines.join('\n\n'), yes: act.yes, ...(act.no ? { no: act.no } : {}), ...(act.seal ? { screen: act.seal.screen } : {}), ...(picture ? { pictures: [picture] } : {}), at: await nowOf($), ...(e.agentId ? { from: e.agentId } : {}) }, card ? top : '')
     const gate = { kind: 'confirm' as const }
-    if (said !== 'once') return (await dropGrants($, grants), { deny: said === 'deny' ? GATE_DENIED(gate) : said === 'words' ? GATE_WORDS(gate, gateWords.get(id) ?? '', gateNotes.get(id)) : said === 'late' ? GATE_LATE(gate) : said === 'blind' ? GATE_BLIND(gate) : GATE_GONE(gate), grants: [] })
+    if (said !== 'once') return (await dropGrants($, grants), { deny: gateRefused(said, gate, id), grants: [] })
     const grant = act.seal ? await issueGrant($, id, { host: `screen:${act.seal.screen}`, command: act.seal.print }, 'confirm-grant') : 'none'
     if (!grant) return (await dropGrants($, grants), { deny: GATE_UNSEALED(), grants: [] })
     if (act.seal) grants.push(grant)
+    if (act.kind === 'money' && act.seal && card) await buyOn($, top, e.agentId ?? top, act)
   }
   confirmedCalls.set(e.tool_use_id, acts)
   return { grants }
+}
+// A payment pressed on its card: Charging…, then what the page says of it (confirm.ts, buyStarts); its screen stays on the card
+// meanwhile and for ten minutes after, to be looked at (9 Dec, the person: "I can't even check the screen")
+const buying = new Set<string>()
+const buyOn = async ($: EngineInterface, card: string, agent: string, act: Act) => {
+  buying.add(card)
+  const look = () => runOn($, [`${pluginRoot($)}/bin/screen`, act.seal?.screen ?? '', 'look', '--whole'], { timeoutMs: 20_000 }).then(r => (r.exitCode === 0 ? r.stdout : ''), () => '')
+  const { ended } = await buyStarts({ look, wait: ms => new Promise(done => void $.clock.after(ms, done)), show: (said, isDone) => (sentReplies.set(card, { text: act.yes, ask: '', to: 'pressed', at: Infinity, isCard: true, whole: said, isBare: !isDone }), redraw($)), tell: text => tell($, agent, named(text)) }, act)
+  void ended.catch(err => log($, `payment not followed: ${String(err)}`)).finally(() => $.clock.after(600_000, () => (buying.delete(card), drawAgain($))))
 }
 // The person's own settings and texts in the memory folder: config.json (the admin gate's mode, the Macs reached, the name every
 // text uses) and their copies of the rules and roles every chat and work runs on. Config's own acts write them without a tool call;
@@ -603,7 +616,7 @@ const gateOwnFile = async ($: EngineInterface, e: ToolCallInput, next: { signal?
   if (card && (await takeOnce($, top, 'file', file, cut(change, 2000)))) return ''
   const said = await holdGate($, next, { id: `${e.tool_use_id}-f`, call: e.tool_use_id, kind: 'file', host: file, command: cut(change, 2000), at: await nowOf($), ...(e.agentId ? { from: e.agentId } : {}) }, card ? top : '')
   const gate = { kind: 'file' as const }
-  return said === 'once' ? '' : said === 'deny' ? GATE_DENIED(gate) : said === 'words' ? GATE_WORDS(gate, gateWords.get(`${e.tool_use_id}-f`) ?? '', gateNotes.get(`${e.tool_use_id}-f`)) : said === 'late' ? GATE_LATE(gate) : said === 'blind' ? GATE_BLIND(gate) : GATE_GONE(gate)
+  return said === 'once' ? '' : gateRefused(said, gate, `${e.tool_use_id}-f`)
 }
 
 // What a command did to them: a command can write the person's own settings and texts, and the commands always allowed, in ways no

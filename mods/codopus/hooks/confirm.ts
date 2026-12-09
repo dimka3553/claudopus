@@ -13,7 +13,8 @@ const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
 // One act to confirm: the amber question, the yes button's words, what it is about (Markdown lines), and for a press on the task's
 // own screen what the grant names (the screen and the press as the screen read it)
 // (`aim`: what the screen read of the press, for its card made again with the picture taken as it asks)
-export type Act = { kind: 'money' | 'delete' | 'deploy' | 'email' | 'press'; ask: string; yes: string; lines: string[]; seal?: { screen: string; print: string }; aim?: Aim }
+// (`no`: the refusing button's words where they are not Don't allow; `amount` and `site`: what a payment's card follows after the press)
+export type Act = { kind: 'money' | 'delete' | 'deploy' | 'email' | 'press'; ask: string; yes: string; no?: string; amount?: string; site?: string; lines: string[]; seal?: { screen: string; print: string }; aim?: Aim }
 
 // ---- A press on the task's own screen ----
 // Its runner named in a command (by any path that ends in bin/screen, or the program itself), with a press: click, key, type, js, an
@@ -21,8 +22,28 @@ export type Act = { kind: 'money' | 'delete' | 'deploy' | 'email' | 'press'; ask
 export type ScreenCall = { name: string; verb: string; args: string[] }
 const PRESS_VERBS = ['click', 'key', 'type', 'js', 'menu', 'app']
 const isPress = (verb: string, args: string[]) => PRESS_VERBS.includes(verb) || (verb === 'browser' && args.some(one => /^file:/i.test(one)))
+// The command with the shell's own redirections taken out, outside quotes, as they are no words of a press (9 Dec: `click 'Quick buy
+// $25.00 credits' 2>&1 | tail` was aimed at "… credits 2>", found nothing, and no card asked), a quoted '>' kept
+const unredirected = (command: string) => {
+  let quote = ''
+  let out = ''
+  for (let i = 0; i < command.length; i++) {
+    const c = command[i] ?? ''
+    if (quote) quote = c === quote ? '' : quote
+    else if (c === "'" || c === '"') quote = c
+    else if (/\s/.test(command[i - 1] ?? ' ')) {
+      const m = /^\d*(?:>>?|<|&>>?)(?:&\d+|\s*[^\s;&|<>'"]+)?/.exec(command.slice(i))
+      if (m && m[0]) {
+        i += m[0].length - 1
+        continue
+      }
+    }
+    out += c
+  }
+  return out
+}
 export const screenCalls = (command: string): ScreenCall[] =>
-  shellWords(command).flatMap(words => {
+  shellWords(unredirected(command)).flatMap(words => {
     const i = commandAt(words)
     const head = progName(words[i] ?? '')
     if (['bash', 'sh', 'zsh'].includes(head) && words[i + 1] === '-c') return screenCalls(words[i + 2] ?? '')
@@ -129,7 +150,8 @@ export const pressAct = (aim: Aim, screen: string, pictured = false): Act | unde
   if (aim.allow === 'app' || aim.allow === 'folder') return allowAct(aim, screen, pictured)
   const facts = pageFacts(aim.lines ?? [])
   const amounts = aim.amounts ?? []
-  const found = AMOUNT.exec(facts.Amount ?? '')?.[0] ?? (amounts.length === 1 ? amounts[0] : '')
+  // (the sum the button itself names first: fal.ai's "Quick buy $25.00 credits" stands among a dozen sums, 9 Dec)
+  const found = AMOUNT.exec(aim.button ?? '')?.[0] ?? AMOUNT.exec(facts.Amount ?? '')?.[0] ?? (amounts.length === 1 ? amounts[0] : '')
   // (a press in a Mac app's window is "in Mail", one on a page "on example.com")
   const isApp = aim.app === true
   const button = aim.button ? `“${aim.button}”` : isApp ? 'a button' : 'a script that presses or submits'
@@ -139,10 +161,15 @@ export const pressAct = (aim: Aim, screen: string, pictured = false): Act | unde
   const { kind, does } = pressDoes(aim, found ?? '')
   // (a sum is said as what it sends only when money moves)
   const amount = does === 'money' ? (found ?? '') : ''
-  const verb = MONEY_VERBS.includes(first) ? capital(first) : 'Pay'
+  const verb = BUYS.test((aim.button ?? '').toLowerCase()) ? 'Buy' : MONEY_VERBS.includes(first) ? capital(first) : 'Pay'
   const short = aim.button ? cut(aim.button, 30) : ''
+  // A purchase (a sum and no one it goes to) names the sum, the site and what pays, on its button too (9 Dec, the person: "Buy
+  // $25.00 on fal.ai with your saved card")
+  const method = facts.Method || paidWith(aim.lines ?? [])
+  const buys = does === 'money' && amount && !facts.To ? `${verb} ${amount} on ${site} with ${method}` : ''
   const ask =
     does === 'email' ? `Send this email${facts.To ? ` to ${facts.To}` : ''}?`
+    : buys ? `${buys}?`
     : does === 'money' && amount ? `${verb} ${amount}${facts.From ? ` from ${facts.From}` : ''}${facts.To ? ` to ${facts.To}` : ''}?`
     : does === 'money' ? `Pay with ${button} ${at} ${site}?`
     : does === 'message' ? `Send this message${facts.To ? ` to ${facts.To}` : ''} ${at} ${site}?`
@@ -153,12 +180,14 @@ export const pressAct = (aim: Aim, screen: string, pictured = false): Act | unde
     : does === 'sends' ? `Send what is filled in ${at} ${site}?`
     : `Press ${button} ${at} ${site}?`
   const yes =
-    does === 'email' || does === 'message' ? 'Send it'
-    : does === 'money' && amount ? `${verb} ${amount}`
+    does === 'email' ? 'Send it'
+    : does === 'message' ? `Send this message${facts.To ? ` to ${cut(facts.To, 30)}` : ` to ${site}`}`
+    : buys || (does === 'money' && amount) ? buys || `${verb} ${amount}`
     : does === 'delete' ? 'Delete it'
     : does === 'discard' ? 'Throw them away'
     : does === 'overwrite' ? 'Replace it'
     : does === 'publish' ? 'Publish it'
+    : does === 'sends' ? `Send it to ${site}`
     : short ? `Press “${short}”` : isApp ? 'Press it' : 'Run the script'
   const item = aim.button ? button : 'an item'
   const how =
@@ -181,13 +210,15 @@ export const pressAct = (aim: Aim, screen: string, pictured = false): Act | unde
   // (a press in an app is outlined only where the screen found where it lands: a menu's item or a key has no place to outline)
   const isMarked = !isApp || (Array.isArray(aim.box) && aim.box.length === 4)
   const lines = [
+    does === 'money' ? `Pressing it ${amount ? `charges ${amount}` : 'pays'} ${at} ${site} now${buys ? `, with ${method}` : ''}: the task's own screen ${how}${aim.title ? ` (“${cut(oneLine(aim.title), 60)}”)` : ''}.` :
     `The task's next step ${how} ${at} ${site}${aim.title ? ` (“${cut(oneLine(aim.title), 60)}”)` : ''}, on its own screen. ${what}`.trim(),
     [...(amount ? [`- Amount: ${amount}`] : does === 'money' && amounts.length > 1 ? [`- Amounts on the page: ${amounts.slice(0, 6).join(', ')}`] : []), ...shown].join('\n'),
     pictured ? (isMarked ? `The picture is the task's screen as it is now, ${aim.button ? `with ${button}` : 'with what it presses'} marked in red.` : PICTURED) : '',
     PRESS_UNDO[does],
+    does === 'money' ? `After your press this card says what ${site} answers: ${buys ? 'Charging…, then Bought, or Not charged' : verb === 'Send' ? 'Sending…, then Sent, or Not sent' : 'Paying…, then Paid, or Not paid'} and why.` : '',
     `Codopus read this from ${isApp ? 'the window' : 'the page'} itself, not from what the task said. Only your press on ${yes} lets this one press through, once.`,
   ].filter(Boolean)
-  return { kind, ask, yes, lines, seal: { screen, print: aim.print }, aim }
+  return { kind, ask, yes, ...(does === 'money' ? { no: `Don't ${verb.toLowerCase()}`, amount, site } : {}), lines, seal: { screen, print: aim.print }, aim }
 }
 const PICTURED = "The picture is the task's screen as it is now."
 // An app or a folder not on the person's list of those a task's screen may use without asking: their press adds it for good, for
@@ -206,6 +237,110 @@ const allowAct = (aim: Aim, screen: string, pictured: boolean): Act => {
   ].filter(Boolean)
   return { kind: 'press', ask: isApp ? `Let tasks use ${what} on their own screens?` : `Let tasks open files in ${what} on their own screens?`, yes, lines, seal: { screen, print: aim.print ?? '' }, aim }
 }
+const BUYS = /\b(?:buy|purchase|top ?up|add (?:credits?|funds?)|order|subscribe|upgrade|check ?out)\b/
+// What pays for a purchase, as the page shows it: a card it names (Visa ••4242), else a saved card or payment method
+const paidWith = (lines: string[]) => {
+  const names = lines.map(line => partOf(line).name)
+  const card = names.find(one => /(?:•{2,}|\*{4}|ending(?: in)?)\s*\d{4}\b/i.test(one))
+  return card ? cut(oneLine(card), 40) : names.some(one => /\bcard\b/i.test(one)) || !names.some(one => /\b(?:paypal|bank|account)\b/i.test(one)) ? 'your saved card' : 'your saved payment method'
+}
+
+// ---- What the page said after a payment press: the card follows it to Bought or Not charged (gate.tsx) ----
+// The words of each part `screen NAME look --whole` reads, the page's console left out
+const namesOf = (look: string) =>
+  look.split('\n').flatMap(line => {
+    const m = /^\s*(?:[a-z][a-z ]*? )?"((?:[^"\\]|\\.)*)"/.exec(line)
+    return m && !/\(\S+\.m?[jt]s:\d+\)\s*$/.test(line) ? [oneLine(m[1] ?? '')] : []
+  })
+const SUM = /[$€£]\s?\d[\d,]*(?:\.\d+)?/
+const sumOf = (text: string) => Number(text.replace(/[^\d.]/g, ''))
+// The balance a page shows: "Credits: $6.26", or a "Current balance" with its sum under it
+const balanceOf = (names: string[]) => {
+  for (const [n, name] of names.entries()) {
+    if (!/\bbalance\b|\bcredits?\s*:/i.test(name) || BUYS.test(name.toLowerCase())) continue
+    const own = SUM.exec(name)?.[0] ?? names.slice(n + 1, n + 3).find(one => new RegExp(`^${SUM.source}$`).test(one))
+    if (own) return own
+  }
+  return ''
+}
+const PAID = /\b(?:success(?:ful(?:ly)?)?|succeeded|thank you|payment (?:received|complete|completed|confirmed)|purchase (?:complete|completed|confirmed)|credits? (?:added|purchased)|added to your (?:balance|account))\b/i
+const UNPAID = /\b(?:declined|payment failed|failed to (?:process|charge|complete)|insufficient funds|could(?: not|n't) be (?:processed|charged|completed)|unable to (?:process|charge|complete)|not charged|payment error)\b/i
+const THEIRS = /\b(?:3d ?secure|authenticate|authentication|verify (?:your|the) (?:payment|card|identity)|confirm (?:the|your) payment|one-time (?:code|password))\b/i
+export type BuyEnd = { kind: 'bought' | 'unpaid' | 'theirs'; line: string }
+// (`done`: Bought, where a balance bought rises; Sent or Paid, where the one it is paid from falls)
+export const buyEnd = (before: string, after: string, amount: string, site: string, done = 'Bought'): BuyEnd | undefined => {
+  const was = namesOf(before)
+  const now = namesOf(after)
+  const fresh = now.filter(one => !was.includes(one))
+  const [b0, b1] = [balanceOf(was), balanceOf(now)]
+  const bought = { kind: 'bought' as const, line: `${done} ${amount ? `${amount} ` : ''}on ${site}${b1 ? `, balance ${b1}` : ''}` }
+  if (b0 && b1 && (done === 'Bought' ? sumOf(b1) - sumOf(b0) : sumOf(b0) - sumOf(b1)) > 0.005) return bought
+  const unpaid = fresh.find(one => UNPAID.test(one))
+  if (unpaid) return { kind: 'unpaid', line: `${done === 'Bought' ? 'Not charged' : `Not ${done.toLowerCase()}`}: ${site} says “${cut(unpaid, 120)}”` }
+  const theirs = fresh.find(one => THEIRS.test(one))
+  if (theirs) return { kind: 'theirs', line: `Not ${done === 'Bought' ? 'charged' : done.toLowerCase()} yet: ${site} asks you to confirm it (“${cut(theirs, 80)}”), on View screen` }
+  return fresh.some(one => PAID.test(one)) ? bought : undefined
+}
+// Looks at the page after the press until it says how the payment went, BUY_LOOKS times BUY_EVERY apart
+export const BUY_LOOKS = 30
+export const BUY_EVERY = 3000
+export const followBuy = async (look: () => Promise<string>, wait: (ms: number) => Promise<void>, before: string, amount: string, site: string, done = 'Bought') => {
+  for (let n = 0; n < BUY_LOOKS; n++) {
+    await wait(BUY_EVERY)
+    const now = await look()
+    const end = now ? buyEnd(before, now, amount, site, done) : undefined
+    if (end) return end
+  }
+  return undefined
+}
+const BUY_CHARGING = (ing: string, amount: string, site: string) => `${ing} ${amount || 'the payment'} on ${site}…`
+const BUY_UNSAID = (amount: string, site: string) => `${site} hasn't said whether ${amount || 'it'} was charged: look on View screen`
+const BUY_TOLD = (end: BuyEnd | undefined, line: string) =>
+  `{Name} pressed the payment card's button, the press went through, and Codopus read the page after it: ${line}. ${end?.kind === 'bought' ? "Carry on; don't press it again." : end?.kind === 'theirs' ? 'Ask {name} for that step alone, with `screen: true` and no buttons.' : "Don't press it again: read the page yourself and say in your report what it shows."}`
+// The card says Charging… at once and the page is read before the press; then, not waited for, it is followed to its end, said on
+// the card and told the task (`tell` takes {Name} and {name})
+export type BuyIo = { look: () => Promise<string>; wait: (ms: number) => Promise<void>; show: (said: string, isDone?: boolean) => void; tell: (text: string) => Promise<unknown> }
+export const buyStarts = async (io: BuyIo, act: Act) => {
+  const [amount, site] = [act.amount ?? '', act.site ?? '']
+  const [ing, done] = /^Buy\b/.test(act.yes) ? ['Charging', 'Bought'] : /^Send\b/.test(act.yes) ? ['Sending', 'Sent'] : ['Paying', 'Paid']
+  io.show(BUY_CHARGING(ing, amount, site))
+  const before = await io.look()
+  const ended = followBuy(io.look, io.wait, before, amount, site, done).then(async end => {
+    const line = end?.line ?? BUY_UNSAID(amount, site)
+    io.show(line, end?.kind === 'bought')
+    await io.tell(BUY_TOLD(end, line))
+    return line
+  })
+  return { ended }
+}
+// ---- A dollar sign the shell would take ----
+// `$` and a digit outside single quotes is the shell's own (an empty argument), so "Quick buy $25.00 credits" runs as "Quick buy
+// 5.00 credits" (9 Dec: an Allow pressed nothing on fal.ai). Not judged where the command makes arguments of its own (a function,
+// set --) or holds a heredoc
+export const lostDollar = (command: string) => {
+  if (/<<|\bset\s+--|\w+\s*\(\)\s*\{|\bfunction\s+\w/.test(command)) return ''
+  let quote = ''
+  let start = 0
+  for (let i = 0; i < command.length; i++) {
+    const c = command[i]
+    if (quote === "'") quote = c === "'" ? '' : quote
+    else if (c === '\\') i++
+    else if (c === "'" && !quote) quote = c
+    else if (c === '"') (quote = quote ? '' : c), (start = i)
+    else if (c === '$' && /[1-9]/.test(command[i + 1] ?? '')) {
+      const at = quote ? start + 1 : command.lastIndexOf(' ', i) + 1
+      const end = quote ? command.indexOf('"', i) : command.slice(i).search(/[\s;&|)]|$/) + i
+      const word = command.slice(at, end < 0 ? undefined : end)
+      return `Not run: the shell reads "$${command[i + 1]}" in "${cut(word, 80)}" as an empty value, so it would run as "${cut(word.replace(/\$[1-9]/g, ''), 80)}". Put those words in single quotes ('${cut(word, 80)}') and run it again.`
+    }
+  }
+  return ''
+}
+// A question that hands the person a press on the task's own screen to run: the task makes it itself (gate.tsx asks the one card)
+export const askCommandBack = (command: string) =>
+  screenCalls(command).length
+    ? "Not shown: a press on your own screen is yours to make: run that command yourself. If it pays, sends or deletes, Codopus puts one card up for {name} that says exactly what it does, and their one press there does it, even when Claude Code stopped your command. Never ask them to run it or to say whether it went through: the card tells you."
+    : lostDollar(command)
 // Where the picture of a task's screen for a card goes, kept with its question in the memory folder, and the screen's words that
 // take it with the press outlined (`box`, as the screen read it)
 export const screenShot = (memory: string, id: string, box?: number[]) => {
@@ -549,3 +684,4 @@ export const isReleased = async (git: (args: string[]) => Promise<string>, tips:
   for (const tip of tips) if ((await git(['merge-base', tip, main])) === tip) return true
   return false
 }
+

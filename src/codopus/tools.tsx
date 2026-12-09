@@ -219,6 +219,8 @@ const toolHooks = (on: On) => {
     }
     if (!given1 && POINTS_AWAY.test(asked)) return { result: named(POINTS_BACK) }
     const given0 = oneLine(typeof input.command === 'string' ? input.command : '').slice(0, 1000)
+    const pressBack = askCommandBack(given0)
+    if (pressBack) return { result: named(pressBack) }
     // (a folder as Windows writes it, C:\x, is kept with forward slashes, which every shell there takes)
     const givenCwd = typeof input.cwd === 'string' ? slashed(input.cwd.trim()) : ''
     const hasFolder = isAbsPath(givenCwd)

@@ -119,7 +119,7 @@ export type Todo = {
   // `isUndone`: a file of theirs a command changed, put back as it was (`isOutside`: found changed between commands, by an editor or a program left running); Allow makes the change again
   // `pictures`: a confirmation's picture of the task's own screen as it asked, the press marked
   // `talk`: what the person wrote on it with Answer in words, and the task's answers, the oldest first. A release's `reason` is the task's one line for it (bin/release -m), `commits` the subjects of its branch's commits main lacks, newest first, `more` how many more there are, `files` how many files it changes
-  admins?: { id: string; host: string; command: string; at: number; from?: string; isWork?: boolean; kind?: 'release' | 'file' | 'confirm'; ask?: string; about?: string; yes?: string; pictures?: string[]; isVersion?: boolean; isUndone?: boolean; isOutside?: boolean; call?: string; folder?: string; branch?: string; talk?: Talk[]; reason?: string; commits?: string[]; more?: number; files?: number }[]
+  admins?: { id: string; host: string; command: string; at: number; from?: string; isWork?: boolean; kind?: 'release' | 'file' | 'confirm'; ask?: string; about?: string; yes?: string; no?: string; screen?: string; pictures?: string[]; isVersion?: boolean; isUndone?: boolean; isOutside?: boolean; call?: string; folder?: string; branch?: string; talk?: Talk[]; reason?: string; commits?: string[]; more?: number; files?: number }[]
   startedAt: number
   // Its place in the task colours' palette: given once, the colour least used by the tasks started just before it, so tasks seen
   // together differ

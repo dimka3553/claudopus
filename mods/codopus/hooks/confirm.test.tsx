@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { commandActs, deployFolder, plainFallback, plainLines, pressAct, screenCalls, toolAct } from './confirm'
+import { lostDollar, commandActs, deployFolder, plainFallback, plainLines, pressAct, screenCalls, toolAct } from './confirm'
 
 const HOME = '/Users/sam'
 const asks = (command: string, scripts: string[] = []) => commandActs(command, scripts, HOME, `${HOME}/repo`).map(one => one.ask)
@@ -65,8 +65,14 @@ test("a press on the task's own screen is found however its runner is named or w
     ['/plug/codopus/bin/screen t browser https://example.com --as sam@example.com', []],
     ['/plug/codopus/bin/screen t type --key SLASH_PASSWORD', []],
     ['screen -r work', []],
+    // (the shell's redirections are no words of the press: 9 Dec, fal.ai's buy press was aimed at "… credits 2>" and asked nothing)
+    ["/plug/codopus/bin/screen t click 'button Quick buy $25.00 credits' 2>&1 | tail -8", [{ name: 't', verb: 'click', args: ['button Quick buy $25.00 credits'] }]],
+    ['/plug/codopus/bin/screen t click Save > out.txt', [{ name: 't', verb: 'click', args: ['Save'] }]],
   ]
   for (const [command, calls] of cases) expect([command, screenCalls(command)]).toEqual([command, calls])
+  // A dollar sign and a digit the shell would take is said back; one in single quotes, or one the command gives itself, is not
+  expect(lostDollar('echo "costs $5 now"')).toContain('it would run as "costs  now"')
+  for (const fine of ["echo 'costs $5 now'", 'echo "costs \\$5"', 'f() { echo "$1"; }; f x', 'echo "$HOME $@ $#"', "awk '{print $1}' x"]) expect(lostDollar(fine)).toBe('')
 })
 
 test('the confirmation of a press says what happens with the figures the page itself shows, never the task words; an email site asks to send the email; a page the screen finds nothing on asks nothing', () => {
@@ -81,14 +87,14 @@ test('the confirmation of a press says what happens with the figures the page it
   // What a press does comes from its button, never from the site alone: a message to Stripe's support moves no money (8 Dec: its
   // card said "once it goes, the money has left the account"), and its typed message is said with it
   const support = pressAct({ need: true, site: 'support.stripe.com', title: 'Stripe: Help & Support', button: 'Send message', how: 'click', why: 'a money site', amounts: [], lines: ['heading "How can we help?"', 'button "Search for"', 'field "Write a reply…", empty', 'text area "How can we help?", holding "Hi, Clipify payouts to Germany fail with an error"', 'button "Send message"'], print: 'support.stripe.com\nsend message\n' }, 't', true)
-  expect([support?.kind, support?.ask, support?.yes]).toEqual(['press', 'Send this message on support.stripe.com?', 'Send it'])
+  expect([support?.kind, support?.ask, support?.yes]).toEqual(['press', 'Send this message on support.stripe.com?', 'Send this message to support.stripe.com'])
   const said = support?.lines.join('\n') ?? ''
   for (const words of ['It sends the message typed on the page to support.stripe.com.', '- Message: Hi, Clipify payouts to Germany fail with an error', 'marked in red', "a sent message can't be taken back"]) expect(said).toContain(words)
   expect(said).not.toMatch(/money|Amount/)
   const others = (button: string, amounts: string[] = []) => pressAct({ need: true, site: 'dashboard.stripe.com', button, how: 'click', why: 'a money site', amounts, lines: [], print: 'x' }, 't')
   expect([others('Delete account')?.ask, others('Delete account')?.yes, others('Delete account')?.lines.join(' ')]).toEqual(['Delete with “Delete account” on dashboard.stripe.com?', 'Delete it', expect.stringContaining("what it deletes is gone")])
   expect(others('Publish')?.ask).toBe('Publish with “Publish” on dashboard.stripe.com?')
-  expect([others('Buy now', ['$7.00'])?.kind, others('Buy now', ['$7.00'])?.ask]).toEqual(['money', 'Buy $7.00?'])
+  expect([others('Buy now', ['$7.00'])?.kind, others('Buy now', ['$7.00'])?.ask, others('Buy now', ['$7.00'])?.no]).toEqual(['money', 'Buy $7.00 on dashboard.stripe.com with your saved card?', "Don't buy"])
   expect([others('Confirm', ['$40.00'])?.kind, others('Submit')?.kind, /money/.test(others('Submit')?.lines.join(' ') ?? 'money')]).toEqual(['money', 'press', false])
   expect(pressAct({ need: false }, 't')).toBeUndefined()
   // A press in a Mac app on its own screen: Send in an email app is an email, read from its "To:" and "Subject:" fields, and in a

@@ -141,6 +141,10 @@ export const pageBack = (out: string, asked: string, about: string, held: string
       `Once in, record how, so no task asks again: \`${at('details')} account ${site} --user EMAIL --signin HOW\`. Then go on to the page your question is about, fill in all you know, click into the field that is {name}'s, and ask again. A password none of these has is asked for with \`login\`; a captcha, a passkey or Touch ID with \`screen: true\`, naming it.`,
     ].filter(Boolean).join('\n')
   }
+  // A question that asks them to press a button the page shows (9 Dec: "Press Send message on my screen", with View screen alone,
+  // the person: "it should just give me a button to click, like "Send a message," and that's it")
+  const pressed = /\b(?:press|click|tap|hit)\b/i.test(asked) && !HANDS_ONLY.test(words) && !p.pay ? p.names.find(one => one.length > 2 && asked.toLowerCase().includes(one.toLowerCase())) : undefined
+  if (pressed) return `Not shown: your question asks {name} to press "${pressed}" on your screen (${shown}). Make that press yourself: if it sends, pays, deletes or publishes, Codopus puts one card up for {name} with a button that says exactly what it does, and their one press there does it. Ask for their hands on your screen only for what no button can do for them: a captcha, a passkey or Touch ID, typing a card's number.`
   const named = [...words.matchAll(LINKS)].map(one => one[0].replace(/[.,;:!?]+$/, ''))
   const here = (link: string) => {
     if (baseOf(hostOf(link)) !== baseOf(host)) return false
