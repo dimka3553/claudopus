@@ -12241,9 +12241,9 @@ const jobFiles = new Map<string, string>()
 const jobOf = (id: string, what: string, cmd: string, at: number, isWatch = false, theirs?: Seen & { now?: string }, named?: { title?: string; kind?: string }): Job => {
 const seen = jobLog.get(id) ?? theirs
 const said = describedOf(what)
-const told: JobKind = isWatch ? 'watch' : jobKindOf(cmd, what)
-const kind: JobKind = told === 'script' && named?.kind === 'cloud job' ? 'remote' : told
 const isScreen = isScreenStart(cmd)
+const told: JobKind = isWatch ? 'watch' : isScreen ? 'server' : jobKindOf(cmd, what)
+const kind: JobKind = told === 'script' && named?.kind === 'cloud job' ? 'remote' : told
 const label = isScreen ? SCREEN_ROW : labelOf(said.text || cmd, cmd)
 const now = namedNow.get(id) ?? theirs?.now
 return { id, label, isNamed: Boolean(what) && label !== labelOf('', cmd), cmd, kind, at, ...(seen ?? {}), port: portOf(cmd) ?? seen?.port, ...(named?.title && !isScreen ? { title: named.title, ...(named.kind ? { namedKind: named.kind } : {}) } : {}), ...(now ? { now } : {}) }
