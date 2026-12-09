@@ -1161,11 +1161,11 @@ test('a small card shows where the work is and a count of its to-dos; pressed, i
   // as the edge's lighter part, the rest only counted
   expect(await pane.findAll({ type: 'Svg' })).toHaveLength(1)
   expect(await pane.find({ type: 'Text', text: /^Now:$/ })).toBeUndefined()
-  expect(await pane.find({ type: 'Text', text: /^To-do / })).toBeUndefined()
-  expect((await pane.find({ type: 'Text', text: 'Now ·' }))?.props.dimColor).toBe(true)
+  expect((await pane.find({ type: 'Text', text: 'To-do 1 of 2 ·' }))?.props.dimColor).toBe(true)
   expect((await pane.find({ type: 'Text', text: /^Fit the/ }))?.props.dimColor).toBe(false)
   expect(await pane.find({ type: 'Text', text: /^Try the/ })).toBeUndefined()
-  expect((await pane.find({ type: 'Text', text: /of \d+ to-dos done/ }))?.text).toMatch(/(^| · )0 of 2 to-dos done · \d+s$/)
+  // (its to-dos are said once: the row over it counts them only while none is being done)
+  expect(await pane.find({ type: 'Text', text: /of \d+ to-dos done/ })).toBeUndefined()
   // Its edge is its to-dos, one part each: the one being done lighter than a done one, the rest a dim tint; a terminal's edge is whole
   const edgeOf = async (of: typeof pane) => (await of.findAll({ type: 'Box' })).map(b => String(b.props.backgroundColor)).filter(colour => colour.startsWith('#8A63F0'))
   expect(await edgeOf(pane)).toEqual(['#8A63F0AD', '#8A63F05C'])
@@ -1224,7 +1224,7 @@ test('a small card shows where the work is and a count of its to-dos; pressed, i
   expect((await tab.find({ type: 'Text', text: /^Fit the/ }))?.props.dimColor).toBe(true)
   expect((await tab.find({ type: 'Text', text: /^Try the/ }))?.props.strikethrough).toBe(true)
   // The list behind it is as it was
-  expect((await pane.find({ type: 'Text', text: /of \d+ to-dos done/ }))?.text).toContain('1 of 7 to-dos done')
+  expect((await pane.find({ type: 'Text', text: /^To-do \d+ of/ }))?.text).toBe('To-do 2 of 7 ·')
 
   // A helper this work starts writes into the same card, and is no card of its own, even where the engine does not name its parent
   await $.tool.call({ tool: 'Agent', tool_use_id: 'h1', agentId: 'a1', prompt: 'search', description: 'Search the docs' } as never)
@@ -1375,8 +1375,8 @@ test('past the parts the edge has, it is one bar in three shades, and the step b
   const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   const edge = (await pane.findAll({ type: 'Box' })).filter(b => String(b.props.backgroundColor).startsWith('#8A63F0'))
   expect(edge.map(b => [b.props.backgroundColor, b.props.flexGrow])).toEqual([['#8A63F0', 12], ['#8A63F0AD', 1], ['#8A63F05C', 3]])
-  expect((await pane.find({ type: 'Text', text: /of \d+ to-dos done/ }))?.text).toContain('12 of 16 to-dos done')
-  expect((await pane.find({ type: 'Text', text: /^(To-do|Now) / }))?.text).toBe('Now ·')
+  expect(await pane.find({ type: 'Text', text: /of \d+ to-dos done/ })).toBeUndefined()
+  expect((await pane.find({ type: 'Text', text: /^(To-do|Now) / }))?.text).toBe('To-do 13 of 16 ·')
   expect(await pane.find({ type: 'Text', text: /^Round step 13$/ })).toBeDefined()
   expect(await pane.find({ type: 'Text', text: /^Round step 14$/ })).toBeUndefined()
   // With nothing being done, the bar has no lighter part and no to-do is named, nor once every one is ticked: the facts row counts them
@@ -2283,7 +2283,7 @@ test("work that finishes comes to the top, outlined for two seconds, and stays t
   const kinds: Record<string, string> = {}
   const { clock, played, files } = world(on, { agents, kinds, art: true })
   // A result kept for the first task only: its card alone offers View report
-  files.set(`${MEMORY}/reports/r-a1/meta.json`, JSON.stringify({ id: 'r-a1', title: 'Fix the nose', subject: 'S', at: 1_600_000_000_000, chat: 'Heads', chatId: 'c', folder: '/repo', gist: '', files: [], agent: 'a1' }))
+  files.set(`${MEMORY}/reports/r-a1/meta.json`, JSON.stringify({ id: 'r-a1', title: 'Fix the nose', subject: 'S', at: 1_600_000_000_000, chat: 'Heads', chatId: 'c', folder: '/repo', gist: 'The nostril is closed.', files: [], agent: 'a1' }))
   files.set(`${MEMORY}/reports/r-a1/report.md`, 'The nostril is closed.\n')
   // (a drawing that reads the model before slowUntil takes until then)
   let slowUntil = 0
@@ -2338,6 +2338,9 @@ test("work that finishes comes to the top, outlined for two seconds, and stays t
   expect((await again.find({ type: 'Text', text: /^ · The nostril/ }))?.text).toBe(' · The nostril is closed on both sides.')
   for (const id of ['a2', 'a3']) expect([id, await offered(again, id)]).toEqual([id, ['Give feedback', 'Mark as done']])
   expect(await offered(again, 'a1')).toEqual(['Give feedback', 'View report', 'Mark as done'])
+  // (and the one whose result is kept says what it found under that line, in the result's own first words)
+  expect((await again.findAll({ type: 'Text', text: 'The nostril is closed.' })).length).toBe(1)
+  // (and the one whose result is kept says what it found under that line, in the result's own first words)
   expect((await again.findAll({ type: 'Button' })).map(b => String(b.props.label)).filter(label => label === 'Message' || label === 'Dismiss')).toEqual([])
   expect(await again.find({ type: 'Text', text: /^Result ready/ })).toBeUndefined()
 
