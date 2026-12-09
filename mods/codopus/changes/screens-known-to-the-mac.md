@@ -1,0 +1,1 @@
+- A task's screen now reuses one of a few displays your Mac already knows instead of making a new one each task: macOS's colour service did about 51 seconds of processor work for each new display and about 4 for a known one, the work that slowed the Mac and, with many screens at once, crashed it.
