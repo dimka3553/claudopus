@@ -144,7 +144,7 @@ test("after the chat's process was replaced, as when the app quits or drops the 
   // The chat's turn ends: a7 goes on by itself in its own run, told the app's close stopped it; a4, at work again already, is
   // sent nothing, and a3, cut off before this process, waits for its answer as it did
   await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't9', reason: 'answer' } as never)
-  expect(await until(async () => resumed.find(text => text.startsWith('a7: The Claude app closed while you worked')))).toContain('Codopus carries you on by itself now that the chat is back: go on from where you stopped')
+  expect(await until(async () => resumed.find(text => text.startsWith('a7: The Claude app closed while you worked')))).toContain('Codopus carries you on now that the chat is back: go on from where you stopped')
   expect(await until(async () => ((await lines()).cut === 1 ? true : undefined))).toBe(true)
   expect(resumed.filter(text => text.startsWith('a4: '))).toEqual([])
   let pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)

@@ -20,6 +20,8 @@ const gateTexts = async (pane: GateDrawn) => (await pane.findAll({ type: 'Text' 
 // The labels of one gate's own buttons, in the order drawn
 const gateButtons = async (pane: GateDrawn, id: string) => (await pane.findAll({ type: 'Button' })).filter(one => (one.key ?? '').startsWith(`gate-${id}-`)).map(one => String(one.props.label ?? ''))
 const ALLOWED_LINE = '✓ You pressed “Allow”'
+// (a yes that let a command through says what happens, then what came of it)
+const ALLOWED_DONE = '✓ You pressed “Allow” · Done'
 const REFUSED_LINE = "✓ You pressed “Don't allow”"
 
 test('an admin command is held however the runner is reached, and nothing else is taken for one', async ($, on) => {
@@ -124,7 +126,7 @@ test("asked each time: the call is held and its card has one block (Permission, 
   expect((await list.find({ type: 'Text', text: 'Run this as admin on this Mac?' }))?.props.color).toBeUndefined()
   expect((await until(async () => list.find({ type: 'Text', text: ALLOWED_LINE })))?.props.dimColor).toBe(true)
   expect((await until(async () => list.find({ type: 'Text', text: 'Run this as admin on this Mac?' })))?.props.dimColor).toBe(true)
-  expect((await gateTexts(list)).filter(one => one.startsWith('✓ '))).toEqual([ALLOWED_LINE])
+  expect((await gateTexts(list)).filter(one => one.startsWith('✓ '))).toEqual([ALLOWED_DONE])
   expect(await gateGreens(list)).toBe(0)
   expect(await gateButtons(list, 'b1-0')).toEqual([])
   // A minute on, it stays with its question, as an answered question does, while the card asks nothing else
@@ -147,7 +149,7 @@ test("Don't allow refuses the call with a line that says the person refused it, 
   expect(await list.find({ type: 'Text', text: 'Run this as admin on m4?' })).toBeDefined()
   await pressed(list, 'gate-b1-0-deny')
   const r = await call
-  expect(r.deny).toBe("Refused by Sam: Sam pressed Don't allow on this admin command, so it didn't run. Don't try to run it another way. Continue without it, or say what it is needed for and ask again.")
+  expect(r.deny).toBe("Refused by Sam: Sam pressed Don't allow on this admin command, so it didn't run. Don't do it another way. Continue without it, or say what it is needed for and ask again.")
   expect(admins).toEqual([])
   expect(grants()).toEqual([])
   expect((await list.find({ type: 'Text', text: 'Run this as admin on m4?' }))?.props.color).toBeUndefined()
@@ -506,7 +508,7 @@ test("the press on a task's go-ahead for a release lets that task's next release
     expect(await gateButtons(list, `${id}-r0`)).toEqual(['Allow', "Don't allow"])
     expect(grants()).toEqual([])
     await press(`gate-${id}-r0-deny`)
-    expect((await call).deny).toBe("Refused by Sam: Sam pressed Don't allow on this release, so nothing was released. Don't try to release it another way. Continue without it, or say what it is needed for and ask again.")
+    expect((await call).deny).toBe("Refused by Sam: Sam pressed Don't allow on this release, so nothing was released. Don't do it another way. Continue without it, or say what it is needed for and ask again.")
   }
   await goAhead()
   await through('r1')
@@ -518,6 +520,20 @@ test("the press on a task's go-ahead for a release lets that task's next release
   expect(await until(async () => keyed(list, 'gate-d2-c0-deny'))).toBeDefined()
   await press('gate-d2-c0-deny')
   expect((await second).deny).toContain("pressed Don't allow on the confirmation card")
+  // A delete in a service is one card for the whole command, saying what, where, why (the task's words, its task and step) and
+  // whether it can be undone, never the command (9 Dec: a swap of a GitHub profile link asked "Delete with “gh api -X DELETE …”?"
+  // and "Delete / on www.claudopus.ai?"); one Codopus can't read sends the task back to say it in plain words first
+  const swap = $.tool.call({ tool: 'Bash', tool_use_id: 's1', agentId: 'a1', command: "gh api -X DELETE user/social_accounts -f 'account_urls[]=https://www.claudopus.ai' && gh api -X POST user/social_accounts -f 'account_urls[]=https://www.codopus.ai'", description: 'Swap the profile link from claudopus.ai to codopus.ai' } as never) as Promise<{ deny?: string }>
+  expect(await until(async () => keyed(list, 'gate-s1-c0-deny'))).toBeDefined()
+  expect(await keyed(list, 'gate-s1-c1-deny')).toBeUndefined()
+  expect((await list.findAll({ type: 'Text' })).map(one => String(one.text ?? ''))).toContain('Replace the link claudopus.ai on your GitHub profile with codopus.ai?')
+  const told = (await list.findAll({ type: 'Markdown' })).map(one => String(one.props.text ?? '')).join('\n')
+  for (const words of ['**Where:** your GitHub profile.', '**Why:** “Swap the profile link from claudopus.ai to codopus.ai”, in the task\'s own words. It is part of the task “Fix the hosts file”.', '**Can it be undone:** Yes:']) expect(told).toContain(words)
+  await press('gate-s1-c0-deny')
+  await swap
+  const unread = (await $.tool.call({ tool: 'Bash', tool_use_id: 'u1', agentId: 'a1', command: 'curl -X DELETE https://api.vercel.com/v9/projects/abc', description: 'Run curl' } as never)) as { deny?: string }
+  expect(unread.deny).toContain("Not run yet: Codopus can't tell from this command what it removes or changes")
+  expect(await keyed(list, 'gate-u1-c0-deny')).toBeUndefined()
   // Once: the press allowed one run
   await asked('r2')
   // A new press, and still only that folder's release by that task: another worktree's and another task's are asked, and neither
@@ -544,8 +560,8 @@ test("a permission on a task's card is answered in words before any press: the h
   await held('w1')
   await words('w1-0', 'What is this for?')
   const said = (await call).deny ?? ''
-  expect(said).toContain('neither allowed nor refused it, and wrote to you about it instead, in their own words: “What is this for?”')
-  expect(said).toContain("Don't run it again until then")
+  expect(said).toContain('neither allowed nor refused it, and wrote to you instead: “What is this for?”')
+  expect(said).toContain("Don't run it again until Codopus tells you Sam pressed Allow")
   expect(grants()).toEqual([])
   // While the task answers, the card folds the permission to the one grey line of the words, with nothing to press (19 Nov, the
   // person: "it didn't remove the buttons that I already answered"), and the card waits on nobody
@@ -663,8 +679,8 @@ test('a gate answered on its card says what was pressed in that same card, in on
   expect(((await list.findAll({ type: 'Box' })) as { key?: string; props: Record<string, unknown> }[]).filter(one => one.key === 'outline-top' || (one.key ?? '').startsWith('done-gate-'))).toEqual([])
   const drawn = await textOrder(list)
   // In its card, under the work's title, not a line of its own at the top
-  expect(drawn.indexOf('Fix the hosts file')).toBeLessThan(drawn.indexOf(ALLOWED_LINE))
-  expect(drawn.filter(one => one === ALLOWED_LINE).length).toBe(1)
+  expect(drawn.indexOf('Fix the hosts file')).toBeLessThan(drawn.indexOf(ALLOWED_DONE))
+  expect(drawn.filter(one => one === ALLOWED_DONE).length).toBe(1)
   // Another work's gate comes in while the grey line is still said: its card, which waits, is drawn above the answered one
   await $.agent.spawn({ ...spawn, description: 'Tidy the logs', prompt: 'tidy the logs\nPlan to-do: hosts/2' } as never)
   const call2 = bash('b2', `${ADMIN} here 'id -u'`, 'a2')
@@ -672,7 +688,7 @@ test('a gate answered on its card says what was pressed in that same card, in on
   const now = await textOrder(list)
   expect(now.indexOf('Tidy the logs')).toBeGreaterThan(-1)
   expect(now.indexOf('Tidy the logs')).toBeLessThan(now.indexOf('Fix the hosts file'))
-  expect(now.indexOf(ALLOWED_LINE)).toBeGreaterThan(now.indexOf('Tidy the logs'))
+  expect(now.indexOf(ALLOWED_DONE)).toBeGreaterThan(now.indexOf('Tidy the logs'))
   await press('gate-b2-0-deny')
   await call2
 })
@@ -906,12 +922,13 @@ test("a press on a gate takes its block away in the press's own drawing and leav
   const w = await gated($, counted.on)
   w.files.set('git:top', '/repo/wt')
   w.files.set('git:branch', 'fix-it')
-  for (const [id, command, button, question, said, ends] of [
-    ['p1', `${ADMIN} here 'chmod 644 /etc/hosts'`, '0-once', 'Run this as admin on this Mac?', ALLOWED_LINE, 'ran'],
-    ['p2', `${ADMIN} here 'chmod 600 /etc/hosts'`, '0-always', 'Run this as admin on this Mac?', '✓ You pressed “Always allow this command”', 'ran'],
-    ['p3', `${ADMIN} here 'chmod 755 /etc/hosts'`, '0-deny', 'Run this as admin on this Mac?', REFUSED_LINE, 'refused'],
-    ['p4', 'hold xp4; /plug/codopus/bin/release', 'r0-once', 'Push fix-it to main?', ALLOWED_LINE, 'held'],
-    ['p5', 'hold xp5; /plug/codopus/bin/release', 'r0-deny', 'Push fix-it to main?', REFUSED_LINE, 'refused'],
+  // (a yes says what happens while its command runs, then what came of it)
+  for (const [id, command, button, question, said, ends, last] of [
+    ['p1', `${ADMIN} here 'chmod 644 /etc/hosts'`, '0-once', 'Run this as admin on this Mac?', ALLOWED_LINE, 'ran', ALLOWED_DONE],
+    ['p2', `${ADMIN} here 'chmod 600 /etc/hosts'`, '0-always', 'Run this as admin on this Mac?', '✓ You pressed “Always allow this command”', 'ran', '✓ You pressed “Always allow this command” · Done'],
+    ['p3', `${ADMIN} here 'chmod 755 /etc/hosts'`, '0-deny', 'Run this as admin on this Mac?', REFUSED_LINE, 'refused', REFUSED_LINE],
+    ['p4', 'hold xp4; /plug/codopus/bin/release', 'r0-once', 'Push fix-it to main?', ALLOWED_LINE, 'held', ALLOWED_DONE],
+    ['p5', 'hold xp5; /plug/codopus/bin/release', 'r0-deny', 'Push fix-it to main?', REFUSED_LINE, 'refused', REFUSED_LINE],
   ] as const) {
     const before = counted.seen.sleeps
     const call = w.bash(id, command)
@@ -920,7 +937,7 @@ test("a press on a gate takes its block away in the press's own drawing and leav
     expect(await w.list.find({ type: 'Text', text: question })).toBeDefined()
     // Pressed: the very next look at the panel has the line, with nothing left to press and nothing that still asks
     await pressed(w.list, base)
-    expect((await w.list.find({ type: 'Text', text: said }))?.props.dimColor).toBe(true)
+    expect((await w.list.find({ type: 'Text', text: new RegExp(`^${said.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) }))?.props.dimColor).toBe(true)
     expect((await w.list.findAll({ type: 'Button' })).some(b => (b.key ?? '').startsWith(`gate-${id}-`))).toBe(false)
     // (the question stays only in a grey row over the line, once its card keeps it)
     expect((await w.list.findAll({ type: 'Text', text: question })).some(one => one.props.color)).toBe(false)
@@ -933,7 +950,7 @@ test("a press on a gate takes its block away in the press's own drawing and leav
     // One wait was in flight while it was held, and the press started no other
     expect(counted.seen.sleeps - before).toBe(1)
     // The one line of the card is of the last press alone
-    expect((await gateTexts(w.list)).filter(one => one.startsWith('✓ '))).toEqual([said])
+    expect(await until(async () => ((await gateTexts(w.list)).includes(last) ? (await gateTexts(w.list)).filter(one => one.startsWith('✓ ')) : undefined))).toEqual([last])
   }
   w.wake()
 })
@@ -954,7 +971,7 @@ test('two presses on a gate send one answer: the first, as drawn', async ($, on)
   const r = (await call) as { deny?: string }
   expect(r.deny).toBeUndefined()
   expect(admins.length).toBe(1)
-  expect((await gateTexts(list)).filter(one => one.startsWith('✓ '))).toEqual([ALLOWED_LINE])
+  expect((await gateTexts(list)).filter(one => one.startsWith('✓ '))).toEqual([ALLOWED_DONE])
   wake()
 })
 
@@ -1057,7 +1074,7 @@ test("a short answer the person types in the chat is their press on the newest b
   expect(await until(async () => keyed(list, 'gate-r1-r0-once'))).toBeDefined()
   const switched = await say('release it and switch now so I can test')
   expect(switched).toContain('Sam\'s message "release it and switch now so I can test" is their go-ahead, taken as their press on "Allow" on the task "Fix the nose"\'s question: Push fix-nose to main?')
-  expect(switched).toContain("if it asks for anything beyond the release, send those words to that task once, as Sam's words")
+  expect(switched).toContain("If the message asks for anything beyond the release, send those words to that task once, as Sam's words")
   ;(await until(async () => holding.get('xr1; /plug/codopus/bin/release')))?.('released')
   expect((await gate).deny).toBeUndefined()
   // Then a task's go-ahead asked with its worktree: a question or a hold presses nothing and the chat says it is not pushed yet;
@@ -1074,7 +1091,7 @@ test("a short answer the person types in the chat is their press on the newest b
   const asked = await goAhead()
   for (const typed of ['is now all pushed?', "don't push yet"]) {
     const told = await say(typed)
-    expect(told).toContain(`From Codopus: the release of the task "Fix the hosts file" waits for Sam's go-ahead, and their message "${typed}" did not give it. If the message is about that release, begin your reply with one short line saying it is not pushed yet and waits for their yes, which they give by typing yes in the chat or pressing Release it, then a line of its own holding only \`“Fix the hosts file” is waiting for you.\`, which Codopus draws as that card's question with its buttons, then answer the rest of the message; if it is about something else, say nothing of the release.`)
+    expect(told).toContain(`From Codopus: the release of the task "Fix the hosts file" waits for Sam's go-ahead, and their message "${typed}" did not give it. If the message is about that release, begin your reply with one short line saying it is not pushed yet and waits for their yes, given by typing yes in the chat or pressing Release it, then a line of its own holding only \`“Fix the hosts file” is waiting for you.\`, which Codopus draws as that card's question with its buttons, then answer the rest; otherwise say nothing of the release.`)
     expect(told).toContain('A message of yours to the task approves nothing.')
   }
   // A message about something else, though it holds a word such as push, presses nothing and tells the chat nothing; one the
@@ -1091,13 +1108,13 @@ test("a short answer the person types in the chat is their press on the newest b
   expect([typedLog().length, readings().length, Boolean(await list.find({ type: 'Text', text: asked }))]).toEqual([taken, read, true])
   const yes = await say('yes, go')
   expect(yes).toContain(`is their go-ahead, taken as their press on "Release it" on the task "Fix the hosts file"'s question: ${asked}`)
-  expect(yes).toContain('send it to no task')
+  expect(yes).toContain('send this message to no task')
   expect(await gone(asked)).toBe(true)
   // Two waiting: unnamed, the chat asks which, saying "all" works; "all" presses both
   const [one, two] = [await goAhead('a1'), await goAhead('a2')]
   const which = await say('push it so I can test')
   expect(which).toContain('released nothing, as more than one release waits for their go-ahead: the task "Fix the hosts file", the task "Fix the nose".')
-  expect(which).toContain('or "release all" for every one')
+  expect(which).toContain('("release <a word of its name>", or "release all")')
   expect(Boolean(await list.find({ type: 'Text', text: one })) && Boolean(await list.find({ type: 'Text', text: two }))).toBe(true)
   const both = await say('OK to all go push it')
   expect([both.includes(one), both.includes(two)]).toEqual([true, true])
@@ -1148,7 +1165,7 @@ const screenAims = (on: On, aim: (argv: readonly string[]) => string | undefined
       const run = (c: unknown, e: { argv: readonly string[] }) => {
         // (a picture it takes is a file where it said)
         if (/\/bin\/screen$/.test(String(e.argv[0])) && e.argv[2] === 'shot') aim(e.argv)
-        const said = /\/bin\/screen$/.test(String(e.argv[0])) && e.argv[2] === 'aim' ? aim(e.argv) : undefined
+        const said = /\/bin\/screen$/.test(String(e.argv[0])) && (e.argv[2] === 'aim' || e.argv[2] === 'look') ? aim(e.argv) : undefined
         return said === undefined ? handle(c, e) : { value: { exitCode: 0, stdout: `${said}\n`, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
       }
       return Reflect.apply(to as never, self, [name, run])
@@ -1177,7 +1194,7 @@ test('a payment waits for one clear confirmation, whatever the task called it: t
   // (the command itself only under Show the command, and the task's own words for it nowhere)
   expect((await texts()).some(one => one.includes('querySelectorAll'))).toBe(false)
   expect(about).not.toContain('Finish the transfer')
-  expect((await list.findAll({ type: 'Button' })).map(one => String(one.props.label ?? ''))).toEqual(expect.arrayContaining(['Send $100.00', "Don't allow", 'Show the command']))
+  expect((await list.findAll({ type: 'Button' })).map(one => String(one.props.label ?? ''))).toEqual(expect.arrayContaining(['Send $100.00', "Don't send", 'Show the command']))
   await list.press({ key: String((await list.findAll({ type: 'Button' })).find(one => one.props.label === 'Show the command')?.key) })
   expect(await until(async () => (await texts()).find(one => one.includes('querySelectorAll')))).toBeDefined()
   // Held, nothing ran and nothing was granted
@@ -1192,7 +1209,7 @@ test('a payment waits for one clear confirmation, whatever the task called it: t
   expect((await again).deny).toBeUndefined()
   const grant = JSON.parse(files.get(grants()[0] ?? '') ?? '{}') as { host?: string; command?: string }
   expect([grants().length, grant.host, grant.command]).toEqual([1, 'screen:pay-1', 'app.slash.com\nsend payment\n$100.00'])
-  expect(await texts()).toContain('✓ You pressed “Send $100.00”')
+  expect(await texts()).toContain('Sending $100.00 on app.slash.com…')
   // and a third is asked afresh: no press carries to another
   const third = bash('s3', PRESS)
   expect(await heldOn('s3')).toBeDefined()
@@ -1203,4 +1220,69 @@ test('a payment waits for one clear confirmation, whatever the task called it: t
   files.delete('auto-refuse')
   expect(await until(async () => (pressRuns.length ? pressRuns.map(argv => argv[2]) : undefined))).toEqual([PRESS])
   expect(await texts()).not.toContain('Claude Code blocked this command. Run it anyway?')
+})
+
+// fal.ai's credits page as the task's screen read it on 9 Dec: what a press on "Quick buy $25.00 credits" would hit, and the page
+// before and after it (`look --whole`), its console's errors among the parts
+test('one command that deletes is one card and one press, however many ways it reads as a delete (9 Dec: a chained gh delete-and-add raised a card for each reading, one after the other, so a press seemed to do nothing): the pressed button stays saying Replacing… while the command runs, then Replaced; the same act again is never asked again and the task is told it went through', async ($, on) => {
+  const { bash, list, holding } = await gated($, on)
+  const DELETE = 'gh api -X DELETE user/social_accounts -f account_urls[]=https://www.claudopus.ai'
+  const CHAIN = `${DELETE} && gh api -X POST user/social_accounts -f account_urls[]=https://www.codopus.ai`
+  const texts = async () => (await list.findAll({ type: 'Text' })).map(one => String(one.text ?? ''))
+  const call = bash('h1', `hold xh1; ${CHAIN}`)
+  expect(await until(async () => keyed(list, 'gate-h1-c0-once'))).toBeDefined()
+  expect(await keyed(list, 'gate-h1-c1-once')).toBeUndefined()
+  await pressed(list, 'gate-h1-c0-once')
+  expect(await until(async () => (await texts()).find(one => one === '✓ You pressed “Replace it” · Replacing…'))).toBeDefined()
+  ;(await until(async () => holding.get(`xh1; ${CHAIN}`)))?.('done')
+  expect(((await call) as { deny?: string }).deny).toBeUndefined()
+  expect(await keyed(list, 'gate-h1-c1-once')).toBeUndefined()
+  expect(await until(async () => (await texts()).find(one => one === '✓ You pressed “Replace it” · Replaced'))).toBeDefined()
+  for (const [id, command] of [['h2', CHAIN]] as const) {
+    const again = (await bash(id, command)) as { deny?: string }
+    expect(again.deny).toContain('already pressed "Replace it" for this same act on its card, and it went through')
+    expect(await keyed(list, `gate-${id}-c0-once`)).toBeUndefined()
+  }
+})
+
+const FAL_AIM = JSON.stringify({ need: true, site: 'fal.ai', url: 'https://fal.ai/dashboard/usage-billing/credits', title: 'Credits | fal', button: 'Quick buy $25.00 credits', how: 'click', why: 'a buy button', amounts: ['$6.26', '$250', '$500', '$25.00'], lines: ['button "Credits: $6.26"', 'heading "Pay as you go"', 'choice "$250 Approx. 3,125 images"', 'choice "$500 Approx. 6,250 images"', 'field "Custom credit amount in US dollars", empty', 'button "Quick buy $25.00 credits"'], print: 'fal.ai\nquick buy $25.00 credits\n$25.00', box: [700, 256, 168, 32] })
+const falPage = (balance: string, more = '') =>
+  `window "Credits | fal - Google Chrome - Dima", its page https://fal.ai/dashboard/usage-billing/credits\n  button "Credits: ${balance}", opens a menu or window of the page at 1080,188\n  text "Current balance" at 386,420\n  text "${balance}" at 377,449\n  button "Quick buy $25.00 credits" at 784,272\n${more}  "Uncaught (in promise) Error: Trying to find a selected account" (chunk-ALOBHJJ7.js:1)\n`
+
+test('a purchase on the task\'s own screen is one card and one press (9 Dec: fal.ai\'s "Quick buy $25.00 credits" took seven presses and bought nothing): the dollar sign the shell would take is turned back before anything is asked; the card names the sum, the site and what pays, on its button too, with Don\'t buy and View screen; that one press buys it though Claude Code blocks the command, with no second card; the card says Charging…, then Bought with the balance read from the page, and the task is told', async ($, on) => {
+  let page = falPage('$6.26')
+  const { bash, list, press, pressRuns, files, clock, appended } = await gated($, screenAims(on, argv => (argv[2] === 'shot' ? undefined : argv[2] === 'look' ? page : argv.slice(3).join(' ') === 'click button Quick buy $25.00 credits' ? FAL_AIM : '{"need":false}')))
+  const SCREEN = '/plug/codopus/bin/screen fal-1 click'
+  await $.tool.call({ tool: 'Bash', tool_use_id: 's0', agentId: 'a1', command: '/plug/codopus/bin/screen fal-1 start', description: 'Serve its own screen', run_in_background: true } as never)
+  const texts = async () => (await list.findAll({ type: 'Text' })).map(one => String(one.text ?? ''))
+  const labels = async () => (await list.findAll({ type: 'Button' })).map(one => String(one.props.label ?? ''))
+  const BUY = 'Buy $25.00 on fal.ai with your saved card'
+  // The command of 9 Dec, its words in double quotes: turned back with the words the shell would have pressed, nothing asked
+  const lost = (await bash('f1', `${SCREEN} button "Quick buy $25.00 credits" 2>&1 | tail -8`)) as { deny?: string }
+  expect(lost.deny).toBe(`Not run: the shell reads "$2" in "Quick buy $25.00 credits" as an empty value, so it would run as "Quick buy 5.00 credits". Put those words in single quotes ('Quick buy $25.00 credits') and run it again.`)
+  expect(await labels()).not.toContain(BUY)
+  // Written again in single quotes, its output cut by the shell: the one card, read from the page past the redirection
+  const buy = async (id: string) => {
+    files.set('auto-refuse', 'Bash')
+    const call = bash(id, `${SCREEN} 'button Quick buy $25.00 credits' 2>&1 | tail -8`)
+    expect(await until(async () => keyed(list, `gate-${id}-c0-once`))).toBeDefined()
+    return { call }
+  }
+  const { call } = await buy('f2')
+  expect(await texts()).toContain(`${BUY}?`)
+  expect(await labels()).toEqual(expect.arrayContaining([BUY, "Don't buy", 'View screen']))
+  const about = (await list.findAll({ type: 'Markdown' })).map(one => String(one.props.text ?? '')).join('\n')
+  for (const words of ["Pressing it charges $25.00 on fal.ai now, with your saved card: the task's own screen presses “Quick buy $25.00 credits”", 'Charging…, then Bought, or Not charged and why.', "It can't be undone"]) expect(about).toContain(words)
+  await press(String((await list.findAll({ type: 'Button' })).find(one => String(one.key).startsWith('gate-f2-c0-once'))?.key))
+  await call
+  files.delete('auto-refuse')
+  // that press alone runs it, as the person's own, with no card of Claude Code's block, and the card says it is charging
+  expect(await until(async () => (pressRuns.length ? pressRuns.map(argv => argv[2]) : undefined))).toEqual([`${SCREEN} 'button Quick buy $25.00 credits' 2>&1 | tail -8`])
+  expect(await texts()).not.toContain('Claude Code blocked this command. Run it anyway?')
+  expect(await until(async () => (await texts()).find(one => one === 'Charging $25.00 on fal.ai…'))).toBeDefined()
+  // fal.ai's balance rises: Bought, with the balance the page shows, said on the card and to the task
+  page = falPage('$31.26')
+  await clock.advance(3000)
+  expect(await until(async () => (await texts()).find(one => one === '✓ Bought $25.00 on fal.ai, balance $31.26'))).toBeDefined()
+  expect(await until(async () => appended.find(one => one.startsWith('a1: ') && one.includes('Codopus read the page after it: Bought $25.00 on fal.ai, balance $31.26'))) ).toBeDefined()
 })

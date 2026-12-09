@@ -204,7 +204,7 @@ const endedLine = (run: Pick<EndedRun, 'how' | 'code'>, ran: string) =>
 // An ended command's name, as its row had it while it ran: its own words, or else what it ran in a few words, never its shell
 // line (19 Nov: "cd /Users/…; S=/private/tmp/…" and "until [ -f /private/…" stood as names under Commands ended)
 // (its title in plain words first, where the small model gave one)
-const runLabel = (run: Pick<EndedRun, 'what' | 'cmd' | 'named'>) => run.named?.title || endedName(String(run.what ?? ''), run.cmd)
+const runLabel = (run: Pick<EndedRun, 'what' | 'cmd' | 'named'>) => (isScreenStart(run.cmd ?? '') ? SCREEN_ROW : run.named?.title) || endedName(String(run.what ?? ''), run.cmd)
 // (counts only, never which: a name on the row was more than it needs, and which one is a press away in Details, 19 Nov;
 // `lost`: how many helpers failed, said as helpers so their count is never taken for the commands')
 const endedSummary = (helpers: number, runs: Pick<EndedRun, 'how'>[], lost = 0) => {

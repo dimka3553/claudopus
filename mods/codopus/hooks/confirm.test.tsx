@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { commandActs, deployFolder, plainFallback, plainLines, pressAct, screenCalls, toolAct } from './confirm'
+import { buyEnd, lostDollar, commandActs, deployFolder, plainCard, plainFallback, plainLines, pressAct, screenCalls, toolAct } from './confirm'
 
 const HOME = '/Users/sam'
 const asks = (command: string, scripts: string[] = []) => commandActs(command, scripts, HOME, `${HOME}/repo`).map(one => one.ask)
@@ -16,9 +16,20 @@ test('a command that moves money, sends an email, deletes in a service or the ho
     ['python3 pay.py', ['import requests\nrequests.post("https://api.wise.com/v1/transfers", json={"amount": 40, "currency": "eur"})'], ['Send €40 through Wise?']],
     ['curl -X POST https://api.resend.com/emails -H "Authorization: Bearer $K" --json \'{"to": "ana@example.com", "subject": "Your invoice"}\'', [], ['Send an email to ana@example.com?']],
     ['printf "hi" | mail -s "Hello" bob@example.com', [], ['Send an email to bob@example.com?']],
-    ['curl -X DELETE https://api.github.com/repos/sam/site', [], ['Delete /repos/sam/site on api.github.com?']],
-    ['gh repo delete sam/site --yes', [], ['Delete with “gh repo delete sam/site --yes”?']],
-    ['psql "$DATABASE_URL" -c "DROP TABLE users"', [], ['Delete with “psql $DATABASE_URL -c DROP TABLE users”?']],
+    // A delete in a service says what it removes and where, never the command (9 Dec: "Delete with “gh api -X DELETE
+    // user/social_accounts -f account_urls[]=htt…”?" for a swap of a link on the person's GitHub profile, and "Delete / on
+    // www.claudopus.ai?" for the link it named); a removal and an addition in one command are one replace, on one card
+    ['curl -X DELETE https://api.github.com/repos/sam/site', [], ['Delete the GitHub repository sam/site?']],
+    ['gh repo delete sam/site --yes', [], ['Delete the GitHub repository sam/site?']],
+    ['echo "gh repo delete sam/site --yes" | sh', [], ['Delete the GitHub repository sam/site?']],
+    ["gh api -X DELETE user/social_accounts -f 'account_urls[]=https://www.claudopus.ai' && gh api -X POST user/social_accounts -f 'account_urls[]=https://www.codopus.ai' >/dev/null; gh api user/social_accounts --jq '.[].url'", [], ['Replace the link claudopus.ai on your GitHub profile with codopus.ai?']],
+    ['gh api -X DELETE repos/sam/site/git/refs/heads/old', [], ['Delete the branch old of sam/site on GitHub?']],
+    ['/plug/codopus/bin/secret STRIPE_TEST_KEY here "curl -sS -X DELETE https://api.stripe.com/v1/accounts/$(cat id.txt) -u \\"\\$STRIPE_TEST_KEY:\\""', [], ['Delete the connected account on Stripe (test mode)?']],
+    ['psql "$DATABASE_URL" -c "DROP TABLE users"', [], ['Delete the table users and all its rows from the database the setting DATABASE_URL points to?']],
+    [`psql "$DATABASE_URL" <<'SQL'\ndelete from sessions;\nSQL`, [], ['Delete every row of the table sessions in the database the setting DATABASE_URL points to?']],
+    // (a file written that only names a delete or a publish runs nothing)
+    [`cat > q.sql <<'EOF'\nDROP TABLE users;\ngh repo delete sam/site\nnpm publish\nEOF\nwc -l q.sql`, [], []],
+    ['curl -X DELETE https://api.vercel.com/v9/projects/abc', [], ['Delete something on Vercel?']],
     ['rm -rf ~/Documents', [], ['Delete ~/Documents and everything in it?']],
     ['rm -rf ~/Documents/GitHub/site/build /tmp/x', [], []],
     ['cd site && vercel --prod', [], ['Put it live on Vercel?']],
@@ -54,6 +65,27 @@ test('a command that moves money, sends an email, deletes in a service or the ho
   expect(deployFolder('vercel --prod --cwd ../web', HOME, `${HOME}/repo`)).toBe(`${HOME}/web`)
 })
 
+test("one call is one card that says what happens, where, why and whether it can be undone; what Codopus can't read is said in the task's words, and a task that gave none is sent back first", () => {
+  const card = (command: string, said: string) => plainCard(commandActs(command, [], HOME, `${HOME}/repo`), { said, task: 'Rename Claudopus to Codopus', step: 'Change your profiles' })
+  const swap = card("gh api -X POST user/social_accounts -f 'account_urls[]=https://www.codopus.ai' && gh api -X DELETE user/social_accounts -f 'account_urls[]=https://www.claudopus.ai'", 'Swap the profile link to codopus.ai')
+  expect(swap.acts.map(one => [one.ask, one.yes])).toEqual([['Replace the link claudopus.ai on your GitHub profile with codopus.ai?', 'Replace it']])
+  expect(swap.acts[0]?.lines).toEqual([
+    '**What happens:** It takes https://www.claudopus.ai off the list of links on your GitHub profile and puts https://www.codopus.ai there in its place. Nothing on claudopus.ai itself is touched.',
+    '**Where:** your GitHub profile.',
+    "**Why:** “Swap the profile link to codopus.ai”, in the task's own words. It is part of the task “Rename Claudopus to Codopus”, at its step “Change your profiles”.",
+    '**Can it be undone:** Yes: the old link can be put back on your profile at any time.',
+    'Codopus read what happens from the command itself, not from what the task said; only the why is in its words.',
+  ])
+  // several acts of one command are one card, each said under its own question
+  const both = card('vercel --prod && gh repo delete sam/old --yes', 'Deploy, then delete the old repository')
+  expect(both.acts.map(one => [one.ask, one.yes, one.kind])).toEqual([['Put it live on Vercel and delete the GitHub repository sam/old?', 'Do both', 'delete']])
+  expect(both.acts[0]?.lines).toEqual(expect.arrayContaining(['**Put it live on Vercel?**', '**Delete the GitHub repository sam/old?**', expect.stringMatching(/^\*\*Can it be undone:\*\* Only partly: GitHub lets you restore/)]))
+  // a delete Codopus can't read: in the task's plain words, or the task is sent back for them
+  const told = card('curl -X DELETE https://api.vercel.com/v9/projects/abc', 'Delete the old preview project on Vercel')
+  expect([told.back, told.acts[0]?.ask, told.acts[0]?.lines[0], told.acts[0]?.lines.at(-2)]).toEqual([undefined, 'Delete the old preview project on Vercel?', '**What happens:** The task says: “Delete the old preview project on Vercel.” From the command itself Codopus reads only this: It deletes “/v9/projects/abc” on api.vercel.com.', "**Can it be undone:** Codopus can't tell from the command, so take it as no."])
+  for (const said of ['', 'Run curl', 'curl -X DELETE the project']) expect([said, card('curl -X DELETE https://api.vercel.com/v9/projects/abc', said).back]).toEqual([said, expect.stringContaining("Not run yet: Codopus can't tell from this command what it removes or changes")])
+})
+
 test("a press on the task's own screen is found however its runner is named or wrapped, an app's menu item, an app it opens and a file of this Mac it opens too; a password typed from the keychain and a web page it opens press nothing", () => {
   const cases: [string, { name: string; verb: string; args: string[] }[]][] = [
     ['/plug/codopus/bin/screen pay-1 click Send payment && /plug/codopus/bin/screen pay-1 look', [{ name: 'pay-1', verb: 'click', args: ['Send', 'payment'] }]],
@@ -65,8 +97,14 @@ test("a press on the task's own screen is found however its runner is named or w
     ['/plug/codopus/bin/screen t browser https://example.com --as sam@example.com', []],
     ['/plug/codopus/bin/screen t type --key SLASH_PASSWORD', []],
     ['screen -r work', []],
+    // (the shell's redirections are no words of the press: 9 Dec, fal.ai's buy press was aimed at "… credits 2>" and asked nothing)
+    ["/plug/codopus/bin/screen t click 'button Quick buy $25.00 credits' 2>&1 | tail -8", [{ name: 't', verb: 'click', args: ['button Quick buy $25.00 credits'] }]],
+    ['/plug/codopus/bin/screen t click Save > out.txt', [{ name: 't', verb: 'click', args: ['Save'] }]],
   ]
   for (const [command, calls] of cases) expect([command, screenCalls(command)]).toEqual([command, calls])
+  // A dollar sign and a digit the shell would take is said back; one in single quotes, or one the command gives itself, is not
+  expect(lostDollar('echo "costs $5 now"')).toContain('it would run as "costs  now"')
+  for (const fine of ["echo 'costs $5 now'", 'echo "costs \\$5"', 'f() { echo "$1"; }; f x', 'echo "$HOME $@ $#"', "awk '{print $1}' x"]) expect(lostDollar(fine)).toBe('')
 })
 
 test('the confirmation of a press says what happens with the figures the page itself shows, never the task words; an email site asks to send the email; a page the screen finds nothing on asks nothing', () => {
@@ -81,14 +119,14 @@ test('the confirmation of a press says what happens with the figures the page it
   // What a press does comes from its button, never from the site alone: a message to Stripe's support moves no money (8 Dec: its
   // card said "once it goes, the money has left the account"), and its typed message is said with it
   const support = pressAct({ need: true, site: 'support.stripe.com', title: 'Stripe: Help & Support', button: 'Send message', how: 'click', why: 'a money site', amounts: [], lines: ['heading "How can we help?"', 'button "Search for"', 'field "Write a reply…", empty', 'text area "How can we help?", holding "Hi, Clipify payouts to Germany fail with an error"', 'button "Send message"'], print: 'support.stripe.com\nsend message\n' }, 't', true)
-  expect([support?.kind, support?.ask, support?.yes]).toEqual(['press', 'Send this message on support.stripe.com?', 'Send it'])
+  expect([support?.kind, support?.ask, support?.yes]).toEqual(['press', 'Send this message on support.stripe.com?', 'Send this message to support.stripe.com'])
   const said = support?.lines.join('\n') ?? ''
   for (const words of ['It sends the message typed on the page to support.stripe.com.', '- Message: Hi, Clipify payouts to Germany fail with an error', 'marked in red', "a sent message can't be taken back"]) expect(said).toContain(words)
   expect(said).not.toMatch(/money|Amount/)
   const others = (button: string, amounts: string[] = []) => pressAct({ need: true, site: 'dashboard.stripe.com', button, how: 'click', why: 'a money site', amounts, lines: [], print: 'x' }, 't')
   expect([others('Delete account')?.ask, others('Delete account')?.yes, others('Delete account')?.lines.join(' ')]).toEqual(['Delete with “Delete account” on dashboard.stripe.com?', 'Delete it', expect.stringContaining("what it deletes is gone")])
   expect(others('Publish')?.ask).toBe('Publish with “Publish” on dashboard.stripe.com?')
-  expect([others('Buy now', ['$7.00'])?.kind, others('Buy now', ['$7.00'])?.ask]).toEqual(['money', 'Buy $7.00?'])
+  expect([others('Buy now', ['$7.00'])?.kind, others('Buy now', ['$7.00'])?.ask, others('Buy now', ['$7.00'])?.no]).toEqual(['money', 'Buy $7.00 on dashboard.stripe.com with your saved card?', "Don't buy"])
   expect([others('Confirm', ['$40.00'])?.kind, others('Submit')?.kind, /money/.test(others('Submit')?.lines.join(' ') ?? 'money')]).toEqual(['money', 'press', false])
   expect(pressAct({ need: false }, 't')).toBeUndefined()
   // A press in a Mac app on its own screen: Send in an email app is an email, read from its "To:" and "Subject:" fields, and in a
@@ -98,7 +136,7 @@ test('the confirmation of a press says what happens with the figures the page it
     pressAct({ need: true, app: true, site, url: '', title: 'Invoice', button, how, why, amounts: [], lines, print: 'x', ...(box ? { box } : {}) }, 't', true)
   const apps: [ReturnType<typeof app>, string, string, string, string[]][] = [
     [app('Send', 'key', 'an email app', 'Mail', ['field "To:", holding "anna@x.com"', 'field "Subject:", holding "Invoice for March"']), 'email', 'Send this email to anna@x.com?', 'Send it', ['presses a key that chooses “Send” in Mail (“Invoice”), on its own screen. It sends the email.', '- Subject: Invoice for March', "a sent email can't be taken back", 'Codopus read this from the window itself']],
-    [app('', 'enter', 'a messaging app', 'Messages'), 'press', 'Send this message in Messages?', 'Send it', ['presses Enter in Messages', 'It sends the message typed in Messages.', "a sent message can't be taken back"]],
+    [app('', 'enter', 'a messaging app', 'Messages'), 'press', 'Send this message in Messages?', 'Send this message in Messages', ['presses Enter in Messages', 'It sends the message typed in Messages.', "a sent message can't be taken back"]],
     [app('Empty Trash', 'menu', 'a file manager', 'Finder'), 'delete', 'Delete with “Empty Trash” in Finder?', 'Delete it', ['chooses “Empty Trash” from its menus in Finder', 'It deletes something.', "The picture is the task's screen as it is now."]],
     [app('Don’t Save', 'click', 'an app', 'TextEdit', [], [10, 10, 80, 24]), 'delete', 'Throw away the unsaved changes in TextEdit?', 'Throw them away', ['It throws away the unsaved changes.', "the changes it throws away are gone", 'with “Don’t Save” marked in red']],
     [app('Replace', 'enter', 'a file manager', 'Finder'), 'delete', 'Overwrite what is there with “Replace” in Finder?', 'Replace it', ['presses Enter, which presses “Replace”, in Finder', 'It overwrites what is there.']],
@@ -145,4 +183,16 @@ test("a blocked command's plain words are the model's four lines, each under its
   expect(plainLines('Does: Lists files.\nChanges: Nothing, it only reads\nUndo: Yes, nothing to undo\nMoney: None')).toHaveLength(3)
   expect(plainLines('title: Old title')).toBeUndefined()
   expect(plainFallback('Look up the name servers')[0]).toBe('**What it does:** Look up the name servers')
+})
+
+test("after a payment press the page is read for how it went: a balance that rose is Bought, with the balance; a decline is Not charged in the page's own words; a bank's check is the person's; the page's console counts for nothing; a transfer is Sent where the balance falls", () => {
+  const fal = (balance: string, more = '') => `window "Credits | fal", its page https://fal.ai/dashboard/usage-billing/credits\n  button "Credits: ${balance}" at 1080,188\n  text "Current balance" at 386,420\n  text "${balance}" at 377,449\n  button "Quick buy $25.00 credits" at 784,272\n${more}`
+  const before = fal('$6.26')
+  expect(buyEnd(before, fal('$31.26'), '$25.00', 'fal.ai')).toEqual({ kind: 'bought', line: 'Bought $25.00 on fal.ai, balance $31.26' })
+  expect(buyEnd(before, fal('$6.26', '  alert "Your card was declined." at 640,300\n'), '$25.00', 'fal.ai')).toEqual({ kind: 'unpaid', line: 'Not charged: fal.ai says “Your card was declined.”' })
+  expect(buyEnd(before, fal('$6.26', '  heading "3D Secure authentication" at 640,200\n'), '$25.00', 'fal.ai')?.kind).toBe('theirs')
+  expect(buyEnd(before, fal('$6.26', '  "Uncaught (in promise) Error: payment failed" (chunk-AB12.js:1)\n'), '$25.00', 'fal.ai')).toBeUndefined()
+  expect(buyEnd(before, before, '$25.00', 'fal.ai')).toBeUndefined()
+  const bank = (balance: string) => `  text "Available balance" at 10,10\n  text "${balance}" at 10,40\n`
+  expect(buyEnd(bank('$5,694.12'), bank('$5,594.12'), '$100.00', 'app.slash.com', 'Sent')?.line).toBe('Sent $100.00 on app.slash.com, balance $5,594.12')
 })

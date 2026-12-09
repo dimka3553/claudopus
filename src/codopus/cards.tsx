@@ -57,6 +57,7 @@ const longAsked = new Set<string>()
 const partsAsked = new Set<string>()
 // A hand-back whose sites were checked (siteWrong), once a result
 const siteChecked = new Set<string>()
+const repeatAsked = new Set<string>()
 // The sites a short result names that its project knows by another domain of the same name (7 Dec: clipify.so for clipify.app),
 // from the project's files in its task's worktree, else its topic's folder, and its topic's page
 const siteWrong = async ($: EngineInterface, one: Todo, head: string) => {

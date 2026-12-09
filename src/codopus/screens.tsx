@@ -1,10 +1,12 @@
 // A task's own screen (bin/screen, hooks/screen.ts): the person's window onto it, and its end with its task
 
-// Whether a card says its task is using its own screen now (screen.ts SCREEN_IDLE): what the screen's command wrote last
-const screenShown = (one: Todo) => {
-  const name = screenOf(one)
+// Whether a card shows its task's own screen, with View screen: for as long as the screen runs (screen.ts SCREEN_IDLE_LINE)
+const screenShown = (one: Todo) => Boolean(screenOf(one))
+// Its line: Using while the task uses it now, by what the screen's command wrote last
+const screenLineOf = (one: Todo) => {
+  const name = screenOf(one) ?? ''
   const id = one.bg?.find(b => screenOf({ bg: [b] }))?.id ?? ''
-  return Boolean(name) && (viewing.has(name ?? '') || Boolean(one.ask?.screen) || !SCREEN_IDLE.test((jobLog.get(id) ?? one.seenJobs?.[id])?.latest ?? ''))
+  return viewing.has(name) || buying.has(one.id) || Boolean(one.admins?.some(gate => gate.screen)) || Boolean(one.ask?.screen) || !SCREEN_IDLE.test((jobLog.get(id) ?? one.seenJobs?.[id])?.latest ?? '') ? SCREEN_LINE : SCREEN_IDLE_LINE
 }
 
 // A picture of a task's own screen as it stands now, for the card that asks about it (a confirmation, a question about its

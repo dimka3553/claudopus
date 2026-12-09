@@ -26,7 +26,7 @@ let driver: Parameters<TestBody>[0] | undefined
 // which it is and how many there are. The build gives each test of the area its piece, so the pieces take about as long as each
 // other (by src/codopus/tests/seconds.json); a test it could not name, one a loop makes, goes by its place, the nth to piece n
 const PIECE = (globalThis as { codopusPiece?: readonly [number, number] }).codopusPiece ?? [0, 1]
-const PIECE_OF: { readonly [name: string]: number } = {"a question nobody answers on its card is said again at 15 minutes and an hour, once each, and no more once answered; with each message of the person the chat reads what every card shows and is told never to remind them of it":0,"where the bar above the prompt takes a box, a card's answers end with Answer in words, which opens the one box in that bar and never in the panel or its Details, whose window the app drags to a box that holds the cursor (15 Nov); Close takes it away with what was typed kept; one box at a time; Message on a Done card opens the same box, and what is sent from it starts that task again; nothing is ever put into the chat's own box":1,"while drawings of the panel are slow, as under seven tasks and their commands, one drawn afresh moments ago is given again as it was, buttons and all, until the gap is over, so a click amid a stream of changes names a button still there; a quick drawing and a press are drawn at once; a drawing under way as the person begins a click is not waited for":2,"work that needs the person's hands asks: its card stands out first with the question in its block, the text to paste with its Copy, and only the answers the task gave and Set aside, with Answer in words after them; what is typed goes in the one box above the chat, and each answer goes back to the work":3,"once the person has answered, by a button or in their own words, the question folds at once to one grey row on the card with one grey line of the answer under it, which stay and open Details, where both are whole; a press holds the rows the question took for a moment; the same ask asked again comes back fresh, in the panel and the chat: the 14 Nov \"I would say maybe stop it\" to \"Should I stop the depth job?\", the 19 Nov \"no need to keep showing the question\", and the 29 Nov \"the question should still remain, so I know what I've answered to and what my answer was\"":4,"an ask outlives the work that made it: amber after the work ends, with the buttons the work gave it and Set aside alone added, until the person answers":5,"in a chat the app runs on another Mac over ssh, a key the runners need is typed in the box above the chat and goes only into the keychain; a password or key the person refuses goes with one grey line":5,"the panel's recorder writes nothing unless switched on, and switched on writes the drawings, focus and typing as counts, never a letter typed, and switches itself off":4,"a reply never waits behind a long command: one that may run for minutes is refused with the same call to send in the background, a wait for the person is refused, and a reply given while a short one is held open is taken at once":3,"while the person types into an ask the panel holds its drawing whole, as other cards move, start and finish around it: the 15 Nov panel that jumped to its bottom and flickered with every letter typed":5,"two asks for the panel or the bar that come together, as from two windows of a chat or the engine's push beside the mod's, ask for nothing again: the ask that comes while a drawing is made waits for it and is given it as made, so they never overtake each other without end, each drawing a new pane under the pointer whose hover goes out":2,"work acting on a reply in words to an ask it keeps open is purple, in the panel and the terminal, with no buttons, its question folded to the reply on the card and whole in Details and the terminal's band; stopped again it is amber with them: the 13 Nov \"Explain to me the exact differences first.\" to \"Release PR 54 to production?\"":4,"a reply in words that does not settle an ask keeps it, and the card active, with nothing to press while the work acts on it, until it is settled: the 13 Nov \"Show me images first.\" to work that asked \"Release it?\" and handed in its report":3,"the bar above the prompt on the desktop, drawn as often as the panel under load, is given again as it was for a second after each drawing made afresh, and a tab of the mod's through a click on its buttons, so a click names one still there; both are then drawn afresh by themselves":5,"where the bar above the prompt takes a box, a key or a password has no field in the panel, whose window the app drags to a field that holds the cursor: Paste it, Type it or Answer in words opens the one box in the bar; the key goes only to the keychain, a password only sealed to the command that asked, words only to that command, and words that look like the key itself are held until the person says which":2,"with nothing running the panel is not drawn again at all, so what is under the pointer stays as it is and a press reaches it":4,"a button the panel draws again with the same key and the same look keeps the number the engine gave it, though the panel was drawn anew around it, so a click on the drawing still on screen names a button the engine still holds":3,"while the person types into a card's reply box the list's running times stand still, and move again once they stop":5,"a card never goes back to an older picture once a newer one was shown, however the view moves between the top and scrolled down, and its answered question leaves no space: the 19 Nov card that \"went big, then small, then big again\" after Release it, and the space after Release it":2,"a press on an ask shows it answered in the press's own drawing, before the answer is written, with no buttons or box left":4,"while the person uses the panel its running times stand still, and move again once they stop; an ask that comes meanwhile shows at once":3,"a button answer pressed by mistake is taken back from its card while the card says it: the question comes back with its buttons, the work is told not to act on it, and the next press answers; gone once the work asks again: the 16 Nov press that landed on an answer while reaching for the picture":1,"a key box keeps what is typed in it without drawing it back, and holds the panel while it is typed into":5,"a press on one ended work's ask leaves the other asks' buttons where they were: the 14 Nov \"Release it\" pressed from a phone right after another card's, on the keys it last drew, which ran nothing":2,"on a Windows PC a command for the person is given to copy, with no Open in Terminal, and Attach and Paste take files from Windows' own Open box and clipboard":4,"with only a Details tab in front, or the Servers tab open, the mod still asks for no more than a drawing every ten seconds":3,"with work running and nothing new, the panel is drawn afresh only every ten seconds and nothing it reads is written over with the same: the 15 Nov hover that flickered each second":1,"a chat on this Mac's own screen is told of a key and its panel opened the same way; in the terminal, where the bar above the prompt draws no field, the key's block has the one field itself, which Answer in words turns to words and back":5,"a request of another chat's, or of this chat's with no runner of its own running, is drawn nowhere here; this chat's own while its runner runs is drawn":2,"an answer that could not be written says so on the card and puts its buttons back; pressed again it goes":4,"an ask carries what it is about, whole, on the small card, in Details and in the chat: the 13 Nov \"Release PR 54, with the exact differences as explained in the chat?\" asked before its explanation arrived":3,"every ask also shows in the chat as the mod's notice, never as the person's message, with its answers and pictures; an answer typed there reaches the work and the card stops asking; a question with buttons and no picture is drawn as one, opened once, once Config turns it on":1,"with work running and nobody typing, the panel is drawn again at once for anything new, but for its running times alone only every ten seconds, so a button under the pointer keeps its hover and takes its click":5,"a block words what the runners ask from the fields of the request: a key by name, a Mac by host, why it asks again, and a key saved by hand by its name first; each kind with its own label and buttons":2,"a copy a reload replaced wakes no work: its timers stop, an answer left for its work stays for the copy in charge, and a press it still gets goes to the chat":4,"a hand-written request with made-up text shows the panel's own wording or nothing":3,"a press on a question that moved under the pointer a moment before does nothing and says so: with two cards waiting, the first answered goes to its own place, the second moves up, and its Answer in words, pressed just then, opens no box until pressed again, then opens it for that card (19 Nov: an answer in words went to the card that slid under the pointer)":1,"a question stands alone, checked as the task asks it: the 7 Dec \"Go with: 1 Jan creators connect again under Clipify Labs …?\" that came as one line and two buttons, its reasons only in an earlier result":2,"a run with nothing to draw on takes no request, so the runner knows no panel asks":4,"a task asks the person one thing at a time: its new question takes the place of its own earlier one still open, which it is told to ask again once this one is answered, and the chat hears the earlier one was taken back; a key box stays beside it, and an answer goes to the question shown: the 7 Dec card that asked \"Am I signed in?\" beside another question":5,"a task is told its topic, that topic's page and what git says of its repo now, with no word of them from the chat":3,"a task is told what was set aside before in the area its words are about, and why":1,"a task that needs a connector that is missing or needs signing in puts nothing on its card: it has the chat show the app's own Connect button, which only the person's press uses (28 Nov: a task gave Dima steps through Settings for Higgsfield, and \"authenticate it\" showed no button)":2,"an answer to ended work that cannot be started again is left in the chat as the mod's notice and a row its model reads, never in the person's place":4,"in a chat run from another Mac a command for the person is given whole, with its folder, and nothing offers to open a terminal here":5,"Release it on a go-ahead asked with its worktree reaches the task as its answer and lets that card's release runs for that folder through with no second question until one has gone out: a run again after one that stopped before pushing goes through too (21 Nov, a second Allow after Release it), and one after it went out is asked on the card":3,"two presses on an ask, the second on the drawing before the first was taken, send one answer":1}
+const PIECE_OF: { readonly [name: string]: number } = {"a question nobody answers on its card is said again at 15 minutes and an hour, once each, and no more once answered; with each message of the person the chat reads what every card shows and is told never to remind them of it":0,"where the bar above the prompt takes a box, a card's answers end with Answer in words, which opens the one box in that bar and never in the panel or its Details, whose window the app drags to a box that holds the cursor (15 Nov); Close takes it away with what was typed kept; one box at a time; Message on a Done card opens the same box, and what is sent from it starts that task again; nothing is ever put into the chat's own box":1,"while drawings of the panel are slow, as under seven tasks and their commands, one drawn afresh moments ago is given again as it was, buttons and all, until the gap is over, so a click amid a stream of changes names a button still there; a quick drawing and a press are drawn at once; a drawing under way as the person begins a click is not waited for":2,"work that needs the person's hands asks: its card stands out first with the question in its block, the text to paste with its Copy, and only the answers the task gave and Set aside, with Answer in words after them; what is typed goes in the one box above the chat, and each answer goes back to the work":3,"once the person has answered, by a button or in their own words, the question folds at once to one grey row on the card with one grey line of the answer under it, which stay and open Details, where both are whole; a press holds the rows the question took for a moment; the same ask asked again comes back fresh, in the panel and the chat: the 14 Nov \"I would say maybe stop it\" to \"Should I stop the depth job?\", the 19 Nov \"no need to keep showing the question\", and the 29 Nov \"the question should still remain, so I know what I've answered to and what my answer was\"":4,"an ask outlives the work that made it: amber after the work ends, with the buttons the work gave it and Set aside alone added, until the person answers":5,"in a chat the app runs on another Mac over ssh, a key the runners need is typed in the box above the chat and goes only into the keychain; a password or key the person refuses goes with one grey line":5,"the panel's recorder writes nothing unless switched on, and switched on writes the drawings, focus and typing as counts, never a letter typed, and switches itself off":4,"a reply never waits behind a long command: one that may run for minutes is refused with the same call to send in the background, a wait for the person is refused, and a reply given while a short one is held open is taken at once":3,"while the person types into an ask the panel holds its drawing whole, as other cards move, start and finish around it: the 15 Nov panel that jumped to its bottom and flickered with every letter typed":5,"two asks for the panel or the bar that come together, as from two windows of a chat or the engine's push beside the mod's, ask for nothing again: the ask that comes while a drawing is made waits for it and is given it as made, so they never overtake each other without end, each drawing a new pane under the pointer whose hover goes out":2,"work acting on a reply in words to an ask it keeps open is purple, in the panel and the terminal, with no buttons, its question folded to the reply on the card and whole in Details and the terminal's band; stopped again it is amber with them: the 13 Nov \"Explain to me the exact differences first.\" to \"Release PR 54 to production?\"":4,"a reply in words that does not settle an ask keeps it, and the card active, with nothing to press while the work acts on it, until it is settled: the 13 Nov \"Show me images first.\" to work that asked \"Release it?\" and handed in its report":3,"the bar above the prompt on the desktop, drawn as often as the panel under load, is given again as it was for a second after each drawing made afresh, and a tab of the mod's through a click on its buttons, so a click names one still there; both are then drawn afresh by themselves":5,"where the bar above the prompt takes a box, a key or a password has no field in the panel, whose window the app drags to a field that holds the cursor: Paste it, Type it or Answer in words opens the one box in the bar; the key goes only to the keychain, a password only sealed to the command that asked, words only to that command, and words that look like the key itself are held until the person says which":2,"with nothing running the panel is not drawn again at all, so what is under the pointer stays as it is and a press reaches it":4,"a button the panel draws again with the same key and the same look keeps the number the engine gave it, though the panel was drawn anew around it, so a click on the drawing still on screen names a button the engine still holds":3,"while the person types into a card's reply box the list's running times stand still, and move again once they stop":5,"a card never goes back to an older picture once a newer one was shown, however the view moves between the top and scrolled down, and its answered question leaves no space: the 19 Nov card that \"went big, then small, then big again\" after Release it, and the space after Release it":2,"a press on an ask shows it answered in the press's own drawing, before the answer is written, with no buttons or box left":4,"while the person uses the panel its running times stand still, and move again once they stop; an ask that comes meanwhile shows at once":3,"a button answer pressed by mistake is taken back from its card while the card says it: the question comes back with its buttons, the work is told not to act on it, and the next press answers; gone once the work asks again: the 16 Nov press that landed on an answer while reaching for the picture":1,"a key box keeps what is typed in it without drawing it back, and holds the panel while it is typed into":5,"a press on one ended work's ask leaves the other asks' buttons where they were: the 14 Nov \"Release it\" pressed from a phone right after another card's, on the keys it last drew, which ran nothing":2,"on a Windows PC a command for the person is given to copy, with no Open in Terminal, and Attach and Paste take files from Windows' own Open box and clipboard":4,"with only a Details tab in front, or the Servers tab open, the mod still asks for no more than a drawing every ten seconds":3,"with work running and nothing new, the panel is drawn afresh only every ten seconds and nothing it reads is written over with the same: the 15 Nov hover that flickered each second":1,"a chat on this Mac's own screen is told of a key and its panel opened the same way; in the terminal, where the bar above the prompt draws no field, the key's block has the one field itself, which Answer in words turns to words and back":5,"a request of another chat's, or of this chat's with no runner of its own running, is drawn nowhere here; this chat's own while its runner runs is drawn":2,"an answer that could not be written says so on the card and puts its buttons back; pressed again it goes":4,"an ask carries what it is about, whole, on the small card, in Details and in the chat: the 13 Nov \"Release PR 54, with the exact differences as explained in the chat?\" asked before its explanation arrived":3,"every ask also shows in the chat as the mod's notice, never as the person's message, with its answers and pictures; an answer typed there reaches the work and the card stops asking; a question with buttons and no picture is drawn as one, opened once, once Config turns it on":1,"with work running and nobody typing, the panel is drawn again at once for anything new, but for its running times alone only every ten seconds, so a button under the pointer keeps its hover and takes its click":5,"a block words what the runners ask from the fields of the request: a key by name, a Mac by host, why it asks again, and a key saved by hand by its name first; each kind with its own label and buttons":2,"a copy a reload replaced wakes no work: its timers stop, an answer left for its work stays for the copy in charge, and a press it still gets goes to the chat":4,"a hand-written request with made-up text shows the panel's own wording or nothing":3,"a press on a question that moved under the pointer a moment before does nothing and says so: with two cards waiting, the first answered goes to its own place, the second moves up, and its Answer in words, pressed just then, opens no box until pressed again, then opens it for that card (19 Nov: an answer in words went to the card that slid under the pointer)":1,"a question stands alone, checked as the task asks it: the 7 Dec \"Go with: 1 Jan creators connect again under Clipify Labs …?\" that came as one line and two buttons, its reasons only in an earlier result":2,"a run with nothing to draw on takes no request, so the runner knows no panel asks":4,"a task asks the person one thing at a time, and never in place of the one they may be answering: a question asked while its own is open waits its turn under it, shown as next, and comes up with its buttons once that one is answered, with nothing taken back in the chat; a key box stays beside it, an answer goes to the question shown, and the same question asked again takes its own place: the 9 Dec \"Put the Codopus name live on dima.ua?\" swapped for another while the person answered it":5,"a task is told its topic, that topic's page and what git says of its repo now, with no word of them from the chat":3,"a task is told what was set aside before in the area its words are about, and why":1,"a task that needs a connector that is missing or needs signing in puts nothing on its card: it has the chat show the app's own Connect button, which only the person's press uses (28 Nov: a task gave Dima steps through Settings for Higgsfield, and \"authenticate it\" showed no button)":2,"an answer to ended work that cannot be started again is left in the chat as the mod's notice and a row its model reads, never in the person's place":4,"in a chat run from another Mac a command for the person is given whole, with its folder, and nothing offers to open a terminal here":5,"Release it on a go-ahead asked with its worktree reaches the task as its answer and lets that card's release runs for that folder through with no second question until one has gone out: a run again after one that stopped before pushing goes through too (21 Nov, a second Allow after Release it), and one after it went out is asked on the card":3,"two presses on an ask, the second on the drawing before the first was taken, send one answer":1}
 let declared = 0
 function test(name: string, body: TestBody): void
 function test(name: string, options: { timeoutMs?: number }, body: TestBody): void
@@ -1321,6 +1321,7 @@ test('work that needs the person\'s hands asks: its card stands out first with t
   await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k6', agentId: 'a2', text: 'Open the plugin directory and submit the form.', copy: 'Open the plugin directory page and fill in the form with the details' } as never)
   expect((await list.findAll({ type: 'Button' })).some(b => b.props.label === 'Copy')).toBe(false)
   // A web address in the ask is a link to press, on the card and in Details, and one to paste is a link beside its Copy
+  await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k6c', agentId: 'a2', text: '' } as never)
   await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k7', agentId: 'a2', text: 'Is https://claude.ai/directory/manage the page for the listing?', copy: 'https://github.com/dimka3553/codopus' } as never)
   const hrefs = async (pane: typeof list) => (await pane.findAll({ type: 'Link' })).map(one => one.props.href)
   expect(await until(async () => ((await hrefs(list)).includes('https://claude.ai/directory/manage') ? true : undefined))).toBe(true)
@@ -1329,6 +1330,7 @@ test('work that needs the person\'s hands asks: its card stands out first with t
 
   // A command for the person to type is shown with its Copy and an Open in Terminal button; nothing opens by itself, and the work
   // is told to open none
+  await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k7c', agentId: 'a2', text: '' } as never)
   const told = await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k4', agentId: 'a2', text: 'Sign in to GitHub.', command: "gh auth login --hostname 'github.com'", cwd: '/repo/site' } as never)
   expect(told.result).not.toContain('mcp__terminal__open_terminal_tab')
   expect(told.result).toContain('Do not open a terminal for it')
@@ -1352,6 +1354,7 @@ test('work that needs the person\'s hands asks: its card stands out first with t
   expect(await until(async () => (await list.findAll({ type: 'Button' })).find(b => b.props.label === '✓ Typed, not run yet'))).toBeDefined()
   expect(terminals).toEqual([])
   // A folder with a quote in its name is quoted whole
+  await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k4c', agentId: 'a2', text: '' } as never)
   await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k4b', agentId: 'a2', text: 'Run it here.', command: 'make', cwd: "/repo/it's here" } as never)
   const before2 = shown.length
   await list.press({ key: (await list.findAll({ type: 'Button' })).find(b => b.props.label === 'Open in Terminal')?.key ?? '' })
@@ -1831,7 +1834,7 @@ test('Release it on a go-ahead asked with its worktree reaches the task as its a
   files.set('git:main', 'main1 main0')
   const RELEASE = 'hold xr1; /plug/codopus/bin/release'
   const asked = await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k1', agentId: 'a1', text: 'Release the nose fix?', details: 'It straightens the nose.', choices: ['Release it'], release: '/repo/wt' } as never)
-  expect(asked.result).toContain('A press on Release it also allows your runs of the release runner for /repo/wt until one has gone out, with no second question')
+  expect(asked.result).toContain('A press on Release it also allows your runs of the release runner for /repo/wt until one has gone out')
   expect(await until(async () => ((await askButtons(list, 'a1')).length ? askButtons(list, 'a1') : undefined))).toEqual(['Release it'])
   // The press is the task's answer, with what it allows; it has no way back
   await list.press({ key: (await list.findAll({ type: 'Button' })).find(b => b.props.label === 'Release it')?.key ?? '' })
@@ -2077,7 +2080,7 @@ test('a button answer pressed by mistake is taken back from its card while the c
   await list.unmount()
 })
 
-test('a task asks the person one thing at a time: its new question takes the place of its own earlier one still open, which it is told to ask again once this one is answered, and the chat hears the earlier one was taken back; a key box stays beside it, and an answer goes to the question shown: the 7 Dec card that asked "Am I signed in?" beside another question', async ($, on) => {
+test('a task asks the person one thing at a time, and never in place of the one they may be answering: a question asked while its own is open waits its turn under it, shown as next, and comes up with its buttons once that one is answered, with nothing taken back in the chat; a key box stays beside it, an answer goes to the question shown, and the same question asked again takes its own place: the 9 Dec "Put the Codopus name live on dima.ua?" swapped for another while the person answered it', async ($, on) => {
   const { appended, clock } = world(on)
   await $.session.start(start)
   await $.prompt.submit({ text: 'fix the security findings', wait: false, origin: composer })
@@ -2090,38 +2093,47 @@ test('a task asks the person one thing at a time: its new question takes the pla
   const KEY = 'You paste a Cloudflare token for the mail record'
   const ask = (id: string, fields: Record<string, unknown>) => $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: id, agentId: 'a1', ...fields } as never)
   const texts = async () => (await list.findAll({ type: 'Text' })).filter(one => !one.props.dimColor).map(one => String(one.text ?? '')).filter(one => [SANDBOX, CONSENT, KEY, DOMAIN].includes(one))
+  const nexts = async () => (await list.findAll({ type: 'Text' })).map(one => String(one.text ?? '')).filter(one => one.startsWith('Next: '))
   await ask('q1', { text: SANDBOX, details: 'Only this Mac reaches the sandbox.', choices: ['Release it'] })
   expect(await until(async () => ((await texts()).includes(SANDBOX) ? true : undefined))).toBe(true)
   await clock.advance(1000)
   const second = String((await ask('q2', { text: CONSENT, details: 'The consent screen says what is kept.', choices: ['Release it', "Don't release"] })).result)
-  expect(second).toContain(`Your earlier question ("${SANDBOX}") is off your card: a task asks the person one thing at a time. Ask it again once this one is answered`)
-  expect(second).not.toContain('open questions')
-  expect(await until(async () => ((await texts()).includes(SANDBOX) ? undefined : await texts()))).toEqual([CONSENT])
-  expect(await askButtons(list, 'a1')).toEqual(['Release it', "Don't release", 'Answer in words'])
-  // The chat is told the first one was taken back, so it does not pass on an answer to it
-  expect(await until(async () => appended.find(line => line.includes('took back its question') && line.includes(SANDBOX)))).toBeDefined()
-  // A key's box stays beside the question, and the next question takes the place of the one before
+  expect(second).toContain(`Queued on your card under your open question ("${SANDBOX}")`)
+  await clock.advance(1000)
+  expect(await texts()).toEqual([SANDBOX])
+  expect(await nexts()).toEqual([`Next: “${CONSENT}” · after this one`])
+  expect(await askButtons(list, 'a1')).toEqual(['Release it', 'Answer in words'])
+  expect(appended.some(line => line.includes('took back its question'))).toBe(false)
+  // A key's box stays beside the question, and a third question waits behind the second
   await clock.advance(1000)
   await ask('q3', { text: KEY, key: 'CLOUDFLARE_DNS_TOKEN', from: 'https://dash.cloudflare.com/profile/api-tokens' })
   await clock.advance(1000)
   await ask('q4', { text: DOMAIN })
-  expect(await until(async () => ((await texts()).includes(CONSENT) ? undefined : await texts()))).toEqual([KEY, DOMAIN])
+  expect(await until(async () => ((await texts()).includes(KEY) ? await texts() : undefined))).toEqual([SANDBOX, KEY])
+  expect(await nexts()).toEqual([`Next: “${CONSENT}” · after this one`, `Next: “${DOMAIN}” · after this one`])
   expect((await list.findAll({ type: 'Button' })).some(one => one.props.label === 'Paste it')).toBe(true)
-  // An answer in words goes to the question shown (pressed once the card has stood still)
+  // Answered, the open one goes and the next comes up with its own buttons, and in the chat
+  await clock.advance(2000)
+  await list.press({ key: String((await list.findAll({ type: 'Button' })).find(one => String(one.key ?? '').startsWith('ask-a1-') && one.props.label === 'Release it')?.key) })
+  expect(await until(async () => ((await texts()).includes(CONSENT) ? await texts() : undefined))).toEqual([CONSENT, KEY])
+  expect(await until(async () => appended.find(line => line.includes(CONSENT) && !line.includes('Queued')))).toBeDefined()
+  expect(await nexts()).toEqual([`Next: “${DOMAIN}” · after this one`])
+  // An answer in words goes to the question shown, and brings the last one up
   await clock.advance(2000)
   await pressed(list, 'ask-a1-inbar')
   const box = await until(async () => (await bar.findAll({ type: 'Input' })).find(one => (one.key ?? '').startsWith('band-a1-reply-answer-')))
-  expect((await oneBox(bar)).head).toBe('↳ Your answer to “Fix the security findings”')
-  await bar.input({ key: box?.key ?? '', text: 'codopus.ai' })
-  expect(await until(async () => appended.find(line => line.startsWith('a1: ') && line.includes('codopus.ai')))).toContain(`replied to your question ("${DOMAIN}")`)
-  expect(await until(async () => ((await texts()).includes(DOMAIN) ? undefined : await texts()))).toEqual([KEY])
-  // Asked again once that is answered, the earlier one is back, once, and the same question said again takes its own place
+  await bar.input({ key: box?.key ?? '', text: 'keep it short' })
+  expect(await until(async () => appended.find(line => line.startsWith('a1: ') && line.includes('keep it short')))).toContain(`replied to your question ("${CONSENT}")`)
+  expect(await until(async () => ((await texts()).includes(DOMAIN) ? await texts() : undefined))).toEqual([KEY, DOMAIN])
+  // The same question said again takes its own place, never a turn behind itself
   await clock.advance(1000)
-  await ask('q5', { text: CONSENT, details: 'The consent screen says what is kept.', choices: ['Release it', "Don't release"] })
-  const again = String((await ask('q6', { text: CONSENT, details: 'The consent screen says what is kept.', choices: ['Release it', "Don't release"] })).result)
-  expect(again).not.toContain('off your card')
+  const again = String((await ask('q5', { text: DOMAIN })).result)
+  expect(again).not.toContain('Queued')
   await clock.advance(1000)
-  expect((await texts()).filter(one => one === CONSENT)).toHaveLength(1)
+  expect((await texts()).filter(one => one === DOMAIN)).toHaveLength(1)
+  // Taken back, the card says so where its answer would be, never dropping it without a word
+  await ask('q6', { text: '' })
+  expect(await until(async () => list.find({ type: 'Text', text: '✓ Withdrawn by the task · no answer needed' }))).toBeDefined()
   await Promise.all([list.unmount(), bar.unmount()])
 })
 
@@ -2250,7 +2262,7 @@ test('every ask also shows in the chat as the mod\'s notice, never as the person
   await $.agent.spawn({ ...spawn, description: 'Redraw the logo', prompt: 'redraw the logo' } as never)
   const list = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   const asked = await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k1', agentId: 'a1', text: 'Which logo do you want?', choices: ['A', 'B'], pictures: ['/w/shots/a.png', '/w/shots/b.png', '/w/shots/gone.png', 'rel.png'] } as never)
-  expect(String(asked.result)).toContain('shown in the chat as a notice from the panel')
+  expect(String(asked.result)).toContain('in the chat as a notice')
   expect(String(asked.result)).toContain('Its 2 pictures are drawn small on the card')
   expect(String(asked.result)).toContain('2 of the pictures given are no picture file found here')
   // The chat shows nothing of the ask, which is on its card, and never a prompt in the person's place (18 Nov: a line in the chat
@@ -2262,7 +2274,7 @@ test('every ask also shows in the chat as the mod\'s notice, never as the person
   expect(logged.some(line => line.includes('Which logo do you want?'))).toBe(false)
   expect(relay).toContain('Which logo do you want? (buttons: A · B; pictures: /w/shots/a.png, /w/shots/b.png)')
   expect(relay).toContain('do not pass it on')
-  expect(relay).toContain('never remind the person of it in a later reply')
+  expect(relay).toContain('never remind the person of it later')
   expect(relay).toContain('SendUserFile')
   // Pictures sent as "proactive" did not show in the chat; "normal" ones did
   expect(relay).toContain('status "normal"')
@@ -2277,8 +2289,8 @@ test('every ask also shows in the chat as the mod\'s notice, never as the person
   await $.prompt.submit({ text: 'B, but make it bluer', wait: false, origin: composer })
   await $.tool.call({ tool: 'SendMessage', tool_use_id: 't1', to: 'a1', message: 'Their answer: “B, but make it bluer”' } as never)
   expect(await until(async () => ((await list.find({ type: 'Text', text: 'Which logo do you want?' }))?.props.dimColor ? true : undefined))).toBe(true)
-  expect(await until(async () => appended.find(line => line.startsWith('a1: ') && line.includes("the person's own reply, typed by them in the chat, to your question: \"Which logo do you want?\"")))).toBeDefined()
-  expect(appended.some(line => line.includes('Decide which of three it is'))).toBe(false)
+  expect(await until(async () => appended.find(line => line.startsWith('a1: ') && line.includes("the person's own reply, typed in the chat, to your question: \"Which logo do you want?\"")))).toBeDefined()
+  expect(appended.some(line => line.includes('decided which of three it is'))).toBe(false)
   // A press on the card no longer counts for that ask
   expect((await list.findAll({ type: 'Button' })).find(b => b.props.label === 'B')).toBeUndefined()
 
@@ -2290,6 +2302,8 @@ test('every ask also shows in the chat as the mod\'s notice, never as the person
   await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k2b', agentId: 'a1', text: 'May I push it now?', choices: ['Push', 'Wait'] } as never)
   expect(made).toEqual([])
   ownSet(files, 'config.json', JSON.stringify({ askPictures: true }))
+  // (taken back first: a question asked while its own is open waits its turn, tools.tsx)
+  await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k2c', agentId: 'a1', text: '' } as never)
   const pushed = await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k3', agentId: 'a1', text: 'May I push it?', details: 'What goes out: the bluer logo.\n- Push: it goes to main now\n- Wait: it stays on its branch', choices: ['Push', 'Wait'] } as never)
   expect(made).toHaveLength(1)
   expect(made[0]).toMatch(new RegExp(`^${MEMORY}/questions/a1-\\d+\\.png$`))
@@ -2315,6 +2329,7 @@ test('every ask also shows in the chat as the mod\'s notice, never as the person
   // A question with no buttons has no picture, nor does any once Config's Pictures of questions is off again
   expect(made).toHaveLength(1)
   ownSet(files, 'config.json', JSON.stringify({}))
+  await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k4c', agentId: 'a1', text: '' } as never)
   await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k4b', agentId: 'a1', text: 'Keep the old logo too?', choices: ['Keep it', 'Delete it'] } as never)
   expect(made).toHaveLength(1)
   await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k5', agentId: 'a1', text: '' } as never)
@@ -2332,7 +2347,7 @@ test('a task that needs a connector that is missing or needs signing in puts not
   const list = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   const asked = String((await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k1', agentId: 'a1', text: 'Higgsfield is not connected. Can you connect it?', connector: 'Higgsfield https://mcp.higgsfield.ai/mcp' } as never)).result)
   expect(asked).toContain('Nothing is on your card')
-  expect(asked).toContain(`with to "main" and this message, exactly:\nThe task "Make the birthday video" needs the connector Higgsfield https://mcp.higgsfield.ai/mcp, which is not connected here or needs signing in. Show the person the app's own Connect button for it now, as your rules say, and write no steps for it. Once the person has connected it, tell that task with SendMessage to "a1".\n`)
+  expect(asked).toContain(`with to "main" and this message, exactly:\nThe task "Make the birthday video" needs the connector Higgsfield https://mcp.higgsfield.ai/mcp, which is missing or needs signing in. Show the person the app's Connect button for it now, with no steps written. Once it is connected, tell that task with SendMessage to "a1".\n`)
   expect(asked).toContain('never give them steps to connect it another way')
   await clock.advance(10)
   expect(await list.find({ type: 'Text', text: 'Higgsfield is not connected. Can you connect it?' })).toBeUndefined()
@@ -2358,6 +2373,7 @@ test('an ask carries what it is about, whole, on the small card, in Details and 
   // Asks about something shown, such as a code on a page or a picture, are not taken for one
   for (const text of ['Paste the code shown in your terminal.', 'Pick the logo shown in the pictures.', 'Should I post the summary in the chat?', 'Move the summary above the chart?', 'Add these numbers in the report?']) {
     expect(String((await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: `k-${text}`, agentId: 'a1', text } as never)).result)).toContain('Shown on your card')
+    await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: `k-back-${text}`, agentId: 'a1', text: '' } as never)
   }
   // Asked with its explanation: shown whole under the question on the small card and in Details
   const differences = '**Refunds**\n\n- Today: a refund blocks every payout.\n- After: it is taken off the balance.\n\n**Screens**\n\n- "Compensation credits" becomes "Referral earnings".'
@@ -2374,9 +2390,9 @@ test('an ask carries what it is about, whole, on the small card, in Details and 
   await clock.advance(10)
   const relay = (await until(async () => [...appended].reverse().find(line => line.startsWith('undefined: In the background task "Fix the wallet", Claude asked the person') && line.includes('Release PR 54 to production?')))) ?? ''
   expect(logged.some(line => line.includes('Release PR 54 to production?'))).toBe(false)
-  expect(relay).toContain(`what it is about, which the person sees in full with it on the card: ${differences}`)
+  expect(relay).toContain(`what it is about, which the person sees with it on the card: ${differences}`)
   // The chat is told not to say it again: the person has just read it
-  expect(relay).toContain('do not repeat what it is about')
+  expect(relay).toContain('or repeat what it is about')
   // A pressed answer still matches the ask that carries details
   await list.press({ key: (await list.findAll({ type: 'Button' })).find(b => b.props.label === 'Release it')?.key ?? '' })
   expect(await until(async () => appended.find(line => line.startsWith('a1: ') && line.includes('"Release it"') && line.includes('Release PR 54 to production?')))).toBeDefined()
@@ -2394,6 +2410,7 @@ test('an ask carries what it is about, whole, on the small card, in Details and 
   // Long details: whole in Details, on the small card and in the model's row, with nothing cut and no pointer to the rest (7 Dec,
   // the person: "there should not be such a thing. The rest is in details. It should just show the whole text"), never in the notice
   const many = Array.from({ length: 120 }, (_, n) => `- Line ${n + 1} of what changes on the payout screens.`).join('\n')
+  await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k3c', agentId: 'a1', text: '' } as never)
   await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k4', agentId: 'a1', text: 'Release the payout screens?', details: many, choices: ['Release it'] } as never)
   expect(await big.find({ type: 'Markdown', text: many })).toBeDefined()
   expect(await list.find({ type: 'Markdown', text: many })).toBeDefined()
@@ -2821,7 +2838,7 @@ test('in a chat run from another Mac a command for the person is given whole, wi
   const told = await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k2', agentId: 'a1', text: 'Sign in to GitHub.', command: 'gh auth login', cwd: '/repo/site' } as never)
   expect(String(told.result)).toContain("cd '/repo/site' && gh auth login")
   expect(String(told.result)).not.toContain('Open in Terminal')
-  expect(String(told.result)).toContain('nothing opens a terminal here')
+  expect(String(told.result)).toContain('open no terminal here')
   expect((await list.find({ type: 'Text', text: "cd '/repo/site' && gh auth login" }))?.props.mono).toBe(true)
   expect((await list.findAll({ type: 'Button' })).find(b => b.props.label === 'Open in Terminal')).toBeUndefined()
   expect(terminals).toEqual([])
@@ -2875,7 +2892,7 @@ test("a press on an ask shows it answered in the press's own drawing, before the
   expect(await until(async () => (s.answers().length ? s.answers() : undefined))).toHaveLength(1)
   // The one grey line stays as it was drawn: nothing green, and nothing of who reads it
   const line = await until(async () => s.list.find({ type: 'Text', text: /^✓ You answered “Release it”/ }))
-  expect([line?.text, line?.props.dimColor, line?.props.color]).toEqual(['✓ You answered “Release it”', true, undefined])
+  expect([line?.text, line?.props.dimColor, line?.props.color]).toEqual(['✓ You answered “Release it” · Releasing…', true, undefined])
 })
 
 test('an answer that could not be written says so on the card and puts its buttons back; pressed again it goes', async ($, on) => {
@@ -3210,7 +3227,7 @@ test('a reply never waits behind a long command: one that may run for minutes is
   for (const [id, more] of [['s1', { timeout: 600000, command: "/p/mods/codopus/bin/turn 'npm run build'", description: 'Run the build' }], ['s5', { timeout: 600000, command: 'curl -L -o scans.zip https://example.com/scans.zip', description: 'Get the scans' }], ['s7', { timeout: 600000, command: 'python3 /repo/sort.py', description: 'Run the sorting of the scans' }]] as const) {
     const r = (await $.tool.call({ tool: 'Bash', tool_use_id: id, agentId: 'a1', ...more } as never)) as { deny?: string }
     expect([id, r.deny]).toEqual([id, expect.stringContaining('Send the same call again with `run_in_background: true` and nothing else changed')])
-    expect(r.deny).toContain('replies reach you while it runs')
+    expect(r.deny).toContain('replies from you until it ends')
     expect([...held.keys()].some(key => key.startsWith(id))).toBe(false)
     const sent = (await $.tool.call({ tool: 'Bash', tool_use_id: `${id}b`, agentId: 'a1', ...more, run_in_background: true } as never)) as { deny?: string; result?: { backgroundTaskId?: string } }
     expect([id, sent.deny, sent.result?.backgroundTaskId]).toEqual([id, undefined, `bg-${id}b`])
@@ -3456,17 +3473,19 @@ test("where the bar above the prompt takes a box, a card's answers end with Answ
   expect(await until(async () => ((await boxesIn(again)).length === 0 ? true : undefined))).toBe(true)
   await list.press({ key: (await labelled(list, OPEN))[0]?.key ?? '' })
   expect(await until(async () => ((await boxesIn(again))[0]?.props.value === 'Nov 20' ? true : undefined))).toBe(true)
-  // A new question from the same task takes the place of the one the box was opened on, as a task asks one thing at a time
-  // (7 Dec): that question goes, the box stays with what was typed, and what is sent from it answers the question now shown
+  // A new question from the same task waits its turn under the one the box was opened on, as a task asks one thing at a time
+  // (9 Dec): that question stays, the box stays with what was typed, what is sent from it answers the question shown, and the new
+  // one comes up after
   const [second] = await boxesIn(again)
   await clock.advance(2000)
   await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k3', agentId: 'a2', text: 'Which year?', choices: ['2025', '2026'] } as never)
-  expect(await until(async () => list.find({ type: 'Text', text: 'Which year?' }))).toBeDefined()
-  expect(await until(async () => ((await list.find({ type: 'Text', text: 'Which month?' })) ? undefined : true))).toBe(true)
+  expect(await until(async () => list.find({ type: 'Text', text: 'Next: “Which year?” · after this one' }))).toBeDefined()
+  expect(await list.find({ type: 'Text', text: 'Which month?' })).toBeDefined()
   expect((await boxesIn(again)).map(one => [one.key, one.props.value])).toEqual([[second?.key, 'Nov 20']])
-  await again.input({ key: second?.key ?? '', text: '2026' })
-  expect(await until(async () => appended.find(line => line.startsWith('a2: ') && line.includes('in their own words: 2026')))).toContain('("Which year?")')
+  await again.input({ key: second?.key ?? '', text: 'Nov 20' })
+  expect(await until(async () => appended.find(line => line.startsWith('a2: ') && line.includes('in their own words: Nov 20')))).toContain('("Which month?")')
   expect(await until(async () => ((await boxesIn(again)).length === 0 ? true : undefined))).toBe(true)
+  expect(await until(async () => list.find({ type: 'Text', text: 'Which year?' }))).toBeDefined()
   await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k3c', agentId: 'a2', text: '' } as never)
   await clock.advance(2000)
   await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k4', agentId: 'a2', text: 'Which day?', choices: ['Monday', 'Friday'] } as never)
@@ -3542,7 +3561,7 @@ test("where the bar above the prompt takes a box, a card's answers end with Answ
   const sentAt = clock.now()
   await top.input({ key: again2?.key ?? '', text: 'Leave the tip longer' })
   expect(clock.now()).toBe(sentAt)
-  expect(changes()).toEqual(['a3: The person wrote to you from the card of your finished task, in their own words: Leave the tip longer\nYou had finished. Carry on with their words: tick or add to-dos for what they ask, do it, then hand back again with only what is new.'])
+  expect(changes()).toEqual(['a3: The person wrote to you from the card of your finished task, in their own words: Leave the tip longer\nTick or add to-dos for what they ask, do it, then hand in again with only what is new.'])
   expect(submitted).toHaveLength(wasSubmitted)
   expect(toldOfChange()).toEqual([expect.stringContaining('wrote to the task "Trim the tail" on its card: “Leave the tip longer”. The task has their words and carries on with them itself: start nothing for it.')])
   expect(await until(async () => (await list.find({ type: 'Button', key: 'stop-a3' })) ?? undefined)).toBeDefined()
@@ -3642,7 +3661,7 @@ test("where the bar above the prompt takes a box, a card's answers end with Answ
   expect(await until(async () => (stopped.length > wasStopped ? stopped.at(-1) : undefined))).toBe('a3')
   const now = await until(async () => resumed.find(line => line.startsWith('a3: ') && line.includes('stopped you to write to you from your card')))
   // with the message it had not read yet before it, in the order sent: Claude Code would give that one only after it
-  expect(now).toContain('Their messages, in the order they sent them, in their own words:\n1. Keep the tuft\n2. Shorter ears, like /Users/me/Desktop/ref\\ shot.mov\n')
+  expect(now).toContain('Their messages in the order sent, in their own words:\n1. Keep the tuft\n2. Shorter ears, like /Users/me/Desktop/ref\\ shot.mov\n')
   expect(now).toContain('- /Users/me/Desktop/ears.png (open it with Read)')
   expect(now).toContain('- /Users/me/Desktop/ref shot.mov (take stills from it')
   expect(now).not.toContain('ears.mov')
@@ -3759,7 +3778,7 @@ test("a task is told its topic, that topic's page and what git says of its repo 
   files.set('git:since', '2026-11-29\tFix the bridge\tAda\n2026-11-29\tHeads 1.4.5: noses fit\tSam\n2026-11-28\tWiden nostrils\tAda\n')
   await $.agent.spawn({ ...spawn, description: 'Nose again', prompt: 'Carry on with Nose work' } as never)
   expect(files.get('git:fetched')).toBe('/repo/nose')
-  expect(prompts.at(-1)).toContain('\n  Since this topic\'s notes were last touched, on 2026-11-20, main gained 3 commits (Ada 2, Sam 1), the newest of each: Ada "Fix the bridge", Sam "Heads 1.4.5: noses fit". The notes hold only what tasks here recorded')
+  expect(prompts.at(-1)).toContain('\n  Since this topic\'s notes were last touched, on 2026-11-20, main gained 3 commits (Ada 2, Sam 1), the newest of each: Ada "Fix the bridge", Sam "Heads 1.4.5: noses fit". The notes know nothing of these')
 })
 
 test('a task is told what was set aside before in the area its words are about, and why', async ($, on) => {
@@ -3769,7 +3788,7 @@ test('a task is told what was set aside before in the area its words are about, 
   await $.session.start(start)
   await $.prompt.submit({ text: 'have another go at the nose', wait: false, origin: composer })
   await $.agent.spawn({ ...spawn, description: 'Nose again', prompt: 'the nose on side faces looks wrong' } as never)
-  expect(prompts.at(-1)).toContain('What the person set aside before in this area, kept as a data point: do not take it up again unless your instructions ask for it.\n- In Nose: "Fix the nose"')
+  expect(prompts.at(-1)).toContain('What the person set aside before in this area: don\'t take it up again unless your instructions ask for it.\n- In Nose: "Fix the nose"')
   expect(prompts.at(-1)).toContain('set aside: The person set it aside')
 })
 
@@ -3796,7 +3815,7 @@ test('a question stands alone, checked as the task asks it: the 7 Dec "Go with: 
   ]
   for (const [n, [more, lacks]] of thin.entries()) {
     const told = await ask(n, more)
-    expect([told.startsWith('Not shown: '), told.includes(lacks), told.includes('what is being decided and what it means; why you ask it now; the figures that matter')]).toEqual([true, true, true])
+    expect([told.startsWith('Not shown: '), told.includes(lacks), told.includes('what is being decided and what it means; why now; the figures that matter')]).toEqual([true, true, true])
   }
   expect(await list.find({ type: 'Text', text: QUESTION })).toBeUndefined()
   // With all of it, it is shown, whole, on the small card

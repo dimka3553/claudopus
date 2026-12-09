@@ -141,7 +141,7 @@ const diskNeeds = ($: EngineInterface): Need[] => {
 // Whether a task's command may run: refused at once with why, else '' (the disk running out, or Chrome copied for nothing)
 const CHROME_APP = /\/Google Chrome\.app\/Contents\/MacOS\/Google Chrome(?![\w ]*(?:Helper|for Testing))/
 const DISK_FULL = (what: string, d: DiskKept) =>
-  named(`Not run: the ${machineWord()} has ${gbText(d.free)} GB of disk space left, and "${what}" can fill it. Remove what you made that is no longer needed (your scratch folder, temporary files), run heavy work in the cloud, and send the same command again once more than ${gbText(DISK_STOP)} GB is free.${isWindows ? '' : ' {Name} can free up space from the Codopus panel.'}`)
+  named(`Not run: the ${machineWord()} has ${gbText(d.free)} GB of disk space left, and "${what}" can fill it. Remove what you made and no longer need, run heavy work in the cloud, and send the same command again once more than ${gbText(DISK_STOP)} GB is free.${isWindows ? '' : ' {Name} can free up space from the Codopus panel.'}`)
 const turnLeftovers = async ($: EngineInterface, e: ToolCallInput) => {
   const input = e as { command?: unknown; description?: unknown }
   const command = String(input.command ?? '')

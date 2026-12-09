@@ -1233,29 +1233,33 @@ test("while the person's window onto a task's screen is open its button reads Hi
   expect(await label('a1')).toBe('Hide screen')
 })
 
-test("a card says its task is using its own screen, with View screen, only while it does: not while the screen stands ready, says nothing uses it or has closed its unused browser, and again once the task works there", SLOW, async ($, on) => {
-  // (8 Dec, the person: "sometimes it's using the screen, but it's doing nothing on that screen, so I'm confused"; a card read
-  // "Using its own screen" over "Serving · last: screen is ready, out of sight" while its task only watched a deploy)
+test("a card shows its task's own screen with View screen for as long as it runs, saying Using only while the task works there, and its row is named Its own screen, never hidden", SLOW, async ($, on) => {
+  // (8 Dec, the person: "sometimes it's using the screen, but it's doing nothing on that screen, so I'm confused"; 9 Dec: "If it's
+  // using the screen, I should be able to click View Screen", "there should be a button for me to be able to see it if I want to",
+  // and of a row that read "Server · Start a separate hidden screen for Codopus": "Can we not have such a concept as a hidden screen?")
   let now = 1_700_000_000_000
-  let said = "Its own screen is ready, 1280 x 800, out of the person's sight\n"
+  let said = 'Its own screen is ready, 1280 x 800: View screen on its card shows it\n'
   const { clock } = world(on, { jobs: { output: () => said, wroteAt: () => now - 2_000 } })
   const advance = async (ms: number) => ((now += ms), await clock.advance(ms))
   await $.session.start(start)
   await $.agent.spawn({ ...spawn, prompt: 'Fix the nose in /repo' } as never)
-  await $.tool.call({ tool: 'Bash', tool_use_id: 's1', agentId: 'a1', command: "'/mods/codopus/bin/screen' fix-the-nose start", description: 'Serve its own screen', run_in_background: true } as never)
-  const shows = async (want: boolean) =>
+  await $.tool.call({ tool: 'Bash', tool_use_id: 's1', agentId: 'a1', command: "'/mods/codopus/bin/screen' fix-the-nose start", description: 'Start a separate hidden screen for Codopus', run_in_background: true } as never)
+  const shows = async (isUsed: boolean) =>
     until(async () => {
       await advance(20_000)
       const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
-      const has = Boolean(await pane.find({ type: 'Text', text: 'Using its own screen' })) && (await pane.findAll({ type: 'Button' })).some(one => one.props.label === 'View screen')
-      const none = !(await pane.find({ type: 'Text', text: 'Using its own screen' })) && !(await pane.findAll({ type: 'Button' })).some(one => one.props.label === 'View screen')
-      // (its command's row stays, with what the screen said last)
-      const row = Boolean(await pane.find({ type: 'Text', text: /^Serving/ }))
+      const line = Boolean(await pane.find({ type: 'Text', text: isUsed ? 'Using its own screen' : 'Its own screen · not in use now' }))
+      const other = Boolean(await pane.find({ type: 'Text', text: isUsed ? 'Its own screen · not in use now' : 'Using its own screen' }))
+      const buttons = (await pane.findAll({ type: 'Button' })).map(one => String(one.props.label))
+      const view = buttons.includes('View screen')
+      // (its command's row stays, with what the screen said last, under its own name)
+      const row = Boolean(await pane.find({ type: 'Text', text: /^Serving/ })) && buttons.some(one => one.startsWith('Server · Its own'))
+      const hidden = Boolean(await pane.find({ type: 'Text', text: /hidden/i })) || buttons.some(one => /hidden/i.test(one))
       await pane.unmount()
-      return row && (want ? has : none) ? true : undefined
+      return row && line && !other && view && !hidden ? true : undefined
     })
   expect(await shows(false)).toBe(true)
-  for (const [line, want] of [['Went to a page in its browser', true], ['Nothing is using the screen', false], ['The task is at work on the screen', true], ["Its browser's page moves with nobody looking: it draws nothing until the task next uses the screen", false], ['Clicked Save in Google Chrome', true], ["Closed its browser, unused for 10 minutes with nothing on it changing: it opens again with its pages at the task's next step", false]] as const) {
+  for (const [line, want] of [['Went to a page in its browser', true], ['Nothing is using the screen', false], ['The task is at work on the screen', true], ["Its browser rests while nothing uses the screen: View screen or the task's next step brings it back", false], ['Clicked Save in Google Chrome', true], ["Closed its browser, unused for 10 minutes with nothing on it changing: it opens again with its pages at the task's next step", false]] as const) {
     said += `${line}\n`
     expect(`${line}: ${await shows(want)}`).toBe(`${line}: true`)
   }
@@ -1263,7 +1267,7 @@ test("a card says its task is using its own screen, with View screen, only while
 
 test('a question that asks the person for a value the task can get itself, a key\'s box too, is turned back once with where to get it: the 8 Dec box that asked them to paste FaceIQ\'s Slash account number from app.slash.com; what is theirs alone is shown at once', async ($, on) => {
   // (the tests' other questions are a line each: here they are checked as a task's are)
-  const { files } = world(on, { env: { CODOPUS_ASKS: '' } })
+  const { files, settle } = world(on, { env: { CODOPUS_ASKS: '' } })
   await $.session.start(start)
   await $.agent.spawn({ ...spawn, description: 'Connect Slash', prompt: 'Connect the Slash account to FaceIQ on Clipify' } as never)
   const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
@@ -1273,21 +1277,21 @@ test('a question that asks the person for a value the task can get itself, a key
   const ABOUT = "Slash's API gave me the account (Business Platinum, routing 121145307, account ending 5694), but it only shows the last four digits. Stripe's manual form needs the whole number. It goes straight into the keychain."
   const slash = { text: "Paste FaceIQ's Slash account number (the account ending 5694) so I can type it into Stripe's manual bank form.", details: ABOUT, key: 'SLASH_ACCOUNT_NUMBER', from: 'https://app.slash.com: open the Business Platinum account (ending 5694), then Account details, and copy the account number.' }
   const back = await ask('k1', slash)
-  expect(back).toMatch(/^Not shown: this question asks the person for a value you can get yourself, and anything you can get or do yourself you do, never asking them for it\. It is on https:\/\/app\.slash\.com: open that page on your own screen, which is running \(`\S*bin\/screen connect-slash browser URL`\)/)
+  expect(back).toMatch(/^Not shown: this question asks the person for a value you can get yourself, and what you can get or do yourself you never ask for\. It is on https:\/\/app\.slash\.com: open that page on your own screen, which is running \(`\S*bin\/screen connect-slash browser URL`\)/)
   expect(back).toContain("bin/secret KEY --keep`")
   expect(await pane.find({ type: 'Text', text: /Slash account number/ })).toBeUndefined()
   // Asked again, having looked, it reaches the person; so does each that is theirs alone, at once, and a plain question for a value
   // is turned back once too
   expect(await ask('k2', slash)).toContain('Shown on your card as the box for SLASH_ACCOUNT_NUMBER')
   for (const [id, more] of [['p1', { text: 'Paste your Slash password.', details: ABOUT, key: 'SLASH_PASSWORD', from: 'Your password manager, or your memory.' }], ['p2', { text: 'Send me the code Slash just texted to your phone.', details: ABOUT }], ['p3', { text: 'Move creators to the new payout account from 1 January?', details: ABOUT }]] as const) expect(await ask(id, more)).not.toContain('Not shown')
-  expect(await ask('v1', { text: "What's the Stripe account id for Clipify Labs?", details: ABOUT })).toMatch(/^Not shown: this question asks the person for a value you can get yourself.*Look for it where it is: on a site the person is signed in to, read on your own screen/)
+  expect(await ask('v1', { text: "What's the Stripe account id for Clipify Labs?", details: ABOUT })).toMatch(/^Not shown: this question asks the person for a value you can get yourself.*Look for it: on a site the person is signed in to, read on your own screen/)
   expect(await ask('v2', { text: "What's the Stripe account id for Clipify Labs?", details: ABOUT })).not.toContain('Not shown')
   // What the person's details already hold is never asked for: a detail a form asks for and an account's sign-in are turned back
   // with what is recorded, the password by the name it is saved under and how to type it unread; once each, so what is left
   // (a code from their phone) and a question that was for something else still reach them
   files.set(`${MEMORY}/details.json`, JSON.stringify({ details: [{ label: 'Company name', value: 'Acme Films Ltd' }, { label: 'Email', value: 'sam@example.com' }], accounts: [{ site: 'stripe.com', user: 'sam@example.com', password: 'STRIPE_PASSWORD', for: 'payments' }, { site: 'slash.com', user: 'sam@example.com' }], keys: {}, chrome: [{ site: 'github.com', user: 'sam-hub' }] }))
   const held = await ask('d1', { text: "What's your company name for Stripe's onboarding form?", details: ABOUT })
-  expect(held).toMatch(/^Not shown: the person's details already hold this, so they are not asked for it again\.\n- Company name: Acme Films Ltd\nFill it in yourself/)
+  expect(held).toMatch(/^Not shown: the person's details already hold this\.\n- Company name: Acme Films Ltd\nFill it in yourself/)
   expect(held).toMatch(/`\S*bin\/details` prints all that is recorded/)
   expect(held).not.toContain('sam@example.com')
   expect(await ask('d2', { text: "What's your company name for Stripe's onboarding form?", details: ABOUT })).not.toContain('Not shown')
@@ -1333,6 +1337,12 @@ test('a question that asks the person for a value the task can get itself, a key
   expect(await ask('f5', fal)).toMatch(/^Not shown: your screen is on https:\/\/fal\.ai\/dashboard\/usage-billing\/billing, "Billing \| fal", which shows no card or payment field.*The page's own "Add credits" opens it: press it yourself/)
   page('https://fal.ai/dashboard/usage-billing/credits#buy-credits', { title: 'Billing | fal', names: ['Add credits', 'Quick buy $25.00 credits'] })
   expect(await ask('f6', fal)).toMatch(/^Not shown: .*where the last press looks to be "Quick buy \$25\.00 credits"\. Check the amount, then make that press yourself: Codopus asks the person on a confirmation card/)
+  // nor is that press handed to them as a command to run (9 Dec: its Run it and It is bought bought nothing)
+  // and a press that sends is the task's to make, never their hands' (9 Dec: "Press Send message on my screen", View screen alone)
+  page('https://support.stripe.com/contact/email', { title: 'Stripe: Help & Support', names: ['Search for', 'Send message'] })
+  expect(await ask('f6c', { text: 'Press Send message on my screen to send the Global Payouts request to Stripe support', details: fal.details, screen: true })).toMatch(/^Not shown: your question asks the person to press "Send message" on your screen \(https:\/\/support\.stripe\.com\/contact\/email, "Stripe: Help & Support"\)\. Make that press yourself/)
+  page('https://fal.ai/dashboard/usage-billing/credits#buy-credits', { title: 'Billing | fal', names: ['Add credits', 'Quick buy $25.00 credits'] })
+  expect(await ask('f6b', { text: 'Run this once more: the buy press did not land.', details: fal.details, command: "/plug/codopus/bin/screen connect-slash click 'button Quick buy $25.00 credits'" })).toMatch(/^Not shown: a press on your own screen is yours to make/)
   // (what only their hands give passes on a sign-in page; a card's field on the page, or the typing cursor in theirs, passes)
   page('https://fal.ai/login', { title: 'Login to fal', password: true })
   expect(await ask('f7', { text: 'Touch ID: put your fingerprint so the Mac fills in the fal.ai password on my screen.', screen: true })).not.toContain('Not shown')
@@ -1340,4 +1350,5 @@ test('a question that asks the person for a value the task can get itself, a key
   expect(await ask('f8', fal)).not.toContain('Not shown')
   files.delete('screen:page')
   await pane.unmount()
+  await settle()
 })

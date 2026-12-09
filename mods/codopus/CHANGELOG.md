@@ -2,6 +2,42 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.453 · 9 December 2026
+- A task you message after it has handed in its result now answers your new message first, instead of handing in its earlier result again with a line added: it is told its earlier result reached you.
+- A result that mostly says again what a task already handed in is sent back to the task once, with your newest message, before you see it.
+
+## 0.2.452 · 9 December 2026
+- One command is one card and one press: a chained delete-and-add, or a delete that reads two ways, no longer asks you again right after you pressed.
+- After you press Delete it, Send it, Put it live or Allow, the line where the button was says what is happening ("Deleting…"), then what came of it ("Deleted", or why it didn't go through).
+- The same act from the same task is never asked again after your press: the task is told it already went through.
+- A task's new question never replaces the one you are reading or answering: it waits under it as "Next", and comes up with its own buttons once you answer.
+- A question a task takes back says "Withdrawn by the task" on its card instead of vanishing.
+- The answer box above the chat closes once you send, so what you type next never goes to a question you already answered.
+
+## 0.2.451 · 9 December 2026
+- Buying is one card and one press: it names the sum, the site and what pays ("Buy $25.00 on fal.ai with your saved card"), says that pressing charges the money now, and that press does the whole purchase, even when Claude Code stops the task's command.
+- After your press the card says "Charging…", then what the page shows: "Bought $25.00 on fal.ai, balance $31.26", or "Not charged" with the site's own words.
+- The task's screen stays on its card with View screen while a payment waits for you, while it goes through and for ten minutes after.
+- A dollar sign in a task's command no longer turns "$25.00" into "5.00": such a command goes back to the task before you are asked anything.
+- A task no longer asks you to run a press on its screen yourself, or to tell it whether the payment went through.
+- Sending a message, submitting, deleting or publishing on a task's screen is one named button on the card too ("Send this message to support.stripe.com"), never a request to open View screen and press it yourself.
+
+## 0.2.450 · 9 December 2026
+- A task's card keeps View screen for as long as its task has a screen of its own, so you can look at what it's doing whenever you want: the line says `Using its own screen` while the task works there and `Its own screen · not in use now` otherwise. View screen brings back a browser that was resting or closed, with its pages.
+- A task's screen is never called hidden: its command's row is always `Its own screen`, whatever the task called it, and what the screen says on the card no longer mentions being out of your sight.
+
+## 0.2.449 · 9 December 2026
+- A confirmation card for a command now says in plain words what it removes or changes, where (such as your GitHub profile or your Stripe account in test mode), why the task is doing it, and whether it can really be undone, never the command itself as its question: swapping the claudopus.ai link on your GitHub profile for codopus.ai asks "Replace the link claudopus.ai on your GitHub profile with codopus.ai?" and says it can be put back.
+- One command asks one card, read whole: a removal and an addition in it read as one replace, and a link named in a command is no longer taken for something deleted on that site.
+- When Codopus can't tell from a command what it does, the task says it in plain words first, and the card shows those words as the task's.
+- Writing a file that only mentions a delete or a publish (a SQL file, code) no longer asks you anything.
+
+## 0.2.448 · 9 December 2026
+- Feedback now opens a tab of its own instead of the box above the chat. Type what you don't like, then press Gather evidence or Don't gather evidence. With evidence, the tab shows the task working and then its report. Submit with evidence, or Submit just my words. Every feedback now also carries the Codopus and Claude Code versions, the system, and whether you use the app or a terminal.
+
+## 0.2.447 · 9 December 2026
+- Everything Codopus tells Claude (the rules for chats and tasks, its tools, its refusals and notices) says the same in far fewer words, so each chat and task starts lighter and leaves more room for the work.
+
 ## 0.2.446 · 9 December 2026
 - A task's press that sends, pays or deletes now waits for your press on a card in any Mac app on its own screen, not only in its browser: Send in Mail or Messages, Enter in a chat, Empty Trash in Finder, Don't Save or Replace in a dialog, and the same menu items and shortcuts.
 - A task's screen opens only the apps and folders on your list. Its browser and apps such as TextEdit, Preview and Logic Pro are on it from the start; anything else, such as Mail, Messages, Finder or a folder outside your documents, waits for your press on a card that allows it once, for good.
@@ -188,7 +224,7 @@ What changed in each version of Codopus (called Claudopus until December 2026), 
 - The talking window looks like a video call's own small window: her face across the top under her name and what she is doing ("Working on it" while the chat works, not only "Listening"), what is being said in large type as subtitles, Mute and a round End, and your conversation so far under them; the work shows in the panel, not in the window
 
 ## 0.2.408 · 7 December 2026
-- A task can no longer drive your own Chrome on your screen through Apple Events (running a page's script in your open tab): it works the site in Chrome on its own hidden screen instead.
+- A task can no longer drive your own Chrome on your screen through Apple Events (running a page's script in your open tab): it works the site in Chrome on its own screen instead.
 
 ## 0.2.407 · 7 December 2026
 - Each file and link in a result and in a task's Details now says where it is under its name: Live, In a pull request, Saved as a branch, On this Mac, On staging, Pull request, Release or Published. It's worked out from git and GitHub, and looked at again every few minutes until the work is live.

@@ -1,12 +1,12 @@
 Goal: work out which streams of work the person has in progress, from the record of their past chats, so each can be continued without rereading old chats.
 
-Read the digest file you were given, whole. Each `###` block is one chat: title, session id, folder, branch, dates, then the person's own messages in order (clipped) and the chat's last reply. The full text of the person's messages for a chat is in `~/.claude/codopus/words/<session id>.md`. Do not open the raw transcripts.
+Read the digest file you were given, whole. Each `###` block is one chat: title, session id, folder, branch, dates, then the person's own messages in order (clipped) and the chat's last reply. A chat's messages in full are in `~/.claude/codopus/words/<session id>.md`. Do not open the raw transcripts.
 
-A stream is one subject of work the person would want to pick up again. It is not a chat. A long chat that drifted is split across streams; several chats on one subject are one stream. A finished one-off chat needs no stream. Prefer few, real streams. A subject that belongs to another repo is still listed, marked with that repo.
+A stream is one subject of work the person would want to pick up again, not a chat: a chat that drifted is split across streams, and several chats on one subject are one stream. A finished one-off chat needs none. Prefer few, real streams. A subject that belongs to another repo is still listed, marked with that repo.
 
 Look hardest for what got lost: what the person asked for that was never done, done only locally, never committed or pushed, or dropped when the subject changed. Record the person's verdicts on results.
 
-Then check each repo, read-only (`git status`, `git branch -vv`, `git worktree list`, `git log`, `git stash list`; change nothing). What the repo says beats what a chat claimed.
+Then check each repo, read-only (`git status`, `git branch -vv`, `git worktree list`, `git log`, `git stash list`). What the repo says beats what a chat claimed.
 
 Write one section per stream to the file you were told, at most 250 words each:
 

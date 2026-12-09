@@ -1531,7 +1531,7 @@ enum Focus { case none, app(pid_t) }
         try? reaper.run()
         save()
         mark("saved")
-        say("Its own screen is ready, \(Int(size.width)) x \(Int(size.height)), out of the person's sight", unused: true)
+        say("Its own screen is ready, \(Int(size.width)) x \(Int(size.height)): View screen on its card shows it", unused: true)
         // its first picture is read now, behind the task's first step: the Mac takes a few tenths of a second over a program's
         // first, and a program it gives none is found out before the person or the task asks for one
         Task { @MainActor in _ = await pictureNow(); mark("first picture read") }
@@ -3105,7 +3105,7 @@ enum Focus { case none, app(pid_t) }
         guard let b = browser, !b.isTerminated, !isResting, apps.allSatisfy({ $0.isTerminated || $0.processIdentifier == b.processIdentifier }) else { return }
         isResting = true
         b.hide()
-        say("Its browser's page moves with nobody looking: it draws nothing until the task next uses the screen", unused: true)
+        say("Its browser rests while nothing uses the screen: View screen or the task's next step brings it back", unused: true)
     }
     /// Closes the browser of a screen nobody uses, as its own Quit does but asking nothing (a page's "Leave site?" would
     /// keep it open): it writes down its pages and sign-ins, and `rouse` starts it again with them.
