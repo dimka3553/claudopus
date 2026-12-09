@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { buyEnd, lostDollar, commandActs, deployFolder, plainFallback, plainLines, pressAct, screenCalls, toolAct, plainCard } from './confirm'
+import { buyEnd, lostDollar, commandActs, deployFolder, plainCard, plainFallback, plainLines, pressAct, screenCalls, toolAct } from './confirm'
 
 const HOME = '/Users/sam'
 const asks = (command: string, scripts: string[] = []) => commandActs(command, scripts, HOME, `${HOME}/repo`).map(one => one.ask)

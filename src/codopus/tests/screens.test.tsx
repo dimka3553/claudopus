@@ -181,7 +181,7 @@ test("a card shows its task's own screen with View screen for as long as it runs
 
 test('a question that asks the person for a value the task can get itself, a key\'s box too, is turned back once with where to get it: the 8 Dec box that asked them to paste FaceIQ\'s Slash account number from app.slash.com; what is theirs alone is shown at once', async ($, on) => {
   // (the tests' other questions are a line each: here they are checked as a task's are)
-  const { files } = world(on, { env: { CODOPUS_ASKS: '' } })
+  const { files, settle } = world(on, { env: { CODOPUS_ASKS: '' } })
   await $.session.start(start)
   await $.agent.spawn({ ...spawn, description: 'Connect Slash', prompt: 'Connect the Slash account to FaceIQ on Clipify' } as never)
   const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
@@ -264,4 +264,5 @@ test('a question that asks the person for a value the task can get itself, a key
   expect(await ask('f8', fal)).not.toContain('Not shown')
   files.delete('screen:page')
   await pane.unmount()
+  await settle()
 })

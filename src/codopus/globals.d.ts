@@ -659,6 +659,7 @@ declare global {
   export import HIDE_COMMAND = M35.HIDE_COMMAND
   export import isReleased = M35.isReleased
   export import PLAIN_SYSTEM = M35.PLAIN_SYSTEM
+  export import plainCard = M35.plainCard
   export import plainFallback = M35.plainFallback
   export import plainLines = M35.plainLines
   export import plainPrompt = M35.plainPrompt
@@ -673,7 +674,6 @@ declare global {
   export import sealScript = M35.sealScript
   export import SHOW_COMMAND = M35.SHOW_COMMAND
   export import toolAct = M35.toolAct
-  export import plainCard = M35.plainCard
   export import Act = M35.Act
   export import ASK_QUEUED = M36.ASK_QUEUED
   export import CONFIRM_ALREADY = M36.CONFIRM_ALREADY
@@ -1029,11 +1029,13 @@ declare global {
   export import MADE_KINDS = M44.MADE_KINDS
   export import personMeant = M44.personMeant
   export import usageSign = M44.usageSign
-  export import CC_REFUSALS = M44.CC_REFUSALS
   export import NO_VIEW = M45.NO_VIEW
   export import opensView = M45.opensView
   export import SCREEN_ASKED = M45.SCREEN_ASKED
   export import SCREEN_LINE = M45.SCREEN_LINE
+  export import SCREEN_IDLE_LINE = M45.SCREEN_IDLE_LINE
+  export import SCREEN_ROW = M45.SCREEN_ROW
+  export import isScreenStart = M45.isScreenStart
   export import SCREEN_IDLE = M45.SCREEN_IDLE
   export import SCREEN_MISSING = M45.SCREEN_MISSING
   export import screenOf = M45.screenOf
@@ -1058,7 +1060,4 @@ declare global {
   export import CLOSED_TOLD = M45.CLOSED_TOLD
   export import PAGE_JS = M45.PAGE_JS
   export import pageBack = M45.pageBack
-  export import SCREEN_IDLE_LINE = M45.SCREEN_IDLE_LINE
-  export import SCREEN_ROW = M45.SCREEN_ROW
-  export import isScreenStart = M45.isScreenStart
 }
