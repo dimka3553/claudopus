@@ -147,7 +147,7 @@ test("Don't allow refuses the call with a line that says the person refused it, 
   expect(await list.find({ type: 'Text', text: 'Run this as admin on m4?' })).toBeDefined()
   await pressed(list, 'gate-b1-0-deny')
   const r = await call
-  expect(r.deny).toBe("Refused by Sam: Sam pressed Don't allow on this admin command, so it didn't run. Don't try to run it another way. Continue without it, or say what it is needed for and ask again.")
+  expect(r.deny).toBe("Refused by Sam: Sam pressed Don't allow on this admin command, so it didn't run. Don't do it another way. Continue without it, or say what it is needed for and ask again.")
   expect(admins).toEqual([])
   expect(grants()).toEqual([])
   expect((await list.find({ type: 'Text', text: 'Run this as admin on m4?' }))?.props.color).toBeUndefined()
@@ -506,7 +506,7 @@ test("the press on a task's go-ahead for a release lets that task's next release
     expect(await gateButtons(list, `${id}-r0`)).toEqual(['Allow', "Don't allow"])
     expect(grants()).toEqual([])
     await press(`gate-${id}-r0-deny`)
-    expect((await call).deny).toBe("Refused by Sam: Sam pressed Don't allow on this release, so nothing was released. Don't try to release it another way. Continue without it, or say what it is needed for and ask again.")
+    expect((await call).deny).toBe("Refused by Sam: Sam pressed Don't allow on this release, so nothing was released. Don't do it another way. Continue without it, or say what it is needed for and ask again.")
   }
   await goAhead()
   await through('r1')
@@ -544,8 +544,8 @@ test("a permission on a task's card is answered in words before any press: the h
   await held('w1')
   await words('w1-0', 'What is this for?')
   const said = (await call).deny ?? ''
-  expect(said).toContain('neither allowed nor refused it, and wrote to you about it instead, in their own words: “What is this for?”')
-  expect(said).toContain("Don't run it again until then")
+  expect(said).toContain('neither allowed nor refused it, and wrote to you instead: “What is this for?”')
+  expect(said).toContain("Don't run it again until Codopus tells you Sam pressed Allow")
   expect(grants()).toEqual([])
   // While the task answers, the card folds the permission to the one grey line of the words, with nothing to press (19 Nov, the
   // person: "it didn't remove the buttons that I already answered"), and the card waits on nobody

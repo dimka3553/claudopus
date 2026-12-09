@@ -6712,7 +6712,7 @@ const sign = mark(facts.map(f => `${f.one.id}:${f.what}`).join('\n'))
 if (sign === cardsSent) return ''
 cardsSent = sign
 if (!facts.length) return ''
-return `What the latest task cards show now, for when {name} asks how things stand: answer from this, not from memory, and leave it out of a reply about something else. Never remind {name} of a card that waits for them, at the end of a reply or anywhere in it: {name} sees the waiting cards in the panel and is still deciding. Name a card's question only when {name} asks how things stand:\n${facts.map(f => f.row).join('\n')}`
+return `What the latest task cards show now, for when {name} asks how things stand: only then answer from this, not from memory. Never remind {name} of a card that waits for them: they see it in the panel and are still deciding.\n${facts.map(f => f.row).join('\n')}`
 }
 let isUpdating = false
 const UPDATE_BUSY = 'busy' as const
@@ -8291,7 +8291,7 @@ void askInChat($, withAsks(one, [...asksOf(one), ask]))
 if (!waiting) await tell($, target, TAKEN_BACK(sent.text, ask.text)).catch(err => log($, `work not told of an answer taken back: ${String(err)}`))
 }
 const TAKEN_BACK = (said: string, asked: string) =>
-`${who(true)} took back their answer "${said}" to your question ("${asked}"): it was pressed by mistake. Do not act on it, and undo what you already did on it if you can. The question is on your card again, and their answer comes to you as a message.`
+`${who(true)} took back their answer "${said}" to your question ("${asked}"): it was pressed by mistake. Do not act on it, and undo what you did on it if you can. The question is on your card again: their answer comes as a message.`
 const holdAsk = async ($: EngineInterface, one: Todo, ask: NonNullable<Todo['ask']>, said: string, target: string, note = '') => {
 const key = `${one.id}:${ask.at}:${ask.text}:reply:${ask.replied?.at ?? ''}:${said}`
 if (answeredAsks.has(key)) return
@@ -8434,7 +8434,7 @@ const replyAfter = async ($: EngineInterface, one: Todo, said: string, asked: st
 const told = one.status === 'working' ? await tell($, one.id, `${who(true)} added, in their own words, to their answer to your question ("${asked}"): ${said}`) : undefined
 if (told && !told.deny) return
 const at = await nowOf($)
-await toEnded($, one, one.id, `${who(true)} added, in their own words, to their answer to your ask ("${asked}"): ${said}\n${RESUMED_BY_ANSWER}`, { text: said, ask: asked, at, line: lineOf(one) })
+await toEnded($, one, one.id, `${who(true)} added, in their own words, to their answer to your question ("${asked}"): ${said}\n${RESUMED_BY_ANSWER}`, { text: said, ask: asked, at, line: lineOf(one) })
 }
 const replyRead = ($: EngineInterface, agentId: string) => {
 if (runList.some(run => run.waiting?.target === agentId)) void runsAtStep($, agentId).catch(err => log($, `output of a command not passed on: ${String(err)}`))
@@ -9571,24 +9571,24 @@ const heldStep = ($: EngineInterface) => runOn($, ['/bin/sleep', String(HELD_STE
 let looseGates: Gate[] = []
 const workAllowed = new Set<string>()
 const GATE_DENIED = (gate?: Pick<Gate, 'kind'>) =>
-gate?.kind === 'confirm' ? named(CONFIRM_DENIED) : named(`Refused by {name}: {name} pressed Don't allow on this ${gate?.kind === 'release' ? "release, so nothing was released. Don't try to release it another way" : gate?.kind === 'file' ? "change, so the file was not changed. Don't try to change it another way" : "admin command, so it didn't run. Don't try to run it another way"}. Continue without it, or say what it is needed for and ask again.`)
+gate?.kind === 'confirm' ? named(CONFIRM_DENIED) : named(`Refused by {name}: {name} pressed Don't allow on this ${gate?.kind === 'release' ? 'release, so nothing was released' : gate?.kind === 'file' ? 'change, so the file was not changed' : "admin command, so it didn't run"}. Don't do it another way. Continue without it, or say what it is needed for and ask again.`)
 const gateNoun = (gate?: Pick<Gate, 'kind'>) => (gate?.kind === 'confirm' ? 'act, which waits for their confirmation,' : gate?.kind === 'release' ? 'release' : gate?.kind === 'file' ? 'change to their file' : 'admin command')
 const GATE_WORDS = (gate: Pick<Gate, 'kind'>, words: string, note = '') =>
 `${named(
-    `This ${gateNoun(gate)} did not run yet: {name} neither allowed nor refused it, and wrote to you about it instead, in their own words: “${words}”\nAnswer them with the \`ask\` tool: your answer in \`text\` (one plain line) and \`details\` (what it does and why, in everyday words), with no \`choices\`. Codopus shows it inside the permission on your card, under their words, where Allow and Don't allow stay until {name} presses one. Typed words never allow anything. Don't run it again until then: when {name} presses Allow, Codopus tells you, and your next run of exactly the same ${gate.kind === 'file' ? 'change' : 'command'} goes through once, with nothing more asked. With nothing else to do, end your step.`,
+    `This ${gateNoun(gate)} did not run yet: {name} neither allowed nor refused it, and wrote to you instead: “${words}”\nAnswer with the \`ask\` tool (\`text\`, \`details\`, no \`choices\`): it shows in the permission on your card. Typed words never allow anything. Don't run it again until Codopus tells you {name} pressed Allow: then exactly the same ${gate.kind === 'file' ? 'change' : 'command'} goes through once. With nothing else to do, end your step.`,
   )}${note}`
 const GATE_WORDS_AGAIN = (gate: Gate, words: string) =>
-named(`{name} wrote to you again about the ${gateNoun(gate)} that waits on your card (${gateWhat(gate)}), in their own words: “${words}”\nAnswer them with the \`ask\` tool as before, with no \`choices\`: Codopus shows it inside that permission, which stays until {name} presses Allow or Don't allow.`)
+named(`{name} wrote to you again about the ${gateNoun(gate)} that waits on your card (${gateWhat(gate)}): “${words}”\nAnswer with the \`ask\` tool as before, with no \`choices\`.`)
 const GATE_ALLOWED_LATER = (gate: Gate) =>
 named(
-`{name} pressed Allow on the ${gateNoun(gate)} that waited on your card (${gateWhat(gate)}). ${gate.kind === 'file' ? 'Make exactly the same change again now' : 'Run exactly the same command again now, as your rules say'}: it goes through once, within the hour, with nothing more asked.`,
+`{name} pressed Allow on the ${gateNoun(gate)} that waited on your card (${gateWhat(gate)}). ${gate.kind === 'file' ? 'Make exactly the same change again now' : 'Run exactly the same command again now'}: it goes through once, within the hour.`,
 )
 const gateThing = (gate?: Pick<Gate, 'kind'>) => (gate?.kind === 'confirm' ? 'This did not happen' : gate?.kind === 'release' ? 'This release did not run' : gate?.kind === 'file' ? 'This change was not made' : 'This admin command did not run')
 const GATE_GONE = (gate?: Pick<Gate, 'kind'>) => named(`${gateThing(gate)}: the wait for {name} to allow it was interrupted. Run it again if it is still needed.`)
-const GATE_LATE = (gate?: Pick<Gate, 'kind'>) => named(`${gateThing(gate)}: {name} didn't answer in time. Run it again when it is needed, and Codopus will ask {name} again.`)
+const GATE_LATE = (gate?: Pick<Gate, 'kind'>) => named(`${gateThing(gate)}: {name} didn't answer in time. Run it again when needed, and Codopus asks {name} again.`)
 const GATE_BLIND = (gate?: Pick<Gate, 'kind'>) => named(`${gateThing(gate)}: Codopus asks {name} first, on a card in its panel, and this chat has no panel open.`)
 const ADMIN_NOT_HERE = () =>
-named("This admin command didn't run: Windows has no admin runner, so Codopus can't run a command as admin on this PC. Ask {name} to run it in a terminal opened as administrator: give it whole in the `ask` tool's `command`, with the folder it runs in. An admin command on a Mac or Linux machine reached over SSH runs as before.")
+named("This admin command didn't run: Windows has no admin runner. Ask {name} to run it in a terminal opened as administrator: give it whole in the `ask` tool's `command`, with its folder. An admin command on a Mac or Linux machine over SSH still runs.")
 const GATE_UNSEALED = () => `This admin command did not run: Codopus could not secure what was allowed in ${keptWhere()}. Run it again.`
 const NO_GATE_TOUCH = () =>
 named('Claude never reads or writes the list of admin commands {name} always allows, what {name} allowed, or the key that locks them. Only {name} adds to them, with a press on a card or in Config.')
@@ -10217,7 +10217,7 @@ if (text !== personMeant(e, before)) return void log($, `${name} after an allowe
 await personWrote($, dir, name, text)
 }
 const PERSON_UNDONE = (names: string[]) =>
-named(`This command changed ${names.join(', ')} in {name}'s memory folder, and the change was undone: {name}'s own settings and texts are changed only with the Edit or Write tool, which waits for {name}'s press on the task's card. Don't try to change them another way.`)
+named(`This command changed ${names.join(', ')} in {name}'s memory folder, and the change was undone: {name}'s own settings and texts are changed only with the Edit or Write tool, which waits for {name}'s press on the task's card.`)
 const offerUndone = async ($: EngineInterface, by: ToolCallInput | undefined, name: string, text: string | null) => {
 const list = await ownCards($)
 const top = by?.agentId === undefined ? '' : topOf(list, by.agentId)
@@ -10550,10 +10550,10 @@ const CONNECTOR_ANSWERED = (rule: string, said: string, isReply: boolean) =>
 rule.startsWith(FOLDER_RULE)
 ? FOLDER_ANSWERED(rule.slice(FOLDER_RULE.length), said, isReply, who(true), TRY_AGAIN, DONT_ALLOW)
 : isReply
-? `${who(true)} replied, in their own words, when asked to let your tasks use ${rule}, which Claude Code refused you: ${said}\nTheir words do not let it through: only the rule in their own Claude Code settings does, which the command on your card adds. If they say they have added it, call it once more exactly as before; otherwise answer them with the \`ask\` tool, or carry on without it.`
+? `${who(true)} replied, in their own words, when asked to let your tasks use ${rule}, which Claude Code refused you: ${said}\nWords do not let it through: only the rule in their Claude Code settings does, which the command on your card adds. If they say they added it, call it once more exactly as before; otherwise answer with the \`ask\` tool, or carry on without it.`
 : said === TRY_AGAIN
-? `${who(true)} pressed "${TRY_AGAIN}" after being shown the command that adds ${rule} to their Claude Code settings. Call it once more now, exactly as before. If Claude Code refuses it again, the rule is not in yet and your card asks again: do not ask in words, and do not reach its result another way.`
-: `${who(true)} pressed "${DONT_ALLOW}" when asked to let your tasks use ${rule}, which Claude Code refused you. Do not do it, nor reach its result by other means. Carry on without it, and say in your report what was left out.`
+? `${who(true)} pressed "${TRY_AGAIN}" after being shown the command that adds ${rule} to their Claude Code settings. Call it once more now, exactly as before. If Claude Code refuses it again, your card asks again: do not ask in words or reach its result another way.`
+: `${who(true)} pressed "${DONT_ALLOW}" when asked to let your tasks use ${rule}, which Claude Code refused you. Do not do it or reach its result another way. Carry on without it, and say in your report what was left out.`
 const OWN_CALLS = ['SendMessage', 'TaskStop']
 const isOwnCall = (next: { origin?: { plugin?: string } }) => next.origin?.plugin === 'codopus'
 const promptHooks = (on: On) => {
@@ -10706,13 +10706,13 @@ const why = cut(oneLine(r.stderr), 100) || 'no reason given'
 await log($, `run of the refused command for ${one.id} not started: ${why}`)
 await saveRuns($, list => list.map(other => (isSameRun(other, run) ? { ...other, startedAt: at, endedAt: at, end: 'lost' as const } : other)))
 await keepRunEnded($, run, why)
-return named(`{Name} pressed "${ALLOW}" on your card for the command Claude Code refused, but it could not be started (${why}), so it did not run. What Claude Code refused stays refused: do not do it yourself. Carry on without it, and say in your report what was left out.`)
+return named(`{Name} pressed "${ALLOW}" on your card for the command Claude Code refused, but it could not be started (${why}), so it did not run. It stays refused: do not do it yourself. Carry on without it, and say in your report what was left out.`)
 }
 await saveRuns($, list => list.map(other => (isSameRun(other, run) ? { ...other, startedAt: at, log: logFile, pid } : other)))
 await log($, `refused command for ${one.id} run on ${who()}'s press, in ${run.cwd}`)
 const stops = run.limitMs >= RUN_LIMIT_BACKGROUND ? `It is stopped after ${limitText(run.limitMs)} if it is still running then.` : `It is stopped after ${limitText(run.limitMs)} at most.`
 followRun($, { ...run, startedAt: at, log: logFile, pid })
-return named(`{Name} pressed "${ALLOW}" on your card for the command Claude Code refused, and it is running for them now, exactly as shown, as their own, in ${run.cwd}. What it prints goes to ${logFile}, which you can read as it runs; when it ends, its last lines come to you as a message: at your next step, or, once you have ended your step, as a message that starts you again. ${stops} Do not run it yourself; carry on with what does not need it, or end your step.`)
+return named(`{Name} pressed "${ALLOW}" on your card for the command Claude Code refused, and it is running for them now, as their own, in ${run.cwd}. Its output goes to ${logFile}, which you can read as it runs; when it ends, its last lines come to you as a message, which starts you again if you ended your step. ${stops} Do not run it yourself: carry on with what does not need it, or end your step.`)
 }
 const followed = new Set<string>()
 const followRuns = async ($: EngineInterface) => {
@@ -10836,7 +10836,7 @@ lost: `stopped after ${ran} without saying how it ended`,
 const tail = cut(lines.slice(-RUN_TAIL_LINES).join('\n'), RUN_TAIL_CHARS)
 await log($, `refused command for ${run.card} run on ${who()}'s press ${named(how)}`)
 const text = named(
-`{Name} pressed "${ALLOW}" on your card for the command Claude Code refused, and it ran for them, exactly as shown, once, as their own, in ${run.cwd}:\n${run.command}\nIt ${how}. Its whole output is in ${run.log}; ${tail ? `its last lines:\n${tail}` : 'it printed nothing.'}\nThat ran on {name}'s own press, as theirs: it is no permission. Claude Code still decides each call of yours, so do not run it, or another way to the same end, yourself. Use what it printed; if you need it run again, ask {name} with the command.`,
+`{Name} pressed "${ALLOW}" on your card for the command Claude Code refused, and it ran for them once, as their own, in ${run.cwd}:\n${run.command}\nIt ${how}. Its whole output is in ${run.log}; ${tail ? `its last lines:\n${tail}` : 'it printed nothing.'}\nThat press is no permission: Claude Code still decides each call of yours, so do not run it, or another way to the same end, yourself. Use what it printed; to have it run again, ask {name} with the command.`,
 )
 await deliverRun($, run.card, run.from || run.card, run, text)
 await keepRunEnded($, run)
@@ -12444,8 +12444,8 @@ const canStopJob = (job: Job) => !isRunFromAfar && !job.id.startsWith('more-')
 const stoppingJobs = new Set<string>()
 const RUN_STOPPED = (what: string, silent: string) =>
 silent
-? `${who(true)} stopped your command "${what}" from the panel because it looked stuck: it had printed nothing for ${silent}. Don't start it again as it was: find out why it stalled, make it print a plain \`progress:\` line as it goes, and start it again only if it is still needed.`
-: `${who(true)} stopped your command "${what}" from the panel. Don't start it again unless ${who()} asks for it. Continue without it, or ask them if you need it.`
+? `${who(true)} stopped your command "${what}" from the panel because it looked stuck: it had printed nothing for ${silent}. Don't start it again as it was: find why it stalled, make it print a \`progress:\` line as it goes, and start it again only if still needed.`
+: `${who(true)} stopped your command "${what}" from the panel. Don't start it again unless ${who()} asks. Continue without it, or ask them if you need it.`
 const stopJob = async ($: EngineInterface, owner: string, job: Job) => {
 if (!canStopJob(job) || stoppingJobs.has(job.id)) return
 stoppingJobs.add(job.id)
@@ -12826,7 +12826,7 @@ buttons: isFreeing || isWindows ? [] : [{ key: `disk-free-${tidyPressedAt}-${pre
 }
 const CHROME_APP = /\/Google Chrome\.app\/Contents\/MacOS\/Google Chrome(?![\w ]*(?:Helper|for Testing))/
 const DISK_FULL = (what: string, d: DiskKept) =>
-named(`Not run: the ${machineWord()} has ${gbText(d.free)} GB of disk space left, and "${what}" can fill it. Remove what you made that is no longer needed (your scratch folder, temporary files), run heavy work in the cloud, and send the same command again once more than ${gbText(DISK_STOP)} GB is free.${isWindows ? '' : ' {Name} can free up space from the Codopus panel.'}`)
+named(`Not run: the ${machineWord()} has ${gbText(d.free)} GB of disk space left, and "${what}" can fill it. Remove what you made and no longer need, run heavy work in the cloud, and send the same command again once more than ${gbText(DISK_STOP)} GB is free.${isWindows ? '' : ' {Name} can free up space from the Codopus panel.'}`)
 const turnLeftovers = async ($: EngineInterface, e: ToolCallInput) => {
 const input = e as { command?: unknown; description?: unknown }
 const command = String(input.command ?? '')
@@ -13552,7 +13552,7 @@ const rows = [...state.entries]
 return [
 '# Keys',
 '',
-`The keys, tokens and logins ${who()} has given, by name and where each is kept: never a value. Made again from each store's own list of names on ${dayOf(state.at)}; SBOS's as it last listed them${state.sbosAt ? ` on ${dayOf(state.sbosAt)}` : ' (not yet listed: call its `secrets`)'}. A key taken out of a store goes from here.`,
+`The keys, tokens and logins ${who()} has given, by name and where each is kept: never a value. Made from each store's list of names on ${dayOf(state.at)}; SBOS's as last listed${state.sbosAt ? ` on ${dayOf(state.sbosAt)}` : ' (not yet listed: call its `secrets`)'}.`,
 '',
 '| Name | For | Store | State | Added | Last seen | How a task uses it |',
 '| --- | --- | --- | --- | --- | --- | --- |',
@@ -13649,19 +13649,19 @@ scratchHanded.set(name, now)
 return name
 }
 const SCRATCH_LINE = (name: string) =>
-`- Your own folder for scratch files is \`${name}\` in the scratchpad directory you were given: make it, and give your helpers folders inside it. Every task of this chat shares that scratchpad, so never write at its top or into another task's folder.`
+`- Your own folder for scratch files is \`${name}\` in the scratchpad you were given: make it, with a folder inside for each helper. Never write at the scratchpad's top or in another task's folder.`
 const SCRATCH_TOP = (name: string) =>
-`Not written: the scratchpad's top is shared by every task of this chat, and a file of one task's there replaced another's. Put it in your own folder in the scratchpad, \`${name}\`, and run it from there.`
+`Not written: every task of this chat shares the scratchpad's top. Put it in your own folder there, \`${name}\`, and run it from there.`
 const SCRATCH_THEIRS = (title: string, name: string) =>
-`Not written: this folder in the scratchpad is the task "${title}"'s own, and that task is still working, so a file of yours there can replace one of its. Use your own folder, \`${name}\`. Codopus refuses this once: your next write into that folder goes through.`
+`Not written: this scratchpad folder is the task "${title}"'s own, and it is still working. Use your own, \`${name}\`. Codopus refuses this once: your next write into that folder goes through.`
 const SAME_FILE = (title: string, when: string) =>
-`Not written: the task "${title}", still working, changed this file ${when}, and a change of yours now can undo or break its half-done work. Work in a worktree or copy of your own. Codopus refuses this once: your next write to this same file goes through.`
+`Not written: the task "${title}", still working, changed this file ${when}, and your change can break its half-done work. Work in a worktree or copy of your own. Codopus refuses this once: your next write to this file goes through.`
 const SAME_FOLDER = (title: string, root: string) =>
-`Codopus: the task "${title}" is changing files in this same checkout (${root}) right now. Its half-done changes can break your build and yours its: make a worktree of your own (git worktree add) and work there.`
+`Codopus: the task "${title}" is changing files in this same checkout (${root}) right now, and half-done changes break each other's builds: work in a worktree of your own (git worktree add).`
 const BROKE_TOLD = (title: string, file: string, when: string, line: string) =>
-`From Codopus: a command of the task "${title}" failed in the checkout you share, with an error naming ${file}, which you changed ${when}: "${line}". Your change may have caused it: if so, finish it or put it back, so the checkout builds for both tasks.`
+`From Codopus: a command of the task "${title}" failed in the checkout you share, with an error naming ${file}, which you changed ${when}: "${line}". If your change caused it, finish it or put it back.`
 const BROKE_HERE = (title: string, file: string, when: string) =>
-`Codopus: this error names ${file}, which the task "${title}" changed ${when} in this same checkout and is still working on, so its change may be the cause; Codopus has told it. Rather than wait for it or change its file, carry on in a worktree of your own.`
+`Codopus: this error names ${file}, which the task "${title}" changed ${when} in this same checkout and is still working on; Codopus has told it. Don't wait for it or change its file: carry on in a worktree of your own.`
 const crossAgo = (at: number, now: number) => {
 const minutes = Math.round(Math.max(0, now - at) / 60_000)
 return minutes < 1 ? 'less than a minute ago' : minutes === 1 ? 'a minute ago' : `${minutes} minutes ago`
