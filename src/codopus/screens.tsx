@@ -58,6 +58,12 @@ const screenHandedBack = async ($: EngineInterface, one: Todo, ask: Ask, name: s
   }
 }
 
+// Stop all screens, beside View screen: every task screen on this Mac ends at once, and the runner tells each task the person stopped it
+const stopAllScreens = async ($: EngineInterface) => {
+  const r = await runOn($, screenStopAll(`${pluginRoot($)}/bin/screen`), { timeoutMs: 60_000 })
+  if (r.exitCode !== 0) await log($, `screens not stopped: ${cut(r.stderr || r.stdout, 200)}`)
+}
+
 // A task no longer at work keeps no screen: one it left serving is stopped, once, which closes what was open on it first
 const screensEnded = new Set<string>()
 const endScreens = ($: EngineInterface, list: Todo[]) => {
