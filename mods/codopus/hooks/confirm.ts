@@ -181,7 +181,7 @@ export const pressAct = (aim: Aim, screen: string, pictured = false): Act | unde
     : `Press ${button} ${at} ${site}?`
   const yes =
     does === 'email' ? 'Send it'
-    : does === 'message' ? `Send this message${facts.To ? ` to ${cut(facts.To, 30)}` : ` to ${site}`}`
+    : does === 'message' ? `Send this message${facts.To ? ` to ${cut(facts.To, 30)}` : ` ${at === 'in' ? 'in' : 'to'} ${site}`}`
     : buys || (does === 'money' && amount) ? buys || `${verb} ${amount}`
     : does === 'delete' ? 'Delete it'
     : does === 'discard' ? 'Throw them away'

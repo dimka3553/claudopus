@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { lostDollar, commandActs, deployFolder, plainFallback, plainLines, pressAct, screenCalls, toolAct } from './confirm'
+import { buyEnd, lostDollar, commandActs, deployFolder, plainFallback, plainLines, pressAct, screenCalls, toolAct } from './confirm'
 
 const HOME = '/Users/sam'
 const asks = (command: string, scripts: string[] = []) => commandActs(command, scripts, HOME, `${HOME}/repo`).map(one => one.ask)
@@ -104,7 +104,7 @@ test('the confirmation of a press says what happens with the figures the page it
     pressAct({ need: true, app: true, site, url: '', title: 'Invoice', button, how, why, amounts: [], lines, print: 'x', ...(box ? { box } : {}) }, 't', true)
   const apps: [ReturnType<typeof app>, string, string, string, string[]][] = [
     [app('Send', 'key', 'an email app', 'Mail', ['field "To:", holding "anna@x.com"', 'field "Subject:", holding "Invoice for March"']), 'email', 'Send this email to anna@x.com?', 'Send it', ['presses a key that chooses “Send” in Mail (“Invoice”), on its own screen. It sends the email.', '- Subject: Invoice for March', "a sent email can't be taken back", 'Codopus read this from the window itself']],
-    [app('', 'enter', 'a messaging app', 'Messages'), 'press', 'Send this message in Messages?', 'Send it', ['presses Enter in Messages', 'It sends the message typed in Messages.', "a sent message can't be taken back"]],
+    [app('', 'enter', 'a messaging app', 'Messages'), 'press', 'Send this message in Messages?', 'Send this message in Messages', ['presses Enter in Messages', 'It sends the message typed in Messages.', "a sent message can't be taken back"]],
     [app('Empty Trash', 'menu', 'a file manager', 'Finder'), 'delete', 'Delete with “Empty Trash” in Finder?', 'Delete it', ['chooses “Empty Trash” from its menus in Finder', 'It deletes something.', "The picture is the task's screen as it is now."]],
     [app('Don’t Save', 'click', 'an app', 'TextEdit', [], [10, 10, 80, 24]), 'delete', 'Throw away the unsaved changes in TextEdit?', 'Throw them away', ['It throws away the unsaved changes.', "the changes it throws away are gone", 'with “Don’t Save” marked in red']],
     [app('Replace', 'enter', 'a file manager', 'Finder'), 'delete', 'Overwrite what is there with “Replace” in Finder?', 'Replace it', ['presses Enter, which presses “Replace”, in Finder', 'It overwrites what is there.']],
@@ -151,4 +151,16 @@ test("a blocked command's plain words are the model's four lines, each under its
   expect(plainLines('Does: Lists files.\nChanges: Nothing, it only reads\nUndo: Yes, nothing to undo\nMoney: None')).toHaveLength(3)
   expect(plainLines('title: Old title')).toBeUndefined()
   expect(plainFallback('Look up the name servers')[0]).toBe('**What it does:** Look up the name servers')
+})
+
+test("after a payment press the page is read for how it went: a balance that rose is Bought, with the balance; a decline is Not charged in the page's own words; a bank's check is the person's; the page's console counts for nothing; a transfer is Sent where the balance falls", () => {
+  const fal = (balance: string, more = '') => `window "Credits | fal", its page https://fal.ai/dashboard/usage-billing/credits\n  button "Credits: ${balance}" at 1080,188\n  text "Current balance" at 386,420\n  text "${balance}" at 377,449\n  button "Quick buy $25.00 credits" at 784,272\n${more}`
+  const before = fal('$6.26')
+  expect(buyEnd(before, fal('$31.26'), '$25.00', 'fal.ai')).toEqual({ kind: 'bought', line: 'Bought $25.00 on fal.ai, balance $31.26' })
+  expect(buyEnd(before, fal('$6.26', '  alert "Your card was declined." at 640,300\n'), '$25.00', 'fal.ai')).toEqual({ kind: 'unpaid', line: 'Not charged: fal.ai says “Your card was declined.”' })
+  expect(buyEnd(before, fal('$6.26', '  heading "3D Secure authentication" at 640,200\n'), '$25.00', 'fal.ai')?.kind).toBe('theirs')
+  expect(buyEnd(before, fal('$6.26', '  "Uncaught (in promise) Error: payment failed" (chunk-AB12.js:1)\n'), '$25.00', 'fal.ai')).toBeUndefined()
+  expect(buyEnd(before, before, '$25.00', 'fal.ai')).toBeUndefined()
+  const bank = (balance: string) => `  text "Available balance" at 10,10\n  text "${balance}" at 10,40\n`
+  expect(buyEnd(bank('$5,694.12'), bank('$5,594.12'), '$100.00', 'app.slash.com', 'Sent')?.line).toBe('Sent $100.00 on app.slash.com, balance $5,594.12')
 })
