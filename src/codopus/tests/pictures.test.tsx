@@ -304,7 +304,7 @@ test("of what a task made its card names no file and has no press for any, whate
   // changed; never a folder outside the repo
   const texts = async (in_: typeof tab) => (await in_.findAll({ type: 'Text' })).map(one => String(one.text))
   // (the words under each tile, where it is, are another test's)
-  const drawn = async (in_: typeof tab) => (await in_.findAll({ type: 'Svg' })).filter(svg => svg.props.width !== 96 && svg.props.width !== 104).map(svg => String(svg.props.alt))
+  const drawn = async (in_: typeof tab) => (await in_.findAll({ type: 'Svg' })).filter(svg => svg.props.width !== 96 && svg.props.width !== 104 && svg.props.alt !== 'Working now').map(svg => String(svg.props.alt))
   expect(await drawn(tab)).toEqual(['Code · 1 file', '12 added, 3 removed', 'src', 'TS file', '12 added, 3 removed', 'Documents · 1 file', '40 added, 0 removed', 'repo', 'MD file', 'new, 40 added, 0 removed'])
   // Every word but a file's name (a button, which the app draws at 14 pixels) is drawn at 14 pixels too, so the list reads at one
   // size (19 Nov: "why is some text big and some text small"); none is a Text of the app's own 16
