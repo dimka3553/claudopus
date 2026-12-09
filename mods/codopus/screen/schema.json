@@ -17,7 +17,7 @@
     "69": "not on this system (a Mac with macOS 14 or later only)"
   },
   "verbs": [
-    {"verb": "start", "args": "[--size WxH]", "does": "Make the screen (1280x800) and serve it. Run it in the background with the description `Serve its own screen`; it ends with `stop`, or when your task ends."},
+    {"verb": "start", "args": "[--size WxH]", "does": "Make the screen (1280x800) and serve it. Run it in the background with the description `Serve its own screen`; it ends with `stop`, or when your task ends. With three task screens already open on the Mac it says `Waiting for a screen` and waits its turn: end your step until it says the screen is ready, and never start it a second time."},
     {"verb": "browser", "args": "[URL] [--new] [--as EMAIL]", "does": "Open its browser, or go to URL (--new: a new tab); answers once the page has loaded. --as EMAIL opens it in the Chrome profile signed in to that Google account, or a new profile kept for it. A file:// page outside the allowed folders is held (exit 7)."},
     {"verb": "accounts", "does": "The browser's Chrome profiles and the Google account each is signed in to."},
     {"verb": "app", "args": "APP [ARG...]", "does": "Open a Mac app there by name, bundle id or path; every window it opens comes to the screen. Its answer names the surer route into it: the shell for files, its own AppleScript where it has one, else its menus. An app not on the person's list is held (exit 7) until they allow it, once, for good; an app you built yourself is not."},
