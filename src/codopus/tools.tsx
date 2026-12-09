@@ -372,6 +372,14 @@ const toolHooks = (on: On) => {
     if (lacks) {
       return { result: named(ASK_THIN(lacks, resultChoices(asked ?? [], answers).length > 0, true)) }
     }
+    // (screen.ts, screenClaimBack: one that says an app shows on the task's own screen is read against what shows there)
+    if (claimsScreen(text) && !isWindows && !isLinux) {
+      const cardsNow = await read($, todos)
+      const serving = screenOf(cardsNow.find(one => one.id === topOf(cardsNow, e.agentId ?? ''))) ?? ''
+      const seen = serving ? await runOn($, [`${pluginRoot($)}/bin/screen`, serving, 'windows', '--json'], { timeoutMs: 10_000 }).catch(() => undefined) : undefined
+      const off = seen?.exitCode === 0 ? screenClaimBack(text, seen.stdout, runnerAt(pluginRoot($), 'screen'), serving) : ''
+      if (off) return { result: named(off) }
+    }
     const kind: Entry['kind'] = input.decision ? 'decision' : 'note'
     await change($, e.agentId, (one, at) => ({ ...one, entries: [...one.entries, { at, kind, text }].slice(-ENTRIES_KEPT), ...(asked && one.id === e.agentId ? { questions: asked.length ? asked : undefined, questionChoices: asked.length && answers.length ? answers : undefined, questionDetails: asked.length && about ? about : undefined } : {}) }))
     // A steer the work found to be a new task of its own goes back to the chat, which starts it. The work sends it itself, as a

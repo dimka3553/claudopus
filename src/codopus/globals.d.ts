@@ -1063,4 +1063,6 @@ declare global {
   export import CLOSED_TOLD = M45.CLOSED_TOLD
   export import PAGE_JS = M45.PAGE_JS
   export import pageBack = M45.pageBack
+  export import claimsScreen = M45.claimsScreen
+  export import screenClaimBack = M45.screenClaimBack
 }

@@ -37,7 +37,7 @@
     {"verb": "shot", "args": "OUT.png [--zoom X Y [W H]] [--marks] [--box X Y W H]", "does": "A picture, for what words do not tell (a layout, a picture, a captcha), never to see what a step did. A second picture says in words what is other than in the one before. --zoom draws a part large with the screen's X and Y along its edges; --marks draws each part's short name on it."},
     {"verb": "log", "args": "[WORDS] [--all]", "does": "What went wrong in the page since you last read it, as a developer reads the browser's tools: console lines, failed requests, jumps, freezes."},
     {"verb": "watch", "args": "[SECONDS] [--strip OUT.png] [--place N]", "does": "Watch the screen (2 s) and say where it changed, how often and by how much (a flicker, a shake, a layout that jumps); --strip: one picture of that place moment by moment."},
-    {"verb": "windows", "does": "What is open on the screen."},
+    {"verb": "windows", "does": "What is open on the screen, and any window of its apps that is not on it yet (as JSON with --json: here, away, and each app with whether it shows)."},
     {"verb": "info", "does": "Its size and who has it."},
     {"verb": "view", "args": "[--control] [--title T]", "does": "The person's window onto it. Never open it yourself: their View screen button does, when your question asks for their hands."},
     {"verb": "wait", "does": "Ends when the person hands the screen back."},

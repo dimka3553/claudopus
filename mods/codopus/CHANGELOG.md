@@ -2,6 +2,11 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.465 · 9 December 2026
+- A Mac app a task works in on its own screen, such as Logic Pro, has its windows there and in View screen, even one it opens minutes later or puts behind your full-screen app.
+- A task can no longer say on its card that an app is open on its screen while View screen doesn't show it.
+- Clicking an app like Logic Pro in your Dock while a task works in it opens View screen on it, instead of flashing your display.
+
 ## 0.2.464 · 9 December 2026
 - A card has no button for the things a task made, such as `The brand book` or `Open localhost:8791`: they were on it for one version. What a task made is in its report, which View report opens, and in its Details.
 - A task that handed in several reports has one button, `View 3 reports`, which opens the newest. Each report's page lists them all at its top, newest first, by when each came and its own first words, so you move between them with one press. A working task that already handed in a report has View report too, in place of the `Ready now` line.

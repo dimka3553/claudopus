@@ -341,6 +341,8 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     if (tool === '/bin/sh' && String(rest[1]).startsWith('mkdir -p "$(dirname "$1")" && mkdir "$1"')) return files.has(`${rest[3]}/at`) ? ok('', 1) : (files.set(`${rest[3]}/at`, String(rest[4])), ok())
     // A task's own screen: the page its browser shows, as the test lays it (screen:page), or none
     if (tool?.endsWith('/bin/screen') && rest[1] === 'js') return files.has('screen:page') ? ok(files.get('screen:page')) : ok('', 1)
+    // (and what shows on it, by app, as the test lays it: screen:windows)
+    if (tool?.endsWith('/bin/screen') && rest[1] === 'windows') return files.has('screen:windows') ? ok(files.get('screen:windows')) : ok('', 1)
     if (tool === '/bin/sleep') return new Promise(done => sleepers.push(() => done(ok()))) as never
     // bin/run-it, as a command Claude Code refused is run on the person's press: started detached, it prints its process group's
     // number; it runs until the test lays run:gone; stopped, it is gone and its output says so
@@ -1349,6 +1351,27 @@ test('a question that asks the person for a value the task can get itself, a key
   page('https://fal.ai/dashboard/usage-billing/billing', { title: 'Billing | fal', pay: true, names: ['Add credits', 'Save card'] })
   expect(await ask('f8', fal)).not.toContain('Not shown')
   files.delete('screen:page')
+  await pane.unmount()
+  await settle()
+})
+
+test("a note that says an app shows on the task's own screen while no window of it shows there is turned back, saying where its window is; one that is true, or says it is under way, is noted (9 Dec: a card said the song was open in Logic Pro on its own screen, while View screen showed an empty desktop)", async ($, on) => {
+  const { files, settle } = world(on)
+  await $.session.start(start)
+  await $.agent.spawn({ ...spawn, description: 'Make a song', prompt: 'Make a song in Logic Pro' } as never)
+  const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
+  await $.tool.call({ tool: 'Bash', tool_use_id: 's1', agentId: 'a1', command: "'/mods/codopus/bin/screen' make-a-song start", description: 'Serve its own screen', run_in_background: true } as never)
+  await until(async () => pane.find({ type: 'Text', text: 'Using its own screen' }))
+  const note = async (id: string, text: string) => String((await $.tool.call({ tool: 'mcp__codopus__note', tool_use_id: id, agentId: 'a1', text } as never)).result)
+  files.set('screen:windows', JSON.stringify({ ok: true, apps: [{ app: 'Logic Pro', shows: false }], away: [{ app: 'Logic Pro', name: 'Untitled - Tracks' }], here: [] }))
+  const said = 'The song is open in Logic Pro on my own screen; checking its tracks before saving.'
+  expect(await note('n1', said)).toMatch(/^Not noted: your screen shows no window of Logic Pro now, and .+ sees that from View screen\. Logic Pro's window "Untitled - Tracks" is elsewhere, and the screen brings it there as soon as the app answers\. Note only what shows there: `\S*bin\/screen make-a-song windows` says what does\.$/)
+  expect(await pane.find({ type: 'Text', text: /The song is open in Logic Pro/ })).toBeUndefined()
+  expect(await note('n2', 'Bringing the song in Logic Pro onto my own screen.')).toBe('Noted.')
+  files.set('screen:windows', JSON.stringify({ ok: true, apps: [{ app: 'Logic Pro', shows: true }], away: [], here: [{ app: 'Logic Pro', name: 'Untitled - Tracks' }] }))
+  expect(await note('n3', said)).toBe('Noted.')
+  await until(async () => pane.find({ type: 'Text', text: /The song is open in Logic Pro/ }))
+  files.delete('screen:windows')
   await pane.unmount()
   await settle()
 })
