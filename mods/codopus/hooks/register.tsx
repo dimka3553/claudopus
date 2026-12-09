@@ -56,7 +56,7 @@ import type { StarSeen, TaskItem, TasksActs } from './tasks'
 import { addedFolders, CHANGE_TOOLS, FOLDER_ANSWERED, FOLDER_ASK, FOLDER_DETAILS, FOLDER_RULE, isInFolder, isOutsideAll, OUTSIDE_COMMAND, refusedAim } from './outside'
 import { handsOutside } from './hands'
 import { PAGE_ASK, PAGE_WAIT, pageAnswer, robotsRefusal } from './pages'
-import { aimOf, commandActs, CONFIRM_DENIED, CONFIRM_RAN, deployFolder, HIDE_COMMAND, isReleased, PLAIN_SYSTEM, plainCard, plainFallback, plainLines, plainPrompt, pressAct, promptWords, screenShot, REFUSAL_ANSWERED, REFUSAL_WORDS, releaseFacts, RUN_GONE, screenCalls, sealScript, SHOW_COMMAND, toolAct } from './confirm'
+import { aimOf, askCommandBack, buyStarts, lostDollar, commandActs, CONFIRM_DENIED, CONFIRM_RAN, deployFolder, HIDE_COMMAND, isReleased, PLAIN_SYSTEM, plainCard, plainFallback, plainLines, plainPrompt, pressAct, promptWords, screenShot, REFUSAL_ANSWERED, REFUSAL_WORDS, releaseFacts, RUN_GONE, screenCalls, sealScript, SHOW_COMMAND, toolAct } from './confirm'
 import type { Act } from './confirm'
 import { CHAT_GH, CHAT_GIT, CHAT_LOOKS, CURL_LOCAL, isChatCurl, isChatOpen } from './chat-looks'
 import { HANDBACK_PRESS, isAfterHandback, isBareNotice, isQuietTurn, noticesOf, quietNotices, resultMarks, resultsNotIn, resultTurnSays, RESULTS_SAID } from './notices'
@@ -69,7 +69,7 @@ import type { AdminCall, ReleaseCall } from './shell'
 import { glanceActsOf, pushedSaid, glanceDrawn, glanceOf, glancePresses, glanceRest, GLANCE_NONE } from './glance'
 import { drawingFits, drawingSize, FIT_CHARS, FIT_DEEP, FIT_PARTS, sizeSaid } from './fit'
 import type { Glance, GlanceActs, GlancePic } from './glance'
-import { CC_REFUSALS, CHAT_SHAPES, hideKeys, KEY_ASK_SHOWN, linkName, MADE_KINDS, personMeant, usageSign } from './plain'
+import { connectorInput, refusalOf, CHAT_SHAPES, hideKeys, KEY_ASK_SHOWN, linkName, MADE_KINDS, personMeant, usageSign } from './plain'
 import { NO_VIEW, opensView, SCREEN_ASKED, SCREEN_LINE, SCREEN_IDLE_LINE, SCREEN_ROW, isScreenStart, SCREEN_IDLE, SCREEN_MISSING, screenOf, screenStop, STOP_ALL_SCREENS, screenStopAll, screenView, screenWait, SCREEN_WAIT_MS, SCREEN_WAITS, HANDED_BACK, VIEW_SCREEN, HIDE_SCREEN, screenHide, screenClosing, viewing, viewLabel, watchOpen, SCREEN_CLOSED, CLOSED_LABEL, CLOSED_LINE, CLOSED_TOLD, PAGE_JS, pageBack } from './screen'
 const LIST = 'codopus'
 const LIST_TITLE = 'Codopus'
@@ -7703,7 +7703,7 @@ const live = Object.entries(kept).filter(([key, value]) => typeof value === 'str
 for (const [key, value] of live) if (!drafts.has(key)) drafts.set(key, value)
 if (live.length !== Object.keys(kept).length) await update($, draftsKept, () => Object.fromEntries(live))
 }
-type Sent = { text: string; ask: string; details?: string; to: 'sending' | 'work' | 'read' | 'chat' | 'pressed' | 'lost' | 'failed'; at: number; line?: string; isHeld?: boolean; isCard?: boolean; isPress?: boolean; said?: string; whole?: string; askAt?: number; asked?: NonNullable<Todo['ask']>; target?: string }
+type Sent = { text: string; ask: string; details?: string; to: 'sending' | 'work' | 'read' | 'chat' | 'pressed' | 'lost' | 'failed'; at: number; line?: string; isHeld?: boolean; isCard?: boolean; isPress?: boolean; said?: string; whole?: string; isBare?: boolean; askAt?: number; asked?: NonNullable<Todo['ask']>; target?: string }
 const lineOf = (one: Todo) => { const last = ownNote(one); return last ? `${last.at}:${last.text}` : '' }
 const ANSWER_SHOWN = 60_000
 const ASK_TEXT = 300
@@ -8431,7 +8431,7 @@ const message = sent.ask === CHANGE_WHAT && !one.ask ? one.entries.findLast(entr
 if (message?.isUnread && one.status === 'working') return `✓ You wrote “${cut(sent.text, most)}” · not read yet${one.running ? ` · its step has run ${took(now - one.running.at)}` : ''}`
 if (message?.readAt && now - message.readAt < ANSWER_SHOWN) return `✓ You wrote “${cut(sent.text, most)}” · read`
 if (now - sent.at > ANSWER_SHOWN) return heldLine
-if (sent.to === 'pressed') return `✓ ${sent.whole || `You pressed “${sent.text}”`}${sent.said ? ` · ${sent.said}` : ''}`
+if (sent.to === 'pressed') return `${sent.isBare ? '' : '✓ '}${sent.whole || `You pressed “${sent.text}”`}${sent.said ? ` · ${sent.said}` : ''}`
 const isHeld = Boolean(one.ask && one.ask.text === sent.ask && (sent.isHeld || one.ask.replied?.text === sent.text))
 if (asksOf(one).some(ask => ask.text === sent.ask) && !isHeld) return ''
 if (sent.to === 'chat') return `✓ You answered “${cut(sent.text, most)}” · it couldn't reach the task, so it goes with your next message`
@@ -9530,6 +9530,7 @@ const GATE_GONE = (gate?: Pick<Gate, 'kind'>) => named(`${gateThing(gate)}: the 
 const GATE_LATE = (gate?: Pick<Gate, 'kind'>) => named(`${gateThing(gate)}: {name} didn't answer in time. Run it again when it is needed, and Codopus will ask {name} again.`)
 const GATE_BLIND = (gate?: Pick<Gate, 'kind'>) => named(`${gateThing(gate)}: Codopus asks {name} first, on a card in its panel, and this chat has no panel open.`)
 const ADMIN_NOT_HERE = () => named(ADMIN_NOT_HERE_TEXT)
+const gateRefused = (said: string, gate: Pick<Gate, 'kind'>, id: string) => (said === 'deny' ? GATE_DENIED(gate) : said === 'words' ? GATE_WORDS(gate, gateWords.get(id) ?? '', gateNotes.get(id)) : said === 'late' ? GATE_LATE(gate) : said === 'blind' ? GATE_BLIND(gate) : GATE_GONE(gate))
 const GATE_UNSEALED = () => `This admin command did not run: Codopus could not secure what was allowed in ${keptWhere()}. Run it again.`
 const NO_GATE_TOUCH = () => named(NO_GATE_TOUCH_TEXT)
 const releaseVerb = (gate: Pick<Gate, 'isVersion'>) => (gate.isVersion ? 'Release' : 'Push')
@@ -9695,7 +9696,7 @@ if (press && press !== said) pressedLine($, top, gateLabel(press, gate), `it had
 await log($, `${gate.kind === 'release' ? 'release of' : gate.kind === 'file' ? 'change to' : 'admin command on'} ${gate.host}: ${said === 'once' ? 'allowed once' : said === 'always' ? 'always allowed' : said === 'deny' ? 'not allowed' : 'not answered'}`)
 return said
 }
-const gateLabel = (said: GateSaid, gate?: Pick<Gate, 'yes'>) => (said === 'deny' ? DONT_ALLOW : said === 'always' ? ALWAYS_ALLOW : (gate?.yes ?? ALLOW))
+const gateLabel = (said: GateSaid, gate?: Pick<Gate, 'yes' | 'no'>) => (said === 'deny' ? (gate?.no ?? DONT_ALLOW) : said === 'always' ? ALWAYS_ALLOW : (gate?.yes ?? ALLOW))
 const gateNothing = (gate: Pick<Gate, 'kind'>) => (gate.kind === 'confirm' ? "it didn't happen" : gate.kind === 'release' ? 'nothing was released' : gate.kind === 'file' ? 'nothing changed' : "it didn't run")
 const gatePressed = new Map<string, GateSaid>()
 const answerGate = ($: EngineInterface, gate: Gate, said: GateSaid, card = '') => {
@@ -9704,7 +9705,7 @@ const id = gate.id
 if (gate.isUndone) {
 if (gatePressed.has(id)) return
 gatePressed.set(id, said)
-pressedLine($, card, gateLabel(said))
+pressedLine($, card, gateLabel(said, gate))
 keepPress($, gate, said, card)
 redraw($)
 return void answerUndone($, gate, said)
@@ -9798,7 +9799,7 @@ if (!isCovered) {
 const said = await holdGate($, next, { id: `${e.tool_use_id}-${n}`, call: e.tool_use_id, host: call.host, command: call.command, at: await nowOf($), ...(e.agentId ? { from: e.agentId } : {}), ...(isWork ? { isWork: true } : {}) }, card ? top : '')
 if (said !== 'once' && said !== 'always') {
 await dropGrants($, grants)
-return { deny: said === 'deny' ? GATE_DENIED() : said === 'words' ? GATE_WORDS({}, gateWords.get(`${e.tool_use_id}-${n}`) ?? '', gateNotes.get(`${e.tool_use_id}-${n}`)) : said === 'late' ? GATE_LATE() : said === 'blind' ? GATE_BLIND() : GATE_GONE(), grants: [] }
+return { deny: gateRefused(said, {}, `${e.tool_use_id}-${n}`), grants: [] }
 }
 if (said === 'always')
 await allowAlways($, call).catch(async err => {
@@ -9891,7 +9892,7 @@ const said = isPressed ? 'once' : await holdGate($, next, { id, call: e.tool_use
 if (said !== 'once') {
 await dropGrants($, grants)
 const gate = { kind: 'release' as const }
-return { deny: said === 'deny' ? GATE_DENIED(gate) : said === 'words' ? GATE_WORDS(gate, gateWords.get(id) ?? '', gateNotes.get(id)) : said === 'late' ? GATE_LATE(gate) : said === 'blind' ? GATE_BLIND(gate) : GATE_GONE(gate), grants: [] }
+return { deny: gateRefused(said, gate, id), grants: [] }
 }
 const grant = await issueGrant($, id, { host: 'release', command: `${repo}\n${branch}` }, 'release-grant')
 if (!grant) {
@@ -9909,7 +9910,7 @@ if (!dir || isOff) return { grants: [] }
 const command = String((e as { command?: unknown }).command ?? '')
 const scripts = e.tool === 'Bash' ? await scriptsRun($, command) : []
 const acts = e.tool === 'Bash' ? commandActs(command, scripts, dir.replace(/\/\.claude\/c(?:laud|od)opus$/, ''), cwd) : [toolAct(e.tool, e as never)].flatMap(one => (one ? [one] : []))
-for (const call of [command, ...scripts].flatMap(screenCalls)) {
+for (const call of (e.tool === 'Bash' ? [command, ...scripts] : []).flatMap(screenCalls)) {
 const r = await runOn($, [`${pluginRoot($)}/bin/screen`, call.name, 'aim', call.verb, ...call.args], { timeoutMs: 20_000 }).catch(() => undefined)
 const act = r?.exitCode === 0 ? pressAct(aimOf(r.stdout) ?? {}, call.name) : undefined
 if (act) acts.push(act)
@@ -9932,15 +9933,23 @@ const id = `${e.tool_use_id}-c${n}`
 const isOnce = (isLive && first.kind === 'deploy') || (card && (await takeOnce($, top, 'confirm', first.ask, shown)))
 const picture = !isOnce && first.aim && first.seal ? await screenPicture($, first.seal.screen, id, first.aim.box) : ''
 const act = picture && first.aim && first.seal ? (pressAct(first.aim, first.seal.screen, true) ?? first) : first
-const said = isOnce ? 'once' : await holdGate($, next, { id, call: e.tool_use_id, kind: 'confirm', host: act.ask, command: shown, ask: act.ask, about: act.lines.join('\n\n'), yes: act.yes, ...(picture ? { pictures: [picture] } : {}), at: await nowOf($), ...(e.agentId ? { from: e.agentId } : {}) }, card ? top : '')
+const said = isOnce ? 'once' : await holdGate($, next, { id, call: e.tool_use_id, kind: 'confirm', host: act.ask, command: shown, ask: act.ask, about: act.lines.join('\n\n'), yes: act.yes, ...(act.no ? { no: act.no } : {}), ...(act.seal ? { screen: act.seal.screen } : {}), ...(picture ? { pictures: [picture] } : {}), at: await nowOf($), ...(e.agentId ? { from: e.agentId } : {}) }, card ? top : '')
 const gate = { kind: 'confirm' as const }
-if (said !== 'once') return (await dropGrants($, grants), { deny: said === 'deny' ? GATE_DENIED(gate) : said === 'words' ? GATE_WORDS(gate, gateWords.get(id) ?? '', gateNotes.get(id)) : said === 'late' ? GATE_LATE(gate) : said === 'blind' ? GATE_BLIND(gate) : GATE_GONE(gate), grants: [] })
+if (said !== 'once') return (await dropGrants($, grants), { deny: gateRefused(said, gate, id), grants: [] })
 const grant = act.seal ? await issueGrant($, id, { host: `screen:${act.seal.screen}`, command: act.seal.print }, 'confirm-grant') : 'none'
 if (!grant) return (await dropGrants($, grants), { deny: GATE_UNSEALED(), grants: [] })
 if (act.seal) grants.push(grant)
+if (act.kind === 'money' && act.seal && card) await buyOn($, top, e.agentId ?? top, act)
 }
 confirmedCalls.set(e.tool_use_id, acts)
 return { grants }
+}
+const buying = new Set<string>()
+const buyOn = async ($: EngineInterface, card: string, agent: string, act: Act) => {
+buying.add(card)
+const look = () => runOn($, [`${pluginRoot($)}/bin/screen`, act.seal?.screen ?? '', 'look', '--whole'], { timeoutMs: 20_000 }).then(r => (r.exitCode === 0 ? r.stdout : ''), () => '')
+const { ended } = await buyStarts({ look, wait: ms => new Promise(done => void $.clock.after(ms, done)), show: (said, isDone) => (sentReplies.set(card, { text: act.yes, ask: '', to: 'pressed', at: Infinity, isCard: true, whole: said, isBare: !isDone }), redraw($)), tell: text => tell($, agent, named(text)) }, act)
+void ended.catch(err => log($, `payment not followed: ${String(err)}`)).finally(() => $.clock.after(600_000, () => (buying.delete(card), drawAgain($))))
 }
 const ownFileOf = (path: string) => {
 if (!dir) return ''
@@ -9974,7 +9983,7 @@ const card = list.find(one => one.id === top)
 if (card && (await takeOnce($, top, 'file', file, cut(change, 2000)))) return ''
 const said = await holdGate($, next, { id: `${e.tool_use_id}-f`, call: e.tool_use_id, kind: 'file', host: file, command: cut(change, 2000), at: await nowOf($), ...(e.agentId ? { from: e.agentId } : {}) }, card ? top : '')
 const gate = { kind: 'file' as const }
-return said === 'once' ? '' : said === 'deny' ? GATE_DENIED(gate) : said === 'words' ? GATE_WORDS(gate, gateWords.get(`${e.tool_use_id}-f`) ?? '', gateNotes.get(`${e.tool_use_id}-f`)) : said === 'late' ? GATE_LATE(gate) : said === 'blind' ? GATE_BLIND(gate) : GATE_GONE(gate)
+return said === 'once' ? '' : gateRefused(said, gate, `${e.tool_use_id}-f`)
 }
 const PERSON_FILES = ['config.json', 'rules/CLAUDE.md', 'roles/chat.md', 'roles/work.md', 'admin-allowed.json']
 const knownPath = () => `${dir}/admin-known.json`
@@ -10391,18 +10400,6 @@ const agentStarted = ($: EngineInterface, toolUseId: string | undefined) => {
 if (toolUseId && waiting.some(one => one.id === toolUseId)) settle($, toolUseId)
 }
 const BLOCKED_ASK = 'Claude Code blocked this command. Run it anyway?'
-const NO_VERDICT = /gave no verdict|transient failure/i
-const refusalOf = (r: { deny?: unknown; result?: unknown; text?: unknown; isError?: unknown } | undefined): { who: string; reason: string } | undefined => {
-if (!r) return undefined
-const said = [r.deny, ...(r.isError ? [r.result, r.text] : [])].map(one => (typeof one === 'string' ? one.trim() : '')).filter(Boolean)
-for (const words of said) {
-const found = CC_REFUSALS.find(([start]) => words.startsWith(start))
-if (!found || NO_VERDICT.test(words)) continue
-const reason = /^[^\n]*?Reason: \[([^\]\n]{1,200})\]/.exec(words)?.[1] ?? ''
-return { who: found[1], reason: cut(oneLine(reason), 120) }
-}
-return undefined
-}
 const refusedByClaudeCode = async ($: EngineInterface, agent: string, tool: string, call: Record<string, unknown>, r: Parameters<typeof refusalOf>[0]) => {
 const refusal = refusalOf(r)
 if (!refusal || !dir || isOff) return
@@ -10435,11 +10432,6 @@ if (card) await askInChat($, card).catch(err => log($, `ask not shown in the cha
 }
 const TRY_AGAIN = 'Try again'
 const connectorRuleOf = (tool: string) => (/^mcp__[A-Za-z0-9_-]+__[A-Za-z0-9_-]+$/.test(tool) && !tool.startsWith('mcp__codopus__') ? tool : '')
-const connectorInput = (call: Record<string, unknown>) => {
-const { tool: _tool, tool_use_id: _id, agentId: _agent, ...input } = call
-const text = Object.keys(input).length ? JSON.stringify(input) : ''
-return text ? cut(oneLine(text), 300) : ''
-}
 const refusedConnector = async ($: EngineInterface, agent: string, top: string, own: Todo | undefined, tool: string, call: Record<string, unknown>, reason: string) => {
 const rule = connectorRuleOf(tool)
 const name = rule.split('__').slice(2).join('__').replace(/_/g, ' ')
@@ -11117,7 +11109,7 @@ text: gateWhat(gate),
 buttons: isHeld && !isActing
 ? [
 { key: `${id}-once-${loadMark}`, label: gate.yes ?? ALLOW, onPress: () => answerGate($, gate, 'once', card) },
-{ key: `${id}-deny-${loadMark}`, label: DONT_ALLOW, onPress: () => answerGate($, gate, 'deny', card) },
+{ key: `${id}-deny-${loadMark}`, label: gate.no ?? DONT_ALLOW, onPress: () => answerGate($, gate, 'deny', card) },
 ...(gate.kind ? [] : [{ key: `${id}-always-${loadMark}`, label: ALWAYS_ALLOW, isPlain: true, onPress: () => answerGate($, gate, 'always', card) }]),
 ...(words?.buttons ?? []),
 ]
@@ -11334,7 +11326,7 @@ const screenShown = (one: Todo) => Boolean(screenOf(one))
 const screenLineOf = (one: Todo) => {
 const name = screenOf(one) ?? ''
 const id = one.bg?.find(b => screenOf({ bg: [b] }))?.id ?? ''
-return viewing.has(name) || Boolean(one.ask?.screen) || !SCREEN_IDLE.test((jobLog.get(id) ?? one.seenJobs?.[id])?.latest ?? '') ? SCREEN_LINE : SCREEN_IDLE_LINE
+return viewing.has(name) || buying.has(one.id) || Boolean(one.admins?.some(gate => gate.screen)) || Boolean(one.ask?.screen) || !SCREEN_IDLE.test((jobLog.get(id) ?? one.seenJobs?.[id])?.latest ?? '') ? SCREEN_LINE : SCREEN_IDLE_LINE
 }
 const screenPicture = async ($: EngineInterface, name: string, id: string, box?: number[]) => {
 if (!dir || isWindows || isLinux) return ''
@@ -14087,6 +14079,8 @@ if (isChatCommand && !(e as { run_in_background?: unknown }).run_in_background) 
 await log($, "refused the chat's own command held open")
 return { deny: CHAT_SEND_BACKGROUND }
 }
+const lost = e.tool === 'Bash' && dir && !isOff ? lostDollar(String((e as { command?: unknown }).command ?? '')) : ''
+if (lost) return { deny: lost }
 if (e.tool === 'Bash' && !isRefusedHere) {
 const gated = await gateAdmin($, e, raw as never)
 if (gated.deny) return { deny: gated.deny }
@@ -14695,6 +14689,8 @@ return { result: named(sign ? sign.shown : KEY_ASK_SHOWN(pluginRoot($), keyName,
 }
 if (!given1 && POINTS_AWAY.test(asked)) return { result: named(POINTS_BACK) }
 const given0 = oneLine(typeof input.command === 'string' ? input.command : '').slice(0, 1000)
+const pressBack = askCommandBack(given0)
+if (pressBack) return { result: named(pressBack) }
 const givenCwd = typeof input.cwd === 'string' ? slashed(input.cwd.trim()) : ''
 const hasFolder = isAbsPath(givenCwd)
 if (given0 && !hasFolder && /^(?:\.{1,2}\/|[\w-][\w.-]*\/)/.test(given0)) {
@@ -16276,7 +16272,7 @@ return there && pressOf(there) ? (
 {/* Under Done, where what its task built is, in one line: on main, saved on GitHub as a branch (a press opens the
                 branch's page there), or only on this Mac with what is not pushed or committed (keep.tsx placeWork) */}
 {stage(one) === 'done' && one.place && !isMarkedNow ? placeRow(one, one.place) : null}
-{!one.chat && one.status === 'working' && screenShown(one) ? (
+{!one.chat && (one.status === 'working' || buying.has(one.id)) && screenShown(one) ? (
 <Box key={`screen-${one.id}`} flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={2} rowGap={1} paddingLeft={lead}>
 <Text color={stageColor('working')} wrap="truncate-end">{screenLineOf(one)}</Text>
 <Button key={`screen-view-${one.id}-${presses}`} label={viewLabel(screenOf(one))} onPress={() => void ((presses += 1), pressScreen($, one).catch(err => log($, `screen not shown: ${String(err)}`)))} />
