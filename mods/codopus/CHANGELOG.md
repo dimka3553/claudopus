@@ -191,7 +191,7 @@ What changed in each version of Codopus (called Claudopus until December 2026), 
 - The talking window looks like a video call's own small window: her face across the top under her name and what she is doing ("Working on it" while the chat works, not only "Listening"), what is being said in large type as subtitles, Mute and a round End, and your conversation so far under them; the work shows in the panel, not in the window
 
 ## 0.2.408 · 7 December 2026
-- A task can no longer drive your own Chrome on your screen through Apple Events (running a page's script in your open tab): it works the site in Chrome on its own hidden screen instead.
+- A task can no longer drive your own Chrome on your screen through Apple Events (running a page's script in your open tab): it works the site in Chrome on its own screen instead.
 
 ## 0.2.407 · 7 December 2026
 - Each file and link in a result and in a task's Details now says where it is under its name: Live, In a pull request, Saved as a branch, On this Mac, On staging, Pull request, Release or Published. It's worked out from git and GitHub, and looked at again every few minutes until the work is live.

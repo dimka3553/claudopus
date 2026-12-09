@@ -1233,29 +1233,32 @@ test("while the person's window onto a task's screen is open its button reads Hi
   expect(await label('a1')).toBe('Hide screen')
 })
 
-test("a card says its task is using its own screen, with View screen, only while it does: not while the screen stands ready, says nothing uses it or has closed its unused browser, and again once the task works there", SLOW, async ($, on) => {
-  // (8 Dec, the person: "sometimes it's using the screen, but it's doing nothing on that screen, so I'm confused"; a card read
-  // "Using its own screen" over "Serving · last: screen is ready, out of sight" while its task only watched a deploy)
+test("a card shows its task's own screen with View screen for as long as it runs, saying Using only while the task works there, and its row is named Its own screen, never hidden", SLOW, async ($, on) => {
+  // (8 Dec, the person: "sometimes it's using the screen, but it's doing nothing on that screen, so I'm confused"; 9 Dec: "If it's
+  // using the screen, I should be able to click View Screen", "there should be a button for me to be able to see it if I want to",
+  // and of a row that read "Server · Start a separate hidden screen for Codopus": "Can we not have such a concept as a hidden screen?")
   let now = 1_700_000_000_000
-  let said = "Its own screen is ready, 1280 x 800, out of the person's sight\n"
+  let said = 'Its own screen is ready, 1280 x 800: View screen on its card shows it\n'
   const { clock } = world(on, { jobs: { output: () => said, wroteAt: () => now - 2_000 } })
   const advance = async (ms: number) => ((now += ms), await clock.advance(ms))
   await $.session.start(start)
   await $.agent.spawn({ ...spawn, prompt: 'Fix the nose in /repo' } as never)
-  await $.tool.call({ tool: 'Bash', tool_use_id: 's1', agentId: 'a1', command: "'/mods/codopus/bin/screen' fix-the-nose start", description: 'Serve its own screen', run_in_background: true } as never)
-  const shows = async (want: boolean) =>
+  await $.tool.call({ tool: 'Bash', tool_use_id: 's1', agentId: 'a1', command: "'/mods/codopus/bin/screen' fix-the-nose start", description: 'Start a separate hidden screen for Codopus', run_in_background: true } as never)
+  const shows = async (isUsed: boolean) =>
     until(async () => {
       await advance(20_000)
       const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
-      const has = Boolean(await pane.find({ type: 'Text', text: 'Using its own screen' })) && (await pane.findAll({ type: 'Button' })).some(one => one.props.label === 'View screen')
-      const none = !(await pane.find({ type: 'Text', text: 'Using its own screen' })) && !(await pane.findAll({ type: 'Button' })).some(one => one.props.label === 'View screen')
-      // (its command's row stays, with what the screen said last)
-      const row = Boolean(await pane.find({ type: 'Text', text: /^Serving/ }))
+      const line = Boolean(await pane.find({ type: 'Text', text: isUsed ? 'Using its own screen' : 'Its own screen · not in use now' }))
+      const other = Boolean(await pane.find({ type: 'Text', text: isUsed ? 'Its own screen · not in use now' : 'Using its own screen' }))
+      const view = (await pane.findAll({ type: 'Button' })).some(one => one.props.label === 'View screen')
+      // (its command's row stays, with what the screen said last, under its own name)
+      const row = Boolean(await pane.find({ type: 'Text', text: /^Serving/ })) && Boolean(await pane.find({ type: 'Text', text: /Its own screen$/ }))
+      const hidden = Boolean(await pane.find({ type: 'Text', text: /hidden/i }))
       await pane.unmount()
-      return row && (want ? has : none) ? true : undefined
+      return row && line && !other && view && !hidden ? true : undefined
     })
   expect(await shows(false)).toBe(true)
-  for (const [line, want] of [['Went to a page in its browser', true], ['Nothing is using the screen', false], ['The task is at work on the screen', true], ["Its browser's page moves with nobody looking: it draws nothing until the task next uses the screen", false], ['Clicked Save in Google Chrome', true], ["Closed its browser, unused for 10 minutes with nothing on it changing: it opens again with its pages at the task's next step", false]] as const) {
+  for (const [line, want] of [['Went to a page in its browser', true], ['Nothing is using the screen', false], ['The task is at work on the screen', true], ["Its browser rests while nothing uses the screen: View screen or the task's next step brings it back", false], ['Clicked Save in Google Chrome', true], ["Closed its browser, unused for 10 minutes with nothing on it changing: it opens again with its pages at the task's next step", false]] as const) {
     said += `${line}\n`
     expect(`${line}: ${await shows(want)}`).toBe(`${line}: true`)
   }

@@ -1,0 +1,2 @@
+- A task's card keeps View screen for as long as its task has a screen of its own, so you can look at what it's doing whenever you want: the line says `Using its own screen` while the task works there and `Its own screen · not in use now` otherwise. View screen brings back a browser that was resting or closed, with its pages.
+- A task's screen is never called hidden: its command's row is always `Its own screen`, whatever the task called it, and what the screen says on the card no longer mentions being out of your sight.
