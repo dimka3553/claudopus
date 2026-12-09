@@ -83,6 +83,7 @@ const planActs = ($: EngineInterface): PlanActs => {
     task: id => openWork($, id),
     done: (id, item, task) => void (dismiss($, task).catch(fail('card not marked done')), planChange($, id, plan => planTicked(plan, item)).catch(fail('not marked done'))),
     meet: (kind, about) => void meetPlan($, kind, about).catch(fail('talk not opened')),
+    finish: id => void planChange($, id, plan => ({ ...plan, done: !plan.done })).catch(fail('not marked done')),
     drop: id => void runOn($, ['rm', '-f', planPath(id)]).then(() => ((plansHeld = undefined), drawAgain($), $.ui.close({ id: planPane(id, '') }))).catch(fail('not removed')),
   }
 }
@@ -91,7 +92,7 @@ const plansShown = async ($: EngineInterface, ui: Ui, surface: string, now: numb
   const plans = await plansFor($)
   const look = planLook(surface, now, columns)
   const live = plansLive(ui, plans, look, planActs($))
-  return { n: plans.length, live, ids: new Set(live.flatMap(one => [...one.ids])), node: plansPart(ui, plans, tasksView.filter, look, planActs($)) }
+  return { n: plans.filter(one => !one.done).length, live, ids: new Set(live.flatMap(one => [...one.ids])), node: plansPart(ui, plans, tasksView.filter, look, planActs($)) }
 }
 
 // ---- Talk on a plan, a phase, a to-do or a delivered card, and a meeting asked for in the chat: the talking window over this chat,

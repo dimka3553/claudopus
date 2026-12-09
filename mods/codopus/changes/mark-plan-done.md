@@ -1,0 +1,1 @@
+- A plan can be marked done in one press, beside Talk about this plan. It moves to the foot of your plans under Done, still a press away, and Reopen brings it back. Remove plan still deletes one for good.
