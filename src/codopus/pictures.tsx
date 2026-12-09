@@ -111,20 +111,33 @@ const LARGE_SIZES: [number, number][] = [
   [1000, 70],
   [1000, 55],
   [800, 60],
+  [800, 45],
   [600, 60],
+  [600, 45],
+  [480, 50],
 ]
 const LARGE_CHARS = 130_000
 const LARGE_TOTAL = 200_000
+// The widest a copy of `most` characters is tried at: a copy for a page of several pictures starts at the width its share can
+// hold, so it does not try each wider one first
+const widestFor = (most: number) => (most >= 150_000 ? 2000 : most >= 80_000 ? 1400 : most >= 45_000 ? 1000 : 800)
 type Large = { bands: string[]; width: number; height: number } | null
+// The copies made, by picture and the most characters each was made for: up to LARGES_KEPT, so three report tabs with four
+// pictures each never take each other's copies away and make them again at every drawing (9 Dec: a report of four pictures opened
+// beside two others)
+const LARGES_KEPT = 24
 const larges = new Map<string, Large>()
 const making = new Map<string, Promise<Large>>()
+// Copies are made one at a time, in the order asked for: several tabs opened at once each wanted theirs at the same moment, each
+// a run of picture commands
+let largeLine: Promise<unknown> = Promise.resolve()
 let largeMade = 0
-const makeLarge = async ($: EngineInterface, path: string, size: number): Promise<Large> => {
+const makeLarge = async ($: EngineInterface, path: string, size: number, budget = LARGE_TOTAL): Promise<Large> => {
   if (/\.svg$/i.test(path)) {
     if (size > LARGE_CHARS * 2) return null
     const text = await readOr($, path)
     const from = text.indexOf('<svg')
-    return from >= 0 && text.length - from <= LARGE_CHARS ? { bands: [text.slice(from)], width: 0, height: 0 } : null
+    return from >= 0 && text.length - from <= Math.min(LARGE_CHARS, budget) ? { bands: [text.slice(from)], width: 0, height: 0 } : null
   }
   if (!RASTER.test(path)) return null
   const got = await runOn($, [sips($), '-g', 'pixelWidth', '-g', 'pixelHeight', '-g', 'hasAlpha', path]).catch(() => ({ exitCode: 1, stdout: '' }))
@@ -139,7 +152,7 @@ const makeLarge = async ($: EngineInterface, path: string, size: number): Promis
   await runOn($, ['mkdir', '-p', `${dir}/thumbs`])
   try {
     // Each size once: a picture narrower than a width is taken at its own width
-    const sizes = [...new Map(LARGE_SIZES.map(([w, quality]) => [`${Math.min(w, width)}:${quality}`, [Math.min(w, width), quality] as const])).values()]
+    const sizes = [...new Map(LARGE_SIZES.filter(([w]) => w <= widestFor(budget)).map(([w, quality]) => [`${Math.min(w, width)}:${quality}`, [Math.min(w, width), quality] as const])).values()]
     for (const format of formats)
     for (const [most, quality] of format === 'png' ? [...new Map(sizes.map(([w]) => [w, [w, 0] as const])).values()] : sizes) {
       // The picture at this width, then cut into bands down it, each as tall as fits
@@ -171,7 +184,7 @@ const makeLarge = async ($: EngineInterface, path: string, size: number): Promis
         }
         // The whole copy, this band too, fits in one drawing, else this size is too large
         total += source.length
-        if (total > LARGE_TOTAL) {
+        if (total > budget) {
           isTooMany = true
           break
         }
@@ -189,22 +202,27 @@ const makeLarge = async ($: EngineInterface, path: string, size: number): Promis
   }
 }
 // The large copy as made, else nothing yet: it is made once, out of the drawing, which is drawn again when it is ready. One that
-// cannot be made is kept as such, so it is not tried again at every drawing, only at the next press of its row
-const largeOf = ($: EngineInterface, path: string, id: string): Large | undefined => {
-  if (larges.has(id)) return larges.get(id) ?? null
-  if (!making.has(id))
+// cannot be made is kept as such, so it is not tried again at every drawing, only at the next press of its row. `most`: the most
+// characters the copy may take, its share of a page that draws several (pageShare)
+const largeOf = ($: EngineInterface, path: string, id: string, most = LARGE_TOTAL): Large | undefined => {
+  const at = most === LARGE_TOTAL ? id : `${id}:${most}`
+  if (larges.has(at)) return larges.get(at) ?? null
+  if (!making.has(at)) {
+    const made = largeLine.then(() => makeLarge($, path, Number(id.split(':').pop()) || 0, most))
+    largeLine = made.catch(() => undefined)
     making.set(
-      id,
-      makeLarge($, path, Number(id.split(':').pop()) || 0)
+      at,
+      made
         .catch(err => (void log($, `large copy of ${path} not made: ${String(err)}`), null))
         .then(one => {
-          if (larges.size >= 6) larges.delete(larges.keys().next().value ?? '')
-          larges.set(id, one)
-          making.delete(id)
+          if (larges.size >= LARGES_KEPT) larges.delete(larges.keys().next().value ?? '')
+          larges.set(at, one)
+          making.delete(at)
           drawAgain($)
           return one
         }),
     )
+  }
   return undefined
 }
 // What the tab draws: the picture as wide as the tab, its name and size, and how to see it larger

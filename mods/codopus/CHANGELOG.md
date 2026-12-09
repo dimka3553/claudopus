@@ -2,6 +2,10 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.468 · 9 December 2026
+- A report with several large pictures opens again: its pictures share what one page can hold, each drawn as wide as the page, instead of the tab saying Codopus couldn't show it. A picture's name under Pictures opens it at full size.
+- Opening several reports at once no longer makes the panel slow: their pictures are made one at a time and kept, not made again at every redraw.
+
 ## 0.2.467 · 9 December 2026
 - A plan can be marked done in one press, beside Talk about this plan. It moves to the foot of your plans under Done, still a press away, and Reopen brings it back. Remove plan still deletes one for good.
 

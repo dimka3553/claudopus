@@ -280,14 +280,15 @@ const tryResult = async ($: EngineInterface, target: string, surface: string) =>
   if (opened.exitCode !== 0) await log($, `${target} not opened: ${opened.stderr}`)
 }
 // Its first picture under See it, from the copy its result kept, drawn large; nothing while that is made, drawn again once ready
-const glancePic = async ($: EngineInterface, g: Glance, r?: Report): Promise<GlancePic> => {
+// (`most`: the most characters its copy may take, its share of a page that draws several: pageShare)
+const glancePic = async ($: EngineInterface, g: Glance, r?: Report, most?: number): Promise<GlancePic> => {
   for (const path of g.see) {
     const kept = r?.files.find(file => fileName(file) === fileName(path))
     const at = kept && r ? `${reportPath(r)}/${kept}` : path
     const stat = await $.fs.stat(at).catch(() => undefined)
     if (stat?.kind !== 'file') continue
-    const large = largeOf($, at, `${at}:${stat.mtimeMs}:${stat.size}`)
-    return large ? { bands: large.bands, alt: fileName(at) } : undefined
+    const large = largeOf($, at, `${at}:${stat.mtimeMs}:${stat.size}`, most)
+    return large ? { bands: large.bands, alt: fileName(at), path: at } : undefined
   }
   return undefined
 }
@@ -317,6 +318,18 @@ type Thumb = { source: string; width: number; height: number } | null
 const ASKED_SHOWN = 600
 // The most of a report's other pictures its page draws large
 const PICTURES_LARGE = 3
+// The app draws a page only when the whole of it fits in one drawing (FIT_CHARS), so its pictures share what its words leave:
+// about twice their length (on the page, and again as values to copy) and what stands around them. Each copy is made for the
+// same share, rounded down to one of these steps, so a copy made for one drawing serves the next; at 45,000 a screenshot is
+// still 800 pixels wide. A page none of whose pictures fit even the last step draws none large. `less`: steps down for a page
+// that did not fit as guessed (pageLess)
+const PAGE_SHARES = [200_000, 150_000, 110_000, 80_000, 60_000, 45_000, 35_000, 25_000]
+const pageLess = new Map<string, number>()
+const pageShare = (words: number, count: number, less = 0) => {
+  const room = (FIT_CHARS - 2 * Math.min(words, REPORT_CHARS) - 30_000) / Math.max(1, count)
+  const at = PAGE_SHARES.findIndex(step => step <= room)
+  return at < 0 ? 0 : (PAGE_SHARES[Math.min(PAGE_SHARES.length - 1, at + less)] ?? 0)
+}
 // The most of a task's reports its page lists before `Show all`, and the tasks whose list is opened out
 const OWN_MOST = 6
 const ownAll = new Set<string>()
@@ -411,7 +424,10 @@ const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: 
             <Box flexDirection="column" gap={1}>
               {glance.more.map((one, n) => (
                 <Box key={`report-more-${n}`} flexDirection="column">
-                  <Text dimColor wrap="wrap">{bareName(one.alt).replace(/[-_]+/g, ' ')}</Text>
+                  {/* Its name opens it whole, as a tile does: the page draws it at its share of what one drawing holds */}
+                  <Box flexDirection="row">
+                    <Button key={`report-more-open-${n}-${gen}`} label={bareName(one.alt).replace(/[-_]+/g, ' ')} plain dimColor hover={{ underline: true }} onPress={press => void ((presses += 1), showPicture($, one.path ?? '', pane, '', press.surface))} />
+                  </Box>
                   {one.bands.map((source, band) => (table.Svg ? <table.Svg key={`report-more-${n}-${band}`} source={source} alt={`Picture: ${one.alt}`} /> : null))}
                 </Box>
               ))}

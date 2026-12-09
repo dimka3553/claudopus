@@ -144,25 +144,43 @@ const tabHooks = (on: On) => {
     // A result that opens with its answer draws its first picture large at its top, and its task's card says whether it asks for the
     // go-ahead to push now. Under In full no small copy is drawn beside the large one, so the drawing stays within what the app takes
     const g = e.surface === 'terminal' ? undefined : glanceOf(text)
-    const pic = g ? await glancePic($, g, r) : undefined
-    const card = g && r.agent ? (await read($, todos)).find(one => one.id === r.agent) : undefined
     // The report of its whole task, on the page of that task's newest report; and its other pictures, drawn large as its first is
     const isNewest = Boolean(r.agent) && !kept.some(one => one.agent === r.agent && one.at > r.at)
     const whole = isNewest && kept.some(one => one.agent === r.agent && one.id !== r.id) ? (await readOr($, wholePath(r))).trim() : ''
+    // (its first picture is the first under See it, drawn at its top: glancePic; any other it names is among the rest)
+    const first = g?.see.map(fileName).find(name => r.files.some(one => fileName(one) === name)) ?? ''
+    const others = e.surface === 'terminal' ? [] : r.files.filter(one => (RASTER.test(one) || /\.svg$/i.test(one)) && isInside(one) && fileName(one) !== first).slice(0, PICTURES_LARGE)
+    // All of them share what one drawing of the page holds, each copy made for its share (pageShare)
+    const most = pageShare(text.length + whole.length, (g?.see.length ? 1 : 0) + others.length, pageLess.get(r.id) ?? 0)
+    const pic = g && most ? await glancePic($, g, r, most) : undefined
+    const card = g && r.agent ? (await read($, todos)).find(one => one.id === r.agent) : undefined
     const more: NonNullable<GlancePic>[] = []
-    if (e.surface !== 'terminal')
-      for (const kept of r.files.filter(one => (RASTER.test(one) || /\.svg$/i.test(one)) && isInside(one) && !(pic && fileName(one) === pic.alt)).slice(0, PICTURES_LARGE)) {
-        const at = `${reportPath(r)}/${kept}`
-        const stat = await $.fs.stat(at).catch(() => undefined)
-        const large = stat?.kind === 'file' ? largeOf($, at, `${at}:${stat.mtimeMs}:${stat.size}`) : undefined
-        if (large) more.push({ bands: large.bands, alt: fileName(kept) })
-      }
+    for (const kept of most ? others.filter(one => !(pic && fileName(one) === pic.alt)) : []) {
+      const at = `${reportPath(r)}/${kept}`
+      const stat = await $.fs.stat(at).catch(() => undefined)
+      const large = stat?.kind === 'file' ? largeOf($, at, `${at}:${stat.mtimeMs}:${stat.size}`, most) : undefined
+      if (large) more.push({ bands: large.bands, alt: fileName(kept), path: at })
+    }
     const picture = e.surface === 'terminal' || pic ? null : RASTER.test(file) ? await thumbOf($, thumbPath(r, file)) : /\.svg$/i.test(file) ? await svgOf($, `${reportPath(r)}/${file}`) : null
-    return (
+    const now = await nowOf($)
+    const made = e.surface === 'terminal' ? { made: [] } : madeOfReport($, r, text)
+    const page = (glance: { pic?: GlancePic; more: NonNullable<GlancePic>[] }) => (
       <Box flexDirection="column" gap={1} minHeight={e.props.scroll.bodyRows}>
-        {reportShown($, uiOf($, e), r, text || 'This result has no text.', kept, await nowOf($), at, picture, e.props.scroll.bodyRows, e.surface === 'terminal' ? { made: [] } : madeOfReport($, r, text), e.surface, { pic, card, whole, more })}
+        {reportShown($, uiOf($, e), r, text || 'This result has no text.', kept, now, at, picture, e.props.scroll.bodyRows, made, e.surface, { ...glance, card, whole })}
       </Box>
     )
+    // A page that still holds more than the app draws (its words and tiles longer than guessed) is drawn now with its last pictures
+    // left out, and its copies made smaller for the next drawing, so every report opens (9 Dec: a report of four large pictures,
+    // over twice what the app draws, showed only that the tab couldn't be shown)
+    let shown: { pic?: GlancePic; more: NonNullable<GlancePic>[] } = { pic, more }
+    let drawing = page(shown)
+    if (!drawingFits(drawing) && (pic || more.length)) {
+      const less = Math.min(PAGE_SHARES.length - 1, (pageLess.get(r.id) ?? 0) + 1)
+      pageLess.set(r.id, less)
+      void log($, `report ${r.id} drawn with fewer pictures to fit what the app draws (${sizeSaid(drawing)}); its copies made smaller (${pageShare(text.length + whole.length, (g?.see.length ? 1 : 0) + others.length, less)} characters each)`)
+      while (!drawingFits(drawing) && (shown.pic || shown.more.length)) ((shown = shown.more.length ? { pic: shown.pic, more: shown.more.slice(0, -1) } : { more: [] }), (drawing = page(shown)))
+    }
+    return drawing
   }).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))
 
 }
