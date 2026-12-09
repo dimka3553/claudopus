@@ -79,21 +79,23 @@ fi
 # had macOS's colour service work for every display each time it was asked, so far behind that the Mac's drawing waited on it
 # for 40 s and was started again, closing every app.
 if [ "${2:-}" = start ]; then
-  most=${CODOPUS_SCREENS_MOST:-3}
   locks="${CODOPUS_SCREEN_LOCKS:-/tmp/codopus-screens-$(id -u)}"
   mkdir -p -m 700 "$locks"
-  told=
-  while :; do
-    for n in $(seq 0 $((most - 1))); do
-      /usr/bin/lockf -k -s -t 0 "$locks/$n" "$here/../screen/screen" "$@"
-      code=$?
-      [ "$code" = 75 ] || exit "$code"
-    done
-    if [ -z "$told" ]; then
-      told=1
-      echo "Waiting for a screen: $most task screens are open, the most this Mac takes at once. This one opens as soon as another task's closes"
-    fi
-    sleep 1
-  done
+  # (the lock is taken here and kept open into the screen's program, the same process, so it holds while the screen is there)
+  exec /usr/bin/perl -e '
+    use Fcntl qw(:flock);
+    $^F = 255;
+    my ($locks, $most, @cmd) = @ARGV;
+    my $told = 0;
+    while (1) {
+      for my $n (0 .. $most - 1) {
+        open(my $fh, ">>", "$locks/$n") or next;
+        if (flock($fh, LOCK_EX | LOCK_NB)) { exec { $cmd[0] } @cmd; exit 1 }
+        close $fh;
+      }
+      unless ($told++) { $| = 1; print "Waiting for a screen: $most task screens are open, the most this Mac takes at once. This one opens as soon as another task\x27s closes\n" }
+      sleep 1;
+    }
+  ' "$locks" "${CODOPUS_SCREENS_MOST:-3}" "$here/../screen/screen" "$@"
 fi
 exec "$here/../screen/screen" "$@"
