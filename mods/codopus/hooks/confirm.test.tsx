@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { commandActs, deployFolder, plainFallback, plainLines, pressAct, screenCalls, toolAct } from './confirm'
+import { commandActs, deployFolder, plainCard, plainFallback, plainLines, pressAct, screenCalls, toolAct } from './confirm'
 
 const HOME = '/Users/sam'
 const asks = (command: string, scripts: string[] = []) => commandActs(command, scripts, HOME, `${HOME}/repo`).map(one => one.ask)
@@ -16,9 +16,20 @@ test('a command that moves money, sends an email, deletes in a service or the ho
     ['python3 pay.py', ['import requests\nrequests.post("https://api.wise.com/v1/transfers", json={"amount": 40, "currency": "eur"})'], ['Send €40 through Wise?']],
     ['curl -X POST https://api.resend.com/emails -H "Authorization: Bearer $K" --json \'{"to": "ana@example.com", "subject": "Your invoice"}\'', [], ['Send an email to ana@example.com?']],
     ['printf "hi" | mail -s "Hello" bob@example.com', [], ['Send an email to bob@example.com?']],
-    ['curl -X DELETE https://api.github.com/repos/sam/site', [], ['Delete /repos/sam/site on api.github.com?']],
-    ['gh repo delete sam/site --yes', [], ['Delete with “gh repo delete sam/site --yes”?']],
-    ['psql "$DATABASE_URL" -c "DROP TABLE users"', [], ['Delete with “psql $DATABASE_URL -c DROP TABLE users”?']],
+    // A delete in a service says what it removes and where, never the command (9 Dec: "Delete with “gh api -X DELETE
+    // user/social_accounts -f account_urls[]=htt…”?" for a swap of a link on the person's GitHub profile, and "Delete / on
+    // www.claudopus.ai?" for the link it named); a removal and an addition in one command are one replace, on one card
+    ['curl -X DELETE https://api.github.com/repos/sam/site', [], ['Delete the GitHub repository sam/site?']],
+    ['gh repo delete sam/site --yes', [], ['Delete the GitHub repository sam/site?']],
+    ['echo "gh repo delete sam/site --yes" | sh', [], ['Delete the GitHub repository sam/site?']],
+    ["gh api -X DELETE user/social_accounts -f 'account_urls[]=https://www.claudopus.ai' && gh api -X POST user/social_accounts -f 'account_urls[]=https://www.codopus.ai' >/dev/null; gh api user/social_accounts --jq '.[].url'", [], ['Replace the link claudopus.ai on your GitHub profile with codopus.ai?']],
+    ['gh api -X DELETE repos/sam/site/git/refs/heads/old', [], ['Delete the branch old of sam/site on GitHub?']],
+    ['/plug/codopus/bin/secret STRIPE_TEST_KEY here "curl -sS -X DELETE https://api.stripe.com/v1/accounts/$(cat id.txt) -u \\"\\$STRIPE_TEST_KEY:\\""', [], ['Delete the connected account on Stripe (test mode)?']],
+    ['psql "$DATABASE_URL" -c "DROP TABLE users"', [], ['Delete the table users and all its rows from the database the setting DATABASE_URL points to?']],
+    [`psql "$DATABASE_URL" <<'SQL'\ndelete from sessions;\nSQL`, [], ['Delete every row of the table sessions in the database the setting DATABASE_URL points to?']],
+    // (a file written that only names a delete or a publish runs nothing)
+    [`cat > q.sql <<'EOF'\nDROP TABLE users;\ngh repo delete sam/site\nnpm publish\nEOF\nwc -l q.sql`, [], []],
+    ['curl -X DELETE https://api.vercel.com/v9/projects/abc', [], ['Delete something on Vercel?']],
     ['rm -rf ~/Documents', [], ['Delete ~/Documents and everything in it?']],
     ['rm -rf ~/Documents/GitHub/site/build /tmp/x', [], []],
     ['cd site && vercel --prod', [], ['Put it live on Vercel?']],
@@ -52,6 +63,27 @@ test('a command that moves money, sends an email, deletes in a service or the ho
   // and where a deploy runs, for the press on a task's go-ahead that covers a deploy of its worktree
   expect(deployFolder('cd ~/dev/site && vercel --prod', HOME, `${HOME}/repo`)).toBe(`${HOME}/dev/site`)
   expect(deployFolder('vercel --prod --cwd ../web', HOME, `${HOME}/repo`)).toBe(`${HOME}/web`)
+})
+
+test("one call is one card that says what happens, where, why and whether it can be undone; what Codopus can't read is said in the task's words, and a task that gave none is sent back first", () => {
+  const card = (command: string, said: string) => plainCard(commandActs(command, [], HOME, `${HOME}/repo`), { said, task: 'Rename Claudopus to Codopus', step: 'Change your profiles' })
+  const swap = card("gh api -X POST user/social_accounts -f 'account_urls[]=https://www.codopus.ai' && gh api -X DELETE user/social_accounts -f 'account_urls[]=https://www.claudopus.ai'", 'Swap the profile link to codopus.ai')
+  expect(swap.acts.map(one => [one.ask, one.yes])).toEqual([['Replace the link claudopus.ai on your GitHub profile with codopus.ai?', 'Replace it']])
+  expect(swap.acts[0]?.lines).toEqual([
+    '**What happens:** It takes https://www.claudopus.ai off the list of links on your GitHub profile and puts https://www.codopus.ai there in its place. Nothing on claudopus.ai itself is touched.',
+    '**Where:** your GitHub profile.',
+    "**Why:** “Swap the profile link to codopus.ai”, in the task's own words. It is part of the task “Rename Claudopus to Codopus”, at its step “Change your profiles”.",
+    '**Can it be undone:** Yes: the old link can be put back on your profile at any time.',
+    'Codopus read what happens from the command itself, not from what the task said; only the why is in its words.',
+  ])
+  // several acts of one command are one card, each said under its own question
+  const both = card('vercel --prod && gh repo delete sam/old --yes', 'Deploy, then delete the old repository')
+  expect(both.acts.map(one => [one.ask, one.yes, one.kind])).toEqual([['Put it live on Vercel and delete the GitHub repository sam/old?', 'Do both', 'delete']])
+  expect(both.acts[0]?.lines).toEqual(expect.arrayContaining(['**Put it live on Vercel?**', '**Delete the GitHub repository sam/old?**', expect.stringMatching(/^\*\*Can it be undone:\*\* Only partly: GitHub lets you restore/)]))
+  // a delete Codopus can't read: in the task's plain words, or the task is sent back for them
+  const told = card('curl -X DELETE https://api.vercel.com/v9/projects/abc', 'Delete the old preview project on Vercel')
+  expect([told.back, told.acts[0]?.ask, told.acts[0]?.lines[0], told.acts[0]?.lines.at(-2)]).toEqual([undefined, 'Delete the old preview project on Vercel?', '**What happens:** The task says: “Delete the old preview project on Vercel.” From the command itself Codopus reads only this: It deletes “/v9/projects/abc” on api.vercel.com.', "**Can it be undone:** Codopus can't tell from the command, so take it as no."])
+  for (const said of ['', 'Run curl', 'curl -X DELETE the project']) expect([said, card('curl -X DELETE https://api.vercel.com/v9/projects/abc', said).back]).toEqual([said, expect.stringContaining("Not run yet: Codopus can't tell from this command what it removes or changes")])
 })
 
 test("a press on the task's own screen is found however its runner is named or wrapped, an app's menu item, an app it opens and a file of this Mac it opens too; a password typed from the keychain and a web page it opens press nothing", () => {
