@@ -3,3 +3,4 @@
 - The same act from the same task is never asked again after your press: the task is told it already went through.
 - A task's new question never replaces the one you are reading or answering: it waits under it as "Next", and comes up with its own buttons once you answer.
 - A question a task takes back says "Withdrawn by the task" on its card instead of vanishing.
+- The answer box above the chat closes once you send, so what you type next never goes to a question you already answered.
