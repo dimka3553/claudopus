@@ -58,7 +58,7 @@ import type { StarSeen, TaskItem, TasksActs } from './tasks'
 import { addedFolders, CHANGE_TOOLS, FOLDER_ANSWERED, FOLDER_ASK, FOLDER_DETAILS, FOLDER_RULE, isInFolder, isOutsideAll, OUTSIDE_COMMAND, refusedAim } from './outside'
 import { handsOutside, PANE_BACK, inBrowserPane } from './hands'
 import { PAGE_ASK, PAGE_WAIT, pageAnswer, robotsRefusal } from './pages'
-import { adminAsk, adminPlain, saidOf, blockedPress, BLOCKED_ON_CARD, BLOCKED_WHY, NOT_HANDED_BLOCKED, aimOf, mayAsk, plainAct, askCommandBack, buyStarts, lostDollar, commandActs, CONFIRM_DENIED, CONFIRM_RAN, deployFolder, HIDE_COMMAND, isReleased, PLAIN_SYSTEM, plainCard, plainFallback, plainLines, plainPrompt, pressAct, promptWords, screenShot, REFUSAL_ANSWERED, REFUSAL_WORDS, releaseFacts, RUN_GONE, screenCalls, sealScript, SHOW_COMMAND, toolAct } from './confirm'
+import { adminAsk, adminPlain, saidOf, blockedPress, BLOCKED_ON_CARD, BLOCKED_WHY, NOT_HANDED_BLOCKED, aimOf, canAsk, plainAct, askCommandBack, buyStarts, lostDollar, commandActs, CONFIRM_DENIED, CONFIRM_RAN, deployFolder, HIDE_COMMAND, isReleased, PLAIN_SYSTEM, plainCard, plainFallback, plainLines, plainPrompt, pressAct, promptWords, screenShot, REFUSAL_ANSWERED, REFUSAL_WORDS, releaseFacts, RUN_GONE, screenCalls, sealScript, SHOW_COMMAND, toolAct } from './confirm'
 import type { Act, Aim } from './confirm'
 import { ASK_QUEUED, CONFIRM_ALREADY, foldActs, nextUp, pressEndOf, goesOf, withCame, isSameAct, NEXT_LINE, pressCame, pressEnded, pressGoing } from './pressing'
 import { CHAT_GH, CHAT_GIT, CHAT_LOOKS, CURL_LOCAL, isChatCurl, isChatOpen } from './chat-looks'
@@ -10215,7 +10215,7 @@ const picture = pictured && last?.box ? await screenPicture($, pictured.name, `$
 const pressed = blockedPress(aims, Boolean(picture), act)
 const step = ((own ?? top).items ?? []).find(item => item.state === 'doing')?.text ?? ''
 const told = pressed || act ? undefined : await $.model.complete({ model: NAMING_MODEL, system: PLAIN_SYSTEM, prompt: plainPrompt(runnable.command, runnable.description, refusal.reason, step), maxTokens: 300, effort: 'low', timeoutMs: 20_000 }).catch(() => undefined)
-const plain = pressed ?? (act ? { ask: mayAsk(act), lines: [] } : undefined) ?? (told?.isAnswered ? plainLines(told.text) : undefined) ?? plainFallback(runnable.description)
+const plain = pressed ?? (act ? { ask: canAsk(act), lines: [] } : undefined) ?? (told?.isAnswered ? plainLines(told.text) : undefined) ?? plainFallback(runnable.description)
 const details = [...plain.lines, isRelease ? RELEASE_SECOND_PRESS : BLOCKED_WHY, own?.parentId ? `A helper of this task wanted it: “${titleOf(own)}”.` : '', outside ? OUTSIDE_COMMAND(shortPath(cwd, 80), shortPath(outside, 80), outside) : ''].filter(Boolean).join('\n\n')
 const asked = isRelease ? BLOCKED_RELEASE_ASK : plain.ask
 let isPut = false

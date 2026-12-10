@@ -652,7 +652,7 @@ declare global {
   export import BLOCKED_WHY = M37.BLOCKED_WHY
   export import NOT_HANDED_BLOCKED = M37.NOT_HANDED_BLOCKED
   export import aimOf = M37.aimOf
-  export import mayAsk = M37.mayAsk
+  export import canAsk = M37.canAsk
   export import plainAct = M37.plainAct
   export import askCommandBack = M37.askCommandBack
   export import buyStarts = M37.buyStarts
