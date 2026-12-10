@@ -74,6 +74,25 @@ const firstPath = (text: string) => [PATH.exec(text)?.[1]?.replace(/[.:,;!?)]+$/
 const TRY_MOST = 4
 const allLinks = (text: string) => [...new Set((text.match(new RegExp(LINK.source, 'g')) ?? []).map(link => link.replace(/[.:,;!?)]+$/, '')))].slice(0, TRY_MOST)
 
+// The link a result leads to, ended on its card's line (10 Dec, the person, of a card that said only "Your Codopus usage dashboard
+// is up.", its link inside the report: "a link here would be useful"): the first page Try it opens, else a link on a line of its
+// own, else the first link of the answer or of where it is; never one under Not done or what is left for the person to do, and
+// none after its line of dashes
+const ASIDE = new Set(['not done', 'for you to do', 'your move'])
+export const mainLinkOf = (text: string) => {
+  const lines = text.replace(/\r\n/g, '\n').split('\n')
+  const ruled = lines.findIndex(line => RULE.test(line))
+  let label = ''
+  const read = (ruled >= 0 ? lines.slice(0, ruled) : lines).map(line => {
+    const m = LABEL.exec(line)
+    if (m) label = (m[1] ?? '').toLowerCase()
+    return { label, line, links: allLinks(line) }
+  })
+  const own = read.filter(one => !ASIDE.has(one.label) && one.links.length)
+  // (a line of its own: nothing beside its link but a list mark, backticks, brackets or a markdown link's words)
+  const alone = own.find(one => one.label === '' && !one.line.replace(new RegExp(LINK.source, 'g'), '').replace(/\[[^\]]*\]/g, '').replace(/[\s\-*`<>()[\].:]/g, ''))
+  return (read.find(one => one.label === 'try it' && one.links.length) ?? alone ?? own.find(one => one.label === '' || one.label === 'where it is'))?.links[0] ?? ''
+}
 // (what stood after a label begins a line of its own where it is drawn)
 const capital = (words: string) => words.replace(/^[a-z]/, first => first.toUpperCase())
 // The parts of a short result, or nothing for one that says neither where it is nor what is left for the person to do, and has

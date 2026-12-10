@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.479 · 10 December 2026
+- A delivered card's line ends with the link its result leads to, such as the page it published, so one click opens it from the list.
+
 ## 0.2.478 · 10 December 2026
 - The temperatures are off the stats line itself: they show only when you rest the pointer on the processor, graphics, battery or disk figure, in its card.
 

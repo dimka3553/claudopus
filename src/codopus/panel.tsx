@@ -271,7 +271,7 @@ const panelHooks = (on: On) => {
     const ticked = paneId === LIST ? read($, tick) : undefined
     // `squeeze`: how much less a Details tab too big for the app holds (drawingFits): 0 for all of it
     const drawFor = async (squeeze: number) => {
-    const { Box, Button, Markdown, Text } = uiOf($, e)
+    const { Box, Button, Link, Markdown, Text } = uiOf($, e)
     // A picture pressed open large in this Details tab is drawn over it, with a row back above and below it
     const large = pictureIn.get(paneId)
     if (large) {
@@ -640,7 +640,13 @@ const panelHooks = (on: On) => {
     // clicking this button ever in the middle of the task"): it is on its card once it has delivered
     // What a delivered card's result found, in its own first words, under the line of its stage: most results are never opened
     // (9 Dec: one View report press to dozens of results), so what came out is said where the person already looks
-    const gistOf1 = (one: Todo) => (looksDelivered(one) && !one.chat ? (resultOf(one)?.gist ?? '') : '')
+    // (and ends with the link it leads to, a link to press there, kept whole: the words before it are cut to make its room)
+    const gistOf1 = (one: Todo) => {
+      const r = looksDelivered(one) && !one.chat ? resultOf(one) : undefined
+      const [gist, link] = [r?.gist ?? '', r?.link ?? '']
+      if (!link || gist.includes(link)) return cut(gist, room)
+      return gist ? `${cut(gist, Math.max(20, room - link.length - 2)).replace(/[.:;,]$/, '')}: ${link}` : link
+    }
     const gistRows = (one: Todo) => (gistOf1(one) ? (gistOf1(one).length > perRow ? 2 : 1) : 0)
     const small = (one: Todo) => {
       // In the terminal, while the letters are keys, the first nine cards are numbered and the number opens the card's Details
@@ -771,7 +777,7 @@ const panelHooks = (on: On) => {
             )}
             {gistRows(one) ? (
               <Box key={`gist-${one.id}`} flexDirection="row" alignItems="flex-start" height={gistRows(one)} flexShrink={0} overflow="hidden" paddingLeft={lead}>
-                <Box flexGrow={1} flexShrink={1} minWidth={0}><Text wrap="wrap">{cut(gistOf1(one), room)}</Text></Box>
+                <Box flexGrow={1} flexShrink={1} minWidth={0}><Text wrap="wrap">{withLinks(Link, gistOf1(one), `gist-${one.id}`)}</Text></Box>
               </Box>
             ) : null}
             {/* Under Done, where what its task built is, in one line: on main, saved on GitHub as a branch (a press opens the

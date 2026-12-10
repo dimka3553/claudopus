@@ -69,7 +69,7 @@ import { mayHoldKept, adminCalls, BOX_READERS, BOX_WORDS, BOX_WRAPPERS, CHANGING
 import { meetDay, meetFolder, MEETINGS_DIR, TALK_PARKED, spokenOf, talkAbout, talkEventOf, talkTaken, TALK_SAID, typedMeet, typedPick } from './meetings'
 import type { Meet, MeetTask } from './meetings'
 import type { AdminCall, ReleaseCall } from './shell'
-import { glanceActsOf, pushedSaid, glanceDrawn, glanceOf, glancePresses, glanceRest, GLANCE_NONE } from './glance'
+import { glanceActsOf, pushedSaid, glanceDrawn, glanceOf, glancePresses, glanceRest, GLANCE_NONE, mainLinkOf } from './glance'
 import { drawingFits, drawingSize, FIT_CHARS, FIT_DEEP, FIT_PARTS, sizeSaid } from './fit'
 import type { Glance, GlanceActs, GlancePic } from './glance'
 import { connectorInput, refusalOf, CHAT_SHAPES, hideKeys, KEY_ASK_SHOWN, linkName, MADE_KINDS, personMeant, usageSign } from './plain'
@@ -2783,6 +2783,7 @@ reportsSeen = ''
 const was = parsedOr<{ at: number; id: string }[]>(await readOr($, changedPath()), [])
 await $.fs.write(changedPath(), JSON.stringify([...(Array.isArray(was) ? was : []).slice(-(CHANGED_KEPT - 1)), { at: await nowOf($), id }])).catch(() => undefined)
 }
+const LINK_READ_BACK = 3 * 86_400_000
 const loadReports = async ($: EngineInterface, isWhole = false) => {
 const now = await nowOf($)
 const isFirst = !reportsRead.size
@@ -2818,6 +2819,7 @@ try {
 const one = JSON.parse(await readOr($, `${reportsDir()}/${entry.name}/meta.json`)) as Report
 if (one.id !== entry.name || !one.title) continue
 const fresh = { ...one, subject: one.subject || one.title, gist: one.gist || '', files: Array.isArray(one.files) ? one.files.filter(isInside) : [] }
+if (fresh.link === undefined && fresh.agent && now - fresh.at < LINK_READ_BACK) fresh.link = mainLinkOf(await readOr($, `${reportsDir()}/${entry.name}/report.md`))
 const shown = was && JSON.stringify(was.one) === JSON.stringify(fresh) ? was.one : fresh
 if (shown === fresh) isMoved = true
 reportsRead.set(entry.name, { mtime, one: shown })
@@ -2921,6 +2923,7 @@ chat: chat.title,
 chatId: chat.id,
 folder: [(await readIndex($)).find(s => one.subject && slug(s.name) === slug(one.subject))?.repo ?? ''].find(repo => isAbsPath(repo)) ?? cwd,
 gist: gistOf(text, title),
+link: mainLinkOf(text),
 files,
 ...(await listMade($, one, text)
 .then(made => ({ made }))
@@ -15709,7 +15712,7 @@ if (paneId === LIST) drawnFiles.clear()
 during(paneId === LIST ? 'draw the panel' : 'draw a Details tab')
 const ticked = paneId === LIST ? read($, tick) : undefined
 const drawFor = async (squeeze: number) => {
-const { Box, Button, Markdown, Text } = uiOf($, e)
+const { Box, Button, Link, Markdown, Text } = uiOf($, e)
 const large = pictureIn.get(paneId)
 if (large) {
 const back = (key: string) => <Button key={`${key}-${presses}`} label={paneId === LIST ? '← Back to the list' : '← Back to Details'} plain onPress={() => ((presses += 1), pictureBack($, paneId))} />
@@ -15962,7 +15965,12 @@ p.page ? (
 <Text dimColor={p.where !== 'mac'} wrap="wrap">{placeLine(p)}</Text>
 </Box>
 )
-const gistOf1 = (one: Todo) => (looksDelivered(one) && !one.chat ? (resultOf(one)?.gist ?? '') : '')
+const gistOf1 = (one: Todo) => {
+const r = looksDelivered(one) && !one.chat ? resultOf(one) : undefined
+const [gist, link] = [r?.gist ?? '', r?.link ?? '']
+if (!link || gist.includes(link)) return cut(gist, room)
+return gist ? `${cut(gist, Math.max(20, room - link.length - 2)).replace(/[.:;,]$/, '')}: ${link}` : link
+}
 const gistRows = (one: Todo) => (gistOf1(one) ? (gistOf1(one).length > perRow ? 2 : 1) : 0)
 const small = (one: Todo) => {
 const isMomentNow = (isFinishMoment(one) && !keptUpNow.has(one.id) && !isDismissed(one)) || isDoneMoment(one, at)
@@ -16080,7 +16088,7 @@ return there && pressOf(there) ? (
 )}
 {gistRows(one) ? (
 <Box key={`gist-${one.id}`} flexDirection="row" alignItems="flex-start" height={gistRows(one)} flexShrink={0} overflow="hidden" paddingLeft={lead}>
-<Box flexGrow={1} flexShrink={1} minWidth={0}><Text wrap="wrap">{cut(gistOf1(one), room)}</Text></Box>
+<Box flexGrow={1} flexShrink={1} minWidth={0}><Text wrap="wrap">{withLinks(Link, gistOf1(one), `gist-${one.id}`)}</Text></Box>
 </Box>
 ) : null}
 {/* Under Done, where what its task built is, in one line: on main, saved on GitHub as a branch (a press opens the
