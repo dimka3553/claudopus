@@ -40,11 +40,12 @@ import type { ProgressActs, ProgressData, ProgressLook, ProgressPictureRef, Prog
 import { answerJson, applyProgress, areasFrom, chatEventOf, asideLines, entriesFrom, ENTRIES_MOST, EVENT_CHARS, isAreaId, pickUpTask, pickUpText, PICK_UP_AGAIN, PICTURE_SYSTEM, pictureFrom, pictureOf, picturePrompt, PROGRESS_SYSTEM, progressLine, progressPrompt, progressThumb, STAR_SYSTEM, starOf, starPrompt, starsDue, monthKey, withStar, topicState, wordsIn } from './progress'
 import { HISTORY_MOST, PAGE_FRESH, PAGE_SYSTEM, factCalls, gainedSince, holdsStems, latestBlock, latestIn, listChanges, listKeys, liveFacts, pageBehind, recallStems, saidEntry, splitHistory, startTold, tidyTopics, topicsFor, topicsShown, withLatest, withoutLatest } from './topics'
 import { readsOnly } from './reads'
-import { mark, madeKindOf, TILE_W, TILE_H, SVG_FONT, pageIcon, endingOf, ENDING_COLORS, iconOf, svgOfIcon, tileSvg, clipId, tilePicture, tilePlay, tileBadge, tileIcon, oneTile, pileTile, BAR_W, BAR_H, BAR_CELLS, ADDED, REMOVED, barShare, barSvg, barCells, linesWord, sharedStart, bareName } from './tiles'
+import { mark, madeKindOf, TILE_W, TILE_H, SVG_FONT, pageIcon, ENDING_COLORS, iconOf, tileSvg, clipId, tilePicture, tilePlay, tileBadge, tileIcon, oneTile, pileTile, sharedStart, bareName } from './tiles'
 import type { Face } from './tiles'
+import { changedView } from './changed'
 import { feedbackBody, feedbackId, feedbackOf, feedbackPage, feedbackReady, feedbackSent, feedbackTask, feedbackText, feedbackView, FEEDBACK_API, FEEDBACK_DIR, FEEDBACK_EMPTY, FEEDBACK_NONE, FEEDBACK_PANE, FEEDBACK_SHOWN, FEEDBACK_TITLE, isFeedbackId, namesOf, PROBLEM_MOST, setupLine } from './feedback'
 import type { Feedback, FeedbackActs, FeedbackMode } from './feedback'
-import { groupPlace, isSettled, ownWord, PLACE_AGAIN, PLACE_W, placeSvg, placeWith, thingWord } from './places'
+import { isSettled, PLACE_AGAIN, PLACE_W, placeSvg, placeWith, thingWord } from './places'
 import { answeredBlock, answeredInTalk, openAsked, withAsked, answeredLine, answeredMore, isAnswerTo, releaseAbout, waitShownOf, waitShownOfAnswered, talkText, withAnswered, withoutAnswered } from './answered'
 import type { Answered, WaitShown } from './answered'
 import { taskChat, taskStand } from './task-chat'
@@ -5850,20 +5851,6 @@ return list.map((one, n) => ({ key: `${kind}-${n}`, label: nameOf(one), kind, fi
 })
 }
 const middleCut = (text: string, most: number) => (text.length <= most ? text : `${text.slice(0, Math.ceil((most - 1) / 2))}…${text.slice(text.length - Math.floor((most - 1) / 2))}`)
-const countWord = (code: CodeMade) => `${code.count.toLocaleString('en-US')} changed ${code.count === 1 ? 'file' : 'files'}`
-const CODE_KINDS = [
-{ kind: 'code', title: 'Code', test: (one: CodeFile) => !TEXT_DOC.test(one.path) },
-{ kind: 'docs', title: 'Documents', test: (one: CodeFile) => TEXT_DOC.test(one.path) },
-]
-const CHANGED_MOST = 8
-const foldersOf = (list: CodeFile[]) => {
-const by = new Map<string, CodeFile[]>()
-for (const one of list) {
-const folder = one.inRepo.includes('/') ? one.inRepo.slice(0, one.inRepo.lastIndexOf('/')) : fileName(one.path.slice(0, one.path.length - one.inRepo.length - 1))
-by.set(folder, [...(by.get(folder) ?? []), one])
-}
-return [...by.entries()]
-}
 const openMade = async ($: EngineInterface, one: Made, pane: string, row: string, surface?: RenderSurface) => {
 if (one.kind === 'picture') return showPicture($, one.path, pane, row, surface)
 if (one.kind === 'artifact' && surface !== 'terminal') {
@@ -5921,131 +5908,14 @@ return (
 </Box>
 )
 }
-const LIST_FONT = 14
-const LIST_H = 20
-const COUNTS_W = 200
-const countsSvg = (one: { plus: number; minus: number }, bar?: { most: number }, isNew = false, isDim = false) => {
-const y = LIST_H / 2 + LIST_FONT * 0.36
-const text = (x: number, color: string, words: string, anchor = 'end') =>
-`<text x="${x}" y="${y}" font-size="${LIST_FONT}" ${SVG_FONT} fill="${color}" text-anchor="${anchor}">${words}</text>`
-const shown = barSvg({ path: '', inRepo: '', ...one }, bar?.most ?? 0)
-return `<svg xmlns="http://www.w3.org/2000/svg" width="${COUNTS_W}" height="${LIST_H}" viewBox="0 0 ${COUNTS_W} ${LIST_H}">${isNew ? text(0, '#9a9890', 'new', 'start') : ''}${text(70, isDim ? '#57AB5A99' : ADDED, `+${one.plus.toLocaleString('en-US')}`)}${text(118, one.minus && !isDim ? REMOVED : '#E5534B80', `−${one.minus.toLocaleString('en-US')}`)}${bar ? `<g transform="translate(${COUNTS_W - BAR_W} ${(LIST_H - BAR_H) / 2})">${shown.replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g>` : ''}</svg>`
-}
-const wordsSvg = (parts: { words: string; color: string; bold?: boolean }[], width: number) => {
-const y = LIST_H / 2 + LIST_FONT * 0.36
-return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${LIST_H}" viewBox="0 0 ${width} ${LIST_H}"><text x="0" y="${y}" font-size="${LIST_FONT}" ${SVG_FONT}>${parts.map(part => `<tspan fill="${part.color}"${part.bold ? ' font-weight="600"' : ''}>${escapeXml(part.words)} </tspan>`).join('')}</text></svg>`
-}
-const escapeXml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-const LINE_W = 320
-const HEAD_W = 160
 const changedList = ($: EngineInterface, ui: Ui, code: CodeMade, pane: string, key: string, canDraw: boolean, owner: string, gen: string, repos: RepoPlace[] = []) => {
-const { Box, Button, Text } = ui
-const table = ui as Ui & { Svg?: (props: { key?: string; source: string; alt: string; width?: number; height?: number }) => JSX.Element }
-const Svg = canDraw ? table.Svg : undefined
-const list = code.files ?? []
-const isAll = openPiles.has(`${pane}:code`)
-const most = Math.max(0, ...list.map(one => one.plus + one.minus))
-const groups = CODE_KINDS.map(group => {
-const all = list.filter(group.test)
-return { ...group, all, ...groupPlace(all, repos, computerWord()), sum: { plus: all.reduce((n, one) => n + one.plus, 0), minus: all.reduce((n, one) => n + one.minus, 0) } }
-}).filter(group => group.all.length)
-const placeText = (words: string, at: string) => (!words ? null : Svg ? <Svg key={`${at}-where`} source={wordsSvg([{ words, color: '#9a9890' }], words.length * 9)} alt={words} width={words.length * 9} height={LIST_H} /> : <Text key={`${at}-where`} dimColor>{words}</Text>)
-const filesWord = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'file' : 'files'}`
-const countsOf = (one: { plus: number; minus: number }, at: string, bar?: { most: number }, isNew = false, isDim = false) => {
-if (Svg) return <Svg key={`${at}-counts`} source={countsSvg(one, bar, isNew, isDim)} alt={`${isNew ? 'new, ' : ''}${linesWord(one)}`} width={COUNTS_W} height={LIST_H} />
-const cells = bar ? barCells({ path: '', inRepo: '', ...one }, bar.most) : undefined
-return (
-<Box key={`${at}-counts`} flexDirection="row" gap={1}>
-{isNew ? <Text dimColor>new</Text> : null}
-<Text color="success" dimColor={isDim}>{`+${one.plus.toLocaleString('en-US')}`}</Text>
-<Text color="error" dimColor={isDim || !one.minus}>{`−${one.minus.toLocaleString('en-US')}`}</Text>
-{cells ? (
-<Box flexDirection="row">
-<Text color="success">{cells.green}</Text>
-<Text color="error">{cells.red}</Text>
-<Text dimColor>{cells.rest}</Text>
-</Box>
-) : null}
-</Box>
-)
-}
-if (!list.length)
-return (
-<Box key={`${key}-code`} flexDirection="row" alignItems="center" gap={1}>
-{Svg ? <Svg key={`${key}-code-word`} source={wordsSvg([{ words: countWord(code), color: '#9a9890' }], HEAD_W)} alt={countWord(code)} width={HEAD_W} height={LIST_H} /> : <Text dimColor>{countWord(code)}</Text>}
-{countsOf(code, `${key}-code`)}
-</Box>
-)
-let left = isAll ? Infinity : CHANGED_MOST
-return (
-<Box key={`${key}-code`} flexDirection="column" gap={1}>
-{groups.map(group => {
-const rows = group.all.slice(0, Math.max(0, left))
-left -= rows.length
-const heading = `${group.title} · ${filesWord(group.all.length)}`
-return (
-<Box key={`${key}-${group.kind}`} flexDirection="column">
-<Box flexDirection="row" alignItems="center" gap={1} minWidth={0}>
-<Box flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
-{Svg ? (
-<Svg key={`${key}-${group.kind}-head`} source={wordsSvg([{ words: group.title, color: '#ECEAE3', bold: true }, { words: filesWord(group.all.length), color: '#9a9890' }], HEAD_W)} alt={heading} width={HEAD_W} height={LIST_H} />
-) : (
-<Text bold>{heading}</Text>
-)}
-</Box>
-<Box flexShrink={0}>{countsOf(group.sum, `${key}-${group.kind}-sum`, undefined, false, true)}</Box>
-</Box>
-{group.url ? (
-<Box alignItems="flex-start">
-<Button key={`${key}-${group.kind}-where-${presses}${gen}`} label={`${group.where} ↗`} plain dimColor hover={{ underline: true }} onPress={() => void ((presses += 1), openOn($, group.url ?? ''))} />
-</Box>
-) : (
-placeText(group.where, `${key}-${group.kind}`)
-)}
-{foldersOf(rows).map(([folder, inFolder]) => (
-<Box key={`${key}-${group.kind}-in-${mark(folder).replace(':', '-')}`} flexDirection="column">
-{Svg ? (
-<Box minWidth={0} overflow="hidden">
-<Svg key={`${key}-${group.kind}-folder-${mark(folder).replace(':', '-')}`} source={wordsSvg([{ words: middleCut(folder, 44), color: '#9a9890' }], LINE_W)} alt={folder} width={LINE_W} height={LIST_H} />
-</Box>
-) : (
-<Text dimColor wrap="truncate-end">{folder}</Text>
-)}
-{inFolder.map(one => {
-const row = `${key}-${group.kind}-${mark(one.path).replace(':', '-')}`
-return (
-<Box key={row} flexDirection="row" alignItems="center" gap={1} minWidth={0}>
-{Svg ? (
-<Box flexShrink={0}>
-<Svg key={`${row}-icon`} source={svgOfIcon('file', 16, 18, one.path)} alt={`${endingOf(one.path) || 'Text'} file`} width={16} height={18} />
-</Box>
-) : null}
-<Box flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
-<Button key={`${row}-open-${presses}${gen}`} label={fileName(one.path)} plain hover={{ underline: true }} onPress={press => void showFile($, one, code.since ?? 0, owner, press.surface)} />
-</Box>
-{placeText(ownWord(one, group.where, computerWord()), row)}
-<Box flexShrink={0}>{countsOf(one, row, { most }, Boolean(one.isNew))}</Box>
-</Box>
-)
-})}
-</Box>
-))}
-</Box>
-)
-})}
-{list.length > CHANGED_MOST ? (
-<Box alignItems="flex-start">
-<Button
-key={`${key}-code-all-${presses}${gen}`}
-label={isAll ? 'Show less' : `Show all ${list.length}`}
-plain
-dimColor
-onPress={() => void ((presses += 1), isAll ? openPiles.delete(`${pane}:code`) : openPiles.add(`${pane}:code`), redraw($))}
-/>
-</Box>
-) : null}
-</Box>
-)
+const flip = (mark: string) => () => void ((presses += 1), openPiles.has(mark) ? openPiles.delete(mark) : openPiles.add(mark), redraw($))
+return changedView(ui, code, repos, { key, tail: `${presses}${gen}`, isOpen: openPiles.has(`${pane}:changed`) !== pane.startsWith('report-'), isAll: openPiles.has(`${pane}:code`), canDraw, computer: computerWord() }, {
+fold: flip(`${pane}:changed`),
+all: flip(`${pane}:code`),
+show: (file, surface) => void showFile($, file, code.since ?? 0, owner, surface as RenderSurface | undefined),
+where: url => void ((presses += 1), openOn($, url)),
+})
 }
 const showFile = async ($: EngineInterface, file: CodeFile, since: number, owner: string, surface?: RenderSurface) => {
 presses += 1
