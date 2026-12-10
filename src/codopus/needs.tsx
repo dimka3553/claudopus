@@ -361,9 +361,9 @@ const needBlock = ($: EngineInterface, ui: Ui, need: Need, opts: { isWhole?: boo
       {need.where ? <ui.Text key={`${need.id}-where`} dimColor wrap="wrap">{need.where}</ui.Text> : null}
       {need.said ? <ui.Text key={`${need.id}-said`} color={NEEDS} wrap="wrap">{need.said}</ui.Text> : null}
       {/* A question about the task's own screen opens the person's window onto it, their hands on it */}
-      {one && ask?.screen && !ask.refused && !one.chat && screenOf(one) ? (
+      {one && ask?.screen && !ask.refused && !one.chat && screenOf(withScreen(one)) ? (
         <ui.Box key={`${need.id}-screen`} flexDirection="row">
-          <ui.Button key={`${need.id}-screen-${presses}`} label={viewLabel(screenOf(one))} onPress={() => void ((presses += 1), pressScreen($, one, true).catch(err => log($, `screen not shown: ${String(err)}`)))} />
+          <ui.Button key={`${need.id}-screen-${presses}`} label={viewLabel(screenOf(withScreen(one)))} onPress={() => void ((presses += 1), pressScreen($, withScreen(one), true).catch(err => log($, `screen not shown: ${String(err)}`)))} />
         </ui.Box>
       ) : null}
       {one && ask?.screen && ask.closed ? <ui.Text key={`${need.id}-closed`} color={NEEDS} wrap="wrap">{CLOSED_LINE}</ui.Text> : null}

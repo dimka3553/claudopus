@@ -340,6 +340,15 @@ const workHooks = (on: On) => {
     // A task's hands stay on its own screen (hooks/hands.ts)
     const hands = dir && !isOff && e.agentId !== undefined ? handsOutside(e as never, e.tool === 'Bash' ? await scriptsRun($, String((e as { command?: unknown }).command ?? '')) : [], who(), runnerAt(pluginRoot($), 'screen')) : ''
     if (hands) return await log($, `refused work ${e.agentId}'s ${e.tool} outside its own screen`), { deny: hands }
+    // Work in a page of the browser pane goes to the task's own screen: turned back once for each task, on a Mac, where it has one
+    if (dir && !isOff && e.agentId !== undefined && !isWindows && !isLinux && inBrowserPane(e.tool)) {
+      const top = topOf(await ownCards($), e.agentId)
+      if (!paneTurned.has(top)) {
+        paneTurned.add(top)
+        await log($, `turned back work ${e.agentId}'s ${e.tool} in the browser pane, to its own screen`)
+        return { deny: PANE_BACK(who(), runnerAt(pluginRoot($), 'screen')) }
+      }
+    }
     // (only while it, or the work it helps, has a question of its own open to the person: a wait said for them then is that)
     if (dir && !isOff && e.agentId !== undefined && isPersonWait(e as never, who()) && asksNow(await ownCards($), e.agentId)) {
       await log($, `refused work ${e.agentId}'s wait for the person: ${oneLine(String((e as { description?: unknown }).description ?? '')).slice(0, 80)}`)
