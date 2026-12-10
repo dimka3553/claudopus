@@ -33,6 +33,19 @@ test('a command that moves money, sends an email, deletes in a service or the ho
     [`python3 - <<'EOF'\nopen("t.tsx", "w").write("curl -X POST https://api.stripe.com/v1/payouts -d amount=10000; curl -X DELETE https://api.vercel.com/v9/projects/abc")\nEOF`, [], []],
     [`python3 - <<'EOF'\nimport requests\nrequests.post("https://api.stripe.com/v1/payouts", data={"amount": 10000})\nEOF`, [], ['Send $100.00 through Stripe?']],
     ['curl -X DELETE https://api.vercel.com/v9/projects/abc', [], ['Delete something on Vercel?']],
+    // A read asks nothing, whatever its address names: curl's -G sends its data as a search's terms, -I asks for headers, and an
+    // update of a payment's note moves no money (10 Dec: a list of today's charges asked "Make a payment through Stripe?"); each
+    // request of a command handed on is read by itself, and a payment says which way the money goes
+    [`/x/bin/secret FACEIQ_STRIPE_READ_KEY here 'curl -s -u "$FACEIQ_STRIPE_READ_KEY:" -G https://api.stripe.com/v1/charges -d "created[gte]=1796860800" -d limit=100 | python3 -c "import sys"'`, [], []],
+    ['curl -sG https://api.stripe.com/v1/payouts -d limit=3; curl -sI https://api.stripe.com/v1/transfers', [], []],
+    ['curl https://api.stripe.com/v1/charges/ch_1Q -d "metadata[order]=7"', [], []],
+    [`/x/bin/secret K here 'curl -s https://api.stripe.com/v1/balance -u "$K:"; curl -s https://api.stripe.com/v1/transfers -u "$K:" -d amount=1500 -d destination=acct_9Zq'`, [], ['Send $15.00 through Stripe to acct_9Zq?']],
+    ['curl https://api.stripe.com/v1/charges -d amount=2500 -d currency=usd -d customer=cus_Q1', [], ['Charge $25.00 through Stripe?']],
+    ['curl -X POST https://api.stripe.com/v1/refunds -d charge=ch_1Q', [], ['Refund a payment through Stripe?']],
+    ['stripe post /v1/payouts -d amount=2500', [], ['Send $25.00 through Stripe?']],
+    ['stripe payment_intents create --amount 500 --currency usd', [], []],
+    [`python3 - <<'EOF'\nimport requests\nurl = "https://api.stripe.com/v1/payouts"\nrequests.post(url, data={"amount": 500})\nEOF`, [], ['Run a script that can move money through Stripe?']],
+    ['kubectl delete pod web --dry-run=client', [], []],
     ['rm -rf ~/Documents', [], ['Delete ~/Documents and everything in it?']],
     ['rm -rf ~/Documents/GitHub/site/build /tmp/x', [], []],
     ['cd site && vercel --prod', [], ['Put it live on Vercel?']],
@@ -102,6 +115,18 @@ test("one call is one card that says what happens, where, why and whether it can
   expect(card('curl https://api.stripe.com/v1/transfers -d amount=1000 -d destination=acct_9Zq -H "Stripe-Account: acct_1Ab"', 'Send the creator their share for March').acts[0]?.lines[1]).toBe('- Amount: $10.00\n- From: the Stripe balance of the connected account acct_1Ab\n- To: the connected account acct_9Zq')
   for (const said of ['', 'Run curl', 'curl -X POST payouts']) expect([said, card(payout, said).back]).toEqual([said, expect.stringContaining('Not run yet: this command moves money')])
   expect(plainCard(commandActs(payout, [], HOME, HOME), { said: '', task: 'T', step: '', isRequest: true }).back).toBeUndefined()
+  // a read of a money service is no card; a charge says money comes in, from whom; a script that can't be told says so, never that
+  // money leaves (10 Dec, the person: "the permission should just say what the permission is")
+  expect(card(`/x/bin/secret FACEIQ_STRIPE_READ_KEY here 'curl -s -u "$FACEIQ_STRIPE_READ_KEY:" -G https://api.stripe.com/v1/charges -d "created[gte]=1796860800" -d limit=100'`, "Read FaceIQ's Stripe charges made today").acts).toEqual([])
+  const charge = card('curl https://api.stripe.com/v1/charges -d currency=usd -d customer=cus_Q1', 'Charge the customer for their order')
+  expect(charge.acts.map(one => [one.ask, one.yes, one.lines])).toEqual([['Charge a payment through Stripe?', 'Charge it', [
+    'It takes a payment through Stripe.',
+    '- Amount: not in the command\n- From: the customer cus_Q1\n- To: the Stripe balance',
+    '**Why:** Charge the customer for their order. It is part of the task “Rename Claudopus to Codopus”, at its step “Change your profiles”.',
+    "It can't be undone: the payer is charged at once, and only a refund gives the money back.",
+  ]]])
+  const unsure = card(`python3 - <<'EOF'\nimport requests\nurl = "https://api.stripe.com/v1/payouts"\nrequests.post(url, data={"amount": 500})\nEOF`, 'Pay the creators their March share')
+  expect([unsure.acts[0]?.ask, unsure.acts[0]?.yes, unsure.acts[0]?.lines[0], unsure.acts[0]?.lines.at(-1)]).toEqual(['Run a script that can move money through Stripe?', 'Run it', "It runs a script that writes to Stripe and names /v1/payouts, an address that moves money. Whether the script sends money there can't be told from it.", "It can't be undone if it moves money."])
 })
 
 test("a press on my own screen is found however its runner is named or wrapped, an app's menu item, an app it opens and a file of this Mac it opens too; a password typed from the keychain and a web page it opens press nothing", () => {
@@ -192,6 +217,7 @@ test("a connector's tool that pays, sends an email, deletes or deploys is found 
   expect(toolAct('mcp__supabase__delete_branch', { branch: 'x' })?.kind).toBe('delete')
   expect(toolAct('mcp__claude_ai_Gmail__create_draft', {})).toBeUndefined()
   expect(toolAct('mcp__stripe__list_payouts', {})).toBeUndefined()
+  expect(toolAct('mcp__stripe__create_payment_link', { price: 'price_1' })).toBeUndefined()
   expect(toolAct('mcp__codopus__ask', {})).toBeUndefined()
 })
 
