@@ -414,12 +414,16 @@ textarea.field { height: auto; padding: 8px 10px; resize: none; line-height: 20p
 .asks li::before { content: counter(n); position: absolute; left: 0; top: 0; font-size: var(--text-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
 .placerow { display: flex; align-items: center; gap: 8px; margin-top: 9px; color: var(--text-3); font-size: var(--text-xs); letter-spacing: var(--track-xs); }
 /* the task's own screen: whether it is in use, View screen, and a quiet Stop all screens */
-.screenrow { display: flex; align-items: center; gap: 6px; margin: 8px 0 0 -8px; padding: 0 4px 0 8px; height: 32px; border-radius: var(--r-md); background: var(--fill-1); color: var(--working-text); }
-.screenrow > .ic { color: var(--working); margin-right: 2px; }
-.screenrow > .t { margin-right: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.screenrow.is-idle, .screenrow.is-idle > .ic { color: var(--text-3); }
-.screenrow > .btn-quiet { color: var(--text-3); }
-.screenrow > .btn:first-of-type:last-of-type { margin-left: auto; }
+/* a task's own screen: a row of the tree. Its name is the press that opens your window onto it */
+.tree .row.is-screen > .g { color: var(--text-3); }
+.tree .row.is-screen.is-inuse > .g { color: var(--working); }
+.tree .row-2.is-screen.is-inuse .meta.sub { color: var(--working-text); }
+.screen-name { display: inline-flex; align-items: center; gap: 4px; color: var(--text-1); font-weight: var(--weight-medium); border-radius: var(--r-xs, 4px); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; text-decoration-thickness: 1px; transition: text-decoration-color var(--dur-hover); }
+.screen-name:hover, .screen-name.is-open { text-decoration-color: var(--text-2); }
+.screen-name > .ic { color: var(--text-3); }
+.screen-name.is-off { text-decoration: none; color: var(--text-2); }
+.tree .row.is-helper > .g { color: var(--working); }
+.result-links { margin-top: 10px; font-size: var(--text-xs); letter-spacing: var(--track-xs); line-height: 20px; color: var(--text-3); }
 
 /* The just-finished moment: the card holds the green ground and a green hairline while the tick draws itself */
 .card[data-state="done"].is-moment { animation: moment var(--dur-moment) linear both; }

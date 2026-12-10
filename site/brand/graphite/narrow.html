@@ -42,6 +42,7 @@
   </span>
 </button>
           <p class="result-notdone"><b>Not done</b> · The same banner in the emails. It is a separate template.</p>
+          <div class="result-links"><a class="linkish" href="#">staging.clipify.app/pricing</a><span> · The pricing page</span><br><a class="linkish" href="#">staging.clipify.app/account</a><span> · The account page</span></div>
           <div class="acts"><button class="btn">Try it</button><button class="btn">Give feedback</button><button class="btn">Mark as done</button></div>
         </div>
         <div class="chat-ask" data-state="waiting" data-ask="can-i-push-the-sign-in-fix-to-main">
@@ -113,7 +114,7 @@
         <span class="mark mark-head" data-mood="waiting" aria-hidden="true"><svg><use href="#mark"/></svg></span>
         <div class="head-txt">
           <div class="head-now"><span data-state="waiting">1 waiting</span><i> · </i><span data-state="working">2 working</span><i> · </i><span data-state="delivered">1 delivered</span></div>
-          <div class="head-sub">v0.2.469 · This chat is 31% full</div>
+          <div class="head-sub">v0.2.503 · This chat is 31% full</div>
         </div>
         <nav class="head-nav">
           <button class="btn btn-sm btn-quiet">Progress</button>
@@ -194,7 +195,7 @@
                 <span class="s-delivered">On staging · not live yet</span>
                 <span class="s-done">On staging · not live yet</span>
               </div>
-              <div class="gist">The yellow test banner no longer shows on any page for signed-in customers.</div>
+              <div class="gist">The yellow test banner no longer shows on any page for signed-in customers. <a class="linkish" href="#">staging.clipify.app/pricing<svg class="ic ic-xs"><use href="#out"/></svg></a></div>
               <div class="card-foot"><button class="btn">Give feedback</button><button class="btn">View report</button><button class="btn" data-done>Mark as done</button></div>
             </div>
           </article>
@@ -218,7 +219,7 @@
               <div class="card-line"><span class="dots"><i></i><i></i><i></i></span><span class="card-say"><span class="live-text">I rewrote the plans table. Now I'm cutting the questions to five.</span></span></div>
               <div class="card-more">
                 <div class="tree">
-                  <div class="row"><span class="g"><span class="dot dot-live"></span></span><span class="txt">Read the three competitors’ pricing pages<span class="meta">Sonnet 5.5 · 3m</span></span><button class="btn btn-sm btn-quiet">Stop</button></div>
+                  <div class="row is-helper"><span class="g"><svg class="ic ic-s"><use href="#helper"/></svg></span><span class="txt">Read the three competitors’ pricing pages<span class="meta">Sonnet 5.5 · 3m</span></span><button class="btn btn-sm btn-quiet">Stop</button></div>
                   <div class="row row-2"><span></span><span class="meta sub">Searching the web</span></div>
                   <div class="row"><span class="g"><svg class="ic ic-s"><use href="#terminal"/></svg></span><span class="txt"><span class="k">Build</span>Build the site to check the page<span class="meta">2m 10s</span></span></div>
                   <div class="row row-2" data-creep="41/63"><span></span><span class="bar bar-live" style="--v:65%"><i></i></span><span class="meta num">41 of 63 pages · 65%</span><button class="btn btn-sm btn-quiet">Stop</button></div>
@@ -245,7 +246,10 @@
             <div class="card-rest">
               <div class="card-line"><span class="dots"><i></i><i></i><i></i></span><span class="card-say"><span class="live-text">I'm drafting the PDF from the November invoice in Pages.</span></span></div>
               <div class="card-more">
-                <div class="screenrow"><svg class="ic"><use href="#screen"/></svg><span class="t">Using its own screen</span><button class="btn btn-sm">View screen</button><button class="btn btn-sm btn-quiet">Stop all screens</button></div>
+                <div class="tree">
+                  <div class="row is-screen is-inuse"><span class="g"><svg class="ic ic-s"><use href="#screen"/></svg></span><span class="txt"><button class="screen-name" aria-label="View screen">Its own screen<svg class="ic ic-xs"><use href="#out"/></svg></button><span class="meta">7m</span></span></div>
+                  <div class="row row-2 is-screen is-inuse"><span></span><span class="meta sub">In use now</span><span></span><button class="btn btn-sm btn-quiet">Stop</button></div>
+                </div>
               </div>
             </div>
           </article>

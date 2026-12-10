@@ -129,6 +129,12 @@ body { background: var(--bg); }
 .ts-go.is-press { outline: 0.36em solid #e23a41; outline-offset: 0.55em; }
 .ts-win.lg { left: 3em; right: 3em; top: 5.6em; bottom: 2.2em; background: #252529; border-color: #1b1b1f; color: #e8e8ec; }
 .ts-cursor.is-you.at-logic { left: 47%; top: 46%; }
+.ts-in.is-press, .ts-check.is-press, .ts-touch.is-press { outline: 0.36em solid #e23a41; outline-offset: 0.45em; }
+.ts-touch { display: flex; align-items: center; gap: 1.4em; margin-top: 2.2em; padding: 1.6em 1.8em; border-radius: 0.9em; box-shadow: 0 0 0 0.14em #e4e4e8; }
+.ts-touch i { width: 3.4em; height: 3.4em; border-radius: 50%; box-shadow: inset 0 0 0 0.3em #e23a6a, inset 0 0 0 0.75em #fff, inset 0 0 0 1.05em #e23a6a; }
+.ts-touch span { font-size: 1.8em; color: #2b2b31; }
+.wait-pic-one + .cmd { margin-top: var(--sp-4); }
+.ts-win.tt { left: 9em; right: 9em; top: 8em; bottom: 5em; background: #1c1c20; }
 .set-below > .upline { margin: 0; }
 .upline { position: relative; display: block; height: auto; margin: 6px 16px 10px; padding: 10px 12px 11px; border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--lift-0); }
 .up-s { display: grid; justify-items: start; row-gap: 2px; white-space: normal; }
@@ -340,7 +346,7 @@ body { background: var(--bg); }
         <span class="mark mark-head" data-mood="waiting" aria-hidden="true"><svg><use href="#mark"/></svg></span>
         <div class="head-txt">
           <div class="head-now"><span data-state="waiting">1 waiting</span><i> · </i><span data-state="working">2 working</span><i> · </i><span data-state="delivered">1 delivered</span></div>
-          <div class="head-sub">v0.2.469 · This chat is 31% full</div>
+          <div class="head-sub">v0.2.503 · This chat is 31% full</div>
         </div>
         <nav class="head-nav">
           <button class="btn btn-sm btn-quiet">Progress</button>
@@ -353,7 +359,7 @@ body { background: var(--bg); }
         <span class="mark mark-head" data-mood="finished" aria-hidden="true"><svg><use href="#mark"/></svg></span>
         <div class="head-txt">
           <div class="head-now"><span data-state="done">Just finished</span></div>
-          <div class="head-sub">v0.2.469 · This chat is 31% full</div>
+          <div class="head-sub">v0.2.503 · This chat is 31% full</div>
         </div>
         <nav class="head-nav">
           <button class="btn btn-sm btn-quiet">Progress</button>
@@ -366,7 +372,7 @@ body { background: var(--bg); }
         <span class="mark mark-head" data-mood="idle" aria-hidden="true"><svg><use href="#mark"/></svg></span>
         <div class="head-txt">
           <div class="head-now">Nothing waits for you</div>
-          <div class="head-sub">v0.2.469 · This chat has just begun</div>
+          <div class="head-sub">v0.2.503 · This chat has just begun</div>
         </div>
         <nav class="head-nav">
           <button class="btn btn-sm btn-quiet">Progress</button>
@@ -379,7 +385,7 @@ body { background: var(--bg); }
         <span class="mark mark-head" data-mood="waiting" aria-hidden="true"><svg><use href="#mark"/></svg></span>
         <div class="head-txt">
           <div class="head-now"><span data-state="waiting">2 waiting</span><i> · </i><span data-state="working">3 working</span><i> · </i><span data-state="delivered">2 delivered</span><i> · </i><span data-state="interrupted">1 interrupted</span></div>
-          <div class="head-sub">v0.2.469 · This chat is 84% full</div>
+          <div class="head-sub">v0.2.503 · This chat is 84% full</div>
         </div>
         <nav class="head-nav">
           <button class="btn btn-sm btn-quiet">Progress</button>
@@ -395,7 +401,7 @@ body { background: var(--bg); }
         <span class="mark mark-head" data-mood="working" aria-hidden="true"><svg><use href="#mark"/></svg></span>
         <div class="head-txt">
           <div class="head-now"><span data-state="working">2 working</span><i> · </i><span data-state="delivered">1 delivered</span></div>
-          <div class="head-sub">v0.2.469 · This chat is 31% full</div>
+          <div class="head-sub">v0.2.503 · This chat is 31% full</div>
         </div>
         <nav class="head-nav">
           <button class="btn btn-sm btn-quiet">Progress</button>
@@ -425,7 +431,7 @@ body { background: var(--bg); }
         <span class="mark mark-head" data-mood="idle" aria-hidden="true"><svg><use href="#mark"/></svg></span>
         <div class="head-txt">
           <div class="head-now">Nothing waits for you</div>
-          <div class="head-sub">v0.2.469 · This chat is 31% full</div>
+          <div class="head-sub">v0.2.503 · This chat is 31% full</div>
         </div>
         <nav class="head-nav">
           <button class="btn btn-sm btn-quiet">Progress</button>
@@ -433,12 +439,12 @@ body { background: var(--bg); }
           <button class="btn btn-sm btn-quiet">About</button>
           <button class="btn btn-sm btn-quiet">Feedback</button>
         </nav>
-      </header><div class="upline"><div class="up-s is-on" data-s="out"><span class="t"><b>Codopus v0.2.470 is out</b></span><span class="w">A delivered card keeps its place when another task hands in · and 2 more changes</span><span class="acts"><button class="btn btn-sm btn-quiet">Not now</button><button class="btn btn-sm btn-quiet">Skip this version</button><button class="btn btn-sm">Update</button></span></div><div class="up-s" data-s="updating"><span class="t"><b>Updating Codopus v0.2.470…</b><span class="sub">· <span class="pct tick-num">40% · 4.8 MB</span></span></span><span class="bar" style="--v:40%"><i></i></span></div><div class="up-s" data-s="ready"><span class="t"><b>Codopus v0.2.470 downloaded</b></span><span class="w">Install puts v0.2.470 on this Mac in place of v0.2.469. Then type /reload-plugins to use it.</span><span class="up-steps"><span class="is-done"><svg class="ic ic-xs"><use href="#check"/></svg>Download</span><span class="is-now"><i></i>Install</span></span><span class="acts"><button class="btn btn-sm btn-quiet">Not now</button><button class="btn btn-sm">Install</button></span></div><div class="up-s" data-s="installing"><span class="t"><b>Installing Codopus v0.2.470…</b></span><span class="up-steps"><span class="is-done"><svg class="ic ic-xs"><use href="#check"/></svg>Download</span><span class="is-now"><i></i>Install</span></span></div><div class="up-s" data-s="failed" data-state="failed"><span class="t"><b>Couldn't update Codopus v0.2.470</b></span><span class="w">The release couldn't be downloaded from GitHub. Nothing changed: this chat still runs v0.2.469.</span><span class="acts"><button class="btn btn-sm btn-quiet">Not now</button><button class="btn btn-sm btn-quiet">Skip this version</button><button class="btn btn-sm">Try again</button></span></div><div class="up-s" data-s="done" data-state="done"><span class="t"><b>Updated to Codopus v0.2.470</b><span class="sub">· from v0.2.469</span></span><span class="w">A delivered card keeps its place when another task hands in.</span><span class="acts"><button class="btn btn-sm btn-quiet">Close</button><button class="btn btn-sm">See changes</button></span></div></div></div>
+      </header><div class="upline"><div class="up-s is-on" data-s="out"><span class="t"><b>Codopus v0.2.504 is out</b></span><span class="w">A delivered card keeps its place when another task hands in · and 2 more changes</span><span class="acts"><button class="btn btn-sm btn-quiet">Not now</button><button class="btn btn-sm btn-quiet">Skip this version</button><button class="btn btn-sm">Update</button></span></div><div class="up-s" data-s="updating"><span class="t"><b>Updating Codopus v0.2.504…</b><span class="sub">· <span class="pct tick-num">40% · 4.8 MB</span></span></span><span class="bar" style="--v:40%"><i></i></span></div><div class="up-s" data-s="ready"><span class="t"><b>Codopus v0.2.504 downloaded</b></span><span class="w">Install puts v0.2.504 on this Mac in place of v0.2.503. Then type /reload-plugins to use it.</span><span class="up-steps"><span class="is-done"><svg class="ic ic-xs"><use href="#check"/></svg>Download</span><span class="is-now"><i></i>Install</span></span><span class="acts"><button class="btn btn-sm btn-quiet">Not now</button><button class="btn btn-sm">Install</button></span></div><div class="up-s" data-s="installing"><span class="t"><b>Installing Codopus v0.2.504…</b></span><span class="up-steps"><span class="is-done"><svg class="ic ic-xs"><use href="#check"/></svg>Download</span><span class="is-now"><i></i>Install</span></span></div><div class="up-s" data-s="failed" data-state="failed"><span class="t"><b>Couldn't update Codopus v0.2.504</b></span><span class="w">The release couldn't be downloaded from GitHub. Nothing changed: this chat still runs v0.2.503.</span><span class="acts"><button class="btn btn-sm btn-quiet">Not now</button><button class="btn btn-sm btn-quiet">Skip this version</button><button class="btn btn-sm">Try again</button></span></div><div class="up-s" data-s="done" data-state="done"><span class="t"><b>Updated to Codopus v0.2.504</b><span class="sub">· from v0.2.503</span></span><span class="w">A delivered card keeps its place when another task hands in.</span><span class="acts"><button class="btn btn-sm btn-quiet">Close</button><button class="btn btn-sm">See changes</button></span></div></div></div>
       <div class="stage headstage"><header class="head">
         <span class="mark mark-head" data-mood="idle" aria-hidden="true"><svg><use href="#mark"/></svg></span>
         <div class="head-txt">
           <div class="head-now">Nothing waits for you</div>
-          <div class="head-sub">v0.2.469 · This chat is 31% full</div>
+          <div class="head-sub">v0.2.503 · This chat is 31% full</div>
         </div>
         <nav class="head-nav">
           <button class="btn btn-sm btn-quiet">Progress</button>
@@ -446,12 +452,12 @@ body { background: var(--bg); }
           <button class="btn btn-sm btn-quiet">About</button>
           <button class="btn btn-sm btn-quiet">Feedback</button>
         </nav>
-      </header><div class="upline"><div class="up-s" data-s="out"><span class="t"><b>Codopus v0.2.470 is out</b></span><span class="w">A delivered card keeps its place when another task hands in · and 2 more changes</span><span class="acts"><button class="btn btn-sm btn-quiet">Not now</button><button class="btn btn-sm btn-quiet">Skip this version</button><button class="btn btn-sm">Update</button></span></div><div class="up-s is-on" data-s="updating"><span class="t"><b>Updating Codopus v0.2.470…</b><span class="sub">· <span class="pct tick-num">40% · 4.8 MB</span></span></span><span class="bar" style="--v:40%"><i></i></span></div><div class="up-s" data-s="ready"><span class="t"><b>Codopus v0.2.470 downloaded</b></span><span class="w">Install puts v0.2.470 on this Mac in place of v0.2.469. Then type /reload-plugins to use it.</span><span class="up-steps"><span class="is-done"><svg class="ic ic-xs"><use href="#check"/></svg>Download</span><span class="is-now"><i></i>Install</span></span><span class="acts"><button class="btn btn-sm btn-quiet">Not now</button><button class="btn btn-sm">Install</button></span></div><div class="up-s" data-s="installing"><span class="t"><b>Installing Codopus v0.2.470…</b></span><span class="up-steps"><span class="is-done"><svg class="ic ic-xs"><use href="#check"/></svg>Download</span><span class="is-now"><i></i>Install</span></span></div><div class="up-s" data-s="failed" data-state="failed"><span class="t"><b>Couldn't update Codopus v0.2.470</b></span><span class="w">The release couldn't be downloaded from GitHub. Nothing changed: this chat still runs v0.2.469.</span><span class="acts"><button class="btn btn-sm btn-quiet">Not now</button><button class="btn btn-sm btn-quiet">Skip this version</button><button class="btn btn-sm">Try again</button></span></div><div class="up-s" data-s="done" data-state="done"><span class="t"><b>Updated to Codopus v0.2.470</b><span class="sub">· from v0.2.469</span></span><span class="w">A delivered card keeps its place when another task hands in.</span><span class="acts"><button class="btn btn-sm btn-quiet">Close</button><button class="btn btn-sm">See changes</button></span></div></div></div>
+      </header><div class="upline"><div class="up-s" data-s="out"><span class="t"><b>Codopus v0.2.504 is out</b></span><span class="w">A delivered card keeps its place when another task hands in · and 2 more changes</span><span class="acts"><button class="btn btn-sm btn-quiet">Not now</button><button class="btn btn-sm btn-quiet">Skip this version</button><button class="btn btn-sm">Update</button></span></div><div class="up-s is-on" data-s="updating"><span class="t"><b>Updating Codopus v0.2.504…</b><span class="sub">· <span class="pct tick-num">40% · 4.8 MB</span></span></span><span class="bar" style="--v:40%"><i></i></span></div><div class="up-s" data-s="ready"><span class="t"><b>Codopus v0.2.504 downloaded</b></span><span class="w">Install puts v0.2.504 on this Mac in place of v0.2.503. Then type /reload-plugins to use it.</span><span class="up-steps"><span class="is-done"><svg class="ic ic-xs"><use href="#check"/></svg>Download</span><span class="is-now"><i></i>Install</span></span><span class="acts"><button class="btn btn-sm btn-quiet">Not now</button><button class="btn btn-sm">Install</button></span></div><div class="up-s" data-s="installing"><span class="t"><b>Installing Codopus v0.2.504…</b></span><span class="up-steps"><span class="is-done"><svg class="ic ic-xs"><use href="#check"/></svg>Download</span><span class="is-now"><i></i>Install</span></span></div><div class="up-s" data-s="failed" data-state="failed"><span class="t"><b>Couldn't update Codopus v0.2.504</b></span><span class="w">The release couldn't be downloaded from GitHub. Nothing changed: this chat still runs v0.2.503.</span><span class="acts"><button class="btn btn-sm btn-quiet">Not now</button><button class="btn btn-sm btn-quiet">Skip this version</button><button class="btn btn-sm">Try again</button></span></div><div class="up-s" data-s="done" data-state="done"><span class="t"><b>Updated to Codopus v0.2.504</b><span class="sub">· from v0.2.503</span></span><span class="w">A delivered card keeps its place when another task hands in.</span><span class="acts"><button class="btn btn-sm btn-quiet">Close</button><button class="btn btn-sm">See changes</button></span></div></div></div>
       <div class="stage headstage"><header class="head">
         <span class="mark mark-head" data-mood="idle" aria-hidden="true"><svg><use href="#mark"/></svg></span>
         <div class="head-txt">
           <div class="head-now">Nothing waits for you</div>
-          <div class="head-sub">v0.2.469 · This chat is 31% full</div>
+          <div class="head-sub">v0.2.503 · This chat is 31% full</div>
         </div>
         <nav class="head-nav">
           <button class="btn btn-sm btn-quiet">Progress</button>
@@ -459,12 +465,12 @@ body { background: var(--bg); }
           <button class="btn btn-sm btn-quiet">About</button>
           <button class="btn btn-sm btn-quiet">Feedback</button>
         </nav>
-      </header><div class="upline"><div class="up-s" data-s="out"><span class="t"><b>Codopus v0.2.470 is out</b></span><span class="w">A delivered card keeps its place when another task hands in · and 2 more changes</span><span class="acts"><button class="btn btn-sm btn-quiet">Not now</button><button class="btn btn-sm btn-quiet">Skip this version</button><button class="btn btn-sm">Update</button></span></div><div class="up-s" data-s="updating"><span class="t"><b>Updating Codopus v0.2.470…</b><span class="sub">· <span class="pct tick-num">40% · 4.8 MB</span></span></span><span class="bar" style="--v:40%"><i></i></span></div><div class="up-s is-on" data-s="ready"><span class="t"><b>Codopus v0.2.470 downloaded</b></span><span class="w">Install puts v0.2.470 on this Mac in place of v0.2.469. Then type /reload-plugins to use it.</span><span class="up-steps"><span class="is-done"><svg class="ic ic-xs"><use href="#check"/></svg>Download</span><span class="is-now"><i></i>Install</span></span><span class="acts"><button class="btn btn-sm btn-quiet">Not now</button><button class="btn btn-sm">Install</button></span></div><div class="up-s" data-s="installing"><span class="t"><b>Installing Codopus v0.2.470…</b></span><span class="up-steps"><span class="is-done"><svg class="ic ic-xs"><use href="#check"/></svg>Download</span><span class="is-now"><i></i>Install</span></span></div><div class="up-s" data-s="failed" data-state="failed"><span class="t"><b>Couldn't update Codopus v0.2.470</b></span><span class="w">The release couldn't be downloaded from GitHub. Nothing changed: this chat still runs v0.2.469.</span><span class="acts"><button class="btn btn-sm btn-quiet">Not now</button><button class="btn btn-sm btn-quiet">Skip this version</button><button class="btn btn-sm">Try again</button></span></div><div class="up-s" data-s="done" data-state="done"><span class="t"><b>Updated to Codopus v0.2.470</b><span class="sub">· from v0.2.469</span></span><span class="w">A delivered card keeps its place when another task hands in.</span><span class="acts"><button class="btn btn-sm btn-quiet">Close</button><button class="btn btn-sm">See changes</button></span></div></div></div>
+      </header><div class="upline"><div class="up-s" data-s="out"><span class="t"><b>Codopus v0.2.504 is out</b></span><span class="w">A delivered card keeps its place when another task hands in · and 2 more changes</span><span class="acts"><button class="btn btn-sm btn-quiet">Not now</button><button class="btn btn-sm btn-quiet">Skip this version</button><button class="btn btn-sm">Update</button></span></div><div class="up-s" data-s="updating"><span class="t"><b>Updating Codopus v0.2.504…</b><span class="sub">· <span class="pct tick-num">40% · 4.8 MB</span></span></span><span class="bar" style="--v:40%"><i></i></span></div><div class="up-s is-on" data-s="ready"><span class="t"><b>Codopus v0.2.504 downloaded</b></span><span class="w">Install puts v0.2.504 on this Mac in place of v0.2.503. Then type /reload-plugins to use it.</span><span class="up-steps"><span class="is-done"><svg class="ic ic-xs"><use href="#check"/></svg>Download</span><span class="is-now"><i></i>Install</span></span><span class="acts"><button class="btn btn-sm btn-quiet">Not now</button><button class="btn btn-sm">Install</button></span></div><div class="up-s" data-s="installing"><span class="t"><b>Installing Codopus v0.2.504…</b></span><span class="up-steps"><span class="is-done"><svg class="ic ic-xs"><use href="#check"/></svg>Download</span><span class="is-now"><i></i>Install</span></span></div><div class="up-s" data-s="failed" data-state="failed"><span class="t"><b>Couldn't update Codopus v0.2.504</b></span><span class="w">The release couldn't be downloaded from GitHub. Nothing changed: this chat still runs v0.2.503.</span><span class="acts"><button class="btn btn-sm btn-quiet">Not now</button><button class="btn btn-sm btn-quiet">Skip this version</button><button class="btn btn-sm">Try again</button></span></div><div class="up-s" data-s="done" data-state="done"><span class="t"><b>Updated to Codopus v0.2.504</b><span class="sub">· from v0.2.503</span></span><span class="w">A delivered card keeps its place when another task hands in.</span><span class="acts"><button class="btn btn-sm btn-quiet">Close</button><button class="btn btn-sm">See changes</button></span></div></div></div>
       <div class="stage headstage"><header class="head">
         <span class="mark mark-head" data-mood="idle" aria-hidden="true"><svg><use href="#mark"/></svg></span>
         <div class="head-txt">
           <div class="head-now">Nothing waits for you</div>
-          <div class="head-sub">v0.2.469 · This chat is 31% full</div>
+          <div class="head-sub">v0.2.503 · This chat is 31% full</div>
         </div>
         <nav class="head-nav">
           <button class="btn btn-sm btn-quiet">Progress</button>
@@ -472,12 +478,12 @@ body { background: var(--bg); }
           <button class="btn btn-sm btn-quiet">About</button>
           <button class="btn btn-sm btn-quiet">Feedback</button>
         </nav>
-      </header><div class="upline"><div class="up-s" data-s="out"><span class="t"><b>Codopus v0.2.470 is out</b></span><span class="w">A delivered card keeps its place when another task hands in · and 2 more changes</span><span class="acts"><button class="btn btn-sm btn-quiet">Not now</button><button class="btn btn-sm btn-quiet">Skip this version</button><button class="btn btn-sm">Update</button></span></div><div class="up-s" data-s="updating"><span class="t"><b>Updating Codopus v0.2.470…</b><span class="sub">· <span class="pct tick-num">40% · 4.8 MB</span></span></span><span class="bar" style="--v:40%"><i></i></span></div><div class="up-s" data-s="ready"><span class="t"><b>Codopus v0.2.470 downloaded</b></span><span class="w">Install puts v0.2.470 on this Mac in place of v0.2.469. Then type /reload-plugins to use it.</span><span class="up-steps"><span class="is-done"><svg class="ic ic-xs"><use href="#check"/></svg>Download</span><span class="is-now"><i></i>Install</span></span><span class="acts"><button class="btn btn-sm btn-quiet">Not now</button><button class="btn btn-sm">Install</button></span></div><div class="up-s" data-s="installing"><span class="t"><b>Installing Codopus v0.2.470…</b></span><span class="up-steps"><span class="is-done"><svg class="ic ic-xs"><use href="#check"/></svg>Download</span><span class="is-now"><i></i>Install</span></span></div><div class="up-s is-on" data-s="failed" data-state="failed"><span class="t"><b>Couldn't update Codopus v0.2.470</b></span><span class="w">The release couldn't be downloaded from GitHub. Nothing changed: this chat still runs v0.2.469.</span><span class="acts"><button class="btn btn-sm btn-quiet">Not now</button><button class="btn btn-sm btn-quiet">Skip this version</button><button class="btn btn-sm">Try again</button></span></div><div class="up-s" data-s="done" data-state="done"><span class="t"><b>Updated to Codopus v0.2.470</b><span class="sub">· from v0.2.469</span></span><span class="w">A delivered card keeps its place when another task hands in.</span><span class="acts"><button class="btn btn-sm btn-quiet">Close</button><button class="btn btn-sm">See changes</button></span></div></div></div>
+      </header><div class="upline"><div class="up-s" data-s="out"><span class="t"><b>Codopus v0.2.504 is out</b></span><span class="w">A delivered card keeps its place when another task hands in · and 2 more changes</span><span class="acts"><button class="btn btn-sm btn-quiet">Not now</button><button class="btn btn-sm btn-quiet">Skip this version</button><button class="btn btn-sm">Update</button></span></div><div class="up-s" data-s="updating"><span class="t"><b>Updating Codopus v0.2.504…</b><span class="sub">· <span class="pct tick-num">40% · 4.8 MB</span></span></span><span class="bar" style="--v:40%"><i></i></span></div><div class="up-s" data-s="ready"><span class="t"><b>Codopus v0.2.504 downloaded</b></span><span class="w">Install puts v0.2.504 on this Mac in place of v0.2.503. Then type /reload-plugins to use it.</span><span class="up-steps"><span class="is-done"><svg class="ic ic-xs"><use href="#check"/></svg>Download</span><span class="is-now"><i></i>Install</span></span><span class="acts"><button class="btn btn-sm btn-quiet">Not now</button><button class="btn btn-sm">Install</button></span></div><div class="up-s" data-s="installing"><span class="t"><b>Installing Codopus v0.2.504…</b></span><span class="up-steps"><span class="is-done"><svg class="ic ic-xs"><use href="#check"/></svg>Download</span><span class="is-now"><i></i>Install</span></span></div><div class="up-s is-on" data-s="failed" data-state="failed"><span class="t"><b>Couldn't update Codopus v0.2.504</b></span><span class="w">The release couldn't be downloaded from GitHub. Nothing changed: this chat still runs v0.2.503.</span><span class="acts"><button class="btn btn-sm btn-quiet">Not now</button><button class="btn btn-sm btn-quiet">Skip this version</button><button class="btn btn-sm">Try again</button></span></div><div class="up-s" data-s="done" data-state="done"><span class="t"><b>Updated to Codopus v0.2.504</b><span class="sub">· from v0.2.503</span></span><span class="w">A delivered card keeps its place when another task hands in.</span><span class="acts"><button class="btn btn-sm btn-quiet">Close</button><button class="btn btn-sm">See changes</button></span></div></div></div>
     </div></div>
   </section>
 
   <section class="sec">
-    <div class="sec-side"><div class="no">10</div><h2>The card</h2><p>Always open. Top to bottom: the title with its state word, the facts, the to-do it is on, what waits, the status line, its helpers, commands and its own screen, and on a delivered card the result's first words and its buttons. The star and the state's actions show beside the word under the pointer. A card never shows files.</p></div>
+    <div class="sec-side"><div class="no">10</div><h2>The card</h2><p>Always open. Top to bottom: the title with its state word, the facts, the to-do it is on, what waits, the status line, its helpers, commands and its own screen as rows of one tree, each with its small picture, and on a delivered card the result's first words, the link it leads to, and its buttons. The star and the state's actions show beside the word under the pointer. A card never shows files.</p></div>
     <div class="sec-body">
     <p class="cap">Waiting, delivered and working, as on the home list</p>
     <div class="stage"><div class="g2">
@@ -533,7 +539,7 @@ body { background: var(--bg); }
                 <span class="s-delivered">On staging · not live yet</span>
                 <span class="s-done">On staging · not live yet</span>
               </div>
-              <div class="gist">The yellow test banner no longer shows on any page for signed-in customers.</div>
+              <div class="gist">The yellow test banner no longer shows on any page for signed-in customers. <a class="linkish" href="#">staging.clipify.app/pricing<svg class="ic ic-xs"><use href="#out"/></svg></a></div>
               <div class="card-foot"><button class="btn">Give feedback</button><button class="btn">View report</button><button class="btn" data-done>Mark as done</button></div>
             </div>
           </article>
@@ -557,7 +563,7 @@ body { background: var(--bg); }
               <div class="card-line"><span class="dots"><i></i><i></i><i></i></span><span class="card-say"><span class="live-text">I rewrote the plans table. Now I'm cutting the questions to five.</span></span></div>
               <div class="card-more">
                 <div class="tree">
-                  <div class="row"><span class="g"><span class="dot dot-live"></span></span><span class="txt">Read the three competitors’ pricing pages<span class="meta">Sonnet 5.5 · 3m</span></span><button class="btn btn-sm btn-quiet">Stop</button></div>
+                  <div class="row is-helper"><span class="g"><svg class="ic ic-s"><use href="#helper"/></svg></span><span class="txt">Read the three competitors’ pricing pages<span class="meta">Sonnet 5.5 · 3m</span></span><button class="btn btn-sm btn-quiet">Stop</button></div>
                   <div class="row row-2"><span></span><span class="meta sub">Searching the web</span></div>
                   <div class="row"><span class="g"><svg class="ic ic-s"><use href="#terminal"/></svg></span><span class="txt"><span class="k">Build</span>Build the site to check the page<span class="meta">2m 10s</span></span></div>
                   <div class="row row-2" data-creep="41/63"><span></span><span class="bar bar-live" style="--v:65%"><i></i></span><span class="meta num">41 of 63 pages · 65%</span><button class="btn btn-sm btn-quiet">Stop</button></div>
@@ -582,7 +588,10 @@ body { background: var(--bg); }
             <div class="card-rest">
               <div class="card-line"><span class="dots"><i></i><i></i><i></i></span><span class="card-say"><span class="live-text">I'm drafting the PDF from the November invoice in Pages.</span></span></div>
               <div class="card-more">
-                <div class="screenrow"><svg class="ic"><use href="#screen"/></svg><span class="t">Using its own screen</span><button class="btn btn-sm">View screen</button><button class="btn btn-sm btn-quiet">Stop all screens</button></div>
+                <div class="tree">
+                  <div class="row is-screen is-inuse"><span class="g"><svg class="ic ic-s"><use href="#screen"/></svg></span><span class="txt"><button class="screen-name" aria-label="View screen">Its own screen<svg class="ic ic-xs"><use href="#out"/></svg></button><span class="meta">7m</span></span></div>
+                  <div class="row row-2 is-screen is-inuse"><span></span><span class="meta sub">In use now</span><span></span><button class="btn btn-sm btn-quiet">Stop</button></div>
+                </div>
               </div>
             </div>
           </article>
@@ -626,7 +635,10 @@ body { background: var(--bg); }
             <div class="card-rest">
               <div class="card-line"><span class="dots"><i></i><i></i><i></i></span><span class="card-say"><span class="live-text">I'm opening the payouts page on Northwind.</span></span></div>
               <div class="card-more">
-                <div class="screenrow"><svg class="ic"><use href="#screen"/></svg><span class="t">Using its own screen</span><button class="btn btn-sm">Hide screen</button><button class="btn btn-sm btn-quiet">Stop all screens</button></div>
+                <div class="tree">
+                  <div class="row is-screen is-inuse"><span class="g"><svg class="ic ic-s"><use href="#screen"/></svg></span><span class="txt"><button class="screen-name is-open" aria-label="Close its window">Its own screen<svg class="ic ic-xs"><use href="#out"/></svg></button><span class="meta">7m</span></span></div>
+                  <div class="row row-2 is-screen is-inuse"><span></span><span class="meta sub">In use now</span><span></span><button class="btn btn-sm btn-quiet">Stop</button></div>
+                </div>
               </div>
             </div>
           </article>
@@ -653,9 +665,10 @@ body { background: var(--bg); }
                   <div class="row is-stalled"><span class="g" style="color:var(--waiting)"><svg class="ic ic-s"><use href="#alert"/></svg></span><span class="txt"><span class="k">Test</span>Score the 47 test films<span class="meta">33m 10s</span></span></div>
                   <div class="row row-2 is-stalled"><span></span><span class="bar bar-stalled" style="--v:33%"><i></i></span><span class="meta num">Last: 2 of 6 stills · nothing new for 29m</span><button class="btn btn-sm btn-quiet">Stop</button></div>
                   <div class="row"><span class="g"><svg class="ic ic-s"><use href="#server"/></svg></span><span class="txt"><span class="k">Server</span>The site on port 3000<span class="meta">Serving · 12m</span></span><button class="btn btn-sm btn-quiet">Stop</button></div>
+                  <div class="row is-screen"><span class="g"><svg class="ic ic-s"><use href="#screen"/></svg></span><span class="txt"><button class="screen-name" aria-label="View screen">Its own screen<svg class="ic ic-xs"><use href="#out"/></svg></button><span class="meta">31m</span></span></div>
+                  <div class="row row-2 is-screen"><span></span><span class="meta sub">Not in use now</span><span></span><button class="btn btn-sm btn-quiet">Stop</button></div>
                   <div class="tree-end">3 commands ended · 1 failed</div>
                 </div>
-                <div class="screenrow is-idle"><svg class="ic"><use href="#screen"/></svg><span class="t">Its own screen · not in use now</span><button class="btn btn-sm">View screen</button><button class="btn btn-sm btn-quiet">Stop all screens</button></div>
               </div>
             </div>
           </article>
@@ -713,7 +726,7 @@ body { background: var(--bg); }
               <div class="facts"><span class="model">Haiku 5.5</span><span>9% full</span><span class="f-todos">1 of 4 to-dos done</span><span>2m</span></div>
             </div>
             <div class="card-rest">
-              <div class="card-line"><span class="card-say">Ended with an error</span></div>
+              <div class="card-line"><span class="card-say">Ended without its result</span></div>
             </div>
           </article>
         <article class="card" data-state="interrupted">
@@ -889,7 +902,7 @@ body { background: var(--bg); }
   </section>
 
   <section class="sec">
-    <div class="sec-side"><div class="no">11</div><h2>Blocks that wait</h2><p>The one tinted, outlined thing in the app. A small label says its kind: Question, Permission, Password, Key or Disk space. Then the question, its details in short lines, the ink button first, the other answers plain, and Answer in words as a quiet word. Shown here alone, as in Details, where the label names its task; on a card it sits under the facts. Every block that waits is open.</p></div>
+    <div class="sec-side"><div class="no">11</div><h2>Blocks that wait</h2><p>The one tinted, outlined thing in the app. A small label says its kind: Question, Permission, Password, Key or Disk space. Then the question, in the task's first person where it asks to act (Can I …?, I need …), its details in short lines, the ink button first, the other answers plain, and Answer in words as a quiet word. Shown here alone, as in Details, where the label names its task; on a card it sits under the facts. Every block that waits is open.</p></div>
     <div class="sec-body">
     <div class="g2">
       <div class="stack" style="gap:16px">
@@ -906,9 +919,8 @@ body { background: var(--bg); }
               </div>
         <div class="wait-solo">
                 <div class="wait-label">Permission · Set up the build machine</div>
-                <div class="wait-q">Run this as admin on this Mac?</div>
-                <div class="wait-about"><p><b>What it does:</b> Links Node into the folder the build script looks in.</p><p><b>Can it be undone:</b> Yes: delete the link.</p></div>
-                <div class="cmd is-open"><div class="cmd-head"><svg class="ic ic-xs"><use href="#right"/></svg>Hide the command<span class="end"><button class="btn btn-sm btn-quiet"><svg class="ic ic-s"><use href="#copy"/></svg>Copy</button><button class="btn btn-sm btn-quiet"><svg class="ic ic-s"><use href="#terminal"/></svg>Open in Terminal</button></span></div><pre>sudo ln -s /opt/homebrew/bin/node /usr/local/bin/node</pre></div>
+                <div class="wait-q">Can I run an admin command to link Node into the folder the build script looks in?</div>
+                <div class="cmd"><div class="cmd-head"><svg class="ic ic-xs"><use href="#right"/></svg>Show the command<span class="end"><button class="btn btn-sm btn-quiet"><svg class="ic ic-s"><use href="#copy"/></svg>Copy</button><button class="btn btn-sm btn-quiet"><svg class="ic ic-s"><use href="#terminal"/></svg>Open in Terminal</button></span></div><pre>sudo ln -s /opt/homebrew/bin/node /usr/local/bin/node</pre></div>
                 <div class="wait-acts">
                   <button class="btn btn-main" data-answer="Allow">Allow</button>
                   <button class="btn" data-answer="Don't allow">Don't allow</button>
@@ -919,7 +931,7 @@ body { background: var(--bg); }
         <div class="wait-solo">
                 <div class="wait-label">Permission · Move the site to codopus.ai</div>
                 <div class="wait-q">Replace the link claudopus.ai on your GitHub profile with codopus.ai?</div>
-                <div class="wait-about"><p><b>What happens:</b> The website link on your profile changes to codopus.ai.</p><p><b>Where:</b> github.com, on your public profile.</p><p><b>Why:</b> It is part of the task “Move the site to codopus.ai”, at its step “Point every link at the new address”.</p><p><b>Can it be undone:</b> Yes: put the old link back in your profile’s settings.</p></div>
+                <div class="wait-about"><p><b>What happens:</b> The website link on your profile changes to codopus.ai. Nothing on claudopus.ai itself is touched.</p><p><b>Where:</b> your GitHub profile</p><p><b>Why:</b> The site moved, so every link should point at the new address. It is part of the task “Move the site to codopus.ai”, at its step “Point every link at the new address”.</p><p><b>Can it be undone:</b> Yes: put the old link back in your profile’s settings.</p></div>
                 <div class="wait-acts">
                   <button class="btn btn-main" data-answer="Replace it">Replace it</button>
                   <button class="btn" data-answer="Don't allow">Don't allow</button>
@@ -929,7 +941,7 @@ body { background: var(--bg); }
         <div class="wait-solo">
                 <div class="wait-label">Question · November payouts report</div>
                 <div class="wait-q">Sign in to northwind.example?</div>
-                <div class="wait-about"><p>To read November’s payouts. Your details hold the email; the password and the code from your phone are needed.</p></div>
+                <div class="wait-about"><p>I need it to read November’s payouts. Your details hold the email; the password and the code from your phone are needed.</p></div>
                 <div class="wait-acts">
                   <button class="btn btn-main" data-opens>Type it</button>
                   <button class="btn" data-answer="Don't give it">Don't give it</button>
@@ -962,8 +974,8 @@ body { background: var(--bg); }
                 <div class="wait-label">Permission · Pay the hosting invoice</div>
                 <div class="wait-q">Send $100.00 through Stripe to Clipify GmbH?</div>
                 <ul class="wait-list"><li><b>Amount:</b> $100.00</li><li><b>From:</b> the Stripe balance of the account your key CLIPIFY_STRIPE_KEY opens</li><li><b>To:</b> Clipify GmbH, account ending 5694</li><li><b>Its note:</b> “Hosting, November”</li></ul>
-                <p class="wait-about">It can't be undone: once it goes, the money has left the account.</p>
                 <p class="wait-about"><b>Why:</b> The hosting invoice for November is due on Friday. It is part of the task “Pay the hosting invoice”, at its step “Send the payment”.</p>
+                <p class="wait-about">It can't be undone: once it goes, the money has left the account.</p>
                 <div class="wait-acts">
                   <button class="btn btn-main" data-answer="Send $100.00">Send $100.00</button>
                   <button class="btn" data-answer="Don't send">Don't send</button>
@@ -971,31 +983,41 @@ body { background: var(--bg); }
                 </div>
               </div>
         <div class="wait-solo">
+                <div class="wait-label">Permission · Charge the December orders</div>
+                <div class="wait-q">Charge $25.00 through Stripe?</div>
+                <ul class="wait-list"><li><b>Amount:</b> $25.00</li><li><b>From:</b> the customer Harlow &amp; Finch</li><li><b>To:</b> the Stripe balance</li></ul>
+                <p class="wait-about">It can't be undone: the payer is charged at once, and only a refund gives the money back.</p>
+                <div class="wait-acts">
+                  <button class="btn btn-main" data-answer="Charge $25.00">Charge $25.00</button>
+                  <button class="btn" data-answer="Don't allow">Don't allow</button>
+                  <button class="btn btn-quiet">Answer in words</button>
+                </div>
+              </div>
+        <div class="wait-solo">
                 <div class="wait-label">Permission · Help centre articles</div>
-                <div class="wait-q">Press “Publish” on the Clipify help centre?</div>
-                <div class="wait-about"><p><b>What happens:</b> The article “What counts as a seat?” becomes public.</p><p><b>Where:</b> help.clipify.app, on the task’s own screen.</p><p><b>Can it be undone:</b> Yes: Unpublish puts it back to a draft.</p></div>
+                <div class="wait-q">Can I press “Publish” on help.clipify.app?</div>
+                <div class="wait-about"><p>The article “What counts as a seat?” becomes public. The picture is my screen as it is now, with “Publish” marked in red.</p><p>Claude Code’s safety check stops me from doing this by myself, so I ask you. Allow does exactly this, once, and I carry on from there.</p></div>
                 <div class="wait-pic-one"><div class="tscreen"><div class="ts">
               <div class="ts-menu"><span>Chrome</span><span>File</span><span>Edit</span><span>View</span><span class="r">Tue 8 Dec  14:16</span></div>
               <div class="ts-win">
-                <span class="pg-chrome"><i></i><i></i><i></i><span><b>help.clipify.app/admin/articles/seats</b></span></span>
+                <span class="pg-chrome"><i></i><i></i><i></i><span><b>www.clipify.app/admin/cash-outs</b></span></span>
                 <div class="ts-page"><div class="ts-form ts-article">
-                  <span class="logo">Clipify help centre</span>
-                  <h4>What counts as a seat?</h4>
+                  <span class="logo">Clipify admin</span>
+                  <h4>78 cash-outs wait for approval</h4>
                   <p><i></i><i></i><i></i><i class="short"></i></p>
-                  <div class="ts-row"><span class="ts-tag">Draft · not public</span><div class="ts-go is-press"><span>Publish</span></div></div>
+                  <div class="ts-row"><span class="ts-tag">$1,796.84 in total</span><div class="ts-go is-press"><span>Approve</span></div></div>
                 </div></div>
               </div>
             </div></div></div>
                 <div class="wait-acts">
-                  <button class="btn btn-main" data-answer="Publish it">Publish it</button>
+                  <button class="btn btn-main" data-answer="Allow">Allow</button>
                   <button class="btn" data-answer="Don't allow">Don't allow</button>
-                  <button class="btn" data-answer="View screen">View screen</button>
                   <button class="btn btn-quiet">Answer in words</button>
                 </div>
               </div>
         <div class="wait-solo">
                 <div class="wait-label">Key · Error reports</div>
-                <div class="wait-q">SENTRY_READ_TOKEN is needed to read the error reports.</div>
+                <div class="wait-q">I need SENTRY_READ_TOKEN to read the error reports.</div>
                 <div class="wait-about"><p>Where to get it: <a class="linkish" href="#">sentry.io/settings/account/api/auth-tokens</a>, then press Create New Token.</p><p>It goes only into this Mac's keychain.</p></div>
                 <div class="wait-acts">
                   <button class="btn btn-main" data-opens>Paste it</button>
@@ -1038,7 +1060,7 @@ body { background: var(--bg); }
   </section>
 
   <section class="sec">
-    <div class="sec-side"><div class="no">12</div><h2>The chat</h2><p>A conversation: your words in a plain grey bubble at the right, one line when tasks start, and nothing of their progress. A result is the reply box: a round outline in its task's stage colour, its name, Finished and Result, then the short result and its presses. A question shows once, as the same block as on its card, and stays, quiet, once answered.</p></div>
+    <div class="sec-side"><div class="no">12</div><h2>The chat</h2><p>A conversation: your words in a plain grey bubble at the right, one line when tasks start, and nothing of their progress. A result is the reply box: a round outline in its task's stage colour, its name, Finished and Result, then the short result, the links it leads to, each named by its address and by what it is, and its presses; Try it opens every page the result gives you to try, in your own browser. A question shows once, as the same block as on its card, and stays, quiet, once answered.</p></div>
     <div class="sec-body">
     <div class="g2">
       <div>
@@ -1067,6 +1089,7 @@ body { background: var(--bg); }
   </span>
 </button>
           <p class="result-notdone"><b>Not done</b> · The same banner in the emails. It is a separate template.</p>
+          <div class="result-links"><a class="linkish" href="#">staging.clipify.app/pricing</a><span> · The pricing page</span><br><a class="linkish" href="#">staging.clipify.app/account</a><span> · The account page</span></div>
           <div class="acts"><button class="btn">Try it</button><button class="btn btn-main">Push it</button><button class="btn">Give feedback</button><button class="btn">Mark as done</button></div>
         </div>
         </div>
@@ -1114,12 +1137,14 @@ body { background: var(--bg); }
           <div class="result-head"><button class="name"><span class="dot"></span>Sign-in fix for Clipify</button><span class="fin"><svg class="ic ic-xs"><use href="#check"/></svg>Finished</span><button class="btn btn-sm btn-quiet open">Result<svg class="ic ic-xs"><use href="#right"/></svg></button></div>
           <p class="glance"><b>Customers with an old session now stay signed in.</b></p>
           <div class="result-place"><span class="place" data-state="working"><span class="dot"></span>On staging</span></div>
+          <div class="result-links"><a class="linkish" href="#">staging.clipify.app/sign-in</a><span> · The sign-in page</span></div>
           <div class="acts"><button class="btn">Try it</button><button class="btn is-disabled"><svg class="ic ic-s"><use href="#check"/></svg>Pushing…</button><button class="btn">Give feedback</button><button class="btn">Mark as done</button></div>
         </div>
           <div class="result" data-state="done">
           <div class="result-head"><button class="name"><span class="dot"></span>Sign-in fix for Clipify</button><span class="fin"><svg class="ic ic-xs"><use href="#check"/></svg>Finished</span><button class="btn btn-sm btn-quiet open">Result<svg class="ic ic-xs"><use href="#right"/></svg></button></div>
           <p class="glance"><b>Customers with an old session now stay signed in.</b></p>
           <div class="result-place"><span class="place" data-state="done"><span class="dot"></span>Live</span></div>
+          <div class="result-links"><a class="linkish" href="#">clipify.app/sign-in</a><span> · The sign-in page</span></div>
           <div class="acts"><button class="btn">Try it</button><button class="btn is-disabled"><svg class="ic ic-s"><use href="#check"/></svg>Pushed</button><button class="btn">Give feedback</button></div>
         </div>
         </div>
@@ -1300,7 +1325,7 @@ body { background: var(--bg); }
           <div class="hovercard-head"><b>Memory</b><span class="dim">of 36 GB</span><span class="big">12.4 GB</span></div>
           <svg class="chart" viewBox="0 0 240 48" preserveAspectRatio="none"><path d="M0 30 20 28 40 31 60 24 80 26 100 20 120 22 140 15 160 18 180 12 200 14 220 10 240 11V48H0z" fill="var(--fill-2)"/><path d="M0 30 20 28 40 31 60 24 80 26 100 20 120 22 140 15 160 18 180 12 200 14 220 10 240 11" fill="none" stroke="var(--text-3)" stroke-width="1.25" vector-effect="non-scaling-stroke"/><path d="M0 44 20 43 40 44 60 40 80 41 100 37 120 38 140 33 160 35 180 31 200 32 220 29 240 30V48H0z" fill="var(--working-soft)"/><path d="M0 44 20 43 40 44 60 40 80 41 100 37 120 38 140 33 160 35 180 31 200 32 220 29 240 30" fill="none" stroke="var(--working)" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>
           <div class="axis"><span>10 minutes ago</span><span>now</span></div>
-          <dl><dt><span class="dot" style="--s:var(--working)"></span>Me and what I started</dt><dd>3.8 GB</dd><dt><span class="dot" style="--s:var(--text-4)"></span>Everything else</dt><dd>8.6 GB</dd></dl>
+          <dl><dt><span class="dot" style="--s:var(--working)"></span>Claude and what it started</dt><dd>3.8 GB</dd><dt><span class="dot" style="--s:var(--text-4)"></span>Everything else</dt><dd>8.6 GB</dd></dl>
           <div class="cap">Using the most</div>
           <dl><dt>Google Chrome</dt><dd>2.9 GB</dd><dt>node · clipify build</dt><dd>1.7 GB</dd><dt>Figma</dt><dd>1.2 GB</dd></dl>
         </div>
@@ -1331,7 +1356,7 @@ body { background: var(--bg); }
       <div class="stack" style="gap:14px">
         <div class="toast" data-state="done"><span class="g"><svg class="ic ic-s"><use href="#check"/></svg></span><div><b>Staging banner removed</b><span class="sub">Finished · at the top of the panel</span></div><button class="btn btn-sm">Result</button></div>
         <div class="toast" data-state="waiting"><span class="g"><svg class="ic ic-s"><use href="#question"/></svg></span><div><b>Sign-in fix for Clipify still waits for you</b><span class="sub">Can I push the sign-in fix to main?</span></div><button class="btn btn-sm btn-main">Push it</button></div>
-        <div class="toast" data-state="failed"><span class="g"><svg class="ic ic-s"><use href="#x"/></svg></span><div><b>Import old chats</b><span class="sub">Failed · Ended with an error.</span></div><button class="btn btn-sm">Details</button></div>
+        <div class="toast" data-state="failed"><span class="g"><svg class="ic ic-s"><use href="#x"/></svg></span><div><b>Import old chats</b><span class="sub">Failed · Ended without its result.</span></div><button class="btn btn-sm">Details</button></div>
         <span class="r" style="gap:150px;padding-left:60px"><span class="demo-tip"><button class="btn btn-icon btn-quiet"><svg class="ic"><use href="#search"/></svg></button><span class="tip is-open">Search tasks by name <span class="kbd">/</span></span></span><span class="demo-tip"><button class="btn btn-icon btn-main send"><svg class="ic"><use href="#up"/></svg></button><span class="tip is-open">Send <span class="kbd">↵</span></span></span></span>
       </div>
     </div></div>
@@ -1383,7 +1408,7 @@ body { background: var(--bg); }
       </div>
       <div><p class="cap">A hover card with its pointer, and a toast in its place: the lower right of the window</p>
         <div class="demo-stage">
-          <div class="hovercard has-pointer" data-state="working" style="position:absolute;left:16px;top:16px;width:220px;--at:36px"><div class="hovercard-head"><b>Processor</b><span class="big">37%</span></div><dl><dt><span class="dot" style="--s:var(--working)"></span>Me and what I started</dt><dd>22%</dd><dt><span class="dot" style="--s:var(--text-4)"></span>Everything else</dt><dd>15%</dd></dl></div>
+          <div class="hovercard has-pointer" data-state="working" style="position:absolute;left:16px;top:16px;width:220px;--at:36px"><div class="hovercard-head"><b>Processor</b><span class="big">37%</span></div><dl><dt><span class="dot" style="--s:var(--working)"></span>Claude and what it started</dt><dd>22%</dd><dt><span class="dot" style="--s:var(--text-4)"></span>Everything else</dt><dd>15%</dd></dl></div>
           <div class="toasts"><div class="toast" data-state="done"><span class="g"><svg class="ic ic-s"><use href="#check"/></svg></span><div><b>Staging banner removed</b><span class="sub">Finished · at the top of the panel</span></div><button class="btn btn-sm">Result</button></div></div>
         </div>
       </div>

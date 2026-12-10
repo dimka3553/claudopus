@@ -41,6 +41,7 @@
   </span>
 </button>
           <p class="result-notdone"><b>Not done</b> · The same banner in the emails. It is a separate template.</p>
+          <div class="result-links"><a class="linkish" href="#">staging.clipify.app/pricing</a><span> · The pricing page</span><br><a class="linkish" href="#">staging.clipify.app/account</a><span> · The account page</span></div>
           <div class="acts"><button class="btn">Try it</button><button class="btn">Give feedback</button><button class="btn">Mark as done</button></div>
         </div>
         <div class="chat-ask" data-state="waiting" data-ask="can-i-push-the-sign-in-fix-to-main">
@@ -102,23 +103,24 @@
       <header class="page-head" style="margin-top:8px">
         <div class="grow">
           <h1 class="page-title">This Mac</h1>
-          <p class="cfg-intro">What this Mac is using. The violet part is me and what I started.</p>
+          <p class="cfg-intro">What this Mac is using. The violet part is Claude and what it started. Rest the pointer on a figure for its chart and its temperatures.</p>
         </div>
       </header>
       <div class="mach">
-        <button class="mach-row is-hover"><svg class="ic ic-s"><use href="#memory"/></svg><span class="name">Memory</span><span class="lvl" style="--v:34%;--o:11%"><i class="all"></i><i class="own"></i></span><span class="v">12.4 GB <span class="sub">of 36 GB</span></span></button>
-        <button class="mach-row"><svg class="ic ic-s"><use href="#cpu"/></svg><span class="name">Processor</span><span class="lvl" style="--v:37%;--o:22%"><i class="all"></i><i class="own"></i></span><span class="v">37%</span></button>
+        <button class="mach-row"><svg class="ic ic-s"><use href="#memory"/></svg><span class="name">Memory</span><span class="lvl" style="--v:34%;--o:11%"><i class="all"></i><i class="own"></i></span><span class="v">12.4 GB <span class="sub">of 36 GB</span></span></button>
+        <button class="mach-row is-hover"><svg class="ic ic-s"><use href="#cpu"/></svg><span class="name">Processor</span><span class="lvl" style="--v:37%;--o:22%"><i class="all"></i><i class="own"></i></span><span class="v">37%</span></button>
         <button class="mach-row"><svg class="ic ic-s"><use href="#gpu"/></svg><span class="name">Graphics</span><span class="lvl" style="--v:12%;--o:4%"><i class="all"></i><i class="own"></i></span><span class="v">12%</span></button>
         <button class="mach-row"><svg class="ic ic-s"><use href="#battery"/></svg><span class="name">Battery</span><span class="lvl" style="--v:85%;--o:32%"><i class="all"></i><i class="own"></i></span><span class="v">85% <span class="sub">· 4h 12m left</span></span></button>
         <button class="mach-row"><svg class="ic ic-s"><use href="#disk"/></svg><span class="name">Disk</span><span class="lvl" style="--v:24%;--o:18%"><i class="all"></i><i class="own"></i></span><span class="v">1.2 MB/s</span></button>
         <button class="mach-row"><svg class="ic ic-s"><use href="#network"/></svg><span class="name">Network</span><span class="lvl" style="--v:30%;--o:26%"><i class="all"></i><i class="own"></i></span><span class="v">300 KB/s</span></button>
-        <div class="mach-card" style="--i:0"><div class="hovercard has-pointer is-below" data-state="working">
-          <div class="hovercard-head"><b>Memory</b><span class="dim">of 36 GB</span><span class="big">12.4 GB</span></div>
+        <div class="mach-card" style="--i:1"><div class="hovercard has-pointer is-below" data-state="working">
+          <div class="hovercard-head"><b>Processor</b><span class="dim">18 cores</span><span class="big">37% busy</span></div>
           <svg class="chart" viewBox="0 0 240 48" preserveAspectRatio="none"><path d="M0 30 20 28 40 31 60 24 80 26 100 20 120 22 140 15 160 18 180 12 200 14 220 10 240 11V48H0z" fill="var(--fill-2)"/><path d="M0 30 20 28 40 31 60 24 80 26 100 20 120 22 140 15 160 18 180 12 200 14 220 10 240 11" fill="none" stroke="var(--text-3)" stroke-width="1.25" vector-effect="non-scaling-stroke"/><path d="M0 44 20 43 40 44 60 40 80 41 100 37 120 38 140 33 160 35 180 31 200 32 220 29 240 30V48H0z" fill="color-mix(in srgb, var(--working) 12%, transparent)"/><path d="M0 44 20 43 40 44 60 40 80 41 100 37 120 38 140 33 160 35 180 31 200 32 220 29 240 30" fill="none" stroke="var(--working)" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>
           <div class="axis"><span>10 minutes ago</span><span>now</span></div>
-          <dl><dt><span class="dot" style="--s:var(--working)"></span>Me and what I started</dt><dd>3.8 GB</dd><dt><span class="dot" style="--s:var(--text-4)"></span>Everything else</dt><dd>8.6 GB</dd></dl>
+          <dl><dt><span class="dot" style="--s:var(--working)"></span>Claude and what it started</dt><dd>22%</dd><dt><span class="dot" style="--s:var(--text-4)"></span>Everything else</dt><dd>15%</dd></dl>
+          <dl><dt>Temperature, hottest</dt><dd>56 °C</dd><dt>Temperature, average</dt><dd>52 °C</dd><dt>Heat, as macOS calls it</dt><dd>Normal</dd></dl>
           <div class="cap">Using the most</div>
-          <dl><dt>Google Chrome</dt><dd>2.9 GB</dd><dt>node · clipify build</dt><dd>1.7 GB</dd><dt>Figma</dt><dd>1.2 GB</dd></dl>
+          <dl><dt>node · clipify build</dt><dd>14%</dd><dt>Google Chrome</dt><dd>9%</dd><dt>Figma</dt><dd>6%</dd></dl>
         </div></div>
       </div>
     </div></div>

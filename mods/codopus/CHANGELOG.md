@@ -2,6 +2,10 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.504 · 11 December 2026
+- The brand book at codopus.ai/brand shows Codopus as it is today: the task screen with its chat, a task's own screen as a row with View screen, blocked steps as plain "Can I …?" permission cards, payment cards that say Charge, Refund or Send, Touch ID and captcha questions, a task doing a set-up in Terminal on its own screen, results with their links, and temperatures only under the pointer
+- Its voice chapter now holds the words Codopus really shows, not proposed ones
+
 ## 0.2.503 · 10 December 2026
 - A task's screen stays where you put it while you scroll or click in it: it is drawn again only once you have left it alone for a few seconds, and your own presses there still show at once
 - Selecting text in a task's screen no longer throws the selection away or sends you to the top: nothing is drawn again while you select
