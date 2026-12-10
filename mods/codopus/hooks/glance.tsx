@@ -205,7 +205,7 @@ const placeChip = (ui: Ui, key: string, place: Place, where: string, mac: string
     </ui.Box>
   ) : null
 }
-export type GlancePic = { bands: string[]; alt: string } | undefined
+export type GlancePic = { bands: string[]; alt: string; path?: string } | undefined
 // `onOpen`: a file or picture it names, opened; `fold`: In full, open or not, and its press, with what it holds
 // `onAsk`: the box that writes to its task, under the name its card gives that press (`askLabel`: Give feedback, or Reply while it
 // left questions); `onTalk` and `onDone`: Talk and Mark as done, while its card has them (7 Dec, the person, of Ask about it on a

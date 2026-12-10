@@ -255,7 +255,7 @@ test('on a Windows PC what a task wrote and named, each a Windows path, is in it
   await pane.unmount()
 })
 
-test("of what a task made its card names only what the person is meant to open, what its results name, the links it put up and a server it runs (9 Dec, the person: \"otherwise it's just noise\"), and all of it is tiles under the title in its Details: a file opens on a press, three of a kind are one stack that opens out, and the files it changed in a repo are a table by kind, an icon and a bar each, each shown in the app's Files pane on a press, or where it can't, what changed in it opens in a tab of the panel", async ($, on) => {
+test("of what a task made its card names no file and has no press for any, whatever the task gives to show (9 Dec, the person: \"otherwise it's just noise\"), and all of it is tiles under the title in its Details: a file opens on a press, three of a kind are one stack that opens out, and the files it changed in a repo are a table by kind, an icon and a bar each, each shown in the app's Files pane on a press, or where it can't, what changed in it opens in a tab of the panel", async ($, on) => {
   const { files, shown, logged, tabs, viewed } = world(on, {})
   const NEW = '9999999999999'
   const pdf = '/Users/me/out/vat-report.pdf'
@@ -287,7 +287,10 @@ test("of what a task made its card names only what the person is meant to open, 
   await pressed(tab, 'files-a1-pdf-0-open')
   expect(await until(async () => (shown.length ? shown : undefined))).toEqual([['open', pdf]])
   const bold = (await tab.findAll({ type: 'Text' })).filter(text => text.props.bold).map(text => text.text)
-  expect(bold[1]).toBe('Files')
+  // (the head's own bold lines, its title and the to-do being done, are all that stand over it)
+  expect(bold.slice(0, bold.indexOf('Files') + 1).filter(one => one === 'Conversation' || one === 'Helpers' || one === 'Result')).toEqual([])
+  expect(bold.indexOf('Files')).toBeGreaterThan(0)
+  expect(bold.indexOf('Files')).toBeLessThan(3)
   const tiles = async () => (await tab.findAll({ type: 'Svg' })).filter(svg => svg.props.width === 96).map(svg => String(svg.props.alt))
   expect(await tiles()).toEqual(['3 pictures', 'vat-report'])
   // A stack opens out into a tile for each of its files, and folds again
@@ -301,7 +304,7 @@ test("of what a task made its card names only what the person is meant to open, 
   // changed; never a folder outside the repo
   const texts = async (in_: typeof tab) => (await in_.findAll({ type: 'Text' })).map(one => String(one.text))
   // (the words under each tile, where it is, are another test's)
-  const drawn = async (in_: typeof tab) => (await in_.findAll({ type: 'Svg' })).filter(svg => svg.props.width !== 96 && svg.props.width !== 104).map(svg => String(svg.props.alt))
+  const drawn = async (in_: typeof tab) => (await in_.findAll({ type: 'Svg' })).filter(svg => svg.props.width !== 96 && svg.props.width !== 104 && svg.props.alt !== 'Working now').map(svg => String(svg.props.alt))
   expect(await drawn(tab)).toEqual(['Code · 1 file', '12 added, 3 removed', 'src', 'TS file', '12 added, 3 removed', 'Documents · 1 file', '40 added, 0 removed', 'repo', 'MD file', 'new, 40 added, 0 removed'])
   // Every word but a file's name (a button, which the app draws at 14 pixels) is drawn at 14 pixels too, so the list reads at one
   // size (19 Nov: "why is some text big and some text small"); none is a Text of the app's own 16
@@ -362,11 +365,10 @@ test("of what a task made its card names only what the person is meant to open, 
   await until(async () => (await keyed(done, 'files-a1-link-0-open')) || undefined)
   const madeShown = async () => (await done.findAll({ type: 'Button' })).filter(one => /^files-a1-.*-open-/.test(String(one.key))).map(one => String(one.props.label)).filter(label => !/\.(ts|md)$/.test(label))
   expect(await madeShown()).toEqual(['3 pictures', 'vat-report', 'board', 'os report 9'])
-  // Its card now names what its result points the person to, each an icon and a name, and none of what its steps only wrote (the
-  // three pictures) nor its changed files
+  // Its card names none of it: what its result points the person to is in the result
   const cardShown = async () => (await pane.findAll({ type: 'Button' })).filter(one => String(one.key).startsWith('made-a1-')).map(one => String(one.props.label))
-  expect(await until(async () => ((await cardShown()).length ? cardShown() : undefined))).toEqual(['vat-report', 'board', 'os report 9 ↗'])
-  expect((await pane.findAll({ type: 'Svg' })).filter(svg => svg.props.width === 18).map(svg => String(svg.props.alt).trim())).toEqual(['PDF', 'Document', 'Link'])
+  expect(await cardShown()).toEqual([])
+  expect((await pane.findAll({ type: 'Svg' })).filter(svg => svg.props.width === 18)).toEqual([])
   // Started again, it changes a file in a worktree of its own and opens a pull request, and its next result names that only by its
   // number: what its first result named stays, and the pull request is there from what the command printed (19 Nov: a card started
   // again showed only "3 changed files" of seven pull requests, a published page and a document)
@@ -400,8 +402,8 @@ test("of what a task made its card names only what the person is meant to open, 
   // The artifact comes first, by the title it was published under, with an icon of its own; an address to try a flaw on is no
   // thing it made
   expect(await madeShown()).toEqual(['Revie…acker', '3 pictures', 'vat-report', 'board', 'os report 9', 'web #284', 'web #285', 'clipify #70'])
-  // (on its card the first few, and the rest counted: they are in its Details)
-  expect(await until(async () => ((await cardShown()).includes('3 more') ? cardShown() : undefined))).toEqual(['Review Tracker', 'vat-report', 'board', 'os report 9 ↗', '3 more'])
+  // (its card names none of them: 9 Dec, the person, of the row of files there: "Maybe they're not needed")
+  expect(await cardShown()).toEqual([])
   // It opens in the app's own artifact pane beside the chat, and in the browser where the app won't show it
   files.delete('ccd_view:refused')
   const opened = shown.length
@@ -416,20 +418,22 @@ test("of what a task made its card names only what the person is meant to open, 
   await pressed(done, 'files-a1-link-3-open')
   expect(await until(async () => (shown.at(-1)?.[1] === 'https://github.com/acme/clipify/pull/70' ? shown.at(-1) : undefined))).toEqual(['open', 'https://github.com/acme/clipify/pull/70'])
   await done.unmount()
-  // A server it runs now comes first on its card, by its address, and a press opens that page
+  // A server it runs, and what the task gives with a note to open, put no press on its card (9 Dec, the person: "No chance are
+  // we having all of these buttons ... They should just be contained within the report")
   await $.tool.call({ tool: 'Bash', tool_use_id: 'srv', agentId: 'a1', command: 'python3 -m http.server 8791', description: 'Serve the report', run_in_background: true } as never)
-  expect(await until(async () => ((await cardShown())[0] === 'localhost:8791 ↗' ? cardShown() : undefined))).toEqual(['localhost:8791 ↗', 'Review Tracker', 'vat-report', 'board', '4 more'])
-  await pressed(pane, 'made-a1-server-8791-open')
-  expect(await until(async () => (shown.at(-1)?.[1] === 'http://localhost:8791' ? shown.at(-1) : undefined))).toEqual(['open', 'http://localhost:8791'])
-  // What the task itself gives with a note leads the row, under its own words and of any kind, and one press opens it; what
-  // the row already had of it is not named twice, and an empty list takes it off (9 Dec, the person: "it should be things
-  // that were requested by me ... Not just documents or a server. It could be anything that is useful")
-  await $.tool.call({ tool: 'mcp__codopus__note', tool_use_id: 'show1', agentId: 'a1', text: 'The tracker is up.', show: [{ what: 'The tracker you asked for', open: 'http://localhost:8791/tracker' }, { what: 'no place' }, { what: 'Raw numbers', open: '/repo/out/numbers.json' }] } as never)
-  expect(await until(async () => ((await cardShown())[0] === 'The tracker you asked for ↗' ? cardShown() : undefined))).toEqual(['The tracker you asked for ↗', 'Raw numbers', 'Review Tracker', 'vat-report', '5 more'])
-  await pressed(pane, 'made-a1-shown-0-open')
-  expect(await until(async () => (shown.at(-1)?.[1] === 'http://localhost:8791/tracker' ? shown.at(-1) : undefined))).toEqual(['open', 'http://localhost:8791/tracker'])
-  await $.tool.call({ tool: 'mcp__codopus__note', tool_use_id: 'show2', agentId: 'a1', text: 'The tracker is up.', show: [] } as never)
-  expect(await until(async () => ((await cardShown())[0] === 'localhost:8791 ↗' ? cardShown() : undefined))).toEqual(['localhost:8791 ↗', 'Review Tracker', 'vat-report', 'board', '4 more'])
+  await $.tool.call({ tool: 'mcp__codopus__note', tool_use_id: 'show1', agentId: 'a1', text: 'The tracker is up.', show: [{ what: 'The tracker you asked for', open: 'http://localhost:8791/tracker' }] } as never)
+  await until(async () => pane.find({ type: 'Text', text: /The tracker is up/ }))
+  expect(await cardShown()).toEqual([])
+  // Pictures a result names are not on its card, by name or by count (9 Dec, the person, of `890 pictures`: "what do I do
+  // with that information?")
+  const faces = ['front', 'side', 'back'].map(name => `/Users/me/out/face-${name}.png`)
+  for (const path of faces) (files.set(path, 'PNG'), files.set(`mtime:${path}`, NEW))
+  await $.agent.spawn({ ...spawn, description: 'Draw the faces', prompt: 'Draw the faces.' } as never)
+  await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'hbf', agentId: 'a2', message: `Three faces are drawn.\n\n${faces.join('\n')}` } as never)
+  await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't9', reason: 'answer', agentId: 'a2' } as never)
+  const facesShown = async () => (await pane.findAll({ type: 'Button' })).filter(one => String(one.key).startsWith('made-a2-')).map(one => String(one.props.label))
+  await until(async () => keyed(pane, 'dismiss-a2'))
+  expect(await facesShown()).toEqual([])
   await pane.unmount()
   expect(logged).toEqual([])
 })

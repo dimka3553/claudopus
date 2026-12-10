@@ -341,6 +341,8 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     if (tool === '/bin/sh' && String(rest[1]).startsWith('mkdir -p "$(dirname "$1")" && mkdir "$1"')) return files.has(`${rest[3]}/at`) ? ok('', 1) : (files.set(`${rest[3]}/at`, String(rest[4])), ok())
     // A task's own screen: the page its browser shows, as the test lays it (screen:page), or none
     if (tool?.endsWith('/bin/screen') && rest[1] === 'js') return files.has('screen:page') ? ok(files.get('screen:page')) : ok('', 1)
+    // (and what shows on it, by app, as the test lays it: screen:windows)
+    if (tool?.endsWith('/bin/screen') && rest[1] === 'windows') return files.has('screen:windows') ? ok(files.get('screen:windows')) : ok('', 1)
     if (tool === '/bin/sleep') return new Promise(done => sleepers.push(() => done(ok()))) as never
     // bin/run-it, as a command Claude Code refused is run on the person's press: started detached, it prints its process group's
     // number; it runs until the test lays run:gone; stopped, it is gone and its output says so
@@ -1749,11 +1751,15 @@ test('F-022 · a file a report names outside its own folder is never read: no sm
   const read: string[] = []
   const { files, opened } = world(on, { sips: argv => (argv.includes('-Z') && read.push(String(argv.at(-3))), undefined) })
   const r = { id: 'd', title: 'Pictures', subject: 'Pictures', at: SEC_NOW, chat: 'c', chatId: 'c', folder: '/repo', gist: 'Found.', files: ['../../../../Pictures/passport.png', '/Users/sam/Desktop/id.jpg', 'shots/ok.png'], agent: '' }
-  files.set(`${MEMORY}/reports/d/meta.json`, JSON.stringify(r))
-  files.set(`${MEMORY}/reports/d/report.md`, 'Found.\n')
+  // (opened as a person opens a result with no card left: from the result that came from it)
+  for (const one of [r, { ...r, id: 'e', title: 'Later', at: SEC_NOW + 1000, files: [], from: 'd' }]) {
+    files.set(`${MEMORY}/reports/${one.id}/meta.json`, JSON.stringify(one))
+    files.set(`${MEMORY}/reports/${one.id}/report.md`, 'Found.\n')
+  }
   await $.session.start(start)
-  const list = await $.ui.mount({ ...LIST, requestId: 'reports', props: { ...LIST.props, title: 'Reports', bodyColumns: 80 }, surface: 'desktop' } as never)
-  await pressed(list, 'report-d')
+  const later = await $.ui.mount({ ...LIST, requestId: 'report-e', props: { ...LIST.props, title: 'Later', bodyColumns: 80 }, surface: 'desktop' } as never)
+  await until(async () => keyed(later, 'report-kin-d'))
+  await pressed(later, 'report-kin-d')
   await until(async () => opened.includes('report-d') || undefined)
   await until(async () => read.length || undefined)
   expect([...new Set(read)]).toEqual([`${MEMORY}/reports/d/shots/ok.png`])

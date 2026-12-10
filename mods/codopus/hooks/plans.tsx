@@ -28,8 +28,11 @@ export type PlanItem = { id: string; text: string; group?: string; note?: string
 // (`planner` is the task the person talks the plan over with, as its to-dos' tasks are kept)
 // (`phases` say what each heading achieves, by its name, in the order they are built; `later` marks one put off, drawn after the
 // rest with no Start phase)
+// (`done`: the person marked the whole plan done. It stays, findable under Done at the foot of the plans, and Reopen brings it back
+// among them, as a done task stays under Done (9 Dec, the person, who could only remove a finished plan: "it would have been much
+// nicer to just mark it as done"))
 export type PlanPhase = { name: string; about?: string; later?: boolean }
-export type Plan = { id: string; title: string; about?: string; phases?: PlanPhase[]; folder?: string; topic?: string; doc?: string; made?: number; planner?: { task: string; chat: string; state: string }; items: PlanItem[] }
+export type Plan = { id: string; title: string; about?: string; phases?: PlanPhase[]; folder?: string; topic?: string; doc?: string; made?: number; planner?: { task: string; chat: string; state: string }; done?: boolean; items: PlanItem[] }
 export type PlanActs = {
   redraw: () => void
   // A plan, or one task of it, opened in a tab of its own, named `title`
@@ -39,6 +42,8 @@ export type PlanActs = {
   tick: (plan: string, item: string) => void
   start: (plan: string, item: string) => void
   drop: (plan: string) => void
+  // Mark as done on a plan, or Reopen on one done
+  finish: (plan: string) => void
   // The task that took a to-do on, opened in its Details
   task: (task: string) => void
   // Mark as done on a delivered one: its card too, when it is this chat's
@@ -273,9 +278,12 @@ const doneBar = (ui: Ui, plan: Plan, key: string, look: PlanLook) => {
 }
 
 // Every plan, each a row that opens it in its place, with New plan above them
-export const plansList = (ui: Ui, plans: Plan[], look: PlanLook, acts: PlanActs) => {
+// (a plan marked done stands at their foot, under Done, as one quiet line that opens it)
+export const plansList = (ui: Ui, all: Plan[], look: PlanLook, acts: PlanActs) => {
   const { Box, Button, Text } = ui as unknown as Parts
   const isDesk = look.surface !== 'terminal'
+  const plans = all.filter(plan => !plan.done)
+  const done = all.filter(plan => plan.done)
   return (
     <Box key="plans" flexDirection="column" gap={1} paddingX={2} paddingTop={1}>
       {/* (no title over them: the tab picked says what they are and how many, 4 Dec, the person: "there is no need for a title here") */}
@@ -293,7 +301,18 @@ export const plansList = (ui: Ui, plans: Plan[], look: PlanLook, acts: PlanActs)
           </Box>
         </Box>
       ))}
-      {!plans.length ? <Text dimColor wrap="wrap">No plans yet. Press New plan and say what it's for: Claude asks what it needs and writes the plan with you. Start on one of its tasks then has Claude build it.</Text> : null}
+      {done.length ? (
+        <Box key="plans-done" flexDirection="column" gap={isDesk ? 0.5 : 0} paddingTop={plans.length ? 1 : 0}>
+          <Text dimColor>Done</Text>
+          {done.map(plan => (
+            <Box key={`plans-done-${plan.id}`} flexDirection="row" gap={1}>
+              <Text color={GREEN}>✓</Text>
+              <Button key={`plan-row-${plan.id}-${plansView.n}`} label={plan.title} plain dimColor hover={{ scope: `plan-row-${plan.id}`, underline: true }} onPress={pressed(acts, () => acts.open(plan.id, '', plan.title))} />
+            </Box>
+          ))}
+        </Box>
+      ) : null}
+      {!all.length ? <Text dimColor wrap="wrap">No plans yet. Press New plan and say what it's for: Claude asks what it needs and writes the plan with you. Start on one of its tasks then has Claude build it.</Text> : null}
     </Box>
   )
 }
@@ -477,6 +496,7 @@ export const planPage = (ui: Ui, plan: Plan, look: PlanLook, acts: PlanActs, ite
       <Box key="plan-head" flexDirection="column" gap={isDesk ? 0.5 : 0} paddingX={2}>
         <Box flexDirection="column" gap={isDesk ? 0.5 : 0} paddingLeft={isDesk ? 'xs' : 0}>
           <Text bold wrap="wrap">{plan.title}</Text>
+          {plan.done ? <Text color={GREEN}>✓ Done</Text> : null}
           <Text dimColor wrap="truncate-end">{planLine(plan)}</Text>
           {isDesk && plan.items.length ? doneBar(ui, plan, 'open', look) : null}
         </Box>
@@ -491,6 +511,8 @@ export const planPage = (ui: Ui, plan: Plan, look: PlanLook, acts: PlanActs, ite
         <Box flexDirection="row" alignItems="center" gap={2} paddingTop={isDesk ? 0.5 : 0}>
           <Button key={`plan-talk-${plansView.n}`} label="Talk about this plan" onPress={(press: { surface: string }) => ((plansView.n += 1), acts.talk(plan.id, press.surface))} />
           {meetButton(ui, look, acts, 'plan', plan.id, 'plan')}
+          {/* One press ends the plan as a task's card ends, and it is kept under Done; Reopen puts it back among the plans */}
+          {plan.done ? <Button key={`plan-finish-${plansView.n}`} label="Reopen" plain dimColor hover={{ scope: 'plan-finish', underline: true }} onPress={pressed(acts, () => acts.finish(plan.id))} /> : <Button key={`plan-finish-${plansView.n}`} label="Mark as done" onPress={pressed(acts, () => acts.finish(plan.id))} />}
           {plan.planner && ['working', 'waiting'].includes(plan.planner.state) ? <Text color={look.colourOf(plan.planner.state)} wrap="truncate-end">{`Claude is on it · ${(look.words[plan.planner.state] ?? plan.planner.state)}`}</Text> : null}
         </Box>
       </Box>

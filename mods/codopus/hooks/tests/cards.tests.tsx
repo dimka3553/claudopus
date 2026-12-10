@@ -341,6 +341,8 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     if (tool === '/bin/sh' && String(rest[1]).startsWith('mkdir -p "$(dirname "$1")" && mkdir "$1"')) return files.has(`${rest[3]}/at`) ? ok('', 1) : (files.set(`${rest[3]}/at`, String(rest[4])), ok())
     // A task's own screen: the page its browser shows, as the test lays it (screen:page), or none
     if (tool?.endsWith('/bin/screen') && rest[1] === 'js') return files.has('screen:page') ? ok(files.get('screen:page')) : ok('', 1)
+    // (and what shows on it, by app, as the test lays it: screen:windows)
+    if (tool?.endsWith('/bin/screen') && rest[1] === 'windows') return files.has('screen:windows') ? ok(files.get('screen:windows')) : ok('', 1)
     if (tool === '/bin/sleep') return new Promise(done => sleepers.push(() => done(ok()))) as never
     // bin/run-it, as a command Claude Code refused is run on the person's press: started detached, it prints its process group's
     // number; it runs until the test lays run:gone; stopped, it is gone and its output says so
@@ -1119,14 +1121,14 @@ test('what I ask for becomes a box in the panel, the panel opens once, and the c
     await pressed(pane, 'open-a1')
     expect(await until(async () => opened.includes('work-a1') || undefined)).toBe(true)
     const tab = await $.ui.mount({ ...LIST, requestId: 'work-a1', surface } as never)
-    expect((await tab.find({ type: 'Text', text: /^Started from$/ }))?.props.bold).toBe(true)
+    expect(await tab.find({ type: 'Text', text: /^You asked · / })).toBeDefined()
     expect((await tab.find({ type: 'Text', text: /flawed/ }))?.text).toBe('“The nose on head A is flawed, can you fix it?”')
     expect(await tab.find({ type: 'Text', text: /Check the ears/ })).toBeUndefined()
     // and has nothing that leads back: the list stays as it was in its own tab
     expect(await tab.find({ type: 'Button', key: 'back' })).toBeUndefined()
     await tab.unmount()
     expect((await pane.find({ type: 'Text', text: /Check the ears/ }))?.text).toBe('Check the ears')
-    expect(await pane.find({ type: 'Text', text: /^Started from$/ })).toBeUndefined()
+    expect(await pane.find({ type: 'Text', text: /^You asked · / })).toBeUndefined()
     await pane.unmount()
   }
   // Nothing about the work is written into the chat
@@ -1211,12 +1213,11 @@ test('a small card shows where the work is and a count of its to-dos; pressed, i
   await pressed(pane, 'open-a1')
   const tab = await $.ui.mount({ ...LIST, requestId: 'work-a1', surface: 'desktop' } as never)
   expect(await tab.findAll({ type: 'Svg' })).toHaveLength(1)
-  expect((await tab.find({ type: 'Text', text: /^To-dos$/ }))?.props.bold).toBe(true)
   expect((await tab.find({ type: 'Text', text: /^Conversation$/ }))?.props.bold).toBe(true)
-  expect((await tab.find({ type: 'Text', text: /of \d+ done$/ }))?.text).toBe('1 of 7 done')
+  expect((await tab.find({ type: 'Text', text: /of \d+ to-dos done$/ }))?.text).toBe('1 of 7 to-dos done')
   expect((await tab.find({ type: 'Text', text: /^Compare/ }))?.props.dimColor).toBe(false)
   expect((await tab.find({ type: 'Text', text: /^Check the left ear/ }))?.props.dimColor).toBe(true)
-  expect((await tab.find({ type: 'Text', text: /^The nostril is closed/ }))?.props.dimColor).toBe(true)
+  expect((await tab.find({ type: 'Text', text: /^The nostril is closed/ }))?.props.dimColor).toBeUndefined()
   expect(await tab.find({ type: 'Text', text: /^Now:$/ })).toBeUndefined()
   // Every to-do is listed in the order the work listed them: done ticked, dropped struck through, the rest dim
   expect(await tab.find({ type: 'Text', text: /^Later step 4$/ })).toBeDefined()

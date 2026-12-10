@@ -66,7 +66,7 @@ const aboutView = async ($: EngineInterface, ui: Ui, surface?: string) => {
         '',
         <Box flexDirection="column" gap={1}>
           <Text wrap="wrap">Each message you send in a chat starts a task that Claude does in the background, so the chat stays small and free for your next message.</Text>
-          <Text wrap="wrap">This panel shows each task as a card with its to-dos. When a task finishes, Codopus saves its result under Results.</Text>
+          <Text wrap="wrap">This panel shows each task as a card with its to-dos. When a task finishes, its card says what it found, and it stays under Done with its result.</Text>
           <Text wrap="wrap">Codopus saves your words, the topics you work on and every result as plain files under Memory. Stats adds up what your tasks cost and the time they saved.</Text>
         </Box>,
       )}

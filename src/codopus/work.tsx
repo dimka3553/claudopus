@@ -643,6 +643,14 @@ const workHooks = (on: On) => {
       // A long report of a task's own begins with its short result, which is all the chat shows: one that does not is asked for
       // again, once (shortOf); a second without it goes through, and the chat cuts it down
       const asker = (await ownCards($)).find(one => one.id === agent)
+      // One handed in over a message of the person's it never read, or that shows nothing of what they asked to see, goes back
+      // with their words (wordsBack)
+      const back = dir && !isOff && !flowAgents.has(agent) ? wordsBack(asker, given) : undefined
+      if (back) {
+        if (back.isUnread) await markRead($, agent).catch(() => undefined)
+        await log($, `work ${agent}'s hand-back refused: ${back.why}`)
+        return { deny: named(back.text) }
+      }
       if (dir && !isOff && asker && !asker.parentId && !asker.flagged && !flowAgents.has(agent) && given && !shortOf(given) && !longAsked.has(agent)) {
         longAsked.add(agent)
         await log($, `work ${agent}'s hand-back refused once: ${wordCountOf(given)} words with no short result at its start`)

@@ -341,6 +341,8 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     if (tool === '/bin/sh' && String(rest[1]).startsWith('mkdir -p "$(dirname "$1")" && mkdir "$1"')) return files.has(`${rest[3]}/at`) ? ok('', 1) : (files.set(`${rest[3]}/at`, String(rest[4])), ok())
     // A task's own screen: the page its browser shows, as the test lays it (screen:page), or none
     if (tool?.endsWith('/bin/screen') && rest[1] === 'js') return files.has('screen:page') ? ok(files.get('screen:page')) : ok('', 1)
+    // (and what shows on it, by app, as the test lays it: screen:windows)
+    if (tool?.endsWith('/bin/screen') && rest[1] === 'windows') return files.has('screen:windows') ? ok(files.get('screen:windows')) : ok('', 1)
     if (tool === '/bin/sleep') return new Promise(done => sleepers.push(() => done(ok()))) as never
     // bin/run-it, as a command Claude Code refused is run on the person's press: started detached, it prints its process group's
     // number; it runs until the test lays run:gone; stopped, it is gone and its output says so
@@ -2208,7 +2210,7 @@ test("a short answer the person types in the chat is their press on the newest b
   files.set('auto-refuse', 'Bash')
   await bash('b1', 'wc -l notes.md', 'a1', { description: 'Count the lines' })
   expect(await until(async () => list.find({ type: 'Text', text: 'Claude Code blocked this command. Run it anyway?' }))).toBeDefined()
-  expect(await until(async () => (await list.findAll({ type: 'Markdown' })).find(one => String(one.props.text ?? '').includes("Only your press on Allow runs it. Typing allow in the chat doesn't.")))).toBeDefined()
+  expect(await until(async () => (await list.findAll({ type: 'Markdown' })).find(one => String(one.props.text ?? '').includes('Only your press on Allow runs it: once, in ')))).toBeDefined()
   const refused = await say('allow')
   expect(refused).toContain('answered nothing. The newest card waiting, the task "Fix the hosts file", is a command Claude Code blocked (wc -l notes.md)')
   expect(files.get(`${MEMORY}/log.md`)).not.toContain('refused command for a1 run')

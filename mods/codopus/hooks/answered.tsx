@@ -104,20 +104,58 @@ export const answeredMore = (ui: Ui, key: string, was: Answered | undefined, { i
       {isOpen ? <ui.Box key={`${key}-about`} flexDirection="column" gap={1} paddingLeft={1}>{aboutOf(ui, key, { ...was, isFolded: false })}</ui.Box> : null}
     </ui.Box>
   ) : null
-// The questions answered on a card, as its Details lists them: each whole, with what it was about where that is kept, and the
-// answer whole under it
-// (`pictures`: each one's pictures as the panel draws them, kept with it once answered)
-export const answeredInDetails = (ui: Ui, list: Answered[], fill: string, pictures?: (was: Answered) => JSX.Element | null) => (
-  <ui.Box key="part-answered-kept" flexDirection="column" gap={1} backgroundColor={fill} flexShrink={0} paddingX={2} paddingY={1}>
-    {list.map(was => (
-      <ui.Box key={`answered-kept-${was.at}`} flexDirection="column" minWidth={0}>
-        <ui.Text dimColor>{was.isPermission ? 'Permission' : 'Question'}</ui.Text>
-        <ui.Text wrap="wrap" bold>{was.text}</ui.Text>
-        {was.details ? <ui.Markdown text={was.details} /> : null}
-        {was.command ? <ui.Text mono wrap="wrap">{was.command}</ui.Text> : null}
-        {was.pictures?.length && pictures ? pictures(was) : null}
+
+// ---- The questions answered on a card, in its task's own chat, where each was asked ----
+// Each stands once in the chat as the task's screen draws it: after the call that asked it (the task's own question, or the
+// command Claude Code blocked), else, as for a helper's, before the first note the task wrote after it; never in a list of its
+// own above where the task started (10 Dec, the person: "the chat within the task doesn't seem to go in the right order"). The
+// press or the words that answered it are in that block, so the message that carried them to the task ("Allow — to: the
+// question") is not said a second time further down
+type TalkLine = { kind: string; text: string; isUse?: boolean; tool?: string; what?: string; at?: number; was?: Answered }
+const flatWords = (text: string) => text.replace(/\s+/g, ' ').trim().replace(/["“”]/g, '')
+export const withAsked = <L extends TalkLine>(lines: L[], answered: Answered[] | undefined, notes: { at: number; text: string }[], noteChars: number): L[] => {
+  const list = [...(answered ?? [])].sort((a, b) => a.at - b.at)
+  if (!list.length) return lines
+  const carried = new Set(list.map(was => flatWords(`${was.said} — to: ${was.text}`)))
+  const all = lines.filter(line => !(line.kind === 'steer' && carried.has(flatWords(line.text))))
+  const taken = new Set<L>()
+  for (const was of list) {
+    const own = all.find(step => step.kind === 'step' && !taken.has(step) && Boolean(step.what) && (was.isPermission ? step.what === was.command : /__ask$/.test(step.tool ?? '') && flatWords(step.what ?? '') === flatWords(was.text)))
+    if (own) taken.add(own)
+    const later = notes.filter(note => note.at > was.at).map(note => note.text)
+    let at = own ? all.indexOf(own) + 1 : all.findIndex(line => line.kind === 'said' && Boolean(line.isUse) && later.includes(line.text.replace(/\s+/g, ' ').trim().slice(0, noteChars)))
+    if (at < 0) at = all.length
+    // (after one asked before it that stands at the same place)
+    while (all[at]?.kind === 'asked') at += 1
+    all.splice(at, 0, { kind: 'asked', text: was.text, was, at: all[at - 1]?.at ?? 0 } as L)
+  }
+  return all
+}
+// What unfolds one of them, among a tab's folds: by when it was asked
+export const openAsked = (was: { at: number }) => -2_000_000 - (was.at % 1_000_000_000)
+// One of them as the chat draws it: its label and when, the question, for a blocked command what it does (which tells one such
+// block from another) and the answer in one grey line. A question keeps all it said whole (8 Dec, the person: "these messages
+// here should keep the full context even after being answered"); a permission keeps the rest of what it said and its command
+// under one press (10 Dec, of a blocked command's block: "it looks really bad")
+export const answeredInTalk = (ui: Ui, was: Answered, o: { fill: string; when: string; isOpen: boolean; mark: number; onFold: () => void; takeBack?: JSX.Element | null; pictures?: () => JSX.Element | null }) => {
+  const paras = (was.details ?? '').split(/\n\n+/).filter(Boolean)
+  const does = was.isPermission && paras[0]?.startsWith('**What it does:**') ? paras[0] : ''
+  const more = (does ? paras.slice(1) : paras).join('\n\n')
+  return (
+    <ui.Box key={`talk-asked-${was.at}`} flexDirection="column" alignItems="flex-start" backgroundColor={o.fill} paddingX={2} paddingY={1} width="100%">
+      <ui.Text dimColor>{`${was.isPermission ? 'Permission' : 'Question'} · ${o.when}`}</ui.Text>
+      <ui.Text wrap="wrap" bold>{was.text}</ui.Text>
+      {does ? <ui.Markdown text={does} /> : null}
+      {!was.isPermission && more ? <ui.Markdown text={more} /> : null}
+      {!was.isPermission && was.pictures?.length ? (o.pictures?.() ?? null) : null}
+      <ui.Box flexDirection="row" gap={2} minWidth={0}>
         <ui.Text dimColor wrap="wrap">{answeredLine(was.said, was.isPress)}</ui.Text>
+        {o.takeBack ?? null}
       </ui.Box>
-    ))}
-  </ui.Box>
-)
+      {was.isPermission && (more || was.command || was.pictures?.length) ? <ui.Button key={`asked-more-${was.at}-${o.mark}`} label={o.isOpen ? `▾ ${HIDE_DETAILS}` : `▸ ${SHOW_DETAILS}`} plain dimColor onPress={o.onFold} /> : null}
+      {o.isOpen && was.isPermission && more ? <ui.Markdown text={more} /> : null}
+      {o.isOpen && was.command ? <ui.Box key={`asked-command-${was.at}`} paddingLeft={2}><ui.Text mono wrap="wrap">{was.command}</ui.Text></ui.Box> : null}
+      {o.isOpen && was.isPermission && was.pictures?.length ? (o.pictures?.() ?? null) : null}
+    </ui.Box>
+  )
+}

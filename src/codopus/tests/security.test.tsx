@@ -663,11 +663,15 @@ test('F-022 · a file a report names outside its own folder is never read: no sm
   const read: string[] = []
   const { files, opened } = world(on, { sips: argv => (argv.includes('-Z') && read.push(String(argv.at(-3))), undefined) })
   const r = { id: 'd', title: 'Pictures', subject: 'Pictures', at: SEC_NOW, chat: 'c', chatId: 'c', folder: '/repo', gist: 'Found.', files: ['../../../../Pictures/passport.png', '/Users/sam/Desktop/id.jpg', 'shots/ok.png'], agent: '' }
-  files.set(`${MEMORY}/reports/d/meta.json`, JSON.stringify(r))
-  files.set(`${MEMORY}/reports/d/report.md`, 'Found.\n')
+  // (opened as a person opens a result with no card left: from the result that came from it)
+  for (const one of [r, { ...r, id: 'e', title: 'Later', at: SEC_NOW + 1000, files: [], from: 'd' }]) {
+    files.set(`${MEMORY}/reports/${one.id}/meta.json`, JSON.stringify(one))
+    files.set(`${MEMORY}/reports/${one.id}/report.md`, 'Found.\n')
+  }
   await $.session.start(start)
-  const list = await $.ui.mount({ ...LIST, requestId: 'reports', props: { ...LIST.props, title: 'Reports', bodyColumns: 80 }, surface: 'desktop' } as never)
-  await pressed(list, 'report-d')
+  const later = await $.ui.mount({ ...LIST, requestId: 'report-e', props: { ...LIST.props, title: 'Later', bodyColumns: 80 }, surface: 'desktop' } as never)
+  await until(async () => keyed(later, 'report-kin-d'))
+  await pressed(later, 'report-kin-d')
   await until(async () => opened.includes('report-d') || undefined)
   await until(async () => read.length || undefined)
   expect([...new Set(read)]).toEqual([`${MEMORY}/reports/d/shots/ok.png`])

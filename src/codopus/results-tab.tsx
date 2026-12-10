@@ -1,4 +1,5 @@
-// The Results tab and each result's own tab: the list, a result drawn whole, put away and brought back
+// Each result's own tab: a result drawn whole, put away and brought back. There is no list of them: every task that ended is
+// under Done with its result a press away (9 Dec: 6 presses in the Results tab in 13 days, against about 50 results a day)
 
 // Message on a result: the box above the chat opens (openBar), and what is typed there goes to the result's own task
 // while its card can be changed, else to a fresh task the panel starts itself, told the result by its path. Nothing is said in the chat
@@ -27,8 +28,6 @@ const continueNow = async ($: EngineInterface, id: string, words: string, files:
 
 // The list's pane; a report's pane is named after the report. At most this many reports are open as panes: opening one more
 // closes the one opened longest ago
-const REPORTS_PANE = 'reports'
-const REPORTS_TITLE = 'Results'
 const REPORT_PANES = 3
 // A pane's id is at most 64 letters, digits, '_' and '-': a longer one keeps its head and a mark of the whole, so two never meet
 const paneOf = (r: Report) => {
@@ -141,6 +140,8 @@ const frontAsked = async ($: EngineInterface, id: string, title: string) => {
 // Only while a surface places this chat's panes (one of them is drawn): with none attached every pane waits undrawn, rightly
 const closeUndrawn = async ($: EngineInterface) => {
   const panes = await $.ui.panes().catch(() => [])
+  // (the list of results, a tab until 0.2.461, is no more: one left open is closed)
+  if (panes.some(pane => pane.id === 'reports')) await $.ui.close({ id: 'reports' }).catch(() => undefined)
   if (!panes.some(pane => pane.isPlaced)) return
   for (const pane of panes) {
     if (pane.id === LIST || pane.isPlaced) continue
@@ -190,8 +191,6 @@ const archiveReport = ($: EngineInterface, r: Report, isArchived: boolean) => {
     // Each round is marked even when another's mark fails, so the press leaves as little half done as it can
     // Brought back keeps when, so another Mac that has it put away follows the later of the two
     for (const one of rounds) await markReport($, one, isArchived ? { archived: now } : { archived: undefined, broughtBack: now }).catch(err => log($, `result ${one.id} not ${isArchived ? 'archived' : 'brought back'}: ${String(err)}`))
-    // One brought back is listed in its place, even one that came after the list was opened
-    if (!isArchived && reportsListed.size) reportsListed = new Set([...reportsListed, ...rounds.map(one => one.id)])
     if (isArchived) {
       const tabs = new Set(rounds.map(paneOf))
       for (const pane of (await $.ui.panes()).filter(one => tabs.has(one.id))) await $.ui.close({ id: pane.id }).catch(() => undefined)
@@ -201,9 +200,6 @@ const archiveReport = ($: EngineInterface, r: Report, isArchived: boolean) => {
     .finally(() => (archiving.delete(entry), redraw($)))
 }
 
-// The reports shown when the list was last opened from the Codopus pane. One that arrives while the person reads the list waits,
-// counted in its heading, so no row moves under the pointer
-let reportsListed = new Set<string>()
 // A subject in letters the slug drops stands alone, by its id
 const subjectOf = (r: Report) => slug(r.subject || r.title) || r.id
 // One entry per piece of work, its newest report first and its earlier rounds after it. Rounds of one work are: the same work
@@ -241,150 +237,8 @@ const entriesOf = (list: Report[]) => {
 // What a report waits on now: an earlier round's open items were asked again, or not, by its newest round
 // Words that say what a piece of work is about, for telling whether a brief that names a report goes on with that work
 const aboutWords = (text: string) => new Set(slug(text).split('-').filter(word => word.length >= 4 && !['with', 'from', 'that', 'this', 'into', 'your', 'what', 'when', 'work'].includes(word)))
-const openReports = ($: EngineInterface) => {
-  presses += 1
-  return comingTab(
-    (async () => {
-      reportsListed = new Set((await ownReports($)).map(r => r.id))
-      redraw($)
-      await front($, REPORTS_PANE, REPORTS_TITLE)
-    })(),
-  )
-}
 const day = (at: number, now: number) => dated(at, now).split(',')[0] ?? ''
 const time = (at: number, now: number) => (day(at, now) === day(now, now) ? (dated(at, now).split(', ')[1] ?? '') : dated(at, now))
-
-// On the Codopus pane the reports are one small button. It sits on the line above the cards, beside the chat's own size, so
-// nothing below it moves when a report arrives
-const reportsButton = ($: EngineInterface, ui: Ui, all: Report[], isKeyed = false) => {
-  const { Box, Button } = ui
-  const list = all.filter(r => !r.archived)
-  if (!list.length) return null
-  return (
-    <Box key="reports-button" flexDirection="row" alignItems="center" gap={1} flexShrink={0}>
-      <Button key={`reports-open-${presses}`} label={`Results ${entriesOf(list).length}`} hotkey={isKeyed ? 'r' : undefined} plain={isKeyed ? true : undefined} onPress={() => void openReports($).catch(err => log($, `reports not opened: ${String(err)}`))} />
-    </Box>
-  )
-}
-
-// The list, one line a row: the title, when, and Archive at its right, a mark while it waits on the person. First what waits on
-// the person, then the few newest, then the rest folded into one row, "Earlier N", and those put away into "Archived N". Rounds of
-// one work are one row, its newest; the earlier rounds are listed inside its tab
-const RECENT = 5
-let isEarlierOpen = false
-let isArchivedOpen = false
-// Unfolded, Earlier and Archived list this many rows at first and a row that shows as many more: a thousand results in one drawing
-// were past what the app draws, and it showed "Nothing to show yet" (drawingFits). Fewer, while the drawing would not fit
-const RESULTS_PAGE = 50
-let earlierMost = RESULTS_PAGE
-let archivedMost = RESULTS_PAGE
-// Each one page less, for a drawing that would not fit; false once both are at one page
-const fewerResults = () => {
-  if (earlierMost <= RESULTS_PAGE && archivedMost <= RESULTS_PAGE) return false
-  earlierMost = Math.max(RESULTS_PAGE, earlierMost - RESULTS_PAGE)
-  archivedMost = Math.max(RESULTS_PAGE, archivedMost - RESULTS_PAGE)
-  return true
-}
-// When, as short as it fits its place: the time today, the day this year, the year before that
-const when = (at: number, now: number) => (day(at, now) === day(now, now) ? time(at, now) : new Date(at).getFullYear() === new Date(now).getFullYear() ? day(at, now) : String(new Date(at).getFullYear()))
-const reportsView = ($: EngineInterface, ui: Ui, all: Report[], now: number, line: number, height = 0) => {
-  const { Box, Button, Text } = ui
-  const list = all.filter(r => !r.archived)
-  const gone = entriesOf(all.filter(r => r.archived))
-  // A new round of an entry already listed shows in its place; a new entry waits
-  const shown = reportsListed.size ? entriesOf(list).filter(entry => entry.some(r => reportsListed.has(r.id))).flat() : list
-  const entries = entriesOf(shown)
-  const fresh = entriesOf(list).length - entries.length
-  const [recent, earlier] = [entries.slice(0, RECENT), entries.slice(RECENT)]
-  // The app keeps each button it drew by its key, with the handle of its first drawing; the engine gives every button a new handle
-  // whenever anything in the drawing changes (a result arriving, a fold, a time). A key that stayed then pressed a dead handle and
-  // nothing opened, press after press. So every key here carries a mark of what the drawing shows, which moves whenever it changes
-  const gen = drawingMark(REPORTS_PANE, [presses, line, height, fresh, isEarlierOpen, isArchivedOpen, earlierMost, archivedMost, 'isTerminal' in ui, earlier.length, gone.length, ...[recent, isEarlierOpen ? earlier.slice(0, earlierMost) : [], isArchivedOpen ? gone.slice(0, archivedMost) : []].map(group => group.map(entry => (entry[0] ? `${entry[0].id}|${entry[0].title}|${when(entry[0].at, now)}` : '')))])
-  const fold = (key: string, label: string, isOpen: boolean, onPress: () => void) => (
-    <Box key={key} flexDirection="row" gap={1} height={1} overflow="hidden" alignItems="flex-start" flexShrink={0}>
-      {/* In the rows' title column */}
-      <Box width={1} flexShrink={0} />
-      <Button key={`${key}-${gen}`} label={`${isOpen ? '▾' : '▸'} ${label}`} plain dimColor onPress={() => void ((presses += 1), onPress(), redraw($))} />
-    </Box>
-  )
-  // One row, one line: the title pressed opens it; when and Archive sit at the right, the same width on every row
-  let rowNo = 0
-  const row = (entry: Report[]) => {
-    const r = entry[0]
-    if (!r) return null
-    // In the terminal the first nine rows are numbered, and the number opens the result
-    rowNo += 1
-    const digit = 'isTerminal' in ui && rowNo <= 9 ? String(rowNo) : undefined
-    return (
-      <Box key={`entry-${r.id}`} flexDirection="row" alignItems="center" gap={2} height={1} overflow="hidden" flexShrink={0}>
-        <Box flexDirection="row" alignItems="center" gap={1} flexGrow={1} flexShrink={1} minWidth={0}>
-          {/* In the column the folded rows' labels start in */}
-          <Box width={1} flexShrink={0} />
-          <Box flexGrow={1} flexShrink={1} minWidth={0} alignItems="flex-start">
-            <Button key={`report-${r.id}-${gen}`} label={cut(r.title, line - (digit ? 25 : 22))} plain hotkey={digit} onPress={() => openReport($, r.id)} />
-          </Box>
-        </Box>
-        <Box width={6} flexShrink={0} justifyContent="flex-end">
-          <Text dimColor>{when(r.at, now)}</Text>
-        </Box>
-        <Button key={`archive-${r.id}-${gen}`} label="Archive" plain dimColor onPress={() => archiveReport($, r, true)} />
-      </Box>
-    )
-  }
-  const rows = (group: Report[][]) => (
-    <Box flexDirection="column" flexShrink={0}>
-      {group.map(row)}
-    </Box>
-  )
-  // Under a page of unfolded rows, the row that shows the next page
-  const more = (key: string, left: number, onPress: () => void) =>
-    left > 0 ? (
-      <Box key={key} flexDirection="row" gap={1} height={1} overflow="hidden" alignItems="flex-start" flexShrink={0}>
-        <Box width={1} flexShrink={0} />
-        <Button key={`${key}-${gen}`} label={`Show ${Math.min(RESULTS_PAGE, left)} more`} plain dimColor onPress={() => void ((presses += 1), onPress(), redraw($))} />
-      </Box>
-    ) : null
-  return (
-    <Box key="reports" flexDirection="column" gap={1} flexGrow={1}>
-      <Box key="reports-head" flexDirection="row" alignItems="center" gap={2} backgroundColor={FILL} paddingX={2} paddingY={1} flexShrink={0}>
-        <Box flexGrow={1} flexShrink={1} minWidth={0} flexDirection="row" alignItems="center" gap={1}>
-          <Text bold>Results</Text>
-          <Text dimColor>{`${entries.length}`}</Text>
-        </Box>
-        {fresh ? <Button key={`reports-fresh-${gen}`} label={`Show ${fresh} new ${fresh === 1 ? 'result' : 'results'}`} onPress={() => void openReports($).catch(err => log($, `reports not opened: ${String(err)}`))} /> : null}
-      </Box>
-      {!shown.length && !gone.length ? <Text dimColor>No results yet.</Text> : null}
-      {recent.length ? band(ui, 'reports-recent', 'Newest', '', rows(recent)) : null}
-      {earlier.length || gone.length ? (
-        <Box key="reports-folded" flexDirection="column" backgroundColor={FILL} paddingX={2} paddingY={1} flexShrink={0}>
-          {earlier.length ? fold('earlier-fold', `Earlier ${earlier.length}`, isEarlierOpen, () => ((isEarlierOpen = !isEarlierOpen), (earlierMost = RESULTS_PAGE))) : null}
-          {earlier.length && isEarlierOpen ? rows(earlier.slice(0, earlierMost)) : null}
-          {isEarlierOpen ? more('earlier-more', earlier.length - earlierMost, () => (earlierMost += RESULTS_PAGE)) : null}
-          {gone.length ? fold('archived-fold', `Archived ${gone.length}`, isArchivedOpen, () => ((isArchivedOpen = !isArchivedOpen), (archivedMost = RESULTS_PAGE))) : null}
-          {gone.length && isArchivedOpen
-            ? gone.slice(0, archivedMost).map(entry => {
-                const r = entry[0]
-                if (!r) return null
-                return (
-                  <Box key={`archived-${r.id}`} flexDirection="row" alignItems="center" gap={2} height={1} overflow="hidden" flexShrink={0}>
-                    <Box flexDirection="row" gap={1} flexGrow={1} flexShrink={1} minWidth={0} alignItems="flex-start">
-                      <Box width={1} flexShrink={0} />
-                      <Button key={`report-${r.id}-${gen}`} label={cut(r.title, line - 24)} plain dimColor onPress={() => openReport($, r.id)} />
-                    </Box>
-                    <Box width={6} flexShrink={0} justifyContent="flex-end">
-                      <Text dimColor>{when(r.at, now)}</Text>
-                    </Box>
-                    <Button key={`unarchive-${r.id}-${gen}`} label="Bring back" plain onPress={() => archiveReport($, r, false)} />
-                  </Box>
-                )
-              })
-            : null}
-          {isArchivedOpen ? more('archived-more', gone.length - archivedMost, () => (archivedMost += RESULTS_PAGE)) : null}
-        </Box>
-      ) : null}
-    </Box>
-  )
-}
 
 // ---- A result at a glance (glance.tsx): its answer first, in the chat's Result box and at the top of its page ----
 
@@ -426,14 +280,15 @@ const tryResult = async ($: EngineInterface, target: string, surface: string) =>
   if (opened.exitCode !== 0) await log($, `${target} not opened: ${opened.stderr}`)
 }
 // Its first picture under See it, from the copy its result kept, drawn large; nothing while that is made, drawn again once ready
-const glancePic = async ($: EngineInterface, g: Glance, r?: Report): Promise<GlancePic> => {
+// (`most`: the most characters its copy may take, its share of a page that draws several: pageShare)
+const glancePic = async ($: EngineInterface, g: Glance, r?: Report, most?: number): Promise<GlancePic> => {
   for (const path of g.see) {
     const kept = r?.files.find(file => fileName(file) === fileName(path))
     const at = kept && r ? `${reportPath(r)}/${kept}` : path
     const stat = await $.fs.stat(at).catch(() => undefined)
     if (stat?.kind !== 'file') continue
-    const large = largeOf($, at, `${at}:${stat.mtimeMs}:${stat.size}`)
-    return large ? { bands: large.bands, alt: fileName(at) } : undefined
+    const large = largeOf($, at, `${at}:${stat.mtimeMs}:${stat.size}`, most)
+    return large ? { bands: large.bands, alt: fileName(at), path: at } : undefined
   }
   return undefined
 }
@@ -461,18 +316,47 @@ const glanceActs = ($: EngineInterface, g: Glance, key: string, agent: string, c
 type Thumb = { source: string; width: number; height: number } | null
 // How much of what the person asked a result shows at its top
 const ASKED_SHOWN = 600
-const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: Report[], now: number, at: number, thumb: Thumb, height = 0, files: FilesMade = { made: [] }, surface = '', glance: { pic?: GlancePic; card?: Todo } = {}) => {
+// The most of a report's other pictures its page draws large
+const PICTURES_LARGE = 3
+// The app draws a page only when the whole of it fits in one drawing (FIT_CHARS), so its pictures share what its words leave:
+// about twice their length (on the page, and again as values to copy) and what stands around them. Each copy is made for the
+// same share, rounded down to one of these steps, so a copy made for one drawing serves the next; at 45,000 a screenshot is
+// still 800 pixels wide. A page none of whose pictures fit even the last step draws none large. `less`: steps down for a page
+// that did not fit as guessed (pageLess)
+const PAGE_SHARES = [200_000, 150_000, 110_000, 80_000, 60_000, 45_000, 35_000, 25_000]
+const pageLess = new Map<string, number>()
+const pageShare = (words: number, count: number, less = 0) => {
+  const room = (FIT_CHARS - 2 * Math.min(words, REPORT_CHARS) - 30_000) / Math.max(1, count)
+  const at = PAGE_SHARES.findIndex(step => step <= room)
+  return at < 0 ? 0 : (PAGE_SHARES[Math.min(PAGE_SHARES.length - 1, at + less)] ?? 0)
+}
+// The most of a task's reports its page lists before `Show all`, and the tasks whose list is opened out
+const OWN_MOST = 6
+const ownAll = new Set<string>()
+const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: Report[], now: number, at: number, thumb: Thumb, height = 0, given: FilesMade = { made: [] }, surface = '', glance: { pic?: GlancePic; card?: Todo; whole?: string; more?: NonNullable<GlancePic>[] } = {}) => {
   const { Box, Button, Markdown, Text } = ui
   // A result that says what the person has, where it is and how to see it opens with that, the rest folded under In full
   const g = glanceOf(text)
   const fullKey = `page-${r.id}`
-  const isFull = !g || glanceOpen.has(fullKey)
+  // Nothing of it is folded away on its own page: the person opens it to understand what was done (9 Dec: "This report says
+  // almost nothing, and then, in full, it has a bunch of documents")
+  const isFull = true
+  // and it lists what this report names, never all its task made in its whole life (140 things under that report): those are
+  // in the task's Details. A picture drawn large on the page is no tile under it too
+  const files: FilesMade = { ...given, made: given.made.filter(one => (text.includes(one.path) || one.path.startsWith(`${reportPath(r)}/`)) && ![glance.pic, ...(glance.more ?? [])].some(drawn => drawn?.alt === one.name)) }
   const table = ui as Ui & { Svg?: (props: { key?: string; source: string; alt: string; width?: number; height?: number }) => JSX.Element }
   // The other rounds of its work first, as the list shows them as one row; then what it started from or started, and the subject's others
   const rounds = (entriesOf(list.filter(one => Boolean(one.archived) === Boolean(r.archived))).find(entry => entry.some(one => one.id === r.id)) ?? []).filter(one => one.id !== r.id)
   const others = list.filter(one => one.id !== r.id && !rounds.includes(one) && (one.id === r.from || one.from === r.id || subjectOf(one) === subjectOf(r)))
-  const kin = [...rounds, ...others.slice(0, Math.max(0, 8 - rounds.length))]
-  const pictures = r.files.map(file => ({ file, path: `${reportPath(r)}/${file}`, href: `file://${encodeURI(`${reportPath(r)}/${file}`)}` }))
+  // Every report its own task handed in, the newest first, listed at the top of each one's page: this one marked, the others a
+  // press each, said by when and by their own first words, as all share the task's title
+  const own = r.agent ? list.filter(one => one.agent === r.agent).sort((a, b) => b.at - a.at) : []
+  const ownShown = ownAll.has(r.agent ?? '') ? own : own.slice(0, OWN_MOST)
+  const rest = [...rounds, ...others].filter(one => !own.includes(one))
+  const kin = rest.slice(0, 8)
+  // (a picture the page draws large, its first or one of the next few, is not listed a second time)
+  const large = surface === 'terminal' ? [] : [glance.pic?.alt, ...(glance.more ?? []).map(one => one.alt)]
+  const pictures = r.files.filter(file => !large.includes(fileName(file))).map(file => ({ file, path: `${reportPath(r)}/${file}`, href: `file://${encodeURI(`${reportPath(r)}/${file}`)}` }))
   const how = (one: Report) =>
     [one.id === r.from ? 'this result came from it' : one.from === r.id ? 'came from this result' : rounds.includes(one) ? (one.at < r.at ? 'earlier result' : 'later result') : '', one.archived ? 'archived' : ''].filter(Boolean).join(' · ')
   const pane = paneOf(r)
@@ -494,13 +378,16 @@ const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: 
         </Box>
         <Button key={`report-archive-${gen}`} label={r.archived ? 'Bring back' : 'Archive'} onPress={() => archiveReport($, r, !r.archived)} />
       </Box>
+      {glance.whole
+        ? band(ui, 'report-whole', 'The whole task', '', <Markdown key={`report-whole-${r.id}`} text={glance.whole} />)
+        : null}
       {/* What the person asked, in their own words, before anything the task says of it; then the answer, where it is, its picture
           and what can be done with it */}
       {r.asked || g
         ? band(
             ui,
             'report-asked',
-            r.asked ? 'You asked' : 'Result',
+            r.asked ? (own.length > 1 && own.at(-1)?.id !== r.id ? 'You said' : 'You asked') : 'Result',
             '',
             <Box flexDirection="column" gap={1}>
               {r.asked ? <Text dimColor wrap="wrap">{`“${quoted(r.asked, ASKED_SHOWN)}”`}</Text> : null}
@@ -508,12 +395,26 @@ const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: 
             </Box>,
           )
         : null}
-      {/* The rest of it, folded under In full */}
-      {g ? (
-        <Box key="report-fold" flexDirection="column" backgroundColor={FILL} paddingX={2} paddingY={1} flexShrink={0}>
-          <Button key={`report-fold-${gen}`} label={`${isFull ? '▾' : '▸'} In full`} plain onPress={() => void ((presses += 1), isFull ? glanceOpen.delete(fullKey) : glanceOpen.add(fullKey), redraw($))} />
-        </Box>
-      ) : null}
+      {/* Its other pictures, each drawn large where the person reads, under its name */}
+      {glance.more?.length && table.Svg
+        ? band(
+            ui,
+            'report-more',
+            'Pictures',
+            '',
+            <Box flexDirection="column" gap={1}>
+              {glance.more.map((one, n) => (
+                <Box key={`report-more-${n}`} flexDirection="column">
+                  {/* Its name opens it whole, as a tile does: the page draws it at its share of what one drawing holds */}
+                  <Box flexDirection="row">
+                    <Button key={`report-more-open-${n}-${gen}`} label={bareName(one.alt).replace(/[-_]+/g, ' ')} plain dimColor hover={{ underline: true }} onPress={press => void ((presses += 1), showPicture($, one.path ?? '', pane, '', press.surface))} />
+                  </Box>
+                  {one.bands.map((source, band) => (table.Svg ? <table.Svg key={`report-more-${n}-${band}`} source={source} alt={`Picture: ${one.alt}`} /> : null))}
+                </Box>
+              ))}
+            </Box>,
+          )
+        : null}
       {/* What its task made, right under its title: tiles side by side, each a press that opens it */}
       {isFull && hasTiles ? band(ui, 'report-files', 'Files', '', madeTiles($, ui, files, pane, `report-files-${r.id}`, r.id, undefined, `-${gen}`) ?? <Box />) : null}
       {/* A result kept from before that still lists questions: its lines, as text, with nothing to press */}
@@ -564,16 +465,16 @@ const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: 
             ),
           )
         : null}
-      {isFull ? band(
+      {isFull && (!g || g.rest.trim()) ? band(
         ui,
         'report-text',
-        g ? 'The whole result' : 'In full',
+        g ? 'In detail' : 'In full',
         '',
         // A link it names never leaves the app: one of its pictures is shown above, anything else stays as text
         <Box flexDirection="column" alignItems="flex-start" gap={1}>
           <Markdown
             key={`report-text-${r.id}`}
-            text={text.length > REPORT_CHARS ? `${text.slice(0, REPORT_CHARS)}\n\n…` : text}
+            text={(g ? g.rest.trim() : text).length > REPORT_CHARS ? `${(g ? g.rest.trim() : text).slice(0, REPORT_CHARS)}\n\n…` : g ? g.rest.trim() : text}
             onLinkPress={link => {
               const to = pictures.findIndex(one => link.href.endsWith(`/${fileName(one.file)}`) || link.href === one.path)
               if (to >= 0) show(to)
@@ -583,6 +484,26 @@ const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: 
           {pasteRow($, ui, `report-${r.id}`, text, '', 80, 8)}
         </Box>,
       ) : null}
+      {/* Each time its task handed in, at the foot: the page reads as one report, and these are how it got there */}
+      {own.length > 1
+        ? band(
+            ui,
+            'report-own',
+            'Each time it handed in',
+            `${own.length}`,
+            <Box flexDirection="column" alignItems="flex-start">
+              {ownShown.map(one =>
+                one.id === r.id ? (
+                  // (a press too, which does nothing, so it is drawn as the rows beside it are)
+                  <Button key={`report-own-${one.id}-${gen}`} label={`▸ ${dated(one.at, now)} · ${cut(one.gist || one.title, 70)}`} plain onPress={() => undefined} />
+                ) : (
+                  <Button key={`report-kin-${one.id}-${gen}`} label={`  ${dated(one.at, now)} · ${cut(one.gist || one.title, 70)}`} plain dimColor hover={{ underline: true }} onPress={() => openReport($, one.id)} />
+                ),
+              )}
+              {own.length > ownShown.length ? <Button key={`report-own-all-${gen}`} label={`Show all ${own.length}`} plain dimColor onPress={() => void ((presses += 1), ownAll.add(r.agent ?? ''), redraw($))} /> : null}
+            </Box>,
+          )
+        : null}
       {band(
         ui,
         'report-carry',

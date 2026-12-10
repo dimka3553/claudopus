@@ -793,9 +793,12 @@ test('a task keeps a finished part of its result while it works on: its card kee
   expect(files.get(reportsOf()[0] ?? '')).toBe(`${part}\n`)
   expect(taken.result).toContain('not shown in the chat')
   expect(taken.result).not.toContain('SendMessage')
-  // Its card has it one press away while the task works on (9 Dec, the person: "If I need something, I can get it quickly")
+  // Its card has no press for it while the task works on (9 Dec, the person: "I don't see the use case of me clicking this
+  // button ever in the middle of the task"): View report comes with the delivered card
   const partList = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
-  expect(await until(async () => (await partList.findAll({ type: 'Button' })).find(one => one.props.label === 'Result so far'))).toBeDefined()
+  await until(async () => ((await partList.findAll({ type: 'Text' })).length ? true : undefined))
+  expect(await keyed(partList, 'view-report-a1')).toBeUndefined()
+  expect((await partList.findAll({ type: 'Button' })).filter(one => /Result so far|Ready now/.test(String(one.props.label)))).toEqual([])
   await partList.unmount()
   await clock.advance(1000)
   expect([...files.values()].some(text => text.includes('"partsForChat"'))).toBe(false)
@@ -1031,7 +1034,7 @@ test("a task's report whose notice of its end never comes goes to the chat with 
   expect(submitted.filter(text => text.includes('Shelly') && text.startsWith(NOW)).length).toBe(1)
 })
 
-test("a task that handed in its result and is started again by the person's new question is told that result reached them, and a report that mostly says it again is sent back once with their question; one that answers the question goes through (9 Dec: the person saw the same answer twice)", async ($, on) => {
+test("a result answers the person's newest words: a task started again by a new question is told its result reached them, and a report that mostly says it again is sent back once with the question; one handed in over a message the task never read is sent back with that message, and one that shows nothing of what they asked to see is sent back once (9 Dec: the person saw the same answer twice, then a push's result under a question no one had read)", async ($, on) => {
   const agents: Record<string, string> = {}
   const kinds: Record<string, string> = {}
   const { appended } = world(on, { agents, kinds })
@@ -1050,10 +1053,34 @@ test("a task that handed in its result and is started again by the person's new 
   const woke = await until(async () => appended.find(one => one.startsWith(`${id}: The message you just received`)))
   expect(woke).toContain('Your report before it reached the person, who has read it')
   agents[id] = 'running'
+  // (the step the message starts reads it)
+  for await (const _ of $.turn.step({ turnId: 't-woke', index: 0, model: 'm', messageCount: 2, agentId: id })) void _
   await $.tool.call({ tool: 'Bash', tool_use_id: 'b1', agentId: id, command: 'ls' } as never)
   const repeated = await hand('hb2', `${MATCH.replace('No, the screen is', 'No, the task screen is still')} The best setup lets the screen react by itself and wakes the AI only when something changes.`)
   expect(repeated).toContain('says again what your report before it said')
   expect(repeated).toContain(`newest message to you was "${ASKED}"`)
   const ANSWER = 'Show the AI only the app, as one line of words read from the screen and a small picture at 60% size, about 150 units a look against the 1,100 each look took in the match.\n- The screen acts by itself on rules the AI gives it, in milliseconds.\n- It wakes the AI only when something on the board changes.'
   expect(await hand('hb3', ANSWER)).toBeUndefined()
+
+  // The treg task of 9 Dec, replayed: at its last step, putting a note on main, when the person wrote to it, it handed in 1.6 s
+  // later without a step that read their words. The result went out as it was, the chat showed it under their question as its
+  // answer, and the question was never answered. Now the hand-back goes back with the words, and they count as read from then
+  const { agentId: treg } = (await $.agent.spawn({ ...spawn, description: 'Review the search', prompt: 'review it' } as never)) as { agentId: string }
+  agents[treg] = 'running'
+  kinds[treg] = 'general-purpose'
+  const handIn = async (hb: string, message: string) => ((await $.tool.call({ tool: 'SubagentHandback', tool_use_id: hb, agentId: treg, message } as never)) as { deny?: string }).deny
+  const SHOW = 'Okay, but could you show me the results that one gave and then the results that the other gave, so I can actually see the sorts of videos it proposed?'
+  await $.prompt.submit({ text: SHOW, wait: false, origin: composer } as never)
+  await $.tool.call({ tool: 'SendMessage', tool_use_id: 'm2', to: treg, message: SHOW } as never)
+  const PUSHED = "The one-line note on the trial is now in the project's notes on main. It says the new search isn't better than ours. Nothing on the site changed.\n\nWhere it is: on main as 2eccf694."
+  const unread = await handIn('hb4', PUSHED)
+  expect(unread).toContain('wrote to you while you were finishing, and you have not read it')
+  expect(unread).toContain(`"${SHOW}"`)
+  // Having read them there, a result that only says where something is kept shows nothing of what they asked to see: back once more
+  const unseen = await handIn('hb5', PUSHED)
+  expect(unseen).toContain('asked to see something')
+  expect(unseen).not.toContain('you have not read it')
+  // One that holds the things themselves goes through, and so would the same bare one a second time: each refusal is made once
+  const SHOWN = 'Here are the videos each search proposed.\n- Ours: "Rate my jawline" by @mia, 412k views, https://www.tiktok.com/@mia/video/1\n- Ours: "Glow up check" by @jo, 96k views, https://www.tiktok.com/@jo/video/2\n- The new one: "Face score app" by @rival, 12k views, https://www.tiktok.com/@rival/video/3'
+  expect(await handIn('hb6', SHOWN)).toBeUndefined()
 })

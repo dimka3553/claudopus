@@ -18,7 +18,7 @@
  "notify.test.tsx": 6,
  "commands.test.tsx": 14,
  "servers.test.tsx": 2,
- "reports.test.tsx": 19,
+ "reports.test.tsx": 17,
  "pictures.test.tsx": 9,
  "memory.test.tsx": 6,
  "workflows.test.tsx": 2,
@@ -51,5 +51,5 @@
  "stop.test.tsx": 10,
  "hold.test.tsx": 6,
  "colours.test.tsx": 4,
- "screens.test.tsx": 4
+ "screens.test.tsx": 5
 }

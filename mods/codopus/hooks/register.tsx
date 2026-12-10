@@ -42,12 +42,10 @@ import { HISTORY_MOST, PAGE_FRESH, PAGE_SYSTEM, factCalls, gainedSince, holdsSte
 import { readsOnly } from './reads'
 import { mark, madeKindOf, TILE_W, TILE_H, SVG_FONT, pageIcon, endingOf, ENDING_COLORS, iconOf, svgOfIcon, tileSvg, clipId, tilePicture, tilePlay, tileBadge, tileIcon, oneTile, pileTile, BAR_W, BAR_H, BAR_CELLS, ADDED, REMOVED, barShare, barSvg, barCells, linesWord, sharedStart, bareName } from './tiles'
 import type { Face } from './tiles'
-import { openRow, cardShows, shownItems } from './openrow'
-import type { OpenItem } from './openrow'
 import { feedbackBody, feedbackId, feedbackOf, feedbackPage, feedbackReady, feedbackSent, feedbackTask, feedbackText, feedbackView, FEEDBACK_API, FEEDBACK_DIR, FEEDBACK_EMPTY, FEEDBACK_NONE, FEEDBACK_PANE, FEEDBACK_SHOWN, FEEDBACK_TITLE, isFeedbackId, namesOf, PROBLEM_MOST, setupLine } from './feedback'
 import type { Feedback, FeedbackActs, FeedbackMode } from './feedback'
 import { groupPlace, isSettled, ownWord, PLACE_AGAIN, PLACE_W, placeSvg, placeWith, thingWord } from './places'
-import { answeredBlock, answeredInDetails, answeredLine, answeredMore, isAnswerTo, releaseAbout, waitShownOf, waitShownOfAnswered, talkText, withAnswered, withoutAnswered } from './answered'
+import { answeredBlock, answeredInTalk, openAsked, withAsked, answeredLine, answeredMore, isAnswerTo, releaseAbout, waitShownOf, waitShownOfAnswered, talkText, withAnswered, withoutAnswered } from './answered'
 import type { Answered, WaitShown } from './answered'
 import type { SignField, SbosKind, SbosName } from './texts'
 import { Builder as ColourBuilder, handedIn, joinBits, linksIn as replyLinksIn, PALETTE, passedOn, personWords, quoteFor, slotsFor, textHash as colourTextHash } from './colours'
@@ -62,9 +60,9 @@ import { aimOf, askCommandBack, buyStarts, lostDollar, commandActs, CONFIRM_DENI
 import type { Act } from './confirm'
 import { ASK_QUEUED, CONFIRM_ALREADY, foldActs, nextUp, pressEndOf, goesOf, withCame, isSameAct, NEXT_LINE, pressCame, pressEnded, pressGoing } from './pressing'
 import { CHAT_GH, CHAT_GIT, CHAT_LOOKS, CURL_LOCAL, isChatCurl, isChatOpen } from './chat-looks'
-import { HANDBACK_PRESS, isAfterHandback, isBareNotice, isQuietTurn, noticesOf, quietNotices, resultMarks, resultsNotIn, resultTurnSays, RESULTS_SAID } from './notices'
+import { HANDBACK_PRESS, isAfterHandback, isBareNotice, isQuietTurn, lineTurned, noticesOf, quietNotices, resultMarks, resultsNotIn, resultTurnSays, RESULTS_SAID } from './notices'
 import { chosenBy, GO_AHEAD_MODEL, GO_AHEAD_SYSTEM, GO_AHEAD_WAIT, goAheadPrompt, goAheadRead, TYPED_GO_AHEAD, TYPED_NOT_GIVEN, TYPED_TALK, TYPED_WHICH_RELEASE, TYPED_WIDEST } from './typed-release'
-import { KEY_NOT_GIVEN, KEY_ANSWERED, BOX_AGAIN, sbosListed, plainName, KEY_WORDS, coreOf, sameKey, isKeyEntry, isKeyVariable, ENV_NAME, KEY_PASTE, KEY_WORD, isKeyName, namesWhole, askedIn, SECRET_RUNS, knownBack, keyNotes, KEY_GIVEN, DETAILS_STATE, signInOf, signRecord, SIGN_IN_GIVEN, SIGN_IN_HEAD, SIGN_IN_LABEL, signLabel, handsSignIn, diffCut, DIFF_OF, firstClause, BOX_LOOKS_KEY, WATCHER_STOPPED, NOT_STARTED, CATCH_UP_LOG, CATCH_UP_START, CATCH_UP_WINDOWS, BLOCKED_RELEASE_ASK, PRESS_ONLY, CONNECTOR_ASK, MOVED_SAID, UNREACHED, againWhy, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, OWN_TOOLS, ASK_RELAY, ASK_REPLIED, ASK_THIN, thinAsk, aboutOf, choicesOf, resultChoices, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, PUSH_ANSWERED, PUSH_PRESSED, PUSH_TOLD, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, SITE_STEPS, sendsToSite, stepsBack, fetchBack, KEY_NAME_BAD, KEY_FROM_LACKS, POINTS_BACK, ASK_SHOWN, BROWSER_APP, WINDOWED_IN_SCRIPT, APPLE_EVENTS_BROWSER, ON_THEIR_SCREEN, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED, notesIn, RUN_UNSEEN, SEAL_FOR, partsMissing, sitesIn, siteUnknown, NOT_HANDED_SITE, repeatOf, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf, AGENT_HEAD, PANEL_TOOLS, READ_TOOLS, WORK_TOOLS, KINDS, KIND_OF, ANSWER_FOR_CHAT, STEER, theirsAre, WOKE, SENT_OPENABLE, MEMORY_MOVE, NO_SWITCH_SAID, NO_EDIT_OWN_SAID, TALK_TURN, TALK_TYPED, TALK_KEY_TASK, TALK_START, CHAT_ONE_COMMAND, GATE_DENIED_TEXT, GATE_ENDED_TEXT, GATE_WORDS_TEXT, GATE_WORDS_AGAIN_TEXT, GATE_ALLOWED_LATER_TEXT, ADMIN_NOT_HERE_TEXT, NO_GATE_TOUCH_TEXT, PERSON_UNDONE_TEXT, RUN_NOT_STARTED, RUN_RUNNING, RUN_RAN } from './texts'
+import { WHOLE_SYSTEM, WHOLE_PROMPT, KEY_NOT_GIVEN, KEY_ANSWERED, BOX_AGAIN, sbosListed, plainName, KEY_WORDS, coreOf, sameKey, isKeyEntry, isKeyVariable, ENV_NAME, KEY_PASTE, KEY_WORD, isKeyName, namesWhole, askedIn, SECRET_RUNS, knownBack, keyNotes, KEY_GIVEN, DETAILS_STATE, signInOf, signRecord, SIGN_IN_GIVEN, SIGN_IN_HEAD, SIGN_IN_LABEL, signLabel, handsSignIn, diffCut, DIFF_OF, firstClause, BOX_LOOKS_KEY, WATCHER_STOPPED, NOT_STARTED, CATCH_UP_LOG, CATCH_UP_START, CATCH_UP_WINDOWS, BLOCKED_RELEASE_ASK, CONNECTOR_ASK, MOVED_SAID, UNREACHED, againWhy, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, OWN_TOOLS, ASK_RELAY, ASK_REPLIED, ASK_THIN, thinAsk, aboutOf, choicesOf, resultChoices, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, PUSH_ANSWERED, PUSH_PRESSED, PUSH_TOLD, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, SITE_STEPS, sendsToSite, stepsBack, fetchBack, KEY_NAME_BAD, KEY_FROM_LACKS, POINTS_BACK, ASK_SHOWN, BROWSER_APP, WINDOWED_IN_SCRIPT, APPLE_EVENTS_BROWSER, ON_THEIR_SCREEN, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED, notesIn, RUN_UNSEEN, SEAL_FOR, partsMissing, sitesIn, siteUnknown, NOT_HANDED_SITE, repeatOf, wordsBack, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf, AGENT_HEAD, PANEL_TOOLS, READ_TOOLS, WORK_TOOLS, KINDS, KIND_OF, ANSWER_FOR_CHAT, STEER, theirsAre, WOKE, SENT_OPENABLE, MEMORY_MOVE, NO_SWITCH_SAID, NO_EDIT_OWN_SAID, TALK_TURN, TALK_TYPED, TALK_KEY_TASK, TALK_START, CHAT_ONE_COMMAND, GATE_DENIED_TEXT, GATE_ENDED_TEXT, GATE_WORDS_TEXT, GATE_WORDS_AGAIN_TEXT, GATE_ALLOWED_LATER_TEXT, ADMIN_NOT_HERE_TEXT, NO_GATE_TOUCH_TEXT, PERSON_UNDONE_TEXT, RUN_NOT_STARTED, RUN_RUNNING, RUN_RAN } from './texts'
 import { adminCalls, BOX_READERS, BOX_WORDS, BOX_WRAPPERS, CHANGING_GIT, changesOf, commandAt, commandFolder, filesRun, isAdminPath, isDetaching, isPersonWait, KEYRING_PATH, KEYRING_WORD, releaseArgs, shellPieces, writtenBy, HOME_WORD, isKeychainRead, KEYCHAIN_READ, KEYCHAIN_READ_WINDOWS, MEMORY_OWN, MEMORY_PERSON, MEMORY_READERS, namesBoxes, namesMemory, pathOf, progName, pushesMain, RUNNERS, runnerAt, shellOs, shellWords, touchesBoxes, WINDOWS_HOME_WORD, WINDOWS_RUNNERS, windowsPath, wordIs, writesMemory } from './shell'
 import { meetDay, meetFolder, MEETINGS_DIR, TALK_PARKED, spokenOf, talkAbout, talkEventOf, talkTaken, TALK_SAID, typedMeet, typedPick } from './meetings'
 import type { Meet, MeetTask } from './meetings'
@@ -73,7 +71,7 @@ import { glanceActsOf, pushedSaid, glanceDrawn, glanceOf, glancePresses, glanceR
 import { drawingFits, drawingSize, FIT_CHARS, FIT_DEEP, FIT_PARTS, sizeSaid } from './fit'
 import type { Glance, GlanceActs, GlancePic } from './glance'
 import { connectorInput, refusalOf, CHAT_SHAPES, hideKeys, KEY_ASK_SHOWN, linkName, MADE_KINDS, personMeant, usageSign } from './plain'
-import { NO_VIEW, opensView, SCREEN_ASKED, SCREEN_LINE, SCREEN_IDLE_LINE, SCREEN_ROW, isScreenStart, SCREEN_IDLE, SCREEN_MISSING, screenOf, screenStop, STOP_ALL_SCREENS, screenStopAll, screenView, screenWait, SCREEN_WAIT_MS, SCREEN_WAITS, HANDED_BACK, VIEW_SCREEN, HIDE_SCREEN, screenHide, screenClosing, viewing, viewLabel, watchOpen, SCREEN_CLOSED, CLOSED_LABEL, CLOSED_LINE, CLOSED_TOLD, PAGE_JS, pageBack } from './screen'
+import { NO_VIEW, opensView, SCREEN_ASKED, SCREEN_LINE, SCREEN_IDLE_LINE, SCREEN_ROW, isScreenStart, SCREEN_IDLE, SCREEN_MISSING, screenOf, screenStop, STOP_ALL_SCREENS, screenStopAll, screenView, screenWait, SCREEN_WAIT_MS, SCREEN_WAITS, HANDED_BACK, VIEW_SCREEN, HIDE_SCREEN, screenHide, screenClosing, viewing, viewLabel, watchOpen, SCREEN_CLOSED, CLOSED_LABEL, CLOSED_LINE, CLOSED_TOLD, PAGE_JS, pageBack, claimsScreen, screenClaimBack } from './screen'
 const LIST = 'codopus'
 const LIST_TITLE = 'Codopus'
 const PANEL_ROWS = 24
@@ -2357,7 +2355,7 @@ return isHeld && old ? { ...old, answer: one.answer || old.answer } : one
 })
 }
 type Line = {
-kind: 'told' | 'steer' | 'said' | 'step' | 'model'
+kind: 'told' | 'steer' | 'said' | 'step' | 'model' | 'asked'
 text: string
 id?: string
 isError?: boolean
@@ -2372,6 +2370,8 @@ readAt?: number
 pictures?: string[]
 seen?: string[]
 full?: string
+what?: string
+was?: Answered
 }
 const IMAGE = /\.(png|jpe?g|gif|webp|svg)$/i
 const SEEN_MOST = 4
@@ -2416,6 +2416,7 @@ text: text.length > STEP_CHARS ? `${text.slice(0, STEP_CHARS)} …` : text,
 isError: use.isError,
 isUse: true,
 tool: use.tool,
+...(isTool(use.tool, 'ask') && given('text') ? { what: given('text') } : use.tool === 'Bash' && given('command') ? { what: given('command') } : {}),
 ...(pictures.length ? { pictures } : {}),
 ...(seen.length ? { seen } : {}),
 }
@@ -2968,6 +2969,9 @@ const chat = await read($, me)
 await $.fs.write(`${dir}/reports/${id}/report.md`, `${text.trim()}\n`)
 const files = await copyNamed($, text, into).catch(err => (void log($, `pictures of report ${id} not copied: ${String(err)}`), [] as string[]))
 await makeThumbs($, { id, files } as Report).catch(err => log($, `small copies of report ${id} not made: ${String(err)}`))
+const before = Math.max(0, ...kept.filter(r => r.agent === one.id).map(r => r.at))
+const since = one.entries.filter(entry => entry.kind === 'steer' && entry.at > before).map(entry => entry.text.trim()).filter(Boolean)
+const askedNow = before && since.length ? since.join('\n') : one.words.trim()
 const report: Report = {
 id,
 title,
@@ -2984,12 +2988,29 @@ files,
 agent: one.id,
 mark: marked,
 ...(one.from ? { from: one.from } : {}),
-...(one.words.trim() ? { asked: cut(one.words.trim(), ASKED_KEPT) } : {}),
+...(askedNow ? { asked: cut(askedNow, ASKED_KEPT) } : {}),
 }
 await $.fs.write(`${dir}/reports/${id}/meta.json`, `${JSON.stringify(report, null, 2)}\n`)
 await reportChanged($, id)
 await loadReports($)
+if (before) void wholeSoon($, one, id).catch(err => log($, `report of the whole task ${one.id} not written: ${String(err)}`))
 queueSoon($, { kind: 'result', task: one.id, report: id, title, topic: one.subject ?? '', files: files.filter(file => PICTURE.test(file)), text })
+}
+const WHOLE_READ = 12
+const WHOLE_EACH = 6000
+const wholeAsked = new Set<string>()
+const wholePath = (r: Report) => `${reportPath(r)}/whole.md`
+const wholeSoon = async ($: EngineInterface, one: Todo, id: string) => {
+const all = (await loadReports($)).filter(r => r.agent === one.id).sort((a, b) => a.at - b.at)
+if (all.length < 2 || !dir) return
+const now = await nowOf($)
+const parts: string[] = []
+for (const r of all.slice(-WHOLE_READ)) parts.push(`Report of ${dated(r.at, now)}${r.asked && r !== all[0] ? `, after the person said: “${r.asked.slice(0, 600)}”` : ''}:\n${(await readOr($, `${reportPath(r)}/report.md`)).slice(0, WHOLE_EACH)}`)
+const r = await $.model.complete({ model: 'sonnet', system: WHOLE_SYSTEM, prompt: WHOLE_PROMPT(one.title, one.words.trim().slice(0, 1500), parts), maxTokens: 1200, timeoutMs: 120_000 }).catch(() => undefined)
+const text = r?.isAnswered ? r.text.trim() : ''
+if (text.length < 40) return
+await $.fs.write(`${dir}/reports/${id}/whole.md`, `${text}\n`)
+redraw($)
 }
 const thumbPath = (r: Report, file: string) => `${reportPath(r)}/thumbs/${file.replaceAll('/', '--')}.jpg`
 const makeThumbs = async ($: EngineInterface, r: Report) => {
@@ -3209,8 +3230,6 @@ void panelStart($, { fork: false, background: true, subagentType: 'codopus:task'
 .then(started => void (press && started && pushPressed.set(started, press)))
 .catch(err => log($, `result not continued: ${String(err)}`))
 }
-const REPORTS_PANE = 'reports'
-const REPORTS_TITLE = 'Results'
 const REPORT_PANES = 3
 const paneOf = (r: Report) => {
 const id = `report-${r.id.replace(/[^A-Za-z0-9_-]/g, '-')}`
@@ -3288,6 +3307,7 @@ await log($, `front ${id} again: shown ${Boolean(now?.isShown)}, drawn ${Boolean
 }
 const closeUndrawn = async ($: EngineInterface) => {
 const panes = await $.ui.panes().catch(() => [])
+if (panes.some(pane => pane.id === 'reports')) await $.ui.close({ id: 'reports' }).catch(() => undefined)
 if (!panes.some(pane => pane.isPlaced)) return
 for (const pane of panes) {
 if (pane.id === LIST || pane.isPlaced) continue
@@ -3325,7 +3345,6 @@ const kept = (await ownReports($)).filter(one => Boolean(one.archived) !== isArc
 const rounds = entriesOf(kept).find(entry => entry.some(one => one.id === r.id)) ?? []
 const now = await nowOf($)
 for (const one of rounds) await markReport($, one, isArchived ? { archived: now } : { archived: undefined, broughtBack: now }).catch(err => log($, `result ${one.id} not ${isArchived ? 'archived' : 'brought back'}: ${String(err)}`))
-if (!isArchived && reportsListed.size) reportsListed = new Set([...reportsListed, ...rounds.map(one => one.id)])
 if (isArchived) {
 const tabs = new Set(rounds.map(paneOf))
 for (const pane of (await $.ui.panes()).filter(one => tabs.has(one.id))) await $.ui.close({ id: pane.id }).catch(() => undefined)
@@ -3334,7 +3353,6 @@ for (const pane of (await $.ui.panes()).filter(one => tabs.has(one.id))) await $
 .catch(err => log($, `result ${r.id} not ${isArchived ? 'archived' : 'brought back'}: ${String(err)}`))
 .finally(() => (archiving.delete(entry), redraw($)))
 }
-let reportsListed = new Set<string>()
 const subjectOf = (r: Report) => slug(r.subject || r.title) || r.id
 const ENTRIES_HELD = 6
 const entriesHeld = new Map<string, number[][]>()
@@ -3364,130 +3382,8 @@ const places = [...list.reduce((all, r, n) => all.set(find(r.id), [...(all.get(f
 return heldIn(entriesHeld, key, places, ENTRIES_HELD).map(entry => entry.map(n => list[n] as Report))
 }
 const aboutWords = (text: string) => new Set(slug(text).split('-').filter(word => word.length >= 4 && !['with', 'from', 'that', 'this', 'into', 'your', 'what', 'when', 'work'].includes(word)))
-const openReports = ($: EngineInterface) => {
-presses += 1
-return comingTab(
-(async () => {
-reportsListed = new Set((await ownReports($)).map(r => r.id))
-redraw($)
-await front($, REPORTS_PANE, REPORTS_TITLE)
-})(),
-)
-}
 const day = (at: number, now: number) => dated(at, now).split(',')[0] ?? ''
 const time = (at: number, now: number) => (day(at, now) === day(now, now) ? (dated(at, now).split(', ')[1] ?? '') : dated(at, now))
-const reportsButton = ($: EngineInterface, ui: Ui, all: Report[], isKeyed = false) => {
-const { Box, Button } = ui
-const list = all.filter(r => !r.archived)
-if (!list.length) return null
-return (
-<Box key="reports-button" flexDirection="row" alignItems="center" gap={1} flexShrink={0}>
-<Button key={`reports-open-${presses}`} label={`Results ${entriesOf(list).length}`} hotkey={isKeyed ? 'r' : undefined} plain={isKeyed ? true : undefined} onPress={() => void openReports($).catch(err => log($, `reports not opened: ${String(err)}`))} />
-</Box>
-)
-}
-const RECENT = 5
-let isEarlierOpen = false
-let isArchivedOpen = false
-const RESULTS_PAGE = 50
-let earlierMost = RESULTS_PAGE
-let archivedMost = RESULTS_PAGE
-const fewerResults = () => {
-if (earlierMost <= RESULTS_PAGE && archivedMost <= RESULTS_PAGE) return false
-earlierMost = Math.max(RESULTS_PAGE, earlierMost - RESULTS_PAGE)
-archivedMost = Math.max(RESULTS_PAGE, archivedMost - RESULTS_PAGE)
-return true
-}
-const when = (at: number, now: number) => (day(at, now) === day(now, now) ? time(at, now) : new Date(at).getFullYear() === new Date(now).getFullYear() ? day(at, now) : String(new Date(at).getFullYear()))
-const reportsView = ($: EngineInterface, ui: Ui, all: Report[], now: number, line: number, height = 0) => {
-const { Box, Button, Text } = ui
-const list = all.filter(r => !r.archived)
-const gone = entriesOf(all.filter(r => r.archived))
-const shown = reportsListed.size ? entriesOf(list).filter(entry => entry.some(r => reportsListed.has(r.id))).flat() : list
-const entries = entriesOf(shown)
-const fresh = entriesOf(list).length - entries.length
-const [recent, earlier] = [entries.slice(0, RECENT), entries.slice(RECENT)]
-const gen = drawingMark(REPORTS_PANE, [presses, line, height, fresh, isEarlierOpen, isArchivedOpen, earlierMost, archivedMost, 'isTerminal' in ui, earlier.length, gone.length, ...[recent, isEarlierOpen ? earlier.slice(0, earlierMost) : [], isArchivedOpen ? gone.slice(0, archivedMost) : []].map(group => group.map(entry => (entry[0] ? `${entry[0].id}|${entry[0].title}|${when(entry[0].at, now)}` : '')))])
-const fold = (key: string, label: string, isOpen: boolean, onPress: () => void) => (
-<Box key={key} flexDirection="row" gap={1} height={1} overflow="hidden" alignItems="flex-start" flexShrink={0}>
-<Box width={1} flexShrink={0} />
-<Button key={`${key}-${gen}`} label={`${isOpen ? '▾' : '▸'} ${label}`} plain dimColor onPress={() => void ((presses += 1), onPress(), redraw($))} />
-</Box>
-)
-let rowNo = 0
-const row = (entry: Report[]) => {
-const r = entry[0]
-if (!r) return null
-rowNo += 1
-const digit = 'isTerminal' in ui && rowNo <= 9 ? String(rowNo) : undefined
-return (
-<Box key={`entry-${r.id}`} flexDirection="row" alignItems="center" gap={2} height={1} overflow="hidden" flexShrink={0}>
-<Box flexDirection="row" alignItems="center" gap={1} flexGrow={1} flexShrink={1} minWidth={0}>
-<Box width={1} flexShrink={0} />
-<Box flexGrow={1} flexShrink={1} minWidth={0} alignItems="flex-start">
-<Button key={`report-${r.id}-${gen}`} label={cut(r.title, line - (digit ? 25 : 22))} plain hotkey={digit} onPress={() => openReport($, r.id)} />
-</Box>
-</Box>
-<Box width={6} flexShrink={0} justifyContent="flex-end">
-<Text dimColor>{when(r.at, now)}</Text>
-</Box>
-<Button key={`archive-${r.id}-${gen}`} label="Archive" plain dimColor onPress={() => archiveReport($, r, true)} />
-</Box>
-)
-}
-const rows = (group: Report[][]) => (
-<Box flexDirection="column" flexShrink={0}>
-{group.map(row)}
-</Box>
-)
-const more = (key: string, left: number, onPress: () => void) =>
-left > 0 ? (
-<Box key={key} flexDirection="row" gap={1} height={1} overflow="hidden" alignItems="flex-start" flexShrink={0}>
-<Box width={1} flexShrink={0} />
-<Button key={`${key}-${gen}`} label={`Show ${Math.min(RESULTS_PAGE, left)} more`} plain dimColor onPress={() => void ((presses += 1), onPress(), redraw($))} />
-</Box>
-) : null
-return (
-<Box key="reports" flexDirection="column" gap={1} flexGrow={1}>
-<Box key="reports-head" flexDirection="row" alignItems="center" gap={2} backgroundColor={FILL} paddingX={2} paddingY={1} flexShrink={0}>
-<Box flexGrow={1} flexShrink={1} minWidth={0} flexDirection="row" alignItems="center" gap={1}>
-<Text bold>Results</Text>
-<Text dimColor>{`${entries.length}`}</Text>
-</Box>
-{fresh ? <Button key={`reports-fresh-${gen}`} label={`Show ${fresh} new ${fresh === 1 ? 'result' : 'results'}`} onPress={() => void openReports($).catch(err => log($, `reports not opened: ${String(err)}`))} /> : null}
-</Box>
-{!shown.length && !gone.length ? <Text dimColor>No results yet.</Text> : null}
-{recent.length ? band(ui, 'reports-recent', 'Newest', '', rows(recent)) : null}
-{earlier.length || gone.length ? (
-<Box key="reports-folded" flexDirection="column" backgroundColor={FILL} paddingX={2} paddingY={1} flexShrink={0}>
-{earlier.length ? fold('earlier-fold', `Earlier ${earlier.length}`, isEarlierOpen, () => ((isEarlierOpen = !isEarlierOpen), (earlierMost = RESULTS_PAGE))) : null}
-{earlier.length && isEarlierOpen ? rows(earlier.slice(0, earlierMost)) : null}
-{isEarlierOpen ? more('earlier-more', earlier.length - earlierMost, () => (earlierMost += RESULTS_PAGE)) : null}
-{gone.length ? fold('archived-fold', `Archived ${gone.length}`, isArchivedOpen, () => ((isArchivedOpen = !isArchivedOpen), (archivedMost = RESULTS_PAGE))) : null}
-{gone.length && isArchivedOpen
-? gone.slice(0, archivedMost).map(entry => {
-const r = entry[0]
-if (!r) return null
-return (
-<Box key={`archived-${r.id}`} flexDirection="row" alignItems="center" gap={2} height={1} overflow="hidden" flexShrink={0}>
-<Box flexDirection="row" gap={1} flexGrow={1} flexShrink={1} minWidth={0} alignItems="flex-start">
-<Box width={1} flexShrink={0} />
-<Button key={`report-${r.id}-${gen}`} label={cut(r.title, line - 24)} plain dimColor onPress={() => openReport($, r.id)} />
-</Box>
-<Box width={6} flexShrink={0} justifyContent="flex-end">
-<Text dimColor>{when(r.at, now)}</Text>
-</Box>
-<Button key={`unarchive-${r.id}-${gen}`} label="Bring back" plain onPress={() => archiveReport($, r, false)} />
-</Box>
-)
-})
-: null}
-{isArchivedOpen ? more('archived-more', gone.length - archivedMost, () => (archivedMost += RESULTS_PAGE)) : null}
-</Box>
-) : null}
-</Box>
-)
-}
 const releaseAsk = (card?: Todo) => (card && needsPerson(card) ? asksOf(card).find(ask => ask.release && ask.choices?.[0]) : undefined)
 const pushedNow = new Map<string, { at: number; label: string }>()
 const pushedLine = (card?: Todo) => (card ? pushedSaid(pushedNow.get(card.id) ?? card.pushed, releaseAsk(card)?.at ?? 0, card) : '')
@@ -3517,14 +3413,14 @@ await log($, `${target} not opened beside the chat: ${cut(textOf(shown), 160)}`)
 const opened = await openOn($, target)
 if (opened.exitCode !== 0) await log($, `${target} not opened: ${opened.stderr}`)
 }
-const glancePic = async ($: EngineInterface, g: Glance, r?: Report): Promise<GlancePic> => {
+const glancePic = async ($: EngineInterface, g: Glance, r?: Report, most?: number): Promise<GlancePic> => {
 for (const path of g.see) {
 const kept = r?.files.find(file => fileName(file) === fileName(path))
 const at = kept && r ? `${reportPath(r)}/${kept}` : path
 const stat = await $.fs.stat(at).catch(() => undefined)
 if (stat?.kind !== 'file') continue
-const large = largeOf($, at, `${at}:${stat.mtimeMs}:${stat.size}`)
-return large ? { bands: large.bands, alt: fileName(at) } : undefined
+const large = largeOf($, at, `${at}:${stat.mtimeMs}:${stat.size}`, most)
+return large ? { bands: large.bands, alt: fileName(at), path: at } : undefined
 }
 return undefined
 }
@@ -3546,16 +3442,31 @@ fold: () => void ((presses += 1), glanceOpen.has(key) ? glanceOpen.delete(key) :
 }
 type Thumb = { source: string; width: number; height: number } | null
 const ASKED_SHOWN = 600
-const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: Report[], now: number, at: number, thumb: Thumb, height = 0, files: FilesMade = { made: [] }, surface = '', glance: { pic?: GlancePic; card?: Todo } = {}) => {
+const PICTURES_LARGE = 3
+const PAGE_SHARES = [200_000, 150_000, 110_000, 80_000, 60_000, 45_000, 35_000, 25_000]
+const pageLess = new Map<string, number>()
+const pageShare = (words: number, count: number, less = 0) => {
+const room = (FIT_CHARS - 2 * Math.min(words, REPORT_CHARS) - 30_000) / Math.max(1, count)
+const at = PAGE_SHARES.findIndex(step => step <= room)
+return at < 0 ? 0 : (PAGE_SHARES[Math.min(PAGE_SHARES.length - 1, at + less)] ?? 0)
+}
+const OWN_MOST = 6
+const ownAll = new Set<string>()
+const reportShown = ($: EngineInterface, ui: Ui, r: Report, text: string, list: Report[], now: number, at: number, thumb: Thumb, height = 0, given: FilesMade = { made: [] }, surface = '', glance: { pic?: GlancePic; card?: Todo; whole?: string; more?: NonNullable<GlancePic>[] } = {}) => {
 const { Box, Button, Markdown, Text } = ui
 const g = glanceOf(text)
 const fullKey = `page-${r.id}`
-const isFull = !g || glanceOpen.has(fullKey)
+const isFull = true
+const files: FilesMade = { ...given, made: given.made.filter(one => (text.includes(one.path) || one.path.startsWith(`${reportPath(r)}/`)) && ![glance.pic, ...(glance.more ?? [])].some(drawn => drawn?.alt === one.name)) }
 const table = ui as Ui & { Svg?: (props: { key?: string; source: string; alt: string; width?: number; height?: number }) => JSX.Element }
 const rounds = (entriesOf(list.filter(one => Boolean(one.archived) === Boolean(r.archived))).find(entry => entry.some(one => one.id === r.id)) ?? []).filter(one => one.id !== r.id)
 const others = list.filter(one => one.id !== r.id && !rounds.includes(one) && (one.id === r.from || one.from === r.id || subjectOf(one) === subjectOf(r)))
-const kin = [...rounds, ...others.slice(0, Math.max(0, 8 - rounds.length))]
-const pictures = r.files.map(file => ({ file, path: `${reportPath(r)}/${file}`, href: `file://${encodeURI(`${reportPath(r)}/${file}`)}` }))
+const own = r.agent ? list.filter(one => one.agent === r.agent).sort((a, b) => b.at - a.at) : []
+const ownShown = ownAll.has(r.agent ?? '') ? own : own.slice(0, OWN_MOST)
+const rest = [...rounds, ...others].filter(one => !own.includes(one))
+const kin = rest.slice(0, 8)
+const large = surface === 'terminal' ? [] : [glance.pic?.alt, ...(glance.more ?? []).map(one => one.alt)]
+const pictures = r.files.filter(file => !large.includes(fileName(file))).map(file => ({ file, path: `${reportPath(r)}/${file}`, href: `file://${encodeURI(`${reportPath(r)}/${file}`)}` }))
 const how = (one: Report) =>
 [one.id === r.from ? 'this result came from it' : one.from === r.id ? 'came from this result' : rounds.includes(one) ? (one.at < r.at ? 'earlier result' : 'later result') : '', one.archived ? 'archived' : ''].filter(Boolean).join(' · ')
 const pane = paneOf(r)
@@ -3572,13 +3483,16 @@ return (
 </Box>
 <Button key={`report-archive-${gen}`} label={r.archived ? 'Bring back' : 'Archive'} onPress={() => archiveReport($, r, !r.archived)} />
 </Box>
+{glance.whole
+? band(ui, 'report-whole', 'The whole task', '', <Markdown key={`report-whole-${r.id}`} text={glance.whole} />)
+: null}
 {/* What the person asked, in their own words, before anything the task says of it; then the answer, where it is, its picture
           and what can be done with it */}
 {r.asked || g
 ? band(
 ui,
 'report-asked',
-r.asked ? 'You asked' : 'Result',
+r.asked ? (own.length > 1 && own.at(-1)?.id !== r.id ? 'You said' : 'You asked') : 'Result',
 '',
 <Box flexDirection="column" gap={1}>
 {r.asked ? <Text dimColor wrap="wrap">{`“${quoted(r.asked, ASKED_SHOWN)}”`}</Text> : null}
@@ -3586,11 +3500,24 @@ r.asked ? 'You asked' : 'Result',
 </Box>,
 )
 : null}
-{g ? (
-<Box key="report-fold" flexDirection="column" backgroundColor={FILL} paddingX={2} paddingY={1} flexShrink={0}>
-<Button key={`report-fold-${gen}`} label={`${isFull ? '▾' : '▸'} In full`} plain onPress={() => void ((presses += 1), isFull ? glanceOpen.delete(fullKey) : glanceOpen.add(fullKey), redraw($))} />
+{glance.more?.length && table.Svg
+? band(
+ui,
+'report-more',
+'Pictures',
+'',
+<Box flexDirection="column" gap={1}>
+{glance.more.map((one, n) => (
+<Box key={`report-more-${n}`} flexDirection="column">
+<Box flexDirection="row">
+<Button key={`report-more-open-${n}-${gen}`} label={bareName(one.alt).replace(/[-_]+/g, ' ')} plain dimColor hover={{ underline: true }} onPress={press => void ((presses += 1), showPicture($, one.path ?? '', pane, '', press.surface))} />
 </Box>
-) : null}
+{one.bands.map((source, band) => (table.Svg ? <table.Svg key={`report-more-${n}-${band}`} source={source} alt={`Picture: ${one.alt}`} /> : null))}
+</Box>
+))}
+</Box>,
+)
+: null}
 {isFull && hasTiles ? band(ui, 'report-files', 'Files', '', madeTiles($, ui, files, pane, `report-files-${r.id}`, r.id, undefined, `-${gen}`) ?? <Box />) : null}
 {isFull && waitsOf(r).length
 ? band(
@@ -3637,15 +3564,15 @@ ui,
 ),
 )
 : null}
-{isFull ? band(
+{isFull && (!g || g.rest.trim()) ? band(
 ui,
 'report-text',
-g ? 'The whole result' : 'In full',
+g ? 'In detail' : 'In full',
 '',
 <Box flexDirection="column" alignItems="flex-start" gap={1}>
 <Markdown
 key={`report-text-${r.id}`}
-text={text.length > REPORT_CHARS ? `${text.slice(0, REPORT_CHARS)}\n\n…` : text}
+text={(g ? g.rest.trim() : text).length > REPORT_CHARS ? `${(g ? g.rest.trim() : text).slice(0, REPORT_CHARS)}\n\n…` : g ? g.rest.trim() : text}
 onLinkPress={link => {
 const to = pictures.findIndex(one => link.href.endsWith(`/${fileName(one.file)}`) || link.href === one.path)
 if (to >= 0) show(to)
@@ -3654,6 +3581,24 @@ if (to >= 0) show(to)
 {pasteRow($, ui, `report-${r.id}`, text, '', 80, 8)}
 </Box>,
 ) : null}
+{own.length > 1
+? band(
+ui,
+'report-own',
+'Each time it handed in',
+`${own.length}`,
+<Box flexDirection="column" alignItems="flex-start">
+{ownShown.map(one =>
+one.id === r.id ? (
+<Button key={`report-own-${one.id}-${gen}`} label={`▸ ${dated(one.at, now)} · ${cut(one.gist || one.title, 70)}`} plain onPress={() => undefined} />
+) : (
+<Button key={`report-kin-${one.id}-${gen}`} label={`  ${dated(one.at, now)} · ${cut(one.gist || one.title, 70)}`} plain dimColor hover={{ underline: true }} onPress={() => openReport($, one.id)} />
+),
+)}
+{own.length > ownShown.length ? <Button key={`report-own-all-${gen}`} label={`Show all ${own.length}`} plain dimColor onPress={() => void ((presses += 1), ownAll.add(r.agent ?? ''), redraw($))} /> : null}
+</Box>,
+)
+: null}
 {band(
 ui,
 'report-carry',
@@ -4977,7 +4922,7 @@ ui,
 '',
 <Box flexDirection="column" gap={1}>
 <Text wrap="wrap">Each message you send in a chat starts a task that Claude does in the background, so the chat stays small and free for your next message.</Text>
-<Text wrap="wrap">This panel shows each task as a card with its to-dos. When a task finishes, Codopus saves its result under Results.</Text>
+<Text wrap="wrap">This panel shows each task as a card with its to-dos. When a task finishes, its card says what it found, and it stays under Done with its result.</Text>
 <Text wrap="wrap">Codopus saves your words, the topics you work on and every result as plain files under Memory. Stats adds up what your tasks cost and the time they saved.</Text>
 </Box>,
 )}
@@ -5231,20 +5176,26 @@ const LARGE_SIZES: [number, number][] = [
 [1000, 70],
 [1000, 55],
 [800, 60],
+[800, 45],
 [600, 60],
+[600, 45],
+[480, 50],
 ]
 const LARGE_CHARS = 130_000
 const LARGE_TOTAL = 200_000
+const widestFor = (most: number) => (most >= 150_000 ? 2000 : most >= 80_000 ? 1400 : most >= 45_000 ? 1000 : 800)
 type Large = { bands: string[]; width: number; height: number } | null
+const LARGES_KEPT = 24
 const larges = new Map<string, Large>()
 const making = new Map<string, Promise<Large>>()
+let largeLine: Promise<unknown> = Promise.resolve()
 let largeMade = 0
-const makeLarge = async ($: EngineInterface, path: string, size: number): Promise<Large> => {
+const makeLarge = async ($: EngineInterface, path: string, size: number, budget = LARGE_TOTAL): Promise<Large> => {
 if (/\.svg$/i.test(path)) {
 if (size > LARGE_CHARS * 2) return null
 const text = await readOr($, path)
 const from = text.indexOf('<svg')
-return from >= 0 && text.length - from <= LARGE_CHARS ? { bands: [text.slice(from)], width: 0, height: 0 } : null
+return from >= 0 && text.length - from <= Math.min(LARGE_CHARS, budget) ? { bands: [text.slice(from)], width: 0, height: 0 } : null
 }
 if (!RASTER.test(path)) return null
 const got = await runOn($, [sips($), '-g', 'pixelWidth', '-g', 'pixelHeight', '-g', 'hasAlpha', path]).catch(() => ({ exitCode: 1, stdout: '' }))
@@ -5256,7 +5207,7 @@ largeMade += 1
 const base = `${dir}/thumbs/large-${Math.round(await nowOf($))}-${largeMade}`
 await runOn($, ['mkdir', '-p', `${dir}/thumbs`])
 try {
-const sizes = [...new Map(LARGE_SIZES.map(([w, quality]) => [`${Math.min(w, width)}:${quality}`, [Math.min(w, width), quality] as const])).values()]
+const sizes = [...new Map(LARGE_SIZES.filter(([w]) => w <= widestFor(budget)).map(([w, quality]) => [`${Math.min(w, width)}:${quality}`, [Math.min(w, width), quality] as const])).values()]
 for (const format of formats)
 for (const [most, quality] of format === 'png' ? [...new Map(sizes.map(([w]) => [w, [w, 0] as const])).values()] : sizes) {
 const wide = `${base}-${most}.png`
@@ -5284,7 +5235,7 @@ band = Math.max(16, Math.floor((rows * LARGE_CHARS * 0.9) / source.length))
 continue
 }
 total += source.length
-if (total > LARGE_TOTAL) {
+if (total > budget) {
 isTooMany = true
 break
 }
@@ -5301,21 +5252,25 @@ return null
 await runOn($, ['sh', '-c', 'rm -f "$1"-*', 'sh', base]).catch(() => undefined)
 }
 }
-const largeOf = ($: EngineInterface, path: string, id: string): Large | undefined => {
-if (larges.has(id)) return larges.get(id) ?? null
-if (!making.has(id))
+const largeOf = ($: EngineInterface, path: string, id: string, most = LARGE_TOTAL): Large | undefined => {
+const at = most === LARGE_TOTAL ? id : `${id}:${most}`
+if (larges.has(at)) return larges.get(at) ?? null
+if (!making.has(at)) {
+const made = largeLine.then(() => makeLarge($, path, Number(id.split(':').pop()) || 0, most))
+largeLine = made.catch(() => undefined)
 making.set(
-id,
-makeLarge($, path, Number(id.split(':').pop()) || 0)
+at,
+made
 .catch(err => (void log($, `large copy of ${path} not made: ${String(err)}`), null))
 .then(one => {
-if (larges.size >= 6) larges.delete(larges.keys().next().value ?? '')
-larges.set(id, one)
-making.delete(id)
+if (larges.size >= LARGES_KEPT) larges.delete(larges.keys().next().value ?? '')
+larges.set(at, one)
+making.delete(at)
 drawAgain($)
 return one
 }),
 )
+}
 return undefined
 }
 const pictureView = async ($: EngineInterface, e: Parameters<EngineInterface['ui']['resolve']>[0], path = pictureShown) => {
@@ -5925,19 +5880,6 @@ const opened = await openOn($, one.path)
 if (opened.exitCode !== 0) await log($, `${one.path} not opened: ${opened.stderr}`)
 }
 const openPiles = new Set<string>()
-const serversOf = (one: Todo) => (one.chat ? [] : [...new Set(jobsOf(one).filter(job => job.kind === 'server' && job.port && !isScreenStart(job.cmd)).map(job => String(job.port)))])
-const seeItems = ($: EngineInterface, one: Todo, onOpenWork: () => void): OpenItem[] => [
-...shownItems(one.shown, (made, surface) => void ((presses += 1), openMade($, made, '', '', surface as RenderSurface))),
-...serversOf(one).filter(port => !one.shown?.some(given => given.open.includes(`localhost:${port}`))).map(port => ({ key: `server-${port}`, label: `localhost:${port} ↗`, kind: 'link' as const, alt: 'Server', onPress: () => void ((presses += 1), openOn($, `http://localhost:${port}`).catch(err => log($, `server page not opened: ${String(err)}`))) })),
-...thingsOf({ made: (madeNow($, one)?.made ?? []).filter(made => made.isNamed && !one.shown?.some(given => given.open === made.path)) }, () => false).map(thing => ({
-key: thing.key,
-label: `${middleCut(thing.label, 26)}${thing.kind === 'link' ? ' ↗' : ''}`,
-kind: thing.kind,
-alt: thing.kind === 'link' ? 'Link' : thing.kind === 'artifact' ? 'Artifact' : madeKindOf(thing.kind).one.replace(/^\w/, c => c.toUpperCase()),
-path: thing.files[0]?.path,
-onPress: (press: { surface?: string }) => void ((presses += 1), thing.files.length > 1 ? onOpenWork() : thing.files[0] ? openMade($, thing.files[0], '', '', press.surface as RenderSurface) : undefined),
-})),
-]
 const madeTiles = ($: EngineInterface, ui: Ui, files: FilesMade, pane: string, key: string, owner: string, surface?: RenderSurface, gen = '', isLean = false) => {
 if (!files.made.length && !files.code) return null
 const { Box, Button, Text } = ui
@@ -8433,11 +8375,6 @@ return { ask: ask || (was?.text ?? ''), line: `${line}${was && !sent?.whole ? go
 if (back) return { ask: back.text, line: WITHDRAWN_LINE }
 return last && !isOver && !isBrief && !one.chat && !asksOf(one).length && isGateFree(one) ? { ask: last.text, line: `${answeredLine(cut(last.said, most), last.isPress, last.came)}${goesOf(one, last)}`, was: last } : undefined
 }
-const answeredKept = (one: Todo, now: number) => {
-const sent = sentReplies.get(one.id)
-const isShown = isAnswerShown(one) && !isActingOnReply(one) && Boolean(sentLine(one, now)) && sent?.ask !== CHANGE_WHAT
-return (one.answered ?? []).filter(was => !(isShown && sent?.ask === was.text && (sent.askAt ?? was.at) === was.at))
-}
 let loosePressed: { text: string; at: number }[] = []
 const pressedLine = ($: EngineInterface, card: string, label: string, said = '', whole = '') => {
 if (!card) return looseLine($, `✓ ${whole || `You pressed “${label}”`}${said ? ` · ${said}` : ''}`)
@@ -10416,7 +10353,7 @@ if (confirmed) return void (await runConfirmed($, top, agent, runnable, confirme
 const isRelease = releaseCalls(runnable.command, pluginRoot($), runnable.cwd).length > 0
 const told = await $.model.complete({ model: NAMING_MODEL, system: PLAIN_SYSTEM, prompt: plainPrompt(runnable.command, runnable.description, refusal.reason), maxTokens: 300, effort: 'low', timeoutMs: 20_000 }).catch(() => undefined)
 const plain = (told?.isAnswered ? plainLines(told.text) : undefined) ?? plainFallback(runnable.description)
-const details = [...plain, runDetails(runnable, refusal.reason), isRelease ? RELEASE_SECOND_PRESS : '', own?.parentId ? `A helper of this task wanted it: “${titleOf(own)}”.` : '', outside ? OUTSIDE_COMMAND(shortPath(cwd, 80), shortPath(outside, 80), outside) : '', PRESS_ONLY].filter(Boolean).join('\n\n')
+const details = [...plain, runDetails(runnable, refusal.reason), isRelease ? RELEASE_SECOND_PRESS : '', own?.parentId ? `A helper of this task wanted it: “${titleOf(own)}”.` : '', outside ? OUTSIDE_COMMAND(shortPath(cwd, 80), shortPath(outside, 80), outside) : ''].filter(Boolean).join('\n\n')
 const asked = isRelease ? BLOCKED_RELEASE_ASK : BLOCKED_ASK
 const at = await nowOf($)
 let isPut = false
@@ -10602,7 +10539,7 @@ const offerRun = async ($: EngineInterface, card: string, from: string, askAt: n
 await saveRuns($, list => [...list.filter(one => !isSameRun(one, { card, askAt })), { card, from, askAt, ...runnable }])
 if (dir) void runOn($, ['find', `${dir}/runs`, '-type', 'f', '-name', '*.log', '-mtime', '+1', '-delete'], { timeoutMs: 15_000 }).catch(() => undefined)
 }
-const runDetails = (run: { cwd: string; limitMs: number }, reason = '') => `Runs once in ${shortPath(run.cwd, 60)}, for at most ${limitText(run.limitMs)}${reason ? ` · blocked as “${reason}”` : ''}.`
+const runDetails = (run: { cwd: string; limitMs: number }, reason = '') => `${reason ? `Blocked as “${reason}”. ` : ''}Only your press on Allow runs it: once, in ${shortPath(run.cwd, 60)}, for at most ${limitText(run.limitMs)}.`
 const runIt = async ($: EngineInterface, one: Todo) => {
 presses += 1
 await readRuns($).catch(err => log($, `runs not read for a press: ${String(err)}`))
@@ -11945,10 +11882,7 @@ waitsDue = false
 if (!e.text.split(WAITS_NOW).join('').trim()) quietTurns.add(e.turnId)
 }
 if (e.agentId === undefined && e.text.includes(RESULT_NOW)) {
-const lines = [...resultsOnWay].filter(([line]) => e.text.includes(line))
-const carried = handedIn(e.text).map(one => one.id)
-for (const [line, one] of resultsOnWay) if (lines.some(([l]) => l === line) || one.ids.some(id => carried.includes(id))) resultsOnWay.delete(line)
-await resultsTaken($, carried, 'in a line of its own')
+const lines = await lineTurned(resultsOnWay, e.text, handedIn(e.text).map(one => one.id), ids => resultsTaken($, ids, 'in a line of its own'))
 const says = resultTurnSays(e.text, lines, quietHeld)
 if (says) (quietTurns.delete(e.turnId), resultTurns.set(e.turnId, says))
 }
@@ -14240,6 +14174,12 @@ const refused = handbackRefused(await ownCards($), agent)
 if (refused) return (await log($, `work ${agent}'s hand-back refused: ${refused.slice(0, 60)}`), { deny: refused })
 const given = String((e as { message?: unknown }).message ?? '').trim()
 const asker = (await ownCards($)).find(one => one.id === agent)
+const back = dir && !isOff && !flowAgents.has(agent) ? wordsBack(asker, given) : undefined
+if (back) {
+if (back.isUnread) await markRead($, agent).catch(() => undefined)
+await log($, `work ${agent}'s hand-back refused: ${back.why}`)
+return { deny: named(back.text) }
+}
 if (dir && !isOff && asker && !asker.parentId && !asker.flagged && !flowAgents.has(agent) && given && !shortOf(given) && !longAsked.has(agent)) {
 longAsked.add(agent)
 await log($, `work ${agent}'s hand-back refused once: ${wordCountOf(given)} words with no short result at its start`)
@@ -14506,6 +14446,7 @@ return next(e)
 on('ui.scroll', async ($, e, next) => {
 if (e.origin.kind === 'person' && e.requestId === LIST && Math.abs(e.by ?? 0) <= 8) keptPlace.clear()
 if (e.origin.kind === 'person' && (e.requestId === LIST || e.requestId.startsWith(WORK_PANE) || e.requestId.startsWith(FLOW_PANE))) await engage($)
+if (e.origin.kind === 'person' && e.requestId.startsWith(WORK_PANE) && (e.by ?? 0) > 0 && e.offset >= e.contentRows - e.bodyRows) $.clock.after(50, () => void $.ui.scroll({ in: e.requestId, to: 'end' }).catch(() => undefined))
 return next(e)
 }).catch(($, e, next) => next(e))
 on('ui.select', { plugin: 'codopus' }, async ($, e, next) => (freeTimes($), next(e)))
@@ -14801,7 +14742,6 @@ const input = e as unknown as { text?: string; decision?: boolean; task?: string
 const asked = Array.isArray(input.questions) ? input.questions.map(one => oneLine(typeof one === 'string' ? one : '').slice(0, QUESTION_CHARS)).filter(Boolean).slice(0, QUESTIONS_KEPT) : undefined
 const answers = choicesOf(input.choices, LEAVES_OPEN)
 const text = oneLine(input.text ?? '').slice(0, NOTE_CHARS)
-const toShow = cardShows((e as { show?: unknown }).show)
 if (!text) return { result: 'A note needs its text.' }
 if (e.agentId === undefined) return { result: "Only a background task writes notes." }
 const about = cut(aboutOf(input.details), ASK_DETAILS)
@@ -14810,8 +14750,15 @@ const lacks = asked?.length && !(await asksUnchecked($)) ? thinAsk(about, result
 if (lacks) {
 return { result: named(ASK_THIN(lacks, resultChoices(asked ?? [], answers).length > 0, true)) }
 }
+if (claimsScreen(text) && !isWindows && !isLinux) {
+const cardsNow = await read($, todos)
+const serving = screenOf(cardsNow.find(one => one.id === topOf(cardsNow, e.agentId ?? ''))) ?? ''
+const seen = serving ? await runOn($, [`${pluginRoot($)}/bin/screen`, serving, 'windows', '--json'], { timeoutMs: 10_000 }).catch(() => undefined) : undefined
+const off = seen?.exitCode === 0 ? screenClaimBack(text, seen.stdout, runnerAt(pluginRoot($), 'screen'), serving) : ''
+if (off) return { result: named(off) }
+}
 const kind: Entry['kind'] = input.decision ? 'decision' : 'note'
-await change($, e.agentId, (one, at) => ({ ...one, entries: [...one.entries, { at, kind, text }].slice(-ENTRIES_KEPT), ...(toShow && one.id === e.agentId ? { shown: toShow.length ? toShow : undefined } : {}), ...(asked && one.id === e.agentId ? { questions: asked.length ? asked : undefined, questionChoices: asked.length && answers.length ? answers : undefined, questionDetails: asked.length && about ? about : undefined } : {}) }))
+await change($, e.agentId, (one, at) => ({ ...one, entries: [...one.entries, { at, kind, text }].slice(-ENTRIES_KEPT), ...(asked && one.id === e.agentId ? { questions: asked.length ? asked : undefined, questionChoices: asked.length && answers.length ? answers : undefined, questionDetails: asked.length && about ? about : undefined } : {}) }))
 const task = oneLine(input.task ?? '').slice(0, 400)
 if (!task) return { result: 'Noted.' }
 const list = await read($, todos)
@@ -15610,6 +15557,7 @@ if (plan && task && !(await panelStart($, task))) await planChange($, id, again 
 task: id => openWork($, id),
 done: (id, item, task) => void (dismiss($, task).catch(fail('card not marked done')), planChange($, id, plan => planTicked(plan, item)).catch(fail('not marked done'))),
 meet: (kind, about) => void meetPlan($, kind, about).catch(fail('talk not opened')),
+finish: id => void planChange($, id, plan => ({ ...plan, done: !plan.done })).catch(fail('not marked done')),
 drop: id => void runOn($, ['rm', '-f', planPath(id)]).then(() => ((plansHeld = undefined), drawAgain($), $.ui.close({ id: planPane(id, '') }))).catch(fail('not removed')),
 }
 }
@@ -15617,7 +15565,7 @@ const plansShown = async ($: EngineInterface, ui: Ui, surface: string, now: numb
 const plans = await plansFor($)
 const look = planLook(surface, now, columns)
 const live = plansLive(ui, plans, look, planActs($))
-return { n: plans.length, live, ids: new Set(live.flatMap(one => [...one.ids])), node: plansPart(ui, plans, tasksView.filter, look, planActs($)) }
+return { n: plans.filter(one => !one.done).length, live, ids: new Set(live.flatMap(one => [...one.ids])), node: plansPart(ui, plans, tasksView.filter, look, planActs($)) }
 }
 const resultFile = async ($: EngineInterface, task: string) => {
 const r = (await ownReports($)).filter(one => one.agent === task).sort((a, b) => b.at - a.at)[0]
@@ -15733,7 +15681,6 @@ await $.ui.open({ id: LIST, title: LIST_TITLE, rows: PANEL_ROWS, focus: true })
 const refreshPanel = async ($: EngineInterface) => {
 presses += 1
 tasksReset()
-;((isEarlierOpen = false), (isArchivedOpen = false), (earlierMost = RESULTS_PAGE), (archivedMost = RESULTS_PAGE))
 for (const kept of [folds, pictureIn, openPiles, diffWhole, flowPicked, paneSqueezed, lessTried, tooBigLogged, tabFails, topPlaces, listOffsets, heldDrawings, drawnPanes, shownSigns, shownAts, freshUnderWay, freshDrawn, madeAgain]) kept.clear()
 const [, panes] = await Promise.all([update($, view, () => ({ openId: '' })), $.ui.panes().catch(() => [])])
 const others = panes.filter(pane => pane.id !== LIST)
@@ -15816,7 +15763,7 @@ const panelHooks = (on: On) => {
 on('ui.render', { component: 'Pane' }, async ($, e, next) => (await givenIfDrawn($, e, await (async () => {
 const id = e.requestId ?? ''
 await noteTabAsked($, id)
-const isTab = [REPORTS_PANE, PROGRESS_PANE, CONFIG_PANE, ABOUT_PANE, FEEDBACK_PANE, CHANGELOG_PANE, PICTURE_PANE, PANE].includes(id) || [WORK_PANE, FLOW_PANE, MEMORY_PANE, LOG_PANE, DIFF_PANE, PLAN_PANE, 'report-'].some(start => id.startsWith(start))
+const isTab = [PROGRESS_PANE, CONFIG_PANE, ABOUT_PANE, FEEDBACK_PANE, CHANGELOG_PANE, PICTURE_PANE, PANE].includes(id) || [WORK_PANE, FLOW_PANE, MEMORY_PANE, LOG_PANE, DIFF_PANE, PLAN_PANE, 'report-'].some(start => id.startsWith(start))
 if (e.surface === 'desktop' && isTab && !id.startsWith(WORK_PANE) && !id.startsWith(FLOW_PANE)) {
 heldTabs.add(id)
 const key = `${id}|${e.surface}|${e.props.scroll.bodyRows}|${(e.props as { bodyColumns?: number }).bodyColumns ?? ''}|${e.props.scroll.offset > 0 ? 1 : 0}`
@@ -15852,7 +15799,6 @@ return (
 <Box flexDirection="column" gap={1}>
 <Box key="tab-back-row" flexDirection="row" gap={2} height={1} flexShrink={0} paddingX={2}>
 <Button key="tab-back" label="Close" plain hotkey="x" onPress={() => void backToPanel($, id).catch(err => log($, `not back to the panel: ${String(err)}`))} />
-{id.startsWith('report-') ? <Button key="tab-results" label="Results" plain hotkey="r" onPress={() => void openReports($).catch(err => log($, `reports not opened: ${String(err)}`))} /> : null}
 <Text dimColor wrap="truncate-end">{e.props.isFocused ? 'Esc: back to the chat' : 'ctrl+x then Tab to use the keys'}</Text>
 </Box>
 {body}
@@ -15945,6 +15891,7 @@ const chat = lit.me
 const at = await nowOf($)
 const resultsKept = await ownReports($, lit).catch(() => [] as Report[])
 const resultOf = (one: Todo) => resultsKept.filter(r => r.agent === one.id).sort((a, b) => b.at - a.at)[0]
+const viewReport = (one: Todo) => <Button key={`view-report-${one.id}-${presses}`} label="View report" onPress={() => openReport($, resultOf(one)?.id ?? '')} />
 if (paneId === LIST) doneDrawn.push(...own.filter(one => isDoneMoment(one, at)))
 const working = own.filter(one => one.status === 'working').sort((a, b) => a.startedAt - b.startedAt)
 const shownWork = own.filter(one => !isDismissed(one) || isDoneMoment(one, at)).filter(one => stage(one) === 'working' || stage(one) === 'waiting' || staysUp(one) || isLingering(one, at) || isDoneMoment(one, at) || runningOn(one.id).length > 0)
@@ -16159,10 +16106,6 @@ p.page ? (
 <Text dimColor={p.where !== 'mac'} wrap="wrap">{placeLine(p)}</Text>
 </Box>
 )
-const toSee = (one: Todo): OpenItem[] => [
-...(one.status === 'working' && !one.chat && resultOf(one) ? [{ key: 'part', label: 'Result so far', kind: 'doc' as const, alt: 'Result', onPress: () => openReport($, resultOf(one)?.id ?? '') }] : []),
-...seeItems($, one, () => openWork($, one.id)),
-]
 const gistOf1 = (one: Todo) => (looksDelivered(one) && !one.chat ? (resultOf(one)?.gist ?? '') : '')
 const gistRows = (one: Todo) => (gistOf1(one) ? (gistOf1(one).length > perRow ? 2 : 1) : 0)
 const small = (one: Todo) => {
@@ -16173,7 +16116,6 @@ const kept = one.items.filter(item => item.state !== 'dropped')
 const done = kept.filter(item => item.state === 'done').length
 const tree = treeUnder(one)
 treeRows.set(one.id, tree.length)
-const toOpen = toSee(one)
 const scope = `card-${one.id}`
 drawnOrder.push(one.id)
 const isMoment = isMomentNow && !isAbovePrompt
@@ -16243,11 +16185,6 @@ return there && pressOf(there) ? (
 </Box>
 {facts(one, false, kept.length > 0 && !stepLine(one, kept) ? `${done} of ${kept.length} to-dos done` : '')}
 </Box>
-{toOpen.length && !(paneId === LIST && squeeze >= 3) ? (
-<Box key={`made-lead-${one.id}`} paddingLeft={lead}>
-{openRow(table, `made-${one.id}`, toOpen, presses, () => void ((presses += 1), openWork($, one.id)))}
-</Box>
-) : null}
 {stepLine(one, kept)}
 {/* Every part under the title starts at the title's own left edge (lead). What the card waits on, each a block, in
                 the order it came */}
@@ -16315,7 +16252,7 @@ return there && pressOf(there) ? (
 <Button key={`change-${one.id}-${presses}`} label={isBarOpen('change', one.id) ? 'Close' : one.questions?.length ? 'Reply' : 'Give feedback'} variant={isBarOpen('change', one.id) ? undefined : 'primary'} onPress={press => openBar($, isBarOpen('change', one.id) ? undefined : { kind: 'change', id: one.id }, press.surface)} />
 ) : null}
 {canDismiss(one) && isMeeting ? <Button key={`meet-${one.id}-${presses}`} label={TALK_LABEL} onPress={() => void ((presses += 1), meetDelivery($, one.id).catch(err => log($, `talk not opened: ${String(err)}`)))} /> : null}
-{resultOf(one) ? <Button key={`view-report-${one.id}-${presses}`} label="View report" onPress={() => openReport($, resultOf(one)?.id ?? '')} /> : null}
+{resultOf(one) ? viewReport(one) : null}
 {canDismiss(one) ? <Button key={`dismiss-${one.id}-${presses}`} label="Mark as done" onPress={() => void ((presses += 1), dismiss($, one.id).catch(err => log($, `card not marked done: ${String(err)}`)))} /> : null}
 </Box>
 ) : null}
@@ -16836,14 +16773,11 @@ const part = (key: string, name: string, side: string, body: JSX.Element) => (
 {body}
 </Box>
 )
-const row = (key: string, mark: JSX.Element, item: Item, under = '') => (
+const row = (key: string, mark: JSX.Element, item: Item) => (
 <Box key={key} flexDirection="row" alignItems="flex-start" gap={1}>
 {mark}
-<Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
-<Text wrap="wrap" dimColor={item.state !== 'doing'} strikethrough={item.state === 'dropped'}>
-{item.text}
-</Text>
-{under ? <Text wrap="wrap" dimColor>{under}</Text> : null}
+<Box flexGrow={1} flexShrink={1} minWidth={0}>
+<Text wrap="wrap" dimColor strikethrough={item.state === 'dropped'}>{item.text}</Text>
 </Box>
 </Box>
 )
@@ -16852,79 +16786,77 @@ const opener = (at: number, label: string) => (
 <Button key={`fold-${at}-${presses}`} label={`${open.includes(at) ? '▾' : '▸'} ${label}`} plain dimColor onPress={() => fold(at)} />
 </Box>
 )
-const askPart = (one: Todo) => {
+const askedRows = (one: Todo) => {
 const whole = quoted(one.words, 1200)
 const short = cut(whole, room)
 const isLong = short !== whole
-return part(
-'part-ask',
-'Started from',
-'',
-<Box flexDirection="column">
-<Text wrap="wrap" dimColor>{`“${isLong && !open.includes(OPEN_ASK) ? short : whole}”`}</Text>
-{isLong ? opener(OPEN_ASK, open.includes(OPEN_ASK) ? 'Show less' : 'Show all') : null}
-</Box>,
-)
+return [<Text key="asked-words" wrap="wrap">{`“${isLong && !open.includes(OPEN_ASK) ? short : whole}”`}</Text>, isLong ? opener(OPEN_ASK, open.includes(OPEN_ASK) ? 'Show less' : 'Show all') : null]
 }
-const todoPart = (one: Todo) => {
+const askedBlock = (one: Todo) => (
+<Box key="talk-asked" flexDirection="column" alignItems="flex-start" backgroundColor={FILL} paddingX={2} paddingY={1} width="100%">
+<Text dimColor>{`You asked${one.startedAt ? ` · ${clockAt(one.startedAt)}` : ''}`}</Text>
+{askedRows(one)}
+</Box>
+)
+const askPart = (one: Todo) => part('part-ask', 'You asked', '', <Box flexDirection="column">{askedRows(one)}</Box>)
+const doingNow = (one: Todo, lines: Line[] | undefined) => {
+if (stage(one) !== 'working' || one.chat) return ''
+const last = liveLinesOf(one.id, new Set((lines ?? []).flatMap(line => (line.id ? [line.id] : []))), at).at(-1)
+if (!last) return stepNow(one)
+const since = last.since !== undefined && at - last.since >= 3000 ? ` · ${took(at - last.since)}` : ''
+return last.kind === 'said' ? `Writing: …${oneLine(last.text).slice(-120)}` : last.kind === 'call' ? cut(`${last.head ?? 'Using a tool'}: ${last.text}`, room) + since : last.text
+}
+const todoRows = (one: Todo, lines: Line[] | undefined) => {
 const isWorking = one.status === 'working'
 const done = one.items.filter(item => item.state === 'done').length
 const kept = one.items.filter(item => item.state !== 'dropped').length
 const where = isWorking ? now(one) : ''
+const doing = doingNow(one, lines)
 const hasDoing = one.items.some(item => item.state === 'doing')
 const isFolded = done > DONE_FOLDED && !open.includes(OPEN_DONE)
-if (!one.items.length && !where) return null
+if (!one.items.length && !where && !doing) return null
 let isWhereSaid = false
-return part(
-'part-todos',
-'To-dos',
-kept ? `${done} of ${kept} done` : '',
-<Box flexDirection="column">
+const under = (key: string) =>
+where || doing ? (
+<Box key={key} flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
+{where ? <Text wrap="wrap">{cut(where, room)}</Text> : null}
+{doing && oneLine(doing) !== oneLine(where) ? <Text key="doing-now" dimColor wrap="truncate-end">{doing}</Text> : null}
+</Box>
+) : null
+return (
+<Box key="part-todos" flexDirection="column">
+{kept ? <Text dimColor>{`${done} of ${kept} to-dos done`}</Text> : null}
 {done > DONE_FOLDED ? opener(OPEN_DONE, isFolded ? `${done} done` : 'Hide done') : null}
 {one.items.map((item, i) => {
 if (item.state === 'done' && isFolded) return null
 if (item.state === 'doing') {
-const under = !isWhereSaid && where ? cut(where, room) : ''
+const isFirst = !isWhereSaid
 isWhereSaid = true
-return row(`todo-${i}`, isWorking ? live(`live-doing-${i}`) : <Text dimColor>○</Text>, item, under)
+return (
+<Box key={`todo-${i}`} flexDirection="row" alignItems="flex-start" gap={1}>
+{isWorking ? live(`live-doing-${i}`) : <Text dimColor>○</Text>}
+<Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
+<Text wrap="wrap" bold={isWorking} dimColor={false}>{item.text}</Text>
+{isFirst ? under(`under-${i}`) : null}
+</Box>
+</Box>
+)
 }
 const mark = item.state === 'done' ? <Text color="success" dimColor>✓</Text> : <Text dimColor>{item.state === 'dropped' ? '✕' : '○'}</Text>
 return row(`todo-${i}`, mark, item)
 })}
-{!hasDoing && where ? (
+{!hasDoing && (where || doing) ? (
 <Box key="where" flexDirection="row" alignItems="flex-start" gap={1}>
 {live('live-where')}
-<Box flexGrow={1} flexShrink={1} minWidth={0}>
-<Text wrap="wrap">{cut(where, room)}</Text>
-</Box>
+{under('under-where')}
 </Box>
 ) : null}
-</Box>,
+</Box>
 )
 }
 const underTwig = (t: Twig) => {
 if (t.run || t.ended) return null
-if (t.job) {
-const tail: string[] = []
-if (!tail.length) return null
-const inset = canOpenJob(t.job) ? lead : 0
-return (
-<Box key={`tail-${t.job.id}`} flexDirection="column" flexShrink={0}>
-{tail.map((line, n) =>
-twigUnder(
-t,
-`tail-${t.job?.id}-${n}`,
-<Box flexGrow={1} flexShrink={1} minWidth={0} backgroundColor={OUTPUT_FILL}>
-<Text dimColor wrap="truncate-end">
-{line}
-</Text>
-</Box>,
-inset,
-),
-)}
-</Box>
-)
-}
+if (t.job) return null
 const kid = t.one
 if (!kid || kid.status !== 'working') return null
 const kept = kid.items.filter(item => item.state !== 'dropped')
@@ -16963,8 +16895,10 @@ side,
 <Box flexDirection="column">{twigsOf(branches).flatMap(t => [t.ended ? endedGroupRow(t) : t.run ? endedRow(t) : t.job ? jobRow(t, 'details') : twigRow(t, 'details'), underTwig(t)])}</Box>,
 )
 }
+const takeBackButton = (one: Todo, where: string) =>
+canTakeBack(one, at) ? <Button key={`take-back-${where}-${one.id}-${heldAnswer(one, at)?.at ?? 0}`} label="Take back" plain onPress={() => void ((presses += 1), takeBack($, one, heldAnswer(one, at)?.at ?? 0).catch(err => log($, `answer not taken back: ${String(err)}`)))} /> : null
 const copyButton = (key: string, text: string) => <Button key={`copy-${key}-${presses}`} label={copiedKey === key ? '✓ Copied' : 'Copy'} plain dimColor onPress={press => copyAsk($, key, text, press.surface)} />
-const talk = (one: Todo, lines: Line[] | undefined, shots: Map<number, Pic[]>) => {
+const talk = (one: Todo, lines: Line[] | undefined, shots: Map<number, Pic[]>, isOwn = false) => {
 const drawing = uiOf($, e)
 const picturesOfRun = (block: Line[], at: number) => {
 const made = block.flatMap(line => shots.get(line.at ?? -1) ?? [])
@@ -16999,13 +16933,16 @@ onPress={press => ((presses += 1), redraw($), void showPicture($, pic.path, pane
 }
 let uses = 0
 const running = liveCalls.get(one.id)
-const shown = newest((lines ?? []).map(line => ({ ...line, at: line.isUse ? (uses += 1) : uses })), squeeze).filter(line => !(line.id && running?.has(line.id)))
+const numbered = (lines ?? []).map(line => ({ ...line, at: line.isUse ? (uses += 1) : uses }))
+const shown = newest(isOwn ? withAsked(numbered, one.answered, one.entries.filter(isOwnEntry), NOTE_CHARS) : numbered, squeeze).filter(line => !(line.id && running?.has(line.id)))
+const isSaidAbove = (text: string) => Boolean(one.words.trim()) && flat(text) === flat(one.words)
 const blocks = shown.reduce<Line[][]>((all, line) => {
 const last = all.at(-1)
 return line.kind === 'step' && last?.[0]?.kind === 'step' ? [...all.slice(0, -1), [...last, line]] : [...all, [line]]
 }, [])
 return (
 <Box flexDirection="column" gap={1}>
+{one.words.trim() ? askedBlock(one) : null}
 {lines ? null : <Text dimColor>The app didn't save this task's conversation.</Text>}
 {blocks.map((block, i) => {
 const first = block[0]
@@ -17041,9 +16978,15 @@ return (
 <Text dimColor wrap="wrap">{first.text}</Text>
 </Box>
 )
+if (first?.kind === 'asked' && first.was) {
+const was = first.was
+const sent = sentReplies.get(one.id)
+return answeredInTalk(table, was, { fill: FILL, when: clockAt(was.at), isOpen: open.includes(openAsked(was)), mark: presses, onFold: () => fold(openAsked(was)), takeBack: sent?.ask === was.text && (sent.askAt ?? was.at) === was.at ? takeBackButton(one, 'talk') : null, pictures: () => askPictures(one, `answered-${was.at}`, true, was.pictures) })
+}
 const text = first?.text ?? ''
 const isLong = text.length > TOLD_CHARS * 2
 const isOpen = open.includes(-at - 1)
+if (i === 0 && first?.kind === 'told' && !isLong && isSaidAbove(text)) return null
 if (i === 0 && first?.kind === 'told' && isLong && !isOpen)
 return (
 <Box key={`talk-${i}`} alignItems="flex-start">
@@ -17143,6 +17086,26 @@ return part(
 </Box>,
 )
 }
+const justAnswered = (one: Todo) => {
+const sent = sentReplies.get(one.id)
+const isKept = !one.chat && (sent?.to === 'pressed' ? Boolean(one.answered?.at(-1)?.isPress) : (one.answered ?? []).some(was => was.text === sent?.ask))
+if (!isAnswerShown(one) || isActingOnReply(one) || !sentLine(one, at) || sent?.ask === CHANGE_WHAT || isKept) return null
+return (
+<Box key="part-answered" flexDirection="column" gap={1} backgroundColor={FILL} flexShrink={0} paddingX={2} paddingY={1}>
+{sent?.ask ? (
+<Box key="answered-question" flexDirection="column" gap={1} minWidth={0}>
+<Text dimColor>Question</Text>
+<Text wrap="wrap" bold>{sent.ask}</Text>
+{sent.details ? <Markdown text={sent.details} /> : null}
+</Box>
+) : null}
+<Box flexDirection="row" gap={2} minWidth={0}>
+<Text dimColor wrap="wrap">{sentLine(one, at, Infinity)}</Text>
+{takeBackButton(one, 'big')}
+</Box>
+</Box>
+)
+}
 const big = (one: Todo, lines: Line[] | undefined) => {
 const showing = lines ? newest(lines, squeeze).length : 0
 const parent = one.parentId ? [...all, ...elsewhere, ...helpersThere].find(card => card.id === one.parentId) : undefined
@@ -17166,12 +17129,13 @@ return (
 {openTheirs(one, one.chat)}
 </Box>
 ) : null}
+{todoRows(one, lines)}
 {(one.status === 'working' && !one.chat) || left(one) || canDismissThere(one) || ((one.status === 'failed' || (one.status === 'stopped' && one.byYou)) && !one.chat) ? (
 <Box flexDirection="row" flexWrap="wrap" gap={1}>
 {one.status === 'working' && !one.chat ? <Button key={`stop-${one.id}`} label={stoppingCards.has(one.id) ? 'Stopping' : 'Stop'} onPress={() => stopPressed($, one.id)} /> : null}
 {isInterrupted(one) && !one.chat && !one.parentId ? <Button key={`carry-${one.id}`} label="Carry on" onPress={() => carryPress($, one.id)} /> : null}
 {((one.status === 'failed' && !isInterrupted(one)) || (one.status === 'stopped' && one.byYou)) && !one.chat ? <Button key={`again-${one.id}-${presses}`} label="Start again" onPress={() => ((presses += 1), void startAgain($, one.id))} /> : null}
-{left(one) ? <Button key={`artifact-${one.id}-${presses}`} label="Result" onPress={() => void openReport($, left(one)?.id ?? '')} /> : null}
+{left(one) ? <Button key={`artifact-${one.id}-${presses}`} label="View report" onPress={() => void openReport($, left(one)?.id ?? '')} /> : null}
 {canDismissThere(one) ? <Button key={`dismiss-there-big-${one.id}-${presses}`} label="Dismiss" onPress={() => void ((presses += 1), dismissThere($, one).catch(err => log($, `card not dismissed: ${String(err)}`)))} /> : null}
 </Box>
 ) : null}
@@ -17191,30 +17155,15 @@ return (
 {runBlock($, table, one, `runs-big-${one.id}`, at)}
 </Box>
 ) : null}
-{isAnswerShown(one) && !isActingOnReply(one) && sentLine(one, at) && sentReplies.get(one.id)?.ask !== CHANGE_WHAT ? (
-<Box key="part-answered" flexDirection="column" gap={1} backgroundColor={FILL} flexShrink={0} paddingX={2} paddingY={1}>
-{sentReplies.get(one.id)?.ask && sentReplies.get(one.id)?.ask !== CHANGE_WHAT ? (
-<Box key="answered-question" flexDirection="column" gap={1} minWidth={0}>
-<Text dimColor>Question</Text>
-<Text wrap="wrap" bold>{sentReplies.get(one.id)?.ask ?? ''}</Text>
-{sentReplies.get(one.id)?.details ? <Markdown text={sentReplies.get(one.id)?.details ?? ''} /> : null}
-</Box>
-) : null}
-<Box flexDirection="row" gap={2} minWidth={0}>
-<Text dimColor wrap="wrap">{sentLine(one, at, Infinity)}</Text>
-{canTakeBack(one, at) ? <Button key={`take-back-big-${one.id}-${heldAnswer(one, at)?.at ?? 0}`} label="Take back" plain onPress={() => void ((presses += 1), takeBack($, one, heldAnswer(one, at)?.at ?? 0).catch(err => log($, `answer not taken back: ${String(err)}`)))} /> : null}
-</Box>
-</Box>
-) : null}
-{answeredKept(one, at).length && !one.chat ? answeredInDetails(table, answeredKept(one, at), FILL, was => askPictures(one, `answered-${was.at}`, true, was.pictures)) : null}
+{/* An answer just given that the card keeps no question for (a message, a press with nothing kept): said here for its
+              minute. Every question it keeps answered stands in the chat below, where it was asked */}
+{justAnswered(one)}
 {resultPart(one)}
 {stage(one) === 'delivered' && one.questions?.length ? part('part-questions', 'Questions', '', questionLines(one, 'asks-whole', 0) ?? <Box />) : null}
-{one.words ? askPart(one) : null}
-{todoPart(one)}
 {helpersPart(one)}
 {one.chat && !lines && (talks.has(one.id) || one.chat.host)
-? part('part-chat', 'Conversation', '', theirChat(one, one.chat))
-: part('part-chat', 'Conversation', lines && showing < lines.length ? `last ${showing} lines` : '', talks.has(one.id) ? talk(one, lines, shots.get(one.id)?.shots ?? new Map()) : <Text dimColor>Reading the conversation…</Text>)}
+? part('part-chat', 'Conversation', '', <Box flexDirection="column" gap={1}>{one.words.trim() ? askedBlock(one) : null}{theirChat(one, one.chat)}</Box>)
+: part('part-chat', 'Conversation', lines && showing < lines.length ? `last ${showing} lines` : '', talks.has(one.id) ? talk(one, lines, shots.get(one.id)?.shots ?? new Map(), !one.chat) : <Text dimColor>Reading the conversation…</Text>)}
 {taskLinks($, one.id).length ? part('part-links', 'Links', '', <Markdown text={linkList(taskLinks($, one.id))} />) : null}
 {/* At the bottom, under its conversation, a box to write to it, for a task of this chat's that works or has finished and
               asks nothing (one that asks is answered in its block above): the same message as the box Message opens above the chat */}
@@ -17429,7 +17378,7 @@ const waitsCount = notices.length + askCards.reduce((n, one) => n + waitsOn(one)
 const blocksSign = (one: Todo, isOwn = false) => {
 const isKept = (need: Need) => !isOwn || !isAskOf(need, one.id)
 const rows = cardNeeds(one).filter(isKept).map(need => ({ at: need.at, rows: blockRows(need) }))
-return [one.id, toSee(one).length ? 'made' : '', gistRows(one), one.items.some(item => item.state === 'doing') ? 'doing' : '', rows.sort((a, b) => a.at - b.at).map(block => block.rows).join(','), isOwn ? '' : (picsShown.get(one.id) ?? []).join('')].join(':')
+return [one.id, gistRows(one), one.items.some(item => item.state === 'doing') ? 'doing' : '', rows.sort((a, b) => a.at - b.at).map(block => block.rows).join(','), isOwn ? '' : (picsShown.get(one.id) ?? []).join('')].join(':')
 }
 const cardSign = (one: Todo) =>
 [
@@ -17524,7 +17473,6 @@ nameLine(ui, updated)
 </Box>
 {outCard}
 <Box key="head-buttons" flexDirection="row" flexWrap="wrap" columnGap={isKeyed ? 2 : 1} rowGap={e.surface === 'terminal' ? 0 : 1}>
-{reportsButton($, ui, kept, isKeyed)}
 {progressButton($, ui, isKeyed)}
 {configButton($, ui, isKeyed)}
 {aboutButton($, ui, isKeyed)}
@@ -17636,22 +17584,6 @@ if (answersOnWay.size || wakes.length) await sendWakes($, true).catch(err => log
 if (heldSends.length) await sendHeld($).catch(err => log($, `message not sent: ${String(err)}`))
 return r
 })
-on('ui.render', { component: 'Pane', requestId: REPORTS_PANE }, async ($, e) => {
-const { Box } = uiOf($, e)
-void reportsLooked($).catch(() => undefined)
-await read($, reportsMark)
-const kept = await ownReports($)
-const line = Math.max(24, Math.floor((e.props.bodyColumns - 8) * (e.surface === 'terminal' ? 1 : 1.25)))
-const now = await nowOf($)
-const drawn = () => (
-<Box flexDirection="column" gap={1} minHeight={e.props.scroll.bodyRows}>
-{reportsView($, uiOf($, e), kept, now, line, e.props.scroll.bodyRows)}
-</Box>
-)
-let drawing = drawn()
-while (!drawingFits(drawing) && fewerResults()) drawing = drawn()
-return drawing
-}).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))
 on('ui.render', { component: 'Pane', requestId: PROGRESS_PANE }, async ($, e) => {
 const ui = uiOf($, e)
 const px = e.props.bodyColumns * 7.4 - 32
@@ -17728,14 +17660,42 @@ const r = listed.agent ? { ...listed, gist: heldIn(gists, listed.id, gists.get(l
 const at = Math.min(Math.max(0, pictureAt.get(paneOf(r)) ?? 0), Math.max(0, r.files.length - 1))
 const file = r.files[at] ?? ''
 const g = e.surface === 'terminal' ? undefined : glanceOf(text)
-const pic = g ? await glancePic($, g, r) : undefined
+const isNewest = Boolean(r.agent) && !kept.some(one => one.agent === r.agent && one.at > r.at)
+const whole = isNewest && kept.some(one => one.agent === r.agent && one.id !== r.id) ? (await readOr($, wholePath(r))).trim() : ''
+if (isNewest && !whole && kept.some(one => one.agent === r.agent && one.id !== r.id) && !wholeAsked.has(r.id)) {
+wholeAsked.add(r.id)
+const first = kept.filter(one => one.agent === r.agent).sort((a, b) => a.at - b.at)[0]
+void wholeSoon($, { id: r.agent ?? '', title: r.title, words: first?.asked ?? '' } as Todo, r.id).catch(err => log($, `report of the whole task ${r.agent} not written: ${String(err)}`))
+}
+const first = g?.see.map(fileName).find(name => r.files.some(one => fileName(one) === name)) ?? ''
+const others = e.surface === 'terminal' ? [] : r.files.filter(one => (RASTER.test(one) || /\.svg$/i.test(one)) && isInside(one) && fileName(one) !== first).slice(0, PICTURES_LARGE)
+const most = pageShare(text.length + whole.length, (g?.see.length ? 1 : 0) + others.length, pageLess.get(r.id) ?? 0)
+const pic = g && most ? await glancePic($, g, r, most) : undefined
 const card = g && r.agent ? (await read($, todos)).find(one => one.id === r.agent) : undefined
+const more: NonNullable<GlancePic>[] = []
+for (const kept of most ? others.filter(one => !(pic && fileName(one) === pic.alt)) : []) {
+const at = `${reportPath(r)}/${kept}`
+const stat = await $.fs.stat(at).catch(() => undefined)
+const large = stat?.kind === 'file' ? largeOf($, at, `${at}:${stat.mtimeMs}:${stat.size}`, most) : undefined
+if (large) more.push({ bands: large.bands, alt: fileName(kept), path: at })
+}
 const picture = e.surface === 'terminal' || pic ? null : RASTER.test(file) ? await thumbOf($, thumbPath(r, file)) : /\.svg$/i.test(file) ? await svgOf($, `${reportPath(r)}/${file}`) : null
-return (
+const now = await nowOf($)
+const made = e.surface === 'terminal' ? { made: [] } : madeOfReport($, r, text)
+const page = (glance: { pic?: GlancePic; more: NonNullable<GlancePic>[] }) => (
 <Box flexDirection="column" gap={1} minHeight={e.props.scroll.bodyRows}>
-{reportShown($, uiOf($, e), r, text || 'This result has no text.', kept, await nowOf($), at, picture, e.props.scroll.bodyRows, e.surface === 'terminal' ? { made: [] } : madeOfReport($, r, text), e.surface, { pic, card })}
+{reportShown($, uiOf($, e), r, text || 'This result has no text.', kept, now, at, picture, e.props.scroll.bodyRows, made, e.surface, { ...glance, card, whole })}
 </Box>
 )
+let shown: { pic?: GlancePic; more: NonNullable<GlancePic>[] } = { pic, more }
+let drawing = page(shown)
+if (!drawingFits(drawing) && (pic || more.length)) {
+const less = Math.min(PAGE_SHARES.length - 1, (pageLess.get(r.id) ?? 0) + 1)
+pageLess.set(r.id, less)
+void log($, `report ${r.id} drawn with fewer pictures to fit what the app draws (${sizeSaid(drawing)}); its copies made smaller (${pageShare(text.length + whole.length, (g?.see.length ? 1 : 0) + others.length, less)} characters each)`)
+while (!drawingFits(drawing) && (shown.pic || shown.more.length)) ((shown = shown.more.length ? { pic: shown.pic, more: shown.more.slice(0, -1) } : { more: [] }), (drawing = page(shown)))
+}
+return drawing
 }).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))
 }
 const TAB_CHECKS = [2_000, 6_000, 15_000, 40_000]

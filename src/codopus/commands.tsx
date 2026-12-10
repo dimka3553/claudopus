@@ -48,6 +48,8 @@ const commandHooks = (on: On) => {
   on('ui.scroll', async ($, e, next) => {
     if (e.origin.kind === 'person' && e.requestId === LIST && Math.abs(e.by ?? 0) <= 8) keptPlace.clear()
     if (e.origin.kind === 'person' && (e.requestId === LIST || e.requestId.startsWith(WORK_PANE) || e.requestId.startsWith(FLOW_PANE))) await engage($)
+    // A task's screen read down to its end keeps to the end as its chat grows, as a chat does, until the person moves it again
+    if (e.origin.kind === 'person' && e.requestId.startsWith(WORK_PANE) && (e.by ?? 0) > 0 && e.offset >= e.contentRows - e.bodyRows) $.clock.after(50, () => void $.ui.scroll({ in: e.requestId, to: 'end' }).catch(() => undefined))
     // Every move is let through as it comes. The app's own moves back to a box that holds the cursor in a pane arrive here as the
     // person's, already drawn: refusing them only undid each one a moment later, a bounce worse than the pull (0.2.135, taken out).
     // The reply box is drawn in the bar above the prompt instead, where there is nothing to pull (asking.tsx, repliesInBar)

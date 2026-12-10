@@ -341,6 +341,8 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     if (tool === '/bin/sh' && String(rest[1]).startsWith('mkdir -p "$(dirname "$1")" && mkdir "$1"')) return files.has(`${rest[3]}/at`) ? ok('', 1) : (files.set(`${rest[3]}/at`, String(rest[4])), ok())
     // A task's own screen: the page its browser shows, as the test lays it (screen:page), or none
     if (tool?.endsWith('/bin/screen') && rest[1] === 'js') return files.has('screen:page') ? ok(files.get('screen:page')) : ok('', 1)
+    // (and what shows on it, by app, as the test lays it: screen:windows)
+    if (tool?.endsWith('/bin/screen') && rest[1] === 'windows') return files.has('screen:windows') ? ok(files.get('screen:windows')) : ok('', 1)
     if (tool === '/bin/sleep') return new Promise(done => sleepers.push(() => done(ok()))) as never
     // bin/run-it, as a command Claude Code refused is run on the person's press: started detached, it prints its process group's
     // number; it runs until the test lays run:gone; stopped, it is gone and its output says so
@@ -2096,6 +2098,22 @@ test("Plans stand in the panel's own list under Planned, each with how far it ha
   const keys = (await farm.findAll({ type: 'Button' })).map(one => one.key ?? '')
   expect(keys.filter(key => /^plan-todo-\d-l0-/.test(key)).map(key => key.split('-')[2])).toEqual(['1', '4', '2', '3'])
   expect(keys.filter(key => key.startsWith('plan-many-farm-')).map(key => key.split('-')[4])).toEqual(['0'])
+  // A plan is marked done in one press and kept: it says so, Planned counts it no more, and it stands at the foot of the plans
+  // under Done, a press on it opening it; Reopen brings it back among them (9 Dec: a finished plan could only be removed)
+  expect((await keyed(tab, 'plan-finish'))?.props.label).toBe('Mark as done')
+  await pressed(tab, 'plan-finish')
+  expect(await until(async () => ((kept() as { done?: boolean }).done ? true : undefined))).toBe(true)
+  expect(await shows('✓ Done')).toBeDefined()
+  expect(await until(async () => ((b => (b?.props.label === 'Planned 1' ? b : undefined))(await keyed(pane, 'tasks-planned'))))).toBeDefined()
+  expect(await until(async () => ((await pane.findAll({ type: 'Box' })).some(one => one.key === 'plans-done-shop') ? true : undefined))).toBe(true)
+  opened.length = 0
+  await pressed(pane, 'plan-row-shop')
+  expect(await until(async () => (opened.includes('plan-shop') ? true : undefined))).toBe(true)
+  expect((await until(() => keyed(tab, 'plan-finish')))?.props.label).toBe('Reopen')
+  await pressed(tab, 'plan-finish')
+  expect(await until(async () => ((kept() as { done?: boolean }).done === false ? true : undefined))).toBe(true)
+  expect(await until(async () => ((b => (b?.props.label === 'Planned 2' ? b : undefined))(await keyed(pane, 'tasks-planned'))))).toBeDefined()
+  expect(kept().items.length).toBe(2)
 })
 
 parked("Talk on a plan, a phase of it, a task of it and in the bar opens the talking window over the chat at once, about what it stood beside, with nothing said in the chat; a meeting asked for in the chat opens it too; and what is said aloud there comes into the chat as the person's own message, whose reply the voice says back", async ($, on) => {

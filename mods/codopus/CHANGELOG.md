@@ -2,6 +2,47 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.470 · 10 December 2026
+- A task's own screen now reads from the top: one block says how the task stands, its to-dos and what it does this moment, moving as it happens.
+- A task's conversation is in the order things happened: it opens with what you asked, and each question or permission you answered stands where it was asked, folded to a few lines.
+- A command Claude Code blocked is asked in a few short lines instead of a wall of text.
+
+## 0.2.469 · 9 December 2026
+- A card's button for what its task handed in always says `View report`, never `View 16 reports`, and a card whose task is still working has none.
+- A task's report page reads as one report: `The whole task` first, and each time the task handed in listed at the foot. A task that handed in several times before this update gets its whole-task report the first time you open its page.
+
+## 0.2.468 · 9 December 2026
+- A report with several large pictures opens again: its pictures share what one page can hold, each drawn as wide as the page, instead of the tab saying Codopus couldn't show it. A picture's name under Pictures opens it at full size.
+- Opening several reports at once no longer makes the panel slow: their pictures are made one at a time and kept, not made again at every redraw.
+
+## 0.2.467 · 9 December 2026
+- A plan can be marked done in one press, beside Talk about this plan. It moves to the foot of your plans under Done, still a press away, and Reopen brings it back. Remove plan still deletes one for good.
+
+## 0.2.466 · 9 December 2026
+- A report's page no longer folds anything away, and it says what was done: under your words it gives the answer, every picture drawn large, then the detail under `What I did`, `What changed` or `What I found`, `What I decided`, `What I left as it was` and `Not done or not checked`. Tasks now write their reports in those parts, with each picture under the part it shows.
+- A task that handed in more than once has one report of all of it, `The whole task`, at the top of its newest report's page: what you have now, how it got here and what is not done or open, written from all of its reports.
+- A report that answers a later message of yours stands under that message, not under what first started the task.
+- A report's Files are only what that report names, not everything its task ever made.
+
+## 0.2.465 · 9 December 2026
+- A Mac app a task works in on its own screen, such as Logic Pro, has its windows there and in View screen, even one it opens minutes later or puts behind your full-screen app.
+- A task can no longer say on its card that an app is open on its screen while View screen doesn't show it.
+- Clicking an app like Logic Pro in your Dock while a task works in it opens View screen on it, instead of flashing your display.
+
+## 0.2.464 · 9 December 2026
+- A card has no button for the things a task made, such as `The brand book` or `Open localhost:8791`: they were on it for one version. What a task made is in its report, which View report opens, and in its Details.
+- A task that handed in several reports has one button, `View 3 reports`, which opens the newest. Each report's page lists them all at its top, newest first, by when each came and its own first words, so you move between them with one press. A working task that already handed in a report has View report too, in place of the `Ready now` line.
+
+## 0.2.463 · 9 December 2026
+- The Results tab is gone from the panel. You had stopped opening it once Delivered cards kept every result in front of you: every task that ended is under Done, with its result a press away, and search finds the older ones.
+- A card no longer has a row of files, with their icons, names and counts such as `890 pictures`. What a task chose for you to open is a button on its card in the task's own few words, such as `The brand book`, next to Mark as done; a server it runs is `Open localhost:8791`. Everything else it made is in its result and its Details.
+- A part a task hands in early is one line on its card, `Ready now` and that part's own first words, in place of `Result so far`.
+
+## 0.2.462 · 9 December 2026
+- A message you write to a task just as it finishes is no longer lost: the task's result is sent back to it with your words, and comes to you only once it answers them. Before, the result went out as it was and stood under your question as if it were the answer.
+- When you ask a task to show you something, a result that only says it is done, or names a branch, a commit or a file, goes back to the task: what you asked to see comes in the result itself, as the things or as pictures.
+- A task's result no longer shows twice in the chat.
+
 ## 0.2.461 · 9 December 2026
 - A task now puts on its card what is of use to you, of any kind and under its own words (`The home screen you asked for`, `Before and after`, `The page, live`): what you asked for, what shows the work is done, what answers your question. One press opens each.
 - After those, the card names only what you are meant to open: the address of a server it is running, then the documents, pictures and links its result points you to. A press opens each. Everything else it made stays in its Details, under Files.

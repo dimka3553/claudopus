@@ -341,6 +341,8 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     if (tool === '/bin/sh' && String(rest[1]).startsWith('mkdir -p "$(dirname "$1")" && mkdir "$1"')) return files.has(`${rest[3]}/at`) ? ok('', 1) : (files.set(`${rest[3]}/at`, String(rest[4])), ok())
     // A task's own screen: the page its browser shows, as the test lays it (screen:page), or none
     if (tool?.endsWith('/bin/screen') && rest[1] === 'js') return files.has('screen:page') ? ok(files.get('screen:page')) : ok('', 1)
+    // (and what shows on it, by app, as the test lays it: screen:windows)
+    if (tool?.endsWith('/bin/screen') && rest[1] === 'windows') return files.has('screen:windows') ? ok(files.get('screen:windows')) : ok('', 1)
     if (tool === '/bin/sleep') return new Promise(done => sleepers.push(() => done(ok()))) as never
     // bin/run-it, as a command Claude Code refused is run on the person's press: started detached, it prints its process group's
     // number; it runs until the test lays run:gone; stopped, it is gone and its output says so
@@ -1721,7 +1723,7 @@ test("a command Claude Code blocked a task from running is asked on its card as 
   // A release Claude Code blocked came after the person's press that allowed it: its block says so, and why it needs this second press
   await refuse('b01', { command: 'cd /repo/wt && /plug/codopus/bin/release -m "Name servers"', description: 'Release the name servers' })
   expect(await until(async () => list.find({ type: 'Text', text: 'Claude Code blocked the release you allowed. Run it anyway?' }))).toBeDefined()
-  expect((await details()).filter(one => one.startsWith('Runs once in '))).toEqual([expect.stringContaining("Your press allowed this release, then Claude Code's own safety check stopped it. Claude Code lets a command it blocked run only on a press on that command, so it needs this second press.")])
+  expect((await details()).filter(one => one.startsWith('Blocked as '))).toEqual([expect.stringContaining("Your press allowed this release, then Claude Code's own safety check stopped it. Claude Code lets a command it blocked run only on a press on that command, so it needs this second press.")])
   await pressOn('-deny-')
   expect(await until(async () => (appended.filter(one => one.startsWith('a1: ') && one.includes("don't do it, nor reach its result another way")).length === 2 ? true : undefined))).toBe(true)
   expect(pressRuns).toEqual([])
@@ -1732,12 +1734,12 @@ test("a command Claude Code blocked a task from running is asked on its card as 
   const OUTSIDE = 'This chat was opened in /repo, and ~/work/site is outside it, so Claude Code blocks what the task does there, one command at a time. To let tasks work there, type /add-dir /home/sam/work/site in the chat, or open a chat in ~/work/site or in a folder that holds both.'
   const denied = async (n: number) => until(async () => (appended.filter(one => one.startsWith('a1: ') && one.includes("don't do it, nor reach its result another way")).length === n ? true : undefined))
   await refuse('b02', { command: 'cd ~/work/site/src && git push', description: 'Push the site' })
-  expect(await until(async () => (await details()).find(one => one.includes(OUTSIDE)))).toContain(`${OUTSIDE}\n\nOnly your press on Allow runs it.`)
+  expect(await until(async () => (await details()).find(one => one.includes(OUTSIDE)))).toContain(OUTSIDE)
   expect(files.get(`${MEMORY}/log.md`) ?? '').toContain("refusal of Bash for a1 in /home/sam/work/site, outside the chat's folders (/repo)")
   await pressOn('-deny-')
   expect(await denied(3)).toBe(true)
   await refuse('b03', { command: 'git -C ~/shared/lib status', description: 'Look at the shared code' })
-  expect(await until(async () => (await details()).find(one => one.startsWith('Runs once in ')))).not.toContain('is outside it')
+  expect(await until(async () => (await details()).find(one => one.startsWith('Blocked as ')))).not.toContain('is outside it')
   await pressOn('-deny-')
   expect(await denied(4)).toBe(true)
   // Nor does a task's own question with a button of that name, over the same command
@@ -1755,12 +1757,12 @@ test("a command Claude Code blocked a task from running is asked on its card as 
   expect(await list.find({ type: 'Text', text: 'Permission' })).toBeDefined()
   // It opens with what the command does in plain words, what it changes and whether it can be undone; the command itself is folded
   // under them until Show the command (8 Dec: an Allow that showed only a command, for a $100 payment)
-  expect(await plainOf()).toEqual([expect.stringMatching(/^\*\*What it does:\*\* Looks up which servers answer for example\.com\.\n\n\*\*What it changes:\*\* Nothing, it only reads\n\n\*\*Can it be undone:\*\* Yes, there is nothing to undo\n\nRuns once in /)])
+  expect(await plainOf()).toEqual([expect.stringMatching(/^\*\*What it does:\*\* Looks up which servers answer for example\.com\.\n\n\*\*What it changes:\*\* Nothing, it only reads\n\n\*\*Can it be undone:\*\* Yes, there is nothing to undo\n\nBlocked as /)])
   expect(await list.find({ type: 'Text', text: command })).toBeUndefined()
   await list.press({ key: String((await list.findAll({ type: 'Button' })).find(one => one.props.label === 'Show the command')?.key) })
   expect(await until(async () => list.find({ type: 'Text', text: command }))).toBeDefined()
   expect(await list.find({ type: 'Text', text: /^1 waiting/ })).toBeDefined()
-  expect((await details()).filter(one => one.startsWith('Runs once in '))).toEqual([expect.stringMatching(/^Runs once in \S+, for at most 10 min · blocked as “Unauthorized Access”\.\n\nOnly your press on Allow runs it\. Typing allow in the chat doesn't\.$/)])
+  expect((await details()).filter(one => one.startsWith('Blocked as '))).toEqual([expect.stringMatching(/^Blocked as “Unauthorized Access”\. Only your press on Allow runs it: once, in \S+, for at most 10 min\.$/)])
   expect((await details()).filter(one => /If you have other tasks|settings|Do it another way|Leave it out|it was Permission|Why: /.test(one))).toEqual([])
   expect(await buttons()).toEqual(['Allow', "Don't allow"])
   expect((await labelsOf(list)).filter(one => /^(Run it|Carry on without it|Send now|Copy|Open in Terminal|Allow once|Deny)$/.test(one))).toEqual([])
@@ -1838,7 +1840,7 @@ test("a command Claude Code blocked a task from running is asked on its card as 
   await $.tool.call({ tool: 'Read', agentId: 'a1', file_path: '/repo/notes.md', tool_use_id: 'r1' } as never)
   await $.tool.call({ tool: 'mcp__codopus__note', agentId: 'a1', tool_use_id: 'n1', text: 'Checking the name servers answer' } as never)
   await refuse('b2', { command: 'npm run soak', description: 'Run the soak test', run_in_background: true })
-  expect(await until(async () => (await details()).find(one => /^Runs once in \S+, for at most 1 hour · blocked as /.test(one)))).toBeDefined()
+  expect(await until(async () => (await details()).find(one => /^Blocked as “[^”]*”\. Only your press on Allow runs it: once, in \S+, for at most 1 hour\./.test(one)))).toBeDefined()
   await pressOn('-allow-')
   expect(await until(async () => (pressRuns.length === 2 ? true : undefined))).toBe(true)
   await pressOn('-stop-')

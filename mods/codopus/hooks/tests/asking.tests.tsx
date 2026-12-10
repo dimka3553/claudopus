@@ -341,6 +341,8 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     if (tool === '/bin/sh' && String(rest[1]).startsWith('mkdir -p "$(dirname "$1")" && mkdir "$1"')) return files.has(`${rest[3]}/at`) ? ok('', 1) : (files.set(`${rest[3]}/at`, String(rest[4])), ok())
     // A task's own screen: the page its browser shows, as the test lays it (screen:page), or none
     if (tool?.endsWith('/bin/screen') && rest[1] === 'js') return files.has('screen:page') ? ok(files.get('screen:page')) : ok('', 1)
+    // (and what shows on it, by app, as the test lays it: screen:windows)
+    if (tool?.endsWith('/bin/screen') && rest[1] === 'windows') return files.has('screen:windows') ? ok(files.get('screen:windows')) : ok('', 1)
     if (tool === '/bin/sleep') return new Promise(done => sleepers.push(() => done(ok()))) as never
     // bin/run-it, as a command Claude Code refused is run on the person's press: started detached, it prints its process group's
     // number; it runs until the test lays run:gone; stopped, it is gone and its output says so
@@ -2023,6 +2025,11 @@ test('once the person has answered, by a button or in their own words, the quest
   const keptThere = await $.ui.mount({ ...LIST, requestId: 'work-a1', surface: 'desktop' } as never)
   expect((await until(async () => keptThere.find({ type: 'Text', text: ASK })))?.props.bold).toBe(true)
   expect([Boolean(await keptThere.find({ type: 'Markdown', text: DETAILS } as never)), Boolean(await keptThere.find({ type: 'Text', text: '✓ You answered “Stop it”' }))]).toEqual([true, true])
+  // It stands in the task's conversation, under the words the task started from, never in a list of its own above them (10 Dec,
+  // the person, of an answered permission above "Started from": "the chat within the task doesn't seem to go in the right order")
+  const read = (await keptThere.findAll({ type: 'Text' })).map(one => String(one.text ?? ''))
+  const from = read.findIndex(one => /^You asked · /.test(one))
+  expect([read.indexOf('Conversation') < from, from >= 0 && from < read.indexOf(ASK), read.filter(one => one === ASK).length]).toEqual([true, true, 1])
   await keptThere.unmount()
   // Typed in the chat and passed on by it, the same: purple, nothing to press or type; asked again, shown in the chat afresh
   await clock.advance(1000)
