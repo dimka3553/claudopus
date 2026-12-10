@@ -159,6 +159,14 @@ ok 'a picture of the screen is written at its size' 'echo "$out" | grep -q "shot
 out=$("$screen" t person-stray 2>&1)
 ok 'a key of the person'"'"'s keyboard, as an app of the screen comes in front by itself, is kept from the screen' 'echo "$out" | grep -q "in front yes, kept 1" && [ "$("$screen" t js "document.body.dataset.stray || \"none\"")" = none ]'
 ok 'and that app gives way to the person'"'"'s own, however long after the task'"'"'s last step' 'until_ 3 "! \"$screen\" person | grep -Eq \"front screen$|front-pid $browser$\""'
+# nor does a press of the person's at work in their own app, just as the screen's browser comes in front by itself (a popup of
+# the page's): that is not them turning to it, so no copy of their own browser is brought in front for them, and their app stays
+# theirs; nor is a press of theirs anywhere else during a step of the task's (10 Dec, the person, at work in another app while a
+# task clicked on its screen: "it opens my Chrome and navigates to it")
+out=$("$screen" t person-busy 2>&1); echo "# $out"
+ok 'a press of the person'"'"'s in their own app, as the screen'"'"'s browser comes in front by itself, leaves their app in front and opens no browser of theirs' 'echo "$out" | grep -q "nothing of the person.s is" || echo "$out" | grep -q "in front: theirs; no copy of the browser came"'
+out=$("$screen" t person-busy --elsewhere 2>&1); echo "# $out"
+ok 'nor does a press of theirs anywhere during a step of the task'"'"'s' 'echo "$out" | grep -q "nothing of the person.s is" || echo "$out" | grep -q "in front: theirs; no copy of the browser came"'
 # turned to by the person themselves, as from their Dock (its icon pressed, which brings the app forward and asks it to show a
 # window): they get that app on their own desktop, in front, in a copy of their own (theirs already open, or one started for them),
 # and the screen's copy keeps its windows on the screen; the Finder stays theirs and is not opened on a screen. (Calculator, an app

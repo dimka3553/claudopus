@@ -1372,6 +1372,17 @@ final class KeyGuard {
     private var apps = Set<pid_t>()
     private var isOpen = false
     private var theirs: pid_t = 0
+    // the person's own hands as they reach the Mac (what a task sends to one app alone never passes here): when their mouse
+    // button last went down and where, when ⌘ was last let go (⌘ Tab), and when they last pressed Return
+    private var downAt = Date.distantPast, downPoint = CGPoint.zero, cmdUpAt = Date.distantPast, enterAt = Date.distantPast
+    private var hadCmd = false, isOn = false
+    /// What the person's hands last did, or nil while nothing is watched.
+    func hands() -> (down: Date, at: CGPoint, cmdUp: Date, enter: Date)? {
+        lock.lock(); defer { lock.unlock() }
+        return isOn ? (downAt, downPoint, cmdUpAt, enterAt) : nil
+    }
+    /// For tests: a press of the person's own mouse at that point, just now.
+    func pretendDown(at p: CGPoint) { lock.lock(); downAt = Date(); downPoint = p; lock.unlock() }
     private var held = 0
     private var tap: CFMachPort?
     private var isRecording = false
@@ -1396,13 +1407,14 @@ final class KeyGuard {
     /// On a thread of its own, so a key never waits for this program's other work.
     func start() {
         let t = Thread { [self] in
-            let mask = [CGEventType.keyDown, .keyUp, .flagsChanged].reduce(CGEventMask(0)) { $0 | CGEventMask(1 << $1.rawValue) }
+            let mask = [CGEventType.keyDown, .keyUp, .flagsChanged, .leftMouseDown, .rightMouseDown].reduce(CGEventMask(0)) { $0 | CGEventMask(1 << $1.rawValue) }
             let port = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: mask, callback: { _, type, e, me in
                 guard let me else { return Unmanaged.passUnretained(e) }
                 return Unmanaged<KeyGuard>.fromOpaque(me).takeUnretainedValue().take(type, e)
             }, userInfo: Unmanaged.passUnretained(self).toOpaque())
             guard let port else { return }
             tap = port
+            lock.lock(); isOn = true; lock.unlock()
             CFRunLoopAddSource(CFRunLoopGetCurrent(), CFMachPortCreateRunLoopSource(nil, port, 0), .commonModes)
             CGEvent.tapEnable(tap: port, enable: true)
             CFRunLoopRun()
@@ -1415,8 +1427,15 @@ final class KeyGuard {
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             return Unmanaged.passUnretained(e)
         }
+        // (the person's hands, noted and let through as they are)
+        if type == .leftMouseDown || type == .rightMouseDown {
+            lock.lock(); downAt = Date(); downPoint = e.location; lock.unlock()
+            return Unmanaged.passUnretained(e)
+        }
         let to = pid_t(e.getIntegerValueField(.eventTargetUnixProcessID))
         lock.lock()
+        if type == .flagsChanged { let cmd = e.flags.contains(.maskCommand); if hadCmd, !cmd { cmdUpAt = Date() }; hadCmd = cmd }
+        if type == .keyDown, [36, 76].contains(e.getIntegerValueField(.keyboardEventKeycode)) { enterAt = Date() }
         let isHeld = !isOpen && apps.contains(to), back = theirs
         if isHeld, type == .keyDown { held += 1 }
         let keeps = isRecording && isOpen && apps.contains(to) && type == .keyDown
@@ -1484,7 +1503,7 @@ enum Focus { case none, app(pid_t) }
     private var pressedAt: (pid: pid_t, id: Int, frame: CGRect)?
     // the person's app in front, kept theirs
     private var personsFront: NSRunningApplication?
-    private var actedAt = Date.distantPast
+    private var actedAt = Date.distantPast, acting = 0
     private var isBorrowing = false
     // whether the person pressed into their window onto the screen, so their keys go to its app, and what keeps them theirs
     // until then
@@ -1897,7 +1916,10 @@ enum Focus { case none, app(pid_t) }
         if isPersons, handVerbs.contains(verb) {
             return ["ok": false, "code": 3, "text": "the person has this screen now. Carry on once they hand it back: `screen \(name) wait` ends then"]
         }
-        if handVerbs.contains(verb) { actedAt = Date() }
+        // (a step of the task's under way, and two seconds after it, is when an app of the screen may come in front by itself)
+        let acts = handVerbs.contains(verb)
+        if acts { actedAt = Date(); acting += 1 }
+        defer { if acts { acting -= 1; actedAt = Date() } }
         // (an app or a page the task opens may come in front by itself as it starts: not the person turning to it)
         let starts = ["browser", "app", "menu"].contains(verb)
         if starts { starting += 1; startedAt = Date() }
@@ -2294,6 +2316,40 @@ enum Focus { case none, app(pid_t) }
                 try? await Task.sleep(nanoseconds: 250_000_000)
                 isBorrowing = false
                 return ["ok": true, "text": "in front \(inFront ? "yes" : "no"), kept \(keyGuard.kept - was)"]
+            case "person-busy":
+                // for tests: the person at work in an app of their own presses with their mouse just as the screen's browser
+                // comes in front by itself (a popup of the page's): on a window of their own app (`on` "theirs"), or anywhere
+                // else during a step of the task's (`on` "elsewhere"). What is in front a moment later is theirs again, and no
+                // copy of the browser is opened or brought in front for them; it answers what is in front and whether a copy came.
+                guard let b = browser, !b.isTerminated else { throw Trouble("no browser is open") }
+                let mine = Set(taskApps().map { $0.processIdentifier } + [getpid()])
+                guard let before = NSWorkspace.shared.frontmostApplication, !mine.contains(before.processIdentifier), before.activationPolicy == .regular else { return ["ok": true, "text": "nothing of the person's is in front"] }
+                let onTheirs = req["on"] as? String != "elsewhere"
+                var at = CGPoint(x: bounds.midX, y: bounds.midY)
+                if onTheirs {
+                    let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+                    let theirs = list.first { w in
+                        guard (w[kCGWindowLayer as String] as? Int) == 0, let pid = w[kCGWindowOwnerPID as String] as? Int32, !mine.contains(pid), !isAnothersScreen(pid),
+                              let rd = w[kCGWindowBounds as String], let r = CGRect(dictionaryRepresentation: rd as! CFDictionary), r.width >= 100, r.height >= 100,
+                              NSRunningApplication(processIdentifier: pid)?.activationPolicy == .regular else { return false }
+                        return isOnTheirWindow(CGPoint(x: r.midX, y: r.midY))
+                    }
+                    guard let w = theirs, let rd = w[kCGWindowBounds as String], let r = CGRect(dictionaryRepresentation: rd as! CFDictionary) else { return ["ok": true, "text": "nothing of the person's is open"] }
+                    at = CGPoint(x: r.midX, y: r.midY)
+                }
+                let had = Set(NSWorkspace.shared.runningApplications.map { $0.processIdentifier })
+                if onTheirs { actedAt = .distantPast } else { actedAt = Date(); acting += 1 }
+                keyGuard.pretendDown(at: at)
+                bringFront(b.processIdentifier)
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                if !onTheirs { acting -= 1; actedAt = .distantPast }
+                let now = NSWorkspace.shared.frontmostApplication
+                let copies = NSWorkspace.shared.runningApplications.filter { $0.bundleIdentifier == b.bundleIdentifier && !mine.contains($0.processIdentifier) && !isAnothersScreen($0.processIdentifier) }
+                let came = copies.contains { !had.contains($0.processIdentifier) || $0.processIdentifier == now?.processIdentifier }
+                for f in copies where !had.contains(f.processIdentifier) { f.terminate() }
+                if now?.processIdentifier != before.processIdentifier, !before.isTerminated { bringFront(before.processIdentifier, app: before) }
+                let who = now?.processIdentifier == before.processIdentifier ? "theirs" : now?.processIdentifier == b.processIdentifier ? "the screen's browser" : (now?.localizedName ?? "nothing")
+                return ["ok": true, "text": "in front: \(who); \(came ? "a copy of the browser came for them" : "no copy of the browser came")"]
             case "person-dock":
                 // for tests: the person presses the Dock icon of an app of the screen, which brings that app forward and asks it to
                 // show a window, as the Dock does. It answers what is in front then: the person's own copy of the app with its
@@ -4932,6 +4988,7 @@ enum Focus { case none, app(pid_t) }
         // own desktop, in a copy of their own, never the screen's (9 Dec, the person: "I want them to open on my own desktop...
         // I'm clicking on Terminal, and it doesn't open Terminal"); their own app is not put in front first, as that only
         // flips their display back for a moment before their copy comes
+        record(["do": "front", "app": app.localizedName ?? key], ["ok": true, "text": isTheirs ? "the person turned to it themselves: their own copy is brought in front on their desktop" : "it came in front by itself: the person's own app is put back in front"])
         if isTheirs { openTheirs(app) } else { giveWay() }
     }
     /// Apps found to run only once, by bundle: the person turning to one of the screen's sees it on the screen
@@ -4939,16 +4996,43 @@ enum Focus { case none, app(pid_t) }
     /// The copy last started for the person, by bundle, and when
     private var startedFor: [String: (app: NSRunningApplication, at: Date)] = [:]
 
-    /// Whether the person turned to an app themselves just now, as far as can be told: their mouse button or a modifier key
-    /// moved within the last second (a press on its Dock icon, ⌘ Tab let go), or a key (Enter in a launcher) with the task at
-    /// nothing for two. Not while the task opens an app or a page, which may come in front by itself as it starts, nor as one
-    /// of the person's apps quits or hides (⌘ Q, ⌘ H), when the Mac itself puts the next app in front.
+    /// Whether the person turned to an app themselves just now, as far as can be told: within the last second they pressed
+    /// on something that is no window of an app of theirs (its icon in their Dock, a launcher's list), let go of ⌘ (⌘ Tab), or
+    /// pressed Return (in a launcher). Never during a step of the task's or for two seconds after, when a page it pressed may
+    /// bring the browser in front itself (a popup, a new window); nor while the task opens an app or a page, which may come in
+    /// front by itself as it starts; nor as one of the person's apps quits or hides (⌘ Q, ⌘ H), when the Mac itself puts the
+    /// next app in front. (10 Dec, the person, at work in another app while a task clicked on its screen: "it opens my Chrome
+    /// and navigates to it". Until then any press of theirs anywhere, a modifier key too, read as them turning to the screen's
+    /// browser, and their own Chrome was brought in front.)
     private func isTheirSwitch() -> Bool {
         if forceTheirs { return true }
         guard starting == 0, Date().timeIntervalSince(startedAt) > 3, Date().timeIntervalSince(leftAt) > 1.5 else { return false }
-        func since(_ t: CGEventType) -> Double { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: t) }
-        if min(since(.leftMouseUp), since(.leftMouseDown), since(.flagsChanged)) < 1 { return true }
-        return Date().timeIntervalSince(actedAt) > 2 && since(.keyDown) < 1
+        guard acting == 0, Date().timeIntervalSince(actedAt) > 2 else { return false }
+        func ago(_ t: Date) -> Double { Date().timeIntervalSince(t) }
+        guard let h = keyGuard.hands() else {
+            // (nothing watching their hands: as the Mac counts them)
+            func since(_ t: CGEventType) -> Double { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: t) }
+            return min(since(.leftMouseDown), since(.flagsChanged), since(.keyDown)) < 1
+        }
+        if ago(h.down) < 1, !isOnTheirWindow(h.at) { return true }
+        return min(ago(h.cmdUp), ago(h.enter)) < 1
+    }
+    /// Whether a press at that point of the person's display landed on a window of one of their own apps (which turns them to
+    /// that app, never to one of the screen's), rather than on their Dock, a launcher or nothing.
+    private func isOnTheirWindow(_ p: CGPoint) -> Bool {
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        let mine = Set(taskApps().map { $0.processIdentifier } + [getpid()])
+        // (front to back: the first window under it that a press reaches)
+        for w in list {
+            guard let rd = w[kCGWindowBounds as String], let r = CGRect(dictionaryRepresentation: rd as! CFDictionary), r.contains(p),
+                  (w[kCGWindowAlpha as String] as? Double ?? 1) > 0, let pid = w[kCGWindowOwnerPID as String] as? Int32 else { continue }
+            let layer = w[kCGWindowLayer as String] as? Int ?? 0
+            let app = NSRunningApplication(processIdentifier: pid)
+            if app?.bundleIdentifier == "com.apple.dock", layer > 0 { return false }
+            guard layer == 0 else { continue }
+            return !mine.contains(pid) && !isAnothersScreen(pid) && app?.activationPolicy == .regular
+        }
+        return false
     }
     private var forceTheirs = false
     private var starting = 0, startedAt = Date.distantPast, leftAt = Date.distantPast
@@ -7411,6 +7495,10 @@ case "person-type":
 case "person-stray":
     // for tests: an app of the screen in front by itself and a key of the person's just then
     ask(name, ["do": verb])
+case "person-busy":
+    // for tests: the person's own mouse pressed just as an app of the screen comes in front by itself; --elsewhere: not on a
+    // window of theirs, during a step of the task's
+    ask(name, ["do": verb, "on": flag("--elsewhere") ? "elsewhere" : "theirs"])
 case "person-dock":
     // for tests: the person presses the Dock icon of an app of the screen; --hold S keeps what came of it S seconds
     let hold = Double(option("--hold") ?? "") ?? 0

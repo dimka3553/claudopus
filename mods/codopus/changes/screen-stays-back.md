@@ -1,0 +1,1 @@
+- A task working in Chrome on its own screen no longer brings your own Chrome up while you work in another app: a click of yours in your own app, or a key, no longer reads as you turning to the task's browser. Only a press on its Dock icon, ⌘ Tab or a launcher does.
