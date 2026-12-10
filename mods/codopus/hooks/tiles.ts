@@ -1,6 +1,6 @@
-// How the files a task made or changed are drawn small: a page with its kind, a tile with its small copy, a bar of lines changed, and
+// How the files a task made or changed are drawn small: a page with its kind, a tile with its small copy, and
 // the short names tiles say (moved out of src/codopus/files.tsx to keep the joined hooks file under the engine's size limit). Pure
-import type { CodeFile, Made, MadeKind } from '../types'
+import type { Made, MadeKind } from '../types'
 import { MADE_KINDS } from './plain'
 import { ARTIFACT_ICON, CODE_ICON, LINK_ICON } from './texts'
 
@@ -40,26 +40,9 @@ export const pileTile = (first: Made, face: Face | undefined) =>
     `<rect x="8" y="0" width="${TILE_W - 8}" height="${TILE_H - 8}" rx="4" fill="#55554f"/><rect x="4" y="4" width="${TILE_W - 8}" height="${TILE_H - 8}" rx="4" fill="#77766f"/>` +
       (face ? tilePicture(face, 0, 8, TILE_W - 8, TILE_H - 8, clipId(first)) + (first.kind === 'video' ? tilePlay((TILE_W - 8) / 2, 8 + (TILE_H - 8) / 2) : '') : `<rect x="0" y="8" width="${TILE_W - 8}" height="${TILE_H - 8}" rx="4" fill="#3b3b39" stroke="#ffffff30"/><g transform="translate(${(TILE_W - 8) / 2 - 17.5} ${8 + (TILE_H - 8) / 2 - 20}) scale(1.25)">${iconOf(first.kind, first.path)}</g>`),
   )
-// A changed file's size of change: a bar as long as its lines changed against the most changed file listed with it (by the square
-// root, so a small edit beside a large one still shows), green for the lines added and red for those removed, on a faint track
-export const BAR_W = 64
-export const BAR_H = 8
-export const BAR_CELLS = 6
+// The colours of lines added and removed
 export const ADDED = '#57AB5A'
 export const REMOVED = '#E5534B'
-export const barShare = (one: CodeFile, most: number) => (most > 0 ? Math.sqrt((one.plus + one.minus) / most) : 0)
-export const barSvg = (one: CodeFile, most: number) => {
-  const long = one.plus + one.minus ? Math.max(4, Math.round(BAR_W * barShare(one, most))) : 0
-  const green = one.plus + one.minus ? Math.round((long * one.plus) / (one.plus + one.minus)) : 0
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${BAR_W}" height="${BAR_H}" viewBox="0 0 ${BAR_W} ${BAR_H}"><rect width="${BAR_W}" height="${BAR_H}" rx="2" fill="#ffffff14"/>${green ? `<rect width="${green}" height="${BAR_H}" rx="2" fill="${ADDED}"/>` : ''}${long - green ? `<rect x="${green}" width="${long - green}" height="${BAR_H}" rx="2" fill="${REMOVED}"/>` : ''}</svg>`
-}
-// The same in a terminal, as cells: added, removed, then the track
-export const barCells = (one: CodeFile, most: number) => {
-  const long = one.plus + one.minus ? Math.max(1, Math.round(BAR_CELLS * barShare(one, most))) : 0
-  const green = one.plus + one.minus ? Math.round((long * one.plus) / (one.plus + one.minus)) : 0
-  return { green: '■'.repeat(green), red: '■'.repeat(long - green), rest: '·'.repeat(BAR_CELLS - long) }
-}
-export const linesWord = (one: { plus: number; minus: number }) => `${one.plus.toLocaleString('en-US')} added, ${one.minus.toLocaleString('en-US')} removed`
 
 // A file's name as a tile says it: without its ending, and without the start that the task's file names share, which says nothing
 export const sharedStart = (names: string[]) => {

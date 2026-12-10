@@ -40,13 +40,15 @@ import type { ProgressActs, ProgressData, ProgressLook, ProgressPictureRef, Prog
 import { answerJson, applyProgress, areasFrom, chatEventOf, asideLines, entriesFrom, ENTRIES_MOST, EVENT_CHARS, isAreaId, pickUpTask, pickUpText, PICK_UP_AGAIN, PICTURE_SYSTEM, pictureFrom, pictureOf, picturePrompt, PROGRESS_SYSTEM, progressLine, progressPrompt, progressThumb, STAR_SYSTEM, starOf, starPrompt, starsDue, monthKey, withStar, topicState, wordsIn } from './progress'
 import { HISTORY_MOST, PAGE_FRESH, PAGE_SYSTEM, factCalls, gainedSince, holdsStems, latestBlock, latestIn, listChanges, listKeys, liveFacts, pageBehind, recallStems, saidEntry, splitHistory, startTold, tidyTopics, topicsFor, topicsShown, withLatest, withoutLatest } from './topics'
 import { readsOnly } from './reads'
-import { mark, madeKindOf, TILE_W, TILE_H, SVG_FONT, pageIcon, endingOf, ENDING_COLORS, iconOf, svgOfIcon, tileSvg, clipId, tilePicture, tilePlay, tileBadge, tileIcon, oneTile, pileTile, BAR_W, BAR_H, BAR_CELLS, ADDED, REMOVED, barShare, barSvg, barCells, linesWord, sharedStart, bareName } from './tiles'
+import { mark, madeKindOf, TILE_W, TILE_H, SVG_FONT, pageIcon, ENDING_COLORS, iconOf, tileSvg, clipId, tilePicture, tilePlay, tileBadge, tileIcon, oneTile, pileTile, sharedStart, bareName } from './tiles'
 import type { Face } from './tiles'
+import { changedView } from './changed'
 import { feedbackBody, feedbackId, feedbackOf, feedbackPage, feedbackReady, feedbackSent, feedbackTask, feedbackText, feedbackView, FEEDBACK_API, FEEDBACK_DIR, FEEDBACK_EMPTY, FEEDBACK_NONE, FEEDBACK_PANE, FEEDBACK_SHOWN, FEEDBACK_TITLE, isFeedbackId, namesOf, PROBLEM_MOST, setupLine } from './feedback'
 import type { Feedback, FeedbackActs, FeedbackMode } from './feedback'
-import { groupPlace, isSettled, ownWord, PLACE_AGAIN, PLACE_W, placeSvg, placeWith, thingWord } from './places'
+import { isSettled, PLACE_AGAIN, PLACE_W, placeSvg, placeWith, thingWord } from './places'
 import { answeredBlock, answeredInTalk, openAsked, withAsked, answeredLine, answeredMore, isAnswerTo, releaseAbout, waitShownOf, waitShownOfAnswered, talkText, withAnswered, withoutAnswered } from './answered'
 import type { Answered, WaitShown } from './answered'
+import { taskChat, taskStand } from './task-chat'
 import type { SignField, SbosKind, SbosName } from './texts'
 import { Builder as ColourBuilder, handedIn, joinBits, linksIn as replyLinksIn, PALETTE, passedOn, personWords, quoteFor, slotsFor, textHash as colourTextHash } from './colours'
 import type { CardWords, ColourIndex, TaskLink } from './colours'
@@ -5787,20 +5789,6 @@ return list.map((one, n) => ({ key: `${kind}-${n}`, label: nameOf(one), kind, fi
 })
 }
 const middleCut = (text: string, most: number) => (text.length <= most ? text : `${text.slice(0, Math.ceil((most - 1) / 2))}…${text.slice(text.length - Math.floor((most - 1) / 2))}`)
-const countWord = (code: CodeMade) => `${code.count.toLocaleString('en-US')} changed ${code.count === 1 ? 'file' : 'files'}`
-const CODE_KINDS = [
-{ kind: 'code', title: 'Code', test: (one: CodeFile) => !TEXT_DOC.test(one.path) },
-{ kind: 'docs', title: 'Documents', test: (one: CodeFile) => TEXT_DOC.test(one.path) },
-]
-const CHANGED_MOST = 8
-const foldersOf = (list: CodeFile[]) => {
-const by = new Map<string, CodeFile[]>()
-for (const one of list) {
-const folder = one.inRepo.includes('/') ? one.inRepo.slice(0, one.inRepo.lastIndexOf('/')) : fileName(one.path.slice(0, one.path.length - one.inRepo.length - 1))
-by.set(folder, [...(by.get(folder) ?? []), one])
-}
-return [...by.entries()]
-}
 const openMade = async ($: EngineInterface, one: Made, pane: string, row: string, surface?: RenderSurface) => {
 if (one.kind === 'picture') return showPicture($, one.path, pane, row, surface)
 if (one.kind === 'artifact' && surface !== 'terminal') {
@@ -5858,131 +5846,14 @@ return (
 </Box>
 )
 }
-const LIST_FONT = 14
-const LIST_H = 20
-const COUNTS_W = 200
-const countsSvg = (one: { plus: number; minus: number }, bar?: { most: number }, isNew = false, isDim = false) => {
-const y = LIST_H / 2 + LIST_FONT * 0.36
-const text = (x: number, color: string, words: string, anchor = 'end') =>
-`<text x="${x}" y="${y}" font-size="${LIST_FONT}" ${SVG_FONT} fill="${color}" text-anchor="${anchor}">${words}</text>`
-const shown = barSvg({ path: '', inRepo: '', ...one }, bar?.most ?? 0)
-return `<svg xmlns="http://www.w3.org/2000/svg" width="${COUNTS_W}" height="${LIST_H}" viewBox="0 0 ${COUNTS_W} ${LIST_H}">${isNew ? text(0, '#9a9890', 'new', 'start') : ''}${text(70, isDim ? '#57AB5A99' : ADDED, `+${one.plus.toLocaleString('en-US')}`)}${text(118, one.minus && !isDim ? REMOVED : '#E5534B80', `−${one.minus.toLocaleString('en-US')}`)}${bar ? `<g transform="translate(${COUNTS_W - BAR_W} ${(LIST_H - BAR_H) / 2})">${shown.replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g>` : ''}</svg>`
-}
-const wordsSvg = (parts: { words: string; color: string; bold?: boolean }[], width: number) => {
-const y = LIST_H / 2 + LIST_FONT * 0.36
-return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${LIST_H}" viewBox="0 0 ${width} ${LIST_H}"><text x="0" y="${y}" font-size="${LIST_FONT}" ${SVG_FONT}>${parts.map(part => `<tspan fill="${part.color}"${part.bold ? ' font-weight="600"' : ''}>${escapeXml(part.words)} </tspan>`).join('')}</text></svg>`
-}
-const escapeXml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-const LINE_W = 320
-const HEAD_W = 160
 const changedList = ($: EngineInterface, ui: Ui, code: CodeMade, pane: string, key: string, canDraw: boolean, owner: string, gen: string, repos: RepoPlace[] = []) => {
-const { Box, Button, Text } = ui
-const table = ui as Ui & { Svg?: (props: { key?: string; source: string; alt: string; width?: number; height?: number }) => JSX.Element }
-const Svg = canDraw ? table.Svg : undefined
-const list = code.files ?? []
-const isAll = openPiles.has(`${pane}:code`)
-const most = Math.max(0, ...list.map(one => one.plus + one.minus))
-const groups = CODE_KINDS.map(group => {
-const all = list.filter(group.test)
-return { ...group, all, ...groupPlace(all, repos, computerWord()), sum: { plus: all.reduce((n, one) => n + one.plus, 0), minus: all.reduce((n, one) => n + one.minus, 0) } }
-}).filter(group => group.all.length)
-const placeText = (words: string, at: string) => (!words ? null : Svg ? <Svg key={`${at}-where`} source={wordsSvg([{ words, color: '#9a9890' }], words.length * 9)} alt={words} width={words.length * 9} height={LIST_H} /> : <Text key={`${at}-where`} dimColor>{words}</Text>)
-const filesWord = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'file' : 'files'}`
-const countsOf = (one: { plus: number; minus: number }, at: string, bar?: { most: number }, isNew = false, isDim = false) => {
-if (Svg) return <Svg key={`${at}-counts`} source={countsSvg(one, bar, isNew, isDim)} alt={`${isNew ? 'new, ' : ''}${linesWord(one)}`} width={COUNTS_W} height={LIST_H} />
-const cells = bar ? barCells({ path: '', inRepo: '', ...one }, bar.most) : undefined
-return (
-<Box key={`${at}-counts`} flexDirection="row" gap={1}>
-{isNew ? <Text dimColor>new</Text> : null}
-<Text color="success" dimColor={isDim}>{`+${one.plus.toLocaleString('en-US')}`}</Text>
-<Text color="error" dimColor={isDim || !one.minus}>{`−${one.minus.toLocaleString('en-US')}`}</Text>
-{cells ? (
-<Box flexDirection="row">
-<Text color="success">{cells.green}</Text>
-<Text color="error">{cells.red}</Text>
-<Text dimColor>{cells.rest}</Text>
-</Box>
-) : null}
-</Box>
-)
-}
-if (!list.length)
-return (
-<Box key={`${key}-code`} flexDirection="row" alignItems="center" gap={1}>
-{Svg ? <Svg key={`${key}-code-word`} source={wordsSvg([{ words: countWord(code), color: '#9a9890' }], HEAD_W)} alt={countWord(code)} width={HEAD_W} height={LIST_H} /> : <Text dimColor>{countWord(code)}</Text>}
-{countsOf(code, `${key}-code`)}
-</Box>
-)
-let left = isAll ? Infinity : CHANGED_MOST
-return (
-<Box key={`${key}-code`} flexDirection="column" gap={1}>
-{groups.map(group => {
-const rows = group.all.slice(0, Math.max(0, left))
-left -= rows.length
-const heading = `${group.title} · ${filesWord(group.all.length)}`
-return (
-<Box key={`${key}-${group.kind}`} flexDirection="column">
-<Box flexDirection="row" alignItems="center" gap={1} minWidth={0}>
-<Box flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
-{Svg ? (
-<Svg key={`${key}-${group.kind}-head`} source={wordsSvg([{ words: group.title, color: '#ECEAE3', bold: true }, { words: filesWord(group.all.length), color: '#9a9890' }], HEAD_W)} alt={heading} width={HEAD_W} height={LIST_H} />
-) : (
-<Text bold>{heading}</Text>
-)}
-</Box>
-<Box flexShrink={0}>{countsOf(group.sum, `${key}-${group.kind}-sum`, undefined, false, true)}</Box>
-</Box>
-{group.url ? (
-<Box alignItems="flex-start">
-<Button key={`${key}-${group.kind}-where-${presses}${gen}`} label={`${group.where} ↗`} plain dimColor hover={{ underline: true }} onPress={() => void ((presses += 1), openOn($, group.url ?? ''))} />
-</Box>
-) : (
-placeText(group.where, `${key}-${group.kind}`)
-)}
-{foldersOf(rows).map(([folder, inFolder]) => (
-<Box key={`${key}-${group.kind}-in-${mark(folder).replace(':', '-')}`} flexDirection="column">
-{Svg ? (
-<Box minWidth={0} overflow="hidden">
-<Svg key={`${key}-${group.kind}-folder-${mark(folder).replace(':', '-')}`} source={wordsSvg([{ words: middleCut(folder, 44), color: '#9a9890' }], LINE_W)} alt={folder} width={LINE_W} height={LIST_H} />
-</Box>
-) : (
-<Text dimColor wrap="truncate-end">{folder}</Text>
-)}
-{inFolder.map(one => {
-const row = `${key}-${group.kind}-${mark(one.path).replace(':', '-')}`
-return (
-<Box key={row} flexDirection="row" alignItems="center" gap={1} minWidth={0}>
-{Svg ? (
-<Box flexShrink={0}>
-<Svg key={`${row}-icon`} source={svgOfIcon('file', 16, 18, one.path)} alt={`${endingOf(one.path) || 'Text'} file`} width={16} height={18} />
-</Box>
-) : null}
-<Box flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
-<Button key={`${row}-open-${presses}${gen}`} label={fileName(one.path)} plain hover={{ underline: true }} onPress={press => void showFile($, one, code.since ?? 0, owner, press.surface)} />
-</Box>
-{placeText(ownWord(one, group.where, computerWord()), row)}
-<Box flexShrink={0}>{countsOf(one, row, { most }, Boolean(one.isNew))}</Box>
-</Box>
-)
-})}
-</Box>
-))}
-</Box>
-)
-})}
-{list.length > CHANGED_MOST ? (
-<Box alignItems="flex-start">
-<Button
-key={`${key}-code-all-${presses}${gen}`}
-label={isAll ? 'Show less' : `Show all ${list.length}`}
-plain
-dimColor
-onPress={() => void ((presses += 1), isAll ? openPiles.delete(`${pane}:code`) : openPiles.add(`${pane}:code`), redraw($))}
-/>
-</Box>
-) : null}
-</Box>
-)
+const flip = (mark: string) => () => void ((presses += 1), openPiles.has(mark) ? openPiles.delete(mark) : openPiles.add(mark), redraw($))
+return changedView(ui, code, repos, { key, tail: `${presses}${gen}`, isOpen: openPiles.has(`${pane}:changed`) !== pane.startsWith('report-'), isAll: openPiles.has(`${pane}:code`), canDraw, computer: computerWord() }, {
+fold: flip(`${pane}:changed`),
+all: flip(`${pane}:code`),
+show: (file, surface) => void showFile($, file, code.since ?? 0, owner, surface as RenderSurface | undefined),
+where: url => void ((presses += 1), openOn($, url)),
+})
 }
 const showFile = async ($: EngineInterface, file: CodeFile, since: number, owner: string, surface?: RenderSurface) => {
 presses += 1
@@ -16738,14 +16609,6 @@ const part = (key: string, name: string, side: string, body: JSX.Element) => (
 {body}
 </Box>
 )
-const row = (key: string, mark: JSX.Element, item: Item) => (
-<Box key={key} flexDirection="row" alignItems="flex-start" gap={1}>
-{mark}
-<Box flexGrow={1} flexShrink={1} minWidth={0}>
-<Text wrap="wrap" dimColor strikethrough={item.state === 'dropped'}>{item.text}</Text>
-</Box>
-</Box>
-)
 const opener = (at: number, label: string) => (
 <Box key={`fold-${at}`} alignItems="flex-start">
 <Button key={`fold-${at}-${presses}`} label={`${open.includes(at) ? '▾' : '▸'} ${label}`} plain dimColor onPress={() => fold(at)} />
@@ -16759,7 +16622,7 @@ return [<Text key="asked-words" wrap="wrap">{`“${isLong && !open.includes(OPEN
 }
 const askedBlock = (one: Todo) => (
 <Box key="talk-asked" flexDirection="column" alignItems="flex-start" backgroundColor={FILL} paddingX={2} paddingY={1} width="100%">
-<Text dimColor>{`You asked${one.startedAt ? ` · ${clockAt(one.startedAt)}` : ''}`}</Text>
+<Text bold>You</Text>
 {askedRows(one)}
 </Box>
 )
@@ -16767,58 +16630,12 @@ const askPart = (one: Todo) => part('part-ask', 'You asked', '', <Box flexDirect
 const doingNow = (one: Todo, lines: Line[] | undefined) => {
 if (stage(one) !== 'working' || one.chat) return ''
 const last = liveLinesOf(one.id, new Set((lines ?? []).flatMap(line => (line.id ? [line.id] : []))), at).at(-1)
-if (!last) return stepNow(one)
+if (!last || last.kind === 'thinking' || last.kind === 'thought') return last ? '' : stepNow(one).replace(/^Thinking$/, '')
 const since = last.since !== undefined && at - last.since >= 3000 ? ` · ${took(at - last.since)}` : ''
 return last.kind === 'said' ? `Writing: …${oneLine(last.text).slice(-120)}` : last.kind === 'call' ? cut(`${last.head ?? 'Using a tool'}: ${last.text}`, room) + since : last.text
 }
-const todoRows = (one: Todo, lines: Line[] | undefined) => {
-const isWorking = one.status === 'working'
-const done = one.items.filter(item => item.state === 'done').length
-const kept = one.items.filter(item => item.state !== 'dropped').length
-const where = isWorking ? now(one) : ''
-const doing = doingNow(one, lines)
-const hasDoing = one.items.some(item => item.state === 'doing')
-const isFolded = done > DONE_FOLDED && !open.includes(OPEN_DONE)
-if (!one.items.length && !where && !doing) return null
-let isWhereSaid = false
-const under = (key: string) =>
-where || doing ? (
-<Box key={key} flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
-{where ? <Text wrap="wrap">{cut(where, room)}</Text> : null}
-{doing && oneLine(doing) !== oneLine(where) ? <Text key="doing-now" dimColor wrap="truncate-end">{doing}</Text> : null}
-</Box>
-) : null
-return (
-<Box key="part-todos" flexDirection="column">
-{kept ? <Text dimColor>{`${done} of ${kept} to-dos done`}</Text> : null}
-{done > DONE_FOLDED ? opener(OPEN_DONE, isFolded ? `${done} done` : 'Hide done') : null}
-{one.items.map((item, i) => {
-if (item.state === 'done' && isFolded) return null
-if (item.state === 'doing') {
-const isFirst = !isWhereSaid
-isWhereSaid = true
-return (
-<Box key={`todo-${i}`} flexDirection="row" alignItems="flex-start" gap={1}>
-{isWorking ? live(`live-doing-${i}`) : <Text dimColor>○</Text>}
-<Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
-<Text wrap="wrap" bold={isWorking} dimColor={false}>{item.text}</Text>
-{isFirst ? under(`under-${i}`) : null}
-</Box>
-</Box>
-)
-}
-const mark = item.state === 'done' ? <Text color="success" dimColor>✓</Text> : <Text dimColor>{item.state === 'dropped' ? '✕' : '○'}</Text>
-return row(`todo-${i}`, mark, item)
-})}
-{!hasDoing && (where || doing) ? (
-<Box key="where" flexDirection="row" alignItems="flex-start" gap={1}>
-{live('live-where')}
-{under('under-where')}
-</Box>
-) : null}
-</Box>
-)
-}
+const todoRows = (one: Todo, lines: Line[] | undefined) =>
+taskStand(table, { items: one.items, isWorking: one.status === 'working', where: one.status === 'working' ? cut(now(one), room) : '', doing: doingNow(one, lines), isOpen: open.includes(OPEN_DONE), onFold: () => fold(OPEN_DONE), mark: presses, dots: live, live: LIVE })
 const underTwig = (t: Twig) => {
 if (t.run || t.ended) return null
 if (t.job) return null
@@ -16900,130 +16717,41 @@ let uses = 0
 const running = liveCalls.get(one.id)
 const numbered = (lines ?? []).map(line => ({ ...line, at: line.isUse ? (uses += 1) : uses }))
 const shown = newest(isOwn ? withAsked(numbered, one.answered, one.entries.filter(isOwnEntry), NOTE_CHARS) : numbered, squeeze).filter(line => !(line.id && running?.has(line.id)))
-const isSaidAbove = (text: string) => Boolean(one.words.trim()) && flat(text) === flat(one.words)
-const blocks = shown.reduce<Line[][]>((all, line) => {
-const last = all.at(-1)
-return line.kind === 'step' && last?.[0]?.kind === 'step' ? [...all.slice(0, -1), [...last, line]] : [...all, [line]]
-}, [])
-return (
-<Box flexDirection="column" gap={1}>
-{one.words.trim() ? askedBlock(one) : null}
-{lines ? null : <Text dimColor>The app didn't save this task's conversation.</Text>}
-{blocks.map((block, i) => {
-const first = block[0]
-const at = first?.at ?? 0
-if (first?.kind === 'step') {
-const isOpen = open.includes(at)
-return (
-<Box key={`talk-${i}`} flexDirection="column" alignItems="flex-start">
-<Button key={`run-${at}-${presses}`} label={`${isOpen ? '▾' : '▸'} ${folded(block)}`} plain dimColor onPress={() => fold(at)} />
-{isOpen
-? listed(block).map((line, n) => (
-<Box key={`step-${i}-${n}`} paddingLeft={2}>
-<Text wrap="wrap" dimColor={!line.isError} color={line.isError ? 'error' : undefined}>
-{line.isError ? `${line.text} (failed)` : line.text}
-</Text>
-</Box>
-))
-: null}
-{picturesOfRun(block, at)}
-</Box>
-)
-}
-if (first?.kind === 'said')
-return (
-<Box key={`talk-${i}`} flexDirection="column" alignItems="flex-start" width="100%">
-<Markdown text={first.text} />
-{copyButton(`said-${one.id}-${at}-${i}`, first.full ?? first.text)}
-</Box>
-)
-if (first?.kind === 'model')
-return (
-<Box key={`talk-${i}`}>
-<Text dimColor wrap="wrap">{first.text}</Text>
-</Box>
-)
-if (first?.kind === 'asked' && first.was) {
-const was = first.was
-const sent = sentReplies.get(one.id)
-return answeredInTalk(table, was, { fill: FILL, when: clockAt(was.at), isOpen: open.includes(openAsked(was)), mark: presses, onFold: () => fold(openAsked(was)), takeBack: sent?.ask === was.text && (sent.askAt ?? was.at) === was.at ? takeBackButton(one, 'talk') : null, pictures: () => askPictures(one, `answered-${was.at}`, true, was.pictures) })
-}
-const text = first?.text ?? ''
-const isLong = text.length > TOLD_CHARS * 2
-const isOpen = open.includes(-at - 1)
-if (i === 0 && first?.kind === 'told' && !isLong && isSaidAbove(text)) return null
-if (i === 0 && first?.kind === 'told' && isLong && !isOpen)
-return (
-<Box key={`talk-${i}`} alignItems="flex-start">
-<Button key={`told-${at}-${presses}`} label="▸ The task's instructions" plain dimColor onPress={() => fold(-at - 1)} />
-</Box>
-)
-return (
-<Box key={`talk-${i}`} flexDirection="column" alignItems="flex-start" backgroundColor={FILL} paddingX={2} paddingY={1}>
-{first?.kind === 'steer' ? <Text dimColor>{first.sentAt ? `You · sent ${clockAt(first.sentAt)} · ${first.readAt ? `read ${clockAt(first.readAt)}` : first.isLost ? "didn't reach the task" : 'not read yet'}` : 'You'}</Text> : null}
-<Markdown text={isLong && !isOpen ? cut(text, TOLD_CHARS) : text} />
-{isLong ? <Button key={`told-${at}-${presses}`} label={isOpen ? '▾ Show less' : '▸ Show all'} plain dimColor onPress={() => fold(-at - 1)} /> : null}
-</Box>
-)
-})}
-{!lines && one.answer ? (
-<Markdown text={one.answer} />
-) : null}
-{liveNow(one, lines ?? [])}
-</Box>
-)
-}
-const liveNow = (one: Todo, lines: Line[]) => {
-if (one.status !== 'working' || one.chat) return null
-const ids = new Set(lines.flatMap(line => (line.id ? [line.id] : [])))
-const now = liveLinesOf(one.id, ids, at)
-const kids = all.filter(kid => kid.parentId === one.id && kid.status === 'working' && !kid.chat)
-if (!now.length && !kids.length) return null
+const times = new Map(one.entries.filter(isOwnEntry).map(note => [note.text, note.at]))
+const isLive = one.status === 'working' && !one.chat
 const since = (from?: number) => (from !== undefined && at - from >= 3000 ? ` · ${took(at - from)}` : '')
 const kidNow = (kid: Todo) => {
 const last = liveLinesOf(kid.id, new Set(), at).at(-1)
 if (!last) return helperNow(kid, at, jobsOf(kid).length, Math.max(16, room - 4)) || 'Thinking…'
 return last.kind === 'said' ? `…${oneLine(last.text).slice(-160)}` : last.kind === 'call' ? `${last.text}${since(last.since)}` : last.text
 }
-return [
-...now.map((line, n) => {
-if (line.kind === 'said') return <Markdown key={`live-${n}`} text={line.text} />
-if (line.kind === 'call')
-return (
-<Box key={`live-${n}`} flexDirection="column" alignItems="flex-start">
-<Text dimColor wrap="wrap">{`${line.head ?? 'Using a tool'}${since(line.since)}`}</Text>
-<Box paddingLeft={2}>
-<Text wrap="wrap">{line.text}</Text>
-</Box>
-</Box>
-)
-const isOpen = open.includes(OPEN_THOUGHT)
-if (line.kind === 'thought' && line.detail)
-return (
-<Box key={`live-${n}`} flexDirection="column" alignItems="flex-start">
-<Button key={`live-thought-${presses}`} label={`${isOpen ? '▾' : '▸'} ${line.text}`} plain dimColor onPress={() => fold(OPEN_THOUGHT)} />
-{isOpen ? (
-<Box paddingLeft={2}>
-<Text dimColor wrap="wrap">{line.detail}</Text>
-</Box>
-) : null}
-</Box>
-)
-return (
-<Box key={`live-${n}`}>
-<Text dimColor wrap="wrap">{line.text}</Text>
-</Box>
-)
-}),
-...kids.map(kid => (
-<Box key={`live-kid-${kid.id}`} flexDirection="column" alignItems="flex-start">
-<Button key={`live-kid-open-${kid.id}-${presses}`} label={`Helper: ${cut(titleOf(kid), Math.max(16, room - 12))}`} plain dimColor hover={{ scope: `live-kid-${kid.id}`, underline: true }} onPress={() => openWork($, kid.id)} />
-<Box paddingLeft={2}>
-<Text wrap="wrap">{kidNow(kid)}</Text>
-</Box>
-</Box>
-)),
-]
+const sent = sentReplies.get(one.id)
+return taskChat(table, {
+fill: FILL,
+lines: lines ? shown : undefined,
+words: one.words,
+wordsRows: one.words.trim() ? askedRows(one) : null,
+startedAt: one.startedAt,
+isOpen: n => open.includes(n),
+fold,
+mark: presses,
+toldChars: TOLD_CHARS,
+openThought: OPEN_THOUGHT,
+clock: clockAt,
+when: line => (line.kind === 'said' && line.isUse && times.has(oneLine(line.text).slice(0, NOTE_CHARS)) ? clockAt(times.get(oneLine(line.text).slice(0, NOTE_CHARS)) ?? 0) : ''),
+same: flat,
+cut,
+folded,
+listed,
+copy: (key, text) => copyButton(`said-${one.id}-${key}`, text),
+pictures: picturesOfRun,
+asked: was => answeredInTalk(table, was, { fill: FILL, when: '', isOpen: open.includes(openAsked(was)), mark: presses, onFold: () => fold(openAsked(was)), takeBack: sent?.ask === was.text && (sent.askAt ?? was.at) === was.at ? takeBackButton(one, 'talk') : null, pictures: () => askPictures(one, `answered-${was.at}`, true, was.pictures) }),
+answer: one.answer,
+live: isLive ? liveLinesOf(one.id, new Set((lines ?? []).flatMap(line => (line.id ? [line.id] : []))), at).map(line => ({ ...line, since: since(line.since) })) : [],
+dots: isLive ? live(`live-chat-${one.id}`) : null,
+kids: isLive ? all.filter(kid => kid.parentId === one.id && kid.status === 'working' && !kid.chat).map(kid => ({ id: kid.id, title: cut(titleOf(kid), Math.max(16, room - 12)), now: kidNow(kid) })) : [],
+openKid: id => openWork($, id),
+})
 }
 const theirChat = (one: Todo, c: NonNullable<Todo['chat']>) => (
 <Text dimColor wrap="wrap">{`This task runs in the chat "${chatName(c)}"${c.host ? ` on ${macName(c.host)}` : ''}.${one.status === 'working' ? ' Stop it or change its model there.' : ''}`}</Text>

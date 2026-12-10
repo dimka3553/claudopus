@@ -2,6 +2,13 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.474 · 10 December 2026
+- A task's own tab reads as a chat now: the time of each thing at the left, your messages in a filled block under "You", the task's words plain, and the steps it took folded into one row under them.
+- While a task writes, its words end in a moving mark, and what it does this moment stands last beside the dots.
+- The top of a task's tab says the to-do being done and where the task is; the whole list is one press away.
+- The files a task changed are one quiet row that opens a plain list, instead of a table with headings, folders and bars.
+- Only a long reply has a Copy button, not every line of status.
+
 ## 0.2.473 · 10 December 2026
 - Details a page asks for that a task shouldn't type, such as a bank account's routing and account numbers, are now a form above the chat. You type them once, `Fill it in` puts each straight into its field of the page on the task's screen, and they are saved in this Mac's keychain for next time. The task never sees them: its reading of the page hides them, its pictures cover those fields, and it can't run code on that page until the page has sent them.
 - A detail one of your own pages already shows, such as the account number on your bank's page, a task can now carry to another page without reading it, so often you type nothing at all.

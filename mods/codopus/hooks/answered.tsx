@@ -143,7 +143,7 @@ export const answeredInTalk = (ui: Ui, was: Answered, o: { fill: string; when: s
   const more = (does ? paras.slice(1) : paras).join('\n\n')
   return (
     <ui.Box key={`talk-asked-${was.at}`} flexDirection="column" alignItems="flex-start" backgroundColor={o.fill} paddingX={2} paddingY={1} width="100%">
-      <ui.Text dimColor>{`${was.isPermission ? 'Permission' : 'Question'} · ${o.when}`}</ui.Text>
+      <ui.Text dimColor>{`${was.isPermission ? 'Permission' : 'Question'}${o.when ? ` · ${o.when}` : ''}`}</ui.Text>
       <ui.Text wrap="wrap" bold>{was.text}</ui.Text>
       {does ? <ui.Markdown text={does} /> : null}
       {!was.isPermission && more ? <ui.Markdown text={more} /> : null}
