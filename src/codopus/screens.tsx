@@ -3,9 +3,16 @@
 // Whether a card shows its task's own screen, with View screen: for as long as the screen runs (screen.ts SCREEN_IDLE_LINE)
 const screenShown = (one: Todo) => Boolean(screenOf(one))
 // Its line: Using while the task uses it now, by what the screen's command wrote last
+const screenSaid = (one: Todo) => {
+  const id = one.bg?.find(b => screenOf({ bg: [b] }))?.id ?? ''
+  return (jobLog.get(id) ?? one.seenJobs?.[id])?.latest ?? ''
+}
+// Whether it still waits for one of the Mac's few places: there is nothing to view yet (screen.ts SCREEN_WAITING)
+const screenQueued = (one: Todo) => SCREEN_WAITING.test(screenSaid(one))
 const screenLineOf = (one: Todo) => {
   const name = screenOf(one) ?? ''
   const id = one.bg?.find(b => screenOf({ bg: [b] }))?.id ?? ''
+  if (screenQueued(one)) return SCREEN_WAITS_LINE
   return viewing.has(name) || buying.has(one.id) || Boolean(one.admins?.some(gate => gate.screen)) || Boolean(one.ask?.screen) || !SCREEN_IDLE.test((jobLog.get(id) ?? one.seenJobs?.[id])?.latest ?? '') ? SCREEN_LINE : SCREEN_IDLE_LINE
 }
 
@@ -38,7 +45,13 @@ const pressScreen = async ($: EngineInterface, one: Todo, isTheirs = false) => {
 const viewScreen = async ($: EngineInterface, one: Todo, isTheirs = false) => {
   const name = screenOf(one)
   if (!name) return
-  const r = await runOn($, screenView(`${pluginRoot($)}/bin/screen`, name, isTheirs && one.ask ? cut(one.ask.text, 100) : titleOf(one), isTheirs), { timeoutMs: 30_000 })
+  const ask = () => runOn($, screenView(`${pluginRoot($)}/bin/screen`, name, isTheirs && one.ask ? cut(one.ask.text, 100) : titleOf(one), isTheirs), { timeoutMs: 30_000 })
+  let r = await ask()
+  // (pressed as the screen was still starting: the window opens as soon as the screen is there, with no second press)
+  for (let n = 0; n < VIEW_TRIES && r.exitCode === NOT_THERE && screenOf((await read($, todos)).find(other => other.id === one.id)) === name; n += 1) {
+    await $.clock.sleep(VIEW_GAP_MS)
+    r = await ask()
+  }
   if (r.exitCode !== 0) return void (await log($, `screen not shown: ${cut(r.stderr || r.stdout, 200)}`))
   if (!viewing.has(name)) (viewing.add(name), drawAgain($), void watchOpen(name, () => runOn($, screenClosing(`${pluginRoot($)}/bin/screen`, name), { timeoutMs: 540_000 }).catch(() => undefined), () => drawAgain($)))
   if (isTheirs && one.ask) await screenHandedBack($, one, one.ask, name)

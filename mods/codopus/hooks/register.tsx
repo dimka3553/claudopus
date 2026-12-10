@@ -73,7 +73,7 @@ import { glanceActsOf, pushedSaid, glanceDrawn, glanceOf, glancePresses, glanceR
 import { drawingFits, drawingSize, FIT_CHARS, FIT_DEEP, FIT_PARTS, sizeSaid } from './fit'
 import type { Glance, GlanceActs, GlancePic } from './glance'
 import { connectorInput, refusalOf, CHAT_SHAPES, hideKeys, KEY_ASK_SHOWN, linkName, MADE_KINDS, personMeant, usageSign } from './plain'
-import { NO_VIEW, opensView, SCREEN_ASKED, SCREEN_LINE, SCREEN_IDLE_LINE, SCREEN_ROW, isScreenStart, SCREEN_IDLE, SCREEN_MISSING, screenOf, screenStop, STOP_ALL_SCREENS, screenStopAll, screenView, screenWait, SCREEN_WAIT_MS, SCREEN_WAITS, HANDED_BACK, VIEW_SCREEN, HIDE_SCREEN, screenHide, screenClosing, viewing, viewLabel, watchOpen, SCREEN_CLOSED, CLOSED_LABEL, CLOSED_LINE, CLOSED_TOLD, PAGE_JS, pageBack, claimsScreen, screenClaimBack } from './screen'
+import { NO_VIEW, NOT_THERE, NOT_YOUR_SCREEN, SCREEN_WAITING, SCREEN_WAITS_LINE, VIEW_GAP_MS, VIEW_TRIES, opensView, othersScreen, SCREEN_ASKED, SCREEN_LINE, SCREEN_IDLE_LINE, SCREEN_ROW, isScreenStart, SCREEN_IDLE, SCREEN_MISSING, screenOf, screenStop, STOP_ALL_SCREENS, screenStopAll, screenView, screenWait, SCREEN_WAIT_MS, SCREEN_WAITS, HANDED_BACK, VIEW_SCREEN, HIDE_SCREEN, screenHide, screenClosing, viewing, viewLabel, watchOpen, SCREEN_CLOSED, CLOSED_LABEL, CLOSED_LINE, CLOSED_TOLD, PAGE_JS, pageBack, claimsScreen, screenClaimBack } from './screen'
 const LIST = 'codopus'
 const LIST_TITLE = 'Codopus'
 const PANEL_ROWS = 24
@@ -11085,9 +11085,15 @@ button.onPress(press)
 )
 }
 const screenShown = (one: Todo) => Boolean(screenOf(one))
+const screenSaid = (one: Todo) => {
+const id = one.bg?.find(b => screenOf({ bg: [b] }))?.id ?? ''
+return (jobLog.get(id) ?? one.seenJobs?.[id])?.latest ?? ''
+}
+const screenQueued = (one: Todo) => SCREEN_WAITING.test(screenSaid(one))
 const screenLineOf = (one: Todo) => {
 const name = screenOf(one) ?? ''
 const id = one.bg?.find(b => screenOf({ bg: [b] }))?.id ?? ''
+if (screenQueued(one)) return SCREEN_WAITS_LINE
 return viewing.has(name) || buying.has(one.id) || Boolean(one.admins?.some(gate => gate.screen)) || Boolean(one.ask?.screen) || !SCREEN_IDLE.test((jobLog.get(id) ?? one.seenJobs?.[id])?.latest ?? '') ? SCREEN_LINE : SCREEN_IDLE_LINE
 }
 const screenPicture = async ($: EngineInterface, name: string, id: string, box?: number[]) => {
@@ -11111,7 +11117,12 @@ return viewScreen($, one, isTheirs)
 const viewScreen = async ($: EngineInterface, one: Todo, isTheirs = false) => {
 const name = screenOf(one)
 if (!name) return
-const r = await runOn($, screenView(`${pluginRoot($)}/bin/screen`, name, isTheirs && one.ask ? cut(one.ask.text, 100) : titleOf(one), isTheirs), { timeoutMs: 30_000 })
+const ask = () => runOn($, screenView(`${pluginRoot($)}/bin/screen`, name, isTheirs && one.ask ? cut(one.ask.text, 100) : titleOf(one), isTheirs), { timeoutMs: 30_000 })
+let r = await ask()
+for (let n = 0; n < VIEW_TRIES && r.exitCode === NOT_THERE && screenOf((await read($, todos)).find(other => other.id === one.id)) === name; n += 1) {
+await $.clock.sleep(VIEW_GAP_MS)
+r = await ask()
+}
 if (r.exitCode !== 0) return void (await log($, `screen not shown: ${cut(r.stderr || r.stdout, 200)}`))
 if (!viewing.has(name)) (viewing.add(name), drawAgain($), void watchOpen(name, () => runOn($, screenClosing(`${pluginRoot($)}/bin/screen`, name), { timeoutMs: 540_000 }).catch(() => undefined), () => drawAgain($)))
 if (isTheirs && one.ask) await screenHandedBack($, one, one.ask, name)
@@ -13780,6 +13791,13 @@ if (opensView(command)) {
 await log($, `refused work ${e.agentId}'s command that opens the person's window onto its screen`)
 return { deny: NO_VIEW(who()) }
 }
+const cards = await ownCards($)
+const mine = topOf(cards, e.agentId)
+const theirScreen = othersScreen(command, cards, one => topOf(cards, one.id) === mine)
+if (theirScreen) {
+await log($, `refused work ${e.agentId}'s command on the screen of ${theirScreen.card.id}`)
+return { deny: NOT_YOUR_SCREEN(theirScreen.name, titleOf(theirScreen.card), runnerAt(pluginRoot($), 'screen'), cards.find(one => one.id === mine)?.scratch ?? '') }
+}
 const waits = waitingOf(command, await scriptsRun($, command), { isWatch: e.tool === 'Monitor' })
 const isWatch = e.tool === 'Monitor' || Boolean((e as { run_in_background?: unknown }).run_in_background)
 if (waits && (waits === 'helpers' || waits === 'time' || !isWatch)) {
@@ -16069,7 +16087,7 @@ return there && pressOf(there) ? (
 {!one.chat && (one.status === 'working' || buying.has(one.id)) && screenShown(one) ? (
 <Box key={`screen-${one.id}`} flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={2} rowGap={1} paddingLeft={lead}>
 <Text color={stageColor('working')} wrap="truncate-end">{screenLineOf(one)}</Text>
-<Button key={`screen-view-${one.id}-${presses}`} label={viewLabel(screenOf(one))} onPress={() => void ((presses += 1), pressScreen($, one).catch(err => log($, `screen not shown: ${String(err)}`)))} />
+{screenQueued(one) ? null : <Button key={`screen-view-${one.id}-${presses}`} label={viewLabel(screenOf(one))} onPress={() => void ((presses += 1), pressScreen($, one).catch(err => log($, `screen not shown: ${String(err)}`)))} />}
 <Button key={`screen-stop-all-${one.id}-${presses}`} label={STOP_ALL_SCREENS} onPress={() => void ((presses += 1), stopAllScreens($).catch(err => log($, `screens not stopped: ${String(err)}`)))} />
 </Box>
 ) : null}

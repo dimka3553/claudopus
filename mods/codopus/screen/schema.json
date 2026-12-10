@@ -11,8 +11,8 @@
     "1": "it could not (the answer says why)",
     "2": "wrong words",
     "3": "the person has the screen now: `screen NAME wait` ends when they hand it back",
-    "4": "no such screen: start it",
-    "5": "already there",
+    "4": "no such screen: start it; or it is the screen of a task in another chat, which answers that task alone",
+    "5": "already there; when it is another chat's task's, start yours under another name",
     "7": "held for the person's press on a confirmation card: a press that pays, sends, deletes something that can't be undone, accepts terms or creates an account (in a page or in any Mac app), or an app or a folder not on their list. Run the same command again through your Bash tool; Codopus asks them, and it goes through once they press",
     "69": "not on this system (a Mac with macOS 14 or later only)"
   },

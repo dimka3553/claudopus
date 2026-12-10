@@ -11,6 +11,20 @@ export const screenOf = (card: { bg?: { cmd?: string }[] } | undefined): string 
   return undefined
 }
 export const isScreenStart = (cmd: string) => START.test(cmd)
+// A task's screen is its own: the screens a command names (`…/bin/screen NAME verb`), and the first of them that a card not of
+// the asking task's own serves, with that card (10 Dec, the person: "I need you to make sure that the screens are individual to
+// the agent"; nothing had stopped a task from pressing on the screen of another task of its chat by naming it)
+const NAMED = /(?:^|[\s'"/\\])bin[\\/]screen['"]?\s+([A-Za-z0-9][A-Za-z0-9._-]*)\s+[a-z]/g
+export const screensNamed = (command: string) => [...new Set([...command.matchAll(NAMED)].map(m => m[1] ?? ''))].filter(Boolean)
+export const othersScreen = <T extends { bg?: { cmd?: string }[] }>(command: string, cards: T[], isOwn: (card: T) => boolean): { name: string; card: T } | undefined => {
+  for (const name of screensNamed(command)) {
+    const serving = cards.filter(one => screenOf(one) === name)
+    if (serving[0] && !serving.some(isOwn)) return { name, card: serving[0] }
+  }
+  return undefined
+}
+export const NOT_YOUR_SCREEN = (name: string, title: string, runner: string, own: string) =>
+  `Not run: \`${name}\` is the screen of the task "${title}", which has it now, and each task's screen is its own: nothing of yours opens, presses or reads there. Use a screen of your own${own ? `, \`${runner} ${own} start\` in the background if it is not running yet` : ", started in the background under your own scratch folder's name"}.`
 // Its command's row: always these words, never the task's or the small model's (9 Dec, a row read "Server · Start a separate
 // hidden screen for Codopus", and the person: "Can we not have such a concept as a hidden screen?")
 export const SCREEN_ROW = 'Its own screen'
@@ -19,6 +33,15 @@ export const SCREEN_ROW = 'Its own screen'
 export const SCREEN_LINE = 'Using its own screen'
 export const SCREEN_IDLE_LINE = 'Its own screen · not in use now'
 export const VIEW_SCREEN = 'View screen'
+// A screen that waits for one of the Mac's few places is not there yet: its card says so and has no View screen, which would open
+// nothing (10 Dec, the person pressed it twice on such a card: "when I'm clicking "View Screen," it's not doing anything"). The
+// runner says so itself (bin/screen: "Waiting for a screen: …") until the screen says it is ready
+export const SCREEN_WAITS_LINE = 'Waiting for a free screen'
+export const SCREEN_WAITING = /^Waiting for a screen/
+// A press that comes as the screen is still starting opens the window as soon as the screen is there: asked again for this long
+export const NOT_THERE = 4
+export const VIEW_TRIES = 40
+export const VIEW_GAP_MS = 500
 // The line and View screen show for as long as the task's screen runs (9 Dec, the person: "If it's using the screen, I should be
 // able to click View Screen, because otherwise, how do I know what it's doing?", "there should be a button for me to be able to
 // see it if I want to"). The line says Using only while the task works there, the person's window is open, or a question asks

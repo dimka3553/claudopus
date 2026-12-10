@@ -123,6 +123,10 @@ func socketPath(_ name: String) -> String {
     return "/tmp/codopus-screen-\(getuid())-\(String(h, radix: 36)).sock"
 }
 func pidsPath(_ name: String) -> String { "\(screensDir)/\(name).pids" }
+/// The chat this program was started in, by its engine's process (each chat has one): a screen keeps the one that started it
+/// and answers that chat's tasks alone, so a task in another chat that was given the same name never works on it ('' when
+/// started by hand: such a screen answers anyone, and such an ask is answered by any)
+let ownChat = env["CODOPUS_SCREEN_CHAT"] ?? env["CLAUDE_PID"] ?? ""
 func isName(_ s: String) -> Bool { !s.isEmpty && s.count <= 80 && s.range(of: "^[A-Za-z0-9][A-Za-z0-9._-]*$", options: .regularExpression) != nil }
 func readState(_ name: String) -> [String: Any]? {
     guard let d = FileManager.default.contents(atPath: statePath(name)) else { return nil }
@@ -171,6 +175,7 @@ func request(_ name: String, _ req: [String: Any]) -> (res: [String: Any]?, stat
     guard ok == 0 else { return (nil, st, "screen: \"\(name)\" does not answer") }
     var req = req
     if asJSON { req["json"] = true }
+    if !ownChat.isEmpty { req["chat"] = ownChat }
     var out = try! JSONSerialization.data(withJSONObject: req); out.append(10)
     out.withUnsafeBytes { _ = write(fd, $0.baseAddress, out.count) }
     var got = Data(); var buf = [UInt8](repeating: 0, count: 65536)
@@ -1388,7 +1393,12 @@ enum Focus { case none, app(pid_t) }
 
     func begin() {
         try? FileManager.default.createDirectory(atPath: screensDir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        if let st = readState(name), let pid = st["pid"] as? Int, isAlive(Int32(pid)) { fail("screen: \"\(name)\" is already there", 5) }
+        if let st = readState(name), let pid = st["pid"] as? Int, isAlive(Int32(pid)) {
+            // (10 Dec, the person: "make sure that the screens are individual to the agent": a task that found its name taken
+            // went on to use the screen that was there)
+            let theirs = st["chat"] as? String ?? ""
+            fail(!theirs.isEmpty && !ownChat.isEmpty && theirs != ownChat ? "screen: \"\(name)\" is already there, and it is the screen of a task in another chat, which stays that task's: start yours under another name, in the background: screen \(name)-2 start" : "screen: \"\(name)\" is already there", 5)
+        }
         _ = buildMark
         mark("begin")
         // with the person away and their display asleep the Mac makes no new screen, or takes ten seconds over it: it is woken
@@ -1522,6 +1532,7 @@ enum Focus { case none, app(pid_t) }
         if let b = browser, !b.isTerminated { st["browser"] = Int(b.processIdentifier) }
         if asleep != nil { st["asleep"] = true }
         if let own = ownProgram { st["program"] = own }
+        if !ownChat.isEmpty { st["chat"] = ownChat }
         if let d = try? JSONSerialization.data(withJSONObject: st) {
             try? d.write(to: URL(fileURLWithPath: statePath(name)), options: .atomic)
             chmod(statePath(name), 0o600)
@@ -1586,7 +1597,7 @@ enum Focus { case none, app(pid_t) }
                     let out = (try? JSONSerialization.data(withJSONObject: res)) ?? Data()
                     out.withUnsafeBytes { _ = write(c, $0.baseAddress, out.count) }
                     close(c)
-                    if req["do"] as? String == "stop" { await self.end(by: req["by"] as? String ?? "") }
+                    if req["do"] as? String == "stop", res["theirs"] == nil { await self.end(by: req["by"] as? String ?? "") }
                 }
             }
         }
@@ -1595,6 +1606,11 @@ enum Focus { case none, app(pid_t) }
 
     private func answer(_ req: [String: Any]) async -> [String: Any] {
         let verb = req["do"] as? String ?? ""
+        // a task of another chat is answered nothing and does nothing here, whatever it asks: the screen is its own task's alone
+        // (the person's Stop all screens ends every chat's, and anyone may ask whether it is there)
+        if let from = req["chat"] as? String, !from.isEmpty, !ownChat.isEmpty, from != ownChat, verb != "info", !(verb == "stop" && req["by"] as? String == "person") {
+            return ["ok": false, "code": 4, "theirs": true, "text": "\"\(name)\" is the screen of a task in another chat, and stays that task's: nothing was done there. Start a screen of your own under another name, in the background: screen \(name)-2 start"]
+        }
         // (their window's own asks are none of the task's work on the screen)
         guard !["info", "stop", "closing", "hide", "person-close"].contains(verb) else { return await act(req) }
         // (nor is the picture a card takes of the screen for the person: hooks/confirm.ts screenShot)
@@ -2167,10 +2183,12 @@ enum Focus { case none, app(pid_t) }
     struct Win { let id: Int; let pid: pid_t; let r: CGRect; let name: String; let owner: String; let layer: Int }
     private func windowsHere() -> [Win] {
         let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-        let b = bounds, me = getpid()
+        let b = bounds, me = getpid(), others = othersApps()
         return list.compactMap { w in
+            // (a window of an app of another task's screen, here for the moment before its own screen takes it back, is none of
+            // this screen's: it is not listed, read or pressed here)
             guard let rd = w[kCGWindowBounds as String], let r = CGRect(dictionaryRepresentation: rd as! CFDictionary), b.intersects(r),
-                  let pid = w[kCGWindowOwnerPID as String] as? Int32, pid != me else { return nil }
+                  let pid = w[kCGWindowOwnerPID as String] as? Int32, pid != me, !others.contains(pid) else { return nil }
             let owner = w[kCGWindowOwnerName as String] as? String ?? ""
             if ["Window Server", "Control Center", "Dock", "SystemUIServer", "Spotlight", "Notification Center"].contains(owner) { return nil }
             if let alpha = w[kCGWindowAlpha as String] as? Double, alpha == 0 { return nil }
@@ -2178,6 +2196,17 @@ enum Focus { case none, app(pid_t) }
         }
     }
 
+    /// The apps of every other task's screen, by process, read from their `.pids` files once a second at most.
+    private var othersRead: (at: Date, pids: Set<pid_t>) = (.distantPast, [])
+    private func othersApps() -> Set<pid_t> {
+        if Date().timeIntervalSince(othersRead.at) < 1 { return othersRead.pids }
+        var out = Set<pid_t>()
+        for f in (try? FileManager.default.contentsOfDirectory(atPath: screensDir)) ?? [] where f.hasSuffix(".pids") && f != "\(name).pids" {
+            for p in ((try? String(contentsOfFile: "\(screensDir)/\(f)", encoding: .utf8)) ?? "").split(whereSeparator: { !$0.isNumber }) { if let n = Int32(p) { out.insert(n) } }
+        }
+        othersRead = (Date(), out)
+        return out
+    }
     /// What is under a point of the screen: the top window there, or nothing.
     private func spot(_ p: CGPoint) -> Spot {
         let g = CGPoint(x: bounds.minX + p.x, y: bounds.minY + p.y)
@@ -3549,7 +3578,13 @@ enum Focus { case none, app(pid_t) }
         if bundle == "com.apple.finder" { throw Trouble(finderStays) }
         // an app the person already has open keeps its windows where they are: the task gets a copy of its own
         let isOpen = bundle != nil && NSWorkspace.shared.runningApplications.contains { $0.bundleIdentifier == bundle }
+        let had = Set(NSWorkspace.shared.runningApplications.map { $0.processIdentifier })
         let a = try await launch(url, args: args, isNew: isOpen, hides: true)
+        // an app that runs only once gave the copy that was already open, another task's or the person's: its windows stay where
+        // they are, and nothing of it is brought here or pressed from here
+        if had.contains(a.processIdentifier) {
+            throw Trouble("\(appName(url)) runs only once on this Mac, and \(isAnothersScreen(a.processIdentifier) ? "another task has it open on its own screen" : "the person has it open on their own desktop"), where it stays: nothing of it was brought here. Do this step another way, or once it has been closed there")
+        }
         apps.append(a)
         savePids()
         // it starts hidden, its windows are moved here, and only then shown: nothing shows on the person's screen
@@ -3586,6 +3621,11 @@ enum Focus { case none, app(pid_t) }
         let info = Bundle(url: url)?.infoDictionary ?? [:]
         let enabled = info["NSAppleScriptEnabled"]
         let scripted = info["OSAScriptingDefinition"] != nil || (enabled as? Bool) == true || (enabled as? String)?.uppercased() == "YES"
+        // (with a second copy of it open, the person's or another task's, AppleScript told to the app by name or id may reach that
+        // one, and a file opened with `open -a` goes to either: this screen's copy is worked through the screen alone)
+        if let id = bundle, NSWorkspace.shared.runningApplications.filter({ $0.bundleIdentifier == id && !$0.isTerminated }).count > 1 {
+            return "\n\(name) is open more than once on this Mac (the person's own copy or another task's is the other), so AppleScript told to it by name, and `open -a`, may reach the other copy: work this one through its screen alone, by its menus (`screen \(self.name) menu` lists them, File > Open for a file) and their shortcuts"
+        }
         guard scripted, let id = bundle else {
             return "\n\(name) takes no AppleScript: choose from its menus (`screen \(self.name) menu` lists them) and their shortcuts before pressing at spots, as a menu item stays where it is"
         }
@@ -4754,7 +4794,10 @@ enum Focus { case none, app(pid_t) }
         var w = f.width * 0.8, h = w * size.height / size.width + barHeight
         if h + title > f.height * 0.8 { h = f.height * 0.8 - title; w = (h - barHeight) * size.width / size.height }
         let frame = win.frameRect(forContentRect: NSRect(x: 0, y: 0, width: w.rounded(), height: h.rounded()))
-        win.setFrame(NSRect(x: (f.midX - frame.width / 2).rounded(), y: (f.midY - frame.height / 2).rounded(), width: frame.width, height: frame.height), display: true)
+        // (a step right and down for each screen there is beside it, so the windows onto two tasks' screens never lie one exactly
+        // over the other: 10 Dec, the person opened two and took both tasks to be on one screen)
+        let step = CGFloat((env["CODOPUS_SCREEN_PLACE"].flatMap { Int(($0 as NSString).lastPathComponent) } ?? 0) % 4) * 36
+        win.setFrame(NSRect(x: (f.midX - frame.width / 2).rounded() + step, y: (f.midY - frame.height / 2).rounded() - step, width: frame.width, height: frame.height), display: true)
     }
 
     private func dress() {

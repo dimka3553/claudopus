@@ -34,6 +34,8 @@ export CODOPUS_SCREENS_DIR="$tmp/screens"
 # (its own locks, and room for every screen it opens: how many there may be at once is tested by itself, at the end. They stay
 # from run to run, one run at a time, so its screens are displays the Mac knows: one it has never seen costs it a minute's work)
 export CODOPUS_SCREEN_LOCKS="/tmp/codopus-screen-test-locks-$(id -u)" CODOPUS_SCREENS_MOST=20
+# (the chat its screens are started in and asked from, as a task's are by its chat's engine; a task of another chat is chat-two)
+export CODOPUS_SCREEN_CHAT=chat-one
 
 out=$("$screen" 2>&1); code=$?
 if [ "$(uname -s)" != Darwin ]; then
@@ -84,10 +86,18 @@ daemon=$!; pids="$pids $daemon"
 ok 'a screen starts and says it is ready' 'until_ 15 "[ -f \"$tmp/screens/t.json\" ]" && grep -q "Its own screen is ready, 1024 x 700" "$tmp/log"'
 out=$("$screen" t start 2>&1); code=$?
 ok 'a second screen of the same name is refused' '[ "$code" = 5 ]'
+out=$(CODOPUS_SCREEN_CHAT=chat-two "$screen" t start 2>&1); code=$?
+ok 'and a task of another chat given the same name is told the screen is not its own, and to start one under another name' '[ "$code" = 5 ] && echo "$out" | grep -q "a task in another chat" && echo "$out" | grep -q "screen t-2 start"'
 ok 'the screen is listed' '"$screen" list | grep -q "^t	1024x700	task$"'
 out=$("$screen" t browser "file://$tmp/page.html" 2>&1); code=$?
 browser=$(tail -1 "$tmp/screens/t.pids")
 ok 'its browser opens on it, a normal browser with no remote debugging' '[ "$code" = 0 ] && echo "$out" | grep -q "is open on the screen" && ! ps -o args= -p "$browser" | grep -Eq -- "--remote-debugging|--enable-automation"'
+# a screen is its own task's alone (10 Dec, the person: "make sure that the screens are individual to the agent"): it does
+# nothing a task of another chat asks, whatever the verb, and is not stopped by one
+out=$(CODOPUS_SCREEN_CHAT=chat-two "$screen" t js 'document.title = "theirs"' 2>&1); code=$?
+ok 'a task of another chat does nothing on it' '[ "$code" = 4 ] && echo "$out" | grep -q "a task in another chat" && [ "$("$screen" t js "document.title" 2>/dev/null)" = "screen test" ]'
+out=$(CODOPUS_SCREEN_CHAT=chat-two "$screen" t stop 2>&1); code=$?
+ok 'and does not stop it' '[ "$code" = 4 ] && pause 1 && "$screen" list | grep -q "^t	" && kill -0 "$browser" 2>/dev/null'
 ok 'its browser has a window on the screen' 'until_ 10 "\"$screen\" t windows | grep -q \"size\""'
 ok 'the person keeps their own app in front' '! "$screen" person | grep -Eq "front screen$|front-pid $browser$"'
 # the page's field is at the top of the page: where the page begins on the screen is its window's place plus the browser's bars
@@ -397,8 +407,8 @@ ok 'and the person'"'"'s window opens within seconds with the screen in it, not 
 pause 1.5
 ok 'and goes on showing it' '"$screen" n person-sees | grep -q "shows the screen"'
 # the person's Stop all screens: every screen stops at once, and its task is told the person stopped it
-out=$("$screen" stop-all)
-ok 'stop-all stops every screen at once, and the task is told the person stopped it' 'echo "$out" | grep -q "stopped 1 task screen: n" && until_ 10 "[ ! -e \"$tmp/screens/n.json\" ]" && grep -q "The person stopped every task.s screen" "$tmp/log3" && "$screen" actions 3 | grep -q "stop person"'
+out=$(CODOPUS_SCREEN_CHAT=chat-two "$screen" stop-all)
+ok 'stop-all stops every screen at once, whichever chat the person presses it in, and the task is told the person stopped it' 'echo "$out" | grep -q "stopped 1 task screen: n" && until_ 10 "[ ! -e \"$tmp/screens/n.json\" ]" && grep -q "The person stopped every task.s screen" "$tmp/log3" && "$screen" actions 3 | grep -q "stop person"'
 
 # What a developer would look up in the browser's tools, told in words with each step; a browser nobody uses is hidden, then
 # closed, and is back with its page and session at the next step; a page read a second time is told by what changed; and two
@@ -445,6 +455,13 @@ ok 'a second picture of a screen that did not change says so, in words' 'echo "$
 "$screen" d js 'card.textContent = "Reply from Stripe"; 1' >/dev/null 2>&1; pause 0.5
 out=$("$screen" d shot "$tmp/s3.png" 2>&1)
 ok 'and one of a screen that changed says where, and what reads there now' 'echo "$out" | grep -q "other than in your last picture" && echo "$out" | grep -q "Reply from Stripe"'
+# a window of an app of another task's screen, on this one for the moment before its own screen takes it back, is none of this
+# screen's: it is not listed here and a press at its place lands on nothing (the browser stands for such an app, written as
+# another screen's in that screen's list of what it has open)
+cp "$tmp/screens/d.pids" "$tmp/screens/other.pids"; pause 1.2
+out=$("$screen" d windows 2>&1); hit=$("$screen" d click 300 300 2>&1)
+rm -f "$tmp/screens/other.pids"; pause 1.2
+ok 'a window of another task'"'"'s app is not listed on a screen, and a press there does not land on it' '! echo "$out" | grep -q "dev test" && ! echo "$hit" | grep -q "clicked at" && "$screen" d windows | grep -q "dev test"'
 "$screen" e start --size 640x480 > "$tmp/log5" 2>&1 &
 daemon=$!; pids="$pids $daemon"
 until_ 15 '[ -f "$tmp/screens/e.json" ]'
@@ -463,6 +480,8 @@ until_ 15 '[ -f "$tmp/screens/w1.json" ]'
 CODOPUS_SCREENS_MOST=1 "$screen" w2 start --size 640x480 > "$tmp/log7" 2>&1 &
 daemon=$!; pids="$pids $daemon"
 ok 'a screen past the most there may be at once waits its turn, and says so' 'until_ 5 "grep -q \"Waiting for a screen: 1 task screens are open\" \"$tmp/log7\"" && [ ! -f "$tmp/screens/w2.json" ]'
+out=$(CODOPUS_SCREENS_MOST=1 CODOPUS_SCREEN_CHAT=chat-two "$screen" w1 start 2>&1); code=$?
+ok 'a start under a name that has a screen is answered at once, with whose it is, and waits for no place' '[ "$code" = 5 ] && echo "$out" | grep -q "a task in another chat"'
 known=$(plutil -extract serial raw "$tmp/screens/w1.json")
 "$screen" w1 stop >/dev/null
 ok 'and opens as soon as one of them ends' 'until_ 15 "[ -f \"$tmp/screens/w2.json\" ]"'
