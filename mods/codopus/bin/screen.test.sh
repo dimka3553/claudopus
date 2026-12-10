@@ -152,7 +152,8 @@ ok 'a press answers once the page has settled, with what it said for a moment' '
 ok 'the pointer rests on a part' '[ "$("$screen" t js "document.body.dataset.over")" = 1 ]'
 ok 'the person still has their own app in front' '! "$screen" person | grep -Eq "front screen$|front-pid $browser$"'
 out=$("$screen" t shot "$tmp/shot.png" 2>&1)
-ok 'a picture of the screen is written at its size' 'echo "$out" | grep -q "shot.png 1024x700$" && [ "$(sips -g pixelWidth "$tmp/shot.png" | tail -1 | tr -dc 0-9)" = 1024 ]'
+wide=$("$screen" t shot "$tmp/wide.png" --beside "$tmp/shot.png" 2>&1); full=$("$screen" t shot "$tmp/full.png" --beside "$tmp/shot.png" --full 2>&1)
+ok 'a picture of the screen is written at its size, at most 1024 on its longer side unless --full' 'echo "$out" | grep -q "shot.png 1024x700$" && [ "$(sips -g pixelWidth "$tmp/shot.png" | tail -1 | tr -dc 0-9)" = 1024 ] && echo "$wide" | grep -q "wide.png 1024x" && [ "$(sips -g pixelWidth "$tmp/wide.png" | tail -1 | tr -dc 0-9)" = 1024 ] && echo "$full" | grep -q "full.png 2060x700"'
 # the person's own keys stay theirs: an app of the screen that comes in front by itself, long after the task's last step, gets no
 # key of their keyboard (F20, which no app takes for anything), and gives way to their own app
 "$screen" t js 'addEventListener("keydown", e => { document.body.dataset.stray = e.code }, true); 0' >/dev/null

@@ -2,6 +2,12 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.499 · 10 December 2026
+- Tasks carry a fifth less of their rules in every step: the parts for working on their own screen, sign-ins and forms, plans and cloud jobs are read only when a step needs them.
+- The question tool tasks use to ask you things has a shorter description, which every step of every task carried.
+- A task's long command output comes back as its start and end, the whole of it kept in a file the task reads only what it needs from, so tasks spend fewer tokens.
+- A task's pictures of its screen are a fifth smaller by default, so each costs about a third fewer tokens; it still reads the page's words in them.
+
 ## 0.2.498 · 10 December 2026
 - A task's screen no longer jumps up and down as you scroll its chat: it keeps to its end only once you stop scrolling there, and the line of what the task does now keeps its row as it thinks.
 
