@@ -6,7 +6,7 @@ type Kind = keyof typeof KINDS
 const registerKinds = async ($: EngineInterface) => {
   for (const [name, kind] of Object.entries(KINDS))
     await $.agent
-      .register({ name, description: kind.description, prompt: kind.prompt, tools: kind.tools })
+      .register({ name, description: kind.description, prompt: kind.prompt, tools: kind.tools, autoCompactWindow: KIND_WINDOW })
       .then(r => log($, `agent kind ${(r as { agent?: string }).agent ?? name} registered`))
       .catch(err => log($, `agent kind ${name} not registered: ${String(err)}`))
 }

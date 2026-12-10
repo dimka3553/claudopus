@@ -79,7 +79,7 @@ const prompts: string[] = []
 // the release
 type Release = { version: string; commit: string; tree: string; got?: string; manifest?: string; online?: string; fetchFails?: boolean; ownCommits?: boolean; overwrite?: boolean; worktree?: boolean; noBranch?: boolean; detached?: boolean; midWay?: boolean; mainAhead?: boolean; mainPast?: boolean }
 // The world beneath the mod: files in memory, the app's session tools, a cheap model
-const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?: string; complete?: (e: { model: string; system?: string; prompt: string }) => string | null | undefined; tokens?: number; agents?: Record<string, string>; kinds?: Record<string, string>; parents?: Record<string, string>; panes?: string[]; talk?: unknown; model?: string; answered?: { by?: string }; art?: boolean; chatRole?: string; app?: { noSurface: boolean; codopus?: number; asks?: number }; isNew?: boolean; ended?: Set<string>; unseen?: string[]; unresumable?: Set<string>; env?: Record<string, string>; sips?: (argv: string[]) => string | undefined; bytes?: (path: string) => string | undefined; unplaced?: boolean; blind?: boolean; live?: { id: string; isShown: boolean; isPlaced: boolean; isFocused?: boolean }[]; changelog?: string; drawings?: (name: string) => string | undefined; headless?: boolean; shipped?: boolean; narrow?: { isPressing: boolean }; jobs?: { output: (file: string) => string; wroteAt: (file: string) => number; ps?: () => string; shells?: () => string; fd?: () => string; pid?: () => string; alive?: (pid: string) => boolean; live?: (file: string) => number | undefined; owner?: (pid: string) => 'mine' | 'other' | 'hidden' }; usage?: (script: string) => string; pace?: (argv: string[]) => string; startedOn?: Record<string, string>; release?: Release; stream?: (e: { agentId?: string }) => AsyncGenerator<unknown, void>; slow?: (what: string) => Promise<void> | number | undefined } = {}) => {
+const world = (on: On, options: { uses?: (e: { index: number; agentId?: string }) => { name: string; input: unknown }[] | undefined; windows?: boolean; tailscale?: string; reply?: string; complete?: (e: { model: string; system?: string; prompt: string }) => string | null | undefined; tokens?: number; agents?: Record<string, string>; kinds?: Record<string, string>; parents?: Record<string, string>; panes?: string[]; talk?: unknown; model?: string; answered?: { by?: string }; art?: boolean; chatRole?: string; app?: { noSurface: boolean; codopus?: number; asks?: number }; isNew?: boolean; ended?: Set<string>; unseen?: string[]; unresumable?: Set<string>; env?: Record<string, string>; sips?: (argv: string[]) => string | undefined; bytes?: (path: string) => string | undefined; unplaced?: boolean; blind?: boolean; live?: { id: string; isShown: boolean; isPlaced: boolean; isFocused?: boolean }[]; changelog?: string; drawings?: (name: string) => string | undefined; headless?: boolean; shipped?: boolean; narrow?: { isPressing: boolean }; jobs?: { output: (file: string) => string; wroteAt: (file: string) => number; ps?: () => string; shells?: () => string; fd?: () => string; pid?: () => string; alive?: (pid: string) => boolean; live?: (file: string) => number | undefined; owner?: (pid: string) => 'mine' | 'other' | 'hidden' }; usage?: (script: string) => string; pace?: (argv: string[]) => string; startedOn?: Record<string, string>; release?: Release; stream?: (e: { agentId?: string }) => AsyncGenerator<unknown, void>; slow?: (what: string) => Promise<void> | number | undefined } = {}) => {
   const files = new Map<string, string>()
   files.set(KEYCHAIN, '')
   // Someone already set up has an index.md; a new person has no memory folder at all
@@ -125,6 +125,7 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
   const registered: string[] = []
   // and the tools each kind is given, by its name
   const kindTools: Record<string, string[]> = {}
+  const kindWindows: Record<string, number | undefined> = {}
   const played: string[] = []
   const notified: string[] = []
   // What was handed to osascript
@@ -302,7 +303,7 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
       turnId: e.turnId,
       index: e.index,
       answer: '',
-      toolUses: [],
+      toolUses: options.uses?.(e) ?? [],
       stopReason: 'tool_use',
       usage: { model: options.answered?.by ?? e.model, input_tokens: 5000, output_tokens: 10, cache_read_input_tokens: 290_000, cache_creation_input_tokens: 10_000 },
     } as never
@@ -844,7 +845,7 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     return { model: options.startedOn?.[e.description ?? ''] ?? options.model ?? 'm', agentId: resume?.agentId ?? `a${(spawned += 1)}` } as never
   })
   // The kinds of agent the mod registers, by name
-  on('agent.register', (_, e) => (registered.push(String((e as { name?: string }).name)), (kindTools[String((e as { name?: string }).name)] = (e as { tools?: string[] }).tools ?? []), { value: undefined }) as never)
+  on('agent.register', (_, e) => (registered.push(String((e as { name?: string }).name)), (kindTools[String((e as { name?: string }).name)] = (e as { tools?: string[] }).tools ?? []), (kindWindows[String((e as { name?: string }).name)] = (e as { autoCompactWindow?: number }).autoCompactWindow), { value: undefined }) as never)
   on('agent.list', () => ({ value: Object.entries(options.agents ?? {}).map(([id, status]) => ({ id, description: 'Listed by the engine', type: options.kinds?.[id] ?? 'fork', status, ...(options.parents?.[id] ? { parentId: options.parents[id] } : {}) })) as never }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('prompt.submit', (_, e) => {
@@ -874,7 +875,7 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
     return { messages: e.messages }
   })
 
-  return { hear, windowsRuns, files, completed, pressRuns, titles, compacts, opened, tabs, viewed, stopped, killed, closed, logged, sent, appended, submitted, submittedContext, resumed, atHandback, resumedAtHandback, mcps, clock, copied, stepped, played, notified, osa, own, shown, dropped, terminals, sshed, events, held, keep, settle, keychain, admins, boarded, wake, gitRan, backgrounds, agentModels, asked, types, registered, kindTools }
+  return { kindWindows, hear, windowsRuns, files, completed, pressRuns, titles, compacts, opened, tabs, viewed, stopped, killed, closed, logged, sent, appended, submitted, submittedContext, resumed, atHandback, resumedAtHandback, mcps, clock, copied, stepped, played, notified, osa, own, shown, dropped, terminals, sshed, events, held, keep, settle, keychain, admins, boarded, wake, gitRan, backgrounds, agentModels, asked, types, registered, kindTools }
 }
 
 // A world whose commands a test answers first: `first` gives a command's answer, or nothing to leave it to the world
@@ -1178,7 +1179,8 @@ test('three single lookups in a row are told to go together or to a helper; two 
 test("pressed by Claude Code for its report, a task is answered with no model, by the line the app hides, only when its report was already taken, it ended its step with a question or a permission open, or a helper of its own works; while a command of its own works, and once a message starts it again, the press is a step of the model's", async ($, on) => {
   const agents: Record<string, string> = {}
   const talk: unknown[] = []
-  const { stepped } = world(on, { agents, talk })
+  const uses: { name: string; input: unknown }[] = []
+  const { stepped } = world(on, { agents, talk, uses: () => uses })
   await $.session.start(start)
   await $.prompt.submit({ text: 'mend the face', wait: false, origin: composer })
   const QUIET = '<system-reminder>Waiting for an answer.</system-reminder>'
@@ -1208,6 +1210,31 @@ test("pressed by Claude Code for its report, a task is answered with no model, b
   await $.agent.spawn({ ...spawn, description: 'Render the ears', prompt: 'render the ears' } as never)
   await $.tool.call({ tool: 'Bash', tool_use_id: 'r3', agentId: 'a3', command: 'hold render', description: 'Render the ears', run_in_background: true } as never)
   expect(await pressedFor('a3', 'The render runs.')).toEqual(MODEL)
+
+  // A step whose note says it only waits, beside calls that all started: the step after it asks no model (4 to 10 Dec: 3,552
+  // steps of the model only said "Waiting for the build", each a read of the task's whole context), and neither does a press
+  // that follows; a call that did not start, a command that ran in the step itself, or a message that came meanwhile is the model's
+  const NOTE = { name: 'mcp__codopus__note', input: { text: 'The render runs.', wait: true } }
+  const RENDER = { name: 'Bash', input: { command: 'render', run_in_background: true } }
+  const after = async (calls: { name: string; input: unknown }[], results: string[], more = 0) => {
+    uses.splice(0, uses.length, ...calls)
+    talk.splice(0, talk.length)
+    for await (const _ of $.turn.step({ turnId: 'w-a3', index: 3, model: 'm', messageCount: 10, agentId: 'a3' })) void _
+    uses.splice(0, uses.length)
+    talk.splice(0, talk.length, { role: 'assistant', content: calls.map((one, n) => ({ type: 'tool_use', id: `c${n}`, name: one.name, input: one.input })) }, { role: 'user', content: results.map((text, n) => ({ type: 'tool_result', tool_use_id: `c${n}`, content: text })) })
+    const before = stepped.length
+    const said: string[] = []
+    for await (const chunk of $.turn.step({ turnId: 'w-a3', index: 4, model: 'm', messageCount: 12 + more, agentId: 'a3' })) if (chunk.kind === 'text') said.push((chunk as { text: string }).text)
+    return [stepped.length - before, said]
+  }
+  const RAN = 'Command running in background with ID: b1. Output is being written to: /tmp/b1.output'
+  expect(await after([NOTE, RENDER], ['Noted.', RAN])).toEqual(HIDDEN)
+  expect(await step('a3', [{ role: 'assistant', content: [{ type: 'text', text: QUIET }] }, { role: 'user', content: PRESS }])).toEqual(HIDDEN)
+  expect(await pressedFor('a3', 'The render runs.')).toEqual(MODEL)
+  expect(await after([NOTE, RENDER], ['Noted.', '<tool_use_error>Not run: start it in the background</tool_use_error>'])).toEqual(MODEL)
+  expect(await after([NOTE, { name: 'Bash', input: { command: 'ls' } }], ['Noted.', 'a.txt'])).toEqual(MODEL)
+  expect(await after([NOTE, RENDER], ['Noted.', RAN], 1)).toEqual(MODEL)
+  expect(await after([{ name: 'mcp__codopus__note', input: { text: 'The render runs.' } }, RENDER], ['Noted.', RAN])).toEqual(MODEL)
 
   // A question open for the person: it can give no report, so the press costs no model and draws nothing
   await $.agent.spawn({ ...spawn, description: 'Hide the repo', prompt: 'make the repo private' } as never)

@@ -142,10 +142,12 @@ test('every start is held to a current model: an older id, a parent on an older 
 })
 
 test("the mod's own kinds start the cheapest measured way: a reader and a quick task on the legwork model, a check never weaker than its parent and at least Opus, each with only its own tools, whatever an old config.json chose", async ($, on) => {
-  const { asked, types, files, registered, kindTools } = world(on, { model: 'claude-opus-5-5' })
+  const { asked, types, files, registered, kindTools, kindWindows } = world(on, { model: 'claude-opus-5-5' })
   await $.session.start(start)
   // The kinds are the engine's own from the session's start
   expect(await until(async () => (registered.length >= 5 ? [...registered].sort() : undefined))).toEqual(['check', 'helper', 'quick', 'reader', 'task'])
+  // Each summarises its own history at 250,000 tokens, well before the engine would (about 367,000): past that every step reads it all again
+  expect(Object.values(kindWindows)).toEqual([250_000, 250_000, 250_000, 250_000, 250_000])
   // Nothing of Codopus starts a task again, so there is no wake_me: no kind is given one, and a call of that name is answered by
   // nothing of the mod's, as a call of a tool that never was is, while a tool it has answers in its own words
   expect(Object.keys(kindTools).filter(kind => kindTools[kind]?.some(tool => /wake_me/.test(tool)))).toEqual([])
