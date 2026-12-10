@@ -130,7 +130,11 @@ const touchesKeyring =(e: { tool: string }) => {
 // The rules every piece of work a chat starts is handed after its brief, as they stand when it starts: where the chat's words are, the
 // work's own rules, and its panel's. They are its rules for as long as it runs: a change made since reaches the next task
 const workRules = async ($: EngineInterface) => {
-  const work = named(fillModels((await inForce($, pluginRoot($), dir, 'roles/work.md')).text, models, lean)).replace(/\{(admin|secret|release|pane-file|picture|turn|screen|details)\}/g, (_, runner: string) => runnerAt(pluginRoot($), runner)).trim()
+  const filled = async (file: string) => named(fillModels((await inForce($, pluginRoot($), dir, file)).text, models, lean)).replace(/\{(admin|secret|release|pane-file|picture|turn|screen|details)\}/g, (_, runner: string) => runnerAt(pluginRoot($), runner)).replaceAll('{more}', `${dir}/${MORE_RULES}`).trim()
+  // The parts a task reads only when a step needs them (a screen, a sign-in, a plan, a cloud job), in a file of their own: each was
+  // in every request of every task (10 Dec: about a fifth of the rules)
+  await $.fs.write(`${dir}/${MORE_RULES}`, `${await filled('roles/work-more.md')}\n`).catch(err => log($, `the rules read when needed were not written: ${String(err)}`))
+  const work = await filled('roles/work.md')
   const words = `- ${WORDS_LINE((await read($, me)).id)}. What ${who()} said of each area of Progress: ${dir}/progress/areas/<area id>.said.md`
   return `${workHead()}\n${words}\n${work}\n\n${named(PANEL_RULE)}`
 }
@@ -265,6 +269,16 @@ const backAtWork = async ($: EngineInterface, id: string) => {
   if (!one || one.chat || one.closedAt || !isInterrupted(one) || handedBack.has(id)) return
   await wakeCard($, id)
   await log($, `task ${id} is at work again: its card no longer says Interrupted`)
+}
+// A task's long command output, its keys hidden, comes back cut to its start and end, and is kept whole in the runs folder, where
+// output files over a day old go (hooks/outputs.ts). Not the chat's own, a Codopus runner's, or one the engine cut and saved itself
+const outputCut = async ($: EngineInterface, e: ToolCallInput, r: ToolCallResult): Promise<ToolCallResult> => {
+  const long = dir && e.agentId !== undefined && e.tool === 'Bash' && !r.deny && !isOwnRunner(String((e as { command?: unknown }).command ?? ''), pluginRoot($)) ? longOutput(r.result) : undefined
+  if (!long) return r
+  const runs = `${dir}/runs`
+  const path = `${runs}/output-${slug(e.agentId ?? '')}-${slug(e.tool_use_id)}.log`
+  await runOn($, ['sh', '-c', 'mkdir -p "$1" && find "$1" -type f -name "output-*.log" -mtime +1 -delete', 'sh', runs]).catch(() => undefined)
+  return (await $.fs.write(path, long.text).then(() => true).catch(() => false)) ? ({ ...r, result: long.cut(path) } as ToolCallResult) : r
 }
 const workHooks = (on: On) => {
 
@@ -507,7 +521,7 @@ const workHooks = (on: On) => {
       if (woken && !r.deny && !r.isError) await wakeCard($, woken)
       if (dir && e.agentId !== undefined && !r.deny && !r.isError) await keepBackground($, e.agentId, call as never, r.result).catch(err => log($, `background work not followed: ${String(err)}`))
       await keysLearn($, call, r).catch(err => log($, `keys not made again: ${String(err)}`))
-      const shown = await hideKept($, call, r)
+      const shown = await outputCut($, e, await hideKept($, call, r))
       // What it wrote is kept as it ends, and what crossed another task's is told then
       const broke = r.deny ? '' : await crossEnded($, e as never, crossed, r.result, Boolean(r.isError)).catch(() => '')
       const crossing = r.deny ? [] : [r.isError && e.tool !== 'Bash' ? '' : (crossed.context ?? ''), broke].filter(Boolean)

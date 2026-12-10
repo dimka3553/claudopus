@@ -1,0 +1,4 @@
+- Tasks carry a fifth less of their rules in every step: the parts for working on their own screen, sign-ins and forms, plans and cloud jobs are read only when a step needs them.
+- The question tool tasks use to ask you things has a shorter description, which every step of every task carried.
+- A task's long command output comes back as its start and end, the whole of it kept in a file the task reads only what it needs from, so tasks spend fewer tokens.
+- A task's pictures of its screen are a fifth smaller by default, so each costs about a third fewer tokens; it still reads the page's words in them.
