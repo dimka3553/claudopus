@@ -112,6 +112,8 @@ test('the figures come from two looks five seconds apart: the processor as a par
   expect(svg).toContain(`fill="${USAGE_PURPLE}"`)
   expect(svg).toContain(`L${CHART_W} `)
   expect(chartSvg([[0, 1, 0]], 0, 1)).toBeUndefined()
+  // On battery the looks come every 30 s and a little more: they are one area, not each look a thin spike over nothing
+  expect(chartSvg([[0, 0.5, 0], [30_100, 0.4, 0], [60_300, 0.6, 0], [90_400, 0.5, 0]], 90_400, 1)?.source.match(/<path /g)?.length).toBe(1)
 })
 
 test('Linux is read from /proc: the processor from its own counts, memory as available says, whole disks and real ports only', async () => {
@@ -400,6 +402,15 @@ test('Claude\'s watts count every process of its work, one started between two l
   const bare = nextKept(nextKept(undefined, leftLook({ nj1423: 0, nj9001: 0, cpuNj: 0, gpuNj: 0, gpu932: 0, gpu408: 0 }).replace(/^E .*$/m, ''), 0, false), leftLook({ nj1423: 5e9, nj9001: 0, cpuNj: 0, gpuNj: 0, gpu932: 0, gpu408: 0 }).replace(/^E .*$/m, ''), 5000, false)?.figures
   expect([bare?.wattsCpu, bare?.wattsGpu, bare?.wattsGpuClaude]).toEqual([undefined, undefined, undefined])
   expect(near(bare?.wattsClaude)).toBe(1)
+  // On battery: lean looks every half minute read the whole Mac's power each time, and the whole look a little over two minutes
+  // on still counts Claude's power against the last whole one
+  const lean = (load: number) => `${leftLook({ nj1423: 0, nj9001: 0, cpuNj: 0, gpuNj: 0, gpu932: 0, gpu408: 0 }).replace(/@@RU@@[\s\S]*$/, '@@LEAN@@\n')}@@POWER@@\n"SystemLoad"=${load}\n`
+  const whole = nextKept(undefined, `${leftLook({ nj1423: 10e9, nj9001: 50e9, cpuNj: 1000e9, gpuNj: 100e9, gpu932: 1e9, gpu408: 1e9 })}@@POWER@@\n"SystemLoad"=20000\n`, 600_000, false)
+  const looks = [whole]
+  for (const [at, load] of [[630_100, 6000], [660_200, 7000], [690_300, 8000]] as const) looks.push(nextKept(looks[looks.length - 1], lean(load), at, false))
+  expect(looks.slice(1).map(k => k?.figures.watts)).toEqual([6, 7, 8])
+  const after = nextKept(looks[looks.length - 1], `${leftLook({ nj1423: 35e9, nj9001: 100e9, nj9100: 10e9, cpuNj: 1150e9, gpuNj: 106.5e9, gpu932: 1.2e9, gpu408: 1.8e9 })}@@POWER@@\n"SystemLoad"=9000\n`, 720_400, false)
+  expect(near(after?.figures.wattsClaude)).toBe(near(85 / 120.4))
 })
 
 test('the look reads the whole processors\' and graphics processor\'s energy from IOReport, and the heat from the SMC, with no admin and no prompt', async () => {

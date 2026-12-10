@@ -12,19 +12,23 @@ export const FOOTPRINT_EVERY = 5 * 60_000
 // look also drew the line above the prompt again
 export const USAGE_BATTERY_EVERY = 30_000
 export const FOOTPRINT_BATTERY_EVERY = 15 * 60_000
-// Two looks further apart than this give no rates
-const USAGE_GAP = 120_000
+// Two looks further apart than this give no rates. On battery the slow figures (Claude's power, disk and network) are counted
+// against the look two minutes before, which with looks half a minute apart comes a little after two minutes: so 150 s, as at
+// 120 s each of those counts fell just past it and Claude's power was never shown on battery (10 Dec)
+const USAGE_GAP = 150_000
 // Memory past this part of the whole turns amber
 export const MEMORY_WARN = 0.9
 
-// (a lean look, isMore false, leaves out what only the figures' cards show or what moves slowly, each a process or several: the
-// battery and the power, each process's network, disk and energy; nextKept keeps those from the last look that had them. `sys` is
+// (a lean look, isMore false, leaves out what only the figures' cards show or what moves slowly, each a process or several:
+// each process's network, disk and energy, and the temperatures; nextKept keeps those from the last look that had them. The
+// battery and the whole Mac's power are read in every look, as the two cost 25 ms: read only every two minutes on battery, one
+// instant's power stood for four looks in a row, and the power chart showed a step of tall bars, then short ones (10 Dec). `sys` is
 // the memory and the cores as an earlier look told them, which never change, in place of asking again)
 // One look on a Mac: the engine's own process, every process with its parent, memory and processor time, the memory as Activity
 // Monitor counts it, the disks' and the network's running totals, and now and then top's own memory of each process
 // `keys` are the Mac's own temperature sensors as an earlier look found them (heatKeys), so only the first look searches for them
 export const usageMac = (isTop: boolean, isMore = true, sys = '', keys = '') =>
-  `echo "@@SELF@@ $PPID"; echo @@PS@@; ps -axo pid=,ppid=,rss=,time=,pgid=,comm=; echo @@VM@@; vm_stat; echo @@SYS@@; ${sys ? `echo ${sys}` : 'sysctl -n hw.memsize hw.ncpu'}; echo @@LOAD@@; sysctl -n vm.loadavg; echo @@IO@@; iostat -Id -c 1; echo @@NET@@; netstat -ibn; echo @@GPU@@; ioreg -r -d 1 -w 0 -c IOAccelerator | grep -oE '"(Device Utilization %|In use system memory)"=[0-9]+'${isMore ? `; echo @@BATT@@; pmset -g batt; echo @@POWER@@; ioreg -rn AppleSmartBattery -w0 | grep -oE '"(SystemLoad|SystemPowerIn|Voltage|InstantAmperage|Watts|Temperature)" ?= ?[0-9]+'` : ''}; echo @@GPUP@@; ioreg -r -c AGXDeviceUserClient -l -w0 | grep -E '"AppUsage"|"IOUserClientCreator"'${isMore ? `; echo @@NETP@@; nettop -n -P -L 1 -x -J bytes_in,bytes_out 2>/dev/null; echo @@RU@@; ${usageRu(/^(?:-|[A-Za-z0-9]{4}(?:,[A-Za-z0-9]{4})*)$/.test(keys) ? keys : '')}` : '; echo @@LEAN@@'}${isTop ? '; echo @@TOP@@; top -l 1 -stats pid,mem' : ''}`
+  `echo "@@SELF@@ $PPID"; echo @@PS@@; ps -axo pid=,ppid=,rss=,time=,pgid=,comm=; echo @@VM@@; vm_stat; echo @@SYS@@; ${sys ? `echo ${sys}` : 'sysctl -n hw.memsize hw.ncpu'}; echo @@LOAD@@; sysctl -n vm.loadavg; echo @@IO@@; iostat -Id -c 1; echo @@NET@@; netstat -ibn; echo @@GPU@@; ioreg -r -d 1 -w 0 -c IOAccelerator | grep -oE '"(Device Utilization %|In use system memory)"=[0-9]+'; echo @@BATT@@; pmset -g batt; echo @@POWER@@; ioreg -rn AppleSmartBattery -w0 | grep -oE '"(SystemLoad|SystemPowerIn|Voltage|InstantAmperage|Watts|Temperature)" ?= ?[0-9]+'; echo @@GPUP@@; ioreg -r -c AGXDeviceUserClient -l -w0 | grep -E '"AppUsage"|"IOUserClientCreator"'${isMore ? `; echo @@NETP@@; nettop -n -P -L 1 -x -J bytes_in,bytes_out 2>/dev/null; echo @@RU@@; ${usageRu(/^(?:-|[A-Za-z0-9]{4}(?:,[A-Za-z0-9]{4})*)$/.test(keys) ? keys : '')}` : '; echo @@LEAN@@'}${isTop ? '; echo @@TOP@@; top -l 1 -stats pid,mem' : ''}`
 // Each process's disk bytes read and written and the energy its processors used (nanojoules), as the Mac keeps them for Activity
 // Monitor: libproc's proc_pid_rusage, through the system's Python, and only where the developer tools are there, as without them
 // /usr/bin/python3 asks to install them. A process of another user gives nothing. Then the whole processors' and the graphics
@@ -555,7 +559,7 @@ const claudeShareOf = (prev: UsageRaw, cur: UsageRaw, span: number): Partial<Usa
 }
 
 // What a lean look leaves out: read as it stands, running totals, and the figures made from those totals
-const SLOW_NOW = ['battery', 'watts', 'battIn', 'powerIn', 'adapter', 'heat'] as const
+const SLOW_NOW = ['heat'] as const
 const SLOW_SUMS = ['netInBy', 'netOutBy', 'diskBy', 'energyBy', 'cpuNj', 'gpuNj'] as const
 const SLOW_FIGURES = ['diskClaude', 'netInClaude', 'netOutClaude', 'wattsClaude', 'wattsCpu', 'wattsGpu', 'wattsGpuClaude'] as const
 const only = <T extends object>(from: T, keys: readonly (keyof T)[]) => Object.fromEntries(keys.flatMap(key => (from[key] !== undefined ? [[key, from[key]]] : []))) as Partial<T>
@@ -717,8 +721,9 @@ export const pointOf = (f: UsageFigures, at: number): UsagePoint => {
 // A chart's size: as wide as a card's rows, two lines high
 export const CHART_W = 272
 export const CHART_H = 30
-// Looks further apart than this leave a gap in the chart: no work ran, so nothing was looked at
-const CHART_GAP = 30_000
+// Looks further apart than this leave a gap in the chart: no work ran, so nothing was looked at. Twice the slowest look, as on
+// battery the looks come every 30 s and a little more: a gap of 30 s drew each look alone, as a thin spike over nothing (10 Dec)
+const CHART_GAP = 2 * USAGE_BATTERY_EVERY
 // The last ten minutes of one figure, the newest at the right: the whole in grey, Claude's part in purple over it, a gap where no
 // look was had. top is the chart's full height in the figure's own units. Nothing for fewer than two looks
 export const chartSvg = (points: [number, number, number | undefined][], now: number, top: number) => {
