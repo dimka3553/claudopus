@@ -46,7 +46,8 @@ screen NAME look [WORDS]            read what is on the screen as a screen reade
           --wait [S]                with WORDS: for up to S seconds, until they show; with none: until the page has settled
           --gone --wait [S]         until nothing reads WORDS any more (a spinner, "Saving")
           --whole                   all of it again: a page looked at whole a second time is told by what changed since
-screen NAME shot OUT.png            a picture of the whole screen
+screen NAME shot OUT.png            a picture of the whole screen, at most 1024 pixels on its longer side (OUT.jpg: a JPEG)
+          --full                    at the screen's own size
           --zoom X Y [W H]          the part whose middle is X Y (W by H, 320 by 200) drawn large, with the screen's X and Y along its edges: for a small
                                     or crowded part, to see it and to aim at it
           --marks                   with a number on each part that takes a press, and what each number is
@@ -1090,6 +1091,22 @@ func film(display d: UInt32, seconds: Double, keeps: Bool) -> Watch {
     return watch
 }
 
+/// The longest side of a picture of the screen a task takes, unless --full; a picture with each part's short name on it stays at
+/// the screen's own size when `marksFit` is false, for its small labels.
+let shotMost = 1024, marksFit = true
+
+/// The picture made smaller so its longer side is at most `most` pixels: a task's picture of the whole screen, which reads as
+/// well at 1024 (9 Dec: a frame at 0.6 of 1280 still read its text, timers and numbers) for about two thirds of the tokens.
+func fitted(_ img: CGImage, most: Int) -> CGImage? {
+    let long = max(img.width, img.height)
+    guard long > most else { return img }
+    let k = CGFloat(most) / CGFloat(long), W = max(1, Int((CGFloat(img.width) * k).rounded())), H = max(1, Int((CGFloat(img.height) * k).rounded()))
+    guard let ctx = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+    ctx.interpolationQuality = .high
+    ctx.draw(img, in: CGRect(x: 0, y: 0, width: W, height: H))
+    return ctx.makeImage()
+}
+
 func writePicture(_ img: CGImage, to path: String) -> Bool {
     guard let dest = CGImageDestinationCreateWithURL(URL(fileURLWithPath: path) as CFURL, (path.lowercased().hasSuffix(".jpg") ? "public.jpeg" : "public.png") as CFString, 1, nil) else { return false }
     CGImageDestinationAddImage(dest, img, nil)
@@ -1175,16 +1192,18 @@ func phrasesDrawn(_ img: CGImage) -> [(text: String, r: CGRect)] {
 }
 
 /// A picture with a part of it drawn large, and a ruler of the screen's own X and Y along its edges and across it, so a small
-/// part is seen and pressed at its very spot.
-func zoomed(_ img: CGImage, _ region: CGRect) -> CGImage? {
+/// part is seen and pressed at its very spot. With `most`, the picture's longer side is at most that many pixels, the ruler's
+/// numbers kept their size.
+func zoomed(_ img: CGImage, _ region: CGRect, most: Int? = nil) -> CGImage? {
     let full = CGRect(x: 0, y: 0, width: img.width, height: img.height)
     let r = region.intersection(full).integral
     guard !r.isNull, r.width >= 8, r.height >= 8, let crop = img.cropping(to: r) else { return nil }
-    let k = max(2, min(8, (1200 / r.width).rounded(.down)))
+    var k = max(2, min(8, (1200 / r.width).rounded(.down)))
+    if let most { k = min(k, CGFloat(most - 34) / max(r.width, r.height)) }
     let W = Int(r.width * k), H = Int(r.height * k), pad = 34
     guard let ctx = CGContext(data: nil, width: W + pad, height: H + pad, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
     ctx.setFillColor(CGColor(gray: 1, alpha: 1)); ctx.fill(CGRect(x: 0, y: 0, width: W + pad, height: H + pad))
-    ctx.interpolationQuality = .none
+    ctx.interpolationQuality = k == k.rounded() ? .none : .high
     ctx.draw(crop, in: CGRect(x: pad, y: 0, width: W, height: H))
     let step: CGFloat = r.width > 500 ? 50 : r.width > 200 ? 20 : 10
     let g = NSGraphicsContext(cgContext: ctx, flipped: false)
@@ -1372,6 +1391,17 @@ final class KeyGuard {
     private var apps = Set<pid_t>()
     private var isOpen = false
     private var theirs: pid_t = 0
+    // the person's own hands as they reach the Mac (what a task sends to one app alone never passes here): when their mouse
+    // button last went down and where, when ⌘ was last let go (⌘ Tab), and when they last pressed Return
+    private var downAt = Date.distantPast, downPoint = CGPoint.zero, cmdUpAt = Date.distantPast, enterAt = Date.distantPast
+    private var hadCmd = false, isOn = false
+    /// What the person's hands last did, or nil while nothing is watched.
+    func hands() -> (down: Date, at: CGPoint, cmdUp: Date, enter: Date)? {
+        lock.lock(); defer { lock.unlock() }
+        return isOn ? (downAt, downPoint, cmdUpAt, enterAt) : nil
+    }
+    /// For tests: a press of the person's own mouse at that point, just now.
+    func pretendDown(at p: CGPoint) { lock.lock(); downAt = Date(); downPoint = p; lock.unlock() }
     private var held = 0
     private var tap: CFMachPort?
     private var isRecording = false
@@ -1396,13 +1426,14 @@ final class KeyGuard {
     /// On a thread of its own, so a key never waits for this program's other work.
     func start() {
         let t = Thread { [self] in
-            let mask = [CGEventType.keyDown, .keyUp, .flagsChanged].reduce(CGEventMask(0)) { $0 | CGEventMask(1 << $1.rawValue) }
+            let mask = [CGEventType.keyDown, .keyUp, .flagsChanged, .leftMouseDown, .rightMouseDown].reduce(CGEventMask(0)) { $0 | CGEventMask(1 << $1.rawValue) }
             let port = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: mask, callback: { _, type, e, me in
                 guard let me else { return Unmanaged.passUnretained(e) }
                 return Unmanaged<KeyGuard>.fromOpaque(me).takeUnretainedValue().take(type, e)
             }, userInfo: Unmanaged.passUnretained(self).toOpaque())
             guard let port else { return }
             tap = port
+            lock.lock(); isOn = true; lock.unlock()
             CFRunLoopAddSource(CFRunLoopGetCurrent(), CFMachPortCreateRunLoopSource(nil, port, 0), .commonModes)
             CGEvent.tapEnable(tap: port, enable: true)
             CFRunLoopRun()
@@ -1415,8 +1446,15 @@ final class KeyGuard {
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             return Unmanaged.passUnretained(e)
         }
+        // (the person's hands, noted and let through as they are)
+        if type == .leftMouseDown || type == .rightMouseDown {
+            lock.lock(); downAt = Date(); downPoint = e.location; lock.unlock()
+            return Unmanaged.passUnretained(e)
+        }
         let to = pid_t(e.getIntegerValueField(.eventTargetUnixProcessID))
         lock.lock()
+        if type == .flagsChanged { let cmd = e.flags.contains(.maskCommand); if hadCmd, !cmd { cmdUpAt = Date() }; hadCmd = cmd }
+        if type == .keyDown, [36, 76].contains(e.getIntegerValueField(.keyboardEventKeycode)) { enterAt = Date() }
         let isHeld = !isOpen && apps.contains(to), back = theirs
         if isHeld, type == .keyDown { held += 1 }
         let keeps = isRecording && isOpen && apps.contains(to) && type == .keyDown
@@ -1484,7 +1522,7 @@ enum Focus { case none, app(pid_t) }
     private var pressedAt: (pid: pid_t, id: Int, frame: CGRect)?
     // the person's app in front, kept theirs
     private var personsFront: NSRunningApplication?
-    private var actedAt = Date.distantPast
+    private var actedAt = Date.distantPast, acting = 0
     private var isBorrowing = false
     // whether the person pressed into their window onto the screen, so their keys go to its app, and what keeps them theirs
     // until then
@@ -1897,7 +1935,10 @@ enum Focus { case none, app(pid_t) }
         if isPersons, handVerbs.contains(verb) {
             return ["ok": false, "code": 3, "text": "the person has this screen now. Carry on once they hand it back: `screen \(name) wait` ends then"]
         }
-        if handVerbs.contains(verb) { actedAt = Date() }
+        // (a step of the task's under way, and two seconds after it, is when an app of the screen may come in front by itself)
+        let acts = handVerbs.contains(verb)
+        if acts { actedAt = Date(); acting += 1 }
+        defer { if acts { acting -= 1; actedAt = Date() } }
         // (an app or a page the task opens may come in front by itself as it starts: not the person turning to it)
         let starts = ["browser", "app", "menu"].contains(verb)
         if starts { starting += 1; startedAt = Date() }
@@ -1907,8 +1948,9 @@ enum Focus { case none, app(pid_t) }
         do {
             switch verb {
             case "shot":
-                let path = req["path"] as? String ?? ""
-                var img = try await picture(), more = ""
+                let path = req["path"] as? String ?? "", full = req["full"] as? Bool == true
+                var img = try await picture(), more = "", fit = !full && !isCards(path)
+                let perPixel = Double(size.width) / Double(max(1, img.width))
                 if !sealedValues.isEmpty {
                     // the fields that hold what the person typed in their form are covered in every picture
                     let held = await parts().parts.filter { ["field", "date field", "time field"].contains($0.kind) && $0.r.width > 0 && holdsSealed($0.state) }.map(\.r)
@@ -1920,18 +1962,19 @@ enum Focus { case none, app(pid_t) }
                     img = m; more = ", \((o["path"] as? String ?? "").split(separator: "/").last ?? "the reference") laid over \(Int(r[2])) x \(Int(r[3])) at \(Int(r[0])),\(Int(r[1]))"
                 }
                 if req["changed"] as? Bool == true {
+                    fit = false
                     // only what changed since the last plan began or the last picture, whichever came last, drawn large
                     let base = planFromAt > (lastShot?.at ?? .distantPast) ? planFrom : lastShot?.img, since = planFromAt > (lastShot?.at ?? .distantPast) ? "the last plan began" : "your last picture"
                     guard let base, let d = pictureChange(base, img, threshold: 6) else { return ["ok": true, "text": base == nil ? "there is no earlier picture to compare with: take one, or run a plan, first" : "nothing changed since \(since): no picture written"] }
                     let region = d.box.insetBy(dx: -max(16, d.box.width * 0.08), dy: -max(16, d.box.height * 0.08))
-                    guard let big = zoomed(img, region) else { throw Trouble("could not draw that part large") }
+                    guard let big = zoomed(img, region, most: full ? nil : shotMost) else { throw Trouble("could not draw that part large") }
                     lastShot = (img, Date())
                     img = big; more += ": what changed since \(since), \(Int(d.box.width)) x \(Int(d.box.height)) around \(Int(d.box.midX)),\(Int(d.box.midY)), drawn large with the screen's own X along its top and Y down its left side"
                 } else if let z = (req["zoom"] as? [NSNumber])?.map({ CGFloat($0.doubleValue) }), z.count >= 2 {
                     // a part of the screen drawn large, for what is too small to tell apart or to aim at
                     let w = z.count >= 4 ? max(z[2], 40) : 320, h = z.count >= 4 ? max(z[3], 30) : 200
                     guard let big = zoomed(img, CGRect(x: z[0] - w / 2, y: z[1] - h / 2, width: w, height: h)) else { throw Trouble("no part of the screen is around \(Int(z[0])),\(Int(z[1])) to draw large") }
-                    img = big; more = ": the \(Int(w)) x \(Int(h)) around \(Int(z[0])),\(Int(z[1])) drawn large, the screen's own X along its top and Y down its left side, for `click X Y`"
+                    img = big; fit = false; more = ": the \(Int(w)) x \(Int(h)) around \(Int(z[0])),\(Int(z[1])) drawn large, the screen's own X along its top and Y down its left side, for `click X Y`"
                 } else if let b = (req["box"] as? [NSNumber])?.map({ CGFloat($0.doubleValue) }), b.count == 4 {
                     // the part a press would land on, outlined, for the picture on the person's card (Codopus's confirm cards)
                     guard let m = outlined(img, CGRect(x: b[0], y: b[1], width: b[2], height: b[3]), scale: CGFloat(img.width) / max(1, size.width)) else { throw Trouble("could not draw on the picture") }
@@ -1940,7 +1983,7 @@ enum Focus { case none, app(pid_t) }
                     // a number on each part that takes a press or typing, and what each number is
                     let ps = await parts().parts.filter { $0.isShown && !["window", "text", "heading", "picture", "table", "dialog", "scrolling area", "busy sign"].contains($0.kind) }.prefix(150)
                     guard let m = marked(img, ps.map { ($0.ref, $0.r) }) else { throw Trouble("could not draw on the picture") }
-                    img = m; more = ", each part that takes a press or typing marked with its short name, which `click` takes (click e12):\n" + ps.map { "  \($0.line)" }.joined(separator: "\n")
+                    img = m; fit = fit && marksFit; more = ", each part that takes a press or typing marked with its short name, which `click` takes (click e12):\n" + ps.map { "  \($0.line)" }.joined(separator: "\n")
                 } else if !isCards(path) {
                     // (8 Dec, the person: "it seems to take a lot of screenshots ... Wouldn't an agent just prefer to receive ... the
                     // different state of the screen as text"; a task had read eleven pictures of a support chat to see whether a
@@ -1967,11 +2010,20 @@ enum Focus { case none, app(pid_t) }
                 }
                 // (its folder is made when it is not there yet: 10 Dec, a task's first picture failed "could not write" for want of it)
                 try? FileManager.default.createDirectory(atPath: (path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
-                guard let dest = CGImageDestinationCreateWithURL(URL(fileURLWithPath: path) as CFURL, (path.lowercased().hasSuffix(".jpg") ? "public.jpeg" : "public.png") as CFString, 1, nil) else { throw Trouble("could not write \(path)") }
-                CGImageDestinationAddImage(dest, img, nil)
+                // (10 Dec: a picture of the whole screen is written at most 1024 wide unless --full, about 870 tokens for a 1280 by
+                // 800 screen against 1,365; the screen's X and Y stay what every answer and `click X Y` use)
+                var smaller = ""
+                if fit, max(img.width, img.height) > shotMost, let small = fitted(img, most: shotMost) {
+                    let k = Double(img.width) / Double(max(1, small.width)) * perPixel
+                    smaller = ", the \(Int(size.width))x\(Int(size.height)) screen drawn smaller: a point measured on it times \(String(format: "%.3g", k)) is the screen's X and Y (--full: its own size)"
+                    img = small
+                }
+                let jpeg = path.lowercased().hasSuffix(".jpg") || path.lowercased().hasSuffix(".jpeg")
+                guard let dest = CGImageDestinationCreateWithURL(URL(fileURLWithPath: path) as CFURL, (jpeg ? "public.jpeg" : "public.png") as CFString, 1, nil) else { throw Trouble("could not write \(path)") }
+                CGImageDestinationAddImage(dest, img, jpeg ? [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary : nil)
                 guard CGImageDestinationFinalize(dest) else { throw Trouble("could not write \(path)") }
                 say("Took a picture of the screen")
-                return ["ok": true, "text": "wrote \(path) \(img.width)x\(img.height)\(more)"]
+                return ["ok": true, "text": "wrote \(path) \(img.width)x\(img.height)\(smaller)\(more)"]
             case "windows":
                 pullAll()
                 let here = windowsHere().filter { (0..<20).contains($0.layer) }
@@ -2294,6 +2346,40 @@ enum Focus { case none, app(pid_t) }
                 try? await Task.sleep(nanoseconds: 250_000_000)
                 isBorrowing = false
                 return ["ok": true, "text": "in front \(inFront ? "yes" : "no"), kept \(keyGuard.kept - was)"]
+            case "person-busy":
+                // for tests: the person at work in an app of their own presses with their mouse just as the screen's browser
+                // comes in front by itself (a popup of the page's): on a window of their own app (`on` "theirs"), or anywhere
+                // else during a step of the task's (`on` "elsewhere"). What is in front a moment later is theirs again, and no
+                // copy of the browser is opened or brought in front for them; it answers what is in front and whether a copy came.
+                guard let b = browser, !b.isTerminated else { throw Trouble("no browser is open") }
+                let mine = Set(taskApps().map { $0.processIdentifier } + [getpid()])
+                guard let before = NSWorkspace.shared.frontmostApplication, !mine.contains(before.processIdentifier), before.activationPolicy == .regular else { return ["ok": true, "text": "nothing of the person's is in front"] }
+                let onTheirs = req["on"] as? String != "elsewhere"
+                var at = CGPoint(x: bounds.midX, y: bounds.midY)
+                if onTheirs {
+                    let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+                    let theirs = list.first { w in
+                        guard (w[kCGWindowLayer as String] as? Int) == 0, let pid = w[kCGWindowOwnerPID as String] as? Int32, !mine.contains(pid), !isAnothersScreen(pid),
+                              let rd = w[kCGWindowBounds as String], let r = CGRect(dictionaryRepresentation: rd as! CFDictionary), r.width >= 100, r.height >= 100,
+                              NSRunningApplication(processIdentifier: pid)?.activationPolicy == .regular else { return false }
+                        return isOnTheirWindow(CGPoint(x: r.midX, y: r.midY))
+                    }
+                    guard let w = theirs, let rd = w[kCGWindowBounds as String], let r = CGRect(dictionaryRepresentation: rd as! CFDictionary) else { return ["ok": true, "text": "nothing of the person's is open"] }
+                    at = CGPoint(x: r.midX, y: r.midY)
+                }
+                let had = Set(NSWorkspace.shared.runningApplications.map { $0.processIdentifier })
+                if onTheirs { actedAt = .distantPast } else { actedAt = Date(); acting += 1 }
+                keyGuard.pretendDown(at: at)
+                bringFront(b.processIdentifier)
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                if !onTheirs { acting -= 1; actedAt = .distantPast }
+                let now = NSWorkspace.shared.frontmostApplication
+                let copies = NSWorkspace.shared.runningApplications.filter { $0.bundleIdentifier == b.bundleIdentifier && !mine.contains($0.processIdentifier) && !isAnothersScreen($0.processIdentifier) }
+                let came = copies.contains { !had.contains($0.processIdentifier) || $0.processIdentifier == now?.processIdentifier }
+                for f in copies where !had.contains(f.processIdentifier) { f.terminate() }
+                if now?.processIdentifier != before.processIdentifier, !before.isTerminated { bringFront(before.processIdentifier, app: before) }
+                let who = now?.processIdentifier == before.processIdentifier ? "theirs" : now?.processIdentifier == b.processIdentifier ? "the screen's browser" : (now?.localizedName ?? "nothing")
+                return ["ok": true, "text": "in front: \(who); \(came ? "a copy of the browser came for them" : "no copy of the browser came")"]
             case "person-dock":
                 // for tests: the person presses the Dock icon of an app of the screen, which brings that app forward and asks it to
                 // show a window, as the Dock does. It answers what is in front then: the person's own copy of the app with its
@@ -4932,6 +5018,7 @@ enum Focus { case none, app(pid_t) }
         // own desktop, in a copy of their own, never the screen's (9 Dec, the person: "I want them to open on my own desktop...
         // I'm clicking on Terminal, and it doesn't open Terminal"); their own app is not put in front first, as that only
         // flips their display back for a moment before their copy comes
+        record(["do": "front", "app": app.localizedName ?? key], ["ok": true, "text": isTheirs ? "the person turned to it themselves: their own copy is brought in front on their desktop" : "it came in front by itself: the person's own app is put back in front"])
         if isTheirs { openTheirs(app) } else { giveWay() }
     }
     /// Apps found to run only once, by bundle: the person turning to one of the screen's sees it on the screen
@@ -4939,16 +5026,43 @@ enum Focus { case none, app(pid_t) }
     /// The copy last started for the person, by bundle, and when
     private var startedFor: [String: (app: NSRunningApplication, at: Date)] = [:]
 
-    /// Whether the person turned to an app themselves just now, as far as can be told: their mouse button or a modifier key
-    /// moved within the last second (a press on its Dock icon, ⌘ Tab let go), or a key (Enter in a launcher) with the task at
-    /// nothing for two. Not while the task opens an app or a page, which may come in front by itself as it starts, nor as one
-    /// of the person's apps quits or hides (⌘ Q, ⌘ H), when the Mac itself puts the next app in front.
+    /// Whether the person turned to an app themselves just now, as far as can be told: within the last second they pressed
+    /// on something that is no window of an app of theirs (its icon in their Dock, a launcher's list), let go of ⌘ (⌘ Tab), or
+    /// pressed Return (in a launcher). Never during a step of the task's or for two seconds after, when a page it pressed may
+    /// bring the browser in front itself (a popup, a new window); nor while the task opens an app or a page, which may come in
+    /// front by itself as it starts; nor as one of the person's apps quits or hides (⌘ Q, ⌘ H), when the Mac itself puts the
+    /// next app in front. (10 Dec, the person, at work in another app while a task clicked on its screen: "it opens my Chrome
+    /// and navigates to it". Until then any press of theirs anywhere, a modifier key too, read as them turning to the screen's
+    /// browser, and their own Chrome was brought in front.)
     private func isTheirSwitch() -> Bool {
         if forceTheirs { return true }
         guard starting == 0, Date().timeIntervalSince(startedAt) > 3, Date().timeIntervalSince(leftAt) > 1.5 else { return false }
-        func since(_ t: CGEventType) -> Double { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: t) }
-        if min(since(.leftMouseUp), since(.leftMouseDown), since(.flagsChanged)) < 1 { return true }
-        return Date().timeIntervalSince(actedAt) > 2 && since(.keyDown) < 1
+        guard acting == 0, Date().timeIntervalSince(actedAt) > 2 else { return false }
+        func ago(_ t: Date) -> Double { Date().timeIntervalSince(t) }
+        guard let h = keyGuard.hands() else {
+            // (nothing watching their hands: as the Mac counts them)
+            func since(_ t: CGEventType) -> Double { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: t) }
+            return min(since(.leftMouseDown), since(.flagsChanged), since(.keyDown)) < 1
+        }
+        if ago(h.down) < 1, !isOnTheirWindow(h.at) { return true }
+        return min(ago(h.cmdUp), ago(h.enter)) < 1
+    }
+    /// Whether a press at that point of the person's display landed on a window of one of their own apps (which turns them to
+    /// that app, never to one of the screen's), rather than on their Dock, a launcher or nothing.
+    private func isOnTheirWindow(_ p: CGPoint) -> Bool {
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        let mine = Set(taskApps().map { $0.processIdentifier } + [getpid()])
+        // (front to back: the first window under it that a press reaches)
+        for w in list {
+            guard let rd = w[kCGWindowBounds as String], let r = CGRect(dictionaryRepresentation: rd as! CFDictionary), r.contains(p),
+                  (w[kCGWindowAlpha as String] as? Double ?? 1) > 0, let pid = w[kCGWindowOwnerPID as String] as? Int32 else { continue }
+            let layer = w[kCGWindowLayer as String] as? Int ?? 0
+            let app = NSRunningApplication(processIdentifier: pid)
+            if app?.bundleIdentifier == "com.apple.dock", layer > 0 { return false }
+            guard layer == 0 else { continue }
+            return !mine.contains(pid) && !isAnothersScreen(pid) && app?.activationPolicy == .regular
+        }
+        return false
     }
     private var forceTheirs = false
     private var starting = 0, startedAt = Date.distantPast, leftAt = Date.distantPast
@@ -6633,6 +6747,7 @@ extension Screen {
             var req: [String: Any] = ["do": "shot", "path": path.hasPrefix("/") ? path : FileManager.default.currentDirectoryPath + "/" + path]
             if let z = rest.firstIndex(of: "--zoom") { req["zoom"] = rest[(z + 1)...].prefix(4).compactMap { Double($0) } }
             if rest.contains("--changed") { req["changed"] = true }
+            if rest.contains("--full") { req["full"] = true }
             let r = await act(req)
             guard r["ok"] as? Bool == true else { throw PlanStop(why: r["text"] as? String ?? "no picture") }
             return oneLine(r["text"] as? String ?? "", 200)
@@ -7258,6 +7373,7 @@ case "shot":
         req["zoom"] = n; rest.removeSubrange(i...(i + n.count))
     }
     if flag("--changed") { req["changed"] = true }
+    if flag("--full") { req["full"] = true }
     if let b = option("--beside") { req["beside"] = whole(b) }
     if let i = rest.firstIndex(of: "--over") {
         let n = rest.count > i + 5 ? rest[(i + 2)...(i + 5)].compactMap { Double($0) } : []
@@ -7411,6 +7527,10 @@ case "person-type":
 case "person-stray":
     // for tests: an app of the screen in front by itself and a key of the person's just then
     ask(name, ["do": verb])
+case "person-busy":
+    // for tests: the person's own mouse pressed just as an app of the screen comes in front by itself; --elsewhere: not on a
+    // window of theirs, during a step of the task's
+    ask(name, ["do": verb, "on": flag("--elsewhere") ? "elsewhere" : "theirs"])
 case "person-dock":
     // for tests: the person presses the Dock icon of an app of the screen; --hold S keeps what came of it S seconds
     let hold = Double(option("--hold") ?? "") ?? 0

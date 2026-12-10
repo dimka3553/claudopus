@@ -2713,6 +2713,13 @@ test("a task is told its topic, that topic's page and what git says of its repo 
   await $.agent.spawn({ ...spawn, description: 'Count releases', prompt: 'Count the releases of Nose work for a post' } as never)
   const told = prompts.at(-1) ?? ''
   expect(told).toContain(`- Your topic: Nose work | /repo/nose | done: fitted | ${MEMORY}/streams/nose-work.md. Record it under that name`)
+  // The parts of its rules a task reads only when a step needs them are a file of their own, filled in as its rules are, and named
+  // where they apply (10 Dec: they were a fifth of the rules in every request)
+  expect(told).toContain(`the rest is in \`${MEMORY}/live/work-more.md\``)
+  expect(told).not.toContain('MORE ROLE')
+  const more = files.get(`${MEMORY}/live/work-more.md`) ?? ''
+  expect(more).toMatch(/^MORE ROLE; On your own screen, `(?:[A-Za-z]:)?\/\S*codopus\/bin\/screen NAME look`; a sign-in for the person is typed with `\S*codopus\/bin\/screen NAME type --key KEY`\n$/)
+  expect(more).not.toMatch(/\{(more|screen|name)\}/)
   expect(told).toContain('  - /repo/nose: Heads 1.4.5 is the newest release on main, of 2026-11-29; 3 releases since 2026-11-20, 2 of them on 2026-11-29; the newest commit on main is of 2026-11-29: "Merge main".')
   expect(told).toContain('- Its page was last written at 1.4.2, 3 releases ago: where it differs')
   expect(told).toContain('The page of "Nose work", whole, so do not read it again:\n"""\n# Nose work\n\nMain is at 1.4.2.\n"""')

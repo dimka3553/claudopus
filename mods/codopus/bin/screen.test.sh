@@ -152,13 +152,22 @@ ok 'a press answers once the page has settled, with what it said for a moment' '
 ok 'the pointer rests on a part' '[ "$("$screen" t js "document.body.dataset.over")" = 1 ]'
 ok 'the person still has their own app in front' '! "$screen" person | grep -Eq "front screen$|front-pid $browser$"'
 out=$("$screen" t shot "$tmp/shot.png" 2>&1)
-ok 'a picture of the screen is written at its size' 'echo "$out" | grep -q "shot.png 1024x700$" && [ "$(sips -g pixelWidth "$tmp/shot.png" | tail -1 | tr -dc 0-9)" = 1024 ]'
+wide=$("$screen" t shot "$tmp/wide.png" --beside "$tmp/shot.png" 2>&1); full=$("$screen" t shot "$tmp/full.png" --beside "$tmp/shot.png" --full 2>&1)
+ok 'a picture of the screen is written at its size, at most 1024 on its longer side unless --full' 'echo "$out" | grep -q "shot.png 1024x700$" && [ "$(sips -g pixelWidth "$tmp/shot.png" | tail -1 | tr -dc 0-9)" = 1024 ] && echo "$wide" | grep -q "wide.png 1024x" && [ "$(sips -g pixelWidth "$tmp/wide.png" | tail -1 | tr -dc 0-9)" = 1024 ] && echo "$full" | grep -q "full.png 2060x700"'
 # the person's own keys stay theirs: an app of the screen that comes in front by itself, long after the task's last step, gets no
 # key of their keyboard (F20, which no app takes for anything), and gives way to their own app
 "$screen" t js 'addEventListener("keydown", e => { document.body.dataset.stray = e.code }, true); 0' >/dev/null
 out=$("$screen" t person-stray 2>&1)
 ok 'a key of the person'"'"'s keyboard, as an app of the screen comes in front by itself, is kept from the screen' 'echo "$out" | grep -q "in front yes, kept 1" && [ "$("$screen" t js "document.body.dataset.stray || \"none\"")" = none ]'
 ok 'and that app gives way to the person'"'"'s own, however long after the task'"'"'s last step' 'until_ 3 "! \"$screen\" person | grep -Eq \"front screen$|front-pid $browser$\""'
+# nor does a press of the person's at work in their own app, just as the screen's browser comes in front by itself (a popup of
+# the page's): that is not them turning to it, so no copy of their own browser is brought in front for them, and their app stays
+# theirs; nor is a press of theirs anywhere else during a step of the task's (10 Dec, the person, at work in another app while a
+# task clicked on its screen: "it opens my Chrome and navigates to it")
+out=$("$screen" t person-busy 2>&1); echo "# $out"
+ok 'a press of the person'"'"'s in their own app, as the screen'"'"'s browser comes in front by itself, leaves their app in front and opens no browser of theirs' 'echo "$out" | grep -q "nothing of the person.s is" || echo "$out" | grep -q "in front: theirs; no copy of the browser came"'
+out=$("$screen" t person-busy --elsewhere 2>&1); echo "# $out"
+ok 'nor does a press of theirs anywhere during a step of the task'"'"'s' 'echo "$out" | grep -q "nothing of the person.s is" || echo "$out" | grep -q "in front: theirs; no copy of the browser came"'
 # turned to by the person themselves, as from their Dock (its icon pressed, which brings the app forward and asks it to show a
 # window): they get that app on their own desktop, in front, in a copy of their own (theirs already open, or one started for them),
 # and the screen's copy keeps its windows on the screen; the Finder stays theirs and is not opened on a screen. (Calculator, an app
