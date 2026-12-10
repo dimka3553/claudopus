@@ -174,7 +174,7 @@ const toolHooks = (on: On) => {
     // runs, and once without one, so a task whose screen will not start still asks it; on a Mac only, where a task has a screen
     const isOnScreen = input.screen === true || input.screen === 'true'
     const cardsNow = isWindows || isLinux ? [] : await read($, todos)
-    const serving = screenOf(cardsNow.find(one => one.id === topOf(cardsNow, e.agentId ?? ''))) ?? ''
+    const serving = taskScreen(cardsNow, e.agentId ?? '') ?? ''
     if (asked && !isWindows && !isLinux && !isOnScreen && !input.login && !input.form && !input.release && !input.command && (serving || !siteAsked.has(e.agentId ?? '')) && sendsToSite(`${asked}\n${given1}\n${typeof input.from === 'string' ? input.from : ''}`, asked)) {
       siteAsked.add(e.agentId ?? '')
       return { result: named(SITE_STEPS(runnerAt(pluginRoot($), 'screen'), runnerAt(pluginRoot($), 'secret'), serving)) }
@@ -383,7 +383,7 @@ const toolHooks = (on: On) => {
     // (screen.ts, screenClaimBack: one that says an app shows on the task's own screen is read against what shows there)
     if (claimsScreen(text) && !isWindows && !isLinux) {
       const cardsNow = await read($, todos)
-      const serving = screenOf(cardsNow.find(one => one.id === topOf(cardsNow, e.agentId ?? ''))) ?? ''
+      const serving = taskScreen(cardsNow, e.agentId ?? '') ?? ''
       const seen = serving ? await runOn($, [`${pluginRoot($)}/bin/screen`, serving, 'windows', '--json'], { timeoutMs: 10_000 }).catch(() => undefined) : undefined
       const off = seen?.exitCode === 0 ? screenClaimBack(text, seen.stdout, runnerAt(pluginRoot($), 'screen'), serving) : ''
       if (off) return { result: named(off) }

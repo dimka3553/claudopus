@@ -1717,6 +1717,8 @@ enum Focus { case none, app(pid_t) }
                     }
                     lastShot = (img, Date())
                 }
+                // (its folder is made when it is not there yet: 10 Dec, a task's first picture failed "could not write" for want of it)
+                try? FileManager.default.createDirectory(atPath: (path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
                 guard let dest = CGImageDestinationCreateWithURL(URL(fileURLWithPath: path) as CFURL, (path.lowercased().hasSuffix(".jpg") ? "public.jpeg" : "public.png") as CFString, 1, nil) else { throw Trouble("could not write \(path)") }
                 CGImageDestinationAddImage(dest, img, nil)
                 guard CGImageDestinationFinalize(dest) else { throw Trouble("could not write \(path)") }
@@ -3011,6 +3013,9 @@ enum Focus { case none, app(pid_t) }
             let b = bounds
             let w = Int(min(size.width - 40, 1400)), h = Int(min(size.height - 70, 1000))
             var args = ["--user-data-dir=\(profile)", "--no-first-run", "--no-default-browser-check", "--window-position=\(Int(b.minX) + 20),\(Int(b.minY) + 45)", "--window-size=\(w),\(h)"] + dirArg
+            // and no offer to restore pages after an end it took for a crash (10 Dec, a friend's Mac: a screen's browser opened on
+            // Chrome's Restore box, which the task had to close before it could start)
+            args.append("--hide-crash-restore-bubble")
             // every page is read whole from its first moment: without this a browser just started tells a page's parts only
             // in part for most of a minute (no range of a slider, no row that takes a press), then all of them
             args.append("--force-renderer-accessibility=complete")

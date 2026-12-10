@@ -56,7 +56,7 @@ import type { ProgressArea, ProgressEntry, ProgressEvent, ProgressPicture } from
 import { finishedOf, isStarred, rowStar, starButton, starLine, starMoved, starredCount, starredOf, stars, STARS_FILE, STARS_TRIP, starsTook, starsUnion, taskShows, tasksBar, tasksList, tasksReset, tasksView } from './tasks'
 import type { StarSeen, TaskItem, TasksActs } from './tasks'
 import { addedFolders, CHANGE_TOOLS, FOLDER_ANSWERED, FOLDER_ASK, FOLDER_DETAILS, FOLDER_RULE, isInFolder, isOutsideAll, OUTSIDE_COMMAND, refusedAim } from './outside'
-import { handsOutside } from './hands'
+import { handsOutside, PANE_BACK, inBrowserPane } from './hands'
 import { PAGE_ASK, PAGE_WAIT, pageAnswer, robotsRefusal } from './pages'
 import { adminAsk, adminPlain, saidOf, blockedPress, BLOCKED_WHY, aimOf, askCommandBack, buyStarts, lostDollar, commandActs, CONFIRM_DENIED, CONFIRM_RAN, deployFolder, HIDE_COMMAND, isReleased, PLAIN_SYSTEM, plainCard, plainFallback, plainLines, plainPrompt, pressAct, promptWords, screenShot, REFUSAL_ANSWERED, REFUSAL_WORDS, releaseFacts, RUN_GONE, screenCalls, sealScript, SHOW_COMMAND, toolAct } from './confirm'
 import type { Act } from './confirm'
@@ -11042,9 +11042,9 @@ return outlined(
 {opts.isCompact ? null : pasteRow($, ui, need.id, needWords(need), need.command, room)}
 {need.where ? <ui.Text key={`${need.id}-where`} dimColor wrap="wrap">{need.where}</ui.Text> : null}
 {need.said ? <ui.Text key={`${need.id}-said`} color={NEEDS} wrap="wrap">{need.said}</ui.Text> : null}
-{one && ask?.screen && !ask.refused && !one.chat && screenOf(one) ? (
+{one && ask?.screen && !ask.refused && !one.chat && screenOf(withScreen(one)) ? (
 <ui.Box key={`${need.id}-screen`} flexDirection="row">
-<ui.Button key={`${need.id}-screen-${presses}`} label={viewLabel(screenOf(one))} onPress={() => void ((presses += 1), pressScreen($, one, true).catch(err => log($, `screen not shown: ${String(err)}`)))} />
+<ui.Button key={`${need.id}-screen-${presses}`} label={viewLabel(screenOf(withScreen(one)))} onPress={() => void ((presses += 1), pressScreen($, withScreen(one), true).catch(err => log($, `screen not shown: ${String(err)}`)))} />
 </ui.Box>
 ) : null}
 {one && ask?.screen && ask.closed ? <ui.Text key={`${need.id}-closed`} color={NEEDS} wrap="wrap">{CLOSED_LINE}</ui.Text> : null}
@@ -11089,6 +11089,25 @@ button.onPress(press)
 </ui.Box>
 )
 }
+const helperScreens = new Map<string, Todo>()
+const noteHelperScreens = (list: Todo[]) => {
+helperScreens.clear()
+for (const one of list) {
+if (!one.parentId || one.status !== 'working' || !screenOf(one)) continue
+const top = topOf(list, one.id)
+if (top !== one.id && !helperScreens.has(top)) helperScreens.set(top, one)
+}
+}
+const withScreen = (one: Todo): Todo => {
+const kid = screenOf(one) ? undefined : helperScreens.get(one.id)
+return kid ? { ...one, bg: [...(one.bg ?? []), ...(kid.bg ?? []).filter(b => isScreenStart(b.cmd ?? ''))], seenJobs: { ...one.seenJobs, ...kid.seenJobs } } : one
+}
+const taskScreen = (list: Todo[], id: string) => {
+noteHelperScreens(list)
+const one = list.find(other => other.id === topOf(list, id))
+return one ? screenOf(withScreen(one)) : undefined
+}
+const paneTurned = new Set<string>()
 const screenShown = (one: Todo) => Boolean(screenOf(one))
 const screenSaid = (one: Todo) => {
 const id = one.bg?.find(b => screenOf({ bg: [b] }))?.id ?? ''
@@ -11124,7 +11143,7 @@ const name = screenOf(one)
 if (!name) return
 const ask = () => runOn($, screenView(`${pluginRoot($)}/bin/screen`, name, isTheirs && one.ask ? cut(one.ask.text, 100) : titleOf(one), isTheirs), { timeoutMs: 30_000 })
 let r = await ask()
-for (let n = 0; n < VIEW_TRIES && r.exitCode === NOT_THERE && screenOf((await read($, todos)).find(other => other.id === one.id)) === name; n += 1) {
+for (let n = 0; n < VIEW_TRIES && r.exitCode === NOT_THERE && taskScreen(await read($, todos), one.id) === name; n += 1) {
 await $.clock.sleep(VIEW_GAP_MS)
 r = await ask()
 }
@@ -11159,6 +11178,7 @@ if (r.exitCode !== 0) await log($, `screens not stopped: ${cut(r.stderr || r.std
 }
 const screensEnded = new Set<string>()
 const endScreens = ($: EngineInterface, list: Todo[]) => {
+noteHelperScreens(list)
 for (const one of list) {
 const name = one.status === 'working' || one.chat ? undefined : screenOf(one)
 if (!name || screensEnded.has(`${one.id}:${name}`)) continue
@@ -13781,6 +13801,14 @@ return { deny: crossed.deny }
 }
 const hands = dir && !isOff && e.agentId !== undefined ? handsOutside(e as never, e.tool === 'Bash' ? await scriptsRun($, String((e as { command?: unknown }).command ?? '')) : [], who(), runnerAt(pluginRoot($), 'screen')) : ''
 if (hands) return await log($, `refused work ${e.agentId}'s ${e.tool} outside its own screen`), { deny: hands }
+if (dir && !isOff && e.agentId !== undefined && !isWindows && !isLinux && inBrowserPane(e.tool)) {
+const top = topOf(await ownCards($), e.agentId)
+if (!paneTurned.has(top)) {
+paneTurned.add(top)
+await log($, `turned back work ${e.agentId}'s ${e.tool} in the browser pane, to its own screen`)
+return { deny: PANE_BACK(who(), runnerAt(pluginRoot($), 'screen')) }
+}
+}
 if (dir && !isOff && e.agentId !== undefined && isPersonWait(e as never, who()) && asksNow(await ownCards($), e.agentId)) {
 await log($, `refused work ${e.agentId}'s wait for the person: ${oneLine(String((e as { description?: unknown }).description ?? '')).slice(0, 80)}`)
 return { deny: NO_PERSON_WAIT(who()) }
@@ -14453,7 +14481,7 @@ const details = whole.length > ASK_DETAILS ? cut(whole, ASK_DETAILS) : whole
 const keyName = typeof input.key === 'string' ? input.key.trim() : ''
 const isOnScreen = input.screen === true || input.screen === 'true'
 const cardsNow = isWindows || isLinux ? [] : await read($, todos)
-const serving = screenOf(cardsNow.find(one => one.id === topOf(cardsNow, e.agentId ?? ''))) ?? ''
+const serving = taskScreen(cardsNow, e.agentId ?? '') ?? ''
 if (asked && !isWindows && !isLinux && !isOnScreen && !input.login && !input.form && !input.release && !input.command && (serving || !siteAsked.has(e.agentId ?? '')) && sendsToSite(`${asked}\n${given1}\n${typeof input.from === 'string' ? input.from : ''}`, asked)) {
 siteAsked.add(e.agentId ?? '')
 return { result: named(SITE_STEPS(runnerAt(pluginRoot($), 'screen'), runnerAt(pluginRoot($), 'secret'), serving)) }
@@ -14611,7 +14639,7 @@ return { result: named(ASK_THIN(lacks, resultChoices(asked ?? [], answers).lengt
 }
 if (claimsScreen(text) && !isWindows && !isLinux) {
 const cardsNow = await read($, todos)
-const serving = screenOf(cardsNow.find(one => one.id === topOf(cardsNow, e.agentId ?? ''))) ?? ''
+const serving = taskScreen(cardsNow, e.agentId ?? '') ?? ''
 const seen = serving ? await runOn($, [`${pluginRoot($)}/bin/screen`, serving, 'windows', '--json'], { timeoutMs: 10_000 }).catch(() => undefined) : undefined
 const off = seen?.exitCode === 0 ? screenClaimBack(text, seen.stdout, runnerAt(pluginRoot($), 'screen'), serving) : ''
 if (off) return { result: named(off) }
@@ -15740,6 +15768,7 @@ if (one.status !== 'working' && one.endedAt > listFreshAt && one.endedAt < listH
 listFreshAt = from
 }
 const all = (await drawnCards($, lit)).map(asPressed)
+noteHelperScreens(all)
 const own = all.filter(one => !one.parentId)
 const stage = (one: Todo) => stageOf(all, one)
 const otherChats = await drawnOthers($, lit)
@@ -16094,10 +16123,10 @@ return there && pressOf(there) ? (
 {/* Under Done, where what its task built is, in one line: on main, saved on GitHub as a branch (a press opens the
                 branch's page there), or only on this Mac with what is not pushed or committed (keep.tsx placeWork) */}
 {stage(one) === 'done' && one.place && !isMarkedNow ? placeRow(one, one.place) : null}
-{!one.chat && (one.status === 'working' || buying.has(one.id)) && screenShown(one) ? (
+{!one.chat && (one.status === 'working' || buying.has(one.id)) && screenShown(withScreen(one)) ? (
 <Box key={`screen-${one.id}`} flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={2} rowGap={1} paddingLeft={lead}>
-<Text color={stageColor('working')} wrap="truncate-end">{screenLineOf(one)}</Text>
-{screenQueued(one) ? null : <Button key={`screen-view-${one.id}-${presses}`} label={viewLabel(screenOf(one))} onPress={() => void ((presses += 1), pressScreen($, one).catch(err => log($, `screen not shown: ${String(err)}`)))} />}
+<Text color={stageColor('working')} wrap="truncate-end">{screenLineOf(withScreen(one))}</Text>
+{screenQueued(withScreen(one)) ? null : <Button key={`screen-view-${one.id}-${presses}`} label={viewLabel(screenOf(withScreen(one)))} onPress={() => void ((presses += 1), pressScreen($, withScreen(one)).catch(err => log($, `screen not shown: ${String(err)}`)))} />}
 <Button key={`screen-stop-all-${one.id}-${presses}`} label={STOP_ALL_SCREENS} onPress={() => void ((presses += 1), stopAllScreens($).catch(err => log($, `screens not stopped: ${String(err)}`)))} />
 </Box>
 ) : null}

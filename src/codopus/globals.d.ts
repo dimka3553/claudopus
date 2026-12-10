@@ -638,6 +638,8 @@ declare global {
   export import OUTSIDE_COMMAND = M34.OUTSIDE_COMMAND
   export import refusedAim = M34.refusedAim
   export import handsOutside = M35.handsOutside
+  export import PANE_BACK = M35.PANE_BACK
+  export import inBrowserPane = M35.inBrowserPane
   export import PAGE_ASK = M36.PAGE_ASK
   export import PAGE_WAIT = M36.PAGE_WAIT
   export import pageAnswer = M36.pageAnswer

@@ -306,6 +306,7 @@ const panelHooks = (on: On) => {
     // Every piece of work this chat keeps; its own are the ones the chat's thread started, the rest are their helpers
     // A card whose ask or gate was just pressed is drawn answered, from the press itself (asPressed)
     const all = (await drawnCards($, lit)).map(asPressed)
+    noteHelperScreens(all)
     const own = all.filter(one => !one.parentId)
     // Each card's stage, which its colour, its line, its place and the header's counts all read (stageOf)
     const stage = (one: Todo) => stageOf(all, one)
@@ -784,10 +785,10 @@ const panelHooks = (on: On) => {
                 branch's page there), or only on this Mac with what is not pushed or committed (keep.tsx placeWork) */}
             {stage(one) === 'done' && one.place && !isMarkedNow ? placeRow(one, one.place) : null}
             {/* Its own screen for as long as it runs (bin/screen), saying whether the task uses it now, with the press that opens the person's window onto it and the one that stops every task's screen: screens.tsx */}
-            {!one.chat && (one.status === 'working' || buying.has(one.id)) && screenShown(one) ? (
+            {!one.chat && (one.status === 'working' || buying.has(one.id)) && screenShown(withScreen(one)) ? (
               <Box key={`screen-${one.id}`} flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={2} rowGap={1} paddingLeft={lead}>
-                <Text color={stageColor('working')} wrap="truncate-end">{screenLineOf(one)}</Text>
-                {screenQueued(one) ? null : <Button key={`screen-view-${one.id}-${presses}`} label={viewLabel(screenOf(one))} onPress={() => void ((presses += 1), pressScreen($, one).catch(err => log($, `screen not shown: ${String(err)}`)))} />}
+                <Text color={stageColor('working')} wrap="truncate-end">{screenLineOf(withScreen(one))}</Text>
+                {screenQueued(withScreen(one)) ? null : <Button key={`screen-view-${one.id}-${presses}`} label={viewLabel(screenOf(withScreen(one)))} onPress={() => void ((presses += 1), pressScreen($, withScreen(one)).catch(err => log($, `screen not shown: ${String(err)}`)))} />}
                 <Button key={`screen-stop-all-${one.id}-${presses}`} label={STOP_ALL_SCREENS} onPress={() => void ((presses += 1), stopAllScreens($).catch(err => log($, `screens not stopped: ${String(err)}`)))} />
               </Box>
             ) : null}

@@ -1,5 +1,31 @@
 // A task's own screen (bin/screen, hooks/screen.ts): the person's window onto it, and its end with its task
 
+// A screen a helper of a task serves is the task's too: its card shows it with View screen, and the task's questions are read
+// against it (10 Dec, a friend's Mac: a helper started the screen and painted there, and its task's card had no View screen, so they
+// never saw it). By the task's card id, as each look at the list finds them
+const helperScreens = new Map<string, Todo>()
+const noteHelperScreens = (list: Todo[]) => {
+  helperScreens.clear()
+  for (const one of list) {
+    if (!one.parentId || one.status !== 'working' || !screenOf(one)) continue
+    const top = topOf(list, one.id)
+    if (top !== one.id && !helperScreens.has(top)) helperScreens.set(top, one)
+  }
+}
+// The card as its screen shows: with the screen of a helper of it at work, when it serves none itself
+const withScreen = (one: Todo): Todo => {
+  const kid = screenOf(one) ? undefined : helperScreens.get(one.id)
+  return kid ? { ...one, bg: [...(one.bg ?? []), ...(kid.bg ?? []).filter(b => isScreenStart(b.cmd ?? ''))], seenJobs: { ...one.seenJobs, ...kid.seenJobs } } : one
+}
+// The screen of the task a piece of work belongs to, its own or a helper's
+const taskScreen = (list: Todo[], id: string) => {
+  noteHelperScreens(list)
+  const one = list.find(other => other.id === topOf(list, id))
+  return one ? screenOf(withScreen(one)) : undefined
+}
+// The tasks whose work in the browser pane was turned back once, to their own screen (hands.ts, inBrowserPane)
+const paneTurned = new Set<string>()
+
 // Whether a card shows its task's own screen, with View screen: for as long as the screen runs (screen.ts SCREEN_IDLE_LINE)
 const screenShown = (one: Todo) => Boolean(screenOf(one))
 // Its line: Using while the task uses it now, by what the screen's command wrote last
@@ -48,7 +74,7 @@ const viewScreen = async ($: EngineInterface, one: Todo, isTheirs = false) => {
   const ask = () => runOn($, screenView(`${pluginRoot($)}/bin/screen`, name, isTheirs && one.ask ? cut(one.ask.text, 100) : titleOf(one), isTheirs), { timeoutMs: 30_000 })
   let r = await ask()
   // (pressed as the screen was still starting: the window opens as soon as the screen is there, with no second press)
-  for (let n = 0; n < VIEW_TRIES && r.exitCode === NOT_THERE && screenOf((await read($, todos)).find(other => other.id === one.id)) === name; n += 1) {
+  for (let n = 0; n < VIEW_TRIES && r.exitCode === NOT_THERE && taskScreen(await read($, todos), one.id) === name; n += 1) {
     await $.clock.sleep(VIEW_GAP_MS)
     r = await ask()
   }
@@ -90,6 +116,7 @@ const stopAllScreens = async ($: EngineInterface) => {
 // A task no longer at work keeps no screen: one it left serving is stopped, once, which closes what was open on it first
 const screensEnded = new Set<string>()
 const endScreens = ($: EngineInterface, list: Todo[]) => {
+  noteHelperScreens(list)
   for (const one of list) {
     const name = one.status === 'working' || one.chat ? undefined : screenOf(one)
     if (!name || screensEnded.has(`${one.id}:${name}`)) continue
