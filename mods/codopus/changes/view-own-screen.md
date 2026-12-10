@@ -1,0 +1,2 @@
+- View screen shows that task's own screen and nothing else: with several task screens open, the window could show another task's screen (a Paint page on a task working in Google Admin), as the Mac's live feed mixed up screens it had given the same number.
+- A task's screen started again under the same name keeps working fully: the end of the one before no longer removes the program the new one runs from.
