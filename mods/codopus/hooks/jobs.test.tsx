@@ -437,8 +437,8 @@ test('how a run ended, from the last line the engine writes on its output: finis
   for (const [text, why] of whys) expect(whyOf(text)).toBe(why)
   expect(whyOf(`Error: ${'the fit did not settle '.repeat(20)}\n\n[exited with code 1]\n`).length).toBeLessThanOrEqual(WHY_MOST)
   // Each kind of command has a mark of its own, in a terminal and drawn
-  expect(new Set(Object.values(JOB_GLYPH)).size).toBe(6)
-  expect(new Set(Object.values(JOB_SHAPE)).size).toBe(6)
+  expect(new Set(Object.values(JOB_GLYPH)).size).toBe(Object.keys(JOB_GLYPH).length)
+  expect(new Set(Object.values(JOB_SHAPE)).size).toBe(Object.keys(JOB_SHAPE).length)
   // A command whose own program does the work on another computer is a remote command, whatever verb its words lead with; one
   // that only names such a program to another is not, and a download or a watch stays what it is
   const kinds: [string, string, string][] = [
