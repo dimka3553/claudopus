@@ -38,7 +38,6 @@ const asksNow = (list: Todo[], agent: string) => {
 // The note Claude Code adds when a task ends its step without its report. Where the press can bring nothing (its report was taken
 // already, or it ended its step with a question or a permission open for the person), it is answered with no model, by a line the
 // app draws as nothing in a task's chat (it takes system reminders out of an agent's text, and leaves out a block left empty)
-const PRESS_ANSWER = '<system-reminder>Waiting for an answer.</system-reminder>'
 // (`isAnyWords`: whatever it said before; else only words shorter than a report, as a report in words goes on to the press)
 const isPressedForReport = async ($: EngineInterface, id: string, isAnyWords = false) => {
   const talk = await $.session.messages({ as: 'api', agentId: id }).catch(() => [])
@@ -882,9 +881,7 @@ const workHooks = (on: On) => {
     const took = id !== undefined && dir ? (await ownCards($)).find(one => one.id === id)?.tookReport : undefined
     if (id !== undefined && took) {
       if (await isAfterTaken($, id, took)) {
-        yield { kind: 'text', index: 0, text: PRESS_ANSWER }
-        yield { kind: 'stop', stopReason: 'end_turn', usage: null }
-        return { turnId: e.turnId, index: e.index, answer: PRESS_ANSWER, toolUses: [], stopReason: 'end_turn', usage: null }
+        return yield* quietly(e)
       }
       await changeTodos($, list => list.map(one => (one.id === id ? { ...one, tookReport: undefined } : one)))
     }
@@ -899,11 +896,10 @@ const workHooks = (on: On) => {
     // A task that ended its step with a question or a permission open for the person waits for them (or for a command they allowed, or
     // for its helpers at work, whose results start it again: 76 such presses on 10 Dec each cost a step of the model), and Claude Code presses it for
     // a report it cannot give: each press is answered here with no model, so it costs nothing and no unfinished report is handed in
-    if (id !== undefined && card && !isOff && card.status === 'working' && (needsPerson(card) || waiting.some(p => p.agent === id) || holdsCard(id) || helpersAtWork(await ownCards($), id).length > 0) && (await isPressedForReport($, id, true))) {
-      await log($, `work ${id} pressed for its report while it waits: let it end its step, saying nothing`)
-      yield { kind: 'text', index: 0, text: PRESS_ANSWER }
-      yield { kind: 'stop', stopReason: 'end_turn', usage: null }
-      return { turnId: e.turnId, index: e.index, answer: PRESS_ANSWER, toolUses: [], stopReason: 'end_turn', usage: null }
+    // (and so is the step after one whose note said it only waits, and a press that follows it: hooks/waits.ts)
+    if (id !== undefined && !isOff && ((card && card.status === 'working' && (needsPerson(card) || waiting.some(p => p.agent === id) || holdsCard(id) || helpersAtWork(await ownCards($), id).length > 0) && (await isPressedForReport($, id, true))) || (await waitNow(id, e, () => $.session.messages({ as: 'api', agentId: id }))))) {
+      await log($, `work ${id} waits: its step ends with no model asked`)
+      return yield* quietly(e)
     }
     const own = id !== undefined ? (startedOn.get(id) ?? card?.startedOn) : undefined
     const isOwnOlder = id !== undefined && !flaggedOnce.has(id) && !card?.flagged && own !== undefined && Boolean(rightModel(own)) && modelName(own) === modelName(e.model)
@@ -949,6 +945,7 @@ const workHooks = (on: On) => {
     const tokens = r.usage ? r.usage.input_tokens + r.usage.cache_read_input_tokens + r.usage.cache_creation_input_tokens : 0
     const model = (r.usage as { model?: string } | undefined)?.model
     if (model) seeModel(model)
+    if (id !== undefined) waitAsked(id, e, r.toolUses)
     if (id !== undefined && tokens && flowAgents.has(id)) await flowStep($, id, tokens, model).catch(() => undefined)
     if (id !== undefined && tokens && dir) await changeTodos($, list => list.map(one => (one.id === id ? { ...one, tokens, model: one.chosen ?? (modelName(model ?? '') ? model : one.model) } : one)))
 
