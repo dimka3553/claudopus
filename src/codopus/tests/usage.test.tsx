@@ -177,9 +177,12 @@ test('a computer with no battery shows none, and a desktop plugged into a UPS do
   await term.unmount()
 })
 
-test('a pointer resting on a figure shows its card: who uses the most, the parts of a speed, the battery in full', async ($, on) => {
+test('a pointer resting on a figure shows its card: who uses the most, the parts of a speed, the battery in full, and the heat beside the processors, the graphics and the battery', async ($, on) => {
   let n = 0
-  const extra = `${gpuAt(37)}\n"In use system memory"=1288490188\n${batt('85%; discharging; 4:12 remaining')}`
+  // The heat as the look reads it: the SMC's sensors at their hottest and on average, the disk's, macOS's own level (heavy), and the
+  // battery's gauge in hundredths of a degree
+  const heat = '@@POWER@@\n"Temperature" = 4120\n@@RU@@\nH gpu 48.4 47.9\nH cpu 96.2 88.3\nH level 2\nH ssd 35.0'
+  const extra = `${gpuAt(37)}\n"In use system memory"=1288490188\n${batt('85%; discharging; 4:12 remaining')}\n${heat}`
   const { clock, files } = world(on, { usage: () => lookAt((n += 1), 1583261, extra) })
   // The disk's space as df gives it, in kilobytes: its size, what is used, what is left
   files.set('df', '/dev/disk3s5 971298980 879971536 39578536 96% /System/Volumes/Data\n')
@@ -195,10 +198,10 @@ test('a pointer resting on a figure shows its card: who uses the most, the parts
   await until(async () => ((await desk.findAll({ type: 'Svg' })).some(d => /^Disk, last 10 minutes/.test(String(d.props.alt))) ? true : undefined))
   const cards: Record<string, string[]> = {
     memory: ['Memory', '29 of 64 GB', 'Claude and what it started', '3.3 GB', 'Using the most', 'Safari', '0.4 GB'],
-    cpu: ['Processor', '50% busy', 'Cores', '10', 'Claude and what it started', '20%', 'Using the most', 'Safari', '30%'],
-    gpu: ['Graphics processor', '37% busy', 'Graphics memory in use', '1.2 GB'],
-    battery: ['Battery', '85%', 'On battery · about 4h 12m left', 'Charge, last 10 minutes', 'up to 85%'],
-    disk: ['Disk, read and written', '63 MB/s', 'Disk space used', '889 of 926 GB', 'Disk space left', '38 GB'],
+    cpu: ['Processor', '50% busy', 'Cores', '10', 'Claude and what it started', '20%', 'Temperature, hottest', '96 °C', 'Temperature, average', '88 °C', 'Heat, as macOS calls it', 'Heavy · slowing down to cool', 'Using the most', 'Safari', '30%'],
+    gpu: ['Graphics processor', '37% busy', 'Graphics memory in use', '1.2 GB', 'Temperature, hottest', '48 °C', 'Temperature, average'],
+    battery: ['Battery', '85%', 'On battery · about 4h 12m left', 'Charge, last 10 minutes', 'up to 85%', 'Temperature', '41 °C'],
+    disk: ['Disk, read and written', '63 MB/s', 'Disk space used', '889 of 926 GB', 'Disk space left', '38 GB', 'Temperature', '35 °C'],
     net: ['Network', '1 MB/s', 'Download', 'Upload'],
   }
   // The drawn tree as the surface gets it: each element's props, its hover, its children
@@ -247,6 +250,11 @@ test('a pointer resting on a figure shows its card: who uses the most, the parts
     expect(lifted?.hover).toEqual({ display: 'flex' })
     expect(kids(figure ?? {})).toContain(lifted)
   }
+  // Each temperature beside its figure, whole and in degrees, amber where macOS calls the heat heavy or the battery is past 40 °C,
+  // and said in the figure's words
+  const heatShown = (key: string) => kids(find(drawn, `usage-${key}`) ?? {}).flatMap(k => (k.type === 'Text' ? kids(k) : [])).find(k => k.type === 'Text' && kids(k).some(c => c.type === 'Text' && textOf(c).join('') === '°'))
+  expect(['cpu', 'gpu', 'battery'].map(key => [textOf(heatShown(key)).join(''), heatShown(key)?.props?.color])).toEqual([[' 96°', '#E5A50A'], [' 48°', '#E5A50A'], [' 41°', '#E5A50A']])
+  expect((await desk.findAll({ type: 'Svg' })).map(d => String(d.props.alt))).toEqual(expect.arrayContaining([expect.stringMatching(/^Processor: .*, 96 °C$/), expect.stringMatching(/^Graphics processor: .*, 48 °C$/), 'Battery: 85%, 4h 12m left, 41 °C']))
   // Nothing in the bar's own flow but its row: no card above the figures to push the chat up or the figures out of the bar
   const inFlow = (node: unknown): El[] =>
     !node || typeof node !== 'object' ? [] : Array.isArray(node) ? node.flatMap(inFlow) : (node as El).props?.position === 'absolute' ? [] : [node as El, ...kids(node as El).flatMap(inFlow)]

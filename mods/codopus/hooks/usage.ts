@@ -20,15 +20,22 @@ export const MEMORY_WARN = 0.9
 // the memory and the cores as an earlier look told them, which never change, in place of asking again)
 // One look on a Mac: the engine's own process, every process with its parent, memory and processor time, the memory as Activity
 // Monitor counts it, the disks' and the network's running totals, and now and then top's own memory of each process
-export const usageMac = (isTop: boolean, isMore = true, sys = '') =>
-  `echo "@@SELF@@ $PPID"; echo @@PS@@; ps -axo pid=,ppid=,rss=,time=,pgid=,comm=; echo @@VM@@; vm_stat; echo @@SYS@@; ${sys ? `echo ${sys}` : 'sysctl -n hw.memsize hw.ncpu'}; echo @@LOAD@@; sysctl -n vm.loadavg; echo @@IO@@; iostat -Id -c 1; echo @@NET@@; netstat -ibn; echo @@GPU@@; ioreg -r -d 1 -w 0 -c IOAccelerator | grep -oE '"(Device Utilization %|In use system memory)"=[0-9]+'${isMore ? `; echo @@BATT@@; pmset -g batt; echo @@POWER@@; ioreg -rn AppleSmartBattery -w0 | grep -oE '"(SystemLoad|SystemPowerIn|Voltage|InstantAmperage|Watts)" ?= ?[0-9]+'` : ''}; echo @@GPUP@@; ioreg -r -c AGXDeviceUserClient -l -w0 | grep -E '"AppUsage"|"IOUserClientCreator"'${isMore ? `; echo @@NETP@@; nettop -n -P -L 1 -x -J bytes_in,bytes_out 2>/dev/null; echo @@RU@@; ${USAGE_RU}` : '; echo @@LEAN@@'}${isTop ? '; echo @@TOP@@; top -l 1 -stats pid,mem' : ''}`
+// `keys` are the Mac's own temperature sensors as an earlier look found them (heatKeys), so only the first look searches for them
+export const usageMac = (isTop: boolean, isMore = true, sys = '', keys = '') =>
+  `echo "@@SELF@@ $PPID"; echo @@PS@@; ps -axo pid=,ppid=,rss=,time=,pgid=,comm=; echo @@VM@@; vm_stat; echo @@SYS@@; ${sys ? `echo ${sys}` : 'sysctl -n hw.memsize hw.ncpu'}; echo @@LOAD@@; sysctl -n vm.loadavg; echo @@IO@@; iostat -Id -c 1; echo @@NET@@; netstat -ibn; echo @@GPU@@; ioreg -r -d 1 -w 0 -c IOAccelerator | grep -oE '"(Device Utilization %|In use system memory)"=[0-9]+'${isMore ? `; echo @@BATT@@; pmset -g batt; echo @@POWER@@; ioreg -rn AppleSmartBattery -w0 | grep -oE '"(SystemLoad|SystemPowerIn|Voltage|InstantAmperage|Watts|Temperature)" ?= ?[0-9]+'` : ''}; echo @@GPUP@@; ioreg -r -c AGXDeviceUserClient -l -w0 | grep -E '"AppUsage"|"IOUserClientCreator"'${isMore ? `; echo @@NETP@@; nettop -n -P -L 1 -x -J bytes_in,bytes_out 2>/dev/null; echo @@RU@@; ${usageRu(/^(?:-|[A-Za-z0-9]{4}(?:,[A-Za-z0-9]{4})*)$/.test(keys) ? keys : '')}` : '; echo @@LEAN@@'}${isTop ? '; echo @@TOP@@; top -l 1 -stats pid,mem' : ''}`
 // Each process's disk bytes read and written and the energy its processors used (nanojoules), as the Mac keeps them for Activity
 // Monitor: libproc's proc_pid_rusage, through the system's Python, and only where the developer tools are there, as without them
 // /usr/bin/python3 asks to install them. A process of another user gives nothing. Then the whole processors' and the graphics
 // processor's energy since the Mac started, in nanojoules, from IOReport's Energy Model (what powermetrics reads, with no admin):
 // a line "E <processors> <graphics>", none on a Mac without it. The two cost a few hundredths of a second together
-const USAGE_RU =
-  `xcode-select -p >/dev/null 2>&1 && /usr/bin/python3 -I -c 'import ctypes as c\nL=c.CDLL("/usr/lib/libproc.dylib");P=(c.c_int*8192)();k=L.proc_listallpids(P,c.sizeof(P));B=(c.c_uint64*60)()\nfor p in P[:k]:\n if p>0 and L.proc_pid_rusage(p,6,B)==0:print(p,B[18],B[19],B[42])\ntry:\n V=c.c_void_p;I=c.CDLL("/usr/lib/libIOReport.dylib");F=c.CDLL("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")\n for f,r,a in ((F.CFStringCreateWithCString,V,[V,c.c_char_p,c.c_uint32]),(F.CFDictionaryGetValue,V,[V,V]),(F.CFArrayGetCount,c.c_long,[V]),(F.CFArrayGetValueAtIndex,V,[V,c.c_long]),(F.CFStringGetCString,c.c_bool,[V,c.c_char_p,c.c_long,c.c_uint32]),(I.IOReportCopyChannelsInGroup,V,[V,V,c.c_uint64,c.c_uint64,c.c_uint64]),(I.IOReportCreateSubscription,V,[V,V,c.POINTER(V),c.c_uint64,V]),(I.IOReportCreateSamples,V,[V,V,V]),(I.IOReportChannelGetChannelName,V,[V]),(I.IOReportChannelGetUnitLabel,V,[V]),(I.IOReportSimpleGetIntegerValue,c.c_int64,[V,c.c_int32])):f.restype=r;f.argtypes=a\n S=lambda t:F.CFStringCreateWithCString(None,t,134217984)\n def T(r):\n  b=c.create_string_buffer(64);F.CFStringGetCString(r,b,64,134217984);return b.value.decode()\n h=I.IOReportCopyChannelsInGroup(S(b"Energy Model"),None,0,0,0);d=V();a=F.CFDictionaryGetValue(I.IOReportCreateSamples(I.IOReportCreateSubscription(None,h,c.byref(d),0,None),h,None),S(b"IOReportChannels"));E={}\n for i in range(F.CFArrayGetCount(a)):\n  x=F.CFArrayGetValueAtIndex(a,i);E[T(I.IOReportChannelGetChannelName(x))]=I.IOReportSimpleGetIntegerValue(x,0)*{"mJ":10**6,"uJ":10**3,"nJ":1}.get(T(I.IOReportChannelGetUnitLabel(x)),0)\n if E.get("CPU Energy",0)>0 and "GPU Energy" in E:print("E",E["CPU Energy"],E["GPU Energy"])\nexcept Exception:pass' 2>/dev/null`
+// Then the heat, read as Activity Monitor's makers' own tools read it, with no admin and no prompt: the processors' and the graphics
+// processor's temperature sensors from the SMC (the hottest and the average, "H cpu 51.2 48.0"), the disk's from its own sensor ("H
+// ssd 35"), and how hot macOS itself calls the Mac, the level at which it slows itself down to cool ("H level 0", 0 normal to 4).
+// Finding the sensors means asking the SMC for each of its few thousand keys, half a second, so the first look does it and prints
+// them ("K Tp00,Tp04,..." or "K -" where there are none, as on an Intel Mac), and later looks are given them and read only those,
+// about a hundredth of a second
+const usageRu = (keys: string) =>
+  `xcode-select -p >/dev/null 2>&1 && /usr/bin/python3 -I -c 'import ctypes as c\nL=c.CDLL("/usr/lib/libproc.dylib");P=(c.c_int*8192)();k=L.proc_listallpids(P,c.sizeof(P));B=(c.c_uint64*60)()\nfor p in P[:k]:\n if p>0 and L.proc_pid_rusage(p,6,B)==0:print(p,B[18],B[19],B[42])\ntry:\n V=c.c_void_p;I=c.CDLL("/usr/lib/libIOReport.dylib");F=c.CDLL("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")\n for f,r,a in ((F.CFStringCreateWithCString,V,[V,c.c_char_p,c.c_uint32]),(F.CFDictionaryGetValue,V,[V,V]),(F.CFArrayGetCount,c.c_long,[V]),(F.CFArrayGetValueAtIndex,V,[V,c.c_long]),(F.CFStringGetCString,c.c_bool,[V,c.c_char_p,c.c_long,c.c_uint32]),(I.IOReportCopyChannelsInGroup,V,[V,V,c.c_uint64,c.c_uint64,c.c_uint64]),(I.IOReportCreateSubscription,V,[V,V,c.POINTER(V),c.c_uint64,V]),(I.IOReportCreateSamples,V,[V,V,V]),(I.IOReportChannelGetChannelName,V,[V]),(I.IOReportChannelGetUnitLabel,V,[V]),(I.IOReportSimpleGetIntegerValue,c.c_int64,[V,c.c_int32])):f.restype=r;f.argtypes=a\n S=lambda t:F.CFStringCreateWithCString(None,t,134217984)\n def T(r):\n  b=c.create_string_buffer(64);F.CFStringGetCString(r,b,64,134217984);return b.value.decode()\n h=I.IOReportCopyChannelsInGroup(S(b"Energy Model"),None,0,0,0);d=V();a=F.CFDictionaryGetValue(I.IOReportCreateSamples(I.IOReportCreateSubscription(None,h,c.byref(d),0,None),h,None),S(b"IOReportChannels"));E={}\n for i in range(F.CFArrayGetCount(a)):\n  x=F.CFArrayGetValueAtIndex(a,i);E[T(I.IOReportChannelGetChannelName(x))]=I.IOReportSimpleGetIntegerValue(x,0)*{"mJ":10**6,"uJ":10**3,"nJ":1}.get(T(I.IOReportChannelGetUnitLabel(x)),0)\n if E.get("CPU Energy",0)>0 and "GPU Energy" in E:print("E",E["CPU Energy"],E["GPU Energy"])\nexcept Exception:pass\ntry:\n import struct,sys;V=c.c_void_p;K=c.CDLL("/System/Library/Frameworks/IOKit.framework/IOKit")\n class D(c.Structure):_fields_=[("k",c.c_uint32),("v",c.c_char*6),("p",c.c_uint32*4),("n",c.c_uint32),("t",c.c_uint32),("a",c.c_char*4),("r",c.c_uint8),("s",c.c_uint8),("d",c.c_uint8),("i",c.c_uint32),("b",c.c_uint8*32)]\n K.IOServiceMatching.restype=V;K.IOServiceGetMatchingService.argtypes=[c.c_uint,V];K.IOConnectCallStructMethod.argtypes=[c.c_uint,c.c_uint32,V,c.c_size_t,V,V]\n h=c.c_uint();K.IOServiceOpen(K.IOServiceGetMatchingService(0,K.IOServiceMatching(b"AppleSMC")),c.c_uint.in_dll(c.CDLL(None),"mach_task_self_"),0,c.byref(h))\n def Q(**f):\n  o=D();z=c.c_size_t(80);return o if h.value and K.IOConnectCallStructMethod(h.value,2,c.byref(D(**f)),80,c.byref(o),c.byref(z))==0 and o.r==0 else None\n U=lambda k:struct.unpack(">I",k.encode())[0];G=sys.argv[1] if len(sys.argv)>1 else ""\n if not G and h.value:\n  o=Q(k=U("#KEY"),d=5,n=4);W=[]\n  for j in range(struct.unpack(">I",bytes(o.b[:4]))[0] if o else 0):\n   o=Q(d=8,i=j);k=struct.pack(">I",o.k).decode("latin1") if o else ""\n   if k[:2] in("Tp","Te","Tg") and k.isalnum():\n    f=Q(k=o.k,d=9)\n    if f and f.t==U("flt ") and f.n==4:W.append(k)\n  G=",".join(W) or "-";print("K",G)\n R={}\n for k in G.split(","):\n  o=Q(k=U(k),d=5,n=4) if len(k)==4 else None;x=struct.unpack("<f",bytes(o.b[:4]))[0] if o else 0\n  if 0<x<150:R.setdefault("gpu" if k[:2]=="Tg" else "cpu",[]).append(x)\n for n,x in R.items():print("H",n,round(max(x),1),round(sum(x)/len(x),1))\nexcept Exception:pass\ntry:\n N=c.CDLL("/usr/lib/system/libsystem_notify.dylib");t=c.c_int();s=c.c_uint64()\n if N.notify_register_check(b"com.apple.system.thermalpressurelevel",c.byref(t))==0 and N.notify_get_state(t,c.byref(s))==0:print("H level",s.value)\nexcept Exception:pass\ntry:\n V=c.c_void_p;I=c.CDLL("/System/Library/Frameworks/IOKit.framework/IOKit");F=c.CDLL("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")\n for f,r,a in ((F.CFStringCreateWithCString,V,[V,c.c_char_p,c.c_uint32]),(F.CFNumberCreate,V,[V,c.c_int,V]),(F.CFDictionaryCreate,V,[V,c.POINTER(V),c.POINTER(V),c.c_long,V,V]),(F.CFArrayGetCount,c.c_long,[V]),(F.CFArrayGetValueAtIndex,V,[V,c.c_long]),(F.CFStringGetCString,c.c_bool,[V,c.c_char_p,c.c_long,c.c_uint32]),(I.IOHIDEventSystemClientCreate,V,[V]),(I.IOHIDEventSystemClientSetMatching,c.c_int,[V,V]),(I.IOHIDEventSystemClientCopyServices,V,[V]),(I.IOHIDServiceClientCopyProperty,V,[V,V]),(I.IOHIDServiceClientCopyEvent,V,[V,c.c_int64,c.c_int32,c.c_int64]),(I.IOHIDEventGetFloatValue,c.c_double,[V,c.c_int32])):f.restype=r;f.argtypes=a\n S=lambda t:F.CFStringCreateWithCString(None,t,134217984);M=lambda v:F.CFNumberCreate(None,3,c.byref(c.c_int32(v)))\n k=(V*2)(S(b"PrimaryUsagePage"),S(b"PrimaryUsage"));v=(V*2)(M(65280),M(5));e=I.IOHIDEventSystemClientCreate(None)\n I.IOHIDEventSystemClientSetMatching(e,F.CFDictionaryCreate(None,k,v,2,c.addressof(V.in_dll(F,"kCFTypeDictionaryKeyCallBacks")),c.addressof(V.in_dll(F,"kCFTypeDictionaryValueCallBacks"))));a=I.IOHIDEventSystemClientCopyServices(e);P=S(b"Product");X=[]\n for i in range(F.CFArrayGetCount(a) if a else 0):\n  x=F.CFArrayGetValueAtIndex(a,i);n=I.IOHIDServiceClientCopyProperty(x,P);b=c.create_string_buffer(64)\n  if n and F.CFStringGetCString(n,b,64,134217984) and b.value.startswith(b"NAND"):\n   o=I.IOHIDServiceClientCopyEvent(x,15,0,0);y=I.IOHIDEventGetFloatValue(o,15<<16) if o else 0\n   if 0<y<150:X.append(y)\n if X:print("H ssd",round(max(X),1))\nexcept Exception:pass' ${keys || "''"} 2>/dev/null`
 // One look on Linux, from /proc and /sys, and nvidia-smi where the machine has one (bounded, as a GPU with no driver kept loaded is slow
 // to answer). A graphics card asleep (its display device, not its sound) is left asleep: then there is no GPU figure. Files are read by
 // the shell itself, so the look starts no process per device
@@ -66,9 +73,12 @@ export type UsageProc = { pid: string; ppid: string; pgid?: string; cpu: number;
 export type UsageBattery = { pct: number; state: 'battery' | 'charging' | 'plugged' | 'unknown'; left?: number; finishing?: true }
 // The programs that use the most, by name, for the detail a pointer on a figure shows: [name, bytes] or [name, part of the processor]
 export type UsageTop = [string, number][]
-export type UsageRaw = { slowAt?: number; load?: number; loadCores?: number; energyAll?: true; cpuNj?: number; gpuNj?: number; gpuNs?: Record<string, number>; netInBy?: Record<string, number>; netOutBy?: Record<string, number>; diskBy?: Record<string, number>; energyBy?: Record<string, number>; watts?: number; battIn?: number; powerIn?: number; adapter?: number; names?: Record<string, string>; memTop?: UsageTop; gpuMem?: number; gpuMemTotal?: number; netIn?: number; netOut?: number; gpu?: number; battery?: UsageBattery; at: number; cpu: Record<string, number>; claude: string[]; claudeMem: number; memUsed: number; memTotal: number; ncpu: number; disk: Record<string, number>; net: Record<string, number>; busy?: number; all?: number }
+// The heat, in degrees Celsius: the processors' and the graphics processor's hottest sensor and their average, the battery's and the
+// disk's, and macOS's own heat level (0 normal, 1 moderate, 2 heavy, 3 and 4 past that), at which it slows the Mac down to cool
+export type UsageHeat = { cpu?: number; cpuAvg?: number; gpu?: number; gpuAvg?: number; battery?: number; ssd?: number; level?: number }
+export type UsageRaw = { heat?: UsageHeat; heatKeys?: string; slowAt?: number; load?: number; loadCores?: number; energyAll?: true; cpuNj?: number; gpuNj?: number; gpuNs?: Record<string, number>; netInBy?: Record<string, number>; netOutBy?: Record<string, number>; diskBy?: Record<string, number>; energyBy?: Record<string, number>; watts?: number; battIn?: number; powerIn?: number; adapter?: number; names?: Record<string, string>; memTop?: UsageTop; gpuMem?: number; gpuMemTotal?: number; netIn?: number; netOut?: number; gpu?: number; battery?: UsageBattery; at: number; cpu: Record<string, number>; claude: string[]; claudeMem: number; memUsed: number; memTotal: number; ncpu: number; disk: Record<string, number>; net: Record<string, number>; busy?: number; all?: number }
 // What the line shows: bytes, parts of the whole processor (0 to 1), bytes a second
-export type UsageFigures = { load?: number; loadCores?: number; gpuTop?: UsageTop; wattsCpu?: number; wattsGpu?: number; wattsGpuClaude?: number; gpuClaude?: number; diskClaude?: number; netInClaude?: number; netOutClaude?: number; wattsClaude?: number; watts?: number; battIn?: number; powerIn?: number; adapter?: number; memTop?: UsageTop; cpuTop?: UsageTop; gpuMem?: number; gpuMemTotal?: number; netIn?: number; netOut?: number; disks?: string[]; ports?: string[]; ncpu?: number; gpu?: number; battery?: UsageBattery; memUsed: number; memTotal: number; memClaude: number; cpu?: number; cpuClaude?: number; disk?: number; net?: number }
+export type UsageFigures = { heat?: UsageHeat; load?: number; loadCores?: number; gpuTop?: UsageTop; wattsCpu?: number; wattsGpu?: number; wattsGpuClaude?: number; gpuClaude?: number; diskClaude?: number; netInClaude?: number; netOutClaude?: number; wattsClaude?: number; watts?: number; battIn?: number; powerIn?: number; adapter?: number; memTop?: UsageTop; cpuTop?: UsageTop; gpuMem?: number; gpuMemTotal?: number; netIn?: number; netOut?: number; disks?: string[]; ports?: string[]; ncpu?: number; gpu?: number; battery?: UsageBattery; memUsed: number; memTotal: number; memClaude: number; cpu?: number; cpuClaude?: number; disk?: number; net?: number }
 // What is kept between looks, in the shared file: the last look, its figures, top's memory of each process when last had, and when
 // top was last asked, whether or not it answered
 // and the figures of the last minutes, for the cards' charts
@@ -237,6 +247,20 @@ export const rusageOf = (text: string) => {
   const whole = /^E (\d+) (\d+)$/m.exec(text)
   return { disk, energy, ...(whole ? { cpuNj: Number(whole[1]), gpuNj: Number(whole[2]) } : {}) }
 }
+// The heat from the look's own lines ("H cpu 51.2 48.0", "H level 0") and the battery's gauge, which counts hundredths of a degree.
+// A reading no Mac gives is none
+export const heatOf = (ru: string, power: string): UsageHeat | undefined => {
+  const fine = (n: number) => Number.isFinite(n) && n > 0 && n < 150
+  const heat: UsageHeat = {}
+  for (const m of ru.matchAll(/^H (cpu|gpu|ssd|level) ([\d.]+)(?: ([\d.]+))?$/gm)) {
+    const [kind, a, b] = [m[1] as 'cpu' | 'gpu' | 'ssd' | 'level', Number(m[2]), Number(m[3])]
+    if (kind === 'level') heat.level = Math.min(4, Math.round(a))
+    else if (fine(a)) Object.assign(heat, { [kind]: a }, kind !== 'ssd' && fine(b) ? { [`${kind}Avg`]: b } : {})
+  }
+  const battery = Number(/"Temperature" = (\d+)/.exec(power)?.[1]) / 100
+  if (fine(battery)) heat.battery = battery
+  return Object.keys(heat).length ? heat : undefined
+}
 const pick = (by: Record<string, number>, pids: Set<string>) => Object.fromEntries(Object.entries(by).filter(([pid]) => pids.has(pid)))
 
 // A Mac's look as running totals; Claude's memory is top's where it has the process, else its resident memory
@@ -280,7 +304,11 @@ export const rawOfMac = (text: string, at: number, footprint?: Record<string, nu
   const netBy = netByOf(s.NETP ?? '')
   const ru = rusageOf(s.RU ?? '')
   const power = powerOf(s.POWER ?? '')
+  const heat = heatOf(s.RU ?? '', s.POWER ?? '')
+  const heatKeys = /^K (-|[A-Za-z0-9]{4}(?:,[A-Za-z0-9]{4})*)$/m.exec(s.RU ?? '')?.[1]
   const own = {
+    ...(heat ? { heat } : {}),
+    ...(heatKeys ? { heatKeys } : {}),
     ...(Object.keys(gpuNs).length ? { gpuNs } : {}),
     ...(Object.keys(netBy.netIn).length ? { netInBy: netBy.netIn, netOutBy: netBy.netOut } : {}),
     ...(Object.keys(ru.disk).length ? { diskBy: ru.disk, energyBy: ru.energy } : {}),
@@ -442,6 +470,7 @@ export const figuresOf = (prev: UsageRaw | undefined, cur: UsageRaw): UsageFigur
     ...(cur.gpuMem !== undefined ? { gpuMem: cur.gpuMem } : {}),
     ...(cur.gpuMemTotal !== undefined ? { gpuMemTotal: cur.gpuMemTotal } : {}),
     ...(cur.battery ? { battery: cur.battery } : {}),
+    ...(cur.heat ? { heat: cur.heat } : {}),
     ...(cur.battIn !== undefined ? { battIn: cur.battIn } : {}),
     ...(cur.powerIn !== undefined ? { powerIn: cur.powerIn } : {}),
     ...(cur.adapter !== undefined ? { adapter: cur.adapter } : {}),
@@ -524,7 +553,7 @@ const claudeShareOf = (prev: UsageRaw, cur: UsageRaw, span: number): Partial<Usa
 }
 
 // What a lean look leaves out: read as it stands, running totals, and the figures made from those totals
-const SLOW_NOW = ['battery', 'watts', 'battIn', 'powerIn', 'adapter'] as const
+const SLOW_NOW = ['battery', 'watts', 'battIn', 'powerIn', 'adapter', 'heat'] as const
 const SLOW_SUMS = ['netInBy', 'netOutBy', 'diskBy', 'energyBy', 'cpuNj', 'gpuNj'] as const
 const SLOW_FIGURES = ['diskClaude', 'netInClaude', 'netOutClaude', 'wattsClaude', 'wattsCpu', 'wattsGpu', 'wattsGpuClaude'] as const
 const only = <T extends object>(from: T, keys: readonly (keyof T)[]) => Object.fromEntries(keys.flatMap(key => (from[key] !== undefined ? [[key, from[key]]] : []))) as Partial<T>
@@ -540,6 +569,8 @@ export const nextKept = (was: UsageKept | undefined, text: string, at: number, i
   const old = was?.raw
   const isLean = !isLinux && s.LEAN !== undefined
   if (isLean && old) Object.assign(raw, only(old, SLOW_NOW))
+  // The sensors found once are kept for every later look, which prints them only when it had to find them
+  if (raw.heatKeys === undefined && old?.heatKeys !== undefined) raw.heatKeys = old.heatKeys
   const figures = figuresOf(old, raw)
   if (isLean && old) (Object.assign(figures, only(was?.figures ?? figures, SLOW_FIGURES)), Object.assign(raw, only(old, SLOW_SUMS), { slowAt: old.slowAt ?? old.at }))
   else if (old?.slowAt && old.slowAt < old.at) {
@@ -583,6 +614,13 @@ export const leftText = (minutes: number) => (minutes < 60 ? `${minutes}m` : `${
 // A battery on its own power at a fifth or less turns amber
 export const BATTERY_LOW = 20
 export const isBatteryLow = (b: UsageBattery) => b.state === 'battery' && b.pct <= BATTERY_LOW
+// Heat: a degree in Celsius, whole; the processors or graphics turn amber once macOS calls the heat heavy and slows the Mac down, or
+// past 100 °C, and the battery past 40 °C, warmer than Apple has it work at
+export const degreeText = (c: number) => `${Math.round(c)}`
+export const isChipHot = (heat: UsageHeat | undefined, kind: 'cpu' | 'gpu') => (heat?.level ?? 0) >= 2 || (heat?.[kind] ?? 0) >= 100
+export const isBatteryHot = (heat: UsageHeat | undefined) => (heat?.battery ?? 0) >= 40
+// The heat as the line rounds it, so the line redraws when a degree it shows changes
+export const heatSign = (h: UsageHeat | undefined) => (h ? [h.cpu, h.gpu, h.battery].map(n => (n === undefined ? '' : degreeText(n))).concat(String(h.level ?? '')) : 0)
 export const isMemoryHigh = (f: UsageFigures) => f.memTotal > 0 && f.memUsed / f.memTotal > MEMORY_WARN
 
 // A meter's parts in whole steps: Claude's first, then the rest in use; a part that is there is never drawn as none
