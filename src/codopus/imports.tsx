@@ -42,7 +42,7 @@ import type { ProgressActs, ProgressData, ProgressLook, ProgressPictureRef, Prog
 import { answerJson, applyProgress, areasFrom, chatEventOf, asideLines, entriesFrom, ENTRIES_MOST, EVENT_CHARS, isAreaId, pickUpTask, pickUpText, PICK_UP_AGAIN, PICTURE_SYSTEM, pictureFrom, pictureOf, picturePrompt, PROGRESS_SYSTEM, progressLine, progressPrompt, progressThumb, STAR_SYSTEM, starOf, starPrompt, starsDue, monthKey, withStar, topicState, wordsIn } from './progress'
 import { HISTORY_MOST, PAGE_FRESH, PAGE_SYSTEM, factCalls, gainedSince, holdsStems, latestBlock, latestIn, listChanges, listKeys, liveFacts, pageBehind, recallStems, saidEntry, splitHistory, startTold, tidyTopics, topicsFor, topicsShown, withLatest, withoutLatest } from './topics'
 import { readsOnly } from './reads'
-import { isOwnRunner, longOutput } from './outputs'
+import { toCut, outputTidy } from './outputs'
 import { mark, madeKindOf, TILE_W, TILE_H, SVG_FONT, pageIcon, ENDING_COLORS, iconOf, tileSvg, clipId, tilePicture, tilePlay, tileBadge, tileIcon, oneTile, pileTile, sharedStart, bareName } from './tiles'
 import type { Face } from './tiles'
 import { changedView } from './changed'

@@ -38,3 +38,17 @@ export const longOutput = (result: unknown): { text: string; cut: (path: string)
   if (text.length <= OUTPUT_MOST || saved(text)) return undefined
   return { text, cut: path => ({ ...r, stdout: cutText(text, path), stderr: '' }) }
 }
+
+// Where a task's whole output is kept, in the runs folder, and the command that makes that folder and drops output files over a
+// day old (the day offerRun keeps that folder's logs)
+const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+export const outputFile = (memory: string, agent: string, call: string) => `${memory}/runs/output-${slug(agent)}-${slug(call)}.log`
+export const outputTidy = (memory: string) => ['sh', '-c', 'mkdir -p "$1" && find "$1" -type f -name "output-*.log" -mtime +1 -delete', 'sh', `${memory}/runs`]
+
+// A task's Bash output to cut, with the file it is kept in and the result that shows it cut: not the chat's own (no agent id) nor
+// a Codopus runner's
+export const toCut = (e: { agentId?: string; tool?: string; command?: unknown; tool_use_id?: string }, result: unknown, root: string, memory: string) => {
+  const long = e.agentId && e.tool === 'Bash' && !isOwnRunner(String(e.command ?? ''), root) ? longOutput(result) : undefined
+  const path = outputFile(memory, e.agentId ?? '', e.tool_use_id ?? '')
+  return long && { text: long.text, path, cut: long.cut(path) }
+}

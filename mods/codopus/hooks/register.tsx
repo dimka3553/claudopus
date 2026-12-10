@@ -40,7 +40,7 @@ import type { ProgressActs, ProgressData, ProgressLook, ProgressPictureRef, Prog
 import { answerJson, applyProgress, areasFrom, chatEventOf, asideLines, entriesFrom, ENTRIES_MOST, EVENT_CHARS, isAreaId, pickUpTask, pickUpText, PICK_UP_AGAIN, PICTURE_SYSTEM, pictureFrom, pictureOf, picturePrompt, PROGRESS_SYSTEM, progressLine, progressPrompt, progressThumb, STAR_SYSTEM, starOf, starPrompt, starsDue, monthKey, withStar, topicState, wordsIn } from './progress'
 import { HISTORY_MOST, PAGE_FRESH, PAGE_SYSTEM, factCalls, gainedSince, holdsStems, latestBlock, latestIn, listChanges, listKeys, liveFacts, pageBehind, recallStems, saidEntry, splitHistory, startTold, tidyTopics, topicsFor, topicsShown, withLatest, withoutLatest } from './topics'
 import { readsOnly } from './reads'
-import { isOwnRunner, longOutput } from './outputs'
+import { toCut, outputTidy } from './outputs'
 import { mark, madeKindOf, TILE_W, TILE_H, SVG_FONT, pageIcon, ENDING_COLORS, iconOf, tileSvg, clipId, tilePicture, tilePlay, tileBadge, tileIcon, oneTile, pileTile, sharedStart, bareName } from './tiles'
 import type { Face } from './tiles'
 import { changedView } from './changed'
@@ -754,8 +754,8 @@ placement: props.placement, ms: (await nowOf($)) - began, held: isSame, typing: 
 })
 return r
 })
-on('ui.scroll', { requestId: LIST }, async ($, e, next) => {
-if (await isRecording($)) await recordLine($, { ev: 'scroll', id: e.requestId, origin: e.origin.kind === 'plugin' ? `plugin:${e.origin.name}` : e.origin.kind, by: e.by, to: e.offset, rows: e.bodyRows, content: e.contentRows })
+on('ui.scroll', { component: 'Pane' }, async ($, e, next) => {
+if ((e.requestId === LIST || e.requestId.startsWith(WORK_PANE)) && (await isRecording($))) await recordLine($, { ev: 'scroll', id: e.requestId, origin: e.origin.kind === 'plugin' ? `plugin:${e.origin.name}` : e.origin.kind, by: e.by, to: e.offset, rows: e.bodyRows, content: e.contentRows })
 return next(e)
 })
 on('ui.focus', { component: 'Pane' }, async ($, e, next) => {
@@ -13711,7 +13711,7 @@ return roots.some(root => path === root || path.startsWith(`${root}/`) || (isSea
 }
 const workRules = async ($: EngineInterface) => {
 const filled = async (file: string) => named(fillModels((await inForce($, pluginRoot($), dir, file)).text, models, lean)).replace(/\{(admin|secret|release|pane-file|picture|turn|screen|details)\}/g, (_, runner: string) => runnerAt(pluginRoot($), runner)).replaceAll('{more}', `${dir}/${MORE_RULES}`).trim()
-await $.fs.write(`${dir}/${MORE_RULES}`, `${await filled('roles/work-more.md')}\n`).catch(err => log($, `the rules read when needed were not written: ${String(err)}`))
+await $.fs.write(`${dir}/${MORE_RULES}`, `${await filled('roles/work-more.md')}\n`).catch(err => log($, `work-more: ${err}`))
 const work = await filled('roles/work.md')
 const words = `- ${WORDS_LINE((await read($, me)).id)}. What ${who()} said of each area of Progress: ${dir}/progress/areas/<area id>.said.md`
 return `${workHead()}\n${words}\n${work}\n\n${named(PANEL_RULE)}`
@@ -13813,14 +13813,6 @@ const one = (await ownCards($)).find(card => card.id === id)
 if (!one || one.chat || one.closedAt || !isInterrupted(one) || handedBack.has(id)) return
 await wakeCard($, id)
 await log($, `task ${id} is at work again: its card no longer says Interrupted`)
-}
-const outputCut = async ($: EngineInterface, e: ToolCallInput, r: ToolCallResult): Promise<ToolCallResult> => {
-const long = dir && e.agentId !== undefined && e.tool === 'Bash' && !r.deny && !isOwnRunner(String((e as { command?: unknown }).command ?? ''), pluginRoot($)) ? longOutput(r.result) : undefined
-if (!long) return r
-const runs = `${dir}/runs`
-const path = `${runs}/output-${slug(e.agentId ?? '')}-${slug(e.tool_use_id)}.log`
-await runOn($, ['sh', '-c', 'mkdir -p "$1" && find "$1" -type f -name "output-*.log" -mtime +1 -delete', 'sh', runs]).catch(() => undefined)
-return (await $.fs.write(path, long.text).then(() => true).catch(() => false)) ? ({ ...r, result: long.cut(path) } as ToolCallResult) : r
 }
 const workHooks = (on: On) => {
 on('tool.call', async ($, e, raw) => {
@@ -14018,7 +14010,8 @@ pressEnd($, e.tool_use_id, call, r)
 if (woken && !r.deny && !r.isError) await wakeCard($, woken)
 if (dir && e.agentId !== undefined && !r.deny && !r.isError) await keepBackground($, e.agentId, call as never, r.result).catch(err => log($, `background work not followed: ${String(err)}`))
 await keysLearn($, call, r).catch(err => log($, `keys not made again: ${String(err)}`))
-const shown = await outputCut($, e, await hideKept($, call, r))
+const kept = await hideKept($, call, r), long = dir && !r.deny ? toCut(e, kept.result, pluginRoot($), dir) : undefined
+const shown = long && (await runOn($, outputTidy(dir)).catch(() => 0), await $.fs.write(long.path, long.text).then(() => 1, () => 0)) ? ({ ...kept, result: long.cut } as ToolCallResult) : kept
 const broke = r.deny ? '' : await crossEnded($, e as never, crossed, r.result, Boolean(r.isError)).catch(() => '')
 const crossing = r.deny ? [] : [r.isError && e.tool !== 'Bash' ? '' : (crossed.context ?? ''), broke].filter(Boolean)
 const told = crossing.length && !shown.deny ? ({ ...shown, context: [...((shown as { context?: string[] }).context ?? []), ...crossing] } as typeof shown) : shown
@@ -14387,6 +14380,24 @@ const panelOpened = async ($: EngineInterface) => {
 const opened = await showPanel($)
 return { text: opened.isPlaced ? 'Codopus opened its panel.' : nowhere('Codopus') }
 }
+const FOLLOW_SETTLED = 600
+const paneFollows = new Set<string>()
+const paneScrolledAt = new Map<string, number>()
+const followSettled = async ($: EngineInterface, pane: string, isEnd: boolean) => {
+const at = await nowOf($)
+paneScrolledAt.set(pane, at)
+if (!isEnd) return void paneFollows.delete(pane)
+if (paneFollows.has(pane)) return
+$.clock.after(FOLLOW_SETTLED, () => void (async () => {
+if (paneScrolledAt.get(pane) !== at || paneFollows.has(pane)) return
+const work = (await ownCards($)).find(one => workPaneOf(one.id) === pane && !one.chat)
+if (work?.status !== 'working') return
+paneFollows.add(pane)
+void log($, `task screen ${pane} keeps to its end: the person left it there`)
+const r = await $.ui.scroll({ in: pane, to: 'end' }).catch(err => ({ deny: String(err) }))
+if (r.deny) paneFollows.delete(pane)
+})().catch(() => undefined))
+}
 const commandHooks = (on: On) => {
 on('command.run', { command: 'codopus' }, async $ => panelOpened($))
 on('command.run', { command: 'claudopus' }, async $ => panelOpened($))
@@ -14413,13 +14424,14 @@ return next(e)
 on('ui.scroll', async ($, e, next) => {
 if (e.origin.kind === 'person' && e.requestId === LIST && Math.abs(e.by ?? 0) <= 8) keptPlace.clear()
 if (e.origin.kind === 'person' && (e.requestId === LIST || e.requestId.startsWith(WORK_PANE) || e.requestId.startsWith(FLOW_PANE))) await engage($)
-if (e.origin.kind === 'person' && e.requestId.startsWith(WORK_PANE) && (e.by ?? 0) > 0 && e.offset >= e.contentRows - e.bodyRows) $.clock.after(50, () => void $.ui.scroll({ in: e.requestId, to: 'end' }).catch(() => undefined))
+if (e.origin.kind === 'person' && e.requestId.startsWith(WORK_PANE)) await followSettled($, e.requestId, e.offset >= e.contentRows - e.bodyRows)
 return next(e)
 }).catch(($, e, next) => next(e))
 on('ui.select', { plugin: 'codopus' }, async ($, e, next) => (freeTimes($), next(e)))
 on('ui.close', async ($, e, next) => {
 const r = await next(e)
 if (e.id === LIST) (listOffsets.clear(), topPlaces.clear(), drawAgain($))
+if (e.id.startsWith(WORK_PANE)) (paneFollows.delete(e.id), paneScrolledAt.delete(e.id))
 if (e.id === LIST && e.origin.kind === 'person' && dir) await choosePanel($, false)
 if (e.id === LIST && dir) await log($, `panel closed in chat ${(await read($, me)).id || 'unknown'} by ${e.origin.kind === 'person' ? "the person's close (every chat follows it)" : `Codopus's own call (${e.origin.kind})`}`)
 return r

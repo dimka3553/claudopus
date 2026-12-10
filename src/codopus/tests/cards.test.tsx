@@ -412,6 +412,10 @@ test("a pressed card shows the work's own chat: what it was told, what it wrote,
   await step.next()
   expect(await until(async () => ((await texts()).at(-1) === 'Thinking…' ? true : undefined))).toBe(true)
   expect(await texts()).not.toContain('Which nostril is open?')
+  // At the top, what it does this moment keeps its one row while it thinks, empty: coming with each call and going with each
+  // thought, it moved its chat under it up and down a row as the person read (10 Dec, "it jitters up and down randomly")
+  const doingRow = async () => (await (await fresh()).findAll({ type: 'Box' })).filter(one => one.key === 'doing-now').map(one => one.props.height)
+  expect(await doingRow()).toEqual([1])
   // Its words as they come, then the command it is writing, after them
   await step.next()
   await step.next()
@@ -419,6 +423,7 @@ test("a pressed card shows the work's own chat: what it was told, what it wrote,
   expect(await until(async () => ((await texts()).includes('Fit the left nos') ? true : undefined))).toBe(true)
   expect((await said()).at(-1)).toBe('The left side is ▍')
   expect((await texts()).slice(-2)).toEqual(['Running a command', 'Fit the left nos'])
+  expect(await doingRow()).toEqual([1])
   // What it thought opens under "Thought for", on a press
   await pressed(await fresh(), 'live-thought')
   expect((await texts()).filter(text => text === 'Which nostril is open?')).toHaveLength(1)

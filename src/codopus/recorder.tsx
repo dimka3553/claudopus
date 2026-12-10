@@ -112,8 +112,9 @@ const recorderHooks = (on: On) => {
     })
     return r
   })
-  on('ui.scroll', { requestId: LIST }, async ($, e, next) => {
-    if (await isRecording($)) await recordLine($, { ev: 'scroll', id: e.requestId, origin: e.origin.kind === 'plugin' ? `plugin:${e.origin.name}` : e.origin.kind, by: e.by, to: e.offset, rows: e.bodyRows, content: e.contentRows })
+  // (and a task's screen's, whose window the person, the app and the mod each move: who moved it shows a jump's cause, 10 Dec)
+  on('ui.scroll', { component: 'Pane' }, async ($, e, next) => {
+    if ((e.requestId === LIST || e.requestId.startsWith(WORK_PANE)) && (await isRecording($))) await recordLine($, { ev: 'scroll', id: e.requestId, origin: e.origin.kind === 'plugin' ? `plugin:${e.origin.name}` : e.origin.kind, by: e.by, to: e.offset, rows: e.bodyRows, content: e.contentRows })
     return next(e)
   })
   // Every site's focus moves, the panel's and the rest (a press that takes the focus out of the panel), and what came of each

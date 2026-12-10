@@ -521,8 +521,8 @@ declare global {
   export import withLatest = M23.withLatest
   export import withoutLatest = M23.withoutLatest
   export import readsOnly = M24.readsOnly
-  export import isOwnRunner = M25.isOwnRunner
-  export import longOutput = M25.longOutput
+  export import toCut = M25.toCut
+  export import outputTidy = M25.outputTidy
   export import mark = M26.mark
   export import madeKindOf = M26.madeKindOf
   export import TILE_W = M26.TILE_W

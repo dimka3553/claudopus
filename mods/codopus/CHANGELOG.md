@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.498 · 10 December 2026
+- A task's screen no longer jumps up and down as you scroll its chat: it keeps to its end only once you stop scrolling there, and the line of what the task does now keeps its row as it thinks.
+
 ## 0.2.497 · 10 December 2026
 - A task's screen always shows as its own screen with View screen, however the task started it, never as a server.
 - A question for Touch ID, a passkey or a captcha on a task's screen always has View screen, and a Touch ID one says the prompt is in the window that opens and takes your finger on your Mac's sensor.
