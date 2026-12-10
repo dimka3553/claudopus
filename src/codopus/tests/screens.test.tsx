@@ -52,16 +52,13 @@ test("a task serving a screen of its own says so on its card with View screen, w
   expect(((await $.tool.call({ tool: 'Bash', tool_use_id: 'h3', command: typed } as never)) as { deny?: string }).deny ?? '').not.toContain('own desktop')
   // Serving one: the card says so, and View screen opens the window, to watch
   await $.tool.call({ tool: 'Bash', tool_use_id: 's1', agentId: 'a1', command: "'/mods/codopus/bin/screen' fix-the-nose start --size 1280x800", description: 'Serve its own screen', run_in_background: true } as never)
-  expect((await until(async () => pane.find({ type: 'Text', text: 'Using its own screen' })))?.text).toBe('Using its own screen')
+  expect((await until(async () => pane.find({ type: 'Text', text: 'In use now' })))?.text).toBe('In use now')
   // With its screen running, a question that sends the person to a website, a key's `from` too, is turned back every time, naming
   // that screen
   const proxy = { tool: 'mcp__codopus__ask', agentId: 'a1', text: 'Paste the proxy line for the download service.', key: 'YT_PROXY_URL', from: 'Go to https://dashboard.iproyal.com, sign up, buy the smallest residential pack and copy the proxy line.' }
   for (const id of ['w6', 'w7']) expect(String((await $.tool.call({ ...proxy, tool_use_id: id } as never)).result)).toMatch(/^Not shown: .*on your own screen, which is running: `\S*bin\/screen fix-the-nose browser URL`/)
   await pressed(pane, 'screen-view-a1')
   expect(await until(async () => ran.find(one => one.includes(' view ')))).toBe('fix-the-nose view --title Fix the nose')
-  // Stop all screens beside it stops every task's screen on this Mac at once
-  await pressed(pane, 'screen-stop-all-a1')
-  expect(await until(async () => ran.find(one => one === 'stop-all'))).toBe('stop-all')
   // A question about its screen that hands the person steps the task does there itself is turned back, once for each kind: a
   // list of presses around the one thing that is theirs (7 Dec, the person: "I literally told it to do a specific set of things,
   // and it's telling me to do those things"), and a step that names nothing only they can give
@@ -162,19 +159,30 @@ test("while the person's window onto a task's screen is open its button reads Hi
   expect(await denied('a2', 'fix-the-nose')).toMatch(/^Not run: `fix-the-nose` is the screen of the task "Fix the nose".*each task's screen is its own/)
   expect(await denied('a2', 'fix-the-ear')).toBe('')
   expect(await denied('a1', 'fix-the-nose')).toBe('')
-  // A screen a helper of a task serves is its task's: the card shows View screen, which opens it (10 Dec, a friend's Mac: a helper
-  // started the screen to paint a dinosaur, and its task's card had none, so they never saw it), and it is no other task's
+  // A screen a helper of a task serves is a row under that helper in its task's tree, with View screen, which opens it (10 Dec, a
+  // friend's Mac: a helper started the screen to paint a dinosaur, and its task's card had none, so they never saw it; then: "agents
+  // and subagents can be having screens, and it should just be displaying them"), and it is no other task's
   await $.agent.spawn({ ...spawn, agentId: 'a3', description: 'Draw a dinosaur', prompt: 'Draw a dinosaur in Paint in the browser' } as never)
   await $.tool.call({ tool: 'Agent', tool_use_id: 'kid', agentId: 'a3', prompt: 'paint it', description: 'Paint the dinosaur' } as never)
   await $.agent.spawn({ ...spawn, agentId: 'a4', description: 'Paint the dinosaur', prompt: 'paint it', tool_use_id: 'kid' } as never)
   await $.tool.call({ tool: 'Bash', tool_use_id: 's-a4', agentId: 'a4', command: "'/mods/codopus/bin/screen' paint-the-dinosaur start", description: 'Serve its own screen', run_in_background: true } as never)
-  expect(await label('a3')).toBe('View screen')
-  await pressed(pane, 'screen-view-a3')
+  expect(await label('a4')).toBe('View screen')
+  expect((await pane.findAll({ type: 'Button' })).some(one => /^screen-view-a3-/.test(one.key ?? ''))).toBe(false)
+  await pressed(pane, 'screen-view-a4')
   expect(await until(async () => ran.find(one => one === 'paint-the-dinosaur view'))).toBe('paint-the-dinosaur view')
   expect(await denied('a2', 'paint-the-dinosaur')).toMatch(/^Not run: `paint-the-dinosaur` is the screen of the task "Paint the dinosaur"/)
+  // Stop on a screen's row ends that screen alone, and the task that served it is told the person stopped it; there is no stop for
+  // every screen at once (10 Dec: "I would remove the button to stop all screens ... just have control screen by screen")
+  expect((await pane.findAll({ type: 'Button' })).some(one => one.props.label === 'Stop all screens')).toBe(false)
+  await pressed(pane, 'screen-stop-a2')
+  expect(await until(async () => ran.find(one => one === 'fix-the-ear stop'))).toBe('fix-the-ear stop')
+  expect(await until(async () => appended.find(line => line.startsWith('a2: ') && line.includes('stopped your own screen from the panel')))).toContain('Do not start it again')
+  expect(await until(async () => ((await pane.findAll({ type: 'Button' })).some(one => /^screen-view-a2-/.test(one.key ?? '')) ? undefined : true))).toBe(true)
+  expect(await label('a1')).toBe('Hide screen')
+  expect(ran.filter(one => / stop$/.test(one))).toEqual(['fix-the-ear stop'])
 })
 
-test("a card shows its task's own screen with View screen for as long as it runs, saying Using only while the task works there, and its row is named Its own screen, never hidden", SLOW, async ($, on) => {
+test("a task's own screen is a row of its own in its tree for as long as it runs, never a server, with View screen and Stop, saying In use now only while the task works there, and named Its own screen, never hidden", SLOW, async ($, on) => {
   // (8 Dec, the person: "sometimes it's using the screen, but it's doing nothing on that screen, so I'm confused"; 9 Dec: "If it's
   // using the screen, I should be able to click View Screen", "there should be a button for me to be able to see it if I want to",
   // and of a row that read "Server · Start a separate hidden screen for Codopus": "Can we not have such a concept as a hidden screen?")
@@ -189,12 +197,12 @@ test("a card shows its task's own screen with View screen for as long as it runs
     until(async () => {
       await advance(20_000)
       const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
-      const line = Boolean(await pane.find({ type: 'Text', text: isUsed ? 'Using its own screen' : 'Its own screen · not in use now' }))
-      const other = Boolean(await pane.find({ type: 'Text', text: isUsed ? 'Its own screen · not in use now' : 'Using its own screen' }))
+      const line = Boolean(await pane.find({ type: 'Text', text: isUsed ? 'In use now' : 'Not in use now' }))
+      const other = Boolean(await pane.find({ type: 'Text', text: isUsed ? 'Not in use now' : 'In use now' }))
       const buttons = (await pane.findAll({ type: 'Button' })).map(one => String(one.props.label))
       const view = buttons.includes('View screen')
-      // (its command's row stays, with what the screen said last, under its own name)
-      const row = Boolean(await pane.find({ type: 'Text', text: /^Serving/ })) && buttons.some(one => one.startsWith('Server · Its own'))
+      // (its command's row is the screen's own, under its own name, with its Stop, and is no server)
+      const row = buttons.includes('Its own screen') && buttons.includes('Stop') && !buttons.some(one => /^Server/.test(one)) && !(await pane.find({ type: 'Text', text: /^Serving/ }))
       const hidden = Boolean(await pane.find({ type: 'Text', text: /hidden/i })) || buttons.some(one => /hidden/i.test(one))
       await pane.unmount()
       return row && line && !other && view && !hidden ? true : undefined
@@ -210,7 +218,7 @@ test("a card shows its task's own screen with View screen for as long as it runs
       const line = Boolean(await pane.find({ type: 'Text', text: 'Waiting for a free screen' }))
       const buttons = (await pane.findAll({ type: 'Button' })).map(one => String(one.props.label))
       await pane.unmount()
-      return line && !buttons.includes('View screen') && buttons.includes('Stop all screens') ? true : undefined
+      return line && !buttons.includes('View screen') && buttons.includes('Stop') ? true : undefined
     }),
   ).toBe(true)
   said += ready

@@ -1,0 +1,1 @@
+- A task's or helper's own screen is now a row of its own in the tree under whoever uses it, no longer listed as a server, with View screen and Stop on that row; Stop all screens is gone, so you stop screens one by one.
