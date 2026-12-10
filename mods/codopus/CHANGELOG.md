@@ -2,6 +2,11 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.502 · 10 December 2026
+- On battery, the processor and power charts no longer show regular spikes that were not there: checks half a minute apart now draw as one line
+- The power chart reads the power at every check, instead of stretching one reading over two minutes
+- Claude's own share of the power is counted again on battery
+
 ## 0.2.501 · 10 December 2026
 - A task that only waits for a command, a helper or your answer ends its step without spending another one to say so
 
