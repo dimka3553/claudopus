@@ -1,0 +1,1 @@
+- The brand books at codopus.ai/brand show Codopus as it is now: every card, question, report page, plan, Progress, Config and View screen redrawn with what the panel shows today, and the octopus in 3D.

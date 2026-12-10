@@ -21,11 +21,10 @@
       <div class="chat-inner">
         <div class="day">Yesterday, 18:40</div>
         <p class="msg-you">Score the 47 test films, pull the weekly numbers, bring in my old chats, and draft the launch email.</p>
-        <p class="msg">I started four tasks. I'll tell you as each finishes.</p>
+        <p class="msg">I started four tasks.</p>
         <div class="day">Today, 09:12</div>
-        <p class="msg">The app closed last night while I was on Weekly numbers. I couldn't bring in your old chats.</p>
         <p class="msg-you">Stop the launch email for now, the pricing is not final.</p>
-        <p class="msg">Stopped. The film scoring looks stuck.</p>
+        <p class="msg">Stopped. Weekly numbers was cut off when the app closed last night, and the old chats couldn't be read.</p>
       </div>
     </div>
     <div class="dock">
@@ -66,21 +65,24 @@
     <div class="top">
       <header class="head">
         <span class="mark mark-head" data-mood="working" aria-hidden="true"><svg><use href="#mark"/></svg></span>
-        <div class="head-now" data-state="working">1 working</div>
+        <div class="head-txt">
+          <div class="head-now"><span data-state="working">1 working</span><i> · </i><span data-state="interrupted">1 interrupted</span></div>
+          <div class="head-sub">v0.2.469 · This chat is 31% full</div>
+        </div>
         <nav class="head-nav">
-          <button class="btn btn-sm btn-quiet">Results <span class="count">213</span></button>
           <button class="btn btn-sm btn-quiet">Progress</button>
           <button class="btn btn-sm btn-quiet">Config</button>
           <button class="btn btn-sm btn-quiet">About</button>
+          <button class="btn btn-sm btn-quiet">Feedback</button>
         </nav>
       </header>
       <div class="panel-tabs">
         <nav class="tabs" data-state="all">
           <button class="tab" data-state="all" aria-selected="true">All</button>
+          <button class="tab" data-state="planned" aria-selected="false">Planned <span class="count">1</span></button>
           <button class="tab" data-state="waiting" aria-selected="false">Waiting</button>
           <button class="tab" data-state="delivered" aria-selected="false">Delivered</button>
           <button class="tab" data-state="working" aria-selected="false">Working <span class="count">1</span></button>
-          <button class="tab" data-state="planned" aria-selected="false">Planned <span class="count">1</span></button>
           <button class="tab" data-state="done" aria-selected="false">Done</button>
           <span class="tab-bar"></span>
           <span class="tabs-end">
@@ -92,8 +94,8 @@
     </div>
     <div class="panel-list" id="list">
       <div class="fold slot is-arriving" data-state="working" style="--i:0"><div>
-          <article class="card is-open" data-state="working">
-            <span class="strip"></span>
+          <article class="card" data-state="working">
+            <span class="strip"><i class="d"></i><i class="d"></i><i class="c"></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
             <div class="card-body">
               <div class="card-head">
                 <button class="card-title">Score the test films</button>
@@ -103,19 +105,20 @@
                 <button class="btn btn-sm btn-quiet">Message</button>
               </span></span>
               </div>
-              <div class="card-line"><span class="is-stalled">Nothing new for 29m. Two commands look stuck.</span></div>
-              <div class="fold card-more"><div>
-                <div class="facts"><button class="model">Opus 5.5<svg class="ic"><use href="#down"/></svg></button><span>31m</span></div>
-                <div class="rows"><div class="row"><span class="g"><span class="gauge" style="--v:22"></span></span><span class="txt"><span class="lead">To-do 3 of 9</span><strong>Render a still from each film</strong></span></div></div>
+              <div class="facts"><button class="model">Opus 5.5<svg class="ic"><use href="#down"/></svg></button><span>27% full</span><span>31m</span></div>
+              <div class="todo-line"><span class="lead">To-do 3 of 9</span><strong>Render a still from each film</strong></div>
+            </div>
+            <div class="card-rest">
+              <div class="card-line"><span class="dots"><i></i><i></i><i></i></span><span class="card-say"><span class="live-text">I'm rendering a still from each film before I score them.</span></span></div>
+              <div class="card-more">
                 <div class="tree">
-                  <div class="row is-stalled"><span class="g is-stalled"><svg class="ic ic-s"><use href="#alert"/></svg></span><span class="txt"><span class="k">Test</span>Score the 47 test films</span><span class="now">33m 10s</span></div>
+                  <div class="row is-stalled"><span class="g is-stalled"><svg class="ic ic-s"><use href="#alert"/></svg></span><span class="txt"><span class="k">Test</span>Score the 47 test films<span class="meta">33m 10s</span></span></div>
                   <div class="row row-2 is-stalled"><span></span><span class="bar bar-stalled" style="--v:33%"><i></i></span><span class="meta num">Last: 2 of 6 stills rendered · nothing new for 29m</span><button class="btn btn-sm btn-quiet">Stop</button></div>
-                  <div class="row is-stalled"><span class="g is-stalled"><svg class="ic ic-s"><use href="#alert"/></svg></span><span class="txt"><span class="k">Upload</span>The stills to the review folder</span><span class="now">29m 04s</span></div>
+                  <div class="row is-stalled"><span class="g is-stalled"><svg class="ic ic-s"><use href="#alert"/></svg></span><span class="txt"><span class="k">Upload</span>The stills to the review folder<span class="meta">29m 04s</span></span></div>
                   <div class="row row-2 is-stalled"><span></span><span class="bar bar-stalled" style="--v:0%"><i></i></span><span class="meta num">No output yet · started 29m ago</span><button class="btn btn-sm btn-quiet">Stop</button></div>
-                  <div class="row"><span class="g"><svg class="ic ic-s"><use href="#server"/></svg></span><span class="txt"><span class="k">Serving</span>The site on port 3000</span><span class="now">12m</span></div>
-                  <div class="tree-end">3 commands ended · 1 failed</div>
+                  <div class="tree-end">13 commands ended · 1 failed</div>
                 </div>
-              </div></div>
+              </div>
             </div>
           </article>
         </div></div>
@@ -131,10 +134,10 @@
                 <button class="btn btn-sm btn-quiet">Dismiss</button>
               </span></span>
               </div>
-              <div class="card-line">The app closed while I worked. Press Carry on and I pick up where I was.</div>
-              <div class="fold card-more is-closed"><div>
-                <div class="facts"><button class="model">Sonnet 5.5<svg class="ic"><use href="#down"/></svg></button><span>8m</span></div>
-              </div></div>
+              <div class="facts"><span class="model">Sonnet 5.5</span><span>33% full</span><span class="f-todos">2 of 5 to-dos done</span><span>8m</span></div>
+            </div>
+            <div class="card-rest">
+              <div class="card-line"><span class="card-say">The app closed while it worked</span></div>
             </div>
           </article>
         </div></div>
@@ -147,14 +150,13 @@
                 <span class="card-end"><span class="st"></span><span class="card-acts">
                 <button class="btn btn-sm btn-icon btn-quiet" aria-label="Star" data-star><svg class="ic ic-s"><use href="#star"/></svg></button>
                 <button class="btn btn-sm btn-quiet">Start again</button>
-                <button class="btn btn-sm btn-quiet">Open chat</button>
                 <button class="btn btn-sm btn-quiet">Dismiss</button>
               </span></span>
               </div>
-              <div class="card-line">I couldn't read the old chats. Nothing of yours changed.</div>
-              <div class="fold card-more is-closed"><div>
-                <div class="facts"><button class="model">Haiku 5.5<svg class="ic"><use href="#down"/></svg></button><span>2m</span></div>
-              </div></div>
+              <div class="facts"><span class="model">Haiku 5.5</span><span>9% full</span><span class="f-todos">1 of 4 to-dos done</span><span>2m</span></div>
+            </div>
+            <div class="card-rest">
+              <div class="card-line"><span class="card-say">Ended with an error</span></div>
             </div>
           </article>
         </div></div>
@@ -170,10 +172,10 @@
                 <button class="btn btn-sm btn-quiet">Dismiss</button>
               </span></span>
               </div>
-              <div class="card-line">You stopped me after 3m.</div>
-              <div class="fold card-more is-closed"><div>
-                <div class="facts"><button class="model">Sonnet 5.5<svg class="ic"><use href="#down"/></svg></button><span>3m</span></div>
-              </div></div>
+              <div class="facts"><span class="model">Sonnet 5.5</span><span>11% full</span><span class="f-todos">1 of 3 to-dos done</span><span>3m</span></div>
+            </div>
+            <div class="card-rest">
+              <div class="card-line"><span class="card-say">I had the subject line and the first paragraph.</span></div>
             </div>
           </article>
         </div></div>
@@ -185,14 +187,19 @@
                 <button class="card-title">Password reset email</button>
                 <span class="card-end"><span class="st"></span><span class="card-acts">
                 <button class="btn btn-sm btn-icon btn-quiet" aria-label="Star" data-star><svg class="ic ic-s"><use href="#star"/></svg></button>
-                <button class="btn btn-sm btn-quiet">Dismiss</button>
+                <button class="btn btn-sm btn-quiet">Message</button>
               </span></span>
               </div>
-              <div class="card-line">Reset emails are sent again.</div>
-              <div class="fold card-more is-closed"><div>
-                <div class="facts"><button class="model">Sonnet 5.5<svg class="ic"><use href="#down"/></svg></button><span>5m</span></div>
-                <div class="placerow"><span class="place" data-state="done"><span class="dot"></span>On main</span></div>
-              </div></div>
+              <div class="facts"><span class="model">Sonnet 5.5</span><span>18% full</span><span class="f-todos">3 of 3 to-dos done</span><span>5m</span></div>
+            </div>
+            <div class="card-rest">
+              <div class="card-line"><span class="card-say">On main</span></div>
+              <div class="card-more">
+                <div class="tree">
+                  <div class="row"><span class="g"><svg class="ic ic-s"><use href="#server"/></svg></span><span class="txt"><span class="k">Server</span>The site on port 3000<span class="meta">12m</span></span></div>
+                  <div class="row row-2"><span></span><span class="meta sub">Serving</span><span></span><button class="btn btn-sm btn-quiet">Stop</button></div>
+                </div>
+              </div>
             </div>
           </article>
         </div></div>

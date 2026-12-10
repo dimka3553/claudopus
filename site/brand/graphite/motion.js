@@ -35,9 +35,9 @@ Scene.define('field', async s => {
     })
 Scene.define('todos', async s => {
       const titles = ['Read the page', 'Rewrite the hero', 'Rewrite the plans', 'Cut the questions', 'Build and look']
-      const segs = s.$$('.strip i'), gauge = s.$('.gauge'), no = s.$('.n-no'), title = s.$('.n-title'), time = s.$('.n-time')
+      const segs = s.$$('.strip i'), no = s.$('.n-no'), title = s.$('.n-title'), time = s.$('.n-time')
       const set = (n, tick) => {
-        segs.forEach((x, i) => { x.className = i < n ? 'd' : i === n ? 'c' : '' }); gauge.style.setProperty('--v', n / 5 * 100)
+        segs.forEach((x, i) => { x.className = i < n ? 'd' : i === n ? 'c' : '' })
         no.textContent = Math.min(n + 1, 5); title.textContent = titles[Math.min(n, 4)]; time.textContent = `${1 + n * 2}m`
         if (tick) { s.replay(no, 'is-ticking'); s.replay(title, 'is-ticking') }
       }
@@ -50,27 +50,27 @@ Scene.define('bar', async s => {
       const set = n => { const p = Math.round(n / 63 * 100); bar.style.setProperty('--v', p + '%'); meta.textContent = `${n} of 63 pages · ${p}%`; time.textContent = `0m ${String(Math.round(n * 0.9)).padStart(2, '0')}s` }
       s.quiet(() => { bar.classList.remove('bar-stalled'); row.classList.remove('is-stalled'); set(4) })
       for (const n of [17, 29, 38]) { await s.wait(900); set(n) }
-      await s.wait(900); bar.classList.add('bar-stalled'); row.classList.add('is-stalled'); meta.textContent = 'nothing new for 29m'
+      await s.wait(900); bar.classList.add('bar-stalled'); row.classList.add('is-stalled'); meta.textContent = 'Last: 38 of 63 pages · nothing new for 29m'
       await s.wait(1700); bar.classList.remove('bar-stalled'); row.classList.remove('is-stalled')
       for (const n of [49, 63]) { set(n); await s.wait(900) }
     })
 Scene.define('head', async s => {
       const now = s.$('.head-now'), mark = s.$('.mark'), tab = k => s.$(`.tab[data-state="${k}"]`)
       const count = (k, v) => { let c = tab(k).querySelector('.count'); if (!c) { tab(k).insertAdjacentHTML('beforeend', ' <span class="count tick-num"></span>'); c = tab(k).querySelector('.count') } if (c.textContent === String(v || '')) return; c.textContent = v || ''; s.replay(c, 'is-ticking') }
-      const say = (state, text, mood) => { if (state) now.dataset.state = state; else delete now.dataset.state; now.textContent = text; mark.dataset.mood = mood }
-      const set = (st, text, mood, n) => { say(st, text, mood); Object.entries(n).forEach(([k, v]) => count(k, v)) }
-      s.quiet(() => set('', 'Nothing waits for you', 'idle', { waiting: '', delivered: '', working: '' }))
-      await s.wait(900); set('working', '4 working', 'working', { working: 4 })
-      await s.wait(1700); set('waiting', '1 waiting', 'waiting', { working: 3, waiting: 1 })
-      await s.wait(2300); set('working', '3 working', 'working', { waiting: '', working: 3 })
-      await s.wait(1500); set('done', 'Just finished', 'finished', { working: 2, delivered: 1 })
-      await s.wait(2300); set('working', '2 working', 'working', {})
-      await s.wait(500)
+      const say = (counts, mood) => { now.innerHTML = typeof counts === 'string' ? counts : counts.map(([k, w]) => `<span data-state="${k}">${w}</span>`).join('<i> · </i>'); mark.dataset.mood = mood }
+      const set = (counts, mood, n) => { say(counts, mood); Object.entries(n).forEach(([k, v]) => count(k, v)) }
+      s.quiet(() => set('Nothing waits for you', 'idle', { waiting: '', delivered: '', working: '' }))
+      await s.wait(900); set([['working', '4 working']], 'working', { working: 4 })
+      await s.wait(1700); set([['waiting', '1 waiting'], ['working', '3 working']], 'waiting', { working: 3, waiting: 1 })
+      await s.wait(2300); set([['working', '4 working']], 'working', { waiting: '', working: 4 })
+      await s.wait(1500); set('<span data-state="done">Just finished</span>', 'finished', { working: 3, delivered: 1 })
+      await s.wait(2300); set([['working', '3 working'], ['delivered', '1 delivered']], 'working', {})
+      await s.wait(700)
     })
 Scene.define('update', async s => {
       const all = s.$$('.up-s'), st = k => all.find(x => x.dataset.s === k), show = k => all.forEach(x => x.classList.toggle('is-on', x.dataset.s === k))
       const bar = st('updating').querySelector('.bar'), pct = st('updating').querySelector('.pct')
-      const fill = p => { bar.style.setProperty('--v', p + '%'); pct.textContent = `${p}% · ${(7.4 * p / 100).toFixed(1).replace(/\.0$/, '')} MB` }
+      const fill = p => { bar.style.setProperty('--v', p + '%'); pct.textContent = `${p}% · ${(12 * p / 100).toFixed(1).replace(/\.0$/, '')} MB` }
       s.quiet(() => { show('out'); fill(0) })
       await s.wait(1000)
       await s.tap(st('out').querySelector('.acts > .btn:last-child')); show('updating'); s.unpoint()
@@ -91,24 +91,21 @@ Scene.define('arrive', async s => {
       await s.wait(900); slot.classList.remove('is-arriving')
     })
 Scene.define('states', async s => {
-      const slot = s.$('.m-slot'), card = s.$('.card'), ask = s.$('.m-ask'), line = s.$('.m-line'), more = s.$('.card-more')
-      const open = on => { card.classList.toggle('is-open', on); more.classList.toggle('is-closed', !on) }
-      const start = () => { card.dataset.state = 'working'; line.classList.remove('is-closed'); card.classList.remove('is-changing', 'is-moment', 'is-asking'); ask.classList.add('is-closed'); open(false); slot.classList.remove('is-closed', 'is-arriving') }
+      const slot = s.$('.m-slot'), card = s.$('.card'), [ask, row] = s.$$('.zone > .fold'), said = row.querySelector('.said')
+      const start = () => { card.dataset.state = 'working'; card.classList.remove('is-changing', 'is-moment', 'is-asking'); ask.classList.add('is-closed'); row.classList.add('is-closed'); slot.classList.remove('is-closed', 'is-arriving') }
       s.quiet(start)
       await s.wait(1100)
-      card.dataset.state = 'waiting'; line.classList.add('is-closed'); ask.classList.remove('is-closed'); s.replay(s.$('.wait'), 'is-appearing'); s.replay(card, 'is-asking')
+      card.dataset.state = 'waiting'; ask.classList.remove('is-closed'); s.replay(s.$('.wait'), 'is-appearing'); s.replay(card, 'is-asking')
       await s.wait(2000)
-      await s.tap(s.$('.m-push')); ask.classList.add('is-closed'); line.classList.remove('is-closed'); card.dataset.state = 'working'; s.unpoint()
-      await s.wait(1500)
-      card.dataset.state = 'delivered'; s.replay(card, 'is-changing')
-      await s.wait(1500)
-      await s.tap(line); open(true)
-      await s.wait(1100)
-      await s.tap(s.$('.m-done')); card.dataset.state = 'done'; s.replay(card, 'is-moment'); s.unpoint()
+      await s.tap(s.$('[data-answer="Push it"]')); said.textContent = 'You pressed “Push it” · Pushing…'; ask.classList.add('is-closed'); row.classList.remove('is-closed'); card.dataset.state = 'working'; s.unpoint()
+      await s.wait(1700)
+      row.classList.add('is-closed'); card.dataset.state = 'delivered'; s.replay(card, 'is-changing')
+      await s.wait(1900)
+      await s.tap(s.$('[data-done]')); card.dataset.state = 'done'; s.replay(card, 'is-moment'); s.unpoint()
       await s.wait(2000)
       slot.classList.add('is-closed')
       await s.wait(900)
-      s.quiet(() => { card.dataset.state = 'working'; open(false); card.classList.remove('is-changing', 'is-moment', 'is-asking') })
+      s.quiet(() => { card.dataset.state = 'working'; card.classList.remove('is-changing', 'is-moment', 'is-asking') })
       slot.classList.remove('is-closed'); s.replay(slot, 'is-arriving')
       await s.wait(500); slot.classList.remove('is-arriving')
     })
@@ -125,13 +122,13 @@ Scene.define('rows', async s => {
       s.quiet(() => r1.classList.remove('is-closed'))
     })
 Scene.define('order', async s => {
-      const list = s.$('.m-list'), slots = s.$$('.slot'), last = slots[2], card = last.querySelector('.card')
-      s.quiet(() => { slots.forEach(x => { x.style.translate = ''; x.classList.remove('is-moving'); list.appendChild(x) }); card.dataset.state = 'working'; card.classList.remove('is-changing') })
+      const list = s.$('.m-list'), slots = s.$$('.slot'), last = slots[2], card = last.querySelector('.card'), ask = last.querySelector('.zone > .fold')
+      s.quiet(() => { slots.forEach(x => { x.style.translate = ''; x.classList.remove('is-moving'); list.appendChild(x) }); card.dataset.state = 'working'; card.classList.remove('is-changing', 'is-asking'); ask.classList.add('is-closed') })
       await s.wait(1200)
-      card.dataset.state = 'waiting'; s.replay(card, 'is-changing')
-      await s.wait(500)
-      if (s.instant) list.prepend(last); else window.reorder(list, () => list.prepend(last))
-      await s.wait(1400)
+      card.dataset.state = 'waiting'; ask.classList.remove('is-closed'); s.replay(ask.querySelector('.wait'), 'is-appearing'); s.replay(card, 'is-asking')
+      await s.wait(700)
+      if (s.instant || !window.reorder) list.prepend(last); else window.reorder(list, () => list.prepend(last))
+      await s.wait(1800)
     })
 Scene.define('ask', async s => {
       const ask = s.$('.m-ask'), said = s.$('.m-said'), w = s.$('.wait-solo')
@@ -139,18 +136,34 @@ Scene.define('ask', async s => {
       await s.wait(700)
       ask.classList.remove('is-closed'); s.replay(w, 'is-appearing')
       await s.wait(1900)
-      await s.tap(s.$('.m-push')); ask.classList.add('is-closed'); said.classList.remove('is-closed'); s.unpoint()
+      await s.tap(s.$('[data-answer="Push it"]')); ask.classList.add('is-closed'); said.classList.remove('is-closed'); s.unpoint()
       await s.wait(1700)
-      await s.tap(s.$('.m-back')); said.classList.add('is-closed'); ask.classList.remove('is-closed'); s.replay(w, 'is-appearing')
+      await s.tap(s.$('[data-take-back]')); said.classList.add('is-closed'); ask.classList.remove('is-closed'); s.replay(w, 'is-appearing')
       await s.wait(900)
     })
+Scene.define('several', async s => {
+      const cards = s.$$('.card')
+      const parts = c => { const [ask, row] = [...c.querySelectorAll('.zone > .fold')]; return { ask, row, said: row.querySelector('.said'), yes: ask.querySelector('.btn-main') } }
+      s.quiet(() => cards.forEach(c => { const p = parts(c); c.dataset.state = 'waiting'; p.ask.classList.remove('is-closed'); p.row.classList.add('is-closed') }))
+      await s.wait(1500)
+      for (const c of cards) {
+        const p = parts(c)
+        await s.tap(p.yes); p.said.textContent = `You pressed “${p.yes.dataset.answer}”`; p.ask.classList.add('is-closed'); p.row.classList.remove('is-closed'); c.dataset.state = 'working'; s.unpoint()
+        await s.wait(1700)
+      }
+      await s.wait(600)
+    })
 Scene.define('chat', async s => {
-      const [you, msg, result] = [s.$('.msg-you'), s.$('.msg'), s.$('.result')]
+      const [you, msg, result, ask] = [s.$('.msg-you'), s.$('.msg'), s.$('.result'), s.$('.chat-ask')], said = ask.querySelector('.chat-answer .said')
       const land = e => { e.style.visibility = ''; s.replay(e, 'is-landing') }
-      s.quiet(() => { [you, msg, result].forEach(e => { e.style.visibility = 'hidden'; e.classList.remove('is-landing') }) })
+      s.quiet(() => { [you, msg, result, ask].forEach(e => { e.style.visibility = 'hidden'; e.classList.remove('is-landing') }); ask.classList.remove('is-answered'); ask.dataset.state = 'waiting' })
       await s.wait(700); land(you)
       await s.wait(900); land(msg)
-      await s.wait(1900); land(result)
+      await s.wait(1700); land(result)
+      await s.wait(1700); land(ask)
+      await s.wait(2000)
+      await s.tap(ask.querySelector('[data-answer="Push it"]')); said.textContent = 'You answered “Push it” · Pushing…'; ask.classList.add('is-answered'); ask.dataset.state = 'working'; s.unpoint()
+      await s.wait(1600); said.textContent = 'You answered “Push it” · Pushed'
       await s.wait(1200)
     })
 Scene.define('console', async s => {

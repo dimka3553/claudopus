@@ -5,21 +5,19 @@
   const icons = {
     'arrow-left': '<path d="M13 8H3M7 4 3 8l4 4"/>',
     target: '<circle cx="8" cy="8" r="4.25"/><path d="M8 1.75v2.5M8 11.75v2.5M1.75 8h2.5M11.75 8h2.5"/>',
+    expand: '<path d="M9.5 2.75h3.75V6.5M13.25 2.75 9 7M6.5 13.25H2.75V9.5M2.75 13.25 7 9"/>',
+    upload: '<path d="M8 10.5v-8M4.75 5.5 8 2.25l3.25 3.25M2.75 10.5v1.75a1 1 0 0 0 1 1h8.5a1 1 0 0 0 1-1V10.5"/>',
   }
   document.body.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style="position:absolute" aria-hidden="true">${Object.entries(icons).map(([n, d]) => `<symbol id="${n}" viewBox="0 0 16 16">${d}</symbol>`).join('')}</svg>`)
 
   const $$ = (sel, root = document) => [...root.querySelectorAll(sel)]
 
-  // ---- Groups that open and close: Earlier, Archived
-  $$('button.list-cap').forEach(h => h.addEventListener('click', () => h.parentElement.classList.toggle('is-open')))
-  $$('.footbar > button').forEach(b => b.addEventListener('click', () => { const open = b.parentElement.classList.toggle('is-open'); b.nextElementSibling?.classList.toggle('is-closed', !open) }))
-
-  // ---- The search field of the filter row: a press on it opens it, its cross clears and shuts it
+  // ---- The search box under the filter row: its cross clears it
   $$('.tabsearch').forEach(f => {
     const box = f.querySelector('input')
     f.addEventListener('click', e => {
-      if (e.target.closest('[data-search-shut]')) { e.preventDefault(); box.value = ''; box.blur(); f.classList.remove('is-open', 'is-focus') }
-      else f.classList.add('is-open', 'is-focus')
+      if (e.target.closest('[data-search-shut]')) { e.preventDefault(); box.value = ''; box.blur() }
+      else f.classList.add('is-focus')
     })
   })
   $$('.tickbox').forEach(b => b.addEventListener('click', () => b.classList.toggle('is-on')))
@@ -64,10 +62,10 @@
   })
 
   // ---- Disk space: a press frees it, and says how much
-  $$('[data-free]').forEach(b => b.addEventListener('click', () => {
-    const box = b.closest('.wait-solo'), bar = box.querySelector('.bar > i')
-    box.querySelector('.wait-acts').hidden = true; box.querySelector('.wait-busy').hidden = false
-    if (bar) bar.style.width = '95.7%'
-    setTimeout(() => { box.classList.add('is-done'); box.innerHTML = '<div class="answered" data-state="done"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">I freed 9 GB</span><span class="rest">21 GB left</span></div>' }, 2400)
+  $('[data-free]').forEach(b => b.addEventListener('click', () => {
+    const box = b.closest('.wait-solo'), q = box.querySelector('.wait-q'), row = b.parentElement
+    q.textContent = q.textContent.replace(' Free up space?', '')
+    row.className = 'wait-busy'; row.innerHTML = '<span class="spin"></span>Freeing up space'
+    setTimeout(() => { row.classList.add('is-done'); row.innerHTML = '<svg class="ic ic-s"><use href="#check"/></svg>Freed 9 GB' }, 2400)
   }))
 })()

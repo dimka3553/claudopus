@@ -24,27 +24,10 @@
     d.classList.toggle('is-open'); fold && fold.classList.toggle('is-closed', !d.classList.contains('is-open'))
     h.setAttribute('aria-expanded', d.classList.contains('is-open'))
   }))
-  // ---- Progress: an area's row opens in place, one at a time. The row under the pointer, or else the open one, is the area
-  //      whose share of each day the month's bars show in ink
-  const mbars = document.querySelector('.mbars')
-  const inkArea = () => {
-    if (!mbars) return
-    const r = document.querySelector('.arow:hover, .arow.is-hover') || document.querySelector('.arow-w.is-open > .arow')
-    if (r) mbars.dataset.area = r.dataset.area; else mbars.removeAttribute('data-area')
-  }
-  $$('.arow').forEach(r => {
-    r.addEventListener('click', () => {
-      const w = r.parentElement, open = !w.classList.contains('is-open')
-      $$('.arow-w.is-open').forEach(x => { x.classList.remove('is-open'); x.querySelector('.fold').classList.add('is-closed'); x.querySelector('.arow').setAttribute('aria-expanded', 'false') })
-      if (open) { w.classList.add('is-open'); w.querySelector('.fold').classList.remove('is-closed'); r.setAttribute('aria-expanded', 'true') }
-      inkArea()
-    })
-    r.addEventListener('mouseenter', inkArea); r.addEventListener('mouseleave', inkArea)
-  })
-  // ---- Show and Hide of a band
-  $$('[data-more]').forEach(b => b.addEventListener('click', () => {
-    const fold = document.getElementById(b.dataset.more), closed = fold.classList.toggle('is-closed')
-    b.firstChild.textContent = closed ? 'Show' : 'Hide'
+  // ---- Progress: the chart's Other row opens the areas it folds, in place
+  $$('.lane-other').forEach(r => r.addEventListener('click', () => {
+    const fold = r.nextElementSibling, open = fold.classList.contains('is-closed')
+    fold.classList.toggle('is-closed', !open); r.setAttribute('aria-expanded', open)
   }))
   // ---- A setting knows its default (data-default on its row): changed, the row takes its dot and its Reset; Reset puts it back
   const rowOf = el => el.closest('.set-row[data-default]')
@@ -61,14 +44,6 @@
   }))
   // a select that has a menu shows that it is open (ui.js opens and closes the menu itself, before this runs)
   document.addEventListener('click', () => $$('.select[data-menu]').forEach(s => s.classList.toggle('is-open', document.getElementById(s.dataset.menu).classList.contains('is-open'))))
-  // ---- Settings: the segment at the title's right picks one of the page's views
-  $$('.sviews').forEach(seg => $$('button', seg).forEach((b, i) => b.addEventListener('click', () => $$('.sview').forEach((v, k) => { v.hidden = k !== i; if (k === i) window.replay(v, 'is-switching') }))))
-  // ---- Appearance: the three looks really change the page
-  $$('.look').forEach(b => b.addEventListener('click', () => {
-    $$('.look').forEach(x => x.setAttribute('aria-pressed', x === b))
-    const t = b.dataset.look
-    if (t === 'system') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = t
-  }))
   // ---- Copy: the button says so for a moment
   $$('[data-copy]').forEach(b => b.addEventListener('click', () => {
     const was = b.innerHTML; b.classList.add('is-said'); b.innerHTML = '<svg class="ic ic-s"><use href="#check"/></svg>Copied'
@@ -76,7 +51,7 @@
   }))
   // ---- An update downloading: the bar and its figures move together
   $$('[data-updating]').forEach(box => {
-    const bar = box.querySelector('.bar'), txt = box.querySelector('.pct'), size = 7.4
+    const bar = box.querySelector('.bar'), txt = box.querySelector('.pct'), size = 12
     txt.classList.add('tick-num')
     let p = Number(box.dataset.updating)
     setInterval(() => {
@@ -84,10 +59,5 @@
       bar.style.setProperty('--v', `${p}%`); bar.firstElementChild.style.setProperty('--v', `${p}%`)
       txt.textContent = `${p}% · ${(size * p / 100).toFixed(1).replace(/\.0$/, '')} MB`; window.replay(txt, 'is-ticking')
     }, 900)
-  })
-  // ---- Dictation: the words arrive as they are heard
-  $$('[data-said]').forEach(el => {
-    const words = el.dataset.said.split(' '); let n = words.length
-    setInterval(() => { n = n >= words.length + 6 ? 1 : n + 1; el.textContent = words.slice(0, Math.min(n, words.length)).join(' ') }, 320)
   })
 })()

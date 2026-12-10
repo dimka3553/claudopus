@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Codopus · Graphite · the task's screen, in your hands</title>
+<title>Codopus · Graphite · View screen, in your hands</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="ui.css">
 <link rel="stylesheet" href="screens-a.css">
 </head>
-<body>
+<body class="has-macwin">
 <div class="window">
 
   <!-- ================= The chat ================= -->
@@ -19,15 +19,9 @@
     </div>
     <div class="chat">
       <div class="chat-inner">
-        <p class="msg-you">File the signed lease and remind me before it renews.</p>
-        <p class="msg">I filed it under Documents as Lease 2026.pdf. I'll remind you on 3 March, a month before it renews.</p>
-        <div class="day">Today, 13:40</div>
-        <p class="msg-you">How did November go?</p>
-        <p class="msg">Better than October. Revenue was $18,420 from 212 paying teams, up 9%, and 14 teams left, most of them on the Starter plan. The full numbers are in the sheet, checked against Northwind.</p>
-        <div class="day">14:11</div>
-        <p class="msg-you">Pull November's payouts from Northwind and check them against the bank.</p>
-        <p class="msg">I started one task. I sign in to Northwind on my own screen, so yours stays free.</p>
-        <p class="msg">Northwind wants a tick only you can give. My screen is open in the panel and you have control. Hand it back once it's ticked.</p>
+        <div class="day">Today, 13:52</div>
+        <p class="msg-you">Mix the soundtrack for the launch film in Logic: voice up, music under it, and bounce it when it sounds right.</p>
+        <p class="msg">I started one task. It works in Logic Pro on its own screen, so yours stays free.</p>
       </div>
     </div>
     <div class="dock">
@@ -58,41 +52,117 @@
   <section class="col col-panel">
     <div class="titlebar">
       <nav class="paneltabs">
-        <button class="paneltab" aria-selected="false"><span class="mark" data-mood="waiting" aria-hidden="true"><svg><use href="#mark"/></svg></span>Codopus</button>
+        <button class="paneltab" aria-selected="true"><span class="mark" data-mood="working" aria-hidden="true"><svg><use href="#mark"/></svg></span>Codopus</button>
         <button class="paneltab" aria-selected="false"><svg class="ic"><use href="#folder"/></svg>Files</button>
         <button class="paneltab" aria-selected="false"><svg class="ic"><use href="#terminal"/></svg>Terminal</button>
         <button class="paneltab" aria-selected="false"><svg class="ic"><use href="#globe"/></svg>Browser</button>
-        <span class="sep"></span>
-        <button class="paneltab" aria-selected="true" data-state="waiting"><svg class="ic"><use href="#screen"/></svg><span class="t">November payouts report</span><span class="x" aria-label="Close"><svg class="ic ic-xs"><use href="#x"/></svg></span></button>
         <button class="btn btn-sm btn-icon btn-quiet shut" aria-label="Close the panel" title="Close the panel  ⌘\"><svg class="ic ic-s"><use href="#panel"/></svg></button>
       </nav>
     </div>
-    <div class="viewer is-page" data-mode="yours">
-      <div class="viewer-bar screenbar" data-state="waiting">
-        <span class="when" data-when="task" hidden><span class="dot dot-live"></span><span class="say">Watching. <span>I'm working here.</span></span><span class="end"><button class="btn btn-sm" data-control="yours">Take control</button></span></span>
-        <span class="when" data-when="yours"><span class="dot"></span><span class="say">You have control. <span>I'm waiting.</span></span><span class="end"><button class="btn btn-sm btn-main" data-control="task">Hand back</button></span></span>
-      </div>
-      <div class="screenstage">
-        <div class="tscreen is-yours"><div class="ts">
-              <div class="ts-menu"><span>Chrome</span><span>File</span><span>Edit</span><span>View</span><span class="r">Tue 8 Dec  14:16</span></div>
-              <div class="ts-win">
-                <span class="pg-chrome"><i></i><i></i><i></i><span><b>pay.northwind.example/login</b></span></span>
-                <div class="ts-page"><div class="ts-form">
-                  <span class="logo">northwind</span>
-                  <h4>Sign in to your account</h4>
-                  <label>Email</label><div class="ts-in"><span>alex@clipify.app</span></div>
-                  <label>Password</label><div class="ts-in"><span><span class="typing">••••••••••••</span></span></div>
-                  <div class="ts-check is-hover"><i></i><span>I am human</span></div>
-                  <div class="ts-go"><span>Continue</span></div>
-                </div></div>
-              </div>
-              <svg class="ts-cursor is-task" data-when="task" hidden viewBox="0 0 20 20"><path d="M4 2.5 15.5 9.5l-5 1.25-2.25 4.75z" fill="#6a52ee" stroke="#fff" stroke-width="1.25" stroke-linejoin="round"/></svg>
-              <svg class="ts-cursor is-you" data-when="yours" viewBox="0 0 20 20"><path d="M4 2.5 15.5 9.5l-5 1.25-2.25 4.75z" fill="#111" stroke="#fff" stroke-width="1.25" stroke-linejoin="round"/></svg>
-            </div></div>
-        <div class="screencap">On my own screen · 1440 × 954</div>
+    <div class="top">
+      <header class="head">
+        <span class="mark mark-head" data-mood="working" aria-hidden="true"><svg><use href="#mark"/></svg></span>
+        <div class="head-txt">
+          <div class="head-now"><span data-state="working">2 working</span></div>
+          <div class="head-sub">v0.2.469 · This chat is 31% full</div>
+        </div>
+        <nav class="head-nav">
+          <button class="btn btn-sm btn-quiet">Progress</button>
+          <button class="btn btn-sm btn-quiet">Config</button>
+          <button class="btn btn-sm btn-quiet">About</button>
+          <button class="btn btn-sm btn-quiet">Feedback</button>
+        </nav>
+      </header>
+      <div class="panel-tabs">
+        <nav class="tabs" data-state="all">
+          <button class="tab" data-state="all" aria-selected="true">All</button>
+          <button class="tab" data-state="planned" aria-selected="false">Planned <span class="count">1</span></button>
+          <button class="tab" data-state="waiting" aria-selected="false">Waiting</button>
+          <button class="tab" data-state="delivered" aria-selected="false">Delivered</button>
+          <button class="tab" data-state="working" aria-selected="false">Working <span class="count">2</span></button>
+          <button class="tab" data-state="done" aria-selected="false">Done</button>
+          <span class="tab-bar"></span>
+          <span class="tabs-end">
+            <button class="btn btn-sm btn-icon btn-quiet has-tip" aria-label="Search tasks by name"><svg class="ic"><use href="#search"/></svg><span class="tip">Search tasks by name <span class="kbd">/</span></span></button>
+            <button class="btn btn-sm btn-quiet has-tip" aria-label="Starred"><svg class="ic ic-s"><use href="#star"/></svg><span class="count">3</span><span class="tip is-end">Starred</span></button>
+          </span>
+        </nav>
       </div>
     </div>
+    <div class="panel-list" id="list">
+      <div class="fold slot is-arriving" data-state="working" style="--i:0"><div>
+          <article class="card" data-state="working">
+            <span class="strip"><i class="d"></i><i class="c"></i><i></i><i></i></span>
+            <div class="card-body">
+              <div class="card-head">
+                <button class="card-title">Launch film soundtrack</button>
+                <span class="card-end"><span class="st"></span><span class="card-acts">
+                <button class="btn btn-sm btn-icon btn-quiet" aria-label="Star" data-star><svg class="ic ic-s"><use href="#star"/></svg></button>
+                <button class="btn btn-sm btn-quiet">Stop</button>
+                <button class="btn btn-sm btn-quiet">Message</button>
+              </span></span>
+              </div>
+              <div class="facts"><button class="model">Fable 5.2<svg class="ic"><use href="#down"/></svg></button><span>23% full</span><span>7m</span></div>
+              <div class="todo-line"><span class="lead">To-do 2 of 4</span><strong>Set the voice against the music bed</strong></div>
+            </div>
+            <div class="card-rest">
+              <div class="card-line"><span class="dots"><i></i><i></i><i></i></span><span class="card-say"><span class="live-text">The voice sits 4 dB over the music now. I'm listening to the whoosh at 0:42.</span></span></div>
+              <div class="card-more">
+                <div class="screenrow"><svg class="ic"><use href="#screen"/></svg><span class="t">Using its own screen</span><button class="btn btn-sm">Hide screen</button><button class="btn btn-sm btn-quiet">Stop all screens</button></div>
+              </div>
+            </div>
+          </article>
+        </div></div>
+        <div class="fold slot is-arriving" data-state="working" style="--i:1"><div>
+          <article class="card" data-state="working">
+            <span class="strip"><i class="d"></i><i class="d"></i><i class="d"></i><i class="c"></i><i></i><i></i></span>
+            <div class="card-body">
+              <div class="card-head">
+                <button class="card-title">Pricing page copy</button>
+                <span class="card-end"><span class="st"></span><span class="card-acts">
+                <button class="btn btn-sm btn-icon btn-quiet" aria-label="Star" data-star><svg class="ic ic-s"><use href="#star"/></svg></button>
+                <button class="btn btn-sm btn-quiet">Stop</button>
+                <button class="btn btn-sm btn-quiet">Message</button>
+              </span></span>
+              </div>
+              <div class="facts"><button class="model">Opus 5.5<svg class="ic"><use href="#down"/></svg></button><span>42% full</span><span>12m</span></div>
+              <div class="todo-line"><span class="lead">To-do 4 of 6</span><strong>Shorten the questions section</strong></div>
+            </div>
+            <div class="card-rest">
+              <div class="card-line"><span class="dots"><i></i><i></i><i></i></span><span class="card-say"><span class="live-text">I rewrote the plans table. Now I'm cutting the questions to five.</span></span></div>
+              <div class="card-more">
+                <div class="tree">
+                  <div class="row"><span class="g"><span class="dot dot-live"></span></span><span class="txt">Read the three competitors’ pricing pages<span class="meta">Sonnet 5.5 · 3m</span></span><button class="btn btn-sm btn-quiet">Stop</button></div>
+                  <div class="row row-2"><span></span><span class="meta sub">Searching the web</span></div>
+                  <div class="row"><span class="g"><svg class="ic ic-s"><use href="#terminal"/></svg></span><span class="txt"><span class="k">Build</span>Build the site to check the page<span class="meta">2m 10s</span></span></div>
+                  <div class="row row-2" data-creep="41/63"><span></span><span class="bar bar-live" style="--v:65%"><i></i></span><span class="meta num">41 of 63 pages · 65%</span><button class="btn btn-sm btn-quiet">Stop</button></div>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div></div>
+    </div>
   </section>
+</div>
+<div class="macwin viewer" data-mode="yours">
+  <div class="macwin-bar"><div class="lights"><i></i><i></i><i></i></div><div class="title">Launch film soundtrack · its screen</div></div>
+  <div class="tscreen is-yours"><div class="ts">
+              <div class="ts-menu"><span>Logic Pro</span><span>File</span><span>Edit</span><span>Track</span><span>Navigate</span><span>Record</span><span>Mix</span><span>View</span><span class="r">Tue 8 Dec  14:16</span></div>
+              <div class="ts-win lg">
+                <div class="lg-bar"><span class="pg-lights"><i></i><i></i><i></i></span><b>Launch film soundtrack - Tracks</b></div>
+                <div class="lg-tools"><span class="lg-btn is-play"></span><span class="lg-btn is-stop"></span><span class="lg-btn is-rec"></span><span class="lg-lcd"><b>00:42.3</b><span>120 bpm · 4/4 · C maj</span></span><span class="lg-vol"><i></i></span></div>
+                <div class="lg-body">
+                  <div class="lg-heads"><div class="lg-ruler"></div><div class="lg-head"><i></i><span>Voice</span><u>M</u><u>S</u><em><b style="width:62%"></b></em></div><div class="lg-head is-picked"><i></i><span>Music bed</span><u>M</u><u>S</u><em><b style="width:78%"></b></em></div><div class="lg-head"><i></i><span>Whoosh</span><u>M</u><u>S</u><em><b style="width:40%"></b></em></div><div class="lg-head"><i></i><span>Room tone</span><u>M</u><u>S</u><em><b style="width:55%"></b></em></div><div class="lg-head"><i></i><span>Strings</span><u>M</u><u>S</u><em><b style="width:70%"></b></em></div></div>
+                  <div class="lg-lanes"><div class="lg-ruler"><span>1</span><span>5</span><span>9</span><span>13</span><span>17</span><span>21</span><span>25</span><span>29</span></div><div class="lg-lane"><span class="lg-region" data-state="delivered" style="left:4%;width:30%"><b>Voice</b><i></i></span><span class="lg-region" data-state="delivered" style="left:38%;width:22%"><b>Voice</b><i></i></span><span class="lg-region" data-state="delivered" style="left:64%;width:28%"><b>Voice</b><i></i></span></div><div class="lg-lane"><span class="lg-region" data-state="working" style="left:0%;width:96%"><b>Music bed</b><i></i></span></div><div class="lg-lane"><span class="lg-region" data-state="waiting" style="left:30%;width:6%"><i></i></span><span class="lg-region" data-state="waiting" style="left:60%;width:5%"><i></i></span><span class="lg-region" data-state="waiting" style="left:88%;width:6%"><i></i></span></div><div class="lg-lane"><span class="lg-region" data-state="done" style="left:0%;width:62%"><b>Room tone</b><i></i></span></div><div class="lg-lane"><span class="lg-region" data-state="working" style="left:46%;width:50%"><b>Strings</b><i></i></span></div><div class="lg-playhead"></div></div>
+                </div>
+              </div>
+              <svg class="ts-cursor is-task" data-when="task" hidden viewBox="0 0 20 20"><path d="M4 2.5 15.5 9.5l-5 1.25-2.25 4.75z" fill="#6a52ee" stroke="#fff" stroke-width="1.25" stroke-linejoin="round"/></svg>
+              <svg class="ts-cursor is-you at-logic" data-when="yours" viewBox="0 0 20 20"><path d="M4 2.5 15.5 9.5l-5 1.25-2.25 4.75z" fill="#111" stroke="#fff" stroke-width="1.25" stroke-linejoin="round"/></svg>
+            </div></div>
+  <div class="screenbar" data-state="waiting">
+    <span class="when" data-when="task" hidden><span class="dot dot-live"></span><span class="say">Watching. <span>The task is working here.</span></span><span class="end"><button class="btn btn-sm" data-control="yours">Take control</button></span></span>
+    <span class="when" data-when="yours"><span class="dot"></span><span class="say">You have control. <span>The task waits.</span></span><span class="end"><button class="btn btn-sm btn-main" data-control="task">Hand back</button></span></span>
+  </div>
 </div>
 <script src="ui.js"></script>
 <script src="screens-a.js"></script>

@@ -23,25 +23,28 @@
     </div></div>
   </div>
   <div class="urow">
-    <div class="sheet-title"><h1>Every block that waits</h1><p>Each one on its card, as it shows in the panel. The card is lifted and ringed in amber, the block is its lower half, and one ink button is the answer that lets the task go on. Press a button to see it fold into its grey line.</p></div>
+    <div class="sheet-title"><h1>Every block that waits</h1><p>Each one on its card, open, as it shows in the panel: a small label that says what kind it is, the question, what today’s Codopus says under it, and its buttons. The first button is the ink one.</p></div>
     <div class="ucell ucell-top"><div class="top">
       <header class="head">
         <span class="mark mark-head" data-mood="waiting" aria-hidden="true"><svg><use href="#mark"/></svg></span>
-        <div class="head-now" data-state="waiting">12 waiting</div>
+        <div class="head-txt">
+          <div class="head-now"><span data-state="waiting">15 waiting</span><i> · </i><span data-state="working">2 working</span></div>
+          <div class="head-sub">v0.2.469 · This chat is 31% full</div>
+        </div>
         <nav class="head-nav">
-          <button class="btn btn-sm btn-quiet">Results <span class="count">213</span></button>
           <button class="btn btn-sm btn-quiet">Progress</button>
           <button class="btn btn-sm btn-quiet">Config</button>
           <button class="btn btn-sm btn-quiet">About</button>
+          <button class="btn btn-sm btn-quiet">Feedback</button>
         </nav>
       </header>
       <div class="panel-tabs">
         <nav class="tabs" data-state="waiting">
           <button class="tab" data-state="all" aria-selected="false">All</button>
-          <button class="tab" data-state="waiting" aria-selected="true">Waiting <span class="count">12</span></button>
+          <button class="tab" data-state="planned" aria-selected="false">Planned <span class="count">1</span></button>
+          <button class="tab" data-state="waiting" aria-selected="true">Waiting <span class="count">15</span></button>
           <button class="tab" data-state="delivered" aria-selected="false">Delivered</button>
           <button class="tab" data-state="working" aria-selected="false">Working <span class="count">2</span></button>
-          <button class="tab" data-state="planned" aria-selected="false">Planned <span class="count">1</span></button>
           <button class="tab" data-state="done" aria-selected="false">Done</button>
           <span class="tab-bar"></span>
           <span class="tabs-end">
@@ -53,7 +56,7 @@
     </div></div>
   </div>
   <div class="urow">
-    <div class="ucap"><div class="no">01</div><h2>Question</h2><p>With choices and its pictures. The first choice is the one ink button; Answer in words is a quiet word.</p></div>
+    <div class="ucap"><div class="no">01</div><h2>Question</h2><p>A task’s own question, with its choices and its pictures. Under it one line per button says what that press does. A question the task asks meanwhile waits in the grey row below.</p></div>
     <div class="ucell">
           <article class="card" data-state="waiting">
             <span class="strip"></span>
@@ -65,13 +68,14 @@
                 <button class="btn btn-sm btn-quiet">Message</button>
               </span></span>
               </div>
-              <div class="fold only-queued"><div><div class="card-line">Which headline should the page lead with?</div></div></div>
+              <div class="facts"><span class="model">Opus 5.5</span><span>31% full</span><span class="f-todos">2 of 5 to-dos done</span><span>9m</span></div>
             </div>
-            <div class="zone">
+            <div class="zone" data-ask="which-headline-should-the-page-lead-with">
               <div class="fold"><div>
               <div class="wait">
+                <div class="wait-label">Question</div>
                 <div class="wait-q">Which headline should the page lead with?</div>
-                <p class="wait-about">The first tested better with the five customers you spoke to.</p>
+                <div class="wait-about"><p>The first tested better with the five customers you spoke to.</p><div class="wait-opts"><p><b>Make clips in minutes:</b> I build the page around speed.</p><p><b>Your footage, cut for you:</b> I build it around doing nothing yourself.</p><p><b>Keep the current one:</b> I change only the pictures.</p></div></div>
                 <div class="wait-pics"><figure><span class="shot is-gone">
   <span class="pg">
     <span class="pg-chrome"><i></i><i></i><i></i><span><b>staging.clipify.app</b></span></span>
@@ -84,7 +88,7 @@
       <span class="pg-plan"><b>Studio</b><strong>$29<small> / seat</small></strong><u></u><i></i><i></i><i></i></span>
     </span>
   </span>
-</span><figcaption>Make clips in minutes</figcaption></figure><figure><span class="shot is-gone">
+</span><figcaption><button class="open-large" aria-label="Open large: Make clips in minutes"><svg class="ic ic-s"><use href="#expand"/></svg>Make clips in minutes</button></figcaption></figure><figure><span class="shot is-gone">
   <span class="pg">
     <span class="pg-chrome"><i></i><i></i><i></i><span><b>staging.clipify.app</b></span></span>
     <span class="pg-banner"><b>Test mode: payments on this page are not real</b><u>Switch to live</u></span>
@@ -96,24 +100,26 @@
       <span class="pg-plan"><b>Studio</b><strong>$29<small> / seat</small></strong><u></u><i></i><i></i><i></i></span>
     </span>
   </span>
-</span><figcaption>Your footage, cut for you</figcaption></figure></div>
+</span><figcaption><button class="open-large" aria-label="Open large: Your footage, cut for you"><svg class="ic ic-s"><use href="#expand"/></svg>Your footage, cut for you</button></figcaption></figure></div>
                 <div class="wait-acts">
                   <button class="btn btn-main" data-answer="Make clips in minutes">Make clips in minutes</button>
                   <button class="btn" data-answer="Your footage, cut for you">Your footage, cut for you</button>
                   <button class="btn" data-answer="Keep the current one">Keep the current one</button>
                   <button class="btn btn-quiet">Answer in words</button>
                 </div>
+                <div class="wait-next">Next: “Which of the three fonts should the headline use?” · after this one</div>
               </div>
               </div></div>
               <div class="fold is-closed"><div>
-                <div class="answered"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">You pressed "Push it"</span><button class="btn btn-sm btn-quiet" data-take-back><svg class="ic ic-s"><use href="#undo"/></svg>Take back</button></div>
+                <div class="answered-q">Which headline should the page lead with?</div>
+                <div class="answered"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">You pressed “Push it”</span><button class="btn btn-sm btn-quiet" data-take-back><svg class="ic ic-s"><use href="#undo"/></svg>Take back</button></div>
               </div></div>
             </div>
           </article>
     </div>
   </div>
   <div class="urow">
-    <div class="ucap"><div class="no">02</div><h2>An admin command</h2><p>Folded. The command stays one press away, with Copy and Open in Terminal.</p></div>
+    <div class="ucap"><div class="no">02</div><h2>Permission for an admin command</h2><p>Allow, Don’t allow, Always allow this command, or an answer in words. The command is folded under Show the command, with Copy and Open in Terminal.</p></div>
     <div class="ucell">
           <article class="card" data-state="waiting">
             <span class="strip"></span>
@@ -125,30 +131,33 @@
                 <button class="btn btn-sm btn-quiet">Message</button>
               </span></span>
               </div>
-              <div class="fold only-queued"><div><div class="card-line">Can I run this as admin?</div></div></div>
+              <div class="facts"><span class="model">Sonnet 5.5</span><span>17% full</span><span class="f-todos">3 of 6 to-dos done</span><span>5m</span></div>
             </div>
-            <div class="zone">
+            <div class="zone" data-ask="run-this-as-admin-on-this-mac">
               <div class="fold"><div>
               <div class="wait">
-                <div class="wait-q">Can I run this as admin?</div>
-                <p class="wait-about">So the build script finds Node.</p>
+                <div class="wait-label">Permission</div>
+                <div class="wait-q">Run this as admin on this Mac?</div>
+                <div class="wait-about"><p><b>What it does:</b> Links Node into the folder the build script looks in.</p><p><b>What it changes:</b> One link in /usr/local/bin.</p><p><b>Can it be undone:</b> Yes: delete the link.</p></div>
                 <div class="cmd"><div class="cmd-head"><svg class="ic ic-xs"><use href="#right"/></svg>Show the command<span class="end"><button class="btn btn-sm btn-quiet"><svg class="ic ic-s"><use href="#copy"/></svg>Copy</button><button class="btn btn-sm btn-quiet"><svg class="ic ic-s"><use href="#terminal"/></svg>Open in Terminal</button></span></div><pre>sudo ln -s /opt/homebrew/bin/node /usr/local/bin/node</pre></div>
                 <div class="wait-acts">
-                  <button class="btn btn-main" data-answer="Run it">Run it</button>
-                  <button class="btn" data-answer="Don't run">Don't run</button>
-                  <button class="btn btn-quiet" data-answer="Always run it">Always run it</button>
+                  <button class="btn btn-main" data-answer="Allow">Allow</button>
+                  <button class="btn" data-answer="Don't allow">Don't allow</button>
+                  <button class="btn" data-answer="Always allow this command">Always allow this command</button>
+                  <button class="btn btn-quiet">Answer in words</button>
                 </div>
               </div>
               </div></div>
               <div class="fold is-closed"><div>
-                <div class="answered"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">You pressed "Push it"</span><button class="btn btn-sm btn-quiet" data-take-back><svg class="ic ic-s"><use href="#undo"/></svg>Take back</button></div>
+                <div class="answered-q">Run this as admin on this Mac?</div>
+                <div class="answered"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">You pressed “Push it”</span><button class="btn btn-sm btn-quiet" data-take-back><svg class="ic ic-s"><use href="#undo"/></svg>Take back</button></div>
               </div></div>
             </div>
           </article>
     </div>
   </div>
   <div class="urow">
-    <div class="ucap"><div class="no">03</div><h2>An admin command, unfolded</h2><p>The same block with the command shown, in the mono font on a surface of its own.</p></div>
+    <div class="ucap"><div class="no">03</div><h2>The command, unfolded</h2><p>The same block with the command shown, in the mono font on a surface of its own.</p></div>
     <div class="ucell">
           <article class="card" data-state="waiting">
             <span class="strip"></span>
@@ -160,31 +169,34 @@
                 <button class="btn btn-sm btn-quiet">Message</button>
               </span></span>
               </div>
-              <div class="fold only-queued"><div><div class="card-line">Can I run this as admin?</div></div></div>
+              <div class="facts"><span class="model">Sonnet 5.5</span><span>12% full</span><span class="f-todos">1 of 4 to-dos done</span><span>2m</span></div>
             </div>
-            <div class="zone">
+            <div class="zone" data-ask="run-this-as-admin-on-this-mac">
               <div class="fold"><div>
               <div class="wait">
-                <div class="wait-q">Can I run this as admin?</div>
-                <p class="wait-about">To install the tool that cuts and joins films.</p>
-                <div class="cmd is-open"><div class="cmd-head"><svg class="ic ic-xs"><use href="#right"/></svg>Show the command<span class="end"><button class="btn btn-sm btn-quiet"><svg class="ic ic-s"><use href="#copy"/></svg>Copy</button><button class="btn btn-sm btn-quiet"><svg class="ic ic-s"><use href="#terminal"/></svg>Open in Terminal</button></span></div><pre>sudo installer -pkg ~/Downloads/ffmpeg-7.1.pkg -target / \
+                <div class="wait-label">Permission</div>
+                <div class="wait-q">Run this as admin on this Mac?</div>
+                <div class="wait-about"><p><b>What it does:</b> Installs ffmpeg, the tool that cuts and joins films.</p><p><b>What it changes:</b> Adds ffmpeg to /usr/local/bin for every account on this Mac.</p><p><b>Can it be undone:</b> Yes: delete /usr/local/bin/ffmpeg.</p></div>
+                <div class="cmd is-open"><div class="cmd-head"><svg class="ic ic-xs"><use href="#right"/></svg>Hide the command<span class="end"><button class="btn btn-sm btn-quiet"><svg class="ic ic-s"><use href="#copy"/></svg>Copy</button><button class="btn btn-sm btn-quiet"><svg class="ic ic-s"><use href="#terminal"/></svg>Open in Terminal</button></span></div><pre>sudo installer -pkg ~/Downloads/ffmpeg-7.1.pkg -target / \
   &amp;&amp; sudo xattr -dr com.apple.quarantine /usr/local/bin/ffmpeg</pre></div>
                 <div class="wait-acts">
-                  <button class="btn btn-main" data-answer="Run it">Run it</button>
-                  <button class="btn" data-answer="Don't run">Don't run</button>
-                  <button class="btn btn-quiet" data-answer="Always run it">Always run it</button>
+                  <button class="btn btn-main" data-answer="Allow">Allow</button>
+                  <button class="btn" data-answer="Don't allow">Don't allow</button>
+                  <button class="btn" data-answer="Always allow this command">Always allow this command</button>
+                  <button class="btn btn-quiet">Answer in words</button>
                 </div>
               </div>
               </div></div>
               <div class="fold is-closed"><div>
-                <div class="answered"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">You pressed "Push it"</span><button class="btn btn-sm btn-quiet" data-take-back><svg class="ic ic-s"><use href="#undo"/></svg>Take back</button></div>
+                <div class="answered-q">Run this as admin on this Mac?</div>
+                <div class="answered"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">You pressed “Push it”</span><button class="btn btn-sm btn-quiet" data-take-back><svg class="ic ic-s"><use href="#undo"/></svg>Take back</button></div>
               </div></div>
             </div>
           </article>
     </div>
   </div>
   <div class="urow">
-    <div class="ucap"><div class="no">04</div><h2>Refused command</h2><p>A command Codopus stopped at. Only the person’s press runs it, and the block says so.</p></div>
+    <div class="ucap"><div class="no">04</div><h2>A command Claude Code blocked</h2><p>Only a press runs it, so it takes no answer in words. It says in plain words what the command does, what it changes and whether that can be undone.</p></div>
     <div class="ucell">
           <article class="card" data-state="waiting">
             <span class="strip"></span>
@@ -196,29 +208,31 @@
                 <button class="btn btn-sm btn-quiet">Message</button>
               </span></span>
               </div>
-              <div class="fold only-queued"><div><div class="card-line">This deletes two build folders. Can I run it?</div></div></div>
+              <div class="facts"><span class="model">Haiku 5.5</span><span>6% full</span><span class="f-todos">1 of 2 to-dos done</span><span>1m</span></div>
             </div>
-            <div class="zone">
+            <div class="zone" data-ask="claude-code-blocked-this-command-run-it-anyway">
               <div class="fold"><div>
               <div class="wait">
-                <div class="wait-q">This deletes two build folders. Can I run it?</div>
-                <div class="cmd is-open"><div class="cmd-head"><svg class="ic ic-xs"><use href="#right"/></svg>Show the command<span class="end"><button class="btn btn-sm btn-quiet"><svg class="ic ic-s"><use href="#copy"/></svg>Copy</button><button class="btn btn-sm btn-quiet"><svg class="ic ic-s"><use href="#terminal"/></svg>Open in Terminal</button></span></div><pre>rm -rf ./dist ./.next/cache</pre></div>
+                <div class="wait-label">Permission</div>
+                <div class="wait-q">Claude Code blocked this command. Run it anyway?</div>
+                <div class="wait-about"><p><b>What it does:</b> Deletes the two folders the last build left behind.</p><p><b>What it changes:</b> Removes dist and .next/cache in clipify.</p><p><b>Can it be undone:</b> Only partly: the next build makes both again, but not what you put there by hand.</p></div>
+                <div class="cmd is-open"><div class="cmd-head"><svg class="ic ic-xs"><use href="#right"/></svg>Hide the command<span class="end"><button class="btn btn-sm btn-quiet"><svg class="ic ic-s"><use href="#copy"/></svg>Copy</button><button class="btn btn-sm btn-quiet"><svg class="ic ic-s"><use href="#terminal"/></svg>Open in Terminal</button></span></div><pre>rm -rf ./dist ./.next/cache</pre></div>
                 <div class="wait-acts">
-                  <button class="btn btn-main" data-answer="Run it">Run it</button>
-                  <button class="btn" data-answer="Don't run">Don't run</button>
+                  <button class="btn btn-main" data-answer="Allow">Allow</button>
+                  <button class="btn" data-answer="Don't allow">Don't allow</button>
                 </div>
-                <div class="wait-note">Only your press runs it.</div>
               </div>
               </div></div>
               <div class="fold is-closed"><div>
-                <div class="answered"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">You pressed "Push it"</span><button class="btn btn-sm btn-quiet" data-take-back><svg class="ic ic-s"><use href="#undo"/></svg>Take back</button></div>
+                <div class="answered-q">Claude Code blocked this command. Run it anyway?</div>
+                <div class="answered"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">You pressed “Push it”</span><button class="btn btn-sm btn-quiet" data-take-back><svg class="ic ic-s"><use href="#undo"/></svg>Take back</button></div>
               </div></div>
             </div>
           </article>
     </div>
   </div>
   <div class="urow">
-    <div class="ucap"><div class="no">05</div><h2>A release</h2><p>The go-ahead to put a change on main: the question, one sentence of why, and its two answers.</p></div>
+    <div class="ucap"><div class="no">05</div><h2>A release</h2><p>The go-ahead to put a change on main is a question the task asks, with its own buttons.</p></div>
     <div class="ucell">
           <article class="card" data-state="waiting">
             <span class="strip"></span>
@@ -230,13 +244,14 @@
                 <button class="btn btn-sm btn-quiet">Message</button>
               </span></span>
               </div>
-              <div class="fold only-queued"><div><div class="card-line">Can I push the sign-in fix to main?</div></div></div>
+              <div class="facts"><span class="model">Opus 5.5</span><span>38% full</span><span class="f-todos">5 of 5 to-dos done</span><span>14m</span></div>
             </div>
-            <div class="zone">
+            <div class="zone" data-ask="push-the-sign-in-fix-to-main">
               <div class="fold"><div>
               <div class="wait">
-                <div class="wait-q">Can I push the sign-in fix to main?</div>
-                <p class="wait-about">So customers with an old session stay signed in.</p>
+                <div class="wait-label">Question</div>
+                <div class="wait-q">Push the sign-in fix to main?</div>
+                <div class="wait-about"><p>Customers with an old session stay signed in. I tried it on staging with three accounts.</p><div class="wait-opts"><p><b>Push it:</b> I merge the fix into main and it goes live.</p><p><b>Don't push:</b> It stays on its branch and nothing changes.</p></div></div>
                 <div class="wait-acts">
                   <button class="btn btn-main" data-answer="Push it">Push it <span class="kbd">⌘↵</span></button>
                   <button class="btn" data-answer="Don't push">Don't push</button>
@@ -245,14 +260,51 @@
               </div>
               </div></div>
               <div class="fold is-closed"><div>
-                <div class="answered"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">You pressed "Push it"</span><button class="btn btn-sm btn-quiet" data-take-back><svg class="ic ic-s"><use href="#undo"/></svg>Take back</button></div>
+                <div class="answered-q">Push the sign-in fix to main?</div>
+                <div class="answered"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">You pressed “Push it”</span><button class="btn btn-sm btn-quiet" data-take-back><svg class="ic ic-s"><use href="#undo"/></svg>Take back</button></div>
               </div></div>
             </div>
           </article>
     </div>
   </div>
   <div class="urow">
-    <div class="ucap"><div class="no">06</div><h2>A payment</h2><p>Amount, From and To side by side, and the button repeats the amount.</p></div>
+    <div class="ucap"><div class="no">06</div><h2>A confirmation</h2><p>Before a task changes something of yours outside this Mac: what happens, where, why, and whether it can be undone.</p></div>
+    <div class="ucell">
+          <article class="card" data-state="waiting">
+            <span class="strip"></span>
+            <div class="card-body">
+              <div class="card-head">
+                <button class="card-title">Move the site to codopus.ai</button>
+                <span class="card-end"><span class="st"></span><span class="card-acts">
+                <button class="btn btn-sm btn-icon btn-quiet" aria-label="Star" data-star><svg class="ic ic-s"><use href="#star"/></svg></button>
+                <button class="btn btn-sm btn-quiet">Message</button>
+              </span></span>
+              </div>
+              <div class="facts"><span class="model">Sonnet 5.5</span><span>22% full</span><span class="f-todos">4 of 6 to-dos done</span><span>7m</span></div>
+            </div>
+            <div class="zone" data-ask="replace-the-link-claudopus-ai-on-your-github-profile-wit">
+              <div class="fold"><div>
+              <div class="wait">
+                <div class="wait-label">Permission</div>
+                <div class="wait-q">Replace the link claudopus.ai on your GitHub profile with codopus.ai?</div>
+                <div class="wait-about"><p><b>What happens:</b> The website link on your profile changes to codopus.ai.</p><p><b>Where:</b> github.com, on your public profile.</p><p><b>Why:</b> It is part of the task “Move the site to codopus.ai”, at its step “Point every link at the new address”.</p><p><b>Can it be undone:</b> Yes: put the old link back in your profile’s settings.</p></div>
+                <div class="wait-acts">
+                  <button class="btn btn-main" data-answer="Replace it">Replace it</button>
+                  <button class="btn" data-answer="Don't allow">Don't allow</button>
+                  <button class="btn btn-quiet">Answer in words</button>
+                </div>
+              </div>
+              </div></div>
+              <div class="fold is-closed"><div>
+                <div class="answered-q">Replace the link claudopus.ai on your GitHub profile with codopus.ai?</div>
+                <div class="answered"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">You pressed “Push it”</span><button class="btn btn-sm btn-quiet" data-take-back><svg class="ic ic-s"><use href="#undo"/></svg>Take back</button></div>
+              </div></div>
+            </div>
+          </article>
+    </div>
+  </div>
+  <div class="urow">
+    <div class="ucap"><div class="no">07</div><h2>Money</h2><p>The amount, where it comes from, where it goes and the note it carries, and that it can’t be undone. The button repeats the amount.</p></div>
     <div class="ucell">
           <article class="card" data-state="waiting">
             <span class="strip"></span>
@@ -264,14 +316,16 @@
                 <button class="btn btn-sm btn-quiet">Message</button>
               </span></span>
               </div>
-              <div class="fold only-queued"><div><div class="card-line">Can I send $100.00 from Main ••5694 to Clipify?</div></div></div>
+              <div class="facts"><span class="model">Sonnet 5.5</span><span>14% full</span><span class="f-todos">2 of 3 to-dos done</span><span>3m</span></div>
             </div>
-            <div class="zone">
+            <div class="zone" data-ask="send-100-00-through-stripe-to-clipify-gmbh">
               <div class="fold"><div>
               <div class="wait">
-                <div class="wait-q">Can I send $100.00 from Main ••5694 to Clipify?</div>
-                <dl class="kv kv-row"><div><dt>Amount</dt><dd class="big">$100.00</dd></div><div><dt>From</dt><dd>Main ••5694</dd></div><div><dt>To</dt><dd>Clipify</dd></div></dl>
-                <div class="wait-note"><svg class="ic ic-s"><use href="#alert"/></svg>I can't undo this</div>
+                <div class="wait-label">Permission</div>
+                <div class="wait-q">Send $100.00 through Stripe to Clipify GmbH?</div>
+                <ul class="wait-list"><li><b>Amount:</b> $100.00</li><li><b>From:</b> the Stripe balance of the account your key CLIPIFY_STRIPE_KEY opens</li><li><b>To:</b> Clipify GmbH, account ending 5694</li><li><b>Its note:</b> “Hosting, November”</li></ul>
+                <p class="wait-about">It can't be undone: once it goes, the money has left the account.</p>
+                <p class="wait-about"><b>Why:</b> The hosting invoice for November is due on Friday. It is part of the task “Pay the hosting invoice”, at its step “Send the payment”.</p>
                 <div class="wait-acts">
                   <button class="btn btn-main" data-answer="Send $100.00">Send $100.00</button>
                   <button class="btn" data-answer="Don't send">Don't send</button>
@@ -280,14 +334,61 @@
               </div>
               </div></div>
               <div class="fold is-closed"><div>
-                <div class="answered"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">You pressed "Push it"</span><button class="btn btn-sm btn-quiet" data-take-back><svg class="ic ic-s"><use href="#undo"/></svg>Take back</button></div>
+                <div class="answered-q">Send $100.00 through Stripe to Clipify GmbH?</div>
+                <div class="answered"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">You pressed “Push it”</span><button class="btn btn-sm btn-quiet" data-take-back><svg class="ic ic-s"><use href="#undo"/></svg>Take back</button></div>
               </div></div>
             </div>
           </article>
     </div>
   </div>
   <div class="urow">
-    <div class="ucap"><div class="no">07</div><h2>A delete</h2><p>The same shape for anything that cannot be undone: what, where and how much.</p></div>
+    <div class="ucap"><div class="no">08</div><h2>A purchase</h2><p>A sum with no one it goes to names the site and what pays. After the press its row says Charging…, then what the site answered.</p></div>
+    <div class="ucell">
+          <article class="card" data-state="waiting">
+            <span class="strip"></span>
+            <div class="card-body">
+              <div class="card-head">
+                <button class="card-title">Cut samples of the launch film</button>
+                <span class="card-end"><span class="st"></span><span class="card-acts">
+                <button class="btn btn-sm btn-icon btn-quiet" aria-label="Star" data-star><svg class="ic ic-s"><use href="#star"/></svg></button>
+                <button class="btn btn-sm btn-quiet">Message</button>
+              </span></span>
+              </div>
+              <div class="facts"><span class="model">Fable 5.2</span><span>19% full</span><span class="f-todos">2 of 3 to-dos done</span><span>6m</span></div>
+            </div>
+            <div class="zone" data-ask="buy-25-00-on-fal-ai-with-your-saved-card">
+              <div class="fold"><div>
+              <div class="wait">
+                <div class="wait-label">Permission</div>
+                <div class="wait-q">Buy $25.00 on fal.ai with your saved card?</div>
+                <div class="wait-about"><p><b>What happens:</b> fal.ai charges your saved card $25.00 and adds it to your balance there.</p><p><b>Why:</b> The balance is $6.26, and the three sample cuts need about $18.</p><p><b>Can it be undone:</b> No: fal.ai gives no refunds on credit.</p></div>
+                <div class="wait-acts">
+                  <button class="btn btn-main" data-answer="Buy $25.00 on fal.ai">Buy $25.00 on fal.ai</button>
+                  <button class="btn" data-answer="Don't allow">Don't allow</button>
+                  <button class="btn btn-quiet">Answer in words</button>
+                </div>
+              </div>
+              </div></div>
+              <div class="fold is-closed"><div>
+                <div class="answered-q">Buy $25.00 on fal.ai with your saved card?</div>
+                <div class="answered"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">You pressed “Push it”</span><button class="btn btn-sm btn-quiet" data-take-back><svg class="ic ic-s"><use href="#undo"/></svg>Take back</button></div>
+              </div></div>
+            </div>
+          </article>
+          <div class="after-press">
+            <div class="said-rows">
+                <div class="answered-q">Buy $25.00 on fal.ai with your saved card?</div>
+                <div class="answered"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">You pressed “Buy $25.00 on fal.ai” · Charging…</span></div>
+              </div>
+            <div class="said-rows">
+                <div class="answered-q">Buy $25.00 on fal.ai with your saved card?</div>
+                <div class="answered"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">Bought $25.00 on fal.ai, balance $31.26</span></div>
+              </div>
+          </div>
+    </div>
+  </div>
+  <div class="urow">
+    <div class="ucap"><div class="no">09</div><h2>A delete</h2><p>The same four lines for anything that removes something.</p></div>
     <div class="ucell">
           <article class="card" data-state="waiting">
             <span class="strip"></span>
@@ -299,30 +400,80 @@
                 <button class="btn btn-sm btn-quiet">Message</button>
               </span></span>
               </div>
-              <div class="fold only-queued"><div><div class="card-line">Can I delete 214 old screenshots from Desktop?</div></div></div>
+              <div class="facts"><span class="model">Haiku 5.5</span><span>9% full</span><span class="f-todos">2 of 3 to-dos done</span><span>2m</span></div>
             </div>
-            <div class="zone">
+            <div class="zone" data-ask="delete-214-old-screenshots-from-your-desktop">
               <div class="fold"><div>
               <div class="wait">
-                <div class="wait-q">Can I delete 214 old screenshots from Desktop?</div>
-                <dl class="kv kv-row"><div><dt>Files</dt><dd class="big">214 screenshots</dd></div><div><dt>From</dt><dd>Desktop</dd></div><div><dt>Size</dt><dd>1.8 GB</dd></div><div><dt>Oldest</dt><dd>3 Mar 2025</dd></div></dl>
-                <div class="wait-note"><svg class="ic ic-s"><use href="#alert"/></svg>I can't undo this</div>
+                <div class="wait-label">Permission</div>
+                <div class="wait-q">Delete 214 old screenshots from your Desktop?</div>
+                <div class="wait-about"><p><b>What happens:</b> 214 screenshots from before March, 1.8 GB, are deleted.</p><p><b>Where:</b> The Desktop folder of this Mac.</p><p><b>Why:</b> It is part of the task “Tidy the Desktop”, at its step “Remove what is older than six months”.</p><p><b>Can it be undone:</b> No: they don’t go to the Bin.</p></div>
                 <div class="wait-acts">
-                  <button class="btn btn-main" data-answer="Delete 214 screenshots">Delete 214 screenshots</button>
-                  <button class="btn" data-answer="Don't delete">Don't delete</button>
+                  <button class="btn btn-main" data-answer="Delete it">Delete it</button>
+                  <button class="btn" data-answer="Don't allow">Don't allow</button>
                   <button class="btn btn-quiet">Answer in words</button>
                 </div>
               </div>
               </div></div>
               <div class="fold is-closed"><div>
-                <div class="answered"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">You pressed "Push it"</span><button class="btn btn-sm btn-quiet" data-take-back><svg class="ic ic-s"><use href="#undo"/></svg>Take back</button></div>
+                <div class="answered-q">Delete 214 old screenshots from your Desktop?</div>
+                <div class="answered"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">You pressed “Push it”</span><button class="btn btn-sm btn-quiet" data-take-back><svg class="ic ic-s"><use href="#undo"/></svg>Take back</button></div>
               </div></div>
             </div>
           </article>
     </div>
   </div>
   <div class="urow">
-    <div class="ucap"><div class="no">08</div><h2>Password</h2><p>This Mac’s password. It is typed into the message box, never into the card.</p></div>
+    <div class="ucap"><div class="no">10</div><h2>A press on the task’s own screen</h2><p>The block shows that screen, with the button the task would press outlined in red. View screen opens it live.</p></div>
+    <div class="ucell">
+          <article class="card" data-state="waiting">
+            <span class="strip"></span>
+            <div class="card-body">
+              <div class="card-head">
+                <button class="card-title">Help centre articles</button>
+                <span class="card-end"><span class="st"></span><span class="card-acts">
+                <button class="btn btn-sm btn-icon btn-quiet" aria-label="Star" data-star><svg class="ic ic-s"><use href="#star"/></svg></button>
+                <button class="btn btn-sm btn-quiet">Message</button>
+              </span></span>
+              </div>
+              <div class="facts"><span class="model">Sonnet 5.5</span><span>24% full</span><span class="f-todos">5 of 7 to-dos done</span><span>16m</span></div>
+            </div>
+            <div class="zone" data-ask="press-publish-on-the-clipify-help-centre">
+              <div class="fold"><div>
+              <div class="wait">
+                <div class="wait-label">Permission</div>
+                <div class="wait-q">Press “Publish” on the Clipify help centre?</div>
+                <div class="wait-about"><p><b>What happens:</b> The article “What counts as a seat?” becomes public.</p><p><b>Where:</b> help.clipify.app, on the task’s own screen.</p><p><b>Can it be undone:</b> Yes: Unpublish puts it back to a draft.</p></div>
+                <div class="wait-pic-one"><div class="tscreen"><div class="ts">
+              <div class="ts-menu"><span>Chrome</span><span>File</span><span>Edit</span><span>View</span><span class="r">Tue 8 Dec  14:16</span></div>
+              <div class="ts-win">
+                <span class="pg-chrome"><i></i><i></i><i></i><span><b>help.clipify.app/admin/articles/seats</b></span></span>
+                <div class="ts-page"><div class="ts-form ts-article">
+                  <span class="logo">Clipify help centre</span>
+                  <h4>What counts as a seat?</h4>
+                  <p><i></i><i></i><i></i><i class="short"></i></p>
+                  <div class="ts-row"><span class="ts-tag">Draft · not public</span><div class="ts-go is-press"><span>Publish</span></div></div>
+                </div></div>
+              </div>
+            </div></div></div>
+                <div class="wait-acts">
+                  <button class="btn btn-main" data-answer="Publish it">Publish it</button>
+                  <button class="btn" data-answer="Don't allow">Don't allow</button>
+                  <button class="btn" data-answer="View screen">View screen</button>
+                  <button class="btn btn-quiet">Answer in words</button>
+                </div>
+              </div>
+              </div></div>
+              <div class="fold is-closed"><div>
+                <div class="answered-q">Press “Publish” on the Clipify help centre?</div>
+                <div class="answered"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">You pressed “Push it”</span><button class="btn btn-sm btn-quiet" data-take-back><svg class="ic ic-s"><use href="#undo"/></svg>Take back</button></div>
+              </div></div>
+            </div>
+          </article>
+    </div>
+  </div>
+  <div class="urow">
+    <div class="ucap"><div class="no">11</div><h2>Password</h2><p>This Mac’s password, for an admin command. It is typed into the box above the chat’s message box, never into the card. It stays in the panel and never shows in the chat.</p></div>
     <div class="ucell">
           <article class="card" data-state="waiting">
             <span class="strip"></span>
@@ -334,28 +485,30 @@
                 <button class="btn btn-sm btn-quiet">Message</button>
               </span></span>
               </div>
-              <div class="fold only-queued"><div><div class="card-line">I need this Mac's password</div></div></div>
+              <div class="facts"><span class="model">Sonnet 5.5</span><span>11% full</span><span class="f-todos">2 of 4 to-dos done</span><span>4m</span></div>
             </div>
-            <div class="zone">
+            <div class="zone" data-ask="this-mac-s-password-is-needed-to-run-this-as-admin">
               <div class="fold"><div>
               <div class="wait">
-                <div class="wait-q">I need this Mac's password</div>
-                <p class="wait-about">To add the staging certificate to this Mac’s keychain.</p>
+                <div class="wait-label">Password</div>
+                <div class="wait-q">This Mac's password is needed to run this as admin.</div>
+                <div class="wait-about"><p>It goes only to this command and is never saved.</p></div>
                 <div class="wait-acts">
-                  <button class="btn btn-main" data-answer="Type it">Type it</button>
-                  <button class="btn" data-answer="Don't give it">Don't give it</button>
+                  <button class="btn btn-main" data-opens>Type it</button>
+                  <button class="btn" data-answer="Don't allow">Don't allow</button>
                 </div>
               </div>
               </div></div>
               <div class="fold is-closed"><div>
-                <div class="answered"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">You pressed "Push it"</span><button class="btn btn-sm btn-quiet" data-take-back><svg class="ic ic-s"><use href="#undo"/></svg>Take back</button></div>
+                <div class="answered-q">This Mac's password is needed to run this as admin.</div>
+                <div class="answered"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">You pressed “Push it”</span><button class="btn btn-sm btn-quiet" data-take-back><svg class="ic ic-s"><use href="#undo"/></svg>Take back</button></div>
               </div></div>
             </div>
           </article>
     </div>
   </div>
   <div class="urow">
-    <div class="ucap"><div class="no">09</div><h2>Key</h2><p>Names the key, says where to get it and where it goes.</p></div>
+    <div class="ucap"><div class="no">12</div><h2>Key</h2><p>Names the key, says where to get it and where it goes.</p></div>
     <div class="ucell">
           <article class="card" data-state="waiting">
             <span class="strip"></span>
@@ -367,30 +520,31 @@
                 <button class="btn btn-sm btn-quiet">Message</button>
               </span></span>
               </div>
-              <div class="fold only-queued"><div><div class="card-line">I need a Sentry key</div></div></div>
+              <div class="facts"><span class="model">Sonnet 5.5</span><span>8% full</span><span class="f-todos">1 of 5 to-dos done</span><span>1m</span></div>
             </div>
-            <div class="zone">
+            <div class="zone" data-ask="sentry-read-token-is-needed-to-read-the-error-reports">
               <div class="fold"><div>
               <div class="wait">
-                <div class="wait-q">I need a Sentry key</div>
-                <p class="wait-about">To read the error reports. It's at <a class="linkish" href="#">sentry.io/settings/account/api/auth-tokens<svg class="ic ic-xs"><use href="#out"/></svg></a></p>
-                <div class="wait-meta num"><span class="mono">SENTRY_READ_TOKEN</span></div>
+                <div class="wait-label">Key</div>
+                <div class="wait-q">SENTRY_READ_TOKEN is needed to read the error reports.</div>
+                <div class="wait-about"><p>Where to get it: <a class="linkish" href="#">sentry.io/settings/account/api/auth-tokens<svg class="ic ic-xs"><use href="#out"/></svg></a>, then press Create New Token.</p><p>It goes only into this Mac's keychain.</p></div>
                 <div class="wait-acts">
-                  <button class="btn btn-main" data-answer="Paste it">Paste it</button>
+                  <button class="btn btn-main" data-opens>Paste it</button>
                   <button class="btn" data-answer="Don't give it">Don't give it</button>
+                  <button class="btn btn-quiet">Answer in words</button>
                 </div>
-                <div class="wait-note"><svg class="ic ic-s"><use href="#lock"/></svg>I keep it only in this Mac's keychain.</div>
               </div>
               </div></div>
               <div class="fold is-closed"><div>
-                <div class="answered"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">You pressed "Push it"</span><button class="btn btn-sm btn-quiet" data-take-back><svg class="ic ic-s"><use href="#undo"/></svg>Take back</button></div>
+                <div class="answered-q">SENTRY_READ_TOKEN is needed to read the error reports.</div>
+                <div class="answered"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">You pressed “Push it”</span><button class="btn btn-sm btn-quiet" data-take-back><svg class="ic ic-s"><use href="#undo"/></svg>Take back</button></div>
               </div></div>
             </div>
           </article>
     </div>
   </div>
   <div class="urow">
-    <div class="ucap"><div class="no">10</div><h2>Sign-in</h2><p>Three fields in one row. Sent with one missing, the field is ringed and a line says which.</p></div>
+    <div class="ucap"><div class="no">13</div><h2>Sign-in</h2><p>A site’s sign-in is a question. Type it opens its boxes above the chat’s message box.</p></div>
     <div class="ucell">
           <article class="card" data-state="waiting">
             <span class="strip"></span>
@@ -402,32 +556,31 @@
                 <button class="btn btn-sm btn-quiet">Message</button>
               </span></span>
               </div>
-              <div class="fold only-queued"><div><div class="card-line">I need your northwind.example sign-in</div></div></div>
+              <div class="facts"><span class="model">Sonnet 5.5</span><span>8% full</span><span class="f-todos">1 of 4 to-dos done</span><span>2m</span></div>
             </div>
-            <div class="zone">
+            <div class="zone" data-ask="sign-in-to-stripe-com">
               <div class="fold"><div>
               <div class="wait">
-                <div class="wait-q">I need your northwind.example sign-in</div>
-                <div class="wait-fields">
-                  <label><span class="label">Email</span><input class="field field-lg" value="alex@clipify.app"></label>
-                  <label><span class="label">Password</span><input class="field field-lg is-wrong" type="password"></label>
-                  <label><span class="label">Code from your phone</span><input class="field field-lg num" value="418 203"></label>
-                </div>
-                <div class="field-note"><svg class="ic ic-s"><use href="#alert"/></svg>I still need the password.</div>
+                <div class="wait-label">Question</div>
+                <div class="wait-q">Sign in to stripe.com?</div>
+                <div class="wait-about"><p>To read November’s payouts. Your details hold the email; the password and the code from your phone are needed.</p></div>
                 <div class="wait-acts">
-                  <button class="btn btn-main" data-answer="Sign in">Sign in</button>
+                  <button class="btn btn-main" data-opens>Type it</button>
+                  <button class="btn" data-answer="Don't give it">Don't give it</button>
+                  <button class="btn btn-quiet">Answer in words</button>
                 </div>
               </div>
               </div></div>
               <div class="fold is-closed"><div>
-                <div class="answered"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">You pressed "Push it"</span><button class="btn btn-sm btn-quiet" data-take-back><svg class="ic ic-s"><use href="#undo"/></svg>Take back</button></div>
+                <div class="answered-q">Sign in to stripe.com?</div>
+                <div class="answered"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">You pressed “Push it”</span><button class="btn btn-sm btn-quiet" data-take-back><svg class="ic ic-s"><use href="#undo"/></svg>Take back</button></div>
               </div></div>
             </div>
           </article>
     </div>
   </div>
   <div class="urow">
-    <div class="ucap"><div class="no">11</div><h2>View screen</h2><p>A step only the person’s hands can do, on the task’s own screen. The button opens that screen.</p></div>
+    <div class="ucap"><div class="no">14</div><h2>A step for your hands</h2><p>A step only you can do, on the task’s own screen. View screen opens that screen; Hand back there answers the question.</p></div>
     <div class="ucell">
           <article class="card" data-state="waiting">
             <span class="strip"></span>
@@ -439,13 +592,14 @@
                 <button class="btn btn-sm btn-quiet">Message</button>
               </span></span>
               </div>
-              <div class="fold only-queued"><div><div class="card-line">Tick “I am human” on Northwind’s sign-in page</div></div></div>
+              <div class="facts"><span class="model">Sonnet 5.5</span><span>9% full</span><span class="f-todos">1 of 4 to-dos done</span><span>3m</span></div>
             </div>
-            <div class="zone">
+            <div class="zone" data-ask="can-you-tick-i-am-human-on-northwind-s-sign-in-page">
               <div class="fold"><div>
               <div class="wait">
-                <div class="wait-q">Tick “I am human” on Northwind’s sign-in page</div>
-                <p class="wait-about">I filled in your email and password on my screen.</p>
+                <div class="wait-label">Question</div>
+                <div class="wait-q">Can you tick “I am human” on Northwind’s sign-in page?</div>
+                <div class="wait-about"><p>I filled in your email and password on my screen. The tick is the one thing I can’t do.</p></div>
                 <div class="wait-pic-one"><div class="tscreen"><div class="ts">
               <div class="ts-menu"><span>Chrome</span><span>File</span><span>Edit</span><span>View</span><span class="r">Tue 8 Dec  14:16</span></div>
               <div class="ts-win">
@@ -469,40 +623,108 @@
               </div>
               </div></div>
               <div class="fold is-closed"><div>
-                <div class="answered"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">You pressed "Push it"</span><button class="btn btn-sm btn-quiet" data-take-back><svg class="ic ic-s"><use href="#undo"/></svg>Take back</button></div>
+                <div class="answered-q">Can you tick “I am human” on Northwind’s sign-in page?</div>
+                <div class="answered"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">You pressed “Push it”</span><button class="btn btn-sm btn-quiet" data-take-back><svg class="ic ic-s"><use href="#undo"/></svg>Take back</button></div>
               </div></div>
             </div>
           </article>
     </div>
   </div>
   <div class="urow">
-    <div class="ucap"><div class="no">12</div><h2>Disk space</h2><p>Not a task’s question, so it is a block of its own at the top of the list.</p></div>
+    <div class="ucap"><div class="no">15</div><h2>The screen closed without Hand back</h2><p>The question stays open, and a line says so above its button.</p></div>
+    <div class="ucell">
+          <article class="card" data-state="waiting">
+            <span class="strip"></span>
+            <div class="card-body">
+              <div class="card-head">
+                <button class="card-title">November payouts report</button>
+                <span class="card-end"><span class="st"></span><span class="card-acts">
+                <button class="btn btn-sm btn-icon btn-quiet" aria-label="Star" data-star><svg class="ic ic-s"><use href="#star"/></svg></button>
+                <button class="btn btn-sm btn-quiet">Message</button>
+              </span></span>
+              </div>
+              <div class="facts"><span class="model">Sonnet 5.5</span><span>9% full</span><span class="f-todos">1 of 4 to-dos done</span><span>5m</span></div>
+            </div>
+            <div class="zone" data-ask="can-you-tick-i-am-human-on-northwind-s-sign-in-page">
+              <div class="fold"><div>
+              <div class="wait">
+                <div class="wait-label">Question</div>
+                <div class="wait-q">Can you tick “I am human” on Northwind’s sign-in page?</div>
+                <div class="wait-about"><p>I filled in your email and password on my screen. The tick is the one thing I can’t do.</p></div>
+                <p class="wait-about wait-closed">You closed the screen without Hand back, so this is still open. View screen opens it again.</p>
+                <div class="wait-acts">
+                  <button class="btn btn-main" data-answer="View screen">View screen</button>
+                  <button class="btn btn-quiet">Answer in words</button>
+                </div>
+              </div>
+              </div></div>
+              <div class="fold is-closed"><div>
+                <div class="answered-q">Can you tick “I am human” on Northwind’s sign-in page?</div>
+                <div class="answered"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">You pressed “Push it”</span><button class="btn btn-sm btn-quiet" data-take-back><svg class="ic ic-s"><use href="#undo"/></svg>Take back</button></div>
+              </div></div>
+            </div>
+          </article>
+    </div>
+  </div>
+  <div class="urow">
+    <div class="ucap"><div class="no">16</div><h2>Answered</h2><p>A block folds to two grey rows: the question, then what you pressed or said and what came of it. Take back shows while it can still be taken back. Both rows leave the card after a minute.</p></div>
+    <div class="ucell">
+          <div class="said-stack">
+            <div class="said-rows">
+                <div class="answered-q">Run this as admin on this Mac?</div>
+                <div class="answered"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">You pressed “Allow” · Running…</span></div>
+              </div>
+            <div class="said-rows">
+                <div class="answered-q">Run this as admin on this Mac?</div>
+                <div class="answered"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">You pressed “Allow” · Done</span></div>
+              </div>
+            <div class="said-rows">
+                <div class="answered-q">Push the sign-in fix to main?</div>
+                <div class="answered"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">You pressed “Push it” · Pushed</span></div>
+              </div>
+            <div class="said-rows">
+                <div class="answered-q">Which headline should the page lead with?</div>
+                <div class="answered"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">You answered “The first, but say hours, not minutes”</span><button class="btn btn-sm btn-quiet" data-take-back><svg class="ic ic-s"><use href="#undo"/></svg>Take back</button></div>
+              </div>
+            <div class="said-rows">
+                <div class="answered-q">Sign in to stripe.com?</div>
+                <div class="answered"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">You gave the sign-in for stripe.com</span></div>
+              </div>
+            <div class="said-rows">
+                <div class="answered-q">Which of the three fonts should the headline use?</div>
+                <div class="answered"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">Withdrawn by the task · no answer needed</span></div>
+              </div>
+          </div>
+    </div>
+  </div>
+  <div class="urow">
+    <div class="ucap"><div class="no">17</div><h2>Disk space</h2><p>Not a task’s question, so it is a block of its own at the top of the list. It never shows in the chat.</p></div>
     <div class="ucell">
           <div class="wait-solo">
-                <div class="wait-label"><svg class="ic ic-s"><use href="#disk"/></svg>Disk space</div>
-                <div class="wait-q">Your Mac has 12 GB left. Can I free up space?</div>
-                <div class="diskbar"><span class="bar" style="--v:97.6%"><i></i></span><div class="lbl"><span><b>482 GB</b> used</span><span>12 GB left of 494 GB</span></div></div>
+                <div class="wait-label">Disk space</div>
+                <div class="wait-q">Your Mac has 12 GB of disk space left. Free up space?</div>
                 <div class="wait-acts"><button class="btn btn-main" data-free>Free up space</button></div>
-                <div class="wait-busy" hidden><span class="spin"></span>I'm freeing up space</div>
               </div>
     </div>
   </div>
   <div class="urow">
-    <div class="ucap"><div class="no">13</div><h2>Disk space, freeing</h2><p>After the press the button gives way to a line that says what is happening.</p></div>
+    <div class="ucap"><div class="no">18</div><h2>Disk space, freeing</h2><p>After the press the button gives way to a line that says what is happening.</p></div>
     <div class="ucell">
           <div class="wait-solo">
-                <div class="wait-label"><svg class="ic ic-s"><use href="#disk"/></svg>Disk space</div>
-                <div class="wait-q">Your Mac has 12 GB left. Can I free up space?</div>
-                <div class="diskbar"><span class="bar" style="--v:96.6%"><i></i></span><div class="lbl"><span><b>482 GB</b> used</span><span>12 GB left of 494 GB</span></div></div>
-                <div class="wait-acts" hidden><button class="btn btn-main" data-free>Free up space</button></div>
-                <div class="wait-busy"><span class="spin"></span>I'm freeing up space</div>
+                <div class="wait-label">Disk space</div>
+                <div class="wait-q">Your Mac has 12 GB of disk space left.</div>
+                <div class="wait-busy"><span class="spin"></span>Freeing up space</div>
               </div>
     </div>
   </div>
   <div class="urow">
-    <div class="ucap"><div class="no">14</div><h2>Disk space, freed</h2><p>It folds to one green line, like any answered block.</p></div>
+    <div class="ucap"><div class="no">19</div><h2>Disk space, freed</h2><p>Then the line says how much was freed.</p></div>
     <div class="ucell">
-          <div class="wait-solo is-done"><div class="answered" data-state="done"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">I freed 9 GB</span><span class="rest">21 GB left</span></div></div>
+          <div class="wait-solo is-quiet">
+                <div class="wait-label">Disk space</div>
+                <div class="wait-q">Your Mac has 12 GB of disk space left.</div>
+                <div class="wait-busy is-done"><svg class="ic ic-s"><use href="#check"/></svg>Freed 9 GB</div>
+              </div>
     </div>
   </div>
   <div class="unroll-end"></div>
