@@ -163,10 +163,8 @@ const railText = (t: Twig) => `${t.rails.map(isOn => (isOn ? '│ ' : '  ')).joi
 const twigText = (t: Twig) => `${t.rails.map(isOn => (isOn ? '│ ' : '  ')).join('')}${t.isLast ? '└─' : '├─'}${t.hasKids ? '┬─' : '──'}`
 // The same lines drawn thin, for a surface that draws, as tall as one line of text: the last row under a parent turns to it in a
 // curve, the line ends in a dot in the colour of how the row stands (a ring for the row of those that ended), and a row's own
-// helpers hang from that dot. A row at work has a soft ring that grows out of its dot and fades, slowly, again and again.
-// `part`: the whole picture; its lines alone, with its mark only where the mark does not move; or the moving mark alone, in the
-// same box, which then depends on nothing but how deep the row is, its colour and its shape, so it is drawn the same as rows come
-// and go around it
+// helpers hang from that dot. The mark stands still, whether the row is at work or not (10 Dec, the person: "I don't like when it
+// does the flashes inside ... Icons can just be icons"): its colour says how it stands
 const TWIG_STEP = 18
 const TWIG_ENDED = '#4EBA65'
 const TWIG_FAILED = '#E5484D'
@@ -193,7 +191,7 @@ const twigIcon = (shape: TwigShape, at: number, mid: number, dot: string) => {
     screen: `<rect x="${at - 4.75}" y="${mid - 4.25}" width="9.5" height="6.5" rx="1" ${line}/><path d="M${at - 2.5} ${mid + 4.25}H${at + 2.5}" ${line}/>`,
   }[shape]
 }
-const twigSvg = (t: Twig, line: number, dot: string, isMoving = false, shape: TwigShape = 'agent', part: 'whole' | 'lines' | 'mark' = 'whole') => {
+const twigSvg = (t: Twig, line: number, dot: string, shape: TwigShape = 'agent') => {
   const mid = line / 2
   const x = (level: number) => level * TWIG_STEP + 9
   const own = x(t.rails.length)
@@ -203,16 +201,15 @@ const twigSvg = (t: Twig, line: number, dot: string, isMoving = false, shape: Tw
     t.isLast ? `M${own} 0V${mid - 5}Q${own} ${mid} ${own + 5} ${mid}H${at - 5}` : `M${own} 0V${line}M${own} ${mid}H${at - 5}`,
     ...(t.hasKids ? [`M${at} ${mid + 5}V${line}`] : []),
   ]
-  const ring = `<circle cx="${at}" cy="${mid}" r="3.5" fill="${dot}" opacity="0"><animate attributeName="r" values="3.5;8" dur="2.4s" repeatCount="3"/><animate attributeName="opacity" values="0.7;0" dur="2.4s" repeatCount="3"/></circle>`
   // Each row's mark is a small picture of what it is, in the colour of how it stands: a helper a little robot, a command a terminal
   // (10 Dec, the person: "the same way we have for computer usage, an icon in the tree ... A server should be something, other
   // things should be something, and agents should be something")
   const shaped = `<g transform="translate(${at} ${mid}) scale(1.2) translate(${-at} ${-mid})">${twigIcon(shape, at, mid, dot)}</g>`
   const mark = dot
-    ? `${isMoving ? ring : ''}${shaped}`
+    ? shaped
     : `<circle cx="${at}" cy="${mid}" r="3" fill="none" stroke="#808080" stroke-width="1.5"/>`
-  const lines = part === 'mark' ? '' : `<path d="${paths.join('')}" fill="none" stroke="#808080" stroke-opacity="0.7" stroke-width="1.5"/>`
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${twigWidth(t)}" height="${line}" viewBox="0 0 ${twigWidth(t)} ${line}">${lines}${part === 'lines' && isMoving ? '' : mark}</svg>`
+  const lines = `<path d="${paths.join('')}" fill="none" stroke="#808080" stroke-opacity="0.7" stroke-width="1.5"/>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${twigWidth(t)}" height="${line}" viewBox="0 0 ${twigWidth(t)} ${line}">${lines}${mark}</svg>`
 }
 
 // The same tree's lines carried down past a row, for each line of its own under it: the levels above that go on, its own line when

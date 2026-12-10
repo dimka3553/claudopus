@@ -1,0 +1,1 @@
+- The icons in a task's tree stand still: no more pulsing ring inside them while a helper or a command works. Their colour still says how each stands.

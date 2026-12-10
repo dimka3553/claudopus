@@ -839,29 +839,19 @@ const panelHooks = (on: On) => {
     // ---- The helpers a piece of work started, inside its card as a tree: each one slim row joined to its parent by a line ----
     // A row is a dot at the end of its line, the helper's name, its model, context and time, and a press on the name
     // opens its own Details. The dot is purple while it works, green once it finished, red when an error stopped it, grey when it
-    // was stopped; one that ended is dim, and one at work has a ring that slowly grows out of its dot and fades, three times as it starts or its row changes.
+    // was stopped; one that ended is dim. Each is a still picture drawn with the pane, never a moving one (10 Dec, the person: "Icons
+    // can just be icons"): a moving picture is a frame of its own, which came in one by one after the pane, the tree drawing itself
+    // bit by bit at every opening (1 Dec)
     // The lines are drawn as a card's three dots are, which the app is seen to draw.
-    // The desktop draws each moving picture in a frame of its own and keeps that frame, its animation going on, only while the
-    // picture and the boxes it sits in stay the same; any change makes it anew, from its first moment (27 Nov: rings that turned
-    // a little and jumped back). There a moving mark is a picture of its own laid over the lines, which change as rows come and go.
-    // Only a moving mark is a frame: the lines and a still mark are plain pictures, drawn with the pane at once, where a frame each
-    // came in one by one after it, the tree drawing itself bit by bit at every opening (1 Dec), and each frame a page of its own
-    const twigPicture = (t: Twig, key: string, dot: string, isMoving: boolean, alt: string, shape?: Parameters<typeof twigSvg>[4]) =>
-      !('Svg' in table) ? null : isMoving && e.surface === 'desktop' ? (
+    const twigPicture = (t: Twig, key: string, dot: string, alt: string, shape?: Parameters<typeof twigSvg>[3]) =>
+      !('Svg' in table) ? null : (
         <Box key={key} flexShrink={0}>
-          <table.Svg key={`${key}-svg`} source={twigSvg(t, LINE, dot, true, shape, 'lines')} alt={alt} width={twigWidth(t)} height={LINE} />
-          <Box key={`${key}-moving`} position="absolute" top={0} left={0}>
-            <table.Svg key={`${key}-mark`} source={twigSvg(t, LINE, dot, true, shape, 'mark')} alt={alt} width={twigWidth(t)} height={LINE} isInteractive />
-          </Box>
-        </Box>
-      ) : (
-        <Box key={key} flexShrink={0}>
-          <table.Svg key={`${key}-svg`} source={twigSvg(t, LINE, dot, isMoving, shape)} alt={alt} width={twigWidth(t)} height={LINE} isInteractive={isMoving} />
+          <table.Svg key={`${key}-svg`} source={twigSvg(t, LINE, dot, shape)} alt={alt} width={twigWidth(t)} height={LINE} />
         </Box>
       )
     const twigLines = (t: Twig, key: string, status?: Todo['status']) =>
       'Svg' in table && e.surface !== 'terminal' ? (
-        twigPicture(t, key, status ? { working: LIVE, done: TWIG_ENDED, failed: TWIG_FAILED, stopped: '#808080' }[status] : '', status === 'working', status ? { working: 'Working', done: 'Done', failed: 'Failed', stopped: 'Stopped' }[status] : 'Ended')
+        twigPicture(t, key, status ? { working: LIVE, done: TWIG_ENDED, failed: TWIG_FAILED, stopped: '#808080' }[status] : '', status ? { working: 'Working', done: 'Done', failed: 'Failed', stopped: 'Stopped' }[status] : 'Ended')
       ) : (
         <Box key={key} flexDirection="row" flexShrink={0}>
           <Text dimColor>{twigText(t)}</Text>
@@ -916,16 +906,14 @@ const panelHooks = (on: On) => {
     }
     // In a small card: the helpers at work now or just ended, and any that one of those runs under; the rest are one closing
     // row, laid out as the others, that says how many have ended and opens the card's Details, where every helper is listed
-    // A job on the tree: its line ends in a dot in the colour of its kind (green a server, blue a download, purple a script),
-    // with a ring while it runs; then what it is, the latest line it wrote, dim, and its percent and time last
-    // (the row that stands for the commands folded away is a command's square in grey, with no ring: it is no one command)
+    // A job on the tree: its line ends in a still icon of its kind in its colour (cards.tsx twigIcon); then what it is, the latest
+    // line it wrote, dim, and its percent and time last
+    // (the row that stands for the commands folded away is a command's icon in grey: it is no one command)
     const isMore = (job: Job) => job.id.startsWith('more-')
     const MORE_COLOR = '#9A9A9A'
-    // (its ring turns for as long as it runs: a quiet one says so in its words, and its ring stopped while its row stayed, 27 Nov)
-    // (a screen's ring turns only while it is in use)
     const jobLines = (t: Twig, key: string, job: Job) =>
       'Svg' in table && e.surface !== 'terminal' ? (
-        twigPicture(t, key, isMore(job) ? MORE_COLOR : JOB_COLOR[job.kind], !isMore(job) && !(job.kind === 'screen' && t.one && !screenInUse(t.one)), isMore(job) ? 'More commands running' : JOB_WORD[job.kind], JOB_SHAPE[job.kind])
+        twigPicture(t, key, isMore(job) ? MORE_COLOR : JOB_COLOR[job.kind], isMore(job) ? 'More commands running' : JOB_WORD[job.kind], JOB_SHAPE[job.kind])
       ) : (
         <Box key={key} flexDirection="row" flexShrink={0}>
           <Text dimColor>{twigText(t)}</Text>
@@ -1149,7 +1137,7 @@ const panelHooks = (on: On) => {
     const endedLines = (t: Twig, key: string, run: EndedRun) =>
       'Svg' in table && e.surface !== 'terminal' ? (
         <Box key={key} flexShrink={0}>
-          <table.Svg key={`${key}-svg`} source={twigSvg(t, LINE, run.how === 'failed' ? TWIG_FAILED : '#808080', false, JOB_SHAPE[run.kind ?? 'script'])} alt={endedWord(run)} width={twigWidth(t)} height={LINE} />
+          <table.Svg key={`${key}-svg`} source={twigSvg(t, LINE, run.how === 'failed' ? TWIG_FAILED : '#808080', JOB_SHAPE[run.kind ?? 'script'])} alt={endedWord(run)} width={twigWidth(t)} height={LINE} />
         </Box>
       ) : (
         <Box key={key} flexDirection="row" flexShrink={0}>
