@@ -1,7 +1,7 @@
 // The line above the prompt drawn: how Claude uses this computer, each figure with its meter or speed, and the card a pointer resting
 // on one shows. What it draws comes from the looks in usage.ts; the part that looks (src/codopus/usage.tsx) keeps the figures
 import type { ElementTable } from 'claude-code'
-import { batteryShown, batterySvg, chartSvg, degreeText, gbText, HISTORY_SPAN, isBatteryHot, isBatteryLow, isChipHot, isMemoryHigh, leftText, meterOf, pctText, rateText, USAGE_AMBER, USAGE_PURPLE, usageSvg } from './usage'
+import { batteryShown, batterySvg, chartSvg, degreeText, gbText, HISTORY_SPAN, isBatteryLow, isMemoryHigh, leftText, meterOf, pctText, rateText, USAGE_AMBER, USAGE_PURPLE, usageSvg } from './usage'
 import type { UsageBattery, UsageFigures, UsageHeat, UsagePoint, UsageTop } from './usage'
 
 type Ui = ElementTable
@@ -232,24 +232,22 @@ export const usageDrawn = (ui: Ui, f: UsageFigures, history: { points: UsagePoin
   const isHigh = isMemoryHigh(f)
   const words = usageWords(f, space)
   const cards = usageCards(f, history, machine, space)
-  // A temperature after its figure, amber when hot
-  const one = (key: string, card: UsageCard | undefined, svg: { source: string; width: number; height: number }, alt: string, value: string, unit: string, color?: string, heat?: [number | undefined, boolean]) => (
+  const one = (key: string, card: UsageCard | undefined, svg: { source: string; width: number; height: number }, alt: string, value: string, unit: string, color?: string) => (
     // A member of a group must change how it looks, or the desktop app never wires it to the pointer: hence the fill
     <Box key={`usage-${key}`} flexDirection="row" flexShrink={0} alignItems="center" hover={{ scope: `usage-${key}`, backgroundColor: fill }}>
       <Svg key={`usage-${key}-${svg.source.length}-${hashOf(svg.source)}`} source={svg.source} alt={alt} width={svg.width} height={svg.height} />
       <Text color={color} wrap="truncate-end">
         {value}
         <Text dimColor={!color} color={color}>{unit}</Text>
-        {heat?.[0] !== undefined ? <Text color={heat[1] ? USAGE_AMBER : undefined}>{` ${degreeText(heat[0])}`}<Text dimColor={!heat[1]} color={heat[1] ? USAGE_AMBER : undefined}>°</Text></Text> : null}
       </Text>
       {card ? usageCardDrawn(ui, `usage-${key}`, card, Svg) : null}
     </Box>
   )
   return [
     one('memory', cards.memory, usageSvg('memory', { claude: f.memClaude / f.memTotal, used: f.memUsed / f.memTotal, isHigh }), words.memory, gbText(f.memUsed), ' GB', isHigh ? USAGE_AMBER : undefined),
-    f.cpu === undefined ? null : one('cpu', cards.cpu, usageSvg('cpu', { claude: f.cpuClaude ?? 0, used: f.cpu }), words.cpu, pctText(f.cpu), '%', undefined, [f.heat?.cpu, isChipHot(f.heat, 'cpu')]),
-    f.gpu === undefined ? null : one('gpu', cards.gpu, usageSvg('gpu', { claude: f.gpuClaude ?? 0, used: f.gpu }), words.gpu, pctText(f.gpu), '%', undefined, [f.heat?.gpu, isChipHot(f.heat, 'gpu')]),
-    f.battery ? one('battery', cards.battery, batterySvg(f.battery), words.battery, `${f.battery.pct}`, `%${batteryAfter(f.battery)}`, isBatteryLow(f.battery) ? USAGE_AMBER : undefined, [f.heat?.battery, isBatteryHot(f.heat)]) : null,
+    f.cpu === undefined ? null : one('cpu', cards.cpu, usageSvg('cpu', { claude: f.cpuClaude ?? 0, used: f.cpu }), words.cpu, pctText(f.cpu), '%'),
+    f.gpu === undefined ? null : one('gpu', cards.gpu, usageSvg('gpu', { claude: f.gpuClaude ?? 0, used: f.gpu }), words.gpu, pctText(f.gpu), '%'),
+    f.battery ? one('battery', cards.battery, batterySvg(f.battery), words.battery, `${f.battery.pct}`, `%${batteryAfter(f.battery)}`, isBatteryLow(f.battery) ? USAGE_AMBER : undefined) : null,
     f.disk === undefined ? null : one('disk', cards.disk, usageSvg('disk'), words.disk, rateText(f.disk)[0], ` ${rateText(f.disk)[1]}`),
     f.net === undefined ? null : one('net', cards.net, usageSvg('net'), words.net, rateText(f.net)[0], ` ${rateText(f.net)[1]}`),
   ]

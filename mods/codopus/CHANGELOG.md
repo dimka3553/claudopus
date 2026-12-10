@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.478 · 10 December 2026
+- The temperatures are off the stats line itself: they show only when you rest the pointer on the processor, graphics, battery or disk figure, in its card.
+
 ## 0.2.477 · 10 December 2026
 - Each task's screen is its own. A task's command on the screen of another task is turned back, a task in another chat that was given the same name is told to start a screen of its own, and a window of another task's app that lands on a screen for a moment is never read or pressed there.
 - The windows that View screen opens for two tasks no longer lie exactly one over the other, where the second hid the first and both tasks looked to be on one screen: each opens a step to the side of the last.
