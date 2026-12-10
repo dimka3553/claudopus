@@ -15,7 +15,7 @@
 // the Mac `host`) or a key (`name`, none for the box that asks a key's name). text asks in one line, details says where it goes
 // isOwn: a task's own question for a key (the ask tool's `key`, kept on its card as keyAsk), drawn as its key's box at once with no
 // runner waiting: what is pasted is saved by the panel itself under the key's name, replacing a saved one, and the task is told
-type Asked = { id: string; kind: 'password' | 'key'; name?: string; host?: string; text: string; details: string; at: number; chat?: string; command?: string; key?: string; call?: string; agent?: string; card?: string; isOwn?: boolean; site?: string; fields?: SignField[] }
+type Asked = { id: string; kind: 'password' | 'key'; name?: string; host?: string; text: string; details: string; at: number; chat?: string; command?: string; key?: string; call?: string; agent?: string; card?: string; isOwn?: boolean; site?: string; fields?: SignField[]; form?: string; screen?: string; pictures?: string[] }
 // The Bash calls of this chat that run bin/admin or bin/secret, by call id, with their command: a box is drawn only for a request of
 // this chat's own while one of them runs (one sent to the background for BOX_OLD after it began), and says which command asked. A
 // request no runner of this chat could have made, however it is worded, is drawn nowhere
@@ -172,7 +172,7 @@ const lookBoxes = async ($: EngineInterface) => {
   // Each task's own question for a key, on its card, while it is not answered
   for (const card of cards) for (const ask of keyAsksOf(card)) {
     const id = ownBoxId(card.id, ask.at)
-    if (!card.chat && !boxSent.has(id)) found.push({ id, kind: 'key', name: ask.name, text: ask.text, details: ask.details, at: ask.at, chat: boxChat, agent: ask.from, card: card.id, isOwn: true, ...(ask.fields ? { site: ask.site, fields: ask.fields } : {}) })
+    if (!card.chat && !boxSent.has(id)) found.push({ id, kind: 'key', name: ask.name, text: ask.text, details: ask.details, at: ask.at, chat: boxChat, agent: ask.from, card: card.id, isOwn: true, ...(ask.fields ? { site: ask.site, fields: ask.fields } : {}), ...(ask.form ? { form: ask.form, screen: ask.screen, ...(ask.pictures?.length ? { pictures: ask.pictures } : {}) } : {}) })
   }
   found.sort((a, b) => a.at - b.at)
   for (const one of found) {
@@ -308,7 +308,9 @@ const ownKeyKept = async ($: EngineInterface, one: Asked, label: string, told: s
 // one left empty takes what the person's details hold. Above the chat every field is typed before Send; where the block has the
 // one field itself (the terminal) each value typed is the next field's. With all of them in, a field with a `key` goes into the
 // keychain under it as a pasted key does, the rest into the details (bin/details), and the task is told the names
-const signGot = (one: Asked, field: SignField) => barKeyTyped.get(`${one.id} ${field.name}`) || field.value || ''
+// (a form's field left empty takes what was saved for it before: FORM_KEPT stands for it, as its value is never read here)
+const FORM_KEPT = '\u0000saved'
+const signGot = (one: Asked, field: SignField) => barKeyTyped.get(`${one.id} ${field.name}`) || field.value || (field.isSaved ? FORM_KEPT : '')
 const signNext = (one: Asked) => one.fields?.find(field => !signGot(one, field))
 const keepSignIn = async ($: EngineInterface, one: Asked, value: string) => {
   const id = one.id
@@ -319,6 +321,7 @@ const keepSignIn = async ($: EngineInterface, one: Asked, value: string) => {
   boxTries.set(id, (boxTries.get(id) ?? 0) + 1)
   const lacks = signNext(one)
   if (lacks) return void ((value ? boxSaid.delete(id) : boxSaid.set(id, `${lacks.label} is still needed.`)), drawAgain($))
+  if (one.form) return void (await keepForm($, one))
   const got = (field: SignField) => signGot(one, field)
   const root = pluginRoot($)
   const saves = [...fields.filter(field => field.key).map(field => ({ argv: [`${root}/bin/keyring`, 'set', 'claudopus-secret', field.key ?? '', `Codopus: ${field.key}`], stdin: `${got(field)}\n` })), ...signRecord(one.site ?? '', fields, got).map(args => ({ argv: [`${root}/bin/details`, ...args], stdin: '' }))]
@@ -329,6 +332,32 @@ const keepSignIn = async ($: EngineInterface, one: Asked, value: string) => {
   const told = SIGN_IN_GIVEN(root, one.site ?? '', fields, got)
   for (const field of fields) barKeyTyped.delete(`${id} ${field.name}`)
   await ownKeyKept($, one, `You gave the sign-in for ${one.site}`, told)
+}
+// A form's details (tools.tsx, formOf): each one typed goes into this Mac's store under its key, apart from the keys a command
+// may use, and Codopus fills each into its field of the page on the task's screen (`screen NAME set PART --key KEY`, which reads
+// the store itself and never says the value back). The task is told only which fields are filled in
+const keepForm = async ($: EngineInterface, one: Asked) => {
+  const id = one.id
+  const fields = one.fields ?? []
+  const root = pluginRoot($)
+  boxSaid.set(id, 'Filling it in…')
+  drawAgain($)
+  for (const field of fields) {
+    const typed = barKeyTyped.get(`${id} ${field.name}`)
+    if (!typed) continue
+    const r = await runOn($, [`${root}/bin/keyring`, 'set', FORM_SERVICE, field.key ?? '', `Codopus form: ${field.key}`], { stdin: `${typed.trim()}\n`, timeoutMs: 15_000 }).catch(() => ({ exitCode: -1 }))
+    if (r.exitCode !== 0) return void (boxSaid.set(id, `It couldn't be saved in ${keptWhere()}. Try again.`), await log($, `form ${one.form} not kept: ended ${r.exitCode}`), drawAgain($))
+  }
+  const said = new Map<string, string>()
+  for (const field of fields) {
+    if (!field.into || !one.screen) continue
+    const r = await runOn($, [`${root}/bin/screen`, one.screen, 'set', field.into, '--key', field.key ?? ''], { timeoutMs: 45_000 }).catch(err => ({ exitCode: -1, stdout: '', stderr: String(err) }))
+    said.set(field.name, r.exitCode === 0 ? '' : cut(oneLine(r.stderr || r.stdout).replace(/^screen: /, ''), 160) || 'it could not be filled in')
+  }
+  const told = FORM_GIVEN(root, one.screen ?? '', one.form ?? '', fields, field => said.get(field.name))
+  for (const field of fields) barKeyTyped.delete(`${id} ${field.name}`)
+  await log($, `form ${one.form} on ${one.card}: ${[...said.values()].filter(why => !why).length} of ${fields.length} fields filled into its screen`)
+  await ownKeyKept($, one, `You filled in ${one.form}`, told)
 }
 // A task's own key question answered: gone from its card, and its task told what was done
 const ownKeyDone = async ($: EngineInterface, one: Asked, text: string, label: string) => {

@@ -13,7 +13,7 @@
     "3": "the person has the screen now: `screen NAME wait` ends when they hand it back",
     "4": "no such screen: start it",
     "5": "already there",
-    "7": "held for the person's press on a confirmation card: a press that pays, sends or deletes something that can't be undone (in a page or in any Mac app), or an app or a folder not on their list. Run the same command again through your Bash tool; Codopus asks them, and it goes through once they press",
+    "7": "held for the person's press on a confirmation card: a press that pays, sends, deletes something that can't be undone, accepts terms or creates an account (in a page or in any Mac app), or an app or a folder not on their list. Run the same command again through your Bash tool; Codopus asks them, and it goes through once they press",
     "69": "not on this system (a Mac with macOS 14 or later only)"
   },
   "verbs": [
@@ -28,6 +28,8 @@
     {"verb": "click", "args": "e12 | WORDS [--near WORDS] | X Y [--right] [--double] [--triple] [--shift] [--cmd] [--alt] [--ctrl] [--pointer] [--reader]", "does": "A real mouse's press where the part is drawn: by short name, by name or icon (click Continue, click button Close, click trash; --near tells several alike apart), or at a spot, saying what it landed on."},
     {"verb": "hover", "args": "e12 | WORDS | X Y", "does": "Rest the pointer there, for what shows only then (a menu, a tooltip)."},
     {"verb": "set", "args": "e12|WORDS VALUE", "does": "Set a part and read it back: a field typed over, a box or switch on or off, a slider to a number, a choice in a list, a date (2026-12-25) or time (14:30)."},
+    {"verb": "js", "args": "CODE --form FORM_NAME", "does": "Keep one detail a page on the screen shows (an account number on the person's own bank page), unread, under FORM_NAME (capitals, digits and _, starting with FORM_): only its length is said. Fill it into another page's field with set PART --key FORM_NAME."},
+    {"verb": "set", "args": "e12|WORDS --key KEY", "does": "Fill a field with a detail the person typed in a form of their own (the ask tool's `form`), saved under KEY. It is never shown to you: no answer says it back, pictures cover the field, and js waits until the page has sent or cleared it."},
     {"verb": "type", "args": "TEXT | --key KEY", "does": "Type into what has the typing cursor. --key KEY types the key or password saved as KEY straight from the keychain, unread."},
     {"verb": "key", "args": "KEYS...", "does": "Keys such as enter, tab, escape, down, cmd+a. In a list of choices `key down` moves, the answer says which is chosen, `key enter` takes it."},
     {"verb": "scroll", "args": "[X Y | e12 | NAME] DY|top|end|N% [--until WORDS]", "does": "Turn the wheel over a list or frame (or the page), by pixels down (negative: up) or to top, end, 40%; --until goes a view at a time until WORDS show."},

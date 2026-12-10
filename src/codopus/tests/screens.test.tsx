@@ -287,3 +287,65 @@ test("a note that says an app shows on the task's own screen while no window of 
   await pane.unmount()
   await settle()
 })
+
+test("details a task does not type are a form above the chat: asked with `form`, its boxes stand under the form's name, each typed value goes into the store apart from the keys a command may use, Codopus fills each into its field on the task's screen and the task is told only which are filled; asked again, what is saved needs no typing; and a question that hands the typing to the person on the task's screen is turned back (10 Dec: a task kept asking the person to type a routing and an account number into Stripe on View screen)", async ($, on) => {
+  const sets: string[][] = []
+  const { files, appended, logged, clock } = world(runsFirst(on, argv => {
+    if (!/\/bin\/screen$/.test(String(argv[0])) || argv[2] !== 'set') return undefined
+    sets.push(argv.slice(1))
+    const isGone = argv[3] === 'e43' && sets.length < 3
+    return ran('', isGone ? 1 : 0, isGone ? 'screen: no part e43 is on the screen' : '')
+  }), { env: { CODOPUS_ASKS: '' } })
+  await $.session.start(start)
+  await $.agent.spawn({ ...spawn, description: 'Connect the bank', prompt: 'Connect the Clipify bank account to Stripe' } as never)
+  const list = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
+  const bar = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
+  await $.tool.call({ tool: 'Bash', tool_use_id: 's1', agentId: 'a1', command: "'/mods/codopus/bin/screen' connect-bank start", description: 'Serve its own screen', run_in_background: true } as never)
+  await until(async () => list.find({ type: 'Text', text: 'Using its own screen' }))
+  const ask = async (id: string, more: Record<string, unknown>) => String((await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: id, agentId: 'a1', ...more } as never)).result)
+  const texts = async (site: typeof list) => (await site.findAll({ type: 'Text' })).map(one => String(one.text ?? ''))
+  const ABOUT = 'Stripe asks for the routing number and the account number of the new bank account.'
+  // Their typing is never asked for on the task's screen
+  expect(await ask('h1', { text: 'Type the routing number and the account number into the form on my screen, then Hand back', details: ABOUT, screen: true })).toMatch(/^Not shown: details the person types are never typed on your screen\. Ask again with `form`/)
+  expect(await ask('h0', { text: 'Fill it in?', details: ABOUT, form: 'Clipify Labs bank account', fields: ['Routing number', 'Account number'], into: ['e41'] })).toMatch(/^Not shown: `form` says in a few plain words what the details are/)
+  // Asked: the form is above the chat at once, under its own name, a box for each field
+  const form = { text: 'Fill in the Clipify Labs bank account on Stripe?', details: ABOUT, form: 'Clipify Labs bank account', fields: ['Routing number', 'Account number'], into: ['e41', 'e43'] }
+  expect(await ask('f1', form)).toMatch(/^Shown above the chat and on your card as a form for Clipify Labs bank account: Routing number, Account number\. It is typed there by the person, never on your screen\. Codopus saves each detail in the keychain, where you never read it, fills it straight into its field on your screen/)
+  expect(await until(async () => list.find({ type: 'Text', text: 'Fill in the Clipify Labs bank account on Stripe?' }))).toBeDefined()
+  expect(await list.find({ type: 'Text', text: 'Form' })).toBeDefined()
+  const boxesNow = async () => {
+    const got = await bar.findAll({ type: 'Input' } as never)
+    return got.length === 2 ? got : undefined
+  }
+  const inputs = await until(boxesNow)
+  for (const line of ['↳ Clipify Labs bank account for “Connect the bank”', 'Routing number', 'Account number']) expect(await texts(bar)).toContain(line)
+  expect((await bar.findAll({ type: 'Button' })).map(one => String(one.props.label))).toContain('Fill it in')
+  await bar.input({ key: inputs?.[0]?.key ?? '', text: '121145307' })
+  expect(await until(async () => bar.find({ type: 'Text', text: 'Account number is still needed.' }))).toBeDefined()
+  expect(sets).toEqual([])
+  await bar.input({ key: (await until(boxesNow))?.[1]?.key ?? '', text: '000123456789' })
+  // Saved apart from the keys commands use, and filled by Codopus into the fields the task named; one it could not fill is the
+  // task's to fill, unread
+  const ROUTING = 'FORM_CLIPIFY_LABS_BANK_ACCOUNT_ROUTING_NUMBER'
+  const ACCOUNT = 'FORM_CLIPIFY_LABS_BANK_ACCOUNT_ACCOUNT_NUMBER'
+  expect(await until(async () => files.get(`keyring:claudopus-form/${ACCOUNT}`))).toBe('000123456789')
+  expect([files.get(`keyring:claudopus-form/${ROUTING}`), [...files.keys()].filter(one => one.startsWith('keyring:claudopus-secret/'))]).toEqual(['121145307', []])
+  const told = await until(async () => appended.find(line => line.startsWith('a1: ') && line.includes('typed Clipify Labs bank account in its form above the chat')))
+  expect(sets).toEqual([['connect-bank', 'set', 'e41', '--key', ROUTING], ['connect-bank', 'set', 'e43', '--key', ACCOUNT]])
+  expect(told).toMatch(/each detail is saved in the keychain, where you never read it\. Codopus filled into the page on your screen: Routing number into e41\. Not filled in yet \(Account number: no part e43 is on the screen\): fill these yourself, unread, Account number with `\S*bin\/screen connect-bank set PART --key FORM_CLIPIFY_LABS_BANK_ACCOUNT_ACCOUNT_NUMBER`/)
+  expect((await until(async () => list.find({ type: 'Text', text: '✓ You filled in Clipify Labs bank account' })))?.props.dimColor).toBe(true)
+  expect(await bar.findAll({ type: 'Input' } as never)).toEqual([])
+  for (const value of ['121145307', '000123456789']) expect([...logged, ...appended, ...(await texts(list)), ...(await texts(bar))].some(line => line.includes(value))).toBe(false)
+  // Asked again (the site refused one): each box says it is saved, and Fill it in with nothing typed fills what is saved
+  await clock.advance(60_000)
+  expect(await ask('f2', form)).toMatch(/^Shown above the chat and on your card as a form for Clipify Labs bank account: Routing number \(saved already\), Account number \(saved already\)\./)
+  expect(await until(async () => ((await texts(bar)).includes('Routing number · saved, or type another') ? true : undefined))).toBe(true)
+  await bar.press({ key: String((await bar.findAll({ type: 'Button' })).find(one => one.props.label === 'Fill it in')?.key) })
+  expect(await until(async () => (sets.length === 4 ? true : undefined))).toBe(true)
+  expect(await until(async () => appended.filter(line => line.startsWith('a1: ') && line.includes('Codopus filled into the page on your screen: Routing number into e41, Account number into e43.')).length || undefined)).toBe(1)
+  expect(files.get(`keyring:claudopus-form/${ROUTING}`)).toBe('121145307')
+  await until(async () => ((await bar.findAll({ type: 'Input' } as never)).length === 0 ? true : undefined))
+  await clock.advance(1000)
+  await bar.unmount()
+  await list.unmount()
+})

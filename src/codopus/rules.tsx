@@ -5,7 +5,7 @@ const NO_COPY = () =>
 const NO_SWITCH = (folder: string) => named(NO_SWITCH_SAID(folder))
 const NO_EDIT_OWN = (folder: string) => named(NO_EDIT_OWN_SAID(folder))
 const NO_MEMORY_BASH = () =>
-  named("Change {name}'s own settings and texts (config.json, the memory folder's rules and roles, a repo's release.local) only with the Edit or Write tool, never a command: the change then waits on the task's card for {name}'s press. To read one, use the Read tool, or cat or jq.")
+  named(OWN_FILES_RULE)
 // How long the names of kept keys are trusted before they are asked again
 const SECRETS_MS = 60_000
 // The first line of what the mod adds to every brief: the work's own rules and where the chat's words are. The panel leaves it out

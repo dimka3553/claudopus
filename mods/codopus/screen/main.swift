@@ -60,6 +60,9 @@ screen NAME click X Y               the same press at a spot, whatever is there;
 screen NAME hover WORDS | X Y       rest the pointer there, for what shows only under it: a menu, a tooltip
 screen NAME set WORDS VALUE         set a part and read it back: a field typed over, a box or switch on or off, a slider to a
                                     number, a choice in a list, a date (2026-12-25) or time (14:30), as in: set Volume 70
+screen NAME set WORDS --key KEY     fill a field with a detail the person typed in a form of their own (ask's `form`), saved
+                                    under KEY: it is never shown to you. No answer says it back, pictures cover the field,
+                                    and `js` waits until the page has sent or cleared it
 screen NAME type TEXT               type into what was last clicked
 screen NAME key KEYS...             keys such as enter, tab, escape, cmd+a, shift+tab, down
 screen NAME scroll [X Y|NAME] DY    turn the wheel at X Y, over the list or area of that name (or over the page) by DY pixels down (negative: up), or to top,
@@ -94,7 +97,7 @@ screen check                        whether this Mac lets it take pictures and u
 Each part `look` reads has a short name, as e12, kept while the part is there however it scrolls or moves: click, hover, set,
 drag and scroll take it in place of words (click e12). --json after any verb: the answer as one line of JSON.
 X and Y are pixels from the screen's top left corner, as in its pictures.
-Exit 7: held for the person's press on a card: a press that pays, sends or deletes something that can't be undone, in a page
+Exit 7: held for the person's press on a card: a press that pays, sends, deletes, accepts terms or creates an account, in a page
 or in any Mac app, or an app or a folder not on their list.
 A screen nobody uses costs next to nothing: its browser is hidden while its page moves unseen, and closed once the screen has
 stood still for ten minutes, to open again with the same pages and sign-ins at your next step, which then says so.
@@ -1041,6 +1044,18 @@ func marked(_ img: CGImage, _ marks: [(n: Int, r: CGRect)]) -> CGImage? {
 }
 
 /// A picture with one part outlined thick in red, a little outside it, so what it shows under the outline stays readable.
+/// The picture with those parts painted over: fields that hold what the person typed in a form of their own.
+func covered(_ img: CGImage, _ boxes: [CGRect], scale: CGFloat = 1) -> CGImage? {
+    let W = img.width, H = img.height
+    guard let ctx = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+    ctx.draw(img, in: CGRect(x: 0, y: 0, width: W, height: H))
+    ctx.setFillColor(CGColor(red: 0.55, green: 0.57, blue: 0.62, alpha: 1))
+    for b in boxes {
+        let r = CGRect(x: b.minX * scale, y: CGFloat(H) - b.maxY * scale, width: b.width * scale, height: b.height * scale).insetBy(dx: 3 * scale, dy: 3 * scale)
+        ctx.addPath(CGPath(roundedRect: r, cornerWidth: min(4 * scale, r.width / 2), cornerHeight: min(4 * scale, r.height / 2), transform: nil)); ctx.fillPath()
+    }
+    return ctx.makeImage()
+}
 func outlined(_ img: CGImage, _ box: CGRect, scale: CGFloat = 1) -> CGImage? {
     let W = img.width, H = img.height
     guard let ctx = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
@@ -1291,6 +1306,48 @@ enum Focus { case none, app(pid_t) }
     private var mindedAt = Date.distantPast
     private var still: (squares: [UInt64], since: Date)?
     private var typedAt: (at: Date, url: String)?
+    /// What the person typed in a form of their own above their chat, filled into a field here from the keychain (`set PART --key`):
+    /// never said back to the task. Each answer has them taken out, a picture of the screen has the fields that hold them covered,
+    /// and `js` waits while the page still holds one (10 Dec, the person: "it just pastes them directly into Stripe ... maybe
+    /// Claude wouldn't even have it in its context").
+    private var sealedValues: [String] = []
+    private func sealedPattern(_ v: String) -> NSRegularExpression? {
+        try? NSRegularExpression(pattern: v.map { NSRegularExpression.escapedPattern(for: String($0)) }.joined(separator: "[\\s\u{a0}-]*"))
+    }
+    private func holdsSealed(_ text: String) -> Bool {
+        sealedValues.contains { v in sealedPattern(v).map { $0.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil } ?? text.contains(v) }
+    }
+    private func unsaid(_ v: Any) -> Any {
+        if let s = v as? String {
+            var t = s
+            for x in sealedValues {
+                if let re = sealedPattern(x) { t = re.stringByReplacingMatches(in: t, range: NSRange(t.startIndex..., in: t), withTemplate: "[hidden]") } else { t = t.replacingOccurrences(of: x, with: "[hidden]") }
+            }
+            return t
+        }
+        if let d = v as? [String: Any] { return d.mapValues { unsaid($0) } }
+        if let a = v as? [Any] { return a.map { unsaid($0) } }
+        return v
+    }
+    /// Whether the page still holds, in a field, something filled in from the person's form.
+    private func pageHoldsSealed() async -> Bool {
+        guard !sealedValues.isEmpty else { return false }
+        let list = "[" + sealedValues.map { jsWords($0.filter { !$0.isWhitespace && $0 != "-" }) }.joined(separator: ",") + "]"
+        let got = try? await script("(()=>{const s=\(list);return [...document.querySelectorAll('input,textarea')].some(e=>{const v=String(e.value||'').replace(/[\\s-]/g,'');return v&&s.some(x=>v.includes(x))})?'holds':'clear'})()")
+        return got == "holds"
+    }
+    /// `set PART --key`: a field typed over with a detail from the person's form, and nothing of it read back.
+    private func fill(_ words: String, with value: String) async throws -> String {
+        let f = try await find(words, in: nil)
+        guard let p = f.part, ["field", "password field"].contains(p.kind) else { throw Trouble("\(f.said) is no field to fill in: `screen \(name) look` names the page's fields") }
+        if value.count >= 4, !sealedValues.contains(value) { sealedValues.append(value) }
+        _ = try await click(f.at, right: false, count: 1)
+        try? await Task.sleep(nanoseconds: 120_000_000)
+        try await press(stroke("cmd+a")!)
+        try await type(value)
+        say("Filled in \(value.count) characters")
+        return "filled \(p.kind) \"\(p.name)\" with \(value.count) characters of the person's saved details, which are never shown to you: `look` says it is filled, with what it holds hidden"
+    }
     private let restAfter = Double(env["CODOPUS_SCREEN_REST"] ?? "") ?? 60
     private let sleepAfter = Double(env["CODOPUS_SCREEN_SLEEP"] ?? "") ?? 600
     private var paceFast = true
@@ -1553,6 +1610,7 @@ enum Focus { case none, app(pid_t) }
         let isView = verb == "view" && req["control"] as? Bool != true
         let note = isView ? "" : await rouse(startsIt: !["accounts", "wait", "back", "person-close", "app", "menu"].contains(verb))
         var res = await act(req)
+        if !sealedValues.isEmpty, let clean = unsaid(res) as? [String: Any] { res = clean }
         usedAt = Date()
         if isView { Task { @MainActor in let n = await self.rouse(); if !n.isEmpty { self.rousedNote = n } } }
         if !note.isEmpty { res["note"] = note } else if !isView, !rousedNote.isEmpty { res["note"] = rousedNote; rousedNote = "" }
@@ -1569,6 +1627,7 @@ enum Focus { case none, app(pid_t) }
         var o: [String: Any] = ["at": ISO8601DateFormatter().string(from: Date()), "screen": name, "do": verb, "ok": res["ok"] as? Bool == true]
         if let c = res["code"] as? Int { o["code"] = c }
         for k in ["words", "near", "x", "y", "x2", "y2", "keys", "path", "app", "args", "url", "from", "to", "value", "over", "dy", "until", "what", "by", "right", "double", "pointer"] {
+            if k == "value", req["quiet"] as? Bool == true { continue }
             if let v = req[k], !(v is NSNull), !((v as? Bool) == false), !((v as? String) == ""), !((v as? [Any])?.isEmpty ?? false) { o[k] = v }
         }
         if let t = req["text"] as? String { o["text"] = req["quiet"] as? Bool == true ? "(\(t.count) characters, not kept here)" : String(t.prefix(300)) }
@@ -1603,6 +1662,11 @@ enum Focus { case none, app(pid_t) }
             case "shot":
                 let path = req["path"] as? String ?? ""
                 var img = try await picture(), more = ""
+                if !sealedValues.isEmpty {
+                    // the fields that hold what the person typed in their form are covered in every picture
+                    let held = await parts().parts.filter { ["field", "date field", "time field"].contains($0.kind) && $0.r.width > 0 && holdsSealed($0.state) }.map(\.r)
+                    if !held.isEmpty, let m = covered(img, held, scale: CGFloat(img.width) / max(1, size.width)) { img = m }
+                }
                 if let z = (req["zoom"] as? [NSNumber])?.map({ CGFloat($0.doubleValue) }), z.count >= 2 {
                     // a part of the screen drawn large, for what is too small to tell apart or to aim at
                     let w = z.count >= 4 ? max(z[2], 40) : 320, h = z.count >= 4 ? max(z[3], 30) : 200
@@ -1710,6 +1774,7 @@ enum Focus { case none, app(pid_t) }
                 guard let before else { return ["ok": true, "text": ""] }
                 return ["ok": true, "text": (named.isEmpty ? "" : named + ": ") + "the pointer rests at \(Int(p.x)),\(Int(p.y))" + (named.isEmpty ? whatAt(p, before.parts) : "") + (await changes(since: before, nothing: "resting the pointer there shows nothing more"))]
             case "set":
+                if isQuiet { return ["ok": true, "text": try await fill(req["words"] as? String ?? "", with: req["value"] as? String ?? "")] }
                 let before = await snap()
                 let said = try await set(req["words"] as? String ?? "", to: req["value"] as? String ?? "", before)
                 return ["ok": true, "text": said + (await changes(since: before, butCursor: true, nothing: "the page shows no other change"))]
@@ -1822,6 +1887,7 @@ enum Focus { case none, app(pid_t) }
                 return ["ok": true, "text": said]
             case "js":
                 if let refused = await held(.js(req["code"] as? String ?? "")) { return refused }
+                if await pageHoldsSealed() { return ["ok": false, "code": 2, "text": "this page holds details the person typed in a form of their own, which are never read back, so `js` waits until the page has sent or cleared them. Use look, click, set and key meanwhile"] }
                 return ["ok": true, "text": try await script(req["code"] as? String ?? "")]
             case "aim":
                 return try await aimAnswer(req)
@@ -5021,6 +5087,10 @@ let notCommitStart = "^(cancel|close|back|next|continue|review|edit|done|ok|sign
 let namedCommitStart = "^(close (my |the |this )?account|cancel (my |the |this )?(subscription|plan|account|membership))\\b"
 let commitWords = "\\b(send|pay|confirm|submit|transfer|withdraw|approve|authori[sz]e|place (my )?order|buy|purchase|check ?out|delete|remove|close (my |the |this )?account|cancel (my |the |this )?(subscription|plan|account|membership)|deactivate|revoke|publish|deploy|subscribe|upgrade|wire|complete (purchase|order|payment|transfer))\\b"
 let strongWords = "\\b(delete|close|deactivate|cancel) (my |the |this )?(account|workspace|organi[sz]ation|project|repository|team)\\b|\\bpermanently delete\\b|\\bdelete forever\\b"
+// (a press that agrees to terms or creates an account is the person's to say yes to, on any site: 10 Dec, Stripe's "Agree and
+// continue" on its debit terms, which the task pressed for and the person was asked about in words they could not follow)
+let agreeWords = "^(i )?agree\\b|\\bagree (and|&|to)\\b|\\baccept (and |& )?(the |these |our |all )?(terms|agreement|conditions)\\b|^accept (and|&) continue\\b|\\bcreate (my |an |your )?account\\b"
+func isAgree(_ label: String) -> Bool { rx(labelWords(label), agreeWords) }
 let scriptActs = "\\.click\\s*\\(|\\.submit\\s*\\(|requestSubmit|dispatchEvent\\s*\\(\\s*new\\s+(Mouse|Pointer|Keyboard|Submit)Event|new\\s+Event\\s*\\(\\s*['\"](click|submit)|fetch\\s*\\([\\s\\S]*method\\s*:\\s*['\"](POST|PUT|PATCH|DELETE)|XMLHttpRequest|sendBeacon"
 let amountPattern = "[$€£]\\s?\\d[\\d,]*(\\.\\d{1,2})?|\\d[\\d,]*(\\.\\d{1,2})?\\s?(USD|EUR|GBP|CAD|AUD)"
 let pressRoles = ["AXButton", "AXLink", "AXMenuItem", "AXMenuButton", "AXPopUpButton", "AXRadioButton", "AXCheckBox"]
@@ -5033,6 +5103,7 @@ func isStrong(_ label: String) -> Bool { rx(labelWords(label), strongWords) }
 func isCommit(_ label: String) -> Bool {
     let l = labelWords(label)
     if l.isEmpty { return false }
+    if rx(l, agreeWords) { return true }
     if rx(l, notCommitStart), !isStrong(l), !rx(l, namedCommitStart) { return false }
     return rx(l, commitWords)
 }
@@ -5144,10 +5215,11 @@ func aimRequest(_ words: [String]) -> [String: Any]? {
     func aimAnswer(_ req: [String: Any]) async throws -> [String: Any] {
         func num(_ k: String) -> CGFloat { CGFloat((req[k] as? NSNumber)?.doubleValue ?? 0) }
         let press: Press
+        var landed: Part?
         switch req["verb"] as? String ?? "" {
         case "click":
             var p = CGPoint(x: num("x"), y: num("y"))
-            if let words = req["words"] as? String { p = try await find(words, in: nil).at }
+            if let words = req["words"] as? String { let f = try await find(words, in: nil); p = f.at; landed = f.part }
             press = .click(p)
         case "key": press = .key(req["keys"] as? [String] ?? [])
         case "type": press = .type(req["text"] as? String ?? "")
@@ -5157,7 +5229,16 @@ func aimRequest(_ words: [String]) -> [String: Any]? {
         case "browser": press = .page(req["url"] as? String ?? "")
         default: return ["ok": false, "code": 2, "text": "aim takes what click, key, type, js, menu, app or browser would take, as in: screen \(name) aim click Send"]
         }
-        return ["ok": true, "text": await aim(press).json]
+        let a = await aim(press)
+        // A press that needs no confirmation still says what it lands on and where, for a card that shows it to the person (a
+        // command of the task's that Claude Code stopped: "Press “Agree and continue” on dashboard.stripe.com?")
+        if !a.need, let part = landed, !part.name.isEmpty {
+            var o: [String: Any] = ["need": false, "button": part.name, "kind": part.kind]
+            if part.r.width > 0 { o["box"] = [part.r.minX, part.r.minY, part.r.width, part.r.height].map { Int($0.rounded()) } }
+            if let el = part.el, let page = pagesHolding(el).last { let at = address(page); o["site"] = at.host; o["url"] = at.url }
+            return ["ok": true, "text": jsonLine(o)]
+        }
+        return ["ok": true, "text": a.json]
     }
 
     /// Before a press: held, with what to say, when it would pay, send or delete something that can't be undone, or open an app
@@ -5176,7 +5257,8 @@ func aimRequest(_ words: [String]) -> [String: Any]? {
             let what = a.allow == "app" ? "the app \(a.site) is not on the person's list of apps a task's screen may open" : "\(a.site) is not on the person's list of folders a task's screen may open files in"
             return ["ok": false, "code": 7, "aim": a.dict, "text": "Codopus holds this: \(what), so it waits for their press on a card that allows it, once, for good. Run the same command again through your Bash tool, where Codopus asks them; it goes through once they allow it. Where there is another way that needs nothing outside the list, take that instead."]
         }
-        let does = rx(a.button, "\\b(delete|remove|close|cancel|deactivate|revoke|erase|empty|discard|don.?t save|replace|overwrite)\\b") ? "deletes or overwrites something that can't be undone"
+        let does = a.why == "an agreement" ? "accepts terms or creates an account in the person's name"
+            : rx(a.button, "\\b(delete|remove|close|cancel|deactivate|revoke|erase|empty|discard|don.?t save|replace|overwrite)\\b") ? "deletes or overwrites something that can't be undone"
             : ["an email site", "an email app"].contains(a.why) ? "sends something that can't be undone"
             : a.why == "a messaging app" ? "sends a message that can't be taken back"
             : ["a money site", "a page about money"].contains(a.why) ? "pays or moves money, which can't be undone"
@@ -5388,8 +5470,9 @@ func aimRequest(_ words: [String]) -> [String: Any]? {
         if why.isEmpty, !a.amounts.isEmpty, rx(text, moneyWords) { why = "a page about money" }
         let isSignIn = (ps.contains { $0.kind == "password field" } || rx(text, signInWords)) && a.amounts.isEmpty
         let strong = isStrong(label)
-        guard (!why.isEmpty && !isSignIn) || strong else { return none }
-        a.why = why.isEmpty ? "a deletion that can't be undone" : why
+        let agrees = isAgree(label)
+        guard (!why.isEmpty && !isSignIn) || strong || agrees else { return none }
+        a.why = agrees ? "an agreement" : why.isEmpty ? "a deletion that can't be undone" : why
         a.need = true
         return a
     }

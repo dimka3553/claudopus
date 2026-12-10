@@ -122,7 +122,7 @@ const barBoxOf = ($: EngineInterface, ui: Ui, cards: Todo[], kept: Report[]): Ba
       : open.kind === 'password'
         ? `↳ ${box.host === 'here' || !box.host ? `${thisMac().replace(/^t/, 'T')}'s password` : `The password of ${box.host}`}${forTask(box.card)}`
         : box.fields
-          ? `${SIGN_IN_HEAD(box.site ?? '')}${forTask(box.card)}`
+          ? `${box.form ? FORM_HEAD(box.form) : SIGN_IN_HEAD(box.site ?? '')}${forTask(box.card)}`
         : box.name
           ? `↳ ${box.name}${forTask(box.card)}`
           : `↳ The key's name`
@@ -134,7 +134,7 @@ const barBoxOf = ($: EngineInterface, ui: Ui, cards: Todo[], kept: Report[]): Ba
     ...(boxSaid.get(box.id) ? { said: boxSaid.get(box.id) } : {}),
     extra: heldReplyButtons($, ui, box.id, 'band-key'),
     // (a pasted key often ends in a line break, which is no part of it)
-    ...(box.fields && mode === 'key' ? { fields: box.fields, start: 'Send' } : {}),
+    ...(box.fields && mode === 'key' ? { fields: box.fields, start: box.form ? FILL_IT : 'Send' } : {}),
     send: value => (box.fields && mode === 'key' ? void keepSignIn($, box, '') : submitBox($, box.id, mode, mode === 'reply' ? value : value.replace(/[\r\n]+$/, ''))),
   }
 }
@@ -161,7 +161,7 @@ const barBox = ($: EngineInterface, ui: Ui, box: BarBox) => {
             field ? <ui.Text key={`band-box-label-${field.name}`} dimColor wrap="truncate-end">{signLabel(field)}</ui.Text> : null,
             <ui.Input
               key={`${barBoxKey()}${field ? `-${field.name}` : ''}`}
-              placeholder={field ? 'Type it here' : box.placeholder}
+              placeholder={field ? (field.isSaved ? 'Leave empty to use the saved one' : 'Type it here') : box.placeholder}
               {...(box.draft ? { value: draftDrawn(box.draft) } : {})}
               rows={field ? 1 : BOX_ROWS}
               {...(n ? {} : { autoFocus: true })}

@@ -51,6 +51,41 @@ if [ "${1:-}" = schema ]; then cat "$here/../screen/schema.json"; exit 0; fi
 if [ "$(uname -s)" != Darwin ]; then echo "screen: a task's own screen is made on a Mac only" >&2; exit 69; fi
 major=$(sw_vers -productVersion 2>/dev/null | cut -d. -f1)
 if [ "${major:-0}" -lt 14 ]; then echo "screen: a task's own screen needs macOS 14 or later" >&2; exit 69; fi
+# set PART --key KEY: a field filled in with a detail the person typed in a form of their own above their chat (the ask tool's
+# `form`), kept in the keychain apart from the keys a command may use (the service claudopus-form, which bin/secret never reads).
+# The value goes to the screen's program down its socket, never as a word of a command, and that program never says it back
+# js CODE --form KEY: a detail a page on the screen shows (the person's own bank's page, an account number) kept unread beside
+# what they type in a form, to be filled into another page with set PART --key KEY. Only its length is said
+store=$here/keyring
+if [ "${2:-}" = js ] && [ "${4:-}" = --form ]; then
+  [ $# = 5 ] && [[ $1 =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && $5 =~ ^FORM_[A-Z0-9_]+$ ]] || { echo "screen: js --form takes the code that returns one detail and the name to save it under, which starts with FORM_: screen NAME js 'CODE' --form FORM_BANK_ACCOUNT_NUMBER" >&2; exit 2; }
+  value=$("$here/../screen/screen" "$1" js "$3") || exit $?
+  case $value in ''|*$'\n'*) echo "screen: the code gave nothing, or more than one line, to keep as $5" >&2; exit 2 ;; esac
+  [ ${#value} -ge 4 ] || { echo "screen: what the code gave is under 4 characters, too short to keep as $5" >&2; exit 2; }
+  printf '%s\n' "$value" | "$store" set claudopus-form "$5" "Codopus form: $5" || { echo "screen: $5 could not be saved" >&2; exit 1; }
+  echo "kept as $5 (${#value} characters), unread. Fill it into a field with: screen $1 set PART --key $5"
+  exit 0
+fi
+if [ "${2:-}" = set ] && [ "${4:-}" = --key ]; then
+  [ $# = 5 ] && [[ $1 =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && $5 =~ ^[A-Za-z_][A-Za-z0-9_]*$ && -n $3 ]] || { echo "screen: set --key takes the field and the name its detail is saved under: screen NAME set e12 --key KEY" >&2; exit 2; }
+  CODOPUS_FILL=$("$store" get claudopus-form "$5" 2>/dev/null) || CODOPUS_FILL=
+  [ -n "$CODOPUS_FILL" ] || { echo "screen: nothing is saved as $5. Ask for it with the ask tool's \`form\`: the person types it in a form above their chat, and it is filled in for you" >&2; exit 2; }
+  export CODOPUS_FILL
+  exec /usr/bin/perl -MJSON::PP -MIO::Socket::UNIX -e '
+    my ($name, $dir, $part) = @ARGV;
+    my $value = delete $ENV{CODOPUS_FILL};
+    utf8::decode($value); utf8::decode($part);
+    my $gone = sub { print STDERR "screen: \"$name\" is not there. Start it first, in the background: screen $name start\n"; exit 4 };
+    open my $in, "<", "$dir/$name.json" or $gone->();
+    my $state = eval { decode_json(do { local $/; <$in> }) } or $gone->();
+    my $sock = IO::Socket::UNIX->new(Peer => $state->{sock}) or $gone->();
+    print $sock JSON::PP->new->utf8->encode({ do => "set", words => $part, value => $value, quiet => JSON::PP::true }), "\n";
+    my $back = eval { decode_json(do { local $/; <$sock> } // "") } or do { print STDERR "screen: \"$name\" ended before it answered\n"; exit 4 };
+    if ($back->{ok}) { print "$back->{text}\n" if length($back->{text} // ""); exit 0 }
+    print STDERR "screen: $back->{text}\n";
+    exit($back->{code} // 1);
+  ' "$1" "${CODOPUS_SCREENS_DIR:-$HOME/.claude/codopus/screens}" "$3"
+fi
 if [ "${2:-}" = type ] && [ "${3:-}" = --key ]; then
   [ $# = 4 ] && [[ $1 =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && $4 =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || { echo "screen: type --key takes the name the key or password is saved under: screen NAME type --key KEY" >&2; exit 2; }
   exec "$here/secret" "$4" here "CODOPUS_TYPE=$4 $(printf '%q' "$here/screen") $1 type --kept"

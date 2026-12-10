@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { buyEnd, lostDollar, commandActs, deployFolder, plainCard, plainFallback, plainLines, pressAct, screenCalls, toolAct } from './confirm'
+import { blockedPress, buyEnd, lostDollar, commandActs, deployFolder, plainCard, plainFallback, plainLines, pressAct, screenCalls, toolAct } from './confirm'
 
 const HOME = '/Users/sam'
 const asks = (command: string, scripts: string[] = []) => commandActs(command, scripts, HOME, `${HOME}/repo`).map(one => one.ask)
@@ -192,16 +192,20 @@ test("a connector's tool that pays, sends an email, deletes or deploys is found 
   expect(toolAct('mcp__codopus__ask', {})).toBeUndefined()
 })
 
-test("a blocked command's plain words are the model's four lines, each under its label, money only where there is some; an answer that does not read says so and points at the command", () => {
-  expect(plainLines('Does: Presses Send payment on Slash.\nChanges: Sends money from your Slash account.\nUndo: No, a sent payment stays sent.\nMoney: $100.00 from Checking ••5694 to Clipify')).toEqual([
-    '**What it does:** Presses Send payment on Slash.',
-    '**What it changes:** Sends money from your Slash account.',
-    '**Can it be undone:** No, a sent payment stays sent.',
-    '**Money:** $100.00 from Checking ••5694 to Clipify',
-  ])
-  expect(plainLines('Does: Lists files.\nChanges: Nothing, it only reads\nUndo: Yes, nothing to undo\nMoney: None')).toHaveLength(3)
-  expect(plainLines('title: Old title')).toBeUndefined()
-  expect(plainFallback('Look up the name servers')[0]).toBe('**What it does:** Look up the name servers')
+test("a blocked command is one plain question that names the act, with one sentence of what it is for and money only where there is some; a press on the task's screen is asked by its button and site as the screen reads them; an answer that guesses or does not read falls back to the card's own question and the task's words", () => {
+  expect(plainLines('Ask: Send $100.00 from Slash to Clipify.\nDoes: Presses Send payment on Slash.\nMoney: $100.00 from Checking ••5694 to Clipify')).toEqual({
+    ask: 'Send $100.00 from Slash to Clipify?',
+    lines: ['Presses Send payment on Slash.', '**Money:** $100.00 from Checking ••5694 to Clipify'],
+  })
+  expect(plainLines('**Ask:** List the files in the site folder?\n**Does:** Lists files.\nMoney: None')).toEqual({ ask: 'List the files in the site folder?', lines: ['Lists files.'] })
+  // (10 Dec, the person: "apparently clicking some button. What does that even mean?")
+  for (const answer of ['title: Old title', 'Does: Lists files.\nMoney: None', 'Ask: Press a button?\nDoes: Apparently accepts some terms on a page.\nMoney: None']) expect(plainLines(answer)).toBeUndefined()
+  expect(plainFallback('Look up the name servers')).toEqual({ ask: 'Run this command for the task?', lines: ['The task calls it: Look up the name servers'] })
+  expect(plainFallback('').lines[0]).toContain('Show the command')
+  const aim = { need: false, button: 'Agree and continue', kind: 'button', site: 'dashboard.stripe.com', box: [724, 479, 149, 28] }
+  expect(blockedPress(aim, true)).toEqual({ ask: 'Press “Agree and continue” on dashboard.stripe.com?', lines: ["The picture is the task's screen as it is now, with “Agree and continue” marked in red."] })
+  expect(blockedPress({ ...aim, site: 'Mail', app: true }, false)).toEqual({ ask: 'Press “Agree and continue” in Mail?', lines: ['The task wants to press “Agree and continue” in Mail on its own screen.'] })
+  expect(blockedPress({ need: false }, true)).toBeUndefined()
 })
 
 test("after a payment press the page is read for how it went: a balance that rose is Bought, with the balance; a decline is Not charged in the page's own words; a bank's check is the person's; the page's console counts for nothing; a transfer is Sent where the balance falls", () => {
@@ -214,4 +218,12 @@ test("after a payment press the page is read for how it went: a balance that ros
   expect(buyEnd(before, before, '$25.00', 'fal.ai')).toBeUndefined()
   const bank = (balance: string) => `  text "Available balance" at 10,10\n  text "${balance}" at 10,40\n`
   expect(buyEnd(bank('$5,694.12'), bank('$5,594.12'), '$100.00', 'app.slash.com', 'Sent')?.line).toBe('Sent $100.00 on app.slash.com, balance $5,594.12')
+})
+
+test('a press that agrees to terms is asked in the fewest words: the button and the site, what pressing it accepts, and the picture, with nothing of whether it can be undone (10 Dec)', () => {
+  const agree = pressAct({ need: true, print: 'p', site: 'dashboard.stripe.com', title: 'Authorize debit transactions', button: 'Agree and continue', how: 'click', why: 'an agreement', amounts: [], lines: [], box: [724, 479, 149, 28] }, 'connect', true)
+  expect([agree?.kind, agree?.ask, agree?.yes]).toEqual(['press', 'Press “Agree and continue” on dashboard.stripe.com?', 'Press “Agree and continue”'])
+  expect(agree?.lines).toEqual(['Pressing it accepts what dashboard.stripe.com asks you to agree to (“Authorize debit transactions”). The task presses it for you, once.', "The picture is the task's screen as it is now, with “Agree and continue” marked in red."])
+  // (one that pays stays a payment, whatever it also agrees to)
+  expect(pressAct({ need: true, print: 'p', site: 'fal.ai', button: 'Agree and pay $25.00', how: 'click', why: 'a money site', amounts: ['$25.00'], lines: [] }, 'connect')?.kind).toBe('money')
 })

@@ -56,14 +56,14 @@ import type { StarSeen, TaskItem, TasksActs } from './tasks'
 import { addedFolders, CHANGE_TOOLS, FOLDER_ANSWERED, FOLDER_ASK, FOLDER_DETAILS, FOLDER_RULE, isInFolder, isOutsideAll, OUTSIDE_COMMAND, refusedAim } from './outside'
 import { handsOutside } from './hands'
 import { PAGE_ASK, PAGE_WAIT, pageAnswer, robotsRefusal } from './pages'
-import { aimOf, askCommandBack, buyStarts, lostDollar, commandActs, CONFIRM_DENIED, CONFIRM_RAN, deployFolder, HIDE_COMMAND, isReleased, PLAIN_SYSTEM, plainCard, plainFallback, plainLines, plainPrompt, pressAct, promptWords, screenShot, REFUSAL_ANSWERED, REFUSAL_WORDS, releaseFacts, RUN_GONE, screenCalls, sealScript, SHOW_COMMAND, toolAct } from './confirm'
+import { blockedPress, BLOCKED_WHY, aimOf, askCommandBack, buyStarts, lostDollar, commandActs, CONFIRM_DENIED, CONFIRM_RAN, deployFolder, HIDE_COMMAND, isReleased, PLAIN_SYSTEM, plainCard, plainFallback, plainLines, plainPrompt, pressAct, promptWords, screenShot, REFUSAL_ANSWERED, REFUSAL_WORDS, releaseFacts, RUN_GONE, screenCalls, sealScript, SHOW_COMMAND, toolAct } from './confirm'
 import type { Act } from './confirm'
 import { ASK_QUEUED, CONFIRM_ALREADY, foldActs, nextUp, pressEndOf, goesOf, withCame, isSameAct, NEXT_LINE, pressCame, pressEnded, pressGoing } from './pressing'
 import { CHAT_GH, CHAT_GIT, CHAT_LOOKS, CURL_LOCAL, isChatCurl, isChatOpen } from './chat-looks'
 import { HANDBACK_PRESS, isAfterHandback, isBareNotice, isQuietTurn, lineTurned, noticesOf, quietNotices, resultMarks, resultsNotIn, resultTurnSays, RESULTS_SAID } from './notices'
 import { chosenBy, GO_AHEAD_MODEL, GO_AHEAD_SYSTEM, GO_AHEAD_WAIT, goAheadPrompt, goAheadRead, TYPED_GO_AHEAD, TYPED_NOT_GIVEN, TYPED_TALK, TYPED_WHICH_RELEASE, TYPED_WIDEST } from './typed-release'
-import { WHOLE_SYSTEM, WHOLE_PROMPT, KEY_NOT_GIVEN, KEY_ANSWERED, BOX_AGAIN, sbosListed, plainName, KEY_WORDS, coreOf, sameKey, isKeyEntry, isKeyVariable, ENV_NAME, KEY_PASTE, KEY_WORD, isKeyName, namesWhole, askedIn, SECRET_RUNS, knownBack, keyNotes, KEY_GIVEN, DETAILS_STATE, signInOf, signRecord, SIGN_IN_GIVEN, SIGN_IN_HEAD, SIGN_IN_LABEL, signLabel, handsSignIn, diffCut, DIFF_OF, firstClause, BOX_LOOKS_KEY, WATCHER_STOPPED, NOT_STARTED, CATCH_UP_LOG, CATCH_UP_START, CATCH_UP_WINDOWS, BLOCKED_RELEASE_ASK, CONNECTOR_ASK, MOVED_SAID, UNREACHED, againWhy, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, OWN_TOOLS, ASK_RELAY, ASK_REPLIED, ASK_THIN, thinAsk, aboutOf, choicesOf, resultChoices, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, PUSH_ANSWERED, PUSH_PRESSED, PUSH_TOLD, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, SITE_STEPS, sendsToSite, stepsBack, fetchBack, KEY_NAME_BAD, KEY_FROM_LACKS, POINTS_BACK, ASK_SHOWN, BROWSER_APP, WINDOWED_IN_SCRIPT, APPLE_EVENTS_BROWSER, ON_THEIR_SCREEN, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED, notesIn, RUN_UNSEEN, SEAL_FOR, partsMissing, sitesIn, siteUnknown, NOT_HANDED_SITE, repeatOf, wordsBack, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf, AGENT_HEAD, PANEL_TOOLS, READ_TOOLS, WORK_TOOLS, KINDS, KIND_OF, ANSWER_FOR_CHAT, STEER, theirsAre, WOKE, SENT_OPENABLE, MEMORY_MOVE, NO_SWITCH_SAID, NO_EDIT_OWN_SAID, TALK_TURN, TALK_TYPED, TALK_KEY_TASK, TALK_START, CHAT_ONE_COMMAND, GATE_DENIED_TEXT, GATE_ENDED_TEXT, GATE_WORDS_TEXT, GATE_WORDS_AGAIN_TEXT, GATE_ALLOWED_LATER_TEXT, ADMIN_NOT_HERE_TEXT, NO_GATE_TOUCH_TEXT, PERSON_UNDONE_TEXT, RUN_NOT_STARTED, RUN_RUNNING, RUN_RAN } from './texts'
-import { adminCalls, BOX_READERS, BOX_WORDS, BOX_WRAPPERS, CHANGING_GIT, changesOf, commandAt, commandFolder, filesRun, isAdminPath, isDetaching, isPersonWait, KEYRING_PATH, KEYRING_WORD, releaseArgs, shellPieces, writtenBy, HOME_WORD, isKeychainRead, KEYCHAIN_READ, KEYCHAIN_READ_WINDOWS, MEMORY_OWN, MEMORY_PERSON, MEMORY_READERS, namesBoxes, namesMemory, pathOf, progName, pushesMain, RUNNERS, runnerAt, shellOs, shellWords, touchesBoxes, WINDOWS_HOME_WORD, WINDOWS_RUNNERS, windowsPath, wordIs, writesMemory } from './shell'
+import { FILES_SINCE_SH, TIDY_FACTS_SH, OWN_FILES_RULE, RUN_END, limitText, runOutputOf, formOf, formKeys, handsForm, FORM_SERVICE, FORM_GIVEN, FORM_HEAD, FORM_LABEL, FILL_IT, WHOLE_SYSTEM, WHOLE_PROMPT, KEY_NOT_GIVEN, KEY_ANSWERED, BOX_AGAIN, sbosListed, plainName, KEY_WORDS, coreOf, sameKey, isKeyEntry, isKeyVariable, ENV_NAME, KEY_PASTE, KEY_WORD, isKeyName, namesWhole, askedIn, SECRET_RUNS, knownBack, keyNotes, KEY_GIVEN, DETAILS_STATE, signInOf, signRecord, SIGN_IN_GIVEN, SIGN_IN_HEAD, SIGN_IN_LABEL, signLabel, handsSignIn, diffCut, DIFF_OF, firstClause, BOX_LOOKS_KEY, WATCHER_STOPPED, NOT_STARTED, CATCH_UP_LOG, CATCH_UP_START, CATCH_UP_WINDOWS, BLOCKED_RELEASE_ASK, CONNECTOR_ASK, MOVED_SAID, UNREACHED, againWhy, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, OWN_TOOLS, ASK_RELAY, ASK_REPLIED, ASK_THIN, thinAsk, aboutOf, choicesOf, resultChoices, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, PUSH_ANSWERED, PUSH_PRESSED, PUSH_TOLD, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, SITE_STEPS, sendsToSite, stepsBack, fetchBack, KEY_NAME_BAD, KEY_FROM_LACKS, POINTS_BACK, ASK_SHOWN, BROWSER_APP, WINDOWED_IN_SCRIPT, APPLE_EVENTS_BROWSER, ON_THEIR_SCREEN, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED, notesIn, RUN_UNSEEN, SEAL_FOR, partsMissing, sitesIn, siteUnknown, NOT_HANDED_SITE, repeatOf, wordsBack, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf, AGENT_HEAD, PANEL_TOOLS, READ_TOOLS, WORK_TOOLS, KINDS, KIND_OF, ANSWER_FOR_CHAT, STEER, theirsAre, WOKE, SENT_OPENABLE, MEMORY_MOVE, NO_SWITCH_SAID, NO_EDIT_OWN_SAID, TALK_TURN, TALK_TYPED, TALK_KEY_TASK, TALK_START, CHAT_ONE_COMMAND, GATE_DENIED_TEXT, GATE_ENDED_TEXT, GATE_WORDS_TEXT, GATE_WORDS_AGAIN_TEXT, GATE_ALLOWED_LATER_TEXT, ADMIN_NOT_HERE_TEXT, NO_GATE_TOUCH_TEXT, PERSON_UNDONE_TEXT, RUN_NOT_STARTED, RUN_RUNNING, RUN_RAN } from './texts'
+import { mayHoldKept, adminCalls, BOX_READERS, BOX_WORDS, BOX_WRAPPERS, CHANGING_GIT, changesOf, commandAt, commandFolder, filesRun, isAdminPath, isDetaching, isPersonWait, KEYRING_PATH, KEYRING_WORD, releaseArgs, shellPieces, writtenBy, HOME_WORD, isKeychainRead, KEYCHAIN_READ, KEYCHAIN_READ_WINDOWS, MEMORY_OWN, MEMORY_PERSON, MEMORY_READERS, namesBoxes, namesMemory, pathOf, progName, pushesMain, RUNNERS, runnerAt, shellOs, shellWords, touchesBoxes, WINDOWS_HOME_WORD, WINDOWS_RUNNERS, windowsPath, wordIs, writesMemory } from './shell'
 import { meetDay, meetFolder, MEETINGS_DIR, TALK_PARKED, spokenOf, talkAbout, talkEventOf, talkTaken, TALK_SAID, typedMeet, typedPick } from './meetings'
 import type { Meet, MeetTask } from './meetings'
 import type { AdminCall, ReleaseCall } from './shell'
@@ -787,7 +787,7 @@ const NO_COPY = () =>
 const NO_SWITCH = (folder: string) => named(NO_SWITCH_SAID(folder))
 const NO_EDIT_OWN = (folder: string) => named(NO_EDIT_OWN_SAID(folder))
 const NO_MEMORY_BASH = () =>
-named("Change {name}'s own settings and texts (config.json, the memory folder's rules and roles, a repo's release.local) only with the Edit or Write tool, never a command: the change then waits on the task's card for {name}'s press. To read one, use the Read tool, or cat or jq.")
+named(OWN_FILES_RULE)
 const SECRETS_MS = 60_000
 const workHead = () => `What follows is what Codopus tells Claude in every task started from a chat for ${person ? `${person}, the person` : 'the person'} you work for.`
 const WORDS_LINE = (id: string) => `${who(true)}'s own messages in the chat, word for word, newest last: ${dir}/words/${id}.said.md. The whole chat, Claude's replies too (search it, never read it whole): ${dir}/words/${id}.md`
@@ -904,7 +904,6 @@ return ''
 }
 let secrets = { at: -SECRETS_MS, names: [] as string[], admins: undefined as string[] | undefined, marks: undefined as Map<number, number[]> | undefined, same: [] as string[] }
 const MARK_BASE = 256 + Math.floor(Math.random() * 2_096_896)
-const MARK_MOD = 2_147_483_647
 const SAME_MAX = 200_000
 const knowKept = async ($: EngineInterface, isNow = false) => {
 const now = await nowOf($)
@@ -931,71 +930,10 @@ const admins = await run([`${pluginRoot($)}/bin/keyring`, 'list', 'claudopus-adm
 if (listed?.exitCode === 0) secrets = { at: now, names: listed.stdout.split('\n').filter(Boolean), admins: admins?.exitCode === 0 ? admins.stdout.split('\n').filter(Boolean) : secrets.admins, marks: undefined, same: [] }
 return secrets
 }
-const mayHoldKept = (text: string, marks: Map<number, number[]>) => {
-const parts: string[] = []
-let size = 0
-const walk = (x: unknown) => {
-if (typeof x === 'string' || typeof x === 'number') size += parts[parts.push(String(x)) - 1]!.length * 3 + 1
-else if (Array.isArray(x)) for (const one of x) walk(one)
-else if (x && typeof x === 'object') for (const key of Object.keys(x)) (walk(key), walk((x as Record<string, unknown>)[key]))
-}
-try {
-walk(JSON.parse(text))
-} catch {
-return true
-}
-const bytes = new Uint8Array(size)
-let n = 0
-for (const s of parts) {
-for (let i = 0; i < s.length; i++) {
-let c = s.charCodeAt(i)
-if (c < 0x80) {
-bytes[n++] = c
-continue
-}
-const next = c >= 0xd800 && c < 0xdc00 ? s.charCodeAt(i + 1) : 0
-if (c < 0x800) bytes[n++] = 0xc0 | (c >> 6)
-else if (next >= 0xdc00 && next < 0xe000) {
-c = 0x10000 + ((c - 0xd800) << 10) + (next - 0xdc00)
-i++
-bytes[n++] = 0xf0 | (c >> 18)
-bytes[n++] = 0x80 | ((c >> 12) & 63)
-bytes[n++] = 0x80 | ((c >> 6) & 63)
-} else {
-bytes[n++] = 0xe0 | (c >> 12)
-bytes[n++] = 0x80 | ((c >> 6) & 63)
-}
-bytes[n++] = 0x80 | (c & 63)
-}
-bytes[n++] = 0xff
-}
-const gone = new Float64Array(256)
-for (const [length, hashes] of marks) {
-if (length > n) continue
-let top = 1
-let h = 0
-for (let i = 0; i < length; i++) {
-top = (top * MARK_BASE) % MARK_MOD
-h = (h * MARK_BASE + bytes[i]!) % MARK_MOD
-}
-for (let b = 0; b < 256; b++) gone[b] = MARK_MOD - ((b * top) % MARK_MOD)
-const first = hashes[0]
-const isOne = hashes.length === 1
-for (let i = length; ; i++) {
-if (h === first || (!isOne && hashes.includes(h))) return true
-if (i >= n) break
-const x = h * MARK_BASE + bytes[i]! + gone[bytes[i - length]!]!
-const high = Math.floor(x / 2_147_483_648)
-h = x - high * 2_147_483_648 + high
-if (h >= MARK_MOD) h -= MARK_MOD
-}
-}
-return false
-}
 const hiddenJson = async ($: EngineInterface, text: string) => {
 const { names, admins, marks, same } = await knowKept($)
 if (!names.length && !admins?.length) return text
-if (same.includes(text) || (marks && !mayHoldKept(text, marks))) return text
+if (same.includes(text) || (marks && !mayHoldKept(text, marks, MARK_BASE))) return text
 const hidden = await runOn($, [`${pluginRoot($)}/bin/secret`, '--hide', '--json', ...(admins ? ['--admins', admins.join(',')] : []), ...names], { stdin: text }).catch(() => undefined)
 if (!hidden || hidden.exitCode !== 0 || hidden.isStdoutTruncated || !hidden.stdout.trim()) return undefined
 if (hidden.stdout === text && text.length <= SAME_MAX && same.push(text) > 8) same.shift()
@@ -5596,7 +5534,7 @@ repoOf.set(folder, top)
 return top
 }
 const COUNT_LINES =
-'cd "$1" || exit 1; since=$2; shift 2; base=$(git rev-list -1 --before="$since" HEAD 2>/dev/null); [ -n "$base" ] || base=4b825dc642cb6eb9a060e54bf8d69288fbee4904; for f in "$@"; do if git cat-file -e "$base:$f" 2>/dev/null; then git diff --numstat "$base" -- "$f"; elif [ -f "$f" ]; then printf \'%s\\t0\\t%s\\tnew\\n\' "$(grep -c \'\' "$f")" "$f"; fi; done'
+FILES_SINCE_SH
 const codeOf = async ($: EngineInterface, byTop: Map<string, string[]>, since: number): Promise<CodeMade | undefined> => {
 const files: CodeFile[] = []
 for (const [top, paths] of byTop) {
@@ -9045,7 +8983,7 @@ for (const p of s.prompts ?? []) if (Math.abs(now - p.at) < AFAR_FRESH) await te
 , `${p.text} · ${where}`, `prompt-${s.chat}-${p.id}`, opens))
 }
 }
-type Asked = { id: string; kind: 'password' | 'key'; name?: string; host?: string; text: string; details: string; at: number; chat?: string; command?: string; key?: string; call?: string; agent?: string; card?: string; isOwn?: boolean; site?: string; fields?: SignField[] }
+type Asked = { id: string; kind: 'password' | 'key'; name?: string; host?: string; text: string; details: string; at: number; chat?: string; command?: string; key?: string; call?: string; agent?: string; card?: string; isOwn?: boolean; site?: string; fields?: SignField[]; form?: string; screen?: string; pictures?: string[] }
 const runnerCalls = new Map<string, { command: string; at: number; until: number; agent?: string }>()
 const runnerBegun = (id: string, command: string, at: number, agent?: string) => void runnerCalls.set(id, { command, at, until: Infinity, ...(agent ? { agent } : {}) })
 const runnerEnded = (id: string, isBackground: boolean, at: number) => {
@@ -9155,7 +9093,7 @@ await boxKeyring($, 'delete', id)
 }
 for (const card of cards) for (const ask of keyAsksOf(card)) {
 const id = ownBoxId(card.id, ask.at)
-if (!card.chat && !boxSent.has(id)) found.push({ id, kind: 'key', name: ask.name, text: ask.text, details: ask.details, at: ask.at, chat: boxChat, agent: ask.from, card: card.id, isOwn: true, ...(ask.fields ? { site: ask.site, fields: ask.fields } : {}) })
+if (!card.chat && !boxSent.has(id)) found.push({ id, kind: 'key', name: ask.name, text: ask.text, details: ask.details, at: ask.at, chat: boxChat, agent: ask.from, card: card.id, isOwn: true, ...(ask.fields ? { site: ask.site, fields: ask.fields } : {}), ...(ask.form ? { form: ask.form, screen: ask.screen, ...(ask.pictures?.length ? { pictures: ask.pictures } : {}) } : {}) })
 }
 found.sort((a, b) => a.at - b.at)
 for (const one of found) {
@@ -9270,7 +9208,8 @@ await log($, `${label} in the box on ${one.card}`)
 await refreshKeys($).catch(err => log($, `keys not made again: ${String(err)}`))
 await ownKeyDone($, one, named(told), label)
 }
-const signGot = (one: Asked, field: SignField) => barKeyTyped.get(`${one.id} ${field.name}`) || field.value || ''
+const FORM_KEPT = '\u0000saved'
+const signGot = (one: Asked, field: SignField) => barKeyTyped.get(`${one.id} ${field.name}`) || field.value || (field.isSaved ? FORM_KEPT : '')
 const signNext = (one: Asked) => one.fields?.find(field => !signGot(one, field))
 const keepSignIn = async ($: EngineInterface, one: Asked, value: string) => {
 const id = one.id
@@ -9281,6 +9220,7 @@ boxPresses += 1
 boxTries.set(id, (boxTries.get(id) ?? 0) + 1)
 const lacks = signNext(one)
 if (lacks) return void ((value ? boxSaid.delete(id) : boxSaid.set(id, `${lacks.label} is still needed.`)), drawAgain($))
+if (one.form) return void (await keepForm($, one))
 const got = (field: SignField) => signGot(one, field)
 const root = pluginRoot($)
 const saves = [...fields.filter(field => field.key).map(field => ({ argv: [`${root}/bin/keyring`, 'set', 'claudopus-secret', field.key ?? '', `Codopus: ${field.key}`], stdin: `${got(field)}\n` })), ...signRecord(one.site ?? '', fields, got).map(args => ({ argv: [`${root}/bin/details`, ...args], stdin: '' }))]
@@ -9291,6 +9231,29 @@ if (r.exitCode !== 0) return void (boxSaid.set(id, `It couldn't be saved in ${ke
 const told = SIGN_IN_GIVEN(root, one.site ?? '', fields, got)
 for (const field of fields) barKeyTyped.delete(`${id} ${field.name}`)
 await ownKeyKept($, one, `You gave the sign-in for ${one.site}`, told)
+}
+const keepForm = async ($: EngineInterface, one: Asked) => {
+const id = one.id
+const fields = one.fields ?? []
+const root = pluginRoot($)
+boxSaid.set(id, 'Filling it in…')
+drawAgain($)
+for (const field of fields) {
+const typed = barKeyTyped.get(`${id} ${field.name}`)
+if (!typed) continue
+const r = await runOn($, [`${root}/bin/keyring`, 'set', FORM_SERVICE, field.key ?? '', `Codopus form: ${field.key}`], { stdin: `${typed.trim()}\n`, timeoutMs: 15_000 }).catch(() => ({ exitCode: -1 }))
+if (r.exitCode !== 0) return void (boxSaid.set(id, `It couldn't be saved in ${keptWhere()}. Try again.`), await log($, `form ${one.form} not kept: ended ${r.exitCode}`), drawAgain($))
+}
+const said = new Map<string, string>()
+for (const field of fields) {
+if (!field.into || !one.screen) continue
+const r = await runOn($, [`${root}/bin/screen`, one.screen, 'set', field.into, '--key', field.key ?? ''], { timeoutMs: 45_000 }).catch(err => ({ exitCode: -1, stdout: '', stderr: String(err) }))
+said.set(field.name, r.exitCode === 0 ? '' : cut(oneLine(r.stderr || r.stdout).replace(/^screen: /, ''), 160) || 'it could not be filled in')
+}
+const told = FORM_GIVEN(root, one.screen ?? '', one.form ?? '', fields, field => said.get(field.name))
+for (const field of fields) barKeyTyped.delete(`${id} ${field.name}`)
+await log($, `form ${one.form} on ${one.card}: ${[...said.values()].filter(why => !why).length} of ${fields.length} fields filled into its screen`)
+await ownKeyKept($, one, `You filled in ${one.form}`, told)
 }
 const ownKeyDone = async ($: EngineInterface, one: Asked, text: string, label: string) => {
 const card = one.card ?? ''
@@ -10328,7 +10291,6 @@ return true
 const agentStarted = ($: EngineInterface, toolUseId: string | undefined) => {
 if (toolUseId && waiting.some(one => one.id === toolUseId)) settle($, toolUseId)
 }
-const BLOCKED_ASK = 'Claude Code blocked this command. Run it anyway?'
 const refusedByClaudeCode = async ($: EngineInterface, agent: string, tool: string, call: Record<string, unknown>, r: Parameters<typeof refusalOf>[0]) => {
 const refusal = refusalOf(r)
 if (!refusal || !dir || isOff) return
@@ -10345,13 +10307,19 @@ if (!runnable) return void (await log($, `refusal of ${tool} for ${agent}: nothi
 const confirmed = confirmedCalls.get(String(call.tool_use_id ?? ''))
 if (confirmed) return void (await runConfirmed($, top, agent, runnable, confirmed))
 const isRelease = releaseCalls(runnable.command, pluginRoot($), runnable.cwd).length > 0
-const told = await $.model.complete({ model: NAMING_MODEL, system: PLAIN_SYSTEM, prompt: plainPrompt(runnable.command, runnable.description, refusal.reason), maxTokens: 300, effort: 'low', timeoutMs: 20_000 }).catch(() => undefined)
-const plain = (told?.isAnswered ? plainLines(told.text) : undefined) ?? plainFallback(runnable.description)
-const details = [...plain, runDetails(runnable, refusal.reason), isRelease ? RELEASE_SECOND_PRESS : '', own?.parentId ? `A helper of this task wanted it: “${titleOf(own)}”.` : '', outside ? OUTSIDE_COMMAND(shortPath(cwd, 80), shortPath(outside, 80), outside) : ''].filter(Boolean).join('\n\n')
-const asked = isRelease ? BLOCKED_RELEASE_ASK : BLOCKED_ASK
 const at = await nowOf($)
+const onScreen = isRelease ? [] : screenCalls(runnable.command)
+const press = onScreen.length === 1 && onScreen[0]?.verb === 'click' ? onScreen[0] : undefined
+const aimed = press ? await runOn($, [`${pluginRoot($)}/bin/screen`, press.name, 'aim', 'click', ...press.args], { timeoutMs: 20_000 }).catch(() => undefined) : undefined
+const aim = aimed?.exitCode === 0 ? aimOf(aimed.stdout) : undefined
+const picture = press && aim?.button ? await screenPicture($, press.name, `${agent}-${at}`, aim.box) : ''
+const pressed = aim ? blockedPress(aim, Boolean(picture)) : undefined
+const told = pressed ? undefined : await $.model.complete({ model: NAMING_MODEL, system: PLAIN_SYSTEM, prompt: plainPrompt(runnable.command, runnable.description, refusal.reason), maxTokens: 300, effort: 'low', timeoutMs: 20_000 }).catch(() => undefined)
+const plain = pressed ?? (told?.isAnswered ? plainLines(told.text) : undefined) ?? plainFallback(runnable.description)
+const details = [...plain.lines, isRelease ? RELEASE_SECOND_PRESS : BLOCKED_WHY, own?.parentId ? `A helper of this task wanted it: “${titleOf(own)}”.` : '', outside ? OUTSIDE_COMMAND(shortPath(cwd, 80), shortPath(outside, 80), outside) : ''].filter(Boolean).join('\n\n')
+const asked = isRelease ? BLOCKED_RELEASE_ASK : plain.ask
 let isPut = false
-await change($, agent, one => ((isPut = !asksOf(one).some(ask => ask.refused && ask.copy === runnable.command && !ask.replied)), isPut ? withAsks(one, [...asksOf(one), { text: asked, details, copy: runnable.command, isCommand: true, cwd: runnable.cwd, from: agent, at, refused: true }]) : one))
+await change($, agent, one => ((isPut = !asksOf(one).some(ask => ask.refused && ask.copy === runnable.command && !ask.replied)), isPut ? withAsks(one, [...asksOf(one), { text: asked, details, copy: runnable.command, isCommand: true, cwd: runnable.cwd, from: agent, at, refused: true, ...(picture ? { pictures: [picture] } : {}) }]) : one))
 if (!isPut) return void (await log($, `refusal of ${tool} for ${agent} not put on its card: the same command waits on it already`))
 await offerRun($, top.id, agent, at, runnable)
 await log($, `refusal of ${tool} for ${agent} put to the person on its card`)
@@ -10465,7 +10433,6 @@ const RUN_TAIL_LINES = 30
 const RUN_TAIL_CHARS = 4000
 const RUN_KEPT = 24 * 60 * 60_000
 const RUNS_KEPT = 40
-const RUN_END = /claudopus-exit (\d+)( stopped)?\s*$/
 const runs = atom({ plugin: 'codopus', key: 'runs' } as const, [], { shape: 'runs-1' })
 let runList: PressRun[] = []
 const saveRuns = async ($: EngineInterface, fn: (list: PressRun[]) => PressRun[]) => {
@@ -10521,7 +10488,6 @@ if (!told || told.deny) continue
 await saveRuns($, list => list.map(one => (isSameRun(one, run) ? { ...one, waiting: undefined } : one)))
 }
 }
-const limitText = (ms: number) => (ms >= 60 * 60_000 ? `${Math.round(ms / 3_600_000)} hour${ms >= 2 * 3_600_000 ? 's' : ''}` : `${Math.max(1, Math.round(ms / 60_000))} min`)
 const runnableOf = (tool: string, call: Record<string, unknown>) => {
 const command = typeof call.command === 'string' ? call.command.trim() : ''
 if (tool !== 'Bash' || !command || command.length > RUN_TEXT_MOST || RUN_UNSEEN.test(command)) return undefined
@@ -10533,7 +10499,6 @@ const offerRun = async ($: EngineInterface, card: string, from: string, askAt: n
 await saveRuns($, list => [...list.filter(one => !isSameRun(one, { card, askAt })), { card, from, askAt, ...runnable }])
 if (dir) void runOn($, ['find', `${dir}/runs`, '-type', 'f', '-name', '*.log', '-mtime', '+1', '-delete'], { timeoutMs: 15_000 }).catch(() => undefined)
 }
-const runDetails = (run: { cwd: string; limitMs: number }, reason = '') => `${reason ? `Blocked as “${reason}”. ` : ''}Only your press on Allow runs it: once, in ${shortPath(run.cwd, 60)}, for at most ${limitText(run.limitMs)}.`
 const runIt = async ($: EngineInterface, one: Todo) => {
 presses += 1
 await readRuns($).catch(err => log($, `runs not read for a press: ${String(err)}`))
@@ -10596,11 +10561,6 @@ void lookRun($, run)
 .catch(err => log($, `run of ${run.card} not followed: ${String(err)}`))
 .finally(() => (isLooking = false))
 })
-}
-const runOutputOf = (text: string) => {
-const end = RUN_END.exec(text)
-const lines = text.replace(RUN_END, '').replace(/\s+$/, '').split('\n')
-return { exit: end ? Number(end[1]) : undefined, isStopped: Boolean(end?.[2]), lines }
 }
 const RUN_ALIVE = 15_000
 const runLooked = new Map<string, { sign: string; aliveAt: number }>()
@@ -11091,7 +11051,8 @@ kind: one.kind,
 at: one.at,
 text: one.text,
 details: one.details,
-...(one.fields ? { label: SIGN_IN_LABEL } : {}),
+...(one.fields ? { label: one.form ? FORM_LABEL : SIGN_IN_LABEL } : {}),
+...(one.pictures?.length ? { pictures: one.pictures } : {}),
 ...(command ? { command } : {}),
 ...(boxSaid.get(one.id) && !isOpen ? { said: boxSaid.get(one.id) } : {}),
 ...(isOpen || !boxHeldReply.has(one.id) ? {} : { extra: (ui: Ui) => heldReplyButtons($, ui, one.id, 'box') }),
@@ -11264,6 +11225,12 @@ const shot = screenShot(dir, id, box)
 await runOn($, ['mkdir', '-p', `${dir}/questions`]).catch(() => undefined)
 const r = await runOn($, [`${pluginRoot($)}/bin/screen`, name, ...shot.args], { timeoutMs: 15_000 }).catch(() => undefined)
 return r?.exitCode === 0 && (await $.fs.exists(shot.path).catch(() => false)) ? shot.path : ''
+}
+const partBox = async ($: EngineInterface, name: string, part: string) => {
+if (!part) return undefined
+const r = await runOn($, [`${pluginRoot($)}/bin/screen`, name, 'aim', 'click', ...part.split(' ')], { timeoutMs: 20_000 }).catch(() => undefined)
+const box = r?.exitCode === 0 ? aimOf(r.stdout)?.box : undefined
+return Array.isArray(box) && box.length === 4 ? box : undefined
 }
 const pressScreen = async ($: EngineInterface, one: Todo, isTheirs = false) => {
 const name = screenOf(one)
@@ -12601,7 +12568,7 @@ const r = await runOn($, ['/bin/sh', '-c', TIDY_START, 'sh', dir, `${pluginRoot(
 if (r.exitCode !== 0) await log($, `leftovers not tidied: ${r.stderr.slice(0, 200)}`)
 }
 const DISK_LOOK =
-"# disk left\ndf -Pk \"$HOME\" 2>/dev/null | tail -n 1; echo @@POWER@@; if [ -d /sys/class/power_supply ]; then grep -H '' /sys/class/power_supply/*/type /sys/class/power_supply/*/scope /sys/class/power_supply/*/capacity /sys/class/power_supply/*/status 2>/dev/null; else pmset -g batt 2>/dev/null; fi; true"
+TIDY_FACTS_SH
 const diskOf = (text: string, at: number): DiskKept | undefined => {
 const m = /(\d+)\s+(\d+)\s+(\d+)\s+\d+%/.exec(text)
 return m ? { at, total: Number(m[1]) * 1024, free: Number(m[3]) * 1024 } : undefined
@@ -14575,7 +14542,7 @@ return { ...one, items }
 return { result: items.map(item => `${item.state === 'done' ? '[x]' : item.state === 'dropped' ? '[dropped]' : item.state === 'doing' ? '[doing]' : '[ ]'} ${item.text}`).join('\n') }
 })
 on('tool.call', { tool: 'mcp__codopus__ask' }, async ($, e) => {
-const input = e as unknown as { text?: unknown; details?: unknown; copy?: unknown; choices?: unknown; command?: unknown; cwd?: unknown; pictures?: unknown; release?: unknown; key?: unknown; from?: unknown; connector?: unknown; screen?: unknown; login?: unknown; fields?: unknown }
+const input = e as unknown as { text?: unknown; details?: unknown; copy?: unknown; choices?: unknown; command?: unknown; cwd?: unknown; pictures?: unknown; release?: unknown; key?: unknown; from?: unknown; connector?: unknown; screen?: unknown; login?: unknown; fields?: unknown; form?: unknown; into?: unknown; part?: unknown }
 if (e.agentId === undefined) return { result: `Only a background task asks through the panel; the chat asks ${who()} in its reply.` }
 const connector = oneLine(typeof input.connector === 'string' ? input.connector : '').slice(0, 300)
 if (connector) {
@@ -14593,16 +14560,18 @@ const keyName = typeof input.key === 'string' ? input.key.trim() : ''
 const isOnScreen = input.screen === true || input.screen === 'true'
 const cardsNow = isWindows || isLinux ? [] : await read($, todos)
 const serving = screenOf(cardsNow.find(one => one.id === topOf(cardsNow, e.agentId ?? ''))) ?? ''
-if (asked && !isWindows && !isLinux && !isOnScreen && !input.login && !input.release && !input.command && (serving || !siteAsked.has(e.agentId ?? '')) && sendsToSite(`${asked}\n${given1}\n${typeof input.from === 'string' ? input.from : ''}`, asked)) {
+if (asked && !isWindows && !isLinux && !isOnScreen && !input.login && !input.form && !input.release && !input.command && (serving || !siteAsked.has(e.agentId ?? '')) && sendsToSite(`${asked}\n${given1}\n${typeof input.from === 'string' ? input.from : ''}`, asked)) {
 siteAsked.add(e.agentId ?? '')
 return { result: named(SITE_STEPS(runnerAt(pluginRoot($), 'screen'), runnerAt(pluginRoot($), 'secret'), serving)) }
 }
 if (asked && (input.login || isOnScreen) && !isWindows && !isLinux) await runOn($, [`${pluginRoot($)}/bin/details`, 'saved'], { timeoutMs: 20_000 }).catch(() => undefined)
 const held = await readOr($, `${dir}/${DETAILS_STATE}`)
-const sign = asked ? signInOf(e.agentId, input, given1, held, keptWhere(), pluginRoot($)) : undefined
+const formSaved: string[] = []
+if (asked && input.form && !isWindows && !isLinux) for (const key of formKeys(input)?.keys ?? []) if ((await runOn($, [`${pluginRoot($)}/bin/keyring`, 'has', FORM_SERVICE, key], { timeoutMs: 10_000 }).catch(() => undefined))?.exitCode === 0) formSaved.push(key)
+const sign = asked ? (signInOf(e.agentId, input, given1, held, keptWhere(), pluginRoot($)) ?? (isWindows || isLinux ? undefined : formOf(e.agentId, input, given1, keptWhere(), pluginRoot($), serving, formSaved))) : undefined
 if (typeof sign === 'string') return { result: named(sign) }
 const loose = await asksUnchecked($)
-const back = !sign && (knownBack(e.agentId, asked, input, held, runnerAt(pluginRoot($), 'details')) || (isOnScreen ? serving && ((!loose && handsSignIn(e.agentId, asked)) || stepsBack(e.agentId, asked, given1)) : !loose && fetchBack(e.agentId, asked, given1, input, serving, runnerAt(pluginRoot($), 'screen'))))
+const back = !sign && (knownBack(e.agentId, asked, input, held, runnerAt(pluginRoot($), 'details')) || (isOnScreen ? serving && ((!loose && (handsSignIn(e.agentId, asked) || handsForm(asked, given1))) || stepsBack(e.agentId, asked, given1)) : !loose && fetchBack(e.agentId, asked, given1, input, serving, runnerAt(pluginRoot($), 'screen'))))
 if (back) return { result: named(back) }
 const page = !back && isOnScreen && serving && !loose ? await runOn($, [`${pluginRoot($)}/bin/screen`, serving, 'js', PAGE_JS], { timeoutMs: 15_000 }).catch(() => undefined) : undefined
 const off = page?.exitCode === 0 ? pageBack(page.stdout, asked, given1, held, pluginRoot($), serving) : ''
@@ -14617,7 +14586,9 @@ const like = same ? undefined : saved.find(one => sameKey(one.name, keyName))
 const name = sign?.name ?? keyName
 const about = sign ? sign.details : cut(keyAskDetails([text === asked ? '' : asked, given1].filter(Boolean).join('\n\n'), from, keyName, same, like), ASK_DETAILS)
 const keyAt = await nowOf($)
-await change($, e.agentId, one => withKeyAsks(one, [...keyAsksOf(one).filter(other => other.name !== name), { name, text, details: about, from: e.agentId ?? '', at: keyAt, ...(sign ? { site: sign.site, fields: sign.fields } : {}) }]))
+const form = sign && "form" in sign && typeof sign.form === "string" ? { ...sign, form: sign.form } : undefined
+const formSeen = form && serving ? await screenPicture($, serving, `${e.agentId ?? 'task'}-${keyAt}`, await partBox($, serving, form.fields[0]?.into ?? '')) : ''
+await change($, e.agentId, one => withKeyAsks(one, [...keyAsksOf(one).filter(other => other.name !== name), { name, text, details: about, from: e.agentId ?? '', at: keyAt, ...(sign ? { site: sign.site, fields: sign.fields } : {}), ...(form ? { form: form.form, screen: serving, ...(formSeen ? { pictures: [formSeen] } : {}) } : {}) }]))
 const cards = await read($, todos)
 const card = cards.find(one => one.id === topOf(cards, e.agentId ?? ''))
 await lookBoxes($).catch(err => log($, `boxes not looked at: ${String(err)}`))
@@ -14646,7 +14617,7 @@ const givenPics = [...new Set((Array.isArray(input.pictures) ? input.pictures : 
 const pictures: string[] = []
 for (const path of givenPics) if (isAbsPath(path) && (await $.fs.stat(path).catch(() => undefined))?.kind === 'file') pictures.push(path)
 const lostPics = givenPics.length - pictures.length
-const seen = screenName && text ? await screenPicture($, screenName, `${e.agentId ?? 'task'}-${await nowOf($)}`) : ''
+const seen = screenName && text ? await screenPicture($, screenName, `${e.agentId ?? 'task'}-${await nowOf($)}`, await partBox($, screenName, typeof input.part === 'string' ? oneLine(input.part).slice(0, 200) : '')) : ''
 if (seen) pictures.unshift(seen)
 const at = await nowOf($)
 const before = await read($, todos)
@@ -15065,7 +15036,7 @@ open.kind === 'words'
 : open.kind === 'password'
 ? `↳ ${box.host === 'here' || !box.host ? `${thisMac().replace(/^t/, 'T')}'s password` : `The password of ${box.host}`}${forTask(box.card)}`
 : box.fields
-? `${SIGN_IN_HEAD(box.site ?? '')}${forTask(box.card)}`
+? `${box.form ? FORM_HEAD(box.form) : SIGN_IN_HEAD(box.site ?? '')}${forTask(box.card)}`
 : box.name
 ? `↳ ${box.name}${forTask(box.card)}`
 : `↳ The key's name`
@@ -15076,7 +15047,7 @@ placeholder: open.kind === 'words' ? 'Type your answer' : open.kind === 'passwor
 secret: box.id,
 ...(boxSaid.get(box.id) ? { said: boxSaid.get(box.id) } : {}),
 extra: heldReplyButtons($, ui, box.id, 'band-key'),
-...(box.fields && mode === 'key' ? { fields: box.fields, start: 'Send' } : {}),
+...(box.fields && mode === 'key' ? { fields: box.fields, start: box.form ? FILL_IT : 'Send' } : {}),
 send: value => (box.fields && mode === 'key' ? void keepSignIn($, box, '') : submitBox($, box.id, mode, mode === 'reply' ? value : value.replace(/[\r\n]+$/, ''))),
 }
 }
@@ -15099,7 +15070,7 @@ return (
 field ? <ui.Text key={`band-box-label-${field.name}`} dimColor wrap="truncate-end">{signLabel(field)}</ui.Text> : null,
 <ui.Input
 key={`${barBoxKey()}${field ? `-${field.name}` : ''}`}
-placeholder={field ? 'Type it here' : box.placeholder}
+placeholder={field ? (field.isSaved ? 'Leave empty to use the saved one' : 'Type it here') : box.placeholder}
 {...(box.draft ? { value: draftDrawn(box.draft) } : {})}
 rows={field ? 1 : BOX_ROWS}
 {...(n ? {} : { autoFocus: true })}
