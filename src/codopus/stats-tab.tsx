@@ -664,7 +664,7 @@ const publicBoard = ($: EngineInterface, what: 'stats' | 'timeline', isPublic: b
 const sendBoard = async ($: EngineInterface) => {
   const file = await boardLoad($)
   const now = await nowOf($)
-  if (!file.token || boardNow.isBusy || now - (file.sentAt ?? 0) < BOARD_EVERY) return
+  if (!file.token || boardNow.isBusy || now - (file.sentAt ?? 0) < BOARD_EVERY * (isOnBattery ? 2 : 1)) return
   await boardSave($, { ...file, sentAt: now })
   await boardInTurn($, () => (boardNow.file.token ? pushBoard($, Boolean(boardNow.file.isPublic), timelineShown(boardNow.file)) : Promise.resolve('gone' as const)))
 }

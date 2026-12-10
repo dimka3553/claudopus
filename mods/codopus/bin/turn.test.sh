@@ -73,6 +73,22 @@ TURN_SLOTS=2 "$turn" "echo start-c >>$tmp/order4" >"$tmp/c.log" 2>&1
 wait
 [ "$(head -n 2 "$tmp/order4" | grep -c start)" = 2 ] && [ "$(sed -n 3p "$tmp/order4")" != start-c ] && grep -q 'Waiting for its turn on this computer: 2 heavy commands' "$tmp/c.log" && [ -z "$(ls "$TURN_LOCKS/turn" | grep held)" ] && ok "several run at once up to their places, the next waits, and every place is let go" || no "several at once: $(tr '\n' ' ' <"$tmp/order4") / $(cat "$tmp/c.log")"
 
+# A whole project's check (tsc, a build, a lint) runs one at a time in each folder, though places are free; in another folder, beside it
+mkdir -p "$tmp/p1" "$tmp/p2" && : >"$tmp/order5"
+(cd "$tmp/p1" && TURN_SLOTS=3 "$turn" "echo start-a >>$tmp/order5; sleep 3; : tsc; echo end-a >>$tmp/order5" >/dev/null 2>&1) &
+within "[ -s $tmp/order5 ]" 10
+(cd "$tmp/p2" && TURN_SLOTS=3 "$turn" "echo other >>$tmp/order5; : tsc --noEmit" >/dev/null 2>&1)
+(cd "$tmp/p1" && TURN_SLOTS=3 "$turn" ": tsc -p .; echo start-b >>$tmp/order5" >"$tmp/same.log" 2>&1)
+wait
+[ "$(tr '\n' ' ' <"$tmp/order5")" = 'start-a other end-a start-b ' ] && grep -q 'Waiting for a check of this whole folder' "$tmp/same.log" && [ -z "$(ls "$TURN_LOCKS/turn/folders")" ] && ok "a whole project's check waits for the one running in its folder, and one in another folder runs beside it" || no "one whole check a folder: $(tr '\n' ' ' <"$tmp/order5") / $(cat "$tmp/same.log")"
+
+# A place beyond the count, taken while there were more (before the Mac went on battery), holds while its command runs
+sleep 3 & held=$!
+mkdir -p "$TURN_LOCKS/turn/held.2" && echo $held >"$TURN_LOCKS/turn/held.2/pid"
+out=$("$turn" 'echo ran')
+wait $held
+grep -q 'Waiting for its turn on this computer: 1 heavy command' <<<"$out" && grep -qx ran <<<"$out" && [ ! -e "$TURN_LOCKS/turn/held.2" ] && ok "a place taken beyond the count holds until its command ends" || no "a place beyond the count holds: $out"
+
 # Light commands have a lane of their own: --light runs at once beside a heavy command that holds its turn, and says so
 : >"$tmp/order2"
 "$turn" "echo start-heavy >>$tmp/order2; sleep 4; echo end-heavy >>$tmp/order2" >/dev/null 2>&1 &

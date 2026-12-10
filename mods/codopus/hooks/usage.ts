@@ -7,8 +7,9 @@
 export const USAGE_EVERY = 5_000
 export const FOOTPRINT_EVERY = 60_000
 // On battery, less often: the whole look costs about 0.4 s of the processor and top 2.6 s on a Mac with many processes (27 Nov),
-// a sixth of a core while work ran, measured with the Mac drawing 50 to 60 W on battery
-export const USAGE_BATTERY_EVERY = 15_000
+// a sixth of a core while work ran, measured with the Mac drawing 50 to 60 W on battery; every half minute since 10 Dec, when each
+// look also drew the line above the prompt again
+export const USAGE_BATTERY_EVERY = 30_000
 export const FOOTPRINT_BATTERY_EVERY = 5 * 60_000
 // Two looks further apart than this give no rates
 const USAGE_GAP = 120_000

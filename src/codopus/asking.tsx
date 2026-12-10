@@ -101,6 +101,9 @@ let isTyping = false
 // each drawing is a new pane under the pointer, which lost its hover, and a click whose press and release fell on two drawings did
 // nothing (15 Nov: Approve took several clicks)
 const CALM = 10_000
+// (on battery twice as long, as each drawing costs the app's window as much as the mod: the panel was drawn about twice a second with
+// six tasks at work on 10 Dec, the window's own process at a third of a core)
+const calmFor = () => CALM * (isOnBattery ? 2 : 1)
 // The last drawing of each pane on each surface and size: what it showed in shape (paneShape) and in full (paneContent), when, and
 // which call for a drawing of the mod's own it answered (freshness)
 const heldDrawings = new Map<string, { shape: string; content: string; at: number; fresh: number; drawing: unknown }>()
@@ -286,6 +289,8 @@ const isPressHeld = (at: number) => pressFrom > 0 && at - pressFrom < PRESS_HOLD
 // buttons on screen, and every click named a button already gone (16 Nov, 0.2.153: Close pressed twenty times, all "not handled").
 // Given again, a drawing is the same tree, keeps its buttons, and is answered at once. A press of the person's is drawn at once
 const FRESH_GAP = 1000
+// On battery the gap is twice as long and holds quick drawings too: a stream of changes is drawn every two seconds, not each time
+const freshGap = () => FRESH_GAP * (isOnBattery ? 2 : 1)
 // (250 ms: the 16 Nov drawings took 300 ms; ordinary ones on a busy Mac take 100-250 ms and are not what drops clicks. At 100 ms
 // those set the gap off in the test kit too, whose clock stands still, and two tests hung on a drawing that never came)
 const SLOW_DRAW = 250
@@ -336,12 +341,12 @@ const isFreshTooSoon = ($: EngineInterface, key: string, at: number, isLoaded = 
   // only while what they show is the same, look at that themselves: canGiveMade)
   const again = madeAgain.get(key)
   madeAgain.delete(key)
-  if (canGiveMade && again && last && again.fresh === freshness && at - again.at < FRESH_GAP && last.fresh === freshness && pressedAt < last.at) return true
+  if (canGiveMade && again && last && again.fresh === freshness && at - again.at < freshGap() && last.fresh === freshness && pressedAt < last.at) return true
   // The mod's own calls for a drawing (an ask, a box, a press, a picture: freshness) come at once
   if (!last || pressedAt >= last.at || last.fresh !== freshness) return false
   // Only while drawings are slow, as under a load that drops them: a quick one reaches the app before the next is asked for
-  if (last.ms < SLOW_DRAW && !isLoaded) return false
-  const gap = Math.max(FRESH_GAP, last.ms * 4)
+  if (last.ms < SLOW_DRAW && !isLoaded && !isOnBattery) return false
+  const gap = Math.max(freshGap(), last.ms * 4)
   if (at - last.at >= gap) return false
   // (asked for without counting as a call of the mod's own, which would draw afresh at once and skip the gap)
   if (!freshDue.has(key)) (freshDue.add(key), $.clock.after(gap - (at - last.at) + 20, () => void (freshDue.delete(key), drawFresh($))))
@@ -459,7 +464,7 @@ const calmLook = async ($: EngineInterface, isMoving: boolean) => {
   if (isNew) return void ((list.side = side), (calmBumps += 1), drawAgain($), (list.side = sideSign()))
   // Counted from the panel's last drawing afresh or the last of these, so a Details tab or the band drawn without the panel moves on
   // every CALM too, not each second
-  if (!(isMoving || outputMoved) || isBoxHeld(now) || now - engagedAt < ENGAGED || now - Math.max(list.at, calmAt) < CALM) return
+  if (!(isMoving || outputMoved) || isBoxHeld(now) || now - engagedAt < ENGAGED || now - Math.max(list.at, calmAt) < calmFor()) return
   calmAt = now
   outputMoved = false
   await writeHeldOthers($)

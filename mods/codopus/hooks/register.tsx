@@ -4746,7 +4746,7 @@ return r === 'gone' ? 'You’re no longer on the leaderboard. Choose a username 
 const sendBoard = async ($: EngineInterface) => {
 const file = await boardLoad($)
 const now = await nowOf($)
-if (!file.token || boardNow.isBusy || now - (file.sentAt ?? 0) < BOARD_EVERY) return
+if (!file.token || boardNow.isBusy || now - (file.sentAt ?? 0) < BOARD_EVERY * (isOnBattery ? 2 : 1)) return
 await boardSave($, { ...file, sentAt: now })
 await boardInTurn($, () => (boardNow.file.token ? pushBoard($, Boolean(boardNow.file.isPublic), timelineShown(boardNow.file)) : Promise.resolve('gone' as const)))
 }
@@ -7171,6 +7171,7 @@ const TYPING = 30_000
 let typing = 0
 let isTyping = false
 const CALM = 10_000
+const calmFor = () => CALM * (isOnBattery ? 2 : 1)
 const heldDrawings = new Map<string, { shape: string; content: string; at: number; fresh: number; drawing: unknown }>()
 let freshness = 0
 const drawAgain = ($: EngineInterface, isThroughTyping = false) => {
@@ -7287,6 +7288,7 @@ $.clock.after(PRESS_HOLD + 20, () => void (pressFrom === at && ((pressFrom = 0),
 }
 const isPressHeld = (at: number) => pressFrom > 0 && at - pressFrom < PRESS_HOLD && pressFresh === freshness - calmBumps
 const FRESH_GAP = 1000
+const freshGap = () => FRESH_GAP * (isOnBattery ? 2 : 1)
 const SLOW_DRAW = 250
 const freshDrawn = new Map<string, { at: number; ms: number; fresh: number }>()
 const freshDue = new Set<string>()
@@ -7313,10 +7315,10 @@ if (going && going.since >= pressedAt && at - going.since < UNDER_WAY_MOST) retu
 const last = freshDrawn.get(key)
 const again = madeAgain.get(key)
 madeAgain.delete(key)
-if (canGiveMade && again && last && again.fresh === freshness && at - again.at < FRESH_GAP && last.fresh === freshness && pressedAt < last.at) return true
+if (canGiveMade && again && last && again.fresh === freshness && at - again.at < freshGap() && last.fresh === freshness && pressedAt < last.at) return true
 if (!last || pressedAt >= last.at || last.fresh !== freshness) return false
-if (last.ms < SLOW_DRAW && !isLoaded) return false
-const gap = Math.max(FRESH_GAP, last.ms * 4)
+if (last.ms < SLOW_DRAW && !isLoaded && !isOnBattery) return false
+const gap = Math.max(freshGap(), last.ms * 4)
 if (at - last.at >= gap) return false
 if (!freshDue.has(key)) (freshDue.add(key), $.clock.after(gap - (at - last.at) + 20, () => void (freshDue.delete(key), drawFresh($))))
 return true
@@ -7397,7 +7399,7 @@ const live = liveSign([...paneWork.values()].flatMap(id => [id, ...cards.filter(
 if (live !== liveDrawn) ((liveDrawn = live), recordEvent($, 'redraw-live'), $.ui.invalidate('ui.render'))
 }
 if (isNew) return void ((list.side = side), (calmBumps += 1), drawAgain($), (list.side = sideSign()))
-if (!(isMoving || outputMoved) || isBoxHeld(now) || now - engagedAt < ENGAGED || now - Math.max(list.at, calmAt) < CALM) return
+if (!(isMoving || outputMoved) || isBoxHeld(now) || now - engagedAt < ENGAGED || now - Math.max(list.at, calmAt) < calmFor()) return
 calmAt = now
 outputMoved = false
 await writeHeldOthers($)
@@ -14640,7 +14642,7 @@ return usageFile
 }
 const usageEvery = () => Math.max(isOnBattery ? USAGE_BATTERY_EVERY : USAGE_EVERY, isWindows ? USAGE_EVERY * 3 : 0)
 const USAGE_MORE = 15_000
-const USAGE_MORE_BATTERY = 60_000
+const USAGE_MORE_BATTERY = 120_000
 const lookUsage = async ($: EngineInterface) => {
 const ranFrom = runFrom()
 try {

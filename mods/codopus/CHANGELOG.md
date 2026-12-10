@@ -2,6 +2,12 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.480 · 10 December 2026
+- Tasks no longer type check or build the same project side by side: a second check of the same folder waits for the first and then takes a fraction of the time. On 10 Dec four type checks of one folder ran together for 15 to 18 minutes each and held about 5 GB of memory apiece.
+- On battery, half as many of the tasks' heavy commands run at once (three on an 18-core Mac instead of six), so the Mac stays cooler and lasts longer.
+- On battery the panel and the line above the prompt are drawn at most every two seconds while tasks work, running times move every 20 seconds, and the stats line looks at the computer every 30 seconds instead of 15, so the Claude window itself uses less of the processor.
+- Tasks make their working copies of a project in a `worktrees.noindex` folder beside it, which Spotlight leaves alone: Spotlight's indexers (the many mdworker processes) no longer work through every package a task installs.
+
 ## 0.2.479 · 10 December 2026
 - A delivered card's line ends with the link its result leads to, such as the page it published, so one click opens it from the list.
 
