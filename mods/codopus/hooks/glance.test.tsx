@@ -20,6 +20,8 @@ test('a short result is read into its parts: the answer, the picture, what Try i
   expect(g?.lead).toBe('You now have four plans with checkout, and a pricing page where a brand moves a slider and sees what it would pay.')
   expect(g?.see).toEqual(['/private/tmp/s/scratchpad/pricing-before-after.png'])
   expect(g?.target).toBe('https://staging.clipify.app/pricing')
+  // a Try it that gives several pages, with words around them, opens each of them (10 Dec: its press opened nothing)
+  expect(glanceOf('Done.\nTry it: https://a.ai/brand/screens.html for the screens, https://a.ai/brand/brand.html under "The mark alive" for the 3D octopus.\nWhere it is: live')?.targets).toEqual(['https://a.ai/brand/screens.html', 'https://a.ai/brand/brand.html'])
   expect([g?.where, g?.place]).toEqual(['on staging, not yet live', 'staging'])
   expect([g?.notDone, g?.yourMove]).toEqual(['', 'Try one checkout on staging.'])
   expect(g?.rest).toBe('Yearly is 20% off the monthly charge.')

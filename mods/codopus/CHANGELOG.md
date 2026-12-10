@@ -2,6 +2,10 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.472 · 10 December 2026
+- Try it on a result opens its page in your own browser, and opens every page the result gives you to try, not only the first. Before, it sent the page to the app's browser pane, which showed nothing.
+- The links listed under a reply name each page by its address and by what the result says it is, such as "codopus.ai/brand/screens.html · The screens", instead of three lines that each read "codopus.ai".
+
 ## 0.2.471 · 10 December 2026
 - The brand books at codopus.ai/brand show Codopus as it is now: every card, question, report page, plan, Progress, Config and View screen redrawn with what the panel shows today, and the octopus in 3D.
 

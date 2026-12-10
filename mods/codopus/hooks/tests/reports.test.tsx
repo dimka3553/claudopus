@@ -1695,7 +1695,7 @@ test('a chat that loads draws its panel before its results are read and its work
 
 test('a result that says what you have, where it is and how to see it opens with that, in the chat and on its page: the answer in bold, where it is, its picture large, what is left for you, Try it, Push it and the presses of its card, the rest alone folded under In full in the chat and open on its page; Push it presses the go-ahead its task asks for', async ($, on) => {
   const ASKED = 'Build the plans and redo the pricing page'
-  const SHORT = ['You now have four plans with checkout, and a pricing page with a slider.', '', '/private/tmp/s/scratchpad/pricing.png', '', '/private/tmp/s/scratchpad/plans.png', 'Where it is: on staging', 'Try it: open https://staging.example.com/pricing and move the slider.', 'For you to do: try one checkout.'].join('\n')
+  const SHORT = ['You now have four plans with checkout, and a pricing page with a slider.', '', '/private/tmp/s/scratchpad/pricing.png', '', '/private/tmp/s/scratchpad/plans.png', 'Where it is: on staging', 'Try it: open https://staging.example.com/pricing and move the slider, then https://staging.example.com/checkout to pay.', 'For you to do: try one checkout.'].join('\n')
   // (a second picture beside its first, and two more under the line, each drawn large on its page too)
   const REPORT = `${SHORT}\n\n---\n\nYearly is 20% off.\n\n/private/tmp/s/scratchpad/checkout.png\n\n/private/tmp/s/scratchpad/slider.png`
   const talk: unknown[] = [
@@ -1707,7 +1707,7 @@ test('a result that says what you have, where it is and how to see it opens with
   // Each picture is a wide screenshot, whose band of a large copy weighs 60 characters for each pixel across it was cut at
   let cutAt = 0
   const sips = (argv: string[]) => ((cutAt = argv.includes('-c') ? Number(argv[argv.indexOf('-c') + 2]) : cutAt), argv.includes('-g') ? 'pixelWidth: 3000\npixelHeight: 300\nhasAlpha: no\n' : undefined)
-  const { files, clock, resumed, appended, opened, mcps: mcp } = world(on, { talk, sips, bytes: path => (/-band\./.test(path) ? 'A'.repeat(cutAt * 60) : /thumbs\//.test(path) ? 'AAAA' : undefined) })
+  const { files, clock, resumed, appended, opened, shown, mcps: mcp } = world(on, { talk, sips, bytes: path => (/-band\./.test(path) ? 'A'.repeat(cutAt * 60) : /thumbs\//.test(path) ? 'AAAA' : undefined) })
   for (const name of ['pricing', 'plans', 'checkout', 'slider']) files.set(`/private/tmp/s/scratchpad/${name}.png`, 'PNG')
   await $.session.start(start)
   await $.prompt.submit({ text: ASKED, wait: false, origin: composer })
@@ -1740,11 +1740,14 @@ test('a result that says what you have, where it is and how to see it opens with
   const fold = (await reply.findAll({ type: 'Button' })).find(b => /^glance-fold-/.test(b.key ?? ''))
   await pressed(reply, fold?.key ?? '')
   expect((await until(async () => reply.find({ type: 'Markdown', text: /Yearly is 20% off/ })))?.props.text).toBe(REPORT.split('---\n\n')[1])
-  // Try it opens the page where it is: beside the chat in the app's browser
+  // Try it opens each page it names in the person's own browser, never the app's pane, which showed nothing (10 Dec); the place
+  // opens its page the same way
   await pressed(reply, (await reply.findAll({ type: 'Button' })).find(b => /^glance-try-/.test(b.key ?? ''))?.key ?? '')
-  expect(await until(async () => mcp.find(call => call.tool === 'navigate'))).toEqual({ server: 'Claude_Browser', tool: 'navigate', args: { url: 'https://staging.example.com/pricing' } })
+  const pages = () => shown.filter(argv => argv[0] === 'open' && /^https:/.test(String(argv[1]))).map(argv => argv[1])
+  expect(await until(async () => (pages().length === 2 ? pages() : undefined))).toEqual(['https://staging.example.com/pricing', 'https://staging.example.com/checkout'])
   await pressed(reply, (await reply.findAll({ type: 'Button' })).find(b => /^glance-chip-open/.test(b.key ?? ''))?.key ?? '')
-  expect(await until(async () => (mcp.filter(call => call.tool === 'navigate').length === 2 ? mcp.filter(call => call.tool === 'navigate').map(call => call.args) : undefined))).toEqual([{ url: 'https://staging.example.com/pricing' }, { url: 'https://staging.example.com/pricing' }])
+  expect(await until(async () => (pages().length === 3 ? pages()[2] : undefined))).toBe('https://staging.example.com/pricing')
+  expect(mcp.filter(call => call.server === 'Claude_Browser')).toEqual([])
   // Its page opens the same way, with what you asked above it, and folds nothing away: its picture large and the rest of it
   // under In detail, the short result not said twice (9 Dec, the person: "This report says almost nothing, and then, in full, it
   // has a bunch of documents")

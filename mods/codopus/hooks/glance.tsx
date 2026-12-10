@@ -23,9 +23,10 @@ export type Glance = {
   // The pictures it names on lines of their own (under `See it:` in results from before 7 Dec), and what that label said in words
   see: string[]
   seeSaid: string
-  // `Try it:` as written, and what it opens: its first link, else its first full path
+  // `Try it:` as written, and what it opens: every link it gives, else its first full path; `target` the first of them
   tryIt: string
   target: string
+  targets: string[]
   // `Where it is:` as written, and the place it names
   where: string
   place: Place
@@ -69,7 +70,9 @@ export const isPushable = (place: Place) => place !== 'live' && place !== ''
 // result's Try it said "type /reload-plugins")
 const FILE_LIKE = /^(?:~\/|[A-Za-z]:\/)[^/]|^\/[^/\s]+\/[^/\s]/
 const firstPath = (text: string) => [PATH.exec(text)?.[1]?.replace(/[.:,;!?)]+$/, '') ?? ''].find(path => FILE_LIKE.test(path)) ?? ''
-const firstLink = (text: string) => LINK.exec(text)?.[0]?.replace(/[.:,;!?)]+$/, '') ?? ''
+// Every link a line gives, in its order, each once (10 Dec: Try it gave two pages, and its press opened neither)
+const TRY_MOST = 4
+const allLinks = (text: string) => [...new Set((text.match(new RegExp(LINK.source, 'g')) ?? []).map(link => link.replace(/[.:,;!?)]+$/, '')))].slice(0, TRY_MOST)
 
 // (what stood after a label begins a line of its own where it is drawn)
 const capital = (words: string) => words.replace(/^[a-z]/, first => first.toUpperCase())
@@ -118,6 +121,8 @@ export const glanceOf = (text: string): Glance | undefined => {
     .trim()
   const tryIt = part('Try it')
   const where = part('Where it is')
+  const links = allLinks(tryIt)
+  const targets = links.length ? links : [firstPath(tryIt)].filter(Boolean)
   return {
     lead,
     changes,
@@ -125,7 +130,8 @@ export const glanceOf = (text: string): Glance | undefined => {
     see,
     seeSaid,
     tryIt,
-    target: firstLink(tryIt) || firstPath(tryIt),
+    target: targets[0] ?? '',
+    targets,
     where,
     place: placeOf(where),
     notDone: capital(part('Not done')),
@@ -212,7 +218,7 @@ export type GlancePic = { bands: string[]; alt: string; path?: string } | undefi
 // result beside Give feedback on its card: "It's the same thing... it should literally have the same buttons as the task itself")
 export type GlanceActs = { onTry?: (surface: string) => void; push?: { label: string; onPress: () => void; pressed?: boolean }; onAsk: (surface: string) => void; askLabel?: string; onTalk?: () => void; onDone?: () => void; onOpen: (path: string, surface: string) => void; fold?: { isOpen: boolean; onPress: () => void; full: JSX.Element } }
 export const ASK_LABEL = 'Give feedback'
-export const GLANCE_NONE: Glance = { lead: '', changes: [], files: [], see: [], seeSaid: '', tryIt: '', target: '', where: '', place: '', notDone: '', yourMove: '', labelled: '', rest: '' }
+export const GLANCE_NONE: Glance = { lead: '', changes: [], files: [], see: [], seeSaid: '', tryIt: '', target: '', targets: [], where: '', place: '', notDone: '', yourMove: '', labelled: '', rest: '' }
 const TODO_COLOUR = '#E5A50A'
 // A result's presses, the same as its task's card: Try it and the go-ahead where there is one, then Give feedback, Talk, Mark as done
 export const glancePresses = (ui: Ui, acts: GlanceActs, gen: string) => (
@@ -329,7 +335,8 @@ export const glanceActsOf = (g: Glance, asked: string | undefined, isCode: boole
   const isPush = hasTask && (Boolean(asked) || (isPushable(g.place) && (isCode || ['staging', 'pr', 'branch'].includes(g.place))))
   const label = asked || (g.changes.length > 1 ? 'Push all' : 'Push it')
   return {
-    ...(g.target ? { onTry: (surface: string) => act.open(g.target, surface) } : {}),
+    // (each page it names opens, in its order)
+    ...(g.target ? { onTry: (surface: string) => (g.targets?.length ? g.targets : [g.target]).forEach(target => act.open(target, surface)) } : {}),
     ...(isPush ? { push: act.pushed ? { label: act.pushed, onPress: () => act.track?.(), pressed: true } : { label, onPress: () => act.push(label) } } : {}),
     onAsk: act.ask,
     ...(act.askLabel ? { askLabel: act.askLabel } : {}),

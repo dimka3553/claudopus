@@ -164,8 +164,16 @@ const clean = (text: string) =>
     .replace(/[\s:–—-]+$/, '')
     .trim()
 
-/** Where a link goes, in a word or two. */
+/** Where a link goes, in a word or two: a service by its name, a page on any other site by its address, so two pages of one
+ * site are told apart (10 Dec, the person, of three links each named "codopus.ai": "the links should be more descriptive of where
+ * they lead"). */
 export const kindOf = (url: URL) => {
+  const site = siteOf(url)
+  if (site !== url.hostname.replace(/^www\./, '')) return site
+  const path = decodeURIComponent(url.pathname).replace(/\/index\.html?$/i, '/').replace(/\/+$/, '')
+  return cut(`${site}${path}`, 48)
+}
+const siteOf = (url: URL) => {
   const host = url.hostname.replace(/^www\./, '')
   if (/(^|\.)notion\.(so|site|com)$/.test(host)) return 'Notion'
   if (host === 'github.com') return 'GitHub'
@@ -183,6 +191,22 @@ const notionName = (url: URL) => {
   return words.length > 2 ? words : ''
 }
 
+// A result's labelled line ("Try it:", "Where it is:"): the words around each of its links say what that link is, never the label
+const RESULT_LABEL = /^\s*(?:[-*]\s+)?(?:\*\*|__)?(See it|Try it|Where it is|Not done|Your move|For you to do)\s*:\s*(?:\*\*|__)?/i
+const capital = (words: string) => words.replace(/^[a-z]/, first => first.toUpperCase())
+/** What a link on a result's labelled line is: the words before it (for its first link only) and those after it, up to the next
+ * link or the end of the clause, as "Where it is: live at <link> as Codopus 0.2.471" names it "Live as Codopus 0.2.471", and
+ * "Try it: <link> for the screens, <link> under "The mark alive" for the 3D octopus" names them "The screens" and "The 3D octopus,
+ * under "The mark alive"". Empty where those words say nothing. */
+const labelledName = (before: string, after: string) => {
+  const lead = clean(before).replace(/(?:\s*\b(?:at|on|in|is|to|here|open|opens|see|visit|go to))+$/i, '').trim()
+  const tail = clean(after.split(/;|[.!?](?:\s|$)/)[0] ?? '').replace(/^(?:and|or|then|,|-|–|—)\s+/i, '').replace(/[\s,:–—-]+$/, '').trim()
+  // ("for ..." says what the page is for, first or after where on it to look, never inside other words: "look for the button")
+  const purpose = lead ? undefined : /^(?:((?:under|in|on|at|below|above|beside|near)\s.*?),?\s+)?for\s+(.+)$/i.exec(tail)
+  if (purpose) return capital(purpose[1] ? `${purpose[2]}, ${purpose[1]}` : (purpose[2] ?? ''))
+  return capital([lead, tail].filter(Boolean).join(' '))
+}
+
 /** The links a reply gives, in the order it gives them, each with a name for it. */
 export const linksIn = (text: string): TaskLink[] => {
   const found: TaskLink[] = []
@@ -191,7 +215,10 @@ export const linksIn = (text: string): TaskLink[] => {
   lines.forEach((line, at) => {
     const named = new Map<string, string>()
     for (const [, label = '', href = ''] of line.matchAll(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g)) named.set(href, label)
-    for (const [raw] of line.matchAll(/https?:\/\/[^\s<>()\[\]"'`]+/g)) {
+    const result = RESULT_LABEL.exec(line)
+    const raws = [...line.matchAll(/https?:\/\/[^\s<>()\[\]"'`]+/g)]
+    for (const [n, match] of raws.entries()) {
+      const raw = match[0]
       const href = raw.replace(/[.,;:!?*]+$/, '')
       let url: URL
       try {
@@ -204,9 +231,12 @@ export const linksIn = (text: string): TaskLink[] => {
       // The words before it in its own sentence: "The new fit is on the review page at", not the whole line
       const before = clean(line.slice(0, line.indexOf(raw)).replace(/\[[^\]]*$/, '')).split(/(?<=[.!?])\s+/).at(-1) ?? ''
       const above = clean(lines.slice(0, at).reverse().find(one => clean(one)) ?? '')
+      const start = match.index ?? 0
+      const end = raws[n + 1]?.index ?? line.length
       const label =
         clean(named.get(href) ?? '') ||
         (kindOf(url) === 'Notion' ? notionName(url) : '') ||
+        (result ? labelledName(n === 0 ? line.slice(result[0].length, start) : '', line.slice(start + raw.length, end)) || capital(result[1]?.toLowerCase() ?? '') : '') ||
         before ||
         above ||
         url.pathname.split('/').filter(Boolean).at(-1) ||

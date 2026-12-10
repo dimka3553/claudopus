@@ -102,13 +102,13 @@ describe('which task a reply is about', () => {
     expect(tasks[GAPS]?.links).toEqual([
       { url: NOTION, label: 'Example page', kind: 'Notion' },
     ])
-    expect(tasks[PUPIL]?.links[0]).toEqual({ url: SHEET, label: 'Where: the "Pupil size" sheet', kind: 'example.com' })
+    expect(tasks[PUPIL]?.links[0]).toEqual({ url: SHEET, label: 'Where: the "Pupil size" sheet', kind: 'example.com/experiments/ex_1/label-form' })
 
     const given = linksIn(
       `See [run 15 sheets](${SHEET}&run=15) and the Lab on http://127.0.0.1:8787/.\nhttps://github.com/acme/engine/pull/7, then ${SHEET}&run=15 again.\n- Architecture: https://app.notion.com/p/0123456789abcdef0123456789abcdef`,
     )
     expect(given).toEqual([
-      { url: `${SHEET}&run=15`, label: 'run 15 sheets', kind: 'example.com' },
+      { url: `${SHEET}&run=15`, label: 'run 15 sheets', kind: 'example.com/experiments/ex_1/label-form' },
       { url: 'http://127.0.0.1:8787/', label: 'See run 15 sheets and the Lab on', kind: 'This Mac' },
       { url: 'https://github.com/acme/engine/pull/7', label: 'See run 15 sheets and the Lab on', kind: 'GitHub' },
       // A list line's own words name its link, without the bullet.
@@ -116,6 +116,14 @@ describe('which task a reply is about', () => {
     ])
     // A bare link is named by the words before it in its own sentence
     expect(linksIn('It is merged. The new fit is on the review page at http://localhost:3000/heads/a.')[0]?.label).toBe('The new fit is on the review page at')
+    // A result's labelled lines: each link named by the words around it, never by the label, and each page of one site by its
+    // address (10 Dec: three links each read "codopus.ai", named "Where it is: live at" and "Try it")
+    expect(linksIn('Where it is: live at https://www.codopus.ai/brand/ as Codopus 0.2.471; I checked it.\nTry it: https://www.codopus.ai/brand/screens.html for the screens, https://www.codopus.ai/brand/brand.html under "The mark alive" for the 3D octopus.\nTry it: open https://x.dev/pricing and move the slider.').map(({ label, kind }) => `${kind} · ${label}`)).toEqual([
+      'codopus.ai/brand · Live as Codopus 0.2.471',
+      'codopus.ai/brand/screens.html · The screens',
+      'codopus.ai/brand/brand.html · The 3D octopus, under "The mark alive"',
+      'x.dev/pricing · Move the slider',
+    ])
   })
 
   test('a reply that names one of its turn\'s tasks goes to that one alone', async () => {
