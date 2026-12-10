@@ -263,16 +263,27 @@ const refusedByClaudeCode = async ($: EngineInterface, agent: string, tool: stri
   const isRelease = releaseCalls(runnable.command, pluginRoot($), runnable.cwd).length > 0
   // What it does in plain words, then where and why, the command itself folded under them (8 Dec: an Allow that showed only a command)
   const at = await nowOf($)
-  // A single press on its own screen is asked as that press, read from the screen, with a picture of it marked (10 Dec: "should I
-  // click the button to accept the terms? ... Maybe also show an image of the thing that needs to be clicked")
+  // The question is the act in the task's own words where it gave plain ones: "May I approve 78 cash-outs in Clipify's admin, $1,796.84
+  // in total?" (10 Dec, the person: "It should say, "May I do this?" and then I should see exactly what it wants")
+  const act = isRelease ? '' : plainAct(runnable.description)
+  // Presses on its own screen are named as the screen reads them, the last with a picture of it marked (10 Dec: "should I click the
+  // button to accept the terms? ... Maybe also show an image of the thing that needs to be clicked"); a command of other verbs too
+  // is no press alone, and is asked by its words
   const onScreen = isRelease ? [] : screenCalls(runnable.command)
-  const press = onScreen.length === 1 && onScreen[0]?.verb === 'click' ? onScreen[0] : undefined
-  const aimed = press ? await runOn($, [`${pluginRoot($)}/bin/screen`, press.name, 'aim', 'click', ...press.args], { timeoutMs: 20_000 }).catch(() => undefined) : undefined
-  const aim = aimed?.exitCode === 0 ? aimOf(aimed.stdout) : undefined
-  const picture = press && aim?.button ? await screenPicture($, press.name, `${agent}-${at}`, aim.box) : ''
-  const pressed = aim ? blockedPress(aim, Boolean(picture)) : undefined
-  const told = pressed ? undefined : await $.model.complete({ model: NAMING_MODEL, system: PLAIN_SYSTEM, prompt: plainPrompt(runnable.command, runnable.description, refusal.reason), maxTokens: 300, effort: 'low', timeoutMs: 20_000 }).catch(() => undefined)
-  const plain = pressed ?? (told?.isAnswered ? plainLines(told.text) : undefined) ?? plainFallback(runnable.description)
+  const presses = onScreen.length && onScreen.length <= 4 && onScreen.every(one => one.verb === 'click') ? onScreen : []
+  const aims: Aim[] = []
+  for (const press of presses) {
+    const aimed = await runOn($, [`${pluginRoot($)}/bin/screen`, press.name, 'aim', 'click', ...press.args], { timeoutMs: 20_000 }).catch(() => undefined)
+    const aim = aimed?.exitCode === 0 ? aimOf(aimed.stdout) : undefined
+    if (aim?.button) aims.push(aim)
+  }
+  const pictured = presses.at(-1)
+  const last = aims.at(-1)
+  const picture = pictured && last?.box ? await screenPicture($, pictured.name, `${agent}-${at}`, last.box) : ''
+  const pressed = blockedPress(aims, Boolean(picture), act)
+  const step = ((own ?? top).items ?? []).find(item => item.state === 'doing')?.text ?? ''
+  const told = pressed || act ? undefined : await $.model.complete({ model: NAMING_MODEL, system: PLAIN_SYSTEM, prompt: plainPrompt(runnable.command, runnable.description, refusal.reason, step), maxTokens: 300, effort: 'low', timeoutMs: 20_000 }).catch(() => undefined)
+  const plain = pressed ?? (act ? { ask: mayAsk(act), lines: [] } : undefined) ?? (told?.isAnswered ? plainLines(told.text) : undefined) ?? plainFallback(runnable.description)
   const details = [...plain.lines, isRelease ? RELEASE_SECOND_PRESS : BLOCKED_WHY, own?.parentId ? `A helper of this task wanted it: “${titleOf(own)}”.` : '', outside ? OUTSIDE_COMMAND(shortPath(cwd, 80), shortPath(outside, 80), outside) : ''].filter(Boolean).join('\n\n')
   const asked = isRelease ? BLOCKED_RELEASE_ASK : plain.ask
   // Beside any question waiting on the person, which it never replaces; only the same command already waiting for its Allow is not
@@ -285,6 +296,17 @@ const refusedByClaudeCode = async ($: EngineInterface, agent: string, tool: stri
   const card = (await read($, todos)).find(one => one.id === top.id)
   if (card) await askAloud($, card, asked).catch(err => log($, `ask not told: ${String(err)}`))
   if (card) await askInChat($, card).catch(err => log($, `ask not shown in the chat: ${String(err)}`))
+}
+// Whether a refused call of a task's is one its card asks the person for (refusedByClaudeCode), told to the task with Claude Code's
+// own refusal so it waits for the answer (BLOCKED_ON_CARD): Claude Code's words are kept whole, the line added after them
+const blockedTold = async ($: EngineInterface, agent: string, tool: string, call: Record<string, unknown>, r: ToolCallResult | undefined): Promise<ToolCallResult | undefined> => {
+  if (!r || !dir || isOff || !refusalOf(r as never) || !runnableOf(tool, call) || confirmedCalls.has(String(call.tool_use_id ?? ''))) return r
+  const list = await read($, todos)
+  const top = list.find(one => one.id === topOf(list, agent))
+  if (!top || top.chat) return r
+  const told = named(BLOCKED_ON_CARD)
+  if (typeof r.deny === 'string') return { deny: `${r.deny}\n\n${told}` } as ToolCallResult
+  return r.isError ? ({ ...r, context: [...(r.context ?? []), told] } as ToolCallResult) : r
 }
 const TRY_AGAIN = 'Try again'
 const connectorRuleOf = (tool: string) => (/^mcp__[A-Za-z0-9_-]+__[A-Za-z0-9_-]+$/.test(tool) && !tool.startsWith('mcp__codopus__') ? tool : '')

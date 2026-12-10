@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { adminAsk, blockedPress, buyEnd, lostDollar, commandActs, deployFolder, plainCard, plainFallback, plainLines, pressAct, screenCalls, toolAct } from './confirm'
+import { adminAsk, blockedPress, plainAct, buyEnd, lostDollar, commandActs, deployFolder, plainCard, plainFallback, plainLines, pressAct, screenCalls, toolAct } from './confirm'
 
 const HOME = '/Users/sam'
 const asks = (command: string, scripts: string[] = []) => commandActs(command, scripts, HOME, `${HOME}/repo`).map(one => one.ask)
@@ -118,6 +118,9 @@ test("a press on my own screen is found however its runner is named or wrapped, 
     // (the shell's redirections are no words of the press: 9 Dec, fal.ai's buy press was aimed at "… credits 2>" and asked nothing)
     ["/plug/codopus/bin/screen t click 'button Quick buy $25.00 credits' 2>&1 | tail -8", [{ name: 't', verb: 'click', args: ['button Quick buy $25.00 credits'] }]],
     ['/plug/codopus/bin/screen t click Save > out.txt', [{ name: 't', verb: 'click', args: ['Save'] }]],
+    // (its runner and screen set in the shell first: 10 Dec, Clipify's Approve was read as no press and asked as "another button")
+    ['S=/plug/codopus/bin/screen; N=count-clipify; $S $N click "Got it" 2>&1 | head -5; "$S" ${N} click e547', [{ name: 'count-clipify', verb: 'click', args: ['Got it'] }, { name: 'count-clipify', verb: 'click', args: ['e547'] }]],
+    ['$S t click e5', []],
   ]
   for (const [command, calls] of cases) expect([command, screenCalls(command)]).toEqual([command, calls])
   // A dollar sign and a digit the shell would take is said back; one in single quotes, or one the command gives itself, is not
@@ -200,12 +203,22 @@ test("a blocked command is one plain question that names the act, with one sente
   expect(plainLines('**Ask:** List the files in the site folder?\n**Does:** Lists files.\nMoney: None')).toEqual({ ask: 'List the files in the site folder?', lines: ['Lists files.'] })
   // (10 Dec, the person: "apparently clicking some button. What does that even mean?")
   for (const answer of ['title: Old title', 'Does: Lists files.\nMoney: None', 'Ask: Press a button?\nDoes: Apparently accepts some terms on a page.\nMoney: None']) expect(plainLines(answer)).toBeUndefined()
-  expect(plainFallback('Look up the name servers')).toEqual({ ask: 'Can I run this command?', lines: ['What it is for: Look up the name servers'] })
+  expect(plainFallback('Look up the name servers')).toEqual({ ask: 'May I run this command?', lines: ['What it is for: Look up the name servers'] })
+  // The task's own words are the act where they are plain words, sums included; code, flags, paths and variables are none
+  expect(plainAct("Approve 78 cash-outs in Clipify's admin, $1,796.84 in total.")).toBe("approve 78 cash-outs in Clipify's admin, $1,796.84 in total")
+  for (const said of ['', 'click e547', 'Run npm test --watch', 'Copy ~/notes to /tmp', 'Press $BUTTON', 'Read the submission_cashouts table', 'Run `make`']) expect([said, plainAct(said)]).toEqual([said, ''])
   expect(plainFallback('').lines[0]).toContain('Show the command')
   const aim = { need: false, button: 'Agree and continue', kind: 'button', site: 'dashboard.stripe.com', box: [724, 479, 149, 28] }
-  expect(blockedPress(aim, true)).toEqual({ ask: 'Can I press “Agree and continue” on dashboard.stripe.com?', lines: ["The picture is my screen as it is now, with “Agree and continue” marked in red."] })
-  expect(blockedPress({ ...aim, site: 'Mail', app: true }, false)).toEqual({ ask: 'Can I press “Agree and continue” in Mail?', lines: ['I want to press “Agree and continue” in Mail, on my own screen.'] })
-  expect(blockedPress({ need: false }, true)).toBeUndefined()
+  expect(blockedPress([aim], true)).toEqual({ ask: 'May I press “Agree and continue” on dashboard.stripe.com?', lines: ["The picture is my screen as it is now, with “Agree and continue” marked in red."] })
+  expect(blockedPress([{ ...aim, site: 'Mail', app: true }], false)).toEqual({ ask: 'May I press “Agree and continue” in Mail?', lines: ['I want to press “Agree and continue” in Mail, on my own screen.'] })
+  expect(blockedPress([{ need: false }], true)).toBeUndefined()
+  // Several presses are named in turn, the last pictured; the task's own act is the question, the presses how it is done
+  const approve = [{ button: 'Got it', site: 'www.clipify.app' }, { button: 'Approve', site: 'www.clipify.app', box: [1100, 440, 80, 24] }]
+  expect(blockedPress(approve, true, "approve 78 cash-outs in Clipify's admin, $1,796.84 in total")).toEqual({
+    ask: "May I approve 78 cash-outs in Clipify's admin, $1,796.84 in total?",
+    lines: ['To do it I press “Got it”, then “Approve” on www.clipify.app, on my own screen. The picture is my screen as it is now, with “Approve” marked in red.'],
+  })
+  expect(blockedPress(approve, false)?.ask).toBe('May I press “Got it”, then “Approve” on www.clipify.app?')
 })
 
 test("after a payment press the page is read for how it went: a balance that rose is Bought, with the balance; a decline is Not charged in the page's own words; a bank's check is the person's; the page's console counts for nothing; a transfer is Sent where the balance falls", () => {
