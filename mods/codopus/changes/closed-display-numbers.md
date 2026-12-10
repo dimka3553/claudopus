@@ -1,0 +1,1 @@
+- Task screens no longer slow the Mac down over time or make it freeze and close every app. Each new task screen used to add to a list macOS keeps for good and reads through all the time; screens now reuse a fixed few entries, however they are started.
