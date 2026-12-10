@@ -73,7 +73,7 @@ import { glanceActsOf, pushedSaid, glanceDrawn, glanceOf, glancePresses, glanceR
 import { drawingFits, drawingSize, FIT_CHARS, FIT_DEEP, FIT_PARTS, sizeSaid } from './fit'
 import type { Glance, GlanceActs, GlancePic } from './glance'
 import { connectorInput, refusalOf, CHAT_SHAPES, hideKeys, KEY_ASK_SHOWN, linkName, MADE_KINDS, personMeant, usageSign } from './plain'
-import { NO_VIEW, NOT_THERE, NOT_YOUR_SCREEN, SCREEN_WAITING, SCREEN_WAITS_LINE, VIEW_GAP_MS, VIEW_TRIES, opensView, othersScreen, SCREEN_ASKED, SCREEN_LINE, SCREEN_IDLE_LINE, SCREEN_ROW, isScreenStart, SCREEN_IDLE, SCREEN_MISSING, screenOf, screenStop, SCREEN_STOPPED, screenView, screenWait, SCREEN_WAIT_MS, SCREEN_WAITS, HANDED_BACK, VIEW_SCREEN, HIDE_SCREEN, screenHide, screenClosing, viewing, viewLabel, watchOpen, SCREEN_CLOSED, CLOSED_LABEL, CLOSED_LINE, CLOSED_TOLD, PAGE_JS, pageBack, claimsScreen, screenClaimBack } from './screen'
+import { NO_VIEW, NOT_THERE, NOT_YOUR_SCREEN, SCREEN_WAITING, SCREEN_WAITS_LINE, VIEW_GAP_MS, VIEW_TRIES, opensView, othersScreen, SCREEN_ASKED, SCREEN_LINE, SCREEN_IDLE_LINE, SCREEN_ROW, isScreenStart, SCREEN_IDLE, SCREEN_MISSING, screenOf, screenStop, SCREEN_STOPPED, screenView, screenWait, SCREEN_WAIT_MS, SCREEN_WAITS, HANDED_BACK, VIEW_SCREEN, HIDE_SCREEN, screenHide, screenClosing, viewing, viewLabel, watchOpen, SCREEN_CLOSED, CLOSED_LABEL, CLOSED_LINE, CLOSED_TOLD, PAGE_JS, pageBack, claimsScreen, screenClaimBack, handsOnScreen, asksTouch, TOUCH_LINE } from './screen'
 const LIST = 'codopus'
 const LIST_TITLE = 'Codopus'
 const PANEL_ROWS = 24
@@ -11039,7 +11039,7 @@ const pictures = Math.ceil((need.pictures ?? need.card?.ask?.pictures ?? []).len
 const command = need.command && (!need.isFolded || unfolded.has(need.id)) ? lines(need.command) * BLOCK_LINE + 16 : need.command ? BLOCK_BUTTONS : 0
 const pastes = pasteValues(needWords(need)).some(value => value !== need.command) ? 2 * BLOCK_BUTTONS : 0
 const buttons = need.buttons.length ? Math.ceil(need.buttons.reduce((n, button) => n + button.label.length + 6, 0) / (per * 1.4)) * BLOCK_BUTTONS : 0
-const parts = [need.asked ? lines(askedLine(need, room)) * BLOCK_LINE : 0, BLOCK_LINE, lines(need.text, Math.floor(per * 0.9)) * BLOCK_LINE, details, pictures, command, pastes, need.where ? lines(need.where) * BLOCK_LINE : 0, need.said ? lines(need.said) * BLOCK_LINE : 0, need.card?.ask?.screen ? BLOCK_BUTTONS : 0, buttons, need.line ? BLOCK_LINE : 0].filter(Boolean)
+const parts = [need.asked ? lines(askedLine(need, room)) * BLOCK_LINE : 0, BLOCK_LINE, lines(need.text, Math.floor(per * 0.9)) * BLOCK_LINE, details, pictures, command, pastes, need.where ? lines(need.where) * BLOCK_LINE : 0, need.said ? lines(need.said) * BLOCK_LINE : 0, need.card?.ask?.screen ? BLOCK_BUTTONS : 0, need.card?.ask?.screen && asksTouch(`${need.card.ask.text}\n${need.card.ask.details ?? ''}`) ? BLOCK_LINE : 0, buttons, need.line ? BLOCK_LINE : 0].filter(Boolean)
 return Math.ceil((parts.reduce((n, part) => n + part, 0) + (parts.length - 1) * BLOCK_GAP + BLOCK_EDGE) / BLOCK_ROW)
 }
 const needWords = (need: Need) => (need.details ? `${need.text}\n${need.details}` : need.text)
@@ -11096,6 +11096,7 @@ return outlined(
 <ui.Button key={`${need.id}-screen-${presses}`} label={viewLabel(screenOf(withScreen(one)))} onPress={() => void ((presses += 1), pressScreen($, withScreen(one), true).catch(err => log($, `screen not shown: ${String(err)}`)))} />
 </ui.Box>
 ) : null}
+{one && ask?.screen && !ask.refused && !ask.closed && !one.chat && screenOf(withScreen(one)) && asksTouch(`${ask.text}\n${ask.details ?? ''}`) ? <ui.Text key={`${need.id}-touch`} color={NEEDS} wrap="wrap">{TOUCH_LINE}</ui.Text> : null}
 {one && ask?.screen && ask.closed ? <ui.Text key={`${need.id}-closed`} color={NEEDS} wrap="wrap">{CLOSED_LINE}</ui.Text> : null}
 {need.extra?.(ui) ?? null}
 {need.field && 'Input' in ui ? (
@@ -14551,9 +14552,9 @@ const given1 = aboutOf(input.details)
 const whole = [text === asked ? '' : asked, given1].filter(Boolean).join('\n\n')
 const details = whole.length > ASK_DETAILS ? cut(whole, ASK_DETAILS) : whole
 const keyName = typeof input.key === 'string' ? input.key.trim() : ''
-const isOnScreen = input.screen === true || input.screen === 'true'
 const cardsNow = isWindows || isLinux ? [] : await read($, todos)
 const serving = taskScreen(cardsNow, e.agentId ?? '') ?? ''
+const isOnScreen = input.screen === true || input.screen === 'true' || (Boolean(serving) && Boolean(asked) && !input.login && !input.form && !input.release && !input.command && !keyName && handsOnScreen(`${asked}\n${given1}`))
 if (asked && !isWindows && !isLinux && !isOnScreen && !input.login && !input.form && !input.release && !input.command && (serving || !siteAsked.has(e.agentId ?? '')) && sendsToSite(`${asked}\n${given1}\n${typeof input.from === 'string' ? input.from : ''}`, asked)) {
 siteAsked.add(e.agentId ?? '')
 return { result: named(SITE_STEPS(runnerAt(pluginRoot($), 'screen'), runnerAt(pluginRoot($), 'secret'), serving)) }
@@ -14677,7 +14678,7 @@ return { result: `${cleared.length > 1 ? `Cleared: your card no longer has your 
 }
 if (queuedUnder) return (redraw($), { result: named(ASK_QUEUED(queuedUnder, who())) })
 if (card && was?.text !== text) await askAloud($, card, text).catch(err => log($, `ask not told: ${String(err)}`))
-const touch = card?.ask && screenName && was?.text !== text && /touch id|fingerprint|passkey/i.test(text + details)
+const touch = card?.ask && screenName && was?.text !== text && asksTouch(`${text}\n${details}`)
 if (touch) void viewScreen($, card, true).catch(() => 0)
 if (wantsPicture && !isSameAsk && pictures[0]) await openQuestionPicture($, pictures[0])
 if (card) await askInChat($, card)

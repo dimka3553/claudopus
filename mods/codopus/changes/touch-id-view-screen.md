@@ -1,0 +1,2 @@
+- A task's screen always shows as its own screen with View screen, however the task started it, never as a server.
+- A question for Touch ID, a passkey or a captcha on a task's screen always has View screen, and a Touch ID one says the prompt is in the window that opens and takes your finger on your Mac's sensor.

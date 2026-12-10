@@ -172,9 +172,10 @@ const toolHooks = (on: On) => {
     // One that sends the person to a website to do its steps there alone, its key's `from` too, is the task's to do on a screen of
     // its own, asking them only for their press there, whatever rules the task started with. Refused every time while its screen
     // runs, and once without one, so a task whose screen will not start still asks it; on a Mac only, where a task has a screen
-    const isOnScreen = input.screen === true || input.screen === 'true'
     const cardsNow = isWindows || isLinux ? [] : await read($, todos)
     const serving = taskScreen(cardsNow, e.agentId ?? '') ?? ''
+    // (one for Touch ID, a passkey or a captcha is about its screen while one serves, `screen` given or not: screen.ts, handsOnScreen)
+    const isOnScreen = input.screen === true || input.screen === 'true' || (Boolean(serving) && Boolean(asked) && !input.login && !input.form && !input.release && !input.command && !keyName && handsOnScreen(`${asked}\n${given1}`))
     if (asked && !isWindows && !isLinux && !isOnScreen && !input.login && !input.form && !input.release && !input.command && (serving || !siteAsked.has(e.agentId ?? '')) && sendsToSite(`${asked}\n${given1}\n${typeof input.from === 'string' ? input.from : ''}`, asked)) {
       siteAsked.add(e.agentId ?? '')
       return { result: named(SITE_STEPS(runnerAt(pluginRoot($), 'screen'), runnerAt(pluginRoot($), 'secret'), serving)) }
@@ -338,7 +339,7 @@ const toolHooks = (on: On) => {
     // The same ask said again is not told again
     if (card && was?.text !== text) await askAloud($, card, text).catch(err => log($, `ask not told: ${String(err)}`))
     // A fingerprint asked for opens the window at once
-    const touch = card?.ask && screenName && was?.text !== text && /touch id|fingerprint|passkey/i.test(text + details)
+    const touch = card?.ask && screenName && was?.text !== text && asksTouch(`${text}\n${details}`)
     if (touch) void viewScreen($, card, true).catch(() => 0)
     // Its picture opens on the person's screen as the question comes, once
     if (wantsPicture && !isSameAsk && pictures[0]) await openQuestionPicture($, pictures[0])

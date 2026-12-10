@@ -4,9 +4,12 @@ test("a task serving a screen of its own says so on its card with View screen, w
   const ran: string[] = []
   // (the first wait for their hand back ends as the runner's does when they close their window instead: exit 6)
   let waits = 0
+  // (and one is held until the test lets it go, `letGo`, while `isHeld`)
+  let isHeld = false
+  let letGo = () => undefined as unknown
   // (a picture its screen takes is a file where it said)
   let shoot = (_path: string) => undefined as unknown
-  const { appended, files } = world(on, { slow: what => (/bin\/screen /.test(what) ? (ran.push(what.replace(/^run \S*bin\/screen /, '')), / shot \S+\.png/.test(what) && shoot(/ shot (\S+\.png)/.exec(what)?.[1] ?? ''), / wait$/.test(what) && ++waits === 1 ? 6 : undefined) : undefined) })
+  const { appended, files } = world(on, { slow: what => (/bin\/screen /.test(what) ? (ran.push(what.replace(/^run \S*bin\/screen /, '')), / shot \S+\.png/.test(what) && shoot(/ shot (\S+\.png)/.exec(what)?.[1] ?? ''), / wait$/.test(what) ? (++waits === 1 ? 6 : isHeld ? new Promise<void>(go => void (letGo = go)) : undefined) : undefined) : undefined) })
   shoot = path => files.set(path, 'png')
   await $.session.start(start)
   await $.agent.spawn({ ...spawn, prompt: 'Fix the nose in /repo' } as never)
@@ -50,8 +53,9 @@ test("a task serving a screen of its own says so on its card with View screen, w
   expect(((await $.tool.call({ tool: 'Bash', tool_use_id: 'h1', agentId: 'a1', command: typed } as never)) as { deny?: string }).deny).toMatch(/^Not run: .*own desktop.*bin\/screen NAME app 'APP'/)
   expect(((await $.tool.call({ tool: 'mcp__claude-in-chrome__computer', tool_use_id: 'h2', agentId: 'a1', action: 'screenshot' } as never)) as { deny?: string }).deny).toMatch(/^Not run: Claude in Chrome works/)
   expect(((await $.tool.call({ tool: 'Bash', tool_use_id: 'h3', command: typed } as never)) as { deny?: string }).deny ?? '').not.toContain('own desktop')
-  // Serving one: the card says so, and View screen opens the window, to watch
-  await $.tool.call({ tool: 'Bash', tool_use_id: 's1', agentId: 'a1', command: "'/mods/codopus/bin/screen' fix-the-nose start --size 1280x800", description: 'Serve its own screen', run_in_background: true } as never)
+  // Serving one: the card says so, and View screen opens the window, to watch; started with its folder in a shell variable too
+  // (10 Dec: `B=…/bin; $B/screen NAME start` showed as a server, and its Touch ID question was told it had no screen)
+  await $.tool.call({ tool: 'Bash', tool_use_id: 's1', agentId: 'a1', command: "B='/mods/codopus/bin'; $B/screen fix-the-nose start --size 1280x800", description: 'Serve its own screen', run_in_background: true } as never)
   expect((await until(async () => pane.find({ type: 'Text', text: 'In use now' })))?.text).toBe('In use now')
   // With its screen running, a question that sends the person to a website, a key's `from` too, is turned back every time, naming
   // that screen
@@ -95,11 +99,16 @@ test("a task serving a screen of its own says so on its card with View screen, w
   expect(await until(async () => appended.find(line => line.startsWith('a1: ') && line.includes('pressed "Hand back"')))).toContain('in answer to your question: Sign in to Google on my screen.')
   expect(await until(async () => ((await views()).some(one => !/^screen-view-a1-/.test(one.key ?? ''))) ? undefined : true)).toBe(true)
   // A fingerprint needs no press first: the window opens with their hands on it as the question comes (8 Dec, the person: "if a
-  // fingerprint is needed the screen should just go on top of the window immediately instead of waiting for me to click")
+  // fingerprint is needed the screen should just go on top of the window immediately instead of waiting for me to click"), asked
+  // with `screen` or not, and it says where the prompt is and what takes it (10 Dec: "I don't see the sensor here")
   const opened = () => ran.filter(one => one.includes('--control')).length
   const had = opened()
-  expect(String((await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k3', agentId: 'a1', text: 'Touch the sensor on my screen: Touch ID for the passkey.', screen: true } as never)).result)).toContain('opened in front of')
+  isHeld = true
+  expect(String((await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: 'k3', agentId: 'a1', text: 'Touch the sensor on my screen: Touch ID for the passkey.' } as never)).result)).toContain('opened in front of')
   expect(await until(async () => (opened() === had + 1 ? true : undefined))).toBe(true)
+  expect(await until(async () => pane.find({ type: 'Text', text: "The Touch ID prompt is in the window that opens. Put your finger on your Mac's Touch ID sensor, then press Hand back." }))).toBeDefined()
+  expect(await until(async () => (ran.filter(one => one.endsWith(' wait')).length === 3 ? true : undefined))).toBe(true)
+  letGo()
   expect(await until(async () => appended.find(line => line.startsWith('a1: ') && line.includes('Touch ID for the passkey')))).toContain('pressed "Hand back"')
   // Delivered with the screen still serving: it is stopped, once
   expect(ran.filter(one => one.endsWith(' stop'))).toEqual([])
