@@ -1895,6 +1895,33 @@ test('with work running and nothing new, the panel is drawn afresh only every te
   await list.unmount()
 })
 
+test('on battery, with work running and nothing new, the panel is drawn afresh only every twenty seconds, and a stream of changes every two seconds, the newest shown once the gap is over', async ($, on) => {
+  const { clock, files } = world(on)
+  const { writes, counting } = watchWrites(on)
+  files.set('df', "/dev/disk3s1s1 971350180 900000000 70000000 93% /System/Volumes/Data\n@@POWER@@\nNow drawing from 'Battery Power'\n -InternalBattery-0 (id=22872163)\t85%; discharging; 4:12 remaining present: true\n")
+  await $.session.start(start)
+  await $.prompt.submit({ text: 'check the ears', wait: false, origin: composer })
+  await $.agent.spawn({ ...spawn, description: 'Check the ears', prompt: 'check the ears' } as never)
+  const list = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
+  // (the battery is known from the disk's look, a few seconds after the load)
+  await clock.advance(8000)
+  counting.isOn = true
+  const drawings = new Set<string>()
+  for (let i = 0; i < 60; i++) (await clock.advance(1000), drawings.add(JSON.stringify((await list.findAll({ type: 'Text' })).map(one => one.text))))
+  expect(writes.invalidate ?? 0).toBeLessThanOrEqual(4)
+  expect(drawings.size).toBeLessThanOrEqual(4)
+  expect(drawings.size).toBeGreaterThanOrEqual(2)
+  // Something new after a quiet spell shows at once; the next change within two seconds waits for the gap, then shows by itself
+  await $.tool.call({ tool: 'mcp__codopus__note', tool_use_id: 'n1', agentId: 'a1', text: 'I am looking at the left ear.' } as never)
+  expect(await list.find({ type: 'Text', text: 'I am looking at the left ear.' })).toBeDefined()
+  await clock.advance(500)
+  await $.tool.call({ tool: 'mcp__codopus__note', tool_use_id: 'n2', agentId: 'a1', text: 'Now the right ear.' } as never)
+  expect(await list.find({ type: 'Text', text: 'Now the right ear.' })).toBeUndefined()
+  await clock.advance(2000)
+  expect(await until(async () => list.find({ type: 'Text', text: 'Now the right ear.' }))).toBeDefined()
+  await list.unmount()
+})
+
 test('with nothing running the panel is not drawn again at all, so what is under the pointer stays as it is and a press reaches it', async ($, on) => {
   const { clock } = world(on)
   const { writes, counting } = watchWrites(on)

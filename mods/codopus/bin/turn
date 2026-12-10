@@ -9,7 +9,7 @@
 #   turn [--light | --heavy | --cloud] <program> [<arg>...]  runs it as given
 #
 # Two lanes. The heavy lane runs at once while fewer than TURN_SLOTS commands run in it (a third of the processor's cores, at least
-# 2), else waits, first come first served, for one to end. The light lane runs a few more at once (TURN_LIGHT_SLOTS, 3) beside it,
+# 2; a sixth on battery), else waits, first come first served, for one to end. The light lane runs a few more at once (TURN_LIGHT_SLOTS, 3) beside it,
 # so a quick command or one that mostly waits on the network never waits behind heavy suites. Each command's run is noted (by its
 # folder and words, never its text): its seconds and its processor seconds. A command seen to be light in each of its last runs (it
 # took at most TURN_LIGHT_SECONDS, 60, or its processor time was under a quarter of its time) goes to the light lane; one never seen
@@ -17,6 +17,10 @@
 # Codopus's own tests a few files at a time (CODOPUS_TEST_PROCS), and the counts that make, cargo, go, pytest-xdist, uv and vitest
 # read; on battery, or when the computer is busy (TURN_BUSY, percent of its processor in use, 60), on the Mac's slow, low-power
 # cores only, never waiting for it.
+#
+# A check of a whole project (a type check, a build, a lint of it all) runs one at a time in each folder: a second one there waits for
+# the first to end, then runs on what that one left (tsc's incremental notes) instead of doing the same work beside it. On 10 Dec,
+# on battery, four type checks of one folder from one task's helpers ran side by side for 15 to 18 minutes each.
 #
 # --cloud runs it on the cloud machine instead (bin/cloud, set up in ~/.claude/codopus/cloud.json). A test run seen to take at
 # least TURN_CLOUD_SECONDS (240) here goes there by itself once a cloud machine is set up, when it uses no file outside its repo;
@@ -128,7 +132,9 @@ if [ "$lane" = cloud ] || [ "$lane" = auto-cloud ]; then
 fi
 
 battery=
-if [ -d /sys/class/power_supply ]; then grep -qx Discharging /sys/class/power_supply/*/status 2>/dev/null && battery=1
+# TURN_ON_BATTERY (1 or 0) stands in for the power source
+if [ -n "${TURN_ON_BATTERY:-}" ]; then [ "$TURN_ON_BATTERY" = 1 ] && battery=1
+elif [ -d /sys/class/power_supply ]; then grep -qx Discharging /sys/class/power_supply/*/status 2>/dev/null && battery=1
 elif command -v pmset >/dev/null; then pmset -g batt 2>/dev/null | grep -q "'Battery Power'" && battery=1; fi
 # The share of the processor in use now, over one second
 used() {
@@ -143,21 +149,50 @@ used() {
 stamp=$(perl -MTime::HiRes=time -e 'printf "%.6f", time' 2>/dev/null || date +%s)
 ticket="$q/queue/$stamp-$$"
 cores=$(sysctl -n hw.ncpu 2>/dev/null || nproc 2>/dev/null || echo 6)
-slots=${TURN_SLOTS:-$((cores / 3 > 2 ? cores / 3 : 2))}
+share=$([ -n "$battery" ] && echo 6 || echo 3)
+slots=${TURN_SLOTS:-$((cores / share > 2 ? cores / share : 2))}
 # The places: the first is the folder a runner from before places came holds, so the two never run more than they should
 place() { [ "$1" = 1 ] && echo "$q/held" || echo "$q/held.$1"; }
 mine=
 child=
 watcher=
+folder=
 leave() {
   [ -n "$watcher" ] && kill "$watcher" 2>/dev/null
   [ -n "$child" ] && kill -TERM -- "-$child" 2>/dev/null
   rm -f "$ticket" "$q/.times.$$"
   [ -n "$mine" ] && [ "$(cat "$mine/pid" 2>/dev/null)" = $$ ] && rm -rf "$mine"
+  [ -n "$folder" ] && [ "$(cat "$folder/pid" 2>/dev/null)" = $$ ] && rm -rf "$folder"
   return 0
 }
 trap leave EXIT
 trap 'exit 143' TERM INT HUP
+# A place, a folder's check, whose holder is gone, or that was made a minute ago and never named its holder, is free again
+is_left() {
+  local holder
+  holder=$(cat "$1/pid" 2>/dev/null || true)
+  [ -d "$1" ] && { { [ -n "$holder" ] && ! kill -0 "$holder" 2>/dev/null; } || { [ -z "$holder" ] && [ -n "$(find "$1" -maxdepth 0 -mmin +1 2>/dev/null)" ]; }; }
+}
+
+# A check of the whole project: tsc (vue-tsc), next build or lint, a package script named build, typecheck, tsc or lint
+whole_project() {
+  [[ $words =~ (^|[^[:alnum:]_.-])(vue-)?tsc([[:space:]]|$|[\;\&\|\)]) ]] ||
+    [[ $words =~ (^|[^[:alnum:]_-])next[[:space:]]+(build|lint)([[:space:]]|$|[\;\&\|\)]) ]] ||
+    [[ $words =~ (^|[^[:alnum:]_-])(npm|pnpm|yarn|bun)[[:space:]]+(run[[:space:]]+)?(build|typecheck|type-check|tsc|lint)([[:space:]]|$|[\;\&\|\)]) ]]
+}
+if whole_project; then
+  top=$(git rev-parse --show-toplevel 2>/dev/null || pwd -P)
+  mkdir -p "$q/folders" || exit 1
+  f=$q/folders/$(printf '%s' "$top" | { shasum -a 1 2>/dev/null || sha1sum 2>/dev/null || cksum; } | awk '{ print substr($1, 1, 16) }')
+  waited=0
+  until mkdir "$f" 2>/dev/null; do
+    is_left "$f" && { rm -rf "$f"; continue; }
+    [ $((waited % 10)) -eq 0 ] && echo "Waiting for a check of this whole folder that another task started: it then runs on what that one left, in less time"
+    sleep 1; waited=$((waited + 1))
+  done
+  echo $$ >"$f/pid"; folder=$f
+  [ $waited -gt 0 ] && echo "The other check of this folder ended after $waited seconds"
+fi
 
 waited=0
 if [ "$lane" = light ]; then
@@ -166,8 +201,7 @@ if [ "$lane" = light ]; then
   while :; do
     for ((i = 1; i <= slots; i++)); do
       s=$q/light/$i
-      holder=$(cat "$s/pid" 2>/dev/null || true)
-      if [ -d "$s" ] && { { [ -n "$holder" ] && ! kill -0 "$holder" 2>/dev/null; } || { [ -z "$holder" ] && [ -n "$(find "$s" -maxdepth 0 -mmin +1 2>/dev/null)" ]; }; }; then rm -rf "$s"; fi
+      is_left "$s" && rm -rf "$s"
       if mkdir "$s" 2>/dev/null; then echo $$ >"$s/pid"; mine=$s; break 2; fi
     done
     [ $((waited % 10)) -eq 0 ] && echo "Waiting in the light lane: $slots light commands of other tasks run"
@@ -183,20 +217,23 @@ else
     free=()
     for ((i = 1; i <= slots; i++)); do
       d=$(place $i)
-      if [ "$ahead" = 0 ]; then
-        holder=$(cat "$d/pid" 2>/dev/null || true)
-        if [ -d "$d" ] && { { [ -n "$holder" ] && ! kill -0 "$holder" 2>/dev/null; } || { [ -z "$holder" ] && [ -n "$(find "$d" -maxdepth 0 -mmin +1 2>/dev/null)" ]; }; }; then rm -rf "$d"; fi
-      fi
+      [ "$ahead" = 0 ] && is_left "$d" && rm -rf "$d"
       [ -d "$d" ] || free+=("$d")
     done
+    # Places beyond the count, taken while there were more (before the Mac went on battery), still count while their command runs
+    over=0
+    for d in "$q"/held.*; do
+      [ -d "$d" ] && [ "${d##*.}" -gt "$slots" ] 2>/dev/null || continue
+      if [ "$ahead" = 0 ] && is_left "$d"; then rm -rf "$d"; else over=$((over + 1)); fi
+    done
     # With as many free places as waiting ahead of it, or more, it takes one: first come, first served
-    if [ "$ahead" -lt ${#free[@]} ]; then
+    if [ "$ahead" -lt $((${#free[@]} - over)) ]; then
       for d in "${free[@]}"; do
         if mkdir "$d" 2>/dev/null; then echo $$ >"$d/pid"; mine=$d; rm -f "$ticket"; break 2; fi
       done
     fi
     if [ $((waited % 10)) -eq 0 ]; then
-      ahead=$((ahead + slots - ${#free[@]}))
+      ahead=$((ahead + slots - ${#free[@]} + over))
       echo "Waiting for its turn on this computer: $ahead heavy command$([ "$ahead" = 1 ] || echo s) of other tasks first"
     fi
     sleep 1; waited=$((waited + 1))
@@ -254,6 +291,7 @@ watch_turn() {
     last_size=$size last_cpu=$cpu
     if [ $quiet -ge "$idle" ]; then
       rm -rf "$mine"
+      [ -n "$folder" ] && rm -rf "$folder"
       echo "No output and almost no processor for $(in_words "$idle"), so it may be stuck: it lets go of its turn and keeps running. Stop it if it is stuck."
       return 0
     fi
