@@ -2,6 +2,11 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.475 · 10 December 2026
+- A question on a card now speaks to you in the first person and says only what it wants and why: `Can I run an admin command to move 337 old display records to the Trash?` instead of `Run this as admin on this Mac?` over six lines of shell.
+- An admin command is now folded under `Show the command`, as a blocked command already was. Where a task gave no plain words for it, the command stays in sight.
+- The other questions speak the same way: `Can I press “Agree and continue” on dashboard.stripe.com?`, `I want to press …`, `my screen`, `I never see it`, never `the task wants` or `its own screen`.
+
 ## 0.2.474 · 10 December 2026
 - A task's own tab reads as a chat now: the time of each thing at the left, your messages in a filled block under "You", the task's words plain, and the steps it took folded into one row under them.
 - While a task writes, its words end in a moving mark, and what it does this moment stands last beside the dots.

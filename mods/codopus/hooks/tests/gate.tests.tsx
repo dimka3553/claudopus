@@ -1116,6 +1116,11 @@ const countingSleeps = (on: On) => {
 type GateDrawn = { findAll: (q: { type: string }) => Promise<readonly { key?: string | undefined; text?: unknown; props: Record<string, unknown> }[]> }
 // Everything drawn in the colour of what is done: no press leaves a green box or line
 const gateGreens = async (pane: GateDrawn) => [...(await pane.findAll({ type: 'Box' })), ...(await pane.findAll({ type: 'Text' }))].filter(one => (!(one.key ?? '').startsWith('outline-') || one.key === 'outline-top') && ['color', 'borderColor', 'backgroundColor'].some(prop => one.props[prop] === 'success')).length
+// A command in a block is under Show the command: this opens it
+const showCommand = async (pane: { findAll: (q: never) => Promise<{ key?: string; props: Record<string, unknown> }[]>; press: (e: never) => Promise<unknown> }) => {
+  const fold = (await pane.findAll({ type: 'Button' } as never)).find(one => one.props.label === 'Show the command')
+  if (fold) await pane.press({ key: String(fold.key) } as never)
+}
 const gateTexts = async (pane: GateDrawn) => (await pane.findAll({ type: 'Text' })).map(one => String(one.text ?? ''))
 // The labels of one gate's own buttons, in the order drawn
 const gateButtons = async (pane: GateDrawn, id: string) => (await pane.findAll({ type: 'Button' })).filter(one => (one.key ?? '').startsWith(`gate-${id}-`)).map(one => String(one.props.label ?? ''))
@@ -1187,9 +1192,9 @@ test("asked each time: the call is held and its card has one block (Permission, 
   const boxes = (await list.findAll({ type: 'Box' })) as { key?: string; props: Record<string, unknown> }[]
   expect(boxes.filter(one => one.key === 'outline-top' && one.props.backgroundColor === '#E5A50A').length).toBe(1)
   const drawn = await gateTexts(list)
-  expect(drawn.slice(drawn.indexOf('Permission'), drawn.indexOf('Permission') + 3)).toEqual(['Permission', 'Run this as admin on this Mac?', 'chmod 644 /etc/hosts'])
+  expect(drawn.slice(drawn.indexOf('Permission'), drawn.indexOf('Permission') + 3)).toEqual(['Permission', 'Can I run an admin command on this Mac?', 'chmod 644 /etc/hosts'])
   expect((await list.find({ type: 'Text', text: 'Permission' }))?.props.dimColor).toBe(true)
-  const question = await list.find({ type: 'Text', text: 'Run this as admin on this Mac?' })
+  const question = await list.find({ type: 'Text', text: 'Can I run an admin command on this Mac?' })
   expect([question?.props.color, question?.props.bold]).toEqual(['#E5A50A', true])
   expect((await list.find({ type: 'Text', text: 'chmod 644 /etc/hosts' }))?.props.mono).toBe(true)
   expect(await gateButtons(list, 'b1-0')).toEqual(['Allow', "Don't allow", 'Always allow this command'])
@@ -1205,7 +1210,7 @@ test("asked each time: the call is held and its card has one block (Permission, 
   expect(appended.some(line => line.startsWith('undefined: From Codopus: the task "Fix the hosts file" wants to run an admin command on this Mac: chmod 644 /etc/hosts.'))).toBe(true)
   expect(notified).toContain('Fix the hosts file has a question for you | Run an admin command on this Mac: chmod 644 /etc/hosts')
   const details = await $.ui.mount({ ...LIST, requestId: 'work-a1', surface: 'desktop' } as never)
-  expect(await details.find({ type: 'Text', text: 'Run this as admin on this Mac?' })).toBeDefined()
+  expect(await details.find({ type: 'Text', text: 'Can I run an admin command on this Mac?' })).toBeDefined()
   expect(await gateButtons(details, 'b1-0')).toEqual(['Allow', "Don't allow", 'Always allow this command'])
   await details.unmount()
   // The press itself ends the hold: the call returns with no second let pass (no wake, no move of the clock), and no wait was
@@ -1223,20 +1228,26 @@ test("asked each time: the call is held and its card has one block (Permission, 
   expect(files.has(ALLOWED)).toBe(false)
   // In the block's place: one grey line of what was pressed, and nothing green; the question stays over it in a grey row, as an
   // answered question's does (8 Dec, the person: "these messages here should keep the full context even after being answered")
-  expect((await list.find({ type: 'Text', text: 'Run this as admin on this Mac?' }))?.props.color).toBeUndefined()
+  expect((await list.find({ type: 'Text', text: 'Can I run an admin command on this Mac?' }))?.props.color).toBeUndefined()
   expect((await until(async () => list.find({ type: 'Text', text: ALLOWED_LINE })))?.props.dimColor).toBe(true)
-  expect((await until(async () => list.find({ type: 'Text', text: 'Run this as admin on this Mac?' })))?.props.dimColor).toBe(true)
+  expect((await until(async () => list.find({ type: 'Text', text: 'Can I run an admin command on this Mac?' })))?.props.dimColor).toBe(true)
   expect((await gateTexts(list)).filter(one => one.startsWith('✓ '))).toEqual([ALLOWED_DONE])
   expect(await gateGreens(list)).toBe(0)
   expect(await gateButtons(list, 'b1-0')).toEqual([])
   // A minute on, both are gone from the card, which keeps no answered permission, as it keeps no answered question
   await clock.advance(61_000)
-  expect(await until(async () => ((await list.find({ type: 'Text', text: 'Run this as admin on this Mac?' })) ? undefined : true))).toBe(true)
+  expect(await until(async () => ((await list.find({ type: 'Text', text: 'Can I run an admin command on this Mac?' })) ? undefined : true))).toBe(true)
   expect(await list.find({ type: 'Text', text: ALLOWED_LINE })).toBeUndefined()
   // Once is once: the same command again is held again
-  const again = bash('b2', `${ADMIN} here 'chmod 644 /etc/hosts'`)
+  // (asked by what it is for, in the first person, where the task said so in plain words, with the command under Show the command:
+  // 10 Dec, the person, of six lines of shell under "Run this as admin on this Mac?": "something like this needs to be in english")
+  const again = bash('b2', `${ADMIN} here 'chmod 644 /etc/hosts'`, 'a1', { description: 'Make the hosts file readable by everyone.' })
   expect(await held('b2')).toBeDefined()
   expect(admins.length).toBe(1)
+  expect(await list.find({ type: 'Text', text: 'Can I run an admin command to make the hosts file readable by everyone?' })).toBeDefined()
+  expect(await gateTexts(list)).not.toContain('chmod 644 /etc/hosts')
+  await showCommand(list)
+  expect((await until(async () => list.find({ type: 'Text', text: 'chmod 644 /etc/hosts' })))?.props.mono).toBe(true)
   await pressed(list, 'gate-b2-0-deny')
   expect((await again).deny).toContain('Refused by Sam')
   wake()
@@ -1246,13 +1257,13 @@ test("Don't allow refuses the call with a line that says the person refused it, 
   const { list, bash, held, grants, admins, wake } = await gated($, on)
   const call = bash('b1', `${ADMIN} m4 'rm -rf /Library/Caches/x'`)
   expect(await held('b1')).toBeDefined()
-  expect(await list.find({ type: 'Text', text: 'Run this as admin on m4?' })).toBeDefined()
+  expect(await list.find({ type: 'Text', text: 'Can I run an admin command on m4?' })).toBeDefined()
   await pressed(list, 'gate-b1-0-deny')
   const r = await call
   expect(r.deny).toBe("Refused by Sam: Sam pressed Don't allow on this admin command, so it didn't run. Don't do it another way. Continue without it, or say what it is needed for and ask again.")
   expect(admins).toEqual([])
   expect(grants()).toEqual([])
-  expect((await list.find({ type: 'Text', text: 'Run this as admin on m4?' }))?.props.color).toBeUndefined()
+  expect((await list.find({ type: 'Text', text: 'Can I run an admin command on m4?' }))?.props.color).toBeUndefined()
   expect((await until(async () => list.find({ type: 'Text', text: REFUSED_LINE })))?.props.dimColor).toBe(true)
   expect(await gateGreens(list)).toBe(0)
   wake()
@@ -1440,7 +1451,7 @@ test('never asked, as Config sealed it: the call goes through as it was made, wi
   expect(logged.some(line => line.includes('admin command'))).toBe(false)
   expect(notified.some(line => line.includes('admin command'))).toBe(false)
   expect(await list.find({ type: 'Text', text: 'Permission' })).toBeUndefined()
-  expect(await list.find({ type: 'Text', text: 'Run this as admin on this Mac?' })).toBeUndefined()
+  expect(await list.find({ type: 'Text', text: 'Can I run an admin command on this Mac?' })).toBeUndefined()
   // Config's Reset puts the asking back, and makes a new key
   const config = await $.ui.mount({ ...LIST, requestId: 'config', props: { ...LIST.props, title: 'Config', bodyColumns: 70 }, surface: 'desktop' } as never)
   await moreShown(config)
@@ -1484,7 +1495,7 @@ test("the chat's own thread, doing its own work, is asked at the top of the pane
     expect(await until(async () => keyed(list, `gate-${id}-0-deny`))).toBeDefined()
     // Whose it is stands beside its kind, as it is on no task's card
     expect((await list.find({ type: 'Text', text: 'Permission · This chat' }))?.props.dimColor).toBe(true)
-    expect(await list.find({ type: 'Text', text: 'Run this as admin on this Mac?' })).toBeDefined()
+    expect(await list.find({ type: 'Text', text: 'Can I run an admin command on this Mac?' })).toBeDefined()
     // No piece of work to allow it for: the chat's thread never ends, so it is asked each time, and Allow covers this one alone
     expect(await gateButtons(list, `${id}-0`)).toEqual(['Allow', "Don't allow", 'Always allow this command'])
     expect((await list.findAll({ type: 'Markdown' })).map(one => String(one.props.text ?? '')).filter(text => text.includes('also covers'))).toEqual([])
@@ -1508,7 +1519,7 @@ test("another chat's panel shows an admin command that waits, with no button: on
   const list = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   expect(await until(async () => list.find({ type: 'Text', text: 'softwareupdate -i -a' }))).toBeDefined()
   expect(await list.find({ type: 'Text', text: 'Permission' })).toBeDefined()
-  expect(await list.find({ type: 'Text', text: 'Run this as admin on this Mac?' })).toBeDefined()
+  expect(await list.find({ type: 'Text', text: 'Can I run an admin command on this Mac?' })).toBeDefined()
   expect((await list.find({ type: 'Text', text: 'Allow it on its card in its own chat.' }))?.props.dimColor).toBe(true)
   expect((await list.findAll({ type: 'Button' })).some(one => ['Allow', 'Always allow this command', "Don't allow"].includes(String(one.props.label)) || (one.key ?? '').startsWith('gate-'))).toBe(false)
 })
@@ -1665,7 +1676,7 @@ test("a permission on a task's card is answered in words before any press: the h
   // person: "it didn't remove the buttons that I already answered"), and the card waits on nobody
   const answeredLines = async () => (await list.findAll({ type: 'Text' })).map(one => String(one.text ?? '')).filter(one => one.startsWith('✓ You answered'))
   expect(await until(async () => ((await gateButtons(list, 'w1-0')).length ? undefined : true))).toBe(true)
-  expect(await list.find({ type: 'Text', text: 'Run this as admin on this Mac?' })).toBeUndefined()
+  expect(await list.find({ type: 'Text', text: 'Can I run an admin command on this Mac?' })).toBeUndefined()
   expect(await answeredLines()).toEqual(['✓ You answered “What is this for?”'])
   expect(await list.find({ type: 'Text', text: '1 waiting' })).toBeUndefined()
   const answer = async (id: string, text: string, details?: string) => {
@@ -2022,9 +2033,9 @@ test("a press on a gate takes its block away in the press's own drawing and leav
   w.files.set('git:branch', 'fix-it')
   // (a yes says what happens while its command runs, then what came of it)
   for (const [id, command, button, question, said, ends, last] of [
-    ['p1', `${ADMIN} here 'chmod 644 /etc/hosts'`, '0-once', 'Run this as admin on this Mac?', ALLOWED_LINE, 'ran', ALLOWED_DONE],
-    ['p2', `${ADMIN} here 'chmod 600 /etc/hosts'`, '0-always', 'Run this as admin on this Mac?', '✓ You pressed “Always allow this command”', 'ran', '✓ You pressed “Always allow this command” · Done'],
-    ['p3', `${ADMIN} here 'chmod 755 /etc/hosts'`, '0-deny', 'Run this as admin on this Mac?', REFUSED_LINE, 'refused', REFUSED_LINE],
+    ['p1', `${ADMIN} here 'chmod 644 /etc/hosts'`, '0-once', 'Can I run an admin command on this Mac?', ALLOWED_LINE, 'ran', ALLOWED_DONE],
+    ['p2', `${ADMIN} here 'chmod 600 /etc/hosts'`, '0-always', 'Can I run an admin command on this Mac?', '✓ You pressed “Always allow this command”', 'ran', '✓ You pressed “Always allow this command” · Done'],
+    ['p3', `${ADMIN} here 'chmod 755 /etc/hosts'`, '0-deny', 'Can I run an admin command on this Mac?', REFUSED_LINE, 'refused', REFUSED_LINE],
     ['p4', 'hold xp4; /plug/codopus/bin/release', 'r0-once', 'Push fix-it to main?', ALLOWED_LINE, 'held', ALLOWED_DONE],
     ['p5', 'hold xp5; /plug/codopus/bin/release', 'r0-deny', 'Push fix-it to main?', REFUSED_LINE, 'refused', REFUSED_LINE],
   ] as const) {
@@ -2129,7 +2140,7 @@ test("a short answer the person types in the chat is their press on the newest b
   expect(await keyed(list, 'gate-t1-0-once')).toBeDefined()
   // Typed by the person, it is their Allow: the command runs, the card says it was typed, the chat's model is told which card it answered
   const told = await say('Allow')
-  expect(told).toContain('From Codopus: Sam\'s message "Allow" is their answer "Allow" to the task "Fix the hosts file"\'s question: Run this as admin on this Mac?')
+  expect(told).toContain('From Codopus: Sam\'s message "Allow" is their answer "Allow" to the task "Fix the hosts file"\'s question: Can I run an admin command on this Mac?')
   expect((await first).result).toBe('ran')
   expect(await until(async () => list.find({ type: 'Text', text: '✓ You typed “Allow” in the chat' }))).toBeDefined()
   expect(logged).toEqual([])
@@ -2221,12 +2232,12 @@ test("a short answer the person types in the chat is their press on the newest b
   // A command Claude Code blocked is never run by a typed answer: its card says only the press runs it, and so does the chat
   files.set('auto-refuse', 'Bash')
   await bash('b1', 'wc -l notes.md', 'a1', { description: 'Count the lines' })
-  expect(await until(async () => list.find({ type: 'Text', text: 'Run this command for the task?' }))).toBeDefined()
+  expect(await until(async () => list.find({ type: 'Text', text: 'Can I run this command?' }))).toBeDefined()
   expect(await until(async () => (await list.findAll({ type: 'Markdown' })).find(one => String(one.props.text ?? '').includes('Allow does it once.')))).toBeDefined()
   const refused = await say('allow')
   expect(refused).toContain('answered nothing. The newest card waiting, the task "Fix the hosts file", is a command Claude Code blocked (wc -l notes.md)')
   expect(files.get(`${MEMORY}/log.md`)).not.toContain('refused command for a1 run')
-  expect(await list.find({ type: 'Text', text: 'Run this command for the task?' })).toBeDefined()
+  expect(await list.find({ type: 'Text', text: 'Can I run this command?' })).toBeDefined()
   await list.unmount()
 })
 
@@ -2253,7 +2264,7 @@ test('on Windows an admin command for this PC is refused at once, saying to run 
   expect(((await afar) as { deny?: string }).deny).toContain("pressed Don't allow")
 })
 
-// What the task's own screen says a press on Slash's "Send payment" would hit (`screen NAME aim ...`), as it read the page on 8 Dec
+// What my own screen says a press on Slash's "Send payment" would hit (`screen NAME aim ...`), as it read the page on 8 Dec
 const SLASH_AIM = JSON.stringify({ need: true, site: 'app.slash.com', url: 'https://app.slash.com/payments/new', title: 'Send payment · Slash', button: 'Send payment', how: 'click', why: 'a money site', amounts: ['$100.00'], lines: ['heading "Review payment"', 'text "From"', 'text "FaceIQ Labs Checking ••5694"', 'text "To"', 'text "Clipify"', 'text "Amount"', 'text "$100.00"', 'text "Send by"', 'text "ACH"', 'button "Send payment"'], print: 'app.slash.com\nsend payment\n$100.00', box: [612, 540, 140, 36] })
 const screenAims = (on: On, aim: (argv: readonly string[]) => string | undefined) =>
   new Proxy(on, {
@@ -2317,7 +2328,7 @@ test('a payment waits for one clear confirmation, whatever the task called it: t
   await third
   files.delete('auto-refuse')
   expect(await until(async () => (pressRuns.length ? pressRuns.map(argv => argv[2]) : undefined))).toEqual([PRESS])
-  expect(await texts()).not.toContain('Run this command for the task?')
+  expect(await texts()).not.toContain('Can I run this command?')
 })
 
 // fal.ai's credits page as the task's screen read it on 9 Dec: what a press on "Quick buy $25.00 credits" would hit, and the page
@@ -2370,13 +2381,13 @@ test('a purchase on the task\'s own screen is one card and one press (9 Dec: fal
   expect(await texts()).toContain(`${BUY}?`)
   expect(await labels()).toEqual(expect.arrayContaining([BUY, "Don't buy", 'View screen']))
   const about = (await list.findAll({ type: 'Markdown' })).map(one => String(one.props.text ?? '')).join('\n')
-  for (const words of ["Pressing it charges $25.00 on fal.ai now, with your saved card: the task's own screen presses “Quick buy $25.00 credits”", 'Charging…, then Bought, or Not charged and why.', "It can't be undone"]) expect(about).toContain(words)
+  for (const words of ["Pressing it charges $25.00 on fal.ai now, with your saved card: my own screen presses “Quick buy $25.00 credits”", 'Charging…, then Bought, or Not charged and why.', "It can't be undone"]) expect(about).toContain(words)
   await press(String((await list.findAll({ type: 'Button' })).find(one => String(one.key).startsWith('gate-f2-c0-once'))?.key))
   await call
   files.delete('auto-refuse')
   // that press alone runs it, as the person's own, with no card of Claude Code's block, and the card says it is charging
   expect(await until(async () => (pressRuns.length ? pressRuns.map(argv => argv[2]) : undefined))).toEqual([`${SCREEN} 'button Quick buy $25.00 credits' 2>&1 | tail -8`])
-  expect(await texts()).not.toContain('Run this command for the task?')
+  expect(await texts()).not.toContain('Can I run this command?')
   expect(await until(async () => (await texts()).find(one => one === 'Charging $25.00 on fal.ai…'))).toBeDefined()
   // fal.ai's balance rises: Bought, with the balance the page shows, said on the card and to the task
   page = falPage('$31.26')

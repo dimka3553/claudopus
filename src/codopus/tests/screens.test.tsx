@@ -267,7 +267,7 @@ test('a question that asks the person for a value the task can get itself, a key
   await settle()
 })
 
-test("a note that says an app shows on the task's own screen while no window of it shows there is turned back, saying where its window is; one that is true, or says it is under way, is noted (9 Dec: a card said the song was open in Logic Pro on its own screen, while View screen showed an empty desktop)", async ($, on) => {
+test("a note that says an app shows on my own screen while no window of it shows there is turned back, saying where its window is; one that is true, or says it is under way, is noted (9 Dec: a card said the song was open in Logic Pro on its own screen, while View screen showed an empty desktop)", async ($, on) => {
   const { files, settle } = world(on)
   await $.session.start(start)
   await $.agent.spawn({ ...spawn, description: 'Make a song', prompt: 'Make a song in Logic Pro' } as never)

@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { blockedPress, buyEnd, lostDollar, commandActs, deployFolder, plainCard, plainFallback, plainLines, pressAct, screenCalls, toolAct } from './confirm'
+import { adminAsk, blockedPress, buyEnd, lostDollar, commandActs, deployFolder, plainCard, plainFallback, plainLines, pressAct, screenCalls, toolAct } from './confirm'
 
 const HOME = '/Users/sam'
 const asks = (command: string, scripts: string[] = []) => commandActs(command, scripts, HOME, `${HOME}/repo`).map(one => one.ask)
@@ -104,7 +104,7 @@ test("one call is one card that says what happens, where, why and whether it can
   expect(plainCard(commandActs(payout, [], HOME, HOME), { said: '', task: 'T', step: '', isRequest: true }).back).toBeUndefined()
 })
 
-test("a press on the task's own screen is found however its runner is named or wrapped, an app's menu item, an app it opens and a file of this Mac it opens too; a password typed from the keychain and a web page it opens press nothing", () => {
+test("a press on my own screen is found however its runner is named or wrapped, an app's menu item, an app it opens and a file of this Mac it opens too; a password typed from the keychain and a web page it opens press nothing", () => {
   const cases: [string, { name: string; verb: string; args: string[] }[]][] = [
     ['/plug/codopus/bin/screen pay-1 click Send payment && /plug/codopus/bin/screen pay-1 look', [{ name: 'pay-1', verb: 'click', args: ['Send', 'payment'] }]],
     ['bash -c "~/.claude/plugins/cache/x/codopus/0.2.1/bin/screen t key enter"', [{ name: 't', verb: 'key', args: ['enter'] }]],
@@ -153,9 +153,9 @@ test('the confirmation of a press says what happens with the figures the page it
   const app = (button: string, how: string, why: string, site: string, lines: string[] = [], box?: number[]) =>
     pressAct({ need: true, app: true, site, url: '', title: 'Invoice', button, how, why, amounts: [], lines, print: 'x', ...(box ? { box } : {}) }, 't', true)
   const apps: [ReturnType<typeof app>, string, string, string, string[]][] = [
-    [app('Send', 'key', 'an email app', 'Mail', ['field "To:", holding "anna@x.com"', 'field "Subject:", holding "Invoice for March"']), 'email', 'Send this email to anna@x.com?', 'Send it', ['presses a key that chooses “Send” in Mail (“Invoice”), on its own screen. It sends the email.', '- Subject: Invoice for March', "a sent email can't be taken back", 'Only your press on Send it lets this one press through, once.']],
+    [app('Send', 'key', 'an email app', 'Mail', ['field "To:", holding "anna@x.com"', 'field "Subject:", holding "Invoice for March"']), 'email', 'Send this email to anna@x.com?', 'Send it', ['presses a key that chooses “Send” in Mail (“Invoice”), on my own screen. It sends the email.', '- Subject: Invoice for March', "a sent email can't be taken back", 'Only your press on Send it lets this one press through, once.']],
     [app('', 'enter', 'a messaging app', 'Messages'), 'press', 'Send this message in Messages?', 'Send this message in Messages', ['presses Enter in Messages', 'It sends the message typed in Messages.', "a sent message can't be taken back"]],
-    [app('Empty Trash', 'menu', 'a file manager', 'Finder'), 'delete', 'Delete with “Empty Trash” in Finder?', 'Delete it', ['chooses “Empty Trash” from its menus in Finder', 'It deletes something.', "The picture is the task's screen as it is now."]],
+    [app('Empty Trash', 'menu', 'a file manager', 'Finder'), 'delete', 'Delete with “Empty Trash” in Finder?', 'Delete it', ['chooses “Empty Trash” from its menus in Finder', 'It deletes something.', "The picture is my screen as it is now."]],
     [app('Don’t Save', 'click', 'an app', 'TextEdit', [], [10, 10, 80, 24]), 'delete', 'Throw away the unsaved changes in TextEdit?', 'Throw them away', ['It throws away the unsaved changes.', "the changes it throws away are gone", 'with “Don’t Save” marked in red']],
     [app('Replace', 'enter', 'a file manager', 'Finder'), 'delete', 'Overwrite what is there with “Replace” in Finder?', 'Replace it', ['presses Enter, which presses “Replace”, in Finder', 'It overwrites what is there.']],
   ]
@@ -169,8 +169,8 @@ test('the confirmation of a press says what happens with the figures the page it
 
 test("an app or a folder not on the person's list of those a task's screen may use asks once to allow it for good, saying what that allows and what still asks", () => {
   const cases: [string, string, string, string, string, string[]][] = [
-    ['app', 'Mail', '/System/Applications/Mail.app', 'Let tasks use Mail on their own screens?', 'Allow Mail', ['The task wants to open Mail on its own screen, out of your sight.', '- App: /System/Applications/Mail.app', "Mail isn't on your list of apps tasks may use there.", 'Once allowed, any task may use Mail there, and a press in it that sends, pays or deletes still waits for your press.']],
-    ['folder', '~/Library/Foo', '/Users/sam/Library/Foo', 'Let tasks open files in ~/Library/Foo on their own screens?', 'Allow this folder', ['The task wants to open a file in ~/Library/Foo on its own screen, out of your sight.', '- Folder: /Users/sam/Library/Foo', "This folder isn't on your list of folders tasks may open files in there.", 'Once allowed, any task may open files in it there, and a press in them that sends, pays or deletes still waits for your press.']],
+    ['app', 'Mail', '/System/Applications/Mail.app', 'Let tasks use Mail on their own screens?', 'Allow Mail', ['I want to open Mail on my own screen, out of your sight.', '- App: /System/Applications/Mail.app', "Mail isn't on your list of apps tasks may use there.", 'Once allowed, any task may use Mail there, and a press in it that sends, pays or deletes still waits for your press.']],
+    ['folder', '~/Library/Foo', '/Users/sam/Library/Foo', 'Let tasks open files in ~/Library/Foo on their own screens?', 'Allow this folder', ['I want to open a file in ~/Library/Foo on my own screen, out of your sight.', '- Folder: /Users/sam/Library/Foo', "This folder isn't on your list of folders tasks may open files in there.", 'Once allowed, any task may open files in it there, and a press in them that sends, pays or deletes still waits for your press.']],
   ]
   for (const [allow, site, url, ask, yes, words] of cases) {
     const print = `allow\n${allow}\n${allow === 'app' ? 'com.apple.mail' : url}`
@@ -200,11 +200,11 @@ test("a blocked command is one plain question that names the act, with one sente
   expect(plainLines('**Ask:** List the files in the site folder?\n**Does:** Lists files.\nMoney: None')).toEqual({ ask: 'List the files in the site folder?', lines: ['Lists files.'] })
   // (10 Dec, the person: "apparently clicking some button. What does that even mean?")
   for (const answer of ['title: Old title', 'Does: Lists files.\nMoney: None', 'Ask: Press a button?\nDoes: Apparently accepts some terms on a page.\nMoney: None']) expect(plainLines(answer)).toBeUndefined()
-  expect(plainFallback('Look up the name servers')).toEqual({ ask: 'Run this command for the task?', lines: ['The task calls it: Look up the name servers'] })
+  expect(plainFallback('Look up the name servers')).toEqual({ ask: 'Can I run this command?', lines: ['What it is for: Look up the name servers'] })
   expect(plainFallback('').lines[0]).toContain('Show the command')
   const aim = { need: false, button: 'Agree and continue', kind: 'button', site: 'dashboard.stripe.com', box: [724, 479, 149, 28] }
-  expect(blockedPress(aim, true)).toEqual({ ask: 'Press “Agree and continue” on dashboard.stripe.com?', lines: ["The picture is the task's screen as it is now, with “Agree and continue” marked in red."] })
-  expect(blockedPress({ ...aim, site: 'Mail', app: true }, false)).toEqual({ ask: 'Press “Agree and continue” in Mail?', lines: ['The task wants to press “Agree and continue” in Mail on its own screen.'] })
+  expect(blockedPress(aim, true)).toEqual({ ask: 'Can I press “Agree and continue” on dashboard.stripe.com?', lines: ["The picture is my screen as it is now, with “Agree and continue” marked in red."] })
+  expect(blockedPress({ ...aim, site: 'Mail', app: true }, false)).toEqual({ ask: 'Can I press “Agree and continue” in Mail?', lines: ['I want to press “Agree and continue” in Mail, on my own screen.'] })
   expect(blockedPress({ need: false }, true)).toBeUndefined()
 })
 
@@ -222,8 +222,15 @@ test("after a payment press the page is read for how it went: a balance that ros
 
 test('a press that agrees to terms is asked in the fewest words: the button and the site, what pressing it accepts, and the picture, with nothing of whether it can be undone (10 Dec)', () => {
   const agree = pressAct({ need: true, print: 'p', site: 'dashboard.stripe.com', title: 'Authorize debit transactions', button: 'Agree and continue', how: 'click', why: 'an agreement', amounts: [], lines: [], box: [724, 479, 149, 28] }, 'connect', true)
-  expect([agree?.kind, agree?.ask, agree?.yes]).toEqual(['press', 'Press “Agree and continue” on dashboard.stripe.com?', 'Press “Agree and continue”'])
-  expect(agree?.lines).toEqual(['Pressing it accepts what dashboard.stripe.com asks you to agree to (“Authorize debit transactions”). The task presses it for you, once.', "The picture is the task's screen as it is now, with “Agree and continue” marked in red."])
+  expect([agree?.kind, agree?.ask, agree?.yes]).toEqual(['press', 'Can I press “Agree and continue” on dashboard.stripe.com?', 'Press “Agree and continue”'])
+  expect(agree?.lines).toEqual(['Pressing it accepts what dashboard.stripe.com asks you to agree to (“Authorize debit transactions”). I press it for you, once.', "The picture is my screen as it is now, with “Agree and continue” marked in red."])
   // (one that pays stays a payment, whatever it also agrees to)
   expect(pressAct({ need: true, print: 'p', site: 'fal.ai', button: 'Agree and pay $25.00', how: 'click', why: 'a money site', amounts: ['$25.00'], lines: [] }, 'connect')?.kind).toBe('money')
+})
+
+test('an admin command is asked in the first person by what it is for, in the plain words the task gave its call, and without them or with a command for words it asks plainly and leaves the rest to Show the command (10 Dec: a card that showed six lines of shell under "Run this as admin on this Mac?")', () => {
+  expect(adminAsk('this Mac', 'Move 337 old display records to the Trash.')).toBe('Can I run an admin command to move 337 old display records to the Trash?')
+  expect(adminAsk('m4', 'Restart the web server')).toBe('Can I run an admin command on m4 to restart the web server?')
+  for (const said of ['', 'chmod 644 /etc/hosts', 'Run find /Library -name x | wc -l', 'admin'])
+    expect(adminAsk('this Mac', said)).toBe('Can I run an admin command on this Mac?')
 })

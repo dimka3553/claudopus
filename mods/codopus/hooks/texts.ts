@@ -525,7 +525,7 @@ export const ASK_SHOWN = (o: { who: string; Who: string; mac: string; command: s
   const beside = o.open > 1 ? ` Your card now holds ${o.open} open questions, each with its own answer, which comes to you naming its question. Put what belongs together into one question, and don't ask again one that is still open.` : ''
   return `Shown on your card with ${o.details ? 'what it is about under it, ' : ''}${shown}, and in the chat as a notice, where ${who} can answer it too.${seen}${missing}${long}${tooLong}${plain}${leftOut}${released}${beside}${o.screen} It stays until ${who} answers, and the answer comes to you as a message: never wait for it with a command or a timer, and with nothing else to do, end your step. Clear it with empty text only once you have seen it done.${terminal}`
 }
-// A question about the task's own screen that hands the person steps the task does there itself: one that names nothing only
+// A question about my own screen that hands the person steps the task does there itself: one that names nothing only
 // they can give (a password, a code, a card, an account's making), or a list of presses around the one thing that is theirs
 // (7 Dec, the person, of a question that listed "Pay without Link", "Search Slash, pick Slash", "Save" for them: "I literally
 // told it to do a specific set of things, and it's telling me to do those things, which is the opposite. It should be doing
@@ -757,7 +757,7 @@ export const formOf = (task: string | undefined, input: { form?: unknown; fields
     form: named.form,
     name: `${named.keys[0]?.replace(/^FORM_/, '').slice(0, 60)}_FORM`,
     fields,
-    details: [about, `What you type goes straight into the page${screen ? " on the task's screen" : ''} and is saved in ${where}, so you're asked for it once. The task never sees it.`].filter(Boolean).join('\n\n').slice(0, 4000),
+    details: [about, `What you type goes straight into the page${screen ? " on the task's screen" : ''} and is saved in ${where}, so you're asked for it once. I never see it.`].filter(Boolean).join('\n\n').slice(0, 4000),
     shown: `Shown above the chat and on your card as a form for ${named.form}: ${fields.map(one => `${one.label}${one.isSaved ? ' (saved already)' : ''}`).join(', ')}. It is typed there by {name}, never on your screen. Codopus saves each detail in the keychain, where you never read it, ${into.length ? 'fills it straight into its field on your screen' : 'and you fill it into the page unread'}, and you are told at once. Do not ask again for it or for a look at your screen meanwhile; with nothing else to do, end your step.`,
   }
 }

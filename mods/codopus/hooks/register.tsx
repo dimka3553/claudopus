@@ -58,7 +58,7 @@ import type { StarSeen, TaskItem, TasksActs } from './tasks'
 import { addedFolders, CHANGE_TOOLS, FOLDER_ANSWERED, FOLDER_ASK, FOLDER_DETAILS, FOLDER_RULE, isInFolder, isOutsideAll, OUTSIDE_COMMAND, refusedAim } from './outside'
 import { handsOutside } from './hands'
 import { PAGE_ASK, PAGE_WAIT, pageAnswer, robotsRefusal } from './pages'
-import { blockedPress, BLOCKED_WHY, aimOf, askCommandBack, buyStarts, lostDollar, commandActs, CONFIRM_DENIED, CONFIRM_RAN, deployFolder, HIDE_COMMAND, isReleased, PLAIN_SYSTEM, plainCard, plainFallback, plainLines, plainPrompt, pressAct, promptWords, screenShot, REFUSAL_ANSWERED, REFUSAL_WORDS, releaseFacts, RUN_GONE, screenCalls, sealScript, SHOW_COMMAND, toolAct } from './confirm'
+import { adminAsk, adminPlain, saidOf, blockedPress, BLOCKED_WHY, aimOf, askCommandBack, buyStarts, lostDollar, commandActs, CONFIRM_DENIED, CONFIRM_RAN, deployFolder, HIDE_COMMAND, isReleased, PLAIN_SYSTEM, plainCard, plainFallback, plainLines, plainPrompt, pressAct, promptWords, screenShot, REFUSAL_ANSWERED, REFUSAL_WORDS, releaseFacts, RUN_GONE, screenCalls, sealScript, SHOW_COMMAND, toolAct } from './confirm'
 import type { Act } from './confirm'
 import { ASK_QUEUED, CONFIRM_ALREADY, foldActs, nextUp, pressEndOf, goesOf, withCame, isSameAct, NEXT_LINE, pressCame, pressEnded, pressGoing } from './pressing'
 import { CHAT_GH, CHAT_GIT, CHAT_LOOKS, CURL_LOCAL, isChatCurl, isChatOpen } from './chat-looks'
@@ -9279,7 +9279,7 @@ const releaseVerb = (gate: Pick<Gate, 'isVersion'>) => (gate.isVersion ? 'Releas
 const gateAct = (gate: Gate) =>
 gate.kind === 'confirm' ? (gate.ask ?? '').replace(/\?$/, '') : gate.isUndone ? `Make the change to ${gate.host} again` : gate.kind === 'release' ? `${releaseVerb(gate)} ${gate.host} to main` : gate.kind === 'file' ? `Change ${gate.host}` : `Run an admin command on ${gate.host === 'here' ? thisMac() : gate.host}`
 const gateWhat = (gate: Gate) =>
-gate.kind === 'confirm' ? (gate.ask ?? '') : gate.isUndone ? `Make the change to ${gate.host} again?` : gate.kind === 'release' ? `${releaseVerb(gate)} ${gate.branch || gate.host} to main?` : gate.kind === 'file' ? `Change ${gate.host}?` : `Run this as admin on ${gate.host === 'here' ? thisMac() : gate.host}?`
+gate.kind === 'confirm' ? (gate.ask ?? '') : gate.isUndone ? `Make the change to ${gate.host} again?` : gate.kind === 'release' ? `${releaseVerb(gate)} ${gate.branch || gate.host} to main?` : gate.kind === 'file' ? `Change ${gate.host}?` : adminAsk(gate.host === 'here' ? thisMac() : gate.host, gate.said)
 const SEAL = sealScript(GATE_SERVICE)
 const sealed = async ($: EngineInterface, mode: 'read' | 'make' | 'new' | 'known-read' | 'known-make', messages: string[]) => {
 if (!(await hasKeychain($))) return undefined
@@ -9551,7 +9551,7 @@ for (const [n, call] of calls.entries()) {
 const isWork = gate.mode === 'work' && Boolean(card)
 const isCovered = (isWork && workAllowed.has(top)) || (await isAllowed($, call)) || (Boolean(card) && (await takeOnce($, top, 'admin', call.host, call.command)))
 if (!isCovered) {
-const said = await holdGate($, next, { id: `${e.tool_use_id}-${n}`, call: e.tool_use_id, host: call.host, command: call.command, at: await nowOf($), ...(e.agentId ? { from: e.agentId } : {}), ...(isWork ? { isWork: true } : {}) }, card ? top : '')
+const said = await holdGate($, next, { id: `${e.tool_use_id}-${n}`, call: e.tool_use_id, host: call.host, command: call.command, at: await nowOf($), ...(e.agentId ? { from: e.agentId } : {}), ...(isWork ? { isWork: true } : {}), ...saidOf(e, calls.length) }, card ? top : '')
 if (said !== 'once' && said !== 'always') {
 await dropGrants($, grants)
 return { deny: gateRefused(said, {}, `${e.tool_use_id}-${n}`), grants: [] }
@@ -10863,7 +10863,7 @@ text: gateWhat(gate),
 ...(from ? { from } : {}),
 ...(details ? { details } : {}),
 ...(gate.kind !== 'release' && gate.command ? { command: gate.command } : {}),
-...(gate.kind === 'confirm' ? { isFolded: true, label: 'Confirm', ...(gate.pictures?.length ? { pictures: gate.pictures } : {}) } : {}),
+...(gate.kind === 'confirm' ? { isFolded: true, label: 'Confirm', ...(gate.pictures?.length ? { pictures: gate.pictures } : {}) } : !gate.kind && adminPlain(gate.said) ? { isFolded: true } : {}),
 ...(isHeld ? {} : { where: elsewhere ? 'Allow it on its card in its own chat.' : "It's no longer waiting for you." }),
 ...(isActing ? { isActing: true } : {}),
 buttons: isHeld && !isActing
@@ -15502,7 +15502,7 @@ return feedbackPage(ui, await feedbacksRead($), { setup: await feedbackSetup($),
 }
 const feedbackButton = ($: EngineInterface, ui: Ui, isKeyed = false) => (
 <ui.Box key="feedback-button" flexShrink={0}>
-<ui.Button key={`feedback-open-${presses}`} label="Feedback" hotkey={isKeyed ? 'f' : undefined} plain={isKeyed ? true : undefined} onPress={() => feedbackFront($)} />
+<ui.Button key={`feedback-open-${presses}`} label="Found a bug?" hotkey={isKeyed ? 'f' : undefined} plain={isKeyed ? true : undefined} onPress={() => feedbackFront($)} />
 </ui.Box>
 )
 const backToPanel = async ($: EngineInterface, id: string) => {
