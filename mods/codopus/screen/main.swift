@@ -1253,7 +1253,7 @@ enum Spot {
 }
 enum Focus { case none, app(pid_t) }
 
-@MainActor final class Screen: NSObject, NSWindowDelegate, SCStreamOutput, SCStreamDelegate {
+@MainActor final class Screen: NSObject, NSWindowDelegate {
     let name: String
     let size: CGSize
     private var display: CGVirtualDisplay?
@@ -1285,8 +1285,9 @@ enum Focus { case none, app(pid_t) }
     private var glass: Glass?
     private var word: NSTextField?
     private var button: NSButton?
-    private var stream: SCStream?
-    // when the person's window last got a picture of the screen, from its stream or read straight from the screen
+    // what draws the person's window again and again while it is open (see keepDrawn)
+    private var drawer: Timer?
+    // when the person's window last got a picture of the screen
     private var drawnAt = Date.distantPast
     private var title = ""
     private var frontBefore: NSRunningApplication?
@@ -1565,7 +1566,7 @@ enum Focus { case none, app(pid_t) }
         if isEnding { return }
         isEnding = true
         record(["do": "stop", "by": by], ["ok": true, "text": by == "person" ? "the person stopped every screen" : "the screen is removed"])
-        stopStream(); window?.orderOut(nil)
+        stopDrawing(); window?.orderOut(nil)
         // what is open here closes first, or it would land on the person's screen as this one goes
         browser?.terminate()
         for a in apps { a.terminate() }
@@ -4831,8 +4832,8 @@ enum Focus { case none, app(pid_t) }
         if front?.processIdentifier != getpid(), !taskApps().contains(where: { $0.processIdentifier == front?.processIdentifier }) { frontBefore = front }
         let barHeight: CGFloat = 44
         if window == nil {
-            // the picture comes first and the window with it in it, so it never opens black; the stream of what changes is
-            // started behind it, and never waited for (8 Dec: the window came only once the Mac's stream had started)
+            // the picture comes first and the window with it in it, so it never opens black; it is drawn again and again from
+            // then on (startDrawing)
             var first = try await picture()
             if isDark(first) {
                 // a screen all black is the Mac's displays asleep: it is woken as a touch of the keyboard wakes it, and read again
@@ -4864,13 +4865,7 @@ enum Focus { case none, app(pid_t) }
             place(win, barHeight: barHeight)
             g.layer?.contents = first; drawnAt = Date()
             mark("view: window made with its picture")
-            if !isRestarting {
-                isRestarting = true
-                Task { @MainActor in
-                    if (try? await startStream()) == nil { streamFailed() }
-                    isRestarting = false; mark("view: stream started")
-                }
-            }
+            startDrawing()
             say("The person is looking at the screen")
         } else if let win = window, let scr = personsScreen(), win.screen != scr {
             // opened again with the person on another display: it comes to them there
@@ -4885,7 +4880,7 @@ enum Focus { case none, app(pid_t) }
         // show up in front of Claude", of one opened earlier that the Mac no longer drew on any desktop) is made anew, once
         try? await Task.sleep(nanoseconds: 150_000_000)
         guard let win = window, !isAgain, !isDrawn(win) else { return }
-        stopStream()
+        stopDrawing()
         win.delegate = nil; win.close()
         window = nil; glass = nil; word = nil; button = nil
         try await view(control: control, isAgain: true)
@@ -4896,7 +4891,7 @@ enum Focus { case none, app(pid_t) }
         return list.contains { ($0[kCGWindowNumber as String] as? Int) == win.windowNumber }
     }
     func windowWillClose(_ note: Notification) {
-        stopStream()
+        stopDrawing()
         window = nil; glass = nil; word = nil; button = nil
         say("The person closed their window onto the screen")
         let closed = closers; closers = []
@@ -4909,60 +4904,35 @@ enum Focus { case none, app(pid_t) }
         save()
     }
 
-    private func startStream() async throws {
-        guard CGPreflightScreenCaptureAccess() else { throw Trouble("this app may not record the screen: allow it in System Settings, Privacy & Security, Screen & System Audio Recording") }
-        if env["CODOPUS_SCREEN_NOPICTURE"] != nil { throw Trouble("no stream") }
-        let s = SCStream(filter: SCContentFilter(display: try await shown(), excludingWindows: []), configuration: setup(fps: 15), delegate: self)
-        try s.addStreamOutput(self, type: .screen, sampleHandlerQueue: .main)
-        try await s.startCapture()
-        // (the person closed their window while it started)
-        guard window != nil else { s.stopCapture(completionHandler: { _ in }); return }
-        stream = s
+    /// The person's window shows this screen and no other: it is drawn from pictures of this screen's own display, read by its
+    /// number, about twelve times a second while it is open. Never from the Mac's stream of the screen: 10 Dec, the person opened
+    /// View screen on the task setting up Google Workspace and saw another task's Paint page. The Mac gave three task screens one
+    /// number among its displays (CGDisplayUnitNumber 7) and its stream of each sent the pictures of the first of them, while a
+    /// picture read by the display's own number was right every time; a stream that sends nothing while a page stands still had
+    /// let the right picture show in between, so the window seemed to change hands.
+    private func startDrawing() {
+        drawer?.invalidate()
+        let t = Timer(timeInterval: 1.0 / 12, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.keepDrawn() } }
+        RunLoop.main.add(t, forMode: .common)
+        drawer = t
     }
-    private func stopStream() { stream?.stopCapture(completionHandler: { _ in }); stream = nil }
-    nonisolated func stream(_ stream: SCStream, didOutputSampleBuffer sb: CMSampleBuffer, of type: SCStreamOutputType) {
-        guard type == .screen, let pb = CMSampleBufferGetImageBuffer(sb), let surface = CVPixelBufferGetIOSurface(pb)?.takeUnretainedValue() else { return }
-        // only a whole picture of the screen is shown: the stream also sends ones it marks blank or idle, which would draw black
-        if let info = (CMSampleBufferGetSampleAttachmentsArray(sb, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]])?.first,
-           let raw = info[.status] as? Int, let status = SCFrameStatus(rawValue: raw), status != .complete, status != .started { return }
-        MainActor.assumeIsolated { glass?.layer?.contents = surface; drawnAt = Date(); streamTries = 0 }
-    }
-    // a stream the Mac stopped is started again by the watch below, while the person's window is open
-    nonisolated func stream(_ stream: SCStream, didStopWithError error: Error) {
-        Task { @MainActor in if self.stream === stream { self.stream = nil; self.streamFailed() } }
-    }
+    private func stopDrawing() { drawer?.invalidate(); drawer = nil }
 
-    /// The person's window never stands black: the Mac's stream of the screen sends a picture only when something on it
-    /// changes, and at times none for minutes (8 Dec, the person: "Sometimes I open a screen, and it's just black"), so the
-    /// window shows the screen as it stands as it opens, and again whenever the stream has sent nothing for a moment; a
-    /// stream the Mac stopped is started again.
+    /// The person's window never stands black or still: it is drawn again as soon as the last picture is in, and the display is
+    /// woken when it reads all black. Where the Mac gives this program no picture and each is read by a copy of it started for
+    /// that one picture, twice a second.
     private func keepDrawn() {
-        guard glass != nil, window != nil else { return }
-        // (twice a second while there is no stream at all, once a second while it is there and sends nothing)
-        if Date().timeIntervalSince(drawnAt) > (stream == nil ? 0.4 : 0.9), !isReading {
-            isReading = true
-            let asked = Date()
-            Task { @MainActor in
-                defer { isReading = false }
-                guard let img = await pictureNow(), let g = glass, window != nil, drawnAt < asked else { return }
-                g.layer?.contents = img; drawnAt = Date()
-                if isDark(img) { var woke: IOPMAssertionID = 0; IOPMAssertionDeclareUserActivity("A task's own screen" as CFString, kIOPMUserActiveLocal, &woke) }
-            }
-        }
-        // (a stream that will not start or stops at once is tried again less and less often, up to every half minute: tried
-        // twice a second for a quarter of an hour, the Mac's recorder was kept busy stopping and gave that program nothing)
-        if stream == nil, !isRestarting, Date() >= streamAfter {
-            isRestarting = true
-            Task { @MainActor in
-                if (try? await startStream()) == nil { streamFailed() }
-                isRestarting = false
-            }
+        guard glass != nil, window != nil, !isReading, Date().timeIntervalSince(drawnAt) > (grabsOutside ? 0.5 : 0.07) else { return }
+        isReading = true
+        let asked = Date()
+        Task { @MainActor in
+            defer { isReading = false }
+            guard let img = await pictureNow(), let g = glass, window != nil, drawnAt < asked else { return }
+            g.layer?.contents = img; drawnAt = Date()
+            if isDark(img) { var woke: IOPMAssertionID = 0; IOPMAssertionDeclareUserActivity("A task's own screen" as CFString, kIOPMUserActiveLocal, &woke) }
         }
     }
     private var isReading = false
-    private var streamTries = 0, streamAfter = Date.distantPast
-    private func streamFailed() { streamTries += 1; streamAfter = Date().addingTimeInterval(min(30, pow(2, Double(streamTries)))) }
-    private var isRestarting = false
     /// Whether a picture of the screen is all black, as a display asleep is: no desktop, page or app draws that.
     private func isDark(_ img: CGImage) -> Bool {
         var px = [UInt8](repeating: 0, count: 16 * 16 * 4)
@@ -5686,8 +5656,10 @@ func asItsOwn(_ name: String) {
     if let st = readState(name), let pid = st["pid"] as? Int, isAlive(Int32(pid)) { return }
     let fm = FileManager.default
     try? fm.createDirectory(atPath: ownDir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+    // (a copy of its own for each start, not for each name: 10 Dec, a task's screen started again under its name was served
+    // from the same place as the one before, and that one's end removed the file the new one ran from)
     var h: UInt32 = 2166136261
-    for b in (name + "\n" + screensDir).utf8 { h = (h ^ UInt32(b)) &* 16777619 }
+    for b in (name + "\n" + screensDir + "\n" + String(getpid())).utf8 { h = (h ^ UInt32(b)) &* 16777619 }
     let sum = String(h, radix: 36), dir = "\(ownDir)/\(sum)", copy = "\(dir)/screen/screen-\(sum)"
     // (the copies of screens that ended with the Mac and not by themselves go: none that a program still runs from, and none
     // made in the last minutes, whose screen may be starting)
