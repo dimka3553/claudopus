@@ -787,7 +787,7 @@ const panelHooks = (on: On) => {
             {!one.chat && (one.status === 'working' || buying.has(one.id)) && screenShown(one) ? (
               <Box key={`screen-${one.id}`} flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={2} rowGap={1} paddingLeft={lead}>
                 <Text color={stageColor('working')} wrap="truncate-end">{screenLineOf(one)}</Text>
-                <Button key={`screen-view-${one.id}-${presses}`} label={viewLabel(screenOf(one))} onPress={() => void ((presses += 1), pressScreen($, one).catch(err => log($, `screen not shown: ${String(err)}`)))} />
+                {screenQueued(one) ? null : <Button key={`screen-view-${one.id}-${presses}`} label={viewLabel(screenOf(one))} onPress={() => void ((presses += 1), pressScreen($, one).catch(err => log($, `screen not shown: ${String(err)}`)))} />}
                 <Button key={`screen-stop-all-${one.id}-${presses}`} label={STOP_ALL_SCREENS} onPress={() => void ((presses += 1), stopAllScreens($).catch(err => log($, `screens not stopped: ${String(err)}`)))} />
               </Box>
             ) : null}

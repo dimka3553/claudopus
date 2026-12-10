@@ -2,6 +2,16 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.478 · 10 December 2026
+- The temperatures are off the stats line itself: they show only when you rest the pointer on the processor, graphics, battery or disk figure, in its card.
+
+## 0.2.477 · 10 December 2026
+- Each task's screen is its own. A task's command on the screen of another task is turned back, a task in another chat that was given the same name is told to start a screen of its own, and a window of another task's app that lands on a screen for a moment is never read or pressed there.
+- The windows that View screen opens for two tasks no longer lie exactly one over the other, where the second hid the first and both tasks looked to be on one screen: each opens a step to the side of the last.
+- An app that runs only once on the Mac stays with the task, or with you, that has it open: a second task that asks for it is told so, and no longer takes its windows.
+- A task that opens an app you or another task already have open is told to work its own copy through its screen, as AppleScript sent to the app by name could reach the other copy.
+- View screen no longer does nothing when pressed too early. While a task's screen waits for a free place its card says `Waiting for a free screen` and shows no View screen, and a press made as the screen is still starting opens the window as soon as the screen is there.
+
 ## 0.2.476 · 10 December 2026
 - The stats line above the prompt now shows temperatures: the processor's and the graphics processor's hottest part beside their busy figure, and the battery's beside its charge, turning amber when the Mac gets hot. Read with no password, about once every 15 seconds (once a minute on battery), at a cost of a hundredth of a second.
 - Their cards say more: the processor's and graphics' hottest and average temperature, how hot macOS itself calls the Mac (from Normal up to Heavy, when it slows itself down to cool), the battery's temperature, and the disk's.
