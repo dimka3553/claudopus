@@ -1,27 +1,30 @@
-/* home: a message is sent, four cards arrive together, one hands in and its result lands in the chat, one starts waiting and its
-   block opens, Push it is pressed. About 14 s, then it starts again. Every change is the app's own: a state, a class, a fold. */
+/* home: a message is sent, one line comes back and four cards arrive together, each whole (a card is never closed). One hands in: its
+   card turns to Delivered and its result lands in the chat as the reply box. One stops for you: its block opens on its card, the same
+   question lands in the chat once, and Push it is pressed there, which answers both. About 16 s, then it starts again.
+   Every change is the app's own: a state, a class, a fold. */
 Scene.page({ pause: 2800 }, async s => {
   const $ = s.$, $$ = s.$$
-  const box = $('.composer textarea'), send = $('.composer .send')
-  const [you, said, started, result, ready] = [$('.msg-you'), $$('.chat-inner > .msg')[0], $('.started'), $('.chat-inner > .result'), $$('.chat-inner > .msg')[1]]
+  const box = $('.composer textarea'), send = $('.composer .send'), chat = $('.chat')
+  const [you, said, result, ask] = [$('.msg-you'), $('.chat-inner > .msg'), $('.chat-inner > .result'), $('.chat-inner > .chat-ask')]
   const slots = $$('#list .cards > .slot'), [c1, c2] = slots.map(x => x.querySelector('.card'))
-  const [ask, answered] = [...c1.querySelectorAll('.zone > .fold')], chips = c2.querySelector('.chips'), foot = c2.querySelector('.until-done')
-  const marker = $('#marker-fold'), rows = $$('.started-row'), words = you.textContent
-  const glyph = { working: '<span class="dots"><i></i><i></i><i></i></span>', waiting: '<span class="dot dot-live"></span>', delivered: '<svg class="ic ic-s"><use href="#half"/></svg>' }
-  const row = (i, state) => { const r = rows[i]; r.dataset.state = state; r.querySelector('.g').innerHTML = glyph[state]; r.querySelector('.st b').textContent = state[0].toUpperCase() + state.slice(1) }
-  const head = (state, text, mood) => { const n = $('.head-now'); if (state) n.dataset.state = state; else delete n.dataset.state; n.textContent = text; $$('.col-panel .mark').forEach(m => m.dataset.mood = mood) }
+  const zone = c1.querySelector('.zone'), [block, rows] = [...zone.querySelectorAll(':scope > .fold')], words = you.textContent
+  const head = (counts, mood) => {
+    $('.head-now').innerHTML = typeof counts === 'string' ? counts : counts.map(([k, w]) => `<span data-state="${k}">${w}</span>`).join('<i> · </i>')
+    $$('.col-panel .mark').forEach(m => m.dataset.mood = mood)
+  }
   const count = n => Object.entries(n).forEach(([k, v]) => { const c = $(`.tab[data-state="${k}"] .count`); if (c) c.textContent = v || '' })
-  const land = e => { e.hidden = false; s.replay(e, 'is-landing') }
+  const hide = e => { e.style.display = 'none'; e.classList.remove('is-landing') }
+  const land = e => { e.style.display = ''; s.replay(e, 'is-landing'); if (chat) chat.scrollTop = chat.scrollHeight }
 
   await s.cut(() => {
     box.value = ''
-    ;[you, said, started, result, ready].forEach(e => { e.hidden = true; e.classList.remove('is-landing') })
+    ;[you, said, result, ask].forEach(hide)
     slots.forEach(x => { x.classList.remove('is-arriving'); x.classList.add('is-closed') })
-    c1.dataset.state = 'working'; c1.classList.remove('is-asking'); ask.classList.add('is-closed'); answered.classList.add('is-closed')
-    c2.dataset.state = 'working'; c2.classList.remove('is-changing'); chips.hidden = true; foot.classList.add('is-closed')
-    marker.classList.add('is-closed')
-    rows.forEach((r, i) => row(i, 'working'))
-    head('', 'Nothing waits for you', 'idle'); count({ waiting: '', delivered: '', working: '' })
+    clearTimeout(zone.thenTimer); clearTimeout(ask.thenTimer)
+    c1.dataset.state = 'working'; c1.dataset.was = ''; c1.classList.remove('is-asking'); block.classList.add('is-closed'); rows.classList.add('is-closed')
+    ask.classList.remove('is-answered'); ask.dataset.state = 'waiting'
+    c2.dataset.state = 'working'; c2.classList.remove('is-changing')
+    head('Nothing waits for you', 'idle'); count({ waiting: '', delivered: '', working: '' })
   })
   await s.wait(500)
 
@@ -32,27 +35,28 @@ Scene.page({ pause: 2800 }, async s => {
   box.value = ''; land(you); s.unpoint()
   await s.wait(700)
 
-  // four tasks start: their cards arrive together
-  land(said); land(started)
+  // four tasks start: one line in the chat, and their cards arrive together
+  land(said)
   slots.forEach(x => { x.classList.remove('is-closed'); s.replay(x, 'is-arriving') })
-  head('working', '4 working', 'working'); count({ working: 4 })
-  await s.wait(2200)
-
-  // one hands in: the card turns to Delivered and its result lands in the chat
-  c2.dataset.state = 'delivered'; s.replay(c2, 'is-changing'); land(chips); foot.classList.remove('is-closed')
-  row(1, 'delivered'); count({ working: 3, delivered: 1 }); head('working', '3 working', 'working')
-  await s.wait(300)
-  land(result)
-  await s.wait(2300)
-
-  // one needs a go-ahead: its block opens, the head and the marker line say so
-  c1.dataset.state = 'waiting'; ask.classList.remove('is-closed'); s.replay(ask.querySelector('.wait'), 'is-appearing'); s.replay(c1, 'is-asking')
-  row(0, 'waiting'); count({ working: 2, waiting: 1 }); head('waiting', '1 waiting', 'waiting')
-  marker.classList.remove('is-closed'); land(ready)
+  head([['working', '4 working']], 'working'); count({ working: 4 })
   await s.wait(2400)
 
-  // Push it: the block folds into one line and the task works on
-  await s.click(c1.querySelector('[data-answer="Push it"]'))
-  c1.dataset.state = 'working'; row(0, 'working'); count({ working: 3, waiting: '' }); head('working', '3 working', 'working')
-  await s.wait(600)
+  // one hands in: its card turns to Delivered, with its first words and its buttons, and its result lands in the chat
+  c2.dataset.state = 'delivered'; s.replay(c2, 'is-changing')
+  count({ working: 3, delivered: 1 }); head([['working', '3 working'], ['delivered', '1 delivered']], 'working')
+  await s.wait(300)
+  land(result)
+  await s.wait(2600)
+
+  // one stops for you: its block opens on its card, and the question lands in the chat once
+  c1.dataset.state = 'waiting'; block.classList.remove('is-closed'); s.replay(block.querySelector('.wait'), 'is-appearing'); s.replay(c1, 'is-asking')
+  count({ working: 2, waiting: 1 }); head([['waiting', '1 waiting'], ['working', '2 working'], ['delivered', '1 delivered']], 'waiting')
+  land(ask)
+  await s.wait(2600)
+
+  // Push it, pressed in the chat: the block there turns quiet, the card's folds to two grey rows, and the task works on
+  await s.click(ask.querySelector('[data-answer="Push it"]'))
+  count({ working: 3, waiting: '' }); head([['working', '3 working'], ['delivered', '1 delivered']], 'working')
+  s.unpoint()
+  await s.wait(2600)
 })

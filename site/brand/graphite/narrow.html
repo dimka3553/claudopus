@@ -16,65 +16,49 @@
     <div class="titlebar">
       <div class="lights"><i></i><i></i><i></i></div>
       <div class="title">Codopus</div>
-      <button class="btn btn-sm opener" data-sheet><span class="mark" data-mood="waiting" aria-hidden="true"><svg><use href="#mark"/></svg></span><span class="n">1 waiting</span><span class="o">· 3 working · 2 delivered</span><svg class="ic ic-s"><use href="#panel"/></svg></button>
+      <button class="btn btn-sm opener" data-sheet><span class="mark" data-mood="waiting" aria-hidden="true"><svg><use href="#mark"/></svg></span><span class="n">1 waiting</span><svg class="ic ic-s"><use href="#panel"/></svg></button>
     </div>
     <div class="chat">
       <div class="chat-inner">
         <div class="day">Today, 14:02</div>
         <p class="msg-you">Fix the sign-in bug on Clipify, take the yellow test banner off staging, tighten the pricing page copy, and send the lawyer the invoice as a PDF.</p>
-        <p class="msg">I started four tasks. I'll tell you as each finishes.</p>
-        <div class="started">
-          <a class="started-row" href="#" data-state="waiting"><span class="g"><span class="dot dot-live"></span></span><span class="t">Sign-in fix for Clipify</span><span class="st"><b>Waiting</b><span>14m</span></span></a>
-          <a class="started-row" href="#" data-state="delivered"><span class="g"><svg class="ic ic-s"><use href="#half"/></svg></span><span class="t">Staging banner removed</span><span class="st"><b>Delivered</b><span>6m</span></span></a>
-          <a class="started-row" href="#" data-state="working"><span class="g"><span class="dots"><i></i><i></i><i></i></span></span><span class="t">Pricing page copy</span><span class="st"><b>Working</b><span>12m</span></span></a>
-          <a class="started-row" href="#" data-state="working"><span class="g"><span class="dots"><i></i><i></i><i></i></span></span><span class="t">Invoice email to the lawyer</span><span class="st"><b>Working</b><span>4m</span></span></a>
+        <p class="msg">I started four tasks. Each one shows on its card in the panel.</p>
+        <div class="result" data-state="delivered">
+          <div class="result-head"><button class="name"><span class="dot"></span>Staging banner removed</button><span class="fin"><svg class="ic ic-xs"><use href="#check"/></svg>Finished</span><button class="btn btn-sm btn-quiet open">Result<svg class="ic ic-xs"><use href="#right"/></svg></button></div>
+          <p class="glance"><b>The yellow test banner no longer shows on any page for signed-in customers.</b></p>
+          <p class="rest">The layout drew it for everyone in test mode. Now only the team sees it.</p>
+          <div class="result-place"><span class="place" data-state="delivered"><span class="dot"></span>On staging</span></div>
+          <button class="shot is-gone">
+  <span class="pg">
+    <span class="pg-chrome"><i></i><i></i><i></i><span><b>staging.clipify.app/pricing</b></span></span>
+    <span class="pg-banner"><b>Test mode: payments on this page are not real</b><u>Switch to live</u></span>
+    <span class="pg-nav"><span class="pg-logo"><i></i><b>Clipify</b></span><span>Product</span><span>Pricing</span><span>Docs</span><i class="av"></i></span>
+    <span class="pg-hero"><b>Pricing that grows with you</b><span>Start free. Pay when your team does.</span></span>
+    <span class="pg-plans">
+      <span class="pg-plan"><b>Starter</b><strong>$0</strong><u></u><i></i><i></i><i></i></span>
+      <span class="pg-plan hot"><b>Team</b><strong>$12<small> / seat</small></strong><u></u><i></i><i></i><i></i></span>
+      <span class="pg-plan"><b>Studio</b><strong>$29<small> / seat</small></strong><u></u><i></i><i></i><i></i></span>
+    </span>
+  </span>
+</button>
+          <p class="result-notdone"><b>Not done</b> · The same banner in the emails. It is a separate template.</p>
+          <div class="acts"><button class="btn">Try it</button><button class="btn">Give feedback</button><button class="btn">Mark as done</button></div>
         </div>
-        <article class="result" data-state="delivered">
-          <header class="result-head">
-            <span class="dot"></span>
-            <span class="name">Staging banner removed</span>
-            <span class="kind">Result</span>
-            <span class="fin"><svg class="ic ic-s"><use href="#check"/></svg>Finished</span>
-          </header>
-          <div class="result-body">
-            <p class="glance"><b>The yellow test banner no longer shows</b> on any page for signed-in customers.</p>
-            <div class="shots"><button class="shot" aria-label="Before">
-  <span class="pg">
-    <span class="pg-chrome"><i></i><i></i><i></i><span><b>staging.clipify.app/pricing</b></span></span>
-    <span class="pg-banner"><b>Test mode: payments on this page are not real</b><u>Switch to live</u></span>
-    <span class="pg-nav"><span class="pg-logo"><i></i><b>Clipify</b></span><span>Product</span><span>Pricing</span><span>Docs</span><i class="av"></i></span>
-    <span class="pg-hero"><b>Pricing that grows with you</b><span>Start free. Pay when your team does.</span></span>
-    <span class="pg-plans">
-      <span class="pg-plan"><b>Starter</b><strong>$0</strong><u></u><i></i><i></i><i></i></span>
-      <span class="pg-plan hot"><b>Team</b><strong>$12<small> / seat</small></strong><u></u><i></i><i></i><i></i></span>
-      <span class="pg-plan"><b>Studio</b><strong>$29<small> / seat</small></strong><u></u><i></i><i></i><i></i></span>
-    </span>
-  </span><span class="shot-mark"></span><span class="shot-tag">Before</span>
-</button><svg class="ic"><use href="#arrow"/></svg><button class="shot is-gone" aria-label="After">
-  <span class="pg">
-    <span class="pg-chrome"><i></i><i></i><i></i><span><b>staging.clipify.app/pricing</b></span></span>
-    <span class="pg-banner"><b>Test mode: payments on this page are not real</b><u>Switch to live</u></span>
-    <span class="pg-nav"><span class="pg-logo"><i></i><b>Clipify</b></span><span>Product</span><span>Pricing</span><span>Docs</span><i class="av"></i></span>
-    <span class="pg-hero"><b>Pricing that grows with you</b><span>Start free. Pay when your team does.</span></span>
-    <span class="pg-plans">
-      <span class="pg-plan"><b>Starter</b><strong>$0</strong><u></u><i></i><i></i><i></i></span>
-      <span class="pg-plan hot"><b>Team</b><strong>$12<small> / seat</small></strong><u></u><i></i><i></i><i></i></span>
-      <span class="pg-plan"><b>Studio</b><strong>$29<small> / seat</small></strong><u></u><i></i><i></i><i></i></span>
-    </span>
-  </span><span class="shot-tag">After</span>
-</button></div>
-            <footer class="result-foot">
-              <span class="place" data-state="waiting"><span class="dot"></span>On staging</span>
-              <a class="url linkish" href="#">staging.clipify.app/pricing<svg class="ic ic-xs"><use href="#out"/></svg></a>
-            </footer>
-          </div>
-          <div class="result-acts">
-            <button class="btn btn-sm"><svg class="ic ic-s"><use href="#reply"/></svg>Reply</button>
-            <button class="btn btn-sm">Result</button>
-            <span class="end"><button class="btn btn-sm btn-quiet">View more<svg class="ic ic-xs"><use href="#right"/></svg></button></span>
-          </div>
-        </article>
-        <p class="msg">I fixed the sign-in and tried it on staging. It needs your go-ahead.</p>
+        <div class="chat-ask" data-state="waiting" data-ask="can-i-push-the-sign-in-fix-to-main">
+          <button class="chat-ask-of"><span class="dot"></span>Sign-in fix for Clipify</button>
+          <div class="wait-solo">
+                <div class="wait-asked">You asked: “Fix the sign-in bug on Clipify”</div>
+                <div class="wait-label">Question</div>
+                <div class="wait-q">Can I push the sign-in fix to main?</div>
+                <div class="wait-about"><p>Customers with an old session stay signed in. It passed on staging.</p><div class="wait-opts"><p><b>Push it:</b> I merge the fix into main and it goes live.</p><p><b>Don't push:</b> I leave it on its branch and nothing changes.</p></div></div>
+                <div class="wait-acts">
+                  <button class="btn btn-main" data-answer="Push it">Push it <span class="kbd">⌘↵</span></button>
+                  <button class="btn" data-answer="Don't push">Don't push</button>
+                  <button class="btn btn-quiet">Answer in words</button>
+                </div>
+                <div class="chat-answer"><svg class="ic ic-s"><use href="#check"/></svg><span class="said"></span></div>
+              </div>
+        </div>
       </div>
     </div>
     <div class="dock">
@@ -82,33 +66,17 @@
         <div class="fold" id="marker-fold"><div>
           <div class="marker" data-state="waiting">
             <span class="dot dot-live"></span>
-            <span class="n">1 waiting</span>
             <span class="t">Sign-in fix for Clipify: <b>Can I push the sign-in fix to main?</b></span>
             <span class="end">
               <button class="btn btn-sm btn-quiet">Show</button>
               <button class="btn btn-sm btn-main" data-push>Push it <span class="kbd">⌘↵</span></button>
             </span>
           </div>
-        </div></div>
-        <div class="figs">
-          <button class="fig has-tip"><svg class="ic ic-s"><use href="#memory"/></svg><span>12.4 GB</span><span class="lvl" style="--v:78%;--o:31%"><i class="all"></i><i class="own"></i></span><span class="tip">Memory</span></button>
-          <button class="fig has-tip"><svg class="ic ic-s"><use href="#cpu"/></svg><span>37%</span><span class="lvl" style="--v:37%;--o:22%"><i class="all"></i><i class="own"></i></span><span class="tip">Processor</span></button>
-          <button class="fig has-tip"><svg class="ic ic-s"><use href="#gpu"/></svg><span>12%</span><span class="lvl" style="--v:12%;--o:4%"><i class="all"></i><i class="own"></i></span><span class="tip">Graphics</span></button>
-          <button class="fig has-tip"><svg class="ic ic-s"><use href="#battery"/></svg><span>85% <span class="sub">· 4h 12m</span></span><span class="lvl ok" style="--v:85%;--o:0%"><i class="all"></i><i class="own"></i></span><span class="tip">Battery</span></button>
-          <button class="fig has-tip"><svg class="ic ic-s"><use href="#disk"/></svg><span>1.2 MB/s</span><span class="lvl" style="--v:24%;--o:18%"><i class="all"></i><i class="own"></i></span><span class="tip">Disk</span></button>
-          <button class="fig has-tip"><svg class="ic ic-s"><use href="#network"/></svg><span>300 KB/s</span><span class="lvl" style="--v:30%;--o:26%"><i class="all"></i><i class="own"></i></span><span class="tip">Network</span></button>
-          <span class="end">
-            <button class="btn btn-sm btn-icon btn-quiet has-tip" aria-label="Refresh"><svg class="ic ic-s"><use href="#refresh"/></svg><span class="tip">Refresh</span></button>
-            <button class="btn btn-sm btn-icon btn-quiet has-tip" aria-label="Close the panel"><svg class="ic ic-s"><use href="#panel"/></svg><span class="tip" style="left:auto;right:0;translate:0 0">Close the panel <span class="kbd">⌘\</span></span></button>
-          </span>
-        </div>
-        <div class="composer">
+        </div></div><div class="composer">
           <textarea placeholder="Type or dictate what you want."></textarea>
           <div class="composer-bar">
             <button class="btn btn-icon btn-quiet has-tip" aria-label="Attach"><svg class="ic"><use href="#clip"/></svg><span class="tip">Attach</span></button>
-            <button class="btn btn-quiet">Paste</button>
             <span class="end">
-              <span class="chat-full has-tip"><span class="gauge" style="--v:42"></span><span class="tip">This chat is 42% full</span></span>
               <button class="btn btn-quiet" data-menu="model-menu">Opus 5.5<svg class="ic ic-xs"><use href="#down"/></svg></button>
               <div class="menu up" id="model-menu" style="bottom: 44px; right: 78px;">
                 <div class="menu-head">Model for this chat</div>
@@ -118,7 +86,7 @@
                 <button class="menu-item">Haiku 5.5</button>
               </div>
               <button class="btn btn-icon btn-quiet has-tip" aria-label="Dictate"><svg class="ic"><use href="#mic"/></svg><span class="tip">Dictate</span></button>
-              <button class="btn btn-icon btn-main send has-tip" aria-label="Send"><svg class="ic"><use href="#up"/></svg><span class="tip" style="left:auto;right:0;translate:0 0">Send <span class="kbd">↵</span></span></button>
+              <button class="btn btn-icon send has-tip" aria-label="Send"><svg class="ic"><use href="#up"/></svg><span class="tip" style="left:auto;right:0;translate:0 0">Send <span class="kbd">↵</span></span></button>
             </span>
           </div>
         </div>
@@ -136,27 +104,31 @@
         <button class="paneltab" aria-selected="false"><svg class="ic"><use href="#folder"/></svg>Files</button>
         <button class="paneltab" aria-selected="false"><svg class="ic"><use href="#terminal"/></svg>Terminal</button>
         <button class="paneltab" aria-selected="false"><svg class="ic"><use href="#globe"/></svg>Browser</button>
-      <button class="btn btn-sm btn-icon btn-quiet shut has-tip" data-sheet aria-label="Close the panel"><svg class="ic ic-s"><use href="#panel"/></svg></button></nav>
+        <button class="btn btn-sm btn-icon btn-quiet shut" data-sheet aria-label="Close the panel" title="Close the panel  ⌘\"><svg class="ic ic-s"><use href="#panel"/></svg></button>
+      </nav>
     </div>
     <div class="sheet-grip"></div>
     <div class="top">
       <header class="head">
         <span class="mark mark-head" data-mood="waiting" aria-hidden="true"><svg><use href="#mark"/></svg></span>
-        <div class="head-now" data-state="waiting">1 waiting</div>
+        <div class="head-txt">
+          <div class="head-now"><span data-state="waiting">1 waiting</span><i> · </i><span data-state="working">2 working</span><i> · </i><span data-state="delivered">1 delivered</span></div>
+          <div class="head-sub">v0.2.469 · This chat is 31% full</div>
+        </div>
         <nav class="head-nav">
-          <button class="btn btn-sm btn-quiet">Results <span class="count">213</span></button>
           <button class="btn btn-sm btn-quiet">Progress</button>
           <button class="btn btn-sm btn-quiet">Config</button>
           <button class="btn btn-sm btn-quiet">About</button>
+          <button class="btn btn-sm btn-quiet">Feedback</button>
         </nav>
       </header>
       <div class="panel-tabs">
         <nav class="tabs" data-list="list" data-state="all">
           <button class="tab" data-state="all" aria-selected="true">All</button>
-          <button class="tab" data-state="waiting" aria-selected="false">Waiting <span class="count">1</span></button>
-          <button class="tab" data-state="delivered" aria-selected="false">Delivered <span class="count">2</span></button>
-          <button class="tab" data-state="working" aria-selected="false">Working <span class="count">3</span></button>
           <button class="tab" data-state="planned" aria-selected="false">Planned <span class="count">1</span></button>
+          <button class="tab" data-state="waiting" aria-selected="false">Waiting <span class="count">1</span></button>
+          <button class="tab" data-state="delivered" aria-selected="false">Delivered <span class="count">1</span></button>
+          <button class="tab" data-state="working" aria-selected="false">Working <span class="count">2</span></button>
           <button class="tab" data-state="done" aria-selected="false">Done</button>
           <span class="tab-bar"></span>
           <span class="tabs-end">
@@ -170,24 +142,23 @@
         <div class="view cards" data-view="cards">
         <div class="fold slot is-arriving" data-state="waiting" style="--i:0"><div>
           <article class="card" data-state="waiting">
-            <span class="strip"></span>
+            <span class="strip"><i class="d"></i><i class="d"></i><i class="c"></i></span>
             <div class="card-body">
               <div class="card-head">
                 <button class="card-title">Sign-in fix for Clipify</button>
-                <span class="card-acts">
+                <span class="card-end"><span class="st"></span><span class="card-acts">
                 <button class="btn btn-sm btn-icon btn-quiet" aria-label="Star" data-star><svg class="ic ic-s"><use href="#star"/></svg></button>
                 <button class="btn btn-sm btn-quiet">Message</button>
-              </span>
+              </span></span>
               </div>
-              <div class="facts"><button class="model">Opus 5.5<svg class="ic"><use href="#down"/></svg></button><span>14m</span></div>
+              <div class="facts"><span class="model">Opus 5.5</span><span>18% full</span><span class="f-todos">2 of 3 to-dos done</span><span>9m</span></div>
             </div>
-            <div class="zone">
+            <div class="zone" data-ask="can-i-push-the-sign-in-fix-to-main">
               <div class="fold"><div>
               <div class="wait">
-                <div class="wait-label"><svg class="ic ic-s"><use href="#release"/></svg>Go-ahead</div>
+                <div class="wait-label">Question</div>
                 <div class="wait-q">Can I push the sign-in fix to main?</div>
-                <p class="wait-about">Old sessions were sent back to sign in. I fixed that and tried it on staging with three accounts.</p>
-                <div class="wait-meta num">3 commits · 4 changed files · from clipify</div>
+                <div class="wait-about"><p>Customers with an old session stay signed in. It passed on staging.</p><div class="wait-opts"><p><b>Push it:</b> I merge the fix into main and it goes live.</p><p><b>Don't push:</b> I leave it on its branch and nothing changes.</p></div></div>
                 <div class="wait-acts">
                   <button class="btn btn-main" data-answer="Push it">Push it <span class="kbd">⌘↵</span></button>
                   <button class="btn" data-answer="Don't push">Don't push</button>
@@ -196,8 +167,12 @@
               </div>
               </div></div>
               <div class="fold is-closed"><div>
-                <div class="answered"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">You pressed "Push it"</span><button class="btn btn-sm btn-quiet" data-take-back><svg class="ic ic-s"><use href="#undo"/></svg>Take back</button></div>
+                <div class="answered-q">Can I push the sign-in fix to main?</div>
+                <div class="answered"><svg class="ic ic-s"><use href="#check"/></svg><span class="said">You pressed “Push it”</span><button class="btn btn-sm btn-quiet" data-take-back><svg class="ic ic-s"><use href="#undo"/></svg>Take back</button></div>
               </div></div>
+            </div>
+            <div class="card-rest">
+              <div class="card-line"><span class="dots"><i></i><i></i><i></i></span><span class="card-say"><span class="live-text">I'm merging the fix into main.</span></span></div>
             </div>
           </article>
         </div></div>
@@ -207,27 +182,20 @@
             <div class="card-body">
               <div class="card-head">
                 <button class="card-title">Staging banner removed</button>
-                <span class="card-acts">
+                <span class="card-end"><span class="st"></span><span class="card-acts">
                 <button class="btn btn-sm btn-icon btn-quiet" aria-label="Star" data-star><svg class="ic ic-s"><use href="#star"/></svg></button>
-                <button class="btn btn-sm btn-quiet">Message</button>
-              </span>
+              </span></span>
               </div>
-              <div class="facts"><button class="model">Sonnet 5.5<svg class="ic"><use href="#down"/></svg></button><span>6m</span></div>
-              <div class="chips">
-                <button class="chip"><svg class="ic ic-s"><use href="#image"/></svg>banner-before-after.png</button>
-                <button class="chip num"><svg class="ic ic-s"><use href="#diff"/></svg>2 changed files <span class="add">+18</span><span class="rem">−41</span></button>
+              <div class="facts"><span class="model">Sonnet 5.5</span><span>21% full</span><span class="f-todos">4 of 4 to-dos done</span><span>6m</span></div>
+            </div>
+            <div class="card-rest">
+              <div class="card-line states">
+                <span class="s-working"><span class="dots"><i></i><i></i><i></i></span><span class="live-text">I'm hiding the banner from signed-in customers.</span></span>
+                <span class="s-delivered">On staging · not live yet</span>
+                <span class="s-done">On staging · not live yet</span>
               </div>
-              <div class="rows states">
-                <div class="row state s-delivered" data-state="delivered"><span class="g"><svg class="ic"><use href="#half"/></svg></span><span class="txt"><span class="word">Delivered</span>The banner is gone for signed-in customers, on staging.</span></div>
-                <div class="row state s-done" data-state="done"><span class="g"><svg class="ic tick"><use href="#check"/></svg></span><span class="txt"><span class="word">Done</span>The banner is gone for signed-in customers, on staging.</span></div>
-              </div>
-              <div class="fold until-done"><div>
-                <div class="card-foot">
-                  <button class="btn">Give feedback</button>
-                  <button class="btn">View report</button>
-                  <button class="btn" data-done><svg class="ic ic-s"><use href="#check"/></svg>Mark as done</button>
-                </div>
-              </div></div>
+              <div class="gist">The yellow test banner no longer shows on any page for signed-in customers.</div>
+              <div class="card-foot"><button class="btn">Give feedback</button><button class="btn">View report</button><button class="btn" data-done>Mark as done</button></div>
             </div>
           </article>
         </div></div>
@@ -237,21 +205,24 @@
             <div class="card-body">
               <div class="card-head">
                 <button class="card-title">Pricing page copy</button>
-                <span class="card-acts">
+                <span class="card-end"><span class="st"></span><span class="card-acts">
                 <button class="btn btn-sm btn-icon btn-quiet" aria-label="Star" data-star><svg class="ic ic-s"><use href="#star"/></svg></button>
                 <button class="btn btn-sm btn-quiet">Stop</button>
                 <button class="btn btn-sm btn-quiet">Message</button>
-              </span>
+              </span></span>
               </div>
-              <div class="facts"><button class="model">Opus 5.5<svg class="ic"><use href="#down"/></svg></button><span>12m</span></div>
-              <div class="rows">
-                <div class="row"><span class="g"><span class="gauge" style="--v:50"></span></span><span class="txt"><span class="lead">To-do 4 of 6</span><strong>Shorten the questions section</strong></span></div>
-                <div class="row"><span class="g"><span class="dots"><i></i><i></i><i></i></span></span><span class="txt live-text">I rewrote the plans table. Now I'm cutting the questions to five.</span></div>
-              </div>
-              <div class="tree">
-                <div class="row"><span class="g"><span class="dot dot-live"></span></span><span class="txt">Read the three competitors’ pricing pages<span class="meta">Sonnet 5.5 · 3m</span></span><span class="now">Searching the web</span></div>
-                <div class="row"><span class="g"><svg class="ic ic-s"><use href="#terminal"/></svg></span><span class="txt"><span class="k">Build</span>Build the site to check the page</span><span class="now">2m 10s</span></div>
-                <div class="row row-2" data-creep="41/63"><span></span><span class="bar bar-live" style="--v:65%"><i></i></span><span class="meta num">41 of 63 pages · 65%</span><button class="btn btn-sm btn-quiet">Stop</button></div>
+              <div class="facts"><button class="model">Opus 5.5<svg class="ic"><use href="#down"/></svg></button><span>42% full</span><span>12m</span></div>
+              <div class="todo-line"><span class="lead">To-do 4 of 6</span><strong>Shorten the questions section</strong></div>
+            </div>
+            <div class="card-rest">
+              <div class="card-line"><span class="dots"><i></i><i></i><i></i></span><span class="card-say"><span class="live-text">I rewrote the plans table. Now I'm cutting the questions to five.</span></span></div>
+              <div class="card-more">
+                <div class="tree">
+                  <div class="row"><span class="g"><span class="dot dot-live"></span></span><span class="txt">Read the three competitors’ pricing pages<span class="meta">Sonnet 5.5 · 3m</span></span><button class="btn btn-sm btn-quiet">Stop</button></div>
+                  <div class="row row-2"><span></span><span class="meta sub">Searching the web</span></div>
+                  <div class="row"><span class="g"><svg class="ic ic-s"><use href="#terminal"/></svg></span><span class="txt"><span class="k">Build</span>Build the site to check the page<span class="meta">2m 10s</span></span></div>
+                  <div class="row row-2" data-creep="41/63"><span></span><span class="bar bar-live" style="--v:65%"><i></i></span><span class="meta num">41 of 63 pages · 65%</span><button class="btn btn-sm btn-quiet">Stop</button></div>
+                </div>
               </div>
             </div>
           </article>
@@ -262,18 +233,20 @@
             <div class="card-body">
               <div class="card-head">
                 <button class="card-title">Invoice email to the lawyer</button>
-                <span class="card-acts">
+                <span class="card-end"><span class="st"></span><span class="card-acts">
                 <button class="btn btn-sm btn-icon btn-quiet" aria-label="Star" data-star><svg class="ic ic-s"><use href="#star"/></svg></button>
                 <button class="btn btn-sm btn-quiet">Stop</button>
                 <button class="btn btn-sm btn-quiet">Message</button>
-              </span>
+              </span></span>
               </div>
-              <div class="facts"><button class="model">Sonnet 5.5<svg class="ic"><use href="#down"/></svg></button><span>4m</span></div>
-              <div class="rows">
-                <div class="row"><span class="g"><span class="gauge" style="--v:33"></span></span><span class="txt"><span class="lead">To-do 2 of 3</span><strong>Make the invoice a PDF</strong></span></div>
-                <div class="row"><span class="g"><span class="dots"><i></i><i></i><i></i></span></span><span class="txt live-text">I'm drafting the PDF from the November invoice.</span></div>
+              <div class="facts"><button class="model">Sonnet 5.5<svg class="ic"><use href="#down"/></svg></button><span>12% full</span><span>4m</span></div>
+              <div class="todo-line"><span class="lead">To-do 2 of 3</span><strong>Make the invoice a PDF</strong></div>
+            </div>
+            <div class="card-rest">
+              <div class="card-line"><span class="dots"><i></i><i></i><i></i></span><span class="card-say"><span class="live-text">I'm drafting the PDF from the November invoice in Pages.</span></span></div>
+              <div class="card-more">
+                <div class="screenrow"><svg class="ic"><use href="#screen"/></svg><span class="t">Using its own screen</span><button class="btn btn-sm">View screen</button><button class="btn btn-sm btn-quiet">Stop all screens</button></div>
               </div>
-              <div class="screenrow"><svg class="ic"><use href="#screen"/></svg>On my own screen<button class="btn btn-sm">View screen</button></div>
             </div>
           </article>
         </div></div>
@@ -281,7 +254,7 @@
         <div class="view" data-view="planned" hidden>
           <div class="slot"><div><button class="plan">
             <div class="card-head"><span class="card-title">Clipify launch</span><span class="card-acts"><svg class="ic ic-s dim"><use href="#right"/></svg></span></div>
-            <div class="facts"><span>3 of 9 done</span><span>1 working</span><span>1 waiting</span><span>1 delivered</span></div>
+            <div class="facts"><span>3 of 9 tasks done</span><span>1 delivered</span><span>1 waiting</span><span>1 working</span></div>
             <div class="bar-seg"><i data-state="done"></i><i data-state="done"></i><i data-state="done"></i><i data-state="delivered"></i><i data-state="waiting"></i><i data-state="working" class="now"></i><i class="rest"></i><i class="rest"></i><i class="rest"></i></div>
           </button></div></div>
         </div>

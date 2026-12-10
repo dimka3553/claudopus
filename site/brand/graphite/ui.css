@@ -278,13 +278,19 @@ textarea.field { height: auto; padding: 8px 10px; resize: none; line-height: 20p
 .paneltab .x { display: grid; place-items: center; width: 16px; height: 16px; margin: 0 -4px 0 -1px; border-radius: 4px; color: var(--text-3); transition: background var(--dur-hover), color var(--dur-hover); }
 .paneltab .x:hover { background: var(--fill-3); color: var(--text-1); }
 .paneltabs .sep { width: 1px; height: 16px; background: var(--border); margin: 0 6px; flex: none; }
+.paneltabs .shut { margin-left: auto; color: var(--text-3); }   /* shuts the panel; the chat then takes the window */
 
-/* ============ The header of the Codopus tab: one piece. The mark, two lines beside it, four buttons joined; the task tabs close it ============ */
+/* ============ The header of the Codopus tab, as today: the mark; beside it every count in its state's colour, and under them one quiet
+   line (the version, how full this chat is); at the right the four places as quiet words. The task tabs close it ============ */
 .top { background: var(--bg); box-shadow: 0 1px 0 var(--border); position: relative; z-index: 1; flex: none; }
-.head { display: flex; align-items: center; gap: 10px; height: 52px; padding: 12px 16px 0 16px; }
+.head { display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 10px 16px 0 16px; }
 .head > .mark-head { flex: none; }
+.head-txt { min-width: 0; display: grid; }
 .head-now { min-width: 0; font-family: var(--font-display); font-size: var(--text-base); line-height: 22px; font-weight: var(--weight-title); letter-spacing: var(--track-base); color: var(--s-text, var(--text-1)); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color var(--dur-state) var(--ease-settle); }
-.head-now[data-state="working"] { color: var(--text-1); }
+.head-now[data-state="working"], .head-now > [data-state="working"] { color: var(--text-1); }
+.head-now > [data-state] { color: var(--s-text); transition: color var(--dur-state) var(--ease-settle); }
+.head-now > i { font-style: normal; color: var(--text-4); font-weight: var(--weight-regular); }
+.head-sub { min-width: 0; font-size: var(--text-xs); letter-spacing: var(--track-xs); line-height: 16px; color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .head-nav { margin-left: auto; margin-right: -8px; display: flex; align-items: center; gap: 2px; flex: none; }
 .head-nav .btn { color: var(--text-2); }
 .head-nav .btn:hover { color: var(--text-1); }
@@ -297,17 +303,27 @@ textarea.field { height: auto; padding: 8px 10px; resize: none; line-height: 20p
 .panel-tabs { padding: 0 8px 0 7px; }
 
 /* ============ The list of cards ============ */
-.panel-list { flex: 1; overflow: hidden auto; padding: 12px 12px 4px; }
-.slot > div > .card, .slot > div > .plan { margin-bottom: 8px; }
+.panel-list { flex: 1; overflow: hidden auto; padding: 8px 12px 4px; }
+.slot > div > .card, .slot > div > .plan { margin-bottom: 6px; }
 .view.is-switching { animation: view-in var(--dur-move) var(--ease-settle); }
 @keyframes view-in { from { opacity: 0; translate: 0 5px; } }
 .empty { color: var(--text-3); text-align: center; padding: 56px 0; }
 
-/* ============ The card: a plain fill and one hairline. The one that waits for you has an amber hairline and its question on a quiet amber ground; nothing else marks it ============ */
-.card { position: relative; border-radius: var(--r-lg); background: var(--surface); box-shadow: 0 0 0 1px var(--border); transition: background-color var(--dur-state) var(--ease-settle), box-shadow var(--dur-state) var(--ease-settle); }
+/* ============ The card: a plain fill and one hairline. It is always open, and reads top to bottom as today's card: its title and state
+   word, its facts, the to-do it is on, what waits (an amber ground), its status line, its helpers and commands, and a delivered
+   task's first words and buttons ============ */
+.card { position: relative; border-radius: var(--r-lg); background: var(--surface); box-shadow: 0 0 0 1px var(--border); overflow: clip; transition: background-color var(--dur-state) var(--ease-settle), box-shadow var(--dur-state) var(--ease-settle); }
 .card[data-state="waiting"] { box-shadow: 0 0 0 1px var(--waiting-line); }
-.card-body { padding: 13px 12px 14px 28px; }
-.strip { position: absolute; left: 12px; top: 15px; bottom: 15px; width: 3px; border-radius: 2px; background: var(--s); display: flex; flex-direction: column; gap: 2px; transition: gap var(--dur-state) var(--ease-glide), background var(--dur-state); overflow: hidden; z-index: 1; }
+.card-body { padding: 10px 12px 0 28px; }
+.card-body:last-child { padding-bottom: 11px; }
+.card-rest { padding: 0 12px 11px 28px; }
+.card-rest > :first-child { margin-top: 4px; }
+.zone + .card-rest > :first-child { margin-top: 10px; }
+.zone:has(> .fold.is-closed:first-child) + .card-rest > :first-child { margin-top: 0; }
+.card[data-state="waiting"] > .card-rest:not(:has(> :not(.card-line))) { display: none; }   /* the status line is hidden while the card waits */
+.card[data-state="waiting"] > .card-rest > .card-line { display: none; }
+.card[data-state="waiting"] > .card-rest > .card-line + * { margin-top: 10px; }
+.strip { position: absolute; left: 12px; top: 12px; bottom: 12px; width: 3px; border-radius: 2px; background: var(--s); display: flex; flex-direction: column; gap: 2px; transition: gap var(--dur-state) var(--ease-glide), background var(--dur-state); overflow: hidden; z-index: 1; }
 .strip:has(i) { background: none; }
 .strip i { flex: 1; border-radius: 2px; background: var(--fill-3); position: relative; overflow: hidden; transition: background var(--dur-state); }
 .strip i.d { background: var(--s); }
@@ -316,7 +332,16 @@ textarea.field { height: auto; padding: 8px 10px; resize: none; line-height: 20p
 .card-title { font-size: var(--text-md); line-height: 20px; font-weight: var(--weight-strong); letter-spacing: -0.012em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 4px; }
 .card-title:hover { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
 .card-title:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.card-acts { margin-left: auto; display: flex; align-items: center; gap: 0; flex: none; }
+/* the head's right end: the state word, quiet; the card's actions take its place under the pointer or the keyboard */
+.card-end { margin-left: auto; flex: none; display: grid; align-items: center; justify-items: end; min-height: 24px; }
+.card-end > * { grid-area: 1 / 1; }
+.card .st { font-size: var(--text-xs); letter-spacing: var(--track-xs); line-height: 18px; font-weight: var(--weight-medium); color: var(--s-text, var(--text-3)); white-space: nowrap; transition: opacity var(--dur-hover) var(--ease-settle), color var(--dur-state) var(--ease-settle); }
+.card[data-state="working"] .st::before { content: "Working"; } .card[data-state="waiting"] .st::before { content: "Waiting"; } .card[data-state="delivered"] .st::before { content: "Delivered"; }
+.card[data-state="done"] .st::before { content: "Done"; } .card[data-state="stopped"] .st::before { content: "Stopped"; } .card[data-state="failed"] .st::before { content: "Failed"; } .card[data-state="interrupted"] .st::before { content: "Interrupted"; }
+.card[data-state] .st[data-word]::before { content: attr(data-word); }
+
+.card:hover .card-end:has(.card-acts > .btn) .st, .card:focus-within .card-end:has(.card-acts > .btn) .st { opacity: 0; }
+.card-acts { display: flex; align-items: center; gap: 0; flex: none; margin-right: -4px; }
 .card-acts > .btn { opacity: 0; transition: opacity var(--dur-hover) var(--ease-settle), background var(--dur-hover), color var(--dur-hover); }
 .card:hover .card-acts > .btn, .card:focus-within .card-acts > .btn, .card-acts > .btn.is-on, .card-acts.is-shown > .btn, .plan .card-acts > * { opacity: 1; }
 .card-acts .btn { color: var(--text-3); }
@@ -330,7 +355,24 @@ textarea.field { height: auto; padding: 8px 10px; resize: none; line-height: 20p
 .model:hover { color: var(--text-1); }
 .model > .ic { width: 12px; height: 12px; stroke-width: 1.9; opacity: 0.7; transition: translate var(--dur-hover) var(--ease-settle); }
 .model:hover > .ic { translate: 0 1px; opacity: 1; }
-.card .chips { margin-top: 9px; }
+/* the to-do a working task is on: one line */
+.todo-line { margin-top: 3px; line-height: 20px; color: var(--text-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.todo-line .lead { color: var(--text-3); font-variant-numeric: tabular-nums; }
+.todo-line .lead::after { content: "·"; margin: 0 6px; color: var(--text-4); }
+.todo-line strong { font-weight: var(--weight-medium); }
+/* the status line, up to two lines: the three moving dots and the task's latest note while it works; where it is, or why it ended, after */
+.card-line { display: flex; align-items: flex-start; gap: 8px; color: var(--text-2); line-height: 20px; }
+.card-line > .dots { flex: none; height: 20px; }
+.card-say { min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; text-wrap: pretty; }
+.card-line .is-stalled { color: var(--waiting-text); }
+.card-line.states { display: grid; white-space: nowrap; }
+.card-line.states > * { grid-area: 1 / 1; min-width: 0; display: flex; align-items: center; gap: 8px; overflow: hidden; text-overflow: ellipsis; opacity: 0; translate: 0 6px; pointer-events: none; transition: opacity var(--dur-press) var(--ease-leave), translate var(--dur-move) var(--ease-settle); }
+.card-line.states > * > .live-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* a delivered card: the result's own first words, in ink, one or two lines; then what it asks, then its buttons */
+.gist { margin-top: 2px; color: var(--text-1); line-height: 20px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; text-wrap: pretty; }
+.card:not([data-state="delivered"]):not([data-state="done"]) > .card-rest > :is(.gist, .asks, .card-foot) { display: none; }
+.card[data-state="done"] > .card-rest > .card-foot { visibility: hidden; }   /* just marked done: the buttons go, and their row holds the card's shape */
+.card-more > :first-child { margin-top: 6px; }
 
 /* Rows inside a card share one 16px gutter, so every glyph sits on one line down the card */
 .rows { margin-top: 8px; display: grid; row-gap: 2px; }
@@ -346,13 +388,14 @@ textarea.field { height: auto; padding: 8px 10px; resize: none; line-height: 20p
 .row .k { color: var(--text-1); font-weight: var(--weight-medium); margin-right: 8px; }
 .tick { stroke-dasharray: 16; stroke-dashoffset: 0; }
 
-/* Helpers and commands: a quiet grey ground, so the machinery reads apart from the task's own words */
-.tree { margin: 10px 0 0 -8px; padding: 2px 4px 2px 8px; border-radius: var(--r-md); background: var(--fill-1); display: grid; }
-.tree .row { min-height: 30px; }
+/* Helpers and commands: a quiet grey ground, so the machinery reads apart from the task's own words. A row and, under it, its second line */
+.tree { margin: 8px 0 0 -8px; padding: 1px 4px 1px 8px; border-radius: var(--r-md); background: var(--fill-1); display: grid; }
+.tree .row { min-height: 28px; }
 .tree .row > .txt { color: var(--text-1); }
 .tree .row > .now { padding-right: 6px; }
-.tree .row-2 { grid-template-columns: 16px minmax(0, 1fr) auto auto; min-height: 24px; margin-top: -5px; padding-bottom: 4px; }
+.tree .row-2 { grid-template-columns: 16px minmax(0, 1fr) auto auto; min-height: 24px; margin-top: -5px; padding-bottom: 2px; }
 .tree .row-2 .meta { margin-left: 4px; }
+.tree .row-2 .meta.sub { margin-left: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tree .row-2 .btn { margin-left: -2px; }
 .tree .row.is-stalled .meta { color: var(--waiting-text); }
 .tree-end { color: var(--text-3); font-size: var(--text-xs); letter-spacing: var(--track-xs); padding: 5px 0 5px 24px; }
@@ -362,19 +405,21 @@ textarea.field { height: auto; padding: 8px 10px; resize: none; line-height: 20p
 .states > .row { grid-area: 1 / 1; opacity: 0; translate: 0 6px; pointer-events: none; transition: opacity var(--dur-press) var(--ease-leave), translate var(--dur-move) var(--ease-settle); }
 .card[data-state="working"] .s-working, .card[data-state="waiting"] .s-waiting, .card[data-state="delivered"] .s-delivered, .card[data-state="done"] .s-done { opacity: 1; translate: 0 0; pointer-events: auto; transition: opacity var(--dur-move) var(--ease-settle) var(--dur-press), translate var(--dur-move) var(--ease-settle); }
 .card:not([data-state="working"]) .s-working, .card[data-state="done"] .s-delivered { translate: 0 -6px; }
-.card[data-state="done"] .until-done, .card:not([data-state="working"]) .only-working, .card[data-state="working"] .from-delivered, .card[data-state="waiting"] .from-delivered { grid-template-rows: 0fr; }
-.card[data-state="done"] .until-done > div, .card:not([data-state="working"]) .only-working > div, .card[data-state="working"] .from-delivered > div, .card[data-state="waiting"] .from-delivered > div { opacity: 0; visibility: hidden; }
 .card:not([data-state="working"]) .strip { gap: 0; } .card:not([data-state="working"]) .strip i { background: var(--s); border-radius: 0; } .card:not([data-state="working"]) .strip i.c { animation: none; }
-.card-foot { display: flex; gap: 6px; padding-top: 11px; }
-.asks { margin-top: 6px; padding-left: 24px; color: var(--text-2); }
-.asks .cap { color: var(--text-3); font-size: var(--text-xs); letter-spacing: var(--track-xs); }
+.card-foot { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 9px; }
+.asks { margin-top: 6px; color: var(--text-2); }
+.asks .cap { color: var(--text-3); font-size: var(--text-xs); letter-spacing: var(--track-xs); line-height: 18px; }
 .asks ol { padding: 0; list-style: none; counter-reset: n; }
 .asks li { counter-increment: n; position: relative; padding-left: 18px; }
 .asks li::before { content: counter(n); position: absolute; left: 0; top: 0; font-size: var(--text-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
 .placerow { display: flex; align-items: center; gap: 8px; margin-top: 9px; color: var(--text-3); font-size: var(--text-xs); letter-spacing: var(--track-xs); }
-.screenrow { display: flex; align-items: center; gap: 8px; margin: 10px 0 0 -8px; padding: 0 4px 0 8px; height: 32px; border-radius: var(--r-md); background: var(--fill-1); color: var(--text-2); }
-.screenrow > .ic { color: var(--working); }
-.screenrow .btn { margin-left: auto; }
+/* the task's own screen: whether it is in use, View screen, and a quiet Stop all screens */
+.screenrow { display: flex; align-items: center; gap: 6px; margin: 8px 0 0 -8px; padding: 0 4px 0 8px; height: 32px; border-radius: var(--r-md); background: var(--fill-1); color: var(--working-text); }
+.screenrow > .ic { color: var(--working); margin-right: 2px; }
+.screenrow > .t { margin-right: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.screenrow.is-idle, .screenrow.is-idle > .ic { color: var(--text-3); }
+.screenrow > .btn-quiet { color: var(--text-3); }
+.screenrow > .btn:first-of-type:last-of-type { margin-left: auto; }
 
 /* The just-finished moment: the card holds the green ground and a green hairline while the tick draws itself */
 .card[data-state="done"].is-moment { animation: moment var(--dur-moment) linear both; }
@@ -396,20 +441,32 @@ textarea.field { height: auto; padding: 8px 10px; resize: none; line-height: 20p
 .is-landing { animation: land var(--dur-arrive) var(--ease-settle) both; }
 @keyframes fade-in { from { opacity: 0; } }
 
-/* ============ A block that waits. In a card it is the card's lower part, edge to edge; alone it is its own card ============ */
-.zone { position: relative; border-radius: 0 0 var(--r-lg) var(--r-lg); background-color: var(--waiting-wash); transition: background-color var(--dur-move); }
-.zone:has(> .fold.is-closed:first-child) { background-color: transparent; }
-.wait { padding: 13px 12px 16px 28px; position: relative; }
-.wait-solo { position: relative; border-radius: var(--r-lg); background: var(--waiting-wash); box-shadow: 0 0 0 1px var(--waiting-line); padding: 14px 16px 16px 16px; }
-.wait-label { display: flex; align-items: center; gap: 6px; font-size: var(--text-xs); letter-spacing: var(--track-xs); line-height: 16px; font-weight: var(--weight-strong); color: var(--waiting-text); }
-.wait-label > .ic { margin-left: -1px; }
-.wait-label .of { color: var(--text-3); font-weight: var(--weight-regular); }
-.wait-q { font-family: var(--font-display); font-size: 16px; line-height: 22px; font-weight: var(--weight-title); letter-spacing: -0.018em; margin-top: 6px; text-wrap: balance; }
+/* ============ A block that waits. On a card it runs edge to edge on a quiet amber ground; alone, and in the chat, it is its own round card.
+   Top to bottom, as today: what you asked, the small label, the question, its details, the buttons ============ */
+.zone { position: relative; margin-top: 9px; background-color: var(--waiting-wash); transition: background-color var(--dur-move), margin-top var(--dur-move) var(--ease-glide); }
+.zone:has(> .fold.is-closed:first-child) { background-color: transparent; margin-top: 0; }
+.wait { padding: 9px 12px 12px 28px; position: relative; }
+.wait > .wait-q:first-child, .wait-solo > .wait-q:first-child { margin-top: 0; }
+.wait-solo { position: relative; border-radius: var(--r-lg); background: var(--waiting-wash); box-shadow: 0 0 0 1px var(--waiting-line); padding: 12px 16px 16px 16px; }
+.wait-asked { font-size: var(--text-xs); letter-spacing: var(--track-xs); line-height: 16px; color: var(--text-3); margin-bottom: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wait-label { display: flex; align-items: center; gap: 6px; font-size: var(--text-xs); letter-spacing: var(--track-xs); line-height: 16px; color: var(--text-3); }   /* what kind of thing waits: Question, Permission, Password, Key, Disk space */
+.wait-label > .ic { color: var(--waiting); }
+.wait-q { font-family: var(--font-display); font-size: 16px; line-height: 22px; font-weight: var(--weight-title); letter-spacing: -0.018em; margin-top: 2px; text-wrap: balance; }
 .wait-about { color: var(--text-2); margin-top: 3px; max-width: 86ch; text-wrap: pretty; }
+.wait-about b { color: var(--text-1); font-weight: var(--weight-medium); }
+.wait-opts { margin-top: 4px; }   /* one line per button: its words, then what that press does */
+.wait-opts:first-child { margin-top: 0; }
+.wait-facts { margin-top: 8px; display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 14px; row-gap: 1px; max-width: 86ch; }
+.wait-facts.is-two { grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1.4fr); }   /* four short facts, two to a line */
+.wait-facts dt { color: var(--text-3); }
+.wait-facts dd { color: var(--text-1); font-variant-numeric: tabular-nums; }
+.wait-facts + .wait-about { margin-top: 8px; }
 .wait-meta { color: var(--text-3); font-size: var(--text-xs); letter-spacing: var(--track-xs); margin-top: 6px; }
-.wait-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 14px; }
-.wait-acts .btn-quiet { margin-left: 2px; }
+.wait-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 11px; }
+.wait-acts .btn-quiet { margin-left: 2px; color: var(--text-3); }
+.wait-acts .btn-quiet:hover { color: var(--text-1); }
 .wait-note { color: var(--text-3); font-size: var(--text-xs); letter-spacing: var(--track-xs); margin-top: 9px; display: flex; align-items: center; gap: 6px; }
+.wait-next { margin-top: 12px; padding-top: 9px; box-shadow: 0 -1px 0 var(--waiting-line); color: var(--text-3); font-size: var(--text-xs); letter-spacing: var(--track-xs); line-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wait.is-appearing, .wait-solo.is-appearing { animation: rise var(--dur-arrive) var(--ease-settle) both; }
 .card.is-asking { animation: ask-ring 900ms var(--ease-settle); }
 @keyframes ask-ring { 0% { outline: 1.5px solid color-mix(in srgb, var(--waiting) 70%, transparent); outline-offset: 0; } 100% { outline: 1.5px solid transparent; outline-offset: 6px; } }
@@ -419,14 +476,17 @@ textarea.field { height: auto; padding: 8px 10px; resize: none; line-height: 20p
 .kv > dd { color: var(--text-1); font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 6px; }
 .kv > :nth-child(n+3) { box-shadow: 0 -1px 0 var(--border-faint); }
 .kv .big { font-family: var(--font-display); font-size: 17px; font-weight: var(--weight-title); letter-spacing: var(--track-lg); }
-.wait-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 11px; max-width: 560px; }
+.wait-fields { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 8px; margin-top: 11px; max-width: 560px; }
 .cmd { margin-top: 12px; border-radius: var(--r-md); background: var(--surface); box-shadow: 0 0 0 1px var(--border); overflow: hidden; }
 .cmd-head { display: flex; align-items: center; gap: 2px; height: 30px; padding: 0 3px 0 8px; color: var(--text-2); font-size: var(--text-xs); letter-spacing: var(--track-xs); font-weight: var(--weight-medium); }
 .cmd-head > .ic { margin-right: 4px; color: var(--text-3); transition: rotate var(--dur-move) var(--ease-glide); }
 .cmd.is-open .cmd-head > .ic { rotate: 90deg; }
 .cmd pre { margin: 0; padding: 8px 12px 10px; font: 12px/18px var(--font-mono); letter-spacing: 0; color: var(--text-1); white-space: pre-wrap; }
 .cmd:not(.is-open) pre { display: none; }
+/* Answered, a block folds to two grey rows: the question, then what you pressed, with Take back */
+.answered-q { padding: 9px 12px 0 28px; color: var(--text-3); line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .answered { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 8px 0 28px; color: var(--text-3); }
+.answered-q + .answered { min-height: 32px; padding-bottom: 5px; }
 .answered > .ic { margin-left: -1px; color: var(--text-3); }
 .answered .btn { margin-left: auto; }
 .answered.flat { padding: 0; min-height: 28px; } .answered.flat > .ic { margin-left: 0; }
@@ -444,32 +504,42 @@ textarea.field { height: auto; padding: 8px 10px; resize: none; line-height: 20p
 .day { align-self: center; font-size: var(--text-2xs); letter-spacing: var(--track-2xs); line-height: 16px; font-weight: var(--weight-medium); color: var(--text-3); margin: 4px 0; font-variant-numeric: tabular-nums; }
 .when { font-size: var(--text-2xs); letter-spacing: var(--track-2xs); line-height: 14px; color: var(--text-4); font-variant-numeric: tabular-nums; margin-bottom: -9px; }
 
-/* The line of tasks a message started: each row is the live task, in its state */
-.started { border-radius: var(--r-lg); box-shadow: 0 0 0 1px var(--border); display: grid; margin-top: -4px; padding: 3px 0; overflow: hidden; }
-.started-row { position: relative; display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; column-gap: 10px; height: 30px; padding: 0 12px 0 12px; font-size: var(--text-sm); transition: background var(--dur-hover); }
-.started-row:hover { background: var(--fill-1); }
-.started-row > .g { display: grid; place-items: center; color: var(--s); }
-.started-row .t { font-weight: var(--weight-medium); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.started-row .st { font-size: var(--text-xs); letter-spacing: var(--track-xs); color: var(--text-3); display: inline-flex; gap: 8px; align-items: center; font-variant-numeric: tabular-nums; }
-.started-row .st b { color: var(--s-text); font-weight: var(--weight-medium); }
-.started-row .st > span { min-width: 26px; text-align: right; }
-
-/* A finished task's card in the chat: one hairline, no inner lines */
-.result { border-radius: var(--r-xl); background: var(--surface); box-shadow: 0 0 0 1px var(--border); }
-.result-head { display: flex; align-items: center; gap: 8px; height: 40px; padding: 2px 14px 0 14px; }
-.result-head .name { font-weight: var(--weight-strong); letter-spacing: -0.012em; font-size: var(--text-md); }
-.result-head .kind { color: var(--text-3); font-size: var(--text-xs); letter-spacing: var(--track-xs); }
-.result-head .fin { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; color: var(--done-text); font-size: var(--text-xs); letter-spacing: var(--track-xs); font-weight: var(--weight-medium); }
-.result-body { padding: 2px 14px 12px; }
-.glance { font-size: var(--text-base); line-height: var(--lh-base); color: var(--text-2); text-wrap: pretty; letter-spacing: var(--track-base); }
+/* A result in the chat is today's reply box: a round outline in its task's stage colour. Its head is the task's dot and name, Finished,
+   and Result; then the short result: the first line bold, the rest, where it is, what is yours to do, its picture, what is not done, the presses */
+.result { display: grid; row-gap: 2px; padding: 9px 14px 14px; border-radius: var(--r-lg); background: var(--surface); box-shadow: 0 0 0 1px var(--s-line, var(--border)); transition: box-shadow var(--dur-state) var(--ease-settle); }
+.result-head { display: flex; align-items: center; gap: 10px; min-height: 28px; }
+.result-head .name { display: inline-flex; align-items: center; gap: 8px; font-weight: var(--weight-strong); letter-spacing: -0.012em; font-size: var(--text-md); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 4px; }
+.result-head .name:hover { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+.result-head .fin { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-xs); letter-spacing: var(--track-xs); color: var(--text-3); white-space: nowrap; }
+.result-head .fin > .ic { color: var(--done); }
+.result-head .open { margin-left: auto; margin-right: -6px; color: var(--text-3); }
+.result-head .open:hover { color: var(--text-1); }
+.glance { color: var(--text-2); text-wrap: pretty; }
 .glance b { color: var(--text-1); }
-.shots { display: grid; grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr); align-items: center; margin-top: 12px; }
-.shots > .ic { color: var(--text-4); justify-self: center; }
-.result-foot { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
-.result-foot .url { font-size: var(--text-xs); letter-spacing: var(--track-xs); color: var(--text-3); }
-.result-acts { display: flex; align-items: center; gap: 6px; padding: 0 10px 10px 14px; }
-.result-acts .end { gap: 6px; }
-
+.result > .glance { font-size: var(--text-md); line-height: var(--lh-md); letter-spacing: var(--track-md); }
+.result > .rest { color: var(--text-2); text-wrap: pretty; max-width: 72ch; }
+.result-place { margin-top: 8px; }
+.result .place > .dot, .band .place > .dot { background: var(--s); }
+.result > .todo-you { margin-top: 10px; padding: 8px 12px 9px; }
+.result > .shot { margin-top: 10px; }
+.result > .shot > .pg { aspect-ratio: 16 / 3.6; }   /* one picture, cut to the part that changed */
+.result > .shot .pg-hero { padding: 2em 0; }
+.result > .shot .pg-hero b { font-size: 3.8em; }
+.result > .shot .pg-hero span, .result > .shot .pg-plans { display: none; }
+.result-notdone { margin-top: 8px; color: var(--text-3); font-size: var(--text-xs); letter-spacing: var(--track-xs); line-height: 18px; text-wrap: pretty; }
+.result-notdone b { color: var(--text-2); font-weight: var(--weight-medium); }
+.result > .acts { margin-top: 12px; }
+/* A question in the chat: the task's dot and name, then the block that waits. Answered, it stays, quiet, in the task's stage colour */
+.chat-ask { display: grid; row-gap: 6px; }
+.chat-ask-of { display: inline-flex; align-items: center; gap: 8px; justify-self: start; padding-left: 2px; font-weight: var(--weight-strong); letter-spacing: -0.012em; font-size: var(--text-md); line-height: 20px; border-radius: 4px; }
+.chat-ask-of:hover { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+.chat-ask > .wait-solo { transition: background-color var(--dur-state) var(--ease-settle), box-shadow var(--dur-state) var(--ease-settle); }
+.chat-answer { display: none; align-items: center; gap: 6px; margin-top: 10px; color: var(--text-3); }
+.chat-answer > .ic { color: var(--text-3); }
+.chat-ask.is-answered > .wait-solo { background: var(--surface); box-shadow: 0 0 0 1px var(--s-line, var(--border)); padding-bottom: 12px; }
+.chat-ask.is-answered .wait-q { font-family: inherit; font-size: var(--text-md); line-height: var(--lh-md); letter-spacing: var(--track-md); font-weight: var(--weight-regular); color: var(--text-1); margin-top: 0; }
+.chat-ask.is-answered :is(.wait-asked, .wait-acts, .wait-note, .wait-next) { display: none; }
+.chat-ask.is-answered .chat-answer { display: flex; }
 /* A drawn page: a believable small screenshot. Everything inside is sized in em, and 1em is 1% of the picture's width */
 .shot { container-type: inline-size; display: block; width: 100%; position: relative; border-radius: var(--r-md); overflow: hidden; background: #fff; color: #16161a; text-align: left;
   box-shadow: 0 0 0 1px var(--border-strong); transition: box-shadow var(--dur-hover); }
@@ -507,7 +577,8 @@ button.shot:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .shot.is-gone .pg-banner { display: none; }
 .shot-mark { position: absolute; z-index: 1; left: 1em; right: 1em; top: 5.2em; height: 8em; border-radius: 1.2em; box-shadow: 0 0 0 0.45em #e5484d, 0 0 0 1.3em rgba(229, 72, 77, 0.16); font-size: 1cqw; pointer-events: none; }
 
-/* ============ The console: what waits, how the machine is doing, and the message field, as one piece with one hairline ============ */
+/* ============ The console: the message box, inside one hairline. Attach, the words, the model, dictate, send. The line of what waits sits on
+   it only where the card that asks is out of sight (the panel shut, a narrow window); one quiet line about this Mac only when something is wrong ============ */
 .dock { padding: 0 12px 12px; position: relative; flex: none; }
 .console { border-radius: var(--r-xl); background: var(--surface-raised); box-shadow: 0 0 0 1px var(--border-strong); position: relative; transition: box-shadow var(--dur-hover); }
 .console:focus-within { box-shadow: 0 0 0 1px light-dark(rgba(17, 17, 28, 0.3), rgba(255, 255, 255, 0.28)); }
@@ -517,29 +588,45 @@ button.shot:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .marker .t b { color: var(--text-1); font-weight: var(--weight-medium); }
 .marker .end { gap: 4px; }
 .marker > .ic { color: var(--s); margin-left: -2px; }
-.figs { display: flex; align-items: stretch; height: 32px; padding: 0 5px 0 4px; }
-.fig { flex: 1 1 auto; position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 9px; font-size: var(--text-xs); letter-spacing: var(--track-xs); font-weight: var(--weight-regular); color: var(--text-2); white-space: nowrap; border-radius: 6px; transition: color var(--dur-hover), background var(--dur-hover); }
-.fig > .ic { color: var(--text-3); transition: color var(--dur-hover); }
-.fig:hover { color: var(--text-1); background: var(--fill-1); }
-.fig:hover > .ic { color: var(--text-2); }
-.fig:focus-visible { outline: none; box-shadow: inset 0 0 0 1.5px var(--focus); }
-.fig .lvl { position: absolute; left: 9px; right: 9px; bottom: 2px; height: 2px; border-radius: 1px; background: var(--fill-2); overflow: hidden; }
-.fig .lvl i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 1px; transition: width 900ms var(--ease-glide); }
-.fig .lvl .all { width: var(--v, 0%); background: var(--text-4); }
-.fig .lvl .own { width: var(--o, 0%); background: var(--working); }
-.fig .lvl.ok .all { background: var(--done); }
-.fig .sub { color: var(--text-3); font-weight: var(--weight-regular); }
-.figs > .end { gap: 0; padding-left: 2px; }
-.figs > .end .btn { color: var(--text-3); }
+/* this Mac, when something is wrong: one quiet line. Its figures live in Config */
+.console-note { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 6px 0 14px; color: var(--text-3); font-size: var(--text-xs); letter-spacing: var(--track-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.console-note > .ic { color: var(--text-3); margin-left: -1px; }
+.console-note > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-2); }
+.console-note > .btn { margin-left: auto; color: var(--text-3); }
+/* A figure of this Mac, on Config's machine page: its name, its value, and a level whose violet part is Codopus's own share */
+.mach { display: grid; }
+.mach-row { position: relative; display: grid; grid-template-columns: 16px 132px minmax(0, 1fr) auto; column-gap: 10px; align-items: center; height: 36px; border-radius: var(--r-sm); font-variant-numeric: tabular-nums; text-align: left; transition: background var(--dur-hover); }
+.mach-row + .mach-row::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--border-faint); }
+.mach-row > .ic { color: var(--text-3); }
+.mach-row .name { font-weight: var(--weight-medium); color: var(--text-1); }
+.mach-row .v { color: var(--text-1); min-width: 148px; text-align: right; white-space: nowrap; }
+.mach-row .v .sub { color: var(--text-3); }
+.mach-row .lvl { position: relative; height: 4px; border-radius: 2px; background: var(--fill-2); overflow: hidden; }
+.mach-row .lvl i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; transition: width 900ms var(--ease-glide); }
+.mach-row .lvl .all { width: var(--v, 0%); background: var(--text-4); }
+.mach-row .lvl .own { width: var(--o, 0%); background: var(--working); }
+.mach-row.is-hover .name, .mach-row:hover .name { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+.mach-row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
+/* What a question opens above the message box: what it is for, its boxes, Send and Close */
+.ask-box { padding: 0 14px 12px; box-shadow: 0 1px 0 var(--border); }
+.ask-box > .composer-head { height: 40px; padding: 0; }
+.ask-box > .composer-head > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ask-box > .wait-fields { margin-top: 0; max-width: none; }
+.ask-box .label { margin-bottom: 4px; }
+.ask-box-acts { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
+.ask-box-acts > .wait-note { margin: 0 0 0 6px; }
 .composer textarea { display: block; width: 100%; height: 56px; padding: 12px 14px 0; border: 0; background: none; outline: none; resize: none; font-size: var(--text-md); line-height: var(--lh-md); letter-spacing: var(--track-md); color: var(--text-1); caret-color: var(--ink); }
 .composer textarea::placeholder { color: var(--text-4); }
 .composer-bar { display: flex; align-items: center; gap: 2px; padding: 4px 8px 8px 8px; }
 .composer-bar .end { gap: 2px; }
 .composer-bar .btn-quiet { color: var(--text-3); }
 .composer-bar .btn-quiet:hover { color: var(--text-1); }
+/* Send is plain: ink is for the answer that waits. Its arrow is grey until there are words to send */
 .send { border-radius: var(--r-md); margin-left: 6px; }
-.send > .ic, .send:hover > .ic { color: var(--on-ink); }
+.send > .ic { color: var(--text-3); transition: color var(--dur-hover); }
+.send.is-ready > .ic, .send:hover > .ic, .composer:has(textarea:not(:placeholder-shown)) .send > .ic { color: var(--text-1); }
+.send.btn-main > .ic, .send.btn-main:hover > .ic { color: var(--on-ink); }
 .composer-head { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 6px 0 14px; color: var(--text-2); }
 .composer-head > .ic { color: var(--text-3); }
 .composer-head b { color: var(--text-1); font-weight: var(--weight-medium); }
@@ -623,19 +710,23 @@ button.shot:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .quote::before { content: ""; position: absolute; left: 0; top: 3px; bottom: 3px; width: 3px; border-radius: 2px; background: var(--fill-3); }
 .lede { font-family: var(--font-display); font-size: var(--text-lg); line-height: var(--lh-lg); font-weight: var(--weight-title); letter-spacing: var(--track-lg); margin-top: 18px; text-wrap: balance; }
 .prose { font-size: var(--text-md); line-height: var(--lh-md); letter-spacing: var(--track-md); color: var(--text-2); margin-top: 6px; text-wrap: pretty; max-width: 66ch; }
+.prose b { color: var(--text-1); }
 .changes { list-style: none; padding: 0; margin-top: 12px; display: grid; }
 .changes li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: 8px; align-items: center; min-height: 36px; font-size: var(--text-md); letter-spacing: var(--track-md); }
 .changes li > .ic { color: var(--done); }
 .placeline { display: flex; align-items: center; gap: 10px; margin-top: 14px; color: var(--text-2); }
 .todo-you { margin-top: 14px; padding: 11px 12px 12px 12px; border-radius: var(--r-lg); background: var(--waiting-wash); box-shadow: 0 0 0 1px var(--waiting-line); display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: 8px; }
 .todo-you > .ic { color: var(--waiting); margin-top: 1px; }
+.todo-you:not(:has(> .ic)) { display: block; }
 .todo-you b { font-size: var(--text-xs); letter-spacing: var(--track-xs); line-height: 18px; color: var(--waiting-text); display: block; }
 .todo-you p { color: var(--text-1); font-size: var(--text-md); letter-spacing: var(--track-md); line-height: 21px; }
 .notdone { margin-top: 12px; display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: 8px; color: var(--text-2); }
 .notdone > .ic { color: var(--text-3); margin-top: 2px; }
 .notdone b { color: var(--text-1); font-weight: var(--weight-medium); }
 .figure { margin-top: 14px; padding: 12px; border-radius: var(--r-lg); background: var(--fill-1); }
-.figure .shots { margin-top: 0; grid-template-columns: minmax(0, 1fr) 12px minmax(0, 1fr); }
+.shots { display: grid; grid-template-columns: minmax(0, 1fr) 14px minmax(0, 1fr); align-items: center; column-gap: 8px; }   /* before, an arrow, after: one picture as wide as the page */
+.shots > .ic { width: 14px; height: 14px; color: var(--text-3); }
+.figure .shots { margin-top: 0; }
 .figure figcaption { display: flex; align-items: center; gap: 8px; margin-top: 10px; color: var(--text-3); font-size: var(--text-xs); letter-spacing: var(--track-xs); }
 .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 16px; }
 .disclose { display: flex; align-items: center; gap: 6px; height: 28px; color: var(--text-2); font-weight: var(--weight-medium); margin-top: 14px; border-radius: var(--r-sm); padding: 0 8px 0 4px; margin-left: -4px; transition: background var(--dur-hover), color var(--dur-hover); }
@@ -653,6 +744,19 @@ button.shot:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .filerow .n .dim { font-weight: var(--weight-regular); margin-left: 6px; }
 .filerow .d { font-size: var(--text-xs); letter-spacing: var(--track-xs); font-variant-numeric: tabular-nums; display: inline-flex; gap: 6px; color: var(--text-3); }
 .filerow .d .add { color: var(--added); } .filerow .d .rem { color: var(--removed); }
+/* A report's own parts: a bold name, then short points; a picture under its name, as wide as the page */
+.part { margin-top: 14px; }
+.band-head + .part { margin-top: 2px; }
+.part > b { display: block; font-size: var(--text-md); line-height: var(--lh-md); letter-spacing: var(--track-md); font-weight: var(--weight-strong); color: var(--text-1); }
+.bullets { list-style: none; padding: 0; margin-top: 2px; display: grid; row-gap: 2px; font-size: var(--text-md); line-height: var(--lh-md); letter-spacing: var(--track-md); color: var(--text-1); max-width: 72ch; }
+.bullets li { position: relative; padding-left: 16px; text-wrap: pretty; }
+.bullets li::before { content: ""; position: absolute; left: 3px; top: 0.66em; width: 4px; height: 4px; border-radius: 50%; background: var(--text-4); }
+.pic { margin-top: 4px; }
+.pic + .pic { margin-top: 18px; }
+.pic-name { display: inline-flex; align-items: center; gap: 6px; height: 28px; margin-bottom: 4px; font-weight: var(--weight-medium); color: var(--text-1); border-radius: 4px; }
+.pic-name > .ic { color: var(--text-3); }
+.pic-name:hover { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+.pic-part { max-width: 440px; margin-top: 10px; }
 .follow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .follow a { display: grid; gap: 1px; padding: 10px 12px 11px; border-radius: var(--r-lg); box-shadow: 0 0 0 1px var(--border); transition: background var(--dur-hover), box-shadow var(--dur-hover); }
 .follow a:hover { background: var(--fill-1); box-shadow: 0 0 0 1px var(--border-strong); }
@@ -705,8 +809,17 @@ button.shot:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .plan-bar { margin-top: 14px; display: grid; gap: 8px; }
 .plan-bar .bar-seg { height: 6px; } .plan-bar .bar-seg > i { border-radius: 3px; transition: background-color var(--dur-state) var(--ease-settle); }
 .plan-bar .bar-seg > s { flex: 0 0 4px; }   /* a wider gap parts the phases */
-.plan-foot { margin-top: 28px; margin-left: -8px; }
-.plan-foot .btn { color: var(--text-3); }
+.plan-done { display: flex; align-items: center; gap: 5px; margin-top: 6px; line-height: 20px; font-weight: var(--weight-medium); color: var(--done-text); }   /* a plan marked done says so under its title */
+.plan-done > .ic { color: var(--done); }
+.plan-done + .page-sub { margin-top: 2px; }
+.plan-read { margin-top: 8px; }
+.plan-acts { margin-top: 14px; }
+.plan-foot { margin-top: 28px; margin-left: -8px; display: flex; align-items: center; min-height: 28px; }
+.plan-foot > .btn { color: var(--text-3); }
+.plan-ask { display: none; align-items: center; gap: 6px; padding-left: 8px; }   /* Remove plan asks first, in the button's place */
+.plan-ask > span { margin-right: 6px; }
+.plan-foot.is-asking > .btn { display: none; }
+.plan-foot.is-asking > .plan-ask { display: flex; }
 .legend { display: flex; gap: 14px; font-size: var(--text-xs); letter-spacing: var(--track-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend b { color: var(--text-1); font-weight: var(--weight-medium); }
@@ -717,8 +830,7 @@ button.shot:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .phase-about { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .phase-head > .n, .phase-head > .later { flex: none; font-variant-numeric: tabular-nums; }
 .phase-head > .later::after { content: "·"; margin-left: 8px; color: var(--text-4); }
-.phase-head > .btn { opacity: 0; transition: opacity var(--dur-hover), background var(--dur-hover); }
-.phase:hover > .phase-head > .btn, .phase-head > .btn:focus-visible { opacity: 1; }
+.phase-head > .btn { margin-left: 4px; color: var(--text-1); }   /* Start phase, when two or more of its to-dos are ready */
 .phase.is-later .phase-name { color: var(--text-2); }
 .ptodo { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: 10px; align-items: center; min-height: 36px; padding: 0 8px; margin: 0 -8px; border-radius: var(--r-md); position: relative; transition: background var(--dur-hover); }
 .ptodo:hover, .ptodo.is-hover { background: var(--fill-1); }
@@ -732,8 +844,8 @@ button.shot:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .ptodo .r { display: inline-flex; align-items: center; gap: 4px; color: var(--text-3); font-size: var(--text-xs); letter-spacing: var(--track-xs); }
 .ptodo .r { gap: 8px; }
 .ptodo .r .word { color: var(--s-text); font-weight: var(--weight-medium); }
-.ptodo .r .btn-quiet { opacity: 0; margin-right: -8px; transition: opacity var(--dur-hover), background var(--dur-hover); }
-.ptodo:hover .r .btn-quiet, .ptodo.is-hover .r .btn-quiet, .ptodo .r .btn-quiet:focus-visible { opacity: 1; }
+.ptodo .r .btn-quiet { margin-right: -8px; color: var(--text-2); }
+.ptodo:hover .r .btn-quiet, .ptodo.is-hover .r .btn-quiet { color: var(--text-1); }
 
 /* Files */
 .files { flex: 1; min-height: 0; display: grid; grid-template-columns: 288px minmax(0, 1fr); background: var(--bg); }

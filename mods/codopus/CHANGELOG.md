@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.471 · 10 December 2026
+- The brand books at codopus.ai/brand show Codopus as it is now: every card, question, report page, plan, Progress, Config and View screen redrawn with what the panel shows today, and the octopus in 3D.
+
 ## 0.2.470 · 10 December 2026
 - A task's own screen now reads from the top: one block says how the task stands, its to-dos and what it does this moment, moving as it happens.
 - A task's conversation is in the order things happened: it opens with what you asked, and each question or permission you answered stands where it was asked, folded to a few lines.

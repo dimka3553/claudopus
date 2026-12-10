@@ -21,93 +21,52 @@
       <div class="chat-inner">
         <div class="day">Today, 14:02</div>
         <p class="msg-you">Fix the sign-in bug on Clipify, take the yellow test banner off staging, tighten the pricing page copy, and send the lawyer the invoice as a PDF.</p>
-        <p class="msg">I started four tasks. I'll tell you as each finishes.</p>
-        <div class="started">
-          <a class="started-row" href="#" data-state="waiting"><span class="g"><span class="dot dot-live"></span></span><span class="t">Sign-in fix for Clipify</span><span class="st"><b>Waiting</b><span>14m</span></span></a>
-          <a class="started-row" href="#" data-state="delivered"><span class="g"><svg class="ic ic-s"><use href="#half"/></svg></span><span class="t">Staging banner removed</span><span class="st"><b>Delivered</b><span>6m</span></span></a>
-          <a class="started-row" href="#" data-state="working"><span class="g"><span class="dots"><i></i><i></i><i></i></span></span><span class="t">Pricing page copy</span><span class="st"><b>Working</b><span>12m</span></span></a>
-          <a class="started-row" href="#" data-state="working"><span class="g"><span class="dots"><i></i><i></i><i></i></span></span><span class="t">Invoice email to the lawyer</span><span class="st"><b>Working</b><span>4m</span></span></a>
+        <p class="msg">I started four tasks. Each one shows on its card in the panel.</p>
+        <div class="result" data-state="delivered">
+          <div class="result-head"><button class="name"><span class="dot"></span>Staging banner removed</button><span class="fin"><svg class="ic ic-xs"><use href="#check"/></svg>Finished</span><button class="btn btn-sm btn-quiet open">Result<svg class="ic ic-xs"><use href="#right"/></svg></button></div>
+          <p class="glance"><b>The yellow test banner no longer shows on any page for signed-in customers.</b></p>
+          <p class="rest">The layout drew it for everyone in test mode. Now only the team sees it.</p>
+          <div class="result-place"><span class="place" data-state="delivered"><span class="dot"></span>On staging</span></div>
+          <button class="shot is-gone">
+  <span class="pg">
+    <span class="pg-chrome"><i></i><i></i><i></i><span><b>staging.clipify.app/pricing</b></span></span>
+    <span class="pg-banner"><b>Test mode: payments on this page are not real</b><u>Switch to live</u></span>
+    <span class="pg-nav"><span class="pg-logo"><i></i><b>Clipify</b></span><span>Product</span><span>Pricing</span><span>Docs</span><i class="av"></i></span>
+    <span class="pg-hero"><b>Pricing that grows with you</b><span>Start free. Pay when your team does.</span></span>
+    <span class="pg-plans">
+      <span class="pg-plan"><b>Starter</b><strong>$0</strong><u></u><i></i><i></i><i></i></span>
+      <span class="pg-plan hot"><b>Team</b><strong>$12<small> / seat</small></strong><u></u><i></i><i></i><i></i></span>
+      <span class="pg-plan"><b>Studio</b><strong>$29<small> / seat</small></strong><u></u><i></i><i></i><i></i></span>
+    </span>
+  </span>
+</button>
+          <p class="result-notdone"><b>Not done</b> · The same banner in the emails. It is a separate template.</p>
+          <div class="acts"><button class="btn">Try it</button><button class="btn">Give feedback</button><button class="btn">Mark as done</button></div>
         </div>
-        <article class="result" data-state="delivered">
-          <header class="result-head">
-            <span class="dot"></span>
-            <span class="name">Staging banner removed</span>
-            <span class="kind">Result</span>
-            <span class="fin"><svg class="ic ic-s"><use href="#check"/></svg>Finished</span>
-          </header>
-          <div class="result-body">
-            <p class="glance"><b>The yellow test banner no longer shows</b> on any page for signed-in customers.</p>
-            <div class="shots"><button class="shot" aria-label="Before">
-  <span class="pg">
-    <span class="pg-chrome"><i></i><i></i><i></i><span><b>staging.clipify.app/pricing</b></span></span>
-    <span class="pg-banner"><b>Test mode: payments on this page are not real</b><u>Switch to live</u></span>
-    <span class="pg-nav"><span class="pg-logo"><i></i><b>Clipify</b></span><span>Product</span><span>Pricing</span><span>Docs</span><i class="av"></i></span>
-    <span class="pg-hero"><b>Pricing that grows with you</b><span>Start free. Pay when your team does.</span></span>
-    <span class="pg-plans">
-      <span class="pg-plan"><b>Starter</b><strong>$0</strong><u></u><i></i><i></i><i></i></span>
-      <span class="pg-plan hot"><b>Team</b><strong>$12<small> / seat</small></strong><u></u><i></i><i></i><i></i></span>
-      <span class="pg-plan"><b>Studio</b><strong>$29<small> / seat</small></strong><u></u><i></i><i></i><i></i></span>
-    </span>
-  </span><span class="shot-mark"></span><span class="shot-tag">Before</span>
-</button><svg class="ic"><use href="#arrow"/></svg><button class="shot is-gone" aria-label="After">
-  <span class="pg">
-    <span class="pg-chrome"><i></i><i></i><i></i><span><b>staging.clipify.app/pricing</b></span></span>
-    <span class="pg-banner"><b>Test mode: payments on this page are not real</b><u>Switch to live</u></span>
-    <span class="pg-nav"><span class="pg-logo"><i></i><b>Clipify</b></span><span>Product</span><span>Pricing</span><span>Docs</span><i class="av"></i></span>
-    <span class="pg-hero"><b>Pricing that grows with you</b><span>Start free. Pay when your team does.</span></span>
-    <span class="pg-plans">
-      <span class="pg-plan"><b>Starter</b><strong>$0</strong><u></u><i></i><i></i><i></i></span>
-      <span class="pg-plan hot"><b>Team</b><strong>$12<small> / seat</small></strong><u></u><i></i><i></i><i></i></span>
-      <span class="pg-plan"><b>Studio</b><strong>$29<small> / seat</small></strong><u></u><i></i><i></i><i></i></span>
-    </span>
-  </span><span class="shot-tag">After</span>
-</button></div>
-            <footer class="result-foot">
-              <span class="place" data-state="waiting"><span class="dot"></span>On staging</span>
-              <a class="url linkish" href="#">staging.clipify.app/pricing<svg class="ic ic-xs"><use href="#out"/></svg></a>
-            </footer>
-          </div>
-          <div class="result-acts">
-            <button class="btn btn-sm"><svg class="ic ic-s"><use href="#reply"/></svg>Reply</button>
-            <button class="btn btn-sm">Result</button>
-            <span class="end"><button class="btn btn-sm btn-quiet">View more<svg class="ic ic-xs"><use href="#right"/></svg></button></span>
-          </div>
-        </article>
-        <p class="msg">I fixed the sign-in and tried it on staging. It needs your go-ahead.</p>
+        <div class="chat-ask" data-state="waiting" data-ask="can-i-push-the-sign-in-fix-to-main">
+          <button class="chat-ask-of"><span class="dot"></span>Sign-in fix for Clipify</button>
+          <div class="wait-solo">
+                <div class="wait-asked">You asked: “Fix the sign-in bug on Clipify”</div>
+                <div class="wait-label">Question</div>
+                <div class="wait-q">Can I push the sign-in fix to main?</div>
+                <div class="wait-about"><p>Customers with an old session stay signed in. It passed on staging.</p><div class="wait-opts"><p><b>Push it:</b> I merge the fix into main and it goes live.</p><p><b>Don't push:</b> I leave it on its branch and nothing changes.</p></div></div>
+                <div class="wait-acts">
+                  <button class="btn btn-main" data-answer="Push it">Push it <span class="kbd">⌘↵</span></button>
+                  <button class="btn" data-answer="Don't push">Don't push</button>
+                  <button class="btn btn-quiet">Answer in words</button>
+                </div>
+                <div class="chat-answer"><svg class="ic ic-s"><use href="#check"/></svg><span class="said"></span></div>
+              </div>
+        </div>
       </div>
     </div>
     <div class="dock">
       <div class="console">
-        <div class="fold" id="marker-fold"><div>
-          <div class="marker" data-state="waiting">
-            <span class="dot dot-live"></span>
-            <span class="n">1 waiting</span>
-            <span class="t">Sign-in fix for Clipify: <b>Can I push the sign-in fix to main?</b></span>
-            <span class="end">
-              <button class="btn btn-sm btn-quiet">Show</button>
-              <button class="btn btn-sm btn-main" data-push>Push it <span class="kbd">⌘↵</span></button>
-            </span>
-          </div>
-        </div></div>
-        <div class="figs">
-          <button class="fig has-tip"><svg class="ic ic-s"><use href="#memory"/></svg><span>12.4 GB</span><span class="lvl" style="--v:78%;--o:31%"><i class="all"></i><i class="own"></i></span><span class="tip">Memory</span></button>
-          <button class="fig has-tip"><svg class="ic ic-s"><use href="#cpu"/></svg><span>37%</span><span class="lvl" style="--v:37%;--o:22%"><i class="all"></i><i class="own"></i></span><span class="tip">Processor</span></button>
-          <button class="fig has-tip"><svg class="ic ic-s"><use href="#gpu"/></svg><span>12%</span><span class="lvl" style="--v:12%;--o:4%"><i class="all"></i><i class="own"></i></span><span class="tip">Graphics</span></button>
-          <button class="fig has-tip"><svg class="ic ic-s"><use href="#battery"/></svg><span>85% <span class="sub">· 4h 12m</span></span><span class="lvl ok" style="--v:85%;--o:0%"><i class="all"></i><i class="own"></i></span><span class="tip">Battery</span></button>
-          <button class="fig has-tip"><svg class="ic ic-s"><use href="#disk"/></svg><span>1.2 MB/s</span><span class="lvl" style="--v:24%;--o:18%"><i class="all"></i><i class="own"></i></span><span class="tip">Disk</span></button>
-          <button class="fig has-tip"><svg class="ic ic-s"><use href="#network"/></svg><span>300 KB/s</span><span class="lvl" style="--v:30%;--o:26%"><i class="all"></i><i class="own"></i></span><span class="tip">Network</span></button>
-          <span class="end">
-            <button class="btn btn-sm btn-icon btn-quiet has-tip" aria-label="Refresh"><svg class="ic ic-s"><use href="#refresh"/></svg><span class="tip">Refresh</span></button>
-            <button class="btn btn-sm btn-icon btn-quiet has-tip" aria-label="Close the panel"><svg class="ic ic-s"><use href="#panel"/></svg><span class="tip" style="left:auto;right:0;translate:0 0">Close the panel <span class="kbd">⌘\</span></span></button>
-          </span>
-        </div>
         <div class="composer">
           <textarea placeholder="Type or dictate what you want."></textarea>
           <div class="composer-bar">
             <button class="btn btn-icon btn-quiet has-tip" aria-label="Attach"><svg class="ic"><use href="#clip"/></svg><span class="tip">Attach</span></button>
-            <button class="btn btn-quiet">Paste</button>
             <span class="end">
-              <span class="chat-full has-tip"><span class="gauge" style="--v:42"></span><span class="tip">This chat is 42% full</span></span>
               <button class="btn btn-quiet" data-menu="model-menu">Opus 5.5<svg class="ic ic-xs"><use href="#down"/></svg></button>
               <div class="menu up" id="model-menu" style="bottom: 44px; right: 78px;">
                 <div class="menu-head">Model for this chat</div>
@@ -117,7 +76,7 @@
                 <button class="menu-item">Haiku 5.5</button>
               </div>
               <button class="btn btn-icon btn-quiet has-tip" aria-label="Dictate"><svg class="ic"><use href="#mic"/></svg><span class="tip">Dictate</span></button>
-              <button class="btn btn-icon btn-main send has-tip" aria-label="Send"><svg class="ic"><use href="#up"/></svg><span class="tip" style="left:auto;right:0;translate:0 0">Send <span class="kbd">↵</span></span></button>
+              <button class="btn btn-icon send has-tip" aria-label="Send"><svg class="ic"><use href="#up"/></svg><span class="tip" style="left:auto;right:0;translate:0 0">Send <span class="kbd">↵</span></span></button>
             </span>
           </div>
         </div>
@@ -134,90 +93,43 @@
         <button class="paneltab" aria-selected="false"><svg class="ic"><use href="#terminal"/></svg>Terminal</button>
         <button class="paneltab" aria-selected="false"><svg class="ic"><use href="#globe"/></svg>Browser</button>
         <span class="sep"></span>
-        <button class="paneltab" aria-selected="true" data-state="planned"><svg class="ic"><use href="#gear"/></svg><span class="t">Settings</span><span class="x" aria-label="Close"><svg class="ic ic-xs"><use href="#x"/></svg></span></button>
+        <button class="paneltab" aria-selected="true" data-state="planned"><svg class="ic"><use href="#sliders"/></svg><span class="t">Config</span><span class="x" aria-label="Close"><svg class="ic ic-xs"><use href="#x"/></svg></span></button>
+        <button class="btn btn-sm btn-icon btn-quiet shut" aria-label="Close the panel" title="Close the panel  ⌘\"><svg class="ic ic-s"><use href="#panel"/></svg></button>
       </nav>
     </div>
     <div class="page"><div class="page-inner">
-      <button class="back"><svg class="ic"><use href="#left"/></svg>Config</button>
-      <header class="page-head" style="margin-top:8px">
+      <header class="page-head">
         <div class="grow">
-          <h1 class="page-title">Settings</h1>
+          <h1 class="page-title">Config</h1>
+          <p class="cfg-intro">Changes reach new chats and new tasks. Reset puts one back to the default.</p>
         </div>
-        <span class="end"><div class="seg sviews"><button aria-pressed="true">Agents</button><button aria-pressed="false">Dictation</button><button aria-pressed="false">Connectors</button><button aria-pressed="false">Appearance</button><span class="seg-thumb"></span></div></span>
       </header>
 
-      <div class="view sview">
       <section class="sec">
-        <div class="sec-head"><b>Claude Code</b><span class="note">This chat and its tasks run here</span><span class="side"><button class="btn btn-sm btn-quiet">Add account</button></span></div>
-        <div class="accts">
-          <div class="acct">
-            <div><span class="n">dima@clipify.app</span><span class="p">Max 20× · 3 chats</span></div>
-            <div class="meter"><span class="k">5-hour limit</span><span class="r">Resets in 1h 48m</span><span class="v">62%</span><span class="tr" style="--v:62"><i></i></span></div><div class="meter"><span class="k">Weekly limit</span><span class="r">Resets Thu, 09:00</span><span class="v">38%</span><span class="tr" style="--v:38"><i></i></span></div>
-            <div class="act"><span class="here">This chat</span></div>
-          </div>
-          <div class="acct">
-            <div><span class="n">studio@clipify.app</span><span class="p">Pro · 1 chat</span></div>
-            <div class="meter"><span class="k">5-hour limit</span><span class="r">Resets in 4h 12m</span><span class="v">8%</span><span class="tr" style="--v:8"><i></i></span></div><div class="meter" data-state="waiting"><span class="k">Weekly limit</span><span class="r">Resets Sat, 18:00</span><span class="v">91%</span><span class="tr" style="--v:91"><i></i></span></div>
-            <div class="act"><button class="btn btn-sm">Switch</button></div>
-          </div>
+        <div class="sec-head"><b>Accounts</b></div>
+        <div class="sets">
+          <div class="set-row"><div class="w"><span class="name">Claude</span><span class="sub">14 chats · this chat is here</span></div><div class="c"></div></div>
+          <div class="set-row"><div class="w"><span class="name">Claude Second</span><span class="sub">14 chats</span></div><div class="c"></div></div>
+          <div class="set-row"><div class="w"><span class="name">Sync accounts</span><span class="sub">Puts every chat in every account’s list, each with its whole conversation. A chat you deleted in an account stays deleted there.</span></div><div class="c"><button class="btn btn-sm">Sync</button></div></div>
+          <div class="set-below"><p class="said-b">Added 5 chats to Claude Second. Quit and reopen Claude Second to see them: that app reads its list of chats only as it opens.</p></div>
         </div>
+        <p class="note-b">Carry a chat on in one account at a time, or it splits into two. Tasks, results and memory are the same in every account.</p>
       </section>
-      <section class="sec">
-        <div class="sec-head"><b>Codex</b><span class="side"><button class="btn btn-sm btn-quiet">Add account</button></span></div>
-        <div class="accts">
-          <div class="acct">
-            <div><span class="n">dima@clipify.app</span><span class="p">ChatGPT Pro · no chats</span></div>
-            <div class="meter"><span class="k">5-hour limit</span><span class="r">Resets in 3h 05m</span><span class="v">21%</span><span class="tr" style="--v:21"><i></i></span></div><div class="meter"><span class="k">Weekly limit</span><span class="r">Resets Mon, 00:00</span><span class="v">12%</span><span class="tr" style="--v:12"><i></i></span></div>
-            <div class="act"><button class="btn btn-sm">Use</button></div>
-          </div>
-        </div>
-      </section>
-      <section class="sec">
-        <div class="sec-head"><b>OpenCode</b><span class="note">Paid by the token, with your own key</span><span class="side"><button class="btn btn-sm btn-quiet">Add account</button></span></div>
-        <div class="accts">
-          <div class="acct">
-            <div><span class="n">OpenRouter key ••4f2c</span><span class="p">No limit of its own · in this Mac’s keychain</span></div>
-            <div class="meter wide"><span class="k">Spent in December</span><span class="r">Resets 1 Jan</span><span class="v">$14.20 of the $50.00 you allow</span><span class="tr" style="--v:28"><i></i></span></div>
-            <div class="act"><button class="btn btn-sm">Use</button></div>
-          </div>
-        </div>
-      </section>
-      <section class="sec">
-        <div class="sec-head"><b>GLM</b><span class="note">Not set up</span></div>
-        <div class="accts">
-          <div class="acct is-out"><div><span class="n">No account yet</span><span class="p">I can't run tasks on GLM until it has an account.</span></div><div class="act"><button class="btn btn-sm" title="Sign in with a Z.ai account or paste a key. I keep it only in this Mac's keychain.">Add account</button></div></div>
-        </div>
-      </section>
-      <p class="note-b">A meter shows how much of a limit is used: amber from 85%, red when nothing is left. At a limit I wait and tell you.</p>
-      </div>
 
-      <div class="view sview" hidden><div class="sets">
-          <div class="set-row"><div class="w"><span class="name">Language</span><span class="sub">What you speak. I write words as I hear them.</span></div><div class="c"><button class="select"><span class="tick-num">English (UK)</span><svg class="ic ic-xs"><use href="#down"/></svg></button></div></div>
-          <div class="set-row"><div class="w"><span class="name">Shortcut</span><span class="sub">Hold to talk, let go to stop. It works with the app in front.</span></div><div class="c"><span class="keys-b"><span class="kbd">fn</span></span><button class="btn btn-sm btn-quiet">Change</button></div></div>
-          <div class="set-row"><div class="w"><span class="name">Microphone</span><span class="sub">Where I listen.</span></div><div class="c"><button class="select"><span class="tick-num">MacBook Pro Microphone</span><svg class="ic ic-xs"><use href="#down"/></svg></button></div></div>
+      <section class="sec">
+        <div class="sec-head"><b>Updates</b><span class="note">This chat runs v0.2.469</span></div>
+        <div class="sets">
+          <div class="set-row"><div class="w"><span class="name">Up to date</span><span class="sub">It runs from Claude Code’s installed copy. Last checked just now. Codopus looks every hour.</span></div><div class="c"><button class="btn btn-sm">Check now</button></div></div>
+          <div class="set-below"><p class="said-b">You have the newest version, v0.2.469.</p></div>
         </div>
-        <div class="level">
-          <div class="level-head"><span class="dot dot-live"></span>Listening<span class="end">Level −14 dB</span></div>
-          <div class="wave"><i style="--h:21;--d:0;--t:745ms"></i><i style="--h:26;--d:1;--t:782ms"></i><i style="--h:35;--d:2;--t:654ms"></i><i style="--h:46;--d:3;--t:544ms"></i><i style="--h:37;--d:4;--t:451ms"></i><i style="--h:40;--d:5;--t:458ms"></i><i style="--h:45;--d:6;--t:535ms"></i><i style="--h:26;--d:7;--t:916ms"></i><i style="--h:56;--d:8;--t:467ms"></i><i style="--h:25;--d:9;--t:440ms"></i><i style="--h:52;--d:10;--t:651ms"></i><i style="--h:67;--d:11;--t:823ms"></i><i style="--h:21;--d:12;--t:656ms"></i><i style="--h:43;--d:13;--t:680ms"></i><i style="--h:41;--d:14;--t:690ms"></i><i style="--h:27;--d:15;--t:868ms"></i><i style="--h:43;--d:16;--t:801ms"></i><i style="--h:89;--d:17;--t:686ms"></i><i style="--h:73;--d:18;--t:812ms"></i><i style="--h:71;--d:19;--t:580ms"></i><i style="--h:41;--d:20;--t:474ms"></i><i style="--h:43;--d:21;--t:940ms"></i><i style="--h:65;--d:22;--t:630ms"></i><i style="--h:22;--d:23;--t:650ms"></i><i style="--h:82;--d:24;--t:939ms"></i><i style="--h:38;--d:25;--t:867ms"></i><i style="--h:24;--d:26;--t:704ms"></i><i style="--h:59;--d:27;--t:513ms"></i><i style="--h:48;--d:28;--t:480ms"></i><i style="--h:26;--d:29;--t:937ms"></i><i style="--h:77;--d:30;--t:519ms"></i><i style="--h:20;--d:31;--t:919ms"></i><i style="--h:57;--d:32;--t:833ms"></i><i style="--h:43;--d:33;--t:651ms"></i><i style="--h:20;--d:34;--t:637ms"></i><i style="--h:34;--d:35;--t:785ms"></i><i style="--h:18;--d:36;--t:811ms"></i><i style="--h:35;--d:37;--t:553ms"></i><i style="--h:60;--d:38;--t:881ms"></i><i style="--h:50;--d:39;--t:726ms"></i><i style="--h:41;--d:40;--t:916ms"></i><i style="--h:27;--d:41;--t:469ms"></i><i style="--h:33;--d:42;--t:626ms"></i><i style="--h:25;--d:43;--t:884ms"></i></div>
-          <div class="level-said" data-said="Take the yellow banner off staging and show me the page">Take the yellow banner off staging and show me the page</div>
-        </div>
-      </div>
+      </section>
 
-      <div class="view sview" hidden><div class="sets">
-          <div class="set-row says"><div class="w"><span class="name">GitHub</span><span class="sub">Signed in as dimka3553</span></div><div class="c"><button class="btn btn-sm btn-quiet hov">Sign out</button></div></div>
-          <div class="set-row says"><div class="w"><span class="name">Northwind</span><span class="sub">Signed in · Clipify Ltd</span></div><div class="c"><button class="btn btn-sm btn-quiet hov">Sign out</button></div></div>
-          <div class="set-row says"><div class="w"><span class="name">Gmail</span><span class="sub">Signed in as dima@clipify.app</span></div><div class="c"><button class="btn btn-sm btn-quiet hov">Sign out</button></div></div>
-          <div class="set-row says"><div class="w"><span class="name">Linear</span><span class="sub">Issues and projects</span></div><div class="c"><button class="btn btn-sm">Sign in</button></div></div>
-          <div class="set-row says"><div class="w"><span class="name">Notion</span><span class="sub">Pages and databases</span></div><div class="c"><button class="btn btn-sm">Sign in</button></div></div>
+      <section class="sec">
+        <div class="sec-head"><b>More</b></div>
+        <div class="sets">
+          <div class="set-row is-note"><div class="w"><span class="name">Update checks, busy Mac, admin commands, chat and task rules, turning tasks off.</span><span class="sub"></span></div><div class="c"><button class="btn btn-sm">Show</button></div></div>
         </div>
-      </div>
-
-      <div class="view sview" hidden><div class="looks">
-          <button class="look" data-look="light" aria-pressed="false"><span class="win" data-theme="light"><span class="l"><i></i><i></i><i></i><u></u></span><span class="r"><i style="--c:var(--waiting)"></i><i style="--c:var(--delivered)"></i><i></i></span></span><span class="n"><svg class="ic ic-s"><use href="#sun"/></svg>Light<span class="end"><svg class="ic ic-s"><use href="#check"/></svg></span></span></button>
-          <button class="look" data-look="dark" aria-pressed="false"><span class="win" data-theme="dark"><span class="l"><i></i><i></i><i></i><u></u></span><span class="r"><i style="--c:var(--waiting)"></i><i style="--c:var(--delivered)"></i><i></i></span></span><span class="n"><svg class="ic ic-s"><use href="#moon"/></svg>Dark<span class="end"><svg class="ic ic-s"><use href="#check"/></svg></span></span></button>
-          <button class="look" data-look="system" aria-pressed="true"><span class="win split2"><span class="win" data-theme="light"><span class="l"><i></i><i></i><i></i><u></u></span><span class="r"><i style="--c:var(--waiting)"></i><i style="--c:var(--delivered)"></i><i></i></span></span><span class="win" data-theme="dark"><span class="l"><i></i><i></i><i></i><u></u></span><span class="r"><i style="--c:var(--waiting)"></i><i style="--c:var(--delivered)"></i><i></i></span></span></span><span class="n"><svg class="ic ic-s"><use href="#contrast"/></svg>System<span class="end"><svg class="ic ic-s"><use href="#check"/></svg></span></span></button>
-        </div>
-      </div>
+      </section>
     </div></div>
   </section>
 </div>

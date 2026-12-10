@@ -333,16 +333,47 @@
   })
 
   document.addEventListener('click', e => {
-    // ---- A block that waits, answered: it folds into one grey line, and Take back unfolds it
+    // ---- A block that waits, answered: on its card it folds to two grey rows (the question, then what you pressed, with Take back);
+    // in the chat it stays, quiet, with what you answered. A question shows on its card and once in the chat: both carry the same
+    // data-ask, so an answer in one place answers the other. A card is always open: a press on it opens or closes nothing.
     const yes = e.target.closest('[data-answer]'), back = e.target.closest('[data-take-back]')
+    const verbs = { 'Push it': ['Pushing…', 'Pushed'], 'Merge it': ['Merging…', 'Merged'], 'Release it': ['Releasing…', 'Released'], 'Put it live': ['Putting it live…', 'Live'], 'Send it': ['Sending…', 'Sent'] }
+    const follows = w => verbs[w] || (/^Send /.test(w) ? verbs['Send it'] : null)
+    const places = host => host.dataset.ask ? $$('.zone, .chat-ask').filter(x => x.dataset.ask === host.dataset.ask) : [host]
+    const settle = (host, word, on) => {
+      const then = on && follows(word), tail = then ? ' · ' + then[0] : ''
+      clearTimeout(host.thenTimer)
+      const later = said => { if (then) host.thenTimer = setTimeout(() => { said.textContent = said.textContent.replace(then[0], then[1]) }, 1600) }
+      if (host.classList.contains('chat-ask')) {
+        const said = host.querySelector('.chat-answer .said')
+        host.classList.toggle('is-answered', on); host.dataset.state = on ? 'working' : 'waiting'
+        if (on && said) { said.textContent = 'You answered “' + word + '”' + tail; later(said) }
+        if (!on) replay(host.querySelector('.wait-solo'), 'is-appearing')
+        return
+      }
+      const [ask, row] = host.querySelectorAll(':scope > .fold'), card = host.closest('.card')
+      if (!ask || !row) return
+      ask.classList.toggle('is-closed', on); row.classList.toggle('is-closed', !on)
+      if (on) { const said = row.querySelector('.said'); said.textContent = 'You pressed “' + word + '”' + tail; later(said) }
+      else replay(ask.querySelector('.wait'), 'is-appearing')
+      // answered, the task works on and its status line shows again; taken back, it waits again
+      if (card && (on ? card.dataset.state === 'waiting' : card.dataset.was === 'waiting')) { card.dataset.was = on ? 'waiting' : ''; card.dataset.state = on ? 'working' : 'waiting' }
+    }
     if (yes) {
-      const fold = yes.closest('.fold'), row = fold.nextElementSibling
-      row.querySelector('.said').textContent = `You pressed "${yes.dataset.answer}"`
-      fold.classList.add('is-closed'); row.classList.remove('is-closed')
+      const host = yes.closest('.zone, .chat-ask')
+      if (host) places(host).forEach(h => settle(h, yes.dataset.answer, true))
+      else {   // a block drawn alone, with its answered line in the fold after it
+        const fold = yes.closest('.fold'), row = fold && fold.nextElementSibling, said = row && row.querySelector('.said')
+        if (said) { said.textContent = 'You pressed “' + yes.dataset.answer + '”'; fold.classList.add('is-closed'); row.classList.remove('is-closed') }
+      }
     }
     if (back) {
-      const row = back.closest('.fold'), fold = row.previousElementSibling
-      row.classList.add('is-closed'); fold.classList.remove('is-closed'); replay(fold.querySelector('.wait'), 'is-appearing')
+      const host = back.closest('.zone')
+      if (host) places(host).forEach(h => settle(h, '', false))
+      else {
+        const row = back.closest('.fold'), fold = row && row.previousElementSibling
+        if (fold) { row.classList.add('is-closed'); fold.classList.remove('is-closed'); replay(fold.querySelector('.wait, .wait-solo'), 'is-appearing') }
+      }
     }
     // ---- Mark as done: the card turns green for its two seconds, then leaves the list
     const done = e.target.closest('[data-done]')
