@@ -494,5 +494,11 @@ known=$(plutil -extract serial raw "$tmp/screens/w1.json")
 ok 'and opens as soon as one of them ends' 'until_ 15 "[ -f \"$tmp/screens/w2.json\" ]"'
 ok 'as the display the Mac knows from the one before it, never a new one' '[ "$(plutil -extract serial raw "$tmp/screens/w2.json")" = "$known" ]'
 "$screen" w2 stop >/dev/null
+# (the Mac keeps every display it has seen for good, and its colour service reads that list through each time it is asked)
+CODOPUS_SCREEN_LOCKS="$tmp/other-locks" CODOPUS_SCREENS_DIR="$tmp/other-screens" "$screen" other start --size 640x480 > "$tmp/log8" 2>&1 &
+daemon=$!; pids="$pids $daemon"
+until_ 15 '[ -f "$tmp/other-screens/other.json" ]'
+ok 'and a screen under another name, in another folder, with other locks is that display too' '[ "$(plutil -extract serial raw "$tmp/other-screens/other.json")" = "$known" ]'
+CODOPUS_SCREENS_DIR="$tmp/other-screens" "$screen" other stop >/dev/null
 [ "$failed" = 0 ] && echo "all passed"
 exit $failed

@@ -135,6 +135,20 @@ func readState(_ name: String) -> [String: Any]? {
     return (try? JSONSerialization.jsonObject(with: d)) as? [String: Any]
 }
 func isAlive(_ pid: Int32) -> Bool { pid > 0 && (kill(pid, 0) == 0 || errno == EPERM) }
+/// The lowest display number no other screen on this Mac holds, kept until this program ends: see where the display is made.
+var numberHeld: Int32 = -1
+func takeNumber() -> Int? {
+    let dir = "/tmp/codopus-screen-numbers-\(getuid())"
+    mkdir(dir, 0o700)
+    for n in 0..<64 {
+        // (closed in every program this one starts: a browser that outlives its screen holds no number)
+        let fd = open("\(dir)/\(n)", O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+        if fd < 0 { continue }
+        if flock(fd, LOCK_EX | LOCK_NB) == 0 { numberHeld = fd; return n }
+        close(fd)
+    }
+    return nil
+}
 /// With CODOPUS_SCREEN_TIMES set, each step of making a screen and opening things on it says how far in it was reached, in
 /// milliseconds since this program started: what the timings of a screen are read from.
 let timesFrom = Date()
@@ -1416,17 +1430,16 @@ enum Focus { case none, app(pid_t) }
         // (no more pixels than it shows: it is never drawn at twice its size, so the Mac keeps no larger buffers for it)
         d.maxPixelsWide = UInt32(size.width); d.maxPixelsHigh = UInt32(size.height)
         d.sizeInMillimeters = CGSize(width: size.width * 0.27, height: size.height * 0.27)
-        // (a number of its own by its name: the Mac keeps what it knew of a display by its number, its size too, so one
-        // number is never shared by screens of different sizes. Tried 8 Dec: a few numbered screens the Mac kept the place
-        // of came up 0.35 s sooner, and now and then at the size of the last screen that had the number)
+        // (one of a fixed few numbers, whoever starts it and under whatever name, folder or locks, and its size, as the Mac
+        // sometimes brings a number up at the size it last had. The Mac never forgets a display it has seen: each new number
+        // is one more entry in the list its colour service reads through for every display each time the Mac's drawing asks
+        // it about colours. 10 Dec: some 300 numbers, made by task names and then by each test folder and each set of locks,
+        // had that list at 193 KB, the service at three quarters of a core, and the Mac's drawing waiting on it for 40 s
+        // until macOS restarted it, closing every app. A number is held, by a lock, while its screen is there, so no two
+        // displays at once share one, which the Mac takes for one display)
         var h: UInt32 = 2166136261
-        // (and by the folder its screens are kept in: two runs of the test, each with a screen "t", once gave the Mac two
-        // displays it took for one, and both runs failed)
         var key = name + "\n" + screensDir
-        // (started by bin/screen, it holds one of a few places there, which no other screen holds while it is there: its number
-        // is that place's and its size's, so the Mac knows it. 9 Dec, a display the Mac had never seen kept macOS's colour
-        // service busy for 51 s of processor, against 4 s for one it knew, and each task's name had made a new one)
-        if let place = env["CODOPUS_SCREEN_PLACE"] { key = "place \(place)\n\(Int(size.width))x\(Int(size.height))" }
+        if let n = takeNumber() { key = "number \(n)\n\(Int(size.width))x\(Int(size.height))" }
         for b in key.utf8 { h = (h ^ UInt32(b)) &* 16777619 }
         d.vendorID = 0xC0D0; d.productID = 0x5C01; d.serialNum = h
         d.redPrimary = CGPoint(x: 0.6797, y: 0.3203); d.greenPrimary = CGPoint(x: 0.2559, y: 0.6983)

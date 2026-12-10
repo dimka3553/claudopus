@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.488 · 10 December 2026
+- Task screens no longer slow the Mac down over time or make it freeze and close every app. Each new task screen used to add to a list macOS keeps for good and reads through all the time; screens now reuse a fixed few entries, however they are started.
+
 ## 0.2.487 · 10 December 2026
 - A permission that waited on a task's card when the app closed comes back with Allow and Don't allow, instead of a question with nothing to press. Your press goes to the task, carrying it on if it was cut off.
 
