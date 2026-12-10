@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.501 · 10 December 2026
+- A task that only waits for a command, a helper or your answer ends its step without spending another one to say so
+
 ## 0.2.500 · 10 December 2026
 - A task working in Chrome on its own screen no longer brings your own Chrome up while you work in another app: a click of yours in your own app, or a key, no longer reads as you turning to the task's browser. Only a press on its Dock icon, ⌘ Tab or a launcher does.
 

@@ -41,6 +41,7 @@ import { answerJson, applyProgress, areasFrom, chatEventOf, asideLines, entriesF
 import { HISTORY_MOST, PAGE_FRESH, PAGE_SYSTEM, factCalls, gainedSince, holdsStems, latestBlock, latestIn, listChanges, listKeys, liveFacts, pageBehind, recallStems, saidEntry, splitHistory, startTold, tidyTopics, topicsFor, topicsShown, withLatest, withoutLatest } from './topics'
 import { readsOnly } from './reads'
 import { toCut, outputTidy } from './outputs'
+import { PRESS_ANSWER, quietly, waitAsked, waitNow } from './waits'
 import { mark, madeKindOf, TILE_W, TILE_H, SVG_FONT, pageIcon, ENDING_COLORS, iconOf, tileSvg, clipId, tilePicture, tilePlay, tileBadge, tileIcon, oneTile, pileTile, sharedStart, bareName } from './tiles'
 import type { Face } from './tiles'
 import { changedView } from './changed'
@@ -13640,7 +13641,6 @@ const asksNow = (list: Todo[], agent: string) => {
 const top = topOf(list, agent)
 return list.some(one => (one.id === agent || one.id === top) && asksOf(one).some(ask => !ask.replied))
 }
-const PRESS_ANSWER = '<system-reminder>Waiting for an answer.</system-reminder>'
 const isPressedForReport = async ($: EngineInterface, id: string, isAnyWords = false) => {
 const talk = await $.session.messages({ as: 'api', agentId: id }).catch(() => [])
 if (!Array.isArray(talk)) return false
@@ -14303,19 +14303,15 @@ if (id !== undefined && dir) await markRead($, id).catch(err => log($, `messages
 const took = id !== undefined && dir ? (await ownCards($)).find(one => one.id === id)?.tookReport : undefined
 if (id !== undefined && took) {
 if (await isAfterTaken($, id, took)) {
-yield { kind: 'text', index: 0, text: PRESS_ANSWER }
-yield { kind: 'stop', stopReason: 'end_turn', usage: null }
-return { turnId: e.turnId, index: e.index, answer: PRESS_ANSWER, toolUses: [], stopReason: 'end_turn', usage: null }
+return yield* quietly(e)
 }
 await changeTodos($, list => list.map(one => (one.id === id ? { ...one, tookReport: undefined } : one)))
 }
 const chosen = id !== undefined && dir ? (await ownCards($)).find(one => one.id === id)?.chosen : undefined
 const card = id !== undefined && dir ? (await ownCards($)).find(one => one.id === id) : undefined
-if (id !== undefined && card && !isOff && card.status === 'working' && (needsPerson(card) || waiting.some(p => p.agent === id) || holdsCard(id) || helpersAtWork(await ownCards($), id).length > 0) && (await isPressedForReport($, id, true))) {
-await log($, `work ${id} pressed for its report while it waits: let it end its step, saying nothing`)
-yield { kind: 'text', index: 0, text: PRESS_ANSWER }
-yield { kind: 'stop', stopReason: 'end_turn', usage: null }
-return { turnId: e.turnId, index: e.index, answer: PRESS_ANSWER, toolUses: [], stopReason: 'end_turn', usage: null }
+if (id !== undefined && !isOff && ((card && card.status === 'working' && (needsPerson(card) || waiting.some(p => p.agent === id) || holdsCard(id) || helpersAtWork(await ownCards($), id).length > 0) && (await isPressedForReport($, id, true))) || (await waitNow(id, e, () => $.session.messages({ as: 'api', agentId: id }))))) {
+await log($, `work ${id} waits: its step ends with no model asked`)
+return yield* quietly(e)
 }
 const own = id !== undefined ? (startedOn.get(id) ?? card?.startedOn) : undefined
 const isOwnOlder = id !== undefined && !flaggedOnce.has(id) && !card?.flagged && own !== undefined && Boolean(rightModel(own)) && modelName(own) === modelName(e.model)
@@ -14356,6 +14352,7 @@ const r = yield* (id === undefined || !dir ? stream : followStream($, id, stream
 const tokens = r.usage ? r.usage.input_tokens + r.usage.cache_read_input_tokens + r.usage.cache_creation_input_tokens : 0
 const model = (r.usage as { model?: string } | undefined)?.model
 if (model) seeModel(model)
+if (id !== undefined) waitAsked(id, e, r.toolUses)
 if (id !== undefined && tokens && flowAgents.has(id)) await flowStep($, id, tokens, model).catch(() => undefined)
 if (id !== undefined && tokens && dir) await changeTodos($, list => list.map(one => (one.id === id ? { ...one, tokens, model: one.chosen ?? (modelName(model ?? '') ? model : one.model) } : one)))
 return r

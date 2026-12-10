@@ -77,7 +77,8 @@ test('three single lookups in a row are told to go together or to a helper; two 
 test("pressed by Claude Code for its report, a task is answered with no model, by the line the app hides, only when its report was already taken, it ended its step with a question or a permission open, or a helper of its own works; while a command of its own works, and once a message starts it again, the press is a step of the model's", async ($, on) => {
   const agents: Record<string, string> = {}
   const talk: unknown[] = []
-  const { stepped } = world(on, { agents, talk })
+  const uses: { name: string; input: unknown }[] = []
+  const { stepped } = world(on, { agents, talk, uses: () => uses })
   await $.session.start(start)
   await $.prompt.submit({ text: 'mend the face', wait: false, origin: composer })
   const QUIET = '<system-reminder>Waiting for an answer.</system-reminder>'
@@ -107,6 +108,31 @@ test("pressed by Claude Code for its report, a task is answered with no model, b
   await $.agent.spawn({ ...spawn, description: 'Render the ears', prompt: 'render the ears' } as never)
   await $.tool.call({ tool: 'Bash', tool_use_id: 'r3', agentId: 'a3', command: 'hold render', description: 'Render the ears', run_in_background: true } as never)
   expect(await pressedFor('a3', 'The render runs.')).toEqual(MODEL)
+
+  // A step whose note says it only waits, beside calls that all started: the step after it asks no model (4 to 10 Dec: 3,552
+  // steps of the model only said "Waiting for the build", each a read of the task's whole context), and neither does a press
+  // that follows; a call that did not start, a command that ran in the step itself, or a message that came meanwhile is the model's
+  const NOTE = { name: 'mcp__codopus__note', input: { text: 'The render runs.', wait: true } }
+  const RENDER = { name: 'Bash', input: { command: 'render', run_in_background: true } }
+  const after = async (calls: { name: string; input: unknown }[], results: string[], more = 0) => {
+    uses.splice(0, uses.length, ...calls)
+    talk.splice(0, talk.length)
+    for await (const _ of $.turn.step({ turnId: 'w-a3', index: 3, model: 'm', messageCount: 10, agentId: 'a3' })) void _
+    uses.splice(0, uses.length)
+    talk.splice(0, talk.length, { role: 'assistant', content: calls.map((one, n) => ({ type: 'tool_use', id: `c${n}`, name: one.name, input: one.input })) }, { role: 'user', content: results.map((text, n) => ({ type: 'tool_result', tool_use_id: `c${n}`, content: text })) })
+    const before = stepped.length
+    const said: string[] = []
+    for await (const chunk of $.turn.step({ turnId: 'w-a3', index: 4, model: 'm', messageCount: 12 + more, agentId: 'a3' })) if (chunk.kind === 'text') said.push((chunk as { text: string }).text)
+    return [stepped.length - before, said]
+  }
+  const RAN = 'Command running in background with ID: b1. Output is being written to: /tmp/b1.output'
+  expect(await after([NOTE, RENDER], ['Noted.', RAN])).toEqual(HIDDEN)
+  expect(await step('a3', [{ role: 'assistant', content: [{ type: 'text', text: QUIET }] }, { role: 'user', content: PRESS }])).toEqual(HIDDEN)
+  expect(await pressedFor('a3', 'The render runs.')).toEqual(MODEL)
+  expect(await after([NOTE, RENDER], ['Noted.', '<tool_use_error>Not run: start it in the background</tool_use_error>'])).toEqual(MODEL)
+  expect(await after([NOTE, { name: 'Bash', input: { command: 'ls' } }], ['Noted.', 'a.txt'])).toEqual(MODEL)
+  expect(await after([NOTE, RENDER], ['Noted.', RAN], 1)).toEqual(MODEL)
+  expect(await after([{ name: 'mcp__codopus__note', input: { text: 'The render runs.' } }, RENDER], ['Noted.', RAN])).toEqual(MODEL)
 
   // A question open for the person: it can give no report, so the press costs no model and draws nothing
   await $.agent.spawn({ ...spawn, description: 'Hide the repo', prompt: 'make the repo private' } as never)
