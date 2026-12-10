@@ -215,12 +215,26 @@ const setGates = async ($: EngineInterface, top: string, fn: (list: Gate[]) => G
   else await changeTodos($, list => list.map(one => (one.id !== top ? one : { ...one, admins: fn(one.admins ?? []).length ? fn(one.admins ?? []) : undefined })))
   redraw($)
 }
-// No hold outlives the copy of the mod that made it: a card that still shows one as a chat starts is cleared
+// No hold outlives the copy of the mod that made it. A permission an earlier copy left on a task still at work, or on one the app's
+// close cut off, stays on its card with its buttons, parked as one answered in words is: its call is gone, so a press is told to the
+// task itself (carrying on one cut off), and Allow lets the very same command through once (10 Dec: after a crash a card showed its
+// admin question with "It's no longer waiting for you" and nothing to press, its task carried on). Any other is cleared. Looked at as
+// the chat starts, once the cards the last process kept are back (noteClosed, takeOver)
 const clearGates = async ($: EngineInterface) => {
   looseGates = looseGates.filter(one => gateHeld.has(one.id))
   const isKept = (gate: Gate) => gateHeld.has(gate.id) || gateParked.has(gate.id)
-  if ((await ownCards($)).some(one => one.admins?.some(gate => !isKept(gate))))
-    await changeTodos($, list => list.map(one => (one.admins ? { ...one, admins: one.admins.filter(isKept).length ? one.admins.filter(isKept) : undefined } : one)))
+  const isOpen = (one: Todo) => !one.chat && !one.parentId && !one.closedAt && (one.status === 'working' || isInterrupted(one))
+  const left = (one: Todo) => (isOpen(one) ? (one.admins ?? []).filter(gate => !isKept(gate) && !gate.isUndone) : [])
+  const cards = await ownCards($)
+  if (!cards.some(one => one.admins?.some(gate => !isKept(gate)))) return
+  // (its helper's run went with that copy too: the task whose card it is hears the press)
+  for (const one of cards) for (const gate of left(one)) gateParked.set(gate.id, one.id)
+  await changeTodos($, list => list.map(one => {
+    if (!one.admins) return one
+    const kept = one.admins.filter(isKept).map(gate => (gateParked.get(gate.id) === one.id && !gateHeld.has(gate.id) ? { ...gate, from: one.id } : gate))
+    return { ...one, admins: kept.length ? kept : undefined }
+  }))
+  await log($, `permissions left by an earlier load: ${cards.flatMap(one => left(one).map(gate => `${gate.id} on ${one.id}`)).join(', ') || 'none'} kept with their buttons, the rest cleared`)
 }
 // Holds the call until the person presses: the wait is a promise the press resolves (answerGate), ended also by the call's
 // abort and by this copy of the mod being replaced, with no loop that looks for the press (heldStep)
@@ -237,7 +251,10 @@ const holdGate = async ($: EngineInterface, next: { signal?: AbortSignal; budget
   next.signal?.addEventListener('abort', stop, { once: true })
   whenLeft.add(stop)
   try {
-    await setGates($, top, list => [...list.filter(one => one.id !== gate.id), gate])
+    // The same act asked again takes the place of one left waiting on the card (clearGates, answered in words): one block, the live one
+    const same = new Set(((top ? (await ownCards($)).find(one => one.id === top)?.admins : looseGates) ?? []).filter(one => one.id !== gate.id && gateParked.has(one.id) && !gatePressed.has(one.id) && one.kind === gate.kind && one.host === gate.host && one.command === gate.command).map(one => one.id))
+    for (const id of same) (gateParked.delete(id), gateWords.delete(id), gateNotes.delete(id))
+    await setGates($, top, list => [...list.filter(one => one.id !== gate.id && !same.has(one.id)), gate])
     await openList($).catch(() => undefined)
     const card = top ? (await ownCards($)).find(one => one.id === top) : undefined
     const text = `${gateAct(gate)}: ${cut(oneLine(gate.command), 200)}`

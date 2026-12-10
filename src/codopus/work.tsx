@@ -242,7 +242,7 @@ const spawning: SpawnOwn = async ($, asked, next) => {
     const old = all.find(one => one.id === id)
     const was = carried ? all.find(one => one.id === carried && isInterrupted(one) && !one.closedAt) : undefined
     // (the cut-off card goes under Done, saying which task took it on)
-    const list = was ? all.map(one => (one.id === was.id ? { ...one, closedAt: now, carriedTo: id, ask: undefined } : one)) : all
+    const list = was ? all.map(one => (one.id === was.id ? { ...one, closedAt: now, carriedTo: id, ask: undefined, admins: undefined } : one)) : all
     // Its title is the few words the task was given; under it, the person's message as they wrote it
     const made = { ...started(id, parentId, e.description ?? '', isOwn ? said : '', now, e.fork), ...(isOwn && from ? { from } : {}), kind: e.fork ? 'fork' : (e.subagentType ?? '') }
     // (carrying one on, it goes on with that task's words, to-dos, notes, worktree and folder, in its place among the cards)

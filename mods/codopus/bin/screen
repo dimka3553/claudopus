@@ -125,7 +125,7 @@ if [ "${2:-}" = start ]; then
   locks="${CODOPUS_SCREEN_LOCKS:-/tmp/codopus-screens-$(id -u)}"
   mkdir -p -m 700 "$locks"
   # (the lock is taken here and kept open into the screen's program, the same process, so it holds while the screen is there;
-  # the program numbers its display by the lock it holds, so the Mac sees a few displays it knows, never a new one each task)
+  # the program numbers its display itself, one of a fixed few whoever starts it, so the Mac sees displays it knows)
   exec /usr/bin/perl -e '
     use Fcntl qw(:flock);
     $^F = 255;

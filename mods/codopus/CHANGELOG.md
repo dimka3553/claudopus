@@ -2,6 +2,18 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.489 · 10 December 2026
+- On a task's screen, small buttons that only show a name when you rest the pointer on them, such as Paint's 16 tools, are now read by that name, so a task presses "Rectangle" or "Pencil" instead of guessing where they are.
+- One drag on a task's screen can now pass through many points, so a curve or an outline is drawn in a single stroke instead of many straight ones, and Shift or another key can be held during it for a perfect square or circle.
+- Tasks are now told to make the presses in a long run of drawing without waiting for the page each time, which takes about 0.4 seconds a press instead of about 1.5.
+- A task screen's browser now has Chrome's Memory Saver on, so tabs a task has left give their memory back after a while.
+
+## 0.2.488 · 10 December 2026
+- Task screens no longer slow the Mac down over time or make it freeze and close every app. Each new task screen used to add to a list macOS keeps for good and reads through all the time; screens now reuse a fixed few entries, however they are started.
+
+## 0.2.487 · 10 December 2026
+- A permission that waited on a task's card when the app closed comes back with Allow and Don't allow, instead of a question with nothing to press. Your press goes to the task, carrying it on if it was cut off.
+
 ## 0.2.486 · 10 December 2026
 - View screen shows that task's own screen and nothing else: with several task screens open, the window could show another task's screen (a Paint page on a task working in Google Admin), as the Mac's live feed mixed up screens it had given the same number.
 - A task's screen started again under the same name keeps working fully: the end of the one before no longer removes the program the new one runs from.
