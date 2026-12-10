@@ -2,6 +2,10 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.484 · 10 December 2026
+- Each row in a task's tree now has a small picture of what it is: a robot for a helper, a rack for a server, a terminal for a command, an arrow for a download or upload, a cloud for work on another computer, an eye for a watch, and a screen for a task's own screen.
+- A press on a screen's name in the tree now shows you that screen, and a second press closes it; the View screen button beside Stop is gone.
+
 ## 0.2.483 · 10 December 2026
 - A task's or helper's own screen is now a row of its own in the tree under whoever uses it, no longer listed as a server, with View screen and Stop on that row; Stop all screens is gone, so you stop screens one by one.
 

@@ -39,6 +39,8 @@ const screenInUse = (one: Todo) => {
   const name = screenOf(one) ?? ''
   return !screenQueued(one) && (viewing.has(name) || buying.has(one.id) || Boolean(one.admins?.some(gate => gate.screen)) || Boolean(one.ask?.screen) || !SCREEN_IDLE.test(screenSaid(one)))
 }
+// Whether its name opens the person's window onto it: not while it waits for a place, nor from another Mac
+const canViewScreen = (one: Todo) => !screenQueued(one) && !isRunFromAfar
 const screenLineOf = (one: Todo) => (screenQueued(one) ? SCREEN_WAITS_LINE : screenInUse(one) ? SCREEN_LINE : SCREEN_IDLE_LINE)
 
 // A picture of a task's own screen as it stands now, for the card that asks about it (a confirmation, a question about its

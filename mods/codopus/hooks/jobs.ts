@@ -52,8 +52,9 @@ export const JOB_WORD: Record<JobKind, string> = { server: 'Server running', dow
 export const JOB_HEAD: Record<JobKind, string> = { server: 'Server', download: 'Download', upload: 'Upload', script: 'Command', remote: 'Remote command', watch: 'Watch', screen: 'Its own screen' }
 // What a row says while its command gives no plain word of its own: its kind, as a doing word
 export const JOB_NOW: Record<JobKind, string> = { server: 'Serving', download: 'Downloading', upload: 'Uploading', script: 'Running', remote: 'Running on another computer', watch: 'Watching', screen: 'Its own screen' }
-// Its mark on the tree, drawn: a square, a diamond, a down arrow, an open diamond, never a helper's round dot
-export const JOB_SHAPE: Record<JobKind, 'square' | 'hollow' | 'diamond' | 'down' | 'up' | 'open' | 'screen'> = { server: 'diamond', download: 'down', upload: 'up', script: 'square', remote: 'hollow', watch: 'open', screen: 'screen' }
+// Its mark on the tree, drawn as a small picture of what it is (cards.tsx twigIcon): a rack, an arrow, a terminal, a cloud, an
+// eye, a screen; never a helper's robot
+export const JOB_SHAPE: Record<JobKind, 'server' | 'down' | 'up' | 'terminal' | 'cloud' | 'eye' | 'screen'> = { server: 'server', download: 'down', upload: 'up', script: 'terminal', remote: 'cloud', watch: 'eye', screen: 'screen' }
 // A job whose output has not changed for this long says, in amber, that it has gone quiet, and one that has printed nothing at all
 // says so: work is told to print progress at least every 10 seconds, so a few minutes of nothing is worth a look
 export const JOB_QUIET = 3 * 60_000

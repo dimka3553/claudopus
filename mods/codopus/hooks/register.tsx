@@ -1669,7 +1669,21 @@ const TWIG_STEP = 18
 const TWIG_ENDED = '#4EBA65'
 const TWIG_FAILED = '#E5484D'
 const twigWidth = (t: Twig) => t.rails.length * TWIG_STEP + 36
-const twigSvg = (t: Twig, line: number, dot: string, isMoving = false, shape: 'circle' | 'square' | 'hollow' | 'diamond' | 'down' | 'up' | 'open' | 'screen' = 'circle', part: 'whole' | 'lines' | 'mark' = 'whole') => {
+type TwigShape = 'agent' | 'server' | 'down' | 'up' | 'terminal' | 'cloud' | 'eye' | 'screen'
+const twigIcon = (shape: TwigShape, at: number, mid: number, dot: string) => {
+const line = `fill="none" stroke="${dot}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"`
+return {
+agent: `<rect x="${at - 4.25}" y="${mid - 2.25}" width="8.5" height="6.5" rx="1.5" ${line}/><path d="M${at} ${mid - 2.25}V${mid - 4.5}" ${line}/><circle cx="${at - 1.75}" cy="${mid + 1}" r="1" fill="${dot}"/><circle cx="${at + 1.75}" cy="${mid + 1}" r="1" fill="${dot}"/>`,
+server: `<rect x="${at - 4.5}" y="${mid - 4.5}" width="9" height="4" rx="1" ${line}/><rect x="${at - 4.5}" y="${mid + 0.5}" width="9" height="4" rx="1" ${line}/><circle cx="${at - 2}" cy="${mid - 2.5}" r="0.75" fill="${dot}"/><circle cx="${at - 2}" cy="${mid + 2.5}" r="0.75" fill="${dot}"/>`,
+down: `<path d="M${at} ${mid - 4.5}V${mid + 1.5}M${at - 3} ${mid - 1.25}L${at} ${mid + 1.75}L${at + 3} ${mid - 1.25}M${at - 4.5} ${mid + 4.5}H${at + 4.5}" ${line}/>`,
+up: `<path d="M${at} ${mid + 2}V${mid - 4}M${at - 3} ${mid - 1}L${at} ${mid - 4}L${at + 3} ${mid - 1}M${at - 4.5} ${mid + 4.5}H${at + 4.5}" ${line}/>`,
+terminal: `<rect x="${at - 4.75}" y="${mid - 4}" width="9.5" height="8" rx="1.5" ${line}/><path d="M${at - 2.5} ${mid - 1.5}L${at - 0.5} ${mid}L${at - 2.5} ${mid + 1.5}M${at + 0.5} ${mid + 1.75}H${at + 2.5}" ${line}/>`,
+cloud: `<path d="M${at - 3.5} ${mid + 3}H${at + 3.25}A2.5 2.5 0 0 0 ${at + 3.25} ${mid - 2}A3.25 3.25 0 0 0 ${at - 2.5} ${mid - 1.5}A2.25 2.25 0 0 0 ${at - 3.5} ${mid + 3}Z" ${line}/>`,
+eye: `<path d="M${at - 4.75} ${mid}Q${at} ${mid - 5.5} ${at + 4.75} ${mid}Q${at} ${mid + 5.5} ${at - 4.75} ${mid}Z" ${line}/><circle cx="${at}" cy="${mid}" r="1.5" fill="${dot}"/>`,
+screen: `<rect x="${at - 4.75}" y="${mid - 4.25}" width="9.5" height="6.5" rx="1" ${line}/><path d="M${at - 2.5} ${mid + 4.25}H${at + 2.5}" ${line}/>`,
+}[shape]
+}
+const twigSvg = (t: Twig, line: number, dot: string, isMoving = false, shape: TwigShape = 'agent', part: 'whole' | 'lines' | 'mark' = 'whole') => {
 const mid = line / 2
 const x = (level: number) => level * TWIG_STEP + 9
 const own = x(t.rails.length)
@@ -1680,16 +1694,7 @@ t.isLast ? `M${own} 0V${mid - 5}Q${own} ${mid} ${own + 5} ${mid}H${at - 5}` : `M
 ...(t.hasKids ? [`M${at} ${mid + 5}V${line}`] : []),
 ]
 const ring = `<circle cx="${at}" cy="${mid}" r="3.5" fill="${dot}" opacity="0"><animate attributeName="r" values="3.5;8" dur="2.4s" repeatCount="3"/><animate attributeName="opacity" values="0.7;0" dur="2.4s" repeatCount="3"/></circle>`
-const shaped = {
-circle: `<circle cx="${at}" cy="${mid}" r="3.5" fill="${dot}"/>`,
-square: `<rect x="${at - 3.5}" y="${mid - 3.5}" width="7" height="7" rx="1" fill="${dot}"/>`,
-diamond: `<path d="M${at} ${mid - 4.5}L${at + 4.5} ${mid}L${at} ${mid + 4.5}L${at - 4.5} ${mid}Z" fill="${dot}"/>`,
-down: `<path d="M${at - 4.5} ${mid - 3.5}H${at + 4.5}L${at} ${mid + 4}Z" fill="${dot}"/>`,
-hollow: `<rect x="${at - 3.25}" y="${mid - 3.25}" width="6.5" height="6.5" rx="1" fill="none" stroke="${dot}" stroke-width="1.5"/>`,
-up: `<path d="M${at - 4.5} ${mid + 3.5}H${at + 4.5}L${at} ${mid - 4}Z" fill="${dot}"/>`,
-open: `<path d="M${at} ${mid - 4}L${at + 4} ${mid}L${at} ${mid + 4}L${at - 4} ${mid}Z" fill="none" stroke="${dot}" stroke-width="1.5"/>`,
-screen: `<rect x="${at - 4.75}" y="${mid - 4.25}" width="9.5" height="6.5" rx="1" fill="none" stroke="${dot}" stroke-width="1.5"/><path d="M${at - 2.5} ${mid + 4.25}H${at + 2.5}" stroke="${dot}" stroke-width="1.5"/>`,
-}[shape]
+const shaped = `<g transform="translate(${at} ${mid}) scale(1.2) translate(${-at} ${-mid})">${twigIcon(shape, at, mid, dot)}</g>`
 const mark = dot
 ? `${isMoving ? ring : ''}${shaped}`
 : `<circle cx="${at}" cy="${mid}" r="3" fill="none" stroke="#808080" stroke-width="1.5"/>`
@@ -11118,6 +11123,7 @@ const screenInUse = (one: Todo) => {
 const name = screenOf(one) ?? ''
 return !screenQueued(one) && (viewing.has(name) || buying.has(one.id) || Boolean(one.admins?.some(gate => gate.screen)) || Boolean(one.ask?.screen) || !SCREEN_IDLE.test(screenSaid(one)))
 }
+const canViewScreen = (one: Todo) => !screenQueued(one) && !isRunFromAfar
 const screenLineOf = (one: Todo) => (screenQueued(one) ? SCREEN_WAITS_LINE : screenInUse(one) ? SCREEN_LINE : SCREEN_IDLE_LINE)
 const screenPicture = async ($: EngineInterface, name: string, id: string, box?: number[]) => {
 if (!dir || isWindows || isLinux) return ''
@@ -16335,8 +16341,12 @@ const head = (
 <Box key={`twig-${key}`} flexDirection="row" gap={1} height={1} overflow="hidden" flexShrink={0}>
 {jobLines(t, `twig-lines-${key}`, job)}
 <Box flexGrow={1} flexShrink={1} minWidth={0}>
+{/* (a screen's name opens the person's window onto it, not what its command wrote: 10 Dec, the person: "I should just be
+                able to click on its own screen and see the screen", "I don't care about the terminal") */}
 {isMore(job) && owner ? (
 <Button key={`more-${key}-${presses}`} label={name} plain hover={{ scope: `twig-${key}`, underline: true }} onPress={() => openWork($, owner)} />
+) : job.kind === 'screen' && t.one ? (
+canViewScreen(t.one) ? <Button key={`screen-view-${t.one.id}-${presses}`} label={name} plain hover={{ scope: `twig-${key}`, underline: true }} onPress={() => void (t.one && ((presses += 1), pressScreen($, t.one).catch(err => log($, `screen not shown: ${String(err)}`))))} /> : <Text wrap="truncate-end">{name}</Text>
 ) : canOpenJob(job) ? (
 <Button key={`output-${key}-${presses}`} label={name} plain hover={{ scope: `twig-${key}`, underline: true }} onPress={() => openLog($, job.id, job.title ?? job.label)} />
 ) : (
@@ -16393,14 +16403,9 @@ return (
 {head}
 <Box key={`stand-${key}`} flexDirection="row" gap={1} height={1} overflow="hidden" flexShrink={0}>
 {twigRails(t, `rails-${key}`)}
-<Box flexGrow={1} flexShrink={1} minWidth={0} flexDirection="row" overflow="hidden" paddingLeft={canOpenJob(job) ? lead : 0}>
+<Box flexGrow={1} flexShrink={1} minWidth={0} flexDirection="row" overflow="hidden" paddingLeft={canViewScreen(card) ? lead : 0}>
 <Text color={isUsed ? stageColor('working') : undefined} dimColor={!isUsed} wrap="truncate-end">{screenLineOf(card)}</Text>
 </Box>
-{screenQueued(card) || isRunFromAfar ? null : (
-<Box key={`view-box-${key}`} flexShrink={0}>
-<Button key={`screen-view-${card.id}-${presses}`} label={viewLabel(screenOf(card))} plain hover={{ scope: `view-${key}`, underline: true }} onPress={() => void ((presses += 1), pressScreen($, card).catch(err => log($, `screen not shown: ${String(err)}`)))} />
-</Box>
-)}
 {isStoppable ? (
 <Box key={`stop-box-${key}`} flexShrink={0}>
 <Button key={`screen-stop-${card.id}-${presses}`} label={stoppingJobs.has(job.id) ? 'Stopping' : 'Stop'} plain hover={{ scope: `stop-${key}`, underline: true }} onPress={() => void stopScreen($, card, job).catch(err => log($, `screen not stopped: ${String(err)}`))} />
