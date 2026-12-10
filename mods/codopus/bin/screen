@@ -49,7 +49,11 @@
 #                                     press on a card that allows it, once, for good
 #   screen schema                     every verb, its words, its answer and the exit codes, as JSON: the agent's manual
 # Each part look reads has a short name, e12, that click, hover, set, drag and scroll take; --json after any verb answers in JSON.
+#   screen NAME do PLAN               many steps in one ask (a drawing's strokes, a form's fields), stopped at the line that failed
+#                                     or drew nothing; skill: what tasks learned on a site or in an app, and steps of its own
 here=$(cd "$(dirname "$0")" && pwd)
+# (the skills Codopus ships, beside the program: its own copy for each screen is elsewhere)
+export CODOPUS_SCREEN_SKILLS="${CODOPUS_SCREEN_SKILLS:-$here/../screen/skills}"
 if [ "${1:-}" = schema ]; then cat "$here/../screen/schema.json"; exit 0; fi
 if [ "$(uname -s)" != Darwin ]; then echo "screen: a task's own screen is made on a Mac only" >&2; exit 69; fi
 major=$(sw_vers -productVersion 2>/dev/null | cut -d. -f1)

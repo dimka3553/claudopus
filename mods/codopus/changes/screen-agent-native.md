@@ -1,0 +1,6 @@
+- A task's screen now runs many steps in one go: a whole drawing's strokes or a form's fields are one plan, pressed at a hand's pace with no reading of the page between steps, and it stops at the line that failed or drew nothing, so mistakes show at once instead of minutes later.
+- Tasks can draw curved strokes through many points in one step, aim at a page's parts by name, and count points from inside a picture rather than from the screen's corner.
+- What a task learns on a site or in an app is kept as a shared skill that every later task reads and adds to, with steps of its own; Paint in the browser comes with one that picks tools, mixes colours and draws shapes in single steps.
+- A task can read the colour at any point without a picture, take a picture of only what changed, and set its drawing beside or under a reference picture.
+- A task can keep a checkpoint of a page's drawing and fields and go back to it.
+- What you do by hand on a task's screen with Take control can be recorded as steps a task plays again.
