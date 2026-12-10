@@ -2,6 +2,13 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.492 · 10 December 2026
+- A blocked step's question on a card starts with "Can I …?" again, not "May I …?", in the same plain words.
+
+## 0.2.491 · 10 December 2026
+- When Claude Code's safety check stops a task's step, its card asks "May I …?" in plain words, saying exactly what the step does (what, how many, how much) in the task's own words, with each button it would press on its screen and a picture of the last one. No more shell lines or "another button".
+- The task now waits for your answer instead of giving up and handing the job back to you. Allow runs exactly that step once, and the task carries on from what it printed, even if it had already handed in.
+
 ## 0.2.490 · 10 December 2026
 - A task's screen now runs many steps in one go: a whole drawing's strokes or a form's fields are one plan, pressed at a hand's pace with no reading of the page between steps, and it stops at the line that failed or drew nothing, so mistakes show at once instead of minutes later.
 - Tasks can draw curved strokes through many points in one step, aim at a page's parts by name, and count points from inside a picture rather than from the screen's corner.

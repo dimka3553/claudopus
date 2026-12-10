@@ -58,8 +58,8 @@ import type { StarSeen, TaskItem, TasksActs } from './tasks'
 import { addedFolders, CHANGE_TOOLS, FOLDER_ANSWERED, FOLDER_ASK, FOLDER_DETAILS, FOLDER_RULE, isInFolder, isOutsideAll, OUTSIDE_COMMAND, refusedAim } from './outside'
 import { handsOutside, PANE_BACK, inBrowserPane } from './hands'
 import { PAGE_ASK, PAGE_WAIT, pageAnswer, robotsRefusal } from './pages'
-import { adminAsk, adminPlain, saidOf, blockedPress, BLOCKED_WHY, aimOf, askCommandBack, buyStarts, lostDollar, commandActs, CONFIRM_DENIED, CONFIRM_RAN, deployFolder, HIDE_COMMAND, isReleased, PLAIN_SYSTEM, plainCard, plainFallback, plainLines, plainPrompt, pressAct, promptWords, screenShot, REFUSAL_ANSWERED, REFUSAL_WORDS, releaseFacts, RUN_GONE, screenCalls, sealScript, SHOW_COMMAND, toolAct } from './confirm'
-import type { Act } from './confirm'
+import { adminAsk, adminPlain, saidOf, blockedPress, BLOCKED_ON_CARD, BLOCKED_WHY, NOT_HANDED_BLOCKED, aimOf, canAsk, plainAct, askCommandBack, buyStarts, lostDollar, commandActs, CONFIRM_DENIED, CONFIRM_RAN, deployFolder, HIDE_COMMAND, isReleased, PLAIN_SYSTEM, plainCard, plainFallback, plainLines, plainPrompt, pressAct, promptWords, screenShot, REFUSAL_ANSWERED, REFUSAL_WORDS, releaseFacts, RUN_GONE, screenCalls, sealScript, SHOW_COMMAND, toolAct } from './confirm'
+import type { Act, Aim } from './confirm'
 import { ASK_QUEUED, CONFIRM_ALREADY, foldActs, nextUp, pressEndOf, goesOf, withCame, isSameAct, NEXT_LINE, pressCame, pressEnded, pressGoing } from './pressing'
 import { CHAT_GH, CHAT_GIT, CHAT_LOOKS, CURL_LOCAL, isChatCurl, isChatOpen } from './chat-looks'
 import { HANDBACK_PRESS, isAfterHandback, isBareNotice, isQuietTurn, lineTurned, noticesOf, quietNotices, resultMarks, resultsNotIn, resultTurnSays, RESULTS_SAID } from './notices'
@@ -10200,14 +10200,22 @@ const confirmed = confirmedCalls.get(String(call.tool_use_id ?? ''))
 if (confirmed) return void (await runConfirmed($, top, agent, runnable, confirmed))
 const isRelease = releaseCalls(runnable.command, pluginRoot($), runnable.cwd).length > 0
 const at = await nowOf($)
+const act = isRelease ? '' : plainAct(runnable.description)
 const onScreen = isRelease ? [] : screenCalls(runnable.command)
-const press = onScreen.length === 1 && onScreen[0]?.verb === 'click' ? onScreen[0] : undefined
-const aimed = press ? await runOn($, [`${pluginRoot($)}/bin/screen`, press.name, 'aim', 'click', ...press.args], { timeoutMs: 20_000 }).catch(() => undefined) : undefined
+const presses = onScreen.length && onScreen.length <= 4 && onScreen.every(one => one.verb === 'click') ? onScreen : []
+const aims: Aim[] = []
+for (const press of presses) {
+const aimed = await runOn($, [`${pluginRoot($)}/bin/screen`, press.name, 'aim', 'click', ...press.args], { timeoutMs: 20_000 }).catch(() => undefined)
 const aim = aimed?.exitCode === 0 ? aimOf(aimed.stdout) : undefined
-const picture = press && aim?.button ? await screenPicture($, press.name, `${agent}-${at}`, aim.box) : ''
-const pressed = aim ? blockedPress(aim, Boolean(picture)) : undefined
-const told = pressed ? undefined : await $.model.complete({ model: NAMING_MODEL, system: PLAIN_SYSTEM, prompt: plainPrompt(runnable.command, runnable.description, refusal.reason), maxTokens: 300, effort: 'low', timeoutMs: 20_000 }).catch(() => undefined)
-const plain = pressed ?? (told?.isAnswered ? plainLines(told.text) : undefined) ?? plainFallback(runnable.description)
+if (aim?.button) aims.push(aim)
+}
+const pictured = presses.at(-1)
+const last = aims.at(-1)
+const picture = pictured && last?.box ? await screenPicture($, pictured.name, `${agent}-${at}`, last.box) : ''
+const pressed = blockedPress(aims, Boolean(picture), act)
+const step = ((own ?? top).items ?? []).find(item => item.state === 'doing')?.text ?? ''
+const told = pressed || act ? undefined : await $.model.complete({ model: NAMING_MODEL, system: PLAIN_SYSTEM, prompt: plainPrompt(runnable.command, runnable.description, refusal.reason, step), maxTokens: 300, effort: 'low', timeoutMs: 20_000 }).catch(() => undefined)
+const plain = pressed ?? (act ? { ask: canAsk(act), lines: [] } : undefined) ?? (told?.isAnswered ? plainLines(told.text) : undefined) ?? plainFallback(runnable.description)
 const details = [...plain.lines, isRelease ? RELEASE_SECOND_PRESS : BLOCKED_WHY, own?.parentId ? `A helper of this task wanted it: “${titleOf(own)}”.` : '', outside ? OUTSIDE_COMMAND(shortPath(cwd, 80), shortPath(outside, 80), outside) : ''].filter(Boolean).join('\n\n')
 const asked = isRelease ? BLOCKED_RELEASE_ASK : plain.ask
 let isPut = false
@@ -10218,6 +10226,15 @@ await log($, `refusal of ${tool} for ${agent} put to the person on its card`)
 const card = (await read($, todos)).find(one => one.id === top.id)
 if (card) await askAloud($, card, asked).catch(err => log($, `ask not told: ${String(err)}`))
 if (card) await askInChat($, card).catch(err => log($, `ask not shown in the chat: ${String(err)}`))
+}
+const blockedTold = async ($: EngineInterface, agent: string, tool: string, call: Record<string, unknown>, r: ToolCallResult | undefined): Promise<ToolCallResult | undefined> => {
+if (!r || !dir || isOff || !refusalOf(r as never) || !runnableOf(tool, call) || confirmedCalls.has(String(call.tool_use_id ?? ''))) return r
+const list = await read($, todos)
+const top = list.find(one => one.id === topOf(list, agent))
+if (!top || top.chat) return r
+const told = named(BLOCKED_ON_CARD)
+if (typeof r.deny === 'string') return { deny: `${r.deny}\n\n${told}` } as ToolCallResult
+return r.isError ? ({ ...r, context: [...(r.context ?? []), told] } as ToolCallResult) : r
 }
 const TRY_AGAIN = 'Try again'
 const connectorRuleOf = (tool: string) => (/^mcp__[A-Za-z0-9_-]+__[A-Za-z0-9_-]+$/.test(tool) && !tool.startsWith('mcp__codopus__') ? tool : '')
@@ -10501,9 +10518,10 @@ const told = isWorking ? await tell($, target, text) : undefined
 if (told && !told.deny) return 'sent'
 if (isHeld(card)) return 'held'
 await saveRuns($, list => list.map(one => (isSameRun(one, run) ? { ...one, waiting: { target, text } } : one)))
-if (isWorking) void wakeForRun($, run, target)
+if (isWorking || canCarryOn((await read($, todos)).find(one => one.id === target))) void wakeForRun($, run, target)
 return 'waits'
 }
+const canCarryOn = (one: Todo | undefined) => Boolean(one && !isHeld(one) && (one.status === 'working' || (one.status === 'done' && !one.closedAt && !one.carriedTo)))
 const runWaking = new Set<string>()
 const runSending = new Set<string>()
 const wakeForRun = async ($: EngineInterface, run: PressRun, target: string) => {
@@ -10516,7 +10534,7 @@ const text = kept()?.waiting?.text
 if (!text) return
 const isStill = async () => {
 const one = kept()
-if (!one?.waiting || one.waiting.target !== target || (await read($, todos)).find(card => card.id === target)?.status !== 'working') return false
+if (!one?.waiting || one.waiting.target !== target || !canCarryOn((await read($, todos)).find(card => card.id === target))) return false
 runSending.add(key)
 return true
 }
@@ -12047,6 +12065,8 @@ return named(MAY_NOT_STOP(open.map(item => item.text)))
 const handbackRefused = (list: Todo[], id: string) => {
 const one = list.find(card => card.id === id)
 if (!one || isOff || !dir || one.chat || one.flagged || flowAgents.has(id)) return ''
+const blocked = asksOf(one).filter(ask => ask.refused && !ask.replied).map(ask => ask.copy ?? ask.text)
+if (blocked.length) return named(NOT_HANDED_BLOCKED(blocked))
 const open = openItems(one).map(item => item.text)
 if (open.length) return named(NOT_HANDED_TODOS(open))
 const helpers = helpersAtWork(list, id).map(titleOf)
@@ -13786,6 +13806,7 @@ if (writes) personWriting.add(writes)
 let isPersonEnded = false
 try {
 r = await raw(call)
+if (e.agentId !== undefined) r = ((await blockedTold($, e.agentId, e.tool, e as never, r as never).catch(() => r as never)) ?? r) as typeof r
 if (e.tool === 'Bash' && e.agentId && dir && !r.deny) await noteWorktree($, e.agentId, String((call as { command?: unknown }).command ?? '')).catch(err => log($, `worktree not noted: ${String(err)}`))
 if (isPersonWatched) {
 isPersonEnded = true

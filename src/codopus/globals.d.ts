@@ -648,8 +648,12 @@ declare global {
   export import adminPlain = M37.adminPlain
   export import saidOf = M37.saidOf
   export import blockedPress = M37.blockedPress
+  export import BLOCKED_ON_CARD = M37.BLOCKED_ON_CARD
   export import BLOCKED_WHY = M37.BLOCKED_WHY
+  export import NOT_HANDED_BLOCKED = M37.NOT_HANDED_BLOCKED
   export import aimOf = M37.aimOf
+  export import canAsk = M37.canAsk
+  export import plainAct = M37.plainAct
   export import askCommandBack = M37.askCommandBack
   export import buyStarts = M37.buyStarts
   export import lostDollar = M37.lostDollar
@@ -676,6 +680,7 @@ declare global {
   export import SHOW_COMMAND = M37.SHOW_COMMAND
   export import toolAct = M37.toolAct
   export import Act = M37.Act
+  export import Aim = M37.Aim
   export import ASK_QUEUED = M38.ASK_QUEUED
   export import CONFIRM_ALREADY = M38.CONFIRM_ALREADY
   export import foldActs = M38.foldActs

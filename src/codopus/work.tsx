@@ -288,6 +288,8 @@ const workHooks = (on: On) => {
       let isPersonEnded = false
       try {
         r = await raw(call)
+        // A command Claude Code refused a task, which its card now asks the person for: the task is told to wait for that answer
+        if (e.agentId !== undefined) r = ((await blockedTold($, e.agentId, e.tool, e as never, r as never).catch(() => r as never)) ?? r) as typeof r
         // A worktree a task's command made is noted on its card, for a fresh task that carries it on (keep.tsx)
         if (e.tool === 'Bash' && e.agentId && dir && !r.deny) await noteWorktree($, e.agentId, String((call as { command?: unknown }).command ?? '')).catch(err => log($, `worktree not noted: ${String(err)}`))
         if (isPersonWatched) {

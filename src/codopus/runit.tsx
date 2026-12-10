@@ -243,10 +243,13 @@ const deliverRun = async ($: EngineInterface, cardId: string, target: string, ru
   // A task the person stopped gets nothing more: what it printed stays in its file
   if (isHeld(card)) return 'held'
   await saveRuns($, list => list.map(one => (isSameRun(one, run) ? { ...one, waiting: { target, text } } : one)))
-  // (one that ended otherwise, as with its result handed in, is started by nothing: it reads it if it works again)
-  if (isWorking) void wakeForRun($, run, target)
+  // One that ended its step, or handed in its result while it waited, is started again with it: the person's Allow carries the job
+  // on (10 Dec: Clipify's approvals, allowed after the task had handed in, ran and the task never heard). Not one let go since
+  if (isWorking || canCarryOn((await read($, todos)).find(one => one.id === target))) void wakeForRun($, run, target)
   return 'waits'
 }
+// A task an allowed command's end may start again: at work, or ended with its result, and neither stopped nor let go by the person
+const canCarryOn = (one: Todo | undefined) => Boolean(one && !isHeld(one) && (one.status === 'working' || (one.status === 'done' && !one.closedAt && !one.carriedTo)))
 // The runs whose end is on its way to their task, so one end is sent once, and those whose message is going out now, which the
 // step it starts does not read a second time (marked in memory: the drawing it goes from may write nothing)
 const runWaking = new Set<string>()
@@ -262,7 +265,7 @@ const wakeForRun = async ($: EngineInterface, run: PressRun, target: string) => 
     // Still wanted as it goes: not yet read at a step of the task's own, and the task still at work
     const isStill = async () => {
       const one = kept()
-      if (!one?.waiting || one.waiting.target !== target || (await read($, todos)).find(card => card.id === target)?.status !== 'working') return false
+      if (!one?.waiting || one.waiting.target !== target || !canCarryOn((await read($, todos)).find(card => card.id === target))) return false
       runSending.add(key)
       return true
     }
