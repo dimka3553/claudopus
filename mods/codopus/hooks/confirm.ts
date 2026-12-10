@@ -42,8 +42,20 @@ const unredirected = (command: string) => {
   }
   return out
 }
+// The words with the shell's plain variables put in, as set earlier in the same command (`S=/plug/codopus/bin/screen; N=t; $S $N
+// click e5`): 10 Dec, Clipify's Approve was pressed that way, read as no press, and asked "Can I click "Got it" and another button?"
+const withVariables = (list: string[][]) => {
+  const set = new Map<string, string>()
+  return list.map(words => {
+    if (words.every(one => /^[A-Za-z_]\w*=/.test(one))) for (const one of words) set.set(one.slice(0, one.indexOf('=')), one.slice(one.indexOf('=') + 1))
+    return words.map(one => {
+      const name = /^\$(?:([A-Za-z_]\w*)|\{([A-Za-z_]\w*)\})$/.exec(one)
+      return name ? (set.get(name[1] ?? name[2] ?? '') ?? one) : one
+    })
+  })
+}
 export const screenCalls = (command: string): ScreenCall[] =>
-  shellWords(unredirected(command)).flatMap(words => {
+  withVariables(shellWords(unredirected(command))).flatMap(words => {
     const i = commandAt(words)
     const head = progName(words[i] ?? '')
     if (['bash', 'sh', 'zsh'].includes(head) && words[i + 1] === '-c') return screenCalls(words[i + 2] ?? '')
@@ -1069,17 +1081,19 @@ export const CONFIRM_RAN = (yes: string) => `{name} pressed "${yes}" on the conf
 export const CONFIRM_SAID = "Codopus holds every payment, sent email, delete and deploy for the person's own press on a confirmation card. Don't ask them first: prepare everything up to the last press, then make it, and Codopus asks."
 
 // ---- The plain words of a command Claude Code blocked ----
-// The card asks one plain question that names the act, as a person would ask it: "Press “Agree and continue” on
-// dashboard.stripe.com?", "Can I install the ffmpeg tool on this Mac?" (10 Dec, the person, of "Claude Code blocked this command. Run it
-// anyway?" over What it does, What it changes, Can it be undone and "Blocked as “Destructive or Unwanted Actions”": "I don't care
-// if it can be undone or not. I don't care what it changes ... I need to see: should I click the button to accept the terms?
-// Something way more simple"). A press on my own screen is read from the screen itself, never guessed; any other
-// command is put into a question by a small model, from the command alone and what the task said it is. Under the question:
-// one sentence of what it is for, any money, and one line of why it asks. The command itself stays under them, folded
+// The card asks one plain question that names the act, as a person would ask it: "May I approve 78 cash-outs in Clipify's admin,
+// $1,796.84 in total?", "May I press “Agree and continue” on dashboard.stripe.com?" (10 Dec, the person, of "Claude Code blocked this
+// command. Run it anyway?" over What it does, What it changes, Can it be undone and "Blocked as “Destructive or Unwanted Actions”":
+// "I don't care if it can be undone or not. I don't care what it changes ... I need to see: should I click the button to accept the
+// terms? Something way more simple"; and of "Can I click "Got it" and another button in the Clipify screen session?": "It should
+// say, "May I do this?" and then I should see exactly what it wants"). The act is the task's own words for its call where they are
+// plain words; a press on my own screen is read from the screen itself, never guessed, and pictured; any other command is put into
+// a question by a small model, from the command, what the task said it is and the to-do it is on. Under the question: what it
+// presses or is for, any money, and one line of why it asks. The command itself stays under them, folded
 export const PLAIN_SYSTEM =
-  'You turn one shell command into a question for a person who does not read code, who then decides whether to let it run. Answer with exactly three lines, each starting with its label. "Ask:" the question itself: at most 14 words, in the first person, starting with "Can I", ending in "?", naming the thing plainly, as in "Can I install the ffmpeg tool on this Mac?" or "Can I send the test email to sam@example.com?". "Does:" what it is for, in one plain sentence of at most 20 words, in the first person ("I ..."), never each step. "Money:" any amount, with from and to, or "None". Name sites, files and accounts plainly. Say only what the command shows: no code, flags or jargon, and never "apparently", "seems", "likely" or "may".'
-export const plainPrompt = (command: string, description: string, reason: string) =>
-  `What the task called it: ${description || '(nothing)'}\nWhy Claude Code stopped it: ${reason || '(no reason given)'}\nThe command:\n${cut(command, 3000)}`
+  'You turn one shell command into a question for a person who does not read code, who then decides whether to let it run. Answer with exactly three lines, each starting with its label. "Ask:" the question itself: at most 16 words, in the first person, starting with "May I", ending in "?", naming exactly what it does, with the counts and sums the command or the task\'s words show, as in "May I install the ffmpeg tool on this Mac?" or "May I send the test email to sam@example.com?". "Does:" what it is for, in one plain sentence of at most 20 words, in the first person ("I ..."), never each step. "Money:" any amount, with from and to, or "None". Name sites, files and accounts plainly. Say only what the command and the task\'s words show: no code, flags or jargon, and never "apparently", "seems" or "likely".'
+export const plainPrompt = (command: string, description: string, reason: string, step = '') =>
+  `What the task called it: ${description || '(nothing)'}\nThe to-do the task is on: ${step || '(none)'}\nWhy Claude Code stopped it: ${reason || '(no reason given)'}\nThe command:\n${cut(command, 3000)}`
 export type Plain = { ask: string; lines: string[] }
 export const plainLines = (answer: string): Plain | undefined => {
   const said = (label: string) => oneLine(new RegExp(`^\\s*\\**${label}\\**\\s*:\\s*(.+)$`, 'im').exec(answer)?.[1] ?? '').replace(/\*+/g, '').trim()
@@ -1088,17 +1102,31 @@ export const plainLines = (answer: string): Plain | undefined => {
   if (!ask || !does || /\b(?:apparent(?:ly)?|seems?|seemingly)\b/i.test(`${ask} ${does}`)) return undefined
   return { ask: `${cut(ask.replace(/[?.!\s]+$/, ''), 120)}?`, lines: [cut(does, 180), ...(money && !/^none\b/i.test(money) ? [`**Money:** ${cut(money, 200)}`] : [])] }
 }
-export const BLOCKED_PLAIN_ASK = 'Can I run this command?'
+export const BLOCKED_PLAIN_ASK = 'May I run this command?'
 export const plainFallback = (description: string): Plain => ({ ask: BLOCKED_PLAIN_ASK, lines: [description ? `What it is for: ${cut(oneLine(description), 180)}` : "I didn't say what it is for: read it under Show the command before you allow it."] })
-export const BLOCKED_WHY = "Claude Code's safety check stops me from doing this by myself, so I ask you. Allow does it once."
-// A press on my own screen that Claude Code stopped: the question names the button and the site as the screen reads them
-// (`aim`, which says them for any press), and its picture is that screen with the button marked
-export const blockedPress = (aim: Aim, pictured: boolean): Plain | undefined => {
-  const name = oneLine(aim.button ?? '')
-  if (!name) return undefined
-  const button = `“${cut(name, 60)}”`
-  const where = aim.site ? ` ${aim.app === true ? 'in' : 'on'} ${aim.site}` : ''
-  return { ask: `Can I press ${button}${where}?`, lines: [pictured ? `The picture is my screen as it is now, with ${button} marked in red.` : `I want to press ${button}${where}, on my own screen.`] }
+export const BLOCKED_WHY = "Claude Code's safety check stops me from doing this by myself, so I ask you. Allow does exactly this, once, and I carry on from there."
+// The task's own words for its call as the act a question names, where they are plain words a person reads (a verb first, no code,
+// flags, paths or shell variables; a sum in dollars is fine): "Approve 78 cash-outs in Clipify's admin, $1,796.84 in total" is
+// "approve 78 cash-outs in Clipify's admin, $1,796.84 in total"; '' for none
+export const plainAct = (said = '') => {
+  const what = oneLine(said).replace(/[\s.!?:;,]+$/, '')
+  if (!/^[A-Z][a-z]+ \S/.test(what) || what.length > 160 || /[`|;&<>{}\\]|\$[A-Za-z_{(]|\s--?\w|(?:^|\s)[~.]?\/\w|\b[a-z]+_[a-z_]+\b/.test(what)) return ''
+  return `${what.charAt(0).toLowerCase()}${what.slice(1)}`
+}
+export const mayAsk = (act: string) => `May I ${act}?`
+// A press on my own screen that Claude Code stopped: the presses by their buttons and the site as the screen reads them (`aim`, which
+// says them for any press), the last one pictured with that button marked. The question is the task's own act where it gave one,
+// else the press itself
+export const blockedPress = (aims: Aim[], pictured: boolean, act = ''): Plain | undefined => {
+  const named = aims.filter(aim => oneLine(aim.button ?? ''))
+  const last = named.at(-1)
+  if (!last) return undefined
+  const buttons = named.map(aim => `“${cut(oneLine(aim.button ?? ''), 60)}”`)
+  const presses = buttons.length === 1 ? (buttons[0] ?? '') : `${buttons.slice(0, -1).join(', ')}, then ${buttons.at(-1) ?? ''}`
+  const where = last.site ? ` ${last.app === true ? 'in' : 'on'} ${last.site}` : ''
+  const shown = pictured ? `The picture is my screen as it is now, with ${buttons.at(-1) ?? ''} marked in red.` : ''
+  if (act) return { ask: mayAsk(act), lines: [`To do it I press ${presses}${where}, on my own screen.${shown ? ` ${shown}` : ''}`] }
+  return { ask: `May I press ${presses}${where}?`, lines: [shown || `I want to press ${presses}${where}, on my own screen.`] }
 }
 // An admin command is asked in the first person by what it is for, in the task's own words for the call, with the command under
 // Show the command (10 Dec, the person, of a card that showed six lines of shell: "something like this needs to be in english. I
@@ -1157,6 +1185,14 @@ export const REFUSAL_ANSWERED = (command: string, said: string, isReply: boolean
   `${isReply ? `{Name} replied in words when asked whether to run the command Claude Code refused you (${cut(oneLine(command), 200)}): ${said}` : `{Name} pressed "Don't allow" on the command Claude Code refused you (${cut(oneLine(command), 200)}).`} It stays refused: don't do it, nor reach its result another way. Carry on without it, and say in your report what was left out.`
 export const RUN_GONE = (command: string) =>
   `{Name} pressed "Allow" for the command Claude Code refused you (${cut(oneLine(command), 200)}), but Codopus no longer keeps that command, so it did not run. If you still need it, run exactly the same command again: Claude Code refuses it, your card asks {name} afresh, and their press runs it. Don't reach its result another way.`
+// What a task is told as Claude Code refuses it a command its card then asks for, so it waits for the answer instead of handing the
+// job back (10 Dec: Clipify's approvals were blocked, the task stopped its screen and handed in "the approvals are left for you",
+// and the person's Allow a moment later ran the press on a screen that was gone)
+export const BLOCKED_ON_CARD =
+  "Codopus puts this very command on {name}'s card as a plain question, \"May I ...?\", in your description's words, with Allow and Don't allow. Don't run it or reach its result another way, and don't hand in or leave the job to {name} while it waits: carry on with what doesn't need it, then end your step, keeping all it needs (its screen) as it is. Their Allow runs this command once, as theirs, and its output comes to you as a message to carry on from; Don't allow comes to you too."
+// The hand-back refused while one waits for that answer
+export const NOT_HANDED_BLOCKED = (commands: string[]) =>
+  `Not handed in: ${commands.length === 1 ? 'a command Claude Code refused you waits' : `${commands.length} commands Claude Code refused you wait`} for {name}'s answer on your card (${commands.map(one => `"${cut(oneLine(one), 120)}"`).join('; ')}). Don't hand the job back to them: end your step, keeping all it needs (its screen) as it is. Their Allow runs it once and its output comes to you as a message to carry on from; Don't allow comes to you too, and then you finish without it.`
 export const REFUSAL_WORDS = (command: string, said: string) =>
   `{Name} wrote to you about the command Claude Code refused you (${cut(oneLine(command), 200)}), which waits on your card for their Allow: “${said}”\nAnswer them with the \`ask\` tool: \`text\` (one plain line) and \`details\` (what it does and why, in everyday words), no \`choices\`. Codopus shows it inside that permission: only their press on Allow runs the command. Don't run it, or another way to the same end, yourself. With nothing else to do, end your step.`
 // The admin gate's seal: one HMAC per message under the gate's own key (gate.tsx)
