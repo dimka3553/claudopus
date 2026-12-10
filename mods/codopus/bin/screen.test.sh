@@ -66,8 +66,6 @@ cat > "$tmp/page.html" <<'HTML'
 <div id=p style="position:absolute;left:0;top:320px;width:300px;height:100px;background:#ccd"></div>
 <div id=roll style="position:absolute;left:320px;top:320px;width:300px;height:100px;overflow:auto"><div style="height:2000px"></div></div>
 <div id=d style="position:absolute;left:640px;top:320px;width:60px;height:60px;background:#c33"></div>
-<div id=pad style="position:absolute;left:560px;top:440px;width:230px;height:80px;background:#dfd"></div>
-<div id=tools onclick="document.body.dataset.tool=event.target.title" style="position:absolute;left:820px;top:440px;width:60px;height:60px"><div class=tool title="Rectangle" style="display:inline-block;width:24px;height:24px;background:#ddd"></div><div class=tool title="Ellipse" style="display:inline-block;width:24px;height:24px;background:#bbb"></div></div>
 <svg style="display:none"><symbol id="icon-trash" viewBox="0 0 16 16"><path d="M3 4h10M4 4l1 10h6l1-10"/></symbol></svg>
 <div style="position:absolute;left:0;top:440px;font:16px system-ui">
 <button onclick="document.body.dataset.r='bin'" style="width:40px;height:40px"><svg width=16 height=16><use href="#icon-trash"/></svg></button>
@@ -81,7 +79,6 @@ let from = null
 d.onpointerdown = e => { from = [e.clientX - d.offsetLeft, e.clientY - d.offsetTop]; d.setPointerCapture(e.pointerId) }
 d.onpointermove = e => { if (from && e.isTrusted) { d.style.left = e.clientX - from[0] + 'px'; d.style.top = e.clientY - from[1] + 'px' } }
 d.onpointerup = () => from = null
-pad.onpointermove = e => { if (e.buttons && e.isTrusted) { const x = Math.round(e.clientX); pad.dataset.most = Math.max(+(pad.dataset.most || 0), x); pad.dataset.last = x; pad.dataset.shift = e.shiftKey } }
 </script>
 HTML
 "$screen" t start --size 1024x700 > "$tmp/log" 2>&1 &
@@ -136,16 +133,19 @@ ok 'a click is a real press at that very spot, on a part that is no button' 'unt
 ok 'the wheel scrolls what is under it' 'until_ 3 "[ \"\$(\"$screen\" t js roll.scrollTop)\" = 240 ]"'
 "$screen" t drag $((wx + 670)) $((wy + bars + 350)) $((wx + 870)) $((wy + bars + 390)) >/dev/null
 ok 'a drag moves what it holds' 'until_ 3 "[ \"\$(\"$screen\" t js d.offsetLeft)\" = 840 ]"'
-out=$("$screen" t drag $((wx + 570)) $((wy + bars + 450)) $((wx + 780)) $((wy + bars + 450)) $((wx + 570)) $((wy + bars + 510)) --shift)
-ok 'a drag through more points is one stroke through them all, with a key held when asked' 'echo "$out" | grep -q "dragged through 3 points" && until_ 3 "[ \"\$(\"$screen\" t js \"[pad.dataset.most>=770, pad.dataset.last<=580, pad.dataset.shift].join()\")\" = true,true,true ]"'
-out=$("$screen" t look)
-ok 'a small part with a title of its own inside a larger clickable box is read and pressed by that title' 'echo "$out" | grep -q "clickable \"Ellipse\"" && "$screen" t click Ellipse >/dev/null && until_ 3 "[ \"\$(\"$screen\" t js document.body.dataset.tool)\" = Ellipse ]"'
 # what the page itself knows: an icon's name, a slider set in one step, a message that came and went, the pointer resting on a part
 out=$("$screen" t look)
 ok 'a button that is only an icon is read with what its icon is called, and pressed by it' 'echo "$out" | grep -q "its icon called \"trash\"" && "$screen" t click trash >/dev/null && [ "$("$screen" t js "document.body.dataset.r")" = bin ]'
 ok 'a slider is read with its range' 'echo "$out" | grep -Eq "slider \"Volume\", at 30 \(from 0 to 100\)"'
 out=$("$screen" t set Volume 70)
 ok 'a slider is set in one step, which reads it back' '[ "$("$screen" t js "vol.value")" = 70 ] && echo "$out" | grep -q "70"'
+# a drawing program's parts, added here so the checks above read the page as it was: a pad that keeps where a stroke went, and a
+# box of tool buttons with a title each and no role, the box taking the press
+"$screen" t js "document.body.insertAdjacentHTML('beforeend', '<div id=pad style=\"position:absolute;left:560px;top:440px;width:230px;height:80px;background:#dfd\"></div><div id=tools onclick=\"document.body.dataset.tool=event.target.title\" style=\"position:absolute;left:820px;top:440px;width:60px;height:60px\"><div class=tool title=Rectangle style=\"display:inline-block;width:24px;height:24px;background:#ddd\"></div><div class=tool title=Ellipse style=\"display:inline-block;width:24px;height:24px;background:#bbb\"></div></div>'); const pad = document.getElementById('pad'); pad.onpointerdown = e => { pad.held = e.isTrusted; pad.dataset.shift = e.shiftKey }; pad.onpointerup = () => pad.held = false; pad.onpointermove = e => { if (pad.held && e.isTrusted) { const x = Math.round(e.clientX); pad.dataset.most = Math.max(+(pad.dataset.most || 0), x); pad.dataset.last = x; pad.dataset.shift = pad.dataset.shift == 'true' && e.shiftKey } }; 'added'" >/dev/null
+out=$("$screen" t look --whole)
+ok 'a small part with a title of its own inside a larger clickable box is read and pressed by that title' 'echo "$out" | grep -q "clickable \"Ellipse\"" && "$screen" t click Ellipse >/dev/null && until_ 3 "[ \"\$(\"$screen\" t js document.body.dataset.tool)\" = Ellipse ]"'
+out=$("$screen" t drag $((wx + 570)) $((wy + bars + 450)) $((wx + 780)) $((wy + bars + 450)) $((wx + 570)) $((wy + bars + 510)) --shift --quiet)
+ok 'a drag through more points is one stroke through them all, with a key held when asked' 'echo "$out" | grep -q "dragged through 3 points" && until_ 3 "[ \"\$(\"$screen\" t js \"[pad.dataset.most>=770, pad.dataset.last<=580, pad.dataset.shift].join()\")\" = true,true,true ]"'
 out=$("$screen" t click Keep)
 ok 'a press answers once the page has settled, with what it said for a moment' 'echo "$out" | grep -q "the page said" && echo "$out" | grep -q "Saved fine"'
 "$screen" t hover Fee >/dev/null

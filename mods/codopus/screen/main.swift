@@ -5669,8 +5669,10 @@ func allowScripts(_ profile: String, dir: String = "Default") {
 /// while, and is loaded again when it comes in front (10 Dec: a screen's browser held about 1.4 GB with two pages open, and
 /// the Mac runs three such screens at once). It is Chrome's, kept in its Local State, so a change made in its settings stays.
 func freesMemory(_ profile: String) {
+    // (only into a Local State the browser made: one made here for a new profile, holding nothing else, opened Chrome on its
+    // profile picker instead of the page; a new profile has it from its second start)
     let path = profile + "/Local State"
-    var o = (FileManager.default.contents(atPath: path).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]) ?? [:]
+    guard let data = FileManager.default.contents(atPath: path), var o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], o["profile"] != nil else { return }
     var t = o["performance_tuning"] as? [String: Any] ?? [:]
     var m = t["high_efficiency_mode"] as? [String: Any] ?? [:]
     guard m["state"] == nil else { return }
