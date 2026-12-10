@@ -2,6 +2,11 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.481 · 10 December 2026
+- Painting, clicking and typing in a web page now happen on the task's own screen, not in the app's browser pane, even when other rules point at the pane, so you can watch from View screen.
+- A task whose helper started the screen now shows View screen on its card, so you can always open it.
+- A task's screen no longer opens on Chrome's Restore box, and its first picture no longer fails for want of a folder.
+
 ## 0.2.480 · 10 December 2026
 - Tasks no longer type check or build the same project side by side: a second check of the same folder waits for the first and then takes a fraction of the time. On 10 Dec four type checks of one folder ran together for 15 to 18 minutes each and held about 5 GB of memory apiece.
 - On battery, half as many of the tasks' heavy commands run at once (three on an 18-core Mac instead of six), so the Mac stays cooler and lasts longer.

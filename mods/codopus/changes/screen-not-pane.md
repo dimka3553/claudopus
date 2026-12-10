@@ -1,3 +1,0 @@
-- Painting, clicking and typing in a web page now happen on the task's own screen, not in the app's browser pane, even when other rules point at the pane, so you can watch from View screen.
-- A task whose helper started the screen now shows View screen on its card, so you can always open it.
-- A task's screen no longer opens on Chrome's Restore box, and its first picture no longer fails for want of a folder.
