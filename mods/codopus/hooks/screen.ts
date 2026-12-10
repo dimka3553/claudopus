@@ -3,19 +3,35 @@
 // The screen a card serves now, by name: its background command `…/bin/screen NAME start`, for as long as that runs (the card
 // drops the command as it ends, so the screen is never said to be there once it has gone)
 const START = /(?:^|[\s'"/\\])bin[\\/]screen['"]?\s+([A-Za-z0-9][A-Za-z0-9._-]*)\s+start\b/
+// A command read with the shell's plain variables put in, as set earlier in the same command: 10 Dec, a task started its screen as
+// `B=/…/bin; $B/screen NAME start`, so its card showed it as a server with no View screen, and its Touch ID question was told it
+// had no screen and showed only Answer in words
+const SET = /(?:^|[\s;&|(])([A-Za-z_]\w*)=(?:'([^']*)'|"([^"$`\\]*)"|([^\s;&|'"`$()<>]*))(?=[\s;&|)]|$)/g
+export const withValues = (command: string) => {
+  if (!command.includes('$')) return command
+  const set = [...command.matchAll(SET)].map(m => ({ at: m.index ?? 0, name: m[1] ?? '', value: m[2] ?? m[3] ?? m[4] ?? '' }))
+  return set.length
+    ? command.replace(/\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))/g, (whole, braced: string | undefined, plain: string | undefined, at: number) => {
+        const name = braced ?? plain
+        let value: string | undefined
+        for (const one of set) if (one.name === name && one.at < at) value = one.value
+        return value ?? whole
+      })
+    : command
+}
 export const screenOf = (card: { bg?: { cmd?: string }[] } | undefined): string | undefined => {
   for (const one of card?.bg ?? []) {
-    const name = START.exec(one.cmd ?? '')?.[1]
+    const name = START.exec(withValues(one.cmd ?? ''))?.[1]
     if (name) return name
   }
   return undefined
 }
-export const isScreenStart = (cmd: string) => START.test(cmd)
+export const isScreenStart = (cmd: string) => START.test(withValues(cmd))
 // A task's screen is its own: the screens a command names (`…/bin/screen NAME verb`), and the first of them that a card not of
 // the asking task's own serves, with that card (10 Dec, the person: "I need you to make sure that the screens are individual to
 // the agent"; nothing had stopped a task from pressing on the screen of another task of its chat by naming it)
 const NAMED = /(?:^|[\s'"/\\])bin[\\/]screen['"]?\s+([A-Za-z0-9][A-Za-z0-9._-]*)\s+[a-z]/g
-export const screensNamed = (command: string) => [...new Set([...command.matchAll(NAMED)].map(m => m[1] ?? ''))].filter(Boolean)
+export const screensNamed = (command: string) => [...new Set([...withValues(command).matchAll(NAMED)].map(m => m[1] ?? ''))].filter(Boolean)
 export const othersScreen = <T extends { bg?: { cmd?: string }[] }>(command: string, cards: T[], isOwn: (card: T) => boolean): { name: string; card: T } | undefined => {
   for (const name of screensNamed(command)) {
     const serving = cards.filter(one => screenOf(one) === name)
@@ -95,7 +111,7 @@ export const SCREEN_STOPPED = (who: string, them: string) =>
 // A task's own command that opens the person's window onto its screen: that window is the person's, opened from View screen when
 // the task asks for them, never by the task (7 Dec, the person: "show me that screen only when it really needs me")
 const VIEW = /(?:^|[\s'"/\\])bin[\\/]screen['"]?\s+[A-Za-z0-9][A-Za-z0-9._-]*\s+view\b/
-export const opensView = (command: string) => VIEW.test(command)
+export const opensView = (command: string) => VIEW.test(withValues(command))
 export const NO_VIEW = (who: string) =>
   `Not run: ${who}'s window onto your screen opens only from View screen, when you need them, or whenever they want to look. Do your part there yourself, and when only they can do a step, open its page and ask with \`ask\` and \`screen: true\`, which gives your question that button.`
 
@@ -103,6 +119,15 @@ export const NO_VIEW = (who: string) =>
 export const SCREEN_ASKED = (who: string, runner: string, name: string, isOpen = false) =>
   `${isOpen ? ` As it asks for a fingerprint, the window onto your screen was opened in front of ${who} at once, their hands on it, with no press of theirs.` : ''}`
   + ` It has a View screen button and no others: a press opens a window onto your screen in front of everything on ${who}'s own screen, their mouse and keyboard working it, and your clicks and keys there are refused until they hand it back. Their Hand back is the answer: it comes to you as their press of "${HANDED_BACK}", and the screen is yours again. If they answer in words instead, take the screen back with \`${runner} ${name} back\`. Closing that window is no Hand back: you are told, and the question stays open. After a Hand back, look at the screen yourself: where the step is not done, ask again the same way, saying what the page shows now.`
+// A question for what only the person's hands do on the task's screen is about that screen, said with `screen` or not, while one
+// serves (10 Dec: a Touch ID question with no View screen left the person nothing to press)
+const HANDS_THERE = /\b(?:touch id|face id|fingerprint|passkey|captcha|security key|i'?m not a robot)\b/i
+export const handsOnScreen = (words: string) => HANDS_THERE.test(words)
+// Touch ID's prompt, for a passkey or a password the Mac fills in, shows on the task's screen, over its browser, and takes the
+// finger on the person's own Mac's sensor (9 and 10 Dec, passkeys made and used that way): the question says where the prompt is
+const TOUCH = /\b(?:touch id|fingerprint|passkey)\b/i
+export const asksTouch = (words: string) => TOUCH.test(words)
+export const TOUCH_LINE = "The Touch ID prompt is in the window that opens. Put your finger on your Mac's Touch ID sensor, then press Hand back."
 export const SCREEN_MISSING = (runner: string) =>
   ` \`screen\` was left out: you have no screen of your own running. Start one in the background with \`${runner} NAME start\`, open the page there, then ask again.`
 

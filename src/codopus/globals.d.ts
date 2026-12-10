@@ -1102,4 +1102,7 @@ declare global {
   export import pageBack = M48.pageBack
   export import claimsScreen = M48.claimsScreen
   export import screenClaimBack = M48.screenClaimBack
+  export import handsOnScreen = M48.handsOnScreen
+  export import asksTouch = M48.asksTouch
+  export import TOUCH_LINE = M48.TOUCH_LINE
 }
