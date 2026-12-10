@@ -6771,7 +6771,14 @@ extension Screen {
                     let k = CGFloat(img.width) / max(1, size.width), px = r.insetBy(dx: -4, dy: -4).applying(CGAffineTransform(scaleX: k, y: k)).integral
                     got = img.cropping(to: px).map { phrasesDrawn($0).map(\.text).joined(separator: " ") } ?? ""
                 }
-                if plain(got).contains(plain(want)) { return "\(w[0]) holds \"\(oneLine(got, 60))\"" }
+                // (a number is the same number however it is drawn: 2.000 for 2, 1,000 where the picture reads a point as a comma)
+                func number(_ t: String) -> Double? {
+                    let n = plain(t).replacingOccurrences(of: #"(\d),(\d)"#, with: "$1.$2", options: .regularExpression)
+                    guard let r = n.range(of: #"-?\d+(\.\d+)?"#, options: .regularExpression) else { return nil }
+                    return Double(n[r])
+                }
+                let holds = number(want).map { a in number(got).map { abs($0 - a) < 0.0005 } ?? false } ?? plain(got).contains(plain(want))
+                if holds { return "\(w[0]) holds \"\(oneLine(got, 60))\"" }
                 if Date() >= until { break }
                 try? await Task.sleep(nanoseconds: 200_000_000)
             }
