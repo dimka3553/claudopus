@@ -205,17 +205,22 @@ export const taskStand = (ui: Ui, o: StandOpts): Node => {
   const done = kept.filter(item => item.state === 'done').length
   const doing = o.items.find(item => item.state === 'doing')
   const said = [doing && o.isWorking ? doing.text : '', o.where].filter(Boolean)
-  if (!o.items.length && !said.length && !o.doing) return null
+  if (!o.items.length && !said.length && !o.doing && !o.isWorking) return null
   return (
     <ui.Box key="part-todos" flexDirection="column" gap={1}>
-      {o.isWorking && (said.length || o.doing) ? (
+      {/* While it works, what it does this moment keeps its one row, empty as it thinks: the row coming with each call and going
+          with each thought moved everything under it, its chat too, up and down a row as the person read (10 Dec, "it jitters up
+          and down randomly") */}
+      {o.isWorking ? (
         <ui.Box key="stand-now" flexDirection="row" alignItems="flex-start" gap={1}>
           {o.dots('live-doing')}
           <ui.Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
             {said.map((text, n) => (
               <ui.Text key={`stand-${n}`} wrap="wrap" bold={n === 0 && Boolean(doing)}>{text}</ui.Text>
             ))}
-            {o.doing && !said.includes(o.doing) ? <ui.Text key="doing-now" dimColor wrap="truncate-end">{o.doing}</ui.Text> : null}
+            <ui.Box key="doing-now" height={1} overflow="hidden">
+              <ui.Text dimColor wrap="truncate-end">{o.doing && !said.includes(o.doing) ? o.doing : ' '}</ui.Text>
+            </ui.Box>
           </ui.Box>
         </ui.Box>
       ) : null}
