@@ -15,6 +15,7 @@ import { copyOf, download, windowsAppData, windowsEngine as windowsEngineOf, FAI
 import { changelogOf, fitted, isScreenDue, missedOf, previousOf, seenIn, TAB_BUDGET } from './changelog'
 import type { Version } from './changelog'
 import { tabMoveQueue } from './tabmoves'
+import { boxLet, boxLets, isTextHeld, paneDrawn, paneKept, PANE_USED, paneUsed, selectionNew, textHold, workOf } from './steady'
 import { callerOf, drawingShape, keyShown } from './record'
 import { questionSvg } from './question-svg'
 import { brailleOf, colorOf, doubledCells, glyphCells, quadCells, TERM_OCTO, TERM_OCTO_HEAD, TINY } from './term-cells'
@@ -66,7 +67,7 @@ import { ASK_QUEUED, CONFIRM_ALREADY, foldActs, nextUp, pressEndOf, goesOf, with
 import { CHAT_GH, CHAT_GIT, CHAT_LOOKS, CURL_LOCAL, isChatCurl, isChatOpen } from './chat-looks'
 import { compactNotices, HANDBACK_PRESS, isAfterHandback, isBareNotice, isQuietTurn, lineTurned, mcpInstructionsFor, noticesOf, quietNotices, resultMarks, resultsNotIn, resultTurnSays, RESULTS_SAID } from './notices'
 import { chosenBy, GO_AHEAD_MODEL, GO_AHEAD_SYSTEM, GO_AHEAD_WAIT, goAheadPrompt, goAheadRead, TYPED_GO_AHEAD, TYPED_NOT_GIVEN, TYPED_TALK, TYPED_WHICH_RELEASE, TYPED_WIDEST } from './typed-release'
-import { FILES_SINCE_SH, TIDY_FACTS_SH, OWN_FILES_RULE, RUN_END, limitText, runOutputOf, formOf, formKeys, handsForm, FORM_SERVICE, FORM_GIVEN, FORM_HEAD, FORM_LABEL, FILL_IT, WHOLE_SYSTEM, WHOLE_PROMPT, KEY_NOT_GIVEN, KEY_ANSWERED, BOX_AGAIN, sbosListed, plainName, KEY_WORDS, coreOf, sameKey, isKeyEntry, isKeyVariable, ENV_NAME, KEY_PASTE, KEY_WORD, isKeyName, namesWhole, askedIn, SECRET_RUNS, knownBack, keyNotes, KEY_GIVEN, DETAILS_STATE, signInOf, signRecord, SIGN_IN_GIVEN, SIGN_IN_HEAD, SIGN_IN_LABEL, signLabel, handsSignIn, diffCut, DIFF_OF, firstClause, BOX_LOOKS_KEY, WATCHER_STOPPED, NOT_STARTED, CATCH_UP_LOG, CATCH_UP_START, CATCH_UP_WINDOWS, BLOCKED_RELEASE_ASK, CONNECTOR_ASK, MOVED_SAID, UNREACHED, againWhy, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, OWN_TOOLS, ASK_RELAY, ASK_REPLIED, ASK_THIN, thinAsk, aboutOf, choicesOf, resultChoices, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, PUSH_ANSWERED, PUSH_PRESSED, PUSH_TOLD, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, SITE_STEPS, sendsToSite, stepsBack, ownStepsBack, ownCommandBack, fetchBack, KEY_NAME_BAD, KEY_FROM_LACKS, POINTS_BACK, ASK_SHOWN, BROWSER_APP, WINDOWED_IN_SCRIPT, APPLE_EVENTS_BROWSER, ON_THEIR_SCREEN, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED, notesIn, RUN_UNSEEN, SEAL_FOR, partsMissing, sitesIn, siteUnknown, NOT_HANDED_SITE, repeatOf, wordsBack, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf, AGENT_HEAD, PANEL_TOOLS, READ_TOOLS, WORK_TOOLS, KINDS, MORE_RULES, KIND_OF, ANSWER_FOR_CHAT, STEER, theirsAre, WOKE, SENT_OPENABLE, MEMORY_MOVE, NO_SWITCH_SAID, NO_EDIT_OWN_SAID, TALK_TURN, TALK_TYPED, TALK_KEY_TASK, TALK_START, CHAT_ONE_COMMAND, GATE_DENIED_TEXT, GATE_ENDED_TEXT, GATE_WORDS_TEXT, GATE_WORDS_AGAIN_TEXT, GATE_ALLOWED_LATER_TEXT, ADMIN_NOT_HERE_TEXT, NO_GATE_TOUCH_TEXT, PERSON_UNDONE_TEXT, RUN_NOT_STARTED, RUN_RUNNING, RUN_RAN } from './texts'
+import { URL_IN, PASTE_IN, DOCUMENT, KEY_DISTINCT, FILES_SINCE_SH, TIDY_FACTS_SH, OWN_FILES_RULE, RUN_END, limitText, runOutputOf, formOf, formKeys, handsForm, FORM_SERVICE, FORM_GIVEN, FORM_HEAD, FORM_LABEL, FILL_IT, WHOLE_SYSTEM, WHOLE_PROMPT, KEY_NOT_GIVEN, KEY_ANSWERED, BOX_AGAIN, sbosListed, plainName, KEY_WORDS, coreOf, sameKey, isKeyEntry, isKeyVariable, ENV_NAME, KEY_PASTE, KEY_WORD, isKeyName, namesWhole, askedIn, SECRET_RUNS, knownBack, keyNotes, KEY_GIVEN, DETAILS_STATE, signInOf, signRecord, SIGN_IN_GIVEN, SIGN_IN_HEAD, SIGN_IN_LABEL, signLabel, handsSignIn, diffCut, DIFF_OF, firstClause, BOX_LOOKS_KEY, WATCHER_STOPPED, NOT_STARTED, CATCH_UP_LOG, CATCH_UP_START, CATCH_UP_WINDOWS, BLOCKED_RELEASE_ASK, CONNECTOR_ASK, MOVED_SAID, UNREACHED, againWhy, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, OWN_TOOLS, ASK_RELAY, ASK_REPLIED, ASK_THIN, thinAsk, aboutOf, choicesOf, resultChoices, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, PUSH_ANSWERED, PUSH_PRESSED, PUSH_TOLD, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, SITE_STEPS, sendsToSite, stepsBack, ownStepsBack, ownCommandBack, fetchBack, KEY_NAME_BAD, KEY_FROM_LACKS, POINTS_BACK, ASK_SHOWN, BROWSER_APP, WINDOWED_IN_SCRIPT, APPLE_EVENTS_BROWSER, ON_THEIR_SCREEN, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED, notesIn, RUN_UNSEEN, SEAL_FOR, partsMissing, sitesIn, siteUnknown, NOT_HANDED_SITE, repeatOf, wordsBack, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf, AGENT_HEAD, PANEL_TOOLS, READ_TOOLS, WORK_TOOLS, KINDS, MORE_RULES, KIND_OF, ANSWER_FOR_CHAT, STEER, theirsAre, WOKE, SENT_OPENABLE, MEMORY_MOVE, NO_SWITCH_SAID, NO_EDIT_OWN_SAID, TALK_TURN, TALK_TYPED, TALK_KEY_TASK, TALK_START, CHAT_ONE_COMMAND, GATE_DENIED_TEXT, GATE_ENDED_TEXT, GATE_WORDS_TEXT, GATE_WORDS_AGAIN_TEXT, GATE_ALLOWED_LATER_TEXT, ADMIN_NOT_HERE_TEXT, NO_GATE_TOUCH_TEXT, PERSON_UNDONE_TEXT, RUN_NOT_STARTED, RUN_RUNNING, RUN_RAN } from './texts'
 import { mayHoldKept, adminCalls, BOX_READERS, BOX_WORDS, BOX_WRAPPERS, CHANGING_GIT, changesOf, commandAt, commandFolder, filesRun, isAdminPath, isDetaching, isPersonWait, KEYRING_PATH, KEYRING_WORD, releaseArgs, shellPieces, writtenBy, HOME_WORD, isKeychainRead, KEYCHAIN_READ, KEYCHAIN_READ_WINDOWS, MEMORY_OWN, MEMORY_PERSON, MEMORY_READERS, namesBoxes, namesMemory, pathOf, progName, pushesMain, RUNNERS, runnerAt, shellOs, shellWords, touchesBoxes, WINDOWS_HOME_WORD, WINDOWS_RUNNERS, windowsPath, wordIs, writesMemory } from './shell'
 import { meetDay, meetFolder, MEETINGS_DIR, TALK_PARKED, spokenOf, talkAbout, talkEventOf, talkTaken, TALK_SAID, typedMeet, typedPick } from './meetings'
 import type { Meet, MeetTask } from './meetings'
@@ -2202,7 +2203,6 @@ const cut = (text: string, most: number) => {
 const end = text.lastIndexOf(' ', most)
 return text.length <= most ? text : `${text.slice(0, end > most / 2 ? end : most)} …`
 }
-const URL_IN = /https?:\/\/[^\s<>()"'`…]*[^\s<>()"'`….,;:!?]/g
 const withLinks = (Link: ElementTable['Link'], text: string, key: string, whole = text) => {
 const full = new Set(whole.match(URL_IN) ?? [])
 const parts: (string | JSX.Element)[] = []
@@ -2216,7 +2216,6 @@ at = end
 parts.push(text.slice(at))
 return parts.filter(part => part !== '')
 }
-const PASTE_IN = [/`([^`\n]{2,300})`/g, URL_IN, /(?<![\w.%+-])[\w.%+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}/g, /(?<![\w/:.~-])[~.]{0,2}\/[\w.@%+~-]+(?:\/[\w.@%+~-]*)+|(?<!\w)[A-Za-z]:\\[^\s`'"<>|*]+/g, /(?<![\w./:@~-])[A-Za-z0-9][\w.:/-]{6,}[A-Za-z0-9](?![\w/@-])/g, /(?<![\w-])[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+(?![\w-])/g, /(?<![\w.:/-])\d{6,}(?!\w|[.,]\d|[:/-])/g]
 const pasteMemo = new Map<string, string[]>()
 const pasteValues = (text: string) => {
 const known = pasteMemo.get(text)
@@ -3100,7 +3099,6 @@ if (to) copies.set(written, isWindows && written.includes('\\') ? to.replace(/\/
 }
 return copies
 }
-const DOCUMENT = /\.(?:docx?|pdf|pptx?|xlsx?|csv|tsv|key|pages|numbers|od[tsp]|rtf|txt|md|html?|svg|mp4|mov|webm|m4v|mp3|wav|m4a|epub|zip)$/i
 const DOCUMENT_OWN = /\.(?:docx?|pdf|pptx?|xlsx?|key|pages|numbers|od[tsp]|rtf|mp4|mov|webm|m4v|mp3|wav|m4a|epub)$/i
 const documentsNamed = async ($: EngineInterface, text: string) => {
 const home = await homeOf($)
@@ -7244,10 +7242,13 @@ isTyping = false
 if (wasHeld) drawAgain($)
 }
 let isRedrawOwed = false
-const isBoxHeld = (at: number) => (Boolean(barOpen) && barBoxAt > 0 && at - barBoxAt < TYPING) || (paneBoxAt > 0 && at - paneBoxAt < TYPING)
+const isBoxHeld = (at: number) => (Boolean(barOpen) && barBoxAt > 0 && at - barBoxAt < TYPING) || (paneBoxAt > 0 && at - paneBoxAt < TYPING) || isTextHeld(at)
+const textHeld = ($: EngineInterface, at: number) => (textHold(at), $.clock.after(PANE_USED + 20, () => void (isRedrawOwed && drawAgain($))))
 const drawFresh = async ($: EngineInterface, isThroughTyping = false) => {
 const from = recording ? callerOf() : ''
-if (!isThroughTyping && isBoxHeld(await nowOf($))) return void ((isRedrawOwed = true), recordEvent($, 'redraw-owed'))
+const at = await nowOf($)
+if (!isThroughTyping && (await selectionNew(() => $.ui.selection(), at))) textHeld($, at)
+if (!isThroughTyping && isBoxHeld(at)) return void ((isRedrawOwed = true), recordEvent($, 'redraw-owed'))
 isRedrawOwed = false
 recordEvent($, 'redraw-all', { from })
 $.ui.invalidate('ui.render')
@@ -7264,6 +7265,7 @@ waiting.map(one => [one.agent, one.tool, one.seen ?? 0]), asked.length, [...prom
 const ENGAGED = 15_000
 let engagedAt = 0
 const isEngaged = (at: number) => engagedAt > 0 && at - engagedAt < ENGAGED
+const paneUseSign = (paneId: string, id = workOf(paneId, paneWork.get(paneId))) => JSON.stringify([presses, boxPresses, paneBoxKey(id), attachShape(id), pictureIn.has(paneId)])
 const isInUse = (at: number, offset: number) => isEngaged(at) && offset > 0
 const personSign = async ($: EngineInterface, lit: Lit) => {
 const ranFrom = runFrom()
@@ -7727,7 +7729,15 @@ return (
 let paneBoxAt = 0
 let paneBoxIn = ''
 const isPaneBox = (element: string | undefined) => /^details-.*-reply-/.test(element ?? '')
-const paneBoxKey = (id: string) => `details-${id}-reply-change-${replies.get(id) ?? 0}`
+const paneBoxKey = (id: string) => `details-${id}-reply-change-${replies.get(id) ?? 0}${boxLets(id)}`
+const boxLetGo = ($: EngineInterface, paneId: string, isAway: boolean) => {
+const id = workOf(paneId, paneWork.get(paneId))
+if (!id || !isAway || paneBoxIn !== paneId || !paneBoxAt) return
+boxLet(id)
+paneBoxAt = 0
+void log($, `${paneId}: its message box lets the cursor go`)
+;((typing += 1), (isTyping = false), drawAgain($, true))
+}
 const isPaneBoxHeld = (paneId: string, at: number) => paneBoxIn === paneId && paneBoxAt > 0 && at - paneBoxAt < BAR_BOX_HELD
 const paneBoxHeld = new Map<string, { id: string; shape: string; drawing: unknown }>()
 const paneBoxShape = (id: string) => JSON.stringify([paneBoxKey(id), attachShape(id), presses, boxPresses])
@@ -9171,7 +9181,6 @@ const boxRepliedAt = new Map<string, number>()
 const BOX_REPLY_TAKEN = 60_000
 const boxNameOf = (one: Asked) => one.name
 const isNameBox = (one: Asked) => one.kind === 'key' && !one.name
-const KEY_DISTINCT = /^(?:ghp_|gho_|ghu_|ghs_|ghr_|github_pat_|glpat-|xox[abprs]-|AKIA|ASIA|AIza|ya29\.|eyJ)[A-Za-z0-9_.-]{10,}/
 const KEY_SHORT = /^(?:sk|pk|rk|hf|npm|vck)[-_](?=(?:[^\d]*\d){2})[A-Za-z0-9_-]{12,}$/
 const KEY_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const KEY_IN_ADDRESS = /^[a-z][a-z0-9+.-]*:\/\/[^/\s:@]+:[^/\s@]+@/i
@@ -14377,24 +14386,6 @@ const panelOpened = async ($: EngineInterface) => {
 const opened = await showPanel($)
 return { text: opened.isPlaced ? 'Codopus opened its panel.' : nowhere('Codopus') }
 }
-const FOLLOW_SETTLED = 600
-const paneFollows = new Set<string>()
-const paneScrolledAt = new Map<string, number>()
-const followSettled = async ($: EngineInterface, pane: string, isEnd: boolean) => {
-const at = await nowOf($)
-paneScrolledAt.set(pane, at)
-if (!isEnd) return void paneFollows.delete(pane)
-if (paneFollows.has(pane)) return
-$.clock.after(FOLLOW_SETTLED, () => void (async () => {
-if (paneScrolledAt.get(pane) !== at || paneFollows.has(pane)) return
-const work = (await ownCards($)).find(one => workPaneOf(one.id) === pane && !one.chat)
-if (work?.status !== 'working') return
-paneFollows.add(pane)
-void log($, `task screen ${pane} keeps to its end: the person left it there`)
-const r = await $.ui.scroll({ in: pane, to: 'end' }).catch(err => ({ deny: String(err) }))
-if (r.deny) paneFollows.delete(pane)
-})().catch(() => undefined))
-}
 const commandHooks = (on: On) => {
 on('command.run', { command: 'codopus' }, async $ => panelOpened($))
 on('command.run', { command: 'claudopus' }, async $ => panelOpened($))
@@ -14405,6 +14396,12 @@ if (isInBarBox && (e.origin.kind === 'person' || barBoxAt === 0)) barBoxAt = awa
 const isInPaneBox = e.plugin === 'codopus' && isPaneBox(e.element)
 if (isInPaneBox && (e.origin.kind === 'person' || paneBoxAt === 0)) ((paneBoxAt = await nowOf($)), (paneBoxIn = e.requestId ?? ''))
 if (e.origin.kind === 'person' && (e.plugin === 'codopus' || e.plugin === undefined)) {
+if (e.requestId?.startsWith(WORK_PANE)) {
+const at = await nowOf($)
+paneUsed(e.requestId, at)
+if (e.element === undefined) textHeld($, at)
+else textHold(0)
+}
 if (e.plugin === 'codopus' && e.requestId === LIST && typeof e.element === 'string') keepPlace(e.element, await nowOf($))
 if (e.plugin === 'codopus') await engage($)
 if (e.plugin === 'codopus' && isTypedBox(e.element)) holdTimes($)
@@ -14421,14 +14418,18 @@ return next(e)
 on('ui.scroll', async ($, e, next) => {
 if (e.origin.kind === 'person' && e.requestId === LIST && Math.abs(e.by ?? 0) <= 8) keptPlace.clear()
 if (e.origin.kind === 'person' && (e.requestId === LIST || e.requestId.startsWith(WORK_PANE) || e.requestId.startsWith(FLOW_PANE))) await engage($)
-if (e.origin.kind === 'person' && e.requestId.startsWith(WORK_PANE)) await followSettled($, e.requestId, e.offset >= e.contentRows - e.bodyRows)
+if (e.origin.kind === 'person' && e.requestId.startsWith(WORK_PANE)) {
+const at = await nowOf($)
+paneUsed(e.requestId, at)
+if (isTextHeld(at)) textHeld($, at)
+boxLetGo($, e.requestId, e.offset < e.contentRows - e.bodyRows - 3)
+}
 return next(e)
 }).catch(($, e, next) => next(e))
 on('ui.select', { plugin: 'codopus' }, async ($, e, next) => (freeTimes($), next(e)))
 on('ui.close', async ($, e, next) => {
 const r = await next(e)
 if (e.id === LIST) (listOffsets.clear(), topPlaces.clear(), drawAgain($))
-if (e.id.startsWith(WORK_PANE)) (paneFollows.delete(e.id), paneScrolledAt.delete(e.id))
 if (e.id === LIST && e.origin.kind === 'person' && dir) await choosePanel($, false)
 if (e.id === LIST && dir) await log($, `panel closed in chat ${(await read($, me)).id || 'unknown'} by ${e.origin.kind === 'person' ? "the person's close (every chat follows it)" : `Codopus's own call (${e.origin.kind})`}`)
 return r
@@ -15810,6 +15811,10 @@ const shownKey = heldKey.replace(/\|[01]\|([01])$/, '|$1')
 const paneLine = `${paneId}|${e.surface}`
 const place = withoutScroll(shownKey)
 const recent = newestFor(paneLine, place)
+const useSign = paneId.startsWith(WORK_PANE) ? paneUseSign(paneId) : ''
+const useLeft = recent && useSign && e.surface === 'desktop' ? paneKept(paneLine, paneId, useSign, heldAt) : -1
+if (useLeft > 0) $.clock.after(useLeft, () => void drawFresh($))
+if (useLeft >= 0) return recent as Awaited<ReturnType<typeof next>>
 if (recent && paneId === LIST && isPressHeld(heldAt)) return ((listHeldAt = heldAt), (isPressMissed = true), recent as Awaited<ReturnType<typeof next>>)
 const lit = await seenNow($)
 const sign = paneId === LIST && e.surface === 'desktop' ? await personSign($, lit) : ''
@@ -17398,6 +17403,7 @@ if (id) paneBoxHeld.set(`${paneId}|${e.surface}`, { id, shape: paneBoxShape(id),
 else paneBoxHeld.delete(`${paneId}|${e.surface}`)
 }
 paneNewest.set(paneLine, { key: place, drawing })
+if (useSign) paneDrawn(paneLine, useSign)
 drawnPanes.set(paneId, { shape, content, at: heldAt, side: sideSign() })
 isMade = true
 if (paneId === LIST && upMade) ((upMade = false), (upFiles = new Map([...drawnFiles].filter(([path]) => !path.includes('/reports/')))))

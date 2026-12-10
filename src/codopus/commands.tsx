@@ -5,30 +5,6 @@ const panelOpened = async ($: EngineInterface) => {
   return { text: opened.isPlaced ? 'Codopus opened its panel.' : nowhere('Codopus') }
 }
 
-// A task's screen the person left at its end follows its end, asked once their scrolling has settled there (FOLLOW_SETTLED after its
-// last move), and once only until they move off it: asked in reply to each move, 50 ms after it, it landed while the wheel or the
-// trackpad still moved, and the app put the window back to the end under the person's hand and up again (10 Dec, the person: "it
-// springs me up", "it jitters up and down randomly"). A task that has ended grows no more, so its screen keeps to nothing
-const FOLLOW_SETTLED = 600
-const paneFollows = new Set<string>()
-const paneScrolledAt = new Map<string, number>()
-const followSettled = async ($: EngineInterface, pane: string, isEnd: boolean) => {
-  const at = await nowOf($)
-  paneScrolledAt.set(pane, at)
-  if (!isEnd) return void paneFollows.delete(pane)
-  if (paneFollows.has(pane)) return
-  $.clock.after(FOLLOW_SETTLED, () => void (async () => {
-    if (paneScrolledAt.get(pane) !== at || paneFollows.has(pane)) return
-    const work = (await ownCards($)).find(one => workPaneOf(one.id) === pane && !one.chat)
-    if (work?.status !== 'working') return
-    paneFollows.add(pane)
-    // (said in the log, so a screen that moved by itself shows whether Codopus moved it)
-    void log($, `task screen ${pane} keeps to its end: the person left it there`)
-    const r = await $.ui.scroll({ in: pane, to: 'end' }).catch(err => ({ deny: String(err) }))
-    if (r.deny) paneFollows.delete(pane)
-  })().catch(() => undefined))
-}
-
 const commandHooks = (on: On) => {
 
   on('command.run', { command: 'codopus' }, async $ => panelOpened($))
@@ -49,6 +25,13 @@ const commandHooks = (on: On) => {
     const isInPaneBox = e.plugin === 'codopus' && isPaneBox(e.element)
     if (isInPaneBox && (e.origin.kind === 'person' || paneBoxAt === 0)) ((paneBoxAt = await nowOf($)), (paneBoxIn = e.requestId ?? ''))
     if (e.origin.kind === 'person' && (e.plugin === 'codopus' || e.plugin === undefined)) {
+      // A task's screen clicked in is in use; a click on its plain text may begin a selection (textHeld)
+      if (e.requestId?.startsWith(WORK_PANE)) {
+        const at = await nowOf($)
+        paneUsed(e.requestId, at)
+        if (e.element === undefined) textHeld($, at)
+        else textHold(0)
+      }
       // A press begins with the focus moving onto the button: from then the panel holds still for it (engage)
       if (e.plugin === 'codopus' && e.requestId === LIST && typeof e.element === 'string') keepPlace(e.element, await nowOf($))
       if (e.plugin === 'codopus') await engage($)
@@ -72,8 +55,14 @@ const commandHooks = (on: On) => {
   on('ui.scroll', async ($, e, next) => {
     if (e.origin.kind === 'person' && e.requestId === LIST && Math.abs(e.by ?? 0) <= 8) keptPlace.clear()
     if (e.origin.kind === 'person' && (e.requestId === LIST || e.requestId.startsWith(WORK_PANE) || e.requestId.startsWith(FLOW_PANE))) await engage($)
-    // A working task's screen left at its end keeps to the end as its chat grows, as a chat does, until the person moves it again
-    if (e.origin.kind === 'person' && e.requestId.startsWith(WORK_PANE)) await followSettled($, e.requestId, e.offset >= e.contentRows - e.bodyRows)
+    // A task's screen is left where the person put it: the app refuses a move asked for outside their own input, so following its
+    // end from a timer moved nothing (10 Dec, recorded: seven asks, no move)
+    if (e.origin.kind === 'person' && e.requestId.startsWith(WORK_PANE)) {
+      const at = await nowOf($)
+      paneUsed(e.requestId, at)
+      if (isTextHeld(at)) textHeld($, at)
+      boxLetGo($, e.requestId, e.offset < e.contentRows - e.bodyRows - 3)
+    }
     // Every move is let through as it comes. The app's own moves back to a box that holds the cursor in a pane arrive here as the
     // person's, already drawn: refusing them only undid each one a moment later, a bounce worse than the pull (0.2.135, taken out).
     // The reply box is drawn in the bar above the prompt instead, where there is nothing to pull (asking.tsx, repliesInBar)
@@ -88,7 +77,6 @@ const commandHooks = (on: On) => {
     // and where what waited stood at its top: opened again, it is put together afresh
     if (e.id === LIST) (listOffsets.clear(), topPlaces.clear(), drawAgain($))
     // (a task's screen opened again starts where the app puts it, keeping to nothing)
-    if (e.id.startsWith(WORK_PANE)) (paneFollows.delete(e.id), paneScrolledAt.delete(e.id))
     if (e.id === LIST && e.origin.kind === 'person' && dir) await choosePanel($, false)
     // Every close of the list that comes here is said in the log with who closed it, so a panel that seemed to close by itself can be traced
     if (e.id === LIST && dir) await log($, `panel closed in chat ${(await read($, me)).id || 'unknown'} by ${e.origin.kind === 'person' ? "the person's close (every chat follows it)" : `Codopus's own call (${e.origin.kind})`}`)

@@ -838,7 +838,6 @@ const cut = (text: string, most: number) => {
 
 // Each web address in a text as a link to press, the rest as it stands: only an address whole in `whole` is linked, so one a
 // small card cut short is never a link to half an address
-const URL_IN = /https?:\/\/[^\s<>()"'`…]*[^\s<>()"'`….,;:!?]/g
 const withLinks = (Link: ElementTable['Link'], text: string, key: string, whole = text) => {
   const full = new Set(whole.match(URL_IN) ?? [])
   const parts: (string | JSX.Element)[] = []
@@ -858,7 +857,6 @@ const withLinks = (Link: ElementTable['Link'], text: string, key: string, whole 
 // ARN, a hash, a ticket), keys' names, account and case numbers. The app lets nobody select a pane's text, so each gets a button
 // that copies it (pasteRow). The first kind to find a stretch keeps it, so a number in an address is not offered again. Each text
 // is looked at once and remembered (27 Nov: the person could not copy an account number, a case number or an email from a question)
-const PASTE_IN = [/`([^`\n]{2,300})`/g, URL_IN, /(?<![\w.%+-])[\w.%+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}/g, /(?<![\w/:.~-])[~.]{0,2}\/[\w.@%+~-]+(?:\/[\w.@%+~-]*)+|(?<!\w)[A-Za-z]:\\[^\s`'"<>|*]+/g, /(?<![\w./:@~-])[A-Za-z0-9][\w.:/-]{6,}[A-Za-z0-9](?![\w/@-])/g, /(?<![\w-])[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+(?![\w-])/g, /(?<![\w.:/-])\d{6,}(?!\w|[.,]\d|[:/-])/g]
 const pasteMemo = new Map<string, string[]>()
 const pasteValues = (text: string) => {
   const known = pasteMemo.get(text)

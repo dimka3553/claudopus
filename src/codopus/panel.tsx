@@ -226,6 +226,10 @@ const panelHooks = (on: On) => {
     const paneLine = `${paneId}|${e.surface}`
     const place = withoutScroll(shownKey)
     const recent = newestFor(paneLine, place)
+    const useSign = paneId.startsWith(WORK_PANE) ? paneUseSign(paneId) : ''
+    const useLeft = recent && useSign && e.surface === 'desktop' ? paneKept(paneLine, paneId, useSign, heldAt) : -1
+    if (useLeft > 0) $.clock.after(useLeft, () => void drawFresh($))
+    if (useLeft >= 0) return recent as Awaited<ReturnType<typeof next>>
     // A press under way: the drawing on screen, the one last made for this pane on this surface, focused or not
     // (of this size and place: a pane resized or scrolled meanwhile is drawn afresh). Given before anything is read, so it is
     // answered at once: given after the pane's reads, it came too late under load and a newer ask dropped it
@@ -2241,6 +2245,7 @@ const panelHooks = (on: On) => {
       else paneBoxHeld.delete(`${paneId}|${e.surface}`)
     }
     paneNewest.set(paneLine, { key: place, drawing })
+    if (useSign) paneDrawn(paneLine, useSign)
     drawnPanes.set(paneId, { shape, content, at: heldAt, side: sideSign() })
     isMade = true
     // (the files where updating stands was just read from stay watched while that is kept: upKept)

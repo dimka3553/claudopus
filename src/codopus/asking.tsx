@@ -199,11 +199,17 @@ const freeTimes = ($: EngineInterface) => {
 let isRedrawOwed = false
 // Only the bar's box: a box in a pane is drawn again with its pane as before. The hold ends TYPING after the last letter or focus,
 // as the app may say nothing when the cursor leaves; a letter typed after that holds it again at once
-const isBoxHeld = (at: number) => (Boolean(barOpen) && barBoxAt > 0 && at - barBoxAt < TYPING) || (paneBoxAt > 0 && at - paneBoxAt < TYPING)
+const isBoxHeld = (at: number) => (Boolean(barOpen) && barBoxAt > 0 && at - barBoxAt < TYPING) || (paneBoxAt > 0 && at - paneBoxAt < TYPING) || isTextHeld(at)
+// Nor while the person selects text on a task's screen: a drawing built under a selection takes it away, and one built while the
+// mouse is held starts it again from the screen's first line (10 Dec, measured). Seen as the focus moving onto a screen's plain
+// text, or the selected text changing; ends TEXT_HELD after the last, or at a press or a box taking the cursor
+const textHeld = ($: EngineInterface, at: number) => (textHold(at), $.clock.after(PANE_USED + 20, () => void (isRedrawOwed && drawAgain($))))
 const drawFresh = async ($: EngineInterface, isThroughTyping = false) => {
   // (what called for it, read before anything is waited for: after a wait the stack names nothing)
   const from = recording ? callerOf() : ''
-  if (!isThroughTyping && isBoxHeld(await nowOf($))) return void ((isRedrawOwed = true), recordEvent($, 'redraw-owed'))
+  const at = await nowOf($)
+  if (!isThroughTyping && (await selectionNew(() => $.ui.selection(), at))) textHeld($, at)
+  if (!isThroughTyping && isBoxHeld(at)) return void ((isRedrawOwed = true), recordEvent($, 'redraw-owed'))
   isRedrawOwed = false
   recordEvent($, 'redraw-all', { from })
   $.ui.invalidate('ui.render')
@@ -231,6 +237,9 @@ let engagedAt = 0
 // back (16 Nov, Dima's recording replayed in the app's own pane). Their own presses and anything new that waits on them (an ask, a
 // box, a gate, a prompt) are drawn at once; the rest once they have left it alone for ENGAGED
 const isEngaged = (at: number) => engagedAt > 0 && at - engagedAt < ENGAGED
+// A task's screen the person scrolls, clicks or selects in stays as drawn, as the panel does (10 Dec, recorded: it swung under
+// their hand as tasks wrote). Their own presses are drawn at once (paneUseSign); the rest PANE_USED after their last move
+const paneUseSign = (paneId: string, id = workOf(paneId, paneWork.get(paneId))) => JSON.stringify([presses, boxPresses, paneBoxKey(id), attachShape(id), pictureIn.has(paneId)])
 // Only while scrolled down: at the top what comes in comes below the header, as the person expects, and every behaviour that shows
 // what work did (a card that finishes comes up green, one stopped leaves after its pause) shows as before
 const isInUse = (at: number, offset: number) => isEngaged(at) && offset > 0
@@ -912,7 +921,15 @@ const messageFoot = ($: EngineInterface, ui: Ui, one: Todo, key: string, close: 
 let paneBoxAt = 0
 let paneBoxIn = ''
 const isPaneBox = (element: string | undefined) => /^details-.*-reply-/.test(element ?? '')
-const paneBoxKey = (id: string) => `details-${id}-reply-change-${replies.get(id) ?? 0}`
+const paneBoxKey = (id: string) => `details-${id}-reply-change-${replies.get(id) ?? 0}${boxLets(id)}`
+const boxLetGo = ($: EngineInterface, paneId: string, isAway: boolean) => {
+  const id = workOf(paneId, paneWork.get(paneId))
+  if (!id || !isAway || paneBoxIn !== paneId || !paneBoxAt) return
+  boxLet(id)
+  paneBoxAt = 0
+  void log($, `${paneId}: its message box lets the cursor go`)
+  ;((typing += 1), (isTyping = false), drawAgain($, true))
+}
 const isPaneBoxHeld = (paneId: string, at: number) => paneBoxIn === paneId && paneBoxAt > 0 && at - paneBoxAt < BAR_BOX_HELD
 // The Details drawing given again while its box is held, by pane, with what the box was drawn for: its key and its files
 const paneBoxHeld = new Map<string, { id: string; shape: string; drawing: unknown }>()
