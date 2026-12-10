@@ -2232,12 +2232,12 @@ test("a short answer the person types in the chat is their press on the newest b
   // A command Claude Code blocked is never run by a typed answer: its card says only the press runs it, and so does the chat
   files.set('auto-refuse', 'Bash')
   await bash('b1', 'wc -l notes.md', 'a1', { description: 'Count the lines' })
-  expect(await until(async () => list.find({ type: 'Text', text: 'Can I run this command?' }))).toBeDefined()
-  expect(await until(async () => (await list.findAll({ type: 'Markdown' })).find(one => String(one.props.text ?? '').includes('Allow does it once.')))).toBeDefined()
+  expect(await until(async () => list.find({ type: 'Text', text: 'Can I count the lines?' }))).toBeDefined()
+  expect(await until(async () => (await list.findAll({ type: 'Markdown' })).find(one => String(one.props.text ?? '').includes('Allow does exactly this, once')))).toBeDefined()
   const refused = await say('allow')
   expect(refused).toContain('answered nothing. The newest card waiting, the task "Fix the hosts file", is a command Claude Code blocked (wc -l notes.md)')
   expect(files.get(`${MEMORY}/log.md`)).not.toContain('refused command for a1 run')
-  expect(await list.find({ type: 'Text', text: 'Can I run this command?' })).toBeDefined()
+  expect(await list.find({ type: 'Text', text: 'Can I count the lines?' })).toBeDefined()
   await list.unmount()
 })
 
@@ -2328,7 +2328,7 @@ test('a payment waits for one clear confirmation, whatever the task called it: t
   await third
   files.delete('auto-refuse')
   expect(await until(async () => (pressRuns.length ? pressRuns.map(argv => argv[2]) : undefined))).toEqual([PRESS])
-  expect(await texts()).not.toContain('Can I run this command?')
+  expect((await texts()).filter(one => one.startsWith('Can I '))).toEqual([])
 })
 
 // fal.ai's credits page as the task's screen read it on 9 Dec: what a press on "Quick buy $25.00 credits" would hit, and the page
@@ -2387,7 +2387,7 @@ test('a purchase on the task\'s own screen is one card and one press (9 Dec: fal
   files.delete('auto-refuse')
   // that press alone runs it, as the person's own, with no card of Claude Code's block, and the card says it is charging
   expect(await until(async () => (pressRuns.length ? pressRuns.map(argv => argv[2]) : undefined))).toEqual([`${SCREEN} 'button Quick buy $25.00 credits' 2>&1 | tail -8`])
-  expect(await texts()).not.toContain('Can I run this command?')
+  expect((await texts()).filter(one => one.startsWith('Can I '))).toEqual([])
   expect(await until(async () => (await texts()).find(one => one === 'Charging $25.00 on fal.ai…'))).toBeDefined()
   // fal.ai's balance rises: Bought, with the balance the page shows, said on the card and to the task
   page = falPage('$31.26')

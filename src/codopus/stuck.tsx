@@ -274,6 +274,9 @@ const stopRefused = (list: Todo[], id: string) => {
 const handbackRefused = (list: Todo[], id: string) => {
   const one = list.find(card => card.id === id)
   if (!one || isOff || !dir || one.chat || one.flagged || flowAgents.has(id)) return ''
+  // A command Claude Code refused it that waits for the person's answer on its card: the task waits too, never hands the job back
+  const blocked = asksOf(one).filter(ask => ask.refused && !ask.replied).map(ask => ask.copy ?? ask.text)
+  if (blocked.length) return named(NOT_HANDED_BLOCKED(blocked))
   const open = openItems(one).map(item => item.text)
   if (open.length) return named(NOT_HANDED_TODOS(open))
   const helpers = helpersAtWork(list, id).map(titleOf)

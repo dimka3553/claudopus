@@ -196,6 +196,14 @@ const toolHooks = (on: On) => {
     const loose = await asksUnchecked($)
     const back = !sign && (knownBack(e.agentId, asked, input, held, runnerAt(pluginRoot($), 'details')) || (isOnScreen ? serving && ((!loose && (handsSignIn(e.agentId, asked) || handsForm(asked, given1))) || stepsBack(e.agentId, asked, given1)) : !loose && fetchBack(e.agentId, asked, given1, input, serving, runnerAt(pluginRoot($), 'screen'))))
     if (back) return { result: named(back) }
+    // (texts.ts, ownStepsBack: one that hands the person steps in an app or a terminal is the task's to do on its own screen, and
+    // ownCommandBack: a command for them to run is the task's to run, in its shell or in Terminal there; each turned back once)
+    if (asked && !isWindows && !isLinux && !isRunFromAfar && !isOnScreen && !loose && !input.login && !input.form && !input.release && !keyName) {
+      const screenAt = runnerAt(pluginRoot($), 'screen')
+      const command = typeof input.command === 'string' ? input.command : ''
+      const own = command.trim() ? !askCommandBack(oneLine(command).slice(0, 1000)) && ownCommandBack(e.agentId, command, screenAt, serving, runnerAt(pluginRoot($), 'admin')) : ownStepsBack(e.agentId, asked, given1, choicesOf(input.choices, LEAVES_OPEN), screenAt, serving)
+      if (own) return { result: named(own) }
+    }
     // (screen.ts, pageBack: one about its own screen waits until the page there is where the person's hands are needed)
     const page = !back && isOnScreen && serving && !loose ? await runOn($, [`${pluginRoot($)}/bin/screen`, serving, 'js', PAGE_JS], { timeoutMs: 15_000 }).catch(() => undefined) : undefined
     const off = page?.exitCode === 0 ? pageBack(page.stdout, asked, given1, held, pluginRoot($), serving) : ''
