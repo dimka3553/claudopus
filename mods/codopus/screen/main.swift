@@ -4246,6 +4246,19 @@ enum Focus { case none, app(pid_t) }
         try? await Task.sleep(nanoseconds: 100_000_000)
     }
 
+    /// A spot on a Mac app's window's title bar, in the window's own X and Y, where a press brings it in front and does
+    /// nothing else: nil for a window with no title bar of the Mac's own (no close button), or one a toolbar shares.
+    private func titleBar(_ pid: pid_t, _ r: CGRect) -> (AXUIElement, CGPoint)? {
+        let wins: [AXUIElement] = axValue(AXUIElementCreateApplication(pid), kAXWindowsAttribute) ?? []
+        guard let w = wins.first(where: { axPoint($0, kAXPositionAttribute).map { abs($0.x - r.minX) < 2 && abs($0.y - r.minY) < 2 } ?? false }),
+              let close = axElement(w, kAXCloseButtonAttribute), let c = axPoint(close, kAXPositionAttribute), let cs = axSize(close, kAXSizeAttribute) else { return nil }
+        // (not where a toolbar shares the bar, whose buttons a press there would reach)
+        let kids: [AXUIElement] = axValue(w, kAXChildrenAttribute) ?? []
+        guard !kids.contains(where: { axRole($0) == "AXToolbar" || axRole($0) == "AXTabGroup" }) else { return nil }
+        // beside its buttons, at their height
+        return (w, CGPoint(x: c.x - r.minX + cs.width + 90, y: c.y - r.minY + cs.height / 2))
+    }
+
     private func click(_ p: CGPoint, right: Bool, count: Int, reader: Bool = false, pointer: Bool = false, flags: CGEventFlags = []) async throws -> String {
         glass?.show(p)
         defer { pointerAt = p }
@@ -4282,11 +4295,25 @@ enum Focus { case none, app(pid_t) }
                 say("Put the typing cursor on a list of choices in \(owner)")
                 return "put the typing cursor on a list of choices, which opens no menu here: `screen \(name) set NAME CHOICE` chooses one, or type the first letters of the choice you want"
             }
-            let isSame = isQuick && quickAt.map { $0.pid == pid && $0.id == id } == true
+            let isSame = isQuick && quickAt.map { $0.pid == pid && $0.id == id } == true, hadKeys = keysAt == id
             if !isSame { await reach(pid, id) }
             hand(.mouseMoved, at: g, pid: pid, window: id, frame: r)
             try? await Task.sleep(nanoseconds: isSame ? 8_000_000 : 20_000_000)
             if !isSame { await primer(pid, id, r) }
+            // a Mac app's window that has not had the keys yet takes its first press only as being brought in front, with no
+            // press off its edge counting as that (Blender's Save As window): it is given one on its title bar, which does nothing
+            // more (10 Dec: in Blender's file window the first click on its folder field only made the window the one in front)
+            if !isSame, !hadKeys, pid != browser?.processIdentifier, let (win, bar) = titleBar(pid, r) {
+                AXUIElementSetAttributeValue(win, kAXMainAttribute as CFString, kCFBooleanTrue)
+                let gb = CGPoint(x: r.minX + bar.x, y: r.minY + bar.y)
+                hand(.mouseMoved, at: gb, pid: pid, window: id, frame: r)
+                hand(.leftMouseDown, at: gb, pid: pid, window: id, frame: r)
+                try? await Task.sleep(nanoseconds: 30_000_000)
+                hand(.leftMouseUp, at: gb, pid: pid, window: id, frame: r)
+                try? await Task.sleep(nanoseconds: 120_000_000)
+                hand(.mouseMoved, at: g, pid: pid, window: id, frame: r)
+                try? await Task.sleep(nanoseconds: 30_000_000)
+            }
             if isQuick { quickAt = (pid, id) }
             for n in 1...max(count, 1) {
                 if n > 1 { try? await Task.sleep(nanoseconds: 80_000_000) }
@@ -6730,7 +6757,7 @@ extension Screen {
         case "value":
             guard w.count >= 2 else { throw PlanStop(why: "expect value takes a part and what it should hold: value e12 1.3, value \"Location X\" 1.3, value X,Y,W,H 1.3") }
             let want = w.dropFirst().joined(separator: " ").trimmingCharacters(in: .whitespaces)
-            func plain(_ s: String) -> String { s.lowercased().replacingOccurrences(of: " ", with: "").replacingOccurrences(of: "\u{2212}", with: "-") }
+            func plain(_ s: String) -> String { s.lowercased().replacingOccurrences(of: " ", with: "").replacingOccurrences(of: "\u{2212}", with: "-").replacingOccurrences(of: "\u{2013}", with: "-") }
             var got = ""
             while true {
                 planRead = nil
@@ -6739,7 +6766,11 @@ extension Screen {
                 if let r = try? await planRegion(spec, &i, origin: origin), spec[0].split(separator: ",").count == 4 { rect = r }
                 else { let f = try await find(w[0], in: nil); rect = f.part?.r ?? CGRect(x: f.at.x - 80, y: f.at.y - 12, width: 160, height: 24); el = f.part?.el }
                 got = el.flatMap(axRead).map { $0.value } ?? ""
-                if got.isEmpty, let r = rect, let img = quickPicture() { got = wordsDrawn(img, in: r.insetBy(dx: -3, dy: -3)).map(\.text).joined(separator: " ") }
+                // (a field an app draws itself is read off the picture, drawn large, as its small type is otherwise misread)
+                if got.isEmpty, let r = rect, let img = quickPicture() {
+                    let k = CGFloat(img.width) / max(1, size.width), px = r.insetBy(dx: -4, dy: -4).applying(CGAffineTransform(scaleX: k, y: k)).integral
+                    got = img.cropping(to: px).map { phrasesDrawn($0).map(\.text).joined(separator: " ") } ?? ""
+                }
                 if plain(got).contains(plain(want)) { return "\(w[0]) holds \"\(oneLine(got, 60))\"" }
                 if Date() >= until { break }
                 try? await Task.sleep(nanoseconds: 200_000_000)
@@ -7250,9 +7281,11 @@ case "click":
 case "move":
     let n = numbers(2); ask(name, ["do": "move", "x": n[0], "y": n[1]])
 case "hover":
-    if rest.count == 2, rest.allSatisfy({ Double($0) != nil }) { ask(name, ["do": "hover", "x": Double(rest[0])!, "y": Double(rest[1])!]) }
+    // (--quiet as click takes it: 10 Dec, `hover X Y --quiet` was refused as no X Y)
+    let quiet = flag("--quiet")
+    if rest.count == 2, rest.allSatisfy({ Double($0) != nil }) { ask(name, ["do": "hover", "x": Double(rest[0])!, "y": Double(rest[1])!, "quiet": quiet]) }
     guard !rest.isEmpty, Double(rest[0]) == nil else { fail("screen: hover takes X Y, or the name of a part `look` reads", 2) }
-    ask(name, ["do": "hover", "words": rest.joined(separator: " ")])
+    ask(name, ["do": "hover", "words": rest.joined(separator: " "), "quiet": quiet])
 case "set":
     // the last word is what it is set to, those before it name the part: set Country Portugal, set "Start date" 2026-12-25
     guard rest.count >= 2 else { fail("screen: set takes the name of a part and what to set it to, as in: set Volume 70, set \"Remember me\" on", 2) }
