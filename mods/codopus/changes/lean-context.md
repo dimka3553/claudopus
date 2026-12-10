@@ -1,0 +1,3 @@
+- Tasks and their helpers no longer read the instructions of other apps' tools they cannot use: about 2,000 fewer tokens in each of their steps.
+- A task waiting for its helpers is no longer woken only to say it still waits.
+- The chat keeps "still working" notices of tasks to one short line each, and is given the results list again only when it changes, so it fills up and compacts less often.

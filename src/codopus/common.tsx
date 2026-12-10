@@ -463,6 +463,8 @@ let dir = ''
 let claudeDir = ''
 // The person's last message, for the pass that runs after the reply
 let said = ''
+// The results the chat was last given, by id (chat.tsx)
+let resultsListed = ''
 // Each message of the person's in the chat's turn under way: only a message that carries one of them is their steer
 let heard: string[] = []
 // config.json can switch the handing-over off: every chat then does its own work again

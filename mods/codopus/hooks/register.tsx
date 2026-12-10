@@ -62,7 +62,7 @@ import { adminAsk, adminPlain, saidOf, blockedPress, BLOCKED_ON_CARD, BLOCKED_WH
 import type { Act, Aim } from './confirm'
 import { ASK_QUEUED, CONFIRM_ALREADY, foldActs, nextUp, pressEndOf, goesOf, withCame, isSameAct, NEXT_LINE, pressCame, pressEnded, pressGoing } from './pressing'
 import { CHAT_GH, CHAT_GIT, CHAT_LOOKS, CURL_LOCAL, isChatCurl, isChatOpen } from './chat-looks'
-import { HANDBACK_PRESS, isAfterHandback, isBareNotice, isQuietTurn, lineTurned, noticesOf, quietNotices, resultMarks, resultsNotIn, resultTurnSays, RESULTS_SAID } from './notices'
+import { compactNotices, HANDBACK_PRESS, isAfterHandback, isBareNotice, isQuietTurn, lineTurned, mcpInstructionsFor, noticesOf, quietNotices, resultMarks, resultsNotIn, resultTurnSays, RESULTS_SAID } from './notices'
 import { chosenBy, GO_AHEAD_MODEL, GO_AHEAD_SYSTEM, GO_AHEAD_WAIT, goAheadPrompt, goAheadRead, TYPED_GO_AHEAD, TYPED_NOT_GIVEN, TYPED_TALK, TYPED_WHICH_RELEASE, TYPED_WIDEST } from './typed-release'
 import { FILES_SINCE_SH, TIDY_FACTS_SH, OWN_FILES_RULE, RUN_END, limitText, runOutputOf, formOf, formKeys, handsForm, FORM_SERVICE, FORM_GIVEN, FORM_HEAD, FORM_LABEL, FILL_IT, WHOLE_SYSTEM, WHOLE_PROMPT, KEY_NOT_GIVEN, KEY_ANSWERED, BOX_AGAIN, sbosListed, plainName, KEY_WORDS, coreOf, sameKey, isKeyEntry, isKeyVariable, ENV_NAME, KEY_PASTE, KEY_WORD, isKeyName, namesWhole, askedIn, SECRET_RUNS, knownBack, keyNotes, KEY_GIVEN, DETAILS_STATE, signInOf, signRecord, SIGN_IN_GIVEN, SIGN_IN_HEAD, SIGN_IN_LABEL, signLabel, handsSignIn, diffCut, DIFF_OF, firstClause, BOX_LOOKS_KEY, WATCHER_STOPPED, NOT_STARTED, CATCH_UP_LOG, CATCH_UP_START, CATCH_UP_WINDOWS, BLOCKED_RELEASE_ASK, CONNECTOR_ASK, MOVED_SAID, UNREACHED, againWhy, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, OWN_TOOLS, ASK_RELAY, ASK_REPLIED, ASK_THIN, thinAsk, aboutOf, choicesOf, resultChoices, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, PUSH_ANSWERED, PUSH_PRESSED, PUSH_TOLD, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, SITE_STEPS, sendsToSite, stepsBack, ownStepsBack, ownCommandBack, fetchBack, KEY_NAME_BAD, KEY_FROM_LACKS, POINTS_BACK, ASK_SHOWN, BROWSER_APP, WINDOWED_IN_SCRIPT, APPLE_EVENTS_BROWSER, ON_THEIR_SCREEN, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED, notesIn, RUN_UNSEEN, SEAL_FOR, partsMissing, sitesIn, siteUnknown, NOT_HANDED_SITE, repeatOf, wordsBack, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf, AGENT_HEAD, PANEL_TOOLS, READ_TOOLS, WORK_TOOLS, KINDS, KIND_OF, ANSWER_FOR_CHAT, STEER, theirsAre, WOKE, SENT_OPENABLE, MEMORY_MOVE, NO_SWITCH_SAID, NO_EDIT_OWN_SAID, TALK_TURN, TALK_TYPED, TALK_KEY_TASK, TALK_START, CHAT_ONE_COMMAND, GATE_DENIED_TEXT, GATE_ENDED_TEXT, GATE_WORDS_TEXT, GATE_WORDS_AGAIN_TEXT, GATE_ALLOWED_LATER_TEXT, ADMIN_NOT_HERE_TEXT, NO_GATE_TOUCH_TEXT, PERSON_UNDONE_TEXT, RUN_NOT_STARTED, RUN_RUNNING, RUN_RAN } from './texts'
 import { mayHoldKept, adminCalls, BOX_READERS, BOX_WORDS, BOX_WRAPPERS, CHANGING_GIT, changesOf, commandAt, commandFolder, filesRun, isAdminPath, isDetaching, isPersonWait, KEYRING_PATH, KEYRING_WORD, releaseArgs, shellPieces, writtenBy, HOME_WORD, isKeychainRead, KEYCHAIN_READ, KEYCHAIN_READ_WINDOWS, MEMORY_OWN, MEMORY_PERSON, MEMORY_READERS, namesBoxes, namesMemory, pathOf, progName, pushesMain, RUNNERS, runnerAt, shellOs, shellWords, touchesBoxes, WINDOWS_HOME_WORD, WINDOWS_RUNNERS, windowsPath, wordIs, writesMemory } from './shell'
@@ -360,6 +360,7 @@ const folds = new Map<string, number[]>()
 let dir = ''
 let claudeDir = ''
 let said = ''
+let resultsListed = ''
 let heard: string[] = []
 let isOff = false
 let isMeeting = true
@@ -10620,6 +10621,20 @@ await $.agent
 .then(r => log($, `agent kind ${(r as { agent?: string }).agent ?? name} registered`))
 .catch(err => log($, `agent kind ${name} not registered: ${String(err)}`))
 }
+const agentTypes = new Map<string, string>()
+const leanAttachment = async ($: EngineInterface, e: { type: string; text: string; agentId?: string }, next: (e: never) => Promise<{ text: string | null }>) => {
+const go = (one: typeof e) => next(one as never)
+if (e.type !== 'mcp_instructions_delta' || e.agentId === undefined) return go(e)
+let type = agentTypes.get(e.agentId)
+if (type === undefined) {
+type = (await $.agent.list().catch(() => [])).find(one => one.id === e.agentId)?.type ?? ''
+if (type) agentTypes.set(e.agentId, type)
+}
+const kind = KIND_OF(type)
+if (!kind) return go(e)
+const text = mcpInstructionsFor(e.text, new Set(KINDS[kind].tools.flatMap(tool => (tool.startsWith('mcp__') ? [tool.split('__')[1]!] : []))))
+return text === null ? { text: null } : go({ ...e, text })
+}
 const kindStart = (e: { subagentType?: string; model?: string; parentModel?: string; fork: boolean; workflow?: unknown; resume?: unknown }): { subagentType?: string; model?: string } => {
 if (e.fork || e.workflow || e.resume) return {}
 const kind = KIND_OF(e.subagentType ?? '')
@@ -11719,9 +11734,10 @@ if (stopped.length) return next({ ...e, context: [...(e.context ?? []), ...stopp
 const ended = await chatCommandEnded($, e.text).catch(() => [] as string[])
 if (ended.length) return next({ ...e, context: [...(e.context ?? []), ...ended] })
 if (quiet.isQuiet && !reports.length) {
-for (const one of noticesOf(e.text)) quietHeld.add(one)
+const text = compactNotices(e.text)
+for (const one of [...noticesOf(e.text), ...noticesOf(text)]) quietHeld.add(one)
 await log($, quiet.isRepeat ? 'let in the notice that repeats a report already given, with no turn of the model\'s' : 'let in notices with nothing new, with no turn of the model\'s: tasks that paused')
-return next(e)
+return next({ ...e, text })
 }
 }
 const isPerson = e.origin.kind === 'composer' || e.origin.kind === 'bridge' || talkWaiting.has(e.text)
@@ -11766,7 +11782,10 @@ if (!m.isChat || m.needsContext) {
 context.push(`${role}\n${WORDS_LINE(m.id)}\n${PROGRESS_LINE()}\nTopics so far (name | folder | session | state | summary | its notes, under ${dir}):\n${await topicsGiven($)}`)
 } else changed = listChanges(index, areas, await read($, listSeen))
 if (!m.isChat || m.needsContext || changed) await update($, listSeen, () => listKeys(index, areas))
-const told = reportsTold(await ownReports($), await nowOf($))
+const reports = await ownReports($)
+const listed = newestPerTask(reports).slice(0, REPORTS_TOLD).map(r => r.id).join()
+const told = listed === resultsListed && m.isChat && !m.needsContext ? '' : reportsTold(reports, await nowOf($))
+resultsListed = listed
 context.push(`${await keptRule($, 'each', async () => BRIEF)}${told ? `\n${told}` : ''}\nProgress: ${progressDir()}${changed ? `\nChanged since you were given the topic list: ${changed}` : ''}`)
 await update($, me, one => ({ ...one, isChat: true, needsContext: false }))
 if (text.length > PASTE_CHARS) {
@@ -11865,6 +11884,7 @@ const isAfar = Boolean(await $.env.get('CLAUDE_SSH_DAEMON_CHILD'))
 const ours = { path, kind: 'user' as const, content: isAfar ? `${content.trimEnd()}\n\n${named(AFAR_RULE)}\n` : content }
 return { ...r, instructionFiles: at < 0 ? [...others, ours] : [...others.slice(0, at), ours, ...others.slice(at)] }
 })
+on('prompt.attachment', leanAttachment)
 on('tool.describe', async (_, e, next) => {
 const r = await next(e)
 if (e.tool === 'SendUserFile') canSendFiles = true
@@ -14286,8 +14306,8 @@ await changeTodos($, list => list.map(one => (one.id === id ? { ...one, tookRepo
 }
 const chosen = id !== undefined && dir ? (await ownCards($)).find(one => one.id === id)?.chosen : undefined
 const card = id !== undefined && dir ? (await ownCards($)).find(one => one.id === id) : undefined
-if (id !== undefined && card && !isOff && card.status === 'working' && (needsPerson(card) || waiting.some(p => p.agent === id) || holdsCard(id)) && (await isPressedForReport($, id, true))) {
-await log($, `work ${id} pressed for its report while it waits for the person: let it end its step, saying nothing`)
+if (id !== undefined && card && !isOff && card.status === 'working' && (needsPerson(card) || waiting.some(p => p.agent === id) || holdsCard(id) || helpersAtWork(await ownCards($), id).length > 0) && (await isPressedForReport($, id, true))) {
+await log($, `work ${id} pressed for its report while it waits: let it end its step, saying nothing`)
 yield { kind: 'text', index: 0, text: PRESS_ANSWER }
 yield { kind: 'stop', stopReason: 'end_turn', usage: null }
 return { turnId: e.turnId, index: e.index, answer: PRESS_ANSWER, toolUses: [], stopReason: 'end_turn', usage: null }

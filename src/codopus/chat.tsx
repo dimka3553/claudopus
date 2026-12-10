@@ -499,9 +499,11 @@ const chatHooks = (on: On) => {
       // work goes into that turn, or makes such a turn should that turn end first. None is dropped, which Claude Code shows as a
       // warning card
       if (quiet.isQuiet && !reports.length) {
-        for (const one of noticesOf(e.text)) quietHeld.add(one)
+        // kept short (compactNotices), and both forms known as quiet so its turn still asks no model
+        const text = compactNotices(e.text)
+        for (const one of [...noticesOf(e.text), ...noticesOf(text)]) quietHeld.add(one)
         await log($, quiet.isRepeat ? 'let in the notice that repeats a report already given, with no turn of the model\'s' : 'let in notices with nothing new, with no turn of the model\'s: tasks that paused')
-        return next(e)
+        return next({ ...e, text })
       }
     }
     // (and words said aloud in the talking window, which the mod puts into the chat as theirs: talking.tsx)
@@ -559,7 +561,11 @@ const chatHooks = (on: On) => {
         context.push(`${role}\n${WORDS_LINE(m.id)}\n${PROGRESS_LINE()}\nTopics so far (name | folder | session | state | summary | its notes, under ${dir}):\n${await topicsGiven($)}`)
       } else changed = listChanges(index, areas, await read($, listSeen))
       if (!m.isChat || m.needsContext || changed) await update($, listSeen, () => listKeys(index, areas))
-      const told = reportsTold(await ownReports($), await nowOf($))
+      // The results list goes again only when it changed or the chat lost it (a compaction, a reload): 8 rows with every message
+      const reports = await ownReports($)
+      const listed = newestPerTask(reports).slice(0, REPORTS_TOLD).map(r => r.id).join()
+      const told = listed === resultsListed && m.isChat && !m.needsContext ? '' : reportsTold(reports, await nowOf($))
+      resultsListed = listed
       context.push(`${await keptRule($, 'each', async () => BRIEF)}${told ? `\n${told}` : ''}\nProgress: ${progressDir()}${changed ? `\nChanged since you were given the topic list: ${changed}` : ''}`)
       await update($, me, one => ({ ...one, isChat: true, needsContext: false }))
 
@@ -696,6 +702,8 @@ const chatHooks = (on: On) => {
 
     return { ...r, instructionFiles: at < 0 ? [...others, ours] : [...others.slice(0, at), ours, ...others.slice(at)] }
   })
+
+  on('prompt.attachment', leanAttachment)
 
   on('tool.describe', async (_, e, next) => {
     const r = await next(e)
