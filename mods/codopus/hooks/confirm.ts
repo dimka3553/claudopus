@@ -1082,7 +1082,7 @@ export const plainPrompt = (command: string, description: string, reason: string
   `What the task called it: ${description || '(nothing)'}\nWhy Claude Code stopped it: ${reason || '(no reason given)'}\nThe command:\n${cut(command, 3000)}`
 export type Plain = { ask: string; lines: string[] }
 export const plainLines = (answer: string): Plain | undefined => {
-  const said = (label: string) => oneLine(new RegExp(`^\\s*\\**${label}\\**\\s*:\\s*(.+)$`, 'im').exec(answer)?.[1] ?? '').replace(/\*+/g, '')
+  const said = (label: string) => oneLine(new RegExp(`^\\s*\\**${label}\\**\\s*:\\s*(.+)$`, 'im').exec(answer)?.[1] ?? '').replace(/\*+/g, '').trim()
   const [ask, does, money] = ['Ask', 'Does', 'Money'].map(said)
   // (a guess is no question to put to the person: 10 Dec, "apparently clicking some button. What does that even mean?")
   if (!ask || !does || /\b(?:apparent(?:ly)?|seems?|seemingly)\b/i.test(`${ask} ${does}`)) return undefined
