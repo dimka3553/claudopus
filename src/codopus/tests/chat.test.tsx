@@ -303,6 +303,38 @@ test('work uses a kept key without reading it: the keychain is not read, and wha
   expect(JSON.stringify(read2.result)).not.toContain('sk-live-123456')
 })
 
+test("a task's long command output comes back as its start and end with where the whole is, kept whole with its keys hidden; a short one, a runner's and the chat's own pass whole", async ($, on) => {
+  const { files } = world(on)
+  // 1,500 lines of 10 characters, a key in the part left out
+  const lines = Array.from({ length: 1500 }, (_, i) => `line ${String(i + 1).padStart(4, '0')}`)
+  lines[700] = 'sk-live-123456'
+  const long = lines.join('\n')
+  const shown = long.replace('sk-live-123456', '[hidden API_KEY]')
+  const stdout = async (id: string, command: string, agentId?: string) => {
+    files.set(`stdout:${command}`, command.endsWith('short') ? 'ok\n' : long)
+    return ((await $.tool.call({ tool: 'Bash', tool_use_id: id, command, ...(agentId ? { agentId } : {}) } as never)).result as { stdout: string }).stdout
+  }
+  await $.session.start(start)
+  // The chat's own command (one it runs before it is told it is a chat, as its later ones go to the background)
+  expect(await stdout('o0', 'npm run build')).toBe(long)
+  await $.prompt.submit({ text: 'build it', wait: false, origin: composer })
+  await $.agent.spawn({ ...spawn, model: 'opus', prompt: 'BRIEF' } as never)
+  const bin = /(\/\S*mods\/codopus\/bin)\/secret NAME/.exec(prompts[0] ?? '')?.[1] ?? ''
+  expect(bin).not.toBe('')
+  // A key kept, and the list of kept keys read again as a use of the key runner reads it
+  files.set('keychain:API_KEY', 'sk-live-123456')
+  await $.tool.call({ tool: 'Bash', tool_use_id: 'k0', command: `${bin}/secret API_KEY here 'true'`, agentId: 'w1' } as never)
+  const cut = await stdout('o1', 'npm run build', 'w1')
+  const path = /The whole output is in (\S+\/runs\/output-w1-o1\.log): /.exec(cut)?.[1] ?? ''
+  expect(path.startsWith(`${MEMORY}/runs/`)).toBe(true)
+  expect(cut).toBe(`${shown.slice(0, 6000)}[... 700 lines left out here (lines 601 to 1,300 of 1,500). The whole output is in ${path}: read only the lines you need from it, with Read's offset and limit, or grep it. ...]${shown.slice(-2000)}`)
+  expect(files.get(path)).toBe(shown)
+  // A short one, and a Codopus runner's (bin/screen schema prints a manual that must stay whole), pass whole
+  expect(await stdout('o2', 'npm run short', 'w1')).toBe('ok\n')
+  expect(await stdout('o3', `${bin}/screen schema`, 'w1')).toBe(shown)
+  expect([...files.keys()].filter(one => one.includes('/runs/output-'))).toEqual([path])
+})
+
 test('work never writes into the boxes folder or reads the boxes\' keychain service, by any common way, while the admin and secret runners still run', async ($, on) => {
   const { files } = world(on)
   await $.session.start(start)

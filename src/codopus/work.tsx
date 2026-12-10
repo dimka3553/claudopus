@@ -130,7 +130,10 @@ const touchesKeyring =(e: { tool: string }) => {
 // The rules every piece of work a chat starts is handed after its brief, as they stand when it starts: where the chat's words are, the
 // work's own rules, and its panel's. They are its rules for as long as it runs: a change made since reaches the next task
 const workRules = async ($: EngineInterface) => {
-  const work = named(fillModels((await inForce($, pluginRoot($), dir, 'roles/work.md')).text, models, lean)).replace(/\{(admin|secret|release|pane-file|picture|turn|screen|details)\}/g, (_, runner: string) => runnerAt(pluginRoot($), runner)).trim()
+  const filled = async (file: string) => named(fillModels((await inForce($, pluginRoot($), dir, file)).text, models, lean)).replace(/\{(admin|secret|release|pane-file|picture|turn|screen|details)\}/g, (_, runner: string) => runnerAt(pluginRoot($), runner)).replaceAll('{more}', `${dir}/${MORE_RULES}`).trim()
+  // Read when a step needs it, out of every request
+  await $.fs.write(`${dir}/${MORE_RULES}`, `${await filled('roles/work-more.md')}\n`).catch(err => log($, `work-more: ${err}`))
+  const work = await filled('roles/work.md')
   const words = `- ${WORDS_LINE((await read($, me)).id)}. What ${who()} said of each area of Progress: ${dir}/progress/areas/<area id>.said.md`
   return `${workHead()}\n${words}\n${work}\n\n${named(PANEL_RULE)}`
 }
@@ -507,7 +510,9 @@ const workHooks = (on: On) => {
       if (woken && !r.deny && !r.isError) await wakeCard($, woken)
       if (dir && e.agentId !== undefined && !r.deny && !r.isError) await keepBackground($, e.agentId, call as never, r.result).catch(err => log($, `background work not followed: ${String(err)}`))
       await keysLearn($, call, r).catch(err => log($, `keys not made again: ${String(err)}`))
-      const shown = await hideKept($, call, r)
+      // A task's long output comes back cut, kept whole in a file (hooks/outputs.ts)
+      const kept = await hideKept($, call, r), long = dir && !r.deny ? toCut(e, kept.result, pluginRoot($), dir) : undefined
+      const shown = long && (await runOn($, outputTidy(dir)).catch(() => 0), await $.fs.write(long.path, long.text).then(() => 1, () => 0)) ? ({ ...kept, result: long.cut } as ToolCallResult) : kept
       // What it wrote is kept as it ends, and what crossed another task's is told then
       const broke = r.deny ? '' : await crossEnded($, e as never, crossed, r.result, Boolean(r.isError)).catch(() => '')
       const crossing = r.deny ? [] : [r.isError && e.tool !== 'Bash' ? '' : (crossed.context ?? ''), broke].filter(Boolean)
