@@ -5,7 +5,7 @@
 // One line of that chat as the panel draws it: a message to the work, the work's own words, or one tool step
 // `pictures` are the picture files a step wrote or sent; `seen` the ones a command only named, kept if made since the work began
 type Line = {
-  kind: 'told' | 'steer' | 'said' | 'step' | 'model'
+  kind: 'told' | 'steer' | 'said' | 'step' | 'model' | 'asked'
   text: string
   id?: string
   isError?: boolean
@@ -22,6 +22,10 @@ type Line = {
   seen?: string[]
   // The whole of what the task wrote, where `text` is cut to what one drawing holds: what its Copy puts on the clipboard
   full?: string
+  // What a step asked for, where a question answered on the card is placed by it: a question's words, a command whole
+  what?: string
+  // A question the person answered on the card, standing in the chat where it was asked
+  was?: Answered
 }
 // A picture a step can make, by its name
 const IMAGE = /\.(png|jpe?g|gif|webp|svg)$/i
@@ -77,6 +81,7 @@ const stepOf = (use: ToolUseSummary): Line => {
     isError: use.isError,
     isUse: true,
     tool: use.tool,
+    ...(isTool(use.tool, 'ask') && given('text') ? { what: given('text') } : use.tool === 'Bash' && given('command') ? { what: given('command') } : {}),
     ...(pictures.length ? { pictures } : {}),
     ...(seen.length ? { seen } : {}),
   }

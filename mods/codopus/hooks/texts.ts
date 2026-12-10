@@ -1005,7 +1005,6 @@ export const CATCH_UP_WINDOWS = `${CATCH_UP_LOG}exec nice -n 10 "$@" >> "$l" 2>&
 // one: a Release it press that ran the release itself would take every release out of Claude Code's own check
 export const BLOCKED_RELEASE_ASK = 'Claude Code blocked the release you allowed. Run it anyway?'
 // Said on its card: a typed allow in the chat answers other blocks, never this one (typed.tsx)
-export const PRESS_ONLY = "Only your press on Allow runs it. Typing allow in the chat doesn't."
 // A connector's tool Claude Code refused, such as a cost to confirm (21 Nov: Supabase's confirm_cost, refused six times after Dima's
 // yes on the card and once after his yes in the chat). Claude Code counts no yes that reaches a task through the panel or the chat
 // as the person's, and Codopus does not call the tool in the task's place: only a rule in the person's own Claude Code settings,

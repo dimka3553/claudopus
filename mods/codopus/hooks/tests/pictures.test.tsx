@@ -1375,7 +1375,10 @@ test("of what a task made its card names no file and has no press for any, whate
   await pressed(tab, 'files-a1-pdf-0-open')
   expect(await until(async () => (shown.length ? shown : undefined))).toEqual([['open', pdf]])
   const bold = (await tab.findAll({ type: 'Text' })).filter(text => text.props.bold).map(text => text.text)
-  expect(bold[1]).toBe('Files')
+  // (the head's own bold lines, its title and the to-do being done, are all that stand over it)
+  expect(bold.slice(0, bold.indexOf('Files') + 1).filter(one => one === 'Conversation' || one === 'Helpers' || one === 'Result')).toEqual([])
+  expect(bold.indexOf('Files')).toBeGreaterThan(0)
+  expect(bold.indexOf('Files')).toBeLessThan(3)
   const tiles = async () => (await tab.findAll({ type: 'Svg' })).filter(svg => svg.props.width === 96).map(svg => String(svg.props.alt))
   expect(await tiles()).toEqual(['3 pictures', 'vat-report'])
   // A stack opens out into a tile for each of its files, and folds again
@@ -1389,7 +1392,7 @@ test("of what a task made its card names no file and has no press for any, whate
   // changed; never a folder outside the repo
   const texts = async (in_: typeof tab) => (await in_.findAll({ type: 'Text' })).map(one => String(one.text))
   // (the words under each tile, where it is, are another test's)
-  const drawn = async (in_: typeof tab) => (await in_.findAll({ type: 'Svg' })).filter(svg => svg.props.width !== 96 && svg.props.width !== 104).map(svg => String(svg.props.alt))
+  const drawn = async (in_: typeof tab) => (await in_.findAll({ type: 'Svg' })).filter(svg => svg.props.width !== 96 && svg.props.width !== 104 && svg.props.alt !== 'Working now').map(svg => String(svg.props.alt))
   expect(await drawn(tab)).toEqual(['Code · 1 file', '12 added, 3 removed', 'src', 'TS file', '12 added, 3 removed', 'Documents · 1 file', '40 added, 0 removed', 'repo', 'MD file', 'new, 40 added, 0 removed'])
   // Every word but a file's name (a button, which the app draws at 14 pixels) is drawn at 14 pixels too, so the list reads at one
   // size (19 Nov: "why is some text big and some text small"); none is a Text of the app's own 16

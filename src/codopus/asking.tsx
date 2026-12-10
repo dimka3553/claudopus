@@ -1510,12 +1510,6 @@ const answeredOn = (one: Todo, now: number, isOver = false, most = 60, isBrief =
   if (back) return { ask: back.text, line: WITHDRAWN_LINE }
   return last && !isOver && !isBrief && !one.chat && !asksOf(one).length && isGateFree(one) ? { ask: last.text, line: `${answeredLine(cut(last.said, most), last.isPress, last.came)}${goesOf(one, last)}`, was: last } : undefined
 }
-// The questions a card keeps answered that its Details lists under the one just answered, which it shows with Take back
-const answeredKept = (one: Todo, now: number) => {
-  const sent = sentReplies.get(one.id)
-  const isShown = isAnswerShown(one) && !isActingOnReply(one) && Boolean(sentLine(one, now)) && sent?.ask !== CHANGE_WHAT
-  return (one.answered ?? []).filter(was => !(isShown && sent?.ask === was.text && (sent.askAt ?? was.at) === was.at))
-}
 // What was pressed on a block, said in one grey line where the block was: on its task's card (sentLine), or at the top of the
 // panel for a block that belonged to no task (loosePressed). Drawn from the press itself, before anything is awaited
 let loosePressed: { text: string; at: number }[] = []

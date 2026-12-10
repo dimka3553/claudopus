@@ -2,6 +2,11 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.470 · 10 December 2026
+- A task's own screen now reads from the top: one block says how the task stands, its to-dos and what it does this moment, moving as it happens.
+- A task's conversation is in the order things happened: it opens with what you asked, and each question or permission you answered stands where it was asked, folded to a few lines.
+- A command Claude Code blocked is asked in a few short lines instead of a wall of text.
+
 ## 0.2.469 · 9 December 2026
 - A card's button for what its task handed in always says `View report`, never `View 16 reports`, and a card whose task is still working has none.
 - A task's report page reads as one report: `The whole task` first, and each time the task handed in listed at the foot. A task that handed in several times before this update gets its whole-task report the first time you open its page.

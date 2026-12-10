@@ -45,7 +45,7 @@ import type { Face } from './tiles'
 import { feedbackBody, feedbackId, feedbackOf, feedbackPage, feedbackReady, feedbackSent, feedbackTask, feedbackText, feedbackView, FEEDBACK_API, FEEDBACK_DIR, FEEDBACK_EMPTY, FEEDBACK_NONE, FEEDBACK_PANE, FEEDBACK_SHOWN, FEEDBACK_TITLE, isFeedbackId, namesOf, PROBLEM_MOST, setupLine } from './feedback'
 import type { Feedback, FeedbackActs, FeedbackMode } from './feedback'
 import { groupPlace, isSettled, ownWord, PLACE_AGAIN, PLACE_W, placeSvg, placeWith, thingWord } from './places'
-import { answeredBlock, answeredInDetails, answeredLine, answeredMore, isAnswerTo, releaseAbout, waitShownOf, waitShownOfAnswered, talkText, withAnswered, withoutAnswered } from './answered'
+import { answeredBlock, answeredInTalk, openAsked, withAsked, answeredLine, answeredMore, isAnswerTo, releaseAbout, waitShownOf, waitShownOfAnswered, talkText, withAnswered, withoutAnswered } from './answered'
 import type { Answered, WaitShown } from './answered'
 import type { SignField, SbosKind, SbosName } from './texts'
 import { Builder as ColourBuilder, handedIn, joinBits, linksIn as replyLinksIn, PALETTE, passedOn, personWords, quoteFor, slotsFor, textHash as colourTextHash } from './colours'
@@ -62,7 +62,7 @@ import { ASK_QUEUED, CONFIRM_ALREADY, foldActs, nextUp, pressEndOf, goesOf, with
 import { CHAT_GH, CHAT_GIT, CHAT_LOOKS, CURL_LOCAL, isChatCurl, isChatOpen } from './chat-looks'
 import { HANDBACK_PRESS, isAfterHandback, isBareNotice, isQuietTurn, lineTurned, noticesOf, quietNotices, resultMarks, resultsNotIn, resultTurnSays, RESULTS_SAID } from './notices'
 import { chosenBy, GO_AHEAD_MODEL, GO_AHEAD_SYSTEM, GO_AHEAD_WAIT, goAheadPrompt, goAheadRead, TYPED_GO_AHEAD, TYPED_NOT_GIVEN, TYPED_TALK, TYPED_WHICH_RELEASE, TYPED_WIDEST } from './typed-release'
-import { WHOLE_SYSTEM, WHOLE_PROMPT, KEY_NOT_GIVEN, KEY_ANSWERED, BOX_AGAIN, sbosListed, plainName, KEY_WORDS, coreOf, sameKey, isKeyEntry, isKeyVariable, ENV_NAME, KEY_PASTE, KEY_WORD, isKeyName, namesWhole, askedIn, SECRET_RUNS, knownBack, keyNotes, KEY_GIVEN, DETAILS_STATE, signInOf, signRecord, SIGN_IN_GIVEN, SIGN_IN_HEAD, SIGN_IN_LABEL, signLabel, handsSignIn, diffCut, DIFF_OF, firstClause, BOX_LOOKS_KEY, WATCHER_STOPPED, NOT_STARTED, CATCH_UP_LOG, CATCH_UP_START, CATCH_UP_WINDOWS, BLOCKED_RELEASE_ASK, PRESS_ONLY, CONNECTOR_ASK, MOVED_SAID, UNREACHED, againWhy, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, OWN_TOOLS, ASK_RELAY, ASK_REPLIED, ASK_THIN, thinAsk, aboutOf, choicesOf, resultChoices, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, PUSH_ANSWERED, PUSH_PRESSED, PUSH_TOLD, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, SITE_STEPS, sendsToSite, stepsBack, fetchBack, KEY_NAME_BAD, KEY_FROM_LACKS, POINTS_BACK, ASK_SHOWN, BROWSER_APP, WINDOWED_IN_SCRIPT, APPLE_EVENTS_BROWSER, ON_THEIR_SCREEN, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED, notesIn, RUN_UNSEEN, SEAL_FOR, partsMissing, sitesIn, siteUnknown, NOT_HANDED_SITE, repeatOf, wordsBack, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf, AGENT_HEAD, PANEL_TOOLS, READ_TOOLS, WORK_TOOLS, KINDS, KIND_OF, ANSWER_FOR_CHAT, STEER, theirsAre, WOKE, SENT_OPENABLE, MEMORY_MOVE, NO_SWITCH_SAID, NO_EDIT_OWN_SAID, TALK_TURN, TALK_TYPED, TALK_KEY_TASK, TALK_START, CHAT_ONE_COMMAND, GATE_DENIED_TEXT, GATE_ENDED_TEXT, GATE_WORDS_TEXT, GATE_WORDS_AGAIN_TEXT, GATE_ALLOWED_LATER_TEXT, ADMIN_NOT_HERE_TEXT, NO_GATE_TOUCH_TEXT, PERSON_UNDONE_TEXT, RUN_NOT_STARTED, RUN_RUNNING, RUN_RAN } from './texts'
+import { WHOLE_SYSTEM, WHOLE_PROMPT, KEY_NOT_GIVEN, KEY_ANSWERED, BOX_AGAIN, sbosListed, plainName, KEY_WORDS, coreOf, sameKey, isKeyEntry, isKeyVariable, ENV_NAME, KEY_PASTE, KEY_WORD, isKeyName, namesWhole, askedIn, SECRET_RUNS, knownBack, keyNotes, KEY_GIVEN, DETAILS_STATE, signInOf, signRecord, SIGN_IN_GIVEN, SIGN_IN_HEAD, SIGN_IN_LABEL, signLabel, handsSignIn, diffCut, DIFF_OF, firstClause, BOX_LOOKS_KEY, WATCHER_STOPPED, NOT_STARTED, CATCH_UP_LOG, CATCH_UP_START, CATCH_UP_WINDOWS, BLOCKED_RELEASE_ASK, CONNECTOR_ASK, MOVED_SAID, UNREACHED, againWhy, carryDoc, indexText, CARRY_RESUME, FREE_UP_ABOUT, START_AGAIN_TOLD, RESULT_NOW, RESULT_WAIT, AFAR_RULE, AGAIN_BOX, AGAIN_IN, ASK_ANSWERED, ASK_TOOL, OWN_TOOLS, ASK_RELAY, ASK_REPLIED, ASK_THIN, thinAsk, aboutOf, choicesOf, resultChoices, ANSWER_ALREADY_SENT, ANSWER_FOR_CHAT_RELAY, ANSWERED_IN_CHAT, ARTIFACT_ICON, ASK_KEY_FIELD, BOOK_ALONE, BRIEF, CARRY_PROMPT, CHANGE_TOLD, CHANGE_WHAT, PUSH_ANSWERED, PUSH_PRESSED, PUSH_TOLD, CHAT_SEND_BACKGROUND, CHECKS, CHROME_COPIED, CHROME_IN_SCRIPT, SITE_STEPS, sendsToSite, stepsBack, fetchBack, KEY_NAME_BAD, KEY_FROM_LACKS, POINTS_BACK, ASK_SHOWN, BROWSER_APP, WINDOWED_IN_SCRIPT, APPLE_EVENTS_BROWSER, ON_THEIR_SCREEN, CLOUD_SILENT, CODE_ICON, CONNECT_ASKED, drifted, DRIVE_LINE, DRIVE_PART, DRIVE_PLAIN, DRIVE_ROOT, DRIVE_SPACED, DRIVE_TICKED, ERROR_WORDS, FORGET_KEPT, framed, FROM, GATE_IN_CHAT, HELPER_ALONE, HELPER_REPORT_TAKEN, HELPER_RESULT, HELPERS_STARTED, INSIDE, KEEP, KEEP_AGENTS, KEEP_RULES, LINK_ICON, LIVE_SCRIPT, LOOK_NOW, LOOKUP_COMMAND, LOOKUP_RUN, LOST_FOR_YOU, MADE_LINK, MADE_LINK_LINE, MAY_NOT_STOP, NO_BOXES, NO_DETACH, NO_FOLLOW, NO_MEMORY, NO_PERSON_WAIT, NO_PUSH, NO_READ, NO_RUNNER_MOVED, NO_WAIT, NOT_HANDED_HELPERS, NOT_HANDED_LONG, NOT_HANDED, notesIn, RUN_UNSEEN, SEAL_FOR, partsMissing, sitesIn, siteUnknown, NOT_HANDED_SITE, repeatOf, wordsBack, NOT_HANDED_RUNS, NOT_HANDED_TODOS, NOT_PASSING, NOTHING_TO_PASTE, NOTICE_HEADER, ONLY_CHECKS, OPEN_VIEWS, OWED, PANEL_RULE, PART_FOR_CHAT, PART_FROM_HELPER, PART_SENT, PART_TAKEN, PASSING_ERROR, PASTE_LINUX, PASTED, PATH_LINE, PATH_PLAIN, PATH_SPACED, PATH_TICKED, POINTS_AWAY, PRESSED_NO, PRESSED_NO_WORK, quotedItems, READ_ONLY, REFUSED, RELEASE_PRESSED, RELEASE_SECOND_PRESS, REPLY_HOLDS, REPORT_FOR_CHAT, REPORT_FRAMED, REPORT_IN_CHAT, REPORT_TAKEN, RESUMED_BY_ANSWER, RETRY_TEXT, RUN_RESUMED, RUN_SILENT, RUNNER_MOVED, SEND_BACKGROUND, SERIAL_RUNS, lonePaths, picturesToShow, SHORT_CHARS, SHORT_LINES, SHORT_RULE, shortOf, SHOWN_LONG, SHOWN_SHORT, STAYS_ON_CARD, STOPPED_BY_YOU, STOPPED_EARLIER, STOPPED_REFUSED, STUCK_ASK, TIDY_START, TYPED_ANSWERED, TYPED_PRESS_ONLY, TYPED_UNSURE, WAITS_LINE, WAITS_NOW, WAITS_TITLE, withShortRule, withoutSent, wordCountOf, AGENT_HEAD, PANEL_TOOLS, READ_TOOLS, WORK_TOOLS, KINDS, KIND_OF, ANSWER_FOR_CHAT, STEER, theirsAre, WOKE, SENT_OPENABLE, MEMORY_MOVE, NO_SWITCH_SAID, NO_EDIT_OWN_SAID, TALK_TURN, TALK_TYPED, TALK_KEY_TASK, TALK_START, CHAT_ONE_COMMAND, GATE_DENIED_TEXT, GATE_ENDED_TEXT, GATE_WORDS_TEXT, GATE_WORDS_AGAIN_TEXT, GATE_ALLOWED_LATER_TEXT, ADMIN_NOT_HERE_TEXT, NO_GATE_TOUCH_TEXT, PERSON_UNDONE_TEXT, RUN_NOT_STARTED, RUN_RUNNING, RUN_RAN } from './texts'
 import { adminCalls, BOX_READERS, BOX_WORDS, BOX_WRAPPERS, CHANGING_GIT, changesOf, commandAt, commandFolder, filesRun, isAdminPath, isDetaching, isPersonWait, KEYRING_PATH, KEYRING_WORD, releaseArgs, shellPieces, writtenBy, HOME_WORD, isKeychainRead, KEYCHAIN_READ, KEYCHAIN_READ_WINDOWS, MEMORY_OWN, MEMORY_PERSON, MEMORY_READERS, namesBoxes, namesMemory, pathOf, progName, pushesMain, RUNNERS, runnerAt, shellOs, shellWords, touchesBoxes, WINDOWS_HOME_WORD, WINDOWS_RUNNERS, windowsPath, wordIs, writesMemory } from './shell'
 import { meetDay, meetFolder, MEETINGS_DIR, TALK_PARKED, spokenOf, talkAbout, talkEventOf, talkTaken, TALK_SAID, typedMeet, typedPick } from './meetings'
 import type { Meet, MeetTask } from './meetings'
@@ -2355,7 +2355,7 @@ return isHeld && old ? { ...old, answer: one.answer || old.answer } : one
 })
 }
 type Line = {
-kind: 'told' | 'steer' | 'said' | 'step' | 'model'
+kind: 'told' | 'steer' | 'said' | 'step' | 'model' | 'asked'
 text: string
 id?: string
 isError?: boolean
@@ -2370,6 +2370,8 @@ readAt?: number
 pictures?: string[]
 seen?: string[]
 full?: string
+what?: string
+was?: Answered
 }
 const IMAGE = /\.(png|jpe?g|gif|webp|svg)$/i
 const SEEN_MOST = 4
@@ -2414,6 +2416,7 @@ text: text.length > STEP_CHARS ? `${text.slice(0, STEP_CHARS)} …` : text,
 isError: use.isError,
 isUse: true,
 tool: use.tool,
+...(isTool(use.tool, 'ask') && given('text') ? { what: given('text') } : use.tool === 'Bash' && given('command') ? { what: given('command') } : {}),
 ...(pictures.length ? { pictures } : {}),
 ...(seen.length ? { seen } : {}),
 }
@@ -8372,11 +8375,6 @@ return { ask: ask || (was?.text ?? ''), line: `${line}${was && !sent?.whole ? go
 if (back) return { ask: back.text, line: WITHDRAWN_LINE }
 return last && !isOver && !isBrief && !one.chat && !asksOf(one).length && isGateFree(one) ? { ask: last.text, line: `${answeredLine(cut(last.said, most), last.isPress, last.came)}${goesOf(one, last)}`, was: last } : undefined
 }
-const answeredKept = (one: Todo, now: number) => {
-const sent = sentReplies.get(one.id)
-const isShown = isAnswerShown(one) && !isActingOnReply(one) && Boolean(sentLine(one, now)) && sent?.ask !== CHANGE_WHAT
-return (one.answered ?? []).filter(was => !(isShown && sent?.ask === was.text && (sent.askAt ?? was.at) === was.at))
-}
 let loosePressed: { text: string; at: number }[] = []
 const pressedLine = ($: EngineInterface, card: string, label: string, said = '', whole = '') => {
 if (!card) return looseLine($, `✓ ${whole || `You pressed “${label}”`}${said ? ` · ${said}` : ''}`)
@@ -10355,7 +10353,7 @@ if (confirmed) return void (await runConfirmed($, top, agent, runnable, confirme
 const isRelease = releaseCalls(runnable.command, pluginRoot($), runnable.cwd).length > 0
 const told = await $.model.complete({ model: NAMING_MODEL, system: PLAIN_SYSTEM, prompt: plainPrompt(runnable.command, runnable.description, refusal.reason), maxTokens: 300, effort: 'low', timeoutMs: 20_000 }).catch(() => undefined)
 const plain = (told?.isAnswered ? plainLines(told.text) : undefined) ?? plainFallback(runnable.description)
-const details = [...plain, runDetails(runnable, refusal.reason), isRelease ? RELEASE_SECOND_PRESS : '', own?.parentId ? `A helper of this task wanted it: “${titleOf(own)}”.` : '', outside ? OUTSIDE_COMMAND(shortPath(cwd, 80), shortPath(outside, 80), outside) : '', PRESS_ONLY].filter(Boolean).join('\n\n')
+const details = [...plain, runDetails(runnable, refusal.reason), isRelease ? RELEASE_SECOND_PRESS : '', own?.parentId ? `A helper of this task wanted it: “${titleOf(own)}”.` : '', outside ? OUTSIDE_COMMAND(shortPath(cwd, 80), shortPath(outside, 80), outside) : ''].filter(Boolean).join('\n\n')
 const asked = isRelease ? BLOCKED_RELEASE_ASK : BLOCKED_ASK
 const at = await nowOf($)
 let isPut = false
@@ -10541,7 +10539,7 @@ const offerRun = async ($: EngineInterface, card: string, from: string, askAt: n
 await saveRuns($, list => [...list.filter(one => !isSameRun(one, { card, askAt })), { card, from, askAt, ...runnable }])
 if (dir) void runOn($, ['find', `${dir}/runs`, '-type', 'f', '-name', '*.log', '-mtime', '+1', '-delete'], { timeoutMs: 15_000 }).catch(() => undefined)
 }
-const runDetails = (run: { cwd: string; limitMs: number }, reason = '') => `Runs once in ${shortPath(run.cwd, 60)}, for at most ${limitText(run.limitMs)}${reason ? ` · blocked as “${reason}”` : ''}.`
+const runDetails = (run: { cwd: string; limitMs: number }, reason = '') => `${reason ? `Blocked as “${reason}”. ` : ''}Only your press on Allow runs it: once, in ${shortPath(run.cwd, 60)}, for at most ${limitText(run.limitMs)}.`
 const runIt = async ($: EngineInterface, one: Todo) => {
 presses += 1
 await readRuns($).catch(err => log($, `runs not read for a press: ${String(err)}`))
@@ -14448,6 +14446,7 @@ return next(e)
 on('ui.scroll', async ($, e, next) => {
 if (e.origin.kind === 'person' && e.requestId === LIST && Math.abs(e.by ?? 0) <= 8) keptPlace.clear()
 if (e.origin.kind === 'person' && (e.requestId === LIST || e.requestId.startsWith(WORK_PANE) || e.requestId.startsWith(FLOW_PANE))) await engage($)
+if (e.origin.kind === 'person' && e.requestId.startsWith(WORK_PANE) && (e.by ?? 0) > 0 && e.offset >= e.contentRows - e.bodyRows) $.clock.after(50, () => void $.ui.scroll({ in: e.requestId, to: 'end' }).catch(() => undefined))
 return next(e)
 }).catch(($, e, next) => next(e))
 on('ui.select', { plugin: 'codopus' }, async ($, e, next) => (freeTimes($), next(e)))
@@ -16774,14 +16773,11 @@ const part = (key: string, name: string, side: string, body: JSX.Element) => (
 {body}
 </Box>
 )
-const row = (key: string, mark: JSX.Element, item: Item, under = '') => (
+const row = (key: string, mark: JSX.Element, item: Item) => (
 <Box key={key} flexDirection="row" alignItems="flex-start" gap={1}>
 {mark}
-<Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
-<Text wrap="wrap" dimColor={item.state !== 'doing'} strikethrough={item.state === 'dropped'}>
-{item.text}
-</Text>
-{under ? <Text wrap="wrap" dimColor>{under}</Text> : null}
+<Box flexGrow={1} flexShrink={1} minWidth={0}>
+<Text wrap="wrap" dimColor strikethrough={item.state === 'dropped'}>{item.text}</Text>
 </Box>
 </Box>
 )
@@ -16790,79 +16786,77 @@ const opener = (at: number, label: string) => (
 <Button key={`fold-${at}-${presses}`} label={`${open.includes(at) ? '▾' : '▸'} ${label}`} plain dimColor onPress={() => fold(at)} />
 </Box>
 )
-const askPart = (one: Todo) => {
+const askedRows = (one: Todo) => {
 const whole = quoted(one.words, 1200)
 const short = cut(whole, room)
 const isLong = short !== whole
-return part(
-'part-ask',
-'Started from',
-'',
-<Box flexDirection="column">
-<Text wrap="wrap" dimColor>{`“${isLong && !open.includes(OPEN_ASK) ? short : whole}”`}</Text>
-{isLong ? opener(OPEN_ASK, open.includes(OPEN_ASK) ? 'Show less' : 'Show all') : null}
-</Box>,
-)
+return [<Text key="asked-words" wrap="wrap">{`“${isLong && !open.includes(OPEN_ASK) ? short : whole}”`}</Text>, isLong ? opener(OPEN_ASK, open.includes(OPEN_ASK) ? 'Show less' : 'Show all') : null]
 }
-const todoPart = (one: Todo) => {
+const askedBlock = (one: Todo) => (
+<Box key="talk-asked" flexDirection="column" alignItems="flex-start" backgroundColor={FILL} paddingX={2} paddingY={1} width="100%">
+<Text dimColor>{`You asked${one.startedAt ? ` · ${clockAt(one.startedAt)}` : ''}`}</Text>
+{askedRows(one)}
+</Box>
+)
+const askPart = (one: Todo) => part('part-ask', 'You asked', '', <Box flexDirection="column">{askedRows(one)}</Box>)
+const doingNow = (one: Todo, lines: Line[] | undefined) => {
+if (stage(one) !== 'working' || one.chat) return ''
+const last = liveLinesOf(one.id, new Set((lines ?? []).flatMap(line => (line.id ? [line.id] : []))), at).at(-1)
+if (!last) return stepNow(one)
+const since = last.since !== undefined && at - last.since >= 3000 ? ` · ${took(at - last.since)}` : ''
+return last.kind === 'said' ? `Writing: …${oneLine(last.text).slice(-120)}` : last.kind === 'call' ? cut(`${last.head ?? 'Using a tool'}: ${last.text}`, room) + since : last.text
+}
+const todoRows = (one: Todo, lines: Line[] | undefined) => {
 const isWorking = one.status === 'working'
 const done = one.items.filter(item => item.state === 'done').length
 const kept = one.items.filter(item => item.state !== 'dropped').length
 const where = isWorking ? now(one) : ''
+const doing = doingNow(one, lines)
 const hasDoing = one.items.some(item => item.state === 'doing')
 const isFolded = done > DONE_FOLDED && !open.includes(OPEN_DONE)
-if (!one.items.length && !where) return null
+if (!one.items.length && !where && !doing) return null
 let isWhereSaid = false
-return part(
-'part-todos',
-'To-dos',
-kept ? `${done} of ${kept} done` : '',
-<Box flexDirection="column">
+const under = (key: string) =>
+where || doing ? (
+<Box key={key} flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
+{where ? <Text wrap="wrap">{cut(where, room)}</Text> : null}
+{doing && oneLine(doing) !== oneLine(where) ? <Text key="doing-now" dimColor wrap="truncate-end">{doing}</Text> : null}
+</Box>
+) : null
+return (
+<Box key="part-todos" flexDirection="column">
+{kept ? <Text dimColor>{`${done} of ${kept} to-dos done`}</Text> : null}
 {done > DONE_FOLDED ? opener(OPEN_DONE, isFolded ? `${done} done` : 'Hide done') : null}
 {one.items.map((item, i) => {
 if (item.state === 'done' && isFolded) return null
 if (item.state === 'doing') {
-const under = !isWhereSaid && where ? cut(where, room) : ''
+const isFirst = !isWhereSaid
 isWhereSaid = true
-return row(`todo-${i}`, isWorking ? live(`live-doing-${i}`) : <Text dimColor>○</Text>, item, under)
+return (
+<Box key={`todo-${i}`} flexDirection="row" alignItems="flex-start" gap={1}>
+{isWorking ? live(`live-doing-${i}`) : <Text dimColor>○</Text>}
+<Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
+<Text wrap="wrap" bold={isWorking} dimColor={false}>{item.text}</Text>
+{isFirst ? under(`under-${i}`) : null}
+</Box>
+</Box>
+)
 }
 const mark = item.state === 'done' ? <Text color="success" dimColor>✓</Text> : <Text dimColor>{item.state === 'dropped' ? '✕' : '○'}</Text>
 return row(`todo-${i}`, mark, item)
 })}
-{!hasDoing && where ? (
+{!hasDoing && (where || doing) ? (
 <Box key="where" flexDirection="row" alignItems="flex-start" gap={1}>
 {live('live-where')}
-<Box flexGrow={1} flexShrink={1} minWidth={0}>
-<Text wrap="wrap">{cut(where, room)}</Text>
-</Box>
+{under('under-where')}
 </Box>
 ) : null}
-</Box>,
+</Box>
 )
 }
 const underTwig = (t: Twig) => {
 if (t.run || t.ended) return null
-if (t.job) {
-const tail: string[] = []
-if (!tail.length) return null
-const inset = canOpenJob(t.job) ? lead : 0
-return (
-<Box key={`tail-${t.job.id}`} flexDirection="column" flexShrink={0}>
-{tail.map((line, n) =>
-twigUnder(
-t,
-`tail-${t.job?.id}-${n}`,
-<Box flexGrow={1} flexShrink={1} minWidth={0} backgroundColor={OUTPUT_FILL}>
-<Text dimColor wrap="truncate-end">
-{line}
-</Text>
-</Box>,
-inset,
-),
-)}
-</Box>
-)
-}
+if (t.job) return null
 const kid = t.one
 if (!kid || kid.status !== 'working') return null
 const kept = kid.items.filter(item => item.state !== 'dropped')
@@ -16901,8 +16895,10 @@ side,
 <Box flexDirection="column">{twigsOf(branches).flatMap(t => [t.ended ? endedGroupRow(t) : t.run ? endedRow(t) : t.job ? jobRow(t, 'details') : twigRow(t, 'details'), underTwig(t)])}</Box>,
 )
 }
+const takeBackButton = (one: Todo, where: string) =>
+canTakeBack(one, at) ? <Button key={`take-back-${where}-${one.id}-${heldAnswer(one, at)?.at ?? 0}`} label="Take back" plain onPress={() => void ((presses += 1), takeBack($, one, heldAnswer(one, at)?.at ?? 0).catch(err => log($, `answer not taken back: ${String(err)}`)))} /> : null
 const copyButton = (key: string, text: string) => <Button key={`copy-${key}-${presses}`} label={copiedKey === key ? '✓ Copied' : 'Copy'} plain dimColor onPress={press => copyAsk($, key, text, press.surface)} />
-const talk = (one: Todo, lines: Line[] | undefined, shots: Map<number, Pic[]>) => {
+const talk = (one: Todo, lines: Line[] | undefined, shots: Map<number, Pic[]>, isOwn = false) => {
 const drawing = uiOf($, e)
 const picturesOfRun = (block: Line[], at: number) => {
 const made = block.flatMap(line => shots.get(line.at ?? -1) ?? [])
@@ -16937,13 +16933,16 @@ onPress={press => ((presses += 1), redraw($), void showPicture($, pic.path, pane
 }
 let uses = 0
 const running = liveCalls.get(one.id)
-const shown = newest((lines ?? []).map(line => ({ ...line, at: line.isUse ? (uses += 1) : uses })), squeeze).filter(line => !(line.id && running?.has(line.id)))
+const numbered = (lines ?? []).map(line => ({ ...line, at: line.isUse ? (uses += 1) : uses }))
+const shown = newest(isOwn ? withAsked(numbered, one.answered, one.entries.filter(isOwnEntry), NOTE_CHARS) : numbered, squeeze).filter(line => !(line.id && running?.has(line.id)))
+const isSaidAbove = (text: string) => Boolean(one.words.trim()) && flat(text) === flat(one.words)
 const blocks = shown.reduce<Line[][]>((all, line) => {
 const last = all.at(-1)
 return line.kind === 'step' && last?.[0]?.kind === 'step' ? [...all.slice(0, -1), [...last, line]] : [...all, [line]]
 }, [])
 return (
 <Box flexDirection="column" gap={1}>
+{one.words.trim() ? askedBlock(one) : null}
 {lines ? null : <Text dimColor>The app didn't save this task's conversation.</Text>}
 {blocks.map((block, i) => {
 const first = block[0]
@@ -16979,9 +16978,15 @@ return (
 <Text dimColor wrap="wrap">{first.text}</Text>
 </Box>
 )
+if (first?.kind === 'asked' && first.was) {
+const was = first.was
+const sent = sentReplies.get(one.id)
+return answeredInTalk(table, was, { fill: FILL, when: clockAt(was.at), isOpen: open.includes(openAsked(was)), mark: presses, onFold: () => fold(openAsked(was)), takeBack: sent?.ask === was.text && (sent.askAt ?? was.at) === was.at ? takeBackButton(one, 'talk') : null, pictures: () => askPictures(one, `answered-${was.at}`, true, was.pictures) })
+}
 const text = first?.text ?? ''
 const isLong = text.length > TOLD_CHARS * 2
 const isOpen = open.includes(-at - 1)
+if (i === 0 && first?.kind === 'told' && !isLong && isSaidAbove(text)) return null
 if (i === 0 && first?.kind === 'told' && isLong && !isOpen)
 return (
 <Box key={`talk-${i}`} alignItems="flex-start">
@@ -17081,6 +17086,26 @@ return part(
 </Box>,
 )
 }
+const justAnswered = (one: Todo) => {
+const sent = sentReplies.get(one.id)
+const isKept = !one.chat && (sent?.to === 'pressed' ? Boolean(one.answered?.at(-1)?.isPress) : (one.answered ?? []).some(was => was.text === sent?.ask))
+if (!isAnswerShown(one) || isActingOnReply(one) || !sentLine(one, at) || sent?.ask === CHANGE_WHAT || isKept) return null
+return (
+<Box key="part-answered" flexDirection="column" gap={1} backgroundColor={FILL} flexShrink={0} paddingX={2} paddingY={1}>
+{sent?.ask ? (
+<Box key="answered-question" flexDirection="column" gap={1} minWidth={0}>
+<Text dimColor>Question</Text>
+<Text wrap="wrap" bold>{sent.ask}</Text>
+{sent.details ? <Markdown text={sent.details} /> : null}
+</Box>
+) : null}
+<Box flexDirection="row" gap={2} minWidth={0}>
+<Text dimColor wrap="wrap">{sentLine(one, at, Infinity)}</Text>
+{takeBackButton(one, 'big')}
+</Box>
+</Box>
+)
+}
 const big = (one: Todo, lines: Line[] | undefined) => {
 const showing = lines ? newest(lines, squeeze).length : 0
 const parent = one.parentId ? [...all, ...elsewhere, ...helpersThere].find(card => card.id === one.parentId) : undefined
@@ -17104,12 +17129,13 @@ return (
 {openTheirs(one, one.chat)}
 </Box>
 ) : null}
+{todoRows(one, lines)}
 {(one.status === 'working' && !one.chat) || left(one) || canDismissThere(one) || ((one.status === 'failed' || (one.status === 'stopped' && one.byYou)) && !one.chat) ? (
 <Box flexDirection="row" flexWrap="wrap" gap={1}>
 {one.status === 'working' && !one.chat ? <Button key={`stop-${one.id}`} label={stoppingCards.has(one.id) ? 'Stopping' : 'Stop'} onPress={() => stopPressed($, one.id)} /> : null}
 {isInterrupted(one) && !one.chat && !one.parentId ? <Button key={`carry-${one.id}`} label="Carry on" onPress={() => carryPress($, one.id)} /> : null}
 {((one.status === 'failed' && !isInterrupted(one)) || (one.status === 'stopped' && one.byYou)) && !one.chat ? <Button key={`again-${one.id}-${presses}`} label="Start again" onPress={() => ((presses += 1), void startAgain($, one.id))} /> : null}
-{left(one) ? <Button key={`artifact-${one.id}-${presses}`} label="Result" onPress={() => void openReport($, left(one)?.id ?? '')} /> : null}
+{left(one) ? <Button key={`artifact-${one.id}-${presses}`} label="View report" onPress={() => void openReport($, left(one)?.id ?? '')} /> : null}
 {canDismissThere(one) ? <Button key={`dismiss-there-big-${one.id}-${presses}`} label="Dismiss" onPress={() => void ((presses += 1), dismissThere($, one).catch(err => log($, `card not dismissed: ${String(err)}`)))} /> : null}
 </Box>
 ) : null}
@@ -17129,30 +17155,15 @@ return (
 {runBlock($, table, one, `runs-big-${one.id}`, at)}
 </Box>
 ) : null}
-{isAnswerShown(one) && !isActingOnReply(one) && sentLine(one, at) && sentReplies.get(one.id)?.ask !== CHANGE_WHAT ? (
-<Box key="part-answered" flexDirection="column" gap={1} backgroundColor={FILL} flexShrink={0} paddingX={2} paddingY={1}>
-{sentReplies.get(one.id)?.ask && sentReplies.get(one.id)?.ask !== CHANGE_WHAT ? (
-<Box key="answered-question" flexDirection="column" gap={1} minWidth={0}>
-<Text dimColor>Question</Text>
-<Text wrap="wrap" bold>{sentReplies.get(one.id)?.ask ?? ''}</Text>
-{sentReplies.get(one.id)?.details ? <Markdown text={sentReplies.get(one.id)?.details ?? ''} /> : null}
-</Box>
-) : null}
-<Box flexDirection="row" gap={2} minWidth={0}>
-<Text dimColor wrap="wrap">{sentLine(one, at, Infinity)}</Text>
-{canTakeBack(one, at) ? <Button key={`take-back-big-${one.id}-${heldAnswer(one, at)?.at ?? 0}`} label="Take back" plain onPress={() => void ((presses += 1), takeBack($, one, heldAnswer(one, at)?.at ?? 0).catch(err => log($, `answer not taken back: ${String(err)}`)))} /> : null}
-</Box>
-</Box>
-) : null}
-{answeredKept(one, at).length && !one.chat ? answeredInDetails(table, answeredKept(one, at), FILL, was => askPictures(one, `answered-${was.at}`, true, was.pictures)) : null}
+{/* An answer just given that the card keeps no question for (a message, a press with nothing kept): said here for its
+              minute. Every question it keeps answered stands in the chat below, where it was asked */}
+{justAnswered(one)}
 {resultPart(one)}
 {stage(one) === 'delivered' && one.questions?.length ? part('part-questions', 'Questions', '', questionLines(one, 'asks-whole', 0) ?? <Box />) : null}
-{one.words ? askPart(one) : null}
-{todoPart(one)}
 {helpersPart(one)}
 {one.chat && !lines && (talks.has(one.id) || one.chat.host)
-? part('part-chat', 'Conversation', '', theirChat(one, one.chat))
-: part('part-chat', 'Conversation', lines && showing < lines.length ? `last ${showing} lines` : '', talks.has(one.id) ? talk(one, lines, shots.get(one.id)?.shots ?? new Map()) : <Text dimColor>Reading the conversation…</Text>)}
+? part('part-chat', 'Conversation', '', <Box flexDirection="column" gap={1}>{one.words.trim() ? askedBlock(one) : null}{theirChat(one, one.chat)}</Box>)
+: part('part-chat', 'Conversation', lines && showing < lines.length ? `last ${showing} lines` : '', talks.has(one.id) ? talk(one, lines, shots.get(one.id)?.shots ?? new Map(), !one.chat) : <Text dimColor>Reading the conversation…</Text>)}
 {taskLinks($, one.id).length ? part('part-links', 'Links', '', <Markdown text={linkList(taskLinks($, one.id))} />) : null}
 {/* At the bottom, under its conversation, a box to write to it, for a task of this chat's that works or has finished and
               asks nothing (one that asks is answered in its block above): the same message as the box Message opens above the chat */}

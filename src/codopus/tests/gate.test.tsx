@@ -1122,7 +1122,7 @@ test("a short answer the person types in the chat is their press on the newest b
   files.set('auto-refuse', 'Bash')
   await bash('b1', 'wc -l notes.md', 'a1', { description: 'Count the lines' })
   expect(await until(async () => list.find({ type: 'Text', text: 'Claude Code blocked this command. Run it anyway?' }))).toBeDefined()
-  expect(await until(async () => (await list.findAll({ type: 'Markdown' })).find(one => String(one.props.text ?? '').includes("Only your press on Allow runs it. Typing allow in the chat doesn't.")))).toBeDefined()
+  expect(await until(async () => (await list.findAll({ type: 'Markdown' })).find(one => String(one.props.text ?? '').includes('Only your press on Allow runs it: once, in ')))).toBeDefined()
   const refused = await say('allow')
   expect(refused).toContain('answered nothing. The newest card waiting, the task "Fix the hosts file", is a command Claude Code blocked (wc -l notes.md)')
   expect(files.get(`${MEMORY}/log.md`)).not.toContain('refused command for a1 run')
