@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.485 · 10 December 2026
+- The icons in a task's tree stand still: no more pulsing ring inside them while a helper or a command works. Their colour still says how each stands.
+
 ## 0.2.484 · 10 December 2026
 - Each row in a task's tree now has a small picture of what it is: a robot for a helper, a rack for a server, a terminal for a command, an arrow for a download or upload, a cloud for work on another computer, an eye for a watch, and a screen for a task's own screen.
 - A press on a screen's name in the tree now shows you that screen, and a second press closes it; the View screen button beside Stop is gone.

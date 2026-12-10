@@ -1683,7 +1683,7 @@ eye: `<path d="M${at - 4.75} ${mid}Q${at} ${mid - 5.5} ${at + 4.75} ${mid}Q${at}
 screen: `<rect x="${at - 4.75}" y="${mid - 4.25}" width="9.5" height="6.5" rx="1" ${line}/><path d="M${at - 2.5} ${mid + 4.25}H${at + 2.5}" ${line}/>`,
 }[shape]
 }
-const twigSvg = (t: Twig, line: number, dot: string, isMoving = false, shape: TwigShape = 'agent', part: 'whole' | 'lines' | 'mark' = 'whole') => {
+const twigSvg = (t: Twig, line: number, dot: string, shape: TwigShape = 'agent') => {
 const mid = line / 2
 const x = (level: number) => level * TWIG_STEP + 9
 const own = x(t.rails.length)
@@ -1693,13 +1693,12 @@ const paths = [
 t.isLast ? `M${own} 0V${mid - 5}Q${own} ${mid} ${own + 5} ${mid}H${at - 5}` : `M${own} 0V${line}M${own} ${mid}H${at - 5}`,
 ...(t.hasKids ? [`M${at} ${mid + 5}V${line}`] : []),
 ]
-const ring = `<circle cx="${at}" cy="${mid}" r="3.5" fill="${dot}" opacity="0"><animate attributeName="r" values="3.5;8" dur="2.4s" repeatCount="3"/><animate attributeName="opacity" values="0.7;0" dur="2.4s" repeatCount="3"/></circle>`
 const shaped = `<g transform="translate(${at} ${mid}) scale(1.2) translate(${-at} ${-mid})">${twigIcon(shape, at, mid, dot)}</g>`
 const mark = dot
-? `${isMoving ? ring : ''}${shaped}`
+? shaped
 : `<circle cx="${at}" cy="${mid}" r="3" fill="none" stroke="#808080" stroke-width="1.5"/>`
-const lines = part === 'mark' ? '' : `<path d="${paths.join('')}" fill="none" stroke="#808080" stroke-opacity="0.7" stroke-width="1.5"/>`
-return `<svg xmlns="http://www.w3.org/2000/svg" width="${twigWidth(t)}" height="${line}" viewBox="0 0 ${twigWidth(t)} ${line}">${lines}${part === 'lines' && isMoving ? '' : mark}</svg>`
+const lines = `<path d="${paths.join('')}" fill="none" stroke="#808080" stroke-opacity="0.7" stroke-width="1.5"/>`
+return `<svg xmlns="http://www.w3.org/2000/svg" width="${twigWidth(t)}" height="${line}" viewBox="0 0 ${twigWidth(t)} ${line}">${lines}${mark}</svg>`
 }
 const railSvg = (t: Twig, line: number) => {
 const x = (level: number) => level * TWIG_STEP + 9
@@ -16185,22 +16184,15 @@ return count > EDGE_PARTS ? (
 </Box>
 )
 }
-const twigPicture = (t: Twig, key: string, dot: string, isMoving: boolean, alt: string, shape?: Parameters<typeof twigSvg>[4]) =>
-!('Svg' in table) ? null : isMoving && e.surface === 'desktop' ? (
+const twigPicture = (t: Twig, key: string, dot: string, alt: string, shape?: Parameters<typeof twigSvg>[3]) =>
+!('Svg' in table) ? null : (
 <Box key={key} flexShrink={0}>
-<table.Svg key={`${key}-svg`} source={twigSvg(t, LINE, dot, true, shape, 'lines')} alt={alt} width={twigWidth(t)} height={LINE} />
-<Box key={`${key}-moving`} position="absolute" top={0} left={0}>
-<table.Svg key={`${key}-mark`} source={twigSvg(t, LINE, dot, true, shape, 'mark')} alt={alt} width={twigWidth(t)} height={LINE} isInteractive />
-</Box>
-</Box>
-) : (
-<Box key={key} flexShrink={0}>
-<table.Svg key={`${key}-svg`} source={twigSvg(t, LINE, dot, isMoving, shape)} alt={alt} width={twigWidth(t)} height={LINE} isInteractive={isMoving} />
+<table.Svg key={`${key}-svg`} source={twigSvg(t, LINE, dot, shape)} alt={alt} width={twigWidth(t)} height={LINE} />
 </Box>
 )
 const twigLines = (t: Twig, key: string, status?: Todo['status']) =>
 'Svg' in table && e.surface !== 'terminal' ? (
-twigPicture(t, key, status ? { working: LIVE, done: TWIG_ENDED, failed: TWIG_FAILED, stopped: '#808080' }[status] : '', status === 'working', status ? { working: 'Working', done: 'Done', failed: 'Failed', stopped: 'Stopped' }[status] : 'Ended')
+twigPicture(t, key, status ? { working: LIVE, done: TWIG_ENDED, failed: TWIG_FAILED, stopped: '#808080' }[status] : '', status ? { working: 'Working', done: 'Done', failed: 'Failed', stopped: 'Stopped' }[status] : 'Ended')
 ) : (
 <Box key={key} flexDirection="row" flexShrink={0}>
 <Text dimColor>{twigText(t)}</Text>
@@ -16249,7 +16241,7 @@ const isMore = (job: Job) => job.id.startsWith('more-')
 const MORE_COLOR = '#9A9A9A'
 const jobLines = (t: Twig, key: string, job: Job) =>
 'Svg' in table && e.surface !== 'terminal' ? (
-twigPicture(t, key, isMore(job) ? MORE_COLOR : JOB_COLOR[job.kind], !isMore(job) && !(job.kind === 'screen' && t.one && !screenInUse(t.one)), isMore(job) ? 'More commands running' : JOB_WORD[job.kind], JOB_SHAPE[job.kind])
+twigPicture(t, key, isMore(job) ? MORE_COLOR : JOB_COLOR[job.kind], isMore(job) ? 'More commands running' : JOB_WORD[job.kind], JOB_SHAPE[job.kind])
 ) : (
 <Box key={key} flexDirection="row" flexShrink={0}>
 <Text dimColor>{twigText(t)}</Text>
@@ -16423,7 +16415,7 @@ const endedMark = (run: EndedRun) => (
 const endedLines = (t: Twig, key: string, run: EndedRun) =>
 'Svg' in table && e.surface !== 'terminal' ? (
 <Box key={key} flexShrink={0}>
-<table.Svg key={`${key}-svg`} source={twigSvg(t, LINE, run.how === 'failed' ? TWIG_FAILED : '#808080', false, JOB_SHAPE[run.kind ?? 'script'])} alt={endedWord(run)} width={twigWidth(t)} height={LINE} />
+<table.Svg key={`${key}-svg`} source={twigSvg(t, LINE, run.how === 'failed' ? TWIG_FAILED : '#808080', JOB_SHAPE[run.kind ?? 'script'])} alt={endedWord(run)} width={twigWidth(t)} height={LINE} />
 </Box>
 ) : (
 <Box key={key} flexDirection="row" flexShrink={0}>
