@@ -996,6 +996,7 @@ test("Details opens as a tab of its own, named after the work, in front; pressed
   // The pressed button comes back under a new key, so the list is not held where it was
   expect(await pane.find({ type: 'Button', key: 'open-a1-0' })).toBeUndefined()
   const tab = await $.ui.mount({ ...LIST, requestId: 'work-a1', surface: 'desktop' } as never)
+  await pressed(tab, 'todos-0')
   expect(await tab.find({ type: 'Text', text: /^Step 5$/ })).toBeDefined()
   // Pressed again with its tab open: the same tab comes forward, nothing is closed, and it stays unfolded
   await pressed(pane, 'open-a1')

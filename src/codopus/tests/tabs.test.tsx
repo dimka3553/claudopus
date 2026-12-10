@@ -798,6 +798,8 @@ test("a Details tab too big for the app is drawn with less in it, its ended comm
   expect(appDraws(await tab.drawn()).isDrawn).toBe(true)
   expect(await until(async () => (files.get(`${MEMORY}/log.md`) ?? '').match(/tab work-[^\n]* drawn with less in it/)?.[0])).toBeDefined()
   // Too big even with the least in it: never a drawing the app throws away, but what happened in plain words and the way back
+  // (its to-dos are one row until pressed, so it is their list, opened, that is past what the app draws)
+  await pressed(tab, 'todos-0')
   await share(Array.from({ length: 2500 }, (_, n) => ({ text: `Check finding ${n}`, state: 'open' })))()
   await clock.advance(6000)
   expect(await until(async () => (await tab.find({ type: 'Text', text: "Codopus couldn't show this tab" })) ?? undefined)).toBeDefined()
