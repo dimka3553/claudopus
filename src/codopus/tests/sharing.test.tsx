@@ -443,8 +443,9 @@ test("Details of another chat's work on this Mac is as deep as this chat's own: 
   // Its chat is read from that chat's file, as its own chat's Details reads it
   const said = async () => (await tab.findAll({ type: 'Markdown' })).find(m => String(m.props.text).startsWith('The install puts'))
   expect(await until(said)).toBeDefined()
+  await pressed(tab, 'todos-0')
   const texts = (await tab.findAll({ type: 'Text' })).map(t => t.text)
-  // Every to-do, in its order
+  // Every to-do, in its order, behind the one row that counts them
   for (const item of ['Find where it installs', 'Fix the path', 'Run it again', 'Check the app']) expect(texts).toContain(item)
   expect(texts).toContain('HOME is empty over ssh.')
   // Its helper on its tree, with the step it is on and where it is under it
