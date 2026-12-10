@@ -148,6 +148,8 @@ test('finished work leaves a result for good that asks nothing: its pictures cop
   expect(next.context?.join('\n')).toContain('Results of finished tasks')
   expect(next.context?.join('\n')).toContain(`${folder}/report.md`)
   expect(next.context?.join('\n')).not.toContain('waiting on')
+  // and only again once the list has changed: a second message with the same results carries no list
+  expect((await $.prompt.submit({ text: 'and costs?', wait: false, origin: composer })).context?.join('\n')).not.toContain('Results of finished tasks')
   expect((await $.tool.call({ tool: 'Read', tool_use_id: 'r1', file_path: `${folder}/report.md` } as never)).deny).toBeUndefined()
   expect((await $.tool.call({ tool: 'Bash', tool_use_id: 'r2', command: `cat ${folder}/report.md` } as never)).deny).toContain('Start a fresh agent')
 

@@ -74,7 +74,7 @@ test('three single lookups in a row are told to go together or to a helper; two 
   expect(await run('t2', 'npm test -- ears')).toContain('Two long commands of one kind (npm test)')
 })
 
-test("pressed by Claude Code for its report, a task is answered with no model, by the line the app hides, only when its report was already taken or it ended its step with a question or a permission open; while a helper or a command of its own works, and once a message starts it again, the press is a step of the model's", async ($, on) => {
+test("pressed by Claude Code for its report, a task is answered with no model, by the line the app hides, only when its report was already taken, it ended its step with a question or a permission open, or a helper of its own works; while a command of its own works, and once a message starts it again, the press is a step of the model's", async ($, on) => {
   const agents: Record<string, string> = {}
   const talk: unknown[] = []
   const { stepped } = world(on, { agents, talk })
@@ -95,13 +95,13 @@ test("pressed by Claude Code for its report, a task is answered with no model, b
   const MODEL = [1, ['Looking at the nose.']]
   const HIDDEN = [0, [QUIET]]
 
-  // A helper of its own at work: the model's step, whether it said a few words or many (the model hands in, carries on or ends its
-  // step; Codopus says nothing in its place)
+  // A helper of its own at work, whose result starts it again: no model, whether it said a few words or many (10 Dec: 76 such
+  // presses in a day each cost a step of the model that only said it still waited)
   await $.agent.spawn({ ...spawn, prompt: 'fix the nose' } as never)
   await $.agent.spawn({ ...spawn, description: 'Read the nose code', prompt: 'read', parentAgentId: 'a1' } as never)
   Object.assign(agents, { a1: 'completed', a2: 'running' })
-  expect(await pressedFor('a1', 'Waiting for my helper.')).toEqual(MODEL)
-  expect(await pressedFor('a1', `The nose code is being read. ${'The helper still reads it. '.repeat(15)}`)).toEqual(MODEL)
+  expect(await pressedFor('a1', 'Waiting for my helper.')).toEqual(HIDDEN)
+  expect(await pressedFor('a1', `The nose code is being read. ${'The helper still reads it. '.repeat(15)}`)).toEqual(HIDDEN)
 
   // A command of its own in the background: the model's step
   await $.agent.spawn({ ...spawn, description: 'Render the ears', prompt: 'render the ears' } as never)

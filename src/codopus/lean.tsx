@@ -10,6 +10,22 @@ const registerKinds = async ($: EngineInterface) => {
       .then(r => log($, `agent kind ${(r as { agent?: string }).agent ?? name} registered`))
       .catch(err => log($, `agent kind ${name} not registered: ${String(err)}`))
 }
+// What the agents of the mod's kinds read of the MCP servers' instructions: only those of servers they have tools of (mcpInstructionsFor).
+// Each agent's kind is looked up once; any other agent, and the chat, reads them all
+const agentTypes = new Map<string, string>()
+const leanAttachment = async ($: EngineInterface, e: { type: string; text: string; agentId?: string }, next: (e: never) => Promise<{ text: string | null }>) => {
+  const go = (one: typeof e) => next(one as never)
+  if (e.type !== 'mcp_instructions_delta' || e.agentId === undefined) return go(e)
+  let type = agentTypes.get(e.agentId)
+  if (type === undefined) {
+    type = (await $.agent.list().catch(() => [])).find(one => one.id === e.agentId)?.type ?? ''
+    if (type) agentTypes.set(e.agentId, type)
+  }
+  const kind = KIND_OF(type)
+  if (!kind) return go(e)
+  const text = mcpInstructionsFor(e.text, new Set(KINDS[kind].tools.flatMap(tool => (tool.startsWith('mcp__') ? [tool.split('__')[1]!] : []))))
+  return text === null ? { text: null } : go({ ...e, text })
+}
 // What a start of one of the mod's kinds becomes: a reader on the legwork model (Sonnet as shipped); a check on a model never weaker than
 // what built it, nor below Opus; a quick task always on the model for clearly stated jobs, whatever the chat named
 const kindStart = (e: { subagentType?: string; model?: string; parentModel?: string; fork: boolean; workflow?: unknown; resume?: unknown }): { subagentType?: string; model?: string } => {

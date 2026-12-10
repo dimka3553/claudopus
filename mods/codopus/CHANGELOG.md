@@ -2,6 +2,11 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.495 · 10 December 2026
+- Tasks and their helpers no longer read the instructions of other apps' tools they cannot use: about 2,000 fewer tokens in each of their steps.
+- A task waiting for its helpers is no longer woken only to say it still waits.
+- The chat keeps "still working" notices of tasks to one short line each, and is given the results list again only when it changes, so it fills up and compacts less often.
+
 ## 0.2.494 · 10 December 2026
 - Keys on a task's screen arrive exactly as your keyboard sends them, in every app: Shift, Cmd, Option and Control are pressed as keys of their own, F keys and the numeric pad work, and every symbol is typed with the key your keyboard layout has for it. Before, Blender got Shift+D as a plain d, Cmd+A as an a, nothing for F3, and an apostrophe for every minus on a Spanish keyboard.
 - A task's plan can say what each step must do (words that should show or go, a part of the screen that should change or stay as it is, a field's value), and stops at the first step that did something else, saying what happened instead. Before, any change on the screen counted as success, even a shortcut that deleted the wrong thing.

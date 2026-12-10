@@ -99,3 +99,22 @@ export const resultsNotIn = (marks: ReturnType<typeof resultMarks>, found: strin
   const lines = new Set(found.split('\n'))
   return marks.filter(one => !lines.has(one.handed) && !(one.said && lines.has(one.said))).map(one => one.id)
 }
+// A quiet notice as the chat keeps it (10 Dec): which task, its state and the engine's one-line summary, and for a task that paused a
+// line saying so. The engine's note, the artifact warnings around a result with nothing in it and the usage figures told the chat
+// nothing, and each sat in every request of the chat after it (372 a day, about 330 tokens each)
+export const compactNotices = (text: string) =>
+  text.replace(/<task-notification>[\s\S]*?<\/task-notification>/g, one => {
+    const kept = ['task-id', 'status', 'summary'].map(tag => new RegExp(`<${tag}>[\\s\\S]*?</${tag}>`).exec(one)?.[0]).filter(Boolean)
+    if (/ended without delivering a report/.test(one)) kept.push('<result>It ended its step without a report and is still at work.</result>')
+    return `<task-notification>\n${kept.join('\n')}\n</task-notification>`
+  })
+// The MCP servers' instructions an agent of the mod's own kinds reads, cut to the servers it has tools of (10 Dec): every task, helper
+// and reader carried every connected server's instructions, about 5,000 tokens in each request, for tools it cannot call. A block is
+// `## <server>`; the heading over the blocks goes with them, and with none left the whole is left out (null)
+export const mcpInstructionsFor = (text: string, servers: ReadonlySet<string>) => {
+  const parts = text.split(/\n(?=## )/)
+  const isBlock = (part: string) => part.startsWith('## ')
+  const kept = parts.filter(part => !isBlock(part) || servers.has(/^## (.+)/.exec(part)?.[1]?.trim() ?? ''))
+  if (kept.length === parts.length) return text
+  return kept.some(isBlock) ? kept.join('\n') : null
+}

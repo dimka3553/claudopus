@@ -699,11 +699,13 @@ declare global {
   export import CURL_LOCAL = M39.CURL_LOCAL
   export import isChatCurl = M39.isChatCurl
   export import isChatOpen = M39.isChatOpen
+  export import compactNotices = M40.compactNotices
   export import HANDBACK_PRESS = M40.HANDBACK_PRESS
   export import isAfterHandback = M40.isAfterHandback
   export import isBareNotice = M40.isBareNotice
   export import isQuietTurn = M40.isQuietTurn
   export import lineTurned = M40.lineTurned
+  export import mcpInstructionsFor = M40.mcpInstructionsFor
   export import noticesOf = M40.noticesOf
   export import quietNotices = M40.quietNotices
   export import resultMarks = M40.resultMarks
