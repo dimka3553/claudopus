@@ -876,6 +876,18 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
   return { hear, windowsRuns, files, completed, pressRuns, titles, compacts, opened, tabs, viewed, stopped, killed, closed, logged, sent, appended, submitted, submittedContext, resumed, atHandback, resumedAtHandback, mcps, clock, copied, stepped, played, notified, osa, own, shown, dropped, terminals, sshed, events, held, keep, settle, keychain, admins, boarded, wake, gitRan, backgrounds, agentModels, asked, types, registered, kindTools }
 }
 
+// A world whose commands a test answers first: `first` gives a command's answer, or nothing to leave it to the world
+type RunAnswer = { value: { exitCode: number; stdout: string; stderr: string; isStdoutTruncated: boolean; isStderrTruncated: boolean } }
+const ran = (stdout = '', exitCode = 0, stderr = ''): RunAnswer => ({ value: { exitCode, stdout, stderr, isStdoutTruncated: false, isStderrTruncated: false } })
+const runsFirst = (on: On, first: (argv: readonly string[]) => RunAnswer | undefined) =>
+  new Proxy(on, {
+    apply: (to, self, args: unknown[]) => {
+      const [name, handle] = args as [string, (c: unknown, e: { argv: readonly string[] }) => unknown]
+      if (name !== 'process.run') return Reflect.apply(to as never, self, args)
+      return Reflect.apply(to as never, self, [name, (c: unknown, e: { argv: readonly string[] }) => first(e.argv) ?? handle(c, e)])
+    },
+  }) as On
+
 // A seal as the test world makes it: 64 hex digits from the key and the message, the same for the same two
 const fakeSeal = (key: string, message: string) =>
   Array.from({ length: 8 }, (_, n) => [...`${n}${key}\n${message}`].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261 + n).toString(16).padStart(8, '0')).join('')
@@ -2209,12 +2221,12 @@ test("a short answer the person types in the chat is their press on the newest b
   // A command Claude Code blocked is never run by a typed answer: its card says only the press runs it, and so does the chat
   files.set('auto-refuse', 'Bash')
   await bash('b1', 'wc -l notes.md', 'a1', { description: 'Count the lines' })
-  expect(await until(async () => list.find({ type: 'Text', text: 'Claude Code blocked this command. Run it anyway?' }))).toBeDefined()
-  expect(await until(async () => (await list.findAll({ type: 'Markdown' })).find(one => String(one.props.text ?? '').includes('Only your press on Allow runs it: once, in ')))).toBeDefined()
+  expect(await until(async () => list.find({ type: 'Text', text: 'Run this command for the task?' }))).toBeDefined()
+  expect(await until(async () => (await list.findAll({ type: 'Markdown' })).find(one => String(one.props.text ?? '').includes('Allow does it once.')))).toBeDefined()
   const refused = await say('allow')
   expect(refused).toContain('answered nothing. The newest card waiting, the task "Fix the hosts file", is a command Claude Code blocked (wc -l notes.md)')
   expect(files.get(`${MEMORY}/log.md`)).not.toContain('refused command for a1 run')
-  expect(await list.find({ type: 'Text', text: 'Claude Code blocked this command. Run it anyway?' })).toBeDefined()
+  expect(await list.find({ type: 'Text', text: 'Run this command for the task?' })).toBeDefined()
   await list.unmount()
 })
 
@@ -2305,7 +2317,7 @@ test('a payment waits for one clear confirmation, whatever the task called it: t
   await third
   files.delete('auto-refuse')
   expect(await until(async () => (pressRuns.length ? pressRuns.map(argv => argv[2]) : undefined))).toEqual([PRESS])
-  expect(await texts()).not.toContain('Claude Code blocked this command. Run it anyway?')
+  expect(await texts()).not.toContain('Run this command for the task?')
 })
 
 // fal.ai's credits page as the task's screen read it on 9 Dec: what a press on "Quick buy $25.00 credits" would hit, and the page
@@ -2364,7 +2376,7 @@ test('a purchase on the task\'s own screen is one card and one press (9 Dec: fal
   files.delete('auto-refuse')
   // that press alone runs it, as the person's own, with no card of Claude Code's block, and the card says it is charging
   expect(await until(async () => (pressRuns.length ? pressRuns.map(argv => argv[2]) : undefined))).toEqual([`${SCREEN} 'button Quick buy $25.00 credits' 2>&1 | tail -8`])
-  expect(await texts()).not.toContain('Claude Code blocked this command. Run it anyway?')
+  expect(await texts()).not.toContain('Run this command for the task?')
   expect(await until(async () => (await texts()).find(one => one === 'Charging $25.00 on fal.ai…'))).toBeDefined()
   // fal.ai's balance rises: Bought, with the balance the page shows, said on the card and to the task
   page = falPage('$31.26')

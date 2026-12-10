@@ -658,7 +658,8 @@ export const knownBack = (task: string | undefined, asked: string, input: { key?
 // saved, and that's it. If, for example, it's wrong or it says something, then Codopus should say. I shouldn't even have to look
 // at the screen"). What their details hold is filled in; a password or a code goes into the keychain under `key`, anything else
 // into their details, and the task is told only the names
-export type SignField = { name: string; label: string; key?: string; value?: string }
+// (`into` and `isSaved`: a form's field, the part of the task's screen it is filled into and whether it is saved already)
+export type SignField = { name: string; label: string; key?: string; value?: string; into?: string; isSaved?: boolean }
 const siteOf = (text: string) => text.trim().toLowerCase().replace(/^[a-z][a-z0-9+.-]*:\/\//, '').replace(/[/?#].*$/, '').replace(/^www\./, '')
 const SECRET_FIELD = /pass|code|pin\b|otp|secret|token|\bkey\b|answer/i
 const USER_FIELD = /e-?mail|user|login/i
@@ -719,7 +720,55 @@ export const SIGN_IN_GIVEN = (root: string, site: string, fields: SignField[], v
   `{Name} gave the sign-in for ${site} in its boxes above the chat, and it is saved: ${fields.map(one => (one.key ? `${one.label} in Codopus's keychain as ${one.key}` : `${one.label} ${value(one)} in their details`)).join(', ')}. Now type it into the page on your own screen, ${signTyped(root, fields, value)}, each after a click on its field, then ${SIGN_AFTER}`
 export const SIGN_IN_HEAD = (site: string) => `↳ Sign in to ${site}`
 export const SIGN_IN_LABEL = 'Sign-in'
-export const signLabel = (one: SignField) => (one.value ? `${one.label} · ${one.value}, or type another` : one.label)
+export const signLabel = (one: SignField) => (one.isSaved ? `${one.label} · saved, or type another` : one.value ? `${one.label} · ${one.value}, or type another` : one.label)
+// A form asked for with `form`: details the task does not type (a bank account's numbers, a card's), typed by the person in boxes
+// above the chat, saved in the keychain apart from the keys a command may use, and filled by Codopus straight into the fields of
+// the page on the task's screen. No value passes the task: it is told only that they are filled in (10 Dec, the person: "a form
+// above the chat where I could type those things in, and it just pastes them directly into Stripe ... maybe Claude wouldn't
+// even have it in its context ... It could also be saved for the future")
+export const FORM_SERVICE = 'claudopus-form'
+export const FORM_BAD = 'Not shown: `form` says in a few plain words what the details are, such as "Clipify Labs bank account"; `fields` what the page asks for, in order, such as ["Routing number", "Account number"]; and `into` the short name of each of those fields on your own screen as `look` reads them, in the same order, such as ["e41", "e43"].'
+const formTold = new Set<string>()
+export const formKeys = (input: { form?: unknown; fields?: unknown }): { form: string; keys: string[] } | undefined => {
+  const form = flatLine(input.form).slice(0, 60)
+  const prefix = form.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '').toUpperCase()
+  if (!prefix) return undefined
+  const labels = (Array.isArray(input.fields) ? input.fields : []).map(flatLine).filter(Boolean).slice(0, 8)
+  return { form, keys: labels.map(label => `FORM_${prefix}_${label.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '').toUpperCase()}`.slice(0, 120)) }
+}
+const fillWith = (root: string, screen: string, fields: SignField[]) => fields.map(one => `${one.label} with \`${boxRunner(root, 'screen')} ${screen || 'NAME'} set PART --key ${one.key}\``).join(', ')
+const FORM_AFTER = "`look` says each field is filled, with what it holds hidden from you. Press the page's own button and read what the site says. If it refuses a detail, ask again with the same `form`, and what the site said, in its words, in `details`."
+export const formOf = (task: string | undefined, input: { form?: unknown; fields?: unknown; into?: unknown }, about: string, where: string, root: string, screen: string, saved: string[]): { site: string; name: string; fields: SignField[]; details: string; shown: string; form: string } | string | undefined => {
+  if (input.form === undefined || input.form === '') return undefined
+  const named = formKeys(input)
+  const into = (Array.isArray(input.into) ? input.into : []).map(flatLine)
+  if (!named || !named.keys.length || new Set(named.keys).size !== named.keys.length || (into.length && into.length !== named.keys.length) || into.some(one => !one)) return FORM_BAD
+  if (into.length && !screen) return 'Not shown: `into` names fields on your own screen, and none is running. Start it, open the page with the form, read its fields with `look`, then ask again.'
+  const labels = (Array.isArray(input.fields) ? input.fields : []).map(flatLine).filter(Boolean).slice(0, 8)
+  const fields = named.keys.map((key, n): SignField => ({ name: key.toLowerCase(), label: (labels[n] ?? '').slice(0, 60), key, ...(into[n] ? { into: into[n] } : {}), ...(saved.includes(key) ? { isSaved: true } : {}) }))
+  // All of it is saved already: turned back once, so the task fills it in itself, unread; one the site refused is asked for again
+  if (fields.every(one => one.isSaved) && !formTold.has(`${task}:${named.form}`)) {
+    formTold.add(`${task}:${named.form}`)
+    return `Not shown: {name} already saved ${named.form}, so nothing is typed again. Fill each field of the page on your own screen yourself, unread: ${fillWith(root, screen, fields)}. ${FORM_AFTER}`
+  }
+  formTold.add(`${task}:${named.form}`)
+  return {
+    site: named.form,
+    form: named.form,
+    name: `${named.keys[0]?.replace(/^FORM_/, '').slice(0, 60)}_FORM`,
+    fields,
+    details: [about, `What you type goes straight into the page${screen ? " on the task's screen" : ''} and is saved in ${where}, so you're asked for it once. The task never sees it.`].filter(Boolean).join('\n\n').slice(0, 4000),
+    shown: `Shown above the chat and on your card as a form for ${named.form}: ${fields.map(one => `${one.label}${one.isSaved ? ' (saved already)' : ''}`).join(', ')}. It is typed there by {name}, never on your screen. Codopus saves each detail in the keychain, where you never read it, ${into.length ? 'fills it straight into its field on your screen' : 'and you fill it into the page unread'}, and you are told at once. Do not ask again for it or for a look at your screen meanwhile; with nothing else to do, end your step.`,
+  }
+}
+export const FORM_GIVEN = (root: string, screen: string, form: string, fields: SignField[], filled: (one: SignField) => string | undefined) => {
+  const done = fields.filter(one => one.into && filled(one) === '')
+  const left = fields.filter(one => !one.into || filled(one) !== '')
+  return `{Name} typed ${form} in its form above the chat, and each detail is saved in the keychain, where you never read it.${done.length ? ` Codopus filled into the page on your screen: ${done.map(one => `${one.label} into ${one.into}`).join(', ')}.` : ''}${left.length ? ` Not filled in yet${left.some(one => one.into) ? ` (${left.filter(one => one.into).map(one => `${one.label}: ${filled(one)}`).join('; ')})` : ''}: fill these yourself, unread, ${fillWith(root, screen, left)}, PART being the field's short name as \`look\` reads it now.` : ''} ${FORM_AFTER} The same command fills them in again later, here or on another page.`
+}
+export const FORM_HEAD = (form: string) => `↳ ${form}`
+export const FORM_LABEL = 'Form'
+export const FILL_IT = 'Fill it in'
 // A sign-in asked for as a step of the person's hands on the task's screen, where boxes would do: turned back every time, as
 // no password is ever typed there. Only what no box can give passes, named in the question itself; the words "hand back", a
 // payment that follows or an approval do not make a sign-in one (8 Dec: "Sign in to Slash on my screen, then Hand back" passed,
@@ -729,7 +778,15 @@ const BOXES_CANT = /captcha|puzzle|passkey|touch id|face id|fingerprint|security
 const HANDS_SIGN_IN = /\b(?:pass(?:word|code|phrase)|sign(?:ing)?[ -]?in|log(?:ging)?[ -]?in|login|verification code|2fa|code)\b/i
 export const handsSignIn = (_task: string | undefined, asked: string) => {
   if (!HANDS_SIGN_IN.test(asked) || BOXES_CANT.test(asked)) return ''
-  return 'Not shown: a sign-in is asked for with `login`, never as a step on your screen, however it is worded: {name} types it in boxes above the chat and never has to look at your screen. First see whether it needs them at all: the browser on your screen has the passwords their Chrome has saved and fills them in itself (click the page\'s email or password field and take its suggestion; `details saved SITE` says whether the site is among them). Ask again with `login` set to the site (such as stripe.com) and `fields` listing what its page asks for, in order (["Email", "Password"] when left out; a code sent to their phone is a field too, such as "Code from your phone"). What their details hold is filled in, what they type is saved, a password in the keychain where you never read it, and you are told; then you type it into the page yourself, press its button and look at what the site says. `screen: true` is only for what no box can give: a captcha, a passkey, Touch ID, the press that creates an account or accepts terms, payment details.'
+  return 'Not shown: a sign-in is asked for with `login`, never as a step on your screen, however it is worded: {name} types it in boxes above the chat and never has to look at your screen. First see whether it needs them at all: the browser on your screen has the passwords their Chrome has saved and fills them in itself (click the page\'s email or password field and take its suggestion; `details saved SITE` says whether the site is among them). Ask again with `login` set to the site (such as stripe.com) and `fields` listing what its page asks for, in order (["Email", "Password"] when left out; a code sent to their phone is a field too, such as "Code from your phone"). What their details hold is filled in, what they type is saved, a password in the keychain where you never read it, and you are told; then you type it into the page yourself, press its button and look at what the site says. `screen: true` is only for what no box can give: a captcha, a passkey, Touch ID.'
+}
+// Details asked for as a step of the person's hands on the task's screen (a bank account's or a card's numbers): turned back, as
+// they are typed in a form above the chat, which fills them into the page (10 Dec: a task kept asking the person to type a
+// routing and an account number into Stripe on View screen, and they stopped it: "I never asked to type it in myself")
+const HANDS_FORM = /\b(?:routing|account) number|\biban\b|\bsort code\b|\bswift\b|\bbank (?:account )?details\b|\bcard (?:number|details)\b|\bcvc\b|\bcvv\b|\bpayment details\b|\btax (?:id|number)\b|\bpassport number\b/i
+export const handsForm = (asked: string, about: string) => {
+  if (!HANDS_FORM.test(asked) && !(HANDS_FORM.test(about) && /\b(?:type|enter|fill|paste)\b/i.test(asked))) return ''
+  return 'Not shown: details {name} types are never typed on your screen. Ask again with `form` (what they are, in a few plain words, such as "Clipify Labs bank account"), `fields` (what the page asks for, in order, such as ["Routing number", "Account number"]) and `into` (the short name of each of those fields on your screen as `look` reads them): {name} types them in a form above the chat, and Codopus saves them and fills them straight into the page, so no value reaches you. One that another page on your screen shows, such as their bank\'s own page, needs nobody\'s typing: copy it unread with `screen NAME js \'<code that returns it>\' --form FORM_NAME`, then `screen NAME set PART --key FORM_NAME`.'
 }
 // A task whose key was pasted in its box is told how to use it, and to record what it is for
 export const KEY_GIVEN = (root: string, name: string) => {
@@ -943,9 +1000,12 @@ export const ASK_TOOL = (named: (text: string) => string) => ({
       key: { type: 'string', description: named("Only when you ask {name} for a key, token or password a command of yours needs and you can get it no other way (a page {name} is signed in to, read on your own screen, their Gmail, a saved key, an API): the name it is saved under, such as SENTRY_READ_TOKEN. Its box shows with your question on your card; a saved key of that name is replaced. Give no `choices` with it") },
       from: { type: 'string', description: named('With `key`: where {name} gets it, the full link of the page and what to press there, shown in the box') },
       login: { type: 'string', description: named("Only when a site's sign-in needs what {name}'s details do not hold (a password, a username, a code sent to their phone): the site, such as stripe.com. Boxes for it show above the chat under the site's name, what their details hold filled in; what {name} types is saved (a password or a code in the keychain, where you never read it) and you are told, then you type it into the page on your own screen yourself and look at what the site says. If the site refuses it, ask again with what the site said in `details`. Never ask for a sign-in with `screen`, which is only for a captcha, a passkey or Touch ID. Give no `choices` with it") },
-      fields: { type: 'array', items: { type: 'string' }, description: 'With `login`: what the sign-in page asks for, in order, each a short label; ["Email", "Password"] when left out' },
+      fields: { type: 'array', items: { type: 'string' }, description: 'With `login`: what the sign-in page asks for, in order, each a short label; ["Email", "Password"] when left out. With `form`: what its page asks for, in order, such as ["Routing number", "Account number", "Confirm account number"]' },
+      form: { type: 'string', description: named("Only for details a page on your own screen asks for that you do not hold or will not type yourself (a bank account's routing and account numbers, a card's number, a tax or passport number): what they are, in a few plain words, such as \"Clipify Labs bank account\". Open the page first and read its fields with `look`. A form with a box for each of `fields` shows above the chat; {name} types there, each detail is saved in the keychain, where you never read it, and Codopus fills it straight into the field `into` names, so no value ever reaches you. You are told once it is filled in. Asked again under the same words, what is saved is filled in with nothing typed. Give no `choices` with it") },
+      into: { type: 'array', items: { type: 'string' }, description: "With `form`: the short name of each field on your own screen as `look` reads it (e41), in the order of `fields`" },
+      part: { type: 'string', description: named("With `screen`: the short name (e12) or the words of the one part on your screen {name} is to press or fill, so the question's picture shows it outlined in red") },
       connector: { type: 'string', description: named("Only when a connector you need is missing or needs signing in, and neither a saved key nor your own screen on the service's site would do: its name, and its address when you know it, such as `Higgsfield https://mcp.higgsfield.ai/mcp`. Nothing goes on your card: you are told how to have the chat show {name} the app's own Connect button, which only their press uses") },
-      screen: { type: 'boolean', description: named("Only when {name} must do a step with their own hands on your own screen, such as a captcha, a passkey or Touch ID, the press that creates an account or accepts terms, or typing a card number in its browser: true. Never for a sign-in a password does, which is asked with `login`. Never for a press, a choice, a search or a form you can do there yourself. Open the page they need there first, filled in with all you know, and say in `text` the one thing to do on it; the question gets a View screen button, which opens their window onto your screen with their hands on it") },
+      screen: { type: 'boolean', description: named("Only when {name} must do a step with their own hands on your own screen, such as a captcha, a passkey or Touch ID: true. Never for a sign-in a password does, which is asked with `login`; never for details to type (a bank account's or a card's numbers), which are asked with `form`; never for a press, a choice or a search, which you make there yourself: one that pays, sends, deletes, accepts terms or creates an account is held for {name}'s press on a card. Open the page they need there first, filled in with all you know, and say in `text` the one thing to do on it, in one plain line, with `part` naming the part to press; the question gets a View screen button, which opens their window onto your screen with their hands on it") },
       release: { type: 'string', description: 'Only when you ask for the go-ahead to put your change on main, once the work asked for is finished and usable (one to-do of a phase still being built only when it works by itself and breaks or half-shows nothing), with a single choice named for what it does in this project (Push it, Merge it, Open the pull request, Put it live; Release it where the project numbers its versions): the full path of your worktree. That press allows your runs of the release runner from that folder until one has gone out, with no second question' },
     },
     required: ['text'],
@@ -1309,3 +1369,18 @@ export const RUN_RUNNING = (allow: string, cwd: string, logFile: string, stops: 
   `{Name} pressed "${allow}" on your card for the command Claude Code refused, and it is running for them now, as their own, in ${cwd}. Its output goes to ${logFile}, which you can read as it runs; when it ends, its last lines come to you as a message, which starts you again if you ended your step. ${stops} Do not run it yourself: carry on with what does not need it, or end your step.`
 export const RUN_RAN = (allow: string, cwd: string, command: string, how: string, log: string | undefined, tail: string) =>
   `{Name} pressed "${allow}" on your card for the command Claude Code refused, and it ran for them once, as their own, in ${cwd}:\n${command}\nIt ${how}. Its whole output is in ${log}; ${tail ? `its last lines:\n${tail}` : 'it printed nothing.'}\nThat press is no permission: Claude Code still decides each call of yours, so do not run it, or another way to the same end, yourself. Use what it printed; to have it run again, ask {name} with the command.`
+// ---- Fixed texts moved from the parts, as the joined hooks file is at its size limit ----
+export const FILES_SINCE_SH =
+  'cd "$1" || exit 1; since=$2; shift 2; base=$(git rev-list -1 --before="$since" HEAD 2>/dev/null); [ -n "$base" ] || base=4b825dc642cb6eb9a060e54bf8d69288fbee4904; for f in "$@"; do if git cat-file -e "$base:$f" 2>/dev/null; then git diff --numstat "$base" -- "$f"; elif [ -f "$f" ]; then printf \'%s\\t0\\t%s\\tnew\\n\' "$(grep -c \'\' "$f")" "$f"; fi; done'
+export const TIDY_FACTS_SH =
+  "# disk left\ndf -Pk \"$HOME\" 2>/dev/null | tail -n 1; echo @@POWER@@; if [ -d /sys/class/power_supply ]; then grep -H '' /sys/class/power_supply/*/type /sys/class/power_supply/*/scope /sys/class/power_supply/*/capacity /sys/class/power_supply/*/status 2>/dev/null; else pmset -g batt 2>/dev/null; fi; true"
+export const OWN_FILES_RULE =
+  "Change {name}'s own settings and texts (config.json, the memory folder's rules and roles, a repo's release.local) only with the Edit or Write tool, never a command: the change then waits on the task's card for {name}'s press. To read one, use the Read tool, or cat or jq."
+// (moved from runit.tsx, as the joined hooks file is at its size limit)
+export const RUN_END = /claudopus-exit (\d+)( stopped)?\s*$/
+export const limitText = (ms: number) => (ms >= 60 * 60_000 ? `${Math.round(ms / 3_600_000)} hour${ms >= 2 * 3_600_000 ? 's' : ''}` : `${Math.max(1, Math.round(ms / 60_000))} min`)
+export const runOutputOf = (text: string) => {
+  const end = RUN_END.exec(text)
+  const lines = text.replace(RUN_END, '').replace(/\s+$/, '').split('\n')
+  return { exit: end ? Number(end[1]) : undefined, isStopped: Boolean(end?.[2]), lines }
+}

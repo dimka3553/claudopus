@@ -18,6 +18,14 @@ const screenPicture = async ($: EngineInterface, name: string, id: string, box?:
   const r = await runOn($, [`${pluginRoot($)}/bin/screen`, name, ...shot.args], { timeoutMs: 15_000 }).catch(() => undefined)
   return r?.exitCode === 0 && (await $.fs.exists(shot.path).catch(() => false)) ? shot.path : ''
 }
+// Where a part of a task's screen is drawn, by its short name or its words, for a picture that outlines it: nothing when the
+// screen does not find it
+const partBox = async ($: EngineInterface, name: string, part: string) => {
+  if (!part) return undefined
+  const r = await runOn($, [`${pluginRoot($)}/bin/screen`, name, 'aim', 'click', ...part.split(' ')], { timeoutMs: 20_000 }).catch(() => undefined)
+  const box = r?.exitCode === 0 ? aimOf(r.stdout)?.box : undefined
+  return Array.isArray(box) && box.length === 4 ? box : undefined
+}
 const pressScreen = async ($: EngineInterface, one: Todo, isTheirs = false) => {
   const name = screenOf(one)
   if (name && viewing.has(name)) return void (await runOn($, screenHide(`${pluginRoot($)}/bin/screen`, name), { timeoutMs: 30_000 }))

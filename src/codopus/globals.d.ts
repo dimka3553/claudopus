@@ -642,6 +642,8 @@ declare global {
   export import PAGE_WAIT = M36.PAGE_WAIT
   export import pageAnswer = M36.pageAnswer
   export import robotsRefusal = M36.robotsRefusal
+  export import blockedPress = M37.blockedPress
+  export import BLOCKED_WHY = M37.BLOCKED_WHY
   export import aimOf = M37.aimOf
   export import askCommandBack = M37.askCommandBack
   export import buyStarts = M37.buyStarts
@@ -709,6 +711,20 @@ declare global {
   export import TYPED_TALK = M41.TYPED_TALK
   export import TYPED_WHICH_RELEASE = M41.TYPED_WHICH_RELEASE
   export import TYPED_WIDEST = M41.TYPED_WIDEST
+  export import FILES_SINCE_SH = M31.FILES_SINCE_SH
+  export import TIDY_FACTS_SH = M31.TIDY_FACTS_SH
+  export import OWN_FILES_RULE = M31.OWN_FILES_RULE
+  export import RUN_END = M31.RUN_END
+  export import limitText = M31.limitText
+  export import runOutputOf = M31.runOutputOf
+  export import formOf = M31.formOf
+  export import formKeys = M31.formKeys
+  export import handsForm = M31.handsForm
+  export import FORM_SERVICE = M31.FORM_SERVICE
+  export import FORM_GIVEN = M31.FORM_GIVEN
+  export import FORM_HEAD = M31.FORM_HEAD
+  export import FORM_LABEL = M31.FORM_LABEL
+  export import FILL_IT = M31.FILL_IT
   export import WHOLE_SYSTEM = M31.WHOLE_SYSTEM
   export import WHOLE_PROMPT = M31.WHOLE_PROMPT
   export import KEY_NOT_GIVEN = M31.KEY_NOT_GIVEN
@@ -948,6 +964,7 @@ declare global {
   export import RUN_NOT_STARTED = M31.RUN_NOT_STARTED
   export import RUN_RUNNING = M31.RUN_RUNNING
   export import RUN_RAN = M31.RUN_RAN
+  export import mayHoldKept = M42.mayHoldKept
   export import adminCalls = M42.adminCalls
   export import BOX_READERS = M42.BOX_READERS
   export import BOX_WORDS = M42.BOX_WORDS

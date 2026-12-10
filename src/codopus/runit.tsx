@@ -1,7 +1,7 @@
 // ---- A command Claude Code blocked a task from running, run on the person's own Allow ----
 // Claude Code's auto mode refuses some of a background task's commands outright (an unpack of an app, a Claude Code session driven
 // for a test, a look at a site's name servers: three on 17 Nov), and the person then pasted the command into their own terminal
-// and told the chat. Its card asks as any permission does (needs.tsx): "Claude Code blocked this command. Run it anyway?", the
+// and told the chat. Its card asks as any permission does (needs.tsx), in one plain question that names the act (confirm.ts), the
 // command whole, Allow and Don't allow. Allow, and only that press, has Codopus run that very command once, as a command the
 // person types would run (bin/run-it), and the task gets what it printed. Nothing about the task's own calls changes: the refused
 // call stays refused, no permission or setting is touched, and the task is never let run anything itself.
@@ -20,7 +20,6 @@ const RUN_TAIL_CHARS = 4000
 // Offers never pressed, ended runs, and their output files are let go after a day; a run under way is always kept
 const RUN_KEPT = 24 * 60 * 60_000
 const RUNS_KEPT = 40
-const RUN_END = /claudopus-exit (\d+)( stopped)?\s*$/
 
 // Every offer and run, kept across reloads in the mod's state; drawn from `runList`, its copy as last written or read
 const runs = atom({ plugin: 'codopus', key: 'runs' } as const, [], { shape: 'runs-1' })
@@ -96,7 +95,6 @@ const runsAtStep = async ($: EngineInterface, agent: string) => {
     await saveRuns($, list => list.map(one => (isSameRun(one, run) ? { ...one, waiting: undefined } : one)))
   }
 }
-const limitText = (ms: number) => (ms >= 60 * 60_000 ? `${Math.round(ms / 3_600_000)} hour${ms >= 2 * 3_600_000 ? 's' : ''}` : `${Math.max(1, Math.round(ms / 60_000))} min`)
 
 // What a refused call may be offered as: a command of the Bash tool, short enough to read and drawn as it runs, with the folder it
 // runs in (the chat's, where a task's commands start) and its limit
@@ -112,9 +110,6 @@ const offerRun = async ($: EngineInterface, card: string, from: string, askAt: n
   await saveRuns($, list => [...list.filter(one => !isSameRun(one, { card, askAt })), { card, from, askAt, ...runnable }])
   if (dir) void runOn($, ['find', `${dir}/runs`, '-type', 'f', '-name', '*.log', '-mtime', '+1', '-delete'], { timeoutMs: 15_000 }).catch(() => undefined)
 }
-// What the card and the chat say of it before the press (where and for how long are said under the command: runWhere)
-// One line: why it was blocked, and that only the person's own press runs it, once, where and for how long at most
-const runDetails = (run: { cwd: string; limitMs: number }, reason = '') => `${reason ? `Blocked as “${reason}”. ` : ''}Only your press on Allow runs it: once, in ${shortPath(run.cwd, 60)}, for at most ${limitText(run.limitMs)}.`
 
 // Allow on the card in this chat's own panel: the one way a run starts. The question is answered first, as any press answers
 // it; only once it has been cleared does the command start (answerCleared calls startRun). A press whose answer could not be
@@ -189,11 +184,6 @@ const followRun = ($: EngineInterface, run: PressRun) => {
   })
 }
 // Its output's end: what it printed, and how it ended once it has (stopped, when the stop wrote so)
-const runOutputOf = (text: string) => {
-  const end = RUN_END.exec(text)
-  const lines = text.replace(RUN_END, '').replace(/\s+$/, '').split('\n')
-  return { exit: end ? Number(end[1]) : undefined, isStopped: Boolean(end?.[2]), lines }
-}
 // Each run's output as last looked at (its size and time), and when it was last asked whether it still runs: an output that has
 // not moved is not read again, and a run is asked for every RUN_ALIVE, as only one gone without a word is found that way
 const RUN_ALIVE = 15_000
