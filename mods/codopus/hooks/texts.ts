@@ -544,6 +544,43 @@ export const stepsBack = (task: string | undefined, asked: string, details: stri
   stepsTold.add(`${task}:${kind}`)
   return `Not shown: this question ${kind === 'none' ? 'asks {name} for a step on your screen that is not theirs alone' : 'hands {name} a list of steps on your screen'}, and every step there that needs nothing only they have is yours. Your \`click X Y\` there is a real mouse's press at that very spot, which every page takes, whatever is there: a button that takes no scripted click, a row of a list inside a frame, a popup window. \`type\`, \`key\`, \`scroll X Y DY\` and \`drag\` are a hand's too. Take a picture after each press; when one did nothing, press the middle of what you mean again, then try \`click X Y --pointer\` (the Mac's own pointer, borrowed for a moment) and \`click X Y --reader\`. Ask {name} only for the one thing that is theirs (a password, a code from their phone, a captcha, payment details, the press that creates an account or accepts terms), at the step that needs it, in one line that names that one thing, and do what comes before and after it yourself. If a press still fails after all of those, ask again and say which press and what you tried.`
 }
+// A question, not about its screen, that hands the person steps in an app or a terminal the task does itself on its own screen:
+// a list of steps to type, press or pick there, or one such step asked of them, around nothing that is theirs alone; and a
+// command for them to run (10 Dec: a task asked the person to paste `codex ...` and `claude ...` into Terminal and then to
+// type /mcp, enable computer-use, press Escape and type go in it, and the person: "for something like this, it should just take
+// care of it on its own screen. It shouldn't have to wait for me"). Theirs alone is a password or a code, Touch ID or a passkey,
+// a macOS privacy permission, a payment, an approval: one such step is shown, a list of steps around it is not. Turned back once
+// for each question and each command, so a task whose steps there truly fail, asking the same again, still reaches the person
+const APP_PLACE = /\b(?:terminal|iterm|shell|command line|cli|window|app|application|menu|settings|preferences|dialog|prompt|tab|button|field|page|keyboard|enter|escape|esc|return)\b|(?:^|\s)\/[a-z][\w-]*\b/i
+const STEP_VERB = String.raw`(?:type|press|hit|click|double[- ]click|tap|pick|choose|select|enable|disable|turn (?:it )?(?:on|off)|switch (?:it )?(?:on|off)|toggle|tick|untick|open|run|paste|launch|start|restart|quit|close|drag|scroll|fill in|enter|copy|install|set up|log in|sign in|go to)`
+const STEP_LINE = new RegExp(String.raw`^\s*(?:[-*•]|\d+[.)])?\s*(?:then |and |first |next |now |finally )?${STEP_VERB}\b`, 'i')
+const STEP_ASKED = new RegExp(String.raw`\b(?:can|could|would|will) you(?: please| just| quickly| now)? ${STEP_VERB}\b|^\s*(?:please )?${STEP_VERB}\b`, 'i')
+const HANDS_ONLY = /\b(?:pass(?:word|code|key|phrase)s?|codes?|2fa|two[- ]factor|captcha|touch id|face id|fingerprint|security key|privacy|permissions?|screen recording|records? (?:the |your )?screen|control (?:the |your )?(?:computer|mac)|accessibility|full disk access|pay(?:s|ment|ing)?|card|billing|approv\w+)\b/i
+const stepLines = (text: string, choices: string[]) => text.split('\n').filter(line => STEP_LINE.test(line) && !choices.some(choice => line.replace(/^\s*(?:[-*•]|\d+[.)])?\s*/, '').toLowerCase().startsWith(choice.toLowerCase()))).length
+export const handsInApp = (asked: string, details: string, choices: string[] = []) => {
+  const text = `${asked}\n${details}`
+  if (!APP_PLACE.test(text)) return false
+  return stepLines(text, choices) >= 2 || (STEP_ASKED.test(asked) && !HANDS_ONLY.test(asked))
+}
+const ownTold = new Set<string>()
+const ownScreen = (screen: string, serving: string) => (serving ? `your own screen, which is running (\`${screen} ${serving} app Terminal FOLDER\`, your own folder, or the app by its name)` : `a screen of your own (\`${screen} NAME start\` with \`run_in_background: true\`, then \`${screen} NAME app Terminal FOLDER\`, your own folder, or the app by its name)`)
+const OWN_REST =
+  "Run what ends by itself in your own shell; what needs a window (a program that asks as it goes, a CLI's own /commands, menus and settings, an app's first start and its own prompts) you type and press there: `type`, `key enter`, `key escape`, `key down`, `menu`, and `look` reads what it answers (its skill, `skill`, says what works in that app). Leave {name} only what needs their hands: a password or a code, Touch ID or a passkey, a macOS privacy permission, a payment, an approval. Do every step before and after it yourself first, then ask for that one thing alone, at the step that needs it (`screen: true` once it waits on your screen). A command Claude Code stopped is never typed there instead, nor anything else to the same end: its card already asks {name}. If a step there truly fails, ask the same question again, saying in `details` which step and what you tried."
+export const ownStepsBack = (task: string | undefined, asked: string, details: string, choices: string[], screen: string, serving: string) => {
+  if (!asked || !handsInApp(asked, details, choices)) return ''
+  const told = `${task}:${asked.toLowerCase().replace(/\s+/g, ' ').trim()}`
+  if (ownTold.has(told)) return ''
+  ownTold.add(told)
+  return `Not shown: this question hands {name} steps in an app or a terminal, and you do every step there yourself, on ${ownScreen(screen, serving)}. ${OWN_REST}`
+}
+export const ownCommandBack = (task: string | undefined, command: string, screen: string, serving: string, admin: string) => {
+  const line = command.replace(/\s+/g, ' ').trim()
+  if (!line) return ''
+  const told = `${task}:command:${line}`
+  if (ownTold.has(told)) return ''
+  ownTold.add(told)
+  return `Not shown: {name} never runs a command for you. Run it yourself: in your own shell, or, where it needs a window of its own, typed into Terminal on ${ownScreen(screen, serving)}. An admin command goes through \`${admin}\`, and one that needs a key through \`${screen.replace(/screen$/, 'secret')}\`. ${OWN_REST}`
+}
 // A question for a value the task can get itself: an account number, an id, a key, a link, a setting. A site the person is signed in
 // to shows it (read on the task's own screen), their Gmail holds it, a saved key is it, a service's API gives it, or the project's
 // files and memory hold it (8 Dec, the person, of a key's box asking them to paste FaceIQ's Slash account number from app.slash.com's
@@ -985,7 +1022,7 @@ export const OWN_TOOLS = (named: (text: string) => string) => [
 // The ask tool as tasks are given it (chat.tsx): what it does and each of its fields; `named` puts the person's name in
 export const ASK_TOOL = (named: (text: string) => string) => ({
   description: named(
-    "For background tasks: when a step needs {name}'s own hands or go-ahead now (a password or code, payment details, the press that creates an account or accepts terms, an approval; a step on a website you do yourself on your own screen and give `screen` for their part of it; for a key no screen of yours can get give `key` and `from`, and its box shows with the question), puts your question on your card and in the chat; {Name} answers with one of your `choices`, or in words, having seen nothing else. It stays until answered, even after you finish; the answer arrives as a message, or starts you again. Meanwhile continue with what does not depend on it, or end your step. Ask again if the answer leaves something open; call it with empty `text` only once you have seen it done. Never open a terminal for a command yourself.",
+    "For background tasks: when a step needs {name}'s own hands or go-ahead now (a password or code, payment details, the press that creates an account or accepts terms, an approval; a step on a website you do yourself on your own screen and give `screen` for their part of it; for a key no screen of yours can get give `key` and `from`, and its box shows with the question), puts your question on your card and in the chat; {Name} answers with one of your `choices`, or in words, having seen nothing else. It stays until answered, even after you finish; the answer arrives as a message, or starts you again. Meanwhile continue with what does not depend on it, or end your step. Ask again if the answer leaves something open; call it with empty `text` only once you have seen it done. Never for a step you can do yourself on your own screen: typing and running in a terminal there, an app's menus, settings and prompts. Never open a terminal on {name}'s screen.",
   ),
   inputSchema: {
     type: 'object' as const,
@@ -994,7 +1031,7 @@ export const ASK_TOOL = (named: (text: string) => string) => ({
       details: { type: 'string', description: 'All {name} needs to answer having seen nothing else, without which the question is not shown: what is being decided and what it means, why now, the figures that matter, then for each button a line that begins with its words and a colon and says what you do on that press and what follows. Short plain lines and "- " lists with a blank line after, no tables or bold' },
       copy: { type: 'string', description: 'The one value they must paste elsewhere (a code, an account number, an id, a link), shown whole with a Copy button. Each such value in `text` or `details` gets a copy button of its own too' },
       choices: { type: 'array', items: { type: 'string' }, description: 'The buttons to answer with, in your words for this question: none are added but Answer in words. Every button is an answer that carries you on: Not now, Later, Skip and Cancel are left out, as not pressing leaves a question open' },
-      command: { type: 'string', description: 'A command only they can run, never one you can run yourself: one line, whole, shown with a Copy button' },
+      command: { type: 'string', description: named('Only where no screen of yours can run it ({name} on another device, or a Windows or Linux computer): a command they run themselves, one line, whole, shown with a Copy button. On a Mac you run it yourself, in Terminal on your own screen when it needs a window') },
       cwd: { type: 'string', description: 'The full path of the folder the command runs in, when it has relative paths' },
       pictures: { type: 'array', items: { type: 'string' }, description: 'Full paths of the pictures the question is about, shown with it on the card and in the chat' },
       key: { type: 'string', description: named("Only when you ask {name} for a key, token or password a command of yours needs and you can get it no other way (a page {name} is signed in to, read on your own screen, their Gmail, a saved key, an API): the name it is saved under, such as SENTRY_READ_TOKEN. Its box shows with your question on your card; a saved key of that name is replaced. Give no `choices` with it") },

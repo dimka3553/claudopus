@@ -2,6 +2,10 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.493 · 10 December 2026
+- Tasks no longer hand you steps they can do themselves: a question that asks you to type, press or pick in an app or a terminal, or to run a command, goes back to the task, which does it on its own screen. You're asked only for what needs your hands: a password or a code, Touch ID or a passkey, a Mac privacy permission, a payment or an approval.
+- Task screens know Terminal: a task opens it on its own folder, runs a program that needs a window there (a CLI's own menus and settings too), and reads what it answers.
+
 ## 0.2.492 · 10 December 2026
 - A blocked step's question on a card starts with "Can I …?" again, not "May I …?", in the same plain words.
 

@@ -1355,6 +1355,21 @@ test('a question that asks the person for a value the task can get itself, a key
   for (const [id, more] of [['p1', { text: 'Paste your Slash password.', details: ABOUT, key: 'SLASH_PASSWORD', from: 'Your password manager, or your memory.' }], ['p2', { text: 'Send me the code Slash just texted to your phone.', details: ABOUT }], ['p3', { text: 'Move creators to the new payout account from 1 January?', details: ABOUT }]] as const) expect(await ask(id, more)).not.toContain('Not shown')
   expect(await ask('v1', { text: "What's the Stripe account id for Clipify Labs?", details: ABOUT })).toMatch(/^Not shown: this question asks the person for a value you can get yourself.*Look for it: on a site the person is signed in to, read on your own screen/)
   expect(await ask('v2', { text: "What's the Stripe account id for Clipify Labs?", details: ABOUT })).not.toContain('Not shown')
+  // A question that hands the person steps in an app or a terminal, or a command to run, is the task's to do on its own screen
+  // (10 Dec: a task asked the person to start Codex and Claude in Terminal, then to type /mcp, turn on computer-use and type go
+  // there): turned back once for each question and each command, and asked again as it was, having tried, it is shown; a step
+  // that is theirs alone, and a choice of theirs, is shown at once
+  const car = { text: 'In the Claude window in Terminal, can you type /mcp, turn on computer-use, then type "go" so it makes the car?', choices: ['Claude is making the car'], details: 'Claude on its own stopped straight away: its computer use is off until you switch it on, and only you can do that in its own window.\n\nIn the Terminal window where Claude said it had no computer-use tools:\n- type /mcp and press Enter\n- pick computer-use (it shows as disabled) and choose Enable\n- press Escape to close the list, type go and press Enter\n\nIf the Mac asks to let Terminal record the screen, allow it.\n\n- Claude is making the car: I time it from its log and put its car beside the other two.' }
+  const own = await ask('t1', car)
+  expect(own).toMatch(/^Not shown: this question hands the person steps in an app or a terminal, and you do every step there yourself, on your own screen, which is running \(`\S*bin\/screen connect-slash app Terminal FOLDER`, your own folder/)
+  expect(own).toContain('A command Claude Code stopped is never typed there instead')
+  expect(await pane.find({ type: 'Text', text: /type \/mcp/ })).toBeUndefined()
+  expect(await ask('t2', car)).not.toContain('Not shown')
+  const codex = { text: 'Can you start Codex on the car in Terminal?', command: 'codex "$(cat prompt.txt)"', cwd: '/tmp/car', choices: ['Codex has started'], details: `${ABOUT}\n\n- Codex has started: I follow its log until it saves the car, then put its car beside the other two with the times.` }
+  expect(await ask('t3', codex)).toMatch(/^Not shown: the person never runs a command for you\. Run it yourself: in your own shell, or, where it needs a window of its own, typed into Terminal on your own screen, which is running/)
+  expect(await ask('t4', { ...codex, command: 'claude "$(cat prompt.txt)"' })).toMatch(/^Not shown: the person never runs a command for you/)
+  expect(await ask('t5', codex)).not.toContain('Not shown')
+  for (const [id, text] of [['t6', "Can you press Allow on the Mac's prompt that lets Terminal record the screen?"], ['t7', 'Which of the two cars goes on the page, the one from Codex or the one from the task screen?']] as const) expect(await ask(id, { text, details: ABOUT })).not.toContain('Not shown')
   // What the person's details already hold is never asked for: a detail a form asks for and an account's sign-in are turned back
   // with what is recorded, the password by the name it is saved under and how to type it unread; once each, so what is left
   // (a code from their phone) and a question that was for something else still reach them

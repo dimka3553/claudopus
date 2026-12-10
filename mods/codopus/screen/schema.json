@@ -69,6 +69,7 @@
     "Before working a site or an app, read its skill (`skill`; a page's answer names one that is kept), use its steps, and write what you learned there in it (`skill edit`) before you end.",
     "Wait with look WORDS --wait 60 (or --gone), never with a picture or a sleep.",
     "In a Mac app, try the route its `app` answer names (the shell for files, its AppleScript, its menus) before pressing at spots.",
+    "A program that needs a window (one that asks as it goes, a CLI's own /commands and menus, an app's first start) runs in Terminal here: app Terminal FOLDER (your own folder), then type the command and key enter; look reads what it answers, and its skill says the rest. Never hand the person a command or steps to type there, and never type a command Claude Code stopped.",
     "When a press did nothing: press the middle of the part again, then the same press with --pointer, then --reader; only when all fail, tell the person which press and what you tried.",
     "When an answer says the screen was started before an update: stop it, start it again and open the page again.",
     "A key, token or proxy line a page shows goes straight to the keychain: screen NAME js '<code that returns it>' | <plugin>/bin/secret KEY --keep."
