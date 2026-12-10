@@ -73,7 +73,7 @@ import { glanceActsOf, pushedSaid, glanceDrawn, glanceOf, glancePresses, glanceR
 import { drawingFits, drawingSize, FIT_CHARS, FIT_DEEP, FIT_PARTS, sizeSaid } from './fit'
 import type { Glance, GlanceActs, GlancePic } from './glance'
 import { connectorInput, refusalOf, CHAT_SHAPES, hideKeys, KEY_ASK_SHOWN, linkName, MADE_KINDS, personMeant, usageSign } from './plain'
-import { NO_VIEW, NOT_THERE, NOT_YOUR_SCREEN, SCREEN_WAITING, SCREEN_WAITS_LINE, VIEW_GAP_MS, VIEW_TRIES, opensView, othersScreen, SCREEN_ASKED, SCREEN_LINE, SCREEN_IDLE_LINE, SCREEN_ROW, isScreenStart, SCREEN_IDLE, SCREEN_MISSING, screenOf, screenStop, STOP_ALL_SCREENS, screenStopAll, screenView, screenWait, SCREEN_WAIT_MS, SCREEN_WAITS, HANDED_BACK, VIEW_SCREEN, HIDE_SCREEN, screenHide, screenClosing, viewing, viewLabel, watchOpen, SCREEN_CLOSED, CLOSED_LABEL, CLOSED_LINE, CLOSED_TOLD, PAGE_JS, pageBack, claimsScreen, screenClaimBack } from './screen'
+import { NO_VIEW, NOT_THERE, NOT_YOUR_SCREEN, SCREEN_WAITING, SCREEN_WAITS_LINE, VIEW_GAP_MS, VIEW_TRIES, opensView, othersScreen, SCREEN_ASKED, SCREEN_LINE, SCREEN_IDLE_LINE, SCREEN_ROW, isScreenStart, SCREEN_IDLE, SCREEN_MISSING, screenOf, screenStop, SCREEN_STOPPED, screenView, screenWait, SCREEN_WAIT_MS, SCREEN_WAITS, HANDED_BACK, VIEW_SCREEN, HIDE_SCREEN, screenHide, screenClosing, viewing, viewLabel, watchOpen, SCREEN_CLOSED, CLOSED_LABEL, CLOSED_LINE, CLOSED_TOLD, PAGE_JS, pageBack, claimsScreen, screenClaimBack } from './screen'
 const LIST = 'codopus'
 const LIST_TITLE = 'Codopus'
 const PANEL_ROWS = 24
@@ -1669,7 +1669,21 @@ const TWIG_STEP = 18
 const TWIG_ENDED = '#4EBA65'
 const TWIG_FAILED = '#E5484D'
 const twigWidth = (t: Twig) => t.rails.length * TWIG_STEP + 36
-const twigSvg = (t: Twig, line: number, dot: string, isMoving = false, shape: 'circle' | 'square' | 'hollow' | 'diamond' | 'down' | 'up' | 'open' = 'circle', part: 'whole' | 'lines' | 'mark' = 'whole') => {
+type TwigShape = 'agent' | 'server' | 'down' | 'up' | 'terminal' | 'cloud' | 'eye' | 'screen'
+const twigIcon = (shape: TwigShape, at: number, mid: number, dot: string) => {
+const line = `fill="none" stroke="${dot}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"`
+return {
+agent: `<rect x="${at - 4.25}" y="${mid - 2.25}" width="8.5" height="6.5" rx="1.5" ${line}/><path d="M${at} ${mid - 2.25}V${mid - 4.5}" ${line}/><circle cx="${at - 1.75}" cy="${mid + 1}" r="1" fill="${dot}"/><circle cx="${at + 1.75}" cy="${mid + 1}" r="1" fill="${dot}"/>`,
+server: `<rect x="${at - 4.5}" y="${mid - 4.5}" width="9" height="4" rx="1" ${line}/><rect x="${at - 4.5}" y="${mid + 0.5}" width="9" height="4" rx="1" ${line}/><circle cx="${at - 2}" cy="${mid - 2.5}" r="0.75" fill="${dot}"/><circle cx="${at - 2}" cy="${mid + 2.5}" r="0.75" fill="${dot}"/>`,
+down: `<path d="M${at} ${mid - 4.5}V${mid + 1.5}M${at - 3} ${mid - 1.25}L${at} ${mid + 1.75}L${at + 3} ${mid - 1.25}M${at - 4.5} ${mid + 4.5}H${at + 4.5}" ${line}/>`,
+up: `<path d="M${at} ${mid + 2}V${mid - 4}M${at - 3} ${mid - 1}L${at} ${mid - 4}L${at + 3} ${mid - 1}M${at - 4.5} ${mid + 4.5}H${at + 4.5}" ${line}/>`,
+terminal: `<rect x="${at - 4.75}" y="${mid - 4}" width="9.5" height="8" rx="1.5" ${line}/><path d="M${at - 2.5} ${mid - 1.5}L${at - 0.5} ${mid}L${at - 2.5} ${mid + 1.5}M${at + 0.5} ${mid + 1.75}H${at + 2.5}" ${line}/>`,
+cloud: `<path d="M${at - 3.5} ${mid + 3}H${at + 3.25}A2.5 2.5 0 0 0 ${at + 3.25} ${mid - 2}A3.25 3.25 0 0 0 ${at - 2.5} ${mid - 1.5}A2.25 2.25 0 0 0 ${at - 3.5} ${mid + 3}Z" ${line}/>`,
+eye: `<path d="M${at - 4.75} ${mid}Q${at} ${mid - 5.5} ${at + 4.75} ${mid}Q${at} ${mid + 5.5} ${at - 4.75} ${mid}Z" ${line}/><circle cx="${at}" cy="${mid}" r="1.5" fill="${dot}"/>`,
+screen: `<rect x="${at - 4.75}" y="${mid - 4.25}" width="9.5" height="6.5" rx="1" ${line}/><path d="M${at - 2.5} ${mid + 4.25}H${at + 2.5}" ${line}/>`,
+}[shape]
+}
+const twigSvg = (t: Twig, line: number, dot: string, shape: TwigShape = 'agent') => {
 const mid = line / 2
 const x = (level: number) => level * TWIG_STEP + 9
 const own = x(t.rails.length)
@@ -1679,21 +1693,12 @@ const paths = [
 t.isLast ? `M${own} 0V${mid - 5}Q${own} ${mid} ${own + 5} ${mid}H${at - 5}` : `M${own} 0V${line}M${own} ${mid}H${at - 5}`,
 ...(t.hasKids ? [`M${at} ${mid + 5}V${line}`] : []),
 ]
-const ring = `<circle cx="${at}" cy="${mid}" r="3.5" fill="${dot}" opacity="0"><animate attributeName="r" values="3.5;8" dur="2.4s" repeatCount="3"/><animate attributeName="opacity" values="0.7;0" dur="2.4s" repeatCount="3"/></circle>`
-const shaped = {
-circle: `<circle cx="${at}" cy="${mid}" r="3.5" fill="${dot}"/>`,
-square: `<rect x="${at - 3.5}" y="${mid - 3.5}" width="7" height="7" rx="1" fill="${dot}"/>`,
-diamond: `<path d="M${at} ${mid - 4.5}L${at + 4.5} ${mid}L${at} ${mid + 4.5}L${at - 4.5} ${mid}Z" fill="${dot}"/>`,
-down: `<path d="M${at - 4.5} ${mid - 3.5}H${at + 4.5}L${at} ${mid + 4}Z" fill="${dot}"/>`,
-hollow: `<rect x="${at - 3.25}" y="${mid - 3.25}" width="6.5" height="6.5" rx="1" fill="none" stroke="${dot}" stroke-width="1.5"/>`,
-up: `<path d="M${at - 4.5} ${mid + 3.5}H${at + 4.5}L${at} ${mid - 4}Z" fill="${dot}"/>`,
-open: `<path d="M${at} ${mid - 4}L${at + 4} ${mid}L${at} ${mid + 4}L${at - 4} ${mid}Z" fill="none" stroke="${dot}" stroke-width="1.5"/>`,
-}[shape]
+const shaped = `<g transform="translate(${at} ${mid}) scale(1.2) translate(${-at} ${-mid})">${twigIcon(shape, at, mid, dot)}</g>`
 const mark = dot
-? `${isMoving ? ring : ''}${shaped}`
+? shaped
 : `<circle cx="${at}" cy="${mid}" r="3" fill="none" stroke="#808080" stroke-width="1.5"/>`
-const lines = part === 'mark' ? '' : `<path d="${paths.join('')}" fill="none" stroke="#808080" stroke-opacity="0.7" stroke-width="1.5"/>`
-return `<svg xmlns="http://www.w3.org/2000/svg" width="${twigWidth(t)}" height="${line}" viewBox="0 0 ${twigWidth(t)} ${line}">${lines}${part === 'lines' && isMoving ? '' : mark}</svg>`
+const lines = `<path d="${paths.join('')}" fill="none" stroke="#808080" stroke-opacity="0.7" stroke-width="1.5"/>`
+return `<svg xmlns="http://www.w3.org/2000/svg" width="${twigWidth(t)}" height="${line}" viewBox="0 0 ${twigWidth(t)} ${line}">${lines}${mark}</svg>`
 }
 const railSvg = (t: Twig, line: number) => {
 const x = (level: number) => level * TWIG_STEP + 9
@@ -11108,18 +11113,17 @@ const one = list.find(other => other.id === topOf(list, id))
 return one ? screenOf(withScreen(one)) : undefined
 }
 const paneTurned = new Set<string>()
-const screenShown = (one: Todo) => Boolean(screenOf(one))
 const screenSaid = (one: Todo) => {
 const id = one.bg?.find(b => screenOf({ bg: [b] }))?.id ?? ''
 return (jobLog.get(id) ?? one.seenJobs?.[id])?.latest ?? ''
 }
 const screenQueued = (one: Todo) => SCREEN_WAITING.test(screenSaid(one))
-const screenLineOf = (one: Todo) => {
+const screenInUse = (one: Todo) => {
 const name = screenOf(one) ?? ''
-const id = one.bg?.find(b => screenOf({ bg: [b] }))?.id ?? ''
-if (screenQueued(one)) return SCREEN_WAITS_LINE
-return viewing.has(name) || buying.has(one.id) || Boolean(one.admins?.some(gate => gate.screen)) || Boolean(one.ask?.screen) || !SCREEN_IDLE.test((jobLog.get(id) ?? one.seenJobs?.[id])?.latest ?? '') ? SCREEN_LINE : SCREEN_IDLE_LINE
+return !screenQueued(one) && (viewing.has(name) || buying.has(one.id) || Boolean(one.admins?.some(gate => gate.screen)) || Boolean(one.ask?.screen) || !SCREEN_IDLE.test(screenSaid(one)))
 }
+const canViewScreen = (one: Todo) => !screenQueued(one) && !isRunFromAfar
+const screenLineOf = (one: Todo) => (screenQueued(one) ? SCREEN_WAITS_LINE : screenInUse(one) ? SCREEN_LINE : SCREEN_IDLE_LINE)
 const screenPicture = async ($: EngineInterface, name: string, id: string, box?: number[]) => {
 if (!dir || isWindows || isLinux) return ''
 const shot = screenShot(dir, id, box)
@@ -11172,9 +11176,24 @@ if (Date.now() - at < SCREEN_WAIT_MS - 30_000) return
 screenWaits.delete(name)
 }
 }
-const stopAllScreens = async ($: EngineInterface) => {
-const r = await runOn($, screenStopAll(`${pluginRoot($)}/bin/screen`), { timeoutMs: 60_000 })
-if (r.exitCode !== 0) await log($, `screens not stopped: ${cut(r.stderr || r.stdout, 200)}`)
+const stopScreen = async ($: EngineInterface, owner: Todo, job: Job) => {
+const name = screenOf(owner)
+if (!name || !canStopJob(job) || stoppingJobs.has(job.id)) return
+stoppingJobs.add(job.id)
+presses += 1
+drawAgain($)
+try {
+await stopping($, owner.id, job, SCREEN_STOPPED(who(true), who()))
+const r = await runOn($, screenStop(`${pluginRoot($)}/bin/screen`, name), { timeoutMs: 30_000 }).catch(err => ({ exitCode: 1, stdout: '', stderr: String(err) }))
+if (r.exitCode !== 0 && r.exitCode !== 4) await log($, `screen ${name} not stopped: ${cut(r.stderr || r.stdout, 200)}`)
+screensEnded.add(`${owner.id}:${name}`)
+await log($, `the person stopped screen ${name} of work ${owner.id}`)
+} finally {
+stoppingJobs.delete(job.id)
+presses += 1
+jobsLookedAt = 0
+void drawFresh($)
+}
 }
 const screensEnded = new Set<string>()
 const endScreens = ($: EngineInterface, list: Todo[]) => {
@@ -11998,7 +12017,7 @@ const runs = (one.bg ?? []).filter(b => isGone(b.id)).map(b => {
 const end = endOfId(b.id)
 const endedAt = end.at && end.at >= b.at && end.at <= now ? end.at : now
 const how = end.how === 'killed' && b.expiresAt && endedAt >= b.expiresAt - Math.min(60_000, (b.expiresAt - b.at) / 10) ? 'timed out' : end.how
-const told: JobKind = b.isWatch ? 'watch' : jobKindOf(b.cmd ?? b.what, b.what)
+const told: JobKind = b.isWatch ? 'watch' : isScreenStart(b.cmd ?? '') ? 'screen' : jobKindOf(b.cmd ?? b.what, b.what)
 const kind: JobKind = told === 'script' && b.named?.kind === 'cloud job' ? 'remote' : told
 const file = jobFiles.get(b.id)
 return { id: b.id, what: b.what, ...(b.cmd ? { cmd: b.cmd.slice(0, 400) } : {}), at: b.at, endedAt, how, kind, ...(end.code ? { code: end.code } : {}), ...(end.why ? { why: end.why } : {}), ...(file ? { file } : {}), ...(b.named ? { named: b.named } : {}) } as EndedRun
@@ -12038,7 +12057,7 @@ const jobOf = (id: string, what: string, cmd: string, at: number, isWatch = fals
 const seen = jobLog.get(id) ?? theirs
 const said = describedOf(what)
 const isScreen = isScreenStart(cmd)
-const told: JobKind = isWatch ? 'watch' : isScreen ? 'server' : jobKindOf(cmd, what)
+const told: JobKind = isWatch ? 'watch' : isScreen ? 'screen' : jobKindOf(cmd, what)
 const kind: JobKind = told === 'script' && named?.kind === 'cloud job' ? 'remote' : told
 const label = isScreen ? SCREEN_ROW : labelOf(said.text || cmd, cmd)
 const now = namedNow.get(id) ?? theirs?.now
@@ -12046,7 +12065,7 @@ return { id, label, isNamed: Boolean(what) && label !== labelOf('', cmd), cmd, k
 }
 const jobsOf = (one: Todo): Job[] => foldJobs((one.bg ?? []).map(b => jobOf(b.id, b.what, b.cmd ?? b.what, b.at, b.isWatch, one.seenJobs?.[b.id], b.named)))
 const jobHead = (job: Job) => {
-if (job.id.startsWith('more-')) return job.label
+if (job.id.startsWith('more-') || job.kind === 'screen') return job.label
 const many = job.count && job.count > 1 ? ` ×${job.count}` : ''
 if (job.title) return `${namedHead({ title: job.title, kind: job.namedKind as Naming['kind'] })}${job.kind === 'server' && job.port && !job.title.includes(job.port) ? ` :${job.port}` : ''}${many}`
 const kind = `${JOB_HEAD[job.kind]}${job.kind === 'server' && job.port ? ` :${job.port}` : ''}${many}`
@@ -12234,7 +12253,7 @@ if ((r as { deny?: unknown }).deny) return void (await log($, `run ${bg.id} not 
 await dropBackground($, [bg.id], 'stopped')
 const silent = job.wroteAt && !job.isEmpty ? now - job.wroteAt : now - job.at
 if (card?.status === 'working') {
-if (said === undefined) void tell($, owner, RUN_STOPPED(job.label, job.kind !== 'server' && job.kind !== 'watch' && silent >= SILENT_WARN ? shortAgo(silent) : ''))
+if (said === undefined) void tell($, owner, RUN_STOPPED(job.label, job.kind !== 'server' && job.kind !== 'watch' && job.kind !== 'screen' && silent >= SILENT_WARN ? shortAgo(silent) : ''))
 else if (said) void tell($, owner, said)
 }
 jobLog.delete(job.id)
@@ -12247,7 +12266,7 @@ const tellSilent = async ($: EngineInterface, list: Todo[], now: number) => {
 for (const one of list) {
 if (one.status !== 'working' || one.chat) continue
 for (const job of jobsOf(one)) {
-if (job.kind === 'server' || job.kind === 'watch' || job.id.startsWith('more-') || silentTold.has(job.id) || /\bbin\/(?:admin|secret|release|keyring)\b/.test(job.cmd)) continue
+if (job.kind === 'server' || job.kind === 'watch' || job.kind === 'screen' || job.id.startsWith('more-') || silentTold.has(job.id) || /\bbin\/(?:admin|secret|release|keyring)\b/.test(job.cmd)) continue
 if (!job.wroteAt) continue
 const silent = job.isEmpty ? now - job.at : now - job.wroteAt
 if (silent < RUN_SILENT_TOLD) continue
@@ -16123,13 +16142,6 @@ return there && pressOf(there) ? (
 {/* Under Done, where what its task built is, in one line: on main, saved on GitHub as a branch (a press opens the
                 branch's page there), or only on this Mac with what is not pushed or committed (keep.tsx placeWork) */}
 {stage(one) === 'done' && one.place && !isMarkedNow ? placeRow(one, one.place) : null}
-{!one.chat && (one.status === 'working' || buying.has(one.id)) && screenShown(withScreen(one)) ? (
-<Box key={`screen-${one.id}`} flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={2} rowGap={1} paddingLeft={lead}>
-<Text color={stageColor('working')} wrap="truncate-end">{screenLineOf(withScreen(one))}</Text>
-{screenQueued(withScreen(one)) ? null : <Button key={`screen-view-${one.id}-${presses}`} label={viewLabel(screenOf(withScreen(one)))} onPress={() => void ((presses += 1), pressScreen($, withScreen(one)).catch(err => log($, `screen not shown: ${String(err)}`)))} />}
-<Button key={`screen-stop-all-${one.id}-${presses}`} label={STOP_ALL_SCREENS} onPress={() => void ((presses += 1), stopAllScreens($).catch(err => log($, `screens not stopped: ${String(err)}`)))} />
-</Box>
-) : null}
 {tree.length ? <Box key={`tree-${one.id}`} flexDirection="column" paddingLeft={lead}>{tree}</Box> : null}
 {/* Delivered: what its result leaves open, numbered, with no press of their own, and at the card's bottom its only two
                 presses (19 Nov, the person: "buttons at the bottom to mark as done, provide feedback", "it makes the most sense
@@ -16172,22 +16184,15 @@ return count > EDGE_PARTS ? (
 </Box>
 )
 }
-const twigPicture = (t: Twig, key: string, dot: string, isMoving: boolean, alt: string, shape?: Parameters<typeof twigSvg>[4]) =>
-!('Svg' in table) ? null : isMoving && e.surface === 'desktop' ? (
+const twigPicture = (t: Twig, key: string, dot: string, alt: string, shape?: Parameters<typeof twigSvg>[3]) =>
+!('Svg' in table) ? null : (
 <Box key={key} flexShrink={0}>
-<table.Svg key={`${key}-svg`} source={twigSvg(t, LINE, dot, true, shape, 'lines')} alt={alt} width={twigWidth(t)} height={LINE} />
-<Box key={`${key}-moving`} position="absolute" top={0} left={0}>
-<table.Svg key={`${key}-mark`} source={twigSvg(t, LINE, dot, true, shape, 'mark')} alt={alt} width={twigWidth(t)} height={LINE} isInteractive />
-</Box>
-</Box>
-) : (
-<Box key={key} flexShrink={0}>
-<table.Svg key={`${key}-svg`} source={twigSvg(t, LINE, dot, isMoving, shape)} alt={alt} width={twigWidth(t)} height={LINE} isInteractive={isMoving} />
+<table.Svg key={`${key}-svg`} source={twigSvg(t, LINE, dot, shape)} alt={alt} width={twigWidth(t)} height={LINE} />
 </Box>
 )
 const twigLines = (t: Twig, key: string, status?: Todo['status']) =>
 'Svg' in table && e.surface !== 'terminal' ? (
-twigPicture(t, key, status ? { working: LIVE, done: TWIG_ENDED, failed: TWIG_FAILED, stopped: '#808080' }[status] : '', status === 'working', status ? { working: 'Working', done: 'Done', failed: 'Failed', stopped: 'Stopped' }[status] : 'Ended')
+twigPicture(t, key, status ? { working: LIVE, done: TWIG_ENDED, failed: TWIG_FAILED, stopped: '#808080' }[status] : '', status ? { working: 'Working', done: 'Done', failed: 'Failed', stopped: 'Stopped' }[status] : 'Ended')
 ) : (
 <Box key={key} flexDirection="row" flexShrink={0}>
 <Text dimColor>{twigText(t)}</Text>
@@ -16236,7 +16241,7 @@ const isMore = (job: Job) => job.id.startsWith('more-')
 const MORE_COLOR = '#9A9A9A'
 const jobLines = (t: Twig, key: string, job: Job) =>
 'Svg' in table && e.surface !== 'terminal' ? (
-twigPicture(t, key, isMore(job) ? MORE_COLOR : JOB_COLOR[job.kind], !isMore(job), isMore(job) ? 'More commands running' : JOB_WORD[job.kind], JOB_SHAPE[job.kind])
+twigPicture(t, key, isMore(job) ? MORE_COLOR : JOB_COLOR[job.kind], isMore(job) ? 'More commands running' : JOB_WORD[job.kind], JOB_SHAPE[job.kind])
 ) : (
 <Box key={key} flexDirection="row" flexShrink={0}>
 <Text dimColor>{twigText(t)}</Text>
@@ -16328,8 +16333,12 @@ const head = (
 <Box key={`twig-${key}`} flexDirection="row" gap={1} height={1} overflow="hidden" flexShrink={0}>
 {jobLines(t, `twig-lines-${key}`, job)}
 <Box flexGrow={1} flexShrink={1} minWidth={0}>
+{/* (a screen's name opens the person's window onto it, not what its command wrote: 10 Dec, the person: "I should just be
+                able to click on its own screen and see the screen", "I don't care about the terminal") */}
 {isMore(job) && owner ? (
 <Button key={`more-${key}-${presses}`} label={name} plain hover={{ scope: `twig-${key}`, underline: true }} onPress={() => openWork($, owner)} />
+) : job.kind === 'screen' && t.one ? (
+canViewScreen(t.one) ? <Button key={`screen-view-${t.one.id}-${presses}`} label={name} plain hover={{ scope: `twig-${key}`, underline: true }} onPress={() => void (t.one && ((presses += 1), pressScreen($, t.one).catch(err => log($, `screen not shown: ${String(err)}`))))} /> : <Text wrap="truncate-end">{name}</Text>
 ) : canOpenJob(job) ? (
 <Button key={`output-${key}-${presses}`} label={name} plain hover={{ scope: `twig-${key}`, underline: true }} onPress={() => openLog($, job.id, job.title ?? job.label)} />
 ) : (
@@ -16342,6 +16351,7 @@ const head = (
 </Box>
 )
 if (job.id.startsWith('more-')) return head
+if (job.kind === 'screen' && t.one) return screenRow(t, key, head, t.one, job, isStoppable)
 const stopButton = isStoppable ? (
 <Box key={`stop-box-${key}`} flexShrink={0}>
 <Button key={`stop-${key}-${presses}`} label={stoppingJobs.has(job.id) ? 'Stopping' : 'Stop'} plain hover={{ scope: `stop-${key}`, underline: true }} onPress={() => void stopJob($, owner, job).catch(err => log($, `run not stopped: ${String(err)}`))} />
@@ -16378,6 +16388,25 @@ return (
 </Box>
 )
 }
+const screenRow = (t: Twig, key: string, head: JSX.Element, card: Todo, job: Job, isStoppable: boolean) => {
+const isUsed = screenInUse(card)
+return (
+<Box key={`job-${key}`} flexDirection="column" flexShrink={0}>
+{head}
+<Box key={`stand-${key}`} flexDirection="row" gap={1} height={1} overflow="hidden" flexShrink={0}>
+{twigRails(t, `rails-${key}`)}
+<Box flexGrow={1} flexShrink={1} minWidth={0} flexDirection="row" overflow="hidden" paddingLeft={canViewScreen(card) ? lead : 0}>
+<Text color={isUsed ? stageColor('working') : undefined} dimColor={!isUsed} wrap="truncate-end">{screenLineOf(card)}</Text>
+</Box>
+{isStoppable ? (
+<Box key={`stop-box-${key}`} flexShrink={0}>
+<Button key={`screen-stop-${card.id}-${presses}`} label={stoppingJobs.has(job.id) ? 'Stopping' : 'Stop'} plain hover={{ scope: `stop-${key}`, underline: true }} onPress={() => void stopScreen($, card, job).catch(err => log($, `screen not stopped: ${String(err)}`))} />
+</Box>
+) : null}
+</Box>
+</Box>
+)
+}
 const endedMark = (run: EndedRun) => (
 <Text color={run.how === 'failed' ? 'error' : run.how === 'finished' ? DONE : undefined} dimColor={run.how !== 'failed' && run.how !== 'finished'}>
 {JOB_GLYPH[run.kind ?? 'script']}
@@ -16386,7 +16415,7 @@ const endedMark = (run: EndedRun) => (
 const endedLines = (t: Twig, key: string, run: EndedRun) =>
 'Svg' in table && e.surface !== 'terminal' ? (
 <Box key={key} flexShrink={0}>
-<table.Svg key={`${key}-svg`} source={twigSvg(t, LINE, run.how === 'failed' ? TWIG_FAILED : '#808080', false, JOB_SHAPE[run.kind ?? 'script'])} alt={endedWord(run)} width={twigWidth(t)} height={LINE} />
+<table.Svg key={`${key}-svg`} source={twigSvg(t, LINE, run.how === 'failed' ? TWIG_FAILED : '#808080', JOB_SHAPE[run.kind ?? 'script'])} alt={endedWord(run)} width={twigWidth(t)} height={LINE} />
 </Box>
 ) : (
 <Box key={key} flexDirection="row" flexShrink={0}>
@@ -16434,12 +16463,13 @@ return twigRowOf(t, `ended-group-${id}`, text, true, '', () => ((isEndedFolded(i
 }
 const withAll = (branches: Branch[]): Branch[] => branches.map(b => (b.job || b.run || b.ended ? b : { ...b, kids: [...jobBranches(b.one, true), ...withAll(b.kids), ...endedBranches(b.one)] }))
 const jobBranches = (card: Todo, isAll = false): Branch[] => {
-const jobs = jobsOf(card)
-if (isAll || jobs.length <= JOBS_SHOWN) return jobs.map(job => ({ one: card, job, kids: [] }))
+const screens = jobsOf(card).filter(job => job.kind === 'screen')
+const jobs = jobsOf(card).filter(job => job.kind !== 'screen')
+if (isAll || jobs.length <= JOBS_SHOWN) return [...screens, ...jobs].map(job => ({ one: card, job, kids: [] }))
 const more = jobs.length - JOBS_SHOWN + 1
 const shown = jobs.slice(-(JOBS_SHOWN - 1))
 const rest: Job = { id: `more-${card.id}`, label: `${jobs.slice(0, more).reduce((n, job) => n + (job.count ?? 1), 0)} more commands`, cmd: '', kind: 'script', at: Math.min(...jobs.slice(0, more).map(job => job.at)) }
-return [...shown, rest].map(job => ({ one: card, job, kids: [] }))
+return [...screens, ...shown, rest].map(job => ({ one: card, job, kids: [] }))
 }
 const withJobs = (branches: Branch[], isAll = false): Branch[] =>
 branches.map(b => (b.job ? b : { ...b, kids: [...jobBranches(b.one, isAll), ...withJobs(b.kids, isAll)] }))
@@ -16453,10 +16483,11 @@ if (!under.length && !own.length && !runs.length) return []
 const closing: Twig = { depth: 1, rails: [], isLast: true, hasKids: false }
 if (paneId === LIST && squeeze >= 2) {
 const helpers = under.filter(kid => kid.status === 'working').length
-const commands = [one, ...under].reduce((n, kid) => n + jobsOf(kid).reduce((m, job) => m + (job.count ?? 1), 0), 0)
+const commands = [one, ...under].reduce((n, kid) => n + jobsOf(kid).reduce((m, job) => m + (job.kind === 'screen' ? 0 : (job.count ?? 1)), 0), 0)
 const ended = under.length - helpers
 const said = [workingSummary(helpers, commands), ended || runs.length ? endedSummary(ended, runs, under.filter(kid => kid.status === 'failed').length) : ''].filter(Boolean).join(' · ')
-return [twigRowOf(closing, `rest-${one.id}`, said, true, '', () => openWork($, one.id))]
+const screens = [one, ...under].flatMap(kid => jobsOf(kid).filter(job => job.kind === 'screen').map(job => ({ one: kid, job, kids: [] })))
+return said ? [...twigsOf(screens, true).map(rowOf), twigRowOf(closing, `rest-${one.id}`, said, true, '', () => openWork($, one.id))] : twigsOf(screens).map(rowOf)
 }
 const branches = [...own, ...withJobs(branchesOf(all, one.id, kid => kid.status === 'working' || isLingering(kid, at) || jobsOf(kid).length > 0))]
 const twigs = twigsOf(branches, true)

@@ -784,14 +784,6 @@ const panelHooks = (on: On) => {
             {/* Under Done, where what its task built is, in one line: on main, saved on GitHub as a branch (a press opens the
                 branch's page there), or only on this Mac with what is not pushed or committed (keep.tsx placeWork) */}
             {stage(one) === 'done' && one.place && !isMarkedNow ? placeRow(one, one.place) : null}
-            {/* Its own screen for as long as it runs (bin/screen), saying whether the task uses it now, with the press that opens the person's window onto it and the one that stops every task's screen: screens.tsx */}
-            {!one.chat && (one.status === 'working' || buying.has(one.id)) && screenShown(withScreen(one)) ? (
-              <Box key={`screen-${one.id}`} flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={2} rowGap={1} paddingLeft={lead}>
-                <Text color={stageColor('working')} wrap="truncate-end">{screenLineOf(withScreen(one))}</Text>
-                {screenQueued(withScreen(one)) ? null : <Button key={`screen-view-${one.id}-${presses}`} label={viewLabel(screenOf(withScreen(one)))} onPress={() => void ((presses += 1), pressScreen($, withScreen(one)).catch(err => log($, `screen not shown: ${String(err)}`)))} />}
-                <Button key={`screen-stop-all-${one.id}-${presses}`} label={STOP_ALL_SCREENS} onPress={() => void ((presses += 1), stopAllScreens($).catch(err => log($, `screens not stopped: ${String(err)}`)))} />
-              </Box>
-            ) : null}
             {/* Its helpers, inside the card: its coloured edge runs down beside them */}
             {tree.length ? <Box key={`tree-${one.id}`} flexDirection="column" paddingLeft={lead}>{tree}</Box> : null}
             {/* Delivered: what its result leaves open, numbered, with no press of their own, and at the card's bottom its only two
@@ -847,29 +839,19 @@ const panelHooks = (on: On) => {
     // ---- The helpers a piece of work started, inside its card as a tree: each one slim row joined to its parent by a line ----
     // A row is a dot at the end of its line, the helper's name, its model, context and time, and a press on the name
     // opens its own Details. The dot is purple while it works, green once it finished, red when an error stopped it, grey when it
-    // was stopped; one that ended is dim, and one at work has a ring that slowly grows out of its dot and fades, three times as it starts or its row changes.
+    // was stopped; one that ended is dim. Each is a still picture drawn with the pane, never a moving one (10 Dec, the person: "Icons
+    // can just be icons"): a moving picture is a frame of its own, which came in one by one after the pane, the tree drawing itself
+    // bit by bit at every opening (1 Dec)
     // The lines are drawn as a card's three dots are, which the app is seen to draw.
-    // The desktop draws each moving picture in a frame of its own and keeps that frame, its animation going on, only while the
-    // picture and the boxes it sits in stay the same; any change makes it anew, from its first moment (27 Nov: rings that turned
-    // a little and jumped back). There a moving mark is a picture of its own laid over the lines, which change as rows come and go.
-    // Only a moving mark is a frame: the lines and a still mark are plain pictures, drawn with the pane at once, where a frame each
-    // came in one by one after it, the tree drawing itself bit by bit at every opening (1 Dec), and each frame a page of its own
-    const twigPicture = (t: Twig, key: string, dot: string, isMoving: boolean, alt: string, shape?: Parameters<typeof twigSvg>[4]) =>
-      !('Svg' in table) ? null : isMoving && e.surface === 'desktop' ? (
+    const twigPicture = (t: Twig, key: string, dot: string, alt: string, shape?: Parameters<typeof twigSvg>[3]) =>
+      !('Svg' in table) ? null : (
         <Box key={key} flexShrink={0}>
-          <table.Svg key={`${key}-svg`} source={twigSvg(t, LINE, dot, true, shape, 'lines')} alt={alt} width={twigWidth(t)} height={LINE} />
-          <Box key={`${key}-moving`} position="absolute" top={0} left={0}>
-            <table.Svg key={`${key}-mark`} source={twigSvg(t, LINE, dot, true, shape, 'mark')} alt={alt} width={twigWidth(t)} height={LINE} isInteractive />
-          </Box>
-        </Box>
-      ) : (
-        <Box key={key} flexShrink={0}>
-          <table.Svg key={`${key}-svg`} source={twigSvg(t, LINE, dot, isMoving, shape)} alt={alt} width={twigWidth(t)} height={LINE} isInteractive={isMoving} />
+          <table.Svg key={`${key}-svg`} source={twigSvg(t, LINE, dot, shape)} alt={alt} width={twigWidth(t)} height={LINE} />
         </Box>
       )
     const twigLines = (t: Twig, key: string, status?: Todo['status']) =>
       'Svg' in table && e.surface !== 'terminal' ? (
-        twigPicture(t, key, status ? { working: LIVE, done: TWIG_ENDED, failed: TWIG_FAILED, stopped: '#808080' }[status] : '', status === 'working', status ? { working: 'Working', done: 'Done', failed: 'Failed', stopped: 'Stopped' }[status] : 'Ended')
+        twigPicture(t, key, status ? { working: LIVE, done: TWIG_ENDED, failed: TWIG_FAILED, stopped: '#808080' }[status] : '', status ? { working: 'Working', done: 'Done', failed: 'Failed', stopped: 'Stopped' }[status] : 'Ended')
       ) : (
         <Box key={key} flexDirection="row" flexShrink={0}>
           <Text dimColor>{twigText(t)}</Text>
@@ -924,15 +906,14 @@ const panelHooks = (on: On) => {
     }
     // In a small card: the helpers at work now or just ended, and any that one of those runs under; the rest are one closing
     // row, laid out as the others, that says how many have ended and opens the card's Details, where every helper is listed
-    // A job on the tree: its line ends in a dot in the colour of its kind (green a server, blue a download, purple a script),
-    // with a ring while it runs; then what it is, the latest line it wrote, dim, and its percent and time last
-    // (the row that stands for the commands folded away is a command's square in grey, with no ring: it is no one command)
+    // A job on the tree: its line ends in a still icon of its kind in its colour (cards.tsx twigIcon); then what it is, the latest
+    // line it wrote, dim, and its percent and time last
+    // (the row that stands for the commands folded away is a command's icon in grey: it is no one command)
     const isMore = (job: Job) => job.id.startsWith('more-')
     const MORE_COLOR = '#9A9A9A'
-    // (its ring turns for as long as it runs: a quiet one says so in its words, and its ring stopped while its row stayed, 27 Nov)
     const jobLines = (t: Twig, key: string, job: Job) =>
       'Svg' in table && e.surface !== 'terminal' ? (
-        twigPicture(t, key, isMore(job) ? MORE_COLOR : JOB_COLOR[job.kind], !isMore(job), isMore(job) ? 'More commands running' : JOB_WORD[job.kind], JOB_SHAPE[job.kind])
+        twigPicture(t, key, isMore(job) ? MORE_COLOR : JOB_COLOR[job.kind], isMore(job) ? 'More commands running' : JOB_WORD[job.kind], JOB_SHAPE[job.kind])
       ) : (
         <Box key={key} flexDirection="row" flexShrink={0}>
           <Text dimColor>{twigText(t)}</Text>
@@ -1066,8 +1047,12 @@ const panelHooks = (on: On) => {
           {jobLines(t, `twig-lines-${key}`, job)}
           <Box flexGrow={1} flexShrink={1} minWidth={0}>
             {/* A press opens its log in a tab of the panel */}
+            {/* (a screen's name opens the person's window onto it, not what its command wrote: 10 Dec, the person: "I should just be
+                able to click on its own screen and see the screen", "I don't care about the terminal") */}
             {isMore(job) && owner ? (
               <Button key={`more-${key}-${presses}`} label={name} plain hover={{ scope: `twig-${key}`, underline: true }} onPress={() => openWork($, owner)} />
+            ) : job.kind === 'screen' && t.one ? (
+              canViewScreen(t.one) ? <Button key={`screen-view-${t.one.id}-${presses}`} label={name} plain hover={{ scope: `twig-${key}`, underline: true }} onPress={() => void (t.one && ((presses += 1), pressScreen($, t.one).catch(err => log($, `screen not shown: ${String(err)}`))))} /> : <Text wrap="truncate-end">{name}</Text>
             ) : canOpenJob(job) ? (
               <Button key={`output-${key}-${presses}`} label={name} plain hover={{ scope: `twig-${key}`, underline: true }} onPress={() => openLog($, job.id, job.title ?? job.label)} />
             ) : (
@@ -1080,6 +1065,7 @@ const panelHooks = (on: On) => {
         </Box>
       )
       if (job.id.startsWith('more-')) return head
+      if (job.kind === 'screen' && t.one) return screenRow(t, key, head, t.one, job, isStoppable)
       // (Stop sits at the end of its second line, under its time, so its name keeps its room)
       const stopButton = isStoppable ? (
         <Box key={`stop-box-${key}`} flexShrink={0}>
@@ -1120,6 +1106,28 @@ const panelHooks = (on: On) => {
         </Box>
       )
     }
+    // A task's or helper's own screen, as a row under it: whether it is in use now, then View screen, which opens the person's
+    // window onto it (Hide screen while that is open), and Stop, which ends this screen alone (screens.tsx). Nothing to view while
+    // it waits for one of the Mac's few places
+    const screenRow = (t: Twig, key: string, head: JSX.Element, card: Todo, job: Job, isStoppable: boolean) => {
+      const isUsed = screenInUse(card)
+      return (
+        <Box key={`job-${key}`} flexDirection="column" flexShrink={0}>
+          {head}
+          <Box key={`stand-${key}`} flexDirection="row" gap={1} height={1} overflow="hidden" flexShrink={0}>
+            {twigRails(t, `rails-${key}`)}
+            <Box flexGrow={1} flexShrink={1} minWidth={0} flexDirection="row" overflow="hidden" paddingLeft={canViewScreen(card) ? lead : 0}>
+              <Text color={isUsed ? stageColor('working') : undefined} dimColor={!isUsed} wrap="truncate-end">{screenLineOf(card)}</Text>
+            </Box>
+            {isStoppable ? (
+              <Box key={`stop-box-${key}`} flexShrink={0}>
+                <Button key={`screen-stop-${card.id}-${presses}`} label={stoppingJobs.has(job.id) ? 'Stopping' : 'Stop'} plain hover={{ scope: `stop-${key}`, underline: true }} onPress={() => void stopScreen($, card, job).catch(err => log($, `screen not stopped: ${String(err)}`))} />
+              </Box>
+            ) : null}
+          </Box>
+        </Box>
+      )
+    }
     // A command that ended, as a row: its kind's mark, red where it failed and grey otherwise, never moving
     const endedMark = (run: EndedRun) => (
       <Text color={run.how === 'failed' ? 'error' : run.how === 'finished' ? DONE : undefined} dimColor={run.how !== 'failed' && run.how !== 'finished'}>
@@ -1129,7 +1137,7 @@ const panelHooks = (on: On) => {
     const endedLines = (t: Twig, key: string, run: EndedRun) =>
       'Svg' in table && e.surface !== 'terminal' ? (
         <Box key={key} flexShrink={0}>
-          <table.Svg key={`${key}-svg`} source={twigSvg(t, LINE, run.how === 'failed' ? TWIG_FAILED : '#808080', false, JOB_SHAPE[run.kind ?? 'script'])} alt={endedWord(run)} width={twigWidth(t)} height={LINE} />
+          <table.Svg key={`${key}-svg`} source={twigSvg(t, LINE, run.how === 'failed' ? TWIG_FAILED : '#808080', JOB_SHAPE[run.kind ?? 'script'])} alt={endedWord(run)} width={twigWidth(t)} height={LINE} />
         </Box>
       ) : (
         <Box key={key} flexDirection="row" flexShrink={0}>
@@ -1191,13 +1199,15 @@ const panelHooks = (on: On) => {
     // Each branch with the jobs its helper has running first, under it, as the card's own come first under the card
     // At most JOBS_SHOWN each, the newest; the rest one row that says how many more run and opens the card's Details
     // In Details every one is shown
+    // (its own screen first, never folded away: its View screen and Stop stay in reach)
     const jobBranches = (card: Todo, isAll = false): Branch[] => {
-      const jobs = jobsOf(card)
-      if (isAll || jobs.length <= JOBS_SHOWN) return jobs.map(job => ({ one: card, job, kids: [] }))
+      const screens = jobsOf(card).filter(job => job.kind === 'screen')
+      const jobs = jobsOf(card).filter(job => job.kind !== 'screen')
+      if (isAll || jobs.length <= JOBS_SHOWN) return [...screens, ...jobs].map(job => ({ one: card, job, kids: [] }))
       const more = jobs.length - JOBS_SHOWN + 1
       const shown = jobs.slice(-(JOBS_SHOWN - 1))
       const rest: Job = { id: `more-${card.id}`, label: `${jobs.slice(0, more).reduce((n, job) => n + (job.count ?? 1), 0)} more commands`, cmd: '', kind: 'script', at: Math.min(...jobs.slice(0, more).map(job => job.at)) }
-      return [...shown, rest].map(job => ({ one: card, job, kids: [] }))
+      return [...screens, ...shown, rest].map(job => ({ one: card, job, kids: [] }))
     }
     const withJobs = (branches: Branch[], isAll = false): Branch[] =>
       branches.map(b => (b.job ? b : { ...b, kids: [...jobBranches(b.one, isAll), ...withJobs(b.kids, isAll)] }))
@@ -1218,12 +1228,14 @@ const panelHooks = (on: On) => {
       const closing: Twig = { depth: 1, rails: [], isLast: true, hasKids: false }
       // In the list drawn with less in it, all of it is the one closing row: what works under the card and what ended, counted,
       // and a press opens its Details, where each is a row
+      // (but for each screen that runs under it, a row of its own with View screen and Stop)
       if (paneId === LIST && squeeze >= 2) {
         const helpers = under.filter(kid => kid.status === 'working').length
-        const commands = [one, ...under].reduce((n, kid) => n + jobsOf(kid).reduce((m, job) => m + (job.count ?? 1), 0), 0)
+        const commands = [one, ...under].reduce((n, kid) => n + jobsOf(kid).reduce((m, job) => m + (job.kind === 'screen' ? 0 : (job.count ?? 1)), 0), 0)
         const ended = under.length - helpers
         const said = [workingSummary(helpers, commands), ended || runs.length ? endedSummary(ended, runs, under.filter(kid => kid.status === 'failed').length) : ''].filter(Boolean).join(' · ')
-        return [twigRowOf(closing, `rest-${one.id}`, said, true, '', () => openWork($, one.id))]
+        const screens = [one, ...under].flatMap(kid => jobsOf(kid).filter(job => job.kind === 'screen').map(job => ({ one: kid, job, kids: [] })))
+        return said ? [...twigsOf(screens, true).map(rowOf), twigRowOf(closing, `rest-${one.id}`, said, true, '', () => openWork($, one.id))] : twigsOf(screens).map(rowOf)
       }
       const branches = [...own, ...withJobs(branchesOf(all, one.id, kid => kid.status === 'working' || isLingering(kid, at) || jobsOf(kid).length > 0))]
       const twigs = twigsOf(branches, true)

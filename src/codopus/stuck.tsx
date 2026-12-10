@@ -246,7 +246,7 @@ const dropBackground = async ($: EngineInterface, ids: string[], how: EndAs | Re
         const endedAt = end.at && end.at >= b.at && end.at <= now ? end.at : now
         const how = end.how === 'killed' && b.expiresAt && endedAt >= b.expiresAt - Math.min(60_000, (b.expiresAt - b.at) / 10) ? 'timed out' : end.how
         // With its kind, for its mark, why it failed, and the file it wrote to, which a press on its name opens
-        const told: JobKind = b.isWatch ? 'watch' : jobKindOf(b.cmd ?? b.what, b.what)
+        const told: JobKind = b.isWatch ? 'watch' : isScreenStart(b.cmd ?? '') ? 'screen' : jobKindOf(b.cmd ?? b.what, b.what)
         const kind: JobKind = told === 'script' && b.named?.kind === 'cloud job' ? 'remote' : told
         const file = jobFiles.get(b.id)
         return { id: b.id, what: b.what, ...(b.cmd ? { cmd: b.cmd.slice(0, 400) } : {}), at: b.at, endedAt, how, kind, ...(end.code ? { code: end.code } : {}), ...(end.why ? { why: end.why } : {}), ...(file ? { file } : {}), ...(b.named ? { named: b.named } : {}) } as EndedRun

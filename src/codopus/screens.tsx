@@ -26,21 +26,22 @@ const taskScreen = (list: Todo[], id: string) => {
 // The tasks whose work in the browser pane was turned back once, to their own screen (hands.ts, inBrowserPane)
 const paneTurned = new Set<string>()
 
-// Whether a card shows its task's own screen, with View screen: for as long as the screen runs (screen.ts SCREEN_IDLE_LINE)
-const screenShown = (one: Todo) => Boolean(screenOf(one))
-// Its line: Using while the task uses it now, by what the screen's command wrote last
+// A screen is a row of the tree under the task or helper that serves it, for as long as it runs, with View screen and Stop
+// (10 Dec, the person: "using its own screen could just be a standalone thing, because then agents and subagents can be having
+// screens"). Its second line says In use now while that one uses it now, by what the screen's command wrote last
 const screenSaid = (one: Todo) => {
   const id = one.bg?.find(b => screenOf({ bg: [b] }))?.id ?? ''
   return (jobLog.get(id) ?? one.seenJobs?.[id])?.latest ?? ''
 }
 // Whether it still waits for one of the Mac's few places: there is nothing to view yet (screen.ts SCREEN_WAITING)
 const screenQueued = (one: Todo) => SCREEN_WAITING.test(screenSaid(one))
-const screenLineOf = (one: Todo) => {
+const screenInUse = (one: Todo) => {
   const name = screenOf(one) ?? ''
-  const id = one.bg?.find(b => screenOf({ bg: [b] }))?.id ?? ''
-  if (screenQueued(one)) return SCREEN_WAITS_LINE
-  return viewing.has(name) || buying.has(one.id) || Boolean(one.admins?.some(gate => gate.screen)) || Boolean(one.ask?.screen) || !SCREEN_IDLE.test((jobLog.get(id) ?? one.seenJobs?.[id])?.latest ?? '') ? SCREEN_LINE : SCREEN_IDLE_LINE
+  return !screenQueued(one) && (viewing.has(name) || buying.has(one.id) || Boolean(one.admins?.some(gate => gate.screen)) || Boolean(one.ask?.screen) || !SCREEN_IDLE.test(screenSaid(one)))
 }
+// Whether its name opens the person's window onto it: not while it waits for a place, nor from another Mac
+const canViewScreen = (one: Todo) => !screenQueued(one) && !isRunFromAfar
+const screenLineOf = (one: Todo) => (screenQueued(one) ? SCREEN_WAITS_LINE : screenInUse(one) ? SCREEN_LINE : SCREEN_IDLE_LINE)
 
 // A picture of a task's own screen as it stands now, for the card that asks about it (a confirmation, a question about its
 // screen), kept with the question; `box`: the part a press would land on, outlined. Nothing when none could be taken
@@ -107,10 +108,27 @@ const screenHandedBack = async ($: EngineInterface, one: Todo, ask: Ask, name: s
   }
 }
 
-// Stop all screens, beside View screen: every task screen on this Mac ends at once, and the runner tells each task the person stopped it
-const stopAllScreens = async ($: EngineInterface) => {
-  const r = await runOn($, screenStopAll(`${pluginRoot($)}/bin/screen`), { timeoutMs: 60_000 })
-  if (r.exitCode !== 0) await log($, `screens not stopped: ${cut(r.stderr || r.stdout, 200)}`)
+// Stop on a screen's row: that one screen ends, its command with it, and the task or helper that served it is told the person
+// stopped it; no other screen is touched
+const stopScreen = async ($: EngineInterface, owner: Todo, job: Job) => {
+  const name = screenOf(owner)
+  if (!name || !canStopJob(job) || stoppingJobs.has(job.id)) return
+  stoppingJobs.add(job.id)
+  presses += 1
+  drawAgain($)
+  try {
+    await stopping($, owner.id, job, SCREEN_STOPPED(who(true), who()))
+    // (what was open on it closes first, as the screen's own stop does; one already gone answers that there is no such screen)
+    const r = await runOn($, screenStop(`${pluginRoot($)}/bin/screen`, name), { timeoutMs: 30_000 }).catch(err => ({ exitCode: 1, stdout: '', stderr: String(err) }))
+    if (r.exitCode !== 0 && r.exitCode !== 4) await log($, `screen ${name} not stopped: ${cut(r.stderr || r.stdout, 200)}`)
+    screensEnded.add(`${owner.id}:${name}`)
+    await log($, `the person stopped screen ${name} of work ${owner.id}`)
+  } finally {
+    stoppingJobs.delete(job.id)
+    presses += 1
+    jobsLookedAt = 0
+    void drawFresh($)
+  }
 }
 
 // A task no longer at work keeps no screen: one it left serving is stopped, once, which closes what was open on it first

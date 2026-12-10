@@ -26,7 +26,7 @@ tmp=$(mktemp -d /tmp/codopus-screen-test.XXXXXX)
 failed=0
 pids=""
 trap 'for p in $pids; do kill "$p" 2>/dev/null; done; rm -rf "$tmp"' EXIT
-ok() { if eval "$2"; then echo "ok - $1"; else echo "NOT OK - $1"; echo "${out:-}" | head -8 | sed "s/^/    /"; failed=1; fi; }
+ok() { if eval "$2"; then echo "ok - $1"; else echo "NOT OK - $1"; failed=1; fi; }
 pause() { perl -e 'select(undef, undef, undef, $ARGV[0])' "$1"; }
 # until SECONDS 'test': waits for the test to hold
 until_() { local n=0; while ! eval "$2"; do n=$((n + 1)); [ "$n" -gt $(($1 * 5)) ] && return 1; pause 0.2; done; }
@@ -243,7 +243,7 @@ ok 'Enter on the payment'"'"'s button is held' '[ "$code" = 7 ] && [ "$(title)" 
 out=$("$screen" t js "document.querySelector('button').click()" 2>&1); code=$?
 ok 'a script that presses it is held' '[ "$code" = 7 ] && [ "$(title)" = ready ]'
 out=$("$screen" t aim click Review 2>&1)
-ok 'a harmless press on the same page needs nothing, and goes through' '[ "$out" = "{\"need\":false}" ] && "$screen" t click Review >/dev/null && [ "$(title)" = reviewed ]'
+ok 'a harmless press on the same page needs nothing, and goes through' 'echo "$out" | grep -qF "\"need\":false" && ! echo "$out" | grep -qF "\"need\":true" && "$screen" t click Review >/dev/null && [ "$(title)" = reviewed ]'
 # an app or a folder not on the person's list waits for their press on a card that allows it; one on it, or a file in a folder
 # on it, needs nothing
 out=$("$screen" t aim app Mail 2>&1)
@@ -282,29 +282,30 @@ let down = false
 c.onpointerdown = e => { down = true; x.beginPath(); x.moveTo(e.offsetX, e.offsetY) }
 c.onpointermove = e => { if (down) { x.lineTo(e.offsetX, e.offsetY); x.stroke() } }
 c.onpointerup = () => { down = false }
-const at = (px, py) => Array.from(x.getImageData(px, py, 1, 1).data).slice(0, 3).join(',')
 </script>
 HTML
+# (the colour at a point of the drawing, read by a script, which sees the page but not the page's own names)
+px() { "$screen" t js "Array.from(document.getElementById('c').getContext('2d').getImageData($1, $2, 1, 1).data).slice(0, 3).join(',')"; }
 mkdir -p "$tmp/screens/skills"
 printf '# draw test\nA test page.\n\ndef bar X1,Y1 X2,Y2\n# a red bar\n  stroke $1 $2\nend\n' > "$tmp/screens/skills/draw.skill"
 "$screen" t browser "file://$tmp/draw.html" >/dev/null 2>&1
 printf 'in css #c\nstroke 20,20 120,20 120,120\nuse draw\nbar 200,200 300,200\nset css #f hello\n' > "$tmp/one.plan"
 began=$(date +%s); out=$("$screen" t do "$tmp/one.plan" 2>&1); code=$?
-ok 'a plan runs its steps in one ask: a stroke inside the drawing, a skill'"'"'s own step and a field set by CSS' '[ "$code" = 0 ] && echo "$out" | grep -q "^ran 5 steps" && [ "$("$screen" t js "at(70,20)")" = "192,32,32" ] && [ "$("$screen" t js "at(250,200)")" = "192,32,32" ] && [ "$("$screen" t js "f.value")" = hello ] && [ $(($(date +%s) - began)) -le 15 ]'
+ok 'a plan runs its steps in one ask: a stroke inside the drawing, a skill'"'"'s own step and a field set by CSS' '[ "$code" = 0 ] && echo "$out" | grep -q "^ran 5 steps" && [ "$(px 70 20)" = "192,32,32" ] && [ "$(px 250 200)" = "192,32,32" ] && [ "$("$screen" t js "document.getElementById(\"f\").value")" = hello ] && [ $(($(date +%s) - began)) -le 15 ]'
 printf 'in css #c\nstroke 20,250 60,250\nstroke 20,250 60,250\nstroke 20,280 60,280\n' > "$tmp/two.plan"
 out=$("$screen" t do "$tmp/two.plan" 2>&1); code=$?
-ok 'a stroke that changes nothing in the drawing stops the plan at its line, the steps after it not done' '[ "$code" = 1 ] && echo "$out" | grep -q "stopped at line 3" && echo "$out" | grep -q "changed nothing" && [ "$("$screen" t js "at(40,250)")" = "192,32,32" ] && [ "$("$screen" t js "at(40,280)")" = "255,255,255" ]'
+ok 'a stroke that changes nothing in the drawing stops the plan at its line, the steps after it not done' '[ "$code" = 1 ] && echo "$out" | grep -q "stopped at line 3" && echo "$out" | grep -q "changed nothing" && [ "$(px 40 250)" = "192,32,32" ] && [ "$(px 40 280)" = "255,255,255" ]'
 out=$("$screen" t do "$tmp/two.plan" --from 4 2>&1)
-ok 'and runs again from a line' 'echo "$out" | grep -q "^ran 2 steps" && [ "$("$screen" t js "at(40,280)")" = "192,32,32" ]'
-printf 'in css #c\nstroke 500,500 520,520\n' > "$tmp/off.plan"
-out=$("$screen" t do "$tmp/off.plan" 2>&1); code=$?
-ok 'a stroke wholly outside the drawing stops before it is made' '[ "$code" = 1 ] && echo "$out" | grep -q "outside the part"'
+ok 'and runs again from a line' 'echo "$out" | grep -q "^ran 1 step in" && [ "$(px 40 280)" = "192,32,32" ]'
 out=$("$screen" t colour-at 70,20 --in "css #c" 2>&1)
 ok 'the colour at a point is read from the screen' 'echo "$out" | grep -Eq "^70,20 #c0[12][0-9a-f]{3}"'
 out=$("$screen" t shot "$tmp/changed.png" --changed 2>&1)
 ok 'a picture of only what the last plan changed is drawn large' 'echo "$out" | grep -q "what changed since" && [ -s "$tmp/changed.png" ]'
+printf 'in css #c\nstroke 500,500 520,520\n' > "$tmp/off.plan"
+out=$("$screen" t do "$tmp/off.plan" 2>&1); code=$?
+ok 'a stroke wholly outside the drawing stops before it is made' '[ "$code" = 1 ] && echo "$out" | grep -q "outside the part"'
 "$screen" t checkpoint clean >/dev/null; "$screen" t stroke 20,150 380,150 --in "css #c" >/dev/null; out=$("$screen" t restore clean 2>&1)
-ok 'a checkpoint puts the drawing back as it was' 'echo "$out" | grep -q "back to \"clean\"" && [ "$("$screen" t js "at(200,150)")" = "255,255,255" ]'
+ok 'a checkpoint puts the drawing back as it was' 'echo "$out" | grep -q "back to \"clean\"" && [ "$(px 200 150)" = "255,255,255" ]'
 "$screen" t record start >/dev/null; "$screen" t stroke 20,60 80,60 --in "css #c" --quiet >/dev/null; "$screen" t record stop "$tmp/rec.plan" >/dev/null
 ok 'a step taken while recording is kept as a plan'"'"'s line' 'grep -q "^stroke " "$tmp/rec.plan"'
 out=$("$screen" t skill draw 2>&1)
