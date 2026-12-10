@@ -1,0 +1,2 @@
+- The stats line above the prompt now shows temperatures: the processor's and the graphics processor's hottest part beside their busy figure, and the battery's beside its charge, turning amber when the Mac gets hot. Read with no password, about once every 15 seconds (once a minute on battery), at a cost of a hundredth of a second.
+- Their cards say more: the processor's and graphics' hottest and average temperature, how hot macOS itself calls the Mac (from Normal up to Heavy, when it slows itself down to cool), the battery's temperature, and the disk's.
