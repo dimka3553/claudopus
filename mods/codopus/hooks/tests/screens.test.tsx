@@ -1117,6 +1117,12 @@ test("a task serving a screen of its own says so on its card with View screen, w
     const r = (await $.tool.call({ tool, tool_use_id: `cu-${tool}`, agentId: 'a1', coordinate: [10, 10] } as never)) as { deny?: string }
     expect(`${tool}: ${r.deny}`).toMatch(/^\S+: Not run: computer use works on .+ own desktop, .*bin\/screen NAME app 'APP'.* `menu`/)
   }
+  // Work in a page of the app's browser pane is turned back once, to the task's own screen, whatever its instructions say of the
+  // pane (10 Dec, a friend's Mac: "Draw me a dinosaur in Paint in the browser" was painted there, far worse, as the chat's
+  // instructions named the pane); asked again, for a person who asked for the pane itself, it runs
+  const inPane = { tool: 'mcp__Claude_Browser__computer', agentId: 'a1', action: 'left_click_drag', start_coordinate: [10, 10], coordinate: [40, 40] }
+  expect(((await $.tool.call({ ...inPane, tool_use_id: 'bp1' } as never)) as { deny?: string }).deny).toMatch(/^Not run: work in a page .*not in the app's browser pane, whatever your instructions .*bin\/screen NAME start`.*bin\/screen NAME browser URL`/)
+  expect(((await $.tool.call({ ...inPane, tool_use_id: 'bp2' } as never)) as { deny?: string }).deny ?? '').not.toContain('browser pane')
   // A go-ahead that ends with its question is shown at once
   for (const [id, text, details] of [['w4', 'Buy the smallest pack on iproyal.com for about $7?', ''], ['w5', 'Turn on Bank transfers for Clipify Labs in Stripe?', 'https://dashboard.stripe.com/settings/payment_methods']]) {
     expect(String((await $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: id, agentId: 'a1', text, details, choices: ['Go ahead'] } as never)).result)).not.toContain('Not shown')
@@ -1256,6 +1262,16 @@ test("while the person's window onto a task's screen is open its button reads Hi
   expect(await denied('a2', 'fix-the-nose')).toMatch(/^Not run: `fix-the-nose` is the screen of the task "Fix the nose".*each task's screen is its own/)
   expect(await denied('a2', 'fix-the-ear')).toBe('')
   expect(await denied('a1', 'fix-the-nose')).toBe('')
+  // A screen a helper of a task serves is its task's: the card shows View screen, which opens it (10 Dec, a friend's Mac: a helper
+  // started the screen to paint a dinosaur, and its task's card had none, so they never saw it), and it is no other task's
+  await $.agent.spawn({ ...spawn, agentId: 'a3', description: 'Draw a dinosaur', prompt: 'Draw a dinosaur in Paint in the browser' } as never)
+  await $.tool.call({ tool: 'Agent', tool_use_id: 'kid', agentId: 'a3', prompt: 'paint it', description: 'Paint the dinosaur' } as never)
+  await $.agent.spawn({ ...spawn, agentId: 'a4', description: 'Paint the dinosaur', prompt: 'paint it', tool_use_id: 'kid' } as never)
+  await $.tool.call({ tool: 'Bash', tool_use_id: 's-a4', agentId: 'a4', command: "'/mods/codopus/bin/screen' paint-the-dinosaur start", description: 'Serve its own screen', run_in_background: true } as never)
+  expect(await label('a3')).toBe('View screen')
+  await pressed(pane, 'screen-view-a3')
+  expect(await until(async () => ran.find(one => one === 'paint-the-dinosaur view'))).toBe('paint-the-dinosaur view')
+  expect(await denied('a2', 'paint-the-dinosaur')).toMatch(/^Not run: `paint-the-dinosaur` is the screen of the task "Paint the dinosaur"/)
 })
 
 test("a card shows its task's own screen with View screen for as long as it runs, saying Using only while the task works there, and its row is named Its own screen, never hidden", SLOW, async ($, on) => {

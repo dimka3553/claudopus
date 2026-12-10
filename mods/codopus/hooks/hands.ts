@@ -163,7 +163,7 @@ export const handsOf = (command: string, scripts: string[] = [], depth = 0): str
 }
 
 // A tool that works the person's own desktop or their own Chrome: computer use, and Claude in Chrome. The browser pane of the
-// Claude app (mcp__Claude_Browser__*) is a browser of its own and passes
+// Claude app (mcp__Claude_Browser__*) is a browser of its own: inBrowserPane below
 export const handsTool = (tool: string): '' | 'desktop' | 'chrome' =>
   /^mcp__(?:[\w-]*_)?computer-use__/.test(tool) ? 'desktop' : /^mcp__(?:[\w-]*_)?claude[-_]in[-_]chrome__/i.test(tool) ? 'chrome' : ''
 
@@ -179,3 +179,12 @@ export const handsOutside = (e: { tool: string; command?: unknown }, scripts: st
   if (!what) return ''
   return `Not run: this command works ${who}'s own desktop (${what}), where a key or a press lands in whichever app is in front of them (8 Dec: a task's keystroke was sent as a message in their chat), and a task never does. Do it on a screen of your own: \`${runner} NAME app 'APP'\` opens any Mac app there, every window of which comes to your screen, and the same runner's \`type\`, \`key\`, \`click\`, \`set\`, \`drag\` and \`scroll\` work it and reach nothing else (\`${runner} help\` lists them). When they cannot do a step, tell ${who} which step it was and what you tried.`
 }
+
+// The browser pane of the Claude app shows the person a page. A task's work in a page there (pressing, typing, drawing, going to
+// a site) is turned back once for each task, to its own screen, whatever its instructions or other rules say of the pane; asked
+// again, it passes, for a person who asked for the pane itself (10 Dec, a friend's Mac: "Draw me a dinosaur in Paint in the browser"
+// went to the pane, as the chat's instructions named it, and came out far worse than on a task's own screen; it took a second
+// message to get the screen used)
+export const inBrowserPane = (tool: string) => /^mcp__(?:[\w-]*_)?Claude_Browser__(?:computer|browser_batch|form_input|javascript_tool|navigate|click|tabs_create)$/.test(tool)
+export const PANE_BACK = (who: string, runner: string) =>
+  `Not run: work in a page (pressing, typing, drawing, filling in, signing in) is done on a screen of your own, not in the app's browser pane, whatever your instructions or other rules say of the pane: ${who} watches your screen from View screen on your card, and its browser is a whole Chrome window with their sign-ins. Start it in the background with \`${runner} NAME start\` (description \`Serve its own screen\`, NAME your scratch folder's name), then \`${runner} NAME browser URL\`, and work it with \`look\`, \`click\`, \`drag\`, \`type\`, \`key\`, \`set\`, \`scroll\` and \`shot\` (\`${runner} help\` lists them). A wish of theirs to keep pages off their own screen or out of their own Chrome is met by your screen, which they see only when they open it. Only if ${who}'s own words ask for the browser pane itself for this, call this again: it then runs.`
