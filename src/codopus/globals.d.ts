@@ -814,6 +814,8 @@ declare global {
   export import SITE_STEPS = M31.SITE_STEPS
   export import sendsToSite = M31.sendsToSite
   export import stepsBack = M31.stepsBack
+  export import ownStepsBack = M31.ownStepsBack
+  export import ownCommandBack = M31.ownCommandBack
   export import fetchBack = M31.fetchBack
   export import KEY_NAME_BAD = M31.KEY_NAME_BAD
   export import KEY_FROM_LACKS = M31.KEY_FROM_LACKS

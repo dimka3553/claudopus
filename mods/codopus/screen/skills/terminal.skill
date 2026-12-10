@@ -1,0 +1,17 @@
+# terminal
+Terminal on a task screen: where a program that needs a window runs (one that asks as it goes, a CLI's own /commands and menus, an app's first start). Never hand the person a command to run or steps to type: do them here.
+
+- `app Terminal FOLDER` opens it here with its window in FOLDER: give your own folder (your scratch folder or the repo). A step in a window whose folder is not on the person's list (your home folder, where a window from Terminal's last session may sit) waits for their press on a card (`screen allowed` lists the folders): if such a window takes the typing, stop the screen, start it again and open Terminal on your folder first.
+- Run a command: `type "COMMAND"`, then `key enter`; in a plan, the step `run COMMAND` does both.
+- `look` shows the shell's text cut short. `look WORDS --wait 60` finds words drawn in the window (what a program printed, an item of its list) and waits until they show.
+- To read all a program shows, start it inside `script -q OUT.txt COMMAND ...`: everything it prints goes to OUT.txt too, which your own shell reads.
+- In a program's list or menu (a CLI's picker, Claude Code's /mcp): `key down` and `key up` move, `key enter` takes it, `key escape` closes it. `key ctrl+c` stops a program, `key ctrl+l` clears the window.
+- Claude Code: its question whether to trust the folder starts on "No, exit": `key down`, then `key enter`. `/mcp` lists its servers, computer-use under Other MCPs: `key down` to it, `key enter` opens it, Enable turns it on. `/exit` ends it.
+- A Mac prompt to let Terminal record the screen or control the computer (a privacy permission) is the person's: ask for that alone, with `screen: true`, once it shows.
+- Never type here a command Claude Code stopped, nor another way to the same end: its card asks the person.
+
+def run COMMAND
+# types a command into the window in front and runs it
+  type $*
+  key enter
+end
