@@ -1,7 +1,7 @@
 // The running jobs a piece of work has, told apart and read: a server, a download or a script, from its command or its own words,
 // and the latest line it wrote, from the end of its output. Nothing here touches the engine
 
-export type JobKind = 'server' | 'download' | 'upload' | 'script' | 'remote' | 'watch'
+export type JobKind = 'server' | 'download' | 'upload' | 'script' | 'remote' | 'watch' | 'screen'
 // A job as its row shows it: when its output last changed and how many alike it stands for
 export type Job = {
   id: string
@@ -35,7 +35,7 @@ export type Job = {
 }
 
 // How often the jobs' output is read, and how often a job that wrote something new counts as news for its card
-export const JOB_LOOK = 5_000
+export const JOB_LOOK = 10_000
 export const JOB_NEWS = 60_000
 // At most this many jobs are rows under one card or helper
 export const JOBS_SHOWN = 4
@@ -44,15 +44,17 @@ export const JOB_TAIL = 4000
 
 // Purple and a round dot are a helper's alone: a job has its own colour and shape, and its kind in words at the head of its row
 // (a download and an upload share their blue: the arrow says which way it goes)
-// (and a command that runs on another computer is a command's square, hollow: the work is not on this Mac)
-export const JOB_COLOR: Record<JobKind, string> = { server: '#4EBA65', download: '#5AA7E6', upload: '#5AA7E6', script: '#36B5A8', remote: '#36B5A8', watch: '#9A9A9A' }
-export const JOB_GLYPH: Record<JobKind, string> = { server: '◆', download: '▼', upload: '▲', script: '■', remote: '□', watch: '◇' }
-export const JOB_WORD: Record<JobKind, string> = { server: 'Server running', download: 'Downloading', upload: 'Uploading', script: 'Command running', remote: 'Running on another computer', watch: 'Watching' }
-export const JOB_HEAD: Record<JobKind, string> = { server: 'Server', download: 'Download', upload: 'Upload', script: 'Command', remote: 'Remote command', watch: 'Watch' }
+// (and a command that runs on another computer is a command's square, hollow: the work is not on this Mac; a task's own screen
+// is a small screen in pink, a thing of its own and never a server)
+export const JOB_COLOR: Record<JobKind, string> = { server: '#4EBA65', download: '#5AA7E6', upload: '#5AA7E6', script: '#36B5A8', remote: '#36B5A8', watch: '#9A9A9A', screen: '#E0729B' }
+export const JOB_GLYPH: Record<JobKind, string> = { server: '◆', download: '▼', upload: '▲', script: '■', remote: '□', watch: '◇', screen: '▣' }
+export const JOB_WORD: Record<JobKind, string> = { server: 'Server running', download: 'Downloading', upload: 'Uploading', script: 'Command running', remote: 'Running on another computer', watch: 'Watching', screen: 'Its own screen' }
+export const JOB_HEAD: Record<JobKind, string> = { server: 'Server', download: 'Download', upload: 'Upload', script: 'Command', remote: 'Remote command', watch: 'Watch', screen: 'Its own screen' }
 // What a row says while its command gives no plain word of its own: its kind, as a doing word
-export const JOB_NOW: Record<JobKind, string> = { server: 'Serving', download: 'Downloading', upload: 'Uploading', script: 'Running', remote: 'Running on another computer', watch: 'Watching' }
-// Its mark on the tree, drawn: a square, a diamond, a down arrow, an open diamond, never a helper's round dot
-export const JOB_SHAPE: Record<JobKind, 'square' | 'hollow' | 'diamond' | 'down' | 'up' | 'open'> = { server: 'diamond', download: 'down', upload: 'up', script: 'square', remote: 'hollow', watch: 'open' }
+export const JOB_NOW: Record<JobKind, string> = { server: 'Serving', download: 'Downloading', upload: 'Uploading', script: 'Running', remote: 'Running on another computer', watch: 'Watching', screen: 'Its own screen' }
+// Its mark on the tree, drawn as a small picture of what it is (cards.tsx twigIcon): a rack, an arrow, a terminal, a cloud, an
+// eye, a screen; never a helper's robot
+export const JOB_SHAPE: Record<JobKind, 'server' | 'down' | 'up' | 'terminal' | 'cloud' | 'eye' | 'screen'> = { server: 'server', download: 'down', upload: 'up', script: 'terminal', remote: 'cloud', watch: 'eye', screen: 'screen' }
 // A job whose output has not changed for this long says, in amber, that it has gone quiet, and one that has printed nothing at all
 // says so: work is told to print progress at least every 10 seconds, so a few minutes of nothing is worth a look
 export const JOB_QUIET = 3 * 60_000

@@ -89,6 +89,15 @@ out=$("$turn" 'echo ran')
 wait $held
 grep -q 'Waiting for its turn on this computer: 1 heavy command' <<<"$out" && grep -qx ran <<<"$out" && [ ! -e "$TURN_LOCKS/turn/held.2" ] && ok "a place taken beyond the count holds until its command ends" || no "a place beyond the count holds: $out"
 
+# A package install in a task's copy of a project that Spotlight indexes is turned back with the move that fixes it; one in a copy
+# under a .noindex folder runs
+mkdir -p "$tmp/gits/app" && git -C "$tmp/gits/app" init -q && git -C "$tmp/gits/app" commit -q --allow-empty -m one
+git -C "$tmp/gits/app" worktree add -q "$tmp/gits/app-task" 2>/dev/null
+git -C "$tmp/gits/app" worktree add -q "$tmp/gits/worktrees.noindex/app-other" 2>/dev/null
+out=$(cd "$tmp/gits/app-task" && "$turn" ": npm ci; echo installed" 2>&1); rc=$?
+out2=$(cd "$tmp/gits/worktrees.noindex/app-other" && "$turn" ": npm ci; echo installed" 2>&1)
+[ $rc = 2 ] && ! grep -q installed <<<"$out" && grep -q "worktree move" <<<"$out" && grep -q installed <<<"$out2" && ok "an install in a copy Spotlight indexes is turned back with the move that fixes it, and runs in a .noindex folder" || no "an install in an indexed copy: $rc $out / $out2"
+
 # Light commands have a lane of their own: --light runs at once beside a heavy command that holds its turn, and says so
 : >"$tmp/order2"
 "$turn" "echo start-heavy >>$tmp/order2; sleep 4; echo end-heavy >>$tmp/order2" >/dev/null 2>&1 &

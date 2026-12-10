@@ -29,9 +29,11 @@ export const NOT_YOUR_SCREEN = (name: string, title: string, runner: string, own
 // hidden screen for Codopus", and the person: "Can we not have such a concept as a hidden screen?")
 export const SCREEN_ROW = 'Its own screen'
 
-// The card's line while it has one, and the one button that opens the person's window onto it, on the card and on a question
-export const SCREEN_LINE = 'Using its own screen'
-export const SCREEN_IDLE_LINE = 'Its own screen · not in use now'
+// Its row's second line, under the task or helper that serves it, and the button that opens the person's window onto it, on
+// that row and on a question (10 Dec, the person: "we don't display it as one of the servers running", "viewing the screen should
+// come as one of the things inside of the tree")
+export const SCREEN_LINE = 'In use now'
+export const SCREEN_IDLE_LINE = 'Not in use now'
 export const VIEW_SCREEN = 'View screen'
 // A screen that waits for one of the Mac's few places is not there yet: its card says so and has no View screen, which would open
 // nothing (10 Dec, the person pressed it twice on such a card: "when I'm clicking "View Screen," it's not doing anything"). The
@@ -85,9 +87,10 @@ export const CLOSED_LINE = "You closed the screen without Hand back, so this is 
 export const CLOSED_TOLD = (runner: string, name: string) =>
   `{Name} closed their window onto your screen without pressing Hand back, so they have not said the step is done: your question stays open on your card with its View screen button, and the card tells them so. Read your screen now (\`${runner} ${name} look\`) and press nothing. If what you asked for is done there, carry on and clear the question (\`ask\` with empty \`text\`). If it is not, leave the page as it is and end your step: their Hand back from that window answers the question and starts you again. Do not ask again meanwhile.`
 export const screenStop = (runner: string, name: string) => [runner, name, 'stop']
-// The button beside View screen that stops every task screen on this Mac at once: the runner tells each task the person stopped it
-export const STOP_ALL_SCREENS = 'Stop all screens'
-export const screenStopAll = (runner: string) => [runner, 'stop-all']
+// Stop on a screen's row ends that one screen, and its task is told the person stopped it (10 Dec, the person: "I would remove the
+// button to stop all screens. I think we should just have control screen by screen")
+export const SCREEN_STOPPED = (who: string, them: string) =>
+  `${who} stopped your own screen from the panel, so it is removed and what was open on it closed. Do not start it again unless ${them} asks you to: carry on without it, and say in your report which step was left undone.`
 
 // A task's own command that opens the person's window onto its screen: that window is the person's, opened from View screen when
 // the task asks for them, never by the task (7 Dec, the person: "show me that screen only when it really needs me")

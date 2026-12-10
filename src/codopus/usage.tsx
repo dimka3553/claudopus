@@ -24,7 +24,7 @@ const usageEvery = () => Math.max(isOnBattery ? USAGE_BATTERY_EVERY : USAGE_EVER
 // One look when the last is due: a fresh one another chat left is taken as it is, and a chat that is looking says so first in a
 // small file beside it, so chats that fall due together look once
 // How often a look is whole: the others leave out what only the figures' cards show or what moves slowly (usageMac)
-const USAGE_MORE = 15_000
+const USAGE_MORE = 60_000
 const USAGE_MORE_BATTERY = 120_000
 const lookUsage = async ($: EngineInterface) => {
   const ranFrom = runFrom()

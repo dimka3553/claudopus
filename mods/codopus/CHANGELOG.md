@@ -2,6 +2,28 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.487 · 10 December 2026
+- A permission that waited on a task's card when the app closed comes back with Allow and Don't allow, instead of a question with nothing to press. Your press goes to the task, carrying it on if it was cut off.
+
+## 0.2.486 · 10 December 2026
+- View screen shows that task's own screen and nothing else: with several task screens open, the window could show another task's screen (a Paint page on a task working in Google Admin), as the Mac's live feed mixed up screens it had given the same number.
+- A task's screen started again under the same name keeps working fully: the end of the one before no longer removes the program the new one runs from.
+
+## 0.2.485 · 10 December 2026
+- The icons in a task's tree stand still: no more pulsing ring inside them while a helper or a command works. Their colour still says how each stands.
+
+## 0.2.484 · 10 December 2026
+- Each row in a task's tree now has a small picture of what it is: a robot for a helper, a rack for a server, a terminal for a command, an arrow for a download or upload, a cloud for work on another computer, an eye for a watch, and a screen for a task's own screen.
+- A press on a screen's name in the tree now shows you that screen, and a second press closes it; the View screen button beside Stop is gone.
+
+## 0.2.483 · 10 December 2026
+- A task's or helper's own screen is now a row of its own in the tree under whoever uses it, no longer listed as a server, with View screen and Stop on that row; Stop all screens is gone, so you stop screens one by one.
+
+## 0.2.482 · 10 December 2026
+- Codopus starts far fewer programs in the background. The stats line looks at the computer every 10 seconds instead of 5, its fuller look (network, energy, temperatures) runs once a minute instead of every 15 seconds, and the per-process memory look once in 5 minutes instead of every minute (15 on battery). A running command's output is read every 10 seconds, the check for chats without Codopus runs every 5 minutes, and the disk is looked at every 2 minutes while it has plenty of room. Leftovers are tidied every 30 minutes on battery instead of 10.
+- A command waiting for its turn looks again every 2 seconds and starts almost no programs while it waits, where a queue of them started hundreds a minute.
+- A package install in a task's copy of a project that Spotlight indexes is turned back, with the one command that moves the copy into a folder Spotlight leaves alone, so Spotlight's workers no longer spend minutes on every package a task installs.
+
 ## 0.2.481 · 10 December 2026
 - Painting, clicking and typing in a web page now happen on the task's own screen, not in the app's browser pane, even when other rules point at the pane, so you can watch from View screen.
 - A task whose helper started the screen now shows View screen on its card, so you can always open it.

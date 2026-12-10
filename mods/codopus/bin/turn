@@ -168,11 +168,31 @@ leave() {
 trap leave EXIT
 trap 'exit 143' TERM INT HUP
 # A place, a folder's check, whose holder is gone, or that was made a minute ago and never named its holder, is free again
+# (with the shell's own words alone where it can: a waiting runner looks every few seconds, and each program it started there, a
+# cat, an ls, a sort, was one more process on the Mac, hundreds a minute with a queue of commands)
 is_left() {
-  local holder
-  holder=$(cat "$1/pid" 2>/dev/null || true)
-  [ -d "$1" ] && { { [ -n "$holder" ] && ! kill -0 "$holder" 2>/dev/null; } || { [ -z "$holder" ] && [ -n "$(find "$1" -maxdepth 0 -mmin +1 2>/dev/null)" ]; }; }
+  local holder=''
+  [ -d "$1" ] || return 1
+  read -r holder <"$1/pid" 2>/dev/null
+  { [ -n "$holder" ] && ! kill -0 "$holder" 2>/dev/null; } || { [ -z "$holder" ] && [ -n "$(find "$1" -maxdepth 0 -mmin +1 2>/dev/null)" ]; }
 }
+# How often a waiting runner looks again, in seconds
+NAP=${TURN_NAP:-2}
+
+# A package install in a task's copy of a project (a git worktree) that Spotlight indexes is not run: an install writes hundreds of
+# thousands of files, and Spotlight's workers then used two cores for many minutes (10 Dec: 47,608 files of one copy in a quarter of
+# an hour). A copy in a folder whose name ends in .noindex, as the task rules ask for, is left alone by Spotlight
+installs() { [[ $words =~ (^|[^[:alnum:]_-])(npm|pnpm|yarn|bun)[[:space:]]+(install|i|ci|add)([[:space:]]|$|[\;\&\|\)]) ]] && ! [[ $words =~ [[:space:]](-g|--global)([[:space:]]|$) ]]; }
+if installs && [ -z "${TURN_INDEXED_OK:-}" ]; then
+  gd=$(git rev-parse --absolute-git-dir 2>/dev/null) && cd_=$(git rev-parse --git-common-dir 2>/dev/null) && cd_=$(cd "$cd_" && pwd -P) &&
+    [ "$gd" != "$cd_" ] && top=$(git rev-parse --show-toplevel) && [[ ! $top =~ \.noindex(/|$) ]] && {
+    main=${cd_%/.git}
+    echo "Not run: this copy of the project, $top, is in a folder Spotlight indexes, and an install there makes the Mac index every package"
+    echo "for many minutes. Move it into a folder Spotlight leaves alone, stopping what runs from it first, then run this again there:"
+    echo "  mkdir -p '${main%/*}/worktrees.noindex' && git -C '$main' worktree move '$top' '${main%/*}/worktrees.noindex/${top##*/}'"
+    exit 2
+  }
+fi
 
 # A check of the whole project: tsc (vue-tsc), next build or lint, a package script named build, typecheck, tsc or lint
 whole_project() {
@@ -187,8 +207,8 @@ if whole_project; then
   waited=0
   until mkdir "$f" 2>/dev/null; do
     is_left "$f" && { rm -rf "$f"; continue; }
-    [ $((waited % 10)) -eq 0 ] && echo "Waiting for a check of this whole folder that another task started: it then runs on what that one left, in less time"
-    sleep 1; waited=$((waited + 1))
+    [ $((waited % 10)) -lt $NAP ] && echo "Waiting for a check of this whole folder that another task started: it then runs on what that one left, in less time"
+    sleep "$NAP"; waited=$((waited + NAP))
   done
   echo $$ >"$f/pid"; folder=$f
   [ $waited -gt 0 ] && echo "The other check of this folder ended after $waited seconds"
@@ -202,10 +222,10 @@ if [ "$lane" = light ]; then
     for ((i = 1; i <= slots; i++)); do
       s=$q/light/$i
       is_left "$s" && rm -rf "$s"
-      if mkdir "$s" 2>/dev/null; then echo $$ >"$s/pid"; mine=$s; break 2; fi
+      if [ ! -d "$s" ] && mkdir "$s" 2>/dev/null; then echo $$ >"$s/pid"; mine=$s; break 2; fi
     done
-    [ $((waited % 10)) -eq 0 ] && echo "Waiting in the light lane: $slots light commands of other tasks run"
-    sleep 1; waited=$((waited + 1))
+    [ $((waited % 10)) -lt $NAP ] && echo "Waiting in the light lane: $slots light commands of other tasks run"
+    sleep "$NAP"; waited=$((waited + NAP))
   done
   [ $waited -gt 0 ] && echo "Its place in the light lane came after $waited seconds"
 else
@@ -213,10 +233,12 @@ else
   while :; do
     # Tickets of runners that are gone are cleared, and places whose holder is gone: those only by the first in the queue, so never twice
     for t in "$q"/queue/*; do [ -e "$t" ] || continue; kill -0 "${t##*-}" 2>/dev/null || rm -f "$t"; done
-    ahead=$(ls "$q/queue" 2>/dev/null | sort -n | awk -v me="${ticket##*/}" '$0 == me { exit } { n++ } END { print n + 0 }')
+    # (the shell lists a folder in order: tickets are named by when they came, all with as many digits)
+    ahead=0
+    for t in "$q"/queue/*; do [ "$t" = "$ticket" ] && break; [ -e "$t" ] && ahead=$((ahead + 1)); done
     free=()
     for ((i = 1; i <= slots; i++)); do
-      d=$(place $i)
+      d=$q/held; [ $i = 1 ] || d=$q/held.$i
       [ "$ahead" = 0 ] && is_left "$d" && rm -rf "$d"
       [ -d "$d" ] || free+=("$d")
     done
@@ -232,11 +254,11 @@ else
         if mkdir "$d" 2>/dev/null; then echo $$ >"$d/pid"; mine=$d; rm -f "$ticket"; break 2; fi
       done
     fi
-    if [ $((waited % 10)) -eq 0 ]; then
+    if [ $((waited % 10)) -lt $NAP ]; then
       ahead=$((ahead + slots - ${#free[@]} + over))
       echo "Waiting for its turn on this computer: $ahead heavy command$([ "$ahead" = 1 ] || echo s) of other tasks first"
     fi
-    sleep 1; waited=$((waited + 1))
+    sleep "$NAP"; waited=$((waited + NAP))
   done
   [ $waited -gt 0 ] && echo "Its turn came after $waited seconds"
 fi
