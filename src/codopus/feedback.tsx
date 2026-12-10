@@ -68,6 +68,6 @@ const feedbackTab = async ($: EngineInterface, ui: Ui, surface: string) => {
 }
 const feedbackButton = ($: EngineInterface, ui: Ui, isKeyed = false) => (
   <ui.Box key="feedback-button" flexShrink={0}>
-    <ui.Button key={`feedback-open-${presses}`} label="Feedback" hotkey={isKeyed ? 'f' : undefined} plain={isKeyed ? true : undefined} onPress={() => feedbackFront($)} />
+    <ui.Button key={`feedback-open-${presses}`} label="Found a bug?" hotkey={isKeyed ? 'f' : undefined} plain={isKeyed ? true : undefined} onPress={() => feedbackFront($)} />
   </ui.Box>
 )

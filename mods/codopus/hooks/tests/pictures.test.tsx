@@ -1145,14 +1145,14 @@ test("the pictures a work made are in its chat where it made them: drawn small w
     expect((await keyed(tab, 'pic-open-1-0'))?.key).not.toBe(was)
     await pressed(tab, 'pic-open-1-0')
     expect(shown).toEqual([['open', svg], ['open', svg]])
-    // Each reply has a Copy under it that puts the whole of it on the clipboard, a reply too long for one drawing too, and says so
-    // (24 Nov, the person: replies are passed on elsewhere, and were retyped)
+    // A reply long enough to pass on has a Copy under it that puts the whole of it on the clipboard, a reply too long for one drawing
+    // too, and says so (24 Nov, the person: replies are passed on elsewhere, and were retyped); a line of status has none (10 Dec,
+    // the person's picture of a dozen one-line notes, each with a Copy of its own)
     const copies = async () => (await tab.findAll({ type: 'Button' })).filter(b => /^copy-said-a1-/.test(String(b.key ?? '')))
-    expect((await copies()).map(b => String(b.props.label).replace('✓ Copied', 'Copy'))).toEqual(['Copy', 'Copy', 'Copy'])
+    expect((await copies()).map(b => String(b.props.label).replace('✓ Copied', 'Copy'))).toEqual(['Copy'])
     clip.length = 0
     await tab.press({ key: (await copies())[0]?.key ?? '' })
-    await tab.press({ key: (await until(async () => (await copies())[2]))?.key ?? '' })
-    expect(clip).toEqual(['Drawing it.', `The whole log: ${'line of the log '.repeat(700)}end of the log.`])
+    expect(clip).toEqual([`The whole log: ${'line of the log '.repeat(700)}end of the log.`])
     expect(await until(async () => ((await copies()).some(b => b.props.label === '✓ Copied') ? true : undefined))).toBe(true)
     await tab.unmount()
     await pane.unmount()
@@ -1355,7 +1355,7 @@ test('on a Windows PC what a task wrote and named, each a Windows path, is in it
   await pane.unmount()
 })
 
-test("of what a task made its card names no file and has no press for any, whatever the task gives to show (9 Dec, the person: \"otherwise it's just noise\"), and all of it is tiles under the title in its Details: a file opens on a press, three of a kind are one stack that opens out, and the files it changed in a repo are a table by kind, an icon and a bar each, each shown in the app's Files pane on a press, or where it can't, what changed in it opens in a tab of the panel", async ($, on) => {
+test("of what a task made its card names no file and has no press for any, whatever the task gives to show (9 Dec, the person: \"otherwise it's just noise\"), and all of it is tiles under the title in its Details: a file opens on a press, three of a kind are one stack that opens out, and the files it changed in a repo are one quiet row that a press opens into a plain list, the most changed first (10 Dec, the person, of the table by kind with an icon and a bar each: \"this section here looks really terrible\"), each shown in the app's Files pane on a press, or where it can't, what changed in it opens in a tab of the panel", async ($, on) => {
   const { files, shown, logged, tabs, viewed } = world(on, {})
   const NEW = '9999999999999'
   const pdf = '/Users/me/out/vat-report.pdf'
@@ -1399,32 +1399,35 @@ test("of what a task made its card names no file and has no press for any, whate
   expect(await tiles()).toEqual(['a', 'b', 'c', 'vat-report'])
   await pressed(tab, 'files-a1-fewer')
   await until(async () => ((await tiles()).includes('3 pictures') ? true : undefined))
-  // Under the tiles, the files it changed in its repo, by kind, the most changed first, under a line for the folder each is in (the
-  // repo's own name for one at its top): an icon, its name, and its counts and bar, as long as its lines changed against the most
-  // changed; never a folder outside the repo
+  // Under the tiles, the files it changed in its repo are one quiet row, folded: how many, their lines and where they are, said
+  // once; no heading by kind, no folder row, no icon and no bar
   const texts = async (in_: typeof tab) => (await in_.findAll({ type: 'Text' })).map(one => String(one.text))
   // (the words under each tile, where it is, are another test's)
   const drawn = async (in_: typeof tab) => (await in_.findAll({ type: 'Svg' })).filter(svg => svg.props.width !== 96 && svg.props.width !== 104 && svg.props.alt !== 'Working now').map(svg => String(svg.props.alt))
-  expect(await drawn(tab)).toEqual(['Code · 1 file', '12 added, 3 removed', 'src', 'TS file', '12 added, 3 removed', 'Documents · 1 file', '40 added, 0 removed', 'repo', 'MD file', 'new, 40 added, 0 removed'])
-  // Every word but a file's name (a button, which the app draws at 14 pixels) is drawn at 14 pixels too, so the list reads at one
-  // size (19 Nov: "why is some text big and some text small"); none is a Text of the app's own 16
-  const sources = (await tab.findAll({ type: 'Svg' })).filter(svg => /^(Code|Documents) · |^src$|^repo$|added/.test(String(svg.props.alt))).map(svg => String(svg.props.source))
-  expect(sources.every(source => source.includes('font-size="14"'))).toBe(true)
-  expect((await texts(tab)).filter(text => /^(Code|Documents|src|repo|new)$|^[+−]\d/.test(text))).toEqual([])
-  // The counts and bars stand at the same places in every row, so they line up down the list (19 Nov: "it all doesn't align")
-  const rowCounts = sources.filter(source => source.includes('<g transform'))
-  expect(rowCounts.map(source => /<text x="(\d+)"[^>]*fill="#57AB5A"/.exec(source)?.[1])).toEqual(['70', '70'])
-  expect(rowCounts[1]).toContain('width="64" height="8" rx="2" fill="#57AB5A"')
-  expect(rowCounts[0]).toMatch(/width="(\d+)" height="8" rx="2" fill="#57AB5A".*fill="#E5534B"/)
-  // Each file has an icon with its ending, in its language's colour (19 Nov: "add icons to the files")
-  const fileIcons = (await tab.findAll({ type: 'Svg' })).filter(svg => svg.props.width === 16)
-  expect(String(fileIcons[0]?.props.source)).toContain('#3178C6')
-  const rows = (await tab.findAll({ type: 'Button' })).filter(one => /^(app\.ts|README\.md)$/.test(String(one.props.label)))
-  expect(rows.map(one => String(one.props.label))).toEqual(['app.ts', 'README.md'])
+  const fileRows = async (in_: typeof tab) => (await in_.findAll({ type: 'Button' })).filter(one => /^(app\.ts|README\.md)$/.test(String(one.props.label)))
+  expect((await keyed(tab, 'files-a1-code-fold'))?.props.label).toBe('▸ 2 changed files · +52 −3')
+  expect(await drawn(tab)).toEqual([])
+  expect(await fileRows(tab)).toEqual([])
+  // A press opens the list: a row a file, the most changed first, its name with its folder dim beside it (the repo's own name for
+  // one at its top, never a folder outside the repo) and its lines at the right, `new` for a file it made
+  await pressed(tab, 'files-a1-code-fold')
+  await until(async () => ((await fileRows(tab)).length ? true : undefined))
+  expect((await keyed(tab, 'files-a1-code-fold'))?.props.label).toBe('▾ 2 changed files · +52 −3')
+  expect(await drawn(tab)).toEqual(['new +40', '+12 −3'])
+  expect((await texts(tab)).filter(text => /^\s+(repo|src)$/.test(text))).toEqual(['  repo', '  src'])
+  // The lines are drawn at the size of a file's name (a button, which the app draws at 14 pixels), so the list reads at one size
+  // (19 Nov: "why is some text big and some text small"), and stand at the same places in every row, so they line up down the
+  // list (19 Nov: "it all doesn't align")
+  const sources = (await tab.findAll({ type: 'Svg' })).filter(svg => /^(new )?\+\d/.test(String(svg.props.alt))).map(svg => String(svg.props.source))
+  expect(sources.every(source => source.includes('font-size="14"') && !source.includes('<rect'))).toBe(true)
+  expect(sources.map(source => /<text x="(\d+)"[^>]*fill="#57AB5Acc"/.exec(source)?.[1])).toEqual(['84', '84'])
+  expect((await texts(tab)).filter(text => /^(Code|Documents|new)\b|^[+−]\d/.test(text))).toEqual([])
+  const rows = await fileRows(tab)
+  expect(rows.map(one => String(one.props.label))).toEqual(['README.md', 'app.ts'])
   expect([...(await texts(tab)), ...(await drawn(tab))].some(text => /\/Users\/me|\/repo\//.test(text))).toBe(false)
   // A press on a file shows it in the app's own Files pane beside the chat, and opens no tab of the panel (19 Nov: "it shouldn't open
   // within the tab itself")
-  await tab.press({ key: rows[0]?.key ?? '' })
+  await tab.press({ key: rows[1]?.key ?? '' })
   expect(await until(async () => viewed[0])).toEqual({ pane: 'file', path: '/repo/src/app.ts' })
   expect(tabs.some(one => one.startsWith('diff-'))).toBe(false)
   // Where the app won't show it, what changed in it opens in a tab of the panel named after it, drawn by Claude Code as a diff
@@ -1449,10 +1452,10 @@ test("of what a task made its card names no file and has no press for any, whate
   expect((await fresh.findAll({ type: 'Button' })).map(one => String(one.props.label))).toEqual(['Details'])
   await fresh.unmount()
   await tab.unmount()
-  // A terminal draws each bar in cells: added, removed, then the track
+  // A terminal says the same in words, with no picture
   const term = await $.ui.mount({ ...LIST, requestId: 'work-a1', props: { ...LIST.props, bodyColumns: 80 }, surface: 'terminal' } as never)
-  await until(async () => ((await texts(term)).includes('■■■■■■') ? true : undefined))
-  expect((await texts(term)).filter(text => /^[■·]+$/.test(text))).toEqual(['■■■', '■', '··', '■■■■■■'])
+  await until(async () => ((await texts(term)).includes('+12') ? true : undefined))
+  expect((await texts(term)).filter(text => /^(new|[+−]\d+)$/.test(text))).toEqual(['new', '+40', '+12', '−3'])
   await term.unmount()
   // Done: what its result names joins in, but a code file it names stays in the count, and only a link it says it made is a thing.
   // A page it names in a folder with spaces in its name is one, made before this step began, and comes before every link; a source
@@ -1576,7 +1579,7 @@ test("each thing a result names says under its tile where it is, and its changed
     const pane = `report-${meta.split('/').at(-2)}`
     return { meta, pane, view: await $.ui.mount({ ...LIST, requestId: pane, props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never) }
   }
-  // Its changed files' heading says where its repo's branch stands, by what git and gh say, and a press opens that page on GitHub
+  // Its changed files' row says once where its repo's branch stands, by what git and gh say, and a press opens that page on GitHub
   const repos = [
     { state: 'merged into main', place: 'live=1\npushed=1\nstatus=\n', prs: undefined, word: 'Live ↗', url: 'https://github.com/acme/web/commit/c1' },
     { state: 'in an open pull request', place: 'pushed=1\nstatus=\n', prs: [{ state: 'OPEN', headRefOid: 'c2', url: PR }], word: 'In a pull request ↗', url: PR },
@@ -1590,8 +1593,9 @@ test("each thing a result names says under its tile where it is, and its changed
     const { view } = await result(row.place, row.prs, ['/r?/src/app.ts'], 'The fix is made.')
     const said = await until(async () => {
       const button = await whereButton(view)
-      const words = (await view.findAll({ type: 'Svg' })).find(svg => svg.props.height === 20 && /^On this/.test(String(svg.props.alt)))
-      return button || words ? { key: button?.key, word: String(button?.props.label ?? words?.props.alt) } : undefined
+      // (one with no page to open is said in the row's own words, after its count and lines, in lower case)
+      const words = / · (on this .*)$/.exec(String((await view.findAll({ type: 'Button' })).find(one => /-code-fold-/.test(String(one.key)))?.props.label))?.[1]
+      return button || words ? { key: button?.key, word: String(button?.props.label ?? `O${words?.slice(1)}`) } : undefined
     })
     expect({ state: row.state, word: said?.word }).toEqual({ state: row.state, word: row.word })
     if (said?.key) {

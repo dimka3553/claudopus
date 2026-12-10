@@ -371,24 +371,6 @@ const thingsOf = (files: FilesMade, opened: (kind: MadeKind) => boolean): Thing[
 }
 // A name too long for its place keeps its start and its end, which is what tells two apart: "vat-li…country", "os re…t 362"
 const middleCut = (text: string, most: number) => (text.length <= most ? text : `${text.slice(0, Math.ceil((most - 1) / 2))}…${text.slice(text.length - Math.floor((most - 1) / 2))}`)
-const countWord = (code: CodeMade) => `${code.count.toLocaleString('en-US')} changed ${code.count === 1 ? 'file' : 'files'}`
-// The files a task changed in a repo, by kind: its code, then its documents (plain text such as Markdown), each the most changed first
-const CODE_KINDS = [
-  { kind: 'code', title: 'Code', test: (one: CodeFile) => !TEXT_DOC.test(one.path) },
-  { kind: 'docs', title: 'Documents', test: (one: CodeFile) => TEXT_DOC.test(one.path) },
-]
-// The most files listed before "Show all"
-const CHANGED_MOST = 8
-// Files by the folder they are in inside the repo, the folder of the most changed first, as they stand in the list; one at the
-// repo's top is under the repo's own name
-const foldersOf = (list: CodeFile[]) => {
-  const by = new Map<string, CodeFile[]>()
-  for (const one of list) {
-    const folder = one.inRepo.includes('/') ? one.inRepo.slice(0, one.inRepo.lastIndexOf('/')) : fileName(one.path.slice(0, one.path.length - one.inRepo.length - 1))
-    by.set(folder, [...(by.get(folder) ?? []), one])
-  }
-  return [...by.entries()]
-}
 // Opens what was pressed where the person is: a picture as the chat's pictures open, any other file or a link as the system opens it
 // An artifact opens in the app's own artifact pane beside the chat, which shows the artifacts this chat's tasks published; where the
 // app won't show it (the terminal, or a pane it refuses), in the browser
@@ -456,143 +438,16 @@ const madeTiles = ($: EngineInterface, ui: Ui, files: FilesMade, pane: string, k
     </Box>
   )
 }
-// Under the tiles, the files the task changed in a repo, by kind: each kind's heading with its counts, then under a line for each
-// folder inside the repo a row a file: its icon, its name, then its counts and its bar at the right, which line up down the list.
-// The app draws a button's words at 14 pixels and other words at 16, so where it draws pictures every word but a file's name (a
-// button) is drawn in a picture at 14, and the list reads at one size. A press on a name shows the file in the app's Files pane. A
-// task counted before files were kept has only its counts
-const LIST_FONT = 14
-const LIST_H = 20
-// The counts' picture: `new` for a file the task made, the lines added and removed, each right-aligned in a column of its own, then
-// the bar
-const COUNTS_W = 200
-const countsSvg = (one: { plus: number; minus: number }, bar?: { most: number }, isNew = false, isDim = false) => {
-  const y = LIST_H / 2 + LIST_FONT * 0.36
-  const text = (x: number, color: string, words: string, anchor = 'end') =>
-    `<text x="${x}" y="${y}" font-size="${LIST_FONT}" ${SVG_FONT} fill="${color}" text-anchor="${anchor}">${words}</text>`
-  const shown = barSvg({ path: '', inRepo: '', ...one }, bar?.most ?? 0)
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${COUNTS_W}" height="${LIST_H}" viewBox="0 0 ${COUNTS_W} ${LIST_H}">${isNew ? text(0, '#9a9890', 'new', 'start') : ''}${text(70, isDim ? '#57AB5A99' : ADDED, `+${one.plus.toLocaleString('en-US')}`)}${text(118, one.minus && !isDim ? REMOVED : '#E5534B80', `−${one.minus.toLocaleString('en-US')}`)}${bar ? `<g transform="translate(${COUNTS_W - BAR_W} ${(LIST_H - BAR_H) / 2})">${shown.replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g>` : ''}</svg>`
-}
-// A line of words drawn at the list's size: a kind's heading (its name in white, its count in grey) or a folder (grey)
-const wordsSvg = (parts: { words: string; color: string; bold?: boolean }[], width: number) => {
-  const y = LIST_H / 2 + LIST_FONT * 0.36
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${LIST_H}" viewBox="0 0 ${width} ${LIST_H}"><text x="0" y="${y}" font-size="${LIST_FONT}" ${SVG_FONT}>${parts.map(part => `<tspan fill="${part.color}"${part.bold ? ' font-weight="600"' : ''}>${escapeXml(part.words)} </tspan>`).join('')}</text></svg>`
-}
-const escapeXml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-// The widths of a folder's line and a kind's heading, in pixels: a folder's 44 characters at most, a heading's few words
-const LINE_W = 320
-const HEAD_W = 160
+// Under the tiles, the files the task changed in a repo: one quiet row, and its list on a press (hooks/changed.tsx). A task's
+// Details has it folded until pressed; a result's page, which folds nothing away, opens with it shown
 const changedList = ($: EngineInterface, ui: Ui, code: CodeMade, pane: string, key: string, canDraw: boolean, owner: string, gen: string, repos: RepoPlace[] = []) => {
-  const { Box, Button, Text } = ui
-  const table = ui as Ui & { Svg?: (props: { key?: string; source: string; alt: string; width?: number; height?: number }) => JSX.Element }
-  const Svg = canDraw ? table.Svg : undefined
-  const list = code.files ?? []
-  const isAll = openPiles.has(`${pane}:code`)
-  const most = Math.max(0, ...list.map(one => one.plus + one.minus))
-  const groups = CODE_KINDS.map(group => {
-    const all = list.filter(group.test)
-    return { ...group, all, ...groupPlace(all, repos, computerWord()), sum: { plus: all.reduce((n, one) => n + one.plus, 0), minus: all.reduce((n, one) => n + one.minus, 0) } }
-  }).filter(group => group.all.length)
-  // Where a kind's files are, or one of them that is elsewhere, in grey at the list's size
-  const placeText = (words: string, at: string) => (!words ? null : Svg ? <Svg key={`${at}-where`} source={wordsSvg([{ words, color: '#9a9890' }], words.length * 9)} alt={words} width={words.length * 9} height={LIST_H} /> : <Text key={`${at}-where`} dimColor>{words}</Text>)
-  const filesWord = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'file' : 'files'}`
-  // The counts at a row's right: a picture where the app draws them, else words and cells
-  const countsOf = (one: { plus: number; minus: number }, at: string, bar?: { most: number }, isNew = false, isDim = false) => {
-    if (Svg) return <Svg key={`${at}-counts`} source={countsSvg(one, bar, isNew, isDim)} alt={`${isNew ? 'new, ' : ''}${linesWord(one)}`} width={COUNTS_W} height={LIST_H} />
-    const cells = bar ? barCells({ path: '', inRepo: '', ...one }, bar.most) : undefined
-    return (
-      <Box key={`${at}-counts`} flexDirection="row" gap={1}>
-        {isNew ? <Text dimColor>new</Text> : null}
-        <Text color="success" dimColor={isDim}>{`+${one.plus.toLocaleString('en-US')}`}</Text>
-        <Text color="error" dimColor={isDim || !one.minus}>{`−${one.minus.toLocaleString('en-US')}`}</Text>
-        {cells ? (
-          <Box flexDirection="row">
-            <Text color="success">{cells.green}</Text>
-            <Text color="error">{cells.red}</Text>
-            <Text dimColor>{cells.rest}</Text>
-          </Box>
-        ) : null}
-      </Box>
-    )
-  }
-  if (!list.length)
-    return (
-      <Box key={`${key}-code`} flexDirection="row" alignItems="center" gap={1}>
-        {Svg ? <Svg key={`${key}-code-word`} source={wordsSvg([{ words: countWord(code), color: '#9a9890' }], HEAD_W)} alt={countWord(code)} width={HEAD_W} height={LIST_H} /> : <Text dimColor>{countWord(code)}</Text>}
-        {countsOf(code, `${key}-code`)}
-      </Box>
-    )
-  let left = isAll ? Infinity : CHANGED_MOST
-  return (
-    <Box key={`${key}-code`} flexDirection="column" gap={1}>
-      {groups.map(group => {
-        const rows = group.all.slice(0, Math.max(0, left))
-        left -= rows.length
-        const heading = `${group.title} · ${filesWord(group.all.length)}`
-        return (
-          <Box key={`${key}-${group.kind}`} flexDirection="column">
-            <Box flexDirection="row" alignItems="center" gap={1} minWidth={0}>
-              <Box flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
-                {Svg ? (
-                  <Svg key={`${key}-${group.kind}-head`} source={wordsSvg([{ words: group.title, color: '#ECEAE3', bold: true }, { words: filesWord(group.all.length), color: '#9a9890' }], HEAD_W)} alt={heading} width={HEAD_W} height={LIST_H} />
-                ) : (
-                  <Text bold>{heading}</Text>
-                )}
-              </Box>
-              <Box flexShrink={0}>{countsOf(group.sum, `${key}-${group.kind}-sum`, undefined, false, true)}</Box>
-            </Box>
-            {/* (under it, where they are, a press opening that page) */}
-            {group.url ? (
-              <Box alignItems="flex-start">
-                <Button key={`${key}-${group.kind}-where-${presses}${gen}`} label={`${group.where} ↗`} plain dimColor hover={{ underline: true }} onPress={() => void ((presses += 1), openOn($, group.url ?? ''))} />
-              </Box>
-            ) : (
-              placeText(group.where, `${key}-${group.kind}`)
-            )}
-            {foldersOf(rows).map(([folder, inFolder]) => (
-              <Box key={`${key}-${group.kind}-in-${mark(folder).replace(':', '-')}`} flexDirection="column">
-                {Svg ? (
-                  <Box minWidth={0} overflow="hidden">
-                    <Svg key={`${key}-${group.kind}-folder-${mark(folder).replace(':', '-')}`} source={wordsSvg([{ words: middleCut(folder, 44), color: '#9a9890' }], LINE_W)} alt={folder} width={LINE_W} height={LIST_H} />
-                  </Box>
-                ) : (
-                  <Text dimColor wrap="truncate-end">{folder}</Text>
-                )}
-                {inFolder.map(one => {
-                  const row = `${key}-${group.kind}-${mark(one.path).replace(':', '-')}`
-                  return (
-                    <Box key={row} flexDirection="row" alignItems="center" gap={1} minWidth={0}>
-                      {Svg ? (
-                        <Box flexShrink={0}>
-                          <Svg key={`${row}-icon`} source={svgOfIcon('file', 16, 18, one.path)} alt={`${endingOf(one.path) || 'Text'} file`} width={16} height={18} />
-                        </Box>
-                      ) : null}
-                      <Box flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
-                        <Button key={`${row}-open-${presses}${gen}`} label={fileName(one.path)} plain hover={{ underline: true }} onPress={press => void showFile($, one, code.since ?? 0, owner, press.surface)} />
-                      </Box>
-                      {placeText(ownWord(one, group.where, computerWord()), row)}
-                      <Box flexShrink={0}>{countsOf(one, row, { most }, Boolean(one.isNew))}</Box>
-                    </Box>
-                  )
-                })}
-              </Box>
-            ))}
-          </Box>
-        )
-      })}
-      {list.length > CHANGED_MOST ? (
-        <Box alignItems="flex-start">
-          <Button
-            key={`${key}-code-all-${presses}${gen}`}
-            label={isAll ? 'Show less' : `Show all ${list.length}`}
-            plain
-            dimColor
-            onPress={() => void ((presses += 1), isAll ? openPiles.delete(`${pane}:code`) : openPiles.add(`${pane}:code`), redraw($))}
-          />
-        </Box>
-      ) : null}
-    </Box>
-  )
+  const flip = (mark: string) => () => void ((presses += 1), openPiles.has(mark) ? openPiles.delete(mark) : openPiles.add(mark), redraw($))
+  return changedView(ui, code, repos, { key, tail: `${presses}${gen}`, isOpen: openPiles.has(`${pane}:changed`) !== pane.startsWith('report-'), isAll: openPiles.has(`${pane}:code`), canDraw, computer: computerWord() }, {
+    fold: flip(`${pane}:changed`),
+    all: flip(`${pane}:code`),
+    show: (file, surface) => void showFile($, file, code.since ?? 0, owner, surface as RenderSurface | undefined),
+    where: url => void ((presses += 1), openOn($, url)),
+  })
 }
 // A press on a changed file shows it in the desktop app's own Files pane, beside the chat, through the app's view tool. Where the
 // app has no Files pane (the terminal, an app without the tool) or will not show it (a file outside the chat's folders), what changed

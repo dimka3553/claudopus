@@ -2040,7 +2040,7 @@ test('once the person has answered, by a button or in their own words, the quest
   // It stands in the task's conversation, under the words the task started from, never in a list of its own above them (10 Dec,
   // the person, of an answered permission above "Started from": "the chat within the task doesn't seem to go in the right order")
   const read = (await keptThere.findAll({ type: 'Text' })).map(one => String(one.text ?? ''))
-  const from = read.findIndex(one => /^You asked · /.test(one))
+  const from = read.findIndex(one => one === 'You')
   expect([read.indexOf('Conversation') < from, from >= 0 && from < read.indexOf(ASK), read.filter(one => one === ASK).length]).toEqual([true, true, 1])
   await keptThere.unmount()
   // Typed in the chat and passed on by it, the same: purple, nothing to press or type; asked again, shown in the chat afresh
