@@ -8770,7 +8770,7 @@ const pushedFrom = new Set<string>()
 let offChats: (Off & { host: string })[] = []
 let stuckAt = ''
 let afarAt = -Infinity
-const AFAR_EVERY = 60_000
+const AFAR_EVERY = 5 * 60_000
 type AfarKept = { at?: number; here?: { exitCode: number; stdout: string }; app?: string; log?: string }
 const lookAfar = async ($: EngineInterface, now: number) => {
 const every = AFAR_EVERY * (isOnBattery ? 2 : 1)
@@ -12186,7 +12186,7 @@ runTo('lookJobs', ranFrom)
 }
 }
 let outputMoved = false
-const LIVE_LOOK = 20_000
+const LIVE_LOOK = 60_000
 const LIVE_BUSY = 3
 let liveLookedAt = 0
 const shortAgo = (ms: number) => {
@@ -12484,7 +12484,7 @@ const startTidy = async ($: EngineInterface, flags: string[] = []) => {
 if (!dir || isOff || isWindows) return
 const stamp = flags.length ? 0 : ((await $.fs.stat(`${dir}/tidy/stamp`).catch(() => undefined))?.mtimeMs ?? 0)
 const at = stamp ? await nowOf($) : 0
-if (stamp && at >= stamp && at - stamp < TIDY_EVERY) return
+if (stamp && at >= stamp && at - stamp < TIDY_EVERY * (isOnBattery ? 3 : 1)) return
 const r = await runOn($, ['/bin/sh', '-c', TIDY_START, 'sh', dir, `${pluginRoot($)}/bin/tidy`, ...flags, dir])
 if (r.exitCode !== 0) await log($, `leftovers not tidied: ${r.stderr.slice(0, 200)}`)
 }
@@ -12516,7 +12516,7 @@ diskTriedAt = now
 const path = (await usagePathOf($)).replace(/usage\.json$/, 'disk.json')
 const shared = parsedOr<{ at?: unknown; out?: unknown }>(await $.fs.read(path).catch(() => ''), {}) ?? {}
 const sharedAt = Number(shared.at) || 0
-const every = isDiskLow(diskKept) ? DISK_EVERY / 2 : diskKept && diskKept.free > 2 * DISK_WARN ? 1.5 * DISK_EVERY : DISK_EVERY - 1000
+const every = isDiskLow(diskKept) ? DISK_EVERY / 2 : diskKept && diskKept.free > 2 * DISK_WARN ? 4 * DISK_EVERY : DISK_EVERY - 1000
 let out = !isDiskForced && typeof shared.out === 'string' && now >= sharedAt && now - sharedAt < every ? shared.out : undefined
 isDiskForced = false
 if (out === undefined) {
@@ -14683,7 +14683,7 @@ usageFile = tmp ? `${tmp}/codopus-usage.json` : `${home}/.cache/codopus-usage.js
 return usageFile
 }
 const usageEvery = () => Math.max(isOnBattery ? USAGE_BATTERY_EVERY : USAGE_EVERY, isWindows ? USAGE_EVERY * 3 : 0)
-const USAGE_MORE = 15_000
+const USAGE_MORE = 60_000
 const USAGE_MORE_BATTERY = 120_000
 const lookUsage = async ($: EngineInterface) => {
 const ranFrom = runFrom()

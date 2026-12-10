@@ -11,7 +11,7 @@
 // against all cores but two left the person's program half a core: the system and the apps had 7 to 20 threads ready of their own
 
 // How often the processes are looked at, by one chat for every chat on the Mac
-export const PACE_EVERY = 5_000
+export const PACE_EVERY = 10_000
 // The cores kept free beyond what the person's apps and the system use now: two on a Mac of eight cores or more, else one
 export const paceReserve = (cores: number) => (cores >= 8 ? 2 : 1)
 // On battery, the most threads of Claude's commands that run at full speed at once, oldest first; the rest wait in the background

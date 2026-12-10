@@ -35,7 +35,7 @@ export type Job = {
 }
 
 // How often the jobs' output is read, and how often a job that wrote something new counts as news for its card
-export const JOB_LOOK = 5_000
+export const JOB_LOOK = 10_000
 export const JOB_NEWS = 60_000
 // At most this many jobs are rows under one card or helper
 export const JOBS_SHOWN = 4

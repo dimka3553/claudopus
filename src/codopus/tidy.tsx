@@ -31,7 +31,7 @@ const startTidy = async ($: EngineInterface, flags: string[] = []) => {
   // Nothing is started while bin/tidy would end at once: its own stamp says a run began under its ten minutes ago
   const stamp = flags.length ? 0 : ((await $.fs.stat(`${dir}/tidy/stamp`).catch(() => undefined))?.mtimeMs ?? 0)
   const at = stamp ? await nowOf($) : 0
-  if (stamp && at >= stamp && at - stamp < TIDY_EVERY) return
+  if (stamp && at >= stamp && at - stamp < TIDY_EVERY * (isOnBattery ? 3 : 1)) return
   const r = await runOn($, ['/bin/sh', '-c', TIDY_START, 'sh', dir, `${pluginRoot($)}/bin/tidy`, ...flags, dir])
   if (r.exitCode !== 0) await log($, `leftovers not tidied: ${r.stderr.slice(0, 200)}`)
 }
@@ -65,12 +65,12 @@ const lookDisk = async ($: EngineInterface) => {
   const now = await nowOf($)
   if (now >= diskTriedAt && now - diskTriedAt < DISK_EVERY / 2) return diskKept
   diskTriedAt = now
-  // One chat looks for every chat on this computer, through a small file beside the usage line's: every minute while far more
+  // One chat looks for every chat on this computer, through a small file beside the usage line's: every two minutes while far more
   // is free than the warning needs, as often as before once it nears it, and at once after the person's press
   const path = (await usagePathOf($)).replace(/usage\.json$/, 'disk.json')
   const shared = parsedOr<{ at?: unknown; out?: unknown }>(await $.fs.read(path).catch(() => ''), {}) ?? {}
   const sharedAt = Number(shared.at) || 0
-  const every = isDiskLow(diskKept) ? DISK_EVERY / 2 : diskKept && diskKept.free > 2 * DISK_WARN ? 1.5 * DISK_EVERY : DISK_EVERY - 1000
+  const every = isDiskLow(diskKept) ? DISK_EVERY / 2 : diskKept && diskKept.free > 2 * DISK_WARN ? 4 * DISK_EVERY : DISK_EVERY - 1000
   let out = !isDiskForced && typeof shared.out === 'string' && now >= sharedAt && now - sharedAt < every ? shared.out : undefined
   isDiskForced = false
   if (out === undefined) {

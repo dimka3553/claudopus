@@ -9,7 +9,7 @@
 let offChats: (Off & { host: string })[] = []
 let stuckAt = ''
 let afarAt = -Infinity
-const AFAR_EVERY = 60_000
+const AFAR_EVERY = 5 * 60_000
 type AfarKept = { at?: number; here?: { exitCode: number; stdout: string }; app?: string; log?: string }
 // Says whether what was found changed, so the panel is drawn again
 const lookAfar = async ($: EngineInterface, now: number) => {

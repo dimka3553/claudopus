@@ -203,7 +203,7 @@ const lookJobs = async ($: EngineInterface) => {
 let outputMoved = false
 // How often a silent command's programs are looked at, how much of a processor counts as busy (percent, all of them together),
 // and the look itself: who holds each log open, and what they use
-const LIVE_LOOK = 20_000
+const LIVE_LOOK = 60_000
 const LIVE_BUSY = 3
 let liveLookedAt = 0
 

@@ -2,6 +2,11 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.482 · 10 December 2026
+- Codopus starts far fewer programs in the background. The stats line looks at the computer every 10 seconds instead of 5, its fuller look (network, energy, temperatures) runs once a minute instead of every 15 seconds, and the per-process memory look once in 5 minutes instead of every minute (15 on battery). A running command's output is read every 10 seconds, the check for chats without Codopus runs every 5 minutes, and the disk is looked at every 2 minutes while it has plenty of room. Leftovers are tidied every 30 minutes on battery instead of 10.
+- A command waiting for its turn looks again every 2 seconds and starts almost no programs while it waits, where a queue of them started hundreds a minute.
+- A package install in a task's copy of a project that Spotlight indexes is turned back, with the one command that moves the copy into a folder Spotlight leaves alone, so Spotlight's workers no longer spend minutes on every package a task installs.
+
 ## 0.2.481 · 10 December 2026
 - Painting, clicking and typing in a web page now happen on the task's own screen, not in the app's browser pane, even when other rules point at the pane, so you can watch from View screen.
 - A task whose helper started the screen now shows View screen on its card, so you can always open it.

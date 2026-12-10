@@ -2062,10 +2062,10 @@ test('every run under a card says how it stands: a command that printed nothing 
   expect(shown.some(text => /vsd-02/.test(text))).toBe(false)
   // Silent, its row says whether the programs that hold its log open still use the processor: still busy, quietly, or idle, in amber
   use = 40
-  await advance(25_000)
+  await advance(65_000)
   expect(await until(async () => (await texts()).find(text => /^No output yet · started \d+m ago · still busy$/.test(text)))).toBeDefined()
   use = 0
-  await advance(25_000)
+  await advance(65_000)
   expect(await until(async () => (await texts()).find(text => /^No output yet · started \d+m ago · idle$/.test(text)))).toBeDefined()
   // A cloud job is never called idle or busy by what its command here uses, as its work is on another computer: silent, its row
   // says nothing has come back and that the command still waits on that machine, and its task is told to bring the job's own
