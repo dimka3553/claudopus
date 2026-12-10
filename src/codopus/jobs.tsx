@@ -27,9 +27,9 @@ const jobOf = (id: string, what: string, cmd: string, at: number, isWatch = fals
   const seen = jobLog.get(id) ?? theirs
   const said = describedOf(what)
   // (one the small model says is a cloud job runs on another computer, whatever its line looks like)
-  // (a task's own screen is a server named the same way always: screen.ts SCREEN_ROW)
+  // (a task's own screen is a row of its own kind, named the same way always, never a server: screen.ts SCREEN_ROW)
   const isScreen = isScreenStart(cmd)
-  const told: JobKind = isWatch ? 'watch' : isScreen ? 'server' : jobKindOf(cmd, what)
+  const told: JobKind = isWatch ? 'watch' : isScreen ? 'screen' : jobKindOf(cmd, what)
   const kind: JobKind = told === 'script' && named?.kind === 'cloud job' ? 'remote' : told
   const label = isScreen ? SCREEN_ROW : labelOf(said.text || cmd, cmd)
   const now = namedNow.get(id) ?? theirs?.now
@@ -41,7 +41,7 @@ const jobsOf = (one: Todo): Job[] => foldJobs((one.bg ?? []).map(b => jobOf(b.id
 // A job's name on its row: what kind, a server's port, and its own words
 // Its kind leads in words, so it is never taken for a helper, then how many alike it stands for
 const jobHead = (job: Job) => {
-  if (job.id.startsWith('more-')) return job.label
+  if (job.id.startsWith('more-') || job.kind === 'screen') return job.label
   const many = job.count && job.count > 1 ? ` ×${job.count}` : ''
   // Named by the small model: its kind in its words, then its title
   if (job.title) return `${namedHead({ title: job.title, kind: job.namedKind as Naming['kind'] })}${job.kind === 'server' && job.port && !job.title.includes(job.port) ? ` :${job.port}` : ''}${many}`
@@ -274,7 +274,7 @@ const stopping = async ($: EngineInterface, owner: string, job: Job, said?: stri
   const silent = job.wroteAt && !job.isEmpty ? now - job.wroteAt : now - job.at
   // (a task that has finished is told nothing: the server it left for the person is the person's to stop)
   if (card?.status === 'working') {
-    if (said === undefined) void tell($, owner, RUN_STOPPED(job.label, job.kind !== 'server' && job.kind !== 'watch' && silent >= SILENT_WARN ? shortAgo(silent) : ''))
+    if (said === undefined) void tell($, owner, RUN_STOPPED(job.label, job.kind !== 'server' && job.kind !== 'watch' && job.kind !== 'screen' && silent >= SILENT_WARN ? shortAgo(silent) : ''))
     else if (said) void tell($, owner, said)
   }
   jobLog.delete(job.id)
@@ -291,7 +291,7 @@ const tellSilent = async ($: EngineInterface, list: Todo[], now: number) => {
     if (one.status !== 'working' || one.chat) continue
     for (const job of jobsOf(one)) {
       // (not the mod's own runners, which say how they go themselves)
-      if (job.kind === 'server' || job.kind === 'watch' || job.id.startsWith('more-') || silentTold.has(job.id) || /\bbin\/(?:admin|secret|release|keyring)\b/.test(job.cmd)) continue
+      if (job.kind === 'server' || job.kind === 'watch' || job.kind === 'screen' || job.id.startsWith('more-') || silentTold.has(job.id) || /\bbin\/(?:admin|secret|release|keyring)\b/.test(job.cmd)) continue
       if (!job.wroteAt) continue
       const silent = job.isEmpty ? now - job.at : now - job.wroteAt
       if (silent < RUN_SILENT_TOLD) continue

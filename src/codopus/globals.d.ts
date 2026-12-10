@@ -1068,8 +1068,7 @@ declare global {
   export import SCREEN_MISSING = M47.SCREEN_MISSING
   export import screenOf = M47.screenOf
   export import screenStop = M47.screenStop
-  export import STOP_ALL_SCREENS = M47.STOP_ALL_SCREENS
-  export import screenStopAll = M47.screenStopAll
+  export import SCREEN_STOPPED = M47.SCREEN_STOPPED
   export import screenView = M47.screenView
   export import screenWait = M47.screenWait
   export import SCREEN_WAIT_MS = M47.SCREEN_WAIT_MS

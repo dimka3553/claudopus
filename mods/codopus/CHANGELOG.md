@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.483 · 10 December 2026
+- A task's or helper's own screen is now a row of its own in the tree under whoever uses it, no longer listed as a server, with View screen and Stop on that row; Stop all screens is gone, so you stop screens one by one.
+
 ## 0.2.482 · 10 December 2026
 - Codopus starts far fewer programs in the background. The stats line looks at the computer every 10 seconds instead of 5, its fuller look (network, energy, temperatures) runs once a minute instead of every 15 seconds, and the per-process memory look once in 5 minutes instead of every minute (15 on battery). A running command's output is read every 10 seconds, the check for chats without Codopus runs every 5 minutes, and the disk is looked at every 2 minutes while it has plenty of room. Leftovers are tidied every 30 minutes on battery instead of 10.
 - A command waiting for its turn looks again every 2 seconds and starts almost no programs while it waits, where a queue of them started hundreds a minute.
