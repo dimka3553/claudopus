@@ -12,8 +12,7 @@ const panelOpened = async ($: EngineInterface) => {
 const FOLLOW_SETTLED = 600
 const paneFollows = new Set<string>()
 const paneScrolledAt = new Map<string, number>()
-const followSettled = async ($: EngineInterface, pane: string, isEnd: boolean) => {
-  const at = await nowOf($)
+const followSettled = async ($: EngineInterface, pane: string, isEnd: boolean, at: number) => {
   paneScrolledAt.set(pane, at)
   if (!isEnd) return void paneFollows.delete(pane)
   if (paneFollows.has(pane)) return
@@ -49,6 +48,13 @@ const commandHooks = (on: On) => {
     const isInPaneBox = e.plugin === 'codopus' && isPaneBox(e.element)
     if (isInPaneBox && (e.origin.kind === 'person' || paneBoxAt === 0)) ((paneBoxAt = await nowOf($)), (paneBoxIn = e.requestId ?? ''))
     if (e.origin.kind === 'person' && (e.plugin === 'codopus' || e.plugin === undefined)) {
+      // A task's screen clicked in is in use; a click on its plain text may begin a selection (textHeld)
+      if (e.requestId?.startsWith(WORK_PANE)) {
+        const at = await nowOf($)
+        paneUsedAt.set(e.requestId, at)
+        if (e.element === undefined) textHeld($, at)
+        else paneTextAt = 0
+      }
       // A press begins with the focus moving onto the button: from then the panel holds still for it (engage)
       if (e.plugin === 'codopus' && e.requestId === LIST && typeof e.element === 'string') keepPlace(e.element, await nowOf($))
       if (e.plugin === 'codopus') await engage($)
@@ -73,7 +79,13 @@ const commandHooks = (on: On) => {
     if (e.origin.kind === 'person' && e.requestId === LIST && Math.abs(e.by ?? 0) <= 8) keptPlace.clear()
     if (e.origin.kind === 'person' && (e.requestId === LIST || e.requestId.startsWith(WORK_PANE) || e.requestId.startsWith(FLOW_PANE))) await engage($)
     // A working task's screen left at its end keeps to the end as its chat grows, as a chat does, until the person moves it again
-    if (e.origin.kind === 'person' && e.requestId.startsWith(WORK_PANE)) await followSettled($, e.requestId, e.offset >= e.contentRows - e.bodyRows)
+    if (e.origin.kind === 'person' && e.requestId.startsWith(WORK_PANE)) {
+      const at = await nowOf($)
+      paneUsedAt.set(e.requestId, at)
+      if (isTextHeld(at)) textHeld($, at)
+      boxLetGo($, e.requestId, e.offset, e.contentRows, e.bodyRows)
+      await followSettled($, e.requestId, e.offset >= e.contentRows - e.bodyRows, at)
+    }
     // Every move is let through as it comes. The app's own moves back to a box that holds the cursor in a pane arrive here as the
     // person's, already drawn: refusing them only undid each one a moment later, a bounce worse than the pull (0.2.135, taken out).
     // The reply box is drawn in the bar above the prompt instead, where there is nothing to pull (asking.tsx, repliesInBar)

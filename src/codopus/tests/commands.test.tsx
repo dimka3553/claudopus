@@ -228,3 +228,63 @@ test("a working task's screen scrolled to its end follows its end once the perso
   await tab.unmount()
   await list.unmount()
 })
+
+test("a task's screen the person scrolls or clicks in stays as it is drawn until they leave it alone, nothing is drawn under a selection there, and its message box lets the cursor go once they scroll away from it", async ($, on) => {
+  const { clock, files } = world(on)
+  let selected = ''
+  on('ui.selection', () => ({ value: selected ? { text: selected } : undefined }) as never)
+  await $.session.start(start)
+  await $.prompt.submit({ text: 'fix the nose', wait: false, origin: composer })
+  await $.agent.spawn({ ...spawn, prompt: 'fix the nose' } as never)
+  const list = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
+  await pressed(list, 'open-a1')
+  const tab = await $.ui.mount({ ...LIST, requestId: 'work-a1', props: { ...LIST.props, scroll: { offset: 0, bodyRows: 20 } }, surface: 'desktop' } as never)
+  await tab.findAll({ type: 'Text' })
+  const scroll = (offset: number, by: number) => ($.ui as any).scroll({ component: 'Pane', requestId: 'work-a1', offset, by, bodyRows: 20, contentRows: 50, origin: { kind: 'person' } }).catch(() => undefined)
+  const focus = (element?: string) => ($.ui as any).focus({ component: 'Pane', requestId: 'work-a1', ...(element ? { plugin: 'codopus', element } : {}), isHeld: true, origin: { kind: 'person' } }).catch(() => undefined)
+  const asks = (n: number) => $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: `k${n}`, agentId: 'a1', text: `Which nose, number ${n}?`, details: 'The left one is bent and the right one is not.', choices: ['Left', 'Right'] } as never)
+  const shows = async (n: number) => Boolean(await tab.find({ type: 'Text', text: `Which nose, number ${n}?` }))
+  // Scrolled by the person, it is in use: what its task writes meanwhile is not drawn under them (10 Dec: each drawing built anew
+  // swung the window while they read), and is drawn once they have left it alone
+  await scroll(28, 28)
+  await asks(1)
+  await clock.advance(3000)
+  expect(await shows(1)).toBe(false)
+  await clock.advance(6000)
+  expect(await until(async () => ((await shows(1)) ? true : undefined))).toBe(true)
+  // A click on its plain text may begin a selection: the mod asks for no drawing at all while it may last, as the app builds every
+  // drawing anew and a selection with it (10 Dec: "As soon as I select any text, it now sends me all the way to the top")
+  await clock.advance(9000)
+  await focus()
+  await asks(2)
+  await clock.advance(3000)
+  expect(await shows(2)).toBe(false)
+  // (a selection that goes on, seen as the selected text changing, holds it on; one that stands, no longer)
+  selected = 'Which nose'
+  await clock.advance(6000)
+  selected = 'Which nose, number'
+  await clock.advance(6000)
+  expect(await shows(2)).toBe(false)
+  await clock.advance(12_000)
+  expect(await until(async () => ((await shows(2)) ? true : undefined))).toBe(true)
+  // The cursor in its message box, and the person scrolls away from the box: the box is drawn as a new one, which the app gives no
+  // cursor and so pulls the window back to no more (10 Dec, recorded: five rows up and three back, a dozen times a second)
+  const letGo = () => (files.get(`${MEMORY}/log.md`) ?? '').split('\n').filter(line => line.includes('lets the cursor go')).length
+  const boxKey = async () => (await tab.findAll({ type: 'Input' } as never)).find(one => /^details-a1-reply-change-/.test(one.key ?? ''))?.key
+  const first = await boxKey()
+  expect(first).toBeDefined()
+  await focus(first)
+  // (a row or two, with the box still in the window, lets nothing go)
+  await scroll(29, -1)
+  expect(await boxKey()).toBe(first)
+  expect(letGo()).toBe(0)
+  await scroll(12, -17)
+  expect(await until(async () => ((await boxKey()) !== first ? true : undefined))).toBe(true)
+  expect(await until(async () => letGo() || undefined)).toBe(1)
+  // (and no more than once: the cursor is no longer in it)
+  await scroll(8, -4)
+  await clock.advance(100)
+  expect(letGo()).toBe(1)
+  await tab.unmount()
+  await list.unmount()
+})
