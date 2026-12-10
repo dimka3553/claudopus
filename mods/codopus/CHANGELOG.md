@@ -2,6 +2,10 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.497 · 10 December 2026
+- A task's screen always shows as its own screen with View screen, however the task started it, never as a server.
+- A question for Touch ID, a passkey or a captcha on a task's screen always has View screen, and a Touch ID one says the prompt is in the window that opens and takes your finger on your Mac's sensor.
+
 ## 0.2.496 · 10 December 2026
 - A task that only reads a payment service (a list of today's charges, a balance, a look-up) no longer shows a payment card: the card is only for a request that moves money.
 - A payment card says which way the money goes: "Charge $25.00 through Stripe?" takes a payment from the customer it names, a refund says "Refund", and a payout or transfer says "Send", each with its own line on what can't be undone.
