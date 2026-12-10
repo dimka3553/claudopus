@@ -1,0 +1,3 @@
+- A task's screen stays where you put it while you scroll or click in it: it is drawn again only once you have left it alone for a few seconds, and your own presses there still show at once
+- Selecting text in a task's screen no longer throws the selection away or sends you to the top: nothing is drawn again while you select
+- With the cursor in a task's message box, scrolling away from the box no longer pulls you back to it: the box lets the cursor go and keeps what you typed
