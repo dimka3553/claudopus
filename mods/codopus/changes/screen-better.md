@@ -1,0 +1,4 @@
+- On a task's screen, small buttons that only show a name when you rest the pointer on them, such as Paint's 16 tools, are now read by that name, so a task presses "Rectangle" or "Pencil" instead of guessing where they are.
+- One drag on a task's screen can now pass through many points, so a curve or an outline is drawn in a single stroke instead of many straight ones, and Shift or another key can be held during it for a perfect square or circle.
+- Tasks are now told to make the presses in a long run of drawing without waiting for the page each time, which takes about 0.4 seconds a press instead of about 1.5.
+- A task screen's browser now has Chrome's Memory Saver on, so tabs a task has left give their memory back after a while.
