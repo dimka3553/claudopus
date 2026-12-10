@@ -1,0 +1,2 @@
+- Each row in a task's tree now has a small picture of what it is: a robot for a helper, a rack for a server, a terminal for a command, an arrow for a download or upload, a cloud for work on another computer, an eye for a watch, and a screen for a task's own screen.
+- A press on a screen's name in the tree now shows you that screen, and a second press closes it; the View screen button beside Stop is gone.
