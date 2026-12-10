@@ -48,6 +48,10 @@ screen NAME shot OUT.png            a picture of the whole screen
                                     or crowded part, to see it and to aim at it
           --marks                   with a number on each part that takes a press, and what each number is
           --box X Y W H             with that part outlined in red
+          --changed                 only what changed since the last plan began or your last picture, drawn large
+          --over REF.png X Y W H    with a picture laid faintly over that part of the screen (--opacity 0.4), to set a
+                                    drawing against its model
+          --beside REF.png          with a picture beside it at the same height
 
 Doing: each answers with what it did, once the page has settled: what shows now, what is gone, where the page went, what it
 said meanwhile, whether it is still busy; and where no named part changed, whether the picture did (--quiet: without that)
@@ -71,6 +75,10 @@ screen NAME scroll [X Y|NAME] DY    turn the wheel at X Y, over the list or area
 screen NAME drag X1 Y1 X2 Y2        or by name: drag Write report to Done (--pointer for a drop the page did not take)
           X3 Y3 ...                 more points: one stroke through them all, the button held the whole way (up to 200)
           --shift --cmd --alt --ctrl  held during the drag, as for a perfect square or circle
+screen NAME stroke X,Y X,Y ...      a held press along the points, as a hand draws: a line through each, --smooth a curve
+                                    through them all; --in PART counts the points from a part's top left (--in "css
+                                    .main-canvas", --in e12), as click and drag do too
+screen NAME colour-at X,Y [X,Y...]  the colour at those points of the screen, as #rrggbb and red, green, blue (--in PART)
 screen NAME js CODE                 run JavaScript in the browser's page and print what it gives (an expression or statements)
 screen NAME aim click WORDS|X Y     what that press would hit, as one line of JSON, pressing nothing: {"need":true,...} when it
                                     would pay, send or delete something on a money, email or account page (also aim key KEYS...,
@@ -84,6 +92,36 @@ screen NAME watch [SECONDS]         watch the screen for 2 seconds, picture by p
                                     that runs on), what the page says moved and by how many pixels, and how evenly it drew
           --strip OUT.png           and one picture of the place that changed most, picture by picture side by side
           --place N                 of place N of those it lists
+
+Plans: many steps in one ask, at a hand's pace with no reading of the page between them, and one answer at the end
+screen NAME do PLAN|-               run a file of steps, one a line (# for a note): click, drag, stroke, hover, key, type,
+                                    set, scroll, menu, js, shot as above, and
+                                      click X,Y X,Y ...     several presses, one at each point
+                                      in css SEL | e12 | WORDS | X,Y | screen   points after it count from there
+                                      css SEL [#N]          a part of the page by CSS, the Nth that shows; SEL::text(WORDS)
+                                                            keeps those that read WORDS: click css ".tool[title=Brush]"
+                                      wait S | wait WORDS [S] | wait css SEL [S] | gone WORDS [S]
+                                      expect WORDS | expect colour POINT #rrggbb [TOLERANCE]   stops the plan if not so
+                                      colour-at POINTS      what colour is there, said at the end
+                                      use SITE              the steps of that site's or app's skill (the one in front by itself)
+                                      NAME WORDS...         a step of the skill's own (`skill` lists them)
+                                      checkpoint NAME | restore NAME
+                                    A step that fails, or a press, typing, field set or drawing (drag, stroke, a skill's own)
+                                    that changes nothing on the screen, stops it and says which line; one that waits for the
+                                    person's press stops it too
+          --from N                  from line N            --keep-going   only list the lines that changed nothing
+          --shot OUT.png            and a picture of what the plan changed, drawn large
+          --save NAME               once it worked, keep it as a step of that name in the skill of the site or app in front
+screen NAME replay JOB [WORDS]      run a job kept with --save again, its steps checked as a plan's (--on SITE: another's)
+screen NAME film                    a page of the screen's film: a small picture after each step, with its line and time, to
+                                    go through with a slider; kept after the screen stops
+screen NAME skill [SITE|list|edit [SITE]]   what tasks learned on a site or in an app, kept for every task: notes and steps of
+                                    its own (`def NAME ARGS` ... `end`) a plan runs by name; edit gives the file to write in
+screen NAME checkpoint NAME         keep the page's drawn areas (canvas) and fields as they are now
+screen NAME restore NAME            put them back so
+screen NAME record start | stop FILE   keep each step taken on the screen, the person's with their hands on it and yours, as a
+                                    plan `do` runs again; a password field's typing is never kept
+
 screen NAME windows                 what is open on the screen
 screen NAME info                    its size, who has it
 screen NAME view [--control] [--title T]   open the person's window onto it (--control: with their hands on it)
@@ -709,7 +747,7 @@ func iconWords(_ sources: [String]) -> String {
 }
 
 /// Where two pictures of the screen differ: the box around every point that changed, and how many did. Nil when none did.
-func pictureChange(_ a: CGImage, _ b: CGImage) -> (box: CGRect, count: Int)? {
+func pictureChange(_ a: CGImage, _ b: CGImage, threshold: Int = 36) -> (box: CGRect, count: Int)? {
     let w = a.width, h = a.height
     guard w == b.width, h == b.height, w > 0, h > 0 else { return nil }
     func bytes(_ img: CGImage) -> [UInt8]? {
@@ -727,7 +765,7 @@ func pictureChange(_ a: CGImage, _ b: CGImage) -> (box: CGRect, count: Int)? {
             for col in 0..<w {
                 let i = base + col * 4
                 let d = abs(Int(px[i]) - Int(py[i])) + abs(Int(px[i + 1]) - Int(py[i + 1])) + abs(Int(px[i + 2]) - Int(py[i + 2]))
-                if d > 36 { count += 1; if col < minX { minX = col }; if col > maxX { maxX = col }; if row < minY { minY = row }; if row > maxY { maxY = row } }
+                if d > threshold { count += 1; if col < minX { minX = col }; if col > maxX { maxX = col }; if row < minY { minY = row }; if row > maxY { maxY = row } }
             }
         }
     } }
@@ -1209,6 +1247,19 @@ final class KeyGuard {
     private var theirs: pid_t = 0
     private var held = 0
     private var tap: CFMachPort?
+    private var isRecording = false
+    private var keptKeys: [KeptKey] = []
+    /// Keeps the person's keys to the screen's apps as steps (`record`), or stops and gives those kept.
+    @discardableResult func record(_ on: Bool) -> [KeptKey] { lock.lock(); defer { lock.unlock() }; isRecording = on; let k = keptKeys; keptKeys = []; return on ? [] : k }
+    /// Whether a password field has the typing cursor in that app; one that does not say is taken for one.
+    private func isSecret(_ pid: pid_t) -> Bool {
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.1)
+        var v: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(app, kAXFocusedUIElementAttribute as CFString, &v) == .success, let el = v else { return true }
+        let f = el as! AXUIElement
+        return [kAXRoleAttribute, kAXSubroleAttribute].contains { (axValue(f, $0) as String?) == "AXSecureTextField" }
+    }
     /// How many of the person's keys were kept from the screen so far.
     var kept: Int { lock.lock(); defer { lock.unlock() }; return held }
     /// The screen's apps, whether the person's keys may go to them now, and the person's own app.
@@ -1241,7 +1292,14 @@ final class KeyGuard {
         lock.lock()
         let isHeld = !isOpen && apps.contains(to), back = theirs
         if isHeld, type == .keyDown { held += 1 }
+        let keeps = isRecording && isOpen && apps.contains(to) && type == .keyDown
         lock.unlock()
+        if keeps {
+            var len = 0, chars = [UniChar](repeating: 0, count: 8)
+            e.keyboardGetUnicodeString(maxStringLength: 8, actualStringLength: &len, unicodeString: &chars)
+            let k = KeptKey(at: Date(), code: CGKeyCode(e.getIntegerValueField(.keyboardEventKeycode)), flags: e.flags, text: String(utf16CodeUnits: chars, count: len), isSecret: isSecret(to))
+            lock.lock(); keptKeys.append(k); lock.unlock()
+        }
         guard isHeld else { return Unmanaged.passUnretained(e) }
         if back > 0, let copy = e.copy() { copy.postToPid(back) }
         return nil
@@ -1387,6 +1445,21 @@ enum Focus { case none, app(pid_t) }
     private var lastLook: (key: String, lines: [String], at: Date)?
     /// The last picture of the whole screen the task took, to say in words what is other in its next
     private var lastShot: (img: CGImage, at: Date)?
+    // a plan's pace (fewer waits between presses), the window it last pressed in, the parts read for it, and the picture as the
+    // last plan began; the checkpoints kept, the steps being recorded and the skills already told of
+    var isQuick = false
+    var quickAt: (pid: pid_t, id: Int)?
+    var planRead: [Part]?
+    // the part the plan's points count from (`in`), where a drawing step is looked at to see whether it drew
+    var planArea: CGRect?
+    var planFrom: CGImage? { didSet { planFromAt = Date() } }
+    var planFromAt = Date.distantPast
+    var checkpoints: [String: (url: String, data: String)] = [:]
+    var recorded: [(Date, String)]?
+    var skillsTold = Set<String>()
+    // the film of the screen: a small picture after each step, kept with the step's line, and the folder it goes in
+    var filmCount = 0
+    var filmDir: String?
     private func isCards(_ path: String) -> Bool { path.contains("/questions/screen-") }
     // the parts' short names (e12): by the part itself, as accessibility gives it, which stays the same part however it is
     // scrolled or moved; a part only the page names, by what it is, its name and how many alike come before it
@@ -1642,7 +1715,13 @@ enum Focus { case none, app(pid_t) }
         // (one opened for their hands, for a step only they can do there, waits for it as before: the step needs its page)
         let isView = verb == "view" && req["control"] as? Bool != true
         let note = isView ? "" : await rouse(startsIt: !["accounts", "wait", "back", "person-close", "app", "menu"].contains(verb))
+        // (what the person had in front and where their pointer was, to see that no press of the task's reached their own screen)
+        let guarded = guardedVerbs.contains(verb) && !isPersons && req["pointer"] as? Bool != true
+        let frontBefore = guarded ? NSWorkspace.shared.frontmostApplication : nil, pointerBefore = guarded ? CGEvent(source: nil)?.location : nil
         var res = await act(req)
+        if guarded, let warn = personGuard(frontBefore, pointerBefore) { res["text"] = (res["text"] as? String ?? "") + "\n" + warn; res["reached"] = true }
+        if recorded != nil, res["ok"] as? Bool == true, let line = lineOf(req) { keep(line) }
+        if verb != "do", guardedVerbs.contains(verb) || ["browser", "app"].contains(verb), res["ok"] as? Bool == true { filmFrame(lineOf(req) ?? verb) }
         if !sealedValues.isEmpty, let clean = unsaid(res) as? [String: Any] { res = clean }
         usedAt = Date()
         if isView { Task { @MainActor in let n = await self.rouse(); if !n.isEmpty { self.rousedNote = n } } }
@@ -1651,7 +1730,7 @@ enum Focus { case none, app(pid_t) }
         return res
     }
 
-    private let loggedVerbs: Set<String> = ["click", "hover", "set", "drag", "scroll", "type", "key", "browser", "app", "js", "menu", "tab", "view", "back"]
+    private let loggedVerbs: Set<String> = ["click", "hover", "set", "drag", "stroke", "do", "restore", "scroll", "type", "key", "browser", "app", "js", "menu", "tab", "view", "back"]
     /// The saved log of what was done on the task screens of this Mac (actions.log beside them, one line of JSON each, kept
     /// after the screen and the task are gone): each press, key, typing, page, app and menu item, what came of it, what waited
     /// for the person and what they confirmed. Typing from the keychain, or asked to be quiet, is kept as a count of characters.
@@ -1659,12 +1738,14 @@ enum Focus { case none, app(pid_t) }
         let verb = req["do"] as? String ?? ""
         var o: [String: Any] = ["at": ISO8601DateFormatter().string(from: Date()), "screen": name, "do": verb, "ok": res["ok"] as? Bool == true]
         if let c = res["code"] as? Int { o["code"] = c }
+        if res["reached"] as? Bool == true { o["reached"] = "the person's own screen: put back" }
         for k in ["words", "near", "x", "y", "x2", "y2", "keys", "path", "app", "args", "url", "from", "to", "value", "over", "dy", "until", "what", "by", "right", "double", "pointer"] {
             if k == "value", req["quiet"] as? Bool == true { continue }
             if let v = req[k], !(v is NSNull), !((v as? Bool) == false), !((v as? String) == ""), !((v as? [Any])?.isEmpty ?? false) { o[k] = v }
         }
         if let t = req["text"] as? String { o["text"] = req["quiet"] as? Bool == true ? "(\(t.count) characters, not kept here)" : String(t.prefix(300)) }
         if let c = req["code"] as? String { o["script"] = String(c.prefix(300)) }
+        if let p = req["plan"] as? String { o["plan"] = String(p.prefix(300)) }
         o["said"] = String((res["text"] as? String ?? "").split(separator: "\n").first.map(String.init)?.prefix(300) ?? "")
         let path = "\(screensDir)/actions.log"
         if let size = (try? FileManager.default.attributesOfItem(atPath: path))?[.size] as? Int, size > 4_000_000 {
@@ -1679,7 +1760,7 @@ enum Focus { case none, app(pid_t) }
     private func act(_ req: [String: Any]) async -> [String: Any] {
         let verb = req["do"] as? String ?? ""
         func num(_ k: String) -> CGFloat { CGFloat((req[k] as? NSNumber)?.doubleValue ?? 0) }
-        let handVerbs = ["click", "move", "hover", "set", "tab", "drag", "scroll", "type", "key", "browser", "app", "js", "menu"]
+        let handVerbs = ["click", "move", "hover", "set", "tab", "drag", "stroke", "do", "restore", "scroll", "type", "key", "browser", "app", "js", "menu"]
         if isPersons, handVerbs.contains(verb) {
             return ["ok": false, "code": 3, "text": "the person has this screen now. Carry on once they hand it back: `screen \(name) wait` ends then"]
         }
@@ -1700,7 +1781,20 @@ enum Focus { case none, app(pid_t) }
                     let held = await parts().parts.filter { ["field", "date field", "time field"].contains($0.kind) && $0.r.width > 0 && holdsSealed($0.state) }.map(\.r)
                     if !held.isEmpty, let m = covered(img, held, scale: CGFloat(img.width) / max(1, size.width)) { img = m }
                 }
-                if let z = (req["zoom"] as? [NSNumber])?.map({ CGFloat($0.doubleValue) }), z.count >= 2 {
+                if let o = req["over"] as? [String: Any], let ref = loadPicture(o["path"] as? String ?? ""), let r = (o["box"] as? [NSNumber])?.map({ CGFloat($0.doubleValue) }), r.count == 4 {
+                    // a reference laid faintly over a part of the screen, in the picture only, to set a drawing against it
+                    guard let m = overlaid(img, ref, CGRect(x: r[0], y: r[1], width: r[2], height: r[3]), alpha: CGFloat((o["opacity"] as? NSNumber)?.doubleValue ?? 0.4), scale: CGFloat(img.width) / max(1, size.width)) else { throw Trouble("could not draw on the picture") }
+                    img = m; more = ", \((o["path"] as? String ?? "").split(separator: "/").last ?? "the reference") laid over \(Int(r[2])) x \(Int(r[3])) at \(Int(r[0])),\(Int(r[1]))"
+                }
+                if req["changed"] as? Bool == true {
+                    // only what changed since the last plan began or the last picture, whichever came last, drawn large
+                    let base = planFromAt > (lastShot?.at ?? .distantPast) ? planFrom : lastShot?.img, since = planFromAt > (lastShot?.at ?? .distantPast) ? "the last plan began" : "your last picture"
+                    guard let base, let d = pictureChange(base, img, threshold: 6) else { return ["ok": true, "text": base == nil ? "there is no earlier picture to compare with: take one, or run a plan, first" : "nothing changed since \(since): no picture written"] }
+                    let region = d.box.insetBy(dx: -max(16, d.box.width * 0.08), dy: -max(16, d.box.height * 0.08))
+                    guard let big = zoomed(img, region) else { throw Trouble("could not draw that part large") }
+                    lastShot = (img, Date())
+                    img = big; more += ": what changed since \(since), \(Int(d.box.width)) x \(Int(d.box.height)) around \(Int(d.box.midX)),\(Int(d.box.midY)), drawn large with the screen's own X along its top and Y down its left side"
+                } else if let z = (req["zoom"] as? [NSNumber])?.map({ CGFloat($0.doubleValue) }), z.count >= 2 {
                     // a part of the screen drawn large, for what is too small to tell apart or to aim at
                     let w = z.count >= 4 ? max(z[2], 40) : 320, h = z.count >= 4 ? max(z[3], 30) : 200
                     guard let big = zoomed(img, CGRect(x: z[0] - w / 2, y: z[1] - h / 2, width: w, height: h)) else { throw Trouble("no part of the screen is around \(Int(z[0])),\(Int(z[1])) to draw large") }
@@ -1733,6 +1827,10 @@ enum Focus { case none, app(pid_t) }
                         }
                     }
                     lastShot = (img, Date())
+                }
+                if let path = req["beside"] as? String, !path.isEmpty {
+                    guard let ref = loadPicture(path), let m = besides(img, ref) else { throw Trouble("could not read \(path) to set beside the picture") }
+                    img = m; more += ", beside \(path.split(separator: "/").last ?? "the reference") at the same height"
                 }
                 // (its folder is made when it is not there yet: 10 Dec, a task's first picture failed "could not write" for want of it)
                 try? FileManager.default.createDirectory(atPath: (path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
@@ -1786,6 +1884,7 @@ enum Focus { case none, app(pid_t) }
             case "click":
                 let before = isQuiet ? nil : await snap()
                 var p = CGPoint(x: num("x"), y: num("y")), named = "", note = ""
+                if let spec = req["in"] as? String, !spec.isEmpty, req["words"] == nil { let o = try await originOf(spec); p.x += o.x; p.y += o.y }
                 if let words = req["words"] as? String {
                     let part = try await find(words, in: before?.parts, near: req["near"] as? String ?? "")
                     p = part.at; named = part.said
@@ -1832,6 +1931,11 @@ enum Focus { case none, app(pid_t) }
                 // a stroke through more than two points (10 Dec, the person on a portrait that took 657 presses and 80 drags:
                 // a curve was drawn as many straight drags, or as a polygon's points pressed one by one)
                 var path = ((req["path"] as? [[Double]]) ?? []).filter { $0.count == 2 }.map { CGPoint(x: $0[0], y: $0[1]) }
+                if let spec = req["in"] as? String, !spec.isEmpty, req["from"] == nil {
+                    let o = try await originOf(spec)
+                    a.x += o.x; a.y += o.y; b.x += o.x; b.y += o.y
+                    path = path.map { CGPoint(x: $0.x + o.x, y: $0.y + o.y) }
+                }
                 if let from = req["from"] as? String, let to = req["to"] as? String {
                     let f = try await find(from, in: before?.parts), t = try await find(to, in: before?.parts)
                     a = f.at; b = t.at; named = "\(f.said) to \(t.said): "
@@ -1852,7 +1956,7 @@ enum Focus { case none, app(pid_t) }
                 var said = path.count > 2 ? "dragged through \(path.count) points" : "dragged"
                 if req["pointer"] as? Bool == true {
                     let points = path.count == 2 ? (0...24).map { i in CGPoint(x: a.x + (b.x - a.x) * CGFloat(i) / 24, y: a.y + (b.y - a.y) * CGFloat(i) / 24) } : [a] + steps
-                    try await borrowed(at: a) { personDrag(points) }
+                    try await borrowed(at: a) { personDrag(points, asTask: true) }
                     said += ", with the person's pointer borrowed for a moment"
                 } else if path.count == 2, flags.isEmpty, let from = inPage(a), let to = inPage(b), inPage(js: dropScript(from, to)) == "dropped" {
                     // a part a page lets be dragged its own way is carried by the Mac itself, which follows only the Mac's own
@@ -1910,6 +2014,29 @@ enum Focus { case none, app(pid_t) }
                 var said = "pressed"
                 if let before { said += await changes(since: before) }
                 return ["ok": true, "text": said]
+            case "stroke", "colour-at":
+                // a held press along points, or the colours at points, in the words a plan's line takes
+                var ws = req["words"] as? [String] ?? [], origin = CGPoint.zero, sk: Skill? = nil
+                if let i = ws.firstIndex(of: "--in"), i + 1 < ws.count { origin = try await originOf(ws[i + 1]); ws.removeSubrange(i...(i + 1)) }
+                if verb == "colour-at" { return ["ok": true, "text": try await planStep(["colour-at"] + ws, origin: &origin, skill: &sk, depth: 0).replacingOccurrences(of: "; ", with: "\n")] }
+                let before = isQuiet ? nil : await snap()
+                var said = try await planStep(["stroke"] + ws, origin: &origin, skill: &sk, depth: 0)
+                say("Drew a stroke")
+                unhover()
+                if let before { said += await changes(since: before, nothing: "the stroke changed nothing: it may be off the drawing, or the same colour as what is under it") }
+                return ["ok": true, "text": said]
+            case "do":
+                return await runPlan(req)
+            case "film":
+                return ["ok": true, "text": try filmAnswer()]
+            case "skill":
+                return ["ok": true, "text": try skillAnswer(req["words"] as? [String] ?? [])]
+            case "record":
+                return ["ok": true, "text": try recordAnswer(req["words"] as? [String] ?? [])]
+            case "checkpoint":
+                return ["ok": true, "text": try await checkpoint((req["words"] as? [String])?.first ?? "start")]
+            case "restore":
+                return ["ok": true, "text": try await restore((req["words"] as? [String])?.first ?? "start")]
             case "accounts":
                 return ["ok": true, "text": accounts()]
             case "browser":
@@ -1935,6 +2062,7 @@ enum Focus { case none, app(pid_t) }
                     movingTold = ""
                     said += await news(eye(dev: 1))
                 }
+                if let host = (lastEye ?? eye()).flatMap({ URL(string: $0.url)?.host }) { said += skillNote(host) }
                 return ["ok": true, "text": said]
             case "js":
                 if let refused = await held(.js(req["code"] as? String ?? "")) { return refused }
@@ -1946,7 +2074,8 @@ enum Focus { case none, app(pid_t) }
                 // (refused before the person is asked to allow it: it is never opened on a screen)
                 if let u = appURL(req["app"] as? String ?? ""), Bundle(url: u)?.bundleIdentifier == "com.apple.finder" { throw Trouble(finderStays) }
                 if let refused = await held(.open(req["app"] as? String ?? "", req["args"] as? [String] ?? [])) { return refused }
-                return ["ok": true, "text": try await openApp(req["app"] as? String ?? "", args: req["args"] as? [String] ?? [])]
+                let opened = try await openApp(req["app"] as? String ?? "", args: req["args"] as? [String] ?? [])
+                return ["ok": true, "text": opened + skillNote(appURL(req["app"] as? String ?? "").map(appName) ?? (req["app"] as? String ?? ""))]
             case "menu":
                 let path = req["path"] as? [String] ?? []
                 if !path.isEmpty, let refused = await held(.menu(path)) { return refused }
@@ -3959,17 +4088,19 @@ enum Focus { case none, app(pid_t) }
                 say("Put the typing cursor on a list of choices in \(owner)")
                 return "put the typing cursor on a list of choices, which opens no menu here: `screen \(name) set NAME CHOICE` chooses one, or type the first letters of the choice you want"
             }
-            await reach(pid, id)
+            let isSame = isQuick && quickAt.map { $0.pid == pid && $0.id == id } == true
+            if !isSame { await reach(pid, id) }
             hand(.mouseMoved, at: g, pid: pid, window: id, frame: r)
-            try? await Task.sleep(nanoseconds: 20_000_000)
-            await primer(pid, id, r)
+            try? await Task.sleep(nanoseconds: isSame ? 8_000_000 : 20_000_000)
+            if !isSame { await primer(pid, id, r) }
+            if isQuick { quickAt = (pid, id) }
             for n in 1...max(count, 1) {
                 if n > 1 { try? await Task.sleep(nanoseconds: 80_000_000) }
                 hand(.leftMouseDown, at: g, pid: pid, window: id, frame: r, clicks: n, flags: flags)
                 try? await Task.sleep(nanoseconds: 30_000_000)
                 hand(.leftMouseUp, at: g, pid: pid, window: id, frame: r, clicks: n, flags: flags)
             }
-            try? await Task.sleep(nanoseconds: 60_000_000)
+            try? await Task.sleep(nanoseconds: isQuick ? 15_000_000 : 60_000_000)
             say("Clicked at \(Int(p.x)), \(Int(p.y)) in \(owner)")
             return "\(count > 2 ? "triple-clicked" : count > 1 ? "double-clicked" : "clicked") at \(Int(p.x)),\(Int(p.y)) in \(owner)"
         }
@@ -4069,8 +4200,10 @@ enum Focus { case none, app(pid_t) }
         let t: CGEventType = kind == "mousePressed" ? (right ? .rightMouseDown : .leftMouseDown) : kind == "mouseReleased" ? (right ? .rightMouseUp : .leftMouseUp)
             : buttons != 0 ? (right ? .rightMouseDragged : .leftMouseDragged) : .mouseMoved
         if takesHand(target.pid) {
-            if kind != "mouseReleased", buttons == 0 || kind == "mousePressed" { await reach(target.pid, target.id) }
-            if kind == "mousePressed" { await primer(target.pid, target.id, target.frame) }
+            // (at a plan's pace a window already pressed in is not told again that it has the keys)
+            let isSame = isQuick && quickAt.map { $0.pid == target.pid && $0.id == target.id } == true
+            if !isSame, kind != "mouseReleased", buttons == 0 || kind == "mousePressed" { await reach(target.pid, target.id) }
+            if kind == "mousePressed" { if !isSame { await primer(target.pid, target.id, target.frame) }; if isQuick { quickAt = (target.pid, target.id) } }
             hand(t, at: g, pid: target.pid, window: target.id, frame: target.frame, clicks: count, button: right ? .right : .left, flags: flags)
             return
         }
@@ -4792,11 +4925,22 @@ enum Focus { case none, app(pid_t) }
             hid(down, g, btn, count: count); usleep(30_000); hid(up, g, btn, count: count)
         }
         guard let owner else { return "nothing is open there" }
+        if !asTask { keep("click \(Int(p.x)) \(Int(p.y))" + (right ? " --right" : count == 2 ? " --double" : count >= 3 ? " --triple" : "")) }
         say("\(asTask ? "Clicked" : "The person clicked") at \(Int(p.x)), \(Int(p.y)) in \(owner)")
         return "clicked at \(Int(p.x)),\(Int(p.y)) in \(owner)"
     }
-    @discardableResult func personDrag(_ points: [CGPoint]) -> Bool {
+    @discardableResult func personDrag(_ points: [CGPoint], asTask: Bool = false) -> Bool {
         guard let a = points.first, let b = points.last else { return false }
+        if !asTask {
+            // the way it went, a point every 6 pixels or so, at most 200
+            var kept = [a]
+            for q in points.dropFirst() where hypot(q.x - kept.last!.x, q.y - kept.last!.y) >= 6 { kept.append(q) }
+            if kept.last != b { kept.append(b) }
+            let step = max(1, kept.count / 200)
+            var way = stride(from: 0, to: kept.count, by: step).map { kept[$0] }
+            if way.last != kept.last { way.append(kept.last!) }
+            keep("stroke " + way.map { "\(Int($0.x)),\(Int($0.y))" }.joined(separator: " "))
+        }
         let g0 = CGPoint(x: bounds.minX, y: bounds.minY)
         return nil != asPerson(at: a) { g in
             hid(.mouseMoved, g); usleep(15_000)
@@ -4814,6 +4958,11 @@ enum Focus { case none, app(pid_t) }
         let wx = Int32(wheel.x.rounded(.towardZero)), wy = Int32(wheel.y.rounded(.towardZero))
         guard wx != 0 || wy != 0 else { return }
         wheel.x -= CGFloat(wx); wheel.y -= CGFloat(wy)
+        if recorded != nil {
+            let head = "scroll \(Int(p.x)) \(Int(p.y)) "
+            if let l = recorded!.last, l.1.hasPrefix(head), Date().timeIntervalSince(l.0) < 1.5, let was = Int(l.1.dropFirst(head.count)) { recorded![recorded!.count - 1] = (Date(), head + String(was - Int(wy) * (precise ? 1 : 40))) }
+            else { keep(head + String(-Int(wy) * (precise ? 1 : 40))) }
+        }
         _ = asPerson(at: p, keys: false) { g in
             CGWarpMouseCursorPosition(g)
             guard let e = CGEvent(scrollWheelEvent2Source: hands, units: precise ? .pixel : .line, wheelCount: 2, wheel1: wy, wheel2: wx, wheel3: 0) else { return }
@@ -5723,6 +5872,846 @@ func asItsOwn(_ name: String) {
     try? fm.removeItem(atPath: dir)
 }
 
+
+/// A picture read from a file; nil when there is none there.
+func loadPicture(_ path: String) -> CGImage? {
+    guard !path.isEmpty, let src = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil) else { return nil }
+    return CGImageSourceCreateImageAtIndex(src, 0, nil)
+}
+/// The picture with another laid faintly over a part of it.
+func overlaid(_ img: CGImage, _ ref: CGImage, _ box: CGRect, alpha: CGFloat, scale: CGFloat = 1) -> CGImage? {
+    let W = img.width, H = img.height
+    guard let ctx = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+    ctx.draw(img, in: CGRect(x: 0, y: 0, width: W, height: H))
+    ctx.setAlpha(max(0.05, min(alpha, 1)))
+    ctx.draw(ref, in: CGRect(x: box.minX * scale, y: CGFloat(H) - box.maxY * scale, width: box.width * scale, height: box.height * scale))
+    return ctx.makeImage()
+}
+/// Two pictures side by side, the second at the first's height.
+func besides(_ img: CGImage, _ ref: CGImage) -> CGImage? {
+    let H = img.height, rw = Int((CGFloat(ref.width) * CGFloat(H) / CGFloat(max(ref.height, 1))).rounded()), gap = 12, W = img.width + gap + rw
+    guard let ctx = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+    ctx.setFillColor(CGColor(gray: 1, alpha: 1)); ctx.fill(CGRect(x: 0, y: 0, width: W, height: H))
+    ctx.interpolationQuality = .high
+    ctx.draw(img, in: CGRect(x: 0, y: 0, width: img.width, height: H))
+    ctx.draw(ref, in: CGRect(x: img.width + gap, y: 0, width: rw, height: H))
+    return ctx.makeImage()
+}
+
+// MARK: - Plans, strokes, skills, colours, checkpoints and recording
+
+/// The words of a line of a plan, as a shell splits them: spaces part them, quotes keep spaces in one.
+func planWords(_ s: String) -> [String] {
+    var out: [String] = [], cur = "", quote: Character? = nil, has = false
+    for c in s {
+        if let q = quote { if c == q { quote = nil } else { cur.append(c) }; continue }
+        if c == "\"" || c == "'" { quote = c; has = true; continue }
+        if c == " " || c == "\t" { if has || !cur.isEmpty { out.append(cur); cur = ""; has = false }; continue }
+        cur.append(c)
+    }
+    if has || !cur.isEmpty { out.append(cur) }
+    return out
+}
+
+/// What a site or an app is known to need, kept as a file of its own and shared by every task: plain notes, and steps of its
+/// own (`def NAME ARGS ... end`) that a plan runs by their name. The person's copy (screens/skills, which tasks add to) wins
+/// over the one Codopus ships (screen/skills).
+struct Skill {
+    var name: String, path: String
+    var notes: [String] = []
+    var defs: [String: (args: [String], about: String, body: [String])] = [:]
+    var order: [String] = []
+    init(name: String, path: String, text: String) {
+        self.name = name; self.path = path
+        var open: String?
+        for raw in text.components(separatedBy: "\n") {
+            let t = raw.trimmingCharacters(in: .whitespaces)
+            if open == nil, t.hasPrefix("def ") {
+                let w = planWords(t)
+                guard w.count >= 2 else { continue }
+                open = w[1]; defs[w[1]] = (Array(w.dropFirst(2)), "", []); order.append(w[1])
+                continue
+            }
+            if let n = open, var d = defs[n] {
+                if t == "end" { open = nil; continue }
+                if t.hasPrefix("#") { if d.body.isEmpty, d.about.isEmpty { d.about = t.dropFirst().trimmingCharacters(in: .whitespaces) } }
+                else if !t.isEmpty { d.body.append(t) }
+                defs[n] = d
+                continue
+            }
+            notes.append(raw)
+        }
+        while notes.last?.trimmingCharacters(in: .whitespaces).isEmpty == true { notes.removeLast() }
+    }
+    var said: String {
+        var s = notes.joined(separator: "\n")
+        if !order.isEmpty {
+            s += "\n\nIts own steps, for a plan (`screen NAME do`), each a line of its own:\n" + order.map { n in
+                let d = defs[n]!
+                return "  \(([n] + d.args).joined(separator: " "))" + (d.about.isEmpty ? "" : "   \(d.about)")
+            }.joined(separator: "\n")
+        }
+        return s
+    }
+}
+let ownSkills = "\(screensDir)/skills"
+let shippedSkills = env["CODOPUS_SCREEN_SKILLS"] ?? URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath().deletingLastPathComponent().appendingPathComponent("skills").path
+func skillKey(_ s: String) -> String {
+    var k = s.lowercased().trimmingCharacters(in: .whitespaces)
+    if k.hasPrefix("www.") { k = String(k.dropFirst(4)) }
+    return k.replacingOccurrences(of: "/", with: "-")
+}
+/// (the film's pictures are written one at a time, away from the screen's own work)
+let filmQueue = DispatchQueue(label: "film", qos: .utility)
+/// The skill kept under that name (a site's host, as jspaint.app, or an app's name), the person's copy first.
+func skillNamed(_ name: String) -> Skill? {
+    let key = skillKey(name)
+    guard !key.isEmpty else { return nil }
+    for dir in [ownSkills, shippedSkills] {
+        let files = (try? FileManager.default.contentsOfDirectory(atPath: dir)) ?? []
+        if let f = files.first(where: { $0.lowercased() == key + ".skill" }), let t = try? String(contentsOfFile: "\(dir)/\(f)", encoding: .utf8) {
+            return Skill(name: String(f.dropLast(6)), path: "\(dir)/\(f)", text: t)
+        }
+    }
+    return nil
+}
+func allSkills() -> [(name: String, own: Bool)] {
+    var seen = Set<String>(), out: [(String, Bool)] = []
+    for (dir, own) in [(ownSkills, true), (shippedSkills, false)] {
+        for f in ((try? FileManager.default.contentsOfDirectory(atPath: dir)) ?? []).sorted() where f.hasSuffix(".skill") {
+            let n = String(f.dropLast(6))
+            if seen.insert(n.lowercased()).inserted { out.append((n, own)) }
+        }
+    }
+    return out
+}
+
+/// A step of a plan that waits for the person's press on a card: it is run again on its own, where Codopus asks them.
+struct PlanHeld: Error, CustomStringConvertible { let res: [String: Any]; var description: String { res["text"] as? String ?? "it waits for the person's press" } }
+/// A step that could not go, with why.
+struct PlanStop: Error, CustomStringConvertible { let why: String; var description: String { why } }
+
+/// The person's keys, while the screen keeps what they do as steps (`record`): each key that went to an app of the screen, and
+/// whether a password field had the typing cursor, so nothing typed there is kept.
+struct KeptKey { let at: Date; let code: CGKeyCode; let flags: CGEventFlags; let text: String; let isSecret: Bool }
+
+extension Screen {
+    /// Where the points of a step count from, given as a plan's `in` takes it (css SELECTOR, e12, words, X,Y).
+    func originOf(_ spec: String) async throws -> CGPoint {
+        var o = CGPoint.zero, s: Skill? = nil
+        _ = try await planStep(["in"] + planWords(spec), origin: &o, skill: &s, depth: 0)
+        return o
+    }
+    // MARK: where a plan's points are
+
+    /// A part of the page by CSS, as the page lays it out, on the screen: the Nth of those that show (1 the first), with an
+    /// optional `::text(WORDS)` at the end keeping those whose words hold WORDS.
+    func cssBox(_ selector: String, nth: Int = 1) async throws -> CGRect {
+        var sel = selector, words = ""
+        if let r = sel.range(of: "::text("), sel.hasSuffix(")") { words = String(sel[r.upperBound..<sel.index(before: sel.endIndex)]); sel = String(sel[..<r.lowerBound]) }
+        let code = "(()=>{let v;try{v=[...document.querySelectorAll(\(jsQuote(sel)))]}catch(e){return 'bad'}const w=\(jsQuote(words.lowercased()));v=v.filter(e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>0&&s.visibility!=='hidden'&&s.display!=='none'&&(!w||(e.innerText||e.value||e.title||'').toLowerCase().includes(w))});const e=v[\(max(nth, 1) - 1)];if(!e)return 'none '+v.length;e.scrollIntoView({block:'nearest',inline:'nearest'});const r=e.getBoundingClientRect();return [r.left,r.top,r.width,r.height].join(',')})()"
+        guard let got = inPage(js: code) else { throw PlanStop(why: "the page took no script, so `css \(selector)` finds nothing: a browser's own page, or none is open") }
+        if got == "bad" { throw PlanStop(why: "`\(selector)` is no CSS selector") }
+        if got.hasPrefix("none") { let n = Int(got.dropFirst(5)) ?? 0; throw PlanStop(why: n == 0 ? "nothing in the page shows for `css \(selector)`" : "only \(n) parts show for `css \(selector)`, not \(nth)") }
+        let n = got.split(separator: ",").compactMap { Double($0) }
+        if pageArea == nil { _ = partsNow(within: 1.5) }
+        guard n.count == 4, let a = pageArea else { throw PlanStop(why: "where the page is on the screen is not known yet: `look` once, then again") }
+        return CGRect(x: a.r.minX + CGFloat(n[0]) * a.scale, y: a.r.minY + CGFloat(n[1]) * a.scale, width: CGFloat(n[2]) * a.scale, height: CGFloat(n[3]) * a.scale)
+    }
+    func jsQuote(_ s: String) -> String {
+        guard let d = try? JSONSerialization.data(withJSONObject: [s]), let t = String(data: d, encoding: .utf8) else { return "''" }
+        return String(t.dropFirst().dropLast())
+    }
+    /// One point given in a plan's words, from `i` on: `X,Y`, `X Y`, a short name (e12), `css SELECTOR [#N]`, or the words of a
+    /// part (up to a word that begins with --). Numbers count from the plan's origin (`in`); the rest are where they are drawn.
+    func planPoint(_ w: [String], _ i: inout Int, origin: CGPoint, rect: inout CGRect?) async throws -> CGPoint {
+        guard i < w.count else { throw PlanStop(why: "a point is missing") }
+        let a = w[i]
+        let xy = a.split(separator: ",")
+        if xy.count == 2, let x = Double(xy[0]), let y = Double(xy[1]) { i += 1; return CGPoint(x: origin.x + x, y: origin.y + y) }
+        if let x = Double(a), i + 1 < w.count, let y = Double(w[i + 1]) { i += 2; return CGPoint(x: origin.x + x, y: origin.y + y) }
+        if a == "css" {
+            guard i + 1 < w.count else { throw PlanStop(why: "css takes a selector") }
+            var nth = 1, hasNth = false
+            if i + 2 < w.count, w[i + 2].hasPrefix("#"), let n = Int(w[i + 2].dropFirst()) { nth = n; hasNth = true }
+            let r = try await cssBox(w[i + 1], nth: nth)
+            i += hasNth ? 3 : 2
+            rect = r
+            return CGPoint(x: r.midX, y: r.midY)
+        }
+        var words: [String] = []
+        while i < w.count, !w[i].hasPrefix("--"), w[i] != "to" { words.append(w[i]); i += 1 }
+        let f = try await find(words.joined(separator: " "), in: planParts())
+        rect = f.part?.r
+        return f.at
+    }
+    /// Several points, as `X,Y X,Y ...` or `X Y X Y ...`, from `i` on to the end or the first word that begins with --.
+    func planPoints(_ w: [String], from i: Int, origin: CGPoint) throws -> [CGPoint] {
+        let ws = Array(w[i...].prefix { !$0.hasPrefix("--") })
+        if ws.allSatisfy({ $0.split(separator: ",").count == 2 && $0.split(separator: ",").allSatisfy { Double($0) != nil } }) {
+            return ws.map { let p = $0.split(separator: ",").map { Double($0)! }; return CGPoint(x: origin.x + p[0], y: origin.y + p[1]) }
+        }
+        let n = ws.compactMap { Double($0) }
+        guard n.count == ws.count, n.count % 2 == 0 else { throw PlanStop(why: "points are X,Y each, or X Y pairs") }
+        return stride(from: 0, to: n.count, by: 2).map { CGPoint(x: origin.x + n[$0], y: origin.y + n[$0 + 1]) }
+    }
+    /// The parts as a screen reader reads them, read once and kept until a step changes what is on the screen.
+    func planParts() async -> [Part] {
+        if let p = planRead { return p }
+        let p = await parts(within: 2.5).parts
+        planRead = p
+        return p
+    }
+
+    // MARK: hands at a plan's pace
+
+    /// A press pressed out of a plan: what would need the person's press waits for it (exit 7); in its browser a press whose part
+    /// names nothing that sends, pays, deletes or agrees is let through with no reading of the whole page, as aim would find
+    /// nothing to hold there.
+    func planClick(_ p: CGPoint, right: Bool, count: Int) async throws {
+        var needsAim = true
+        if !right, let b = browser, !b.isTerminated, case .window(let wpid, _, let g, _, _) = spot(p), wpid == b.processIdentifier {
+            var hit: AXUIElement?, commits = false
+            if AXUIElementCopyElementAtPosition(AXUIElementCreateApplication(wpid), Float(g.x), Float(g.y), &hit) == .success {
+                var el = hit
+                for _ in 0..<10 {
+                    guard let e = el else { break }
+                    if isCommit(pressLabel(e)) || isStrong(pressLabel(e)) { commits = true; break }
+                    if axRole(e) == "AXWebArea" { break }
+                    el = axElement(e, kAXParentAttribute)
+                }
+            }
+            needsAim = commits
+        }
+        if needsAim, let refused = await held(.click(p), read: nil) { throw PlanHeld(res: refused) }
+        _ = try await click(p, right: right, count: count)
+    }
+    /// A held press dragged along points: down at the first, through each in small steps, up at the last. `smooth` draws a curve
+    /// through the points instead of straight lines between them.
+    func strokeAlong(_ given: [CGPoint], smooth: Bool) async throws {
+        guard given.count >= 2 else { throw PlanStop(why: "a stroke takes two points or more") }
+        var pts = given
+        if smooth, given.count >= 3 {
+            // a curve through every point (Catmull-Rom), eight steps between two
+            pts = []
+            for k in 0..<(given.count - 1) {
+                let p0 = given[max(k - 1, 0)], p1 = given[k], p2 = given[k + 1], p3 = given[min(k + 2, given.count - 1)]
+                for s in 0..<8 {
+                    let t = CGFloat(s) / 8, t2 = t * t, t3 = t2 * t
+                    func c(_ a: CGFloat, _ b: CGFloat, _ c: CGFloat, _ d: CGFloat) -> CGFloat { 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3) }
+                    pts.append(CGPoint(x: c(p0.x, p1.x, p2.x, p3.x), y: c(p0.y, p1.y, p2.y, p3.y)))
+                }
+            }
+            pts.append(given.last!)
+        }
+        let wasQuick = isQuick
+        isQuick = true
+        defer { isQuick = wasQuick }
+        try await pointer("mouseMoved", at: pts[0], buttons: 0)
+        try? await Task.sleep(nanoseconds: 15_000_000)
+        try await pointer("mousePressed", at: pts[0], buttons: 1)
+        try? await Task.sleep(nanoseconds: 40_000_000)
+        var last = pts[0]
+        for q in pts.dropFirst() {
+            let n = max(1, Int((hypot(q.x - last.x, q.y - last.y) / 6).rounded(.up)))
+            for s in 1...n {
+                let f = CGFloat(s) / CGFloat(n)
+                try await pointer("mouseMoved", at: CGPoint(x: last.x + (q.x - last.x) * f, y: last.y + (q.y - last.y) * f), buttons: 1)
+                try? await Task.sleep(nanoseconds: 4_000_000)
+            }
+            last = q
+        }
+        try? await Task.sleep(nanoseconds: 25_000_000)
+        try await pointer("mouseReleased", at: last, buttons: 0)
+        try? await Task.sleep(nanoseconds: 15_000_000)
+        glass?.show(last)
+    }
+    /// The screen's picture once a step has drawn: taken again a moment later, twice, while nothing seems changed, as a page
+    /// draws a frame or two after the press. With the part that changed, nil when nothing did.
+    func drawnSince(_ before: CGImage?, whole: Bool = false) async -> (img: CGImage?, box: CGRect?) {
+        var img: CGImage?
+        // (within the part the plan draws in, when it named one: a tool's button lit up is no drawing; a press is looked for
+        // anywhere on the screen)
+        let kx = CGFloat(before?.width ?? 1) / max(1, size.width)
+        let area = whole ? nil : planArea.map { CGRect(x: $0.minX * kx, y: $0.minY * kx, width: $0.width * kx, height: $0.height * kx).integral }
+        func part(_ i: CGImage) -> CGImage? { area.flatMap { i.cropping(to: $0) } ?? i }
+        for wait in [40, 160, 450] as [UInt64] {
+            try? await Task.sleep(nanoseconds: wait * 1_000_000)
+            img = quickPicture()
+            guard let before, let img, let a = part(before), let b = part(img) else { return (img, nil) }
+            if let d = pictureChange(a, b, threshold: 6), d.count > 0 { return (img, d.box.offsetBy(dx: area?.minX ?? 0, dy: area?.minY ?? 0)) }
+        }
+        return (img, nil)
+    }
+
+    // MARK: colours
+
+    /// The colour at points of the screen, from its picture.
+    func coloursAt(_ pts: [CGPoint]) async throws -> [(r: Int, g: Int, b: Int)] {
+        var got = quickPicture()
+        if got == nil { got = try? await picture() }
+        guard let img = got else { throw PlanStop(why: "the Mac gave no picture of the screen") }
+        guard let px = pixels(img) else { throw PlanStop(why: "the picture could not be read") }
+        let kx = CGFloat(img.width) / max(1, size.width), ky = CGFloat(img.height) / max(1, size.height)
+        return try pts.map { p in
+            let x = Int(p.x * kx), y = Int(p.y * ky)
+            guard x >= 0, y >= 0, x < img.width, y < img.height else { throw PlanStop(why: "\(Int(p.x)),\(Int(p.y)) is off the screen") }
+            let i = (y * img.width + x) * 4
+            return (Int(px[i]), Int(px[i + 1]), Int(px[i + 2]))
+        }
+    }
+    func hex(_ c: (r: Int, g: Int, b: Int)) -> String { String(format: "#%02x%02x%02x", c.r, c.g, c.b) }
+    func colourWords(_ s: String) -> (r: Int, g: Int, b: Int)? {
+        var t = s.lowercased()
+        if t.hasPrefix("#") { t = String(t.dropFirst()) }
+        if t.count == 6, let v = Int(t, radix: 16) { return ((v >> 16) & 255, (v >> 8) & 255, v & 255) }
+        let n = s.split(separator: ",").compactMap { Int($0) }
+        return n.count == 3 ? (n[0], n[1], n[2]) : nil
+    }
+
+    // MARK: skills
+
+    /// The skill of what the task works in now: the page's site, or the Mac app it last pressed in.
+    func skillHere() -> Skill? {
+        if case .app(let pid) = focus, pid != browser?.processIdentifier, let a = NSRunningApplication(processIdentifier: pid) { return skillNamed(a.localizedName ?? "") }
+        guard let url = (lastEye ?? eye()).flatMap({ URL(string: $0.url) }), let host = url.host else { return nil }
+        return skillNamed(host)
+    }
+    /// A line for an answer that opened a site or an app with a skill kept for it, once a screen.
+    func skillNote(_ for: String) -> String {
+        guard let s = skillNamed(`for`), skillsTold.insert(s.name.lowercased()).inserted else { return "" }
+        return "\na skill is kept for \(s.name), what tasks learned there and steps of its own a plan runs by name (\(s.order.joined(separator: ", "))): `screen \(name) skill` reads it"
+    }
+    func skillAnswer(_ words: [String]) throws -> String {
+        let first = words.first ?? ""
+        if first == "list" {
+            let all = allSkills()
+            return all.isEmpty ? "no skill is kept yet: `screen \(name) skill edit SITE` makes one" : "skills kept (the person's own copy where one is marked *):\n" + all.map { "  \($0.name)\($0.own ? " *" : "")" }.joined(separator: "\n")
+        }
+        if first == "edit" {
+            let here = words.count > 1 ? words[1] : (skillHere()?.name ?? (lastEye ?? eye()).flatMap { URL(string: $0.url)?.host } ?? "")
+            guard !skillKey(here).isEmpty else { throw PlanStop(why: "skill edit takes the site or app it is for, as in: skill edit jspaint.app") }
+            let path = ownSkillPath(here)
+            return """
+            \(path)
+            is the person's copy of the skill for \(skillKey(here)), which every task's screen reads: write in it what you learned \
+            there, with your own tools. Plain lines are notes. `def NAME ARGS` ... `end` is a step of its own, its lines a plan's \
+            (click, drag, stroke, set, key, type, wait, expect, js, in), $1 $2 its words, $-1 the last, $3..-2 those from the third \
+            to the one before the last (a line whose words are none is skipped), $* all of them; a line under `def` that begins \
+            with # says what it does.
+            """
+        }
+        guard let s = first.isEmpty ? skillHere() : skillNamed(first) else {
+            if first.isEmpty { return "no skill is kept for what is in front: `screen \(name) skill edit` makes one, and `skill list` names those there are" }
+            throw PlanStop(why: "no skill is kept for \(first): `screen \(name) skill list` names those there are")
+        }
+        return "the skill for \(s.name) (\(s.path)):\n" + s.said
+    }
+    /// A step of a skill's own, its words put in: nil for a line whose words are none ($3..-2 of three words).
+    func expanded(_ line: String, _ args: [String], step: String) throws -> String? {
+        let rx = try! NSRegularExpression(pattern: #"\$(\*|-?\d+(?:\.\.-?\d*)?)"#)
+        var out = "", last = line.startIndex, isEmpty = false
+        for m in rx.matches(in: line, range: NSRange(line.startIndex..., in: line)) {
+            guard let r = Range(m.range, in: line), let g = Range(m.range(at: 1), in: line) else { continue }
+            out += line[last..<r.lowerBound]; last = r.upperBound
+            let spec = String(line[g])
+            func at(_ n: Int) -> Int { n < 0 ? args.count + n : n - 1 }
+            var got: [String]
+            if spec == "*" { got = args }
+            else if spec.contains("..") {
+                let ends = spec.components(separatedBy: "..")
+                let a = at(Int(ends[0]) ?? 1), b = ends[1].isEmpty ? args.count - 1 : at(Int(ends[1]) ?? -1)
+                got = a <= b && a >= 0 && b < args.count ? Array(args[a...b]) : []
+            } else {
+                let i = at(Int(spec) ?? 0)
+                guard args.indices.contains(i) else { throw PlanStop(why: "\(step) takes more words: its line `\(line)` wants $\(spec)") }
+                got = [args[i]]
+            }
+            if got.isEmpty { isEmpty = true }
+            out += got.joined(separator: " ")
+        }
+        out += line[last...]
+        return isEmpty ? nil : out
+    }
+
+    // MARK: checkpoints
+
+    func checkpoint(_ mark: String) async throws -> String {
+        guard let b = browser, !b.isTerminated, let e = lastEye ?? eye() else {
+            throw PlanStop(why: "a checkpoint keeps a page's pictures and fields, and no page is open: in a Mac app its own Undo (`key cmd+z`) goes back")
+        }
+        let sealed = await pageHoldsSealed()
+        let code = "(()=>{const o={c:[],f:[]};[...document.querySelectorAll('canvas')].forEach((c,i)=>{if(c.width*c.height>=4096&&c.width*c.height<=16e6){try{o.c.push({i,w:c.width,h:c.height,d:c.toDataURL()})}catch(e){}}});\(sealed ? "" : "[...document.querySelectorAll('input,textarea,select')].forEach((f,i)=>{if(f.type==='password'||f.type==='file'||f.type==='hidden')return;o.f.push({i,v:(f.type==='checkbox'||f.type==='radio')?f.checked:f.value})});")return JSON.stringify(o)})()"
+        guard let got = inPage(js: code), let o = (try? JSONSerialization.jsonObject(with: Data(got.utf8))) as? [String: Any] else { throw PlanStop(why: "the page took no script, so nothing of it was kept") }
+        let c = (o["c"] as? [Any])?.count ?? 0, f = (o["f"] as? [Any])?.count ?? 0
+        checkpoints[mark] = (e.url, got)
+        return "kept \"\(mark)\" of \(oneLine(e.url, 100)): \(c) drawn area\(c == 1 ? "" : "s") and \(f) field\(f == 1 ? "" : "s")\(sealed ? " (not the fields, as the page holds details the person typed)" : ""). `restore \(mark)` puts them back as they are now"
+    }
+    func restore(_ mark: String) async throws -> String {
+        guard let kept = checkpoints[mark] else { throw PlanStop(why: "no checkpoint \"\(mark)\" is kept: \(checkpoints.isEmpty ? "none is" : "there are \(checkpoints.keys.sorted().map { "\"\($0)\"" }.joined(separator: ", "))")") }
+        guard let e = lastEye ?? eye(), e.url == kept.url else { throw PlanStop(why: "\"\(mark)\" was kept on \(oneLine(kept.url, 100)), and another page shows now") }
+        let code = "(async()=>{const s=\(kept.data);const cs=[...document.querySelectorAll('canvas')];let n=0,m=0;for(const k of s.c){const c=cs[k.i];if(!c)continue;if(c.width!==k.w||c.height!==k.h){c.width=k.w;c.height=k.h}const img=new Image();img.src=k.d;await img.decode();const x=c.getContext('2d');x.save();x.setTransform(1,0,0,1,0,0);x.globalCompositeOperation='copy';x.drawImage(img,0,0);x.restore();n++}const fs=[...document.querySelectorAll('input,textarea,select')];for(const k of s.f){const f=fs[k.i];if(!f)continue;if(typeof k.v==='boolean'){if(f.checked!==k.v){f.checked=k.v;f.dispatchEvent(new Event('change',{bubbles:true}));m++}}else if(f.value!==k.v){f.value=k.v;f.dispatchEvent(new Event('input',{bubbles:true}));f.dispatchEvent(new Event('change',{bubbles:true}));m++}}return n+','+m})()"
+        let got = try await script(code)
+        let n = got.split(separator: ",").map { Int($0) ?? 0 }
+        planRead = nil
+        return "back to \"\(mark)\": \(n.first ?? 0) drawn area\((n.first ?? 0) == 1 ? "" : "s") put back, \(n.count > 1 ? n[1] : 0) field\((n.count > 1 ? n[1] : 0) == 1 ? "" : "s") set again. The page's own Undo knows nothing of it"
+    }
+
+    // MARK: one step of a plan
+
+    /// Runs one line of a plan and says what came of it, in a few words; throws PlanStop, PlanHeld or the step's own trouble.
+    func planStep(_ w: [String], origin: inout CGPoint, skill: inout Skill?, depth: Int) async throws -> String {
+        guard let verb = w.first?.lowercased() else { return "" }
+        var rest = Array(w.dropFirst())
+        func flag(_ f: String) -> Bool { if let i = rest.firstIndex(of: f) { rest.remove(at: i); return true }; return false }
+        var rect: CGRect?
+        switch verb {
+        case "in":
+            if rest.first == "screen" || rest.isEmpty { origin = .zero; if depth == 0 { planArea = nil }; return "points count from the screen's top left" }
+            var i = 0, r: CGRect? = nil
+            let p = try await planPoint(rest, &i, origin: .zero, rect: &r)
+            origin = r?.origin ?? p
+            if depth == 0 { planArea = r }
+            return "points count from \(Int(origin.x)),\(Int(origin.y))"
+        case "use":
+            guard let n = rest.first, let s = skillNamed(n) else { throw PlanStop(why: "no skill is kept for \(rest.first ?? "nothing"): `screen \(name) skill list` names them") }
+            skill = s
+            return "steps of the skill for \(s.name)"
+        case "click":
+            let right = flag("--right"), count = flag("--triple") ? 3 : flag("--double") ? 2 : 1
+            if let many = try? planPoints(rest, from: 0, origin: origin), many.count >= 1 {
+                for p in many { try await planClick(p, right: right, count: count) }
+                return many.count == 1 ? "clicked at \(Int(many[0].x)),\(Int(many[0].y))" : "clicked at \(many.count) points"
+            }
+            var i = 0
+            let p = try await planPoint(rest, &i, origin: origin, rect: &rect)
+            try await planClick(p, right: right, count: count)
+            return "clicked at \(Int(p.x)),\(Int(p.y))"
+        case "drag", "stroke":
+            let smooth = flag("--smooth")
+            var pts: [CGPoint]
+            if let ps = try? planPoints(rest, from: 0, origin: origin), ps.count >= 2 { pts = ps }
+            else if let t = rest.firstIndex(of: "to"), verb == "drag" {
+                var i = 0, j = t + 1, r2: CGRect? = nil
+                pts = [try await planPoint(Array(rest[..<t]), &i, origin: origin, rect: &rect), try await planPoint(rest, &j, origin: origin, rect: &r2)]
+            } else { throw PlanStop(why: "\(verb) takes two points or more: X,Y X,Y ...") }
+            if let a = planArea, !pts.contains(where: { a.insetBy(dx: -1, dy: -1).contains($0) }) {
+                throw PlanStop(why: "every point of this \(verb) is outside the part `in` named, which is \(Int(a.width)) x \(Int(a.height)): an app may show an error and nothing is drawn. Keep a point inside it, or begin with `in screen`")
+            }
+            try await strokeAlong(pts, smooth: smooth)
+            return "\(verb == "drag" ? "dragged" : "stroked") through \(pts.count) points"
+        case "hover":
+            var i = 0
+            let p = try await planPoint(rest, &i, origin: origin, rect: &rect)
+            try await hover(p)
+            return "rested the pointer at \(Int(p.x)),\(Int(p.y))"
+        case "key":
+            guard !rest.isEmpty else { throw PlanStop(why: "key takes keys, as enter or cmd+a") }
+            if let refused = await held(.key(rest)) { throw PlanHeld(res: refused) }
+            for k in rest { guard let st = stroke(k) else { throw PlanStop(why: "no key \"\(k)\"") }; try await press(st) }
+            return "pressed \(rest.joined(separator: " "))"
+        case "type":
+            let text = rest.joined(separator: " ")
+            if let refused = await held(.type(text)) { throw PlanHeld(res: refused) }
+            try await type(text)
+            return "typed \(text.count) characters"
+        case "set":
+            guard rest.count >= 2 else { throw PlanStop(why: "set takes a part and what to set it to") }
+            let value = rest.removeLast()
+            if rest.first == "css" || (rest.count == 1 && rest[0].contains(",")) || (rest.count == 2 && Double(rest[0]) != nil) {
+                var i = 0
+                let p = try await planPoint(rest, &i, origin: origin, rect: &rect)
+                try await planClick(p, right: false, count: 1)
+                try? await Task.sleep(nanoseconds: 60_000_000)
+                try await press(stroke("cmd+a")!)
+                if value.isEmpty { try await press(stroke("backspace")!) } else { try await type(value) }
+                // read back from the page where it is a field of it, and set the page's own way when typing did not take
+                if rest.first == "css" {
+                    let sel = rest[1], nth = rest.count > 2 && rest[2].hasPrefix("#") ? Int(rest[2].dropFirst()) ?? 1 : 1
+                    let read = "(()=>{const v=[...document.querySelectorAll(\(jsQuote(sel)))].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0});const e=v[\(nth - 1)];return e?String(e.value):''})()"
+                    if inPage(js: read) != value {
+                        _ = inPage(js: "(()=>{const v=[...document.querySelectorAll(\(jsQuote(sel)))].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0});const e=v[\(nth - 1)];if(!e)return '';const d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e),'value');d&&d.set?d.set.call(e,\(jsQuote(value))):(e.value=\(jsQuote(value)));e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return e.value})()")
+                        guard inPage(js: read) == value else { throw PlanStop(why: "the field took \"\(inPage(js: read) ?? "")\", not \"\(value)\"") }
+                    }
+                }
+                return "set to \"\(oneLine(value, 40))\""
+            }
+            let said = try await set(rest.joined(separator: " "), to: value, Seen(parts: await planParts(), isWhole: true, eye: lastEye, image: nil))
+            return oneLine(said, 120)
+        case "scroll":
+            let n = rest.compactMap { Double($0) }
+            guard !n.isEmpty, n.count == rest.count else { throw PlanStop(why: "scroll takes DY, or X Y DY") }
+            let p = n.count >= 3 ? CGPoint(x: origin.x + n[0], y: origin.y + n[1]) : (pageArea.map { CGPoint(x: $0.r.midX, y: $0.r.midY) } ?? CGPoint(x: size.width / 2, y: size.height / 2))
+            try await scroll(at: p, dx: 0, dy: CGFloat(n.last!))
+            return "scrolled \(Int(n.last!))"
+        case "wait", "gone":
+            // wait S; wait WORDS [S]; wait css SELECTOR [S]; gone WORDS [S]
+            if verb == "wait", rest.count == 1, let s = Double(rest[0]) { try? await Task.sleep(nanoseconds: UInt64(min(s, 60) * 1e9)); return "waited \(s) s" }
+            var secs = 10.0
+            if let l = rest.last, let s = Double(l), rest.count > 1 { secs = min(s, 60); rest.removeLast() }
+            let until = Date().addingTimeInterval(secs)
+            while true {
+                var shows: Bool
+                if rest.first == "css" { shows = (try? await cssBox(rest.count > 1 ? rest[1] : "")) != nil }
+                else { shows = await look(rest.joined(separator: " "), all: false) != nil }
+                if shows == (verb == "wait") { planRead = nil; return verb == "wait" ? "it shows" : "it is gone" }
+                if Date() >= until { throw PlanStop(why: verb == "wait" ? "\"\(rest.joined(separator: " "))\" did not show in \(Int(secs)) seconds" : "\"\(rest.joined(separator: " "))\" still shows, \(Int(secs)) seconds on") }
+                try? await Task.sleep(nanoseconds: 150_000_000)
+            }
+        case "expect":
+            // expect WORDS; expect colour POINT RRGGBB|R,G,B [TOL]
+            if ["colour", "color"].contains(rest.first ?? "") {
+                rest.removeFirst()
+                var tol = 12
+                if let l = rest.last, let t = Int(l), rest.count >= 3, colourWords(rest[rest.count - 2]) != nil { tol = t; rest.removeLast() }
+                guard let want = rest.last.flatMap(colourWords) else { throw PlanStop(why: "expect colour takes a point and a colour, as #3a6ea5 or 58,110,165") }
+                rest.removeLast()
+                var i = 0
+                let p = try await planPoint(rest, &i, origin: origin, rect: &rect)
+                try? await Task.sleep(nanoseconds: 60_000_000)
+                let got = try await coloursAt([p])[0]
+                guard abs(got.r - want.r) <= tol, abs(got.g - want.g) <= tol, abs(got.b - want.b) <= tol else { throw PlanStop(why: "\(Int(p.x)),\(Int(p.y)) is \(hex(got)) (\(got.r),\(got.g),\(got.b)), not \(hex(want)) (\(want.r),\(want.g),\(want.b))") }
+                return "\(Int(p.x)),\(Int(p.y)) is \(hex(got))"
+            }
+            guard await look(rest.joined(separator: " "), all: false) != nil else { throw PlanStop(why: "nothing on the screen reads \"\(rest.joined(separator: " "))\"") }
+            return "it shows"
+        case "colour-at", "color-at":
+            var pts = (try? planPoints(rest, from: 0, origin: origin)) ?? []
+            var at = pts.map { CGPoint(x: $0.x - origin.x, y: $0.y - origin.y) }
+            if pts.isEmpty { var i = 0; let p = try await planPoint(rest, &i, origin: origin, rect: &rect); pts = [p]; at = [p] }
+            let got = try await coloursAt(pts)
+            return zip(at, got).map { "\(Int($0.x)),\(Int($0.y)) \(hex($1)) (\($1.r),\($1.g),\($1.b))" }.joined(separator: "; ")
+        case "js":
+            let code = rest.joined(separator: " ")
+            if let refused = await held(.js(code)) { throw PlanHeld(res: refused) }
+            if await pageHoldsSealed() { throw PlanStop(why: "this page holds details the person typed in a form of their own, so `js` waits until the page has sent or cleared them") }
+            return "gave " + oneLine(try await script(code), 300)
+        case "menu":
+            let path = rest.joined(separator: " ").split(separator: ">").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            if let refused = await held(.menu(path)) { throw PlanHeld(res: refused) }
+            return try await menu(path)
+        case "shot":
+            guard let path = rest.first else { throw PlanStop(why: "shot takes the picture's file") }
+            var req: [String: Any] = ["do": "shot", "path": path.hasPrefix("/") ? path : FileManager.default.currentDirectoryPath + "/" + path]
+            if let z = rest.firstIndex(of: "--zoom") { req["zoom"] = rest[(z + 1)...].prefix(4).compactMap { Double($0) } }
+            if rest.contains("--changed") { req["changed"] = true }
+            let r = await act(req)
+            guard r["ok"] as? Bool == true else { throw PlanStop(why: r["text"] as? String ?? "no picture") }
+            return oneLine(r["text"] as? String ?? "", 200)
+        case "checkpoint": return try await checkpoint(rest.first ?? "start")
+        case "restore": return try await restore(rest.first ?? "start")
+        default:
+            // a step of the skill's own
+            guard depth < 8 else { throw PlanStop(why: "steps of a skill call each other more than eight deep") }
+            guard let s = skill ?? skillHere(), let d = s.defs[w[0]] ?? s.defs[verb] else {
+                throw PlanStop(why: "no such step: \(w[0]). A plan's steps are click, drag, stroke, hover, key, type, set, scroll, wait, gone, expect, colour-at, js, menu, shot, checkpoint, restore, in and use\((skill ?? skillHere()).map { ", and the skill for \($0.name)'s own: \($0.order.joined(separator: ", "))" } ?? "")")
+            }
+            var own = origin, ownSkill: Skill? = s
+            var n = 0
+            for line in d.body {
+                guard let filled = try expanded(line, Array(w.dropFirst()), step: w[0]) else { continue }
+                _ = try await planStep(planWords(filled), origin: &own, skill: &ownSkill, depth: depth + 1)
+                n += 1
+            }
+            return "\(w[0]): \(n) steps"
+        }
+    }
+
+    // MARK: a plan
+
+    /// Many steps in one ask: each line of the plan a step, pressed at a plan's pace with no reading of the page between them,
+    /// and one account at the end. A step that draws (drag, stroke, a skill's own) and changes nothing on the screen stops it,
+    /// as does one that fails or waits for the person's press, saying which line.
+    func runPlan(_ req: [String: Any]) async -> [String: Any] {
+        let text = req["plan"] as? String ?? "", from = max(1, (req["from"] as? NSNumber)?.intValue ?? 1), keepGoing = req["keep"] as? Bool == true
+        let lines = text.components(separatedBy: "\n")
+        let steps = lines.enumerated().filter { $0.offset + 1 >= from && !$0.element.trimmingCharacters(in: .whitespaces).isEmpty && !$0.element.trimmingCharacters(in: .whitespaces).hasPrefix("#") }
+        guard !steps.isEmpty else { return ["ok": false, "code": 2, "text": "the plan has no steps\(from > 1 ? " from line \(from)" : ""): one step a line, as `click 120 300`, `stroke 10,10 40,30 80,20`"] }
+        let progress = "\(screensDir)/\(name).plan"
+        let began = Date()
+        let isQuiet = req["quiet"] as? Bool == true
+        let before = isQuiet ? nil : await snap()
+        planFrom = before?.image ?? quickPicture()
+        var last = planFrom, origin = CGPoint.zero, skill: Skill? = nil, done = 0, worked = 0, nothing: [Int] = [], gave: [String] = []
+        isQuick = true; quickAt = nil; planRead = before?.parts; planArea = nil
+        defer { isQuick = false; quickAt = nil; planRead = nil; planArea = nil; try? FileManager.default.removeItem(atPath: progress) }
+        say("Runs a plan of \(steps.count) steps")
+        func told(_ n: Int, _ line: String, _ why: String) -> String {
+            "stopped at line \(n) (`\(oneLine(line.trimmingCharacters(in: .whitespaces), 120))`), \(done) of \(steps.count) steps done: \(why)"
+        }
+        // (from a later line, the lines before it that say where points count from and whose steps are meant still hold)
+        for (i, raw) in lines.prefix(from - 1).enumerated() {
+            let w = planWords(raw.trimmingCharacters(in: .whitespaces))
+            guard let v = w.first?.lowercased(), v == "in" || v == "use" else { continue }
+            do { _ = try await planStep(w, origin: &origin, skill: &skill, depth: 0) }
+            catch { return ["ok": false, "text": told(i + 1, raw, "\(error)") + "\nFix that line, then run the plan again"] }
+        }
+        for (k, (i, raw)) in steps.enumerated() {
+            let n = i + 1, line = raw.trimmingCharacters(in: .whitespaces), w = planWords(line)
+            try? "\(k)/\(steps.count)\n".write(toFile: progress, atomically: true, encoding: .utf8)
+            if isPersons { return ["ok": false, "code": 3, "text": told(n, line, "the person has the screen now. Once they hand it back (`screen \(name) wait`), run the plan again with --from \(n)")] }
+            let verb = w.first?.lowercased() ?? ""
+            if verb == "use", let n = w.dropFirst().first { skill = skillNamed(n) ?? skill }
+            let draws = ["drag", "stroke"].contains(verb) || (!builtInSteps.contains(verb) && (skill ?? skillHere()).map { drawsIn($0, w[0], depth: 0) } == true)
+            // (a press, typing or a field set is looked at too: each says whether it did anything)
+            let checks = draws || ["click", "type", "set"].contains(verb)
+            if checks, last == nil { last = quickPicture() }
+            do {
+                let said = try await planStep(w, origin: &origin, skill: &skill, depth: 0)
+                if ["js", "colour-at", "color-at"].contains(verb) { gave.append("line \(n): \(said)") }
+            } catch let h as PlanHeld {
+                var r = h.res
+                r["text"] = told(n, line, "it waits for the person's press on a card. Run that step on its own through your Bash tool (`screen \(name) \(line)`), where Codopus asks them, then the rest with `screen \(name) do PLAN --from \(n + 1)`.\n" + (h.res["text"] as? String ?? ""))
+                r["code"] = 7
+                return r
+            } catch let s as PlanStop {
+                return ["ok": false, "text": told(n, line, s.why) + "\nFix that line, then run the plan again with --from \(n)"]
+            } catch {
+                return ["ok": false, "text": told(n, line, "\(error)") + "\nFix that line, then run the plan again with --from \(n)"]
+            }
+            done += 1
+            if checks {
+                let (img, box) = await drawnSince(last, whole: !draws)
+                last = img
+                if !draws { planRead = nil }
+                filmFrame(line, img)
+                if box == nil, last != nil {
+                    nothing.append(n)
+                    let why = draws ? "it changed nothing on the screen. A shape off the drawing, a point on its very edge, the wrong tool or the same colour as what is under it does that"
+                        : "it changed nothing on the screen: the press missed what it was meant for, or what it sets was so already"
+                    if !keepGoing { return ["ok": false, "text": told(n, line, why) + "\nFix that line, then run the plan again with --from \(n); --keep-going only lists such lines"] }
+                } else { worked += 1 }
+            } else {
+                last = nil
+                if !["in", "use", "colour-at", "color-at", "expect", "wait", "gone", "shot", "checkpoint"].contains(verb) { planRead = nil; filmFrame(line) }
+            }
+        }
+        let secs = Date().timeIntervalSince(began)
+        var s = "ran \(done) step\(done == 1 ? "" : "s") in \(secs < 10 ? String(format: "%.1f", secs) : String(Int(secs.rounded()))) s"
+        if !nothing.isEmpty { s += "\nchanged nothing on the screen: line\(nothing.count == 1 ? "" : "s") \(nothing.map(String.init).joined(separator: ", "))" }
+        else if worked > 0 { s += "\neach of the \(worked) press\(worked == 1 ? "" : "es"), typings and drawings looked at changed the screen" }
+        if let job = req["save"] as? String, !job.isEmpty, nothing.isEmpty {
+            do { s += "\n" + (try saveJob(job, lines: lines, for: skill?.name)) } catch { s += "\nnot kept: \(error)" }
+        }
+        if !gave.isEmpty { s += "\n" + gave.joined(separator: "\n") }
+        if let a = planFrom, let b = quickPicture(), let d = pictureChange(a, b) {
+            s += "\nthe plan changed the screen around \(Int(d.box.midX)),\(Int(d.box.midY)) (\(Int(d.box.width)) x \(Int(d.box.height))): `screen \(name) shot OUT.png --changed` draws that part large"
+        }
+        if let path = req["shot"] as? String, !path.isEmpty {
+            let r = await act(["do": "shot", "path": path, "changed": true])
+            s += "\n" + (r["text"] as? String ?? "")
+        }
+        if let before { isQuick = false; s += await changes(since: before, nothing: "no named part changed") }
+        return ["ok": true, "text": s]
+    }
+
+    // MARK: the person's own screen kept out of it
+
+    /// The steps that press, type or move on the screen: after each, the person's own screen is looked at.
+    var guardedVerbs: Set<String> { ["click", "hover", "set", "drag", "stroke", "do", "restore", "scroll", "type", "key", "js", "menu", "tab", "back"] }
+    /// After a step of the task's: whether it reached the person's own screen, an app of the screen's brought in front of theirs
+    /// or their pointer taken onto the task's screen. Each is put back, and said.
+    func personGuard(_ frontBefore: NSRunningApplication?, _ pointerBefore: CGPoint?) -> String? {
+        var said: [String] = []
+        let mine = Set(taskApps().map { $0.processIdentifier })
+        if let now = NSWorkspace.shared.frontmostApplication, mine.contains(now.processIdentifier), let was = frontBefore,
+           was.processIdentifier != now.processIdentifier, !mine.contains(was.processIdentifier), !was.isTerminated {
+            bringFront(was.processIdentifier, app: was)
+            said.append("\(now.localizedName ?? "an app of the screen") came in front of the person's own app, \(was.localizedName ?? "theirs"): it was put back")
+        }
+        if let a = pointerBefore, let b = CGEvent(source: nil)?.location, hypot(a.x - b.x, a.y - b.y) > 1, bounds.contains(b), !bounds.contains(a) {
+            CGWarpMouseCursorPosition(a); CGAssociateMouseAndMouseCursorPosition(1)
+            said.append("the person's pointer was taken onto the task's screen: it was put back where it was")
+        }
+        if said.isEmpty { return nil }
+        say("A step reached the person's own screen, and was put back")
+        return "the step reached the person's own screen: " + said.joined(separator: "; ") + ". Say so in your report"
+    }
+
+    // MARK: the film
+
+    /// A small picture of the screen after a step, kept with the step's line in the screen's film (the newest 3000).
+    func filmFrame(_ line: String, _ given: CGImage? = nil) {
+        guard let img = given ?? quickPicture() else { return }
+        if filmDir == nil {
+            let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd-HHmmss"
+            let root = "\(screensDir)/films"
+            try? FileManager.default.createDirectory(atPath: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            // (the newest 20 films kept)
+            let old = ((try? FileManager.default.contentsOfDirectory(atPath: root)) ?? []).sorted { a, b in
+                let da = (try? FileManager.default.attributesOfItem(atPath: "\(root)/\(a)"))?[.modificationDate] as? Date ?? .distantPast
+                let db = (try? FileManager.default.attributesOfItem(atPath: "\(root)/\(b)"))?[.modificationDate] as? Date ?? .distantPast
+                return da > db
+            }
+            for d in old.dropFirst(19) { try? FileManager.default.removeItem(atPath: "\(root)/\(d)") }
+            filmDir = "\(root)/\(name)-\(f.string(from: Date()))"
+        }
+        guard let dir = filmDir else { return }
+        filmCount += 1
+        let n = filmCount, at = ISO8601DateFormatter().string(from: Date()), text = oneLine(line, 200)
+        filmQueue.async {
+            try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            let w = max(1, img.width / 2), h = max(1, img.height / 2)
+            guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return }
+            ctx.interpolationQuality = .medium
+            ctx.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))
+            guard let small = ctx.makeImage(), let d = CGImageDestinationCreateWithURL(URL(fileURLWithPath: String(format: "%@/%05d.jpg", dir, n)) as CFURL, "public.jpeg" as CFString, 1, nil) else { return }
+            CGImageDestinationAddImage(d, small, [kCGImageDestinationLossyCompressionQuality: 0.6] as CFDictionary)
+            CGImageDestinationFinalize(d)
+            let index = "\(dir)/index.tsv", row = "\(n)\t\(at)\t\(text.replacingOccurrences(of: "\t", with: " "))\n"
+            if !FileManager.default.fileExists(atPath: index) { FileManager.default.createFile(atPath: index, contents: nil, attributes: [.posixPermissions: 0o600]) }
+            if let fh = FileHandle(forWritingAtPath: index) { fh.seekToEndOfFile(); fh.write(row.data(using: .utf8)!); try? fh.close() }
+            if n > 3000 { try? FileManager.default.removeItem(atPath: String(format: "%@/%05d.jpg", dir, n - 3000)) }
+        }
+    }
+    /// The film's page: each picture with its step and time, a slider and the arrow keys to go through them.
+    func filmAnswer() throws -> String {
+        guard let dir = filmDir else { throw PlanStop(why: "no step has been taken on this screen yet, so its film is empty") }
+        filmQueue.sync {}
+        let rows = ((try? String(contentsOfFile: "\(dir)/index.tsv", encoding: .utf8)) ?? "").split(separator: "\n").compactMap { r -> [String]? in
+            let c = r.split(separator: "\t", maxSplits: 2).map(String.init)
+            guard c.count == 3, let n = Int(c[0]), FileManager.default.fileExists(atPath: String(format: "%@/%05d.jpg", dir, n)) else { return nil }
+            return [String(format: "%05d.jpg", n), c[1], c[2]]
+        }
+        guard let data = try? JSONSerialization.data(withJSONObject: rows), let list = String(data: data, encoding: .utf8) else { throw PlanStop(why: "the film could not be read") }
+        let page = """
+        <!doctype html><meta charset=utf-8><title>\(name): what the task did</title>
+        <style>body{margin:0;font:14px -apple-system,system-ui;background:#1d1d1f;color:#f5f5f7}header{display:flex;gap:12px;align-items:center;padding:10px 14px}input{flex:1}img{display:block;max-width:100%;margin:0 auto}#t{opacity:.7;white-space:nowrap}#l{padding:0 14px 10px;font-family:ui-monospace,monospace}</style>
+        <header><span id=n></span><input id=s type=range min=0 value=0><span id=t></span></header><div id=l></div><img id=i>
+        <script>const f=\(list),s=document.getElementById('s');s.max=Math.max(0,f.length-1);
+        function show(k){const r=f[k];if(!r)return;i.src=r[0];l.textContent=r[2];t.textContent=new Date(r[1]).toLocaleTimeString();n.textContent=(k+1)+' of '+f.length;s.value=k}
+        s.oninput=()=>show(+s.value);onkeydown=e=>{if(e.key=='ArrowRight')show(Math.min(f.length-1,+s.value+1));if(e.key=='ArrowLeft')show(Math.max(0,+s.value-1))};show(f.length-1)</script>
+        """
+        let path = "\(dir)/index.html"
+        try page.write(toFile: path, atomically: true, encoding: .utf8)
+        return "\(path)\nis the film of this screen: \(rows.count) picture\(rows.count == 1 ? "" : "s"), one after each step, with its line and time; a slider and the arrow keys go through them. It stays after the screen is stopped (the newest 20 films are kept)"
+    }
+
+    // MARK: jobs kept
+
+    /// The person's own copy of the skill for a site or app, made from the shipped one or a start when there is none yet.
+    func ownSkillPath(_ here: String) -> String {
+        let path = "\(ownSkills)/\(skillKey(here)).skill"
+        if !FileManager.default.fileExists(atPath: path) {
+            try? FileManager.default.createDirectory(atPath: ownSkills, withIntermediateDirectories: true)
+            let start = skillNamed(here).flatMap { try? String(contentsOfFile: $0.path, encoding: .utf8) } ?? """
+            # \(skillKey(here))
+            What a task learned here, in plain lines: where things are, what goes wrong and how to get past it.
+
+            def example X Y
+            # what the step does, in a few words
+              click $1 $2
+            end
+
+            """
+            FileManager.default.createFile(atPath: path, contents: start.data(using: .utf8), attributes: [.posixPermissions: 0o600])
+        }
+        return path
+    }
+    /// A plan that worked, kept as a step of its own in the skill of the site or app in front, which any later task runs by
+    /// its name with no reading or thinking between its steps (a step of that name kept before is replaced).
+    func saveJob(_ job: String, lines: [String], for named: String? = nil) throws -> String {
+        guard job.range(of: "^[A-Za-z][A-Za-z0-9_-]*$", options: .regularExpression) != nil, !builtInSteps.contains(job.lowercased()) else {
+            throw PlanStop(why: "a job's name is one word of letters, digits, - and _, and not a plan's own step such as click")
+        }
+        let here = named ?? skillHere()?.name ?? (lastEye ?? eye()).flatMap { URL(string: $0.url)?.host } ?? ""
+        guard !skillKey(here).isEmpty else { throw PlanStop(why: "no site or app is in front to keep it for") }
+        let path = ownSkillPath(here)
+        var kept = ((try? String(contentsOfFile: path, encoding: .utf8)) ?? "").components(separatedBy: "\n")
+        if let a = kept.firstIndex(where: { planWords($0.trimmingCharacters(in: .whitespaces)).prefix(2) == ["def", job] }) {
+            let b = kept[a...].firstIndex { $0.trimmingCharacters(in: .whitespaces) == "end" } ?? (kept.count - 1)
+            kept.removeSubrange(a...b)
+        }
+        let f = DateFormatter(); f.dateFormat = "d MMM yyyy"
+        // (the plan's own `use` of this skill is no step of it)
+        let body = lines.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && !$0.hasPrefix("#") && planWords($0).first?.lowercased() != "use" }
+        while kept.last?.isEmpty == true { kept.removeLast() }
+        kept += ["", "def \(job)", "# a job that worked here, kept \(f.string(from: Date()))"] + body.map { "  " + $0 } + ["end", ""]
+        try kept.joined(separator: "\n").write(toFile: path, atomically: true, encoding: .utf8)
+        return "kept as the step `\(job)` of the skill for \(skillKey(here)): `screen \(name) replay \(job)` runs it again, its steps checked as a plan's, with no thinking between them"
+    }
+
+    /// The steps a plan knows by themselves; any other is a step of a skill's own.
+    var builtInSteps: Set<String> { ["in", "use", "click", "drag", "stroke", "hover", "key", "type", "set", "scroll", "wait", "gone", "expect", "colour-at", "color-at", "js", "menu", "shot", "checkpoint", "restore"] }
+    /// Whether a skill's own step draws: drags or strokes, or presses at the points it is given ($1), itself or through
+    /// another of its steps. Only such a step is looked at to see whether it changed anything.
+    func drawsIn(_ s: Skill, _ step: String, depth: Int) -> Bool {
+        guard depth < 8, let d = s.defs[step] ?? s.defs[step.lowercased()] else { return false }
+        return d.body.contains { line in
+            let w = planWords(line), v = w.first?.lowercased() ?? ""
+            if ["drag", "stroke"].contains(v) { return true }
+            if v == "click" { return w.dropFirst().contains { $0.hasPrefix("$") } }
+            return !builtInSteps.contains(v) && drawsIn(s, w.first ?? "", depth: depth + 1)
+        }
+    }
+
+    // MARK: recording
+
+    /// A step for the plan being recorded, as the screen's own words say it.
+    func keep(_ line: String) {
+        guard recorded != nil else { return }
+        recorded!.append((Date(), line))
+    }
+    func recordAnswer(_ words: [String]) throws -> String {
+        let first = words.first ?? ""
+        if first == "start" {
+            recorded = []; keyGuard.record(true)
+            return "recording: each step the person takes on the screen with their hands on it (View screen's Take control), and each of yours, is kept as a line of a plan until `screen \(name) record stop FILE`, which writes it. Typing into a password field is never kept"
+        }
+        if first == "stop" {
+            guard let got = recorded else { throw PlanStop(why: "nothing is being recorded: `screen \(name) record start` starts it") }
+            let keys = keyGuard.record(false)
+            recorded = nil
+            var all = got.map { (at: $0.0, line: $0.1) }
+            // the person's keys: letters run together as one `type`, other keys each a `key`, a password field's never kept
+            var run = "", runAt = Date.distantPast
+            func flush() { if !run.isEmpty { all.append((runAt, "type \(planQuote(run))")); run = "" } }
+            for k in keys {
+                if k.isSecret { flush(); if all.last?.line.hasPrefix("# typed into a password field") != true { all.append((k.at, "# typed into a password field: not kept")) }; continue }
+                let mods = k.flags.intersection([.maskCommand, .maskControl, .maskAlternate])
+                if mods.isEmpty, let name = keyName(k.code) { flush(); all.append((k.at, "key \(name)")); continue }
+                if mods.isEmpty, !k.text.isEmpty, k.text.unicodeScalars.allSatisfy({ $0.value >= 32 }) { if run.isEmpty { runAt = k.at }; run += k.text; continue }
+                flush()
+                var combo = [String]()
+                if k.flags.contains(.maskCommand) { combo.append("cmd") }; if k.flags.contains(.maskControl) { combo.append("ctrl") }
+                if k.flags.contains(.maskAlternate) { combo.append("alt") }; if k.flags.contains(.maskShift) { combo.append("shift") }
+                let base = keyName(k.code) ?? (k.text.isEmpty ? "" : k.text.lowercased())
+                if !base.isEmpty { all.append((k.at, "key \((combo + [base]).joined(separator: "+"))")) }
+            }
+            flush()
+            all.sort { $0.at < $1.at }
+            let body = ["# Recorded on the screen \(name), \(ISO8601DateFormatter().string(from: Date())): `screen NAME do FILE` runs it again.", "# Points are the screen's own; put `in css SELECTOR` first and change them to the page's own to make it a skill's step."] + all.map(\.line)
+            guard words.count > 1 else { return body.joined(separator: "\n") }
+            let path = words[1].hasPrefix("/") ? words[1] : FileManager.default.currentDirectoryPath + "/" + words[1]
+            try? FileManager.default.createDirectory(atPath: (path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+            guard FileManager.default.createFile(atPath: path, contents: (body.joined(separator: "\n") + "\n").data(using: .utf8)) else { throw PlanStop(why: "could not write \(path)") }
+            return "wrote \(path): \(all.count) step\(all.count == 1 ? "" : "s")"
+        }
+        return recorded == nil ? "not recording: `screen \(name) record start` starts it" : "recording, \(recorded!.count) steps kept so far: `screen \(name) record stop FILE` writes them"
+    }
+    func planQuote(_ s: String) -> String { s.contains("\"") ? "'" + s + "'" : "\"" + s + "\"" }
+    func keyName(_ code: CGKeyCode) -> String? {
+        [36: "enter", 76: "enter", 48: "tab", 53: "escape", 51: "backspace", 117: "delete", 123: "left", 124: "right", 125: "down", 126: "up", 115: "home", 119: "end", 116: "pageup", 121: "pagedown"][Int(code)]
+    }
+    /// The line a step of the task's own is kept as while recording.
+    func lineOf(_ req: [String: Any]) -> String? {
+        func n(_ k: String) -> String { let v = (req[k] as? NSNumber)?.doubleValue ?? 0; return v == v.rounded() ? String(Int(v)) : String(v) }
+        let words = req["words"] as? String
+        switch req["do"] as? String ?? "" {
+        case "click": return "click " + (words.map(planQuote) ?? "\(n("x")) \(n("y"))") + (req["double"] as? Bool == true ? " --double" : req["triple"] as? Bool == true ? " --triple" : "") + (req["right"] as? Bool == true ? " --right" : "")
+        case "drag": return req["from"] != nil ? "drag \(planQuote(req["from"] as? String ?? "")) to \(planQuote(req["to"] as? String ?? ""))" : "drag \(n("x")),\(n("y")) \(n("x2")),\(n("y2"))"
+        case "stroke": return "stroke " + ((req["points"] as? [[NSNumber]]) ?? []).map { "\($0[0]),\($0[1])" }.joined(separator: " ") + (req["smooth"] as? Bool == true ? " --smooth" : "")
+        case "type": return req["quiet"] as? Bool == true ? "# typed a saved detail: not kept" : "type \(planQuote(req["text"] as? String ?? ""))"
+        case "key": return "key " + (req["keys"] as? [String] ?? []).joined(separator: " ")
+        case "set": return req["quiet"] as? Bool == true ? "# set a saved detail: not kept" : "set \(planQuote(words ?? "")) \(planQuote(req["value"] as? String ?? ""))"
+        case "hover": return "hover " + (words.map(planQuote) ?? "\(n("x")) \(n("y"))")
+        case "menu": return "menu " + (req["path"] as? [String] ?? []).joined(separator: " > ")
+        case "js": return "js " + (req["code"] as? String ?? "")
+        default: return nil
+        }
+    }
+}
+
 // MARK: - Start
 
 var args = Array(CommandLine.arguments.dropFirst())
@@ -5872,6 +6861,14 @@ case "shot":
         guard n.count == 2 || n.count == 4 else { fail("screen: --zoom takes X Y, the middle of the part to draw large, and its width and height if not 320 by 200", 2) }
         req["zoom"] = n; rest.removeSubrange(i...(i + n.count))
     }
+    if flag("--changed") { req["changed"] = true }
+    if let b = option("--beside") { req["beside"] = whole(b) }
+    if let i = rest.firstIndex(of: "--over") {
+        let n = rest.count > i + 5 ? rest[(i + 2)...(i + 5)].compactMap { Double($0) } : []
+        guard n.count == 4 else { fail("screen: --over takes a picture's file and X Y WIDTH HEIGHT, the part of the screen to lay it over", 2) }
+        req["over"] = ["path": whole(rest[i + 1]), "box": n]; rest.removeSubrange(i...(i + 5))
+    }
+    if let o = option("--opacity"), var over = req["over"] as? [String: Any] { over["opacity"] = Double(o) ?? 0.4; req["over"] = over }
     guard rest.count == 1 else { fail("screen: shot takes the picture's file, OUT.png", 2) }
     req["path"] = whole(rest[0])
     ask(name, req)
@@ -5886,8 +6883,8 @@ case "look":
     ask(name, ["do": "look", "words": rest.joined(separator: " "), "all": all, "wait": secs, "gone": gone, "whole": isWhole])
 case "click":
     let right = flag("--right"), double = flag("--double"), triple = flag("--triple"), reader = flag("--reader"), pointer = flag("--pointer"), quiet = flag("--quiet")
-    let with = ["shift", "cmd", "alt", "ctrl"].filter { flag("--" + $0) }, near = option("--near") ?? ""
-    var req: [String: Any] = ["do": "click", "right": right, "double": double, "triple": triple, "reader": reader, "pointer": pointer, "quiet": quiet, "with": with, "near": near]
+    let with = ["shift", "cmd", "alt", "ctrl"].filter { flag("--" + $0) }, near = option("--near") ?? "", inPart = option("--in") ?? ""
+    var req: [String: Any] = ["do": "click", "right": right, "double": double, "triple": triple, "reader": reader, "pointer": pointer, "quiet": quiet, "with": with, "near": near, "in": inPart]
     if rest.count == 2, rest.allSatisfy({ Double($0) != nil }) { req["x"] = Double(rest[0])!; req["y"] = Double(rest[1])! }
     else if !rest.isEmpty, Double(rest[0]) == nil { req["words"] = rest.joined(separator: " ") }
     else { fail("screen: click takes X Y, or the name of a part `look` reads\n" + usage, 2) }
@@ -5908,13 +6905,13 @@ case "tab":
     guard !rest.isEmpty else { fail("screen: tab takes a tab's number or words of its name: `screen NAME tabs` lists them", 2) }
     ask(name, ["do": "tab", "words": rest.joined(separator: " ")])
 case "drag":
-    let pointer = flag("--pointer"), quiet = flag("--quiet"), with = ["shift", "cmd", "alt", "ctrl"].filter { flag("--" + $0) }
-    if rest.count == 4, rest.allSatisfy({ Double($0) != nil }) { let n = numbers(4); ask(name, ["do": "drag", "x": n[0], "y": n[1], "x2": n[2], "y2": n[3], "pointer": pointer, "quiet": quiet, "with": with]) }
+    let pointer = flag("--pointer"), quiet = flag("--quiet"), with = ["shift", "cmd", "alt", "ctrl"].filter { flag("--" + $0) }, inPart = option("--in") ?? ""
+    if rest.count == 4, rest.allSatisfy({ Double($0) != nil }) { let n = numbers(4); ask(name, ["do": "drag", "x": n[0], "y": n[1], "x2": n[2], "y2": n[3], "pointer": pointer, "quiet": quiet, "with": with, "in": inPart]) }
     // a stroke through more points: drag X1 Y1 X2 Y2 X3 Y3 ... (a curve, a freehand line, up to 200 points)
     if rest.count >= 6, rest.count % 2 == 0, rest.allSatisfy({ Double($0) != nil }) {
         guard rest.count <= 400 else { fail("screen: a drag goes through at most 200 points: split the stroke in two", 2) }
         let n = rest.map { Double($0)! }
-        ask(name, ["do": "drag", "path": stride(from: 0, to: n.count, by: 2).map { [n[$0], n[$0 + 1]] }, "x": n[0], "y": n[1], "x2": n[n.count - 2], "y2": n[n.count - 1], "pointer": pointer, "quiet": quiet, "with": with])
+        ask(name, ["do": "drag", "path": stride(from: 0, to: n.count, by: 2).map { [n[$0], n[$0 + 1]] }, "x": n[0], "y": n[1], "x2": n[n.count - 2], "y2": n[n.count - 1], "pointer": pointer, "quiet": quiet, "with": with, "in": inPart])
     }
     // by name: drag "Write report" to Done
     guard let i = rest.firstIndex(of: "to"), i > 0, i < rest.count - 1 else { fail("screen: drag takes X1 Y1 X2 Y2 (more pairs for a stroke through them), or the names of two parts with `to` between them", 2) }
@@ -5943,6 +6940,42 @@ case "key":
     let quiet = flag("--quiet")
     guard !rest.isEmpty else { fail("screen: key takes keys, such as enter or cmd+a", 2) }
     ask(name, ["do": "key", "keys": rest, "quiet": quiet])
+case "do":
+    // a plan: a file of steps, one a line, or - for one on the input
+    let keep = flag("--keep-going"), quiet = flag("--quiet"), from = Int(option("--from") ?? "1") ?? 1, shotTo = option("--shot").map(whole) ?? "", save = option("--save") ?? ""
+    guard rest.count == 1 else { fail("screen: do takes a plan's file, or - for one on its input: one step a line, as `click 120 300`, `stroke 10,10 40,30 80,20`, `key enter`\n" + usage, 2) }
+    let plan: String
+    if rest[0] == "-" { plan = String(data: FileHandle.standardInput.readDataToEndOfFile(), encoding: .utf8) ?? "" }
+    else if let t = try? String(contentsOfFile: rest[0], encoding: .utf8) { plan = t }
+    else { fail("screen: could not read the plan \(rest[0])", 2) }
+    // (how far it has got, a line when that changes, as a long command says it)
+    if !asJSON {
+        let progress = "\(screensDir)/\(name).plan"
+        Thread.detachNewThread {
+            var said = ""
+            while true {
+                usleep(2_000_000)
+                if let t = try? String(contentsOfFile: progress, encoding: .utf8), !t.isEmpty, t != said { said = t; print("progress: \(t.trimmingCharacters(in: .whitespacesAndNewlines)) steps of the plan done"); fflush(stdout) }
+            }
+        }
+    }
+    ask(name, ["do": "do", "plan": plan, "from": from, "keep": keep, "quiet": quiet, "shot": shotTo, "save": save])
+case "replay":
+    // a job kept with `do --save`, run again as a plan of one step: the skill's of the site or app in front, or of --on SITE
+    let on = option("--on") ?? "", quiet = flag("--quiet")
+    guard !rest.isEmpty else { fail("screen: replay takes a job's name, kept with `do PLAN --save NAME`, and its words if it takes any; --on SITE for the skill of a site not in front", 2) }
+    ask(name, ["do": "do", "plan": (on.isEmpty ? "" : "use \(on)\n") + rest.joined(separator: " "), "from": 1, "keep": false, "quiet": quiet, "shot": ""])
+case "film":
+    ask(name, ["do": "film"])
+case "stroke":
+    let quiet = flag("--quiet")
+    guard rest.count >= 2 else { fail("screen: stroke takes two points or more, X,Y X,Y ..., and --smooth for a curve through them, --in PART for points inside a part", 2) }
+    ask(name, ["do": "stroke", "words": rest, "quiet": quiet])
+case "colour-at", "color-at":
+    guard !rest.isEmpty else { fail("screen: colour-at takes points, X,Y X,Y ..., or a part, and --in PART for points inside a part", 2) }
+    ask(name, ["do": "colour-at", "words": rest])
+case "skill", "record", "checkpoint", "restore":
+    ask(name, ["do": verb, "words": rest])
 case "accounts":
     ask(name, ["do": "accounts"])
 case "browser":

@@ -1,0 +1,117 @@
+# jspaint.app: Paint in the browser, a copy of Windows Paint
+- The picture is the page's `.main-canvas`. Start a plan with `in css .main-canvas`: every point after it is in the picture's own pixels, 0,0 its top left.
+- Press a tool by its name: `tool Polygon` (Free-Form Select, Select, Eraser/Color Eraser, Fill With Color, Pick Color, Magnifier, Pencil, Brush, Airbrush, Text, Line, Curve, Rectangle, Polygon, Ellipse, Rounded Rectangle).
+- A shape's style is chosen for each tool on its own: `style 1` outline, `style 2` outline and fill, `style 3` fill only, after the tool. A fill-only shape takes the main colour.
+- `colour R G B` mixes a colour in Colors > Edit Colors, makes it the main colour and checks the main colour box after. Each mix overwrites a box of the palette, black too: that changes the palette only, not the picture.
+- A polygon with a point on the picture's very edge draws nothing: keep points a pixel inside, 0 to width - 1. A shape wholly outside the picture raises an "Internal application error" box: press its OK.
+- The polygon tool drags its first edge, clicks each further point and double-clicks the last (`poly` does it). The curve tool drags from start to end, then clicks the bend twice or two bends (`curve` does it).
+- `size W H` sets the picture's size (Image > Attributes). `save NAME` saves it as NAME.png in ~/Downloads (File > Save As), with no window of the Mac's.
+- A browser add-on may raise an "ethereum" error box as the page loads: press its OK. Its winter theme may show a Grinch: Extras > Themes changes it.
+- The text tool's first use asks to use the fonts on this computer: press Block. Its options give the text a see-through background.
+- Read what was painted with `colour X,Y` (in a plan, after `in css .main-canvas`), not from the page's canvases.
+
+def tool NAME
+# presses a tool by its name, as Polygon or "Fill With Color"
+  click css ".tool[title^='$*']"
+end
+
+def style N
+# the shape style of the tool in front: 1 outline, 2 outline and fill, 3 fill only
+  click css ".choose-shape-style .chooser-option" #$1
+end
+
+def width N
+# the line width of the line or curve tool, 1 (thinnest) to 5
+  click css ".choose-stroke-size .chooser-option" #$1
+end
+
+def colour R G B
+# mixes the colour in Edit Colors and makes it the main colour
+  click css .colors-menu-button
+  click css ".menu-item::text(Edit Colors)"
+  wait css .define-custom-colors-button 5
+  click css .define-custom-colors-button
+  wait css ".window input.inset-deep" 5
+  set css ".window input.inset-deep" #4 $1
+  set css ".window input.inset-deep" #5 $2
+  set css ".window input.inset-deep" #6 $3
+  click css "button.default::text(OK)"
+  gone css .define-custom-colors-button 5
+  expect colour css .swatch.foreground-color $1,$2,$3 10
+end
+
+def fill X,Y
+# fills the area around X,Y with the main colour
+  tool "Fill With Color"
+  click $1
+end
+
+def poly X,Y X,Y X,Y ...
+# a fill-only polygon in the main colour through the points
+  tool Polygon
+  style 3
+  drag $1 $2
+  click $3..-2
+  click $-1 --double
+end
+
+def ellipse X1,Y1 X2,Y2
+# a fill-only ellipse in the main colour, in the box from one corner to the other
+  tool Ellipse
+  style 3
+  drag $1 $2
+end
+
+def rect X1,Y1 X2,Y2
+# a fill-only rectangle in the main colour, from one corner to the other
+  tool Rectangle
+  style 3
+  drag $1 $2
+end
+
+def line W X1,Y1 X2,Y2
+# a straight line W wide (1 to 5)
+  tool Line
+  width $1
+  drag $2 $3
+end
+
+def curve W X1,Y1 X2,Y2 BEND [BEND2]
+# a curve W wide from one end to the other, bent towards one point or two
+  tool Curve
+  width $1
+  drag $2 $3
+  click $4
+  click $-1
+end
+
+def brush X,Y X,Y ...
+# a smooth brush stroke through the points, in the main colour
+  tool Brush
+  stroke $* --smooth
+end
+
+def pencil X,Y X,Y ...
+# a thin pencil line through the points
+  tool Pencil
+  stroke $*
+end
+
+def size W H
+# sets the picture's size in pixels
+  click css .image-menu-button
+  click css ".menu-item::text(Attributes)"
+  wait Width 5
+  set Width $1
+  set Height $2
+  click css "button::text(OK)"
+end
+
+def save NAME
+# saves the picture as NAME.png in ~/Downloads
+  click css .file-menu-button
+  click css ".menu-item::text(Save As)"
+  wait "File name" 5
+  set "File name" "$*"
+  click css "button::text(Save)"
+end

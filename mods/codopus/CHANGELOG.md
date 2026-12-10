@@ -2,6 +2,18 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.490 · 10 December 2026
+- A task's screen now runs many steps in one go: a whole drawing's strokes or a form's fields are one plan, pressed at a hand's pace with no reading of the page between steps, and it stops at the line that failed or drew nothing, so mistakes show at once instead of minutes later.
+- Tasks can draw curved strokes through many points in one step, aim at a page's parts by name, and count points from inside a picture rather than from the screen's corner.
+- What a task learns on a site or in an app is kept as a shared skill that every later task reads and adds to, with steps of its own; Paint in the browser comes with one that picks tools, mixes colours and draws shapes in single steps.
+- A task can read the colour at any point without a picture, take a picture of only what changed, and set its drawing beside or under a reference picture.
+- A task can keep a checkpoint of a page's drawing and fields and go back to it.
+- What you do by hand on a task's screen with Take control can be recorded as steps a task plays again.
+- Each press, typing or field set in a plan is checked: the plan stops at the first that changed nothing, and says when all of them worked.
+- A plan that did a job on a site can be kept as a step of that site's skill and run again later in one command, with no thinking between its steps.
+- Each task's screen keeps a film, a small picture after every step with what the step was, and writes a page to go through it with a slider.
+- After every step a task takes, its screen checks that nothing reached your own screen: an app of the task's come in front of yours, or your pointer moved onto the task's screen, is put back and said.
+
 ## 0.2.489 · 10 December 2026
 - On a task's screen, small buttons that only show a name when you rest the pointer on them, such as Paint's 16 tools, are now read by that name, so a task presses "Rectangle" or "Pencil" instead of guessing where they are.
 - One drag on a task's screen can now pass through many points, so a curve or an outline is drawn in a single stroke instead of many straight ones, and Shift or another key can be held during it for a perfect square or circle.

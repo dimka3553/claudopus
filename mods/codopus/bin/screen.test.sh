@@ -250,7 +250,7 @@ ok 'Enter on the payment'"'"'s button is held' '[ "$code" = 7 ] && [ "$(title)" 
 out=$("$screen" t js "document.querySelector('button').click()" 2>&1); code=$?
 ok 'a script that presses it is held' '[ "$code" = 7 ] && [ "$(title)" = ready ]'
 out=$("$screen" t aim click Review 2>&1)
-ok 'a harmless press on the same page needs nothing, and goes through' '[ "$out" = "{\"need\":false}" ] && "$screen" t click Review >/dev/null && [ "$(title)" = reviewed ]'
+ok 'a harmless press on the same page needs nothing, and goes through' 'echo "$out" | grep -qF "\"need\":false" && ! echo "$out" | grep -qF "\"need\":true" && "$screen" t click Review >/dev/null && [ "$(title)" = reviewed ]'
 # an app or a folder not on the person's list waits for their press on a card that allows it; one on it, or a file in a folder
 # on it, needs nothing
 out=$("$screen" t aim app Mail 2>&1)
@@ -277,6 +277,54 @@ ok 'look --json gives the parts with their short names, as JSON' 'echo "$out" | 
 out=$("$screen" t click e999999 --json); code=$?
 ok 'a short name that names nothing is refused, in JSON too' '[ "$code" = 1 ] && echo "$out" | grep -qF "\"ok\":false" && echo "$out" | grep -q "no part is called e999999"'
 ok 'what was done is kept in the saved log, the held press too' '"$screen" actions 40 | grep -q "click $ana .*(done)" && "$screen" actions 40 | grep -q "click Send payment.*(held for the person.s press)" && "$screen" actions 40 | grep -q "app Mail.*(held for the person.s press)"'
+# a plan: many steps in one ask, at a hand's pace, its points counted from a part of the page; a step that draws nothing stops it at
+# its line; a skill's own steps run by name; the colour at a point read from the screen; what changed drawn large; a checkpoint of
+# the drawing put back; and each step kept while recording
+cat > "$tmp/draw.html" <<'HTML'
+<!doctype html><meta charset=utf-8><title>draw test</title><style>body{margin:0}#c{position:absolute;left:40px;top:40px;border:1px solid #888}</style>
+<canvas id=c width=400 height=300></canvas><input id=f style="position:absolute;left:40px;top:360px;width:200px">
+<script>
+const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 400, 300); x.strokeStyle = '#c02020'; x.lineWidth = 8
+let down = false
+c.onpointerdown = e => { down = true; x.beginPath(); x.moveTo(e.offsetX, e.offsetY) }
+c.onpointermove = e => { if (down) { x.lineTo(e.offsetX, e.offsetY); x.stroke() } }
+c.onpointerup = () => { down = false }
+</script>
+HTML
+# (the colour at a point of the drawing, read by a script, which sees the page but not the page's own names)
+px() { "$screen" t js "Array.from(document.getElementById('c').getContext('2d').getImageData($1, $2, 1, 1).data).slice(0, 3).join(',')"; }
+mkdir -p "$tmp/screens/skills"
+printf '# draw test\nA test page.\n\ndef bar X1,Y1 X2,Y2\n# a red bar\n  stroke $1 $2\nend\n' > "$tmp/screens/skills/draw.skill"
+"$screen" t browser "file://$tmp/draw.html" >/dev/null 2>&1
+printf 'in css #c\nstroke 20,20 120,20 120,120\nuse draw\nbar 200,200 300,200\nset css #f hello\n' > "$tmp/one.plan"
+began=$(date +%s); out=$("$screen" t do "$tmp/one.plan" 2>&1); code=$?
+ok 'a plan runs its steps in one ask: a stroke inside the drawing, a skill'"'"'s own step and a field set by CSS' '[ "$code" = 0 ] && echo "$out" | grep -q "^ran 5 steps" && [ "$(px 70 20)" = "192,32,32" ] && [ "$(px 250 200)" = "192,32,32" ] && [ "$("$screen" t js "document.getElementById(\"f\").value")" = hello ] && [ $(($(date +%s) - began)) -le 15 ]'
+printf 'in css #c\nstroke 20,250 60,250\nstroke 20,250 60,250\nstroke 20,280 60,280\n' > "$tmp/two.plan"
+out=$("$screen" t do "$tmp/two.plan" 2>&1); code=$?
+ok 'a stroke that changes nothing in the drawing stops the plan at its line, the steps after it not done' '[ "$code" = 1 ] && echo "$out" | grep -q "stopped at line 3" && echo "$out" | grep -q "changed nothing" && [ "$(px 40 250)" = "192,32,32" ] && [ "$(px 40 280)" = "255,255,255" ]'
+out=$("$screen" t do "$tmp/two.plan" --from 4 2>&1)
+ok 'and runs again from a line' 'echo "$out" | grep -q "^ran 1 step in" && [ "$(px 40 280)" = "192,32,32" ]'
+out=$("$screen" t colour-at 70,20 --in "css #c" 2>&1)
+ok 'the colour at a point is read from the screen' 'echo "$out" | grep -Eq "^70,20 #c0[12][0-9a-f]{3}"'
+out=$("$screen" t shot "$tmp/changed.png" --changed 2>&1)
+ok 'a picture of only what the last plan changed is drawn large' 'echo "$out" | grep -q "what changed since" && [ -s "$tmp/changed.png" ]'
+printf 'in css #c\nstroke 500,500 520,520\n' > "$tmp/off.plan"
+out=$("$screen" t do "$tmp/off.plan" 2>&1); code=$?
+ok 'a stroke wholly outside the drawing stops before it is made' '[ "$code" = 1 ] && echo "$out" | grep -q "outside the part"'
+"$screen" t checkpoint clean >/dev/null; "$screen" t stroke 20,150 380,150 --in "css #c" >/dev/null; out=$("$screen" t restore clean 2>&1)
+ok 'a checkpoint puts the drawing back as it was' 'echo "$out" | grep -q "back to \"clean\"" && [ "$(px 200 150)" = "255,255,255" ]'
+"$screen" t record start >/dev/null; "$screen" t stroke 20,60 80,60 --in "css #c" --quiet >/dev/null; "$screen" t record stop "$tmp/rec.plan" >/dev/null
+ok 'a step taken while recording is kept as a plan'"'"'s line' 'grep -q "^stroke " "$tmp/rec.plan"'
+printf 'click 900,650\nclick 900,650\nclick 900,650\n' > "$tmp/press.plan"
+out=$("$screen" t do "$tmp/press.plan" 2>&1); code=$?
+ok 'a press in a plan that changes nothing stops it at its line' '[ "$code" = 1 ] && echo "$out" | grep -q "stopped at line [12] " && echo "$out" | grep -q "the press missed"'
+out=$(printf 'in css #c\nuse draw\nbar 20,200 60,200\n' | "$screen" t do - --save mark 2>&1)
+"$screen" t js "const x = document.getElementById('c').getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 180, 400, 40)" >/dev/null
+ok 'a plan that worked is kept as a step of the skill, and run again by its name' 'echo "$out" | grep -q "kept as the step .mark." && grep -q "^def mark" "$tmp/screens/skills/draw.skill" && "$screen" t replay mark --on draw >/dev/null && [ "$(px 40 200)" = "192,32,32" ]'
+out=$("$screen" t film 2>&1); film=$(echo "$out" | head -1)
+ok 'the screen keeps a film: a picture after each step with its line, and a page to go through them' '[ -s "$film" ] && [ "$(ls "$(dirname "$film")"/*.jpg | wc -l)" -ge 5 ] && grep -q "bar 20,200 60,200" "$(dirname "$film")/index.tsv"'
+out=$("$screen" t skill draw 2>&1)
+ok 'a skill is read with its notes and its own steps' 'echo "$out" | grep -q "A test page" && echo "$out" | grep -q "bar X1,Y1 X2,Y2"'
 # a Mac app: its window, opened on the person's screen, comes to the task's; told it has the keys, it takes itself for the app in
 # front (its menu items that need that are not greyed out, its shortcut works) while the person's own app stays in front; a
 # click on its button and typing into its field land. A second app of the screen is told so too, the first staying so.
