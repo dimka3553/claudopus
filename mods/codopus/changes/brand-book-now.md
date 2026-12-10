@@ -1,0 +1,2 @@
+- The brand book at codopus.ai/brand shows Codopus as it is today: the task screen with its chat, a task's own screen as a row with View screen, blocked steps as plain "Can I …?" permission cards, payment cards that say Charge, Refund or Send, Touch ID and captcha questions, a task doing a set-up in Terminal on its own screen, results with their links, and temperatures only under the pointer
+- Its voice chapter now holds the words Codopus really shows, not proposed ones
