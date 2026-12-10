@@ -11,6 +11,7 @@
 // everything on their display, full-screen apps too; with control taken their clicks, scrolls and drags there are the Mac's own
 // at the matching point of the screen, and their keys go to the screen's app in front. Nothing ever leaves the screen.
 import AppKit
+import Carbon
 import CoreGraphics
 import CryptoKit
 import Darwin
@@ -39,12 +40,14 @@ screen NAME look [WORDS]            read what is on the screen as a screen reade
                                     (clickable), what the icon of a button with no name is called, a list's choices, what can
                                     be dragged, what scrolls and how far, the words drawn in a canvas, whether the page is
                                     still loading, and what it said since your last step though it be gone again (a message
-                                    in a corner). WORDS keeps the lines that hold them
+                                    in a corner). In an app that names next to nothing to a screen reader (Blender, a game),
+                                    the words drawn in its window, read off its picture, each with a short name to click.
+                                    WORDS keeps the lines that hold them
           --wait [S]                with WORDS: for up to S seconds, until they show; with none: until the page has settled
           --gone --wait [S]         until nothing reads WORDS any more (a spinner, "Saving")
           --whole                   all of it again: a page looked at whole a second time is told by what changed since
 screen NAME shot OUT.png            a picture of the whole screen
-          --zoom X Y [W H]          the part around X Y drawn large, with the screen's X and Y along its edges: for a small
+          --zoom X Y [W H]          the part whose middle is X Y (W by H, 320 by 200) drawn large, with the screen's X and Y along its edges: for a small
                                     or crowded part, to see it and to aim at it
           --marks                   with a number on each part that takes a press, and what each number is
           --box X Y W H             with that part outlined in red
@@ -101,7 +104,14 @@ screen NAME do PLAN|-               run a file of steps, one a line (# for a not
                                       css SEL [#N]          a part of the page by CSS, the Nth that shows; SEL::text(WORDS)
                                                             keeps those that read WORDS: click css ".tool[title=Brush]"
                                       wait S | wait WORDS [S] | wait css SEL [S] | gone WORDS [S]
-                                      expect WORDS | expect colour POINT #rrggbb [TOLERANCE]   stops the plan if not so
+                                      STEP => WHAT          a step and what it must do, checked once it ran (several =>
+                                                            may follow): [shows] WORDS, gone WORDS, changes [PLACE],
+                                                            same PLACE (what it must leave alone), value PART TEXT, colour
+                                                            POINT #rrggbb; PLACE is X,Y,W,H, two corners or a part; each
+                                                            waits up to --within S (3). Not so: the plan stops there and
+                                                            says what the step did instead. As in: key shift+d => shows
+                                                            Duplicate, key f3 => shows Search, type -0.95 => value e40 -0.95
+                                      expect WHAT           the same, on a line of its own after the step
                                       colour-at POINTS      what colour is there, said at the end
                                       use SITE              the steps of that site's or app's skill (the one in front by itself)
                                       NAME WORDS...         a step of the skill's own (`skill` lists them)
@@ -219,7 +229,14 @@ func unixAddress(_ path: String) -> sockaddr_un {
 
 /// One ask of a screen's program over its socket, and its answer; nil with why when it is not there or did not answer.
 func request(_ name: String, _ req: [String: Any]) -> (res: [String: Any]?, state: [String: Any]?, why: String) {
-    guard let st = readState(name), let pid = st["pid"] as? Int, isAlive(Int32(pid)), let sock = st["sock"] as? String else {
+    var state = readState(name)
+    // a screen still starting is waited for, up to half a minute, as its start says it is ready only once it is (10 Dec: a
+    // task's first step, sent as the start was under way, was told the screen is not there)
+    let until = Date().addingTimeInterval(30)
+    while !(state.flatMap { $0["pid"] as? Int }.map { isAlive(Int32($0)) } ?? false), Date() < until, isStarting(name) {
+        usleep(300_000); state = readState(name)
+    }
+    guard let st = state, let pid = st["pid"] as? Int, isAlive(Int32(pid)), let sock = st["sock"] as? String else {
         return (nil, nil, "screen: \"\(name)\" is not there. Start it first, in the background: screen \(name) start")
     }
     let fd = socket(AF_UNIX, SOCK_STREAM, 0)
@@ -236,6 +253,16 @@ func request(_ name: String, _ req: [String: Any]) -> (res: [String: Any]?, stat
     while true { let n = read(fd, &buf, buf.count); if n <= 0 { break }; got.append(buf, count: n) }
     guard let res = (try? JSONSerialization.jsonObject(with: got)) as? [String: Any] else { return (nil, st, "screen: \"\(name)\" ended before it answered") }
     return (res, st, "")
+}
+
+/// Whether a `screen NAME start` is under way on this Mac, its screen not made yet
+func isStarting(_ name: String) -> Bool {
+    let p = Process(), out = Pipe()
+    p.executableURL = URL(fileURLWithPath: "/bin/ps"); p.arguments = ["-axo", "args="]; p.standardOutput = out
+    guard (try? p.run()) != nil else { return false }
+    let text = String(data: out.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+    p.waitUntilExit()
+    return text.split(separator: "\n").contains { $0.contains("screen \(name) start") }
 }
 
 func ask(_ name: String, _ req: [String: Any], waits: Bool = false) -> Never {
@@ -260,47 +287,102 @@ func ask(_ name: String, _ req: [String: Any], waits: Bool = false) -> Never {
 }
 
 // MARK: - Keys
+//
+// A key is sent as the keyboard sends it: the key's own number on the Mac's keyboard layout of the moment (on a Spanish one the
+// minus is the key a US one has the slash on), each modifier pressed and let go as a key of its own around it, and a key such
+// as F3 or an arrow with the marks the Mac gives it (the fn key's, the numeric pad's) and the character the Mac's own apps read
+// for it. (10 Dec, a car built in Blender, which reads the key's number through the layout and keeps which modifiers are
+// down from their own presses: every minus typed as an apostrophe, Shift+D and Cmd+A came as a plain d and a, F3 did nothing.)
 
-struct Key { let mac: CGKeyCode; let key: String; let code: String; let vk: Int; let text: String? }
+struct Key { let mac: CGKeyCode; let key: String; let text: String?; var flags: CGEventFlags = [] }
+/// The function keys' characters, as the Mac gives them to apps (NSF1FunctionKey and the rest)
+let fnChar: [CGKeyCode: UInt16] = {
+    var c: [CGKeyCode: UInt16] = [126: 0xF700, 125: 0xF701, 123: 0xF702, 124: 0xF703, 117: 0xF728, 115: 0xF729, 119: 0xF72B, 116: 0xF72C, 121: 0xF72D, 114: 0xF746]
+    for (i, mac) in [122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111, 105, 107, 113, 106, 64, 79, 80, 90].enumerated() { c[CGKeyCode(mac)] = UInt16(0xF704 + i) }
+    return c
+}()
 let namedKeys: [String: Key] = {
+    let fn: CGEventFlags = [.maskSecondaryFn], arrow: CGEventFlags = [.maskSecondaryFn, .maskNumericPad], pad: CGEventFlags = [.maskNumericPad]
+    func f(_ mac: Int, _ key: String, _ flags: CGEventFlags) -> Key { Key(mac: CGKeyCode(mac), key: key, text: fnChar[CGKeyCode(mac)].map { String(utf16CodeUnits: [$0], count: 1) }, flags: flags) }
     var k: [String: Key] = [
-        "enter": Key(mac: 36, key: "Enter", code: "Enter", vk: 13, text: "\r"), "tab": Key(mac: 48, key: "Tab", code: "Tab", vk: 9, text: nil),
-        "escape": Key(mac: 53, key: "Escape", code: "Escape", vk: 27, text: nil), "backspace": Key(mac: 51, key: "Backspace", code: "Backspace", vk: 8, text: nil),
-        "delete": Key(mac: 117, key: "Delete", code: "Delete", vk: 46, text: nil), "space": Key(mac: 49, key: " ", code: "Space", vk: 32, text: " "),
-        "up": Key(mac: 126, key: "ArrowUp", code: "ArrowUp", vk: 38, text: nil), "down": Key(mac: 125, key: "ArrowDown", code: "ArrowDown", vk: 40, text: nil),
-        "left": Key(mac: 123, key: "ArrowLeft", code: "ArrowLeft", vk: 37, text: nil), "right": Key(mac: 124, key: "ArrowRight", code: "ArrowRight", vk: 39, text: nil),
-        "home": Key(mac: 115, key: "Home", code: "Home", vk: 36, text: nil), "end": Key(mac: 119, key: "End", code: "End", vk: 35, text: nil),
-        "pageup": Key(mac: 116, key: "PageUp", code: "PageUp", vk: 33, text: nil), "pagedown": Key(mac: 121, key: "PageDown", code: "PageDown", vk: 34, text: nil),
+        "enter": Key(mac: 36, key: "Enter", text: "\r"), "tab": Key(mac: 48, key: "Tab", text: "\t"),
+        "escape": Key(mac: 53, key: "Escape", text: "\u{1b}"), "backspace": Key(mac: 51, key: "Backspace", text: "\u{7f}"),
+        "space": Key(mac: 49, key: " ", text: " "),
+        "delete": f(117, "Delete", fn), "help": f(114, "Help", fn),
+        "up": f(126, "ArrowUp", arrow), "down": f(125, "ArrowDown", arrow), "left": f(123, "ArrowLeft", arrow), "right": f(124, "ArrowRight", arrow),
+        "home": f(115, "Home", fn), "end": f(119, "End", fn), "pageup": f(116, "PageUp", fn), "pagedown": f(121, "PageDown", fn),
+        // the numeric pad's own keys, which some apps take for other things than the row of digits (Blender's views)
+        "num.": Key(mac: 65, key: ".", text: ".", flags: pad), "num*": Key(mac: 67, key: "*", text: "*", flags: pad), "num+": Key(mac: 69, key: "+", text: "+", flags: pad),
+        "num/": Key(mac: 75, key: "/", text: "/", flags: pad), "numenter": Key(mac: 76, key: "Enter", text: "\u{3}", flags: pad), "num-": Key(mac: 78, key: "-", text: "-", flags: pad),
+        "num=": Key(mac: 81, key: "=", text: "=", flags: pad), "numclear": Key(mac: 71, key: "Clear", text: "\u{f739}", flags: pad),
     ]
-    k["return"] = k["enter"]; k["esc"] = k["escape"]
-    for (i, mac) in [122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111].enumerated() {
-        k["f\(i + 1)"] = Key(mac: CGKeyCode(mac), key: "F\(i + 1)", code: "F\(i + 1)", vk: 112 + i, text: nil)
-    }
+    for (i, mac) in [82, 83, 84, 85, 86, 87, 88, 89, 91, 92].enumerated() { k["num\(i)"] = Key(mac: CGKeyCode(mac), key: "\(i)", text: "\(i)", flags: pad) }
+    k["return"] = k["enter"]; k["esc"] = k["escape"]; k["forwarddelete"] = k["delete"]; k["pgup"] = k["pageup"]; k["pgdn"] = k["pagedown"]
+    for (i, mac) in [122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111, 105, 107, 113, 106, 64, 79, 80, 90].enumerated() { k["f\(i + 1)"] = f(mac, "F\(i + 1)", fn) }
     return k
 }()
-let macCodes: [Character: CGKeyCode] = [
-    "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, "z": 6, "x": 7, "c": 8, "v": 9, "b": 11, "q": 12, "w": 13, "e": 14, "r": 15, "y": 16, "t": 17,
-    "1": 18, "2": 19, "3": 20, "4": 21, "6": 22, "5": 23, "=": 24, "9": 25, "7": 26, "-": 27, "8": 28, "0": 29, "]": 30, "o": 31, "u": 32, "[": 33,
-    "i": 34, "p": 35, "l": 37, "j": 38, "'": 39, "k": 40, ";": 41, "\\": 42, ",": 43, "/": 44, "n": 45, "m": 46, ".": 47, "`": 50,
-]
-let macToNamed: [CGKeyCode: Key] = Dictionary(namedKeys.values.map { ($0.mac, $0) }, uniquingKeysWith: { a, _ in a })
+/// Keys named by what they are called, for those whose character is awkward to give (`key minus`, `key cmd+plus`)
+let charNames: [String: Character] = ["minus": "-", "hyphen": "-", "dash": "-", "plus": "+", "equal": "=", "equals": "=", "comma": ",", "period": ".", "dot": ".",
+    "slash": "/", "backslash": "\\", "semicolon": ";", "colon": ":", "quote": "'", "apostrophe": "'", "doublequote": "\"", "backquote": "`", "grave": "`",
+    "tilde": "~", "bracketleft": "[", "bracketright": "]", "braceleft": "{", "braceright": "}", "lessthan": "<", "greaterthan": ">", "question": "?",
+    "exclamation": "!", "at": "@", "hash": "#", "dollar": "$", "percent": "%", "caret": "^", "ampersand": "&", "asterisk": "*", "star": "*",
+    "parenleft": "(", "parenright": ")", "underscore": "_", "pipe": "|"]
+
+/// Which key, with which of shift and option, gives each character on the keyboard layout in use now: read from the layout
+/// itself, again whenever the person changes it.
+final class Layout: @unchecked Sendable {
+    static let shared = Layout()
+    private let lock = NSLock()
+    private var id = "", map: [String: (code: CGKeyCode, shift: Bool, alt: Bool)] = [:]
+    private var typed: [String: String] = [:]
+    /// The key and modifiers that type a character, or nil when no key of this layout types it
+    func key(for c: String) -> (code: CGKeyCode, shift: Bool, alt: Bool)? { lock.lock(); defer { lock.unlock() }; fresh(); return map[c] }
+    /// What a key types with these modifiers held, on this layout
+    func text(_ code: CGKeyCode, shift: Bool, alt: Bool) -> String? { lock.lock(); defer { lock.unlock() }; fresh(); return typed["\(code)|\(shift)|\(alt)"] }
+    private func fresh() {
+        guard let src = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue() ?? TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue() else { return }
+        let now = TISGetInputSourceProperty(src, kTISPropertyInputSourceID).map { Unmanaged<CFString>.fromOpaque($0).takeUnretainedValue() as String } ?? ""
+        guard now != id || map.isEmpty else { return }
+        id = now; map = [:]; typed = [:]
+        guard let raw = TISGetInputSourceProperty(src, kTISPropertyUnicodeKeyLayoutData) else { return }
+        let data = Unmanaged<CFData>.fromOpaque(raw).takeUnretainedValue()
+        guard let bytes = CFDataGetBytePtr(data) else { return }
+        let layout = UnsafeRawPointer(bytes).assumingMemoryBound(to: UCKeyboardLayout.self)
+        // plain first, then shift, option, both: the simplest way to a character is the one kept
+        for (shift, alt) in [(false, false), (true, false), (false, true), (true, true)] {
+            let mods = UInt32(((shift ? shiftKey : 0) | (alt ? optionKey : 0)) >> 8) & 0xFF
+            for code in 0..<128 where code != 36 && code != 48 && code != 51 && code != 53 && code != 76 && !(65...92).contains(code) && fnChar[CGKeyCode(code)] == nil {
+                var dead: UInt32 = 0, len = 0, chars = [UniChar](repeating: 0, count: 4)
+                guard UCKeyTranslate(layout, UInt16(code), UInt16(kUCKeyActionDown), mods, UInt32(LMGetKbdType()), OptionBits(kUCKeyTranslateNoDeadKeysBit), &dead, 4, &len, &chars) == noErr, len > 0 else { continue }
+                let s = String(utf16CodeUnits: chars, count: len)
+                guard let u = s.unicodeScalars.first, u.value >= 32, u.value != 127 else { continue }
+                typed["\(code)|\(shift)|\(alt)"] = s
+                if map[s] == nil { map[s] = (CGKeyCode(code), shift, alt) }
+            }
+        }
+    }
+}
 
 struct Stroke { var key: Key; var cmd = false, shift = false, alt = false, ctrl = false
-    var cdpModifiers: Int { (alt ? 1 : 0) | (ctrl ? 2 : 0) | (cmd ? 4 : 0) | (shift ? 8 : 0) }
-    var flags: CGEventFlags { var f = CGEventFlags(); if cmd { f.insert(.maskCommand) }; if shift { f.insert(.maskShift) }; if alt { f.insert(.maskAlternate) }; if ctrl { f.insert(.maskControl) }; return f }
+    var flags: CGEventFlags { var f = key.flags; if cmd { f.insert(.maskCommand) }; if shift { f.insert(.maskShift) }; if alt { f.insert(.maskAlternate) }; if ctrl { f.insert(.maskControl) }; return f }
 }
-func charKey(_ c: Character, shift: Bool) -> Key {
-    let lower = Character(c.lowercased()); let s = String(c)
-    let a = lower.asciiValue ?? 0
-    let code = lower.isLetter && a != 0 ? "Key\(s.uppercased())" : lower.isNumber && a != 0 ? "Digit\(s)" : ""
-    let vk = (lower.isLetter || lower.isNumber) && a != 0 ? Int(Character(s.uppercased()).asciiValue ?? 0) : 0
-    return Key(mac: macCodes[lower] ?? 0xFFFF, key: shift ? s.uppercased() : s, code: code, vk: vk, text: shift ? s.uppercased() : s)
+/// The key that gives a character: its key on the layout in use, with the shift or option it needs. One no key of the
+/// layout gives (a letter of another alphabet) is typed as its character alone.
+func charKey(_ c: Character, shift: Bool, alt: Bool = false) -> (key: Key, shift: Bool, alt: Bool) {
+    let s = String(c), lower = s.lowercased()
+    // a letter with shift is the letter's own key, shifted; a character with shift and option asked for is that key with them
+    if shift || alt, let k = Layout.shared.key(for: lower), !k.shift, !k.alt {
+        return (Key(mac: k.code, key: s, text: Layout.shared.text(k.code, shift: shift, alt: alt) ?? s), shift, alt)
+    }
+    if let k = Layout.shared.key(for: s) { return (Key(mac: k.code, key: s, text: s), shift || k.shift, alt || k.alt) }
+    if s != lower, let k = Layout.shared.key(for: lower), !k.shift { return (Key(mac: k.code, key: s, text: s), true, alt || k.alt) }
+    return (Key(mac: 0xFFFF, key: s, text: s), shift, alt)
 }
 func stroke(_ words: String) -> Stroke? {
     var parts = words.lowercased() == "+" ? ["+"] : words.split(separator: "+", omittingEmptySubsequences: false).map(String.init)
     if words.hasSuffix("++") { parts = Array(parts.dropLast(2)) + ["+"] }
     guard let last = parts.last, !last.isEmpty else { return nil }
-    var st = Stroke(key: Key(mac: 0, key: "", code: "", vk: 0, text: nil))
+    var st = Stroke(key: Key(mac: 0, key: "", text: nil))
     for m in parts.dropLast() {
         switch m.lowercased() {
         case "cmd", "command", "meta": st.cmd = true
@@ -310,9 +392,19 @@ func stroke(_ words: String) -> Stroke? {
         default: return nil
         }
     }
-    if let k = namedKeys[last.lowercased()] { st.key = k } else if last.count == 1 { st.key = charKey(last.first!, shift: st.shift) } else { return nil }
+    let name = last.lowercased()
+    if let k = namedKeys[name] { st.key = k; return st }
+    guard let c = last.count == 1 ? last.first : charNames[name] else { return nil }
+    let (k, shift, alt) = charKey(c, shift: st.shift, alt: st.alt)
+    st.key = k; st.shift = shift; st.alt = alt
     return st
 }
+/// The names `key` takes, said when it is given one it does not
+let keyNamesSaid = "a character (a, 7, -, /, +, which is pressed as the key that types it on this Mac's keyboard layout), or enter, tab, escape, backspace, delete, space, up, down, left, right, home, end, pageup, pagedown, f1 to f20, num0 to num9, num+ num- num* num/ num. numenter, minus, plus, equal, comma, period, slash, backslash, semicolon, quote, backquote; with cmd+, shift+, alt+, ctrl+ before it (cmd+shift+z)"
+
+/// The modifier keys as keys of their own: their number on the keyboard, the mark each gives a key pressed with it, and the
+/// mark of the left-hand key itself
+let modifierKeys: [(code: CGKeyCode, flag: CGEventFlags, side: UInt64)] = [(55, .maskCommand, 0x08), (56, .maskShift, 0x02), (58, .maskAlternate, 0x20), (59, .maskControl, 0x01)]
 
 @_silgen_name("CGEventSetWindowLocation") func CGEventSetWindowLocation(_ event: CGEvent, _ point: CGPoint)
 
@@ -531,7 +623,7 @@ func partKind(_ x: Read, opensOwn: Bool = false) -> String? {
     default: return nil
     }
 }
-let partKinds = ["password field", "list of choices", "scrolling area", "drawn area", "date field", "time field", "busy sign", "menu item", "clickable", "draggable", "dialog", "table", "button", "link", "field", "checkbox", "switch", "tab", "choice", "heading", "text", "picture", "slider"]
+let partKinds = ["drawn text", "password field", "list of choices", "scrolling area", "drawn area", "date field", "time field", "busy sign", "menu item", "clickable", "draggable", "dialog", "table", "button", "link", "field", "checkbox", "switch", "tab", "choice", "heading", "text", "picture", "slider"]
 func oneLine(_ s: String, _ most: Int) -> String {
     let t = s.filter { !"\u{200B}\u{200C}\u{200D}\u{2060}\u{FEFF}".contains($0) }.split(whereSeparator: { $0.isWhitespace || $0.isNewline }).joined(separator: " ")
     return t.count > most ? t.prefix(most) + "…" : t
@@ -1047,6 +1139,41 @@ func wordsDrawn(_ img: CGImage, in region: CGRect? = nil, fast: Bool = false) ->
     }.sorted { $0.r.minY < $1.r.minY - 6 || (abs($0.r.minY - $1.r.minY) <= 6 && $0.r.minX < $1.r.minX) }
 }
 
+/// The words drawn in a picture, as eyes read them, each run of words that belong together with where it is: a line the
+/// reader reads as one is parted where its words stand far apart, as a menu bar's or a row of buttons' do. Small words are read
+/// off the picture drawn twice as large, as an app's own small type is otherwise misread.
+func phrasesDrawn(_ img: CGImage) -> [(text: String, r: CGRect)] {
+    let w = CGFloat(img.width), h = CGFloat(img.height), up: CGFloat = w * h <= 2_400_000 ? 2 : 1
+    var src = img
+    if up > 1, let ctx = CGContext(data: nil, width: Int(w * up), height: Int(h * up), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) {
+        ctx.interpolationQuality = .high
+        ctx.draw(img, in: CGRect(x: 0, y: 0, width: w * up, height: h * up))
+        if let big = ctx.makeImage() { src = big }
+    }
+    let req = VNRecognizeTextRequest()
+    req.recognitionLevel = .accurate; req.usesLanguageCorrection = false
+    guard (try? VNImageRequestHandler(cgImage: src, options: [:]).perform([req])) != nil else { return [] }
+    func box(_ b: CGRect) -> CGRect { CGRect(x: b.minX * w, y: (1 - b.maxY) * h, width: b.width * w, height: b.height * h) }
+    var out: [(text: String, r: CGRect)] = []
+    for o in req.results ?? [] {
+        guard let c = o.topCandidates(1).first, o.confidence >= 0.3 else { continue }
+        let s = c.string
+        var runs: [(text: String, r: CGRect)] = []
+        var at = s.startIndex
+        while at < s.endIndex {
+            guard let wr = s[at...].range(of: "\\S+", options: .regularExpression) else { break }
+            at = wr.upperBound
+            guard let b = (try? c.boundingBox(for: wr))?.boundingBox else { continue }
+            let r = box(b)
+            if let last = runs.last, r.minX - last.r.maxX <= max(r.height, last.r.height) * 0.6, abs(r.midY - last.r.midY) < r.height {
+                runs[runs.count - 1] = (last.text + " " + s[wr], last.r.union(r))
+            } else { runs.append((String(s[wr]), r)) }
+        }
+        out += runs.isEmpty ? [(s, box(o.boundingBox))] : runs
+    }
+    return out.filter { !$0.text.trimmingCharacters(in: .whitespaces).isEmpty }.sorted { $0.r.minY < $1.r.minY - 6 || (abs($0.r.minY - $1.r.minY) <= 6 && $0.r.minX < $1.r.minX) }
+}
+
 /// A picture with a part of it drawn large, and a ruler of the screen's own X and Y along its edges and across it, so a small
 /// part is seen and pressed at its very spot.
 func zoomed(_ img: CGImage, _ region: CGRect) -> CGImage? {
@@ -1454,6 +1581,12 @@ enum Focus { case none, app(pid_t) }
     var planArea: CGRect?
     var planFrom: CGImage? { didSet { planFromAt = Date() } }
     var planFromAt = Date.distantPast
+    /// The screen's picture before a plan's last step, which that step's `=> ...` and an `expect` after it are checked against
+    var stepBefore: CGImage?
+    /// Where the task's pointer last rested, on the screen
+    var pointerAt: CGPoint?
+    /// The words drawn in each window of an app that names nothing to a screen reader, kept while the window looks the same
+    var drawnKept: [Int: (sum: [UInt64], words: [(text: String, r: CGRect)])] = [:]
     var checkpoints: [String: (url: String, data: String)] = [:]
     var recorded: [(Date, String)]?
     var skillsTold = Set<String>()
@@ -2007,7 +2140,7 @@ enum Focus { case none, app(pid_t) }
                 if let refused = await held(.key(req["keys"] as? [String] ?? [])) { return refused }
                 let before = isQuiet ? nil : await snap()
                 for w in req["keys"] as? [String] ?? [] {
-                    guard let st = stroke(w) else { throw Trouble("no key \"\(w)\"") }
+                    guard let st = stroke(w) else { throw Trouble("no key \"\(w)\": a key is \(keyNamesSaid)") }
                     try await press(st)
                     say("Pressed \(w)")
                 }
@@ -2439,7 +2572,56 @@ enum Focus { case none, app(pid_t) }
         let read = await withCheckedContinuation { (c: CheckedContinuation<Walked, Never>) in
             DispatchQueue.global(qos: .userInitiated).async { c.resume(returning: Screen.walk(apps, b, all: all, until: until)) }
         }
-        return partsRead(read, page: page)
+        var got = partsRead(read, page: page)
+        // (each window's drawn words are read under it, after its own parts)
+        for (win, found) in await drawnParts(got.parts) {
+            var drawn = found
+            giveRefs(&drawn)
+            guard let w = got.parts.firstIndex(where: { $0.kind == "window" && abs($0.r.midX - win.midX) < 2 && abs($0.r.midY - win.midY) < 2 }) else { got.parts += drawn; continue }
+            let end = got.parts[(w + 1)...].firstIndex(where: { $0.kind == "window" }) ?? got.parts.endIndex
+            got.parts.insert(contentsOf: drawn, at: end)
+        }
+        return got
+    }
+
+    /// The words drawn in each window of an app of the screen that names next to nothing to a screen reader (Blender, a game,
+    /// an app drawn on a canvas), read off the screen's picture as eyes read them, each a part of its own ("drawn text") with
+    /// its short name, so a task finds and presses its buttons, menus and fields by name there too. A window is read again only
+    /// once its picture has changed. (10 Dec: in Blender `look` read only the window's title, and a task took 33 pictures.)
+    private func drawnParts(_ ps: [Part]) async -> [(win: CGRect, parts: [Part])] {
+        let bpid = browser?.processIdentifier, mine = Set(taskApps().map { $0.processIdentifier })
+        let wins = windowsHere().filter { $0.layer == 0 && $0.pid != bpid && mine.contains($0.pid) }
+        guard !wins.isEmpty, let img = quickPicture() else { drawnKept = [:]; return [] }
+        let k = CGFloat(img.width) / max(1, size.width), whole = CGRect(origin: .zero, size: size)
+        var out: [(win: CGRect, parts: [Part])] = [], seen = Set<Int>(), above: [CGRect] = []
+        // (front to back: what a window in front covers of one behind is that one's, not this one's)
+        defer { for id in drawnKept.keys where !seen.contains(id) { drawnKept[id] = nil } }
+        for w in windowsHere() {
+            defer { above.append(w.r.offsetBy(dx: -bounds.minX, dy: -bounds.minY)) }
+            guard wins.contains(where: { $0.id == w.id }) else { continue }
+            let r = w.r.offsetBy(dx: -bounds.minX, dy: -bounds.minY).intersection(whole)
+            guard !r.isNull, r.width > 60, r.height > 60 else { continue }
+            let named = ps.filter { $0.kind != "window" && $0.isShown && !$0.name.isEmpty && r.contains($0.at) }.count
+            guard named < 5 else { continue }
+            let px = CGRect(x: r.minX * k, y: r.minY * k, width: r.width * k, height: r.height * k).integral
+            guard let crop = img.cropping(to: px), let sum = squares(crop) else { continue }
+            seen.insert(w.id)
+            var words: [(text: String, r: CGRect)]
+            if let kept = drawnKept[w.id], !moved(kept.sum, sum) { words = kept.words }
+            else {
+                words = await Task.detached(priority: .userInitiated) { phrasesDrawn(crop) }.value
+                    .map { ($0.text, CGRect(x: r.minX + $0.r.minX / k, y: r.minY + $0.r.minY / k, width: $0.r.width / k, height: $0.r.height / k)) }
+                drawnKept[w.id] = (sum, words)
+            }
+            // (words a screen reader already names where they are drawn are that part)
+            let told = ps.filter { $0.kind != "window" && !$0.name.isEmpty && $0.isShown }
+            let mine = words.filter { d in
+                let mid = CGPoint(x: d.r.midX, y: d.r.midY)
+                return !above.contains { $0.contains(mid) } && !told.contains { $0.r.insetBy(dx: -2, dy: -2).contains(mid) && $0.name.lowercased().contains(d.text.lowercased()) }
+            }
+            if !mine.isEmpty { out.append((r, mine.map { Part(seen: "drawn text", name: oneLine($0.text, 100), state: "", r: $0.r) })) }
+        }
+        return out
     }
     /// The same, read on the main thread, for what cannot wait: a few things that are not a task's step.
     private func partsNow(within seconds: Double = 6) -> (parts: [Part], isWhole: Bool) {
@@ -2755,6 +2937,9 @@ enum Focus { case none, app(pid_t) }
             if let drawn = inArea[i] { out += drawn.isEmpty ? ["      nothing drawn in it reads as words: take a picture of it, `shot OUT.png --zoom \(Int(p.at.x)) \(Int(p.at.y)) \(Int(p.r.width) + 20) \(Int(p.r.height) + 20)`"] : drawn }
         }
         if !loose.isEmpty { out.append("the page names next to nothing to a screen reader; drawn on it:"); out += loose; lines += loose.count }
+        if want.isEmpty, ps.contains(where: { $0.kind == "drawn text" && $0.isShown }) {
+            out.append("(drawn text is read off the picture of a window that names next to nothing to a screen reader: click it by its short name or its words, and `expect value` reads a field's number there)")
+        }
         if !want.isEmpty {
             let hits = await drawn(want)
             if !hits.isEmpty { out.append("drawn on the screen:"); out += hits.prefix(20).map { "  \"\(oneLine($0.text, 100))\" at \(Int($0.r.midX)),\(Int($0.r.midY))" }; lines += hits.count }
@@ -2912,7 +3097,7 @@ enum Focus { case none, app(pid_t) }
         func asDrawn(_ h: (text: String, r: CGRect), _ p: Part?) -> (at: CGPoint, said: String, part: Part?) {
             (CGPoint(x: h.r.midX, y: h.r.midY), (p.map { $0.words + ", pressed where it is drawn" } ?? "the words \"\(oneLine(h.text, 80))\" as drawn"), p)
         }
-        let shown = got.filter { $0.isShown }, wordy = ["button", "link", "menu item", "tab", "text", "heading", "clickable", "draggable"]
+        let shown = got.filter { $0.isShown }, wordy = ["button", "link", "menu item", "tab", "text", "drawn text", "heading", "clickable", "draggable"]
         if shown.count == 1, let p = shown.first {
             // a part whose name is not drawn in it (a box to tick, a field), or not drawn as words at all (a button that is a
             // picture): its middle. One whose name is drawn in it: on those words, as what lies over a part hides its words too
@@ -3047,10 +3232,18 @@ enum Focus { case none, app(pid_t) }
     /// Where typing went: the field that has the typing cursor and what it holds now, or that no field has it.
     private func typedInto() async -> String {
         try? await Task.sleep(nanoseconds: 150_000_000)
-        guard let pid = try? keysGo(), let el = axElement(AXUIElementCreateApplication(keysOwner(pid)), kAXFocusedUIElementAttribute), let x = axRead(el) else { return ", and nothing here has the typing cursor: click the field first" }
+        guard let pid = try? keysGo() else { return ", and nothing here has the typing cursor: click the field first" }
+        // an app that draws its own fields (Blender, a game) tells a screen reader nothing of where its typing goes: what it
+        // drew is said below, as for a press
+        let bare = pid != browser?.processIdentifier && drawnKept.keys.contains { id in windowsHere().contains { $0.id == id && $0.pid == pid } }
+        let app = NSRunningApplication(processIdentifier: pid)?.localizedName ?? "the app"
+        guard let el = axElement(AXUIElementCreateApplication(keysOwner(pid)), kAXFocusedUIElementAttribute), let x = axRead(el) else {
+            return bare ? " into \(app), which draws its own fields and does not say which has the typing cursor" : ", and nothing here has the typing cursor: click the field first"
+        }
         let kind = partKind(x) ?? "", name = oneLine(!x.title.isEmpty ? x.title : !x.desc.isEmpty ? x.desc : x.place, 100), called = name.isEmpty ? "" : " \"\(name)\""
         if kind == "password field" { return " into password field\(called)" }
         if kind == "field" { return " into field\(called), which now holds \"\(oneLine(x.value, 80))\"" }
+        if bare, kind.isEmpty || kind == "window" { return " into \(app), which draws its own fields and does not say which has the typing cursor" }
         return ", with the typing cursor in no field\(kind.isEmpty ? "" : " (it is on \(kind)\(called))"): if the page did not take them, click the field first"
     }
 
@@ -4053,8 +4246,22 @@ enum Focus { case none, app(pid_t) }
         try? await Task.sleep(nanoseconds: 100_000_000)
     }
 
+    /// A spot on a Mac app's window's title bar, in the window's own X and Y, where a press brings it in front and does
+    /// nothing else: nil for a window with no title bar of the Mac's own (no close button), or one a toolbar shares.
+    private func titleBar(_ pid: pid_t, _ r: CGRect) -> (AXUIElement, CGPoint)? {
+        let wins: [AXUIElement] = axValue(AXUIElementCreateApplication(pid), kAXWindowsAttribute) ?? []
+        guard let w = wins.first(where: { axPoint($0, kAXPositionAttribute).map { abs($0.x - r.minX) < 2 && abs($0.y - r.minY) < 2 } ?? false }),
+              let close = axElement(w, kAXCloseButtonAttribute), let c = axPoint(close, kAXPositionAttribute), let cs = axSize(close, kAXSizeAttribute) else { return nil }
+        // (not where a toolbar shares the bar, whose buttons a press there would reach)
+        let kids: [AXUIElement] = axValue(w, kAXChildrenAttribute) ?? []
+        guard !kids.contains(where: { axRole($0) == "AXToolbar" || axRole($0) == "AXTabGroup" }) else { return nil }
+        // beside its buttons, at their height
+        return (w, CGPoint(x: c.x - r.minX + cs.width + 90, y: c.y - r.minY + cs.height / 2))
+    }
+
     private func click(_ p: CGPoint, right: Bool, count: Int, reader: Bool = false, pointer: Bool = false, flags: CGEventFlags = []) async throws -> String {
         glass?.show(p)
+        defer { pointerAt = p }
         if pointer {
             var said = ""
             try await borrowed(at: p) { said = personClick(p, right: right, count: count, asTask: true); return said.hasPrefix("clicked") }
@@ -4088,11 +4295,25 @@ enum Focus { case none, app(pid_t) }
                 say("Put the typing cursor on a list of choices in \(owner)")
                 return "put the typing cursor on a list of choices, which opens no menu here: `screen \(name) set NAME CHOICE` chooses one, or type the first letters of the choice you want"
             }
-            let isSame = isQuick && quickAt.map { $0.pid == pid && $0.id == id } == true
+            let isSame = isQuick && quickAt.map { $0.pid == pid && $0.id == id } == true, hadKeys = keysAt == id
             if !isSame { await reach(pid, id) }
             hand(.mouseMoved, at: g, pid: pid, window: id, frame: r)
             try? await Task.sleep(nanoseconds: isSame ? 8_000_000 : 20_000_000)
             if !isSame { await primer(pid, id, r) }
+            // a Mac app's window that has not had the keys yet takes its first press only as being brought in front, with no
+            // press off its edge counting as that (Blender's Save As window): it is given one on its title bar, which does nothing
+            // more (10 Dec: in Blender's file window the first click on its folder field only made the window the one in front)
+            if !isSame, !hadKeys, pid != browser?.processIdentifier, let (win, bar) = titleBar(pid, r) {
+                AXUIElementSetAttributeValue(win, kAXMainAttribute as CFString, kCFBooleanTrue)
+                let gb = CGPoint(x: r.minX + bar.x, y: r.minY + bar.y)
+                hand(.mouseMoved, at: gb, pid: pid, window: id, frame: r)
+                hand(.leftMouseDown, at: gb, pid: pid, window: id, frame: r)
+                try? await Task.sleep(nanoseconds: 30_000_000)
+                hand(.leftMouseUp, at: gb, pid: pid, window: id, frame: r)
+                try? await Task.sleep(nanoseconds: 120_000_000)
+                hand(.mouseMoved, at: g, pid: pid, window: id, frame: r)
+                try? await Task.sleep(nanoseconds: 30_000_000)
+            }
             if isQuick { quickAt = (pid, id) }
             for n in 1...max(count, 1) {
                 if n > 1 { try? await Task.sleep(nanoseconds: 80_000_000) }
@@ -4292,10 +4513,21 @@ enum Focus { case none, app(pid_t) }
         // (8 Dec: a browser that is not the app in front takes no move of a pointer sent to it alone, with no button down, in
         // any of the ways tried. So the page is told the pointer is there: the events a pointer's coming gives, and its own
         // rules for a part under a pointer switched on for that part and what holds it, until the task's next press or move)
-        if takesHand(pid) {
-            await reach(pid, id)
-            hand(.mouseMoved, at: g, pid: pid, window: id, frame: r)
-        } else if let e = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: g, mouseButton: .left) { post(e, to: pid, window: id, frame: r) }
+        // the pointer goes there along the way a hand moves it, from where it last rested, not in one jump: an app that closes
+        // what it opened once the pointer leaves it, or keeps it open while the pointer heads towards it, reads that way
+        // (10 Dec: Blender's colour picker stayed open after the pointer was put far away from it)
+        let from = pointerAt.flatMap { q -> CGPoint? in
+            guard case .window(let qp, let qid, let qg, _, _) = spot(q), qp == pid, qid == id else { return nil }
+            return qg
+        }
+        let path: [CGPoint] = from.map { f in (1...8).map { i in CGPoint(x: f.x + (g.x - f.x) * CGFloat(i) / 8, y: f.y + (g.y - f.y) * CGFloat(i) / 8) } } ?? [g]
+        if takesHand(pid) { await reach(pid, id) }
+        for q in path {
+            if takesHand(pid) { hand(.mouseMoved, at: q, pid: pid, window: id, frame: r) }
+            else if let e = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: q, mouseButton: .left) { post(e, to: pid, window: id, frame: r) }
+            if path.count > 1 { try? await Task.sleep(nanoseconds: 12_000_000) }
+        }
+        pointerAt = p
         if pid == browser?.processIdentifier, let v = inPage(p) { isOver = inPage(js: hoverScript(v)) != nil }
         try? await Task.sleep(nanoseconds: 150_000_000)
     }
@@ -4516,16 +4748,37 @@ enum Focus { case none, app(pid_t) }
         let pid = try keysGo()
         await holdKeys(pid)
         let to = keysOwner(pid)
-        for unit in text.utf16 {
-            for down in [true, false] {
-                guard let e = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down) else { continue }
-                var c = unit
-                if unit == 10 { e.setIntegerValueField(.keyboardEventKeycode, value: 36); c = 13 }
-                e.keyboardSetUnicodeString(stringLength: 1, unicodeString: &c)
-                e.postToPid(to)
-            }
+        for c in text {
+            if c == "\n" || c == "\r\n" { await send(namedKeys["enter"]!, to: to) }
+            else if c == "\t" { await send(namedKeys["tab"]!, to: to) }
+            else { let (k, shift, alt) = charKey(c, shift: false); await send(Key(mac: k.mac, key: k.key, text: String(c)), shift: shift, alt: alt, to: to) }
             try? await Task.sleep(nanoseconds: 8_000_000)
         }
+    }
+
+    /// A key down and up to one app as the keyboard gives it: the modifiers it is pressed with go down first as keys of their
+    /// own, and up after it, so an app that keeps which are down from their own presses (Blender) knows them; the key is its
+    /// number on the layout in use, with the character it types and the marks the Mac gives it.
+    private func send(_ key: Key, cmd: Bool = false, shift: Bool = false, alt: Bool = false, ctrl: Bool = false, to pid: pid_t) async {
+        let want = modifierKeys.filter { m in (m.flag == .maskCommand && cmd) || (m.flag == .maskShift && shift) || (m.flag == .maskAlternate && alt) || (m.flag == .maskControl && ctrl) }
+        var held = CGEventFlags(), side: UInt64 = 0
+        func flags(_ more: CGEventFlags = []) -> CGEventFlags { CGEventFlags(rawValue: held.rawValue | more.rawValue | side | 0x100) }
+        func modifier(_ m: (code: CGKeyCode, flag: CGEventFlags, side: UInt64), _ down: Bool) {
+            if down { held.insert(m.flag); side |= m.side } else { held.remove(m.flag); side &= ~m.side }
+            guard let e = CGEvent(keyboardEventSource: nil, virtualKey: m.code, keyDown: down) else { return }
+            e.type = .flagsChanged
+            e.flags = flags()
+            e.postToPid(pid)
+        }
+        for m in want { modifier(m, true); try? await Task.sleep(nanoseconds: 2_000_000) }
+        for down in [true, false] {
+            guard let e = CGEvent(keyboardEventSource: nil, virtualKey: key.mac == 0xFFFF ? 0 : key.mac, keyDown: down) else { continue }
+            e.flags = flags(key.flags)
+            if let t = key.text, !t.isEmpty { var u = Array(t.utf16); e.keyboardSetUnicodeString(stringLength: u.count, unicodeString: &u) }
+            e.postToPid(pid)
+            try? await Task.sleep(nanoseconds: down ? 6_000_000 : 2_000_000)
+        }
+        for m in want.reversed() { modifier(m, false); try? await Task.sleep(nanoseconds: 2_000_000) }
     }
 
     /// A shortcut with ⌘ is its app's menu item: an app that is not the one in front takes it only as a press of that item.
@@ -4609,13 +4862,8 @@ enum Focus { case none, app(pid_t) }
         }
         // (while a helper's box is up the app's own menus are not what the keys are for)
         if to == pid, let item = menuItem(st, in: pid), AXUIElementPerformAction(item, kAXPressAction as CFString) == .success { return }
-        for down in [true, false] {
-            guard let e = CGEvent(keyboardEventSource: nil, virtualKey: st.key.mac == 0xFFFF ? 0 : st.key.mac, keyDown: down) else { continue }
-            e.flags = st.flags
-            if st.key.mac == 0xFFFF, let t = st.key.text { var u = Array(t.utf16); e.keyboardSetUnicodeString(stringLength: u.count, unicodeString: &u) }
-            e.postToPid(to)
-            try? await Task.sleep(nanoseconds: 12_000_000)
-        }
+        await send(st.key, cmd: st.cmd, shift: st.shift, alt: st.alt, ctrl: st.ctrl, to: to)
+        try? await Task.sleep(nanoseconds: 4_000_000)
     }
 
     // MARK: the person's window
@@ -6189,7 +6437,10 @@ extension Screen {
             return all.isEmpty ? "no skill is kept yet: `screen \(name) skill edit SITE` makes one" : "skills kept (the person's own copy where one is marked *):\n" + all.map { "  \($0.name)\($0.own ? " *" : "")" }.joined(separator: "\n")
         }
         if first == "edit" {
-            let here = words.count > 1 ? words[1] : (skillHere()?.name ?? (lastEye ?? eye()).flatMap { URL(string: $0.url)?.host } ?? "")
+            // (with none named, the app worked in, or the site in front: 10 Dec, `skill edit` in Blender asked for its name)
+            var app = ""
+            if case .app(let pid) = focus, pid != browser?.processIdentifier { app = NSRunningApplication(processIdentifier: pid)?.localizedName ?? "" }
+            let here = words.count > 1 ? words[1] : (skillHere()?.name ?? (app.isEmpty ? nil : app) ?? (lastEye ?? eye()).flatMap { URL(string: $0.url)?.host } ?? "")
             guard !skillKey(here).isEmpty else { throw PlanStop(why: "skill edit takes the site or app it is for, as in: skill edit jspaint.app") }
             let path = ownSkillPath(here)
             return """
@@ -6308,7 +6559,7 @@ extension Screen {
         case "key":
             guard !rest.isEmpty else { throw PlanStop(why: "key takes keys, as enter or cmd+a") }
             if let refused = await held(.key(rest)) { throw PlanHeld(res: refused) }
-            for k in rest { guard let st = stroke(k) else { throw PlanStop(why: "no key \"\(k)\"") }; try await press(st) }
+            for k in rest { guard let st = stroke(k) else { throw PlanStop(why: "no key \"\(k)\": a key is \(keyNamesSaid)") }; try await press(st) }
             return "pressed \(rest.joined(separator: " "))"
         case "type":
             let text = rest.joined(separator: " ")
@@ -6359,22 +6610,9 @@ extension Screen {
                 try? await Task.sleep(nanoseconds: 150_000_000)
             }
         case "expect":
-            // expect WORDS; expect colour POINT RRGGBB|R,G,B [TOL]
-            if ["colour", "color"].contains(rest.first ?? "") {
-                rest.removeFirst()
-                var tol = 12
-                if let l = rest.last, let t = Int(l), rest.count >= 3, colourWords(rest[rest.count - 2]) != nil { tol = t; rest.removeLast() }
-                guard let want = rest.last.flatMap(colourWords) else { throw PlanStop(why: "expect colour takes a point and a colour, as #3a6ea5 or 58,110,165") }
-                rest.removeLast()
-                var i = 0
-                let p = try await planPoint(rest, &i, origin: origin, rect: &rect)
-                try? await Task.sleep(nanoseconds: 60_000_000)
-                let got = try await coloursAt([p])[0]
-                guard abs(got.r - want.r) <= tol, abs(got.g - want.g) <= tol, abs(got.b - want.b) <= tol else { throw PlanStop(why: "\(Int(p.x)),\(Int(p.y)) is \(hex(got)) (\(got.r),\(got.g),\(got.b)), not \(hex(want)) (\(want.r),\(want.g),\(want.b))") }
-                return "\(Int(p.x)),\(Int(p.y)) is \(hex(got))"
-            }
-            guard await look(rest.joined(separator: " "), all: false) != nil else { throw PlanStop(why: "nothing on the screen reads \"\(rest.joined(separator: " "))\"") }
-            return "it shows"
+            // expect [shows] WORDS | gone WORDS | changes [PLACE] | same PLACE | value PART TEXT | colour POINT #rrggbb [TOL],
+            // checked against the screen as it was before the step above it
+            return try await expectation(rest, before: stepBefore, origin: origin)
         case "colour-at", "color-at":
             var pts = (try? planPoints(rest, from: 0, origin: origin)) ?? []
             var at = pts.map { CGPoint(x: $0.x - origin.x, y: $0.y - origin.y) }
@@ -6417,6 +6655,145 @@ extension Screen {
         }
     }
 
+    // MARK: what a step is meant to do
+
+    /// The place a check is about, from `i` on: X,Y,W,H; two corners X,Y X,Y; a part (e12, css SELECTOR, its words), as much
+    /// of the screen as it covers; or `screen`, or nothing, for the whole screen (nil).
+    func planRegion(_ w: [String], _ i: inout Int, origin: CGPoint) async throws -> CGRect? {
+        guard i < w.count else { return nil }
+        if w[i] == "screen" { i += 1; return nil }
+        let a = w[i].split(separator: ",").map { Double($0) }
+        if a.count == 4, a.allSatisfy({ $0 != nil }) { i += 1; return CGRect(x: origin.x + a[0]!, y: origin.y + a[1]!, width: a[2]!, height: a[3]!) }
+        if a.count == 2, a.allSatisfy({ $0 != nil }), i + 1 < w.count {
+            let b = w[i + 1].split(separator: ",").map { Double($0) }
+            if b.count == 2, b.allSatisfy({ $0 != nil }) {
+                i += 2
+                return CGRect(x: origin.x + min(a[0]!, b[0]!), y: origin.y + min(a[1]!, b[1]!), width: abs(a[0]! - b[0]!), height: abs(a[1]! - b[1]!))
+            }
+        }
+        var r: CGRect?
+        let p = try await planPoint(w, &i, origin: origin, rect: &r)
+        return r ?? CGRect(x: p.x - 20, y: p.y - 20, width: 40, height: 40)
+    }
+    /// Where the picture changed from one to the other, within a place of the screen (all of it when nil), in the screen's X
+    /// and Y: nil when it did not.
+    func change(from a: CGImage, to b: CGImage, in place: CGRect?) -> CGRect? {
+        let k = CGFloat(a.width) / max(1, size.width)
+        var x = a, y = b
+        if let p = place {
+            let px = CGRect(x: p.minX * k, y: p.minY * k, width: p.width * k, height: p.height * k).integral
+            guard let ca = a.cropping(to: px), let cb = b.cropping(to: px) else { return nil }
+            x = ca; y = cb
+        }
+        guard let d = pictureChange(x, y, threshold: 6), d.count > 0 else { return nil }
+        return CGRect(x: (place?.minX ?? 0) + d.box.minX / k, y: (place?.minY ?? 0) + d.box.minY / k, width: d.box.width / k, height: d.box.height / k)
+    }
+    func placeWords(_ r: CGRect?) -> String { r.map { "\(Int($0.minX)),\(Int($0.minY)),\(Int($0.width)),\(Int($0.height))" } ?? "the screen" }
+    /// What the step did instead, said when it did not do what it was meant to: where the screen changed and what is drawn
+    /// there now, or that nothing changed.
+    func didInstead(_ before: CGImage?) -> String {
+        guard let before, let now = quickPicture() else { return "" }
+        guard let d = change(from: before, to: now, in: nil) else { return ". Nothing on the screen changed: the step reached nothing, or went where it does nothing" }
+        var s = ". Instead the screen changed around \(Int(d.midX)),\(Int(d.midY)) (\(Int(d.width)) x \(Int(d.height)))"
+        if d.width * d.height < size.width * size.height * 0.6 {
+            let lines = wordsDrawn(now, in: d.insetBy(dx: -8, dy: -8)).prefix(6)
+            if !lines.isEmpty { s += "; drawn there now: " + lines.map { "\"\(oneLine($0.text, 60))\" at \(Int($0.r.midX)),\(Int($0.r.midY))" }.joined(separator: ", ") }
+        }
+        return s
+    }
+
+    /// Checks that a step did what it was meant to, given as a plan's `=> ...` after the step or an `expect` line after it:
+    ///   [shows] WORDS     a part or words drawn on the screen read WORDS (`shows button Save` names what it is too)
+    ///   gone WORDS        nothing reads WORDS any more
+    ///   changes [PLACE]   the picture changed (in PLACE: X,Y,W,H, two corners, or a part)
+    ///   same PLACE        the picture of PLACE did not change: what the step must leave alone
+    ///   value PART TEXT   a part (e12, "its name", X,Y,W,H) holds or reads TEXT
+    ///   colour POINT #rrggbb [TOL]
+    /// Each waits up to --within S (3) for it to come true; the one that does not stops the plan, saying what happened instead.
+    func expectation(_ given: [String], before: CGImage?, origin: CGPoint) async throws -> String {
+        var w = given
+        var secs = 3.0
+        if let i = w.firstIndex(of: "--within"), i + 1 < w.count, let s = Double(w[i + 1]) { secs = min(max(s, 0), 60); w.removeSubrange(i...(i + 1)) }
+        let kind = (w.first ?? "").lowercased()
+        if ["shows", "show", "gone", "changes", "changed", "same", "unchanged", "value", "colour", "color"].contains(kind) { w.removeFirst() }
+        let until = Date().addingTimeInterval(secs)
+        var rect: CGRect?
+        switch kind {
+        case "colour", "color":
+            var tol = 12
+            if let l = w.last, let t = Int(l), w.count >= 3, colourWords(w[w.count - 2]) != nil { tol = t; w.removeLast() }
+            guard let want = w.last.flatMap(colourWords) else { throw PlanStop(why: "expect colour takes a point and a colour, as #3a6ea5 or 58,110,165") }
+            w.removeLast()
+            var i = 0
+            let p = try await planPoint(w, &i, origin: origin, rect: &rect)
+            while true {
+                try? await Task.sleep(nanoseconds: 60_000_000)
+                let got = try await coloursAt([p])[0]
+                if abs(got.r - want.r) <= tol, abs(got.g - want.g) <= tol, abs(got.b - want.b) <= tol { return "\(Int(p.x)),\(Int(p.y)) is \(hex(got))" }
+                if Date() >= until { throw PlanStop(why: "\(Int(p.x)),\(Int(p.y)) is \(hex(got)) (\(got.r),\(got.g),\(got.b)), not \(hex(want)) (\(want.r),\(want.g),\(want.b))") }
+                try? await Task.sleep(nanoseconds: 100_000_000)
+            }
+        case "changes", "changed", "same", "unchanged":
+            var i = 0
+            let place = try await planRegion(w, &i, origin: origin)
+            guard let before else { throw PlanStop(why: "there is no picture from before the step to hold it against: put `=> \(kind) ...` on the step's own line") }
+            if kind.hasPrefix("change") {
+                while true {
+                    if let now = quickPicture(), change(from: before, to: now, in: place) != nil { planRead = nil; return "\(placeWords(place)) changed" }
+                    if Date() >= until { throw PlanStop(why: "nothing changed in \(placeWords(place))" + didInstead(before)) }
+                    try? await Task.sleep(nanoseconds: 120_000_000)
+                }
+            }
+            // (what must stay is looked at once the step has had its moment to show)
+            try? await Task.sleep(nanoseconds: UInt64(min(secs, 0.4) * 1e9))
+            guard let now = quickPicture() else { return "no picture to hold it against" }
+            if let d = change(from: before, to: now, in: place) {
+                var why = "\(placeWords(place)) changed, around \(Int(d.midX)),\(Int(d.midY)) (\(Int(d.width)) x \(Int(d.height)))"
+                let lines = wordsDrawn(now, in: d.insetBy(dx: -8, dy: -8)).prefix(4)
+                if !lines.isEmpty { why += "; drawn there now: " + lines.map { "\"\(oneLine($0.text, 60))\"" }.joined(separator: ", ") }
+                throw PlanStop(why: why)
+            }
+            return "\(placeWords(place)) is as it was"
+        case "value":
+            guard w.count >= 2 else { throw PlanStop(why: "expect value takes a part and what it should hold: value e12 1.3, value \"Location X\" 1.3, value X,Y,W,H 1.3") }
+            let want = w.dropFirst().joined(separator: " ").trimmingCharacters(in: .whitespaces)
+            func plain(_ s: String) -> String { s.lowercased().replacingOccurrences(of: " ", with: "").replacingOccurrences(of: "\u{2212}", with: "-").replacingOccurrences(of: "\u{2013}", with: "-") }
+            var got = ""
+            while true {
+                planRead = nil
+                var i = 0, el: AXUIElement?
+                let spec = [w[0]]
+                if let r = try? await planRegion(spec, &i, origin: origin), spec[0].split(separator: ",").count == 4 { rect = r }
+                else { let f = try await find(w[0], in: nil); rect = f.part?.r ?? CGRect(x: f.at.x - 80, y: f.at.y - 12, width: 160, height: 24); el = f.part?.el }
+                got = el.flatMap(axRead).map { $0.value } ?? ""
+                // (a field an app draws itself is read off the picture, drawn large, as its small type is otherwise misread)
+                if got.isEmpty, let r = rect, let img = quickPicture() {
+                    let k = CGFloat(img.width) / max(1, size.width), px = r.insetBy(dx: -4, dy: -4).applying(CGAffineTransform(scaleX: k, y: k)).integral
+                    got = img.cropping(to: px).map { phrasesDrawn($0).map(\.text).joined(separator: " ") } ?? ""
+                }
+                // (a number is the same number however it is drawn: 2.000 for 2, 1,000 where the picture reads a point as a comma)
+                func number(_ t: String) -> Double? {
+                    let n = plain(t).replacingOccurrences(of: #"(\d),(\d)"#, with: "$1.$2", options: .regularExpression)
+                    guard let r = n.range(of: #"-?\d+(\.\d+)?"#, options: .regularExpression) else { return nil }
+                    return Double(n[r])
+                }
+                let holds = number(want).map { a in number(got).map { abs($0 - a) < 0.0005 } ?? false } ?? plain(got).contains(plain(want))
+                if holds { return "\(w[0]) holds \"\(oneLine(got, 60))\"" }
+                if Date() >= until { break }
+                try? await Task.sleep(nanoseconds: 200_000_000)
+            }
+            throw PlanStop(why: "\(w[0]) \(got.isEmpty ? "reads nothing" : "holds \"\(oneLine(got, 80))\""), not \"\(want)\"")
+        default:
+            let words = w.joined(separator: " ")
+            guard !words.isEmpty else { throw PlanStop(why: "expect takes what should show: expect WORDS, gone WORDS, changes PLACE, same PLACE, value PART TEXT or colour POINT #rrggbb") }
+            while true {
+                if kind == "gone" ? await look(words, all: false) == nil : await look(words, all: false) != nil { planRead = nil; return kind == "gone" ? "\"\(words)\" is gone" : "\"\(words)\" shows" }
+                if Date() >= until { throw PlanStop(why: kind == "gone" ? "\"\(words)\" still shows, \(Int(secs)) s on" : "nothing on the screen reads \"\(words)\"" + didInstead(before)) }
+                try? await Task.sleep(nanoseconds: 150_000_000)
+            }
+        }
+    }
+
     // MARK: a plan
 
     /// Many steps in one ask: each line of the plan a step, pressed at a plan's pace with no reading of the page between them,
@@ -6432,7 +6809,7 @@ extension Screen {
         let isQuiet = req["quiet"] as? Bool == true
         let before = isQuiet ? nil : await snap()
         planFrom = before?.image ?? quickPicture()
-        var last = planFrom, origin = CGPoint.zero, skill: Skill? = nil, done = 0, worked = 0, nothing: [Int] = [], gave: [String] = []
+        var last = planFrom, origin = CGPoint.zero, skill: Skill? = nil, done = 0, worked = 0, met = 0, nothing: [Int] = [], gave: [String] = []
         isQuick = true; quickAt = nil; planRead = before?.parts; planArea = nil
         defer { isQuick = false; quickAt = nil; planRead = nil; planArea = nil; try? FileManager.default.removeItem(atPath: progress) }
         say("Runs a plan of \(steps.count) steps")
@@ -6447,7 +6824,11 @@ extension Screen {
             catch { return ["ok": false, "text": told(i + 1, raw, "\(error)") + "\nFix that line, then run the plan again"] }
         }
         for (k, (i, raw)) in steps.enumerated() {
-            let n = i + 1, line = raw.trimmingCharacters(in: .whitespaces), w = planWords(line)
+            // (what the step is meant to do follows it, each after a =>)
+            let n = i + 1, line = raw.trimmingCharacters(in: .whitespaces), segs = line.components(separatedBy: " => ")
+            let w = planWords(segs[0].trimmingCharacters(in: .whitespaces))
+            let expects = segs.dropFirst().map { planWords($0.trimmingCharacters(in: .whitespaces)) }.filter { !$0.isEmpty }
+            let nextChecks = k + 1 < steps.count && planWords(steps[k + 1].element.trimmingCharacters(in: .whitespaces)).first?.lowercased() == "expect"
             try? "\(k)/\(steps.count)\n".write(toFile: progress, atomically: true, encoding: .utf8)
             if isPersons { return ["ok": false, "code": 3, "text": told(n, line, "the person has the screen now. Once they hand it back (`screen \(name) wait`), run the plan again with --from \(n)")] }
             let verb = w.first?.lowercased() ?? ""
@@ -6456,6 +6837,7 @@ extension Screen {
             // (a press, typing or a field set is looked at too: each says whether it did anything)
             let checks = draws || ["click", "type", "set"].contains(verb)
             if checks, last == nil { last = quickPicture() }
+            if !expects.isEmpty || nextChecks { stepBefore = (checks ? last : nil) ?? quickPicture() }
             do {
                 let said = try await planStep(w, origin: &origin, skill: &skill, depth: 0)
                 if ["js", "colour-at", "color-at"].contains(verb) { gave.append("line \(n): \(said)") }
@@ -6470,6 +6852,17 @@ extension Screen {
                 return ["ok": false, "text": told(n, line, "\(error)") + "\nFix that line, then run the plan again with --from \(n)"]
             }
             done += 1
+            if !expects.isEmpty {
+                for e in expects {
+                    let why: String
+                    do { _ = try await expectation(e, before: stepBefore, origin: origin); continue }
+                    catch let s as PlanStop { why = s.why } catch { why = "\(error)" }
+                    filmFrame(line)
+                    return ["ok": false, "text": told(n, line, "the step ran, but did not do what the line says it should (`=> \(oneLine(e.joined(separator: " "), 80))`): \(why)") + "\nPut right what it did if need be (the app's own undo, key cmd+z), fix that line, then run the plan again with --from \(n)"]
+                }
+                met += 1; last = nil; planRead = nil; filmFrame(line)
+                continue
+            }
             if checks {
                 let (img, box) = await drawnSince(last, whole: !draws)
                 last = img
@@ -6490,6 +6883,7 @@ extension Screen {
         var s = "ran \(done) step\(done == 1 ? "" : "s") in \(secs < 10 ? String(format: "%.1f", secs) : String(Int(secs.rounded()))) s"
         if !nothing.isEmpty { s += "\nchanged nothing on the screen: line\(nothing.count == 1 ? "" : "s") \(nothing.map(String.init).joined(separator: ", "))" }
         else if worked > 0 { s += "\neach of the \(worked) press\(worked == 1 ? "" : "es"), typings and drawings looked at changed the screen" }
+        if met > 0 { s += "\n\(met == 1 ? "the step" : "each of the \(met) steps") with a => did what its line says" }
         if let job = req["save"] as? String, !job.isEmpty, nothing.isEmpty {
             do { s += "\n" + (try saveJob(job, lines: lines, for: skill?.name)) } catch { s += "\nnot kept: \(error)" }
         }
@@ -6740,7 +7134,9 @@ if args[0] == "stop-all" {
     if asJSON { print(jsonLine(["ok": true, "code": 0, "text": said, "stopped": stopped])) } else { print(said) }
     exit(0)
 }
-// actions [N] [--screen NAME]: the last N things done on the task screens (20), from their saved log
+// actions [N] [--screen NAME]: the last N things done on the task screens (20), from their saved log; NAME actions [N] is one
+// screen's (10 Dec: a task's `screen NAME actions 300` was refused as a verb the screen does not know)
+if args.count >= 2, args[1] == "actions", isName(args[0]) { args = ["actions"] + args.dropFirst(2) + ["--screen", args[0]] }
 if args[0] == "actions" {
     var rest = Array(args.dropFirst()), only = ""
     if let i = rest.firstIndex(of: "--screen"), i + 1 < rest.count { only = rest[i + 1]; rest.removeSubrange(i...i + 1) }
@@ -6892,9 +7288,11 @@ case "click":
 case "move":
     let n = numbers(2); ask(name, ["do": "move", "x": n[0], "y": n[1]])
 case "hover":
-    if rest.count == 2, rest.allSatisfy({ Double($0) != nil }) { ask(name, ["do": "hover", "x": Double(rest[0])!, "y": Double(rest[1])!]) }
+    // (--quiet as click takes it: 10 Dec, `hover X Y --quiet` was refused as no X Y)
+    let quiet = flag("--quiet")
+    if rest.count == 2, rest.allSatisfy({ Double($0) != nil }) { ask(name, ["do": "hover", "x": Double(rest[0])!, "y": Double(rest[1])!, "quiet": quiet]) }
     guard !rest.isEmpty, Double(rest[0]) == nil else { fail("screen: hover takes X Y, or the name of a part `look` reads", 2) }
-    ask(name, ["do": "hover", "words": rest.joined(separator: " ")])
+    ask(name, ["do": "hover", "words": rest.joined(separator: " "), "quiet": quiet])
 case "set":
     // the last word is what it is set to, those before it name the part: set Country Portugal, set "Start date" 2026-12-25
     guard rest.count >= 2 else { fail("screen: set takes the name of a part and what to set it to, as in: set Volume 70, set \"Remember me\" on", 2) }

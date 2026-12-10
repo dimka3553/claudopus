@@ -335,13 +335,52 @@ if command -v swiftc >/dev/null 2>&1; then
   printf '%s' '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>com.apple.security.app-sandbox</key><true/><key>com.apple.security.files.user-selected.read-write</key><true/></dict></plist>' > "$tmp/probe.entitlements"
   cat > "$tmp/probe.swift" <<'SWIFT'
 import AppKit
+import Carbon
+// (it reads keys as Blender does: which modifiers are down only from their own presses, each key by its number through the
+// keyboard layout in use, and F keys by their mark: its last few, in its title)
+var held = Set<String>(), keys: [String] = []
+func layoutChar(_ code: UInt16) -> String {
+  guard let src = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(), let raw = TISGetInputSourceProperty(src, kTISPropertyUnicodeKeyLayoutData) else { return "?" }
+  let lay = UnsafeRawPointer(CFDataGetBytePtr(Unmanaged<CFData>.fromOpaque(raw).takeUnretainedValue())!).assumingMemoryBound(to: UCKeyboardLayout.self)
+  var dead: UInt32 = 0, len = 0, ch = [UniChar](repeating: 0, count: 4)
+  _ = UCKeyTranslate(lay, code, UInt16(kUCKeyActionDown), 0, UInt32(LMGetKbdType()), OptionBits(kUCKeyTranslateNoDeadKeysBit), &dead, 4, &len, &ch)
+  return String(utf16CodeUnits: ch, count: len)
+}
+// (a window that draws its words and tells a screen reader nothing of them, as Blender's: a click says which word it hit)
+var clicked = "none"
+final class Canvas: NSView {
+  var boxes: [(String, NSRect)] = []
+  override func isAccessibilityElement() -> Bool { false }
+  override func accessibilityChildren() -> [Any]? { [] }
+  override func draw(_ r: NSRect) {
+    NSColor(white: 0.18, alpha: 1).setFill(); bounds.fill(); boxes = []
+    var x: CGFloat = 12
+    for w in ["Object", "Duplicate Objects", "Add Cylinder"] {
+      let a: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor(white: 0.9, alpha: 1)]
+      (w as NSString).draw(at: NSPoint(x: x, y: 30), withAttributes: a)
+      let sz = (w as NSString).size(withAttributes: a); boxes.append((w, NSRect(x: x, y: 30, width: sz.width, height: sz.height))); x += sz.width + 30
+    }
+  }
+  override func mouseDown(with e: NSEvent) { let p = convert(e.locationInWindow, from: nil); clicked = boxes.first { $0.1.insetBy(dx: -3, dy: -3).contains(p) }?.0 ?? "nothing" }
+}
 // (a window it moves away is one no screen reader is told of, as one on a desktop of the person's that does not show)
 final class App: NSApplication {
   var hidesAway = false
+  override func sendEvent(_ e: NSEvent) {
+    if e.type == .flagsChanged {
+      let f = e.modifierFlags; held = []
+      for (m, n) in [(NSEvent.ModifierFlags.shift, "shift"), (.command, "cmd"), (.option, "alt"), (.control, "ctrl")] where f.contains(m) { held.insert(n) }
+    }
+    if e.type == .keyDown {
+      let isF = (e.characters?.unicodeScalars.first?.value ?? 0) >= 0xF704 && e.modifierFlags.contains(.function)
+      keys = Array((keys + [held.sorted().map { $0 + "+" }.joined() + (isF ? "F\((e.characters?.unicodeScalars.first?.value ?? 0xF703) - 0xF703)" : layoutChar(e.keyCode))]).suffix(8))
+    }
+    super.sendEvent(e)
+  }
   override func accessibilityWindows() -> [Any]? { (super.accessibilityWindows() ?? []).filter { !(hidesAway && (($0 as? NSWindow)?.title.hasPrefix("Away") ?? false)) } }
 }
 final class D: NSObject, NSApplicationDelegate, NSMenuItemValidation {
-  var win: NSWindow!, away: NSWindow?, hits = 0, presses = 0, sent = 0
+  var win: NSWindow!, canvas: NSWindow?, away: NSWindow?, hits = 0, presses = 0, sent = 0
   let field = NSTextField(frame: NSRect(x: 20, y: 20, width: 300, height: 24))
   func applicationDidFinishLaunching(_ n: Notification) {
     // (one that runs only once, as Logic Pro: a second copy hands itself to the first and ends, showing nothing)
@@ -355,6 +394,7 @@ final class D: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     p.submenu!.addItem(withTitle: "Save Box", action: #selector(save), keyEquivalent: "").target = self
     p.submenu!.addItem(withTitle: "Delete Immediately", action: #selector(send), keyEquivalent: "").target = self
     p.submenu!.addItem(withTitle: "Away Later", action: #selector(goAway), keyEquivalent: "").target = self
+    p.submenu!.addItem(withTitle: "Canvas", action: #selector(drawn), keyEquivalent: "").target = self
     // (and a Window menu, as a document's app has, which the Mac fills with its windows and a Move to each other display)
     let wm = NSMenuItem(); wm.submenu = NSMenu(title: "Window"); bar.addItem(wm); NSApp.windowsMenu = wm.submenu
     NSApp.mainMenu = bar
@@ -362,11 +402,16 @@ final class D: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     let b = NSButton(title: "Press me", target: self, action: #selector(press)); b.frame = NSRect(x: 360, y: 16, width: 120, height: 32)
     let s = NSButton(title: "Send", target: self, action: #selector(send)); s.frame = NSRect(x: 360, y: 60, width: 120, height: 32)
     win.contentView!.addSubview(b); win.contentView!.addSubview(s); win.contentView!.addSubview(field); win.makeKeyAndOrderFront(nil)
+
     Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in
-      self.win.title = "active=\(NSApp.isActive ? 1 : 0) hits=\(self.hits) presses=\(self.presses) sent=\(self.sent) field=\(self.field.stringValue)"
+      self.win.title = "active=\(NSApp.isActive ? 1 : 0) hits=\(self.hits) presses=\(self.presses) sent=\(self.sent) field=\(self.field.stringValue) keys=\(keys.joined(separator: " ")) clicked=\(clicked)"
     }
   }
   @objc func hit() { hits += 1 }
+  @objc func drawn() {
+    let w = NSWindow(contentRect: NSRect(x: 120, y: 420, width: 420, height: 80), styleMask: [.titled], backing: .buffered, defer: false)
+    w.title = "Canvas"; w.contentView = Canvas(); w.isReleasedWhenClosed = false; w.makeKeyAndOrderFront(nil); canvas = w
+  }
   @objc func press() { presses += 1 }
   @objc func send() { sent += 1 }
   // a window opened now, which 17 seconds on (long after the task's step) goes to the person's display, out of a screen reader's sight
@@ -408,12 +453,26 @@ SWIFT
     read -r fx fy < <("$screen" t look field | sed -n 's/.*field.* at \([0-9]*\),\([0-9]*\).*/\1 \2/p' | head -1)
     "$screen" t click "${fx:-0}" "${fy:-0}" --quiet >/dev/null; "$screen" t type "by the task" --quiet >/dev/null
     ok 'a click on its button and typing into its field land' 'until_ 3 "\"$screen\" t windows | grep -q \"presses=1 sent=0 field=by the task\""'
+    # keys arrive as the keyboard sends them: each modifier pressed as a key of its own, the minus as the key that types it on
+    # this Mac's layout (on a Spanish one the key a US one has the slash on), an F key with its mark (10 Dec, Blender: Shift+D
+    # came as d, every minus as an apostrophe, F3 did nothing)
+    "$screen" t key shift+d f3 --quiet >/dev/null; "$screen" t type '-1' --quiet >/dev/null; "$screen" t key cmd+shift+z --quiet >/dev/null
+    ok 'keys reach an app as the keyboard sends them: modifiers pressed, the minus by the layout'"'"'s own key, F keys marked' 'until_ 3 "\"$screen\" t windows | grep -q \"keys=.*shift+d F3 - 1 cmd+shift+z \""'
     ok 'the person keeps their own app in front all along' '[ "$("$screen" person | sed -n "s/^front-pid //p")" = "$front" ]'
     # its Save box is drawn by another program of the Mac, as every sandboxed app's is: the name typed and the press on Save reach it
     "$screen" t menu Tools '>' Save Box --quiet >/dev/null
     until_ 5 "\"$screen\" t look Save | grep -q 'button \"Save\"'"
     "$screen" t key cmd+a --quiet >/dev/null; "$screen" t type "from the box" --quiet >/dev/null; "$screen" t click button Save --quiet >/dev/null
     ok 'a name typed into its Save box and a press on Save, both drawn by another program, save the file' 'until_ 5 "[ -f \"$tmp/saved/from the box\" ]"'
+    # an app that names nothing to a screen reader is read off its picture, and pressed by the words drawn there
+    "$screen" t menu Tools '>' Canvas --quiet >/dev/null; until_ 5 "\"$screen\" t windows | grep -q \"^Probe: Canvas\""
+    out=$("$screen" t look Duplicate 2>&1)
+    ok 'the words an app draws without telling a screen reader are read as parts of their own, each with its short name' 'echo "$out" | grep -q "e[0-9]* drawn text \"Duplicate Objects\""'
+    "$screen" t click Duplicate Objects --quiet >/dev/null
+    ok 'and pressed by those words' 'until_ 3 "\"$screen\" t windows | grep -q \"clicked=Duplicate Objects\""'
+    # a plan step with what it must do stops the plan where it did not, saying what happened instead
+    out=$(printf 'click Add Cylinder => shows Add Cylinder\nkey escape => shows Nothing called this\nkey enter\n' | "$screen" t do - 2>&1); code=$?
+    ok 'a plan stops at a step that did not do what its line says, and says so' '[ "$code" != 0 ] && echo "$out" | grep -q "stopped at line 2" && echo "$out" | grep -q "did not do what the line says"'
     # a window the app opens is brought to the screen, and so is one it puts where no screen reader is told of it (as on a desktop
     # of the person that does not show) long after the last step of the task, as Logic Pro did with a song on 9 Dec
     "$screen" t menu Tools '>' Away Later --quiet >/dev/null

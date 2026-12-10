@@ -2,6 +2,12 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.494 · 10 December 2026
+- Keys on a task's screen arrive exactly as your keyboard sends them, in every app: Shift, Cmd, Option and Control are pressed as keys of their own, F keys and the numeric pad work, and every symbol is typed with the key your keyboard layout has for it. Before, Blender got Shift+D as a plain d, Cmd+A as an a, nothing for F3, and an apostrophe for every minus on a Spanish keyboard.
+- A task's plan can say what each step must do (words that should show or go, a part of the screen that should change or stay as it is, a field's value), and stops at the first step that did something else, saying what happened instead. Before, any change on the screen counted as success, even a shortcut that deleted the wrong thing.
+- Apps that tell a screen reader nothing, such as Blender, games and canvas apps, are now read from the words drawn on screen, so a task finds and presses their buttons, menus and fields by name instead of working from pictures.
+- Smaller fixes on a task's screen: the first click in a window an app has just opened (Blender's Save As) now counts instead of only bringing the window forward, the pointer moves along a path as a hand does, typing into such an app no longer says it went into no field, a task's first step waits for its screen to finish starting, and a few commands tasks got wrong now work as they tried them.
+
 ## 0.2.493 · 10 December 2026
 - Tasks no longer hand you steps they can do themselves: a question that asks you to type, press or pick in an app or a terminal, or to run a command, goes back to the task, which does it on its own screen. You're asked only for what needs your hands: a password or a code, Touch ID or a passkey, a Mac privacy permission, a payment or an approval.
 - Task screens know Terminal: a task opens it on its own folder, runs a program that needs a window there (a CLI's own menus and settings too), and reads what it answers.
