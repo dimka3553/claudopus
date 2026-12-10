@@ -423,13 +423,40 @@ const keyIn = (text: string, service: string) => {
   return names.find(one => one.includes(service.toUpperCase())) ?? names[0] ?? ''
 }
 type Money = { says: string; from: string; to: string; toShort: string }
+// Which way the money goes, by the request's address: paid out or sent on, taken in from a payer, given back, or added from a bank
+type Way = 'out' | 'in' | 'back' | 'top'
+const wayOf = (service: string, path: string): Way => {
+  if (/\/refunds\/?$/.test(path)) return 'back'
+  const endpoint = service === 'Stripe' ? (/^\/?v1\/(\w+)/.exec(path)?.[1] ?? '') : ''
+  return ['charges', 'payment_intents', 'invoices'].includes(endpoint) ? 'in' : endpoint === 'topups' ? 'top' : 'out'
+}
+// Stripe's requests that move money, each by its exact address: one that lists, reads or only updates a payment (its note, its
+// metadata) moves none, though its address names charges or payouts (10 Dec: a GET list of today's charges, its search terms sent
+// with curl's -G, asked "Make a payment through Stripe?" and said "the money has left the account")
+const STRIPE_MONEY = [
+  /^v1\/(?:payouts|transfers|refunds|charges|topups)$/,
+  /^v1\/transfers\/[^/]+\/reversals$/,
+  /^v1\/(?:charges|payment_intents)\/[^/]+\/(?:capture|confirm|refunds?)$/,
+  /^v1\/application_fees\/[^/]+\/refunds$/,
+  /^v1\/invoices\/[^/]+\/pay$/,
+  /^v1\/treasury\/(?:outbound_payments|outbound_transfers)$/,
+]
+// (a payment intent made with confirm=true takes the payment as it is made)
+const isStripeMoney = (path: string, text: string) => {
+  const at = path.replace(/^\/+|\/+$/g, '')
+  return STRIPE_MONEY.some(test => test.test(at)) || (at === 'v1/payment_intents' && /\bconfirm["']?\s*[=:]\s*["']?true\b/i.test(text))
+}
+// Whether a request that writes to an address moves money: Stripe's by its exact endpoints, any other money service's or address by
+// the words of its path
+const movesMoney = (service: string, url: string, text: string) =>
+  service === 'Stripe' ? isStripeMoney(pathOf(url), text) : MONEY_PATH.test(pathOf(url)) || (MONEY_HOSTS.some(([test]) => test.test(hostOf(url))) && MONEY_PATH.test(url))
 const moneyOf = (text: string, service: string, path: string): Money => {
   const key = keyIn(text, service)
   const of = /\bStripe-Account:\s*(acct_\w+)/i.exec(text)?.[1]
   const whose = of ? ` of the connected account ${idShort(of)}` : key ? ` of the account your key ${key} opens` : ''
   if (service === 'Stripe') {
     const balance = `the Stripe balance${whose}`
-    const endpoint = /^\/?v1\/(\w+)/.exec(path)?.[1] ?? ''
+    const endpoint = wayOf(service, path) === 'back' ? 'refunds' : (/^\/?v1\/(\w+)/.exec(path)?.[1] ?? '')
     if (endpoint === 'payouts') {
       const to = fieldIn(text, 'payout_method') || fieldIn(text, 'destination')
       return { says: 'It pays money out of a Stripe balance.', from: balance, to: to ? stripeHeld(to) : 'the bank account set as the default for payouts in that Stripe account', toShort: to ? idShort(to) : '' }
@@ -439,7 +466,7 @@ const moneyOf = (text: string, service: string, path: string): Money => {
       return { says: 'It moves money from a Stripe balance to another Stripe account.', from: balance, to: to ? stripeHeld(to) : '', toShort: to ? idShort(to) : '' }
     }
     if (endpoint === 'refunds') {
-      const paid = fieldIn(text, 'payment_intent') || fieldIn(text, 'charge')
+      const paid = fieldIn(text, 'payment_intent') || fieldIn(text, 'charge') || (/\/(?:charges|payment_intents)\/([^/]+)\/refunds/.exec(path)?.[1] ?? '')
       return { says: 'It gives money back for a payment, through Stripe.', from: balance, to: paid ? `whoever paid ${stripeHeld(paid)}` : '', toShort: '' }
     }
     if (endpoint === 'charges' || endpoint === 'payment_intents' || endpoint === 'invoices') {
@@ -452,20 +479,57 @@ const moneyOf = (text: string, service: string, path: string): Money => {
   const from = fieldIn(text, '(?:source(?:_account)?(?:_id)?|from(?:_account)?(?:_id)?|account_id|funding_account)')
   return { says: `It asks ${service} to move money (${cut(path, 100)}).`, from: from ? `${from}${key ? `, with your key ${key}` : ''}` : key ? `the ${service} account your key ${key} opens` : '', to, toShort: to ? idShort(to) : '' }
 }
-const moneyAct = (text: string, service: string, path: string, amount: string): CardAct => {
+// The card of a request that moves money: what it does, the way the money goes, how much, from where and to whom, as the request
+// says them. `isSure`: the request itself is read; a script whose request to that address can't be told from its other requests
+// asks to run the script, saying plainly that it can't tell, and never that money leaves (10 Dec, the person, of a payment card for
+// a read-only list: "this looks like a false positive and is confusing", then "the permission should just say what the permission is")
+const WAY_SAID: Record<Way, { verb: string; yes: string; ask: string; undo: string }> = {
+  out: { verb: 'Send', yes: 'Send it', ask: 'Send money through {service}?', undo: "It can't be undone: once it goes, the money has left the account." },
+  in: { verb: 'Charge', yes: 'Charge it', ask: 'Charge a payment through {service}?', undo: "It can't be undone: the payer is charged at once, and only a refund gives the money back." },
+  back: { verb: 'Refund', yes: 'Refund it', ask: 'Refund a payment through {service}?', undo: "It can't be undone: money refunded can't be taken back." },
+  top: { verb: 'Add', yes: 'Add it', ask: 'Add money to the {service} balance from the bank?', undo: "It can't be undone: once it goes, the money has left the bank account." },
+}
+const moneyAct = (text: string, service: string, path: string, amount: string, isSure = true): CardAct => {
   const money = moneyOf(text, service, path)
   const note = noteIn(text)
+  const way = wayOf(service, path)
+  const said = WAY_SAID[way]
+  const facts = [`- Amount: ${amount || 'not in the command'}`, `- From: ${money.from || 'not in the command'}`, `- To: ${money.to || 'not in the command'}`, note ? `- Its note: “${cut(note, 120)}”` : ''].filter(Boolean).join('\n')
+  if (!isSure)
+    return {
+      kind: 'money',
+      ask: `Run a script that can move money through ${service}?`,
+      yes: 'Run it',
+      lines: [`It runs a script that writes to ${service} and names ${cut(path, 100)}, an address that moves money. Whether the script sends money there can't be told from it.`, facts, "It can't be undone if it moves money."],
+    }
   return {
     kind: 'money',
     // (a Stripe id is no name to put in the question: its To line says what it is)
-    ask: amount ? `Send ${amount} through ${service}${money.toShort && !/^[a-z]{2,5}_\w{6,}/.test(money.toShort) ? ` to ${money.toShort}` : ''}?` : `Make a payment through ${service}?`,
-    yes: amount ? `Send ${amount}` : 'Make the payment',
-    lines: [
-      money.says,
-      [`- Amount: ${amount || 'not in the command'}`, `- From: ${money.from || 'not in the command'}`, `- To: ${money.to || 'not in the command'}`, note ? `- Its note: “${cut(note, 120)}”` : ''].filter(Boolean).join('\n'),
-      "It can't be undone: once it goes, the money has left the account.",
-    ],
+    ask: amount ? `${said.verb} ${amount} ${way === 'top' ? `to the ${service} balance` : `through ${service}`}${way === 'out' && money.toShort && !/^[a-z]{2,5}_\w{6,}/.test(money.toShort) ? ` to ${money.toShort}` : ''}?` : said.ask.replace('{service}', service),
+    yes: amount ? `${said.verb} ${amount}` : said.yes,
+    lines: [money.says, facts, said.undo],
   }
+}
+// What a request moves, sends or asks, read from its own method and address: a GET or HEAD reads, whatever its address names
+const emailAct = (piece: string, host: string): CardAct => {
+  const to = emailTo(piece)
+  const subject = subjectIn(piece)
+  return { kind: 'email', ask: `Send an email${to ? ` to ${to}` : ''}?`, yes: 'Send it', lines: [`It sends an email through ${host}.`, [to ? `- To: ${to}` : '', subject ? `- Subject: ${subject}` : ''].filter(Boolean).join('\n'), "It can't be undone: a sent email can't be taken back."].filter(Boolean) }
+}
+const LOCAL_HOST = /^(?:localhost|127\.\d+\.\d+\.\d+|\[::1\]|0\.0\.0\.0)$|\.local$|\.test$/
+const requestAct = (r: Request, piece: string): CardAct | undefined => {
+  if (['GET', 'HEAD', 'DELETE', 'OPTIONS'].includes(r.method) || LOCAL_HOST.test(r.host)) return undefined
+  const url = `https://${r.host}/${r.path}`
+  if (MAIL_URL.test(url)) return emailAct(piece, r.host)
+  // (what it sends first, so its own amount, payee and note are read before any other request's in the same command)
+  const text = `${r.fields.map(([k, v]) => `${k}=${v}`).join('&')}\n${piece}`
+  if (!movesMoney(r.service, url, text)) return undefined
+  return moneyAct(text, r.service, `/${r.path}`, amountIn(r.fields.map(([k, v]) => `${k}=${v}`).join('&'), r.service === 'Stripe'))
+}
+// (a script's own request that writes, with that very address in it: `requests.post("https://…/payouts", …)`, fetch with POST)
+const writesTo = (piece: string, url: string) => {
+  const at = url.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`\\b(?:requests|httpx|session|client|axios)\\.(?:post|put|patch)\\s*\\(\\s*f?["'\`]${at}|\\bfetch\\s*\\(\\s*["'\`]${at}["'\`][^)]{0,400}?method\\s*:\\s*["'](?:POST|PUT|PATCH)|\\bhttp\\s+(?:POST|PUT|PATCH)\\s+["']?${at}`, 'i').test(piece)
 }
 const emailTo = (text: string) => /["']?to["']?\s*[=:]\s*\[?\s*(?:\{\s*["']?email["']?\s*:\s*)?["']?([^\s"',;<>\]]+@[^\s"',;<>\]]+)/i.exec(text)?.[1] ?? /[\w.+-]+@[\w-]+\.[\w.-]+/.exec(text.replace(/-f\s+\S+|from\s*[=:]\s*\S+/gi, ''))?.[0] ?? ''
 const subjectIn = (text: string) => /["']?subject["']?\s*[=:]\s*["']([^"']{1,120})["']/i.exec(text)?.[1] ?? /\s-s\s+["']([^"']{1,120})["']/.exec(text)?.[1] ?? ''
@@ -618,9 +682,14 @@ const ghApiOf = (words: string[], at: number): Request | undefined => {
 const CURL_METHOD = new Set(['-X', '--request'])
 const CURL_DATA = new Set(['-d', '--data', '--data-raw', '--data-binary', '--data-urlencode', '--json', '-F', '--form', '--form-string', '-T', '--upload-file'])
 const CURL_VALUED = new Set(['-H', '--header', '-u', '--user', '-o', '--output', '-w', '--write-out', '-m', '--max-time', '-A', '--user-agent', '-e', '--referer', '-b', '--cookie', '-c', '--cookie-jar', '--connect-timeout', '--retry', '-K', '--config', '--url-query', '-x', '--proxy', '--cacert', '--cert', '--key', '-r', '--range', '--resolve', '--url'])
-// `curl URL`: its method (POST where it sends data), the address it goes to (never one inside the data it sends) and its fields
+// (-G or --get sends the data in the address of a GET, as a search's terms; -I or --head asks for the headers alone; either may
+// stand among other one-letter flags, `-sG`)
+const CURL_GET = /^(?:--get|-[a-zA-Z]*G[a-zA-Z]*)$/
+const CURL_HEAD = /^(?:--head|-[a-zA-Z]*I[a-zA-Z]*)$/
+// `curl URL`: its method (POST where it sends data, GET where -G sends it in the address), the address it goes to (never one inside
+// the data it sends) and its fields
 const curlOf = (words: string[], at: number): Request | undefined => {
-  let [method, url] = ['', '']
+  let [method, url, way] = ['', '', '']
   const data: string[] = []
   for (let n = at; n < words.length; n++) {
     const m = flagValue(words, n, CURL_METHOD)
@@ -629,6 +698,8 @@ const curlOf = (words: string[], at: number): Request | undefined => {
     if (m) method = m.value.toUpperCase()
     else if (d) data.push(d.value)
     else if (v && /^--url\b/.test(words[n] ?? '')) url ||= v.value
+    else if (!v && CURL_GET.test(words[n] ?? '')) way = 'GET'
+    else if (!v && CURL_HEAD.test(words[n] ?? '')) way = 'HEAD'
     else if (!v && /^https?:\/\//i.test(words[n] ?? '') && !url) url = words[n] ?? ''
     n += (m ?? d ?? v)?.skip ?? 0
   }
@@ -636,7 +707,18 @@ const curlOf = (words: string[], at: number): Request | undefined => {
   url = url.replace(/[$'"`\\].*$/, '')
   if (!url) return undefined
   const host = hostOf(url)
-  return { service: serviceOf(host), host, method: method || (data.length ? 'POST' : 'GET'), path: pathOf(url).replace(/^\/+/, ''), fields: fieldsOf(data) }
+  return { service: serviceOf(host), host, method: method || way || (data.length ? 'POST' : 'GET'), path: pathOf(url).replace(/^\/+/, ''), fields: fieldsOf(data) }
+}
+// The requests one part of a command makes with curl or `gh api`, and those of a command it hands on to run (`secret KEY here
+// 'curl …'`, `bash -c '…'`, `echo '…' | sh`), each part of that read the same way
+const HANDS_ON = [...RUN_GIVEN, 'echo', 'printf', 'secret', 'admin', 'turn']
+const requestsIn = (words: string[], depth = 0): Request[] => {
+  const i = commandAt(words)
+  const head = progName(words[i] ?? '')
+  if (head === 'curl') return [curlOf(words, i + 1)].flatMap(one => (one ? [one] : []))
+  if (head === 'gh' && words[i + 1] === 'api') return [ghApiOf(words, i + 2)].flatMap(one => (one ? [one] : []))
+  if (depth > 3 || !HANDS_ON.includes(head)) return []
+  return words.slice(i + 1).filter(one => /\s/.test(one)).flatMap(one => shellWords(one).flatMap(inner => requestsIn(inner, depth + 1)))
 }
 // A link as it is spoken of: its site alone where it is a site's front page
 const linkShort = (url: string) => (/^https?:\/\/[^/]+\/?$/i.test(url) ? hostOf(url).replace(/^www\./, '') : url.replace(/^https?:\/\//i, ''))
@@ -746,7 +828,8 @@ const CLI_DELETES: [RegExp, string, string][] = [
 const DELETE_VERBS = /^(?:delete(?:-\S+)?|rm|rb|remove|destroy|terminate-instances|apps:destroy|reset)$/
 const cliChange = (piece: string, words: string[]): Change | undefined => {
   const hit = CLI_DELETES.find(([test]) => test.test(piece))
-  if (!hit) return undefined
+  // (a dry run only says what it would delete)
+  if (!hit || /\s--dry-?run\b/.test(piece)) return undefined
   const [, service, where] = hit
   const at = words.findIndex(one => DELETE_VERBS.test(one))
   const target = at < 0 ? [] : words.slice(at + 1).filter(one => !one.startsWith('-') && !/^(?:--?)?(?:yes|force)$/.test(one))
@@ -818,23 +901,15 @@ const changesIn = (piece: string, words: string[] | undefined, whole = piece): C
   // (a request made with a test key touches only made-up data)
   const isTest = /sk_test_|[A-Z]_TEST_[A-Z]|\bSTRIPE_TEST\b/.test(piece)
   if (words) {
-    // (the tool itself, or one handed to a shell: `bash -c "gh api ..."`, `echo "gh repo delete x" | sh`)
+    // (each request of the tool itself, or of one handed to a shell: `bash -c "gh api ..."`, `secret KEY here 'curl …; curl …'`)
+    const requests = requestsIn(words)
+    if (requests.length) return requests.flatMap(r => (MAIL_URL.test(`https://${r.host}/${r.path}`) ? [] : [requestChange(r, isTest)].flatMap(one => (one ? [one] : []))))
+    // (`gh <thing> delete`, itself or handed on: `echo "gh repo delete x" | sh`)
     const first = progName(words[commandAt(words)] ?? '')
-    const isHanded = [...RUN_GIVEN, 'echo', 'printf', 'secret', 'admin', 'turn'].includes(first)
+    const isHanded = HANDS_ON.includes(first)
     if (isHanded) words = piece.split(/\s+/).filter(Boolean)
-    const i = isHanded ? words.findIndex(one => progName(one) === 'gh' || progName(one) === 'curl') : commandAt(words)
-    const head = i < 0 ? '' : progName(words[i] ?? '')
-    if (head === 'gh' && words[i + 1] === 'api') {
-      const r = ghApiOf(words, i + 2)
-      const change = r ? requestChange(r, isTest) : undefined
-      return change ? [change] : []
-    }
-    if (head === 'gh') return [ghDeleteChange(words, i + 1)].flatMap(one => (one ? [one] : []))
-    if (head === 'curl') {
-      const r = curlOf(words, i + 1)
-      const change = r && !MAIL_URL.test(`https://${r.host}/${r.path}`) ? requestChange(r, isTest) : undefined
-      return change ? [change] : []
-    }
+    const i = isHanded ? words.findIndex(one => progName(one) === 'gh') : commandAt(words)
+    if (i >= 0 && progName(words[i] ?? '') === 'gh' && words[i + 1] !== 'api') return [ghDeleteChange(words, i + 1)].flatMap(one => (one ? [one] : []))
   }
   const sql = sqlChange(piece, whole)
   if (sql) return [sql]
@@ -938,27 +1013,33 @@ export const commandActs = (whole: string, given: string[], home: string, folder
     // (read across its parts: a script fed in lines, as a here-document gives it, tells the app in one and sends in another)
     for (const act of scriptActs(pieces.join('\n'))) add(act)
     for (const [n, piece] of pieces.entries()) {
-      for (const url of piece.match(URLS) ?? []) {
+      // A request read whole, by curl or `gh api`, asks by its own method and address; any other (a script's) by its words
+      const requests = text === command && kept[n] ? requestsIn(kept[n]) : []
+      for (const r of requests) {
+        const act = requestAct(r, piece)
+        if (act) add(act)
+      }
+      for (const url of requests.length ? [] : (piece.match(URLS) ?? [])) {
         const host = hostOf(url)
         const service = MONEY_HOSTS.find(([test]) => test.test(host))?.[1]
         // (a server of this Mac's own, as a project's tests run one, moves nothing)
-        if (/^(?:localhost|127\.\d+\.\d+\.\d+|\[::1\]|0\.0\.0\.0)$|\.local$|\.test$/.test(host)) continue
-        if (MAIL_URL.test(url) && WRITES.test(piece)) {
-          const to = emailTo(piece)
-          const subject = subjectIn(piece)
-          add({ kind: 'email', ask: `Send an email${to ? ` to ${to}` : ''}?`, yes: 'Send it', lines: [`It sends an email through ${host}.`, [to ? `- To: ${to}` : '', subject ? `- Subject: ${subject}` : ''].filter(Boolean).join('\n'), "It can't be undone: a sent email can't be taken back."].filter(Boolean) })
-        } else if (!DELETES.test(piece) && WRITES.test(piece) && (MONEY_PATH.test(pathOf(url)) || (service && MONEY_PATH.test(url)))) {
+        if (LOCAL_HOST.test(host)) continue
+        if (MAIL_URL.test(url) && WRITES.test(piece)) add(emailAct(piece, host))
+        else if (!DELETES.test(piece) && WRITES.test(piece) && movesMoney(service ?? host, url, piece)) {
           const name = service ?? host
-          const amount = amountIn(piece, name === 'Stripe')
-          add(moneyAct(piece, name, pathOf(url), amount))
+          add(moneyAct(piece, name, pathOf(url), amountIn(piece, name === 'Stripe'), writesTo(piece, url)))
         }
       }
+      // (Stripe's own command line: `stripe payouts create`, and a payment intent only where it is confirmed as it is made)
       const stripe = /\bstripe\s+(transfers|payouts|charges|refunds|payment_intents|topups)\s+(create|confirm|capture)\b/.exec(piece)
-      if (stripe) {
+      if (stripe && !(stripe[1] === 'payment_intents' && stripe[2] === 'create' && !/--confirm(?:[=\s]+true)?\b/.test(piece))) {
         // (its flags read as the API's fields: `--amount 2500 --destination acct_1` as amount=2500, destination=acct_1)
         const fields = piece.replace(/--([a-z_]+)[=\s]/g, '$1=')
         add(moneyAct(fields, 'Stripe', `/v1/${stripe[1]}`, amountIn(fields, true)))
       }
+      // (and its plain request, `stripe post /v1/payouts -d amount=2500`, by the same exact addresses as the API's)
+      const posted = /\bstripe\s+post\s+\/?(v1\/[^\s'"]+)/.exec(piece)?.[1]
+      if (posted && isStripeMoney(posted, piece)) add(moneyAct(piece, 'Stripe', `/${posted}`, amountIn(piece, true)))
       if (MAIL_COMMANDS.test(piece)) {
         const to = emailTo(piece)
         const subject = subjectIn(piece)
@@ -1005,7 +1086,7 @@ export const deployFolder = (command: string, home: string, from: string) => {
 
 // A connector's tool that pays, sends an email, deletes or deploys, by its own name; reads and drafts are none
 const TOOL_ACTS: [RegExp, Act['kind']][] = [
-  [/(?:^|_)(?:create_(?:transfer|payout|payment|charge|refund|top_?up)|send_(?:money|payment)|pay(?:_|$)|transfer_funds|confirm_payment)/, 'money'],
+  [/(?:^|_)(?:create_(?:transfer|payout|payment|charge|refund|top_?up)(?!_links?(?:_|$))|send_(?:money|payment)|pay(?:_|$)|transfer_funds|confirm_payment)/, 'money'],
   [/(?:^|_)send_(?:e?mail|draft)(?:_|$)|(?:^|_)gmail_send/, 'email'],
   [/(?:^|_)(?:delete|remove|drop|destroy|purge|cancel_subscription)(?:_|$)/, 'delete'],
   [/(?:^|_)(?:deploy|publish|merge_pull_request|promote)(?:_|$)/, 'deploy'],
