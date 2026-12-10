@@ -3403,13 +3403,7 @@ if (r) return continueFrom($, r.id, label, [], at)
 }
 const tryResult = async ($: EngineInterface, target: string, surface: string) => {
 presses += 1
-if (/^https?:\/\//i.test(target)) {
-if (surface !== 'terminal' && !isRunFromAfar) {
-const shown = await $.mcp.call('Claude_Browser', CURL_LOCAL.test(target) ? 'preview_start' : 'navigate', { url: target }).catch(err => ({ isError: true, content: [{ type: 'text', text: String(err) }] }) as McpToolResult)
-if (!shown.isError) return
-await log($, `${target} not opened beside the chat: ${cut(textOf(shown), 160)}`)
-}
-} else if (RASTER.test(target) || /\.svg$/i.test(target)) return showPicture($, target, '', '', surface as RenderSurface)
+if (!/^https?:\/\//i.test(target) && (RASTER.test(target) || /\.svg$/i.test(target))) return showPicture($, target, '', '', surface as RenderSurface)
 const opened = await openOn($, target)
 if (opened.exitCode !== 0) await log($, `${target} not opened: ${opened.stderr}`)
 }
