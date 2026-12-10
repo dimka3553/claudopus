@@ -69,6 +69,8 @@ screen NAME scroll [X Y|NAME] DY    turn the wheel at X Y, over the list or area
                                     end or 40%: what is under it scrolls, and it says how far it now is
           --until WORDS             a view at a time until those words show: for a long list that builds only what is in view
 screen NAME drag X1 Y1 X2 Y2        or by name: drag Write report to Done (--pointer for a drop the page did not take)
+          X3 Y3 ...                 more points: one stroke through them all, the button held the whole way (up to 200)
+          --shift --cmd --alt --ctrl  held during the drag, as for a perfect square or circle
 screen NAME js CODE                 run JavaScript in the browser's page and print what it gives (an expression or statements)
 screen NAME aim click WORDS|X Y     what that press would hit, as one line of JSON, pressing nothing: {"need":true,...} when it
                                     would pay, send or delete something on a money, email or account page (also aim key KEYS...,
@@ -618,6 +620,7 @@ if($SCAN){const items=[],t0=performance.now();
   if(/(auto|scroll)/.test(c.overflowY)&&el.scrollHeight>el.clientHeight+8&&r.width>=60&&r.height>=40&&el!==D.scrollingElement&&el!==D.body&&el!==D.documentElement){items.push({k:'scroll',box,top:Math.round(el.scrollTop),max:el.scrollHeight-el.clientHeight,rows:+(el.getAttribute('aria-rowcount')||0),name:(el.getAttribute('aria-label')||'').slice(0,60)});
    let n=0;for(const d of el.querySelectorAll('*')){if(n>80)break;const q=d.getBoundingClientRect();if(q.width<3||q.height<3)continue;if(q.bottom<=r.top+2||q.top>=r.bottom-2||q.right<=r.left+2||q.left>=r.right-2){n++;items.push({k:'out',box:[Math.round(q.left+dx),Math.round(q.top+dy),Math.round(q.width),Math.round(q.height)]})}}}
   if(el.matches(INTER)){if(tag!='INPUT'&&tag!='SELECT'&&tag!='TEXTAREA'&&tag!='LABEL'&&!el.getAttribute('aria-label')&&!el.getAttribute('aria-labelledby')&&!el.title&&!E.txt(el)&&!el.querySelector('img[alt]:not([alt=""])'))items.push({k:'icon',box,src:src(el)});continue}
+  if(c.cursor!='pointer'&&el.title&&!el.closest(INTER)&&!el.querySelector(INTER)&&r.width<=160&&r.height<=120&&E.txt(el).length<=40&&!el.closest('[title]:not(:scope)')){items.push({k:'point',box,name:el.title.trim().slice(0,80),src:[]});continue}
   if(c.cursor=='pointer'&&!el.closest(INTER)){const p=el.parentElement;if(!p||getComputedStyle(p).cursor!='pointer'){const t=el.getAttribute('aria-label')||el.title||E.txt(el);items.push({k:'point',box,name:t.slice(0,80),src:t?[]:src(el)})}}
  }};
  walk(D,0,0);o.items=items}
@@ -1812,35 +1815,51 @@ enum Focus { case none, app(pid_t) }
             case "drag":
                 let before = isQuiet ? nil : await snap()
                 var a = CGPoint(x: num("x"), y: num("y")), b = CGPoint(x: num("x2"), y: num("y2")), named = ""
+                // a stroke through more than two points (10 Dec, the person on a portrait that took 657 presses and 80 drags:
+                // a curve was drawn as many straight drags, or as a polygon's points pressed one by one)
+                var path = ((req["path"] as? [[Double]]) ?? []).filter { $0.count == 2 }.map { CGPoint(x: $0[0], y: $0[1]) }
                 if let from = req["from"] as? String, let to = req["to"] as? String {
                     let f = try await find(from, in: before?.parts), t = try await find(to, in: before?.parts)
                     a = f.at; b = t.at; named = "\(f.said) to \(t.said): "
                 }
-                var said = "dragged"
+                if path.count >= 2 { a = path[0]; b = path[path.count - 1] } else { path = [a, b] }
+                var flags = CGEventFlags()
+                for m in req["with"] as? [String] ?? [] { flags.insert(m == "shift" ? .maskShift : m == "cmd" ? .maskCommand : m == "alt" ? .maskAlternate : .maskControl) }
+                // the points the hand passes through: a straight drag in 20 steps as before; a longer stroke a step every few
+                // pixels of each of its pieces, so a drawing program joins them as the curve they make
+                var steps: [CGPoint] = []
+                if path.count == 2 { steps = (1...20).map { i in CGPoint(x: a.x + (b.x - a.x) * CGFloat(i) / 20, y: a.y + (b.y - a.y) * CGFloat(i) / 20) } }
+                else {
+                    for (u, v) in zip(path, path.dropFirst()) {
+                        let n = max(1, min(40, Int((hypot(v.x - u.x, v.y - u.y) / 6).rounded(.up))))
+                        steps += (1...n).map { i in CGPoint(x: u.x + (v.x - u.x) * CGFloat(i) / CGFloat(n), y: u.y + (v.y - u.y) * CGFloat(i) / CGFloat(n)) }
+                    }
+                }
+                var said = path.count > 2 ? "dragged through \(path.count) points" : "dragged"
                 if req["pointer"] as? Bool == true {
-                    try await borrowed(at: a) { personDrag((0...24).map { i in CGPoint(x: a.x + (b.x - a.x) * CGFloat(i) / 24, y: a.y + (b.y - a.y) * CGFloat(i) / 24) }) }
-                    said = "dragged, with the person's pointer borrowed for a moment"
-                } else if let from = inPage(a), let to = inPage(b), inPage(js: dropScript(from, to)) == "dropped" {
+                    let points = path.count == 2 ? (0...24).map { i in CGPoint(x: a.x + (b.x - a.x) * CGFloat(i) / 24, y: a.y + (b.y - a.y) * CGFloat(i) / 24) } : [a] + steps
+                    try await borrowed(at: a) { personDrag(points) }
+                    said += ", with the person's pointer borrowed for a moment"
+                } else if path.count == 2, flags.isEmpty, let from = inPage(a), let to = inPage(b), inPage(js: dropScript(from, to)) == "dropped" {
                     // a part a page lets be dragged its own way is carried by the Mac itself, which follows only the Mac's own
                     // pointer: the page is told of the drag and the drop as the browser tells it
                     said = "dragged and dropped (the page was told of the drag and the drop, as it takes this kind only so from here; if it did not take it, `--pointer` does it with the person's pointer)"
                 } else {
-                    try await pointer("mouseMoved", at: a, buttons: 0)
+                    try await pointer("mouseMoved", at: a, buttons: 0, flags: flags)
                     try? await Task.sleep(nanoseconds: 20_000_000)
-                    try await pointer("mousePressed", at: a, buttons: 1)
+                    try await pointer("mousePressed", at: a, buttons: 1, flags: flags)
                     // held a moment before it moves, as a hand holds: a page still ending a turn of the wheel drops what was
                     // picked up sooner (8 Dec: two drags in four, each straight after a scroll, moved one step and no more)
                     try? await Task.sleep(nanoseconds: 160_000_000)
-                    for i in 1...20 {
-                        let f = CGFloat(i) / 20
-                        try await pointer("mouseMoved", at: CGPoint(x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f), buttons: 1)
-                        try? await Task.sleep(nanoseconds: 20_000_000)
+                    for q in steps {
+                        try await pointer("mouseMoved", at: q, buttons: 1, flags: flags)
+                        try? await Task.sleep(nanoseconds: path.count == 2 ? 20_000_000 : 10_000_000)
                     }
                     // it rests where it ends before it lets go, as a hand does: a page drops what it holds where it last saw it move
                     try? await Task.sleep(nanoseconds: 60_000_000)
-                    try await pointer("mouseMoved", at: b, buttons: 1)
+                    try await pointer("mouseMoved", at: b, buttons: 1, flags: flags)
                     try? await Task.sleep(nanoseconds: 60_000_000)
-                    try await pointer("mouseReleased", at: b, buttons: 0)
+                    try await pointer("mouseReleased", at: b, buttons: 0, flags: flags)
                 }
                 say("Dragged across the screen")
                 unhover()
@@ -2522,11 +2541,15 @@ enum Focus { case none, app(pid_t) }
                 if !hint.isEmpty, let i = out.indices.first(where: { out[$0].inPage && out[$0].name.isEmpty && active.contains(out[$0].kind) && out[$0].r.insetBy(dx: -3, dy: -3).contains(mid(r)) }) { out[i].hint = hint }
             case "point":
                 let hint = iconWords(o["src"] as? [String] ?? [])
-                if let i = out.indices.first(where: { out[$0].inPage && active.contains(out[$0].kind) && (out[$0].r.insetBy(dx: -2, dy: -2).contains(mid(r)) || (r.contains(out[$0].at) && out[$0].r.width * out[$0].r.height > r.width * r.height * 0.3)) }) {
-                    if out[i].name.isEmpty, !hint.isEmpty { out[i].hint = hint }
+                let named = oneLine(o["name"] as? String ?? "", 100)
+                // (a part with a name of its own inside a far larger one is a part of its own: a drawing program's sixteen tool
+                // buttons, each titled, were read as one nameless "tool" the size of the whole box, 10 Dec)
+                if let i = out.indices.first(where: { out[$0].inPage && active.contains(out[$0].kind) && (out[$0].r.insetBy(dx: -2, dy: -2).contains(mid(r)) || (r.contains(out[$0].at) && out[$0].r.width * out[$0].r.height > r.width * r.height * 0.3)) }),
+                   named.isEmpty || out[i].r.width * out[i].r.height <= r.width * r.height * 4 {
+                    if out[i].name.isEmpty { if !named.isEmpty { out[i].name = named } else if !hint.isEmpty { out[i].hint = hint } }
                     continue
                 }
-                var p = Part(seen: "clickable", name: oneLine(o["name"] as? String ?? "", 100), state: "", r: r, hint: hint)
+                var p = Part(seen: "clickable", name: named, state: "", r: r, hint: hint)
                 p.inPage = true; place(p)
             case "select":
                 if let i = out.indices.first(where: { out[$0].kind == "list of choices" && out[$0].inPage && out[$0].r.insetBy(dx: -3, dy: -3).contains(mid(r)) }), let opts = o["opts"] as? [String], !opts.isEmpty {
@@ -3000,6 +3023,7 @@ enum Focus { case none, app(pid_t) }
             }
             try? fm.createDirectory(atPath: profile + "/Default", withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
             allowScripts(profile)
+            freesMemory(profile)
             var url = url, asWho = ""
             mark("browser: profile ready")
             var dirArg: [String] = []
@@ -4020,7 +4044,7 @@ enum Focus { case none, app(pid_t) }
 
     /// One mouse step (mouseMoved, mousePressed, mouseReleased) at a point of the screen. While a button is down, the steps go to
     /// the window it went down in, as a hand's drag does.
-    private func pointer(_ kind: String, at p: CGPoint, buttons: Int, right: Bool = false, count: Int = 1) async throws {
+    private func pointer(_ kind: String, at p: CGPoint, buttons: Int, right: Bool = false, count: Int = 1, flags: CGEventFlags = []) async throws {
         let g = CGPoint(x: bounds.minX + p.x, y: bounds.minY + p.y)
         var target: (pid: pid_t, id: Int, frame: CGRect)?
         if kind != "mousePressed", buttons != 0 || kind == "mouseReleased", let held = pressedAt { target = held }
@@ -4033,11 +4057,12 @@ enum Focus { case none, app(pid_t) }
         if takesHand(target.pid) {
             if kind != "mouseReleased", buttons == 0 || kind == "mousePressed" { await reach(target.pid, target.id) }
             if kind == "mousePressed" { await primer(target.pid, target.id, target.frame) }
-            hand(t, at: g, pid: target.pid, window: target.id, frame: target.frame, clicks: count, button: right ? .right : .left)
+            hand(t, at: g, pid: target.pid, window: target.id, frame: target.frame, clicks: count, button: right ? .right : .left, flags: flags)
             return
         }
         guard let e = CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: g, mouseButton: right ? .right : .left) else { return }
         e.setIntegerValueField(.mouseEventClickState, value: Int64(count))
+        if !flags.isEmpty { e.flags = flags }
         post(e, to: target.pid, window: target.id, frame: target.frame)
     }
 
@@ -5640,6 +5665,19 @@ func allowScripts(_ profile: String, dir: String = "Default") {
     if let out = try? JSONSerialization.data(withJSONObject: o) { FileManager.default.createFile(atPath: path, contents: out, attributes: [.posixPermissions: 0o600]) }
 }
 
+/// Chrome's own Memory Saver, on unless someone turned it off there: a tab the task left behind gives its memory back after a
+/// while, and is loaded again when it comes in front (10 Dec: a screen's browser held about 1.4 GB with two pages open, and
+/// the Mac runs three such screens at once). It is Chrome's, kept in its Local State, so a change made in its settings stays.
+func freesMemory(_ profile: String) {
+    let path = profile + "/Local State"
+    var o = (FileManager.default.contents(atPath: path).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]) ?? [:]
+    var t = o["performance_tuning"] as? [String: Any] ?? [:]
+    var m = t["high_efficiency_mode"] as? [String: Any] ?? [:]
+    guard m["state"] == nil else { return }
+    m["state"] = 2; t["high_efficiency_mode"] = m; o["performance_tuning"] = t
+    if let out = try? JSONSerialization.data(withJSONObject: o) { FileManager.default.createFile(atPath: path, contents: out, attributes: [.posixPermissions: 0o600]) }
+}
+
 // MARK: - A program of its own for each screen
 //
 // The Mac lets all the programs started from one file hold a single recording of the screen between them. Two screens at once
@@ -5883,11 +5921,17 @@ case "tab":
     guard !rest.isEmpty else { fail("screen: tab takes a tab's number or words of its name: `screen NAME tabs` lists them", 2) }
     ask(name, ["do": "tab", "words": rest.joined(separator: " ")])
 case "drag":
-    let pointer = flag("--pointer"), quiet = flag("--quiet")
-    if rest.count == 4, rest.allSatisfy({ Double($0) != nil }) { let n = numbers(4); ask(name, ["do": "drag", "x": n[0], "y": n[1], "x2": n[2], "y2": n[3], "pointer": pointer, "quiet": quiet]) }
+    let pointer = flag("--pointer"), quiet = flag("--quiet"), with = ["shift", "cmd", "alt", "ctrl"].filter { flag("--" + $0) }
+    if rest.count == 4, rest.allSatisfy({ Double($0) != nil }) { let n = numbers(4); ask(name, ["do": "drag", "x": n[0], "y": n[1], "x2": n[2], "y2": n[3], "pointer": pointer, "quiet": quiet, "with": with]) }
+    // a stroke through more points: drag X1 Y1 X2 Y2 X3 Y3 ... (a curve, a freehand line, up to 200 points)
+    if rest.count >= 6, rest.count % 2 == 0, rest.allSatisfy({ Double($0) != nil }) {
+        guard rest.count <= 400 else { fail("screen: a drag goes through at most 200 points: split the stroke in two", 2) }
+        let n = rest.map { Double($0)! }
+        ask(name, ["do": "drag", "path": stride(from: 0, to: n.count, by: 2).map { [n[$0], n[$0 + 1]] }, "x": n[0], "y": n[1], "x2": n[n.count - 2], "y2": n[n.count - 1], "pointer": pointer, "quiet": quiet, "with": with])
+    }
     // by name: drag "Write report" to Done
-    guard let i = rest.firstIndex(of: "to"), i > 0, i < rest.count - 1 else { fail("screen: drag takes X1 Y1 X2 Y2, or the names of two parts with `to` between them", 2) }
-    ask(name, ["do": "drag", "from": rest[..<i].joined(separator: " "), "to": rest[(i + 1)...].joined(separator: " "), "pointer": pointer, "quiet": quiet])
+    guard let i = rest.firstIndex(of: "to"), i > 0, i < rest.count - 1 else { fail("screen: drag takes X1 Y1 X2 Y2 (more pairs for a stroke through them), or the names of two parts with `to` between them", 2) }
+    ask(name, ["do": "drag", "from": rest[..<i].joined(separator: " "), "to": rest[(i + 1)...].joined(separator: " "), "pointer": pointer, "quiet": quiet, "with": with])
 case "scroll":
     // scroll X Y DY [DX], or with no X Y the page itself; DY in pixels down, or top, end, 40%; --until WORDS: until they show
     let quiet = flag("--quiet"), until = option("--until") ?? ""
