@@ -266,16 +266,11 @@ const pushNow = async ($: EngineInterface, agent: string, report: string, label:
   const r = (await ownReports($)).find(one => (report ? one.id === report : one.agent === agent))
   if (r) return continueFrom($, r.id, label, [], at)
 }
-// Try it: a page in the browser beside the chat (a server on this Mac in its preview), else the system's; a file as files open
+// Try it: a page in the person's own browser, a picture drawn, a file as files open. Never the app's browser pane: called from a
+// press, it answered as if it had opened the page and showed nothing (10 Dec, the person: "Why does the button Try it not work?")
 const tryResult = async ($: EngineInterface, target: string, surface: string) => {
   presses += 1
-  if (/^https?:\/\//i.test(target)) {
-    if (surface !== 'terminal' && !isRunFromAfar) {
-      const shown = await $.mcp.call('Claude_Browser', CURL_LOCAL.test(target) ? 'preview_start' : 'navigate', { url: target }).catch(err => ({ isError: true, content: [{ type: 'text', text: String(err) }] }) as McpToolResult)
-      if (!shown.isError) return
-      await log($, `${target} not opened beside the chat: ${cut(textOf(shown), 160)}`)
-    }
-  } else if (RASTER.test(target) || /\.svg$/i.test(target)) return showPicture($, target, '', '', surface as RenderSurface)
+  if (!/^https?:\/\//i.test(target) && (RASTER.test(target) || /\.svg$/i.test(target))) return showPicture($, target, '', '', surface as RenderSurface)
   const opened = await openOn($, target)
   if (opened.exitCode !== 0) await log($, `${target} not opened: ${opened.stderr}`)
 }

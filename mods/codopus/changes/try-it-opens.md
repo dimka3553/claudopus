@@ -1,0 +1,2 @@
+- Try it on a result opens its page in your own browser, and opens every page the result gives you to try, not only the first. Before, it sent the page to the app's browser pane, which showed nothing.
+- The links listed under a reply name each page by its address and by what the result says it is, such as "codopus.ai/brand/screens.html · The screens", instead of three lines that each read "codopus.ai".
