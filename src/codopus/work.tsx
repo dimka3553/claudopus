@@ -358,6 +358,14 @@ const workHooks = (on: On) => {
         await log($, `refused work ${e.agentId}'s command that opens the person's window onto its screen`)
         return { deny: NO_VIEW(who()) }
       }
+      // A task's screen is its own: a command that names the screen another task of this chat serves is turned back (hooks/screen.ts)
+      const cards = await ownCards($)
+      const mine = topOf(cards, e.agentId)
+      const theirScreen = othersScreen(command, cards, one => topOf(cards, one.id) === mine)
+      if (theirScreen) {
+        await log($, `refused work ${e.agentId}'s command on the screen of ${theirScreen.card.id}`)
+        return { deny: NOT_YOUR_SCREEN(theirScreen.name, titleOf(theirScreen.card), runnerAt(pluginRoot($), 'screen'), cards.find(one => one.id === mine)?.scratch ?? '') }
+      }
       const waits = waitingOf(command, await scriptsRun($, command), { isWatch: e.tool === 'Monitor' })
       const isWatch = e.tool === 'Monitor' || Boolean((e as { run_in_background?: unknown }).run_in_background)
       if (waits && (waits === 'helpers' || waits === 'time' || !isWatch)) {

@@ -1,6 +1,6 @@
 // hooks/screen.ts: which screen a card serves, read from its background commands
 import { expect, test } from 'claude-code/testing'
-import { opensView, screenOf, screenStop, screenView } from './screen'
+import { opensView, othersScreen, screenOf, screenStop, screenView } from './screen'
 
 test('a card serves the screen its background command started, by name, however the runner is written, and none once that command is gone', () => {
   const cases: [string, string | undefined][] = [
@@ -27,4 +27,19 @@ test('a card serves the screen its background command started, by name, however 
     ['/Users/sam/mods/codopus/bin/screen nose shot /tmp/view.png', false],
     ['/Users/sam/mods/codopus/bin/screen nose browser https://example.com/view', false],
   ] as const) expect([cmd, opensView(cmd)]).toEqual([cmd, isView])
+  // A command that names the screen a card not of the asking task's own serves is told apart, with that card; its own screen, a
+  // screen no card serves and the commands that name none pass
+  const cards = [{ id: 'a1', bg: [{ cmd: '/m/bin/screen nose start' }] }, { id: 'a2', bg: [{ cmd: "'/m/bin/screen' ear start --size 1280x800" }] }]
+  for (const [cmd, by, whose] of [
+    ['/m/bin/screen nose click e12', 'a2', 'a1'],
+    ["cd /repo && '/m/bin/screen' nose js 'document.title' | head -1", 'a2', 'a1'],
+    ['/m/bin/screen ear look && /m/bin/screen nose shot /tmp/a.png', 'a2', 'a1'],
+    ['/m/bin/screen nose start', 'a2', 'a1'],
+    ['/m/bin/screen ear click e12', 'a2', undefined],
+    ['/m/bin/screen nose click e12', 'a1', undefined],
+    ['/m/bin/screen chin start', 'a2', undefined],
+    ['/m/bin/screen list', 'a2', undefined],
+    ['/m/bin/screen actions 20 --screen nose', 'a2', undefined],
+    ['screen -S nose start', 'a2', undefined],
+  ] as const) expect([cmd, by, othersScreen(cmd, cards, one => one.id === by)?.card.id]).toEqual([cmd, by, whose])
 })

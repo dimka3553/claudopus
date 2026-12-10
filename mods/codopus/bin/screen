@@ -39,6 +39,9 @@
 # A screen nobody uses costs next to nothing: its browser rests, drawing nothing, while its page moves, and closes once the screen
 # has stood still for ten minutes (View screen brings it back), to open again with its pages and sign-ins at the task's next step. Each screen is served by its own
 # copy of the program (screens/own/…), as programs from one file take each other's pictures of the screen away.
+# A screen is its own task's alone: it keeps the chat that started it and does nothing a task of another chat asks (exit 4; a
+# start under a name another chat's task has says so, exit 5), the hooks turn back a task's command on the screen of another
+# task of its chat, and a window of another screen's app is never listed, read or pressed on it.
 # A Mac with macOS 14 or later only: the screen is a virtual display, and nothing like it is built for Linux or Windows yet.
 #   screen stop-all                   stops every task screen at once (the panel's Stop all screens); each task is told why
 #   screen actions [N]                the last N steps done on task screens, from their saved log (screens/actions.log)
@@ -123,6 +126,12 @@ if [ "${2:-}" = start ]; then
     $^F = 255;
     my ($locks, $most, @cmd) = @ARGV;
     my $told = 0;
+    # (a name that already has a screen is answered at once, as taken, and waits for no place: a task that was given a name
+    # another task has must hear so, not wait behind three screens)
+    if (open(my $in, "<", ($ENV{CODOPUS_SCREENS_DIR} // "$ENV{HOME}/.claude/codopus/screens") . "/$cmd[1].json")) {
+      my $state = do { local $/; <$in> };
+      if ($state =~ /"pid"\s*:\s*(\d+)/ && kill(0, $1)) { exec { $cmd[0] } @cmd; exit 1 }
+    }
     while (1) {
       for my $n (0 .. $most - 1) {
         open(my $fh, ">>", "$locks/$n") or next;

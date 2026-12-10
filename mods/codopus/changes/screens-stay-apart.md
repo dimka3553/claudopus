@@ -1,0 +1,5 @@
+- Each task's screen is its own. A task's command on the screen of another task is turned back, a task in another chat that was given the same name is told to start a screen of its own, and a window of another task's app that lands on a screen for a moment is never read or pressed there.
+- The windows that View screen opens for two tasks no longer lie exactly one over the other, where the second hid the first and both tasks looked to be on one screen: each opens a step to the side of the last.
+- An app that runs only once on the Mac stays with the task, or with you, that has it open: a second task that asks for it is told so, and no longer takes its windows.
+- A task that opens an app you or another task already have open is told to work its own copy through its screen, as AppleScript sent to the app by name could reach the other copy.
+- View screen no longer does nothing when pressed too early. While a task's screen waits for a free place its card says `Waiting for a free screen` and shows no View screen, and a press made as the screen is still starting opens the window as soon as the screen is there.

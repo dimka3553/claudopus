@@ -1048,7 +1048,14 @@ declare global {
   export import personMeant = M46.personMeant
   export import usageSign = M46.usageSign
   export import NO_VIEW = M47.NO_VIEW
+  export import NOT_THERE = M47.NOT_THERE
+  export import NOT_YOUR_SCREEN = M47.NOT_YOUR_SCREEN
+  export import SCREEN_WAITING = M47.SCREEN_WAITING
+  export import SCREEN_WAITS_LINE = M47.SCREEN_WAITS_LINE
+  export import VIEW_GAP_MS = M47.VIEW_GAP_MS
+  export import VIEW_TRIES = M47.VIEW_TRIES
   export import opensView = M47.opensView
+  export import othersScreen = M47.othersScreen
   export import SCREEN_ASKED = M47.SCREEN_ASKED
   export import SCREEN_LINE = M47.SCREEN_LINE
   export import SCREEN_IDLE_LINE = M47.SCREEN_IDLE_LINE

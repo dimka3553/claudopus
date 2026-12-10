@@ -1210,7 +1210,7 @@ test("a task serving a screen of its own says so on its card with View screen, w
 test("while the person's window onto a task's screen is open its button reads Hide screen, which closes the window, and it reads View screen again once the window is closed by any means; each screen's own button keeps its own state", async ($, on) => {
   const ran: string[] = []
   const open: Record<string, () => void> = {}
-  const { appended } = world(on, {
+  const { appended, clock } = world(on, {
     slow: what => {
       const m = /^run \S*bin\/screen (\S+) (\S+)/.exec(what)
       if (!m?.[1]) return undefined
@@ -1219,6 +1219,8 @@ test("while the person's window onto a task's screen is open its button reads Hi
       // (`closing` is held until the window is closed: by `hide`, or by the test as the person's own close button)
       if (m[2] === 'closing') return new Promise<void>(go => void (open[who] = go))
       if (m[2] === 'hide') open[who]?.()
+      // (the ear's screen is still starting at the first press on its View screen: the runner says it is not there, exit 4)
+      if (m[2] === 'view' && who === 'fix-the-ear' && ran.filter(one => one === 'fix-the-ear view').length === 1) return 4
       return undefined
     },
   })
@@ -1241,10 +1243,19 @@ test("while the person's window onto a task's screen is open its button reads Hi
   // A window closed by the person's own close button, with the other screen's still open
   await pressed(pane, 'screen-view-a1')
   await pressed(pane, 'screen-view-a2')
-  expect(await until(async () => ((await label('a1')) === 'Hide screen' && (await label('a2')) === 'Hide screen' ? true : undefined))).toBe(true)
+  expect(await until(async () => (await clock.advance(600), (await label('a1')) === 'Hide screen' && (await label('a2')) === 'Hide screen' ? true : undefined))).toBe(true)
+  // (a press as the screen was still starting opened the window once it was there, with no second press: 10 Dec, the person:
+  // "when I'm clicking "View Screen," it's not doing anything")
+  expect(ran.filter(one => one === 'fix-the-ear view').length).toBe(2)
   open['fix-the-ear']?.()
   expect(await until(async () => ((await label('a2')) === 'View screen' ? true : undefined))).toBe(true)
   expect(await label('a1')).toBe('Hide screen')
+  // Each task's screen is its own (10 Dec: "make sure that the screens are individual to the agent"): a task's command on the
+  // screen another task serves is turned back, naming whose it is; on its own it runs
+  const denied = async (agentId: string, name: string) => ((await $.tool.call({ tool: 'Bash', tool_use_id: `x-${agentId}-${name}`, agentId, command: `/mods/codopus/bin/screen ${name} click e12`, description: 'Press Continue' } as never)) as { deny?: string }).deny ?? ''
+  expect(await denied('a2', 'fix-the-nose')).toMatch(/^Not run: `fix-the-nose` is the screen of the task "Fix the nose".*each task's screen is its own/)
+  expect(await denied('a2', 'fix-the-ear')).toBe('')
+  expect(await denied('a1', 'fix-the-nose')).toBe('')
 })
 
 test("a card shows its task's own screen with View screen for as long as it runs, saying Using only while the task works there, and its row is named Its own screen, never hidden", SLOW, async ($, on) => {
@@ -1272,6 +1283,21 @@ test("a card shows its task's own screen with View screen for as long as it runs
       await pane.unmount()
       return row && line && !other && view && !hidden ? true : undefined
     })
+  // A screen that waits for one of the Mac's few places says so and has no View screen, which would open nothing (10 Dec:
+  // "when I'm clicking "View Screen," it's not doing anything"); once it is ready the button is there
+  const ready = said
+  said = "Waiting for a screen: 3 task screens are open, the most this Mac takes at once. This one opens as soon as another task's closes\n"
+  expect(
+    await until(async () => {
+      await advance(20_000)
+      const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
+      const line = Boolean(await pane.find({ type: 'Text', text: 'Waiting for a free screen' }))
+      const buttons = (await pane.findAll({ type: 'Button' })).map(one => String(one.props.label))
+      await pane.unmount()
+      return line && !buttons.includes('View screen') && buttons.includes('Stop all screens') ? true : undefined
+    }),
+  ).toBe(true)
+  said += ready
   expect(await shows(false)).toBe(true)
   for (const [line, want] of [['Went to a page in its browser', true], ['Nothing is using the screen', false], ['The task is at work on the screen', true], ["Its browser rests while nothing uses the screen: View screen or the task's next step brings it back", false], ['Clicked Save in Google Chrome', true], ["Closed its browser, unused for 10 minutes with nothing on it changing: it opens again with its pages at the task's next step", false]] as const) {
     said += `${line}\n`
