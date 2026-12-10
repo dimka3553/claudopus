@@ -104,10 +104,15 @@ screen NAME do PLAN|-               run a file of steps, one a line (# for a not
                                       use SITE              the steps of that site's or app's skill (the one in front by itself)
                                       NAME WORDS...         a step of the skill's own (`skill` lists them)
                                       checkpoint NAME | restore NAME
-                                    A step that fails, or that draws (drag, stroke, a skill's own) and changes nothing on the
-                                    screen, stops it and says which line; one that waits for the person's press stops it too
+                                    A step that fails, or a press, typing, field set or drawing (drag, stroke, a skill's own)
+                                    that changes nothing on the screen, stops it and says which line; one that waits for the
+                                    person's press stops it too
           --from N                  from line N            --keep-going   only list the lines that changed nothing
           --shot OUT.png            and a picture of what the plan changed, drawn large
+          --save NAME               once it worked, keep it as a step of that name in the skill of the site or app in front
+screen NAME replay JOB [WORDS]      run a job kept with --save again, its steps checked as a plan's (--on SITE: another's)
+screen NAME film                    a page of the screen's film: a small picture after each step, with its line and time, to
+                                    go through with a slider; kept after the screen stops
 screen NAME skill [SITE|list|edit [SITE]]   what tasks learned on a site or in an app, kept for every task: notes and steps of
                                     its own (`def NAME ARGS` ... `end`) a plan runs by name; edit gives the file to write in
 screen NAME checkpoint NAME         keep the page's drawn areas (canvas) and fields as they are now
@@ -1435,6 +1440,9 @@ enum Focus { case none, app(pid_t) }
     var checkpoints: [String: (url: String, data: String)] = [:]
     var recorded: [(Date, String)]?
     var skillsTold = Set<String>()
+    // the film of the screen: a small picture after each step, kept with the step's line, and the folder it goes in
+    var filmCount = 0
+    var filmDir: String?
     private func isCards(_ path: String) -> Bool { path.contains("/questions/screen-") }
     // the parts' short names (e12): by the part itself, as accessibility gives it, which stays the same part however it is
     // scrolled or moved; a part only the page names, by what it is, its name and how many alike come before it
@@ -1691,8 +1699,13 @@ enum Focus { case none, app(pid_t) }
         // (one opened for their hands, for a step only they can do there, waits for it as before: the step needs its page)
         let isView = verb == "view" && req["control"] as? Bool != true
         let note = isView ? "" : await rouse(startsIt: !["accounts", "wait", "back", "person-close", "app", "menu"].contains(verb))
+        // (what the person had in front and where their pointer was, to see that no press of the task's reached their own screen)
+        let guarded = guardedVerbs.contains(verb) && !isPersons && req["pointer"] as? Bool != true
+        let frontBefore = guarded ? NSWorkspace.shared.frontmostApplication : nil, pointerBefore = guarded ? CGEvent(source: nil)?.location : nil
         var res = await act(req)
+        if guarded, let warn = personGuard(frontBefore, pointerBefore) { res["text"] = (res["text"] as? String ?? "") + "\n" + warn; res["reached"] = true }
         if recorded != nil, res["ok"] as? Bool == true, let line = lineOf(req) { keep(line) }
+        if verb != "do", guardedVerbs.contains(verb) || ["browser", "app"].contains(verb), res["ok"] as? Bool == true { filmFrame(lineOf(req) ?? verb) }
         if !sealedValues.isEmpty, let clean = unsaid(res) as? [String: Any] { res = clean }
         usedAt = Date()
         if isView { Task { @MainActor in let n = await self.rouse(); if !n.isEmpty { self.rousedNote = n } } }
@@ -1709,6 +1722,7 @@ enum Focus { case none, app(pid_t) }
         let verb = req["do"] as? String ?? ""
         var o: [String: Any] = ["at": ISO8601DateFormatter().string(from: Date()), "screen": name, "do": verb, "ok": res["ok"] as? Bool == true]
         if let c = res["code"] as? Int { o["code"] = c }
+        if res["reached"] as? Bool == true { o["reached"] = "the person's own screen: put back" }
         for k in ["words", "near", "x", "y", "x2", "y2", "keys", "path", "app", "args", "url", "from", "to", "value", "over", "dy", "until", "what", "by", "right", "double", "pointer"] {
             if k == "value", req["quiet"] as? Bool == true { continue }
             if let v = req[k], !(v is NSNull), !((v as? Bool) == false), !((v as? String) == ""), !((v as? [Any])?.isEmpty ?? false) { o[k] = v }
@@ -1977,6 +1991,8 @@ enum Focus { case none, app(pid_t) }
                 return ["ok": true, "text": said]
             case "do":
                 return await runPlan(req)
+            case "film":
+                return ["ok": true, "text": try filmAnswer()]
             case "skill":
                 return ["ok": true, "text": try skillAnswer(req["words"] as? [String] ?? [])]
             case "record":
@@ -5888,6 +5904,8 @@ func skillKey(_ s: String) -> String {
     if k.hasPrefix("www.") { k = String(k.dropFirst(4)) }
     return k.replacingOccurrences(of: "/", with: "-")
 }
+/// (the film's pictures are written one at a time, away from the screen's own work)
+let filmQueue = DispatchQueue(label: "film", qos: .utility)
 /// The skill kept under that name (a site's host, as jspaint.app, or an app's name), the person's copy first.
 func skillNamed(_ name: String) -> Skill? {
     let key = skillKey(name)
@@ -6053,11 +6071,12 @@ extension Screen {
     }
     /// The screen's picture once a step has drawn: taken again a moment later, twice, while nothing seems changed, as a page
     /// draws a frame or two after the press. With the part that changed, nil when nothing did.
-    func drawnSince(_ before: CGImage?) async -> (img: CGImage?, box: CGRect?) {
+    func drawnSince(_ before: CGImage?, whole: Bool = false) async -> (img: CGImage?, box: CGRect?) {
         var img: CGImage?
-        // (within the part the plan draws in, when it named one: a tool's button lit up is no drawing)
+        // (within the part the plan draws in, when it named one: a tool's button lit up is no drawing; a press is looked for
+        // anywhere on the screen)
         let kx = CGFloat(before?.width ?? 1) / max(1, size.width)
-        let area = planArea.map { CGRect(x: $0.minX * kx, y: $0.minY * kx, width: $0.width * kx, height: $0.height * kx).integral }
+        let area = whole ? nil : planArea.map { CGRect(x: $0.minX * kx, y: $0.minY * kx, width: $0.width * kx, height: $0.height * kx).integral }
         func part(_ i: CGImage) -> CGImage? { area.flatMap { i.cropping(to: $0) } ?? i }
         for wait in [40, 160, 450] as [UInt64] {
             try? await Task.sleep(nanoseconds: wait * 1_000_000)
@@ -6115,21 +6134,7 @@ extension Screen {
         if first == "edit" {
             let here = words.count > 1 ? words[1] : (skillHere()?.name ?? (lastEye ?? eye()).flatMap { URL(string: $0.url)?.host } ?? "")
             guard !skillKey(here).isEmpty else { throw PlanStop(why: "skill edit takes the site or app it is for, as in: skill edit jspaint.app") }
-            let path = "\(ownSkills)/\(skillKey(here)).skill"
-            if !FileManager.default.fileExists(atPath: path) {
-                try? FileManager.default.createDirectory(atPath: ownSkills, withIntermediateDirectories: true)
-                let start = skillNamed(here).flatMap { try? String(contentsOfFile: $0.path, encoding: .utf8) } ?? """
-                # \(skillKey(here))
-                What a task learned here, in plain lines: where things are, what goes wrong and how to get past it.
-
-                def example X Y
-                # what the step does, in a few words
-                  click $1 $2
-                end
-
-                """
-                FileManager.default.createFile(atPath: path, contents: start.data(using: .utf8), attributes: [.posixPermissions: 0o600])
-            }
+            let path = ownSkillPath(here)
             return """
             \(path)
             is the person's copy of the skill for \(skillKey(here)), which every task's screen reads: write in it what you learned \
@@ -6370,7 +6375,7 @@ extension Screen {
         let isQuiet = req["quiet"] as? Bool == true
         let before = isQuiet ? nil : await snap()
         planFrom = before?.image ?? quickPicture()
-        var last = planFrom, origin = CGPoint.zero, skill: Skill? = nil, done = 0, nothing: [Int] = [], gave: [String] = []
+        var last = planFrom, origin = CGPoint.zero, skill: Skill? = nil, done = 0, worked = 0, nothing: [Int] = [], gave: [String] = []
         isQuick = true; quickAt = nil; planRead = before?.parts; planArea = nil
         defer { isQuick = false; quickAt = nil; planRead = nil; planArea = nil; try? FileManager.default.removeItem(atPath: progress) }
         say("Runs a plan of \(steps.count) steps")
@@ -6391,7 +6396,9 @@ extension Screen {
             let verb = w.first?.lowercased() ?? ""
             if verb == "use", let n = w.dropFirst().first { skill = skillNamed(n) ?? skill }
             let draws = ["drag", "stroke"].contains(verb) || (!builtInSteps.contains(verb) && (skill ?? skillHere()).map { drawsIn($0, w[0], depth: 0) } == true)
-            if draws, last == nil { last = quickPicture() }
+            // (a press, typing or a field set is looked at too: each says whether it did anything)
+            let checks = draws || ["click", "type", "set"].contains(verb)
+            if checks, last == nil { last = quickPicture() }
             do {
                 let said = try await planStep(w, origin: &origin, skill: &skill, depth: 0)
                 if ["js", "colour-at", "color-at"].contains(verb) { gave.append("line \(n): \(said)") }
@@ -6406,21 +6413,29 @@ extension Screen {
                 return ["ok": false, "text": told(n, line, "\(error)") + "\nFix that line, then run the plan again with --from \(n)"]
             }
             done += 1
-            if draws {
-                let (img, box) = await drawnSince(last)
+            if checks {
+                let (img, box) = await drawnSince(last, whole: !draws)
                 last = img
+                if !draws { planRead = nil }
+                filmFrame(line, img)
                 if box == nil, last != nil {
                     nothing.append(n)
-                    if !keepGoing { return ["ok": false, "text": told(n, line, "it changed nothing on the screen. A shape off the drawing, a point on its very edge, the wrong tool or the same colour as what is under it does that") + "\nFix that line, then run the plan again with --from \(n); --keep-going only lists such lines"] }
-                }
+                    let why = draws ? "it changed nothing on the screen. A shape off the drawing, a point on its very edge, the wrong tool or the same colour as what is under it does that"
+                        : "it changed nothing on the screen: the press missed what it was meant for, or what it sets was so already"
+                    if !keepGoing { return ["ok": false, "text": told(n, line, why) + "\nFix that line, then run the plan again with --from \(n); --keep-going only lists such lines"] }
+                } else { worked += 1 }
             } else {
                 last = nil
-                if !["in", "use", "colour-at", "color-at", "expect", "wait", "gone", "shot", "checkpoint"].contains(verb) { planRead = nil }
+                if !["in", "use", "colour-at", "color-at", "expect", "wait", "gone", "shot", "checkpoint"].contains(verb) { planRead = nil; filmFrame(line) }
             }
         }
         let secs = Date().timeIntervalSince(began)
         var s = "ran \(done) step\(done == 1 ? "" : "s") in \(secs < 10 ? String(format: "%.1f", secs) : String(Int(secs.rounded()))) s"
         if !nothing.isEmpty { s += "\nchanged nothing on the screen: line\(nothing.count == 1 ? "" : "s") \(nothing.map(String.init).joined(separator: ", "))" }
+        else if worked > 0 { s += "\neach of the \(worked) press\(worked == 1 ? "" : "es"), typings and drawings looked at changed the screen" }
+        if let job = req["save"] as? String, !job.isEmpty, nothing.isEmpty {
+            do { s += "\n" + (try saveJob(job, lines: lines, for: skill?.name)) } catch { s += "\nnot kept: \(error)" }
+        }
         if !gave.isEmpty { s += "\n" + gave.joined(separator: "\n") }
         if let a = planFrom, let b = quickPicture(), let d = pictureChange(a, b) {
             s += "\nthe plan changed the screen around \(Int(d.box.midX)),\(Int(d.box.midY)) (\(Int(d.box.width)) x \(Int(d.box.height))): `screen \(name) shot OUT.png --changed` draws that part large"
@@ -6431,6 +6446,132 @@ extension Screen {
         }
         if let before { isQuick = false; s += await changes(since: before, nothing: "no named part changed") }
         return ["ok": true, "text": s]
+    }
+
+    // MARK: the person's own screen kept out of it
+
+    /// The steps that press, type or move on the screen: after each, the person's own screen is looked at.
+    var guardedVerbs: Set<String> { ["click", "hover", "set", "drag", "stroke", "do", "restore", "scroll", "type", "key", "js", "menu", "tab", "back"] }
+    /// After a step of the task's: whether it reached the person's own screen, an app of the screen's brought in front of theirs
+    /// or their pointer taken onto the task's screen. Each is put back, and said.
+    func personGuard(_ frontBefore: NSRunningApplication?, _ pointerBefore: CGPoint?) -> String? {
+        var said: [String] = []
+        let mine = Set(taskApps().map { $0.processIdentifier })
+        if let now = NSWorkspace.shared.frontmostApplication, mine.contains(now.processIdentifier), let was = frontBefore,
+           was.processIdentifier != now.processIdentifier, !mine.contains(was.processIdentifier), !was.isTerminated {
+            bringFront(was.processIdentifier, app: was)
+            said.append("\(now.localizedName ?? "an app of the screen") came in front of the person's own app, \(was.localizedName ?? "theirs"): it was put back")
+        }
+        if let a = pointerBefore, let b = CGEvent(source: nil)?.location, hypot(a.x - b.x, a.y - b.y) > 1, bounds.contains(b), !bounds.contains(a) {
+            CGWarpMouseCursorPosition(a); CGAssociateMouseAndMouseCursorPosition(1)
+            said.append("the person's pointer was taken onto the task's screen: it was put back where it was")
+        }
+        if said.isEmpty { return nil }
+        say("A step reached the person's own screen, and was put back")
+        return "the step reached the person's own screen: " + said.joined(separator: "; ") + ". Say so in your report"
+    }
+
+    // MARK: the film
+
+    /// A small picture of the screen after a step, kept with the step's line in the screen's film (the newest 3000).
+    func filmFrame(_ line: String, _ given: CGImage? = nil) {
+        guard let img = given ?? quickPicture() else { return }
+        if filmDir == nil {
+            let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd-HHmmss"
+            let root = "\(screensDir)/films"
+            try? FileManager.default.createDirectory(atPath: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            // (the newest 20 films kept)
+            let old = ((try? FileManager.default.contentsOfDirectory(atPath: root)) ?? []).sorted { a, b in
+                let da = (try? FileManager.default.attributesOfItem(atPath: "\(root)/\(a)"))?[.modificationDate] as? Date ?? .distantPast
+                let db = (try? FileManager.default.attributesOfItem(atPath: "\(root)/\(b)"))?[.modificationDate] as? Date ?? .distantPast
+                return da > db
+            }
+            for d in old.dropFirst(19) { try? FileManager.default.removeItem(atPath: "\(root)/\(d)") }
+            filmDir = "\(root)/\(name)-\(f.string(from: Date()))"
+        }
+        guard let dir = filmDir else { return }
+        filmCount += 1
+        let n = filmCount, at = ISO8601DateFormatter().string(from: Date()), text = oneLine(line, 200)
+        filmQueue.async {
+            try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            let w = max(1, img.width / 2), h = max(1, img.height / 2)
+            guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return }
+            ctx.interpolationQuality = .medium
+            ctx.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))
+            guard let small = ctx.makeImage(), let d = CGImageDestinationCreateWithURL(URL(fileURLWithPath: String(format: "%@/%05d.jpg", dir, n)) as CFURL, "public.jpeg" as CFString, 1, nil) else { return }
+            CGImageDestinationAddImage(d, small, [kCGImageDestinationLossyCompressionQuality: 0.6] as CFDictionary)
+            CGImageDestinationFinalize(d)
+            let index = "\(dir)/index.tsv", row = "\(n)\t\(at)\t\(text.replacingOccurrences(of: "\t", with: " "))\n"
+            if !FileManager.default.fileExists(atPath: index) { FileManager.default.createFile(atPath: index, contents: nil, attributes: [.posixPermissions: 0o600]) }
+            if let fh = FileHandle(forWritingAtPath: index) { fh.seekToEndOfFile(); fh.write(row.data(using: .utf8)!); try? fh.close() }
+            if n > 3000 { try? FileManager.default.removeItem(atPath: String(format: "%@/%05d.jpg", dir, n - 3000)) }
+        }
+    }
+    /// The film's page: each picture with its step and time, a slider and the arrow keys to go through them.
+    func filmAnswer() throws -> String {
+        guard let dir = filmDir else { throw PlanStop(why: "no step has been taken on this screen yet, so its film is empty") }
+        filmQueue.sync {}
+        let rows = ((try? String(contentsOfFile: "\(dir)/index.tsv", encoding: .utf8)) ?? "").split(separator: "\n").compactMap { r -> [String]? in
+            let c = r.split(separator: "\t", maxSplits: 2).map(String.init)
+            guard c.count == 3, let n = Int(c[0]), FileManager.default.fileExists(atPath: String(format: "%@/%05d.jpg", dir, n)) else { return nil }
+            return [String(format: "%05d.jpg", n), c[1], c[2]]
+        }
+        guard let data = try? JSONSerialization.data(withJSONObject: rows), let list = String(data: data, encoding: .utf8) else { throw PlanStop(why: "the film could not be read") }
+        let page = """
+        <!doctype html><meta charset=utf-8><title>\(name): what the task did</title>
+        <style>body{margin:0;font:14px -apple-system,system-ui;background:#1d1d1f;color:#f5f5f7}header{display:flex;gap:12px;align-items:center;padding:10px 14px}input{flex:1}img{display:block;max-width:100%;margin:0 auto}#t{opacity:.7;white-space:nowrap}#l{padding:0 14px 10px;font-family:ui-monospace,monospace}</style>
+        <header><span id=n></span><input id=s type=range min=0 value=0><span id=t></span></header><div id=l></div><img id=i>
+        <script>const f=\(list),s=document.getElementById('s');s.max=Math.max(0,f.length-1);
+        function show(k){const r=f[k];if(!r)return;i.src=r[0];l.textContent=r[2];t.textContent=new Date(r[1]).toLocaleTimeString();n.textContent=(k+1)+' of '+f.length;s.value=k}
+        s.oninput=()=>show(+s.value);onkeydown=e=>{if(e.key=='ArrowRight')show(Math.min(f.length-1,+s.value+1));if(e.key=='ArrowLeft')show(Math.max(0,+s.value-1))};show(f.length-1)</script>
+        """
+        let path = "\(dir)/index.html"
+        try page.write(toFile: path, atomically: true, encoding: .utf8)
+        return "\(path)\nis the film of this screen: \(rows.count) picture\(rows.count == 1 ? "" : "s"), one after each step, with its line and time; a slider and the arrow keys go through them. It stays after the screen is stopped (the newest 20 films are kept)"
+    }
+
+    // MARK: jobs kept
+
+    /// The person's own copy of the skill for a site or app, made from the shipped one or a start when there is none yet.
+    func ownSkillPath(_ here: String) -> String {
+        let path = "\(ownSkills)/\(skillKey(here)).skill"
+        if !FileManager.default.fileExists(atPath: path) {
+            try? FileManager.default.createDirectory(atPath: ownSkills, withIntermediateDirectories: true)
+            let start = skillNamed(here).flatMap { try? String(contentsOfFile: $0.path, encoding: .utf8) } ?? """
+            # \(skillKey(here))
+            What a task learned here, in plain lines: where things are, what goes wrong and how to get past it.
+
+            def example X Y
+            # what the step does, in a few words
+              click $1 $2
+            end
+
+            """
+            FileManager.default.createFile(atPath: path, contents: start.data(using: .utf8), attributes: [.posixPermissions: 0o600])
+        }
+        return path
+    }
+    /// A plan that worked, kept as a step of its own in the skill of the site or app in front, which any later task runs by
+    /// its name with no reading or thinking between its steps (a step of that name kept before is replaced).
+    func saveJob(_ job: String, lines: [String], for named: String? = nil) throws -> String {
+        guard job.range(of: "^[A-Za-z][A-Za-z0-9_-]*$", options: .regularExpression) != nil, !builtInSteps.contains(job.lowercased()) else {
+            throw PlanStop(why: "a job's name is one word of letters, digits, - and _, and not a plan's own step such as click")
+        }
+        let here = named ?? skillHere()?.name ?? (lastEye ?? eye()).flatMap { URL(string: $0.url)?.host } ?? ""
+        guard !skillKey(here).isEmpty else { throw PlanStop(why: "no site or app is in front to keep it for") }
+        let path = ownSkillPath(here)
+        var kept = ((try? String(contentsOfFile: path, encoding: .utf8)) ?? "").components(separatedBy: "\n")
+        if let a = kept.firstIndex(where: { planWords($0.trimmingCharacters(in: .whitespaces)).prefix(2) == ["def", job] }) {
+            let b = kept[a...].firstIndex { $0.trimmingCharacters(in: .whitespaces) == "end" } ?? (kept.count - 1)
+            kept.removeSubrange(a...b)
+        }
+        let f = DateFormatter(); f.dateFormat = "d MMM yyyy"
+        // (the plan's own `use` of this skill is no step of it)
+        let body = lines.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && !$0.hasPrefix("#") && planWords($0).first?.lowercased() != "use" }
+        while kept.last?.isEmpty == true { kept.removeLast() }
+        kept += ["", "def \(job)", "# a job that worked here, kept \(f.string(from: Date()))"] + body.map { "  " + $0 } + ["end", ""]
+        try kept.joined(separator: "\n").write(toFile: path, atomically: true, encoding: .utf8)
+        return "kept as the step `\(job)` of the skill for \(skillKey(here)): `screen \(name) replay \(job)` runs it again, its steps checked as a plan's, with no thinking between them"
     }
 
     /// The steps a plan knows by themselves; any other is a step of a skill's own.
@@ -6738,7 +6879,7 @@ case "key":
     ask(name, ["do": "key", "keys": rest, "quiet": quiet])
 case "do":
     // a plan: a file of steps, one a line, or - for one on the input
-    let keep = flag("--keep-going"), quiet = flag("--quiet"), from = Int(option("--from") ?? "1") ?? 1, shotTo = option("--shot").map(whole) ?? ""
+    let keep = flag("--keep-going"), quiet = flag("--quiet"), from = Int(option("--from") ?? "1") ?? 1, shotTo = option("--shot").map(whole) ?? "", save = option("--save") ?? ""
     guard rest.count == 1 else { fail("screen: do takes a plan's file, or - for one on its input: one step a line, as `click 120 300`, `stroke 10,10 40,30 80,20`, `key enter`\n" + usage, 2) }
     let plan: String
     if rest[0] == "-" { plan = String(data: FileHandle.standardInput.readDataToEndOfFile(), encoding: .utf8) ?? "" }
@@ -6755,7 +6896,14 @@ case "do":
             }
         }
     }
-    ask(name, ["do": "do", "plan": plan, "from": from, "keep": keep, "quiet": quiet, "shot": shotTo])
+    ask(name, ["do": "do", "plan": plan, "from": from, "keep": keep, "quiet": quiet, "shot": shotTo, "save": save])
+case "replay":
+    // a job kept with `do --save`, run again as a plan of one step: the skill's of the site or app in front, or of --on SITE
+    let on = option("--on") ?? "", quiet = flag("--quiet")
+    guard !rest.isEmpty else { fail("screen: replay takes a job's name, kept with `do PLAN --save NAME`, and its words if it takes any; --on SITE for the skill of a site not in front", 2) }
+    ask(name, ["do": "do", "plan": (on.isEmpty ? "" : "use \(on)\n") + rest.joined(separator: " "), "from": 1, "keep": false, "quiet": quiet, "shot": ""])
+case "film":
+    ask(name, ["do": "film"])
 case "stroke":
     let quiet = flag("--quiet")
     guard rest.count >= 2 else { fail("screen: stroke takes two points or more, X,Y X,Y ..., and --smooth for a curve through them, --in PART for points inside a part", 2) }

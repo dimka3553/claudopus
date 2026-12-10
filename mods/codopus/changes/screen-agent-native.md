@@ -4,3 +4,7 @@
 - A task can read the colour at any point without a picture, take a picture of only what changed, and set its drawing beside or under a reference picture.
 - A task can keep a checkpoint of a page's drawing and fields and go back to it.
 - What you do by hand on a task's screen with Take control can be recorded as steps a task plays again.
+- Each press, typing or field set in a plan is checked: the plan stops at the first that changed nothing, and says when all of them worked.
+- A plan that did a job on a site can be kept as a step of that site's skill and run again later in one command, with no thinking between its steps.
+- Each task's screen keeps a film, a small picture after every step with what the step was, and writes a page to go through it with a slider.
+- After every step a task takes, its screen checks that nothing reached your own screen: an app of the task's come in front of yours, or your pointer moved onto the task's screen, is put back and said.

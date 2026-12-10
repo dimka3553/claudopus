@@ -308,6 +308,14 @@ ok 'a stroke wholly outside the drawing stops before it is made' '[ "$code" = 1 
 ok 'a checkpoint puts the drawing back as it was' 'echo "$out" | grep -q "back to \"clean\"" && [ "$(px 200 150)" = "255,255,255" ]'
 "$screen" t record start >/dev/null; "$screen" t stroke 20,60 80,60 --in "css #c" --quiet >/dev/null; "$screen" t record stop "$tmp/rec.plan" >/dev/null
 ok 'a step taken while recording is kept as a plan'"'"'s line' 'grep -q "^stroke " "$tmp/rec.plan"'
+printf 'click 900,650\nclick 900,650\nclick 900,650\n' > "$tmp/press.plan"
+out=$("$screen" t do "$tmp/press.plan" 2>&1); code=$?
+ok 'a press in a plan that changes nothing stops it at its line' '[ "$code" = 1 ] && echo "$out" | grep -q "stopped at line [12] " && echo "$out" | grep -q "the press missed"'
+out=$(printf 'in css #c\nuse draw\nbar 20,200 60,200\n' | "$screen" t do - --save mark 2>&1)
+"$screen" t js "const x = document.getElementById('c').getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 180, 400, 40)" >/dev/null
+ok 'a plan that worked is kept as a step of the skill, and run again by its name' 'echo "$out" | grep -q "kept as the step .mark." && grep -q "^def mark" "$tmp/screens/skills/draw.skill" && "$screen" t replay mark --on draw >/dev/null && [ "$(px 40 200)" = "192,32,32" ]'
+out=$("$screen" t film 2>&1); film=$(echo "$out" | head -1)
+ok 'the screen keeps a film: a picture after each step with its line, and a page to go through them' '[ -s "$film" ] && [ "$(ls "$(dirname "$film")"/*.jpg | wc -l)" -ge 5 ] && grep -q "bar 20,200 60,200" "$(dirname "$film")/index.tsv"'
 out=$("$screen" t skill draw 2>&1)
 ok 'a skill is read with its notes and its own steps' 'echo "$out" | grep -q "A test page" && echo "$out" | grep -q "bar X1,Y1 X2,Y2"'
 # a Mac app: its window, opened on the person's screen, comes to the task's; told it has the keys, it takes itself for the app in
