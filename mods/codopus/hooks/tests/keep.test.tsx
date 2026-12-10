@@ -1470,7 +1470,7 @@ test("a task no run is behind and Claude Code can't start again, as a rewind kep
   const after = await until(async () => ((await texts('work-a2')).some(text => text.includes("Interrupted · Can't be reached any more")) ? await texts('work-a2') : undefined))
   expect(after).toEqual(expect.arrayContaining(['Add April too', "Didn't reach the task · the chat has it", "This task can't be reached any more, so the chat has your messages. Carry on starts a fresh task in its place."]))
   expect(after?.join('\n')).not.toMatch(/not read yet/i)
-  expect(after?.some(text => /^You · sent \d\d:\d\d · didn't reach the task$/.test(text))).toBe(true)
+  expect(after?.includes(" · didn't reach the task")).toBe(true)
   type Ended = { id: string; status: string; answer: string }
   await clock.advance(21_000)
   expect(await until(async () => (JSON.parse(files.get(`${MEMORY}/finished/engine-id.json`) ?? '[]') as Ended[]).find(one => one.id === 'a2')?.answer)).toContain('March adds up')

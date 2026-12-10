@@ -1454,14 +1454,6 @@ const panelHooks = (on: On) => {
     // One to-do: its mark beside the first line of its text
     // Under the to-do being done, where the work says it is, in the same column as the text. The one being done is the brightest
     // line of the part; the others are dim, so it stands out without a mark of its own
-    const row = (key: string, mark: JSX.Element, item: Item) => (
-      <Box key={key} flexDirection="row" alignItems="flex-start" gap={1}>
-        {mark}
-        <Box flexGrow={1} flexShrink={1} minWidth={0}>
-          <Text wrap="wrap" dimColor strikethrough={item.state === 'dropped'}>{item.text}</Text>
-        </Box>
-      </Box>
-    )
     const opener = (at: number, label: string) => (
       <Box key={`fold-${at}`} alignItems="flex-start">
         <Button key={`fold-${at}-${presses}`} label={`${open.includes(at) ? '▾' : '▸'} ${label}`} plain dimColor onPress={() => fold(at)} />
@@ -1477,7 +1469,7 @@ const panelHooks = (on: On) => {
     }
     const askedBlock = (one: Todo) => (
       <Box key="talk-asked" flexDirection="column" alignItems="flex-start" backgroundColor={FILL} paddingX={2} paddingY={1} width="100%">
-        <Text dimColor>{`You asked${one.startedAt ? ` · ${clockAt(one.startedAt)}` : ''}`}</Text>
+        <Text bold>You</Text>
         {askedRows(one)}
       </Box>
     )
@@ -1491,61 +1483,15 @@ const panelHooks = (on: On) => {
       // (not while it waits for the person: it does nothing then)
       if (stage(one) !== 'working' || one.chat) return ''
       const last = liveLinesOf(one.id, new Set((lines ?? []).flatMap(line => (line.id ? [line.id] : []))), at).at(-1)
-      if (!last) return stepNow(one)
+      // (that it thinks is no news: the dots say it works)
+      if (!last || last.kind === 'thinking' || last.kind === 'thought') return last ? '' : stepNow(one).replace(/^Thinking$/, '')
       const since = last.since !== undefined && at - last.since >= 3000 ? ` · ${took(at - last.since)}` : ''
       return last.kind === 'said' ? `Writing: …${oneLine(last.text).slice(-120)}` : last.kind === 'call' ? cut(`${last.head ?? 'Using a tool'}: ${last.text}`, room) + since : last.text
     }
-    // The to-dos, in the head of the screen, every one in the order the work listed them: done ticked, the one being done bright
-    // with the dots, where the work says it is under it and what it does this moment under that, the rest dim, dropped struck
-    // through. Many done fold into one row that opens them. Orange is the header's alone
-    const todoRows = (one: Todo, lines: Line[] | undefined) => {
-      const isWorking = one.status === 'working'
-      const done = one.items.filter(item => item.state === 'done').length
-      const kept = one.items.filter(item => item.state !== 'dropped').length
-      const where = isWorking ? now(one) : ''
-      const doing = doingNow(one, lines)
-      const hasDoing = one.items.some(item => item.state === 'doing')
-      const isFolded = done > DONE_FOLDED && !open.includes(OPEN_DONE)
-      if (!one.items.length && !where && !doing) return null
-      let isWhereSaid = false
-      const under = (key: string) =>
-        where || doing ? (
-          <Box key={key} flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
-            {where ? <Text wrap="wrap">{cut(where, room)}</Text> : null}
-            {doing && oneLine(doing) !== oneLine(where) ? <Text key="doing-now" dimColor wrap="truncate-end">{doing}</Text> : null}
-          </Box>
-        ) : null
-      return (
-        <Box key="part-todos" flexDirection="column">
-          {kept ? <Text dimColor>{`${done} of ${kept} to-dos done`}</Text> : null}
-          {done > DONE_FOLDED ? opener(OPEN_DONE, isFolded ? `${done} done` : 'Hide done') : null}
-          {one.items.map((item, i) => {
-            if (item.state === 'done' && isFolded) return null
-            if (item.state === 'doing') {
-              const isFirst = !isWhereSaid
-              isWhereSaid = true
-              return (
-                <Box key={`todo-${i}`} flexDirection="row" alignItems="flex-start" gap={1}>
-                  {isWorking ? live(`live-doing-${i}`) : <Text dimColor>○</Text>}
-                  <Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
-                    <Text wrap="wrap" bold={isWorking} dimColor={false}>{item.text}</Text>
-                    {isFirst ? under(`under-${i}`) : null}
-                  </Box>
-                </Box>
-              )
-            }
-            const mark = item.state === 'done' ? <Text color="success" dimColor>✓</Text> : <Text dimColor>{item.state === 'dropped' ? '✕' : '○'}</Text>
-            return row(`todo-${i}`, mark, item)
-          })}
-          {!hasDoing && (where || doing) ? (
-            <Box key="where" flexDirection="row" alignItems="flex-start" gap={1}>
-              {live('live-where')}
-              {under('under-where')}
-            </Box>
-          ) : null}
-        </Box>
-      )
-    }
+    // Where it stands, in the head of the screen (task-chat.tsx): the to-do being done and where the task says it is, and one
+    // row that counts its to-dos and opens them all
+    const todoRows = (one: Todo, lines: Line[] | undefined) =>
+      taskStand(table, { items: one.items, isWorking: one.status === 'working', where: one.status === 'working' ? cut(now(one), room) : '', doing: doingNow(one, lines), isOpen: open.includes(OPEN_DONE), onFold: () => fold(OPEN_DONE), mark: presses, dots: live, live: LIVE })
     // In Details: what the work has running, then every helper it started, and theirs, at work or ended, each with what it has
     // running under it, as the same tree as on its card, every job shown; each helper opens its own Details, which shows its own
     // Under a helper at work, the step it is on and where it says it is; under a job, the last lines its output ends with, as a
@@ -1645,141 +1591,43 @@ const panelHooks = (on: On) => {
       const running = liveCalls.get(one.id)
       const numbered = (lines ?? []).map(line => ({ ...line, at: line.isUse ? (uses += 1) : uses }))
       const shown = newest(isOwn ? withAsked(numbered, one.answered, one.entries.filter(isOwnEntry), NOTE_CHARS) : numbered, squeeze).filter(line => !(line.id && running?.has(line.id)))
-      // (its instructions, when they are only the person's words again, are not said under those words)
-      const isSaidAbove = (text: string) => Boolean(one.words.trim()) && flat(text) === flat(one.words)
-      const blocks = shown.reduce<Line[][]>((all, line) => {
-        const last = all.at(-1)
-        return line.kind === 'step' && last?.[0]?.kind === 'step' ? [...all.slice(0, -1), [...last, line]] : [...all, [line]]
-      }, [])
-      return (
-        <Box flexDirection="column" gap={1}>
-          {one.words.trim() ? askedBlock(one) : null}
-          {lines ? null : <Text dimColor>The app didn't save this task's conversation.</Text>}
-          {blocks.map((block, i) => {
-            const first = block[0]
-            const at = first?.at ?? 0
-            if (first?.kind === 'step') {
-              const isOpen = open.includes(at)
-              return (
-                <Box key={`talk-${i}`} flexDirection="column" alignItems="flex-start">
-                  <Button key={`run-${at}-${presses}`} label={`${isOpen ? '▾' : '▸'} ${folded(block)}`} plain dimColor onPress={() => fold(at)} />
-                  {isOpen
-                    ? listed(block).map((line, n) => (
-                        <Box key={`step-${i}-${n}`} paddingLeft={2}>
-                          <Text wrap="wrap" dimColor={!line.isError} color={line.isError ? 'error' : undefined}>
-                            {line.isError ? `${line.text} (failed)` : line.text}
-                          </Text>
-                        </Box>
-                      ))
-                    : null}
-                  {picturesOfRun(block, at)}
-                </Box>
-              )
-            }
-            // Each reply has a Copy under it that puts the whole of it on the clipboard (24 Nov, the person: replies are passed on
-            // elsewhere, and were retyped)
-            if (first?.kind === 'said')
-              return (
-                <Box key={`talk-${i}`} flexDirection="column" alignItems="flex-start" width="100%">
-                  <Markdown text={first.text} />
-                  {copyButton(`said-${one.id}-${at}-${i}`, first.full ?? first.text)}
-                </Box>
-              )
-            // A move to another model is one quiet line where it happened, with its time
-            if (first?.kind === 'model')
-              return (
-                <Box key={`talk-${i}`}>
-                  <Text dimColor wrap="wrap">{first.text}</Text>
-                </Box>
-              )
-            // A question answered on its card, where it was asked (answered.tsx)
-            if (first?.kind === 'asked' && first.was) {
-              const was = first.was
-              const sent = sentReplies.get(one.id)
-              return answeredInTalk(table, was, { fill: FILL, when: clockAt(was.at), isOpen: open.includes(openAsked(was)), mark: presses, onFold: () => fold(openAsked(was)), takeBack: sent?.ask === was.text && (sent.askAt ?? was.at) === was.at ? takeBackButton(one, 'talk') : null, pictures: () => askPictures(one, `answered-${was.at}`, true, was.pictures) })
-            }
-            const text = first?.text ?? ''
-            const isLong = text.length > TOLD_CHARS * 2
-            const isOpen = open.includes(-at - 1)
-            if (i === 0 && first?.kind === 'told' && !isLong && isSaidAbove(text)) return null
-            // The long brief the work began with is one quiet row until pressed: the person's words stand above it
-            if (i === 0 && first?.kind === 'told' && isLong && !isOpen)
-              return (
-                <Box key={`talk-${i}`} alignItems="flex-start">
-                  <Button key={`told-${at}-${presses}`} label="▸ The task's instructions" plain dimColor onPress={() => fold(-at - 1)} />
-                </Box>
-              )
-            return (
-              <Box key={`talk-${i}`} flexDirection="column" alignItems="flex-start" backgroundColor={FILL} paddingX={2} paddingY={1}>
-                {first?.kind === 'steer' ? <Text dimColor>{first.sentAt ? `You · sent ${clockAt(first.sentAt)} · ${first.readAt ? `read ${clockAt(first.readAt)}` : first.isLost ? "didn't reach the task" : 'not read yet'}` : 'You'}</Text> : null}
-                <Markdown text={isLong && !isOpen ? cut(text, TOLD_CHARS) : text} />
-                {isLong ? <Button key={`told-${at}-${presses}`} label={isOpen ? '▾ Show less' : '▸ Show all'} plain dimColor onPress={() => fold(-at - 1)} /> : null}
-              </Box>
-            )
-          })}
-          {!lines && one.answer ? (
-<Markdown text={one.answer} />
-          ) : null}
-          {liveNow(one, lines ?? [])}
-        </Box>
-      )
-    }
-    // What it does right now, last, as the app's own chat shows it while it happens: thinking, its words as they are written, each
-    // call as it is written and while it runs with how long, then what each of its helpers at work is doing, a press opening it
-    const liveNow = (one: Todo, lines: Line[]) => {
-      if (one.status !== 'working' || one.chat) return null
-      const ids = new Set(lines.flatMap(line => (line.id ? [line.id] : [])))
-      const now = liveLinesOf(one.id, ids, at)
-      const kids = all.filter(kid => kid.parentId === one.id && kid.status === 'working' && !kid.chat)
-      if (!now.length && !kids.length) return null
+      // When each of its notes came: the times its card keeps
+      const times = new Map(one.entries.filter(isOwnEntry).map(note => [note.text, note.at]))
+      // What it does right now, and what each of its helpers at work does (not another chat's, nor one that has ended)
+      const isLive = one.status === 'working' && !one.chat
       const since = (from?: number) => (from !== undefined && at - from >= 3000 ? ` · ${took(at - from)}` : '')
-      // A helper's own line: what it does now as its conversation would show it, the end of its words while it writes them
       const kidNow = (kid: Todo) => {
         const last = liveLinesOf(kid.id, new Set(), at).at(-1)
         if (!last) return helperNow(kid, at, jobsOf(kid).length, Math.max(16, room - 4)) || 'Thinking…'
         return last.kind === 'said' ? `…${oneLine(last.text).slice(-160)}` : last.kind === 'call' ? `${last.text}${since(last.since)}` : last.text
       }
-      // Drawn as the app's own chat draws them: no marks, quiet words for what goes on, and what it runs under them
-      return [
-        ...now.map((line, n) => {
-          if (line.kind === 'said') return <Markdown key={`live-${n}`} text={line.text} />
-          if (line.kind === 'call')
-            return (
-              <Box key={`live-${n}`} flexDirection="column" alignItems="flex-start">
-                <Text dimColor wrap="wrap">{`${line.head ?? 'Using a tool'}${since(line.since)}`}</Text>
-                <Box paddingLeft={2}>
-                  <Text wrap="wrap">{line.text}</Text>
-                </Box>
-              </Box>
-            )
-          // Its thinking opens on a press once it has thought, as in the app's chat
-          const isOpen = open.includes(OPEN_THOUGHT)
-          if (line.kind === 'thought' && line.detail)
-            return (
-              <Box key={`live-${n}`} flexDirection="column" alignItems="flex-start">
-                <Button key={`live-thought-${presses}`} label={`${isOpen ? '▾' : '▸'} ${line.text}`} plain dimColor onPress={() => fold(OPEN_THOUGHT)} />
-                {isOpen ? (
-                  <Box paddingLeft={2}>
-                    <Text dimColor wrap="wrap">{line.detail}</Text>
-                  </Box>
-                ) : null}
-              </Box>
-            )
-          return (
-            <Box key={`live-${n}`}>
-              <Text dimColor wrap="wrap">{line.text}</Text>
-            </Box>
-          )
-        }),
-        ...kids.map(kid => (
-          <Box key={`live-kid-${kid.id}`} flexDirection="column" alignItems="flex-start">
-            <Button key={`live-kid-open-${kid.id}-${presses}`} label={`Helper: ${cut(titleOf(kid), Math.max(16, room - 12))}`} plain dimColor hover={{ scope: `live-kid-${kid.id}`, underline: true }} onPress={() => openWork($, kid.id)} />
-            <Box paddingLeft={2}>
-              <Text wrap="wrap">{kidNow(kid)}</Text>
-            </Box>
-          </Box>
-        )),
-      ]
+      const sent = sentReplies.get(one.id)
+      return taskChat(table, {
+        fill: FILL,
+        lines: lines ? shown : undefined,
+        words: one.words,
+        wordsRows: one.words.trim() ? askedRows(one) : null,
+        startedAt: one.startedAt,
+        isOpen: n => open.includes(n),
+        fold,
+        mark: presses,
+        toldChars: TOLD_CHARS,
+        openThought: OPEN_THOUGHT,
+        clock: clockAt,
+        when: line => (line.kind === 'said' && line.isUse && times.has(oneLine(line.text).slice(0, NOTE_CHARS)) ? clockAt(times.get(oneLine(line.text).slice(0, NOTE_CHARS)) ?? 0) : ''),
+        same: flat,
+        cut,
+        folded,
+        listed,
+        copy: (key, text) => copyButton(`said-${one.id}-${key}`, text),
+        pictures: picturesOfRun,
+        asked: was => answeredInTalk(table, was, { fill: FILL, when: '', isOpen: open.includes(openAsked(was)), mark: presses, onFold: () => fold(openAsked(was)), takeBack: sent?.ask === was.text && (sent.askAt ?? was.at) === was.at ? takeBackButton(one, 'talk') : null, pictures: () => askPictures(one, `answered-${was.at}`, true, was.pictures) }),
+        answer: one.answer,
+        live: isLive ? liveLinesOf(one.id, new Set((lines ?? []).flatMap(line => (line.id ? [line.id] : []))), at).map(line => ({ ...line, since: since(line.since) })) : [],
+        dots: isLive ? live(`live-chat-${one.id}`) : null,
+        kids: isLive ? all.filter(kid => kid.parentId === one.id && kid.status === 'working' && !kid.chat).map(kid => ({ id: kid.id, title: cut(titleOf(kid), Math.max(16, room - 12)), now: kidNow(kid) })) : [],
+        openKid: id => openWork($, id),
+      })
     }
 
     // Another chat's work whose chat cannot be read here (a chat on another Mac, or one its file no longer holds): where it is. Its

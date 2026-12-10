@@ -1121,14 +1121,14 @@ test('what I ask for becomes a box in the panel, the panel opens once, and the c
     await pressed(pane, 'open-a1')
     expect(await until(async () => opened.includes('work-a1') || undefined)).toBe(true)
     const tab = await $.ui.mount({ ...LIST, requestId: 'work-a1', surface } as never)
-    expect(await tab.find({ type: 'Text', text: /^You asked · / })).toBeDefined()
+    expect((await tab.find({ type: 'Text', text: /^You$/ }))?.props.bold).toBe(true)
     expect((await tab.find({ type: 'Text', text: /flawed/ }))?.text).toBe('“The nose on head A is flawed, can you fix it?”')
     expect(await tab.find({ type: 'Text', text: /Check the ears/ })).toBeUndefined()
     // and has nothing that leads back: the list stays as it was in its own tab
     expect(await tab.find({ type: 'Button', key: 'back' })).toBeUndefined()
     await tab.unmount()
     expect((await pane.find({ type: 'Text', text: /Check the ears/ }))?.text).toBe('Check the ears')
-    expect(await pane.find({ type: 'Text', text: /^You asked · / })).toBeUndefined()
+    expect(await pane.find({ type: 'Text', text: /^You$/ })).toBeUndefined()
     await pane.unmount()
   }
   // Nothing about the work is written into the chat
@@ -1214,8 +1214,13 @@ test('a small card shows where the work is and a count of its to-dos; pressed, i
   const tab = await $.ui.mount({ ...LIST, requestId: 'work-a1', surface: 'desktop' } as never)
   expect(await tab.findAll({ type: 'Svg' })).toHaveLength(1)
   expect((await tab.find({ type: 'Text', text: /^Conversation$/ }))?.props.bold).toBe(true)
-  expect((await tab.find({ type: 'Text', text: /of \d+ to-dos done$/ }))?.text).toBe('1 of 7 to-dos done')
-  expect((await tab.find({ type: 'Text', text: /^Compare/ }))?.props.dimColor).toBe(false)
+  // (10 Dec, the person, of the top block with every to-do listed: "this too, to be honest": the one being done is said, and the
+  // list is one press away)
+  expect((await tab.find({ type: 'Text', text: /^Compare/ }))?.props.bold).toBe(true)
+  expect(await tab.find({ type: 'Text', text: /^Check the left ear/ })).toBeUndefined()
+  expect((await keyed(tab, 'todos-0'))?.props.label).toBe('▸ 1 of 7 to-dos done')
+  await pressed(tab, 'todos-0')
+  expect((await keyed(tab, 'todos-1'))?.props.label).toBe('▾ 1 of 7 to-dos done')
   expect((await tab.find({ type: 'Text', text: /^Check the left ear/ }))?.props.dimColor).toBe(true)
   expect((await tab.find({ type: 'Text', text: /^The nostril is closed/ }))?.props.dimColor).toBeUndefined()
   expect(await tab.find({ type: 'Text', text: /^Now:$/ })).toBeUndefined()
@@ -1453,8 +1458,10 @@ test("a pressed card shows the work's own chat: what it was told, what it wrote,
     // My steer sits once, before what the work did about it: its to-do and the line it then wrote. It says when I sent it, and that no
     // step of the task has read it yet (20 Nov: "not yet answered" stood there after the task had read and answered it)
     const texts = (await tab.findAll({ type: 'Text' })).map(one => one.text)
-    const you = texts.findIndex(text => /^You · sent \d\d:\d\d · not read yet$/.test(String(text)))
-    expect(you).toBe(texts.indexOf('search: nose') + 1)
+    // (10 Dec: "a clear distinction between my messages and the agent's messages and when they actually come up": the time at
+    // the left, then a filled block under a bold You)
+    const you = texts.indexOf(' · not read yet')
+    expect([/^\d\d:\d\d$/.test(String(texts[you - 2])), texts[you - 1], you - 3]).toEqual([true, 'You', texts.indexOf('search: nose')])
     expect(texts.indexOf('Done: Fit the nostril again')).toBeGreaterThan(you)
     // Pressed again, a run folds
     await pressed(tab, 'run-1')
@@ -1498,7 +1505,7 @@ test("a pressed card shows the work's own chat: what it was told, what it wrote,
   await step.next()
   await step.next()
   expect(await until(async () => ((await texts()).includes('Fit the left nos') ? true : undefined))).toBe(true)
-  expect((await said()).at(-1)).toBe('The left side is')
+  expect((await said()).at(-1)).toBe('The left side is ▍')
   expect((await texts()).slice(-2)).toEqual(['Running a command', 'Fit the left nos'])
   // What it thought opens under "Thought for", on a press
   await pressed(await fresh(), 'live-thought')
