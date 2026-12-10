@@ -150,7 +150,7 @@ const gateNeed = ($: EngineInterface, gate: Gate, card: string, elsewhere: boole
     ...(from ? { from } : {}),
     ...(details ? { details } : {}),
     ...(gate.kind !== 'release' && gate.command ? { command: gate.command } : {}),
-    ...(gate.kind === 'confirm' ? { isFolded: true, label: 'Confirm', ...(gate.pictures?.length ? { pictures: gate.pictures } : {}) } : {}),
+    ...(gate.kind === 'confirm' ? { isFolded: true, label: 'Confirm', ...(gate.pictures?.length ? { pictures: gate.pictures } : {}) } : !gate.kind && adminPlain(gate.said) ? { isFolded: true } : {}),
     ...(isHeld ? {} : { where: elsewhere ? 'Allow it on its card in its own chat.' : "It's no longer waiting for you." }),
     ...(isActing ? { isActing: true } : {}),
     buttons: isHeld && !isActing

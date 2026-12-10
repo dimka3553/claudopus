@@ -2,8 +2,8 @@
 
 const AMBER = '#E5A50A'
 // (a blocked command no model put into a question asks in the card's own plain words)
-const BLOCKED = 'Run this command for the task?'
-const BLOCKED_WHY = "Claude Code's safety check stops a task from doing this by itself, so it asks you. Allow does it once."
+const BLOCKED = 'Can I run this command?'
+const BLOCKED_WHY = "Claude Code's safety check stops me from doing this by myself, so I ask you. Allow does it once."
 type PromptPane = { findAll: (q: { type: string }) => Promise<readonly { key: string | undefined; text?: unknown; props: Record<string, unknown> }[]> }
 // Allow or Don't allow on this chat's own prompt: its key is prompt-this-<the prompt's id>-yes|no-<the count of presses>
 const promptButton = async (pane: PromptPane, said: 'yes' | 'no') => (await pane.findAll({ type: 'Button' })).find(one => new RegExp(`^prompt-this-.+-${said}-\\d+$`).test(one.key ?? ''))
@@ -753,7 +753,7 @@ test("a command Claude Code blocked a task from running is asked on its card as 
   await $.tool.call({ tool: 'Read', agentId: 'a1', file_path: '/repo/notes.md', tool_use_id: 'r1' } as never)
   await $.tool.call({ tool: 'mcp__codopus__note', agentId: 'a1', tool_use_id: 'n1', text: 'Checking the name servers answer' } as never)
   await refuse('b2', { command: 'npm run soak', description: 'Run the soak test', run_in_background: true })
-  expect(await until(async () => (await details()).find(one => one === `The task calls it: Run the soak test\n\n${BLOCKED_WHY}`))).toBeDefined()
+  expect(await until(async () => (await details()).find(one => one === `What it is for: Run the soak test\n\n${BLOCKED_WHY}`))).toBeDefined()
   await pressOn('-allow-')
   expect(await until(async () => (pressRuns.length === 2 ? true : undefined))).toBe(true)
   await pressOn('-stop-')
@@ -823,9 +823,9 @@ test('a press on its own screen that Claude Code blocked is asked as that press,
   files.delete('auto-refuse')
   await clock.advance(1000)
   const list = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
-  expect(await until(async () => list.find({ type: 'Text', text: 'Press “Agree and continue” on dashboard.stripe.com?' }))).toBeDefined()
+  expect(await until(async () => list.find({ type: 'Text', text: 'Can I press “Agree and continue” on dashboard.stripe.com?' }))).toBeDefined()
   expect([...new Set(aims.map(one => one.join(' ')))]).toEqual(['connect-bank aim click e849'])
-  expect((await list.findAll({ type: 'Markdown' })).map(one => String(one.props.text ?? ''))).toContain(`The picture is the task's screen as it is now, with “Agree and continue” marked in red.\n\n${BLOCKED_WHY}`)
+  expect((await list.findAll({ type: 'Markdown' })).map(one => String(one.props.text ?? ''))).toContain(`The picture is my screen as it is now, with “Agree and continue” marked in red.\n\n${BLOCKED_WHY}`)
   expect(worded.filter(one => one.includes('click e849'))).toEqual([])
   expect((await textsOf(list)).filter(one => one === BLOCKED || /apparent|Blocked as/.test(one))).toEqual([])
   expect((await list.findAll({ type: 'Button' })).filter(one => /^ask-a1-/.test(one.key ?? '')).map(one => String(one.props.label))).toEqual(['⤢ Open: screen-a1-1700000000000.png', 'Allow', "Don't allow"])

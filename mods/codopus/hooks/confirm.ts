@@ -3,7 +3,7 @@
 // of a command Claude Code blocked. (8 Dec, the person, after an Allow that showed only a command for a $100 payment: "Before any
 // payment or serious non-reversible action, it should be a very clear confirmation. Moreover, it should probably be enforced on a
 // way deeper level than an agent thinking that it's a non-reversible action, so it has to be verified somehow.")
-// A press on a page is judged by the task's own screen as it presses (screen/main.swift: `aim`, and its refusal without a grant);
+// A press on a page is judged by my own screen as it presses (screen/main.swift: `aim`, and its refusal without a grant);
 // everything else here, by what the command, its scripts or the connector's call say.
 import { commandAt, pathOf as fullPath, progName, shellWords } from './shell'
 
@@ -16,7 +16,7 @@ const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
 // (`no`: the refusing button's words where they are not Don't allow; `amount` and `site`: what a payment's card follows after the press)
 export type Act = { kind: 'money' | 'delete' | 'deploy' | 'email' | 'press'; ask: string; yes: string; no?: string; amount?: string; site?: string; lines: string[]; seal?: { screen: string; print: string }; aim?: Aim }
 
-// ---- A press on the task's own screen ----
+// ---- A press on my own screen ----
 // Its runner named in a command (by any path that ends in bin/screen, or the program itself), with a press: click, key, type, js, an
 // item of an app's menus, an app it opens, and a page it opens only where that is a file of this Mac's (a web page costs no `aim`)
 export type ScreenCall = { name: string; verb: string; args: string[] }
@@ -213,22 +213,22 @@ export const pressAct = (aim: Aim, screen: string, pictured = false): Act | unde
   // A press that agrees is asked in the fewest words: what pressing it accepts, and the picture (10 Dec, the person: "I don't
   // care if it can be undone or not ... I need to see: should I click the button to accept the terms?")
   if (does === 'agree')
-    return { kind, ask, yes, lines: [`Pressing it accepts what ${site} asks you to agree to${aim.title ? ` (“${cut(oneLine(aim.title), 60)}”)` : ''}. The task presses it for you, once.`, pictured ? `The picture is the task's screen as it is now, with ${button} marked in red.` : ''].filter(Boolean), seal: { screen, print: aim.print }, aim }
+    return { kind, ask: `Can I ${ask.charAt(0).toLowerCase()}${ask.slice(1)}`, yes, lines: [`Pressing it accepts what ${site} asks you to agree to${aim.title ? ` (“${cut(oneLine(aim.title), 60)}”)` : ''}. I press it for you, once.`, pictured ? `The picture is my screen as it is now, with ${button} marked in red.` : ''].filter(Boolean), seal: { screen, print: aim.print }, aim }
   const shown = Object.entries(facts).filter(([fact]) => (fact !== 'Amount' || !amount) && (does === 'money' || fact !== 'Method')).map(([fact, value]) => `- ${fact}: ${value}`)
   // (a press in an app is outlined only where the screen found where it lands: a menu's item or a key has no place to outline)
   const isMarked = !isApp || (Array.isArray(aim.box) && aim.box.length === 4)
   const lines = [
-    does === 'money' ? `Pressing it ${amount ? `charges ${amount}` : 'pays'} ${at} ${site} now${buys ? `, with ${method}` : ''}: the task's own screen ${how}${aim.title ? ` (“${cut(oneLine(aim.title), 60)}”)` : ''}.` :
-    `The task's next step ${how} ${at} ${site}${aim.title ? ` (“${cut(oneLine(aim.title), 60)}”)` : ''}, on its own screen. ${what}`.trim(),
+    does === 'money' ? `Pressing it ${amount ? `charges ${amount}` : 'pays'} ${at} ${site} now${buys ? `, with ${method}` : ''}: my own screen ${how}${aim.title ? ` (“${cut(oneLine(aim.title), 60)}”)` : ''}.` :
+    `My next step ${how} ${at} ${site}${aim.title ? ` (“${cut(oneLine(aim.title), 60)}”)` : ''}, on my own screen. ${what}`.trim(),
     [...(amount ? [`- Amount: ${amount}`] : does === 'money' && amounts.length > 1 ? [`- Amounts on the page: ${amounts.slice(0, 6).join(', ')}`] : []), ...shown].join('\n'),
-    pictured ? (isMarked ? `The picture is the task's screen as it is now, ${aim.button ? `with ${button}` : 'with what it presses'} marked in red.` : PICTURED) : '',
+    pictured ? (isMarked ? `The picture is my screen as it is now, ${aim.button ? `with ${button}` : 'with what it presses'} marked in red.` : PICTURED) : '',
     PRESS_UNDO[does],
     does === 'money' ? `After your press this card says what ${site} answers: ${buys ? 'Charging…, then Bought, or Not charged' : verb === 'Send' ? 'Sending…, then Sent, or Not sent' : 'Paying…, then Paid, or Not paid'} and why.` : '',
     `Only your press on ${yes} lets this one press through, once.`,
   ].filter(Boolean)
   return { kind, ask, yes, ...(does === 'money' ? { no: `Don't ${verb.toLowerCase()}`, amount, site } : {}), lines, seal: { screen, print: aim.print }, aim }
 }
-const PICTURED = "The picture is the task's screen as it is now."
+const PICTURED = "The picture is my screen as it is now."
 // An app or a folder not on the person's list of those a task's screen may use without asking: their press adds it for good, for
 // every task, and a press in it that sends, pays or deletes still asks on its own card
 const allowAct = (aim: Aim, screen: string, pictured: boolean): Act => {
@@ -236,7 +236,7 @@ const allowAct = (aim: Aim, screen: string, pictured: boolean): Act => {
   const what = cut(oneLine(aim.site || (isApp ? 'an app' : 'a folder')), 80)
   const yes = isApp ? `Allow ${cut(what, 30)}` : 'Allow this folder'
   const lines = [
-    `The task wants to open ${isApp ? what : `a file in ${what}`} on its own screen, out of your sight.`,
+    `I want to open ${isApp ? what : `a file in ${what}`} on my own screen, out of your sight.`,
     aim.url ? `- ${isApp ? 'App' : 'Folder'}: ${aim.url}` : '',
     isApp ? `${what} isn't on your list of apps tasks may use there.` : "This folder isn't on your list of folders tasks may open files in there.",
     `Once allowed, any task may ${isApp ? `use ${what}` : 'open files in it'} there, and a press in ${isApp ? 'it' : 'them'} that sends, pays or deletes still waits for your press.`,
@@ -344,7 +344,7 @@ export const lostDollar = (command: string) => {
   }
   return ''
 }
-// A question that hands the person a press on the task's own screen to run: the task makes it itself (gate.tsx asks the one card)
+// A question that hands the person a press on my own screen to run: the task makes it itself (gate.tsx asks the one card)
 export const askCommandBack = (command: string) =>
   screenCalls(command).length
     ? "Not shown: a press on your own screen is yours to make: run that command yourself. If it pays, sends or deletes, Codopus puts one card up for {name} that says exactly what it does, and their one press there does it, even when Claude Code stopped your command. Never ask them to run it or to say whether it went through: the card tells you."
@@ -1070,14 +1070,14 @@ export const CONFIRM_SAID = "Codopus holds every payment, sent email, delete and
 
 // ---- The plain words of a command Claude Code blocked ----
 // The card asks one plain question that names the act, as a person would ask it: "Press “Agree and continue” on
-// dashboard.stripe.com?", "Install the ffmpeg tool on this Mac?" (10 Dec, the person, of "Claude Code blocked this command. Run it
+// dashboard.stripe.com?", "Can I install the ffmpeg tool on this Mac?" (10 Dec, the person, of "Claude Code blocked this command. Run it
 // anyway?" over What it does, What it changes, Can it be undone and "Blocked as “Destructive or Unwanted Actions”": "I don't care
 // if it can be undone or not. I don't care what it changes ... I need to see: should I click the button to accept the terms?
-// Something way more simple"). A press on the task's own screen is read from the screen itself, never guessed; any other
+// Something way more simple"). A press on my own screen is read from the screen itself, never guessed; any other
 // command is put into a question by a small model, from the command alone and what the task said it is. Under the question:
 // one sentence of what it is for, any money, and one line of why it asks. The command itself stays under them, folded
 export const PLAIN_SYSTEM =
-  'You turn one shell command into a question for a person who does not read code, who then decides whether to let it run. Answer with exactly three lines, each starting with its label. "Ask:" the question itself: at most 14 words, starting with a verb, ending in "?", naming the thing plainly, as in "Install the ffmpeg tool on this Mac?" or "Send the test email to sam@example.com?". "Does:" what it is for, in one plain sentence of at most 20 words, never each step. "Money:" any amount, with from and to, or "None". Name sites, files and accounts plainly. Say only what the command shows: no code, flags or jargon, and never "apparently", "seems", "likely" or "may".'
+  'You turn one shell command into a question for a person who does not read code, who then decides whether to let it run. Answer with exactly three lines, each starting with its label. "Ask:" the question itself: at most 14 words, in the first person, starting with "Can I", ending in "?", naming the thing plainly, as in "Can I install the ffmpeg tool on this Mac?" or "Can I send the test email to sam@example.com?". "Does:" what it is for, in one plain sentence of at most 20 words, in the first person ("I ..."), never each step. "Money:" any amount, with from and to, or "None". Name sites, files and accounts plainly. Say only what the command shows: no code, flags or jargon, and never "apparently", "seems", "likely" or "may".'
 export const plainPrompt = (command: string, description: string, reason: string) =>
   `What the task called it: ${description || '(nothing)'}\nWhy Claude Code stopped it: ${reason || '(no reason given)'}\nThe command:\n${cut(command, 3000)}`
 export type Plain = { ask: string; lines: string[] }
@@ -1088,17 +1088,32 @@ export const plainLines = (answer: string): Plain | undefined => {
   if (!ask || !does || /\b(?:apparent(?:ly)?|seems?|seemingly)\b/i.test(`${ask} ${does}`)) return undefined
   return { ask: `${cut(ask.replace(/[?.!\s]+$/, ''), 120)}?`, lines: [cut(does, 180), ...(money && !/^none\b/i.test(money) ? [`**Money:** ${cut(money, 200)}`] : [])] }
 }
-export const BLOCKED_PLAIN_ASK = 'Run this command for the task?'
-export const plainFallback = (description: string): Plain => ({ ask: BLOCKED_PLAIN_ASK, lines: [description ? `The task calls it: ${cut(oneLine(description), 180)}` : "The task didn't say what it is for: read it under Show the command before you allow it."] })
-export const BLOCKED_WHY = "Claude Code's safety check stops a task from doing this by itself, so it asks you. Allow does it once."
-// A press on the task's own screen that Claude Code stopped: the question names the button and the site as the screen reads them
+export const BLOCKED_PLAIN_ASK = 'Can I run this command?'
+export const plainFallback = (description: string): Plain => ({ ask: BLOCKED_PLAIN_ASK, lines: [description ? `What it is for: ${cut(oneLine(description), 180)}` : "I didn't say what it is for: read it under Show the command before you allow it."] })
+export const BLOCKED_WHY = "Claude Code's safety check stops me from doing this by myself, so I ask you. Allow does it once."
+// A press on my own screen that Claude Code stopped: the question names the button and the site as the screen reads them
 // (`aim`, which says them for any press), and its picture is that screen with the button marked
 export const blockedPress = (aim: Aim, pictured: boolean): Plain | undefined => {
   const name = oneLine(aim.button ?? '')
   if (!name) return undefined
   const button = `“${cut(name, 60)}”`
   const where = aim.site ? ` ${aim.app === true ? 'in' : 'on'} ${aim.site}` : ''
-  return { ask: `Press ${button}${where}?`, lines: [pictured ? `The picture is the task's screen as it is now, with ${button} marked in red.` : `The task wants to press ${button}${where} on its own screen.`] }
+  return { ask: `Can I press ${button}${where}?`, lines: [pictured ? `The picture is my screen as it is now, with ${button} marked in red.` : `I want to press ${button}${where}, on my own screen.`] }
+}
+// An admin command is asked in the first person by what it is for, in the task's own words for the call, with the command under
+// Show the command (10 Dec, the person, of a card that showed six lines of shell: "something like this needs to be in english. I
+// need to run an admin account to ... or something super simple ... and an option to see the command")
+export const adminAsk = (where: string, said = ''): string => {
+  const what = oneLine(said).replace(/[\s.!?:;,]+$/, '')
+  const isPlain = /^[A-Z][a-z]+ \S/.test(what) && what.length <= 140 && !/[`$|;&<>{}]|\s--?\w|\//.test(what)
+  return isPlain ? `Can I run an admin command${where === 'this Mac' ? '' : ` on ${where}`} to ${what.charAt(0).toLowerCase()}${what.slice(1)}?` : `Can I run an admin command on ${where}?`
+}
+// (whether the task gave it plain words: then the command folds, else it stays in sight, being all there is to read)
+export const adminPlain = (said = '') => adminAsk('this Mac', said) !== adminAsk('this Mac')
+// (the words a call was given, kept for its question where the call is one admin command)
+export const saidOf = (e: unknown, calls: number): { said?: string } => {
+  const said = (e as { description?: unknown }).description
+  return calls === 1 && typeof said === 'string' && said.trim() ? { said: cut(oneLine(said), 200) } : {}
 }
 export const SHOW_COMMAND = 'Show the command'
 export const HIDE_COMMAND = 'Hide the command'

@@ -1,0 +1,3 @@
+- A question on a card now speaks to you in the first person and says only what it wants and why: `Can I run an admin command to move 337 old display records to the Trash?` instead of `Run this as admin on this Mac?` over six lines of shell.
+- An admin command is now folded under `Show the command`, as a blocked command already was. Where a task gave no plain words for it, the command stays in sight.
+- The other questions speak the same way: `Can I press “Agree and continue” on dashboard.stripe.com?`, `I want to press …`, `my screen`, `I never see it`, never `the task wants` or `its own screen`.

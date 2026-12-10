@@ -74,7 +74,7 @@ const releaseVerb = (gate: Pick<Gate, 'isVersion'>) => (gate.isVersion ? 'Releas
 const gateAct = (gate: Gate) =>
   gate.kind === 'confirm' ? (gate.ask ?? '').replace(/\?$/, '') : gate.isUndone ? `Make the change to ${gate.host} again` : gate.kind === 'release' ? `${releaseVerb(gate)} ${gate.host} to main` : gate.kind === 'file' ? `Change ${gate.host}` : `Run an admin command on ${gate.host === 'here' ? thisMac() : gate.host}`
 const gateWhat = (gate: Gate) =>
-  gate.kind === 'confirm' ? (gate.ask ?? '') : gate.isUndone ? `Make the change to ${gate.host} again?` : gate.kind === 'release' ? `${releaseVerb(gate)} ${gate.branch || gate.host} to main?` : gate.kind === 'file' ? `Change ${gate.host}?` : `Run this as admin on ${gate.host === 'here' ? thisMac() : gate.host}?`
+  gate.kind === 'confirm' ? (gate.ask ?? '') : gate.isUndone ? `Make the change to ${gate.host} again?` : gate.kind === 'release' ? `${releaseVerb(gate)} ${gate.branch || gate.host} to main?` : gate.kind === 'file' ? `Change ${gate.host}?` : adminAsk(gate.host === 'here' ? thisMac() : gate.host, gate.said)
 
 
 // One seal for each message: its HMAC under the key in this Mac's keychain, which never leaves that shell. "make" makes the key when
@@ -407,7 +407,7 @@ const gateAdmin = async ($: EngineInterface, e: ToolCallInput, next: { signal?: 
     const isWork = gate.mode === 'work' && Boolean(card)
     const isCovered = (isWork && workAllowed.has(top)) || (await isAllowed($, call)) || (Boolean(card) && (await takeOnce($, top, 'admin', call.host, call.command)))
     if (!isCovered) {
-      const said = await holdGate($, next, { id: `${e.tool_use_id}-${n}`, call: e.tool_use_id, host: call.host, command: call.command, at: await nowOf($), ...(e.agentId ? { from: e.agentId } : {}), ...(isWork ? { isWork: true } : {}) }, card ? top : '')
+      const said = await holdGate($, next, { id: `${e.tool_use_id}-${n}`, call: e.tool_use_id, host: call.host, command: call.command, at: await nowOf($), ...(e.agentId ? { from: e.agentId } : {}), ...(isWork ? { isWork: true } : {}), ...saidOf(e, calls.length) }, card ? top : '')
       if (said !== 'once' && said !== 'always') {
         await dropGrants($, grants)
         return { deny: gateRefused(said, {}, `${e.tool_use_id}-${n}`), grants: [] }

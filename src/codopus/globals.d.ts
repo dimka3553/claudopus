@@ -650,6 +650,9 @@ declare global {
   export import PAGE_WAIT = M34.PAGE_WAIT
   export import pageAnswer = M34.pageAnswer
   export import robotsRefusal = M34.robotsRefusal
+  export import adminAsk = M35.adminAsk
+  export import adminPlain = M35.adminPlain
+  export import saidOf = M35.saidOf
   export import blockedPress = M35.blockedPress
   export import BLOCKED_WHY = M35.BLOCKED_WHY
   export import aimOf = M35.aimOf
