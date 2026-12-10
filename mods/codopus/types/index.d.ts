@@ -272,6 +272,8 @@ export type Report = {
   folder: string
   // What it found, in one line
   gist: string
+  // The link its short result leads to (glance.tsx mainLinkOf), ended on its card's line; empty for none
+  link?: string
   // The pictures and pages copied in, relative to its folder
   files: string[]
   // What its task made, as listed when the result was saved

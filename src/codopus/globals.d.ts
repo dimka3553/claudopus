@@ -1029,6 +1029,7 @@ declare global {
   export import glancePresses = M44.glancePresses
   export import glanceRest = M44.glanceRest
   export import GLANCE_NONE = M44.GLANCE_NONE
+  export import mainLinkOf = M44.mainLinkOf
   export import drawingFits = M45.drawingFits
   export import drawingSize = M45.drawingSize
   export import FIT_CHARS = M45.FIT_CHARS

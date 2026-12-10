@@ -110,6 +110,8 @@ const reportChanged = async ($: EngineInterface, id: string) => {
   const was = parsedOr<{ at: number; id: string }[]>(await readOr($, changedPath()), [])
   await $.fs.write(changedPath(), JSON.stringify([...(Array.isArray(was) ? was : []).slice(-(CHANGED_KEPT - 1)), { at: await nowOf($), id }])).catch(() => undefined)
 }
+// How far back a result kept with no link has its link read from its text as the list is read
+const LINK_READ_BACK = 3 * 86_400_000
 const loadReports = async ($: EngineInterface, isWhole = false) => {
   const now = await nowOf($)
   const isFirst = !reportsRead.size
@@ -145,6 +147,8 @@ const loadReports = async ($: EngineInterface, isWhole = false) => {
       const one = JSON.parse(await readOr($, `${reportsDir()}/${entry.name}/meta.json`)) as Report
       if (one.id !== entry.name || !one.title) continue
       const fresh = { ...one, subject: one.subject || one.title, gist: one.gist || '', files: Array.isArray(one.files) ? one.files.filter(isInside) : [] }
+      // (a task's result kept before its link was, from the last few days, whose card may still be on the list: its link read now)
+      if (fresh.link === undefined && fresh.agent && now - fresh.at < LINK_READ_BACK) fresh.link = mainLinkOf(await readOr($, `${reportsDir()}/${entry.name}/report.md`))
       // One read again and found as it was stays the one kept, so the list is written only when a result differs
       const shown = was && JSON.stringify(was.one) === JSON.stringify(fresh) ? was.one : fresh
       if (shown === fresh) isMoved = true
@@ -276,6 +280,7 @@ const saveReport = async ($: EngineInterface, card: Todo, text: string, isPart =
     // The folder of the subject the work recorded, which need not be the chat's own
     folder: [(await readIndex($)).find(s => one.subject && slug(s.name) === slug(one.subject))?.repo ?? ''].find(repo => isAbsPath(repo)) ?? cwd,
     gist: gistOf(text, title),
+    link: mainLinkOf(text),
     files,
     // What its task made in its whole life, listed now and kept with it, so its tiles are there once the task's card is gone
     ...(await listMade($, one, text)

@@ -1,0 +1,1 @@
+- A delivered card's line ends with the link its result leads to, such as the page it published, so one click opens it from the list.

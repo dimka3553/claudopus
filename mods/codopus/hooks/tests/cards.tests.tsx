@@ -2304,8 +2304,9 @@ test("work that finishes comes to the top, outlined for two seconds, and stays t
   const kinds: Record<string, string> = {}
   const { clock, played, files } = world(on, { agents, kinds, art: true })
   // A result kept for the first task only: its card alone offers View report
-  files.set(`${MEMORY}/reports/r-a1/meta.json`, JSON.stringify({ id: 'r-a1', title: 'Fix the nose', subject: 'S', at: 1_600_000_000_000, chat: 'Heads', chatId: 'c', folder: '/repo', gist: 'The nostril is closed.', files: [], agent: 'a1' }))
-  files.set(`${MEMORY}/reports/r-a1/report.md`, 'The nostril is closed.\n')
+  // (kept before results kept their link, which is read from its text: its short result gives a page on a line of its own)
+  files.set(`${MEMORY}/reports/r-a1/meta.json`, JSON.stringify({ id: 'r-a1', title: 'Fix the nose', subject: 'S', at: 1_700_000_000_000, chat: 'Heads', chatId: 'c', folder: '/repo', gist: 'The nostril is closed.', files: [], agent: 'a1' }))
+  files.set(`${MEMORY}/reports/r-a1/report.md`, 'The nostril is closed.\n\nhttps://heads.example.com/nose\n\nWhere it is: live\n')
   // (a drawing that reads the model before slowUntil takes until then)
   let slowUntil = 0
   on('session.model', async () => {
@@ -2359,8 +2360,11 @@ test("work that finishes comes to the top, outlined for two seconds, and stays t
   expect((await again.find({ type: 'Text', text: /^ · The nostril/ }))?.text).toBe(' · The nostril is closed on both sides.')
   for (const id of ['a2', 'a3']) expect([id, await offered(again, id)]).toEqual([id, ['Give feedback', 'Mark as done']])
   expect(await offered(again, 'a1')).toEqual(['Give feedback', 'View report', 'Mark as done'])
-  // (and the one whose result is kept says what it found under that line, in the result's own first words)
-  expect((await again.findAll({ type: 'Text', text: 'The nostril is closed.' })).length).toBe(1)
+  // (and the one whose result is kept says what it found under that line, in the result's own first words, ending with the link
+  // its result leads to, to press there: 10 Dec, the person, of a card with its page's link only inside its report: "a link here
+  // would be useful")
+  expect((await again.findAll({ type: 'Text', text: 'The nostril is closed: https://heads.example.com/nose' })).length).toBe(1)
+  expect((await again.findAll({ type: 'Link' })).map(one => one.props.href)).toEqual(['https://heads.example.com/nose'])
   // (and the one whose result is kept says what it found under that line, in the result's own first words)
   expect((await again.findAll({ type: 'Button' })).map(b => String(b.props.label)).filter(label => label === 'Message' || label === 'Dismiss')).toEqual([])
   expect(await again.find({ type: 'Text', text: /^Result ready/ })).toBeUndefined()
