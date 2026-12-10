@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { glanceDrawn, glanceOf, glanceRest, isPushable, placeDetail, placeLinkOf, placeOf, pushedSaid } from './glance'
+import { glanceDrawn, glanceOf, glanceRest, isPushable, mainLinkOf, placeDetail, placeLinkOf, placeOf, pushedSaid } from './glance'
 
 const PRICING = [
   'You now have four plans with checkout, and a pricing page where a brand moves a slider and sees what it would pay.',
@@ -31,6 +31,20 @@ test('a short result is read into its parts: the answer, the picture, what Try i
   expect([old?.lead, old?.see, old?.target, old?.notDone, old?.yourMove]).toEqual([g?.lead, g?.see, g?.target, 'Nothing', g?.yourMove])
   // and one that only says what is left for the person, or only where it is, is read too
   expect(glanceOf('Yes, it can go out.\nFor you to do: press Update in the panel.')?.yourMove).toBe('Press Update in the panel.')
+})
+
+test('the link a result leads to, for its card: what Try it opens first, else a link on a line of its own, else the first of its answer or where it is; never one under Not done or what is left for the person, nor after its dashes (10 Dec, the person: "a link here would be useful")', () => {
+  expect(
+    [
+      PRICING,
+      'Your dashboard is up. Its figures:\n- **Tasks:** 26 a day, see https://docs.example.com/tasks\n\nhttps://claude.ai/artifact/9CzwNnDZ\n\nWhere it is: a private page.',
+      '- [Open the dashboard](https://a.example.com/d).',
+      'Opened a pull request.\nWhere it is: a pull request, https://github.com/o/r/pull/7.',
+      'Done, see https://a.example.com/x for it.\nWhere it is: live',
+      'Fixed.\nWhere it is: live\nNot done: the page https://b.example.com/y is untried.\nFor you to do: sign in at https://c.example.com',
+      'Fixed.\nWhere it is: live\n\n---\n\nhttps://d.example.com/z',
+    ].map(mainLinkOf),
+  ).toEqual(['https://staging.clipify.app/pricing', 'https://claude.ai/artifact/9CzwNnDZ', 'https://a.example.com/d', 'https://github.com/o/r/pull/7', 'https://a.example.com/x', '', ''])
 })
 
 test('only a part that says something is drawn: no label over nothing or over what is on screen, what is left for the person marked under where it is, the card\'s own presses, and In full with the rest alone (7 Dec, the person: "I can see with my own eyes what I can see")', () => {
