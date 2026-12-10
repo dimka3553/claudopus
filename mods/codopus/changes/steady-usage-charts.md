@@ -1,0 +1,3 @@
+- On battery, the processor and power charts no longer show regular spikes that were not there: checks half a minute apart now draw as one line
+- The power chart reads the power at every check, instead of stretching one reading over two minutes
+- Claude's own share of the power is counted again on battery
