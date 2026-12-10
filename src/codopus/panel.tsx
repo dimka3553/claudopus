@@ -1059,8 +1059,12 @@ const panelHooks = (on: On) => {
           {jobLines(t, `twig-lines-${key}`, job)}
           <Box flexGrow={1} flexShrink={1} minWidth={0}>
             {/* A press opens its log in a tab of the panel */}
+            {/* (a screen's name opens the person's window onto it, not what its command wrote: 10 Dec, the person: "I should just be
+                able to click on its own screen and see the screen", "I don't care about the terminal") */}
             {isMore(job) && owner ? (
               <Button key={`more-${key}-${presses}`} label={name} plain hover={{ scope: `twig-${key}`, underline: true }} onPress={() => openWork($, owner)} />
+            ) : job.kind === 'screen' && t.one ? (
+              canViewScreen(t.one) ? <Button key={`screen-view-${t.one.id}-${presses}`} label={name} plain hover={{ scope: `twig-${key}`, underline: true }} onPress={() => void (t.one && ((presses += 1), pressScreen($, t.one).catch(err => log($, `screen not shown: ${String(err)}`))))} /> : <Text wrap="truncate-end">{name}</Text>
             ) : canOpenJob(job) ? (
               <Button key={`output-${key}-${presses}`} label={name} plain hover={{ scope: `twig-${key}`, underline: true }} onPress={() => openLog($, job.id, job.title ?? job.label)} />
             ) : (
@@ -1124,14 +1128,9 @@ const panelHooks = (on: On) => {
           {head}
           <Box key={`stand-${key}`} flexDirection="row" gap={1} height={1} overflow="hidden" flexShrink={0}>
             {twigRails(t, `rails-${key}`)}
-            <Box flexGrow={1} flexShrink={1} minWidth={0} flexDirection="row" overflow="hidden" paddingLeft={canOpenJob(job) ? lead : 0}>
+            <Box flexGrow={1} flexShrink={1} minWidth={0} flexDirection="row" overflow="hidden" paddingLeft={canViewScreen(card) ? lead : 0}>
               <Text color={isUsed ? stageColor('working') : undefined} dimColor={!isUsed} wrap="truncate-end">{screenLineOf(card)}</Text>
             </Box>
-            {screenQueued(card) || isRunFromAfar ? null : (
-              <Box key={`view-box-${key}`} flexShrink={0}>
-                <Button key={`screen-view-${card.id}-${presses}`} label={viewLabel(screenOf(card))} plain hover={{ scope: `view-${key}`, underline: true }} onPress={() => void ((presses += 1), pressScreen($, card).catch(err => log($, `screen not shown: ${String(err)}`)))} />
-              </Box>
-            )}
             {isStoppable ? (
               <Box key={`stop-box-${key}`} flexShrink={0}>
                 <Button key={`screen-stop-${card.id}-${presses}`} label={stoppingJobs.has(job.id) ? 'Stopping' : 'Stop'} plain hover={{ scope: `stop-${key}`, underline: true }} onPress={() => void stopScreen($, card, job).catch(err => log($, `screen not stopped: ${String(err)}`))} />

@@ -1210,7 +1210,7 @@ test("a task serving a screen of its own says so on its card with View screen, w
   expect(ran.filter(one => one.endsWith(' stop'))).toEqual(['fix-the-nose stop'])
 })
 
-test("while the person's window onto a task's screen is open its button reads Hide screen, which closes the window, and it reads View screen again once the window is closed by any means; each screen's own button keeps its own state", async ($, on) => {
+test("a press on a screen's name opens the person's window onto it and a second press closes it, and it opens again once the window is closed by any means; each screen's own name keeps its own state", async ($, on) => {
   const ran: string[] = []
   const open: Record<string, () => void> = {}
   const { appended, clock } = world(on, {
@@ -1234,25 +1234,30 @@ test("while the person's window onto a task's screen is open its button reads Hi
   const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   for (const [id, name] of [['a1', 'fix-the-nose'], ['a2', 'fix-the-ear']]) await $.tool.call({ tool: 'Bash', tool_use_id: `s-${id}`, agentId: id, command: `'/mods/codopus/bin/screen' ${name} start`, description: 'Serve its own screen', run_in_background: true } as never)
   const label = async (id: string) => (await until(async () => (await pane.findAll({ type: 'Button' })).find(one => new RegExp(`^screen-view-${id}-`).test(one.key ?? ''))))?.props.label
-  expect(await label('a1')).toBe('View screen')
-  expect(await label('a2')).toBe('View screen')
+  // (its row's name is what opens it: 10 Dec, the person: "I should just be able to click on its own screen and see the screen")
+  expect(await label('a1')).toBe('Its own screen')
+  expect(await label('a2')).toBe('Its own screen')
+  const runs = (what: string) => ran.filter(one => one === what).length
   await pressed(pane, 'screen-view-a1')
-  expect(await until(async () => ((await label('a1')) === 'Hide screen' ? true : undefined))).toBe(true)
-  expect(await label('a2')).toBe('View screen')
-  // Hide screen closes the window and the button goes back
+  expect(await until(async () => (runs('fix-the-nose closing') === 1 ? true : undefined))).toBe(true)
+  // A second press on it closes the window, and the next opens it again
   await pressed(pane, 'screen-view-a1')
   expect(await until(async () => ran.find(one => one === 'fix-the-nose hide'))).toBe('fix-the-nose hide')
-  expect(await until(async () => ((await label('a1')) === 'View screen' ? true : undefined))).toBe(true)
+  expect(runs('fix-the-ear hide') + runs('fix-the-ear view')).toBe(0)
+  await clock.advance(600)
   // A window closed by the person's own close button, with the other screen's still open
   await pressed(pane, 'screen-view-a1')
+  expect(await until(async () => (runs('fix-the-nose view') === 2 ? true : undefined))).toBe(true)
   await pressed(pane, 'screen-view-a2')
-  expect(await until(async () => (await clock.advance(600), (await label('a1')) === 'Hide screen' && (await label('a2')) === 'Hide screen' ? true : undefined))).toBe(true)
+  expect(await until(async () => (await clock.advance(600), runs('fix-the-nose closing') === 2 && runs('fix-the-ear closing') === 1 ? true : undefined))).toBe(true)
   // (a press as the screen was still starting opened the window once it was there, with no second press: 10 Dec, the person:
   // "when I'm clicking "View Screen," it's not doing anything")
-  expect(ran.filter(one => one === 'fix-the-ear view').length).toBe(2)
+  expect(runs('fix-the-ear view')).toBe(2)
   open['fix-the-ear']?.()
-  expect(await until(async () => ((await label('a2')) === 'View screen' ? true : undefined))).toBe(true)
-  expect(await label('a1')).toBe('Hide screen')
+  // (closed by any means: the next press on its name opens it again, and the other's still closes its own)
+  await pressed(pane, 'screen-view-a2')
+  expect(await until(async () => (runs('fix-the-ear view') === 3 ? true : undefined))).toBe(true)
+  expect(runs('fix-the-ear hide')).toBe(0)
   // Each task's screen is its own (10 Dec: "make sure that the screens are individual to the agent"): a task's command on the
   // screen another task serves is turned back, naming whose it is; on its own it runs
   const denied = async (agentId: string, name: string) => ((await $.tool.call({ tool: 'Bash', tool_use_id: `x-${agentId}-${name}`, agentId, command: `/mods/codopus/bin/screen ${name} click e12`, description: 'Press Continue' } as never)) as { deny?: string }).deny ?? ''
@@ -1266,7 +1271,7 @@ test("while the person's window onto a task's screen is open its button reads Hi
   await $.tool.call({ tool: 'Agent', tool_use_id: 'kid', agentId: 'a3', prompt: 'paint it', description: 'Paint the dinosaur' } as never)
   await $.agent.spawn({ ...spawn, agentId: 'a4', description: 'Paint the dinosaur', prompt: 'paint it', tool_use_id: 'kid' } as never)
   await $.tool.call({ tool: 'Bash', tool_use_id: 's-a4', agentId: 'a4', command: "'/mods/codopus/bin/screen' paint-the-dinosaur start", description: 'Serve its own screen', run_in_background: true } as never)
-  expect(await label('a4')).toBe('View screen')
+  expect(await label('a4')).toBe('Its own screen')
   expect((await pane.findAll({ type: 'Button' })).some(one => /^screen-view-a3-/.test(one.key ?? ''))).toBe(false)
   await pressed(pane, 'screen-view-a4')
   expect(await until(async () => ran.find(one => one === 'paint-the-dinosaur view'))).toBe('paint-the-dinosaur view')
@@ -1278,7 +1283,7 @@ test("while the person's window onto a task's screen is open its button reads Hi
   expect(await until(async () => ran.find(one => one === 'fix-the-ear stop'))).toBe('fix-the-ear stop')
   expect(await until(async () => appended.find(line => line.startsWith('a2: ') && line.includes('stopped your own screen from the panel')))).toContain('Do not start it again')
   expect(await until(async () => ((await pane.findAll({ type: 'Button' })).some(one => /^screen-view-a2-/.test(one.key ?? '')) ? undefined : true))).toBe(true)
-  expect(await label('a1')).toBe('Hide screen')
+  expect(await label('a1')).toBe('Its own screen')
   expect(ran.filter(one => / stop$/.test(one))).toEqual(['fix-the-ear stop'])
 })
 
@@ -1300,7 +1305,7 @@ test("a task's own screen is a row of its own in its tree for as long as it runs
       const line = Boolean(await pane.find({ type: 'Text', text: isUsed ? 'In use now' : 'Not in use now' }))
       const other = Boolean(await pane.find({ type: 'Text', text: isUsed ? 'Not in use now' : 'In use now' }))
       const buttons = (await pane.findAll({ type: 'Button' })).map(one => String(one.props.label))
-      const view = buttons.includes('View screen')
+      const view = buttons.includes('Its own screen')
       // (its command's row is the screen's own, under its own name, with its Stop, and is no server)
       const row = buttons.includes('Its own screen') && buttons.includes('Stop') && !buttons.some(one => /^Server/.test(one)) && !(await pane.find({ type: 'Text', text: /^Serving/ }))
       const hidden = Boolean(await pane.find({ type: 'Text', text: /hidden/i })) || buttons.some(one => /hidden/i.test(one))
@@ -1318,7 +1323,7 @@ test("a task's own screen is a row of its own in its tree for as long as it runs
       const line = Boolean(await pane.find({ type: 'Text', text: 'Waiting for a free screen' }))
       const buttons = (await pane.findAll({ type: 'Button' })).map(one => String(one.props.label))
       await pane.unmount()
-      return line && !buttons.includes('View screen') && buttons.includes('Stop') ? true : undefined
+      return line && !buttons.includes('Its own screen') && buttons.includes('Stop') ? true : undefined
     }),
   ).toBe(true)
   said += ready

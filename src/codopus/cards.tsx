@@ -171,7 +171,29 @@ const TWIG_STEP = 18
 const TWIG_ENDED = '#4EBA65'
 const TWIG_FAILED = '#E5484D'
 const twigWidth = (t: Twig) => t.rails.length * TWIG_STEP + 36
-const twigSvg = (t: Twig, line: number, dot: string, isMoving = false, shape: 'circle' | 'square' | 'hollow' | 'diamond' | 'down' | 'up' | 'open' | 'screen' = 'circle', part: 'whole' | 'lines' | 'mark' = 'whole') => {
+// The small pictures a row's mark is drawn as, about nine pixels across, centred on its place on the line
+type TwigShape = 'agent' | 'server' | 'down' | 'up' | 'terminal' | 'cloud' | 'eye' | 'screen'
+const twigIcon = (shape: TwigShape, at: number, mid: number, dot: string) => {
+  const line = `fill="none" stroke="${dot}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"`
+  return {
+    // a robot's head, with its antenna and two eyes
+    agent: `<rect x="${at - 4.25}" y="${mid - 2.25}" width="8.5" height="6.5" rx="1.5" ${line}/><path d="M${at} ${mid - 2.25}V${mid - 4.5}" ${line}/><circle cx="${at - 1.75}" cy="${mid + 1}" r="1" fill="${dot}"/><circle cx="${at + 1.75}" cy="${mid + 1}" r="1" fill="${dot}"/>`,
+    // two stacked boxes of a rack, each with its light
+    server: `<rect x="${at - 4.5}" y="${mid - 4.5}" width="9" height="4" rx="1" ${line}/><rect x="${at - 4.5}" y="${mid + 0.5}" width="9" height="4" rx="1" ${line}/><circle cx="${at - 2}" cy="${mid - 2.5}" r="0.75" fill="${dot}"/><circle cx="${at - 2}" cy="${mid + 2.5}" r="0.75" fill="${dot}"/>`,
+    // an arrow onto a line, and off it
+    down: `<path d="M${at} ${mid - 4.5}V${mid + 1.5}M${at - 3} ${mid - 1.25}L${at} ${mid + 1.75}L${at + 3} ${mid - 1.25}M${at - 4.5} ${mid + 4.5}H${at + 4.5}" ${line}/>`,
+    up: `<path d="M${at} ${mid + 2}V${mid - 4}M${at - 3} ${mid - 1}L${at} ${mid - 4}L${at + 3} ${mid - 1}M${at - 4.5} ${mid + 4.5}H${at + 4.5}" ${line}/>`,
+    // a terminal's window with its prompt
+    terminal: `<rect x="${at - 4.75}" y="${mid - 4}" width="9.5" height="8" rx="1.5" ${line}/><path d="M${at - 2.5} ${mid - 1.5}L${at - 0.5} ${mid}L${at - 2.5} ${mid + 1.5}M${at + 0.5} ${mid + 1.75}H${at + 2.5}" ${line}/>`,
+    // a cloud: the work runs on another computer
+    cloud: `<path d="M${at - 3.5} ${mid + 3}H${at + 3.25}A2.5 2.5 0 0 0 ${at + 3.25} ${mid - 2}A3.25 3.25 0 0 0 ${at - 2.5} ${mid - 1.5}A2.25 2.25 0 0 0 ${at - 3.5} ${mid + 3}Z" ${line}/>`,
+    // an eye: it watches for something
+    eye: `<path d="M${at - 4.75} ${mid}Q${at} ${mid - 5.5} ${at + 4.75} ${mid}Q${at} ${mid + 5.5} ${at - 4.75} ${mid}Z" ${line}/><circle cx="${at}" cy="${mid}" r="1.5" fill="${dot}"/>`,
+    // a screen on its stand: a task's own screen
+    screen: `<rect x="${at - 4.75}" y="${mid - 4.25}" width="9.5" height="6.5" rx="1" ${line}/><path d="M${at - 2.5} ${mid + 4.25}H${at + 2.5}" ${line}/>`,
+  }[shape]
+}
+const twigSvg = (t: Twig, line: number, dot: string, isMoving = false, shape: TwigShape = 'agent', part: 'whole' | 'lines' | 'mark' = 'whole') => {
   const mid = line / 2
   const x = (level: number) => level * TWIG_STEP + 9
   const own = x(t.rails.length)
@@ -182,17 +204,10 @@ const twigSvg = (t: Twig, line: number, dot: string, isMoving = false, shape: 'c
     ...(t.hasKids ? [`M${at} ${mid + 5}V${line}`] : []),
   ]
   const ring = `<circle cx="${at}" cy="${mid}" r="3.5" fill="${dot}" opacity="0"><animate attributeName="r" values="3.5;8" dur="2.4s" repeatCount="3"/><animate attributeName="opacity" values="0.7;0" dur="2.4s" repeatCount="3"/></circle>`
-  // A job's mark is its own shape, so only a helper has a round dot
-  const shaped = {
-    circle: `<circle cx="${at}" cy="${mid}" r="3.5" fill="${dot}"/>`,
-    square: `<rect x="${at - 3.5}" y="${mid - 3.5}" width="7" height="7" rx="1" fill="${dot}"/>`,
-    diamond: `<path d="M${at} ${mid - 4.5}L${at + 4.5} ${mid}L${at} ${mid + 4.5}L${at - 4.5} ${mid}Z" fill="${dot}"/>`,
-    down: `<path d="M${at - 4.5} ${mid - 3.5}H${at + 4.5}L${at} ${mid + 4}Z" fill="${dot}"/>`,
-    hollow: `<rect x="${at - 3.25}" y="${mid - 3.25}" width="6.5" height="6.5" rx="1" fill="none" stroke="${dot}" stroke-width="1.5"/>`,
-    up: `<path d="M${at - 4.5} ${mid + 3.5}H${at + 4.5}L${at} ${mid - 4}Z" fill="${dot}"/>`,
-    open: `<path d="M${at} ${mid - 4}L${at + 4} ${mid}L${at} ${mid + 4}L${at - 4} ${mid}Z" fill="none" stroke="${dot}" stroke-width="1.5"/>`,
-    screen: `<rect x="${at - 4.75}" y="${mid - 4.25}" width="9.5" height="6.5" rx="1" fill="none" stroke="${dot}" stroke-width="1.5"/><path d="M${at - 2.5} ${mid + 4.25}H${at + 2.5}" stroke="${dot}" stroke-width="1.5"/>`,
-  }[shape]
+  // Each row's mark is a small picture of what it is, in the colour of how it stands: a helper a little robot, a command a terminal
+  // (10 Dec, the person: "the same way we have for computer usage, an icon in the tree ... A server should be something, other
+  // things should be something, and agents should be something")
+  const shaped = `<g transform="translate(${at} ${mid}) scale(1.2) translate(${-at} ${-mid})">${twigIcon(shape, at, mid, dot)}</g>`
   const mark = dot
     ? `${isMoving ? ring : ''}${shaped}`
     : `<circle cx="${at}" cy="${mid}" r="3" fill="none" stroke="#808080" stroke-width="1.5"/>`
