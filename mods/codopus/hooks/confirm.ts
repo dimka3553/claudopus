@@ -114,10 +114,12 @@ const PRESS_MESSAGE = /\b(?:message|messages|reply|comment|post|chat|ticket|requ
 const PRESS_MONEY = /\b(?:pay|payment|transfer|withdraw|wire|buy|purchase|order|check ?out|money|funds|payout|top ?up)\b/
 const PRESS_DELETE = /\b(?:delete|remove|empty (?:the )?(?:trash|bin)|close (?:my |the |this )?account|deactivate|revoke|erase|cancel (?:my |the |this )?(?:subscription|plan|account|membership))\b/
 const PRESS_PUBLISH = /\b(?:publish|deploy|go live)\b/
+// (a press that agrees to terms or creates an account, as the screen holds it: 10 Dec, Stripe's "Agree and continue")
+const PRESS_AGREE = /^(?:i )?agree\b|\bagree (?:and|&|to)\b|\baccept (?:and |& )?(?:the |these |our |all )?(?:terms|agreement|conditions)\b|^accept (?:and|&) continue\b|\bcreate (?:my |an |your )?account\b/
 const PRESS_SENDS = /^(?:send|submit|post|confirm|approve|authori[sz]e|complete|subscribe|upgrade)\b/
 // What it does, said on its card: the question, its yes, what it does in a line, and why it can't be undone
 // (in an app: Don't Save throws away unsaved changes, Replace overwrites what is there)
-type PressDoes = { kind: Act['kind']; does: 'money' | 'email' | 'message' | 'delete' | 'discard' | 'overwrite' | 'publish' | 'sends' | 'press' }
+type PressDoes = { kind: Act['kind']; does: 'money' | 'email' | 'message' | 'delete' | 'discard' | 'overwrite' | 'publish' | 'sends' | 'agree' | 'press' }
 export const pressDoes = (aim: Pick<Aim, 'button' | 'why' | 'how' | 'app'>, amount: string): PressDoes => {
   const label = (aim.button ?? '').toLowerCase().replace(/’/g, "'")
   const first = label.split(/\s+/)[0] ?? ''
@@ -129,6 +131,7 @@ export const pressDoes = (aim: Pick<Aim, 'button' | 'why' | 'how' | 'app'>, amou
   if (PRESS_PUBLISH.test(label)) return { kind: 'press', does: 'publish' }
   if (PRESS_MESSAGE.test(label) && !PRESS_MONEY.test(label)) return { kind: 'press', does: 'message' }
   if (PRESS_MONEY.test(label) || (amount && (PRESS_SENDS.test(label) || !label))) return { kind: 'money', does: 'money' }
+  if (PRESS_AGREE.test(label)) return { kind: 'press', does: 'agree' }
   if (PRESS_SENDS.test(label)) return { kind: 'press', does: 'sends' }
   return { kind: 'press', does: 'press' }
 }
@@ -141,6 +144,7 @@ const PRESS_UNDO: Record<PressDoes['does'], string> = {
   overwrite: "It can't be undone: what it overwrites is gone.",
   publish: "It can't simply be undone: once it is out, others can see it.",
   sends: "It can't be undone: once sent, it can't be taken back.",
+  agree: '',
   press: "It can't be undone.",
 }
 // The card for a press the screen holds: its question says what happens with the figures the page shows, never the task's words.
@@ -206,6 +210,10 @@ export const pressAct = (aim: Aim, screen: string, pictured = false): Act | unde
     : does === 'publish' ? 'It puts something out where others see it.'
     : does === 'sends' ? (isApp ? 'It sends what is filled in there.' : `It sends what is filled in on the page to ${site}.`)
     : ''
+  // A press that agrees is asked in the fewest words: what pressing it accepts, and the picture (10 Dec, the person: "I don't
+  // care if it can be undone or not ... I need to see: should I click the button to accept the terms?")
+  if (does === 'agree')
+    return { kind, ask, yes, lines: [`Pressing it accepts what ${site} asks you to agree to${aim.title ? ` (“${cut(oneLine(aim.title), 60)}”)` : ''}. The task presses it for you, once.`, pictured ? `The picture is the task's screen as it is now, with ${button} marked in red.` : ''].filter(Boolean), seal: { screen, print: aim.print }, aim }
   const shown = Object.entries(facts).filter(([fact]) => (fact !== 'Amount' || !amount) && (does === 'money' || fact !== 'Method')).map(([fact, value]) => `- ${fact}: ${value}`)
   // (a press in an app is outlined only where the screen found where it lands: a menu's item or a key has no place to outline)
   const isMarked = !isApp || (Array.isArray(aim.box) && aim.box.length === 4)
@@ -1061,19 +1069,37 @@ export const CONFIRM_RAN = (yes: string) => `{name} pressed "${yes}" on the conf
 export const CONFIRM_SAID = "Codopus holds every payment, sent email, delete and deploy for the person's own press on a confirmation card. Don't ask them first: prepare everything up to the last press, then make it, and Codopus asks."
 
 // ---- The plain words of a command Claude Code blocked ----
-// Asked of a small model, from the command alone and what the task said it is: what it does, what it changes, whether it can be
-// undone, and any money. The command itself stays under them, folded, for whoever wants it
+// The card asks one plain question that names the act, as a person would ask it: "Press “Agree and continue” on
+// dashboard.stripe.com?", "Install the ffmpeg tool on this Mac?" (10 Dec, the person, of "Claude Code blocked this command. Run it
+// anyway?" over What it does, What it changes, Can it be undone and "Blocked as “Destructive or Unwanted Actions”": "I don't care
+// if it can be undone or not. I don't care what it changes ... I need to see: should I click the button to accept the terms?
+// Something way more simple"). A press on the task's own screen is read from the screen itself, never guessed; any other
+// command is put into a question by a small model, from the command alone and what the task said it is. Under the question:
+// one sentence of what it is for, any money, and one line of why it asks. The command itself stays under them, folded
 export const PLAIN_SYSTEM =
-  'You explain one shell command to a person who does not read code, before they decide whether to let it run. Answer with exactly four lines, each starting with its label. "Does:" what it does, in one plain sentence of at most 20 words: what it is for, never each step. "Changes:" what it changes on their computer, in an account or on a website, in at most 15 words, or "Nothing, it only reads". "Undo:" "Yes" or "No", then in at most 8 words how or why not. "Money:" any amount, with from and to, or "None". Name sites, files and accounts plainly. No code, flags, jargon or guesses beyond what the command shows.'
+  'You turn one shell command into a question for a person who does not read code, who then decides whether to let it run. Answer with exactly three lines, each starting with its label. "Ask:" the question itself: at most 14 words, starting with a verb, ending in "?", naming the thing plainly, as in "Install the ffmpeg tool on this Mac?" or "Send the test email to sam@example.com?". "Does:" what it is for, in one plain sentence of at most 20 words, never each step. "Money:" any amount, with from and to, or "None". Name sites, files and accounts plainly. Say only what the command shows: no code, flags or jargon, and never "apparently", "seems", "likely" or "may".'
 export const plainPrompt = (command: string, description: string, reason: string) =>
   `What the task called it: ${description || '(nothing)'}\nWhy Claude Code stopped it: ${reason || '(no reason given)'}\nThe command:\n${cut(command, 3000)}`
-export const plainLines = (answer: string): string[] | undefined => {
-  const said = (label: string) => oneLine(new RegExp(`^\\s*\\**${label}\\**\\s*:\\s*(.+)$`, 'im').exec(answer)?.[1] ?? '').replace(/\*+/g, '')
-  const [does, changes, undo, money] = ['Does', 'Changes', 'Undo', 'Money'].map(said)
-  if (!does || !changes || !undo) return undefined
-  return [`**What it does:** ${cut(does, 180)}`, `**What it changes:** ${cut(changes, 140)}`, `**Can it be undone:** ${cut(undo, 90)}`, ...(money && !/^none\b/i.test(money) ? [`**Money:** ${cut(money, 200)}`] : [])]
+export type Plain = { ask: string; lines: string[] }
+export const plainLines = (answer: string): Plain | undefined => {
+  const said = (label: string) => oneLine(new RegExp(`^\\s*\\**${label}\\**\\s*:\\s*(.+)$`, 'im').exec(answer)?.[1] ?? '').replace(/\*+/g, '').trim()
+  const [ask, does, money] = ['Ask', 'Does', 'Money'].map(said)
+  // (a guess is no question to put to the person: 10 Dec, "apparently clicking some button. What does that even mean?")
+  if (!ask || !does || /\b(?:apparent(?:ly)?|seems?|seemingly)\b/i.test(`${ask} ${does}`)) return undefined
+  return { ask: `${cut(ask.replace(/[?.!\s]+$/, ''), 120)}?`, lines: [cut(does, 180), ...(money && !/^none\b/i.test(money) ? [`**Money:** ${cut(money, 200)}`] : [])] }
 }
-export const plainFallback = (description: string) => [`**What it does:** ${description ? cut(oneLine(description), 180) : "The task didn't say."}`, "Codopus couldn't put this command in plain words: read it under Show the command before you allow it."]
+export const BLOCKED_PLAIN_ASK = 'Run this command for the task?'
+export const plainFallback = (description: string): Plain => ({ ask: BLOCKED_PLAIN_ASK, lines: [description ? `The task calls it: ${cut(oneLine(description), 180)}` : "The task didn't say what it is for: read it under Show the command before you allow it."] })
+export const BLOCKED_WHY = "Claude Code's safety check stops a task from doing this by itself, so it asks you. Allow does it once."
+// A press on the task's own screen that Claude Code stopped: the question names the button and the site as the screen reads them
+// (`aim`, which says them for any press), and its picture is that screen with the button marked
+export const blockedPress = (aim: Aim, pictured: boolean): Plain | undefined => {
+  const name = oneLine(aim.button ?? '')
+  if (!name) return undefined
+  const button = `“${cut(name, 60)}”`
+  const where = aim.site ? ` ${aim.app === true ? 'in' : 'on'} ${aim.site}` : ''
+  return { ask: `Press ${button}${where}?`, lines: [pictured ? `The picture is the task's screen as it is now, with ${button} marked in red.` : `The task wants to press ${button}${where} on its own screen.`] }
+}
 export const SHOW_COMMAND = 'Show the command'
 export const HIDE_COMMAND = 'Hide the command'
 

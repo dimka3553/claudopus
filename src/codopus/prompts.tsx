@@ -241,7 +241,6 @@ const agentStarted = ($: EngineInterface, toolUseId: string | undefined) => {
 // A blocked call that is no command the person could run leaves nothing to decide, so nothing waits for them: the task was told
 // by Claude Code and carries on without it. Only a file change in a folder outside the chat's asks, as a line typed in the chat
 // lets it through (refusedOutside)
-const BLOCKED_ASK = 'Claude Code blocked this command. Run it anyway?'
 // (refusalOf: plain.ts)
 const refusedByClaudeCode = async ($: EngineInterface, agent: string, tool: string, call: Record<string, unknown>, r: Parameters<typeof refusalOf>[0]) => {
   const refusal = refusalOf(r)
@@ -263,15 +262,23 @@ const refusedByClaudeCode = async ($: EngineInterface, agent: string, tool: stri
   if (confirmed) return void (await runConfirmed($, top, agent, runnable, confirmed))
   const isRelease = releaseCalls(runnable.command, pluginRoot($), runnable.cwd).length > 0
   // What it does in plain words, then where and why, the command itself folded under them (8 Dec: an Allow that showed only a command)
-  const told = await $.model.complete({ model: NAMING_MODEL, system: PLAIN_SYSTEM, prompt: plainPrompt(runnable.command, runnable.description, refusal.reason), maxTokens: 300, effort: 'low', timeoutMs: 20_000 }).catch(() => undefined)
-  const plain = (told?.isAnswered ? plainLines(told.text) : undefined) ?? plainFallback(runnable.description)
-  const details = [...plain, runDetails(runnable, refusal.reason), isRelease ? RELEASE_SECOND_PRESS : '', own?.parentId ? `A helper of this task wanted it: “${titleOf(own)}”.` : '', outside ? OUTSIDE_COMMAND(shortPath(cwd, 80), shortPath(outside, 80), outside) : ''].filter(Boolean).join('\n\n')
-  const asked = isRelease ? BLOCKED_RELEASE_ASK : BLOCKED_ASK
   const at = await nowOf($)
+  // A single press on its own screen is asked as that press, read from the screen, with a picture of it marked (10 Dec: "should I
+  // click the button to accept the terms? ... Maybe also show an image of the thing that needs to be clicked")
+  const onScreen = isRelease ? [] : screenCalls(runnable.command)
+  const press = onScreen.length === 1 && onScreen[0]?.verb === 'click' ? onScreen[0] : undefined
+  const aimed = press ? await runOn($, [`${pluginRoot($)}/bin/screen`, press.name, 'aim', 'click', ...press.args], { timeoutMs: 20_000 }).catch(() => undefined) : undefined
+  const aim = aimed?.exitCode === 0 ? aimOf(aimed.stdout) : undefined
+  const picture = press && aim?.button ? await screenPicture($, press.name, `${agent}-${at}`, aim.box) : ''
+  const pressed = aim ? blockedPress(aim, Boolean(picture)) : undefined
+  const told = pressed ? undefined : await $.model.complete({ model: NAMING_MODEL, system: PLAIN_SYSTEM, prompt: plainPrompt(runnable.command, runnable.description, refusal.reason), maxTokens: 300, effort: 'low', timeoutMs: 20_000 }).catch(() => undefined)
+  const plain = pressed ?? (told?.isAnswered ? plainLines(told.text) : undefined) ?? plainFallback(runnable.description)
+  const details = [...plain.lines, isRelease ? RELEASE_SECOND_PRESS : BLOCKED_WHY, own?.parentId ? `A helper of this task wanted it: “${titleOf(own)}”.` : '', outside ? OUTSIDE_COMMAND(shortPath(cwd, 80), shortPath(outside, 80), outside) : ''].filter(Boolean).join('\n\n')
+  const asked = isRelease ? BLOCKED_RELEASE_ASK : plain.ask
   // Beside any question waiting on the person, which it never replaces; only the same command already waiting for its Allow is not
   // put up twice
   let isPut = false
-  await change($, agent, one => ((isPut = !asksOf(one).some(ask => ask.refused && ask.copy === runnable.command && !ask.replied)), isPut ? withAsks(one, [...asksOf(one), { text: asked, details, copy: runnable.command, isCommand: true, cwd: runnable.cwd, from: agent, at, refused: true }]) : one))
+  await change($, agent, one => ((isPut = !asksOf(one).some(ask => ask.refused && ask.copy === runnable.command && !ask.replied)), isPut ? withAsks(one, [...asksOf(one), { text: asked, details, copy: runnable.command, isCommand: true, cwd: runnable.cwd, from: agent, at, refused: true, ...(picture ? { pictures: [picture] } : {}) }]) : one))
   if (!isPut) return void (await log($, `refusal of ${tool} for ${agent} not put on its card: the same command waits on it already`))
   await offerRun($, top.id, agent, at, runnable)
   await log($, `refusal of ${tool} for ${agent} put to the person on its card`)

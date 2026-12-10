@@ -464,3 +464,71 @@ export const releaseArgs = (words: string[]) => {
 // release runner named by any spelling of its path, from the folder the command runs it in (a cd before it moves that). Allowed, it gets
 // a grant naming that worktree and its branch, which bin/release takes once; its --status asks nothing
 export type ReleaseCall = { folder: string; branch: string; title?: string }
+// (moved from settings.tsx, as the joined hooks file is at its size limit; MARK_BASE is the hash base that load made)
+export const MARK_MOD = 2_147_483_647
+// Whether a JSON text may hold a marked value where the runner looks: inside its strings, keys too, as they read once decoded (and
+// its numbers as written, which perl takes as text when they are too long for it). Their UTF-8 BYTES are rolled through the marks'
+// hash, once for each length: no window matching a mark is proof that no value is there; a match may be chance, and the runner decides
+export const mayHoldKept = (text: string, marks: Map<number, number[]>, MARK_BASE: number) => {
+  const parts: string[] = []
+  let size = 0
+  const walk = (x: unknown) => {
+    if (typeof x === 'string' || typeof x === 'number') size += parts[parts.push(String(x)) - 1]!.length * 3 + 1
+    else if (Array.isArray(x)) for (const one of x) walk(one)
+    else if (x && typeof x === 'object') for (const key of Object.keys(x)) (walk(key), walk((x as Record<string, unknown>)[key]))
+  }
+  try {
+    walk(JSON.parse(text))
+  } catch {
+    return true
+  }
+  // (between two strings a byte no UTF-8 text holds, so a window over both matches nothing but by chance)
+  const bytes = new Uint8Array(size)
+  let n = 0
+  for (const s of parts) {
+    for (let i = 0; i < s.length; i++) {
+      let c = s.charCodeAt(i)
+      if (c < 0x80) {
+        bytes[n++] = c
+        continue
+      }
+      const next = c >= 0xd800 && c < 0xdc00 ? s.charCodeAt(i + 1) : 0
+      if (c < 0x800) bytes[n++] = 0xc0 | (c >> 6)
+      else if (next >= 0xdc00 && next < 0xe000) {
+        c = 0x10000 + ((c - 0xd800) << 10) + (next - 0xdc00)
+        i++
+        bytes[n++] = 0xf0 | (c >> 18)
+        bytes[n++] = 0x80 | ((c >> 12) & 63)
+        bytes[n++] = 0x80 | ((c >> 6) & 63)
+      } else {
+        bytes[n++] = 0xe0 | (c >> 12)
+        bytes[n++] = 0x80 | ((c >> 6) & 63)
+      }
+      bytes[n++] = 0x80 | (c & 63)
+    }
+    bytes[n++] = 0xff
+  }
+  const gone = new Float64Array(256)
+  for (const [length, hashes] of marks) {
+    if (length > n) continue
+    // What the byte leaving the window takes away, its share base^length, kept as what is added instead
+    let top = 1
+    let h = 0
+    for (let i = 0; i < length; i++) {
+      top = (top * MARK_BASE) % MARK_MOD
+      h = (h * MARK_BASE + bytes[i]!) % MARK_MOD
+    }
+    for (let b = 0; b < 256; b++) gone[b] = MARK_MOD - ((b * top) % MARK_MOD)
+    const first = hashes[0]
+    const isOne = hashes.length === 1
+    for (let i = length; ; i++) {
+      if (h === first || (!isOne && hashes.includes(h))) return true
+      if (i >= n) break
+      const x = h * MARK_BASE + bytes[i]! + gone[bytes[i - length]!]!
+      const high = Math.floor(x / 2_147_483_648)
+      h = x - high * 2_147_483_648 + high
+      if (h >= MARK_MOD) h -= MARK_MOD
+    }
+  }
+  return false
+}

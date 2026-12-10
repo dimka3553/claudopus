@@ -145,7 +145,7 @@ const toolHooks = (on: On) => {
 
   // Work that needs the person's hands now: its card stands out with the ask and its Copy, until they answer or the work clears it
   on('tool.call', { tool: 'mcp__codopus__ask' }, async ($, e) => {
-    const input = e as unknown as { text?: unknown; details?: unknown; copy?: unknown; choices?: unknown; command?: unknown; cwd?: unknown; pictures?: unknown; release?: unknown; key?: unknown; from?: unknown; connector?: unknown; screen?: unknown; login?: unknown; fields?: unknown }
+    const input = e as unknown as { text?: unknown; details?: unknown; copy?: unknown; choices?: unknown; command?: unknown; cwd?: unknown; pictures?: unknown; release?: unknown; key?: unknown; from?: unknown; connector?: unknown; screen?: unknown; login?: unknown; fields?: unknown; form?: unknown; into?: unknown; part?: unknown }
     if (e.agentId === undefined) return { result: `Only a background task asks through the panel; the chat asks ${who()} in its reply.` }
     // A connector that is missing or needs signing in is the chat's to show, with the app's own Connect button, which only the
     // person's press uses: nothing goes on the card, and the task has the chat show it (a session can't send to itself, so the
@@ -175,7 +175,7 @@ const toolHooks = (on: On) => {
     const isOnScreen = input.screen === true || input.screen === 'true'
     const cardsNow = isWindows || isLinux ? [] : await read($, todos)
     const serving = screenOf(cardsNow.find(one => one.id === topOf(cardsNow, e.agentId ?? ''))) ?? ''
-    if (asked && !isWindows && !isLinux && !isOnScreen && !input.login && !input.release && !input.command && (serving || !siteAsked.has(e.agentId ?? '')) && sendsToSite(`${asked}\n${given1}\n${typeof input.from === 'string' ? input.from : ''}`, asked)) {
+    if (asked && !isWindows && !isLinux && !isOnScreen && !input.login && !input.form && !input.release && !input.command && (serving || !siteAsked.has(e.agentId ?? '')) && sendsToSite(`${asked}\n${given1}\n${typeof input.from === 'string' ? input.from : ''}`, asked)) {
       siteAsked.add(e.agentId ?? '')
       return { result: named(SITE_STEPS(runnerAt(pluginRoot($), 'screen'), runnerAt(pluginRoot($), 'secret'), serving)) }
     }
@@ -187,10 +187,14 @@ const toolHooks = (on: On) => {
     // (before a sign-in is asked for, what their Chrome has saved is read again, the sites and names alone: bin/details)
     if (asked && (input.login || isOnScreen) && !isWindows && !isLinux) await runOn($, [`${pluginRoot($)}/bin/details`, 'saved'], { timeoutMs: 20_000 }).catch(() => undefined)
     const held = await readOr($, `${dir}/${DETAILS_STATE}`)
-    const sign = asked ? signInOf(e.agentId, input, given1, held, keptWhere(), pluginRoot($)) : undefined
+    // (formOf: details the task never reads, asked with `form`, are a form above the chat that fills the page on its screen;
+    // which of them are saved already is asked of the store by name alone)
+    const formSaved: string[] = []
+    if (asked && input.form && !isWindows && !isLinux) for (const key of formKeys(input)?.keys ?? []) if ((await runOn($, [`${pluginRoot($)}/bin/keyring`, 'has', FORM_SERVICE, key], { timeoutMs: 10_000 }).catch(() => undefined))?.exitCode === 0) formSaved.push(key)
+    const sign = asked ? (signInOf(e.agentId, input, given1, held, keptWhere(), pluginRoot($)) ?? (isWindows || isLinux ? undefined : formOf(e.agentId, input, given1, keptWhere(), pluginRoot($), serving, formSaved))) : undefined
     if (typeof sign === 'string') return { result: named(sign) }
     const loose = await asksUnchecked($)
-    const back = !sign && (knownBack(e.agentId, asked, input, held, runnerAt(pluginRoot($), 'details')) || (isOnScreen ? serving && ((!loose && handsSignIn(e.agentId, asked)) || stepsBack(e.agentId, asked, given1)) : !loose && fetchBack(e.agentId, asked, given1, input, serving, runnerAt(pluginRoot($), 'screen'))))
+    const back = !sign && (knownBack(e.agentId, asked, input, held, runnerAt(pluginRoot($), 'details')) || (isOnScreen ? serving && ((!loose && (handsSignIn(e.agentId, asked) || handsForm(asked, given1))) || stepsBack(e.agentId, asked, given1)) : !loose && fetchBack(e.agentId, asked, given1, input, serving, runnerAt(pluginRoot($), 'screen'))))
     if (back) return { result: named(back) }
     // (screen.ts, pageBack: one about its own screen waits until the page there is where the person's hands are needed)
     const page = !back && isOnScreen && serving && !loose ? await runOn($, [`${pluginRoot($)}/bin/screen`, serving, 'js', PAGE_JS], { timeoutMs: 15_000 }).catch(() => undefined) : undefined
@@ -206,8 +210,11 @@ const toolHooks = (on: On) => {
       const name = sign?.name ?? keyName
       const about = sign ? sign.details : cut(keyAskDetails([text === asked ? '' : asked, given1].filter(Boolean).join('\n\n'), from, keyName, same, like), ASK_DETAILS)
       const keyAt = await nowOf($)
+      // A form comes with a picture of the task's screen as it stands, its first field outlined
+      const form = sign && "form" in sign && typeof sign.form === "string" ? { ...sign, form: sign.form } : undefined
+      const formSeen = form && serving ? await screenPicture($, serving, `${e.agentId ?? 'task'}-${keyAt}`, await partBox($, serving, form.fields[0]?.into ?? '')) : ''
       // (beside the task's other questions for keys: the same key asked again takes the place of its earlier question)
-      await change($, e.agentId, one => withKeyAsks(one, [...keyAsksOf(one).filter(other => other.name !== name), { name, text, details: about, from: e.agentId ?? '', at: keyAt, ...(sign ? { site: sign.site, fields: sign.fields } : {}) }]))
+      await change($, e.agentId, one => withKeyAsks(one, [...keyAsksOf(one).filter(other => other.name !== name), { name, text, details: about, from: e.agentId ?? '', at: keyAt, ...(sign ? { site: sign.site, fields: sign.fields } : {}), ...(form ? { form: form.form, screen: serving, ...(formSeen ? { pictures: [formSeen] } : {}) } : {}) }]))
       const cards = await read($, todos)
       const card = cards.find(one => one.id === topOf(cards, e.agentId ?? ''))
       await lookBoxes($).catch(err => log($, `boxes not looked at: ${String(err)}`))
@@ -248,7 +255,8 @@ const toolHooks = (on: On) => {
     for (const path of givenPics) if (isAbsPath(path) && (await $.fs.stat(path).catch(() => undefined))?.kind === 'file') pictures.push(path)
     const lostPics = givenPics.length - pictures.length
     // One about its own screen comes with a picture of that screen as it stands now, taken as it asks
-    const seen = screenName && text ? await screenPicture($, screenName, `${e.agentId ?? 'task'}-${await nowOf($)}`) : ''
+    // (with `part`, the one part they are to press or fill outlined in red)
+    const seen = screenName && text ? await screenPicture($, screenName, `${e.agentId ?? 'task'}-${await nowOf($)}`, await partBox($, screenName, typeof input.part === 'string' ? oneLine(input.part).slice(0, 200) : '')) : ''
     if (seen) pictures.unshift(seen)
     const at = await nowOf($)
     const before = await read($, todos)

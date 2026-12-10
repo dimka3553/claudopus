@@ -33,7 +33,7 @@
  "asking.6.test.tsx": 18,
  "welcome.test.tsx": 4,
  "sharing.test.tsx": 18,
- "prompts.test.tsx": 20,
+ "prompts.test.tsx": 21,
  "macs.test.tsx": 29,
  "stuck.test.tsx": 15,
  "stuck.2.test.tsx": 14,
@@ -51,5 +51,5 @@
  "stop.test.tsx": 10,
  "hold.test.tsx": 6,
  "colours.test.tsx": 4,
- "screens.test.tsx": 5
+ "screens.test.tsx": 6
 }

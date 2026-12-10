@@ -876,6 +876,18 @@ const world = (on: On, options: { windows?: boolean; tailscale?: string; reply?:
   return { hear, windowsRuns, files, completed, pressRuns, titles, compacts, opened, tabs, viewed, stopped, killed, closed, logged, sent, appended, submitted, submittedContext, resumed, atHandback, resumedAtHandback, mcps, clock, copied, stepped, played, notified, osa, own, shown, dropped, terminals, sshed, events, held, keep, settle, keychain, admins, boarded, wake, gitRan, backgrounds, agentModels, asked, types, registered, kindTools }
 }
 
+// A world whose commands a test answers first: `first` gives a command's answer, or nothing to leave it to the world
+type RunAnswer = { value: { exitCode: number; stdout: string; stderr: string; isStdoutTruncated: boolean; isStderrTruncated: boolean } }
+const ran = (stdout = '', exitCode = 0, stderr = ''): RunAnswer => ({ value: { exitCode, stdout, stderr, isStdoutTruncated: false, isStderrTruncated: false } })
+const runsFirst = (on: On, first: (argv: readonly string[]) => RunAnswer | undefined) =>
+  new Proxy(on, {
+    apply: (to, self, args: unknown[]) => {
+      const [name, handle] = args as [string, (c: unknown, e: { argv: readonly string[] }) => unknown]
+      if (name !== 'process.run') return Reflect.apply(to as never, self, args)
+      return Reflect.apply(to as never, self, [name, (c: unknown, e: { argv: readonly string[] }) => first(e.argv) ?? handle(c, e)])
+    },
+  }) as On
+
 // A seal as the test world makes it: 64 hex digits from the key and the message, the same for the same two
 const fakeSeal = (key: string, message: string) =>
   Array.from({ length: 8 }, (_, n) => [...`${n}${key}\n${message}`].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261 + n).toString(16).padStart(8, '0')).join('')
