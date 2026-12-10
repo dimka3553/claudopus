@@ -1,0 +1,1 @@
+- A task's screen no longer jumps up and down as you scroll its chat: it keeps to its end only once you stop scrolling there, and the line of what the task does now keeps its row as it thinks.

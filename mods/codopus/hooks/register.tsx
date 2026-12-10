@@ -753,8 +753,8 @@ placement: props.placement, ms: (await nowOf($)) - began, held: isSame, typing: 
 })
 return r
 })
-on('ui.scroll', { requestId: LIST }, async ($, e, next) => {
-if (await isRecording($)) await recordLine($, { ev: 'scroll', id: e.requestId, origin: e.origin.kind === 'plugin' ? `plugin:${e.origin.name}` : e.origin.kind, by: e.by, to: e.offset, rows: e.bodyRows, content: e.contentRows })
+on('ui.scroll', { component: 'Pane' }, async ($, e, next) => {
+if ((e.requestId === LIST || e.requestId.startsWith(WORK_PANE)) && (await isRecording($))) await recordLine($, { ev: 'scroll', id: e.requestId, origin: e.origin.kind === 'plugin' ? `plugin:${e.origin.name}` : e.origin.kind, by: e.by, to: e.offset, rows: e.bodyRows, content: e.contentRows })
 return next(e)
 })
 on('ui.focus', { component: 'Pane' }, async ($, e, next) => {
@@ -14375,6 +14375,24 @@ const panelOpened = async ($: EngineInterface) => {
 const opened = await showPanel($)
 return { text: opened.isPlaced ? 'Codopus opened its panel.' : nowhere('Codopus') }
 }
+const FOLLOW_SETTLED = 600
+const paneFollows = new Set<string>()
+const paneScrolledAt = new Map<string, number>()
+const followSettled = async ($: EngineInterface, pane: string, isEnd: boolean) => {
+const at = await nowOf($)
+paneScrolledAt.set(pane, at)
+if (!isEnd) return void paneFollows.delete(pane)
+if (paneFollows.has(pane)) return
+$.clock.after(FOLLOW_SETTLED, () => void (async () => {
+if (paneScrolledAt.get(pane) !== at || paneFollows.has(pane)) return
+const work = (await ownCards($)).find(one => workPaneOf(one.id) === pane && !one.chat)
+if (work?.status !== 'working') return
+paneFollows.add(pane)
+void log($, `task screen ${pane} keeps to its end: the person left it there`)
+const r = await $.ui.scroll({ in: pane, to: 'end' }).catch(err => ({ deny: String(err) }))
+if (r.deny) paneFollows.delete(pane)
+})().catch(() => undefined))
+}
 const commandHooks = (on: On) => {
 on('command.run', { command: 'codopus' }, async $ => panelOpened($))
 on('command.run', { command: 'claudopus' }, async $ => panelOpened($))
@@ -14401,13 +14419,14 @@ return next(e)
 on('ui.scroll', async ($, e, next) => {
 if (e.origin.kind === 'person' && e.requestId === LIST && Math.abs(e.by ?? 0) <= 8) keptPlace.clear()
 if (e.origin.kind === 'person' && (e.requestId === LIST || e.requestId.startsWith(WORK_PANE) || e.requestId.startsWith(FLOW_PANE))) await engage($)
-if (e.origin.kind === 'person' && e.requestId.startsWith(WORK_PANE) && (e.by ?? 0) > 0 && e.offset >= e.contentRows - e.bodyRows) $.clock.after(50, () => void $.ui.scroll({ in: e.requestId, to: 'end' }).catch(() => undefined))
+if (e.origin.kind === 'person' && e.requestId.startsWith(WORK_PANE)) await followSettled($, e.requestId, e.offset >= e.contentRows - e.bodyRows)
 return next(e)
 }).catch(($, e, next) => next(e))
 on('ui.select', { plugin: 'codopus' }, async ($, e, next) => (freeTimes($), next(e)))
 on('ui.close', async ($, e, next) => {
 const r = await next(e)
 if (e.id === LIST) (listOffsets.clear(), topPlaces.clear(), drawAgain($))
+if (e.id.startsWith(WORK_PANE)) (paneFollows.delete(e.id), paneScrolledAt.delete(e.id))
 if (e.id === LIST && e.origin.kind === 'person' && dir) await choosePanel($, false)
 if (e.id === LIST && dir) await log($, `panel closed in chat ${(await read($, me)).id || 'unknown'} by ${e.origin.kind === 'person' ? "the person's close (every chat follows it)" : `Codopus's own call (${e.origin.kind})`}`)
 return r
