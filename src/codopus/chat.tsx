@@ -253,7 +253,6 @@ const chatHooks = (on: On) => {
     void colourBuild($, true)
     // (and the cards made before task colours came in get theirs)
     await changeTodos($, list => list).catch(err => log($, `cards not given colours: ${String(err)}`))
-    await clearGates($).catch(err => log($, `admin holds not cleared: ${String(err)}`))
     // An empty tab a press left before this load closes, now and once the surface has had a moment to place the panes
     await closeUndrawn($)
     $.clock.after(3000, () => closeUndrawn($))
@@ -278,6 +277,8 @@ const chatHooks = (on: On) => {
     await noteClosed($, id).catch(err => log($, `work the app closed on not looked for: ${String(err)}`))
     // and a chat the app's rewind started as a copy takes over what its first chat left (keep.tsx)
     await lookRewound($, id).catch(err => log($, `rewind not looked for: ${String(err)}`))
+    // No permission is held as the chat starts: one left on a card waits there for the press, or goes (gate.tsx)
+    await clearGates($).catch(err => log($, `admin holds not cleared: ${String(err)}`))
     // A result kept from before that still lists what it asks is that question on its card, as one handed in now
     // and one at work again that still shows it has had its answer
     const isOld = (one: Todo) => isStaleResultAsk(one) || (Boolean(one.questions?.length) && resultAsk(one, one.endedAt) !== one)

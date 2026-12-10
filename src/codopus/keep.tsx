@@ -316,6 +316,8 @@ const takeOver = async ($: EngineInterface, id: string, from: string) => {
   for (const entry of parts) if (!(await $.fs.exists(`${dir}/${LEDGER_DIR}/${id}/${entry.name}`))) await $.fs.write(`${dir}/${LEDGER_DIR}/${id}/${entry.name}`, await readOr($, `${dir}/${LEDGER_DIR}/${from}/${entry.name}`))
   await $.fs.write(fromFile(id), `${from}\n`)
   chatFrom = from
+  // (a permission brought over waits on its card for the press, as at a restart)
+  await clearGates($).catch(err => log($, `admin holds not cleared: ${String(err)}`))
   saveLedgerSoon($)
   await log($, `this chat goes on from ${from} (a rewind): ${brought} cards brought over`)
   void recoverEnded($).catch(err => log($, `ended work not read back: ${String(err)}`))

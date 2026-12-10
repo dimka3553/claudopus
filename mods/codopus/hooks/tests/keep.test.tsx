@@ -1313,6 +1313,47 @@ test("a task the app stops as it quits, with no Stop of the person's or the chat
   expect(now?.filter(text => text === '⏸ Interrupted · The app closed while it worked' || text === 'Stopped')).toEqual(['⏸ Interrupted · The app closed while it worked', 'Stopped'])
 })
 
+test("a permission that waited on its card when the app closed comes back with its buttons, never as a question with nothing to press (10 Dec): it stays as its task is carried on, a press on it is told to the task and lets the very same command through once, the task asking it again takes its place, and one on a delivered card goes", SLOW, async ($, on) => {
+  const { files, appended, resumed, wake } = world(on)
+  files.set(`${MEMORY}/config.json`, JSON.stringify({ name: 'Sam' }))
+  const at = KEEP_NOW - 600_000
+  const card = (id: string, title: string, more: object = {}) => ({ id, parentId: '', isFork: false, tokens: 0, title, words: '', items: [], entries: [], answer: '', startedAt: at - 60_000, endedAt: 0, status: 'working', model: 'claude-opus-5-5', ...more })
+  const gate = (id: string, command: string, from: string) => ({ id, host: 'here', command, at, from, call: id.replace(/-0$/, '') })
+  const cards = [
+    // (its helper's call waited on it: the task whose card it is hears the press)
+    card('a7', 'Clear the colour list', { admins: [gate('w1-0', 'id -u', 'a7'), gate('w3-0', 'whoami', 'a7h')] }),
+    card('a5', 'Check the totals', { status: 'done', endedAt: at, up: true, reportAt: at, answer: 'March adds up.', admins: [gate('d1-0', 'uptime', 'a5')] }),
+  ]
+  files.set(`${LEDGER}.json`, JSON.stringify({ chat: 'engine-id', title: '', folder: '/repo', pid: '3131', savedAt: at, tasks: cards.map(one => ({ id: one.id, title: one.title, state: '', note: '', transcript: '', card: one })) }))
+  await $.session.start(start)
+  const list = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
+  const buttons = async (id: string) => (await list.findAll({ type: 'Button' })).filter(one => (one.key ?? '').startsWith(`gate-${id}-`)).map(one => String(one.props.label ?? ''))
+  const texts = async () => (await list.findAll({ type: 'Text' })).map(one => String(one.text ?? ''))
+  expect(await until(async () => ((await buttons('w1-0')).length ? buttons('w1-0') : undefined))).toEqual(expect.arrayContaining(['Allow', "Don't allow"]))
+  expect(await buttons('w3-0')).toEqual(expect.arrayContaining(['Allow', "Don't allow"]))
+  expect([await buttons('d1-0'), (await texts()).includes("It's no longer waiting for you.")]).toEqual([[], false])
+  // The chat's turn ends and the task goes on by itself: its permissions keep their buttons
+  await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' } as never)
+  expect(await until(async () => resumed.find(text => text.startsWith('a7: The Claude app closed while you worked')))).toBeDefined()
+  for await (const _ of $.turn.step({ turnId: 'back', index: 0, model: 'm', messageCount: 2, agentId: 'a7' } as never)) void _
+  expect(await until(async () => ((await texts()).some(text => text.startsWith('⏸ Interrupted')) ? undefined : true))).toBe(true)
+  expect(await buttons('w1-0')).toEqual(expect.arrayContaining(['Allow', "Don't allow"]))
+  // Allow: the task is told, and its next run of that very command goes through with nothing asked, once
+  await pressed(list, 'gate-w3-0-once')
+  expect(await until(async () => [...appended, ...resumed].find(line => line.startsWith('a7: ') && line.includes('pressed Allow on the admin command that waited on your card')))).toBeDefined()
+  expect(await until(async () => ((await buttons('w3-0')).length ? undefined : true))).toBe(true)
+  const ran = (await $.tool.call({ tool: 'Bash', tool_use_id: 'w4', agentId: 'a7', command: `${ADMIN} here 'whoami'` } as never)) as { deny?: string }
+  expect([ran.deny, await buttons('w4-0')]).toEqual([undefined, []])
+  // The task runs the other one again before any press: the live one takes the place of the one left, and is answered as ever
+  const again = $.tool.call({ tool: 'Bash', tool_use_id: 'w2', agentId: 'a7', command: `${ADMIN} here 'id -u'` } as never) as Promise<{ deny?: string }>
+  expect(await until(async () => keyed(list, 'gate-w2-0-deny'))).toBeDefined()
+  expect(await buttons('w1-0')).toEqual([])
+  await pressed(list, 'gate-w2-0-deny')
+  wake()
+  expect((await again).deny).toContain("pressed Don't allow")
+  await list.unmount()
+})
+
 test("a chat of this Mac that is not open and whose process is gone lists the tasks its ledger kept at work as Interrupted under its name, the header counting them; one whose process still runs lists none, nor one of a chat in a temporary folder; each can be dismissed here, what it asked too, and stays closed in that chat's ledger", SLOW, async ($, on) => {
   const { files, clock } = world(on)
   const at = KEEP_NOW - 600_000

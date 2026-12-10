@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.487 · 10 December 2026
+- A permission that waited on a task's card when the app closed comes back with Allow and Don't allow, instead of a question with nothing to press. Your press goes to the task, carrying it on if it was cut off.
+
 ## 0.2.486 · 10 December 2026
 - View screen shows that task's own screen and nothing else: with several task screens open, the window could show another task's screen (a Paint page on a task working in Google Admin), as the Mac's live feed mixed up screens it had given the same number.
 - A task's screen started again under the same name keeps working fully: the end of the one before no longer removes the program the new one runs from.
