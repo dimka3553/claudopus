@@ -1200,10 +1200,6 @@ export const PANEL_TOOLS = ['mcp__codopus__todo', 'mcp__codopus__note', 'mcp__co
 export const READ_TOOLS = ['Read', 'Grep', 'Glob', 'Bash', 'WebFetch', 'WebSearch', 'ToolSearch', 'SubagentHandback']
 // ToolSearch loads the ones among these the engine holds back until asked (Monitor, SendMessage, TaskStop and the like)
 export const WORK_TOOLS = ['Bash', 'Read', 'Edit', 'Write', 'Grep', 'Glob', 'NotebookEdit', 'Agent', 'SendMessage', 'TaskStop', 'Monitor', 'WebFetch', 'WebSearch', 'ToolSearch', 'SubagentHandback', ...PANEL_TOOLS, 'mcp__codopus__feedback']
-// The context at which a kind's agent summarises its own history, in tokens. Left to the engine it was about 367,000: in a week
-// of one person's tasks (4 to 10 Dec) 59% of all the tokens tasks read were read past 200,000, each step reading it all again.
-// The same week with this window costs about a fifth less (the summarising itself counted), and half the tasks never reach it
-export const KIND_WINDOW = 250_000
 // The kinds, by their short name: the engine names each `codopus:<name>`
 export const KINDS = {
   task: { description: 'A background task the chat starts: builds, fixes, researches, releases. Starts with only its working tools.', tools: WORK_TOOLS, prompt: AGENT_HEAD },

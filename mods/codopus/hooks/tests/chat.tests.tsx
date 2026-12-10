@@ -125,7 +125,6 @@ const world = (on: On, options: { uses?: (e: { index: number; agentId?: string }
   const registered: string[] = []
   // and the tools each kind is given, by its name
   const kindTools: Record<string, string[]> = {}
-  const kindWindows: Record<string, number | undefined> = {}
   const played: string[] = []
   const notified: string[] = []
   // What was handed to osascript
@@ -845,7 +844,7 @@ const world = (on: On, options: { uses?: (e: { index: number; agentId?: string }
     return { model: options.startedOn?.[e.description ?? ''] ?? options.model ?? 'm', agentId: resume?.agentId ?? `a${(spawned += 1)}` } as never
   })
   // The kinds of agent the mod registers, by name
-  on('agent.register', (_, e) => (registered.push(String((e as { name?: string }).name)), (kindTools[String((e as { name?: string }).name)] = (e as { tools?: string[] }).tools ?? []), (kindWindows[String((e as { name?: string }).name)] = (e as { autoCompactWindow?: number }).autoCompactWindow), { value: undefined }) as never)
+  on('agent.register', (_, e) => (registered.push(String((e as { name?: string }).name)), (kindTools[String((e as { name?: string }).name)] = (e as { tools?: string[] }).tools ?? []), { value: undefined }) as never)
   on('agent.list', () => ({ value: Object.entries(options.agents ?? {}).map(([id, status]) => ({ id, description: 'Listed by the engine', type: options.kinds?.[id] ?? 'fork', status, ...(options.parents?.[id] ? { parentId: options.parents[id] } : {}) })) as never }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('prompt.submit', (_, e) => {
@@ -875,7 +874,7 @@ const world = (on: On, options: { uses?: (e: { index: number; agentId?: string }
     return { messages: e.messages }
   })
 
-  return { kindWindows, hear, windowsRuns, files, completed, pressRuns, titles, compacts, opened, tabs, viewed, stopped, killed, closed, logged, sent, appended, submitted, submittedContext, resumed, atHandback, resumedAtHandback, mcps, clock, copied, stepped, played, notified, osa, own, shown, dropped, terminals, sshed, events, held, keep, settle, keychain, admins, boarded, wake, gitRan, backgrounds, agentModels, asked, types, registered, kindTools }
+  return { hear, windowsRuns, files, completed, pressRuns, titles, compacts, opened, tabs, viewed, stopped, killed, closed, logged, sent, appended, submitted, submittedContext, resumed, atHandback, resumedAtHandback, mcps, clock, copied, stepped, played, notified, osa, own, shown, dropped, terminals, sshed, events, held, keep, settle, keychain, admins, boarded, wake, gitRan, backgrounds, agentModels, asked, types, registered, kindTools }
 }
 
 // A world whose commands a test answers first: `first` gives a command's answer, or nothing to leave it to the world
@@ -1244,12 +1243,10 @@ test('every start is held to a current model: an older id, a parent on an older 
 })
 
 test("the mod's own kinds start the cheapest measured way: a reader and a quick task on the legwork model, a check never weaker than its parent and at least Opus, each with only its own tools, whatever an old config.json chose", async ($, on) => {
-  const { asked, types, files, registered, kindTools, kindWindows } = world(on, { model: 'claude-opus-5-5' })
+  const { asked, types, files, registered, kindTools } = world(on, { model: 'claude-opus-5-5' })
   await $.session.start(start)
   // The kinds are the engine's own from the session's start
   expect(await until(async () => (registered.length >= 5 ? [...registered].sort() : undefined))).toEqual(['check', 'helper', 'quick', 'reader', 'task'])
-  // Each summarises its own history at 250,000 tokens, well before the engine would (about 367,000): past that every step reads it all again
-  expect(Object.values(kindWindows)).toEqual([250_000, 250_000, 250_000, 250_000, 250_000])
   // Nothing of Codopus starts a task again, so there is no wake_me: no kind is given one, and a call of that name is answered by
   // nothing of the mod's, as a call of a tool that never was is, while a tool it has answers in its own words
   expect(Object.keys(kindTools).filter(kind => kindTools[kind]?.some(tool => /wake_me/.test(tool)))).toEqual([])

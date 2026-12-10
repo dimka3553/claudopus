@@ -1,2 +1,1 @@
-- Tasks and helpers shorten a long history sooner, so every later step re-reads far less of it
 - A task that only waits for a command, a helper or your answer ends its step without spending another one to say so

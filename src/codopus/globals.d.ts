@@ -961,7 +961,6 @@ declare global {
   export import READ_TOOLS = M33.READ_TOOLS
   export import WORK_TOOLS = M33.WORK_TOOLS
   export import KINDS = M33.KINDS
-  export import KIND_WINDOW = M33.KIND_WINDOW
   export import MORE_RULES = M33.MORE_RULES
   export import KIND_OF = M33.KIND_OF
   export import ANSWER_FOR_CHAT = M33.ANSWER_FOR_CHAT
