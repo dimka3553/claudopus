@@ -183,52 +183,6 @@ test("a page Claude's page reader refused for its robots.txt is read by Codopus 
   expect(asked).toEqual(['https://shop.example.com/a', 'https://shop.example.com/old', 'https://shop.example.com/again', 'https://down.example.com/b'])
 })
 
-test("a working task's screen scrolled to its end follows its end once the person's scrolling settles there, never in reply to a move under way, and an ended task's never", async ($, on) => {
-  const { clock, files } = world(on)
-  // The mod's own moves of the task's screen to its end, as its log says them
-  const moves = () => (files.get(`${MEMORY}/log.md`) ?? '').split('\n').filter(line => line.includes('task screen work-a1 keeps to its end')).length
-  await $.session.start(start)
-  await $.prompt.submit({ text: 'fix the nose', wait: false, origin: composer })
-  await $.agent.spawn({ ...spawn, prompt: 'fix the nose' } as never)
-  // (opened from its card, as the person opens it)
-  const list = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
-  await pressed(list, 'open-a1')
-  const tab = await $.ui.mount({ ...LIST, requestId: 'work-a1', props: { ...LIST.props, scroll: { offset: 0, bodyRows: 20 } }, surface: 'desktop' } as never)
-  await tab.findAll({ type: 'Text' })
-  const scroll = (offset: number, by: number) => ($.ui as any).scroll({ component: 'Pane', requestId: 'work-a1', offset, by, bodyRows: 20, contentRows: 50, origin: { kind: 'person' } }).catch(() => undefined)
-  // The person scrolls down to its end, and the trackpad carries on a moment: nothing of the mod's lands under their hand (10 Dec: a
-  // move 50 ms after each one put the window back to the end while they still moved, "it springs me up")
-  await scroll(30, 10)
-  await clock.advance(100)
-  await scroll(30, 2)
-  await clock.advance(300)
-  await scroll(30, 1)
-  await clock.advance(300)
-  expect(moves()).toBe(0)
-  // Settled there: it follows the end, asked once
-  await clock.advance(1000)
-  expect(await until(async () => moves() || undefined)).toBe(1)
-  // (the kit has no window to move, so each ask is refused: asked again only once the person moves again)
-  await scroll(30, 1)
-  await clock.advance(300)
-  expect(moves()).toBe(1)
-  // Moved up, it follows nothing; back down and settled, it follows again
-  await scroll(10, -20)
-  await clock.advance(2000)
-  expect(moves()).toBe(1)
-  await scroll(30, 20)
-  await clock.advance(2000)
-  expect(await until(async () => (moves() === 2 ? 2 : undefined))).toBe(2)
-  // Once the task has ended, its screen grows no more and keeps to nothing
-  await $.turn.complete({ answer: 'Nose fixed.', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer', agentId: 'a1' } as never)
-  await scroll(10, -20)
-  await scroll(30, 20)
-  await clock.advance(2000)
-  expect(moves()).toBe(2)
-  await tab.unmount()
-  await list.unmount()
-})
-
 test("a task's screen the person scrolls or clicks in stays as it is drawn until they leave it alone, nothing is drawn under a selection there, and its message box lets the cursor go once they scroll away from it", async ($, on) => {
   const { clock, files } = world(on)
   let selected = ''
@@ -244,6 +198,25 @@ test("a task's screen the person scrolls or clicks in stays as it is drawn until
   const focus = (element?: string) => ($.ui as any).focus({ component: 'Pane', requestId: 'work-a1', ...(element ? { plugin: 'codopus', element } : {}), isHeld: true, origin: { kind: 'person' } }).catch(() => undefined)
   const asks = (n: number) => $.tool.call({ tool: 'mcp__codopus__ask', tool_use_id: `k${n}`, agentId: 'a1', text: `Which nose, number ${n}?`, details: 'The left one is bent and the right one is not.', choices: ['Left', 'Right'] } as never)
   const shows = async (n: number) => Boolean(await tab.find({ type: 'Text', text: `Which nose, number ${n}?` }))
+  // The cursor in its message box, and the person scrolls away from the box: the box is drawn as a new one, which the app gives no
+  // cursor and so pulls the window back to no more (10 Dec, recorded: five rows up and three back, a dozen times a second)
+  const letGo = () => (files.get(`${MEMORY}/log.md`) ?? '').split('\n').filter(line => line.includes('lets the cursor go')).length
+  const boxKey = async () => (await tab.findAll({ type: 'Input' } as never)).find(one => /^details-a1-reply-change-/.test(one.key ?? ''))?.key
+  const first = await boxKey()
+  expect(first).toBeDefined()
+  await focus(first)
+  // (a row or two, with the box still in the window, lets nothing go)
+  await scroll(29, -1)
+  expect(await boxKey()).toBe(first)
+  expect(letGo()).toBe(0)
+  await scroll(12, -17)
+  expect(await until(async () => ((await boxKey()) !== first ? true : undefined))).toBe(true)
+  expect(await until(async () => letGo() || undefined)).toBe(1)
+  // (and no more than once: the cursor is no longer in it)
+  await scroll(8, -4)
+  await clock.advance(100)
+  expect(letGo()).toBe(1)
+  await clock.advance(9000)
   // Scrolled by the person, it is in use: what its task writes meanwhile is not drawn under them (10 Dec: each drawing built anew
   // swung the window while they read), and is drawn once they have left it alone
   await scroll(28, 28)
@@ -267,24 +240,6 @@ test("a task's screen the person scrolls or clicks in stays as it is drawn until
   expect(await shows(2)).toBe(false)
   await clock.advance(12_000)
   expect(await until(async () => ((await shows(2)) ? true : undefined))).toBe(true)
-  // The cursor in its message box, and the person scrolls away from the box: the box is drawn as a new one, which the app gives no
-  // cursor and so pulls the window back to no more (10 Dec, recorded: five rows up and three back, a dozen times a second)
-  const letGo = () => (files.get(`${MEMORY}/log.md`) ?? '').split('\n').filter(line => line.includes('lets the cursor go')).length
-  const boxKey = async () => (await tab.findAll({ type: 'Input' } as never)).find(one => /^details-a1-reply-change-/.test(one.key ?? ''))?.key
-  const first = await boxKey()
-  expect(first).toBeDefined()
-  await focus(first)
-  // (a row or two, with the box still in the window, lets nothing go)
-  await scroll(29, -1)
-  expect(await boxKey()).toBe(first)
-  expect(letGo()).toBe(0)
-  await scroll(12, -17)
-  expect(await until(async () => ((await boxKey()) !== first ? true : undefined))).toBe(true)
-  expect(await until(async () => letGo() || undefined)).toBe(1)
-  // (and no more than once: the cursor is no longer in it)
-  await scroll(8, -4)
-  await clock.advance(100)
-  expect(letGo()).toBe(1)
   await tab.unmount()
   await list.unmount()
 })

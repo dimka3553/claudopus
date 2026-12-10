@@ -110,7 +110,6 @@ const openablesOf = async ($: EngineInterface, text: string) => {
 // as the copy that opens: on a line of its own, as a result gives a file it made, or in a sentence when only a person opens its kind,
 // where a text file named in passing, such as notes, stays a path. Pictures are shown apart (picturesNamed); code, logs and data
 // stay paths
-const DOCUMENT = /\.(?:docx?|pdf|pptx?|xlsx?|csv|tsv|key|pages|numbers|od[tsp]|rtf|txt|md|html?|svg|mp4|mov|webm|m4v|mp3|wav|m4a|epub|zip)$/i
 const DOCUMENT_OWN = /\.(?:docx?|pdf|pptx?|xlsx?|key|pages|numbers|od[tsp]|rtf|mp4|mov|webm|m4v|mp3|wav|m4a|epub)$/i
 const documentsNamed = async ($: EngineInterface, text: string) => {
   const home = await homeOf($)

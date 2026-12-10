@@ -1424,3 +1424,17 @@ export const runOutputOf = (text: string) => {
   const lines = text.replace(RUN_END, '').replace(/\s+$/, '').split('\n')
   return { exit: end ? Number(end[1]) : undefined, isStopped: Boolean(end?.[2]), lines }
 }
+
+// ---- cards.tsx ----
+// A link in a text, and what a text holds that a person may want whole when it is cut: code, links, addresses, paths, ids, names
+// in capitals and long numbers
+export const URL_IN = /https?:\/\/[^\s<>()"'`…]*[^\s<>()"'`….,;:!?]/g
+export const PASTE_IN = [/`([^`\n]{2,300})`/g, URL_IN, /(?<![\w.%+-])[\w.%+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}/g, /(?<![\w/:.~-])[~.]{0,2}\/[\w.@%+~-]+(?:\/[\w.@%+~-]*)+|(?<!\w)[A-Za-z]:\\[^\s`'"<>|*]+/g, /(?<![\w./:@~-])[A-Za-z0-9][\w.:/-]{6,}[A-Za-z0-9](?![\w/@-])/g, /(?<![\w-])[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+(?![\w-])/g, /(?<![\w.:/-])\d{6,}(?!\w|[.,]\d|[:/-])/g]
+
+// ---- opening.tsx ----
+// A file a person opens to read, watch or hear, by its ending
+export const DOCUMENT = /\.(?:docx?|pdf|pptx?|xlsx?|csv|tsv|key|pages|numbers|od[tsp]|rtf|txt|md|html?|svg|mp4|mov|webm|m4v|mp3|wav|m4a|epub|zip)$/i
+
+// ---- boxes.tsx ----
+// A key by the start its service gives every one
+export const KEY_DISTINCT = /^(?:ghp_|gho_|ghu_|ghs_|ghr_|github_pat_|glpat-|xox[abprs]-|AKIA|ASIA|AIza|ya29\.|eyJ)[A-Za-z0-9_.-]{10,}/

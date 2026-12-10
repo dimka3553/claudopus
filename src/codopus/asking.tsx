@@ -203,28 +203,12 @@ const isBoxHeld = (at: number) => (Boolean(barOpen) && barBoxAt > 0 && at - barB
 // Nor while the person selects text on a task's screen: a drawing built under a selection takes it away, and one built while the
 // mouse is held starts it again from the screen's first line (10 Dec, measured). Seen as the focus moving onto a screen's plain
 // text, or the selected text changing; ends TEXT_HELD after the last, or at a press or a box taking the cursor
-const TEXT_HELD = 8000
-let paneTextAt = 0
-let paneTextOwed = 0
-let selectedText = ''
-let selectedLooked = 0
-const isTextHeld = (at: number) => paneTextAt > 0 && at - paneTextAt < TEXT_HELD
-const textHeld = ($: EngineInterface, at: number) => {
-  paneTextAt = at
-  const until = at + TEXT_HELD
-  if (paneTextOwed !== until) ((paneTextOwed = until), $.clock.after(TEXT_HELD + 20, () => void (paneTextOwed === until && isRedrawOwed && drawAgain($))))
-}
-const textSelected = async ($: EngineInterface, at: number) => {
-  if (at - selectedLooked < 1000 || ![...paneUsedAt.values()].some(used => at - used < PANE_WATCHED)) return
-  selectedLooked = at
-  const text = (await $.ui.selection().catch(() => undefined))?.text ?? ''
-  if (text !== selectedText) ((selectedText = text), text && textHeld($, at))
-}
+const textHeld = ($: EngineInterface, at: number) => (textHold(at), $.clock.after(PANE_USED + 20, () => void (isRedrawOwed && drawAgain($))))
 const drawFresh = async ($: EngineInterface, isThroughTyping = false) => {
   // (what called for it, read before anything is waited for: after a wait the stack names nothing)
   const from = recording ? callerOf() : ''
   const at = await nowOf($)
-  if (!isThroughTyping) await textSelected($, at)
+  if (!isThroughTyping && (await selectionNew(() => $.ui.selection(), at))) textHeld($, at)
   if (!isThroughTyping && isBoxHeld(at)) return void ((isRedrawOwed = true), recordEvent($, 'redraw-owed'))
   isRedrawOwed = false
   recordEvent($, 'redraw-all', { from })
@@ -255,13 +239,7 @@ let engagedAt = 0
 const isEngaged = (at: number) => engagedAt > 0 && at - engagedAt < ENGAGED
 // A task's screen the person scrolls, clicks or selects in stays as drawn, as the panel does (10 Dec, recorded: it swung under
 // their hand as tasks wrote). Their own presses are drawn at once (paneUseSign); the rest PANE_USED after their last move
-const PANE_USED = 8000
-const PANE_WATCHED = 60_000
-const paneUsedAt = new Map<string, number>()
-const paneUseSigns = new Map<string, string>()
-const paneUseOwed = new Map<string, number>()
-const isPaneUsed = (paneId: string, at: number) => at - (paneUsedAt.get(paneId) ?? -PANE_USED) < PANE_USED
-const paneUseSign = (paneId: string) => JSON.stringify([presses, boxPresses, paneBoxKey(paneWork.get(paneId) ?? ''), attachShape(paneWork.get(paneId) ?? ''), pictureIn.has(paneId)])
+const paneUseSign = (paneId: string, id = workOf(paneId, paneWork.get(paneId))) => JSON.stringify([presses, boxPresses, paneBoxKey(id), attachShape(id), pictureIn.has(paneId)])
 // Only while scrolled down: at the top what comes in comes below the header, as the person expects, and every behaviour that shows
 // what work did (a card that finishes comes up green, one stopped leaves after its pause) shows as before
 const isInUse = (at: number, offset: number) => isEngaged(at) && offset > 0
@@ -943,17 +921,13 @@ const messageFoot = ($: EngineInterface, ui: Ui, one: Todo, key: string, close: 
 let paneBoxAt = 0
 let paneBoxIn = ''
 const isPaneBox = (element: string | undefined) => /^details-.*-reply-/.test(element ?? '')
-const boxLets = new Map<string, number>()
-const paneBoxKey = (id: string) => `details-${id}-reply-change-${replies.get(id) ?? 0}${boxLets.get(id) ? `-${boxLets.get(id)}` : ''}`
-// Scrolled away from a message box that holds the cursor, the app pulls the window back to it at each drawing (10 Dec, recorded):
-// the box is drawn under a new key, so it holds no cursor, with what was typed in it
-const BOX_LEFT = 3
-const boxLetGo = ($: EngineInterface, paneId: string, offset: number, contentRows: number, bodyRows: number) => {
-  const id = paneWork.get(paneId)
-  if (!id || paneBoxIn !== paneId || paneBoxAt === 0 || offset >= contentRows - bodyRows - BOX_LEFT) return
-  boxLets.set(id, (boxLets.get(id) ?? 0) + 1)
+const paneBoxKey = (id: string) => `details-${id}-reply-change-${replies.get(id) ?? 0}${boxLets(id)}`
+const boxLetGo = ($: EngineInterface, paneId: string, isAway: boolean) => {
+  const id = workOf(paneId, paneWork.get(paneId))
+  if (!id || !isAway || paneBoxIn !== paneId || !paneBoxAt) return
+  boxLet(id)
   paneBoxAt = 0
-  void log($, `task screen ${paneId} scrolled away from its message box: the box lets the cursor go`)
+  void log($, `${paneId}: its message box lets the cursor go`)
   ;((typing += 1), (isTyping = false), drawAgain($, true))
 }
 const isPaneBoxHeld = (paneId: string, at: number) => paneBoxIn === paneId && paneBoxAt > 0 && at - paneBoxAt < BAR_BOX_HELD
