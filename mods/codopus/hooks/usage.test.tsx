@@ -402,8 +402,19 @@ test('Claude\'s watts count every process of its work, one started between two l
   expect(near(bare?.wattsClaude)).toBe(1)
 })
 
-test('the look reads the whole processors\' and graphics processor\'s energy from IOReport, with no admin and no prompt', async () => {
+test('the look reads the whole processors\' and graphics processor\'s energy from IOReport, and the heat from the SMC, with no admin and no prompt', async () => {
   expect(usageMac(false)).toContain('IOReportCopyChannelsInGroup')
   expect(usageMac(false)).toContain('print("E",E["CPU Energy"],E["GPU Energy"])')
   expect(usageMac(false)).not.toMatch(/powermetrics|sudo/)
+  // The sensors are searched for only when no look found them before; once found they are given to the look, and anything else is not
+  expect(usageMac(false)).toContain('AppleSMC')
+  expect(usageMac(false)).toMatch(/except Exception:pass' '' 2>\/dev\/null/)
+  expect(usageMac(false, true, '', 'Tp00,Tg08')).toMatch(/except Exception:pass' Tp00,Tg08 2>\/dev\/null/)
+  expect(usageMac(false, true, '', '-')).toMatch(/except Exception:pass' - 2>\/dev\/null/)
+  expect(usageMac(false, true, '', 'Tp00;rm -rf ~')).toMatch(/except Exception:pass' '' 2>\/dev\/null/)
+  // The sensors one look found are kept for the next, which reads only those; the heat as it was read
+  const found = nextKept(undefined, `${macLook({ appCpu: '0:10.00', shellCpu: '0:00.00', otherCpu: '0:00.00', disk: '1000.00', inBytes: 0, outBytes: 0 })}@@POWER@@\n"Temperature" = 3075\n@@RU@@\nK Tp00,Tg08\nH cpu 51.4 49.5\nH gpu 48.2 47.6\nH level 0\nH ssd 35.0\n`, 0, false)
+  expect(found?.raw.heatKeys).toBe('Tp00,Tg08')
+  expect(found?.figures.heat).toEqual({ cpu: 51.4, cpuAvg: 49.5, gpu: 48.2, gpuAvg: 47.6, level: 0, ssd: 35, battery: 30.75 })
+  expect(nextKept(found, macLook({ appCpu: '0:10.00', shellCpu: '0:00.00', otherCpu: '0:00.00', disk: '1000.00', inBytes: 0, outBytes: 0 }), 5000, false)?.raw.heatKeys).toBe('Tp00,Tg08')
 })

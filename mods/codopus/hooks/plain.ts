@@ -1,7 +1,7 @@
 import type { ToolCallInput } from 'claude-code'
 import type { MadeKind } from '../types'
 import { runnerAt } from './shell'
-import { batteryShown, gbText, isMemoryHigh, meterOf, pctText, rateText } from './usage'
+import { batteryShown, gbText, heatSign, isMemoryHigh, meterOf, pctText, rateText } from './usage'
 import type { UsageFigures } from './usage'
 import { USAGE_CELLS } from './usage-bar'
 // Pure helpers of the joined hooks file's parts, each read there by the same name: moved here to keep that file under the engine's
@@ -88,7 +88,7 @@ export const KEY_ASK_SHOWN = (root: string, name: string, isSaved: boolean, besi
   `Shown on your card as the box for ${name}${isSaved ? `, which says it replaces the ${name} saved now` : beside ? `, which says ${beside} stays saved beside it` : ''}. {Name} pastes it there; it never passes through you or the chat. Once it is saved you are told: then run your command through \`${runnerAt(root, 'secret')} ${name} here '<command using $${name}>'\`. Never wait for it with a command or a timer: with nothing else to do, end your step.`
 export const usageSign = (f: UsageFigures) => {
   const meter = (claude: number, used: number) => [meterOf(claude, used, 18), meterOf(claude, used, USAGE_CELLS)]
-  return JSON.stringify([gbText(f.memUsed), isMemoryHigh(f), meter(f.memClaude / f.memTotal, f.memUsed / f.memTotal), f.cpu === undefined ? 0 : [pctText(f.cpu), meter(f.cpuClaude ?? 0, f.cpu)], f.gpu === undefined ? 0 : [pctText(f.gpu), meter(f.gpuClaude ?? 0, f.gpu)], f.battery ? batteryShown(f.battery) : 0, f.disk === undefined ? 0 : rateText(f.disk), f.net === undefined ? 0 : rateText(f.net)])
+  return JSON.stringify([gbText(f.memUsed), isMemoryHigh(f), meter(f.memClaude / f.memTotal, f.memUsed / f.memTotal), f.cpu === undefined ? 0 : [pctText(f.cpu), meter(f.cpuClaude ?? 0, f.cpu)], f.gpu === undefined ? 0 : [pctText(f.gpu), meter(f.gpuClaude ?? 0, f.gpu)], f.battery ? batteryShown(f.battery) : 0, f.disk === undefined ? 0 : rateText(f.disk), f.net === undefined ? 0 : rateText(f.net), heatSign(f.heat)])
 }
 
 // ---- Claude Code's refusal of a call, and a call's input in short (prompts.tsx): moved from the joined hooks file ----

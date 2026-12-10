@@ -14643,7 +14643,7 @@ if (isTop) usageTopTriedAt = now
 const moreAt = base?.raw.slowAt ?? base?.at ?? 0
 const isMore = !moreAt || now < moreAt || now - moreAt >= (isOnBattery ? USAGE_MORE_BATTERY : USAGE_MORE) - 500
 const sys = base ? `${base.raw.memTotal} ${base.raw.ncpu}` : ''
-const r = await runOn($, isWindows ? [...POWERSHELL, USAGE_WINDOWS] : ['sh', '-c', isLinux ? USAGE_LINUX : usageMac(isTop, isMore, /^[1-9]\d* [1-9]\d*$/.test(sys) ? sys : '')], { timeoutMs: isWindows ? 15_000 : 5000 }).catch(() => undefined)
+const r = await runOn($, isWindows ? [...POWERSHELL, USAGE_WINDOWS] : ['sh', '-c', isLinux ? USAGE_LINUX : usageMac(isTop, isMore, /^[1-9]\d* [1-9]\d*$/.test(sys) ? sys : '', base?.raw.heatKeys ?? '')], { timeoutMs: isWindows ? 15_000 : 5000 }).catch(() => undefined)
 const kept = r?.stdout ? nextKept(base, r.stdout, now, isLinux, isTop, isWindows) : undefined
 if (!kept) return
 await keepUsage($, kept)

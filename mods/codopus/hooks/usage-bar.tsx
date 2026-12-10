@@ -1,8 +1,8 @@
 // The line above the prompt drawn: how Claude uses this computer, each figure with its meter or speed, and the card a pointer resting
 // on one shows. What it draws comes from the looks in usage.ts; the part that looks (src/codopus/usage.tsx) keeps the figures
 import type { ElementTable } from 'claude-code'
-import { batteryShown, batterySvg, chartSvg, gbText, HISTORY_SPAN, isBatteryLow, isMemoryHigh, leftText, meterOf, pctText, rateText, USAGE_AMBER, USAGE_PURPLE, usageSvg } from './usage'
-import type { UsageBattery, UsageFigures, UsagePoint, UsageTop } from './usage'
+import { batteryShown, batterySvg, chartSvg, degreeText, gbText, HISTORY_SPAN, isBatteryHot, isBatteryLow, isChipHot, isMemoryHigh, leftText, meterOf, pctText, rateText, USAGE_AMBER, USAGE_PURPLE, usageSvg } from './usage'
+import type { UsageBattery, UsageFigures, UsageHeat, UsagePoint, UsageTop } from './usage'
 
 type Ui = ElementTable
 // Claude's own part of each figure, named the same in every place: Claude and every command it started
@@ -12,12 +12,14 @@ const CLAUDE_ALL = 'Claude and what it started'
 type UsageSpace = { free: number; total: number }
 const usageWords = (f: UsageFigures, space?: UsageSpace) => ({
   memory: `Memory: ${gbText(f.memUsed)} of ${gbText(f.memTotal)} GB in use, ${gbText(f.memClaude)} GB by ${CLAUDE_ALL}`,
-  cpu: f.cpu === undefined ? '' : `Processor: ${pctText(f.cpu)}% busy, ${pctText(f.cpuClaude ?? 0)}% by ${CLAUDE_ALL}`,
+  cpu: f.cpu === undefined ? '' : `Processor: ${pctText(f.cpu)}% busy, ${pctText(f.cpuClaude ?? 0)}% by ${CLAUDE_ALL}${heatWords(f.heat?.cpu)}`,
   disk: f.disk === undefined ? '' : `Disk: ${rateText(f.disk).join(' ')} read and written${space ? `, ${gbText(space.free)} of ${gbText(space.total)} GB left` : ''}`,
   net: f.net === undefined ? '' : `Network: ${rateText(f.net).join(' ')} downloaded and uploaded`,
-  gpu: f.gpu === undefined ? '' : `Graphics processor: ${pctText(f.gpu)}% busy${f.gpuClaude !== undefined ? `, ${pctText(f.gpuClaude)}% by ${CLAUDE_ALL}` : ''}`,
-  battery: f.battery ? `Battery: ${f.battery.pct}%, ${batteryWords(f.battery)}` : '',
+  gpu: f.gpu === undefined ? '' : `Graphics processor: ${pctText(f.gpu)}% busy${f.gpuClaude !== undefined ? `, ${pctText(f.gpuClaude)}% by ${CLAUDE_ALL}` : ''}${heatWords(f.heat?.gpu)}`,
+  battery: f.battery ? `Battery: ${f.battery.pct}%, ${batteryWords(f.battery)}${heatWords(f.heat?.battery)}` : '',
 })
+// A temperature in words, after a figure: the processors' and graphics' at their hottest sensor
+const heatWords = (c: number | undefined) => (c === undefined ? '' : `, ${degreeText(c)} °C`)
 // Each takes the battery as the bar shows it, so a charge the system calls full or empty has no time beside it
 const batteryWords = (read: UsageBattery, b = batteryShown(read)) =>
   b.state === 'battery' ? (b.left ? `${leftText(b.left)} left` : 'on battery') : b.state === 'charging' ? (b.left ? `charging, ${leftText(b.left)} to full` : b.finishing ? 'finishing the charge' : 'charging') : b.state === 'plugged' ? 'on power' : "the system doesn't say if it's charging"
@@ -61,6 +63,7 @@ export const usageCards = (f: UsageFigures, history: { points: UsagePoint[]; at:
     ? []
     : f.battIn > 0.5 ? [['Into the battery', `${wattText(f.battIn)} W`]] : f.battIn < -0.5 ? [['Out of the battery', `${wattText(-f.battIn)} W`]] : []
   const charger: [string, string][] = !b || b.state === 'battery' || f.powerIn === undefined ? [] : [['From the charger', f.adapter ? `${wattText(f.powerIn)} of ${wattText(f.adapter)} W` : `${wattText(f.powerIn)} W`]]
+  const heat = heatRows(f.heat)
   return {
     memory: {
       title: 'Memory',
@@ -73,7 +76,7 @@ export const usageCards = (f: UsageFigures, history: { points: UsagePoint[]; at:
       title: 'Processor',
       value: `${pctText(f.cpu)}% busy`,
       chart: chart('Processor', p => p.cpu, pct),
-      rows: [...(f.ncpu && f.ncpu > 1 ? [['Cores', `${f.ncpu}`] as [string, string]] : []), [CLAUDE_ALL, `${pctText(f.cpuClaude ?? 0)}%`]],
+      rows: [...(f.ncpu && f.ncpu > 1 ? [['Cores', `${f.ncpu}`] as [string, string]] : []), [CLAUDE_ALL, `${pctText(f.cpuClaude ?? 0)}%`], ...heat.cpu, ...heat.level],
       most: most(f.cpuTop, n => `${pctText(n)}%`),
     },
     // Busy is time at work at any speed, so a busy graphics processor can draw little; drawing the screen is macOS's own
@@ -87,6 +90,7 @@ export const usageCards = (f: UsageFigures, history: { points: UsagePoint[]; at:
         ...(f.gpuClaude !== undefined ? [[CLAUDE_ALL, `${pctText(f.gpuClaude)}%`] as [string, string]] : []),
         ...(f.wattsGpu !== undefined ? [['Power use', `${wattText(f.wattsGpu)} W`] as [string, string]] : []),
         ...(f.gpuMem !== undefined ? [['Graphics memory in use', f.gpuMemTotal ? `${gbText(f.gpuMem)} of ${gbText(f.gpuMemTotal)} GB` : `${gbText(f.gpuMem)} GB`] as [string, string]] : []),
+        ...heat.gpu,
       ],
       most: most(f.gpuTop?.map(([name, n]): [string, number] => [name === 'WindowServer' ? 'macOS drawing the screen' : name, n]), n => `${pctText(n)}%`),
     },
@@ -100,6 +104,7 @@ export const usageCards = (f: UsageFigures, history: { points: UsagePoint[]; at:
       // Mac counts each process's own processor energy, not its graphics power: Claude's graphics is its share of the graphics
       // processor's time times what that draws, and says it is estimated. The screen, memory and storage are no one's part
       rows: [
+        ...heat.battery,
         ...charge,
         ...charger,
         ...(f.watts !== undefined ? [[`Power use, whole ${machine}`, `${wattText(f.watts)} W`] as [string, string]] : []),
@@ -115,6 +120,7 @@ export const usageCards = (f: UsageFigures, history: { points: UsagePoint[]; at:
       chart: chart('Disk', p => p.disk, rateFine, 1024 * 1024),
       rows: [
         ...(f.diskClaude !== undefined ? [[CLAUDE_ALL, rateFine(Math.min(f.diskClaude, f.disk))] as [string, string]] : []),
+        ...heat.ssd,
         ...(space ? [['Disk space used', `${gbText(space.total - space.free)} of ${gbText(space.total)} GB`], ['Disk space left', `${gbText(space.free)} GB`]] as [string, string][] : []),
       ],
     },
@@ -128,6 +134,20 @@ export const usageCards = (f: UsageFigures, history: { points: UsagePoint[]; at:
         ...(f.netInClaude !== undefined && f.netOutClaude !== undefined ? [[CLAUDE_ALL, `${rateFine(f.netIn !== undefined ? Math.min(f.netInClaude, f.netIn) : f.netInClaude)} down · ${rateFine(f.netOut !== undefined ? Math.min(f.netOutClaude, f.netOut) : f.netOutClaude)} up`]] as [string, string][] : []),
       ],
     },
+  }
+}
+// The heat in the cards: the processors' and graphics' hottest sensor and their average, the battery's and the disk's own, and how hot
+// macOS calls the Mac, as it slows the Mac down to cool from heavy on
+const HEAT_LEVELS = ['Normal', 'Moderate', 'Heavy · slowing down to cool', 'Very heavy · slowing down a lot', 'Critical · may sleep to cool']
+const heatRows = (h: UsageHeat | undefined) => {
+  const deg = (c: number) => `${degreeText(c)} °C`
+  const chip = (hot: number | undefined, avg: number | undefined): [string, string][] => [...(hot !== undefined ? [['Temperature, hottest', deg(hot)] as [string, string]] : []), ...(avg !== undefined ? [['Temperature, average', deg(avg)] as [string, string]] : [])]
+  return {
+    cpu: chip(h?.cpu, h?.cpuAvg),
+    gpu: chip(h?.gpu, h?.gpuAvg),
+    battery: h?.battery !== undefined ? [['Temperature', deg(h.battery)] as [string, string]] : [],
+    ssd: h?.ssd !== undefined ? [['Temperature', deg(h.ssd)] as [string, string]] : [],
+    level: h?.level !== undefined ? [['Heat, as macOS calls it', HEAT_LEVELS[h.level] ?? HEAT_LEVELS[4]!] as [string, string]] : [],
   }
 }
 // A speed in a card, where there is room for small ones: KB/s below a megabyte a second, so an API's trickle does not read 0
@@ -212,22 +232,24 @@ export const usageDrawn = (ui: Ui, f: UsageFigures, history: { points: UsagePoin
   const isHigh = isMemoryHigh(f)
   const words = usageWords(f, space)
   const cards = usageCards(f, history, machine, space)
-  const one = (key: string, card: UsageCard | undefined, svg: { source: string; width: number; height: number }, alt: string, value: string, unit: string, color?: string) => (
+  // A temperature after its figure, amber when hot
+  const one = (key: string, card: UsageCard | undefined, svg: { source: string; width: number; height: number }, alt: string, value: string, unit: string, color?: string, heat?: [number | undefined, boolean]) => (
     // A member of a group must change how it looks, or the desktop app never wires it to the pointer: hence the fill
     <Box key={`usage-${key}`} flexDirection="row" flexShrink={0} alignItems="center" hover={{ scope: `usage-${key}`, backgroundColor: fill }}>
       <Svg key={`usage-${key}-${svg.source.length}-${hashOf(svg.source)}`} source={svg.source} alt={alt} width={svg.width} height={svg.height} />
       <Text color={color} wrap="truncate-end">
         {value}
         <Text dimColor={!color} color={color}>{unit}</Text>
+        {heat?.[0] !== undefined ? <Text color={heat[1] ? USAGE_AMBER : undefined}>{` ${degreeText(heat[0])}`}<Text dimColor={!heat[1]} color={heat[1] ? USAGE_AMBER : undefined}>°</Text></Text> : null}
       </Text>
       {card ? usageCardDrawn(ui, `usage-${key}`, card, Svg) : null}
     </Box>
   )
   return [
     one('memory', cards.memory, usageSvg('memory', { claude: f.memClaude / f.memTotal, used: f.memUsed / f.memTotal, isHigh }), words.memory, gbText(f.memUsed), ' GB', isHigh ? USAGE_AMBER : undefined),
-    f.cpu === undefined ? null : one('cpu', cards.cpu, usageSvg('cpu', { claude: f.cpuClaude ?? 0, used: f.cpu }), words.cpu, pctText(f.cpu), '%'),
-    f.gpu === undefined ? null : one('gpu', cards.gpu, usageSvg('gpu', { claude: f.gpuClaude ?? 0, used: f.gpu }), words.gpu, pctText(f.gpu), '%'),
-    f.battery ? one('battery', cards.battery, batterySvg(f.battery), words.battery, `${f.battery.pct}`, `%${batteryAfter(f.battery)}`, isBatteryLow(f.battery) ? USAGE_AMBER : undefined) : null,
+    f.cpu === undefined ? null : one('cpu', cards.cpu, usageSvg('cpu', { claude: f.cpuClaude ?? 0, used: f.cpu }), words.cpu, pctText(f.cpu), '%', undefined, [f.heat?.cpu, isChipHot(f.heat, 'cpu')]),
+    f.gpu === undefined ? null : one('gpu', cards.gpu, usageSvg('gpu', { claude: f.gpuClaude ?? 0, used: f.gpu }), words.gpu, pctText(f.gpu), '%', undefined, [f.heat?.gpu, isChipHot(f.heat, 'gpu')]),
+    f.battery ? one('battery', cards.battery, batterySvg(f.battery), words.battery, `${f.battery.pct}`, `%${batteryAfter(f.battery)}`, isBatteryLow(f.battery) ? USAGE_AMBER : undefined, [f.heat?.battery, isBatteryHot(f.heat)]) : null,
     f.disk === undefined ? null : one('disk', cards.disk, usageSvg('disk'), words.disk, rateText(f.disk)[0], ` ${rateText(f.disk)[1]}`),
     f.net === undefined ? null : one('net', cards.net, usageSvg('net'), words.net, rateText(f.net)[0], ` ${rateText(f.net)[1]}`),
   ]

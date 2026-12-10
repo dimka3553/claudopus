@@ -2,6 +2,10 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.476 · 10 December 2026
+- The stats line above the prompt now shows temperatures: the processor's and the graphics processor's hottest part beside their busy figure, and the battery's beside its charge, turning amber when the Mac gets hot. Read with no password, about once every 15 seconds (once a minute on battery), at a cost of a hundredth of a second.
+- Their cards say more: the processor's and graphics' hottest and average temperature, how hot macOS itself calls the Mac (from Normal up to Heavy, when it slows itself down to cool), the battery's temperature, and the disk's.
+
 ## 0.2.475 · 10 December 2026
 - A question on a card now speaks to you in the first person and says only what it wants and why: `Can I run an admin command to move 337 old display records to the Trash?` instead of `Run this as admin on this Mac?` over six lines of shell.
 - An admin command is now folded under `Show the command`, as a blocked command already was. Where a task gave no plain words for it, the command stays in sight.
