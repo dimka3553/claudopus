@@ -1102,7 +1102,7 @@ const appKeeps = (before: unknown, after: unknown) => {
 
 const AMBER = '#E5A50A'
 // (a blocked command no model put into a question asks in the card's own plain words)
-const BLOCKED = 'May I count the lines?'
+const BLOCKED = 'Can I count the lines?'
 const BLOCKED_WHY = "Claude Code's safety check stops me from doing this by myself, so I ask you. Allow does exactly this, once, and I carry on from there."
 type PromptPane = { findAll: (q: { type: string }) => Promise<readonly { key: string | undefined; text?: unknown; props: Record<string, unknown> }[]> }
 // Allow or Don't allow on this chat's own prompt: its key is prompt-this-<the prompt's id>-yes|no-<the count of presses>
@@ -1113,7 +1113,7 @@ const labelsOf = async (pane: PromptPane) => (await pane.findAll({ type: 'Button
 const pressedLines = async (pane: PromptPane) => (await pane.findAll({ type: 'Text' })).filter(one => String(one.text ?? '').startsWith('✓ You pressed'))
 // A blocked command's block still on a1's card: its question not dim, or its Allow or Don't allow (a press leaves the question as a
 // dim row over the line of the press)
-const blockWaits = async (pane: PromptPane) => (await pane.findAll({ type: 'Text' })).some(one => /^May I /.test(String(one.text)) && !one.props.dimColor) || (await pane.findAll({ type: 'Button' })).some(one => /^ask-a1-(allow|deny)-/.test(one.key ?? ''))
+const blockWaits = async (pane: PromptPane) => (await pane.findAll({ type: 'Text' })).some(one => /^Can I /.test(String(one.text)) && !one.props.dimColor) || (await pane.findAll({ type: 'Button' })).some(one => /^ask-a1-(allow|deny)-/.test(one.key ?? ''))
 // A held call's answer, which must come with the press alone: no second let go by wake(), no move of the clock
 const answered = async <T,>(call: Promise<T>) => Promise.race([call, new Promise<'still held'>(resolve => setTimeout(() => resolve('still held'), 10_000))])
 
@@ -1531,7 +1531,7 @@ test("a call Claude Code refuses a background task with no prompt, as auto mode 
   await $.tool.call({ tool: 'Bash', agentId: 'a1', tool_use_id: 'b2', command: 'wc -c notes.md', description: 'Count the letters' } as never)
   files.delete('auto-refuse')
   await clock.advance(1000)
-  expect(['asked again for the next command', Boolean(await until(async () => list.find({ type: 'Text', text: 'May I count the letters?' })))]).toEqual(['asked again for the next command', true])
+  expect(['asked again for the next command', Boolean(await until(async () => list.find({ type: 'Text', text: 'Can I count the letters?' })))]).toEqual(['asked again for the next command', true])
   // Its hand-back is refused while that waits: it ends its step instead
   const early = (await $.tool.call({ tool: 'SubagentHandback', tool_use_id: 'h-early', agentId: 'a1', message: 'The notes are written; the count is left for you.' } as never)) as { deny?: string }
   expect(early.deny).toContain("Not handed in: a command Claude Code refused you waits for the person's answer on your card (\"wc -c notes.md\"). Don't hand the job back to them")
@@ -1565,7 +1565,7 @@ test("a permission that comes up on a card a moment before a press, in the place
   }
   // (each block known by its question, the task's own words, which name the file: the command itself is folded)
   const allowOf = async (command: string) =>
-    until(async () => ((await list.findAll({ type: 'Text' })).some(one => one.text === `May I count the lines of ${command.split(' ').pop()}?`) ? (await list.findAll({ type: 'Button' })).find(one => /^ask-a1-allow-/.test(one.key ?? '')) : undefined))
+    until(async () => ((await list.findAll({ type: 'Text' })).some(one => one.text === `Can I count the lines of ${command.split(' ').pop()}?`) ? (await list.findAll({ type: 'Button' })).find(one => /^ask-a1-allow-/.test(one.key ?? '')) : undefined))
   const moved = 'This moved as you pressed, so nothing was sent. Press again.'
   const ran = () => pressRuns.filter(argv => argv[1] === 'start').map(argv => argv[2])
   // Beside the task's own question, which stays, one permission answered and another put up in its place
@@ -1708,7 +1708,7 @@ test("a command Claude Code blocked a task from running is asked on its card as 
   const details = async () => (await list.findAll({ type: 'Markdown' })).map(one => String(one.props.text ?? ''))
   // Don't allow runs nothing, and tells the task to carry on without it
   await refuse('b00', { command: 'dig +short NS example.net', description: 'Look up the name servers' })
-  expect(await until(async () => list.find({ type: 'Text', text: 'May I look up the name servers?' }))).toBeDefined()
+  expect(await until(async () => list.find({ type: 'Text', text: 'Can I look up the name servers?' }))).toBeDefined()
   // (only its two buttons answer it: words typed on it go to the task and run nothing)
   expect(await buttons()).toEqual(['Allow', "Don't allow"])
   expect((await list.findAll({ type: 'Input' } as never)).map(one => one.props.placeholder)).toEqual(['Answer in words'])
@@ -1718,7 +1718,7 @@ test("a command Claude Code blocked a task from running is asked on its card as 
   // Its Allow is there all the same when another copy of Codopus kept the command: one an update replaced, which saw the refusal
   // (27 Nov: a card came up 16 s after an update, and the new copy drew it with Don't allow alone). Pressed, it runs that command
   await refuse('b0x', { command: 'dig +short MX example.net', description: 'Look up the mail servers' })
-  expect(await until(async () => list.find({ type: 'Text', text: 'May I look up the mail servers?' }))).toBeDefined()
+  expect(await until(async () => list.find({ type: 'Text', text: 'Can I look up the mail servers?' }))).toBeDefined()
   // (this copy reads the runs as it looks at the work every 20 s, before the other kept it; then draws afresh, past the calm 10 s)
   view.hidden = ['dig +short MX example.net']
   await clock.advance(21_000)
@@ -1861,7 +1861,7 @@ test("a command Claude Code blocked a task from running is asked on its card as 
   await $.tool.call({ tool: 'Read', agentId: 'a1', file_path: '/repo/notes.md', tool_use_id: 'r1' } as never)
   await $.tool.call({ tool: 'mcp__codopus__note', agentId: 'a1', tool_use_id: 'n1', text: 'Checking the name servers answer' } as never)
   await refuse('b2', { command: 'npm run soak', description: 'Run the soak test', run_in_background: true })
-  expect(await until(async () => list.find({ type: 'Text', text: 'May I run the soak test?' }))).toBeDefined()
+  expect(await until(async () => list.find({ type: 'Text', text: 'Can I run the soak test?' }))).toBeDefined()
   expect(await details()).toContain(BLOCKED_WHY)
   await pressOn('-allow-')
   expect(await until(async () => (pressRuns.length === 2 ? true : undefined))).toBe(true)
@@ -1948,7 +1948,7 @@ test('a press on its own screen that Claude Code blocked is asked as that press,
   await clock.advance(1000)
   const list = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   // (asked in the task's own words for it, the press named and pictured under them)
-  expect(await until(async () => list.find({ type: 'Text', text: 'May I agree to the debit terms?' }))).toBeDefined()
+  expect(await until(async () => list.find({ type: 'Text', text: 'Can I agree to the debit terms?' }))).toBeDefined()
   expect([...new Set(aims.map(one => one.join(' ')))]).toEqual(['connect-bank aim click e849'])
   expect((await list.findAll({ type: 'Markdown' })).map(one => String(one.props.text ?? ''))).toContain(`To do it I press “Agree and continue” on dashboard.stripe.com, on my own screen. The picture is my screen as it is now, with “Agree and continue” marked in red.\n\n${BLOCKED_WHY}`)
   expect(worded.filter(one => one.includes('click e849'))).toEqual([])
@@ -1962,7 +1962,7 @@ test('a press on its own screen that Claude Code blocked is asked as that press,
   await $.tool.call({ tool: 'Bash', agentId: 'a1', tool_use_id: 'p2', command: 'S=/plug/codopus/bin/screen; N=clipify; $S $N click "Got it" 2>&1 | head -5; $S $N click e547 2>&1 | head -12' } as never)
   files.delete('auto-refuse')
   await clock.advance(1000)
-  expect(await until(async () => list.find({ type: 'Text', text: 'May I press “Got it”, then “Approve” on www.clipify.app?' }))).toBeDefined()
+  expect(await until(async () => list.find({ type: 'Text', text: 'Can I press “Got it”, then “Approve” on www.clipify.app?' }))).toBeDefined()
   expect([...new Set(aims.filter(one => one[0] === 'clipify').map(one => one.join(' ')))]).toEqual(['clipify aim click Got it', 'clipify aim click e547'])
   expect((await list.findAll({ type: 'Markdown' })).map(one => String(one.props.text ?? ''))).toContain(`The picture is my screen as it is now, with “Approve” marked in red.\n\n${BLOCKED_WHY}`)
   expect(worded.filter(one => one.includes('e547'))).toEqual([])

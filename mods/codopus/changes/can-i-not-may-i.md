@@ -1,0 +1,1 @@
+- A blocked step's question on a card starts with "Can I …?" again, not "May I …?", in the same plain words.

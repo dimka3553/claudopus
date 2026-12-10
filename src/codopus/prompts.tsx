@@ -263,7 +263,7 @@ const refusedByClaudeCode = async ($: EngineInterface, agent: string, tool: stri
   const isRelease = releaseCalls(runnable.command, pluginRoot($), runnable.cwd).length > 0
   // What it does in plain words, then where and why, the command itself folded under them (8 Dec: an Allow that showed only a command)
   const at = await nowOf($)
-  // The question is the act in the task's own words where it gave plain ones: "May I approve 78 cash-outs in Clipify's admin, $1,796.84
+  // The question is the act in the task's own words where it gave plain ones: "Can I approve 78 cash-outs in Clipify's admin, $1,796.84
   // in total?" (10 Dec, the person: "It should say, "May I do this?" and then I should see exactly what it wants")
   const act = isRelease ? '' : plainAct(runnable.description)
   // Presses on its own screen are named as the screen reads them, the last with a picture of it marked (10 Dec: "should I click the
@@ -283,7 +283,7 @@ const refusedByClaudeCode = async ($: EngineInterface, agent: string, tool: stri
   const pressed = blockedPress(aims, Boolean(picture), act)
   const step = ((own ?? top).items ?? []).find(item => item.state === 'doing')?.text ?? ''
   const told = pressed || act ? undefined : await $.model.complete({ model: NAMING_MODEL, system: PLAIN_SYSTEM, prompt: plainPrompt(runnable.command, runnable.description, refusal.reason, step), maxTokens: 300, effort: 'low', timeoutMs: 20_000 }).catch(() => undefined)
-  const plain = pressed ?? (act ? { ask: mayAsk(act), lines: [] } : undefined) ?? (told?.isAnswered ? plainLines(told.text) : undefined) ?? plainFallback(runnable.description)
+  const plain = pressed ?? (act ? { ask: canAsk(act), lines: [] } : undefined) ?? (told?.isAnswered ? plainLines(told.text) : undefined) ?? plainFallback(runnable.description)
   const details = [...plain.lines, isRelease ? RELEASE_SECOND_PRESS : BLOCKED_WHY, own?.parentId ? `A helper of this task wanted it: “${titleOf(own)}”.` : '', outside ? OUTSIDE_COMMAND(shortPath(cwd, 80), shortPath(outside, 80), outside) : ''].filter(Boolean).join('\n\n')
   const asked = isRelease ? BLOCKED_RELEASE_ASK : plain.ask
   // Beside any question waiting on the person, which it never replaces; only the same command already waiting for its Allow is not
