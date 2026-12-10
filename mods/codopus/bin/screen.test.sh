@@ -139,6 +139,13 @@ ok 'a button that is only an icon is read with what its icon is called, and pres
 ok 'a slider is read with its range' 'echo "$out" | grep -Eq "slider \"Volume\", at 30 \(from 0 to 100\)"'
 out=$("$screen" t set Volume 70)
 ok 'a slider is set in one step, which reads it back' '[ "$("$screen" t js "vol.value")" = 70 ] && echo "$out" | grep -q "70"'
+# a drawing program's parts, added here so the checks above read the page as it was: a pad that keeps where a stroke went, and a
+# box of tool buttons with a title each and no role, the box taking the press
+"$screen" t js "document.body.insertAdjacentHTML('beforeend', '<div id=pad style=\"position:absolute;left:560px;top:440px;width:230px;height:80px;background:#dfd\"></div><div id=tools onclick=\"document.body.dataset.tool=event.target.title\" style=\"position:absolute;left:820px;top:440px;width:60px;height:60px\"><div class=tool title=Rectangle style=\"display:inline-block;width:24px;height:24px;background:#ddd\"></div><div class=tool title=Ellipse style=\"display:inline-block;width:24px;height:24px;background:#bbb\"></div></div>'); const pad = document.getElementById('pad'); pad.onpointerdown = e => { pad.held = e.isTrusted; pad.dataset.shift = e.shiftKey }; pad.onpointerup = () => pad.held = false; pad.onpointermove = e => { if (pad.held && e.isTrusted) { const x = Math.round(e.clientX); pad.dataset.most = Math.max(+(pad.dataset.most || 0), x); pad.dataset.last = x; pad.dataset.shift = pad.dataset.shift == 'true' && e.shiftKey } }; 'added'" >/dev/null
+out=$("$screen" t look --whole)
+ok 'a small part with a title of its own inside a larger clickable box is read and pressed by that title' 'echo "$out" | grep -q "clickable \"Ellipse\"" && "$screen" t click Ellipse >/dev/null && until_ 3 "[ \"\$(\"$screen\" t js document.body.dataset.tool)\" = Ellipse ]"'
+out=$("$screen" t drag $((wx + 570)) $((wy + bars + 450)) $((wx + 780)) $((wy + bars + 450)) $((wx + 570)) $((wy + bars + 510)) --shift --quiet)
+ok 'a drag through more points is one stroke through them all, with a key held when asked' 'echo "$out" | grep -q "dragged through 3 points" && until_ 3 "[ \"\$(\"$screen\" t js \"[pad.dataset.most>=770, pad.dataset.last<=580, pad.dataset.shift].join()\")\" = true,true,true ]"'
 out=$("$screen" t click Keep)
 ok 'a press answers once the page has settled, with what it said for a moment' 'echo "$out" | grep -q "the page said" && echo "$out" | grep -q "Saved fine"'
 "$screen" t hover Fee >/dev/null
