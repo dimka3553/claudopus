@@ -1277,7 +1277,7 @@ test('a computer with no battery shows none, and a desktop plugged into a UPS do
   await term.unmount()
 })
 
-test('a pointer resting on a figure shows its card: who uses the most, the parts of a speed, the battery in full, and the heat beside the processors, the graphics and the battery', async ($, on) => {
+test('a pointer resting on a figure shows its card: who uses the most, the parts of a speed, the battery in full, and the heat of the processors, the graphics, the battery and the disk', async ($, on) => {
   let n = 0
   // The heat as the look reads it: the SMC's sensors at their hottest and on average, the disk's, macOS's own level (heavy), and the
   // battery's gauge in hundredths of a degree
@@ -1350,10 +1350,9 @@ test('a pointer resting on a figure shows its card: who uses the most, the parts
     expect(lifted?.hover).toEqual({ display: 'flex' })
     expect(kids(figure ?? {})).toContain(lifted)
   }
-  // Each temperature beside its figure, whole and in degrees, amber where macOS calls the heat heavy or the battery is past 40 °C,
-  // and said in the figure's words
-  const heatShown = (key: string) => kids(find(drawn, `usage-${key}`) ?? {}).flatMap(k => (k.type === 'Text' ? kids(k) : [])).find(k => k.type === 'Text' && kids(k).some(c => c.type === 'Text' && textOf(c).join('') === '°'))
-  expect(['cpu', 'gpu', 'battery'].map(key => [textOf(heatShown(key)).join(''), heatShown(key)?.props?.color])).toEqual([[' 96°', '#E5A50A'], [' 48°', '#E5A50A'], [' 41°', '#E5A50A']])
+  // The heat is in the cards alone: the line beside each figure says no temperature, and the figures' words for a reader who can't
+  // see the drawings say it
+  for (const key of ['cpu', 'gpu', 'battery']) expect(kids(find(drawn, `usage-${key}`) ?? {}).filter(k => k.type === 'Text').flatMap(textOf).join('')).not.toContain('°')
   expect((await desk.findAll({ type: 'Svg' })).map(d => String(d.props.alt))).toEqual(expect.arrayContaining([expect.stringMatching(/^Processor: .*, 96 °C$/), expect.stringMatching(/^Graphics processor: .*, 48 °C$/), 'Battery: 85%, 4h 12m left, 41 °C']))
   // Nothing in the bar's own flow but its row: no card above the figures to push the chat up or the figures out of the bar
   const inFlow = (node: unknown): El[] =>

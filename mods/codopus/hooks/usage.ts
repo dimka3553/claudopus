@@ -614,12 +614,9 @@ export const leftText = (minutes: number) => (minutes < 60 ? `${minutes}m` : `${
 // A battery on its own power at a fifth or less turns amber
 export const BATTERY_LOW = 20
 export const isBatteryLow = (b: UsageBattery) => b.state === 'battery' && b.pct <= BATTERY_LOW
-// Heat: a degree in Celsius, whole; the processors or graphics turn amber once macOS calls the heat heavy and slows the Mac down, or
-// past 100 °C, and the battery past 40 °C, warmer than Apple has it work at
+// Heat: a degree in Celsius, whole, shown only in the figures' cards
 export const degreeText = (c: number) => `${Math.round(c)}`
-export const isChipHot = (heat: UsageHeat | undefined, kind: 'cpu' | 'gpu') => (heat?.level ?? 0) >= 2 || (heat?.[kind] ?? 0) >= 100
-export const isBatteryHot = (heat: UsageHeat | undefined) => (heat?.battery ?? 0) >= 40
-// The heat as the line rounds it, so the line redraws when a degree it shows changes
+// The heat as the cards round it, so the line redraws its cards when a degree they show changes
 export const heatSign = (h: UsageHeat | undefined) => (h ? [h.cpu, h.gpu, h.battery].map(n => (n === undefined ? '' : degreeText(n))).concat(String(h.level ?? '')) : 0)
 export const isMemoryHigh = (f: UsageFigures) => f.memTotal > 0 && f.memUsed / f.memTotal > MEMORY_WARN
 

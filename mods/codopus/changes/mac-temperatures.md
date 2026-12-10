@@ -1,0 +1,1 @@
+- The temperatures are off the stats line itself: they show only when you rest the pointer on the processor, graphics, battery or disk figure, in its card.
