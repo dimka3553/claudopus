@@ -9406,8 +9406,17 @@ redraw($)
 const clearGates = async ($: EngineInterface) => {
 looseGates = looseGates.filter(one => gateHeld.has(one.id))
 const isKept = (gate: Gate) => gateHeld.has(gate.id) || gateParked.has(gate.id)
-if ((await ownCards($)).some(one => one.admins?.some(gate => !isKept(gate))))
-await changeTodos($, list => list.map(one => (one.admins ? { ...one, admins: one.admins.filter(isKept).length ? one.admins.filter(isKept) : undefined } : one)))
+const isOpen = (one: Todo) => !one.chat && !one.parentId && !one.closedAt && (one.status === 'working' || isInterrupted(one))
+const left = (one: Todo) => (isOpen(one) ? (one.admins ?? []).filter(gate => !isKept(gate) && !gate.isUndone) : [])
+const cards = await ownCards($)
+if (!cards.some(one => one.admins?.some(gate => !isKept(gate)))) return
+for (const one of cards) for (const gate of left(one)) gateParked.set(gate.id, one.id)
+await changeTodos($, list => list.map(one => {
+if (!one.admins) return one
+const kept = one.admins.filter(isKept).map(gate => (gateParked.get(gate.id) === one.id && !gateHeld.has(gate.id) ? { ...gate, from: one.id } : gate))
+return { ...one, admins: kept.length ? kept : undefined }
+}))
+await log($, `permissions left by an earlier load: ${cards.flatMap(one => left(one).map(gate => `${gate.id} on ${one.id}`)).join(', ') || 'none'} kept with their buttons, the rest cleared`)
 }
 const holdGate = async ($: EngineInterface, next: { signal?: AbortSignal; budget?: { remainingMs: number } }, gate: Gate, top: string): Promise<GateSaid | 'gone' | 'late' | 'blind' | 'words'> => {
 if (!(await $.session.surfaces().catch(() => [])).length) return 'blind'
@@ -9421,7 +9430,9 @@ gatePressed.delete(gate.id)
 next.signal?.addEventListener('abort', stop, { once: true })
 whenLeft.add(stop)
 try {
-await setGates($, top, list => [...list.filter(one => one.id !== gate.id), gate])
+const same = new Set(((top ? (await ownCards($)).find(one => one.id === top)?.admins : looseGates) ?? []).filter(one => one.id !== gate.id && gateParked.has(one.id) && !gatePressed.has(one.id) && one.kind === gate.kind && one.host === gate.host && one.command === gate.command).map(one => one.id))
+for (const id of same) (gateParked.delete(id), gateWords.delete(id), gateNotes.delete(id))
+await setGates($, top, list => [...list.filter(one => one.id !== gate.id && !same.has(one.id)), gate])
 await openList($).catch(() => undefined)
 const card = top ? (await ownCards($)).find(one => one.id === top) : undefined
 const text = `${gateAct(gate)}: ${cut(oneLine(gate.command), 200)}`
@@ -11534,7 +11545,6 @@ if ((await $.ui.panes().catch(() => [])).length) (loadMark = presses = 1 + ((awa
 await loadSettings($)
 void colourBuild($, true)
 await changeTodos($, list => list).catch(err => log($, `cards not given colours: ${String(err)}`))
-await clearGates($).catch(err => log($, `admin holds not cleared: ${String(err)}`))
 await closeUndrawn($)
 $.clock.after(3000, () => closeUndrawn($))
 await watchLoaded($).catch(err => log($, `tabs not watched: ${String(err)}`))
@@ -11547,6 +11557,7 @@ void appTitle($).then(title => (title ? update($, me, m => ({ ...m, title })) : 
 void tidyKeptRules($, id).catch(err => log($, `kept rules not tidied: ${String(err)}`))
 await noteClosed($, id).catch(err => log($, `work the app closed on not looked for: ${String(err)}`))
 await lookRewound($, id).catch(err => log($, `rewind not looked for: ${String(err)}`))
+await clearGates($).catch(err => log($, `admin holds not cleared: ${String(err)}`))
 const isOld = (one: Todo) => isStaleResultAsk(one) || (Boolean(one.questions?.length) && resultAsk(one, one.endedAt) !== one)
 if ((await ownCards($)).some(isOld)) await changeTodos($, list => list.map(one => (isStaleResultAsk(one) ? { ...one, ask: undefined } : resultAsk(one, one.endedAt))))
 during('load: read the other chats')
@@ -12929,6 +12940,7 @@ if (parts.length) await runOn($, ['mkdir', '-p', `${dir}/${LEDGER_DIR}/${id}`])
 for (const entry of parts) if (!(await $.fs.exists(`${dir}/${LEDGER_DIR}/${id}/${entry.name}`))) await $.fs.write(`${dir}/${LEDGER_DIR}/${id}/${entry.name}`, await readOr($, `${dir}/${LEDGER_DIR}/${from}/${entry.name}`))
 await $.fs.write(fromFile(id), `${from}\n`)
 chatFrom = from
+await clearGates($).catch(err => log($, `admin holds not cleared: ${String(err)}`))
 saveLedgerSoon($)
 await log($, `this chat goes on from ${from} (a rewind): ${brought} cards brought over`)
 void recoverEnded($).catch(err => log($, `ended work not read back: ${String(err)}`))
@@ -13740,7 +13752,7 @@ if (isOwn && !e.resume) queueSoon($, { kind: 'start', task: id, title: e.descrip
 await changeTodos($, all => {
 const old = all.find(one => one.id === id)
 const was = carried ? all.find(one => one.id === carried && isInterrupted(one) && !one.closedAt) : undefined
-const list = was ? all.map(one => (one.id === was.id ? { ...one, closedAt: now, carriedTo: id, ask: undefined } : one)) : all
+const list = was ? all.map(one => (one.id === was.id ? { ...one, closedAt: now, carriedTo: id, ask: undefined, admins: undefined } : one)) : all
 const made = { ...started(id, parentId, e.description ?? '', isOwn ? said : '', now, e.fork), ...(isOwn && from ? { from } : {}), kind: e.fork ? 'fork' : (e.subagentType ?? '') }
 const fresh = was
 ? { ...made, words: was.words || made.words, items: was.items, entries: [...was.entries, { at: now, kind: 'event' as const, text: 'Carried on after the app closed' }].slice(-ENTRIES_KEPT), begunAt: was.begunAt ?? was.startedAt, ...(was.worktree ? { worktree: was.worktree, ...(was.branch ? { branch: was.branch } : {}) } : {}), ...(was.scratch ? { scratch: was.scratch } : {}) }

@@ -1,0 +1,1 @@
+- A permission that waited on a task's card when the app closed comes back with Allow and Don't allow, instead of a question with nothing to press. Your press goes to the task, carrying it on if it was cut off.
