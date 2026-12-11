@@ -174,11 +174,15 @@ const TALK_SQUEEZED = [
   [30, 6_000],
   [10, 2_000],
 ] as const
-const newest = (lines: Line[], squeeze = 0) => {
+// (`key`: the task, for a start that stays where it was while the chat grows, steadyFrom; `wide`: half again as many, which holds
+// every line any such start shows)
+const newest = (lines: Line[], squeeze = 0, key = '', wide = false) => {
   const [kept, chars] = TALK_SQUEEZED[Math.min(squeeze, TALK_SQUEEZED.length - 1)] ?? TALK_SQUEEZED[0]
-  let room: number = chars
-  const from = lines.findLastIndex((line, i) => i < lines.length - kept || (room -= line.text.length) < 0)
-  return lines.slice(from + 1)
+  const fromOf = (by: number) => {
+    let room: number = chars * by
+    return lines.findLastIndex((line, i) => i < lines.length - kept * by || (room -= line.text.length) < 0) + 1
+  }
+  return lines.slice(wide ? fromOf(1.5) : key ? steadyFrom(`${key}|${squeeze}`, lines.length, fromOf(1), fromOf(1.5)) : fromOf(1))
 }
 
 // ---- What a task or helper is doing right now, as the app's own chat shows it while it happens ----
@@ -288,9 +292,6 @@ const partialInput = (json: string): Record<string, unknown> => {
 // while it thinks, then how long it thought; its words; each call as it is written), then each call it runs now with how long it
 // has run. `shown` are the tool_use_ids the conversation already holds, which its response no longer repeats
 type LiveLine = { kind: 'thinking' | 'thought' | 'said' | 'call'; text: string; head?: string; detail?: string; since?: number; id?: string }
-// What a call is doing, in the app's own chat's words for it while it runs
-const runningWords = (tool: string) =>
-  tool === 'Bash' ? 'Running a command' : tool === 'Read' ? 'Reading a file' : ['Edit', 'Write', 'MultiEdit', 'NotebookEdit'].includes(tool) ? 'Editing a file' : tool === 'Grep' ? 'Searching files' : tool === 'Glob' ? 'Finding files' : tool === 'WebFetch' ? 'Reading a page' : tool === 'WebSearch' ? 'Searching the web' : tool === 'Agent' || tool === 'Task' ? 'Starting a helper' : tool === 'Skill' ? 'Running skill' : 'Using a tool'
 const liveLinesOf = (id: string, shown: Set<string>, at: number): LiveLine[] => {
   const step = liveSteps.get(id)
   const calls = liveCalls.get(id) ?? new Map<string, { tool: string; input: Record<string, unknown>; at: number }>()

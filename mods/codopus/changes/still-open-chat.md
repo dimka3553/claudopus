@@ -1,0 +1,1 @@
+- Opening a chat from the panel no longer makes the screen jump: its tab comes forward without every other tab being closed and opened again, and a working chat you are reading stays where it is while the task writes on or hands in.

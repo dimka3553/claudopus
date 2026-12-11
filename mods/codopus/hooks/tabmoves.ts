@@ -70,3 +70,48 @@ export const tabMoveQueue = () => {
     },
   }
 }
+
+// The app itself brings forward a tab the mod opens from a press in one of the mod's own tabs, and one opened while no tab holds the
+// keyboard: nothing has to be closed for that. Closing and opening the tabs again on every press made the whole row of tabs jump
+// and the page blink as a chat was opened (11 Dec, six tabs open). So a tab is first only asked for, and this looks after each
+// wait whether it is in front: only after the last, with the tab still open and behind another, is `late` run, which brings it there
+export const FRONT_LOOKS = [60, 120, 220]
+export const frontLate = (
+  id: string,
+  panes: () => Promise<{ id: string; isShown: boolean }[]>,
+  after: (ms: number, fn: () => unknown) => unknown,
+  late: () => Promise<unknown>,
+  waits: number[] = FRONT_LOOKS,
+): void => {
+  const [wait, ...rest] = waits
+  after(wait ?? 0, async () => {
+    const all = await panes().catch(() => [])
+    const mine = all.find(pane => pane.id === id)
+    // Closed by the person meanwhile, in front by now, or a screen that says nothing of what it shows: left as it is
+    if (!mine || mine.isShown || !all.some(pane => pane.isShown)) return
+    if (rest.length) return frontLate(id, panes, after, late, rest)
+    await late().catch(() => undefined)
+  })
+}
+
+// Closing and opening a tab again to let go of the keys or bring it forward puts it last, so the panel could end up on the right of
+// Stats or a Details tab. The panel is always the first tab: if another stands before it, every tab but the panel is closed and opened
+// again in the order they stood, after it, the one asked for in front
+export const listFirst = async (
+  all: () => Promise<{ id: string; title: string }[]>,
+  close: (e: { id: string }) => Promise<unknown>,
+  open: (e: { id: string; title: string; focus?: boolean }) => Promise<unknown>,
+  list: string,
+  failed: (line: string) => unknown,
+  front?: string,
+) => {
+  const panes = await all().catch(() => [])
+  if (panes.findIndex(pane => pane.id === list) <= 0) return
+  for (const pane of panes.filter(one => one.id !== list)) {
+    await close({ id: pane.id }).catch(() => undefined)
+    await (pane.id === front ? open({ id: pane.id, title: pane.title, focus: true }) : open({ id: pane.id, title: pane.title })).catch(err => failed(`${pane.id} not opened again: ${String(err)}`))
+  }
+}
+
+// A surface that says of no open tab that it is drawn, shown or holding the keyboard (a chat the app runs on another Mac over ssh)
+export const saysNothing = (panes: { isPlaced?: boolean; isShown?: boolean; isFocused?: boolean }[]) => panes.length > 0 && !panes.some(pane => pane.isPlaced || pane.isShown || pane.isFocused)

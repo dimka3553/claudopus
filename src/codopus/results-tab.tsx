@@ -62,19 +62,8 @@ const front = async ($: EngineInterface, id: string, title: string) => {
 }
 // What a press's hook does with a move handed over, by its own handle
 const runTabMove = ($: EngineInterface, move: TabMove) => (move.kind === 'front' ? frontAsked($, move.id, move.title) : backAsked($, move.id))
-// Closing and opening a tab again to let go of the keys or bring it forward puts it last, so the panel could end up on the right of
-// Stats or a Details tab. The panel is always the first tab: if another stands before it, every tab but the panel is closed and opened
-// again in the order they stood, after it, the one asked for in front
-const listFirst = async ($: EngineInterface, front?: string) => {
-  const panes = await $.ui.panes().catch(() => [])
-  if (panes.findIndex(pane => pane.id === LIST) <= 0) return
-  for (const pane of panes.filter(one => one.id !== LIST)) {
-    await $.ui.close({ id: pane.id }).catch(() => undefined)
-    await (pane.id === front ? $.ui.open({ id: pane.id, title: pane.title, focus: true }) : $.ui.open({ id: pane.id, title: pane.title })).catch(err => log($, `${pane.id} not opened again: ${String(err)}`))
-  }
-}
+const tabShown = async ($: EngineInterface, id: string) => Boolean((await $.ui.panes()).find(pane => pane.id === id)?.isShown)
 const frontAsked = async ($: EngineInterface, id: string, title: string) => {
-  const shown = async () => Boolean((await $.ui.panes()).find(pane => pane.id === id)?.isShown)
   // A press inside a tab gives that tab the keyboard, and the engine never shows a new tab over the one holding it: it waits on
   // the screen to honour the open's focus, which a screen with a turn running or text in the box refuses (seen every press in a
   // chat the app runs on another Mac over ssh). The tab holding the keyboard is closed and opened again first, so it lets go.
@@ -101,7 +90,17 @@ const frontAsked = async ($: EngineInterface, id: string, title: string) => {
     await $.ui.open({ id, title, focus: true })
     return
   }
-  const isBlind = isRunFromAfar && before.length > 0 && !before.some(pane => pane.isPlaced || pane.isShown || pane.isFocused)
+  // Only asked for first, with nothing closed (frontLate)
+  if (!(isRunFromAfar && saysNothing(before))) {
+    await $.ui.open({ id, title, focus: true })
+    if (await tabShown($, id)) return void watchTabs($, [id], 'it opened').catch(() => undefined)
+    return frontLate(id, () => $.ui.panes(), (ms, fn) => $.clock.after(ms, fn), () => frontHard($, id, title))
+  }
+  await frontHard($, id, title)
+}
+const frontHard = async ($: EngineInterface, id: string, title: string) => {
+  const before = await $.ui.panes()
+  const isBlind = isRunFromAfar && saysNothing(before)
   const holding = before.filter(pane => (isBlind || pane.isFocused) && pane.id !== id)
   if (isBlind) await log($, `front ${id}: no tab said shown; ${holding.length} reopened first`)
   if (holding.length && !(await $.ui.panes()).some(pane => pane.id === id)) await $.ui.open({ id, title })
@@ -114,13 +113,13 @@ const frontAsked = async ($: EngineInterface, id: string, title: string) => {
   const was = (holding.length ? await $.ui.panes() : before).find(pane => pane.id === id)
   if (was && !was.isShown) await $.ui.close({ id }).catch(() => undefined)
   const opened = await $.ui.open({ id, title, focus: true })
-  await listFirst($, id)
+  await listFirst(() => $.ui.panes(), e => $.ui.close(e), e => $.ui.open(e), LIST, line => log($, line), id)
   void watchTabs($, [id], 'it opened').catch(() => undefined)
   if (isRunFromAfar) await log($, `front ${id}: opened ${opened.isPlaced ? 'drawn' : `undrawn (${opened.reason})`}`)
   // The pane pressed in stays in front while its press runs: once it has run, the new pane is opened again, which brings it forward
   // Only where the surface says which pane it shows: a chat the app runs on another Mac over ssh says none is shown, ever, and there
   // this open from a timer, which no press asked for, left a tab the mod never drew in place of the one drawn (seen on the M4)
-  if (!(await shown()))
+  if (!(await tabShown($, id)))
     $.clock.after(150, async () => {
       const panes = await $.ui.panes()
       const mine = panes.find(pane => pane.id === id)

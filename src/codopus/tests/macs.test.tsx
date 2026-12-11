@@ -256,18 +256,22 @@ test("where the screen says which tab it shows, a Details tab left behind the li
   await pressed(pane, 'open-a1')
   expect(await until(async () => opened.includes('work-a1') || undefined)).toBe(true)
   await clock.advance(1000)
-  expect(opened.filter(id => id === 'work-a1')).toHaveLength(2)
-  expect(closed.filter(id => id === 'work-a1')).toHaveLength(1)
+  // Asked for once with nothing closed; still behind a moment later, it is closed and opened again, and once more after its press
+  expect(opened.filter(id => id === 'work-a1')).toHaveLength(3)
+  expect(closed.filter(id => id === 'work-a1')).toHaveLength(2)
   await pane.unmount()
 })
 
 test("a press inside the list gives it the keyboard, and the engine shows no new tab over one holding it: the list lets go first, then Progress opens in front", async ($, on) => {
   const live = [{ id: 'codopus', isShown: true, isPlaced: true, isFocused: true }]
-  const { opened, closed } = world(on, { live })
+  const { opened, closed, clock } = world(on, { live })
   await $.session.start(start)
   const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   await pressed(pane, 'progress-open')
   expect(await until(async () => opened.includes('progress') || undefined)).toBe(true)
+  // Asked for first with nothing closed: this screen does not show it, so a moment later the list lets go
+  expect(closed).not.toContain('codopus')
+  await clock.advance(500)
   // The list was closed and opened again before Stats, and is open still
   expect(closed).toContain('codopus')
   expect(opened.lastIndexOf('codopus')).toBeLessThan(opened.lastIndexOf('progress'))
