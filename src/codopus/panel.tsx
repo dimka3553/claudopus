@@ -1613,7 +1613,7 @@ const panelHooks = (on: On) => {
       // A call it runs now stands with what it does now, under the conversation, and leaves the run of steps it ended in
       const running = liveCalls.get(one.id)
       const numbered = (lines ?? []).map(line => ({ ...line, at: line.isUse ? (uses += 1) : uses }))
-      const shown = newest(isOwn ? withAsked(numbered, one.answered, one.entries.filter(isOwnEntry), NOTE_CHARS) : numbered, squeeze).filter(line => !(line.id && running?.has(line.id)))
+      const shown = newest(isOwn ? withAsked(numbered, one.answered, one.entries.filter(isOwnEntry), NOTE_CHARS) : numbered, squeeze, one.id).filter(line => !(line.id && running?.has(line.id)))
       // When each of its notes came: the times its card keeps
       const times = new Map(one.entries.filter(isOwnEntry).map(note => [note.text, note.at]))
       // What it does right now, and what each of its helpers at work does (not another chat's, nor one that has ended)
@@ -1712,10 +1712,12 @@ const panelHooks = (on: On) => {
     // person; then what came out; then its chat in the order things happened, opening with the person's words and holding each
     // question they answered where it was asked, never in a list of its own above where the task started
     const big = (one: Todo, lines: Line[] | undefined) => {
-      const showing = lines ? newest(lines, squeeze).length : 0
+      const showing = lines ? newest(lines, squeeze, `${one.id}|n`).length : 0
       const parent = one.parentId ? [...all, ...elsewhere, ...helpersThere].find(card => card.id === one.parentId) : undefined
       return (
         <Box key={`todo-${one.id}`} flexDirection="column" gap={1} flexGrow={1}>
+          {/* All that stands above its conversation stays as drawn while the person reads further down (heldAbove) */}
+          {heldAbove(`${paneId}|${e.surface}|${columns}`, `${paneUseSign(paneId)}|${one.id}|${squeeze}|${needsPerson(one)}`, e.props.scroll.offset >= ABOVE_HELD, [
           <Box key="part-head" flexDirection="row" backgroundColor={FILL} flexShrink={0}>
             {one.status === 'working' ? <Box width={1} flexShrink={0} backgroundColor={LIVE} /> : null}
             <Box flexDirection="column" gap={1} paddingX={2} paddingY={1} minWidth={0} flexGrow={1} flexShrink={1}>
@@ -1747,28 +1749,29 @@ const panelHooks = (on: On) => {
                 </Box>
               ) : null}
             </Box>
-          </Box>
-          {/* What it made, right under its head, while it works and once it is done */}
-          {madeNow($, one)?.made.length || madeNow($, one)?.code ? part('part-files', 'Files', '', madeTiles($, table, madeNow($, one) ?? { made: [] }, paneId, `files-${one.id}`, one.id, e.surface, '', squeeze >= 2) ?? <Box />) : null}
-          {needsFor(one).length ? (
+          </Box>,
+          // What it made, right under its head, while it works and once it is done
+          madeNow($, one)?.made.length || madeNow($, one)?.code ? part('part-files', 'Files', '', madeTiles($, table, madeNow($, one) ?? { made: [] }, paneId, `files-${one.id}`, one.id, e.surface, '', squeeze >= 2) ?? <Box />) : null,
+          needsFor(one).length ? (
             <Box key="part-needs" flexDirection="row" backgroundColor={FILL} flexShrink={0}>
               <Box width={1} flexShrink={0} backgroundColor={needsPerson(one) ? NEEDS : LIVE} />
               <Box flexDirection="column" gap={1} paddingX={2} paddingY={1} minWidth={0} flexGrow={1} flexShrink={1}>
                 {needBlocks(one, true)}
               </Box>
             </Box>
-          ) : null}
-          {(runsShownOn(one, at).length || isRetrying(one)) && !one.chat ? (
+          ) : null,
+          (runsShownOn(one, at).length || isRetrying(one)) && !one.chat ? (
             <Box key="part-runs" flexDirection="column" backgroundColor={FILL} flexShrink={0} paddingX={2} paddingY={1}>
               {runBlock($, table, one, `runs-big-${one.id}`, at)}
             </Box>
-          ) : null}
-          {/* An answer just given that the card keeps no question for (a message, a press with nothing kept): said here for its
-              minute. Every question it keeps answered stands in the chat below, where it was asked */}
-          {justAnswered(one)}
-          {resultPart(one)}
-          {stage(one) === 'delivered' && one.questions?.length ? part('part-questions', 'Questions', '', questionLines(one, 'asks-whole', 0) ?? <Box />) : null}
-          {helpersPart(one)}
+          ) : null,
+          // An answer just given that the card keeps no question for (a message, a press with nothing kept): said here for its
+          // minute. Every question it keeps answered stands in the chat below, where it was asked
+          justAnswered(one),
+          resultPart(one),
+          stage(one) === 'delivered' && one.questions?.length ? part('part-questions', 'Questions', '', questionLines(one, 'asks-whole', 0) ?? <Box />) : null,
+          helpersPart(one),
+          ])}
           {one.chat && !lines && (talks.has(one.id) || one.chat.host)
             ? part('part-chat', 'Conversation', '', <Box flexDirection="column" gap={1}>{one.words.trim() ? askedBlock(one) : null}{theirChat(one, one.chat)}</Box>)
             : part('part-chat', 'Conversation', lines && showing < lines.length ? `last ${showing} lines` : '', talks.has(one.id) ? talk(one, lines, shots.get(one.id)?.shots ?? new Map(), !one.chat) : <Text dimColor>Reading the conversation…</Text>)}

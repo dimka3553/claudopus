@@ -593,7 +593,7 @@ test('the bar keeps its buttons whole on a row of their own under the header, wr
   // A terminal's gap would be a whole blank line between the rows, so it has none
   const term = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 30 }, surface: 'terminal' } as never)
   expect((await term.findAll({ type: 'Box' })).find(one => one.key === 'head-buttons')?.props.rowGap).toBe(0)
-  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['Progress', 'Config', 'About', 'Feedback', 'All', 'Planned', 'Waiting', 'Delivered', 'Working', 'Done', '🔍', '★'])
+  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['Progress', 'Config', 'About', 'Found a bug?', 'All', 'Planned', 'Waiting', 'Delivered', 'Working', 'Done', '🔍', '★'])
   // (a terminal has no box to type a search in, so no search icon; Done, empty, still says so under its own tab)
   expect((await term.findAll({ type: 'Button' })).map(b => b.props.label).slice(-2)).toEqual(['Done', '★'])
   await pressed(pane, 'tasks-finished')
@@ -718,7 +718,7 @@ test('a first install starts the record of changes seen at its own version, and 
 // changes. A tab open and never asked for since is drawn again until it is
 test('a tab opened but not asked for its drawing is drawn again within seconds, and one asked for costs nothing more', async ($, on) => {
   const live = [{ id: 'codopus', isShown: true, isPlaced: true }]
-  const { clock } = world(on, { live })
+  const { clock } = world(on, { live, raises: true })
   let redraws = 0
   on('ui.invalidate', () => ((redraws += 1), { value: undefined }) as never)
   await $.session.start(start)
@@ -835,6 +835,24 @@ test('the Codopus tab stays first whichever tabs are opened, closed and opened a
   await clock.advance(500)
   expect((await order())[0]).toBe('codopus')
   expect(await order()).toContain('progress')
+})
+
+// Every press on a chat closed and opened each open tab again: the row of tabs jumped and the page blinked (11 Dec)
+test('a tab opened from the panel comes forward with no tab closed, where the app shows the tab asked for', async ($, on) => {
+  const live = [{ id: 'codopus', isShown: true, isPlaced: true, isFocused: true }]
+  const { clock, closed } = world(on, { live, raises: true })
+  await $.session.start(start)
+  const pane = await $.ui.mount({ ...LIST, props: { ...LIST.props, bodyColumns: 80 }, surface: 'desktop' } as never)
+  for (const key of ['progress-open', 'about-open', 'progress-open']) {
+    // Each press is made in the panel, which then holds the keyboard
+    for (const one of live) one.isFocused = one.id === 'codopus'
+    await pressed(pane, key)
+    await clock.advance(500)
+  }
+  expect(closed.filter(id => live.some(one => one.id === id))).toEqual([])
+  expect(live.map(one => one.id)).toEqual(['codopus', 'progress', 'about'])
+  expect(live.find(one => one.isShown)?.id).toBe('progress')
+  await pane.unmount()
 })
 
 // The list near the app's limit: a pane as wide as the window put a few thousand more characters into the same cards, and the whole

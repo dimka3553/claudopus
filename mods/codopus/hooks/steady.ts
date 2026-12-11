@@ -47,3 +47,35 @@ export const paneDrawn = (line: string, sign: string) => void signs.set(line, si
 // The message box of a task is drawn under a new key each time it lets the cursor go, so the app has no box to pull back to
 export const boxLet = (id: string) => void lets.set(id, (lets.get(id) ?? 0) + 1)
 export const boxLets = (id: string) => (lets.get(id) ? `-${lets.get(id)}` : '')
+
+// Where a long chat's shown lines begin, by task: kept where it was while the lines from there are at most half again what one
+// drawing is meant to hold (`least` is where that many begin, `fresh` where the meant number does). Cut afresh at every new line,
+// the page lost a line at its top for each one the task wrote at its end, and all that a person read in between moved up under
+// them, the whole time a long chat's task worked (11 Dec)
+const froms = new Map<string, { from: number; total: number }>()
+export const steadyFrom = (key: string, total: number, fresh: number, least: number) => {
+  const was = froms.get(key)
+  const from = was && was.total <= total && was.from <= fresh && was.from >= least ? was.from : fresh
+  froms.delete(key)
+  froms.set(key, { from, total })
+  if (froms.size > 200) froms.delete(froms.keys().next().value ?? '')
+  return from
+}
+// What a task's screen draws above its conversation (its head, what it made, what it runs, its result, its helpers), given again
+// as it was while the person reads further down: the app keeps no place when what is above grows or shrinks, so a result that
+// arrived, a command that began or ended and a file that was made each moved the conversation under the reader (11 Dec, in the
+// app: a helper handed in, and the same scroll place showed its result instead of the lines being read). Drawn afresh at the top
+// of the page, at a press of the person's own and when something new waits for them (`sign`)
+export const ABOVE_HELD = 6
+const aboves = new Map<string, { sign: string; drawn: unknown }>()
+export const heldAbove = <T>(pane: string, sign: string, isBelow: boolean, fresh: T): T => {
+  const was = aboves.get(pane)
+  if (isBelow && was?.sign === sign) return was.drawn as T
+  aboves.delete(pane)
+  aboves.set(pane, { sign, drawn: fresh })
+  if (aboves.size > 40) aboves.delete(aboves.keys().next().value ?? '')
+  return fresh
+}
+// What a call is doing, in the app's own chat's words for it while it runs
+export const runningWords = (tool: string) =>
+  tool === 'Bash' ? 'Running a command' : tool === 'Read' ? 'Reading a file' : ['Edit', 'Write', 'MultiEdit', 'NotebookEdit'].includes(tool) ? 'Editing a file' : tool === 'Grep' ? 'Searching files' : tool === 'Glob' ? 'Finding files' : tool === 'WebFetch' ? 'Reading a page' : tool === 'WebSearch' ? 'Searching the web' : tool === 'Agent' || tool === 'Task' ? 'Starting a helper' : tool === 'Skill' ? 'Running skill' : 'Using a tool'

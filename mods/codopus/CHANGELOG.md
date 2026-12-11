@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.507 · 11 December 2026
+- Opening a chat from the panel no longer makes the screen jump: its tab comes forward without every other tab being closed and opened again, and a working chat you are reading stays where it is while the task writes on or hands in.
+
 ## 0.2.506 · 11 December 2026
 - A done task's result no longer shifts under you as its pictures arrive one by one, or at your first click in it: its page now opens with its large pictures already made.
 

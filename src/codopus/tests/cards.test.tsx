@@ -201,7 +201,7 @@ test('a small card shows where the work is and a count of its to-dos; pressed, i
   expect((await pane.find({ type: 'Text', text: /delivered$/ }))?.props.color).toBe('#4C9AFF')
   expect((await pane.find({ type: 'Text', text: /delivered$/ }))?.text).toBe('1 delivered')
   // Its helper, ended in the same moment, stays in its card for the same pause
-  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['Progress', 'Config', 'About', 'Feedback', 'All', 'Planned', 'Waiting', 'Delivered 1', 'Working', 'Done', '🔍', '★', 'Fix the nose', '☆', 'Search the docs', 'Mark as done'])
+  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['Progress', 'Config', 'About', 'Found a bug?', 'All', 'Planned', 'Waiting', 'Delivered 1', 'Working', 'Done', '🔍', '★', 'Fix the nose', '☆', 'Search the docs', 'Mark as done'])
   await clock.advance(1_000)
   expect(await pane.find({ type: 'Text', text: '◐ Delivered' })).toBeDefined()
   await clock.advance(1_100)
@@ -211,7 +211,7 @@ test('a small card shows where the work is and a count of its to-dos; pressed, i
   expect((await pane.find({ type: 'Text', text: '◐ Delivered' }))?.props.color).toBe('#4C9AFF')
   expect((await pane.find({ type: 'Text', text: /^ · I am reading/ }))?.text).toBe(' · I am reading how the other model draws outlines.')
   expect((await pane.find({ type: 'Text', text: /delivered$/ }))?.text).toBe('1 delivered')
-  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['Progress', 'Config', 'About', 'Feedback', 'All', 'Planned', 'Waiting', 'Delivered 1', 'Working', 'Done', '🔍', '★', 'Fix the nose', '☆', '1 helper ended', 'Mark as done'])
+  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['Progress', 'Config', 'About', 'Found a bug?', 'All', 'Planned', 'Waiting', 'Delivered 1', 'Working', 'Done', '🔍', '★', 'Fix the nose', '☆', '1 helper ended', 'Mark as done'])
   // Starred first: its star is a line in the memory folder every account on this Mac shares
   await pressed(pane, 'star-a1')
   expect(await until(async () => ((await keyed(pane, 'star-a1'))?.props.label === '★' ? true : undefined))).toBe(true)
@@ -223,7 +223,7 @@ test('a small card shows where the work is and a count of its to-dos; pressed, i
   // starred (30 Nov, the person: "Done can just be in Done"; "search can actually also be at the top as an icon. Starred can also
   // be an icon")
   const buttons = (await until(async () => ((await pane.find({ type: 'Text', text: /Fix the nose/ })) ? undefined : pane.findAll({ type: 'Button' })))) ?? []
-  expect(buttons.map(b => b.props.label)).toEqual(['Progress', 'Config', 'About', 'Feedback', 'All', 'Planned', 'Waiting', 'Delivered', 'Working', 'Done', '🔍', '★ 1'])
+  expect(buttons.map(b => b.props.label)).toEqual(['Progress', 'Config', 'About', 'Found a bug?', 'All', 'Planned', 'Waiting', 'Delivered', 'Working', 'Done', '🔍', '★ 1'])
   expect(buttons.slice(-2).map(b => b.key?.replace(/-\d+$/, ''))).toEqual(['tasks-find', 'tasks-starred'])
   expect([await keyed(pane, 'finished-fold'), await pane.find({ type: 'Text', text: /^Done \d+$/ }), await pane.find({ type: 'Text', text: 'No task has finished yet.' })]).toEqual([undefined, undefined, undefined])
   const ends = (await pane.findAll({ type: 'Box' })).find(b => b.key === 'tabs-icons')
@@ -1056,6 +1056,56 @@ test("a task pressed open has its conversation read before its screen opens, so 
   expect((await tab.find({ type: 'Markdown' }))?.props.text).toBe('The nostril is closed.')
   expect(await tab.find({ type: 'Text', text: /^Reading the conversation/ })).toBeUndefined()
   await tab.unmount()
+  await list.unmount()
+})
+
+// A long chat of a task at work lost a line at its top for each line the task wrote, and what stood above its conversation (what
+// it made, what it runs, its result, its helpers) came and went as it worked: with no place kept by the app, all a person read
+// further down moved under them each time (11 Dec, in the app: a helper handed in and the same scroll place showed its result)
+test("a long working chat a person reads stays where it is: its first line stays while the task writes on, and what stands above the conversation stays as drawn until they are back at its top", async ($, on) => {
+  const talk = Array.from({ length: 320 }, (_, n) => ({ role: 'assistant', text: `Line ${n + 1}.`, toolUses: [] }))
+  const { files, clock } = world(on, { talk })
+  const NEW = '9999999999999'
+  await $.session.start(start)
+  await $.prompt.submit({ text: 'fix the nose', wait: false, origin: composer })
+  await $.agent.spawn({ ...spawn, prompt: 'fix the nose' } as never)
+  const list = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
+  await pressed(list, 'open-a1')
+  const at = (offset: number, bodyColumns = 40) => $.ui.mount({ ...LIST, requestId: 'work-a1', props: { ...LIST.props, bodyColumns, scroll: { offset, bodyRows: 20 } }, surface: 'desktop' } as never)
+  const lines = async (offset: number) => {
+    const tab = await at(offset)
+    const said = (await tab.findAll({ type: 'Markdown' })).map(one => String(one.props.text)).filter(text => /^Line \d+\.$/.test(text))
+    await tab.unmount()
+    return [said[0], said.at(-1)]
+  }
+  // As many lines as one drawing holds, the newest
+  expect(await until(async () => ((await lines(12))[1] === 'Line 320.' ? lines(12) : undefined))).toEqual(['Line 21.', 'Line 320.'])
+  // It writes five more: they come at the end, and the page begins where it began
+  for (let n = 320; n < 325; n++) talk.push({ role: 'assistant', text: `Line ${n + 1}.`, toolUses: [] })
+  await $.tool.call({ tool: 'Bash', tool_use_id: 'b1', agentId: 'a1', command: 'true', description: 'Fit it' } as never)
+  await clock.advance(2100)
+  expect(await until(async () => ((await lines(12))[1] === 'Line 325.' ? lines(12) : undefined))).toEqual(['Line 21.', 'Line 325.'])
+  // Half again as long as a drawing holds, it is cut to what one holds, once
+  for (let n = 325; n < 480; n++) talk.push({ role: 'assistant', text: `Line ${n + 1}.`, toolUses: [] })
+  await $.tool.call({ tool: 'Bash', tool_use_id: 'b2', agentId: 'a1', command: 'true', description: 'Fit it' } as never)
+  await clock.advance(2100)
+  expect(await until(async () => ((await lines(12))[1] === 'Line 480.' ? lines(12) : undefined))).toEqual(['Line 181.', 'Line 480.'])
+  // It makes a file, which is a part of its own above the conversation: not drawn in under a person reading further down
+  const parts = async (offset: number, bodyColumns = 40) => {
+    const tab = await at(offset, bodyColumns)
+    const bold = (await tab.findAll({ type: 'Text' })).filter(text => text.props.bold).map(text => String(text.text))
+    await tab.unmount()
+    return bold.includes('Files')
+  }
+  expect(await parts(12)).toBe(false)
+  ;(files.set('/Users/me/out/nose.pdf', 'x'), files.set('mtime:/Users/me/out/nose.pdf', NEW))
+  await $.tool.call({ tool: 'Bash', tool_use_id: 'b3', agentId: 'a1', command: 'render /Users/me/out/nose.pdf', description: 'Render the nose' } as never)
+  // (looked for at another width, whose drawing is another: the file is found)
+  expect(await until(async () => (await parts(0, 80)) || undefined)).toBe(true)
+  expect(await parts(12)).toBe(false)
+  // At the top of the page it is drawn in, and stays when they scroll down again
+  expect(await parts(0)).toBe(true)
+  expect(await parts(12)).toBe(true)
   await list.unmount()
 })
 

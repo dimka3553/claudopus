@@ -79,7 +79,7 @@ const prompts: string[] = []
 // the release
 type Release = { version: string; commit: string; tree: string; got?: string; manifest?: string; online?: string; fetchFails?: boolean; ownCommits?: boolean; overwrite?: boolean; worktree?: boolean; noBranch?: boolean; detached?: boolean; midWay?: boolean; mainAhead?: boolean; mainPast?: boolean }
 // The world beneath the mod: files in memory, the app's session tools, a cheap model
-const world = (on: On, options: { uses?: (e: { index: number; agentId?: string }) => { name: string; input: unknown }[] | undefined; windows?: boolean; tailscale?: string; reply?: string; complete?: (e: { model: string; system?: string; prompt: string }) => string | null | undefined; tokens?: number; agents?: Record<string, string>; kinds?: Record<string, string>; parents?: Record<string, string>; panes?: string[]; talk?: unknown; model?: string; answered?: { by?: string }; art?: boolean; chatRole?: string; app?: { noSurface: boolean; codopus?: number; asks?: number }; isNew?: boolean; ended?: Set<string>; unseen?: string[]; unresumable?: Set<string>; env?: Record<string, string>; sips?: (argv: string[]) => string | undefined; bytes?: (path: string) => string | undefined; unplaced?: boolean; blind?: boolean; live?: { id: string; isShown: boolean; isPlaced: boolean; isFocused?: boolean }[]; changelog?: string; drawings?: (name: string) => string | undefined; headless?: boolean; shipped?: boolean; narrow?: { isPressing: boolean }; jobs?: { output: (file: string) => string; wroteAt: (file: string) => number; ps?: () => string; shells?: () => string; fd?: () => string; pid?: () => string; alive?: (pid: string) => boolean; live?: (file: string) => number | undefined; owner?: (pid: string) => 'mine' | 'other' | 'hidden' }; usage?: (script: string) => string; pace?: (argv: string[]) => string; startedOn?: Record<string, string>; release?: Release; stream?: (e: { agentId?: string }) => AsyncGenerator<unknown, void>; slow?: (what: string) => Promise<void> | number | undefined } = {}) => {
+const world = (on: On, options: { uses?: (e: { index: number; agentId?: string }) => { name: string; input: unknown }[] | undefined; windows?: boolean; tailscale?: string; reply?: string; complete?: (e: { model: string; system?: string; prompt: string }) => string | null | undefined; tokens?: number; agents?: Record<string, string>; kinds?: Record<string, string>; parents?: Record<string, string>; panes?: string[]; talk?: unknown; model?: string; answered?: { by?: string }; art?: boolean; chatRole?: string; app?: { noSurface: boolean; codopus?: number; asks?: number }; isNew?: boolean; ended?: Set<string>; unseen?: string[]; unresumable?: Set<string>; env?: Record<string, string>; sips?: (argv: string[]) => string | undefined; bytes?: (path: string) => string | undefined; unplaced?: boolean; blind?: boolean; raises?: boolean; live?: { id: string; isShown: boolean; isPlaced: boolean; isFocused?: boolean }[]; changelog?: string; drawings?: (name: string) => string | undefined; headless?: boolean; shipped?: boolean; narrow?: { isPressing: boolean }; jobs?: { output: (file: string) => string; wroteAt: (file: string) => number; ps?: () => string; shells?: () => string; fd?: () => string; pid?: () => string; alive?: (pid: string) => boolean; live?: (file: string) => number | undefined; owner?: (pid: string) => 'mine' | 'other' | 'hidden' }; usage?: (script: string) => string; pace?: (argv: string[]) => string; startedOn?: Record<string, string>; release?: Release; stream?: (e: { agentId?: string }) => AsyncGenerator<unknown, void>; slow?: (what: string) => Promise<void> | number | undefined } = {}) => {
   const files = new Map<string, string>()
   files.set(KEYCHAIN, '')
   // Someone already set up has an index.md; a new person has no memory folder at all
@@ -731,6 +731,8 @@ const world = (on: On, options: { uses?: (e: { index: number; agentId?: string }
     }
     // `blind`: an engine with no surface to ask (a chat the app runs on another Mac over ssh) says nothing of any tab, drawn or not
     if (options.live && !options.live.some(one => one.id === e.id)) options.live.push({ id: e.id, isShown: false, isPlaced: !options.blind })
+    // `raises`: the app brings forward a tab the mod asks for from a press in one of its own tabs, and gives it the keyboard
+    if (options.live && options.raises && e.focus) for (const one of options.live) Object.assign(one, { isShown: one.id === e.id, isFocused: one.id === e.id })
     return { value: { isPlaced: true } }
   })
   on('session.append', (_, e, next) => {
@@ -1357,18 +1359,22 @@ test("where the screen says which tab it shows, a Details tab left behind the li
   await pressed(pane, 'open-a1')
   expect(await until(async () => opened.includes('work-a1') || undefined)).toBe(true)
   await clock.advance(1000)
-  expect(opened.filter(id => id === 'work-a1')).toHaveLength(2)
-  expect(closed.filter(id => id === 'work-a1')).toHaveLength(1)
+  // Asked for once with nothing closed; still behind a moment later, it is closed and opened again, and once more after its press
+  expect(opened.filter(id => id === 'work-a1')).toHaveLength(3)
+  expect(closed.filter(id => id === 'work-a1')).toHaveLength(2)
   await pane.unmount()
 })
 
 test("a press inside the list gives it the keyboard, and the engine shows no new tab over one holding it: the list lets go first, then Progress opens in front", async ($, on) => {
   const live = [{ id: 'codopus', isShown: true, isPlaced: true, isFocused: true }]
-  const { opened, closed } = world(on, { live })
+  const { opened, closed, clock } = world(on, { live })
   await $.session.start(start)
   const pane = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
   await pressed(pane, 'progress-open')
   expect(await until(async () => opened.includes('progress') || undefined)).toBe(true)
+  // Asked for first with nothing closed: this screen does not show it, so a moment later the list lets go
+  expect(closed).not.toContain('codopus')
+  await clock.advance(500)
   // The list was closed and opened again before Stats, and is open still
   expect(closed).toContain('codopus')
   expect(opened.lastIndexOf('codopus')).toBeLessThan(opened.lastIndexOf('progress'))

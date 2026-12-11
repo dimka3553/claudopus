@@ -14,8 +14,8 @@ import type { Fail, LookIo, Notice, Published, Source, Steps } from './update'
 import { copyOf, download, windowsAppData, windowsEngine as windowsEngineOf, FAILS, folderMarketplace, folderReady, install, installedFrom, isNewer, isPastReady, isUpdateDue, ONE_PRESS_FAILS, isVersion, keptSaid, lookEveryOf, LOOK_EVERY_HOURS, missedOn, noticeOf, publishedOf, RELOAD_AGAIN, RELOAD_EVERY, scopeOf, sizeText, stampOf, stepsOf, UPDATE_AFTER, UPDATE_LOOK, updatedArt, updatedFrom, updatedLook, UPDATED_FOR, UPDATED_LATE, UPDATED_SAYS, VERSION_PAGE, VERSION_WAIT, versionOnPage } from './update'
 import { changelogOf, fitted, isScreenDue, missedOf, previousOf, seenIn, TAB_BUDGET } from './changelog'
 import type { Version } from './changelog'
-import { tabMoveQueue } from './tabmoves'
-import { boxLet, boxLets, isTextHeld, paneDrawn, paneKept, PANE_USED, paneUsed, selectionNew, textHold, workOf } from './steady'
+import { frontLate, listFirst, saysNothing, tabMoveQueue } from './tabmoves'
+import { ABOVE_HELD, boxLet, boxLets, heldAbove, isTextHeld, paneDrawn, paneKept, PANE_USED, paneUsed, runningWords, selectionNew, steadyFrom, textHold, workOf } from './steady'
 import { callerOf, drawingShape, keyShown } from './record'
 import { questionSvg } from './question-svg'
 import { brailleOf, colorOf, doubledCells, glyphCells, quadCells, TERM_OCTO, TERM_OCTO_HEAD, TINY } from './term-cells'
@@ -2445,11 +2445,13 @@ const TALK_SQUEEZED = [
 [30, 6_000],
 [10, 2_000],
 ] as const
-const newest = (lines: Line[], squeeze = 0) => {
+const newest = (lines: Line[], squeeze = 0, key = '', wide = false) => {
 const [kept, chars] = TALK_SQUEEZED[Math.min(squeeze, TALK_SQUEEZED.length - 1)] ?? TALK_SQUEEZED[0]
-let room: number = chars
-const from = lines.findLastIndex((line, i) => i < lines.length - kept || (room -= line.text.length) < 0)
-return lines.slice(from + 1)
+const fromOf = (by: number) => {
+let room: number = chars * by
+return lines.findLastIndex((line, i) => i < lines.length - kept * by || (room -= line.text.length) < 0) + 1
+}
+return lines.slice(wide ? fromOf(1.5) : key ? steadyFrom(`${key}|${squeeze}`, lines.length, fromOf(1), fromOf(1.5)) : fromOf(1))
 }
 type LiveBlock = { kind: 'thinking' | 'text' | 'tool'; index: number; text: string; at: number; id?: string; name?: string }
 type LiveStep = { from: number; blocks: LiveBlock[]; endedAt?: number; endedMark?: number }
@@ -2530,8 +2532,6 @@ found[key ?? ''] = value
 return found
 }
 type LiveLine = { kind: 'thinking' | 'thought' | 'said' | 'call'; text: string; head?: string; detail?: string; since?: number; id?: string }
-const runningWords = (tool: string) =>
-tool === 'Bash' ? 'Running a command' : tool === 'Read' ? 'Reading a file' : ['Edit', 'Write', 'MultiEdit', 'NotebookEdit'].includes(tool) ? 'Editing a file' : tool === 'Grep' ? 'Searching files' : tool === 'Glob' ? 'Finding files' : tool === 'WebFetch' ? 'Reading a page' : tool === 'WebSearch' ? 'Searching the web' : tool === 'Agent' || tool === 'Task' ? 'Starting a helper' : tool === 'Skill' ? 'Running skill' : 'Using a tool'
 const liveLinesOf = (id: string, shown: Set<string>, at: number): LiveLine[] => {
 const step = liveSteps.get(id)
 const calls = liveCalls.get(id) ?? new Map<string, { tool: string; input: Record<string, unknown>; at: number }>()
@@ -3203,16 +3203,8 @@ if (tabMoves.isPressing()) return tabMoves.handOver({ kind: 'front', id, title }
 await frontAsked($, id, title)
 }
 const runTabMove = ($: EngineInterface, move: TabMove) => (move.kind === 'front' ? frontAsked($, move.id, move.title) : backAsked($, move.id))
-const listFirst = async ($: EngineInterface, front?: string) => {
-const panes = await $.ui.panes().catch(() => [])
-if (panes.findIndex(pane => pane.id === LIST) <= 0) return
-for (const pane of panes.filter(one => one.id !== LIST)) {
-await $.ui.close({ id: pane.id }).catch(() => undefined)
-await (pane.id === front ? $.ui.open({ id: pane.id, title: pane.title, focus: true }) : $.ui.open({ id: pane.id, title: pane.title })).catch(err => log($, `${pane.id} not opened again: ${String(err)}`))
-}
-}
+const tabShown = async ($: EngineInterface, id: string) => Boolean((await $.ui.panes()).find(pane => pane.id === id)?.isShown)
 const frontAsked = async ($: EngineInterface, id: string, title: string) => {
-const shown = async () => Boolean((await $.ui.panes()).find(pane => pane.id === id)?.isShown)
 const [before, surfaces] = await Promise.all([$.ui.panes(), $.session.surfaces().catch(() => [] as string[])])
 if (surfaces.length && surfaces.every(one => one === 'terminal')) {
 for (const pane of before) if (pane.id !== LIST && pane.id !== id) await $.ui.close({ id: pane.id }).catch(() => undefined)
@@ -3228,7 +3220,16 @@ await $.ui.open({ id: LIST, title: LIST_TITLE, rows: PANEL_ROWS }).catch(err => 
 await $.ui.open({ id, title, focus: true })
 return
 }
-const isBlind = isRunFromAfar && before.length > 0 && !before.some(pane => pane.isPlaced || pane.isShown || pane.isFocused)
+if (!(isRunFromAfar && saysNothing(before))) {
+await $.ui.open({ id, title, focus: true })
+if (await tabShown($, id)) return void watchTabs($, [id], 'it opened').catch(() => undefined)
+return frontLate(id, () => $.ui.panes(), (ms, fn) => $.clock.after(ms, fn), () => frontHard($, id, title))
+}
+await frontHard($, id, title)
+}
+const frontHard = async ($: EngineInterface, id: string, title: string) => {
+const before = await $.ui.panes()
+const isBlind = isRunFromAfar && saysNothing(before)
 const holding = before.filter(pane => (isBlind || pane.isFocused) && pane.id !== id)
 if (isBlind) await log($, `front ${id}: no tab said shown; ${holding.length} reopened first`)
 if (holding.length && !(await $.ui.panes()).some(pane => pane.id === id)) await $.ui.open({ id, title })
@@ -3239,10 +3240,10 @@ await $.ui.open({ id: held.id, title: held.title }).catch(err => log($, `${held.
 const was = (holding.length ? await $.ui.panes() : before).find(pane => pane.id === id)
 if (was && !was.isShown) await $.ui.close({ id }).catch(() => undefined)
 const opened = await $.ui.open({ id, title, focus: true })
-await listFirst($, id)
+await listFirst(() => $.ui.panes(), e => $.ui.close(e), e => $.ui.open(e), LIST, line => log($, line), id)
 void watchTabs($, [id], 'it opened').catch(() => undefined)
 if (isRunFromAfar) await log($, `front ${id}: opened ${opened.isPlaced ? 'drawn' : `undrawn (${opened.reason})`}`)
-if (!(await shown()))
+if (!(await tabShown($, id)))
 $.clock.after(150, async () => {
 const panes = await $.ui.panes()
 const mine = panes.find(pane => pane.id === id)
@@ -5292,7 +5293,7 @@ await runOn($, ['find', `${dir}/thumbs`, '-name', '*.jpg', '-mtime', '+14', '-de
 }
 const last = new Map<string, { at: number; isSeen: boolean }>()
 let uses = 0
-for (const line of newest(lines.map(one => ({ ...one, at: one.isUse ? (uses += 1) : uses }))))
+for (const line of newest(lines.map(one => ({ ...one, at: one.isUse ? (uses += 1) : uses })), 0, '', true))
 for (const [list, isSeen] of [
 [line.pictures ?? [], false],
 [line.seen ?? [], true],
@@ -5333,21 +5334,19 @@ const kept = await ownReports($)
 const shotsKey = `${key}:${kept.length}`
 const now = await nowOf($)
 const was = talks.get(id)
+let got: { key: string; lines: Line[] | undefined; at: number } | undefined
 const wait = was?.key !== key && one.status === 'working' && (was?.lines?.length ?? 0) > TALK_LONG ? (was?.at ?? 0) + TALK_GAP - now : 0
 if (wait > 0 && wait <= TALK_GAP) {
 if (!talkWaits.has(id)) (talkWaits.add(id), $.clock.after(wait, () => (talkWaits.delete(id), void loadWork($, id).catch(() => undefined))))
 } else if (was?.key !== key || (!was.lines && now - (was.at ?? 0) >= RETRY_READ)) {
 during('read a task for its Details')
 const rows = await $.session.messages({ agentId: id }).catch(() => undefined)
-heldIn(talks, id, { key, lines: Array.isArray(rows) ? withSteers(talkOf(rows), one.entries) : undefined, at: now }, TALKS_HELD)
-if (Array.isArray(rows)) liveCaughtUp(id, mark, now)
-isChanged = true
+got = { key, lines: Array.isArray(rows) ? withSteers(talkOf(rows), one.entries) : undefined, at: now }
 }
-const lines = talks.get(id)?.lines
-if (lines && !(wait > 0 && wait <= TALK_GAP) && shots.get(id)?.key !== shotsKey) {
-heldIn(shots, id, { key: shotsKey, shots: await picturesIn($, lines, one, kept, true).catch(() => new Map<number, Pic[]>()) }, TALKS_HELD)
-isChanged = true
-}
+const lines = got ? got.lines : was?.lines
+const made = lines && !(wait > 0 && wait <= TALK_GAP) && shots.get(id)?.key !== shotsKey ? await picturesIn($, lines, one, kept, true).catch(() => new Map<number, Pic[]>()) : undefined
+if (got) (heldIn(talks, id, got, TALKS_HELD), got.lines && liveCaughtUp(id, mark, now), (isChanged = true))
+if (made) (heldIn(shots, id, { key: shotsKey, shots: made }, TALKS_HELD), (isChanged = true))
 } catch (err) {
 if (!talks.has(id)) heldIn(talks, id, { key: '', lines: undefined, at: await nowOf($) }, TALKS_HELD)
 isChanged = true
@@ -16895,7 +16894,7 @@ onPress={press => ((presses += 1), redraw($), void showPicture($, pic.path, pane
 let uses = 0
 const running = liveCalls.get(one.id)
 const numbered = (lines ?? []).map(line => ({ ...line, at: line.isUse ? (uses += 1) : uses }))
-const shown = newest(isOwn ? withAsked(numbered, one.answered, one.entries.filter(isOwnEntry), NOTE_CHARS) : numbered, squeeze).filter(line => !(line.id && running?.has(line.id)))
+const shown = newest(isOwn ? withAsked(numbered, one.answered, one.entries.filter(isOwnEntry), NOTE_CHARS) : numbered, squeeze, one.id).filter(line => !(line.id && running?.has(line.id)))
 const times = new Map(one.entries.filter(isOwnEntry).map(note => [note.text, note.at]))
 const isLive = one.status === 'working' && !one.chat
 const since = (from?: number) => (from !== undefined && at - from >= 3000 ? ` · ${took(at - from)}` : '')
@@ -16979,10 +16978,11 @@ return (
 )
 }
 const big = (one: Todo, lines: Line[] | undefined) => {
-const showing = lines ? newest(lines, squeeze).length : 0
+const showing = lines ? newest(lines, squeeze, `${one.id}|n`).length : 0
 const parent = one.parentId ? [...all, ...elsewhere, ...helpersThere].find(card => card.id === one.parentId) : undefined
 return (
 <Box key={`todo-${one.id}`} flexDirection="column" gap={1} flexGrow={1}>
+{heldAbove(`${paneId}|${e.surface}|${columns}`, `${paneUseSign(paneId)}|${one.id}|${squeeze}|${needsPerson(one)}`, e.props.scroll.offset >= ABOVE_HELD, [
 <Box key="part-head" flexDirection="row" backgroundColor={FILL} flexShrink={0}>
 {one.status === 'working' ? <Box width={1} flexShrink={0} backgroundColor={LIVE} /> : null}
 <Box flexDirection="column" gap={1} paddingX={2} paddingY={1} minWidth={0} flexGrow={1} flexShrink={1}>
@@ -17012,27 +17012,26 @@ return (
 </Box>
 ) : null}
 </Box>
-</Box>
-{madeNow($, one)?.made.length || madeNow($, one)?.code ? part('part-files', 'Files', '', madeTiles($, table, madeNow($, one) ?? { made: [] }, paneId, `files-${one.id}`, one.id, e.surface, '', squeeze >= 2) ?? <Box />) : null}
-{needsFor(one).length ? (
+</Box>,
+madeNow($, one)?.made.length || madeNow($, one)?.code ? part('part-files', 'Files', '', madeTiles($, table, madeNow($, one) ?? { made: [] }, paneId, `files-${one.id}`, one.id, e.surface, '', squeeze >= 2) ?? <Box />) : null,
+needsFor(one).length ? (
 <Box key="part-needs" flexDirection="row" backgroundColor={FILL} flexShrink={0}>
 <Box width={1} flexShrink={0} backgroundColor={needsPerson(one) ? NEEDS : LIVE} />
 <Box flexDirection="column" gap={1} paddingX={2} paddingY={1} minWidth={0} flexGrow={1} flexShrink={1}>
 {needBlocks(one, true)}
 </Box>
 </Box>
-) : null}
-{(runsShownOn(one, at).length || isRetrying(one)) && !one.chat ? (
+) : null,
+(runsShownOn(one, at).length || isRetrying(one)) && !one.chat ? (
 <Box key="part-runs" flexDirection="column" backgroundColor={FILL} flexShrink={0} paddingX={2} paddingY={1}>
 {runBlock($, table, one, `runs-big-${one.id}`, at)}
 </Box>
-) : null}
-{/* An answer just given that the card keeps no question for (a message, a press with nothing kept): said here for its
-              minute. Every question it keeps answered stands in the chat below, where it was asked */}
-{justAnswered(one)}
-{resultPart(one)}
-{stage(one) === 'delivered' && one.questions?.length ? part('part-questions', 'Questions', '', questionLines(one, 'asks-whole', 0) ?? <Box />) : null}
-{helpersPart(one)}
+) : null,
+justAnswered(one),
+resultPart(one),
+stage(one) === 'delivered' && one.questions?.length ? part('part-questions', 'Questions', '', questionLines(one, 'asks-whole', 0) ?? <Box />) : null,
+helpersPart(one),
+])}
 {one.chat && !lines && (talks.has(one.id) || one.chat.host)
 ? part('part-chat', 'Conversation', '', <Box flexDirection="column" gap={1}>{one.words.trim() ? askedBlock(one) : null}{theirChat(one, one.chat)}</Box>)
 : part('part-chat', 'Conversation', lines && showing < lines.length ? `last ${showing} lines` : '', talks.has(one.id) ? talk(one, lines, shots.get(one.id)?.shots ?? new Map(), !one.chat) : <Text dimColor>Reading the conversation…</Text>)}

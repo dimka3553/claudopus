@@ -312,7 +312,7 @@ const picturesIn = async ($: EngineInterface, lines: Line[], one: Todo, kept: Re
   const last = new Map<string, { at: number; isSeen: boolean }>()
   // Steps are numbered as the chat numbers them, and only the lines it shows count
   let uses = 0
-  for (const line of newest(lines.map(one => ({ ...one, at: one.isUse ? (uses += 1) : uses }))))
+  for (const line of newest(lines.map(one => ({ ...one, at: one.isUse ? (uses += 1) : uses })), 0, '', true))
     for (const [list, isSeen] of [
       [line.pictures ?? [], false],
       [line.seen ?? [], true],
@@ -360,6 +360,7 @@ const loadWork = async ($: EngineInterface, id: string) => {
     const shotsKey = `${key}:${kept.length}`
     const now = await nowOf($)
     const was = talks.get(id)
+    let got: { key: string; lines: Line[] | undefined; at: number } | undefined
     // A long conversation of a task at work is read at most once in TALK_GAP: what changed sooner is read when that is over
     const wait = was?.key !== key && one.status === 'working' && (was?.lines?.length ?? 0) > TALK_LONG ? (was?.at ?? 0) + TALK_GAP - now : 0
     if (wait > 0 && wait <= TALK_GAP) {
@@ -367,15 +368,14 @@ const loadWork = async ($: EngineInterface, id: string) => {
     } else if (was?.key !== key || (!was.lines && now - (was.at ?? 0) >= RETRY_READ)) {
       during('read a task for its Details')
       const rows = await $.session.messages({ agentId: id }).catch(() => undefined)
-      heldIn(talks, id, { key, lines: Array.isArray(rows) ? withSteers(talkOf(rows), one.entries) : undefined, at: now }, TALKS_HELD)
-      if (Array.isArray(rows)) liveCaughtUp(id, mark, now)
-      isChanged = true
+      got = { key, lines: Array.isArray(rows) ? withSteers(talkOf(rows), one.entries) : undefined, at: now }
     }
-    const lines = talks.get(id)?.lines
-    if (lines && !(wait > 0 && wait <= TALK_GAP) && shots.get(id)?.key !== shotsKey) {
-      heldIn(shots, id, { key: shotsKey, shots: await picturesIn($, lines, one, kept, true).catch(() => new Map<number, Pic[]>()) }, TALKS_HELD)
-      isChanged = true
-    }
+    // What was read and its pictures are given together, in one drawing: given as each came, every step of a task drew its page
+    // twice, first with the new lines and the pictures of the lines before, then with each picture where it now belongs
+    const lines = got ? got.lines : was?.lines
+    const made = lines && !(wait > 0 && wait <= TALK_GAP) && shots.get(id)?.key !== shotsKey ? await picturesIn($, lines, one, kept, true).catch(() => new Map<number, Pic[]>()) : undefined
+    if (got) (heldIn(talks, id, got, TALKS_HELD), got.lines && liveCaughtUp(id, mark, now), (isChanged = true))
+    if (made) (heldIn(shots, id, { key: shotsKey, shots: made }, TALKS_HELD), (isChanged = true))
   } catch (err) {
     // Whatever went wrong, the tab stops saying it is reading, and says the chat is not to be had
     if (!talks.has(id)) heldIn(talks, id, { key: '', lines: undefined, at: await nowOf($) }, TALKS_HELD)
