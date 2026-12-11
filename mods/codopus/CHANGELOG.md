@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.508 · 11 December 2026
+- Searching your memory still finds everything when your memory folder is a link to where the Codopus app keeps it, in ~/.codopus/memory.
+
 ## 0.2.507 · 11 December 2026
 - Opening a chat from the panel no longer makes the screen jump: its tab comes forward without every other tab being closed and opened again, and a working chat you are reading stays where it is while the task writes on or hands in.
 

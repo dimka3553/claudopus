@@ -14510,7 +14510,7 @@ if (!query) return { result: 'Nothing to search for.' }
 const within = input.area?.trim() ? await recallWithin($, input.area.trim()) : undefined
 if (within && !within.length) return { result: `No area or topic is named "${input.area}". The areas: ${(await readAreas($)).map(one => one.name).join(', ') || 'none yet'}.` }
 const isWithin = (line: string) => !within || within.some(one => line.startsWith(`${dir}/${one}`))
-const grep = async (phrase: string) => (await runOn($, ['grep', '-rniF', '--include=*.md', '-e', phrase, dir])).stdout.split('\n').filter(line => line && isWithin(line))
+const grep = async (phrase: string) => (await runOn($, ['grep', '-rniF', '--include=*.md', '-e', phrase, `${dir}/`])).stdout.split('\n').map(line => (line.startsWith(`${dir}//`) ? `${dir}${line.slice(dir.length + 1)}` : line)).filter(line => line && isWithin(line))
 const words = recallStems(query)
 const said = (line: string) => line.slice(line.indexOf(':', dir.length + 1))
 let found = [...(await progressLines($, within, line => said(line).toLowerCase().includes(query.toLowerCase()))), ...(await grep(query))]
