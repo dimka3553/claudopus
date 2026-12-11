@@ -388,11 +388,8 @@ const loadWork = async ($: EngineInterface, id: string) => {
   if (isChanged) redraw($)
 }
 
-// A task's screen opens whole: its conversation and pictures are read before the screen is first opened, never under it. Opened
-// first and filled in after, the page stood a quarter of its length ("Reading the conversation…") and grew fourfold a moment later,
-// then again as its pictures were found, under a person already scrolling it: the app builds the whole page anew for each such
-// drawing, so the place they had scrolled to showed something else each time (11 Dec, recorded: 58 rows, then 209). One that was
-// read before opens at once from what was read; a read under way is waited for once, by every press
+// A task's screen opens whole, its conversation and pictures read first: opened before, its page grew fourfold under a person
+// scrolling it, and the app builds the page anew each time (11 Dec, recorded: 58 rows, then 209)
 const firstReads = new Map<string, Promise<void>>()
 const readFirst = ($: EngineInterface, one: Todo) => {
   if (talks.has(one.id)) return Promise.resolve()

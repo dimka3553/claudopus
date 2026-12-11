@@ -2,6 +2,9 @@
 
 What changed in each version of Codopus (called Claudopus until December 2026), newest first.
 
+## 0.2.506 · 11 December 2026
+- A done task's result no longer shifts under you as its pictures arrive one by one, or at your first click in it: its page now opens with its large pictures already made.
+
 ## 0.2.505 · 11 December 2026
 - A task's screen no longer jumps as you scroll it just after opening: it now opens with its conversation and pictures already read, instead of opening short and growing fourfold under you a moment later.
 

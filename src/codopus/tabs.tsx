@@ -1,12 +1,38 @@
 // The mod's other tabs: Progress (with Stats and the leaderboard), Config, About, and a result in a tab of its own
 
+// A result's page's large pictures: its first (glancePic) and up to PICTURES_LARGE others, each made for its share (pageShare)
+const reportLarges = async ($: EngineInterface, r: Report, g: Glance | undefined, words: number, surface: string) => {
+  const first = g?.see.map(fileName).find(name => r.files.some(one => fileName(one) === name)) ?? ''
+  const others = surface === 'terminal' ? [] : r.files.filter(one => (RASTER.test(one) || /\.svg$/i.test(one)) && isInside(one) && fileName(one) !== first).slice(0, PICTURES_LARGE)
+  const count = (g?.see.length ? 1 : 0) + others.length
+  const most = pageShare(words, count, pageLess.get(r.id) ?? 0)
+  const pic = g && most ? await glancePic($, g, r, most) : undefined
+  const more: NonNullable<GlancePic>[] = []
+  for (const kept of most ? others.filter(one => !(pic && fileName(one) === pic.alt)) : []) {
+    const at = `${reportPath(r)}/${kept}`
+    const stat = await $.fs.stat(at).catch(() => undefined)
+    const large = stat?.kind === 'file' ? largeOf($, at, `${at}:${stat.mtimeMs}:${stat.size}`, most) : undefined
+    if (large) more.push({ bands: large.bands, alt: fileName(kept), path: at })
+  }
+  return { pic, more, count }
+}
+// A result's page opens whole, its large pictures made first: each arrived under the person, the page built anew (11 Dec)
+const wholeOf = async ($: EngineInterface, r: Report, kept: Report[]) => {
+  const isNewest = Boolean(r.agent) && !kept.some(one => one.agent === r.agent && one.at > r.at)
+  return { isNewest, whole: isNewest && kept.some(one => one.agent === r.agent && one.id !== r.id) ? (await readOr($, wholePath(r))).trim() : '' }
+}
+const reportWhole = async ($: EngineInterface, r: Report) => {
+  const text = await readOr($, `${reportPath(r)}/report.md`)
+  await reportLarges($, r, glanceOf(text), text.length + (await wholeOf($, r, await ownReports($))).whole.length, 'desktop')
+  while (making.size) await Promise.all([...making.values()])
+}
 const tabHooks = (on: On) => {
 
   // In a chat the app runs on another Mac over ssh, every press that reaches the engine is one line in the log: which button, how long
   // since the panel was last drawn, and the tabs as the engine lists them, so a press that did nothing shows whether it arrived at all
   on('ui.press', async ($, e, next) => {
     pressNo += 1
-    if (isRunFromAfar && e.plugin === 'codopus') await log($, `press ${e.element} in ${e.requestId} (${e.surface}), panel drawn ${drawnNow ? (await nowOf($)) - drawnNow : -1} ms ago; tabs ${rosterOf(await $.ui.panes().catch(() => []))}`)
+    if (isRunFromAfar && e.plugin === 'codopus') await log($, `press ${e.element} in ${e.requestId} (${e.surface})`)
     // In every other chat a press that reached its button is one line too, written beside the press and never waited for. The engine
     // runs this hook only for a button it still holds; a press on a button a newer drawing replaced is dropped before it, and is in
     // the app's own log instead ("ui_press not handled"), so the two logs together say what share of the person's clicks land
@@ -145,28 +171,15 @@ const tabHooks = (on: On) => {
     // go-ahead to push now. Under In full no small copy is drawn beside the large one, so the drawing stays within what the app takes
     const g = e.surface === 'terminal' ? undefined : glanceOf(text)
     // The report of its whole task, on the page of that task's newest report; and its other pictures, drawn large as its first is
-    const isNewest = Boolean(r.agent) && !kept.some(one => one.agent === r.agent && one.at > r.at)
-    const whole = isNewest && kept.some(one => one.agent === r.agent && one.id !== r.id) ? (await readOr($, wholePath(r))).trim() : ''
+    const { isNewest, whole } = await wholeOf($, r, kept)
     // (a newest report kept before these were written has none: it is written now, once, and the page drawn again with it)
     if (isNewest && !whole && kept.some(one => one.agent === r.agent && one.id !== r.id) && !wholeAsked.has(r.id)) {
       wholeAsked.add(r.id)
       const first = kept.filter(one => one.agent === r.agent).sort((a, b) => a.at - b.at)[0]
       void wholeSoon($, { id: r.agent ?? '', title: r.title, words: first?.asked ?? '' } as Todo, r.id).catch(err => log($, `report of the whole task ${r.agent} not written: ${String(err)}`))
     }
-    // (its first picture is the first under See it, drawn at its top: glancePic; any other it names is among the rest)
-    const first = g?.see.map(fileName).find(name => r.files.some(one => fileName(one) === name)) ?? ''
-    const others = e.surface === 'terminal' ? [] : r.files.filter(one => (RASTER.test(one) || /\.svg$/i.test(one)) && isInside(one) && fileName(one) !== first).slice(0, PICTURES_LARGE)
-    // All of them share what one drawing of the page holds, each copy made for its share (pageShare)
-    const most = pageShare(text.length + whole.length, (g?.see.length ? 1 : 0) + others.length, pageLess.get(r.id) ?? 0)
-    const pic = g && most ? await glancePic($, g, r, most) : undefined
+    const { pic, more, count } = await reportLarges($, r, g, text.length + whole.length, e.surface)
     const card = g && r.agent ? (await read($, todos)).find(one => one.id === r.agent) : undefined
-    const more: NonNullable<GlancePic>[] = []
-    for (const kept of most ? others.filter(one => !(pic && fileName(one) === pic.alt)) : []) {
-      const at = `${reportPath(r)}/${kept}`
-      const stat = await $.fs.stat(at).catch(() => undefined)
-      const large = stat?.kind === 'file' ? largeOf($, at, `${at}:${stat.mtimeMs}:${stat.size}`, most) : undefined
-      if (large) more.push({ bands: large.bands, alt: fileName(kept), path: at })
-    }
     const picture = e.surface === 'terminal' || pic ? null : RASTER.test(file) ? await thumbOf($, thumbPath(r, file)) : /\.svg$/i.test(file) ? await svgOf($, `${reportPath(r)}/${file}`) : null
     const now = await nowOf($)
     const made = e.surface === 'terminal' ? { made: [] } : madeOfReport($, r, text)
@@ -183,7 +196,7 @@ const tabHooks = (on: On) => {
     if (!drawingFits(drawing) && (pic || more.length)) {
       const less = Math.min(PAGE_SHARES.length - 1, (pageLess.get(r.id) ?? 0) + 1)
       pageLess.set(r.id, less)
-      void log($, `report ${r.id} drawn with fewer pictures to fit what the app draws (${sizeSaid(drawing)}); its copies made smaller (${pageShare(text.length + whole.length, (g?.see.length ? 1 : 0) + others.length, less)} characters each)`)
+      void log($, `report ${r.id} drawn with fewer pictures (${sizeSaid(drawing)})`)
       while (!drawingFits(drawing) && (shown.pic || shown.more.length)) ((shown = shown.more.length ? { pic: shown.pic, more: shown.more.slice(0, -1) } : { more: [] }), (drawing = page(shown)))
     }
     return drawing
