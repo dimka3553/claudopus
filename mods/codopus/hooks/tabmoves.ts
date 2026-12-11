@@ -78,14 +78,14 @@ export const tabMoveQueue = () => {
 export const FRONT_LOOKS = [60, 120, 220]
 export const frontLate = (
   id: string,
-  panes: () => Promise<{ id: string; isShown: boolean }[]>,
+  panes: () => Promise<readonly { id: string; isShown: boolean }[]>,
   after: (ms: number, fn: () => unknown) => unknown,
   late: () => Promise<unknown>,
   waits: number[] = FRONT_LOOKS,
 ): void => {
   const [wait, ...rest] = waits
   after(wait ?? 0, async () => {
-    const all = await panes().catch(() => [])
+    const all = await panes().catch(() => [] as { id: string; isShown: boolean }[])
     const mine = all.find(pane => pane.id === id)
     // Closed by the person meanwhile, in front by now, or a screen that says nothing of what it shows: left as it is
     if (!mine || mine.isShown || !all.some(pane => pane.isShown)) return
@@ -98,14 +98,14 @@ export const frontLate = (
 // Stats or a Details tab. The panel is always the first tab: if another stands before it, every tab but the panel is closed and opened
 // again in the order they stood, after it, the one asked for in front
 export const listFirst = async (
-  all: () => Promise<{ id: string; title: string }[]>,
+  all: () => Promise<readonly { id: string; title: string }[]>,
   close: (e: { id: string }) => Promise<unknown>,
-  open: (e: { id: string; title: string; focus?: boolean }) => Promise<unknown>,
+  open: (e: { id: string; title: string; focus?: true }) => Promise<unknown>,
   list: string,
   failed: (line: string) => unknown,
   front?: string,
 ) => {
-  const panes = await all().catch(() => [])
+  const panes = await all().catch(() => [] as { id: string; title: string }[])
   if (panes.findIndex(pane => pane.id === list) <= 0) return
   for (const pane of panes.filter(one => one.id !== list)) {
     await close({ id: pane.id }).catch(() => undefined)
@@ -114,4 +114,4 @@ export const listFirst = async (
 }
 
 // A surface that says of no open tab that it is drawn, shown or holding the keyboard (a chat the app runs on another Mac over ssh)
-export const saysNothing = (panes: { isPlaced?: boolean; isShown?: boolean; isFocused?: boolean }[]) => panes.length > 0 && !panes.some(pane => pane.isPlaced || pane.isShown || pane.isFocused)
+export const saysNothing = (panes: readonly { isPlaced?: boolean; isShown?: boolean; isFocused?: boolean }[]) => panes.length > 0 && !panes.some(pane => pane.isPlaced || pane.isShown || pane.isFocused)
