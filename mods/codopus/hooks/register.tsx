@@ -2584,6 +2584,7 @@ const [there, own, panes] = await Promise.all([othersKept ?? read($, others), ca
 const one = [...own, ...cardsOf(there), ...helpersOf(there)].find(card => card.id === id)
 if (!one) return
 if (!panes.some(pane => pane.id === workPaneOf(id))) (folds.delete(id), pictureIn.delete(workPaneOf(id)))
+if (!panes.some(pane => pane.id === workPaneOf(id))) await readFirst($, one)
 await front($, workPaneOf(id), cut(titleOf(one), 30))
 redraw($)
 })()).catch(err => log($, `details of ${id} not opened: ${String(err)}`))
@@ -5357,6 +5358,13 @@ await log($, `chat of ${id} not read: ${String(err)}`).catch(() => undefined)
 loading.delete(id)
 }
 if (isChanged) redraw($)
+}
+const firstReads = new Map<string, Promise<void>>()
+const readFirst = ($: EngineInterface, one: Todo) => {
+if (talks.has(one.id)) return Promise.resolve()
+const going = firstReads.get(one.id) ?? (one.chat ? loadTheirs($, one) : loadWork($, one.id)).catch(() => undefined).finally(() => void firstReads.delete(one.id))
+firstReads.set(one.id, going)
+return going
 }
 const THEIR_TAIL = 800_000
 const SAFE_ID = /^[A-Za-z0-9_-]{1,80}$/

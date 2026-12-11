@@ -388,6 +388,19 @@ const loadWork = async ($: EngineInterface, id: string) => {
   if (isChanged) redraw($)
 }
 
+// A task's screen opens whole: its conversation and pictures are read before the screen is first opened, never under it. Opened
+// first and filled in after, the page stood a quarter of its length ("Reading the conversation…") and grew fourfold a moment later,
+// then again as its pictures were found, under a person already scrolling it: the app builds the whole page anew for each such
+// drawing, so the place they had scrolled to showed something else each time (11 Dec, recorded: 58 rows, then 209). One that was
+// read before opens at once from what was read; a read under way is waited for once, by every press
+const firstReads = new Map<string, Promise<void>>()
+const readFirst = ($: EngineInterface, one: Todo) => {
+  if (talks.has(one.id)) return Promise.resolve()
+  const going = firstReads.get(one.id) ?? (one.chat ? loadTheirs($, one) : loadWork($, one.id)).catch(() => undefined).finally(() => void firstReads.delete(one.id))
+  firstReads.set(one.id, going)
+  return going
+}
+
 // Another chat's work keeps its chat in that chat's transcript on this Mac, which the engine gives this chat no rows of: it is read
 // from its file, the end of it, in the same rows. A chat on another Mac is not read: its Details says where it is
 const THEIR_TAIL = 800_000

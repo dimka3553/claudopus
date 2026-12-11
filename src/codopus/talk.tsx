@@ -353,6 +353,8 @@ const openWork = ($: EngineInterface, id: string) => {
     if (!one) return
     // A tab opened afresh starts folded; one already open keeps what was unfolded in it
     if (!panes.some(pane => pane.id === workPaneOf(id))) (folds.delete(id), pictureIn.delete(workPaneOf(id)))
+    // (and opens whole: its conversation is read first, so the page does not grow under the person as they scroll it, readFirst)
+    if (!panes.some(pane => pane.id === workPaneOf(id))) await readFirst($, one)
     await front($, workPaneOf(id), cut(titleOf(one), 30))
     // The pressed card's button gets a new name, so the app does not hold the list where that button was
     redraw($)
