@@ -1,0 +1,1 @@
+- A task's screen no longer jumps as you scroll it just after opening: it now opens with its conversation and pictures already read, instead of opening short and growing fourfold under you a moment later.

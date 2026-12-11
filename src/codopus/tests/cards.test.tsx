@@ -1036,6 +1036,29 @@ test("a Details tab draws at once, before a long chat is read, and fills in once
   await tab.unmount()
 })
 
+// The page of a task's screen grew fourfold under a person already scrolling it, once its conversation was read (11 Dec, recorded
+// in the app: 58 rows, then 209), and the app showed another place each time: pressed open, it now opens with its conversation read
+test("a task pressed open has its conversation read before its screen opens, so the page is whole from its first drawing", async ($, on) => {
+  let give: () => void = () => undefined
+  const given = new Promise<void>(resolve => (give = resolve))
+  const { opened, clock } = world(on, { talk: given.then(() => [{ role: 'assistant', text: 'The nostril is closed.', toolUses: [] }]) })
+  await $.session.start(start)
+  await $.prompt.submit({ text: 'fix the nose', wait: false, origin: composer })
+  await $.agent.spawn({ ...spawn, prompt: 'fix the nose' } as never)
+  const list = await $.ui.mount({ ...LIST, surface: 'desktop' } as never)
+  void pressed(list, 'open-a1').catch(() => undefined)
+  await clock.advance(50)
+  // Not opened while the app still reads its conversation
+  expect(opened.includes('work-a1')).toBe(false)
+  give()
+  expect(await until(async () => opened.includes('work-a1') || undefined)).toBe(true)
+  const tab = await $.ui.mount({ ...LIST, requestId: 'work-a1', surface: 'desktop' } as never)
+  expect((await tab.find({ type: 'Markdown' }))?.props.text).toBe('The nostril is closed.')
+  expect(await tab.find({ type: 'Text', text: /^Reading the conversation/ })).toBeUndefined()
+  await tab.unmount()
+  await list.unmount()
+})
+
 // The gate at the hand-back: a task's result is its last word, so it is taken only once nothing of the task is left open or running
 test('a result is handed in only with every to-do ticked or dropped, no helper of its own at work and no command of its own but a server running: it is refused each time, saying which and what to do; once through, the card is done with that result', async ($, on) => {
   const agents: Record<string, string> = {}
