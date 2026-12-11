@@ -3196,8 +3196,6 @@ drawings.set(pane, { look, n })
 return String(n)
 }
 const redraw = ($: EngineInterface) => drawAgain($)
-const rosterOf = (panes: readonly { id: string; isShown: boolean; isFocused: boolean; isPlaced: boolean }[]) =>
-panes.map(pane => `${pane.id}:${pane.isShown ? 's' : ''}${pane.isFocused ? 'f' : ''}${pane.isPlaced ? 'p' : ''}`).join(' ') || 'none'
 const tabMoves = tabMoveQueue()
 const comingTab = (opening: Promise<void>) => tabMoves.coming(opening)
 const front = async ($: EngineInterface, id: string, title: string) => {
@@ -3232,7 +3230,7 @@ return
 }
 const isBlind = isRunFromAfar && before.length > 0 && !before.some(pane => pane.isPlaced || pane.isShown || pane.isFocused)
 const holding = before.filter(pane => (isBlind || pane.isFocused) && pane.id !== id)
-if (isBlind) await log($, `front ${id}: the engine says no tab is shown or holding the keyboard; ${holding.length} other tabs closed and opened again first`)
+if (isBlind) await log($, `front ${id}: no tab said shown; ${holding.length} reopened first`)
 if (holding.length && !(await $.ui.panes()).some(pane => pane.id === id)) await $.ui.open({ id, title })
 for (const held of holding) {
 await $.ui.close({ id: held.id }).catch(() => undefined)
@@ -3243,7 +3241,7 @@ if (was && !was.isShown) await $.ui.close({ id }).catch(() => undefined)
 const opened = await $.ui.open({ id, title, focus: true })
 await listFirst($, id)
 void watchTabs($, [id], 'it opened').catch(() => undefined)
-if (isRunFromAfar) await log($, `front ${id}: ${holding.length} let go first; opened ${opened.isPlaced ? 'drawn' : `undrawn (${opened.reason})`}; tabs ${rosterOf(await $.ui.panes().catch(() => []))}`)
+if (isRunFromAfar) await log($, `front ${id}: opened ${opened.isPlaced ? 'drawn' : `undrawn (${opened.reason})`}`)
 if (!(await shown()))
 $.clock.after(150, async () => {
 const panes = await $.ui.panes()
@@ -3251,8 +3249,6 @@ const mine = panes.find(pane => pane.id === id)
 if (!mine || mine.isShown || !panes.some(pane => pane.isShown)) return
 await $.ui.close({ id }).catch(() => undefined)
 await $.ui.open({ id, title, focus: true })
-const now = (await $.ui.panes()).find(pane => pane.id === id)
-await log($, `front ${id} again: shown ${Boolean(now?.isShown)}, drawn ${Boolean(now?.isPlaced)}`)
 })
 }
 const closeUndrawn = async ($: EngineInterface) => {
@@ -3276,7 +3272,9 @@ void comingTab((async () => {
 const r = (await ownReports($)).find(one => one.id === id)
 if (!r) return
 await makeThumbs($, r).catch(err => log($, `small copies of report ${id} not made: ${String(err)}`))
-const open = (await $.ui.panes()).filter(pane => pane.id.startsWith('report-') && pane.id !== paneOf(r))
+const panes = await $.ui.panes()
+if (listSurface !== 'terminal' && !panes.some(pane => pane.id === paneOf(r))) await reportWhole($, r).catch(() => undefined)
+const open = panes.filter(pane => pane.id.startsWith('report-') && pane.id !== paneOf(r))
 for (const pane of open.slice(0, Math.max(0, open.length - (REPORT_PANES - 1)))) await $.ui.close({ id: pane.id }).catch(() => undefined)
 const kept = await ownReports($)
 const now = await nowOf($)
@@ -17429,10 +17427,34 @@ if (paneId === LIST) listDrawing -= 1
 }
 }).catch(($, e, next) => (next.called ? next(e) : tabFailed($, e, next.error)))
 }
+const reportLarges = async ($: EngineInterface, r: Report, g: Glance | undefined, words: number, surface: string) => {
+const first = g?.see.map(fileName).find(name => r.files.some(one => fileName(one) === name)) ?? ''
+const others = surface === 'terminal' ? [] : r.files.filter(one => (RASTER.test(one) || /\.svg$/i.test(one)) && isInside(one) && fileName(one) !== first).slice(0, PICTURES_LARGE)
+const count = (g?.see.length ? 1 : 0) + others.length
+const most = pageShare(words, count, pageLess.get(r.id) ?? 0)
+const pic = g && most ? await glancePic($, g, r, most) : undefined
+const more: NonNullable<GlancePic>[] = []
+for (const kept of most ? others.filter(one => !(pic && fileName(one) === pic.alt)) : []) {
+const at = `${reportPath(r)}/${kept}`
+const stat = await $.fs.stat(at).catch(() => undefined)
+const large = stat?.kind === 'file' ? largeOf($, at, `${at}:${stat.mtimeMs}:${stat.size}`, most) : undefined
+if (large) more.push({ bands: large.bands, alt: fileName(kept), path: at })
+}
+return { pic, more, count }
+}
+const wholeOf = async ($: EngineInterface, r: Report, kept: Report[]) => {
+const isNewest = Boolean(r.agent) && !kept.some(one => one.agent === r.agent && one.at > r.at)
+return { isNewest, whole: isNewest && kept.some(one => one.agent === r.agent && one.id !== r.id) ? (await readOr($, wholePath(r))).trim() : '' }
+}
+const reportWhole = async ($: EngineInterface, r: Report) => {
+const text = await readOr($, `${reportPath(r)}/report.md`)
+await reportLarges($, r, glanceOf(text), text.length + (await wholeOf($, r, await ownReports($))).whole.length, 'desktop')
+while (making.size) await Promise.all([...making.values()])
+}
 const tabHooks = (on: On) => {
 on('ui.press', async ($, e, next) => {
 pressNo += 1
-if (isRunFromAfar && e.plugin === 'codopus') await log($, `press ${e.element} in ${e.requestId} (${e.surface}), panel drawn ${drawnNow ? (await nowOf($)) - drawnNow : -1} ms ago; tabs ${rosterOf(await $.ui.panes().catch(() => []))}`)
+if (isRunFromAfar && e.plugin === 'codopus') await log($, `press ${e.element} in ${e.requestId} (${e.surface})`)
 else if (e.plugin === 'codopus') void log($, `press landed: ${keyShown(e.element) ?? ''} in ${keyShown(e.requestId) ?? ''} (${e.surface})`)
 if (e.plugin === 'codopus') ((pressFrom = 0), (pressedAt = await nowOf($)), (quietUntil = Date.now() + PRESS_QUIET), freeTimes($), (freshness += 1), await engage($))
 const isTerminal = e.plugin === 'codopus' && e.surface === 'terminal'
@@ -17535,25 +17557,14 @@ const r = listed.agent ? { ...listed, gist: heldIn(gists, listed.id, gists.get(l
 const at = Math.min(Math.max(0, pictureAt.get(paneOf(r)) ?? 0), Math.max(0, r.files.length - 1))
 const file = r.files[at] ?? ''
 const g = e.surface === 'terminal' ? undefined : glanceOf(text)
-const isNewest = Boolean(r.agent) && !kept.some(one => one.agent === r.agent && one.at > r.at)
-const whole = isNewest && kept.some(one => one.agent === r.agent && one.id !== r.id) ? (await readOr($, wholePath(r))).trim() : ''
+const { isNewest, whole } = await wholeOf($, r, kept)
 if (isNewest && !whole && kept.some(one => one.agent === r.agent && one.id !== r.id) && !wholeAsked.has(r.id)) {
 wholeAsked.add(r.id)
 const first = kept.filter(one => one.agent === r.agent).sort((a, b) => a.at - b.at)[0]
 void wholeSoon($, { id: r.agent ?? '', title: r.title, words: first?.asked ?? '' } as Todo, r.id).catch(err => log($, `report of the whole task ${r.agent} not written: ${String(err)}`))
 }
-const first = g?.see.map(fileName).find(name => r.files.some(one => fileName(one) === name)) ?? ''
-const others = e.surface === 'terminal' ? [] : r.files.filter(one => (RASTER.test(one) || /\.svg$/i.test(one)) && isInside(one) && fileName(one) !== first).slice(0, PICTURES_LARGE)
-const most = pageShare(text.length + whole.length, (g?.see.length ? 1 : 0) + others.length, pageLess.get(r.id) ?? 0)
-const pic = g && most ? await glancePic($, g, r, most) : undefined
+const { pic, more, count } = await reportLarges($, r, g, text.length + whole.length, e.surface)
 const card = g && r.agent ? (await read($, todos)).find(one => one.id === r.agent) : undefined
-const more: NonNullable<GlancePic>[] = []
-for (const kept of most ? others.filter(one => !(pic && fileName(one) === pic.alt)) : []) {
-const at = `${reportPath(r)}/${kept}`
-const stat = await $.fs.stat(at).catch(() => undefined)
-const large = stat?.kind === 'file' ? largeOf($, at, `${at}:${stat.mtimeMs}:${stat.size}`, most) : undefined
-if (large) more.push({ bands: large.bands, alt: fileName(kept), path: at })
-}
 const picture = e.surface === 'terminal' || pic ? null : RASTER.test(file) ? await thumbOf($, thumbPath(r, file)) : /\.svg$/i.test(file) ? await svgOf($, `${reportPath(r)}/${file}`) : null
 const now = await nowOf($)
 const made = e.surface === 'terminal' ? { made: [] } : madeOfReport($, r, text)
@@ -17567,7 +17578,7 @@ let drawing = page(shown)
 if (!drawingFits(drawing) && (pic || more.length)) {
 const less = Math.min(PAGE_SHARES.length - 1, (pageLess.get(r.id) ?? 0) + 1)
 pageLess.set(r.id, less)
-void log($, `report ${r.id} drawn with fewer pictures to fit what the app draws (${sizeSaid(drawing)}); its copies made smaller (${pageShare(text.length + whole.length, (g?.see.length ? 1 : 0) + others.length, less)} characters each)`)
+void log($, `report ${r.id} drawn with fewer pictures (${sizeSaid(drawing)})`)
 while (!drawingFits(drawing) && (shown.pic || shown.more.length)) ((shown = shown.more.length ? { pic: shown.pic, more: shown.more.slice(0, -1) } : { more: [] }), (drawing = page(shown)))
 }
 return drawing

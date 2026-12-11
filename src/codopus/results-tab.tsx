@@ -50,9 +50,6 @@ const drawingMark = (pane: string, shown: unknown[]) => {
 const redraw = ($: EngineInterface) => drawAgain($)
 // Opens a pane from a press, in front: the app leaves a pane already open where it is, behind another tab, so one open but not
 // shown is opened again
-// The tabs as the engine lists them, one word each: id, then s shown, f holding the keyboard, p drawn, for the log
-const rosterOf = (panes: readonly { id: string; isShown: boolean; isFocused: boolean; isPlaced: boolean }[]) =>
-  panes.map(pane => `${pane.id}:${pane.isShown ? 's' : ''}${pane.isFocused ? 'f' : ''}${pane.isPlaced ? 'p' : ''}`).join(' ') || 'none'
 // A button's onPress runs with the handle of the drawing it sits in, which the engine never counts as the person asking: a narrow
 // terminal (under 144 columns, a phone over ssh) left every tab a press opened undrawn, and the panel, opened again to take back the
 // keys, vanished with it. So while a press of the mod's in the terminal is answered, a tab move is handed to that press's own
@@ -106,7 +103,7 @@ const frontAsked = async ($: EngineInterface, id: string, title: string) => {
   }
   const isBlind = isRunFromAfar && before.length > 0 && !before.some(pane => pane.isPlaced || pane.isShown || pane.isFocused)
   const holding = before.filter(pane => (isBlind || pane.isFocused) && pane.id !== id)
-  if (isBlind) await log($, `front ${id}: the engine says no tab is shown or holding the keyboard; ${holding.length} other tabs closed and opened again first`)
+  if (isBlind) await log($, `front ${id}: no tab said shown; ${holding.length} reopened first`)
   if (holding.length && !(await $.ui.panes()).some(pane => pane.id === id)) await $.ui.open({ id, title })
   for (const held of holding) {
     await $.ui.close({ id: held.id }).catch(() => undefined)
@@ -119,7 +116,7 @@ const frontAsked = async ($: EngineInterface, id: string, title: string) => {
   const opened = await $.ui.open({ id, title, focus: true })
   await listFirst($, id)
   void watchTabs($, [id], 'it opened').catch(() => undefined)
-  if (isRunFromAfar) await log($, `front ${id}: ${holding.length} let go first; opened ${opened.isPlaced ? 'drawn' : `undrawn (${opened.reason})`}; tabs ${rosterOf(await $.ui.panes().catch(() => []))}`)
+  if (isRunFromAfar) await log($, `front ${id}: opened ${opened.isPlaced ? 'drawn' : `undrawn (${opened.reason})`}`)
   // The pane pressed in stays in front while its press runs: once it has run, the new pane is opened again, which brings it forward
   // Only where the surface says which pane it shows: a chat the app runs on another Mac over ssh says none is shown, ever, and there
   // this open from a timer, which no press asked for, left a tab the mod never drew in place of the one drawn (seen on the M4)
@@ -131,8 +128,6 @@ const frontAsked = async ($: EngineInterface, id: string, title: string) => {
       if (!mine || mine.isShown || !panes.some(pane => pane.isShown)) return
       await $.ui.close({ id }).catch(() => undefined)
       await $.ui.open({ id, title, focus: true })
-      const now = (await $.ui.panes()).find(pane => pane.id === id)
-      await log($, `front ${id} again: shown ${Boolean(now?.isShown)}, drawn ${Boolean(now?.isPlaced)}`)
     })
 }
 // A tab of the mod's own, other than the list, that is open and not drawn was left by an open no press asked for: it is closed, so
@@ -164,7 +159,10 @@ const openReport = ($: EngineInterface, id: string) => {
     if (!r) return
     // A report brought in by hand gets its small copies when it is first opened
     await makeThumbs($, r).catch(err => log($, `small copies of report ${id} not made: ${String(err)}`))
-    const open = (await $.ui.panes()).filter(pane => pane.id.startsWith('report-') && pane.id !== paneOf(r))
+    const panes = await $.ui.panes()
+    // (reportWhole; a terminal draws none)
+    if (listSurface !== 'terminal' && !panes.some(pane => pane.id === paneOf(r))) await reportWhole($, r).catch(() => undefined)
+    const open = panes.filter(pane => pane.id.startsWith('report-') && pane.id !== paneOf(r))
     for (const pane of open.slice(0, Math.max(0, open.length - (REPORT_PANES - 1)))) await $.ui.close({ id: pane.id }).catch(() => undefined)
     // Its tab is named after it; rounds of one piece of work, which share a name, by their time too
     const kept = await ownReports($)

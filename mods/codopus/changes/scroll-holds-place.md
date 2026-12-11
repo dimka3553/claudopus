@@ -1,0 +1,1 @@
+- A done task's result no longer shifts under you as its pictures arrive one by one, or at your first click in it: its page now opens with its large pictures already made.

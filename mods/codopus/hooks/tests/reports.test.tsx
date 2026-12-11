@@ -1777,6 +1777,9 @@ test('a result that says what you have, where it is and how to see it opens with
   // show it), and each other picture's name opens it whole
   const drawnLarge = ['pricing.png', 'plans.png', 'checkout.png', 'slider.png'].map(name => `Picture: ${name}`)
   const altsOf = async () => (await one.findAll({ type: 'Svg' })).map(svg => String(svg.props.alt).split(',')[0] ?? '')
+  // (its large pictures were made before its tab opened, so the page is not built anew under the person as each arrives: 11 Dec,
+  // in the app, one click on a freshly opened result moved what it showed)
+  expect((await altsOf()).includes('Picture: pricing.png')).toBe(true)
   expect(await until(async () => ((alts: string[]) => (drawnLarge.every(alt => alts.includes(alt)) ? alts : undefined))(await altsOf()))).toHaveLength(4)
   expect(await one.find({ type: 'Text', text: "Codopus couldn't show this tab" })).toBeUndefined()
   expect((await one.findAll({ type: 'Svg' })).every(svg => Number(/width="(\d+)"/.exec(String(svg.props.source))?.[1]) <= 1000)).toBe(true)
