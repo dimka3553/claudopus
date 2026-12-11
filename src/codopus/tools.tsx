@@ -78,7 +78,9 @@ const toolHooks = (on: On) => {
     const within = input.area?.trim() ? await recallWithin($, input.area.trim()) : undefined
     if (within && !within.length) return { result: `No area or topic is named "${input.area}". The areas: ${(await readAreas($)).map(one => one.name).join(', ') || 'none yet'}.` }
     const isWithin = (line: string) => !within || within.some(one => line.startsWith(`${dir}/${one}`))
-    const grep = async (phrase: string) => (await runOn($, ['grep', '-rniF', '--include=*.md', '-e', phrase, dir])).stdout.split('\n').filter(line => line && isWithin(line))
+    // (the folder with its slash, so a memory folder that is a link to where it moved is searched too: the Mac's grep does not
+    // go into a link it is given bare)
+    const grep = async (phrase: string) => (await runOn($, ['grep', '-rniF', '--include=*.md', '-e', phrase, `${dir}/`])).stdout.split('\n').map(line => (line.startsWith(`${dir}//`) ? `${dir}${line.slice(dir.length + 1)}` : line)).filter(line => line && isWithin(line))
     // The phrase as given; when nothing holds it whole, the lines that hold each of its words in any order, by their stems
     const words = recallStems(query)
     const said = (line: string) => line.slice(line.indexOf(':', dir.length + 1))

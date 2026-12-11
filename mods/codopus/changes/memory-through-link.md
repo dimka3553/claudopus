@@ -1,0 +1,1 @@
+- Searching your memory still finds everything when your memory folder is a link to where the Codopus app keeps it, in ~/.codopus/memory.
